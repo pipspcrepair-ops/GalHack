@@ -111,7 +111,7 @@ Game (one per host: the seed, the clock, the faction record, the list of sleeper
 - **Diggable bodies:** a world's ground and each asteroid in a field are each a diggable body, with their own terrain, ore, change record and gravity. Digging acts on the body the ray hits, never on "the zone's planet".
 - **The world manager** (today mixed into `Spaceflight`) makes, parks, frees and restores worlds and runs the commit queue (section 4c). Travel (a vessel's climb, warp or fold) belongs to the vessel.
   - Any vessel may `Move` between worlds by the same path.
-  - **NPC vessels cross by section 2c rule 1's one rule** (refining owner decision 2, 25 Nov; DESIGN.md 1456): untracked unless they carry anything of ours, and never themselves an interest point.
+  - **NPC vessels cross by section 2c rule 1's one rule** (refining owner decision 2, 25 Nov, a refinement the owner accepted on 29 Nov; DESIGN.md 1456): untracked unless they carry anything of ours, and never themselves an interest point.
   - **Jumps** (warp and fold) are described in section 2c.
   - NPC travel between stars is not simulated. NPC traffic is placed on a world, by rule, when the world is made (owner: "we don't need to track every trader and raider").
 - **References across worlds** (an AI's target, a marker, an open container, the ledger's `_ids` map) are IDs resolved through the world manager. A world out of play gives back "not here", never a stale object.
@@ -388,7 +388,7 @@ Reject a change that:
 
 ## 11. Owner decisions, 25 Nov
 1. **Worlds with no one on them stay frozen.** Nothing ticks in the background. What should have moved on is worked out from the clock when anything in it ticks again (section 4).
-2. **NPC travel is light, and later.** NPC traffic isn't tracked between worlds, systems or stars. It is placed by rule when a world is made. NPC ships cross by section 2c rule 1's one rule: a climb or descent between two worlds both in play is an ordinary move, and anything else leaves as untracked traffic unless they carry anything of ours (a refinement for boarding, 26 Nov, flagged to the owner). An NPC vessel is never itself an interest point.
+2. **NPC travel is light, and later.** NPC traffic isn't tracked between worlds, systems or stars. It is placed by rule when a world is made. NPC ships cross by section 2c rule 1's one rule: a climb or descent between two worlds both in play is an ordinary move, and anything else leaves as untracked traffic unless they carry anything of ours (a refinement for boarding, accepted by the owner on 29 Nov). An NPC vessel is never itself an interest point.
 3. **Co-op players can be any distance apart,** systems apart included, and it must not matter. The world model has no shared frame, focus or "system you are in". The host's cost is set by how many worlds are occupied (section 2b), not by distance.
 4. **Each sleeper has their own numbered cryopod and locker,** four in all, so co-op is up to four sleepers. Each pod is its sleeper's wake point, and its ID is the start pod among the respawn choices in that sleeper's record (section 3). Each locker is a Sleepers-faction container labelled with its sleeper. Today only one pod is alive and only `Pods[0]` is a locker (structure A-6.3).
 
