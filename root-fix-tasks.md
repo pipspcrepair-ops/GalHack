@@ -595,7 +595,7 @@ These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, a
 **T2.8c The climb and descent between surface and orbit** (M, high effort; depends on T2.8a, T2.7, T3.3a)
 - **What:** the seam (Spaceflight.Seam.cs, 621 lines) becomes a vessel `Move`, like warp and fold.
 - **Its view half goes under rule 12:** the sky fade, the environment swap, the wreck fade through `GeometryInstance.Transparency`, the sky's `eye_lift` and `HoldSurfaceBehind`.
-- **Climbs and descents take destination slots** from T2.8a's pool: each asks at the edge of the crossing and holds short of iting while none is free (ARCHITECTURE.md 2c rule 1).
+- **Climbs and descents take destination slots** from T2.8a's pool: each asks at the edge of the crossing and holds short of it while none is free (ARCHITECTURE.md 2c rule 1).
 - **Replaces:** the one pending crossing (`Pending _pending`, Spaceflight.cs:82-83) with one per vessel.
 - **Proof:** two sleepers climb and descend at once on one world without either's view affecting the other's, and every count matches afterwards for both (through T3.3a's queue). With jumps and climbs in place, T0.4's gate is measured at the full peak, the four destination slots and their transit worlds included (ARCHITECTURE.md 2b).
 
