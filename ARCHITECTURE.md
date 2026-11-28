@@ -111,7 +111,7 @@ Game (one per host: the seed, the clock, the faction record, the list of sleeper
 - **Diggable bodies:** a world's ground and each asteroid in a field are each a diggable body, with their own terrain, ore, change record and gravity. Digging acts on the body the ray hits, never on "the zone's planet".
 - **The world manager** (today mixed into `Spaceflight`) makes, parks, frees and restores worlds and runs the commit queue (section 4c). Travel (a vessel's climb, warp or fold) belongs to the vessel.
   - Any vessel may `Move` between worlds by the same path.
-  - **NPC vessels cross by section 2c rule 1's one rule** (refining owner decision 2, 25 Nov, a refinement the owner accepted on 29 Nov; DESIGN.md 1456): untracked unless they carry anything of ours, and never themselves an interest point.
+  - **NPC vessels cross by section 2c rule 1's one rule** (refining owner decision 2, 25 Nov, a refinement the owner accepted on 29 Nov; DESIGN.md 1456): an ordinary `Move` between two running worlds for a climb or descent, otherwise untracked unless the vessel is itself ours or carries anything of ours, and never themselves an interest point.
   - **Jumps** (warp and fold) are described in section 2c.
   - NPC travel between stars is not simulated. NPC traffic is placed on a world, by rule, when the world is made (owner: "we don't need to track every trader and raider").
 - **References across worlds** (an AI's target, a marker, an open container, the ledger's `_ids` map) are IDs resolved through the world manager. A world out of play gives back "not here", never a stale object.
@@ -199,7 +199,7 @@ Owner decisions, 25 Nov.
 - **The same seed always builds the same world,** on every run and every machine. Storage keeps only the seed and the changes, so a world that rebuilds differently puts its changes on the wrong things. No generation step may depend on run order, time or threads. The fingerprint check (build twice, compare) runs in every merge gate. *(Today city planning differs between runs on some seeds: root-fix task T1.5.)*
 - **Change record per world:**
   - Terrain edits per chunk; for a rock field, one record keyed by rock ID, written only for rocks that were touched.
-  - Felled plants, mined deposits, deaths, place memory (doors, damage, loot taken), salvage progress, standing changes, things set down.
+  - Felled plants, mined deposits, deaths, untracked departures (so a rebuilt world doesn't place a departed ship again), place memory (doors, damage, loot taken), salvage progress, standing changes, things set down.
   - It's what a save writes (DESIGN.md 747: edit lists on top of the seed).
 - **Time passing: one catch-up path.** One game-owned galaxy clock. A frozen world doesn't tick (owner). Every simulated thing stamps its last tick on the galaxy clock. Whenever it ticks again (thawed inside the grace, rebuilt from its record, a slow tick), it catches up over the elapsed time once its state is complete, meaning after its folder is applied (section 4b). Catch-up advances in segments ordered by events (fuel running out, a field going down, sunrise and sunset), outermost first, where each step catches up a linked set together: every volume joined to another by an opening (air equalises both ways) steps as one, so an inner volume venting into its parent changes the parent's air too (a world's own air is a reservoir no room changes: its make-up and pressure are its spec, and its temperature is a function of its spec, the position (biome, altitude, depth) and the galaxy clock, with the large-scale weather (itself a function of seed and clock) feeding it, read at the volume's own location by the live tick and the catch-up alike); a volume with no open link steps against its parent's path over the gap. Frozen, grace and rebuilt are then one path (a paused cabin's state never stops, section 2b), on every record, claimed or not (root-fix-tasks.md T3.2):
   - the sun's and moons' places and running timers;
@@ -259,7 +259,7 @@ The rules:
 
   If `Attach` fails, the thing is put back in `from` and the failure is reported loudly. A sleeper stepping through a hatch is never kept waiting behind another world's record write.
 - **One commit queue, for durability only.** Dirty records are flushed by one queue on a worker as shadow-paged snapshots, one at a time; parks, frees and every sleeper's crossings feed it, and no two snapshots overlap. "One atomic write per crossing" (DESIGN.md 1726) applies to the snapshot, not to the timing of each handover: a snapshot holds whole moves, so a crash leaves a thing on one side or the other, never both and never nowhere.
-- **Gone only when destroyed.** A record is removed only when its holder reports it destroyed: a body emptied, a block taken apart, or a death bag that vanishes when its last item is taken (`Lootables.Tick`, owner 17 Nov). A holder that is merely missing, because its world is parked, freed or loading, is never "gone".
+- **Gone only when destroyed.** A record is removed only when its holder reports it destroyed or departed as untracked traffic (section 2c rule 1): a body emptied, a block taken apart, or a death bag that vanishes when its last item is taken (`Lootables.Tick`, owner 17 Nov). A holder that is merely missing, because its world is parked, freed or loading, is never "gone".
 - **Every sleeper is a holder, by ID.** Today `Holders()` yields one constant sleeper record (Spaceflight.cs:684-687).
 - **The conservation audit is inside `Move`.** It runs in memory, before the holder changes. A move that would lose or duplicate an item is refused, so it never happens; nothing is rolled back later, and it is never only printed (today `Ledger.Audit` prints, Spaceflight.cs:677, Jump.cs:251).
 - **A failed restore stays as its own unchanged record** inside the snapshot, and never blocks the commit queue.
@@ -378,7 +378,7 @@ Reject a change that:
 - makes a seed or stored position without its holder's key, or reads where a thing is out of its ID;
 - makes world generation depend on run order, time or threads (the fingerprint check fails);
 - uses `?.` on a system;
-- removes a ledger record without its holder reporting it destroyed;
+- removes a ledger record without its holder reporting it destroyed or departed;
 - patches one case of a rule instead of fixing the rule;
 - swallows an exception, or drops a record with only a log;
 - moves vertices from `CAMERA_POSITION_WORLD` in a shadow-casting shader;
