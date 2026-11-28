@@ -38,7 +38,7 @@
   - passes the moving-picture check on its own branch before it merges, because test-build is the owner's build now (one branch);
   - leaves the game playable.
 - **Size:** an L task is split into slices of one subsystem each, one agent job per slice. One focused job on the shot damage frame cost used 366k tokens, and a second used 440k.
-- **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T3.4, T4.1, T4.5) pass the frame check both quiet and live.
+- **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T2.8b, T2.8c, T3.4, T4.1, T4.5) pass the frame check both quiet and live.
 - **Every brief carries:**
   - never touch the main checkout;
   - tests quit themselves, at most 4 Godot runs, through the queue;
@@ -258,7 +258,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
 
 **T2.4 The world manager, interest points and freezing** (L, high effort, 3 slices: the world manager split out of `Spaceflight` (Spaceflight.cs 775 lines, Worlds 297, plus parking); streaming and collision per point; wildlife, weather and places per point; depends on T2.2, T2.3, and T1.3 for simulation size from the game settings)
 - **Builds:**
-  - Each world keeps its interest points (ARCHITECTURE.md 2): a connected sleeper, a connected sleeper in a cabin on it, a destination held by each of today's one-at-a-time crossings (the climb's `Pending _pending`, Spaceflight.cs:82-83, and the jump's `Jumping`/`Target`) from "transition likely" until arrival or cancel, until T2.8a replaces both with tracked crossings and the slot pool, and a committed tracked jump (ARCHITECTURE.md 2c) for its transit world and destination until arrival commits (T2.8b).
+  - Each world keeps its interest points (ARCHITECTURE.md 2): a connected sleeper, a connected sleeper in a cabin on it, a destination held by each of today's one-at-a-time crossings (the climb's `Pending _pending`, Spaceflight.cs:82-83, and the jump's `Jumping`/`Target`) from "transition likely" until arrival or cancel, until T2.8a replaces the jump's hold with tracked crossings and the slot pool, and T2.8c replaces the climb's, and a committed tracked jump (ARCHITECTURE.md 2c) for its transit world and destination until arrival commits (T2.8b).
   - **Offline sleepers hold no world.** Only connected sleepers are interest points; an offline sleeper is a held record inside its holder's record (T2.3) and holds none of the 4 world slots. Logging in spawns the body by `Move` from wherever that held record now is.
   - NPC vessels are never interest points. Which crossings NPC ships take, and the rule that tracks one only when it carries anything of ours, come with jumps in T2.8a and T2.8b (ARCHITECTURE.md 2c rule 1).
   - **Rebinds** room air, power and fuel (held by their structures since T2.3) to the galaxy clock.
@@ -394,8 +394,8 @@ In slices, each merged on its own, within the budgets T0.4 set.
 - **Targets are anchors** (T3.1a's tree, from T2.9's galaxy), not list indices. A fold arrives in orbit of a star, which is an anchor.
 - **Moves:** each vessel's jump, target and fold destination onto the vessel, replacing `Spaceflight.Jumping`, `Target` and `FoldTo` (Jump 282, Warp 308 and Fold 506 lines; WarpTest has about 260 checks).
 - **Rules:** only the command-chair pilot cancels, with J, during the spool only. Everyone aboard gets the spool warning (owner, 25 Nov).
-- **The destination's lifetime and slots** (ARCHITECTURE.md 2c rule 1): every tracked crossing (ARCHITECTURE.md 2c rule 1) takes one of four destination slots at "transition likely" (nearing the crossing, or a warp or fold spooling, DESIGN.md 169) and holds it until arrival or a stated cancel, whatever state its destination is in; while it does, its destination is an interest point. With no free slot, a jump waits in its spool and a climb or descent holds short of the crossing. The transit world, its interest point and arrival come with T2.8b.
-- **NPC vessels cross by ARCHITECTURE.md 2c rule 1's one rule** (refining owner decision 2): a climb or descent between two worlds both in play is an ordinary `Move`; anything else, every NPC jump included, leaves as untracked traffic unless the vessel carries anything of ours, which makes it a tracked crossing. An NPC vessel is never itself an interest point.
+- **The destination's lifetime and slots** (ARCHITECTURE.md 2c rule 1): every tracked crossing (ARCHITECTURE.md 2c rule 1) takes one of four destination slots at "transition likely" (nearing the crossing, or a warp or fold spooling, DESIGN.md 169) and holds it until arrival or a stated cancel (the spool called off, the ship leaving the approach band, or the re-check finding it untracked), whatever state its destination is in; while it does, its destination is an interest point. With no free slot, a jump waits in its spool. Until T2.8c builds climbs per vessel, today's single climb (`_pending`) takes one slot from this pool. The transit world, its interest point and arrival come with T2.8b.
+- **NPC jumps cross by ARCHITECTURE.md 2c rule 1's one rule** (refining owner decision 2): every NPC jump leaves as untracked traffic unless the vessel carries anything of ours, which makes it a tracked jump. An NPC vessel is never itself an interest point. NPC climbs and descents come with T2.8c.
 - **Proof:** two sleepers jump their own ships to different stars at once, and both play there.
 - **Lines up with INTERSTELLAR TRAVEL** (playtest-list.md, "INTERSTELLAR TRAVEL"; rules in solar-systems.md section 8). Before T2.8a to c and T2.9 are briefed, that entry's open jobs are checked against them, so jumps are built once, on this design.
 
@@ -595,6 +595,7 @@ These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, a
 **T2.8c The climb and descent between surface and orbit** (M, high effort; depends on T2.8a, T2.7, T3.3a)
 - **What:** the seam (Spaceflight.Seam.cs, 621 lines) becomes a vessel `Move`, like warp and fold.
 - **Its view half goes under rule 12:** the sky fade, the environment swap, the wreck fade through `GeometryInstance.Transparency`, the sky's `eye_lift` and `HoldSurfaceBehind`.
+- **NPC climbs and descents** follow ARCHITECTURE.md 2c rule 1: between two running worlds an ordinary `Move`, otherwise untracked unless they carry anything of ours.
 - **Climbs and descents take destination slots** from T2.8a's pool: each asks at "transition likely" and holds short of the crossing while none is free (ARCHITECTURE.md 2c rule 1).
 - **Replaces:** the one pending crossing (`Pending _pending`, Spaceflight.cs:82-83) with one per vessel.
 - **Proof:** two sleepers climb and descend at once on one world without either's view affecting the other's, and every count matches afterwards for both (through T3.3a's queue). With jumps and climbs in place, T0.4's gate is measured at the full peak, the four destination slots and their transit worlds included (ARCHITECTURE.md 2b).
