@@ -78,42 +78,55 @@ public static class MemoryCensus
     struct HeapEntry { public IntPtr lpData; public uint cbData; public byte cbOverhead, iRegionIndex; public ushort wFlags; public IntPtr a, b, c, d; }
 
     [DllImport("kernel32.dll")] static extern int HeapWalk(IntPtr heap, ref HeapEntry entry);
+    [DllImport("kernel32.dll")] static extern IntPtr GetProcessHeap();
     [DllImport("kernel32.dll")] static extern int HeapLock(IntPtr heap);
     [DllImport("kernel32.dll")] static extern int HeapUnlock(IntPtr heap);
 
     /// <summary>
-    /// What is in use in the Windows heaps, by block size (powers of two), with the commonest exact sizes of the large blocks:
-    /// a heap doesn't know who allocated, but a size often names it (a physics space's fixed buffers, a driver's).
+    /// What is in use in the Windows heaps, the engine's own allocations told from everyone else's (the engine's debug allocator
+    /// writes each allocation's size in the block's first 8 bytes, 16 before the data), by block size (powers of two), with the
+    /// commonest exact sizes of the others' large blocks: a heap doesn't know who allocated, but a size often names it.
     /// </summary>
     public static string HeapBlocks()
     {
         uint n = GetProcessHeaps(0, null);
         var heaps = new IntPtr[n + 8];
         n = GetProcessHeaps((uint)heaps.Length, heaps);
-        var bySize = new SortedDictionary<int, (long Count, long Bytes)>();
+        var bySize = new SortedDictionary<int, (long Engine, long Others)>();
         var large = new Dictionary<uint, int>();
+        var byHeap = new List<string>();
+        IntPtr process = GetProcessHeap();
         for (int i = 0; i < n; i++)
         {
             if (HeapLock(heaps[i]) == 0) continue;
+            long mine = 0, theirs = 0;
             try
             {
                 var e = new HeapEntry();
                 while (HeapWalk(heaps[i], ref e) != 0)
                 {
                     if ((e.wFlags & 0x4) == 0) continue; // PROCESS_HEAP_ENTRY_BUSY
+                    bool engine = e.cbData >= 16 && Marshal.ReadInt64(e.lpData) == e.cbData - 16;
                     int bin = e.cbData <= 1 ? 0 : 64 - System.Numerics.BitOperations.LeadingZeroCount((ulong)e.cbData - 1);
-                    var (c, b) = bySize.GetValueOrDefault(bin);
-                    bySize[bin] = (c + 1, b + e.cbData);
-                    if (e.cbData >= 1 << 20) large[e.cbData] = large.GetValueOrDefault(e.cbData) + 1;
+                    var (g, o) = bySize.GetValueOrDefault(bin);
+                    bySize[bin] = engine ? (g + e.cbData, o) : (g, o + e.cbData);
+                    if (engine) mine += e.cbData; else theirs += e.cbData;
+                    if (!engine && e.cbData >= 1 << 20) large[e.cbData] = large.GetValueOrDefault(e.cbData) + 1;
                 }
             }
             finally { HeapUnlock(heaps[i]); }
+            if (mine + theirs >= 8 * 1048576L) byHeap.Add(string.Create(CultureInfo.InvariantCulture, $"{(heaps[i] == process ? "the process heap" : $"heap {i}")} {mine / Mb:F0}/{theirs / Mb:F0}"));
         }
         static string Size(long b) => b >= 1 << 20 ? $"{b >> 20} MB" : b >= 1024 ? $"{b >> 10} KB" : $"{b} B";
-        string bins = string.Join(", ", bySize.Where(kv => kv.Value.Bytes >= 16 * 1048576L).Select(kv => string.Create(CultureInfo.InvariantCulture, $"to {Size(1L << kv.Key)} {kv.Value.Count} blocks {kv.Value.Bytes / Mb:F0} MB")));
-        string sizes = string.Join(", ", large.OrderByDescending(kv => (long)kv.Key * kv.Value).Take(10).Select(kv => string.Create(CultureInfo.InvariantCulture, $"{kv.Value} x {kv.Key / Mb:F2} MB")));
-        return $"{n} heaps; in use by block size (bins over 16 MB): {bins}; the large blocks' commonest sizes: {sizes}";
+        string bins = string.Join(", ", bySize.Where(kv => kv.Value.Engine + kv.Value.Others >= 32 * 1048576L).Select(kv => string.Create(CultureInfo.InvariantCulture,
+            $"to {Size(1L << kv.Key)} {kv.Value.Engine / Mb:F0}/{kv.Value.Others / Mb:F0}")));
+        string sizes = string.Join(", ", large.OrderByDescending(kv => (long)kv.Key * kv.Value).Take(8).Select(kv => string.Create(CultureInfo.InvariantCulture, $"{kv.Value} x {kv.Key / Mb:F2} MB")));
+        return string.Create(CultureInfo.InvariantCulture, $"in use: the engine's {bySize.Values.Sum(v => v.Engine) / Mb:F0} MB, others' {bySize.Values.Sum(v => v.Others) / Mb:F0} MB; by heap (engine/others MB): {string.Join(", ", byHeap)}; by block size (bins over 32 MB): {bins}; others' large blocks: {sizes}");
     }
+
+    /// <summary>Pipelines the renderer has compiled so far (each a driver object held in the process's memory).</summary>
+    public static string Pipelines() => string.Create(CultureInfo.InvariantCulture,
+        $"pipelines compiled: canvas {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsCanvas)}, mesh {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsMesh)}, surface {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSurface)}, draw {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsDraw)}, specialization {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSpecialization)}");
 
     /// <summary>Every Windows heap of the process (the C runtime's, the engine's allocations sit in): committed and in use.</summary>
     static (long Committed, long Used) Heaps()

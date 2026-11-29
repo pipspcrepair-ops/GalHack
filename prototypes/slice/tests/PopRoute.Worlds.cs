@@ -58,7 +58,14 @@ public partial class PopRoute
         foreach (int x in Read("1 world", start, way, w0)) yield return x;
         if (_args.ContainsKey("census"))
         {
-            GD.Print($"WORLDS 1 world, the Windows heaps: {MemoryCensus.HeapBlocks()}");
+            GD.Print($"WORLDS 1 world, the Windows heaps: {MemoryCensus.HeapBlocks()}; {MemoryCensus.Pipelines()}");
+            // What a physics space costs empty (each cabin is one): 8 made and stepped, then freed.
+            var spaces = Enumerable.Range(0, 8).Select(i => new SubViewport { Name = $"Empty space {i}", OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, Size = new Vector2I(2, 2) }).ToList();
+            foreach (SubViewport v in spaces) _game.AddChild(v);
+            foreach (int x in Step("8 empty physics spaces made", start, way)) yield return x;
+            GD.Print($"WORLDS 8 empty physics spaces, the Windows heaps: {MemoryCensus.HeapBlocks()}");
+            foreach (SubViewport v in spaces) v.QueueFree();
+            foreach (int x in Step("8 empty physics spaces freed", start, way)) yield return x;
             _allocs = new AllocCensus { On = true };
             _allocatedAt = GC.GetTotalAllocatedBytes(false);
         }
@@ -80,10 +87,10 @@ public partial class PopRoute
         foreach (int x in Walking(180, start, way)) yield return x;
         foreach (int x in Read($"{count} worlds, {extra.Count} frozen", start, way)) yield return x;
         // Freed: the planets this route made (the moon stays: the start orbit holds it, as ParkHome does), by the game's own path.
-        var gone = new List<(string Key, WeakReference Planet, WeakReference Places)>();
+        var gone = new List<(string Key, WeakReference Planet, WeakReference Places, WeakReference Builds)>();
         foreach (World w in extra.Where(w => w.Holder != null))
         {
-            gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Places)));
+            gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Places), new WeakReference(w.Zone.Pois.Builds)));
             _game.Spaceflight.Free(w.Zone);
             w.Holder.QueueFree();
             _worlds.Remove(w);
@@ -98,14 +105,19 @@ public partial class PopRoute
         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         foreach (int x in Walking(5, start, way)) yield return x;
         GD.Print($"WORLDS {gone.Count} planets freed, after an aggressive collection: {MemoryCensus.Now()}");
-        foreach (var (key, planet, places) in gone)
+        foreach (var (key, planet, places, builds) in gone)
         {
             bool held = planet.IsAlive || places.IsAlive;
-            GD.Print($"WORLDS {key} after freeing: its planet {(planet.IsAlive ? "still held" : "gone")}, its places {(places.IsAlive ? "still held" : "gone")}");
-            if (held && _args.ContainsKey("census"))
+            GD.Print($"WORLDS {key} after freeing: its planet {(planet.IsAlive ? "still held" : "gone")}, its places {(places.IsAlive ? "still held" : "gone")}, its place builder {(builds.IsAlive ? "still held" : "gone")}");
+            if (!held || !_args.ContainsKey("census")) continue;
+            if (planet.Target is { } p) GD.Print($"WORLDS {key}'s planet held by: {MemoryCensus.WhoHolds(p, GetTree().Root)}");
+            if (places.Target is { } q) GD.Print($"WORLDS {key}'s places held by: {MemoryCensus.WhoHolds(q, GetTree().Root)}");
+            // Its place builder's thread (a thread's stack is no walkable root): what it reaches.
+            if (builds.Target is { } b)
             {
-                if (planet.Target is { } p) GD.Print($"WORLDS {key}'s planet held by: {MemoryCensus.WhoHolds(p, GetTree().Root)}");
-                if (places.Target is { } q) GD.Print($"WORLDS {key}'s places held by: {MemoryCensus.WhoHolds(q, GetTree().Root)}");
+                var walk = new HeapWalk { Track = true };
+                walk.From(b, "its place builder (a thread of its own)", everyNode: true);
+                GD.Print($"WORLDS {key}'s place builder reaches its planet: {walk.Path(planet.Target) ?? "no"}; its places: {walk.Path(places.Target) ?? "no"}");
             }
         }
     }
@@ -138,7 +150,9 @@ public partial class PopRoute
         foreach (int x in Step($"{key}'s life rolled", start, way)) yield return x;
         while (!zone.TryArrive()) { Walk(start, way); yield return 0; }
         foreach (int x in Step($"{key} arrived", start, way)) yield return x;
-        w.Home = zone.Start;
+        // The stand-in walks round the place nearest the world's start (the heavier case: a sleeper among places), or the start.
+        w.Home = zone.Planet.Pois.Select(s => new Vector3((float)s.Center.X, 0f, (float)s.Center.Z)).OrderBy(c => new Vector2(c.X - zone.Start.X, c.Z - zone.Start.Z).Length())
+            .Cast<Vector3?>().FirstOrDefault() ?? zone.Start;
         zone.Focus = () => StandIn(w);
         zone.Wildlife.SetPlayer(w.Target);
         if (zone.ShareFrom == null && !zone.Wildlife.Airless) StandPlaces(w);
@@ -237,7 +251,7 @@ public partial class PopRoute
         foreach (int x in Settled(start, way)) yield return x;
         MemoryCensus.Sample now = MemoryCensus.Now();
         GD.Print($"WORLDS {label}: {now}");
-        if (_args.ContainsKey("census")) GD.Print($"WORLDS {label}, the managed heap: {MemoryCensus.Generations()}");
+        if (_args.ContainsKey("census")) GD.Print($"WORLDS {label}, the managed heap: {MemoryCensus.Generations()}; {MemoryCensus.Pipelines()}");
         GD.Print($"WORLDS {label}, against the last read: {now.Less(_was)}");
         _was = now;
         if (by == null || !_args.ContainsKey("census")) yield break;
