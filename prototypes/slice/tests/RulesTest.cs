@@ -161,7 +161,8 @@ public partial class RulesTest : Node
     IEnumerable<int> HighGravityCore()
     {
         GD.Print("-- a core on a high-g world --");
-        Orbiter heavy = Flight.HomeSystem.Bodies.FirstOrDefault(b => b.Kind == OrbiterKind.Planet && b.Spec is { HighGravity: true });
+        // A heavy world every system (StarSystem: a rock round the star, or a giant's moon): a planet first.
+        Orbiter heavy = Flight.HomeSystem.Bodies.Where(b => b != Flight.HomeSystem.Home && b.Spec is { HighGravity: true }).OrderBy(b => b.Kind != OrbiterKind.Planet).FirstOrDefault();
         if (heavy == null) { Fail("the start system has no high-g world (every system holds one)"); yield break; }
         foreach (int x in Harness.ToOrbit()) yield return x;
         if (!_game.InOrbit) yield break;
