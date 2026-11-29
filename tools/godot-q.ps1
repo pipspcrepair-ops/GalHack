@@ -20,6 +20,7 @@ param(
 )
 
 . "$PSScriptRoot\env.ps1"
+$ErrorActionPreference = "Stop"   # a run that could not start must not look like a pass (exit 0)
 $exe = if ($Console) { $GodotConsole } else { $GodotEditor }
 $godotArgs = @("--audio-driver", "Dummy")
 if ($Headless) { $godotArgs += "--headless" }

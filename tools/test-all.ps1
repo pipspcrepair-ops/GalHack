@@ -27,16 +27,17 @@ $ran = 0
 # each pass its .passes file lists).
 function Invoke-Work($items, [int]$width, [switch]$Lead) {
     $body = {
-        param($queue, $lead, $user, $extra, $path, $res)
-        $o = @(& $queue -Console -Headless -Wide -Lead:$lead -After $user @extra --path $path $res 2>&1)
+        param($queue, $lead, $i)
+        $user = @($i.User); $extra = @($i.Extra)
+        $o = @(& $queue -Console -Headless -Wide -Lead:$lead -After $user @extra --path $i.Proto.FullName $i.Res 2>&1)
         $o
-        "EXIT:$LASTEXITCODE"
+        "EXIT:$(if ($null -eq $LASTEXITCODE) { 125 } else { $LASTEXITCODE })"   # 125: the queue never ran Godot
     }
     $jobs = @{}; $next = 0; $flush = 0
     while ($flush -lt $items.Count) {
         while ($next -lt $items.Count -and @($jobs.Values | Where-Object { $_.State -eq 'Running' }).Count -lt $width) {
             $i = $items[$next]
-            $jobs[$next] = Start-Job -ScriptBlock $body -ArgumentList $queue, [bool]$Lead, $i.User, $i.Extra, $i.Proto.FullName, $i.Res
+            $jobs[$next] = Start-Job -ScriptBlock $body -ArgumentList $queue, $Lead.IsPresent, $i
             $next++
         }
         while ($flush -lt $next -and $jobs[$flush].State -ne 'Running') {
