@@ -1,6 +1,5 @@
 # Same-seed A/B of the moving picture: this branch against a baseline, one seed, both in quiet windows (quietpop.ps1).
-# The baseline is test-build's previous position (its reflog's second entry; where the reflog is empty, test-build's first
-# parent), built in one persistent worktree that is created once and only ever moved with `checkout --detach`, never removed.
+# The baseline is test-build's tip (or its first parent, when HEAD is test-build's tip itself; its reflog is empty), built in one persistent worktree that is created once and only ever moved with `checkout --detach`, never removed.
 # The seed is random each run and shared by both sides: a fixed seed lives only inside an A/B.
 #   .\tools\ab.ps1                       # owner's settings, the whole route
 #   .\tools\ab.ps1 -Baseline <sha> -Only <routes> -Extra --live
@@ -15,8 +14,8 @@ param(
 
 . "$PSScriptRoot\env.ps1"
 if (-not $Baseline) {
-    $log = @(git -C $root reflog show test-build --format=%H)
-    $Baseline = if ($log.Count -ge 2) { $log[1] } else { (git -C $root rev-parse "test-build^1") }
+    $tip = git -C $root rev-parse test-build
+    $Baseline = if ((git -C $root rev-parse HEAD) -eq $tip) { git -C $root rev-parse "test-build^1" } else { $tip }
 }
 $Baseline = (git -C $root rev-parse "$Baseline^{commit}")
 if (-not (Test-Path $BaselineTree)) {

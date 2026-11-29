@@ -20,5 +20,9 @@ $csproj = Get-ChildItem -Path $path -Filter *.csproj | Select-Object -First 1
 dotnet build $csproj.FullName -nologo -v q
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-& (Join-Path $PSScriptRoot "godot-q.ps1") -Console -Headless -Lead:$Lead -After $Extra --path $path $Scene
+# The scene's .args sidecar (extra Godot arguments), as test-all.ps1 reads it, so a scene runs one way.
+$argsFile = Join-Path $path (($Scene -replace '^res://', '') -replace '\.tscn$', '.args')
+$godotExtra = @()
+if (Test-Path $argsFile) { $godotExtra = (Get-Content $argsFile -Raw).Trim() -split '\s+' }
+& (Join-Path $PSScriptRoot "godot-q.ps1") -Console -Headless -Lead:$Lead -After $Extra @godotExtra --path $path $Scene
 exit $LASTEXITCODE
