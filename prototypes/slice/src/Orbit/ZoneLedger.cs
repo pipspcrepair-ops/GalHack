@@ -168,6 +168,12 @@ public sealed class ZoneLedger
         return true;
     }
 
+    /// <summary>
+    /// A move (ARCHITECTURE.md 4c): the holder's record takes its new zone in memory at once and is marked dirty for the next
+    /// commit. Nothing waits on the disk.
+    /// </summary>
+    public void Moved(string id, string zone) => Table.Put(Table.Get(id) with { ZoneId = zone, ShipId = null });
+
     /// <summary>A crossing's commit is still on its way to the disk.</summary>
     public bool Committing => _commit != null && !_commit.IsCompleted;
 

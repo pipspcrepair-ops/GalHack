@@ -518,7 +518,7 @@ public partial class WarpTest : Node
             if (N.Vector3.Distance(p, b.Centre.ToNumerics()) < b.GlobeRadius + (b == c ? 0f : b.Ceiling)) inside = b.Name;
         foreach (var (body, shell) in o.OtherSolids)
             if (N.Vector3.Distance(p, shell.Position.ToNumerics()) < body.Radius + 500) inside = Charts.Tidy(body.Name);
-        float wreck = o.Wrecks.Count == 0 ? float.PositiveInfinity : o.Wrecks.Min(w => N.Vector3.Distance(p, w.Body.Position));
+        float wreck = !o.Wrecks.Any() ? float.PositiveInfinity : o.Wrecks.Min(w => N.Vector3.Distance(p, w.Body.Position));
         Check(inside == null && wreck >= Flight.Warping.WreckClearance - 1f, $"clear of every body and wreck: {(inside != null ? $"inside {inside}" : "outside all")}, the nearest wreck {wreck:F0} m off");
         int burnt = before - _ship.Storage.Count("warp-cell");
         Check(burnt == route.Cells && j.Burnt == route.Cells, $"{burnt} warp cells burnt, as routed ({route.Cells}{(route.Short ? ", a short-range warp is free" : "")})");

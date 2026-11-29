@@ -26,8 +26,8 @@ namespace Slice.Vessels;
 /// </summary>
 public sealed partial class Vessel
 {
-    /// <summary>The zone it is in (the planet's surface, or its orbit): it changes only at a zone handover.</summary>
-    public SurfaceZone Zone { get; internal set; }
+    /// <summary>The zone it is in (the planet's surface, or its orbit): set by <see cref="Attach"/>, so it changes only at a zone handover.</summary>
+    public SurfaceZone Zone { get; private set; }
     public readonly Structure Structure;
     public readonly Body Body;
     public readonly InteriorMap Interior;
@@ -332,7 +332,7 @@ public sealed partial class Vessel
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
         vessel.Binding.Teleport();
-        vessel.Register();
+        vessel.Attach(zone);
         return vessel;
     }
 
@@ -365,7 +365,7 @@ public sealed partial class Vessel
         vessel.HullShapes = new StructureShapes(node);
         vessel.Furnish(node, drawLater);
         vessel.Binding.Teleport();
-        vessel.Register();
+        vessel.Attach(zone);
         return vessel;
     }
 
@@ -379,7 +379,7 @@ public sealed partial class Vessel
         wreck.Furnish(rigid);
         wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.Binding.Teleport();
-        wreck.Register();
+        wreck.Attach(zone);
         return wreck;
     }
 
@@ -449,13 +449,37 @@ public sealed partial class Vessel
         if (!all) _shapesSpent += Spent();
     }
 
-    void Register()
+    /// <summary>Its registrations with the world it is in (<see cref="Attach"/>), undone by their Detach when it moves on or is freed.</summary>
+    public Attachment Attached { get; private set; }
+
+    /// <summary>The world it is in moved its frame by a whole world (a seam crossed): what is bound to where it goes moves with it.</summary>
+    public event Action<Vector3> Shifted;
+
+    /// <summary>
+    /// Joins a world (ARCHITECTURE.md 5): its stuck field, the weather's forces and its events (that world's lightning strikes it),
+    /// the world's list of structures, and its frame shifts. Its body and node are the handover's to carry.
+    /// </summary>
+    public Attachment Attach(SurfaceZone world)
     {
-        Zone.Physics.StuckFields.Add(Field);
-        Zone.Weather.Bridge?.Track(Body);
-        Zone.Weather.Happened += Hits.OnWeather;
-        Zone.Track(this);
+        Zone = world;
+        var a = Attached = new Attachment();
+        world.Physics.StuckFields.Add(Field);
+        a.OnDetach(() => world.Physics.StuckFields.Remove(Field));
+        if (world.Weather.Bridge is { } bridge) // none on an airless world
+        {
+            bridge.Track(Body);
+            a.OnDetach(() => bridge.Untrack(Body));
+        }
+        world.Weather.Happened += Hits.OnWeather;
+        a.OnDetach(() => world.Weather.Happened -= Hits.OnWeather);
+        world.FrameShifted += OnShifted;
+        a.OnDetach(() => world.FrameShifted -= OnShifted);
+        world.Track(this);
+        a.OnDetach(() => world.Untrack(this));
+        return a;
     }
+
+    void OnShifted(Vector3 by) => Shifted?.Invoke(by);
 
     // ---- Edits ------------------------------------------------------------------------------
 

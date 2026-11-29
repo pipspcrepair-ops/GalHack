@@ -238,8 +238,7 @@ public partial class Spaceflight
                 to.Visible = true;
             }
             double woke = watch.Elapsed.TotalMilliseconds;
-            Handover.Move(from, to, s, v, a.Position, a.Rotation, N.Vector3.Zero);
-            g.EnterZone(to);
+            Move(from, to, s, v, a.Position, a.Rotation, N.Vector3.Zero);
             if (to is OrbitZone orbit) InOrbitOf(orbit, a.Position.ToGodot());
             _arrivalLaps = $"woken {woke:F1}, moved {watch.Elapsed.TotalMilliseconds - woke:F1}";
         }

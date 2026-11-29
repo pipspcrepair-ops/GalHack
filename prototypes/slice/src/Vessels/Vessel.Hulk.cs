@@ -67,7 +67,7 @@ public sealed partial class Vessel : ILiftHull
         vessel.HullShapes = new StructureShapes(node);
         vessel.Furnish(node, drawLater: true, colliders);
         vessel.Binding.Teleport();
-        vessel.Register();
+        vessel.Attach(zone);
         return vessel;
     }
 

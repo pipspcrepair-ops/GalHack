@@ -527,6 +527,7 @@ public partial class SurfaceZone : Node3D
 
     // ---- Vessels --------------------------------------------------------------------------
 
+    /// <summary>Onto the world's list of structures: only a vessel's <see cref="Vessel.Attach"/> does this, and its handle undoes it.</summary>
     public void Track(Vessel vessel)
     {
         Vessels.Add(vessel);
@@ -544,16 +545,14 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// Takes a vessel out of the world for good (its last block gone, salvaged, cleared away): anyone seated in it or
-    /// aboard is set out first, so freeing its node frees only its own. Its weather, physics and tracking go with it.
+    /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body and node go.
     /// </summary>
     public void Remove(Vessel vessel)
     {
         if (!Vessels.Contains(vessel)) return;
         Removing?.Invoke(vessel);
-        Weather?.Bridge?.Untrack(vessel.Body);
+        vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
-        Physics.StuckFields.Remove(vessel.Field);
-        Untrack(vessel);
         vessel.Node.QueueFree();
     }
 

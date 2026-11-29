@@ -105,7 +105,7 @@ public partial class SkyTraffic : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Off || Zone?.Planet == null || !Zone.Arrived || Zone.IsOtherBody || Missing != null) return;
+        if (Off || Zone?.Planet == null || !Zone.Arrived || Missing != null) return;
         double start = Clock();
         int gcs = GC.CollectionCount(0);
         string what;
@@ -150,7 +150,7 @@ public partial class SkyTraffic : Node
         v.Roles.Sat(PilotName, v.Chairs.First());
         Stock(v, role);
         Ship = new Skyship(this, v, role, home, _rng.Next());
-        Zone.FrameShifted += Ship.Shift;
+        v.Shifted += Ship.Shift; // its route is bound to its ship's world, wherever the ship goes
         _standIn = new StandIn { Name = "StandIn", Visible = false };
         v.Node.AddChild(_standIn);
         _standIn.Build(s);

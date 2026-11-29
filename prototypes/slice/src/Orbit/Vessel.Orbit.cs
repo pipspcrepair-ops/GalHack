@@ -46,7 +46,7 @@ public sealed partial class Vessel
         vessel.HullShapes = new StructureShapes(hull);
         vessel.Furnish(hull, drawLater, colliders); // drawn and made solid a chunk at a time later, if it is set adrift in play
         vessel.Binding.Teleport();
-        vessel.Register();
+        vessel.Attach(zone);
         return vessel;
     }
 

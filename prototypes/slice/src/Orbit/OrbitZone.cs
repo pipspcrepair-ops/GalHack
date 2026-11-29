@@ -95,8 +95,8 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>The clock (days on the system's one clock, the surface's sky's): set by whoever runs the zone.</summary>
     public Func<double> Days = () => 0.0;
 
-    /// <summary>The wrecks set adrift so far.</summary>
-    public readonly List<Vessel> Wrecks = new();
+    /// <summary>The wrecks adrift here: its structures with no core that came as wrecks (none of them a list of its own, so one freed or flown away is gone).</summary>
+    public IEnumerable<Vessel> Wrecks => Vessels.Where(v => v.IsDerelict);
 
     /// <summary>Made in play (a warp's destination), not behind the loading screen: its wrecks are drawn and made solid a chunk at a time once it runs, so no piece of setting it up is a hitch.</summary>
     public bool DrawLater { get; init; }
@@ -240,7 +240,6 @@ public partial class OrbitZone : SurfaceZone
                 GalHack.Items.Bill left = wreck.Storage.AddAll(p.Loot);
                 if (!left.IsEmpty) Loot.Spill(left, ToWorld(p.Position).ToGodot());
             }
-            Wrecks.Add(wreck);
         }
     }
 

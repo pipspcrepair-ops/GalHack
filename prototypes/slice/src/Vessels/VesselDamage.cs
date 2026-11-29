@@ -97,7 +97,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// <summary>Lightning that strikes close enough to a structure hits its blocks, and its force fields, as a small blast.</summary>
     public void OnWeather(WeatherEvent e)
     {
-        if (e.Kind != WeatherEventKind.LightningStrike || e.DamageRadius <= 0f || _v.Zone.VesselOf(_v.Body) != _v) return;
+        if (e.Kind != WeatherEventKind.LightningStrike || e.DamageRadius <= 0f) return;
         N.Vector3 at = new(e.Position.X, e.Position.Y, e.Position.Z);
         ForceFields.Blast(_v, at, e.DamageRadius, e.Damage * LightningToBlocks);
         if (_v.DistanceFromHull(_v.Body.ToLocal(at), e.DamageRadius) >= e.DamageRadius) return;

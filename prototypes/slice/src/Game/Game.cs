@@ -319,6 +319,7 @@ public partial class Game : Node3D
         Zone.AddChild(Shots);
         Tool = new SleeperTool(Zone, Survivor, Suit, Pack) { Sfx = Zone.Sfx, Fx = Shots };
         Arms = new Slice.Arms.ArmsHost { Name = "Arms", Game = this };
+        Survivor.Shifted += Arms.Shift; // the shots fly in the sleeper's world, wherever they go
         Tool.Arms = Arms;
         Zone.AddChild(Arms);
         var debris = new PlanetSurface.Fx.Debris
