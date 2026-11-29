@@ -68,7 +68,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 
 **T0.5 One scripted merge gate** (M, medium effort; after T0.2)
 - **What:** one script, `tools/gate.ps1`, so the owner's playtest stops being the only safety net between merges. It has two modes (owner, 29 Nov: a full suite takes hours, so it never holds up a task):
-  - **Quick (every merge, 10 to 20 minutes):** steps 1, 2 and 3 on the scenes whose files the diff adds or changes (each task writes its failing checks first, so these are its own tests), plus any named.
+  - **Quick (every merge, 10 to 15 minutes; owner, 29 Nov):** steps 1, 2 and 3 on the task's proof scenes, named by the reviewer. It prints each step's time, and a run past 15 minutes prints "OVER BUDGET" so the list is trimmed.
   - **Full (`-Full`, in batches, only when the owner asks):** steps 1 to 4 on every scene.
 - **Steps:**
   1. Scan the diff for the ARCHITECTURE.md section 10 patterns: a `readonly` world field, `Game.Surface`, `Game.Zone` or `Game.Survivor` in simulation code, a `+=` on a world outside `Attach`, `?.` on a system, a direct `GetWorld3D()` query, string ID compares, new statics with state.
