@@ -189,8 +189,9 @@ public partial class PoiPlaces : Node3D
         {
             if (site.Layout == null || site == besides || _placeOf.ContainsKey(site)) continue;
             if (Urgency(site, focus) is not float u || u >= best) continue;
-            // Not built yet: built next, ahead of everything else; started once it has been.
-            if (site.Built == null) { Zone.Pois.Builds?.Ask(site); continue; }
+            // Not built yet, or its blocks let go: built (or made again) on the builder next, ahead of everything else; started
+            // once it has its blocks, so none is made on the main thread.
+            if (site.Built is not { Blocks: not null }) { Zone.Pois.Builds?.Ask(site); continue; }
             (best, next) = (u, site);
         }
         return next;
