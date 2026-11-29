@@ -129,7 +129,7 @@ public partial class PlatingTest : Node
             $"sprayed: the base block is iron plated, whole, for {plates} iron plates (bag {Iron()}); the line said \"{said}\"");
 
         // Re-plate a damaged iron block with hardened: its iron back by its hit-point share, rounded down.
-        _game.Progress.Creative = true; // the tech opens; the bag still pays
+        _game.Progress.AllOpen = true; // the tech opens; the bag still pays
         Hurt(0.6f);
         int refund = (int)MathF.Floor(plates * 0.6f + 1e-4f);
         foreach (int x in Pick(hard)) yield return x;
@@ -155,6 +155,6 @@ public partial class PlatingTest : Node
         foreach (int x in Aim(right: true)) yield return x;
         Check(s.TypeOf(B()) == bare && Mathf.IsEqualApprox(B().Hp, Max() * 0.55f) && Hard() == before + refund,
             $"stripped at 55%: a base block at {B().Hp / Max():P0}, {refund} hardened plates back (bag {Hard()})");
-        _game.Progress.Creative = false;
+        _game.Progress.AllOpen = false;
     }
 }

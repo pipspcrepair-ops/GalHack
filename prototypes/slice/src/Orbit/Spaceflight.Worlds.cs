@@ -117,16 +117,14 @@ public partial class Spaceflight
     SurfaceZone BodyZone(Orbiter body, bool now)
     {
         SurfaceZone home = Game.Surface;
-        StarSystem model = SystemHere;
         float ceiling = Rules.OrbitAltitude("default");
         var zone = new SurfaceZone
         {
-            Name = Charts.Tidy(body.Name).Replace(" ", ""), Data = home.Data, Spec = body.Spec, ShareFrom = ShareHere, SkySurfaces = SurfacesHere, Body = body,
+            Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Data = home.Data, Spec = body.Spec, ShareFrom = ShareHere, SkySurfaces = SurfacesHere, Body = body,
             MakeLater = !now, ProcessMode = ProcessModeEnum.Disabled, Visible = false,
         };
         Game.AddChild(zone);
         Mute(zone);
-        zone.Physics.Zone.Strength = model.GravityOf(body, home.Physics.Zone.Strength);
         zone.Physics.Zone.Ceiling = ceiling;
         zone.Built += () =>
         {
@@ -166,7 +164,7 @@ public partial class Spaceflight
             bool clear = w.Sky.Density < SurfaceWeather.NoAir;
             orbit = new OrbitZone(w, start.Data, Rules, PoiGenerator.Gen.Hash.Combine(model.StarKey, root.Seed), ceiling, clear ? (_, _) => 0f : null)
             {
-                Name = "Orbit" + home.Name, ProcessMode = ProcessModeEnum.Disabled, Visible = false, Surfaces = SurfacesHere, DrawLater = true,
+                Name = "Orbit" + home.Name, Settings = Game.Settings, ProcessMode = ProcessModeEnum.Disabled, Visible = false, Surfaces = SurfacesHere, DrawLater = true,
             };
             orbit.Home.Surface = home;
             orbit.Days = () => Below.Sky.Days;

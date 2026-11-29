@@ -146,7 +146,7 @@ public partial class Spaceflight
         Bill bill = BuildingBridge.Priced(items, s, block) ? BuildingBridge.BillOf(items, s, block) : new Bill();
         Bill back = Share(bill, Rules.Wrecks.SalvageReturn);
         s.Clear(look.Cell);
-        if (type.IsContainer) new BlockPlacer(items, Game.Zone.WorldRules, new CrateYard(items)).Sync(s, v.Storage, 0, 0, 0, spill: false);
+        if (type.IsContainer) new BlockPlacer(items, Game.Settings.Rules, new CrateYard(items)).Sync(s, v.Storage, 0, 0, 0, spill: false);
         if (s.Count == 0) TakeAway(v);
         else v.ApplyEdits();
         // Into the bag through the inventory's own way in; what has no room is set down, never lost.
@@ -236,7 +236,7 @@ public partial class Spaceflight
         Game.Pack.Storage.Remove(item, 1);
         Game.Pack.Grid.Reconcile();
         v.ApplyEdits();
-        v.Claimed(Game.Surface.Physics.Zone.Strength, inOrbit: true);
+        v.Claimed(inOrbit: true);
         Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
         Game.Progress.Earn(40, "wreck claimed");
         Game.Notices.Post(Slice.Ui.NoticeKind.Claimed, "CLAIMED", v.Name);

@@ -63,7 +63,7 @@ public partial class CraftSheet : Node
                 Structure s = null;
                 string why = null;
                 for (int i = 0; i < 8 && s == null; i++)
-                    s = SmallCraft.Roll(data.Catalogue, rows[r].Role, CraftStyle.Freeholder, rng.Next(), data.Rules.Planet.Gravity, out why, null, rows[r].Form);
+                    s = SmallCraft.Roll(data.Catalogue, rows[r].Role, CraftStyle.Freeholder, rng.Next(), GalHack.Physics.Units.StandardGravity, out why, null, rows[r].Form);
                 if (s == null) { GD.PrintErr($"{rows[r].Role} {rows[r].Form}: no roll ({why})"); continue; }
                 var (lo, hi) = s.Bounds();
                 GD.Print($"{rows[r].Role} {rows[r].Form} roll {c + 1}: {s.BlockCount} blocks, {hi.X - lo.X + 1} x {hi.Y - lo.Y + 1} x {hi.Z - lo.Z + 1} m{(SmallCraft.Dropped.Length > 0 ? "; would not go on: " + SmallCraft.Dropped : "")}");

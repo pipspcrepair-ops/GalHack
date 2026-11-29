@@ -251,7 +251,7 @@ public sealed partial class Vessel
         {
             if (def.Kind != MachineKind.Constructor) continue;
             present.Add(cell);
-            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.WorldRules);
+            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.Settings.Rules);
         }
         foreach (Int3 gone in Machines.Keys.Where(c => !present.Contains(c)).ToList())
         {
@@ -319,7 +319,7 @@ public sealed partial class Vessel
             Position = at,
             Rotation = MathX.Yaw(heading),
         });
-        body.Core = new CoreGravity { On = s.GravityOn, Strength = zone.Data.Rules.Planet.Gravity }; // 1 g on any world (design: core gravity)
+        body.Core = new CoreGravity { On = s.GravityOn }; // 1 g on any world (design: core gravity)
         var vessel = new Vessel(zone, s, body);
         vessel._legsKey = vessel.LegsKey();
         body.Controller = vessel.NewController();
@@ -357,7 +357,7 @@ public sealed partial class Vessel
             Position = at,
             Rotation = MathX.Yaw(heading),
         });
-        body.Core = new CoreGravity { On = s.GravityOn, Strength = zone.Data.Rules.Planet.Gravity }; // 1 g on any world (design: core gravity)
+        body.Core = new CoreGravity { On = s.GravityOn }; // 1 g on any world (design: core gravity)
         var vessel = new Vessel(zone, s, body);
         var node = new StaticBody3D { Name = s.Name.Replace(" ", "") };
         zone.AddChild(node);

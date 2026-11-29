@@ -218,7 +218,7 @@ public partial class WeaponTest : Node
         float t = Eye.DistanceTo(target) / MathF.Max(1f, d.Speed);
         // A thrown thing also leaves the hand with a little lift (ArmsHost.Fire).
         float lift = d.Delivery == Delivery.Placed ? 2.5f * t : 0f;
-        return target + Vector3.Up * MathF.Max(0f, 0.5f * Zone.Data.Rules.Planet.Gravity * d.Gravity * t * t - lift);
+        return target + Vector3.Up * MathF.Max(0f, 0.5f * Zone.WorldRules.Gravity * d.Gravity * t * t - lift);
     }
 
     /// <summary>Aims at a point and pulls the trigger the way this weapon fires: a click, a short burst held, a full charge, a held cone.</summary>
@@ -510,7 +510,7 @@ public partial class WeaponTest : Node
             vy.Add(Arms.Pool.Shots[slot].Vel.Y);
             yield return 0;
         }
-        float g = Zone.Data.Rules.Planet.Gravity;
+        float g = Zone.WorldRules.Gravity;
         float accel = vy.Count > 20 ? (vy[^5] - vy[4]) / ((vy.Count - 9) / 60f) : 0f;
         Check(heights.Count > 30 && heights.Max() > startY + 2f && heights[^1] < heights.Max() - 1f && MathF.Abs(accel + g) < 0.4f,
             $"IMPACT grenade arcs: up {heights.DefaultIfEmpty(0f).Max() - startY:F1} m over {heights.Count / 60f:F1} s, falling at {-accel:F1} m/s² (gravity {g:F1}; {Arms.Recent()})");

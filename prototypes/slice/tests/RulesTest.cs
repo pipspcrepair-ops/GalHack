@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using GalHack.Items;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Items.Production;
+using GalHack.Stars;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using Planets.Gen;
+using PlanetSurface.Skies;
+using PlanetSurface.World;
+using Slice.Game;
+using Slice.Orbit;
+using Slice.Surface;
+using Slice.Vessels;
+using N = System.Numerics;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// One settings object for the game, and each world's own rules (root-fix T1.3), by the game's own travel (the harness):
+/// <list type="bullet">
+/// <item>switched to Creative while away, the machines of worlds made earlier charge nothing, before you arrive and once you have;</item>
+/// <item>a frozen moon's own rules give its temperature range, not the start world's;</item>
+/// <item>a core gives 1 g on a high-g world, set down whole and claimed;</item>
+/// <item>with <c>-- --start=star</c> (RulesTest.passes): every world in play at another star pulls standard g times its own scale.</item>
+/// </list>
+/// Setting up is the harness's ship (printed) and machines set down whole on worlds (printed). Fresh world every run.
+///
+/// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/RulesTest.tscn [-Extra '--start=star']
+/// </summary>
+public partial class RulesTest : Node
+{
+    Game.Game _game;
+    Driver _drive;
+    IEnumerator<int> _run;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    Spaceflight Flight => _game.Spaceflight;
+    Harness Harness => _drive.Harness;
+
+    public override void _Ready()
+    {
+        Backstop.Limit(14);
+        ProcessPhysicsPriority = 100;
+        _run = Scenario().GetEnumerator();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        bool more;
+        try { more = _run.MoveNext(); }
+        catch (Exception e)
+        {
+            Fail($"scenario threw: {e}");
+            more = false;
+        }
+        if (more) return;
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        SetPhysicsProcess(false);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
+    }
+
+    IEnumerable<int> Scenario()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) };
+        AddChild(_game);
+        _game.Spaceflight.LedgerFolder = Path.Combine(OS.GetUserDataDir(), "rules-test-zones");
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying(600)) yield return x;
+        GD.Print($"world: {_game.World}");
+        if (_game.World.Start == StartAt.Star)
+        {
+            AtAnotherStar();
+            yield break;
+        }
+        FrozenMoon();
+        foreach (int x in CreativeWhileAway()) yield return x;
+        foreach (int x in HighGravityCore()) yield return x;
+    }
+
+    // ---- One settings object --------------------------------------------------------------------------------------------------
+
+    /// <summary>A survival constructor set down whole on a world's ground near a point (printed), an order on it with its hopper empty.</summary>
+    Device MachineOn(SurfaceZone zone, Vector3 near)
+    {
+        MachineDef def = zone.Data.Items.Machines.Get("survival");
+        Vector3 at = near + new Vector3(45f, 0f, -40f);
+        at.Y = zone.GroundAt(at.X, at.Z).Y;
+        Device d = Device.Place(zone, def, "survival-constructor", at, 0f);
+        ItemDef item = zone.Data.Items.Items.First(i => d.Constructor.Knows(i) && i.Recipe.Inputs.Count > 0);
+        OrderResult order = d.Constructor.Order(item.Id);
+        GD.Print($"  (setup: a survival constructor set down whole on {zone.Name} at {at}, an order for {item.Id} on it with its hopper empty: {order.Status})");
+        return d;
+    }
+
+    /// <summary>What a machine still wants from its hopper for its orders: nothing at all in Creative.</summary>
+    static string Wants(Device d) => d.Constructor.Missing.IsEmpty ? "nothing" : string.Join(", ", d.Constructor.Missing.Select(kv => $"{kv.Value} {kv.Key}"));
+
+    IEnumerable<int> CreativeWhileAway()
+    {
+        GD.Print("-- Creative, switched while away --");
+        Check(_game.Mode == GameMode.Survival, $"the game starts in {_game.Mode}");
+        Device home = MachineOn(_game.Surface, _game.Survivor.WorldFeet);
+        Check(!home.Constructor.Missing.IsEmpty, $"in Survival the start world's machine wants its materials: {Wants(home)}");
+        foreach (int x in Harness.ToOrbit()) yield return x;
+        if (!_game.InOrbit) yield break;
+        Orbiter moonBody = Flight.HomeSystem.FuelMoon;
+        SurfaceZone moon = Spaceflight.CelestialOf(_game.Orbit, moonBody)?.Surface;
+        if (moon == null) { Fail($"the fuel moon {moonBody.Name} has no surface zone once in orbit"); yield break; }
+        for (int i = 0; i < 60 * 120 && !moon.IsBuilt; i++) yield return 0;
+        if (!moon.IsBuilt) { Fail($"{moon.Name}'s world was never made"); yield break; }
+        PlanetWorld w = moon.Planet;
+        Device there = MachineOn(moon, new Vector3((float)w.Landing.X, 0f, (float)w.Landing.Y));
+        Check(!there.Constructor.Missing.IsEmpty, $"in Survival {moon.Name}'s machine (made before you arrive) wants its materials: {Wants(there)}");
+
+        _game.Mode = GameMode.Creative;
+        GD.Print($"  switched to {_game.Mode} in {_game.Zone.Name}");
+        Check(home.Constructor.Missing.IsEmpty, $"switched while away, the start world's machine charges nothing: it wants {Wants(home)}");
+        Check(there.Constructor.Missing.IsEmpty, $"switched while away, {moon.Name}'s machine (made earlier) charges nothing before you arrive: it wants {Wants(there)}");
+
+        foreach (int x in Harness.Arrive(moonBody)) yield return x;
+        if (_game.Zone != moon) { Fail($"never arrived on {moon.Name} (in {_game.Zone.Name})"); yield break; }
+        Check(there.Constructor.Missing.IsEmpty, $"arrived at {moon.Name}, made earlier: its machine charges nothing: it wants {Wants(there)}");
+        Check(home.Constructor.Missing.IsEmpty, $"on {moon.Name}, the start world's machine still charges nothing: it wants {Wants(home)}");
+    }
+
+    // ---- Each world's own rules -----------------------------------------------------------------------------------------------
+
+    /// <summary>A world's temperature range, Â°C, by its own rules.</summary>
+    (double Coldest, double Hottest) RangeOf(PlanetSpec spec)
+    {
+        var rules = new WorldRules(spec, _game.Surface.Data.Rules.Climate);
+        return (rules.ColdestC, rules.HottestC);
+    }
+
+    static bool Frozen(PlanetSpec s) => s.Archetype == Archetype.Ice || s.Archetype == Archetype.Barren && s.Variant == Archetypes.Icy;
+
+    void FrozenMoon()
+    {
+        GD.Print("-- a frozen moon's own rules --");
+        var found = new Wanted("frozen moon in the start system or its four nearest stars' systems");
+        Galaxy galaxy = Flight.Stars.Galaxy;
+        IEnumerable<StarSystem> systems = new[] { Flight.HomeSystem }.Concat(galaxy.Neighbours(Flight.HomeStar, 60f).Take(4).Select(s => StarProfile.Of(galaxy, s)));
+        Orbiter moon = systems.SelectMany(s => s.Bodies).FirstOrDefault(b => b.Kind == OrbiterKind.Moon && b.Spec != null && Frozen(b.Spec));
+        if (moon == null) { found.Lacked(_game.World.ToString()); return; }
+        found.Have();
+        (double Coldest, double Hottest) start = (_game.Surface.WorldRules.ColdestC, _game.Surface.WorldRules.HottestC);
+        var own = RangeOf(moon.Spec);
+        Check(own != start && own.Hottest < start.Hottest,
+            $"{moon.Name} ({moon.Spec.Archetype} {moon.Spec}): its own range {own.Coldest:F0} to {own.Hottest:F0} Â°C, the start world's {start.Coldest:F0} to {start.Hottest:F0} Â°C");
+    }
+
+    /// <summary>A core gives its 1 g on the start system's high-g world: a ship set down whole there, and a wreck claimed there by a core.</summary>
+    IEnumerable<int> HighGravityCore()
+    {
+        GD.Print("-- a core on a high-g world --");
+        Orbiter heavy = Flight.HomeSystem.Bodies.FirstOrDefault(b => b.Kind == OrbiterKind.Planet && b.Spec is { HighGravity: true });
+        if (heavy == null) { Fail("the start system has no high-g world (every system holds one)"); yield break; }
+        foreach (int x in Harness.ToOrbit()) yield return x;
+        if (!_game.InOrbit) yield break;
+        string refused = Flight.Warp(heavy);
+        if (refused != null) { Fail($"the warp to {heavy.Name} won't spool: {refused}"); yield break; }
+        foreach (int x in Harness.UntilJumped()) yield return x;
+        OrbitZone o = _game.Orbit;
+        Celestial c = Spaceflight.CelestialOf(o, heavy);
+        if (c == null) { Fail($"the warp to {heavy.Name} arrived in {_game.Zone.Name}, which doesn't hold it"); yield break; }
+        foreach (int x in Harness.UntilUp(o, c)) yield return x;
+        SurfaceZone ground = c.Surface;
+        if (ground?.IsBuilt != true) { Fail($"{heavy.Name}'s ground was never made"); yield break; }
+        float g = ground.Physics.Zone.Strength;
+        Check(g > Units.StandardGravity * 1.5f, $"{heavy.Name} is a high-g world: {g:F1} m/sÂ² ({heavy.Spec})");
+
+        GameData data = ground.Data;
+        PlanetWorld w = ground.Planet;
+        Vector3 at = new((float)w.Landing.X, 0f, (float)w.Landing.Y);
+        at.Y = ground.GroundAt(at.X, at.Z).Y + 3f;
+        Vessel ship = Vessel.Spawn(ground, data.Blueprint(data.Rules.Build.StarterBlueprint), at.ToNumerics(), 0f, landed: true);
+        Check(ship.Body.Core.Strength == Units.StandardGravity, $"a ship's core set down on {heavy.Name} gives {ship.Body.Core.Strength:F1} m/sÂ², 1 g, under the world's {g:F1}");
+
+        Structure hull = data.Blueprint(data.Rules.Build.StarterBlueprint);
+        Int3 cell = hull.Core.Value;
+        Building.Remove(hull, cell, null);
+        Vector3 beside = at + new Vector3(30f, 0f, 0f);
+        beside.Y = ground.GroundAt(beside.X, beside.Z).Y + 3f;
+        Vessel wreck = Vessel.Spawn(ground, hull, beside.ToNumerics(), 0f, landed: true);
+        GD.Print($"  (setup: the Skiff set down whole on {heavy.Name}, and one with its core taken out beside it)");
+        string why = wreck.ClaimWith(cell);
+        Check(why == null && wreck.Body.Core.Strength == Units.StandardGravity, $"a wreck claimed on {heavy.Name} by a core gives {wreck.Body.Core.Strength:F1} m/sÂ², 1 g ({why ?? "claimed"})");
+    }
+
+    /// <summary>Every world in play at the star the harness flew to pulls standard g times its own scale.</summary>
+    void AtAnotherStar()
+    {
+        GD.Print("-- gravity at another star --");
+        StarSystem system = Flight.SystemHere;
+        GD.Print($"  at {Flight.Stars.Galaxy.Name(Flight.StarHere)}: its system's first world {system.Home.Spec}");
+        foreach (SurfaceZone z in Flight.AllZones().Where(z => z is not OrbitZone && z.Body != null && system.Bodies.Contains(z.Body)))
+        {
+            float want = Units.StandardGravity * z.Spec.GravityScale;
+            Check(Mathf.IsEqualApprox(z.Physics.Zone.Strength, want), $"{z.Name} ({z.Spec}) pulls {z.Physics.Zone.Strength:F2} m/sÂ²: standard g Ã— its scale {z.Spec.GravityScale} is {want:F2}");
+        }
+    }
+}

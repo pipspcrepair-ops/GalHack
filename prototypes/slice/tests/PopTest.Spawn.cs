@@ -64,8 +64,8 @@ public partial class PopTest
     {
         GD.Print("-- spawn distance --");
         float top = OptionsSection.SpawnAt(1f), bottom = OptionsSection.SpawnAt(0f);
-        Check(bottom == SpawnReach.Default && top == SpawnReach.Most && SpawnReach.Default >= SpawnReach.Old * 1.5f,
-            $"the spawn slider runs from {bottom:F0} m (the default; the old ring was {SpawnReach.Old:F0} m) to {top:F0} m");
+        Check(bottom == GameSettings.SpawnDefault && top == GameSettings.SpawnMost && GameSettings.SpawnDefault >= GameSettings.SpawnOld * 1.5f,
+            $"the spawn slider runs from {bottom:F0} m (the default; the old ring was {GameSettings.SpawnOld:F0} m) to {top:F0} m");
         const string path = "user://spawn-test-settings.cfg";
         new GameSettings { SpawnDistance = top }.Save(path);
         float back = GameSettings.Load(path).SpawnDistance;
@@ -79,11 +79,11 @@ public partial class PopTest
         int Past()
         {
             Vector3 you = patch.Player.Position;
-            return patch.Sim.Creatures.Count(c => !c.Removed && !c.Dead && patch.View.Drawn(c) && WildSim.Flat(c.Position - you).Length() > SpawnReach.Old + 10f);
+            return patch.Sim.Creatures.Count(c => !c.Removed && !c.Dead && patch.View.Drawn(c) && WildSim.Flat(c.Position - you).Length() > GameSettings.SpawnOld + 10f);
         }
         while (clock.Elapsed.TotalSeconds < 15 && Past() == 0) yield return 0;
         int past = Past(), all = patch.Sim.Creatures.Count(c => !c.Removed && !c.Dead);
-        Check(past > 0, $"at the default ({SpawnReach.Distance:F0} m) {past} creatures are drawn past the old {SpawnReach.Old:F0} m ring, of {all} about; the patch reaches {patch.Sim.Terrain.HalfSize:F0} m each way");
+        Check(past > 0, $"at the default ({patch.AroundYou:F0} m) {past} creatures are drawn past the old {GameSettings.SpawnOld:F0} m ring, of {all} about; the patch reaches {patch.Sim.Terrain.HalfSize:F0} m each way");
 
         // Live: the most, and back.
         _game.Settings.SpawnDistance = top;
@@ -91,15 +91,15 @@ public partial class PopTest
         yield return 0; // the game applies it
         yield return 0;
         clock.Restart();
-        while (clock.Elapsed.TotalSeconds < 30 && patch.Sim.Terrain.HalfSize != SpawnReach.PatchHalf(_game.Zone.Data.Rules.Wildlife.PatchHalfSize)) yield return 0;
+        while (clock.Elapsed.TotalSeconds < 30 && patch.Sim.Terrain.HalfSize != patch.PatchHalf) yield return 0;
         for (int i = 0; i < 5; i++) yield return 0;
-        Check(SpawnReach.Distance == top && patch.View.FarDistance == top && PersonView.FarRange == top && patch.Sim.Terrain.HalfSize >= top,
+        Check(patch.AroundYou == top && patch.View.FarDistance == top && PersonView.FarRange == top && patch.Sim.Terrain.HalfSize >= top,
             $"at the most, live after {clock.Elapsed.TotalSeconds:F1} s: creatures drawn to {patch.View.FarDistance:F0} m, people to {PersonView.FarRange:F0} m, the patch {patch.Sim.Terrain.HalfSize:F0} m each way, {patch.Sim.Creatures.Count(c => !c.Removed && !c.Dead)} about");
         foreach (int x in Route("walk at the most spawn", null, 7f, 1.6f, 200f, 0f)) yield return x;
         Grounded();
-        _game.Settings.SpawnDistance = SpawnReach.Default;
+        _game.Settings.SpawnDistance = GameSettings.SpawnDefault;
         _game.Settings.Changed();
         for (int i = 0; i < 5; i++) yield return 0;
-        Check(SpawnReach.Distance == SpawnReach.Default && patch.View.FarDistance == SpawnReach.Default, $"back to the default, live: creatures drawn to {patch.View.FarDistance:F0} m");
+        Check(patch.AroundYou == GameSettings.SpawnDefault && patch.View.FarDistance == GameSettings.SpawnDefault, $"back to the default, live: creatures drawn to {patch.View.FarDistance:F0} m");
     }
 }

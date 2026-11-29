@@ -94,18 +94,12 @@ public partial class Game : Node3D
     /// <summary>The suit fabricator (You tab): the bare minimum, from what is in your bag.</summary>
     public GalHack.Items.Production.Constructor Fabricator { get; private set; }
 
-    /// <summary>Building pays materials (Survival) or costs nothing (Creative): the world's one setting.</summary>
+    /// <summary>Building pays materials (Survival) or costs nothing (Creative): the game's one setting (<see cref="GameSettings.Rules"/>), read by every world and machine when it acts.</summary>
     public GameMode Mode
     {
-        get => Zone?.WorldRules.Mode ?? _mode;
-        set
-        {
-            _mode = value;
-            if (Zone != null) Zone.WorldRules.Mode = value;
-            if (Progress != null) Progress.Creative = value == GameMode.Creative;
-        }
+        get => Settings.Rules.Mode;
+        set => Settings.Rules.Mode = value;
     }
-    GameMode _mode = GameMode.Survival;
 
     /// <summary>The starter vessel's blueprint, as the data has it.</summary>
     public Structure StarterPlan => _starter ??= Zone.Data.Blueprint(Zone.Data.Rules.Build.StarterBlueprint);
@@ -140,7 +134,7 @@ public partial class Game : Node3D
         // The command line pins the world and the mode: -- --seed 123 --type meadow --depth 0.7 --fall famine --creative (WorldChoice.FromArgs)
         // A game started by NEW GAME pins nothing: it asks, as at launch.
         string[] args = AskWorld ? Array.Empty<string>() : OS.GetCmdlineUserArgs();
-        if (Array.IndexOf(args, "--creative") >= 0) _mode = GameMode.Creative;
+        if (Array.IndexOf(args, "--creative") >= 0) Mode = GameMode.Creative;
         World ??= WorldChoice.FromArgs(args);
         // The last game's world let go of (its streets' layouts forgotten, sound drained, shared caches released, collected) before this one is built.
         if (AskWorld) _settling = Settle();
@@ -151,7 +145,7 @@ public partial class Game : Node3D
             StartScreen.Chosen += (world, mode) =>
             {
                 World = world;
-                _mode = mode;
+                Mode = mode;
                 StartScreen = null;
                 if (_settling is { IsCompleted: false }) BeginSettled();
                 else Begin();
@@ -235,10 +229,9 @@ public partial class Game : Node3D
     {
         GD.Print($"world: {World}");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
-        Zone = new SurfaceZone { Name = "Surface", Spec = World.Spec(), Force = World.Force, PickStart = PickStart };
+        Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = World.Spec(), Force = World.Force, PickStart = PickStart };
         AddChild(Zone);
         AddChild(new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
-        Zone.WorldRules.Mode = _mode;
         // Placed every frame from interpolated transforms, so it is not interpolated itself.
         Camera = new Camera3D { Name = "Camera", Fov = 75f, Near = 0.05f, Far = 12000f, Current = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         Zone.AddChild(Camera);
@@ -312,8 +305,8 @@ public partial class Game : Node3D
         AddChild(Icons);
         Icons.Setup(data.Items, data.Catalogue);
         Slice.Ui.ItemIcons.Shared = Icons;
-        Progress = new Progress(data.Progress, data.Items, data.Catalogue) { Creative = Mode == GameMode.Creative };
-        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Pack.Storage, Zone.WorldRules);
+        Progress = new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules);
+        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Pack.Storage, Settings.Rules);
 
         Shots = new ShotFx { Name = "Shots" };
         Zone.AddChild(Shots);

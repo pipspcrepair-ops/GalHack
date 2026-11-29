@@ -36,7 +36,7 @@ public partial class BuildTest
     void BlueprintChecks()
     {
         GameData data = GameData.Shared;
-        float g = data.Rules.Planet.Gravity;
+        float g = GalHack.Physics.Units.StandardGravity;
         var library = new BlueprintLibrary(data, g, TestFolder);
         Check(library.Starters.Count == data.Rules.Build.Library.Count,
             $"the starter set loads: {string.Join(", ", library.Starters.Select(e => $"{e.Name} ({BlueprintsSection.ModeLabel(e)})"))}");
@@ -151,13 +151,13 @@ public partial class BuildTest
             foreach (int x in _drive.ClickWidget("bp:place")) yield return x;
             Check(!_game.Builder.Projecting && _game.Menu.IsOpen, $"in Survival PLACE waits for the Skiff's locked devices ({string.Join(", ", locked)})");
         }
-        _game.Progress.Creative = true; // a shortcut: the whole tree open, still in Survival
+        _game.Progress.AllOpen = true; // a shortcut: the whole tree open, still in Survival
         foreach (int x in _drive.Wait(1)) yield return x;
         foreach (int x in _drive.ClickWidget("bp:place")) yield return x;
         Check(_game.Builder.Projecting && _game.Builder.Plan == skiff.Plan && _game.Builder.Underway == null && !_game.Menu.IsOpen,
             "with them unlocked, Survival's PLACE starts the projector on the Skiff and closes the menu");
         _game.Builder.StopProjecting();
-        _game.Progress.Creative = false;
+        _game.Progress.AllOpen = false;
 
         // Creative: each starter set down whole, then powered and moved in its mode.
         _game.Mode = GameMode.Creative;
