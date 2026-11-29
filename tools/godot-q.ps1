@@ -6,6 +6,7 @@
 #   frames); runs already going finish. -Lead is for the one who wrote a "lead" pause (quiet.ps1): its own runs pass it.
 # - No run starts while 4 or more Godot console processes are alive machine-wide, whoever started them: a hung run still counts
 #   toward the 4 after its slot is gone.
+# - user:// (APPDATA) is per slot held (.tools-local\appdata-s<n>): no two live runs share it.
 # - $env:GODOT_Q_TIMEOUT (seconds; gate.ps1 sets it): a run past it is abandoned, never killed. Its PIDs are printed for the owner
 #   and the exit code is 124. Without it a run is waited for as long as it takes.
 # Every lock is a named mutex, so one held by a process that dies is freed automatically.
@@ -57,9 +58,12 @@ while (-not $slot) {
         if (-not $full) { Write-Host "queue: 4 Godot processes are alive (a hung one counts); waiting..."; $full = $true }
         Start-Sleep -Seconds 5; continue
     }
-    if ($own) { foreach ($n in $names) { if (-not $slot) { $slot = Take $n } } }
+    if ($own) { foreach ($n in $names) { if (-not $slot) { $slot = Take $n; if ($slot) { $slotName = $n } } } }
     if (-not $slot) { Start-Sleep -Seconds 3 }
 }
+# user:// is per slot, so no two live runs of one project share saves or logs (the slot lock is machine-wide, so this tree is the only one using it).
+$env:APPDATA = Join-Path $root (".tools-local\appdata-s" + $slotName.Substring($slotName.Length - 1))
+New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
 Write-Host ("queue: got a slot after {0:N0} s" -f $waited.Elapsed.TotalSeconds)
 try {
     # The run's output goes to files and is echoed as it comes, so an abandoned run keeps its output and is never cut off.

@@ -4,22 +4,23 @@
 #   *.manual  skips the scene (its first line says why)
 #   *.passes  one extra pass per line, each with that line as the test's own arguments (after "--"), e.g. ClimateTest's
 #             "--airless" (the plain pass always runs)
-#   *.quiet   timing checks that fail under machine load: the scene runs in the pool like any other; if it fails there it is rerun once,
-#             alone, in a quiet window (quiet.ps1), and that rerun is its result ("<label> [quiet]" in the log)
+#   *.quiet   timing checks that fail under machine load: the scene runs in the pool like any other; gate.ps1 reruns it with -Quiet
+#             when the pool run has a failure it does not know
 # Every Godot run goes through the machine-wide queue (godot-q.ps1: at most 4 at once, owner 22 Nov); the scenes run up to 4 at once
 # (jobs), their output kept whole and in the same order in the log. A full run never adds a
 # fifth, and waits while a pause is up. The full output is also written to -Log, as UTF-8.
 # Each run's end is logged as "RESULT <label> exit <code>" (gate.ps1 reads the log). -Only: just those scene names, for proof and
 # confirmation runs (a merge gate runs them all). A scene past $env:GODOT_Q_TIMEOUT (godot-q.ps1) fails with exit 124.
-#   .\tools\test-all.ps1 [-Log path] [-Only SceneName,...]
-param([string]$Log = "", [string[]]$Only = @())
+# -Quiet: only the .quiet scenes among them, one at a time inside a quiet window (quiet.ps1).
+#   .\tools\test-all.ps1 [-Log path] [-Only SceneName,...] [-Quiet]
+param([string]$Log = "", [string[]]$Only = @(), [switch]$Quiet)
 
 . "$PSScriptRoot\env.ps1"
 . "$PSScriptRoot\quiet.ps1"
 $queue = Join-Path $PSScriptRoot "godot-q.ps1"
 if (-not $Log) { $Log = Join-Path $env:TEMP ("test-all-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log") }
 Write-Host "Log: $Log"
-$failed = @(); $retry = @()
+$failed = @()
 $ran = 0
 
 # Runs work items, at most $width at once (each through the queue, whose slots keep the machine-wide cap of 4), and reports them in
@@ -40,10 +41,12 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
             $jobs[$next] = Start-Job -ScriptBlock $body -ArgumentList $queue, $Lead.IsPresent, $i
             $next++
         }
-        while ($flush -lt $next -and $jobs[$flush].State -ne 'Running') {
+        while ($flush -lt $next -and $jobs[$flush].State -in 'Completed', 'Failed', 'Stopped') {
             $i = $items[$flush]
             $out = @(Receive-Job $jobs[$flush] | ForEach-Object { "$_" }); Remove-Job $jobs[$flush]
-            $code = [int](($out[-1]) -replace '^EXIT:', ''); $out = @($out | Select-Object -SkipLast 1)
+            # 125: the job never reached the queue' exit line
+            $code = 125
+            if ($out.Count -and $out[-1] -match '^EXIT:(-?\d+)$') { $code = [int]$Matches[1]; $out = @($out | Select-Object -SkipLast 1) }
             "=== $($i.Label) ===" | Add-Content -Path $Log -Encoding UTF8
             $out | Tee-Utf8 $Log | Out-Null
             $script:ran++
@@ -51,10 +54,7 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
             $summary = ($out | Select-String -Pattern 'ALL PASSED|FAIL' | Select-Object -Last 1)
             # Random-world tests print "world: seed N, type"; show them so a run can be replayed with --seed.
             $worlds = ($out | Select-String -Pattern '^world: ' | ForEach-Object { $_.Line -replace '^world: ', '' } | Select-Object -Unique) -join '; '
-            if ($code -and $i.Quiet) {
-                Write-Host "RERUN  $($i.Label) (exit $code in the pool; once more, alone, in a quiet window)"
-                $script:retry += $i
-            } elseif ($code) {
+            if ($code) {
                 Write-Host "FAIL  $($i.Label) (exit $code)"
                 $out | Select-String -Pattern "FAIL" | Select-Object -First 10 | ForEach-Object { Write-Host "      $_" }
                 $script:failed += $i.Label
@@ -101,6 +101,7 @@ foreach ($proto in Get-ChildItem -Path (Join-Path $root "prototypes") -Directory
             Write-Host "SKIP  $($proto.Name) $res  (manual: $((Get-Content ([IO.Path]::ChangeExtension($scene.FullName, '.manual')) -TotalCount 1)))"
             continue
         }
+        if ($Quiet -and -not (Test-Path ([IO.Path]::ChangeExtension($scene.FullName, ".quiet")))) { continue }
         $argsFile = [IO.Path]::ChangeExtension($scene.FullName, ".args")
         $extra = @()
         if (Test-Path $argsFile) { $extra = (Get-Content $argsFile -Raw).Trim() -split '\s+' }
@@ -109,18 +110,17 @@ foreach ($proto in Get-ChildItem -Path (Join-Path $root "prototypes") -Directory
         if (Test-Path $passesFile) { $passes += @(Get-Content $passesFile | Where-Object { $_.Trim() }) }
         foreach ($pass in $passes) {
             $user = @($pass -split '\s+' | Where-Object { $_ })
-            $item = [pscustomobject]@{ Proto = $proto; Res = $res; Extra = $extra; User = $user; Label = "$($proto.Name) $res" + $(if ($user) { " -- $($user -join ' ')" } else { "" }); Quiet = (Test-Path ([IO.Path]::ChangeExtension($scene.FullName, ".quiet"))) }
+            $item = [pscustomobject]@{ Proto = $proto; Res = $res; Extra = $extra; User = $user; Label = "$($proto.Name) $res" + $(if ($user) { " -- $($user -join ' ')" } else { "" }) }
             $work += $item
         }
     }
 }
 
-Invoke-Work $work 4
-if ($retry) {
+if ($Quiet) {
     Enter-Quiet -Tag "test-all"
-    try { Invoke-Work @($retry | ForEach-Object { $_.PSObject.Copy() | Add-Member -PassThru -Force NoteProperty Label "$($_.Label) [quiet]" | Add-Member -PassThru -Force NoteProperty Quiet $false }) 1 -Lead }
+    try { Invoke-Work $work 1 -Lead }
     finally { Exit-Quiet }
-}
+} else { Invoke-Work $work 4 }
 
 "DONE $ran" | Add-Content -Path $Log -Encoding UTF8
 if ($failed) {

@@ -20,7 +20,7 @@ param(
     [string[]]$Accept = @(),
     [switch]$Full,
     [string[]]$Only = @(),
-    [int]$SceneTimeout = 3600,   # the slowest scene, PoiTest, takes about 33 minutes in a quiet window
+    [int]$SceneTimeout = $(if ($Full) { 3600 } else { 900 }),   # -Full: PoiTest alone takes about 33 minutes; the quick gate's whole budget is 15
     [int]$FrameTimeout = 2400    # one side of the A/B takes about 13 minutes
 )
 
@@ -35,6 +35,8 @@ function Step($name) { $t = $script:clock.Elapsed.TotalSeconds; Say ("  [{0}: {1
 function Total { $m = $script:clock.Elapsed.TotalMinutes; $x = "total {0:N1} min" -f $m; if (-not $Full -and $m -gt 15) { $x += ", OVER BUDGET {0:N1} minutes: the reviewer trims the scene list" -f $m }; $x }
 function Stop-Gate($why) { Say "`nGATE FAILED: $why ($(Total))"; Say "log: $gateLog"; exit 1 }
 Say "gate: branch $(git -C $root rev-parse --abbrev-ref HEAD) at $(git -C $root rev-parse --short HEAD), log $gateLog"
+foreach ($n in $Only) { if (-not (Get-ChildItem (Join-Path $root "prototypes\*\tests\$n.tscn") -ErrorAction SilentlyContinue)) { Stop-Gate "-Only $n names no scene" } }
+if (-not $Full -and -not $Only) { Say "no scenes named: scan and build only" }
 
 # ---- 1. diff scan -------------------------------------------------------------------------------------------------------
 $base = git -C $root merge-base test-build HEAD
@@ -106,53 +108,72 @@ Say "PASS  every project builds"; Step "build"
 $known = @(Get-Content (Join-Path $PSScriptRoot "known-failures.tsv") -Encoding UTF8 | Where-Object { $_.Trim() -and -not $_.StartsWith("#") } | ForEach-Object {
     $c = $_ -split "`t"; [pscustomobject]@{ Scene = $c[0]; Pattern = $c[1]; Cause = $c[2]; Owner = $c[3]; Used = 0 } })
 $env:GODOT_Q_TIMEOUT = $SceneTimeout
+
+# One run's log as label -> exit, FAIL lines, timeout flag.
+function Read-Results($log) {
+    $lines = @(Get-Content $log -Encoding UTF8 | ForEach-Object { $_ -replace "`0", '' })
+    if (-not ($lines -match '^DONE \d+')) { Stop-Gate "test-all did not finish (see $log)" }
+    $r = @{}; $cur = $null
+    foreach ($l in $lines) {
+        if ($l -match '^=== (.*) ===$') { $cur = $Matches[1]; $r[$cur] = @{ exit = 0; fails = @(); timeout = $false }; continue }
+        if ($l -match '^RESULT (.*) exit (-?\d+)$') {
+            $k = $Matches[1]; if (-not $r.ContainsKey($k)) { $r[$k] = @{ exit = 0; fails = @(); timeout = $false } }
+            $r[$k].exit = [int]$Matches[2]; $cur = $null; continue
+        }
+        if (-not $cur) { if ($l -match '^FAIL\s+asset rule') { $r["asset rule"] = @{ exit = 1; fails = @($l); timeout = $false } }; continue }
+        if ($l -match '^TIMEOUT:') { $r[$cur].timeout = $true; $r[$cur].fails += $l; continue }
+        if ($l -cmatch '\bFAIL\b' -and $l -notmatch '^\s*(ok|PASS)\b') { $r[$cur].fails += $l.Trim() -replace '^FAIL:?\s+', '' }
+    }
+    $r
+}
+
+# Every failing line of every failing scene against the known list: the lines on no entry, as "label : line". A timeout is never known.
+function Get-Unlisted($results) {
+    $known | ForEach-Object { $_.Used = 0 }
+    foreach ($label in $results.Keys) {
+        $r = $results[$label]
+        if ($r.exit -eq 0 -and -not $r.timeout) { continue }
+        $script:failScenes++
+        $key = if ($label -match '^(\S+) res://tests/(\w+)\.tscn') { "$($Matches[1]) $($Matches[2])" } else { $label }
+        $fails = @($r.fails); if (-not $fails) { $fails = @("EXIT $($r.exit)") }
+        foreach ($f in ($fails | Select-Object -Unique)) {
+            $e = $null
+            if (-not $r.timeout) { $e = $known | Where-Object { $_.Scene -eq $key -and $f -match $_.Pattern } | Select-Object -First 1 }
+            if ($e) { $e.Used++ } else { "$label : $f" }
+        }
+    }
+}
+
+$unlisted = @(); $failScenes = 0; $onlyQuiet = @(); $seen = @()
 if ($Full -or $Only) {
     $testArgs = @{ Log = $testLog }; if (-not $Full) { $testArgs.Only = $Only }
     Say "tests: $(if ($Full) { 'every scene' } else { 'those scenes' }), $SceneTimeout s each, through the queue; log $testLog"
     & (Join-Path $PSScriptRoot "test-all.ps1") @testArgs *>&1 | ForEach-Object { Say "$_" }
-}
-$lines = if (Test-Path $testLog) { @(Get-Content $testLog -Encoding UTF8 | ForEach-Object { $_ -replace "`0", '' }) } else { @("DONE 0") }
-if (-not ($lines -match '^DONE \d+')) { Stop-Gate "test-all did not finish (see $testLog)" }
-$unlisted = @(); $failScenes = 0; $seen = @()
-$results = @{}      # label -> @{ exit; fails }
-$cur = $null
-foreach ($l in $lines) {
-    if ($l -match '^=== (.*) ===$') { $cur = $Matches[1]; $seen += ($cur -replace '^(\S+) res://tests/(\w+)\.tscn.*$', '$1 $2'); $results[$cur] = @{ exit = 0; fails = @(); timeout = $false }; continue }
-    if ($l -match '^RESULT (.*) exit (-?\d+)$') {
-        $k = $Matches[1]; if (-not $results.ContainsKey($k)) { $results[$k] = @{ exit = 0; fails = @(); timeout = $false } }
-        $results[$k].exit = [int]$Matches[2]; $cur = $null; continue
-    }
-    if (-not $cur) { if ($l -match '^FAIL\s+asset rule') { $cur = "asset rule"; $results[$cur] = @{ exit = 1; fails = @($l); timeout = $false }; $cur = $null }; continue }
-    if ($l -match '^TIMEOUT:') { $results[$cur].timeout = $true; $results[$cur].fails += $l; continue }
-    if ($l -cmatch '\bFAIL\b' -and $l -notmatch '^\s*(ok|PASS)\b') { $results[$cur].fails += $l.Trim() -replace '^FAIL:?\s+', '' }
-}
-# A scene that failed in the pool was rerun alone in a quiet window ("<label> [quiet]"): that run is the one judged, and the
-# checks that failed only in the pool are listed, so a flaky functional check stays visible.
-$onlyQuiet = @()
-foreach ($label in @($results.Keys | Where-Object { $_.EndsWith(" [quiet]") })) {
-    $base = $label.Substring(0, $label.Length - 8)
-    if (-not $results.ContainsKey($base)) { continue }
-    $again = @($results[$label].fails | ForEach-Object { $_ -replace '\d+(\.\d+)?', '#' })
-    $onlyQuiet += @($results[$base].fails | Where-Object { $again -notcontains ($_ -replace '\d+(\.\d+)?', '#') } | ForEach-Object { "$base : $_" })
-    $results.Remove($base)
-}
-foreach ($label in $results.Keys) {
-    $r = $results[$label]
-    if ($r.exit -eq 0 -and -not $r.timeout) { continue }
-    $failScenes++
-    $key = if ($label -match '^(\S+) res://tests/(\w+)\.tscn') { "$($Matches[1]) $($Matches[2])" } else { $label }
-    $fails = @($r.fails); if (-not $fails) { $fails = @("EXIT $($r.exit)") }
-    foreach ($f in ($fails | Select-Object -Unique)) {
-        $e = $null
-        if (-not $r.timeout -and $f -notmatch '^TIMEOUT:') { $e = $known | Where-Object { $_.Scene -eq $key -and $f -match $_.Pattern } | Select-Object -First 1 }
-        if ($e) { $e.Used++ } else { $unlisted += "$label : $f" }
+    $results = Read-Results $testLog
+    $seen = @($results.Keys | ForEach-Object { $_ -replace '^(\S+) res://tests/(\w+)\.tscn.*$', '$1 $2' })
+    $unlisted = @(Get-Unlisted $results)
+    # A .quiet scene with a failure the list doesn't know is rerun once, alone, in a quiet window, and that run is judged instead.
+    # The checks that failed only in the pool are listed, so a flaky functional check stays visible.
+    $again = @($unlisted | ForEach-Object { ($_ -split ' : ')[0] } | Select-Object -Unique | Where-Object {
+        $_ -match '^(\S+) res://tests/(\w+)\.tscn' -and (Test-Path (Join-Path $root "prototypes\$($Matches[1])\tests\$($Matches[2]).quiet")) })
+    if ($again) {
+        $names = @($again | ForEach-Object { $_ -replace '^\S+ res://tests/(\w+)\.tscn.*$', '$1' } | Select-Object -Unique)
+        $quietLog = $testLog -replace '\.log$', '-quiet.log'
+        Say "tests: $($names -join ', ') failed in the pool with something the list doesn't know; rerunning alone in a quiet window"
+        & (Join-Path $PSScriptRoot "test-all.ps1") -Only $names -Quiet -Log $quietLog *>&1 | ForEach-Object { Say "$_" }
+        foreach ($kv in (Read-Results $quietLog).GetEnumerator()) {
+            if (-not $results.ContainsKey($kv.Key)) { continue }
+            $now = @($kv.Value.fails | ForEach-Object { $_ -replace '\d+(\.\d+)?', '#' })
+            $onlyQuiet += @($results[$kv.Key].fails | Where-Object { $now -notcontains ($_ -replace '\d+(\.\d+)?', '#') } | ForEach-Object { "$($kv.Key) : $_" })
+            $results[$kv.Key] = $kv.Value
+        }
+        $failScenes = 0; $unlisted = @(Get-Unlisted $results)
     }
 }
 if ($onlyQuiet) { Say "passed only when quiet (failed in the pool, passed alone in a quiet window):"; $onlyQuiet | ForEach-Object { Say "  $_" } }
 Say "tests: $failScenes scene(s) failed, $(@($known | Where-Object Used).Count) known failure entries seen"
 $known | Where-Object { -not $_.Used -and $seen -contains $_.Scene } | ForEach-Object { Say "  note: known failure no longer seen: $($_.Scene) /$($_.Pattern)/ (owner $($_.Owner)); its owner can take it off" }
-if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }
-Say "PASS  tests: every failure is on the known-failure list"; Step "tests"
+if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }Say "PASS  tests: every failure is on the known-failure list"; Step "tests"
 
 if (-not $Full) { Say "`nQUICK GATE PASSED ($(Total)). log: $gateLog"; exit 0 }
 
