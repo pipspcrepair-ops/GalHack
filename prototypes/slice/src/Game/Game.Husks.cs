@@ -35,8 +35,6 @@ public partial class Game
 
     void SetUpHusks()
     {
-        Zone.Wildlife.Seized += OnSeized;
-        Zone.Wildlife.LetGo += OnLetGo;
         // Its face is against yours: every shot and blow goes into it, and any one breaks contact.
         Tool.Seizer = () => HeldBy;
         Tool.SeizerHit += husk =>

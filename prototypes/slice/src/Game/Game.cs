@@ -347,17 +347,7 @@ public partial class Game : Node3D
 
         Target = new PlayerTarget(this);
         Zone.Wildlife.SetPlayer(Target);
-        Zone.Wildlife.Attacked += OnBitten;
-        Zone.Wildlife.Quaked += OnQuake;
         SetUpHusks();
-        Zone.Wildlife.Telegraphed += e =>
-        {
-            Vector3 from = Zone.Wildlife.WorldOf(e.Creature);
-            Visor.Threat(from);
-            // A Husk's wind-up is never flagged: it looks like anyone until it has you.
-            if (!e.Creature.Species.Husk) Alerts.Attack(Alerts.SignFor(e.Creature.Species), from);
-        };
-        Zone.Wildlife.Died += OnCreatureDied;
         SetUpBodies();
         SetUpAftermath();
         Zone.Weather.Observer = () => Survivor.WorldFeet;
@@ -365,7 +355,6 @@ public partial class Game : Node3D
         Zone.Weather.Shelter = Sheltered;
         Suit.UnderCover = UnderCover;
         Zone.Weather.Enclosed = () => Survivor.Aboard is { } ship && !Survivor.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
-        Zone.Weather.Happened += OnWeather;
 
         Console = new CockpitConsole { Name = "Console", Game = this };
         Zone.AddChild(Console);
@@ -399,7 +388,55 @@ public partial class Game : Node3D
         Bodies = new CreatureBodies { Name = "CreatureBodies", Game = this };
         Zone.AddChild(Bodies);
         SetUpPlaces();
+        Hooks = Attach(Zone);
+        Places.WarmUp(); // still loading: the first build's one-off costs are paid now
+    }
 
+    /// <summary>The game's own hooks on the start world (<see cref="Attach"/>), undone by their Detach.</summary>
+    public Attachment Hooks { get; private set; }
+
+    /// <summary>
+    /// The game's own hooks on a world, behind one handle (ARCHITECTURE.md 5): its creatures' and weather's events on the sleeper,
+    /// the Husks' holds, what is offered at gunpoint, and its places' wrecks, digging and gunfire. On the start world only: they move
+    /// onto the sleeper's world with root-fix task T2.5.
+    /// </summary>
+    Attachment Attach(SurfaceZone world)
+    {
+        var a = new Attachment();
+        WildlifePatch life = world.Wildlife;
+        world.Wildlife.Attacked += OnBitten;
+        a.OnDetach(() => life.Attacked -= OnBitten);
+        world.Wildlife.Quaked += OnQuake;
+        a.OnDetach(() => life.Quaked -= OnQuake);
+        world.Wildlife.Seized += OnSeized;
+        a.OnDetach(() => life.Seized -= OnSeized);
+        world.Wildlife.LetGo += OnLetGo;
+        a.OnDetach(() => life.LetGo -= OnLetGo);
+        world.Wildlife.Telegraphed += OnTelegraphed;
+        a.OnDetach(() => life.Telegraphed -= OnTelegraphed);
+        world.Wildlife.Died += OnCreatureDied;
+        a.OnDetach(() => life.Died -= OnCreatureDied);
+        world.Wildlife.Offered += OnOffered;
+        a.OnDetach(() => life.Offered -= OnOffered);
+        world.Wildlife.Turned += OnTurned;
+        a.OnDetach(() => life.Turned -= OnTurned);
+        world.Wildlife.Loud += OnLoud;
+        a.OnDetach(() => life.Loud -= OnLoud);
+        world.Weather.Happened += OnWeather;
+        a.OnDetach(() => world.Weather.Happened -= OnWeather);
+        world.Infra.WreckStood += Places.WreckStood;
+        a.OnDetach(() => world.Infra.WreckStood -= Places.WreckStood);
+        world.Edits.Edited += OnDug;
+        a.OnDetach(() => world.Edits.Edited -= OnDug);
+        return a;
+    }
+
+    /// <summary>A creature winds up at the sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
+    void OnTelegraphed(AttackEvent e)
+    {
+        Vector3 from = Zone.Wildlife.WorldOf(e.Creature);
+        Visor.Threat(from);
+        if (!e.Creature.Species.Husk) Alerts.Attack(Alerts.SignFor(e.Creature.Species), from);
     }
 
     /// <summary>Wind moaning in the openings around you.</summary>

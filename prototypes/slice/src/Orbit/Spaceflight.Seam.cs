@@ -606,7 +606,7 @@ public partial class Spaceflight
             if (!w.IsDerelict) continue;
             float was = _wreckFadeOf.TryGetValue(w, out float f) ? f : -1f;
             if (fade == was || (Mathf.Abs(fade - was) < 0.04f && fade is > 0f and < 1f)) continue;
-            _wreckFadeOf[w] = fade;
+            Fade(w, fade);
             w.Node.Visible = fade > 0.01f;
             foreach (Node n in w.View.GetChildren())
                 if (n is GeometryInstance3D g) g.Transparency = 1f - fade;
@@ -618,5 +618,15 @@ public partial class Spaceflight
 
     const double WreckFadeMs = 1.0;
     readonly Dictionary<Vessel, float> _wreckFadeOf = new();
+
+    /// <summary>A wreck's fade, kept while it is attached to its world: its handle's Detach (freed, or flown off) drops it.</summary>
+    void Fade(Vessel w, float fade)
+    {
+        if (_wreckFadeOf.TryAdd(w, fade)) w.Attached.OnDetach(() => _wreckFadeOf.Remove(w));
+        else _wreckFadeOf[w] = fade;
+    }
+
+    /// <summary>Whether a wreck's fade is kept (tests).</summary>
+    public bool Fades(Vessel w) => _wreckFadeOf.ContainsKey(w);
     int _wreckNext;
 }

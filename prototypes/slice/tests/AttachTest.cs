@@ -8,6 +8,7 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
 using Slice.Game;
+using PlanetSurface.Poi;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
@@ -24,7 +25,8 @@ namespace Slice.Tests;
 /// handle's Detach (root-fix task T1.2; structure audit C-B1 to C-B3). After the game's own travel to the thruster moon
 /// (<see cref="Harness.Travel"/>): a lightning strike on the moon reaches the handler of the ship that flew there, and the start
 /// world's weather no longer reaches it; shots in flight on the moon stay on their line across the moon's frame shift; and a
-/// freed hulk, on the moon's ground and in orbit, is gone from every list its world keeps. Fresh worlds every run.
+/// freed hulk, at its crash site on the start world, on the moon's ground and in orbit, is gone from every list (its world's, its
+/// site's record of its hulks, the wrecks' fades). Fresh worlds every run, with a crashed freighter near the start.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/AttachTest.tscn
 /// </summary>
@@ -59,12 +61,14 @@ public partial class AttachTest : Node
     IEnumerable<int> Scenario()
     {
         WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh());
-        GD.Print($"-- {world}, then to the thruster moon --");
+        HulkTest.Force(); // a crashed freighter near the start: a hulk to free there
+        GD.Print($"-- {world}, with a crashed freighter near the start, then to the thruster moon --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);
         var drive = new Driver(_game);
         foreach (int x in drive.UntilPlaying(300)) yield return x;
         SurfaceZone start = _game.Zone;
+        foreach (int x in FreedHulk(start, drive)) yield return x;
         foreach (int x in drive.Harness.Travel(StartAt.Moon)) yield return x;
         SurfaceZone moon = _game.Zone;
         if (!Check(moon != start && moon is not OrbitZone && moon.Planet != null, $"the harness reached the moon's ground ({moon.Name})")) yield break;
@@ -114,6 +118,18 @@ public partial class AttachTest : Node
             $"a round in flight on {moon.Name} stays on its line across the moon's frame shift ({N.Vector3.Distance(now, off):F2} m off it, the shift {moon.Planet.Terrain.Width} m)");
     }
 
+    /// <summary>A crashed freighter's hulk set down at its site on the start world, then one piece freed: neither the world's lists nor the site's record of its hulks holds it.</summary>
+    IEnumerable<int> FreedHulk(SurfaceZone start, Driver drive)
+    {
+        PoiSite site = HulkTest.SiteOf(_game);
+        List<Vessel> down = _game.Hulks.SetDown(site);
+        if (!Check(down.Count > 0, $"the crashed freighter's hulk set down at its site ({down.Count} piece(s))")) yield break;
+        foreach (int x in drive.Wait(3)) yield return x;
+        Vessel hulk = down[^1];
+        start.Remove(hulk);
+        Gone(start, hulk, "a freed hulk at its crash site");
+    }
+
     /// <summary>A small coreless wreck set down on the moon's ground as a hulk is, then freed: no list of the moon's holds it.</summary>
     IEnumerable<int> FreedOnGround(SurfaceZone moon, Driver drive)
     {
@@ -141,6 +157,7 @@ public partial class AttachTest : Node
         }
         wanted.Have();
         Vessel wreck = orbit.Wrecks.First();
+        Check(_game.Spaceflight.Fades(wreck), "a wreck adrift has its fade kept, the ship having climbed through its orbit");
         orbit.Remove(wreck);
         Gone(orbit, wreck, $"a freed wreck in {orbit.Name}");
     }
@@ -156,6 +173,8 @@ public partial class AttachTest : Node
         if (w.Weather.Hears(v.Hits)) held.Add("weather events");
         if (w.Weather.Bridge?.Tracks(v.Body) == true) held.Add("weather forces");
         if (w is OrbitZone o && o.Wrecks.Contains(v)) held.Add("orbit's wrecks");
+        if (_game.Spaceflight.Fades(v)) held.Add("wreck fades");
+        if (_game.Hulks.Down.Values.Any(list => list.Contains(v))) held.Add("crash site's hulks");
         Check(held.Count == 0, $"{what} is gone from every list ({(held.Count == 0 ? "none holds it" : "still in its " + string.Join(", ", held))})");
     }
 }

@@ -190,7 +190,7 @@ public partial class Spaceflight : Node
         foreach (Vessel w in Orbit.Wrecks)
         {
             w.Node.Visible = false;
-            _wreckFadeOf[w] = 0f;
+            Fade(w, 0f);
         }
     }
 
