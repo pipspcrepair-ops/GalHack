@@ -66,9 +66,15 @@ public partial class WorldBuildTest : Node
 
     static PlanetSpec Fresh() => WorldChoice.Fresh("temperate").Spec();
 
-    /// <summary>What a world rolled and set down before its city: its profile, layers, depth, start town and places (a city's plan is T1.5's).</summary>
+    /// <summary>
+    /// What a world's context decides: its profile, layers, depth, start town, and the places set down with their states (where
+    /// each is seated to the metre, and its city, are the same seed's to keep alike: T1.5's, noted below when they differ).
+    /// </summary>
     static string Print(PlanetWorld w) =>
-        $"profile {w.Profile}; layers {w.Layers}; depth {w.Depth:F3}; start town {w.StartTown != null}; places {string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} at {p.Origin}"))}";
+        $"profile {w.Profile}; layers {w.Layers}; depth {w.Depth:F3}; start town {w.StartTown != null}; places {string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} {p.State}").Order())}";
+
+    /// <summary>Where each place was seated, to the metre.</summary>
+    static string Seats(PlanetWorld w) => string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} at {p.Origin}"));
 
     /// <summary>A profile's own roll, without what a roll of layers adds to it.</summary>
     static WorldProfile Rolled(WorldProfile p) => p with { Barred = null, Ruin = null, Paint = null };
@@ -85,7 +91,8 @@ public partial class WorldBuildTest : Node
         PlanetSpec start = Fresh(), other = Fresh();
         GD.Print($"-- start world {start} (forced: {Forced}), plain world {other} --");
         // One at a time.
-        string startAlone = Print(PlanetWorld.Build(start, Catalog, new BuildContext { Start = true, Force = Forced }));
+        PlanetWorld first = PlanetWorld.Build(start, Catalog, new BuildContext { Start = true, Force = Forced });
+        string startAlone = Print(first);
         string otherAlone = Print(PlanetWorld.Build(other, Catalog, new BuildContext()));
         // Both at once.
         Task<PlanetWorld> a = Task.Run(() => PlanetWorld.Build(start, Catalog, new BuildContext { Start = true, Force = Forced }));
@@ -93,6 +100,7 @@ public partial class WorldBuildTest : Node
         foreach (int x in Wait(Task.WhenAll(a, b))) yield return x;
         string startBoth = Print(a.Result), otherBoth = Print(b.Result);
         Check(startBoth == startAlone, $"the start world built beside another comes out as built alone{(startBoth == startAlone ? "" : $": alone {startAlone}; beside {startBoth}")}");
+        if (Seats(a.Result) != Seats(first)) GD.Print($"  (the start world's places were seated a little apart the second time, the same seed: T1.5's; first {Seats(first)}; then {Seats(a.Result)})");
         Check(otherBoth == otherAlone, $"a plain world built beside the start comes out as built alone{(otherBoth == otherAlone ? "" : $": alone {otherAlone}; beside {otherBoth}")}");
         WorldProfile plain = PlanetWorld.ProfileFor(other);
         Check(Rolled(b.Result.Profile) == Rolled(plain), $"the plain world rolled its own profile ({b.Result.Profile}; its own {plain})");

@@ -37,6 +37,8 @@ public sealed class FarJob
 {
     public int Fx, Fz, Lod;     // canonical far-chunk coordinates
     public int Version;
+    /// <summary>The streamer's world when it began: dropped if that was cleared meanwhile.</summary>
+    public PlanetSurface.World.Generation.Stamp Of;
 
     /// <summary>The chunk's extent each way, m: <see cref="FarBuilder.Size"/>, or less for the last one before a seam (<see cref="FarBuilder.Span"/>).</summary>
     public int SpanX = FarBuilder.Size, SpanZ = FarBuilder.Size;

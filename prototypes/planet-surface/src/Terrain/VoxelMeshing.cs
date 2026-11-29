@@ -16,6 +16,7 @@ public sealed class VoxelJob
 {
     public Int3 Key;            // the chunk, in the frame it was captured in
     public int Version;         // bumped by every edit: a stale result is still shown, then replaced
+    public PlanetSurface.World.Generation.Stamp Of; // the streamer's world when it began: dropped if that was cleared meanwhile
     public ChunkNeighborhood Hood;
     public bool NeedFaces;      // near the player: build the collision triangles too
 

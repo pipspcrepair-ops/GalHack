@@ -74,7 +74,8 @@ public sealed partial class ClipGround : Node3D
 
     sealed class TileJob
     {
-        public int Level, Slot, Version, Tx, Tz, Generation;
+        public int Level, Slot, Version, Tx, Tz;
+        public PlanetSurface.World.Generation.Stamp Of;
         public float[] Data, Raw, Water, Top;
         public Half[] Shape, Color;
         public bool[] Wet;
@@ -96,7 +97,10 @@ public sealed partial class ClipGround : Node3D
     readonly ConcurrentQueue<TileJob> _done = new();
     readonly List<TileJob> _ready = new();
     readonly List<(int Level, int Slot, float Rank)> _wanted = new();
-    int _inFlight, _generation;
+    int _inFlight;
+
+    /// <summary>The world it draws, as a generation: moved on by <see cref="Clear"/>, so fills begun for the world before drop as they land.</summary>
+    readonly PlanetSurface.World.Generation _world = new();
 
     /// <summary>The levels drawn; one more past them, twice as coarse, is only filled: the far shade marches over it.</summary>
     int _drawn;
@@ -196,7 +200,7 @@ public sealed partial class ClipGround : Node3D
         // Fills still running belong to the world before: they are dropped as they land.
         _done.Clear();
         _inFlight = 0;
-        _generation++;
+        _world.Next();
         _floor = int.MaxValue;
         _shiftX = _shiftZ = 0;
         _qx = _qz = double.NaN;
@@ -223,7 +227,7 @@ public sealed partial class ClipGround : Node3D
     {
         while (_done.TryDequeue(out TileJob job))
         {
-            if (job.Generation != _generation) continue;
+            if (!job.Of.Current) continue;
             _inFlight--;
             Level lv = _levels[job.Level];
             if (lv.Version[job.Slot] != job.Version) continue; // the slot went to another tile meanwhile
@@ -355,7 +359,7 @@ public sealed partial class ClipGround : Node3D
             Level lv = _levels[l];
             lv.State[slot] = Filling;
             _inFlight++;
-            var job = new TileJob { Level = l, Slot = slot, Version = lv.Version[slot], Tx = lv.Held[slot].X, Tz = lv.Held[slot].Z, Generation = _generation };
+            var job = new TileJob { Level = l, Slot = slot, Version = lv.Version[slot], Tx = lv.Held[slot].X, Tz = lv.Held[slot].Z, Of = _world.Now };
             PlanetTerrainSource source = _source;
             GroundPalette palette = _palette;
             int w = _width, h = _height;
