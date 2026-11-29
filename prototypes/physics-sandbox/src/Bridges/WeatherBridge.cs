@@ -62,6 +62,9 @@ public sealed class WeatherBridge : IForceProvider
         if (_tracked.Remove(body, out Pushed p)) Forces.Unregister(p);
     }
 
+    /// <summary>Whether the weather pushes a body (tests).</summary>
+    public bool Tracks(Body body) => _tracked.ContainsKey(body);
+
     public void ApplyForces(PhysicsWorld world, float dt)
     {
         _world = world;
