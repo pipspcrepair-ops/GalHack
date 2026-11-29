@@ -84,13 +84,7 @@ public partial class RoundTripTest : Node
             int eq = arg.IndexOf('=');
             if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
         }
-        if (_args.ContainsKey("minspec"))
-        {
-            Process.GetCurrentProcess().ProcessorAffinity = 0x55;
-            GD.Print($"(minimum spec's stand-in: affinity 0x{(long)Process.GetCurrentProcess().ProcessorAffinity:X}, workers sized for 4, the lowest graphics)");
-            PlanetSurface.Terrain.TerrainStreamer.Cores = 4;
-            _args.TryAdd("settings", "res://tests/minspec.cfg");
-        }
+        MinSpec.Apply(_args);
         if (Windowed)
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
@@ -116,7 +110,7 @@ public partial class RoundTripTest : Node
     {
         long now = Stopwatch.GetTimestamp();
         if (_game?.Phase == Phase.Playing) WatchClouds();
-        HoldAffinity();
+        if (_args.ContainsKey("minspec") && Engine.GetProcessFrames() % 30 == 0) MinSpec.Hold();
         if (_game?.Phase != Phase.Playing || _probe == null || _unmeasured > 0)
         {
             _unmeasured = Math.Max(_unmeasured - 1, 0);
@@ -194,21 +188,7 @@ public partial class RoundTripTest : Node
         var process = Process.GetCurrentProcess();
         double wall = _clock.Elapsed.TotalSeconds - wallAtStart, used = (process.TotalProcessorTime - cpuAtStart).TotalSeconds;
         var busy = process.Threads.Cast<ProcessThread>().Select(t => { try { return t.TotalProcessorTime.TotalSeconds; } catch { return 0.0; } }).Where(t => t > 0.01).OrderByDescending(t => t).ToList();
-        GD.Print($"  threads: the run used {used / wall:F2} cores on average over {wall:F0} s ({System.Environment.ProcessorCount} logical, affinity 0x{(long)process.ProcessorAffinity:X}, put back {_affinityResets} times); the busiest threads' CPU seconds: {string.Join(", ", busy.Take(12).Select(t => t.ToString("F1")))} ({busy.Count} threads with any)");
-    }
-
-    Process _self;
-    int _affinityResets;
-
-    /// <summary>--minspec: the 4-core stand-in held all run (it was found reset to every core a while after start), and how often it had to be put back.</summary>
-    void HoldAffinity()
-    {
-        if (!_args.ContainsKey("minspec") || Engine.GetProcessFrames() % 30 != 0) return;
-        _self ??= Process.GetCurrentProcess();
-        _self.Refresh();
-        if ((long)_self.ProcessorAffinity == 0x55) return;
-        _self.ProcessorAffinity = 0x55;
-        _affinityResets++;
+        GD.Print($"  threads: the run used {used / wall:F2} cores on average over {wall:F0} s ({System.Environment.ProcessorCount} logical, {MinSpec.Report}); the busiest threads' CPU seconds: {string.Join(", ", busy.Take(12).Select(t => t.ToString("F1")))} ({busy.Count} threads with any)");
     }
 
     // ---- Clouds past a cap ------------------------------------------------------------------------

@@ -40,7 +40,7 @@ public sealed partial class Staging
         bool minspec = _args.ContainsKey("minspec");
         if (minspec)
         {
-            Process.GetCurrentProcess().ProcessorAffinity = 0x55;
+            MinSpec.Hold();
             var s = _game.Settings;
             (s.Shadows, s.GroundDetail, s.DetailDistance, s.TreeDistance, s.SpawnDistance, s.ShadowDistance) = (PlanetSurface.Skies.ShadowLevel.Low, 3, 0f, 0f, 0f, 0f);
             s.Changed();

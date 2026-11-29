@@ -121,12 +121,7 @@ public partial class PlacePerf : Node
         JoltWatch.Install();
         // --settings=path: as the owner plays (his settings, vsync on and paced, full screen; --screen=N for which); --minspec=1: the
         // minimum spec's stand-in as PopRoute's (4 cores, workers for 4, the lowest graphics). Without either, vsync off and no cap.
-        if (_args.ContainsKey("minspec"))
-        {
-            Process.GetCurrentProcess().ProcessorAffinity = 0x55;
-            PlanetSurface.Terrain.TerrainStreamer.Cores = 4;
-            _args.TryAdd("settings", "res://tests/minspec.cfg");
-        }
+        MinSpec.Apply(_args);
         if (_args.ContainsKey("settings"))
         {
             if (_args.TryGetValue("screen", out string screen)) DisplayServer.WindowSetCurrentScreen(int.Parse(screen));

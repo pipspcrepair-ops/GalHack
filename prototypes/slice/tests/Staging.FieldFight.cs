@@ -25,7 +25,7 @@ public sealed partial class Staging
         var s = _game.Settings;
         if (minspec)
         {
-            Process.GetCurrentProcess().ProcessorAffinity = 0x55;
+            MinSpec.Hold();
             (s.Shadows, s.GroundDetail, s.DetailDistance, s.TreeDistance, s.ShadowDistance) = (PlanetSurface.Skies.ShadowLevel.Low, 3, 0f, 0f, 0f);
         }
         s.SpawnDistance = 900f;

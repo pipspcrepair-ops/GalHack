@@ -52,7 +52,7 @@ public partial class SkyshipTest : Node
             _args[eq > 2 ? arg[2..eq] : arg.TrimStart('-')] = eq > 2 ? arg[(eq + 1)..] : "1";
         }
         // The minimum-spec stand-in: four of the machine's cores.
-        if (_args.ContainsKey("minspec")) Process.GetCurrentProcess().ProcessorAffinity = 0x55;
+        MinSpec.Apply(_args);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

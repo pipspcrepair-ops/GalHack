@@ -70,12 +70,7 @@ public partial class WarpTest : Node
             _args[kv[0]] = kv.Length > 1 ? kv[1] : "1";
         }
         _shots = _args.GetValueOrDefault("shots");
-        if (_args.ContainsKey("minspec"))
-        {
-            Process.GetCurrentProcess().ProcessorAffinity = 0x55;
-            PlanetSurface.Terrain.TerrainStreamer.Cores = 4;
-            GD.Print($"min spec stand-in: affinity read back 0x{(long)Process.GetCurrentProcess().ProcessorAffinity:X}, {PlanetSurface.Terrain.TerrainStreamer.Cores} streaming cores, settings tests/minspec.cfg");
-        }
+        MinSpec.Apply(_args);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
