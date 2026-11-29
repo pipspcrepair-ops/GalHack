@@ -13,7 +13,7 @@
 #      tip) on the same seed is a regression, and it fails the gate only if a second run on a fresh seed shows it again.
 # known-failures.tsv, tab-separated: scene ("<project> <SceneName>"), a regex matched against the FAIL line (stable text, not the
 # numbers, and without the "FAIL" in front), the cause, the owner (a T task, or "outside the root fixes" plus its playtest-list.md
-# entry). A line "EXIT n" stands for a scene that ended with that exit code and no FAIL line. The owner takes an entry off when
+# entry). A line "EXIT n" stands for a scene that ended with that exit code: 1 with no FAIL line, or any code but 0 and 1 (a crash; it must be listed even when its FAIL lines are). The owner takes an entry off when
 # the fix lands.
 #   .\tools\gate.ps1 [-Full] [-Accept id,...] [-Only SceneName,...] [-SceneTimeout s] [-FrameTimeout s]
 param(
@@ -61,7 +61,7 @@ foreach ($d in $diff) {
     if ($d -match '^@@ -\S+ \+(\d+)') { $line = [int]$Matches[1]; continue }
     if ($d.StartsWith("+") -and -not $d.StartsWith("+++") -and $file) {
         $text = $d.Substring(1); $n = $line++
-        if ($file -match '(^|/)tests/') { continue }
+        if ($file -match '(^|/)(tests|Testing)/') { continue }   # test code (scenes and shared\Testing) may hold per-run state
         if ($file.EndsWith(".gdshader")) {
             # Moving vertices from CAMERA_POSITION_WORLD in a shadow-casting shader: in the shadow pass that is the light's eye.
             if ($text -notmatch 'CAMERA_POSITION_WORLD') { continue }
@@ -135,7 +135,7 @@ function Get-Unlisted($results) {
         if ($r.exit -eq 0 -and -not $r.timeout) { continue }
         $script:failScenes++
         $key = if ($label -match '^(\S+) res://tests/(\w+)\.tscn') { "$($Matches[1]) $($Matches[2])" } else { $label }
-        $fails = @($r.fails); if (-not $fails) { $fails = @("EXIT $($r.exit)") }
+        $fails = @($r.fails); if (-not $fails -or $r.exit -notin 0, 1) { $fails += "EXIT $($r.exit)" }   # tests quit 0 or 1: any other exit is a crash, listed only as "EXIT n"
         foreach ($f in ($fails | Select-Object -Unique)) {
             $e = $null
             if (-not $r.timeout) { $e = $known | Where-Object { $_.Scene -eq $key -and $f -match $_.Pattern } | Select-Object -First 1 }
