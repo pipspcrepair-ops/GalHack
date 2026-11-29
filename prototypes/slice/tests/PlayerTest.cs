@@ -69,13 +69,7 @@ public partial class PlayerTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog, in {_section} (last: {_play?.LastLog ?? "nothing logged"})");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes, () => $"in {_section}, last: {_play?.LastLog ?? "nothing logged"}");
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

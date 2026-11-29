@@ -35,11 +35,7 @@ public partial class FloraTest : Node
     public override void _Ready()
     {
         // A hung run quits on its own after 20 minutes rather than wait for someone to kill it.
-        _ = System.Threading.Tasks.Task.Delay(TimeSpan.FromMinutes(20)).ContinueWith(_ =>
-        {
-            GD.PrintErr("TIMED OUT after 20 minutes: the run quits itself");
-            System.Environment.Exit(2);
-        });
+        GalHack.Testing.Backstop.Limit(20);
         CallDeferred(nameof(RunAll));
     }
 

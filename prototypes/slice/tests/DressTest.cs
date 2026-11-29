@@ -34,12 +34,7 @@ public partial class DressTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(TimeLimitMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {TimeLimitMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(TimeLimitMinutes);
         var clock = Stopwatch.StartNew();
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }

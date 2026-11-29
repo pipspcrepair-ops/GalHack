@@ -312,7 +312,7 @@ old per-mode behaviour. planet-surface's `PoiLayer` does not read `Style` or `Li
 ## Test it
 
 ```powershell
-.\tools\test.ps1 -Project prototypes/poi-generator -Scene res://tests/PoiTest.tscn
+.\tools\test.ps1 -Project prototypes/poi-generator -Scene res://tests/PoiFamiliesTest.tscn   # one part of the checks: tests/Poi*Test.tscn
 ```
 
 The tests run headless and exit 0 or 1. Add `-- --only=Name,Name` to run only the named checks. The suite covers:

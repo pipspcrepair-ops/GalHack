@@ -51,13 +51,7 @@ public partial class PopTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         _report = OS.GetCmdlineUserArgs().Contains("--report=1");
         PlanetSurface.Infra.CityPlan.Force = true; // a city on any lived-in world, for the flight over it
         ProcessPriority = 100;
@@ -106,7 +100,7 @@ public partial class PopTest : Node
         var places = world.Pois.Where(s => s.Instance != null).ToList();
         if (places.Count == 0)
         {
-            Check(true, "(no places on this world: the routes cross open land)");
+            new Wanted("place on the world (the routes would cross open land)").Lacked(_game.World.ToString());
             places = null;
         }
         PoiSite Pick(Func<PoiSite, bool> want) => places?.Where(want).OrderBy(_ => rng.Next()).FirstOrDefault() ?? places?.OrderBy(_ => rng.Next()).FirstOrDefault();

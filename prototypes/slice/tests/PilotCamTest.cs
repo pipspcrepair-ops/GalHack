@@ -49,13 +49,7 @@ public partial class PilotCamTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100; // after the physics host, the game and its after-step: the tick's last word
         ProcessPriority = 1000;       // after the game's camera
         foreach (string arg in OS.GetCmdlineUserArgs())

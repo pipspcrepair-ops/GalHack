@@ -30,12 +30,7 @@ public partial class PlaceScanTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(8));
-            Console.Error.WriteLine("FAIL  the run took over 8 minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(8);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

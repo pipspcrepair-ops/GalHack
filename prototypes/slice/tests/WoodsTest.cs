@@ -33,13 +33,7 @@ public partial class WoodsTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(9));
-            Console.Error.WriteLine("FAIL  the run took over 9 minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(9);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

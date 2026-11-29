@@ -31,7 +31,7 @@ public partial class WildlifeTest : Node
 
     public override void _Ready()
     {
-        GalHack.Testing.Backstop.Arm(1, WatchdogMinutes * 60); // the wall-clock limit: the run ends itself, failed, if it is still going
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes); // the wall-clock limit: the run ends itself, failed, if it is still going
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

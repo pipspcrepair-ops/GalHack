@@ -56,13 +56,7 @@ public partial class ShakeTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         Engine.MaxFps = 150; // drawn frames between the ticks, as on the owner's screen
         ProcessPhysicsPriority = 100;
         ProcessPriority = 1000; // after the game's camera and the hands

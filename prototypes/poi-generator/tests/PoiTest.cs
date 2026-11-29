@@ -12,49 +12,46 @@ using static GalHack.Testing.Checks;
 namespace PoiGenerator;
 
 /// <summary>
-/// Headless tests for the POI generator. Run with:
-///   godot --headless --path prototypes/poi-generator res://tests/PoiTest.tscn
-/// Exits 0 if every check passes, 1 if any fails. "-- --only=Walk,Sense" runs just those.
+/// Headless tests for the POI generator, in parts of a few minutes each so every scene fits the quick gate: each scene
+/// (tests/Poi*Test.tscn) runs the checks of its <see cref="Part"/>, the walks being the last part. Run one with:
+///   .\tools\test.ps1 -Project prototypes\poi-generator -Scene res://tests/PoiShapesTest.tscn
+/// Exits 0 if every check passes, 1 if any fails. "-- --only=Walk,Sense" runs just those, whatever the scene's part.
 /// </summary>
 public partial class PoiTest : Node
 {
+    /// <summary>The part of the checks this scene runs (each check's part is beside it below; the walks are <see cref="WalkPart"/>).</summary>
+    [Export] public int Part;
+
+    const int WalkPart = 9;
+
     PoiLibrary _lib;
 
     public override void _Ready()
     {
-        // Its own time limit: a run that hangs quits by itself and says so (nobody has to end it by hand).
-        // A wall-clock limit on a thread of its own, for a run whose loop has hung.
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(35));
-            Console.Error.WriteLine("PoiTest took over 35 minutes of wall-clock time: watchdog");
-            System.Environment.Exit(2);
-        }) { IsBackground = true }.Start();
-        GetTree().CreateTimer(1800.0, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () =>
-        {
-            GD.PrintErr("PoiTest timed out after 30 minutes");
-            GalHack.Testing.Backstop.Quit(this, 2);
-        };
+        // Its own time limit: a run that hangs ends itself and says so, even with a check holding the main thread.
+        GalHack.Testing.Backstop.Limit(14);
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?["--only=".Length..];
         Round.Cut = !OS.GetCmdlineUserArgs().Contains("--flat"); // (every round laid as whole cubes, as they were: to measure against)
-        var checks = new (string Name, Action Run)[]
+        var checks = new (string Name, Action Run, int Part)[]
         {
-            ("Grand", GrandPlaces), ("FactionRolls", FactionRolls), ("CityLots", CityLots), ("Roofs", Roofs), ("Lights", LightMoods), ("Merged", MergedFaces), ("Layers", WorldLayers), ("Occupancy", Occupancy), ("Regions", Regions), ("Data", Data), ("Facades", Facades), ("Items", Items), ("Determinism", Determinism), ("KitValidation", KitValidation),
-            ("KitAuthored", KitAuthored), ("ArchAuthored", ArchAuthored), ("Thousands", Thousands), ("Corridors", Corridors),
-            ("Sense", Sense), ("Variety", Variety), ("Depths", Depths), ("DepthsSheet", DepthsSheet), ("Underground", UndergroundNet), ("Cores", Cores), ("Lights", LightsApi), ("StateTransforms", StateTransforms),
-            ("LootByRarity", LootByRarity), ("LootByDepth", LootByDepth), ("Carved", Carved), ("Hidden", Hidden),
-            ("Breaches", Breaches), ("NoLocks", NoLocks), ("PlacementRules", PlacementRules), ("NoRepeatsInSystem", NoRepeatsInSystem),
-            ("SeenWeighting", SeenWeighting), ("RegrowthPolicy", RegrowthPolicy), ("RevealDistances", RevealDistances),
-            ("WorldPlacement", WorldPlacementCheck), ("WorldProfiles", WorldProfiles), ("Ports", PortsAndPeople), ("StartWorlds", StartWorlds), ("Tethers", Tethers), ("Stamps", Stamps), ("Geometry", Geometry), ("RequiredRooms", RequiredRooms), ("Ages", Ages), ("FactionMix", FactionMix), ("Townsfolk", TownsfolkCheck), ("Blasts", Blasts), ("StartSystems", StartSystems), ("PlainRuins", PlainRuins), ("RuinLook", RuinLook), ("Houses", Houses), ("Doors", Doors), ("DoorwaySolids", DoorwaySolids), ("Surfaces", Surfaces), ("Rails", Rails), ("Decay", DecayPass), ("Coplanar", CoplanarFaces), ("Panes", Panes), ("Landmarks", Landmarks), ("ShooterTags", ShooterTags), ("Hulks", Hulks), ("Eras", Eras), ("LaysOut", LaysOut), ("Standard", Standard), ("References", ReferenceRanges), ("Patterns", PatternChecklist), ("Coherent", Coherent), ("Objects", Objects), ("Interiors", Interiors), ("Ornament", OrnamentCheck), ("Round", RoundCheck), ("Roads", Roads), ("RoadCost", RoadCost), ("PlaceCost", PlaceCost), ("Fresh", Fresh), ("Scale", Scale), ("Airports", Airports), ("Yards", Yards), ("TypeSizes", TypeSizes), ("TypesBuilt", TypesBuilt), ("FenceRuns", FenceRuns), ("PortTypes", PortTypes), ("HeldPlaces", HeldPlaces), ("Performance", Performance),
+            ("Grand", GrandPlaces, 1), ("FactionRolls", FactionRolls, 1), ("CityLots", CityLots, 1), ("Roofs", Roofs, 1), ("Lights", LightMoods, 1), ("Merged", MergedFaces, 1), ("Layers", WorldLayers, 1), ("Occupancy", Occupancy, 1), ("Regions", Regions, 1), ("Data", Data, 1), ("Facades", Facades, 1), ("Items", Items, 1), ("Determinism", Determinism, 1), ("KitValidation", KitValidation, 1),
+            ("KitAuthored", KitAuthored, 1), ("ArchAuthored", ArchAuthored, 2), ("Thousands", Thousands, 3), ("Corridors", Corridors, 4),
+            ("Sense", Sense, 4), ("Variety", Variety, 4), ("Depths", Depths, 4), ("DepthsSheet", DepthsSheet, 4), ("Underground", UndergroundNet, 4), ("Cores", Cores, 4), ("Lights", LightsApi, 4), ("StateTransforms", StateTransforms, 4),
+            ("LootByRarity", LootByRarity, 5), ("LootByDepth", LootByDepth, 5), ("Carved", Carved, 4), ("Hidden", Hidden, 4),
+            ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
+            ("SeenWeighting", SeenWeighting, 5), ("RegrowthPolicy", RegrowthPolicy, 5), ("RevealDistances", RevealDistances, 5),
+            ("WorldPlacement", WorldPlacementCheck, 5), ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("StartWorlds", StartWorlds, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("StartSystems", StartSystems, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Coplanar", CoplanarFaces, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
         };
         try
         {
             _lib = GameData.Load();
-            foreach (var (name, run) in checks)
-                if (only == null || only.Split(',').Contains(name))
+            foreach (var (name, run, part) in checks)
+                if (only == null ? part == Part : only.Split(',').Contains(name))
                 {
+                    long from = Stopwatch.GetTimestamp();
                     try { run(); }
                     catch (Exception e) { Fail($"{name}: exception {e}"); }
+                    GD.Print($"  [{name}: {Stopwatch.GetElapsedTime(from).TotalSeconds:F0} s]");
                 }
         }
         catch (Exception e)
@@ -64,7 +61,7 @@ public partial class PoiTest : Node
             return;
         }
         // The walks run on physics ticks, so they go last; see _PhysicsProcess.
-        if (only == null || only.Split(',').Contains("Walk")) NextWalk();
+        if (only == null ? Part == WalkPart : only.Split(',').Contains("Walk")) NextWalk();
         else Finish();
     }
 

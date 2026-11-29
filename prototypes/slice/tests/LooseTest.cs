@@ -33,7 +33,11 @@ public partial class LooseTest : Node
     SurfaceZone Zone => _game.Zone;
     Catalogue Cat => Zone.Data.Catalogue;
 
-    public override void _Ready() => _run = Scenarios().GetEnumerator();
+    public override void _Ready()
+    {
+        GalHack.Testing.Backstop.Limit(14);
+        _run = Scenarios().GetEnumerator();
+    }
 
     public override void _PhysicsProcess(double delta)
     {

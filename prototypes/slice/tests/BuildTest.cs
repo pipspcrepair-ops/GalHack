@@ -55,13 +55,7 @@ public partial class BuildTest : Node
     public override void _Ready()
     {
         // Its own time limit: a hung run quits itself.
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenarios().GetEnumerator();
     }
@@ -168,7 +162,7 @@ public partial class BuildTest : Node
     {
         var sizes = new[] { new Vector2(1280, 720), new Vector2(1600, 900), new Vector2(1920, 1080), new Vector2(2560, 1440), new Vector2(1024, 768), new Vector2(3440, 1440) };
         const string longest = "BASE 1 TOOLBAR · Hardened steel block (large), inverted corner · 1200 in your stack · 34000 in Base 12";
-        int checks = 0;
+        int checks = 0, was = Checks.Failures;
         foreach (Vector2 size in sizes)
             foreach (float scale in new[] { 0.75f, 1f, 1.25f, 1.5f })
             foreach (bool onCompass in new[] { false, true }) // MARKERS: WORLD, then COMPASS (its label rows under the strip)
@@ -181,7 +175,7 @@ public partial class BuildTest : Node
                 if (DiegeticUi.Theme.Paint.TextWidth(DiegeticUi.Theme.UiTheme.Label, font, fitted) > l.ItemLine.Size.X + 0.5f) Fail($"HUD at {size} scale {scale}: the long line overflows its box");
                 checks++;
             }
-        Check(true, $"gauges, icons, surroundings, toolbar, item line, hints, shapes, lines and the notices never overlap or leave the window ({checks} sizes and scales, in both markers modes), and the longest line fits its box");
+        Check(Checks.Failures == was, $"gauges, icons, surroundings, toolbar, item line, hints, shapes, lines and the notices never overlap or leave the window ({checks} sizes and scales, in both markers modes), and the longest line fits its box");
     }
 
     ItemGrid BigGrid(int perItem, out SharedStorage storage)
@@ -284,7 +278,7 @@ public partial class BuildTest : Node
     /// <summary>Every device, in all 24 orientations, on a small and a large grid: the same stats; a thruster only changes axis.</summary>
     void OrientationChecks()
     {
-        int devices = 0;
+        int devices = 0, failed = Checks.Failures;
         foreach (BlockType type in Blocks.Types.Where(t => t != null && !t.IsArmor && !t.IsCore))
         {
             var seen = new HashSet<string>();
@@ -316,7 +310,7 @@ public partial class BuildTest : Node
             if (placed == Orientations.Count && seen.Count != 1) Fail($"{type.Id}: its stats change with its facing: {string.Join(" / ", seen.Take(3))}");
             if (type.IsThruster && axes.Count != 6) Fail($"a thruster's axis should follow its facing: {axes.Count} axes");
         }
-        Check(true, $"{devices} device types in all {Orientations.Count} orientations: the same power, storage, crafting, control and torque; a thruster changes only its axis");
+        Check(Checks.Failures == failed, $"{devices} device types in all {Orientations.Count} orientations: the same power, storage, crafting, control and torque; a thruster changes only its axis");
         // A chair gives no air: only a sealed room does.
         var room = new Structure(Blocks) { Mode = CoreMode.Flight };
         Building.Place(room, new Int3(0, -1, 0), Building.Make(room, Blocks.CoreType));

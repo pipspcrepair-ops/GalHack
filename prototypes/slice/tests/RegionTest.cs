@@ -30,6 +30,7 @@ public partial class RegionTest : Node
 
     public override void _Ready()
     {
+        GalHack.Testing.Backstop.Limit(10);
         var clock = Stopwatch.StartNew();
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }

@@ -81,12 +81,7 @@ public partial class PlacePerf : Node
     public override void _Ready()
     {
         // A wall-clock limit on a thread of its own: a run that hangs still quits.
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(25));
-            Console.Error.WriteLine("PlacePerf took over 25 minutes of wall-clock time: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(25);
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             int eq = arg.IndexOf('=');

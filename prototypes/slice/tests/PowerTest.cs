@@ -35,11 +35,10 @@ public partial class PowerTest : Node
     Driver _drive;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    static System.Threading.Timer _watchdog;
 
     public override void _Ready()
     {
-        _watchdog = new System.Threading.Timer(_ => System.Environment.Exit(3), null, TimeSpan.FromMinutes(12), System.Threading.Timeout.InfiniteTimeSpan);
+        GalHack.Testing.Backstop.Limit(12);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

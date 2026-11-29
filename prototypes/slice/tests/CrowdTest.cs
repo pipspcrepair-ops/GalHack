@@ -31,7 +31,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class CrowdTest : Node
 {
-    const int WatchdogMinutes = 25;
+    const int WatchdogMinutes = 14;
     /// <summary>A flick: a turn at least this far (rad) one way and back again as far, within this long (s).</summary>
     const float FlickTurn = 0.6f, FlickSpan = 2.5f;
     IEnumerator<int> _run;
@@ -50,16 +50,12 @@ public partial class CrowdTest : Node
     float _herdWorst, _herdR;
     string _herdWorstAt = "";
     int _herds;
+    readonly List<string> _tried = new(); // the worlds rolled, for a failure's line
     readonly List<float> _townMs = new(), _wildMs = new();
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         if (_shots != null) Directory.CreateDirectory(_shots);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
@@ -128,7 +124,7 @@ public partial class CrowdTest : Node
     IEnumerable<int> Scenario()
     {
         int worlds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--worlds=")) is { } w ? int.Parse(w[9..]) : 2;
-        for (int i = 0; i < worlds && _clock.Elapsed.TotalMinutes < 18; i++)
+        for (int i = 0; i < worlds && _clock.Elapsed.TotalMinutes < 10; i++)
             foreach (int x in World(i)) yield return x;
         Report();
     }
@@ -149,6 +145,7 @@ public partial class CrowdTest : Node
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         _rng = new System.Random((int)(world.Seed ^ world.Seed >> 32));
         GD.Print($"-- a settlement, {world} --");
+        _tried.Add(world.ToString());
         foreach (int x in Settlement(family, round == 0)) yield return x;
         _game.QueueFree();
         _game = null;
@@ -438,7 +435,7 @@ public partial class CrowdTest : Node
         GD.Print($"  ({_land.What}: {_land.Seconds:F0} s, {_land.Overlaps} ticks in each other (worst {_land.Worst:F2} m{(_land.WorstAt != "" ? ", " + _land.WorstAt : "")}), gap median {Median(_land.Gaps):F2} m, least {(_land.Gaps.Count > 0 ? _land.Gaps.Min() : float.NaN):F2} m; {_land.Beside} ticks side by side, {_land.Behind} one behind, {_land.Merged} as one)");
         GD.Print($"  (herds: {_herds}, radius {_herdR:F2} m; nearest gap grazing median {Median(_calm):F2} m ({Share(_calm, g => g < 0.15f) * 100f:F0}% within 0.15 m), alarmed median {Median(_alarmed):F2} m; deepest overlap {_herdWorst:F2} m)");
         GD.Print($"  (cost: town personal space {Avg(_townMs):F3} ms a tick (99% under {Quantile(_townMs, 0.99f):F3}), wildlife {Avg(_wildMs):F3} ms (99% under {Quantile(_wildMs, 0.99f):F3}))");
-        Check(_crowd.Seconds > 60f && _route.Samples + _route.Beside + _route.Behind > 0, $"crowds watched: {_crowd.Seconds / 60f:F1} person-minutes in the open, {_doors.Seconds / 60f:F1} by doorways, {_route.Beside + _route.Behind + _route.Merged} ticks of two on one way");
+        Check(_crowd.Seconds > 60f && _route.Samples + _route.Beside + _route.Behind > 0, $"crowds watched: {_crowd.Seconds / 60f:F1} person-minutes in the open, {_doors.Seconds / 60f:F1} by doorways, {_route.Beside + _route.Behind + _route.Merged} ticks of two on one way (on {string.Join("; ", _tried)})");
         foreach (Tally t in new[] { _crowd, _doors, _route })
             Check(t.Worst < 0.05f, $"nobody stands in anybody {t.What} ({t.Overlaps} ticks over 3 cm, worst {t.Worst:F2} m{(t.WorstAt != "" ? ": " + t.WorstAt : "")})");
         Check(_crowd.Gaps.Count > 10 && Median(_crowd.Gaps) >= 0.25f && Share(_crowd.Gaps, g => g < 0.1f) < 0.15f, $"a crowd keeps about an arm's length (nearest gap median {Median(_crowd.Gaps):F2} m, at least 0.25; {Share(_crowd.Gaps, g => g < 0.1f) * 100f:F0}% shoulder to shoulder, under 15%)");
@@ -447,7 +444,7 @@ public partial class CrowdTest : Node
         Check(_land.Seconds > 5f && _land.Worst < 0.05f && _land.Merged == 0, $"two walking home over the land are never in each other ({_land.Overlaps} ticks, worst {_land.Worst:F2} m, {_land.Merged} as one; {_land.Beside} beside, {_land.Behind} behind)");
         Check(_crowd.PerMinute < 2f, $"no twitching in a crowd: {_crowd.PerMinute:F2} heading flicks a person a minute (under 2; 12.8 before the fix; corners of a way not counted)");
         Check(_doors.Seconds < 0.5f || _doors.PerMinute < 2f, $"nor in doorways: {_doors.PerMinute:F2} a person a minute (under 2, over {_doors.Seconds / 60f:F1} person-minutes; 8.6 to 12 before)");
-        if (_herds == 0) { Check(false, "a herd watched grazing"); return; }
+        if (_herds == 0) { Check(false, $"a herd watched grazing (none on {string.Join("; ", _tried)})"); return; }
         Check(_herdWorst < 0.05f, $"no herd animal stands in another (deepest {_herdWorst:F2} m{(_herdWorstAt != "" ? ": " + _herdWorstAt : "")})");
         Check(Median(_calm) >= _herdR * 1.5f && Share(_calm, g => g < 0.15f) < 0.15f, $"a grazing herd spreads loosely (nearest gap median {Median(_calm):F2} m, at least 1.5 radii {_herdR * 1.5f:F2}; {Share(_calm, g => g < 0.15f) * 100f:F0}% touching, under 15%)");
         if (_alarmed.Count == 0) GD.Print("  (no herd took the alarm to flight: tighter when alarmed not shown this run)");

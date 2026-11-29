@@ -41,13 +41,7 @@ public partial class CombatTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         MinSpec.Apply(new Dictionary<string, string>()); // --minspec=1: the minimum spec's CPU stand-in for the firefight's frames
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
@@ -218,7 +212,7 @@ public partial class CombatTest : Node
         game.Zone.Weather.Bridge.Calm = true;
         GD.Print($"-- squatters and their place's beasts, {world} --");
         var site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == "sewage_works" && s.Instance.Occupancy?.Main == Occupant.Squatters);
-        if (site?.Instance.Townsfolk == null) { GD.Print("  (no squatters' works could be seated on this world)"); game.QueueFree(); yield break; }
+        if (site?.Instance.Townsfolk == null) { new Wanted("squatters' works seated (forced)").Lacked(world.ToString()); game.QueueFree(); yield break; }
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
         Vector3 camp = game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + site.Instance.Townsfolk.Spots[0].Cell.X + 0.5f, site.Origin.Y + site.Instance.Townsfolk.Spots[0].Cell.Y, site.Origin.Z + site.Instance.Townsfolk.Spots[0].Cell.Z + 0.5f), game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
@@ -241,7 +235,7 @@ public partial class CombatTest : Node
             place.AddChild(deep);
         }
         Species beast = patch.Life.Fauna.Species.Where(s => CrossReactions.Hunts(s) && !s.Husk && !s.Mechanical && !s.Flies && s.Rig == RigKind.Legged && s.Body.Size < 2f).OrderBy(_ => _rng.Next()).FirstOrDefault();
-        if (beast == null) { GD.Print("  (no walking hunter on this world)"); game.QueueFree(); yield break; }
+        if (beast == null) { new Wanted("walking hunter").Lacked(world.ToString()); game.QueueFree(); yield break; }
         var beasts = new List<Creature>();
         for (int i = 0; i < 3; i++)
         {
@@ -302,7 +296,7 @@ public partial class CombatTest : Node
     {
         GD.Print($"-- a gang's place, {world} --");
         var site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == "sewage_works" && s.Instance.Occupancy?.Main == Occupant.Gang);
-        if (site?.Instance.Townsfolk == null) { GD.Print("  (no gang's works could be seated on this world)"); yield break; }
+        if (site?.Instance.Townsfolk == null) { new Wanted("gang's works seated (forced)").Lacked(world.ToString()); yield break; }
         Vector3 Local(PoiGenerator.Gen.Int3 c) => game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c.X + 0.5f, site.Origin.Y + c.Y, site.Origin.Z + c.Z + 0.5f), game.Survivor.WorldFeet);
         ActivitySpot camp = site.Instance.Townsfolk.Spots.First();
         game.Survivor.PlaceOutside(Local(camp.Cell).ToNumerics() + System.Numerics.Vector3.UnitY * 0.2f);

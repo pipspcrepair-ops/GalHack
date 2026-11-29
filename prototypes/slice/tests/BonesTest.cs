@@ -27,9 +27,10 @@ namespace Slice.Tests;
 /// </summary>
 public partial class BonesTest : Node
 {
-    const int WatchdogMinutes = 20;
+    const int WatchdogMinutes = 14;
     IEnumerator<int> _run;
     int _round;
+    Wanted _town, _swarm;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly System.Random _rng = new();
     readonly ulong[] _seeds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seeds=")) is { } s ? s[8..].Split(':').Select(ulong.Parse).ToArray() : Array.Empty<ulong>();
@@ -41,12 +42,7 @@ public partial class BonesTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         BonesWatch.Install();
         ProcessPriority = 100; // (after the towns' pose pass)
         _run = Scenario().GetEnumerator();
@@ -112,6 +108,7 @@ public partial class BonesTest : Node
     IEnumerable<int> Scenario()
     {
         int rounds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--rounds=")) is { } r ? int.Parse(r[9..]) : 2;
+        (_town, _swarm) = (new("survivor_town with people seated (forced)", rounds), new("swarm", rounds));
         for (int i = 0; i < rounds; i++)
             foreach (int x in Round()) yield return x;
         Check(_posesSeen > 0 && _people == 0, $"every person's pose as drawn is a sound one ({_people} bad of {_posesSeen} drawn){(_told.Count > 0 ? "; e.g. " + string.Join("; ", _told) : "")}");
@@ -182,7 +179,8 @@ public partial class BonesTest : Node
     IEnumerable<int> Settlement(string family)
     {
         var site = _game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family && s.Instance?.Townsfolk != null);
-        if (site == null) { GD.Print($"  (no {family} with people could be seated on this world)"); yield break; }
+        if (site == null) { _town.Lacked(_game.World.ToString()); yield break; }
+        _town.Have();
         PoiGenerator.Gen.Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
@@ -194,6 +192,8 @@ public partial class BonesTest : Node
         GD.Print($"  ({town.People.Count} people)");
         Vector3 home = town.World(town.SpotAt(0));
         float away = _rng.NextSingle() * MathF.Tau;
+        if (_game.Zone.Wildlife.Life?.Fauna.Species.Any(x => x.Rig == RigKind.Swarm) == true) _swarm.Have();
+        else _swarm.Lacked(_game.World.ToString());
         foreach (float far in new[] { 0f, 60f, 200f, 500f })
         {
             Vector3 feet = _game.Zone.GroundAt(home.X + MathF.Sin(away) * far, home.Z + MathF.Cos(away) * far);
@@ -209,7 +209,7 @@ public partial class BonesTest : Node
     {
         WildlifePatch patch = _game.Zone.Wildlife;
         var kinds = patch.Life?.Fauna.Species.Where(x => x.Rig == RigKind.Swarm).ToList();
-        if (kinds == null || kinds.Count == 0) { GD.Print("  (no swarm on this world)"); return; }
+        if (kinds == null || kinds.Count == 0) return; // (noted once a world, in Settlement)
         Vector3 feet = _game.Survivor.WorldFeet;
         foreach (Species s in kinds.Take(3))
         {

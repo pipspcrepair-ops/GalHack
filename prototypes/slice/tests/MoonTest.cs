@@ -13,7 +13,6 @@ using Slice.Orbit;
 using Slice.Surface;
 using Slice.Ui;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -53,13 +52,7 @@ public partial class MoonTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            System.Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -90,10 +83,6 @@ public partial class MoonTest : Node
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        SurfaceZone zone = _game.Zone;
-        zone.Weather.Bridge.Calm = true;
-        zone.Weather.Sim.Snap(WeatherKind.Clear);
-        zone.Wildlife.Frozen = true;
         GD.Print($"world: {_game.World}");
 
         TheSystem();
@@ -661,7 +650,7 @@ public partial class MoonTest : Node
         Celestial next = orbit.Moons.Where(c => c != orbit.Moon && !c.Body.Spec.HighGravity).OrderBy(c => at.DistanceTo(c.Centre)).FirstOrDefault();
         if (next == null)
         {
-            GD.Print("  (no second moon to fly to: the thruster moon is this world's only light one)");
+            new Wanted("second moon light enough to fly to").Lacked(_game.World.ToString());
             yield break;
         }
         found(next);

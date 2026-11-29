@@ -36,13 +36,7 @@ public partial class InsideTest : Node
     public override void _Ready()
     {
         int minutes = OS.GetCmdlineUserArgs().Contains("--unseen") ? UnseenMinutes : WatchdogMinutes;
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(minutes));
-            Console.Error.WriteLine($"FAIL  the run took over {minutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(minutes);
         ProcessPhysicsPriority = 100;
         // Whatever a town throws while it plans or ticks fails the run (a tower's people once planned nothing, a NullReference in Kennel).
         AppDomain.CurrentDomain.FirstChanceException += (_, e) => { if (e.Exception.StackTrace?.Contains("Slice.Places.Town.") == true) _thrown.Add($"{e.Exception.GetType().Name} {e.Exception.StackTrace.TrimStart().Split('(')[0]}"); };

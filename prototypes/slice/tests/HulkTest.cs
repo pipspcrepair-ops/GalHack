@@ -43,12 +43,7 @@ public partial class HulkTest : Node
     public override void _Ready()
     {
         ProcessPhysicsPriority = 100;
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(25));
-            Console.Error.WriteLine("HulkTest took over 25 minutes of wall-clock time: watchdog");
-            System.Environment.Exit(2);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(25);
         _run = Scenarios().GetEnumerator();
     }
 

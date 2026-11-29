@@ -35,13 +35,7 @@ public partial class GalaxyTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            System.Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         try
         {
             ulong seed = (ulong)_rng.NextInt64();
@@ -149,6 +143,7 @@ public partial class GalaxyTest : Node
 
     void Homes(Galaxy g)
     {
+        int was = Checks.Failures;
         for (int i = 0; i < 40; i++)
         {
             var archetype = (Archetype)_rng.Next(Enum.GetValues<Archetype>().Length);
@@ -169,7 +164,7 @@ public partial class GalaxyTest : Node
             if (sky.Nebula && (s.Nebula < 0 || g.Nebulae[s.Nebula].Kind == NebulaKind.Dark) && g.Stars.Any(c => c.Kind == want && c.Nebula >= 0 && new Vector2(c.Position.X, c.Position.Z).Length() >= Galaxy.RimFrom && g.Neighbours(c.Id).Count >= 4 && g.Nebulae[c.Nebula].Kind != NebulaKind.Dark))
                 Check(false, $"a nebula world's home is in a nebula ({spec})");
         }
-        Check(true, "40 random worlds: each home is a real star of the world's own class, at the outer tip of a spiral arm, with neighbours");
+        Check(Checks.Failures == was, "40 random worlds: each home is a real star of the world's own class, at the outer tip of a spiral arm, with neighbours");
         foreach (StarKind k in new[] { StarKind.RedDwarf, StarKind.OrangeDwarf, StarKind.YellowDwarf, StarKind.WhiteStar, StarKind.BlueGiant })
             Check(g.Stars[g.Home(k, 77, false)].Kind == k, $"a {k} home exists");
     }

@@ -27,7 +27,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class StartleTest : Node
 {
-    const int WatchdogMinutes = 25;
+    const int WatchdogMinutes = 14;
     /// <summary>Within this of the sleeper nobody may go out of sight or come into it, m.</summary>
     const float Near = 40f;
     /// <summary>
@@ -48,18 +48,14 @@ public partial class StartleTest : Node
     /// <summary>--notes=N: how many of each kind of fault are described (default 3).</summary>
     readonly int _notes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--notes=")) is { } n ? int.Parse(n[8..]) : 3;
     int _round;
+    Wanted _town, _folk;
     Game.Game _game;
     Driver _drive;
     double _max;
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -102,6 +98,7 @@ public partial class StartleTest : Node
         for (int i = 0; i < nights; i++)
             foreach (int x in Round(inside: false, night: true)) yield return x;
         int runs = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--runs=")) is { } u ? int.Parse(u[7..]) : 1;
+        (_town, _folk) = (new("survivor_town with people seated (forced)", rounds + nights + runs), new("wild folk", rounds + nights + runs));
         for (int i = 0; i < runs; i++)
             foreach (int x in Round(inside: false, night: false, runs: true)) yield return x;
     }
@@ -123,7 +120,7 @@ public partial class StartleTest : Node
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         _game.Zone.Sky.TimeOfDay = 0.42;
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
-        if (_round == 1) WildFolkRunUpright(_game.Zone.Wildlife.Life);
+        if (_folk.Again) WildFolkRunUpright(_game.Zone.Wildlife.Life);
         GD.Print($"-- a settlement, {(runs ? "the way in, watched" : night ? "a night by their homes" : inside ? "in a building" : "in the open")}, {world} --");
         foreach (int x in Startle(family, inside, night, runs)) yield return x;
         _game.QueueFree();
@@ -134,7 +131,8 @@ public partial class StartleTest : Node
     IEnumerable<int> Startle(string family, bool inside, bool night, bool runs)
     {
         var site = _game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family && s.Instance?.Townsfolk != null);
-        if (site == null) { GD.Print($"  (no {family} with people could be seated on this world)"); yield break; }
+        if (site == null) { _town.Lacked(_game.World.ToString()); yield break; }
+        _town.Have();
         if (site.Instance.Mood == Mood.Hostile) site.Instance.Mood = Mood.Wary; // (people about their day, not at you)
         Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);
@@ -350,7 +348,8 @@ public partial class StartleTest : Node
     {
         var kinds = life.Signature.Kinds.Select(k => k.Species).Concat(life.RuinCast.Select(r => r.Item1)).Append(life.Settlers)
             .Where(s => s is { Behaviour: Behaviour.Folk }).Distinct().Take(4).ToList();
-        if (kinds.Count == 0) { GD.Print("  (no wild folk on this world)"); return; }
+        if (kinds.Count == 0) { _folk.Lacked(_game.World.ToString()); return; }
+        _folk.Have();
         WildlifeData data = DataFiles.LoadWildlife();
         int ran = 0, slumped = 0;
         var notes = new List<string>();

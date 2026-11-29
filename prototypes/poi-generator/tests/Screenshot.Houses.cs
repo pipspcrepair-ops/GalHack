@@ -20,12 +20,6 @@ public partial class Screenshot
 
     async void HouseShots(string folder)
     {
-        // A wall-clock limit: the run quits itself whatever happens.
-        GetTree().CreateTimer(900.0, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () =>
-        {
-            GD.PrintErr("house shots timed out after 15 minutes");
-            GetTree().Quit(2);
-        };
         Directory.CreateDirectory(folder);
         string[] only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?["--shots=".Length..].Split(',');
         bool Want(string name) => only == null || only.Any(o => name.StartsWith(o, StringComparison.Ordinal));

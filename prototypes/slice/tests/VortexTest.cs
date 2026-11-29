@@ -25,7 +25,11 @@ public partial class VortexTest : Node
     Driver _drive;
     IEnumerator<int> _run;
 
-    public override void _Ready() => _run = Scenarios().GetEnumerator();
+    public override void _Ready()
+    {
+        GalHack.Testing.Backstop.Limit(10);
+        _run = Scenarios().GetEnumerator();
+    }
 
     public override void _PhysicsProcess(double delta)
     {

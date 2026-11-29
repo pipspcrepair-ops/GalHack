@@ -113,7 +113,7 @@ public partial class PopTest
         }
         if (most < 50f)
         {
-            Check(true, $"(no woods on this world, at most {most:F0} cover: trees past a kilometre not checked)");
+            new Wanted($"woods within 2.5 km of the start (at most {most:F0} cover)").Lacked(_game.World.ToString());
             yield break;
         }
         best = planet.NearestCopy(best, start);

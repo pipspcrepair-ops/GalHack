@@ -36,7 +36,7 @@ public partial class MarkerSweep : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(TimeSpan.FromMinutes(12)); Console.Error.WriteLine("FAIL  watchdog"); System.Environment.Exit(1); }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(12);
         ProcessPhysicsPriority = 100;
         if (DisplayServer.GetName() == "headless")
         {

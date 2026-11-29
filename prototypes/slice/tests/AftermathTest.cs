@@ -53,12 +53,7 @@ public partial class AftermathTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         foreach (string arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--shots=")) _shots = arg["--shots=".Length..];
         if (_shots != null) Directory.CreateDirectory(_shots);
@@ -118,7 +113,7 @@ public partial class AftermathTest : Node
     {
         GD.Print("-- killed by a gang in its place: every one of them stands down --");
         var site = _game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == "sewage_works" && s.Instance.Occupancy?.Main == PoiGenerator.Gen.Occupant.Gang);
-        if (site?.Instance.Townsfolk == null) { GD.Print("  (no gang's works could be seated on this world)"); yield break; }
+        if (site?.Instance.Townsfolk == null) { new Wanted("gang's works seated (forced)").Lacked(_game.World.ToString()); yield break; }
         var cell = site.Instance.Townsfolk.Spots.First().Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + cell.X + 0.5f, site.Origin.Y + cell.Y, site.Origin.Z + cell.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside(camp.ToNumerics() + System.Numerics.Vector3.UnitY * 0.2f);

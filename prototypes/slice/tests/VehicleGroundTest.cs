@@ -39,12 +39,7 @@ public partial class VehicleGroundTest : Node
     {
         ProcessPhysicsPriority = 100; // checks after the game has stepped
         ProcessPriority = 1000; // and each drawn frame after it has posed the figure
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(20));
-            Console.Error.WriteLine("VehicleGroundTest took over 20 minutes of wall-clock time: watchdog");
-            System.Environment.Exit(2);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(20);
         _run = Scenarios().GetEnumerator();
     }
 
@@ -468,7 +463,7 @@ public partial class VehicleGroundTest : Node
                     if (gentle && wetFrom >= 28 && wetTo - wetFrom >= 16 && i >= wetTo + 8 && !Wet(p.X + dir.X * i * Step, p.Z + dir.Z * i * Step))
                         (from, way, shore, back) = (p, dir, wetFrom, wetTo);
                 }
-        if (shore == 0) { GD.Print("  (no gentle land-water-land crossing within 750 m of the start on this world: the bike's lake run is not tried)"); yield break; }
+        if (shore == 0) { new Wanted("gentle land-water-land crossing within 750 m of the start").Lacked(_game.World.ToString()); yield break; }
 
         HoverBike bike = _game.Bikes.Place(new Vector3(from.X, source.SurfaceHeight(from.X, from.Z), from.Z), YawOf(way));
         bike.Ridden = true;

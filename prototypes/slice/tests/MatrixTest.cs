@@ -28,20 +28,14 @@ namespace Slice.Tests;
 /// </summary>
 public partial class MatrixTest : Node
 {
-    const int WatchdogMinutes = 55;
+    const int WatchdogMinutes = 14;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

@@ -33,12 +33,7 @@ public partial class FogLayerTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -69,7 +64,15 @@ public partial class FogLayerTest : Node
 
     record struct Seen(float Density, float Land, float Sky, float Visibility);
 
+    /// <summary>Rolled again (three worlds at most) while no ground within 3 km takes fog.</summary>
     IEnumerable<int> Scenario()
+    {
+        var fog = new Wanted("ground within 3 km that takes fog", 3);
+        while (fog.Again)
+            foreach (int x in World(fog)) yield return x;
+    }
+
+    IEnumerable<int> World(Wanted fog)
     {
         WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh("random"));
         for (int i = 0; i < 4096 && SkySystem.For(world.Spec()).Thickness <= 0f; i++) world = WorldChoice.Fresh("random"); // fog needs air
@@ -114,9 +117,12 @@ public partial class FogLayerTest : Node
         }
         if (mixed >= 1f)
         {
-            GD.Print("  (no ground within 3 km takes fog: nothing more to see)");
+            fog.Lacked(_game.World.ToString());
+            _game.QueueFree();
+            yield return 0;
             yield break;
         }
+        fog.Have();
         float ground = MathF.Max(zone.GroundAt(worst.X, worst.Z).Y, 0f);
         foreach (int x in Hold(WeatherKind.Fog, new Vector3(worst.X, ground + Up, worst.Z))) yield return x;
         float top = env.FogHeight, floor = top - zone.Sky.Air.ValleyFogDepth; // the layer as it lies round the focus

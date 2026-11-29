@@ -12,7 +12,6 @@ using Slice.Game;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -21,13 +20,15 @@ namespace Slice.Tests;
 
 /// <summary>
 /// In-system warp, round trips, headless, by the game's own controls: the Skiff is built, a warp drive fitted (and lift
-/// for its weight), flown up to orbit and given warp cells; then, twice over on the same fresh system: warp to another
+/// for its weight), flown up to orbit and given warp cells; then, on a fresh system: warp to another
 /// world, down through its crossing and landed on it (a world no zone was made for before), back up, warp to a moon (a
 /// short-range warp if it is that world's own), landed, up, a warp to a gas giant stopping at its high orbit, one to the
 /// star stopping at its high orbit, and a warp home, landed. Every arrival is checked at the right body and orbit edge, clear of every body and wreck, facing it, at
 /// rest, fuel spent as routed, the sleeper aboard; nothing of the zone left (its light, sky, sound, gravity, globes, input)
-/// shows after; nothing lost in the ledger; and after the second loop the nodes, objects, physics bodies, drawn instances and
-/// memory are back at the first loop's level. Frame times through every warp are printed and held to the budget.
+/// shows after; nothing lost in the ledger. Frame times through every warp are printed and held to the budget. That is one
+/// round trip, WarpTest.tscn. The level scenes fly several round trips of some of the legs (<see cref="Legs"/>): after the last
+/// the nodes, objects, physics bodies, drawn instances and memory are back at the one before's level. WarpLevelTest.tscn flies
+/// three to another world and home; WarpLevelFarTest.tscn two to the moon, the giant, the star and home.
 ///
 /// Setting up is the one shortcut, printed when it happens: the Skiff's parts and its drive are handed over, the tech tree
 /// opened, the warp cells given. Fresh system every run.
@@ -41,7 +42,19 @@ namespace Slice.Tests;
 /// </summary>
 public partial class WarpTest : Node
 {
-    const int WatchdogMinutes = 50;
+    /// <summary>Round trips flown (WarpTest.tscn: one; the level scenes: several, the levels held from one to the next); --loops=N
+    /// for any other number.</summary>
+    [Export] public int Loops = 1;
+
+    /// <summary>
+    /// The steps of the trip, in order, set in each scene: "refusals" and "calloff" once before the round trips, then each round
+    /// trip's legs: "world" (another world, landed), "moon" (landed), "giant" (its high orbit), "star" (its high orbit) and
+    /// "home" (landed, always last). WarpTest.tscn flies them all; WarpLevelTest.tscn world and home; WarpLevelFarTest.tscn
+    /// the moon, giant, star and home.
+    /// </summary>
+    [Export] public string[] Legs = { "refusals", "calloff", "world", "moon", "giant", "star", "home" };
+
+    const int WatchdogMinutes = 14;
     Game.Game _game;
     Driver _drive;
     Pilot _pilot;
@@ -58,13 +71,7 @@ public partial class WarpTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            System.Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         foreach (string a in OS.GetCmdlineUserArgs())
         {
             string[] kv = a.TrimStart('-').Split('=', 2);
@@ -109,9 +116,6 @@ public partial class WarpTest : Node
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         if (Windowed) Engine.MaxFps = 60; // the owner's 60 Hz screen: every frame kept is one he sees
-        _game.Zone.Weather.Bridge.Calm = true;
-        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.Zone.Wildlife.Frozen = true;
         GD.Print($"world: {_game.World}");
 
         Fuel();
@@ -138,31 +142,32 @@ public partial class WarpTest : Node
         idle.Remove();
         _cpu.Clear();
         _wall.Clear();
-        Refusals();
-        foreach (int x in CallOff(planet, moon, giant)) yield return x;
+        if (Legs.Contains("refusals")) Refusals();
+        if (Legs.Contains("calloff"))
+            foreach (int x in CallOff(planet, moon, giant)) yield return x;
 
         var levels = new List<(string When, Level At)>();
-        int loops = int.Parse(_args.GetValueOrDefault("loops", "3"));
+        int loops = _args.TryGetValue("loops", out string given) ? int.Parse(given) : Loops;
         for (int loop = 1; loop <= loops; loop++)
         {
             _loop = loop;
             GD.Print($"== round trip {loop} ==");
-            foreach (int x in Leg(planet, land: true, $"{loop}: another world")) yield return x;
-            if (!_ok) yield break;
-            if (moon != null)
+            foreach (string leg in Legs)
             {
-                foreach (int x in Leg(moon, land: true, $"{loop}: a moon")) yield return x;
+                (Orbiter body, bool land, string what) = leg switch
+                {
+                    "world" => (planet, true, "another world"),
+                    "moon" => (moon, true, "a moon"),
+                    "giant" => (giant, false, "a gas giant"),
+                    "star" => (Model.Star, false, "the star"),
+                    "home" => (Model.Home, true, "home"),
+                    _ => (null, false, null),
+                };
+                if (what == null) continue; // (a step before the round trips)
+                if (body == null) { if (loop == 1) new Wanted($"{what} in the system to warp to").Lacked(_game.World.ToString()); continue; }
+                foreach (int x in Leg(body, land, $"{loop}: {what}")) yield return x;
                 if (!_ok) yield break;
             }
-            if (giant != null)
-            {
-                foreach (int x in Leg(giant, land: false, $"{loop}: a gas giant")) yield return x;
-                if (!_ok) yield break;
-            }
-            foreach (int x in Leg(Model.Star, land: false, $"{loop}: the star")) yield return x;
-            if (!_ok) yield break;
-            foreach (int x in Leg(Model.Home, land: true, $"{loop}: home")) yield return x;
-            if (!_ok) yield break;
             foreach (int x in _drive.Wait(300)) yield return x;
             foreach (int x in Settle()) yield return x;
             levels.Add(($"landed home after round trip {loop}", Measure()));
@@ -325,7 +330,7 @@ public partial class WarpTest : Node
         }
         var taken = trip.Where(b => b != null).Select(Root).Append(Model.Home).ToHashSet();
         Orbiter fresh = Model.Bodies.FirstOrDefault(b => b.Parent == Model.Star && b.Spec != null && !taken.Contains(b) && Flight.OrbitOf(b) == null);
-        if (fresh == null) { GD.Print("  (no world left out of the trip to call a warp off on)"); yield break; }
+        if (fresh == null) { new Wanted("world left out of the trip to call a warp off on").Lacked(_game.World.ToString()); yield break; }
         List<ulong> before = _game.GetChildren().OfType<SurfaceZone>().Select(z => z.GetInstanceId()).ToList();
         int cells = _ship.Storage.Count("warp-cell");
         Flight.Target = JumpTarget.To(fresh);
@@ -595,7 +600,6 @@ public partial class WarpTest : Node
         OrbitZone o = _game.Orbit;
         Celestial c = Spaceflight.CelestialOf(o, target);
         string name = Charts.Tidy(target.Name);
-        bool before = c.Surface.Making;
         foreach (int x in _drive.Harness.UntilUp(o, c)) yield return x;
         Check(o.Anchor == c && c.Ready && c.Surface.Arrived, $"{name} is the frame you fly in, its globe painted from its own surface, made from its seed ({c.Surface.Made?.Spec})");
         if (o.Anchor != c) { _ok = false; yield break; }
@@ -632,8 +636,6 @@ public partial class WarpTest : Node
         }
         foreach (int x in _drive.Harness.Land(_ship, pad)) yield return x;
         Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, the suit's air {_game.Suit.OxygenShare:P0})");
-        if (target != Model.Home && !before)
-            Check(true, $"{name} had no zone of its own before this trip's warp: it was made from its seed and the system's rules");
         float g = surface.Physics.Zone.Strength;
         Check(MathF.Abs(g - 9.81f * (float)surface.Spec.GravityScale / (float)_game.Surface.Spec.GravityScale * _game.Surface.Physics.Zone.Strength / 9.81f) < 0.02f,
             $"its gravity from its size: {g:F1} m/s² on a {surface.Planet.Width / 1000:F0} km world");
