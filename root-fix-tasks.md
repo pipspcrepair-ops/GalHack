@@ -180,11 +180,11 @@ Once Tier 0 is in, T1.1, T1.2, T1.3 and T1.7 are independent of each other. T1.4
   - **Orbit's loot is made like a surface's:** today orbit's `Lootables` is made without `BodyAt`, `Settle` or `DrawnOf` (OrbitZone.cs:180; SA G1).
   - **Wrongness isn't forced to 0 in space** (Game.Wrongness.cs:52; SA C-G1). It comes from the world, which has no Husks in orbit until they're placed there.
   - **Weather comes from each world's facts** (air, star activity, fields), never its layer (ARCHITECTURE.md 8). Orbit's facts give no weather today, and its weather system still gives the `Strike` and `Events` API, with no hits. (`Hazard` and `Hazards` are already gone.)
-  - **Breathable is one yes-or-no fact per world** (owner, 29 Nov: "just a boolean", as in Empyrion). Today two oxygen sources disagree:
+  - **Air is one fact per world, not a bool** (owner, 29 Nov: kept as an oxygen figure, so thin air still drains a suit less than vacuum and rooms can drift). Today two oxygen sources disagree:
     - Bestiary's `BadAir` (Vacuum or Oxygen < 15, shared/Bestiary/Core/Conditions.cs:72) uses archetype figures;
     - the sky's `OxygenByAir` gives Ash 13% and Sulfurous 6%.
 
-    Both go, with every oxygen percentage: each world's spec holds `HasAir` (any atmosphere at all) and `Breathable` (a bool), and nothing derives breathing from a percentage. T4.4 adds the query at a point.
+    They become one oxygen figure per world, from its spec, read against one breathable threshold (today 16% for the suit, `vitals.json`, but 15% in `BadAir`). `HasAir` is derived from it. T4.4 adds the query at a point.
 - **Closes:**
   - SF (about 105 hiding calls), SF #9, SF R4 apart from the ledger audit and the failed restore (T3.3a);
   - **NO WEAPONS IN SPACE** in part: the guard that stops shots and NPC weapons stepping in orbit goes. The second stop, ArmsHost being a child of the starter zone (Game.cs:320-322), goes in T2.5;
@@ -217,7 +217,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3 and T1.7 are independent of each other. T1.4
 In slices, each merged on its own, within the budgets T0.4 set.
 
 
-**T2.9 The galaxy from the game seed** (M, medium effort; depends on T0.1a, and T1.4 so new air values feed one breathable fact, not today's two oxygen figures; needed by T2.8a and T3.1a)
+**T2.9 The galaxy from the game seed** (M, medium effort; depends on T0.1a, and T1.4 so new air values feed one oxygen figure, not today's two; needed by T2.8a and T3.1a)
 - **Builds:** the galaxy made from the game seed, and guarantees as a set of requirements any system can carry into the one generator (ARCHITECTURE.md 2). The start's set: a G or K star, at the rim, the player's chosen world kind (DESIGN.md 1528), a 16 × 8 km world, a vacuum moon and the drive materials. solar-systems.md's start steps (step 3's chain scaling, step 5's first giant, step 8's start system, section 8's moon and drive-material rule) are requirements in that set.
 - **Replaces:** the home system built by `SkySystem.For(spec)` beside `StarProfile.Of`; the start is generated like any other, and no generation step asks "is this the start".
 - **One star model.** Today there are two: the galaxy's `StarKind` (12 kinds, shared/Galaxy/Core/Galaxy.cs:8, with only a brightness) and the system's `StarClass` (5 values, planet-surface/src/Sky/SkySystem.cs:8), which is what lights a world. `SkyRig.ClassOf` (SkyRig.cs:826) folds 12 into 5, so blue giants, pulsars, magnetars and black holes all become blue-white, and red giants become orange. `StarClass` and both mappings are deleted. Each star carries the physical numbers its class gives: temperature, radius, mass and brightness, from solar-systems.md step 1's star table. Subclasses and the wider spread are F7. Colour, light, its size in the sky, the zones and the worlds' temperatures all come from those numbers.
