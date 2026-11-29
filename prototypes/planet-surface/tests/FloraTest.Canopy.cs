@@ -10,6 +10,8 @@ using PlanetSurface.Terrain;
 using PlanetSurface.World;
 using Rng = Planets.Gen.Rng;
 using Layers = GalHack.Physics.Layers;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface.Tests;
 

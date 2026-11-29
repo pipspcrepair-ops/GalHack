@@ -23,6 +23,8 @@ using WeatherKind = Weather.Model.WeatherKind;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
 using Survivor = Slice.Player.Survivor;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -40,7 +42,6 @@ public partial class SliceTest : Node
     Game.Game _game;
     Driver _drive;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly List<RescueInfo> _rescues = new();
     readonly List<ImpactInfo> _impacts = new();
@@ -78,12 +79,12 @@ public partial class SliceTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0
-            ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
-            : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0
+            ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
+            : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
         // Wildlife's way out: sound stopped and drained, shared caches released, then quit.
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     IEnumerable<int> Scenarios()
@@ -1208,19 +1209,5 @@ public partial class SliceTest : Node
 
     // ---- Reporting --------------------------------------------------------------------------
 
-    void Check(bool ok, string what)
-    {
-        if (ok)
-        {
-            _passes++;
-            GD.Print($"  ok    {what}");
-        }
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.Print($"  FAIL  {what}");
-    }
 }

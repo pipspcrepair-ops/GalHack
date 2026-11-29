@@ -7,6 +7,8 @@ using Invasions.Combat;
 using Invasions.Director;
 using Invasions.Model;
 using Invasions.World;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Invasions.Tests;
 
@@ -29,7 +31,6 @@ public partial class InvasionTest : Node
     ServerSettings _server;
     BaseData _base;
     FireControlData _fire;
-    int _failures, _passes;
 
     static readonly GroundPos Home = new(0, 0);
     static readonly GroundPos GarrisonPos = new(430, -420);
@@ -53,8 +54,8 @@ public partial class InvasionTest : Node
             Fail($"test crashed: {e}");
         }
 
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks)" : $"{_failures} CHECK(S) FAILED, {_passes} passed");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED, {Checks.Passes} passed");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     void DirectorAndModelTests()
@@ -912,21 +913,5 @@ public partial class InvasionTest : Node
 
     static void Section(string name) => GD.Print($"-- {name}");
 
-    void Check(bool ok, string what)
-    {
-        if (ok) Pass(what);
-        else Fail(what);
-    }
 
-    void Pass(string what)
-    {
-        _passes++;
-        GD.Print($"PASS  {what}");
-    }
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

@@ -1,5 +1,7 @@
 using System.Linq;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -12,7 +14,6 @@ namespace Wildlife;
 /// </summary>
 public partial class ShowroomProbe : Node
 {
-    int _failures, _checks;
 
     public override void _Ready() => Run();
 
@@ -66,8 +67,8 @@ public partial class ShowroomProbe : Node
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     async System.Threading.Tasks.Task Frames(int n)
@@ -81,21 +82,10 @@ public partial class ShowroomProbe : Node
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = false });
     }
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else
-        {
-            _failures++;
-            GD.PrintErr($"FAIL  {what}");
-            GD.Print($"FAIL  {what}");
-        }
-    }
 
     void Fail(string what)
     {
-        _failures++;
+        Checks.Failures++;
         GD.Print($"FAIL  {what}");
     }
 }

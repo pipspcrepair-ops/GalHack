@@ -12,6 +12,8 @@ using Slice.Vessels;
 using Weather.Model;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -27,7 +29,6 @@ public partial class LooseTest : Node
     Game.Game _game;
     Driver _drive;
     IEnumerator<int> _run;
-    int _failures;
 
     SurfaceZone Zone => _game.Zone;
     Catalogue Cat => Zone.Data.Catalogue;
@@ -38,18 +39,13 @@ public partial class LooseTest : Node
     {
         bool more;
         try { more = _run.MoveNext(); }
-        catch (Exception e) { GD.Print($"FAIL  threw: {e}"); _failures++; more = false; }
+        catch (Exception e) { GD.Print($"FAIL  threw: {e}"); Checks.Failures++; more = false; }
         if (more) return;
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-        if (!ok) _failures++;
-    }
 
     /// <summary>A short spar of plated blocks with a fitting on its end, set down as a base; shooting the middle cuts the fitting loose.</summary>
     Vessel Spar(Vector3 at, string fitting)

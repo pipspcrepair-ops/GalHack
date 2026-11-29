@@ -8,6 +8,8 @@ using Slice.Game;
 using Slice.Surface;
 using Slice.Ui;
 using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

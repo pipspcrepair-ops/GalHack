@@ -14,6 +14,8 @@ using PInt3 = PoiGenerator.Gen.Int3;
 using PoiSite = PlanetSurface.Poi.PoiSite;
 using TChunk = TerrainDigging.Terrain.ChunkMesh;
 using TInt3 = TerrainDigging.Terrain.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 
@@ -30,7 +32,6 @@ namespace PlanetSurface;
 /// </summary>
 public partial class FaceTest : Node
 {
-    int _failures;
     Random _rand = new();
     ulong? _seed;
 
@@ -60,22 +61,10 @@ public partial class FaceTest : Node
             Fail($"test crashed: {e}");
         }
         GD.Print($"total test time {watch.Elapsed.TotalSeconds:F1} s");
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-        GD.Print($"FAIL  {what}");
-    }
 
     // ---- What was found ---------------------------------------------------------------------------
 
@@ -100,11 +89,11 @@ public partial class FaceTest : Node
         public void Report(FaceTest t)
         {
             string causes = string.Join(", ", Causes.OrderByDescending(c => c.Value).Take(10).Select(c => $"{c.Value} {c.Key}"));
-            t.Check(SeeThrough == 0 && Structures >= 12 && Rays > 100000,
+            Checks.Check(SeeThrough == 0 && Structures >= 12 && Rays > 100000,
                 $"no ray reaches solid without a drawn face: {Rays} rays at {Structures} structures of {Families.Count} families, {Triangles} triangles of blocks, {GroundTriangles} of ground round them, {SeeThrough} saw through{(SeeThrough > 0 ? $" ({causes}); first: {string.Join("; ", First)}" : "")}");
-            t.Check(Poke * 2000 <= Inner && Inner > 1000, $"the ground stays behind a room's walls: {Inner} inner faces, {Poke} with ground in front of them (one in 2000 allowed: a lump of rock left between two shafts){(Poke > 0 ? $"; {string.Join("; ", PokedAt.Values.Take(6))}" : "")}");
-            t.Check(Walled > 200, $"a place with blocks taken out, its chunks redrawn as the game redraws them: {Walled} blocks gone, and the rays above saw nothing through what they left");
-            t.Check(Dips * 2000 <= Walls && Holes == 0 && Walls > 500,
+            Checks.Check(Poke * 2000 <= Inner && Inner > 1000, $"the ground stays behind a room's walls: {Inner} inner faces, {Poke} with ground in front of them (one in 2000 allowed: a lump of rock left between two shafts){(Poke > 0 ? $"; {string.Join("; ", PokedAt.Values.Take(6))}" : "")}");
+            Checks.Check(Walled > 200, $"a place with blocks taken out, its chunks redrawn as the game redraws them: {Walled} blocks gone, and the rays above saw nothing through what they left");
+            Checks.Check(Dips * 2000 <= Walls && Holes == 0 && Walls > 500,
                 $"the drawn ground meets walls flush: {Walls} wall feet, {Dips} dip (one in 2000 allowed), the worst {Worst:F2} m, {Holes} with a gap to the ground{(Dip.Count > 0 ? $"; first: {string.Join("; ", Dip)}" : "")}; worst at {WorstAt}");
         }
     }

@@ -5,6 +5,8 @@ using System.Linq;
 using System.Reflection;
 using Godot;
 using SurvivalVitals.Model;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace SurvivalVitals;
 
@@ -17,7 +19,6 @@ namespace SurvivalVitals;
 public partial class VitalsTest : Node
 {
     const double Dt = 1.0 / 60.0;
-    int _failures;
 
     public override void _Ready()
     {
@@ -827,8 +828,8 @@ public partial class VitalsTest : Node
     void Finish()
     {
         _main = null;
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Helpers -------------------------------------------------------------------------
@@ -876,15 +877,5 @@ public partial class VitalsTest : Node
         catch (Exception e) { Fail($"{body.Method.Name} threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}"); }
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

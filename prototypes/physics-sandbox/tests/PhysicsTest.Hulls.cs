@@ -9,6 +9,8 @@ using PhysicsSandbox.World;
 using N = System.Numerics;
 using SInt3 = GalHack.Structures.Int3;
 using Structure = GalHack.Structures.Structure;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PhysicsSandbox;
 

@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using Godot;
 using Planets.Gen;
 using PlanetSurface.World;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 

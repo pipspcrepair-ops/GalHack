@@ -5,6 +5,8 @@ using GalHack.Physics.Engine;
 using Godot;
 using Slice.Game;
 using Slice.Ui;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

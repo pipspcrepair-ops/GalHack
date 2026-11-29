@@ -5,6 +5,8 @@ using Godot;
 using PlanetSpec = Planets.Gen.PlanetSpec;
 using Archetype = Planets.Gen.Archetype;
 using Modifier = Planets.Gen.Modifier;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -18,7 +20,6 @@ namespace Wildlife;
 public partial class BestiaryTest : Node
 {
     WildlifeData _data;
-    int _failures, _checks;
     /// <summary>The run's worlds: fresh every run, or --seed=N's again (a one-off repro or an A/B; never pinned).</summary>
     static readonly ulong FreshSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)DateTime.UtcNow.Ticks;
     readonly Rng _fresh = new(FreshSeed);
@@ -50,8 +51,8 @@ public partial class BestiaryTest : Node
                 // Only the named checks, by method (a quick run while working on one thing): --only=Walking:HandsFaceTheWay
                 foreach (string m in only["--only=".Length..].Split(':'))
                     GetType().GetMethod(m, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(this, null);
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--bodies"))
@@ -67,45 +68,45 @@ public partial class BestiaryTest : Node
                 TheDeadFallLimp();
                 WeaponsAreHeldRight();
                 BodiesAreWhole();
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--wanderers"))
             {
                 // Only the bands of people out in the world (a quick run while working on how they take to you).
                 BandsOfPeople();
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--smooth"))
             {
                 DrawnBodiesGlide();
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--skins"))
             {
                 SkinnedBodiesAreSound();
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--cost"))
             {
                 // Only what a crowd of people costs to pose (a quick run while changing bodies).
                 TwentyPeopleAreCheap();
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--outward"))
             {
                 NothingIsInsideOut();
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--grips"))
@@ -115,8 +116,8 @@ public partial class BestiaryTest : Node
                 ArmsFollowTheEra();
                 BodiesAreWhole();
                 NoBodyFightsItself();
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             SkinnedBodiesAreSound();
@@ -188,22 +189,10 @@ public partial class BestiaryTest : Node
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"  ok    {what}");
-        else Fail(what);
-    }
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.Print($"  FAIL  {what}");
-    }
 
     ulong Seed() => _fresh.NextU64();
 

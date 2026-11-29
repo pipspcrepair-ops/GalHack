@@ -4,6 +4,8 @@ using System.Linq;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace BlockBuilding;
 

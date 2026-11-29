@@ -8,6 +8,8 @@ using Godot;
 using Slice.Game;
 using Slice.Surface;
 using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -25,7 +27,6 @@ namespace Slice.Tests;
 public partial class WoodsTest : Node
 {
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
     string[] Args => OS.GetCmdlineUserArgs();
@@ -53,17 +54,11 @@ public partial class WoodsTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     IEnumerable<int> Scenario()
     {

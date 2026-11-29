@@ -4,6 +4,8 @@ using System.Linq;
 using GalHack.Plants;
 using Godot;
 using PlanetSurface.Terrain;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 
 namespace Slice.Tests;

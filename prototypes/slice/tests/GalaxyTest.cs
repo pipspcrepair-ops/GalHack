@@ -11,6 +11,8 @@ using Slice.Game;
 using Slice.Orbit;
 using Slice.Ui;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -26,7 +28,6 @@ namespace Slice.Tests;
 public partial class GalaxyTest : Node
 {
     const int WatchdogMinutes = 12;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Game.Game _game;
     IEnumerator<int> _climb;
@@ -460,16 +461,10 @@ public partial class GalaxyTest : Node
 
     void Report()
     {
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static double Angle(N.Vector3 a, N.Vector3 b) => Math.Atan2(N.Vector3.Cross(a, b).Length(), N.Vector3.Dot(a, b)) * 180.0 / Math.PI;
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 }

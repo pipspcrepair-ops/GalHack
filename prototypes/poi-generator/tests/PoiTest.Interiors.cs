@@ -5,6 +5,8 @@ using GalHack.Deco;
 using GalHack.Items;
 using PoiGenerator.Gen;
 using NV2 = System.Numerics.Vector2;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 

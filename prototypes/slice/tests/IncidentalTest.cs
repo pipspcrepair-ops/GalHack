@@ -9,6 +9,8 @@ using Wildlife;
 using PInt3 = PoiGenerator.Gen.Int3;
 using WNav = Wildlife.NavGrid;
 using WTerrain = Wildlife.Terrain;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -24,7 +26,6 @@ public partial class IncidentalTest : Node
     const int WatchdogMinutes = 25;
     const int WorldsPerRun = 3;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     int _withTown, _people, _threats, _ambient, _cells, _pockets, _ruinsFilled, _wrecksFilled;
     readonly Dictionary<string, int> _kinds = new();
@@ -47,17 +48,11 @@ public partial class IncidentalTest : Node
         try { more = _run.MoveNext(); }
         catch (Exception e) { Check(false, $"scenario threw: {e}"); more = false; }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     IEnumerable<int> Scenario()
     {

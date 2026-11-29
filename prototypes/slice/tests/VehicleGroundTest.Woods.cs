@@ -10,6 +10,8 @@ using Slice.Construction;
 using Slice.Ui;
 using Slice.Vessels;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

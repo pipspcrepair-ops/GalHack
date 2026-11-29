@@ -8,6 +8,8 @@ using Planets.Gen;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
 using Archetype = Planets.Gen.Archetype;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 

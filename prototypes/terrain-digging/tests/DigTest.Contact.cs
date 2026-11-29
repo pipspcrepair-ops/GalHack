@@ -8,6 +8,8 @@ using TerrainDigging.Terrain;
 using NQuaternion = System.Numerics.Quaternion;
 using NVector2 = System.Numerics.Vector2;
 using NVector3 = System.Numerics.Vector3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace TerrainDigging;
 

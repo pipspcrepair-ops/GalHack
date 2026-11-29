@@ -7,6 +7,8 @@ using Planets.Gen;
 using Slice.Surface;
 using Weather.Model;
 using Archetype = Planets.Gen.Archetype;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -22,7 +24,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class DustStormTest : Node
 {
-    int _failures, _passes;
     readonly Random _rng = new();
     WeatherData _data;
 
@@ -31,16 +32,10 @@ public partial class DustStormTest : Node
         var clock = Stopwatch.StartNew();
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     sealed record World(PlanetSpec Spec, WorldMap Map, Func<float, float, Ground> Land);
 

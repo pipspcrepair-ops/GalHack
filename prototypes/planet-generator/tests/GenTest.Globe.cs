@@ -4,6 +4,8 @@ using System.Diagnostics;
 using Godot;
 using Planets.Gen;
 using Planets.Orbit;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 

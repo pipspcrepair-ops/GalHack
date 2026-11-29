@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Testing;
 using Godot;
 
 namespace DecoShowroom.Tests;
@@ -12,8 +13,6 @@ namespace DecoShowroom.Tests;
 /// </summary>
 public abstract partial class TestBase : Node
 {
-    int _passes, _failures;
-    string _section = "";
 
     protected abstract void RunAll();
 
@@ -21,32 +20,21 @@ public abstract partial class TestBase : Node
     {
         var clock = Stopwatch.StartNew();
         RunAll();
-        GD.Print($"\n{_passes} checks passed, {_failures} failed ({clock.Elapsed.TotalSeconds:0.0} s)");
-        GD.Print(_failures == 0 ? "ALL PASSED" : "SOME CHECKS FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print($"\n{Checks.Passes} checks passed, {Checks.Failures} failed ({clock.Elapsed.TotalSeconds:0.0} s)");
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : "SOME CHECKS FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     protected void Run(string name, Action section)
     {
-        _section = name;
+        Checks.Section = name;
         GD.Print($"\n== {name}");
         try { section(); }
         catch (Exception e)
         {
-            _failures++;
+            Checks.Failures++;
             GD.PrintErr($"  FAIL {name} threw: {e}");
         }
-    }
-
-    protected bool Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else
-        {
-            _failures++;
-            GD.PrintErr($"  FAIL [{_section}] {what}");
-        }
-        return ok;
     }
 
     protected static void Note(string line) => GD.Print("  " + line);

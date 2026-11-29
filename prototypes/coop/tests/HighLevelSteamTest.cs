@@ -3,6 +3,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using GalHack.Net;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Coop;
 
@@ -17,16 +19,7 @@ public static class HighLevelSteamTest
 {
     public static async Task<int> Run(Node owner, string over, Func<MultiplayerPeer> makeHost, Func<MultiplayerPeer> makeClient)
     {
-        int failures = 0;
-        void Check(bool ok, string what)
-        {
-            if (ok) GD.Print($"PASS  {what}");
-            else
-            {
-                failures++;
-                GD.PrintErr($"FAIL  {what}");
-            }
-        }
+        int before = Checks.Failures;
 
         SceneTree tree = owner.GetTree();
         int clientZone = 1, clientId = 0;
@@ -107,7 +100,7 @@ public static class HighLevelSteamTest
             host.root.QueueFree();
             client.root.QueueFree();
         }
-        return failures;
+        return Checks.Failures - before;
     }
 
     public static async Task Until(Node owner, Func<bool> done, double seconds)

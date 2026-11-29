@@ -10,6 +10,8 @@ using Slice.Ui;
 using SurvivalVitals.Model;
 using Weather.Model;
 using WeatherKind = Weather.Model.WeatherKind;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

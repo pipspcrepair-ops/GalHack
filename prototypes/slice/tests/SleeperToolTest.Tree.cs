@@ -4,6 +4,8 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
 using Slice.Player;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

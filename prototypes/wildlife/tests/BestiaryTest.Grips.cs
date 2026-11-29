@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 namespace Wildlife;
 
 /// <summary>The owner (9 Nov 2026): people don't hold weapons properly, and a low-tech world's people carried modern guns.</summary>

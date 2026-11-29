@@ -9,6 +9,8 @@ using Planets.Gen;
 using PlanetSurface.Poi;
 using PlanetSurface.World;
 using PoiGenerator.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 

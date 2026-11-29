@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Planets.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 

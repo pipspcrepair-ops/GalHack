@@ -10,6 +10,8 @@ using Slice.Game;
 using Slice.Places;
 using Slice.Surface;
 using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -26,7 +28,6 @@ namespace Slice.Tests;
 public partial class OccupantTest : Node
 {
     const int WatchdogMinutes = 10;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly System.Random _rng = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } sd ? new(int.Parse(sd[7..])) : new();
     PoiLibrary _lib;
@@ -79,16 +80,10 @@ public partial class OccupantTest : Node
 
     void Finish()
     {
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     static readonly string[] Archetypes = { "Temperate", "Arid", "Ice", "Lava", "Alien" };
 

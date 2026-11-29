@@ -1,3 +1,5 @@
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 using System;
 using System.Collections.Generic;
 using System.IO;

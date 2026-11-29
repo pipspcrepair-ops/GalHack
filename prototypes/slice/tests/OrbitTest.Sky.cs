@@ -7,6 +7,8 @@ using Godot;
 using PlanetSurface.Skies;
 using Slice.Orbit;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

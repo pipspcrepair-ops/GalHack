@@ -11,6 +11,8 @@ using Slice.Places;
 using Int3 = GalHack.Structures.Int3;
 using Block = GalHack.Structures.Block;
 using Structure = GalHack.Structures.Structure;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

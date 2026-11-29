@@ -4,6 +4,8 @@ using System.Linq;
 using Godot;
 using PoiGenerator.Gen;
 using Material = PoiGenerator.Gen.Material;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 

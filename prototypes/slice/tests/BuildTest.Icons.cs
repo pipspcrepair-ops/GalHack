@@ -7,6 +7,8 @@ using Slice.Items;
 using Slice.Player;
 using Slice.Ui;
 using Slice.Vehicles;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

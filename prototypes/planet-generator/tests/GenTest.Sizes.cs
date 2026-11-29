@@ -6,6 +6,8 @@ using Godot;
 using Planets.Gen;
 using Planets.Look;
 using Planets.Orbit;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 

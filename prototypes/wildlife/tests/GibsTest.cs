@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -16,7 +18,7 @@ namespace Wildlife;
 public partial class GibsTest : Node3D
 {
     Gibs _gibs;
-    int _frame, _failures;
+    int _frame;
     double _worstMs;
     readonly Stopwatch _clock = new();
 
@@ -47,11 +49,6 @@ public partial class GibsTest : Node3D
         GD.Print($"(burst {bodies.Count} bodies: {_gibs.Thrown} pieces)");
     }
 
-    void Check(bool ok, string what)
-    {
-        GD.Print((ok ? "PASS  " : "FAIL  ") + what);
-        if (!ok) _failures++;
-    }
 
     public override void _PhysicsProcess(double delta)
     {
@@ -77,7 +74,7 @@ public partial class GibsTest : Node3D
         Check(_gibs.Count <= _gibs.MostPieces, $"pieces stay within the cap ({_gibs.Count} of {_gibs.MostPieces})");
         Check(_worstMs < 16.7, $"the physics of it stays inside the frame ({_worstMs:F1} ms at worst)");
         Check(_gibs.AshHeaps == 1, "a body burned away leaves a heap of ash on a scorch");
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 }

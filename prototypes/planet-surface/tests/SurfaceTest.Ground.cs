@@ -8,6 +8,8 @@ using PlanetSurface.Infra;
 using PlanetSurface.World;
 using Archetype = Planets.Gen.Archetype;
 using PoiSite = PlanetSurface.Poi.PoiSite;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 
