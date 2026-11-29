@@ -87,12 +87,12 @@ public partial class RulesTest : Node
 
     // ---- One settings object --------------------------------------------------------------------------------------------------
 
-    /// <summary>A survival constructor set down whole on a world's ground near a point (printed), an order on it with its hopper empty.</summary>
-    Device MachineOn(SurfaceZone zone, Vector3 near)
+    /// <summary>A survival constructor set down whole on a world's ground near a point (printed; the world may be parked, made and not yet arrived), an order on it with its hopper empty.</summary>
+    Device MachineOn(SurfaceZone zone, PlanetWorld world, Vector3 near)
     {
         MachineDef def = zone.Data.Items.Machines.Get("survival");
         Vector3 at = near + new Vector3(45f, 0f, -40f);
-        at.Y = zone.GroundAt(at.X, at.Z).Y;
+        at.Y = world.GroundHeight(at.X, at.Z);
         Device d = Device.Place(zone, def, "survival-constructor", at, 0f);
         ItemDef item = zone.Data.Items.Items.First(i => d.Constructor.Knows(i) && i.Recipe.Inputs.Count > 0);
         OrderResult order = d.Constructor.Order(item.Id);
@@ -107,17 +107,17 @@ public partial class RulesTest : Node
     {
         GD.Print("-- Creative, switched while away --");
         Check(_game.Mode == GameMode.Survival, $"the game starts in {_game.Mode}");
-        Device home = MachineOn(_game.Surface, _game.Survivor.WorldFeet);
+        Device home = MachineOn(_game.Surface, _game.Surface.Planet, _game.Survivor.WorldFeet);
         Check(!home.Constructor.Missing.IsEmpty, $"in Survival the start world's machine wants its materials: {Wants(home)}");
         foreach (int x in Harness.ToOrbit()) yield return x;
         if (!_game.InOrbit) yield break;
         Orbiter moonBody = Flight.HomeSystem.FuelMoon;
         SurfaceZone moon = Spaceflight.CelestialOf(_game.Orbit, moonBody)?.Surface;
         if (moon == null) { Fail($"the fuel moon {moonBody.Name} has no surface zone once in orbit"); yield break; }
-        for (int i = 0; i < 60 * 120 && !moon.IsBuilt; i++) yield return 0;
-        if (!moon.IsBuilt) { Fail($"{moon.Name}'s world was never made"); yield break; }
-        PlanetWorld w = moon.Planet;
-        Device there = MachineOn(moon, new Vector3((float)w.Landing.X, 0f, (float)w.Landing.Y));
+        if (!moon.Making) moon.Make();
+        for (int i = 0; i < 60 * 120 && moon.Made == null; i++) yield return 0;
+        if (moon.Made == null) { Fail($"{moon.Name}'s world was never made"); yield break; }
+        Device there = MachineOn(moon, moon.Made, new Vector3((float)moon.Made.Landing.X, 0f, (float)moon.Made.Landing.Y));
         Check(!there.Constructor.Missing.IsEmpty, $"in Survival {moon.Name}'s machine (made before you arrive) wants its materials: {Wants(there)}");
 
         _game.Mode = GameMode.Creative;
