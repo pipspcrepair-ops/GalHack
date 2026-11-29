@@ -770,11 +770,10 @@ public partial class PlaceTest : Node
         const int Worlds = 40;
         PlanetSurface.Poi.PoiCatalog catalog = SurfaceZone.PoiCatalog;
         WorldChoice found = null;
-        PlanetSurface.Poi.PoiSiting.StartWorld = true;
         for (int i = 0; i < Worlds && found == null; i++)
         {
             WorldChoice world = first with { Seed = first.Seed + (ulong)i * 0x9E3779B97F4A7C15UL };
-            var building = Task.Run(() => PlanetSurface.World.PlanetWorld.Build(world.Spec(), catalog));
+            var building = Task.Run(() => PlanetSurface.World.PlanetWorld.Build(world.Spec(), catalog, new PlanetSurface.World.BuildContext { Start = true }));
             while (!building.IsCompleted) yield return 0;
             if (building.Result.Pois.Any(LivingTown)) found = world;
             else GD.Print($"  (no living settlement on {world}: on to the next)");

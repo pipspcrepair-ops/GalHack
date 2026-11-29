@@ -29,8 +29,8 @@ public partial class SurfaceZone : Node3D
     public GameData Data;
     public PlanetSpec Spec;
 
-    /// <summary>What the new game forced onto this world's roll (depth, theme, fall, mid-collapse, eras), or null for nothing.</summary>
-    public PoiGenerator.Gen.WorldForce Force;
+    /// <summary>How its world is built, passed into its build: the game's start world's (with what the new game forced onto it), or a plain one's.</summary>
+    public PlanetSurface.World.BuildContext Context = new();
 
     /// <summary>
     /// Another body of a world's system (its moon), made from <see cref="Body"/>'s own spec: it shares
@@ -210,11 +210,8 @@ public partial class SurfaceZone : Node3D
             return;
         }
         PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
-        // Every game starts on a start world: no faction holds ground there (the POI siting's rule).
-        PlanetSurface.Poi.PoiSiting.StartWorld = true;
-        // And what the new game forced onto its roll (its depth, theme, fall, mid-collapse and eras), or nothing.
-        PoiGenerator.Gen.WorldForce.Current = Force ?? new PoiGenerator.Gen.WorldForce();
-        _building = Task.Run(() => PlanetWorld.Build(spec, catalog));
+        PlanetSurface.World.BuildContext context = Context;
+        _building = Task.Run(() => PlanetWorld.Build(spec, catalog, context));
     }
 
     /// <summary>
@@ -227,9 +224,10 @@ public partial class SurfaceZone : Node3D
         SystemShare of = ShareFrom;
         Orbiter body = Body;
         PlanetSpec spec = Spec;
+        PlanetSurface.World.BuildContext context = Context;
         _building = Task.Run(() =>
         {
-            PlanetWorld w = PlanetWorld.Build(spec, null);
+            PlanetWorld w = PlanetWorld.Build(spec, null, context);
             w.ShareSystem(of, body);
             PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
             return w;

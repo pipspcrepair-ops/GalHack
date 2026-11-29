@@ -179,16 +179,13 @@ public partial class SurfaceTest
     async Task DungeonChecks()
     {
         var rand = new Random();
-        bool was = PoiSiting.StartWorld;
         int worlds = 0, reached = 0, total = 0, none = 0;
         var nearest = new List<double>();
-        try
         {
-            PoiSiting.StartWorld = true;
             for (int k = 0; k < 4; k++)
             {
                 var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Temperate, 0);
-                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
+                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, new BuildContext { Start = true }));
                 worlds++;
                 double d = ToDungeon(w, out int count);
                 total += count;
@@ -202,7 +199,6 @@ public partial class SurfaceTest
                          $"{(w.StartTown == null ? "no start town" : $"start town's dungeon {w.StartTown.Dungeon?.Family.Id ?? "none"}, landmark {w.StartTown.Landmark.Family.Id}")}); {string.Join(", ", deep)}");
             }
         }
-        finally { PoiSiting.StartWorld = was; }
         Check(none == 0, $"every fresh start world rolls dungeons: {total} on {worlds} worlds ({(worlds == 0 ? 0 : total / (double)worlds):F1} a world), {none} with none");
         Check(reached == worlds, $"a dungeon lies within {DungeonReach / 1000:F1} km of every start: {reached} of {worlds} (nearest {string.Join(", ", nearest.Select(d => d < double.MaxValue ? $"{d:F0} m" : "none"))})");
     }

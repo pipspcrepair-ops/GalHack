@@ -55,6 +55,7 @@ public partial class Game
         zone.Focus = Focus;
         zone.WorldRules.Mode = Mode;
         Zone = zone;
+        zone.Planet?.Context.Load.End(); // played there now: its load is over
         CloseContainer();
     }
 }

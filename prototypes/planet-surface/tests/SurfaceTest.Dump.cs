@@ -43,13 +43,14 @@ public partial class SurfaceTest
             {
                 ulong seed = ulong.Parse(s);
                 var spec = PlanetSpec.Roll(seed, kinds[n++ % kinds.Length], 0, km);
-                PoiGenerator.Gen.WorldForce.Current = mode == "crowded" ? new PoiGenerator.Gen.WorldForce { Population = 7, PopulationNow = PoiGenerator.Gen.PopulationNow.Settled } : new PoiGenerator.Gen.WorldForce();
-                PoiSiting.StartWorld = mode == "start";
+                var context = new BuildContext
+                {
+                    Start = mode == "start",
+                    Force = mode == "crowded" ? new PoiGenerator.Gen.WorldForce { Population = 7, PopulationNow = PoiGenerator.Gen.PopulationNow.Settled } : null,
+                };
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
+                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context));
                 double secs = clock.Elapsed.TotalSeconds;
-                PoiSiting.StartWorld = false;
-                PoiGenerator.Gen.WorldForce.Current = new PoiGenerator.Gen.WorldForce();
                 var infra = w.Infra;
                 var parts = new (string, object)[]
                 {

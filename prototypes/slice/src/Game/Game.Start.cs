@@ -103,7 +103,7 @@ public partial class Game
         if ((Zone.Infra.Hurry || !orbit) && _waiting.Elapsed.TotalSeconds < MostWait) return;
         Zone.Infra.Hurry = false;
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
-        PlanetSurface.Poi.PoiSite.Loading = false;   // the rest of the places are built from here on, nearest first (PoiBuilds)
+        Zone.Planet.Context.Load.End();   // the rest of the places are built from here on, nearest first (PoiBuilds)
         Phase = Phase.Playing;
         Woke?.Invoke();
     }

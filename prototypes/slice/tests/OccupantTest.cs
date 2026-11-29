@@ -206,7 +206,7 @@ public partial class OccupantTest : Node
         PoiCatalog catalog = SurfaceZone.PoiCatalog;
         foreach (string fall in falls)
         {
-            WorldForce.Current = new WorldForce { Fall = fall };
+            var build = new PlanetSurface.World.BuildContext { Force = new WorldForce { Fall = fall } };
             WorldRoll roll = null;
             List<PoiSite> sites = null, held = null;
             // A small world can have nothing to hold (every place a survivor hamlet, a faction's farm or infested): another world of that fall.
@@ -216,10 +216,10 @@ public partial class OccupantTest : Node
                 WorldMap map = PlanetGenerator.Generate(spec);
                 WorldProfile profile = WorldProfile.Roll(spec.Seed, "Temperate", false);
                 if (!profile.Inhabited) profile = profile with { Inhabited = true };
-                profile = WorldForce.Current.Apply(profile);
-                roll = PoiSiting.RollOf(_lib, map, profile);
+                profile = build.Force.Apply(profile);
+                roll = PoiSiting.RollOf(_lib, map, profile, build);
                 LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
-                sites = PoiSiting.Place(catalog, map, new GalHack.Terrain.PlanetTerrainSource(map), landing, profile: profile);
+                sites = PoiSiting.Place(catalog, map, new GalHack.Terrain.PlanetTerrainSource(map), landing, build, profile);
                 held = sites.Where(s => s.Instance != null && OccupancyLayer.Applies(s.Family, s.Instance.State)).ToList();
                 if (held.Count == 0) GD.Print($"  (a {fall} world with nothing to hold, another rolled: {string.Join(", ", sites.Select(s => $"{s.Family.Id} {s.Instance?.State.ToString() ?? "no instance"}"))})");
             }
@@ -228,7 +228,6 @@ public partial class OccupantTest : Node
             Check(roll != null && held.Count > 0 && rolled == held.Count && inMix == rolled,
                 $"a {fall} world: {held.Count} of {sites.Count} places can be held, {rolled} rolled who holds them, {inMix} from the world's own mix ({string.Join(", ", held.Select(s => s.Instance.Occupancy?.Main.ToString() ?? "none").GroupBy(x => x).Select(g => $"{g.Key} {g.Count()}"))})");
         }
-        WorldForce.Current = new WorldForce();
     }
 
     WorldConditions Conditions(WorldRoll roll, ulong seed)

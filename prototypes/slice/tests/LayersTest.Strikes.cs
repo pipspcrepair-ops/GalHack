@@ -61,22 +61,18 @@ public partial class LayersTest
     void StrikesOnTargets()
     {
         GD.Print("-- strikes on targets --");
-        WorldForce before = WorldForce.Current;
-        bool start = PlanetSurface.Poi.PoiSiting.StartWorld;
-        PlanetSurface.Poi.PoiSiting.StartWorld = false;
         int strikes = 0, onTarget = 0, wet = 0, wetNaval = 0, bowls = 0, sunk = 0, dead = 0, ruined = 0, near = 0, built = 0;
         int sized = 0, townBursts = 0, within = 0, inTarget = 0, leftIn = 0, hot = 0, cool = 0, rads = 0, warned = 0;
         float least = float.MaxValue, largest = 0f;
         // The places round each ground zero, by how hard it came down where they stand: the tallest thing left on each.
         var nearRim = new List<int>(); var middle = new List<int>(); var farOut = new List<int>();
         List<string> off = new(), unblasted = new(), stood = new(), shallow = new();
-        try
         {
             for (int tries = 0; built < 5 && tries < 12; tries++)
             {
-                WorldForce.Current = new WorldForce { Fall = "nuclear_war", MidCollapse = false, Before = _rng.Next(2) == 0 ? TechLevel.Mid : TechLevel.High };
+                var force = new WorldForce { Fall = "nuclear_war", MidCollapse = false, Before = _rng.Next(2) == 0 ? TechLevel.Mid : TechLevel.High };
                 PlanetSpec spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0);
-                PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog);
+                PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
                 if (w.Roll == null) continue;
                 built++;
                 Check(!spec.Has(Modifier.Cratered) && Planets.Gen.Archetypes.For(spec).CraterSpacing == 0f && !PlanetFlora.Airless(spec), $"nuclear world {spec.Seed}: no natural craters, air kept");
@@ -147,11 +143,6 @@ public partial class LayersTest
                 GD.Print($"(world {spec.Seed}: {w.Blasts.Count} blasts on {w.Infra.Targets.Count} targets: {string.Join("; ", w.Blasts.Take(4))})");
             }
         }
-        finally
-        {
-            WorldForce.Current = before;
-            PlanetSurface.Poi.PoiSiting.StartWorld = start;
-        }
         Check(built >= 3 && strikes >= built * 3, $"{strikes} blasts over {built} fresh nuclear worlds");
         Check(strikes > 0 && onTarget >= strikes * 0.8, $"{onTarget} of {strikes} blasts within {OnTarget:F0} m of a target{(off.Count > 0 ? "; off: " + string.Join("; ", off.Take(3)) : "")}");
         Check(strikes > 0 && wet < strikes * 0.05 && wet == wetNaval, $"{wet} of {strikes} in open water, {wetNaval} of those at ships");
@@ -184,12 +175,8 @@ public partial class LayersTest
     void WarFields()
     {
         GD.Print("-- crater fields --");
-        WorldForce before = WorldForce.Current;
-        bool start = PlanetSurface.Poi.PoiSiting.StartWorld;
-        PlanetSurface.Poi.PoiSiting.StartWorld = false;
         int old = 0, oldGrown = 0, fresh = 0, freshBare = 0, wet = 0, holes = 0;
         var notes = new List<string>();
-        try
         {
             foreach (string fall in new[] { "orbital_bombardment", "kinetic_strikes", "invasion", "civil_war", "drone_wars", "blockade", "mercenary_seizure" })
             {
@@ -199,9 +186,9 @@ public partial class LayersTest
                 {
                     // Half of them long ago, half within a generation: whatever else the world rolls.
                     bool longAgo = (i + _rng.Next(2)) % 2 == 0;
-                    WorldForce.Current = new WorldForce { Fall = fall, MidCollapse = false, Before = TechLevel.Mid, Layers = longAgo ? "age.long" : "age.recent" };
+                    var force = new WorldForce { Fall = fall, MidCollapse = false, Before = TechLevel.Mid, Layers = longAgo ? "age.long" : "age.recent" };
                     PlanetSpec spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0);
-                    PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog);
+                    PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
                     if (w.Roll == null || w.Roll.One(LayerKind.Fall)?.Id != fall) continue;
                     i++;
                     double W = w.Map.WidthMeters, H = w.Map.HeightMeters, scale = W * H / 128e6;
@@ -228,11 +215,6 @@ public partial class LayersTest
                     }
                 }
             }
-        }
-        finally
-        {
-            WorldForce.Current = before;
-            PlanetSurface.Poi.PoiSiting.StartWorld = start;
         }
         Check(holes > 0 && wet == 0, $"{wet} of {holes} craters in open water");
         Check(old >= 10 && oldGrown >= old * 0.6, $"{oldGrown} of {old} craters of an old fall have plants growing in them{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}");

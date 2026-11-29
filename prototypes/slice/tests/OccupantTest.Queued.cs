@@ -73,14 +73,13 @@ public partial class OccupantTest
         int Shanties(string fall, out int lived, out int wanted)
         {
             lived = 0;
-            WorldForce.Current = new WorldForce { Fall = fall };
+            var build = new PlanetSurface.World.BuildContext { Force = new WorldForce { Fall = fall } };
             var spec = new PlanetSpec(Seed(), Archetype.Temperate, 0, Modifier.None);
             WorldMap map = PlanetGenerator.Generate(spec);
-            WorldProfile profile = WorldForce.Current.Apply(WorldProfile.Roll(spec.Seed, "Temperate", false) with { Inhabited = true });
+            WorldProfile profile = build.Force.Apply(WorldProfile.Roll(spec.Seed, "Temperate", false) with { Inhabited = true });
             LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
-            List<PoiSite> sites = PoiSiting.Place(SurfaceZone.PoiCatalog, map, new PlanetTerrainSource(map), landing, profile: profile);
-            wanted = PoiSiting.RollOf(_lib, map, profile) is { } r ? RegionPlan.ShantiesWanted(r, profile) : 0;
-            WorldForce.Current = new WorldForce();
+            List<PoiSite> sites = PoiSiting.Place(SurfaceZone.PoiCatalog, map, new PlanetTerrainSource(map), landing, build, profile);
+            wanted = PoiSiting.RollOf(_lib, map, profile, build) is { } r ? RegionPlan.ShantiesWanted(r, profile) : 0;
             var shacks = sites.Where(s => s.Planned?.Role == "shanty").ToList();
             lived = shacks.Count(s => s.Instance?.Townsfolk?.People.Count > 0);
             return shacks.Count;
