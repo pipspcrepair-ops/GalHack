@@ -8,7 +8,6 @@ using Godot;
 using Slice.Game;
 using Slice.Orbit;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -157,9 +156,6 @@ public partial class OrbitReliefTest : Node
         _drive = new Driver(_game);
         _pilot = new Pilot(_game, _drive);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        _game.Zone.Weather.Bridge.Calm = true;
-        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.Zone.Wildlife.Frozen = true;
         _game.Zone.Sky.TimeOfDay = 0.45;
         GD.Print($"world: {_game.World}");
         foreach (int x in _pilot.BuildSkiff(s => _skiff = s)) yield return x;

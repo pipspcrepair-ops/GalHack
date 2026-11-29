@@ -11,7 +11,6 @@ using Slice.Game;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -242,9 +241,6 @@ public partial class RoundTripTest : Node
         _probe = new FrameProbe(this);
         TimeSpan cpuAtStart = Process.GetCurrentProcess().TotalProcessorTime;
         double wallAtStart = _clock.Elapsed.TotalSeconds;
-        _game.Zone.Weather.Bridge.Calm = true;
-        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.Zone.Wildlife.Frozen = true;
         GD.Print($"world: {_game.World}");
         foreach (int x in _pilot.BuildSkiff(s => _skiff = s)) yield return x;
         AirCells.Give(_game, 16);

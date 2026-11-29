@@ -14,7 +14,6 @@ using Slice.Items;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
 using GalHack.Testing;
@@ -164,9 +163,6 @@ public partial class OrbitTest : Node
         _game.Said += (text, _) => _said = text;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         SurfaceZone zone = _game.Zone;
-        zone.Weather.Bridge.Calm = true;
-        zone.Weather.Sim.Snap(WeatherKind.Clear);
-        zone.Wildlife.Frozen = true;
         GD.Print($"world: {_game.World}");
 
         foreach (int x in BuildSkiff()) yield return x;

@@ -14,7 +14,6 @@ using Slice.Items;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -128,9 +127,6 @@ public partial class FoldTest : Node
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         SurfaceZone zone = _game.Zone;
-        zone.Weather.Bridge.Calm = true;
-        zone.Weather.Sim.Snap(WeatherKind.Clear);
-        zone.Wildlife.Frozen = true;
         GD.Print($"world: {_game.World}{(_minSpec ? $"; min-spec stand-in: {MinSpec.Report}, lowest settings" : "")}");
         if (_minSpec)
         {

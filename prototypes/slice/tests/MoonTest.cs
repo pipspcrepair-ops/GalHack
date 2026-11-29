@@ -13,7 +13,6 @@ using Slice.Orbit;
 using Slice.Surface;
 using Slice.Ui;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -84,10 +83,6 @@ public partial class MoonTest : Node
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        SurfaceZone zone = _game.Zone;
-        zone.Weather.Bridge.Calm = true;
-        zone.Weather.Sim.Snap(WeatherKind.Clear);
-        zone.Wildlife.Frozen = true;
         GD.Print($"world: {_game.World}");
 
         TheSystem();

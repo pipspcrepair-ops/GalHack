@@ -12,7 +12,6 @@ using Slice.Game;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
-using Weather.Model;
 using N = System.Numerics;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -103,9 +102,6 @@ public partial class WarpTest : Node
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         if (Windowed) Engine.MaxFps = 60; // the owner's 60 Hz screen: every frame kept is one he sees
-        _game.Zone.Weather.Bridge.Calm = true;
-        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.Zone.Wildlife.Frozen = true;
         GD.Print($"world: {_game.World}");
 
         Fuel();
