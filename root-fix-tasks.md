@@ -201,7 +201,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **Closes:** playtest "Worlds are not deterministic" (playtest-list.md, "Worlds are not deterministic").
 - **Proof:** every fresh seed is built twice and fingerprinted, on the start world, a moon and another star's world, at 16 and 64 km, with random seeds each run. The check joins the full gate (T0.5), so a batch run catches any later task that brings the drift back.
 
-**T1.6 The Skiff's climb into orbit stalls** (S, medium effort; after T0.5 and T1.3, which changes every world's gravity and could undo the fix)
+**T1.6 The Skiff's climb into orbit stalls** (S, medium effort; after T0.5 and T1.3, which changes every world's gravity and could undo the fix) — **DONE 30 Nov** (test-build 838c9a2d: no stall left to fix. The 13 Nov stall was the old small-grid Skiff; the 1 m grid Skiff, 300 kN up on 20.7 t, crosses in 21.5 to 23.5 s on 11 fresh worlds. MoonTest now fails either climb over 60 s, with the figures)
 - **Today:** MoonTest fails "it crossed into orbit" on some worlds, on clean code too: the Skiff climbs at only about 5 m/s (playtest-list.md, "Open test failures (13 Nov)"). The entry's "6.8 km" can't be right with the 1,060 m crossing (orbit.json:59), so the job re-measures first. Before a guard in `Bindings.cs` it also threw at line 107 and never built the Skiff. That points at the vessel's climb (thrust, mass or drag against the world's gravity and air), not the surface-to-orbit seam.
 - **Finds and fixes the cause** in the vessel's climb, not by easing the test.
 - **Proof:** MoonTest's climb passes on fresh worlds, and the entry comes off T0.5's known-failure list.
