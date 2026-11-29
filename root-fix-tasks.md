@@ -66,7 +66,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Closes:** TC, the Director's notes.
 - **Proof:** the gate and the moving-picture check run from repo tools alone, on a branch, before its merge.
 
-**T0.5 One scripted merge gate** (M, medium effort; after T0.2)
+**T0.5 One scripted merge gate** (M, medium effort; after T0.2) — **DONE 29 Nov** (test-build a5788942)
 - **What:** one script, `tools/gate.ps1`, so the owner's playtest stops being the only safety net between merges. It has two modes (owner, 29 Nov: a full suite takes hours, so it never holds up a task):
   - **Quick (every merge, 10 to 15 minutes; owner, 29 Nov):** steps 1, 2 and 3 on the task's proof scenes, named by the reviewer. It prints each step's time, and a run past 15 minutes prints "OVER BUDGET" so the list is trimmed.
   - **Full (`-Full`, in batches, only when the owner asks):** steps 1 to 4 on every scene.
