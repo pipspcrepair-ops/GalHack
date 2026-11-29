@@ -455,6 +455,8 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 **T4.1 Harm** (L, high effort, 2 slices; depends on T2.2 and T2.5, because both rewrite ArmsHost. Its arms part may fold into T2.5's arms slice instead.)
 - **Builds:** one `Harm` event and an adapter per target kind, with one falloff and one health unit.
 - **Must keep:** the owner's 17 Nov damage rules.
+- **A blast is stopped by what stands between** (owner's Empyrion review, 29 Nov; DESIGN.md 886, toughness comes from what shields the core). Today `Damage.BlastInto` (prototypes/building/src/Structures/Damage.cs:153-178) hits every block in its radius whatever lies between, so a 1 m skin can't shield a device 2 m inside, and it leaves 25% at the edge (`1 - d/r*0.75`) where its comment says nothing. The one falloff reaches zero at the radius and is weakened by the blocks it crosses on the way to each target.
+- **The shield step is part of the one path and knows what hit it.** Today `VesselDamage.Shielded(point, amount)` (prototypes/slice/src/Vessels/VesselDamage.cs:76) takes no damage type, so every weapon drains a shield alike, and `Blast` (:93) runs the whole blast through it. Harm passes the damage type and the weapon's shield factor and penetration (weapon-ideas.md 1294, 1316) through the shield step, so a second shield path never appears.
 - **Replaces:** the three blast copies, the two ram copies, both people sims' damage, and the per-target copies (`ArmsHost.World`, `PoiPlaces.Damage`, `WearPlant`).
 - **Weather hits are Harm sources on every target kind.**
   - Today `Game.OnWeather` hurts the player from lightning and debris.
@@ -470,6 +472,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 
 **T4.2 The block world** (L, high effort, 3 slices: the shared interface and its surface query; doors and collapse; caches and flavour ruins as Places; depends on T4.1)
 - **Builds:** one interface for `Structure` and `Place`.
+- **Seal and cover from one measured rule** (owner's Empyrion review, 29 Nov). The seal report that T4.4 reads must not claim a face a part's shape leaves open. Today armour seals a face only when its shape covers it whole, but a device seals whatever its data lists (`AirtightFaces`, prototypes/building/src/Structures/Catalogue.cs:317), while `PartsCover` measures the same faces and finds them open: a thruster's sides cover 70% of the cell, yet thruster-t1 is listed airtight on five faces (building/data/components.json:100). Both come from the parts' measured shapes, and the data can only narrow them. Proof: a part with an open side leaks, and a room closed by it reads as breached.
 - **Unifies:** the three door systems, the two collapse rules and the copied cache-making.
 - **Makes:** flavour ruins into Places.
 - **A surface query on the interface:** ray to the real wall, solid behind, open floor in front. Its consumers:

@@ -898,16 +898,16 @@ Ships and structures are built from blocks and components: blocks form the hull 
 - **Weak points can be plated** (owner, 12 Nov): landing pads, lights, doors and force-field emitters all take plating, so the parts that were a ship's weakest in Empyrion can be hardened.
 - There's no structural load or stress simulation, by design: it adds bug risk and serves no pillar. Only sections cut off from the core break away (below).
 
-**Armor materials** (reference values)
+**Armor materials** (reference values per 1 m block, grid-figures.md)
 
 | Material | Hit points | Mass | How it's obtained | Role |
 | --- | --- | --- | --- | --- |
 | Wood, plastic, concrete | Low (concrete higher) | Varies | Early recipes | Cheap shelters and bunkers |
-| Steel | 500 | Light | Starting recipe | Default hull |
-| Hardened steel | 1,000 | 2 t | Mid-tier unlock | Workhorse armor |
-| Combat steel | 2,000 | 4 t | High-tier unlock | Warship armor |
-| Charged combat armor | 2,000 plus a shield bonus | 4 t | Upgrade using echo shards from alien ruins | Endgame armor that strengthens shields |
-| Precursor alloy | 2,750 | Heavy | Salvage only, from alien structures; can't be crafted | Prize armor; mildly radioactive |
+| Steel | 158 | 89 kg | Starting recipe | Default hull |
+| Hardened steel | 316 | 178 kg | Mid-tier unlock | Workhorse armor |
+| Combat steel | 632 | 356 kg | High-tier unlock | Warship armor |
+| Charged combat armor | 632 plus a shield bonus | 356 kg | Upgrade using echo shards from alien ruins | Endgame armor that strengthens shields |
+| Precursor alloy | About 870 | Heavy | Salvage only, from alien structures; can't be crafted | Prize armor; mildly radioactive |
 | Windows | T0 clear polymer, then transparent platings, glass first (owner, 12 Nov) | Light | T0 free; each plating is its own unlock | Visibility; weak points |
 
 Precursor alloy and charged armor tie top-tier building to discovery: the best armor comes from exploring alien sites, not from a recipe.
@@ -1065,7 +1065,7 @@ Two budgets (power and mass; there is no CPU, owner, 12 Nov) make every device a
 
 **Power and fuel**
 
-- **Generators charge capacitors, and everything draws from the capacitors** (owner, 15 Nov). Devices (thrusters, gyros, drives, shields, turrets, machines, lights, and life support such as the climate node) take their power from the structure's capacitors. Life support uses power only, never its own fuel or materials (owner, 15 Nov). Generators burn fuel to keep the capacitors charged, so the burn follows the load: idle devices cost nothing, and a structure at full thrust with shields charging burns fuel fast. Solar panels also charge the capacitors and are used before fuel. Their output depends on day and night, latitude and weather, which gives the choice of landing site a real cost.
+- **Generators charge capacitors, and everything draws from the capacitors** (owner, 15 Nov). Devices (thrusters, gyros, drives, shields, turrets, machines, lights, and life support such as the climate node) take their power from the structure's capacitors. Life support uses power only, never its own fuel or materials (owner, 15 Nov). Generators burn fuel to keep the capacitors charged, so the burn follows the load: idle devices cost nothing, and a structure at full thrust with shields charging burns fuel fast. Solar panels also charge the capacitors and are used before fuel. Their output depends on day and night, latitude and weather, which gives the choice of landing site a real cost. A panel's output follows the real sun: how squarely the sun strikes it, and nothing when something shades it, so tilting panels and placing them clear of shade are real choices (owner's Empyrion review, 29 Nov).
 - **Turrets** draw their power from the capacitors and their ammo from core storage (owner, 15 Nov).
 - **No fuel tanks.** Generator fuel, warp fuel and fold fuel are all kept in **core storage**, the cargo containers (owner, 15 Nov). Anything that draws materials for use (generators, drives, constructors, turrets, replicators) draws from that one place. The fuel's volume competes with cargo, so a long voyage is a cargo choice.
 - **Tiered generator fuel.** The fuel made early is the least efficient: fewer units per item and per storage unit, so early fuel fills the hold fast. Better fuels come through the tech tree (the tiers follow Empyrion's biofuel, energy cells and fusion cells).
