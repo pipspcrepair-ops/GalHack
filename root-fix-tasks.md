@@ -32,10 +32,10 @@
   - `SF` = [silent-failure-audit.md](silent-failure-audit.md)
   - `TC` = [test-coverage-audit.md](test-coverage-audit.md)
 - **Every task:**
-  - is a root fix, merged green on test-build;
+  - is a root fix, merged on test-build once it passes the quick gate (T0.5);
   - deletes what it replaces in the same merge;
   - is reviewed against ARCHITECTURE.md section 10;
-  - passes the moving-picture check on its own branch before it merges, because test-build is the owner's build now (one branch);
+  - gets the full gate, which holds the whole suite and the moving-picture check, only in batches when the owner asks (owner, 29 Nov). No task waits on a long check;
   - leaves the game playable.
 - **Size:** an L task is split into slices of one subsystem each, one agent job per slice. One focused job on the shot damage frame cost used 366k tokens, and a second used 440k.
 - **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T2.8b, T2.8c, T3.4, T4.1, T4.5) pass the frame check both quiet and live.
@@ -67,18 +67,19 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Proof:** the gate and the moving-picture check run from repo tools alone, on a branch, before its merge.
 
 **T0.5 One scripted merge gate** (M, medium effort; after T0.2)
-- **What:** one script that every merge runs, so the owner's playtest stops being the only safety net between merges.
+- **What:** one script, `tools/gate.ps1`, so the owner's playtest stops being the only safety net between merges. It has two modes (owner, 29 Nov: a full suite takes hours, so it never holds up a task):
+  - **Quick (every merge, 10 to 20 minutes):** steps 1, 2 and 3 on the scenes whose files the diff adds or changes (each task writes its failing checks first, so these are its own tests), plus any named.
+  - **Full (`-Full`, in batches, only when the owner asks):** steps 1 to 4 on every scene.
 - **Steps:**
-  1. Rebuild every project, so a stale DLL can't fake a result (owner rule).
-  2. Run the test suites through the queue, at most 4 Godot runs.
-  3. Give every scene a hard timeout. A scene that doesn't quit itself fails the run and reports its PID to the owner. Nothing is killed (owner rule).
-  4. Run the frame check on the branch against the baseline, test-build's tip (T0.2). Only a regression fails the gate: today's build already fails bike and fly frame checks (ARCHITECTURE.md 2b, 13 fails on 18 Nov), and those stand as the baseline.
-  5. Scan the diff for the ARCHITECTURE.md section 10 patterns: a `readonly` world field, `Game.Surface`, `Game.Zone` or `Game.Survivor` in simulation code, a `+=` on a world outside `Attach`, `?.` on a system, a direct `GetWorld3D()` query, string ID compares, new statics with state.
+  1. Scan the diff for the ARCHITECTURE.md section 10 patterns: a `readonly` world field, `Game.Surface`, `Game.Zone` or `Game.Survivor` in simulation code, a `+=` on a world outside `Attach`, `?.` on a system, a direct `GetWorld3D()` query, string ID compares, new statics with state.
+  2. Rebuild every project, so a stale DLL can't fake a result (owner rule).
+  3. Run the scenes through the queue, up to 4 at once. Every scene has a hard timeout; one that doesn't quit itself fails the run and reports its PID to the owner. Nothing is killed (owner rule). A scene with timing checks that fails in the shared run is run again alone in a quiet window, and that run is the one judged. The gate lists any check that passed only when alone.
+  4. Run the frame check against the baseline, test-build's tip (T0.2), quiet and `--live`. Only a regression fails the gate: today's build already fails bike and fly frame checks (ARCHITECTURE.md 2b, 13 fails on 18 Nov), and those stand as the baseline.
 - **Known failures:** built from a full run of test-build when T0.5 merges, so the gate is green on today's code. Every entry gives its cause and its owner: a T task, or "outside the root fixes" with its playtest item. The gate fails only on failures not on the list, and the owner takes its entry off when it fixes it. Known before that run:
   - InsideTest `--unseen` (T2.6), SleeperToolTest "a door on someone else's structure is shot out of it" (T4.2), MoonTest's climb into orbit (T1.6);
   - still to be traced and given an owner by the run: SleeperToolTest's varying fails (the door, 8 core-aim fails, tree felling), WeaponTest "the burnt one is frightened" (1 in 102), OrbitTest's two 0.46° body-direction fails, BestiaryTest 264/268 (playtest-list.md, "BestiaryTest fails on batch2"), SliceTest's vehicle checks (playtest-list.md, "Open test failures (13 Nov)"), LayersTest, SurfaceTest's infrastructure checks and BuildTest's one-base check.
 - **Today:** `tools/test-all.ps1` and the queue scripts exist, but they're run by hand. The rebuild and quit-yourself rules live only in briefs and memory.
-- **Proof:** a branch with a stale DLL, a hanging test or a captured zone fails the gate on its own.
+- **Proof:** a branch with a stale DLL, a hanging test or a captured zone fails the quick gate on its own; a dozen scenes, two with timing checks, run through the shared runs and the quiet rerun; `-Full` starts.
 
 **T0.1a Test harness and probe** (M, high effort; after T0.2)
 - **Builds:**
@@ -191,12 +192,12 @@ Once Tier 0 is in, T1.1, T1.2, T1.3 and T1.7 are independent of each other. T1.4
   - SA C-G1 (empty stand-in wildlife and weather, wrongness forced to 0), C-G2 (the scanner's `InSpace` guard, Game.Scanner.cs:65).
 - **Proof:** the world probe passes on every body for the zone's systems (T2.6 adds the places rows). A missing system throws in tests. A swallowed generator fault fails a test run.
 
-**T1.5 The same seed builds the same world** (M, high effort; after T0.1a, to build the moon and another star's world; T0.5, so its check runs in the merge gate; and T1.1, because worker threads racing on `StartWorld` and `WorldForce.Current` are one cause)
+**T1.5 The same seed builds the same world** (M, high effort; after T0.1a, to build the moon and another star's world; T0.5, so its check runs in the full gate; and T1.1, because worker threads racing on `StartWorld` and `WorldForce.Current` are one cause)
 - **Today:** the world fingerprint test (`SurfaceTest --only=Dump`, 13 Nov) found city planning giving a different city, lots and grounds for the same seed on two runs: 2 of 12 worlds at 16 km and 1 of 4 at 64 km. Storage keeps only the seed and the changes (ARCHITECTURE.md 4b), so a world that rebuilds differently puts its saved changes on the wrong things. Co-op (F4) needs every machine to build the same world too.
 - **Finds and fixes the cause:** a step that depends on run order, time or threads (worker completion order, hash or dictionary order, a shared random stream drawn from more than one thread, the clock). Fixed at that step, not by retrying until two runs agree.
 - **Not this task:** seeds that change when the generator's order changes (SA 5.2: `SpawnSeed = rng.NextU64()` during placement). That is T3.1a's seed helper. This task is the same code giving two answers.
 - **Closes:** playtest "Worlds are not deterministic" (playtest-list.md, "Worlds are not deterministic").
-- **Proof:** every fresh seed is built twice and fingerprinted, on the start world, a moon and another star's world, at 16 and 64 km, with random seeds each run. The check joins the merge gate (T0.5), so no later task can bring the drift back.
+- **Proof:** every fresh seed is built twice and fingerprinted, on the start world, a moon and another star's world, at 16 and 64 km, with random seeds each run. The check joins the full gate (T0.5), so a batch run catches any later task that brings the drift back.
 
 **T1.6 The Skiff's climb into orbit stalls** (S, medium effort; after T0.5 and T1.3, which changes every world's gravity and could undo the fix)
 - **Today:** MoonTest fails "it crossed into orbit" on some worlds, on clean code too: the Skiff climbs at only about 5 m/s (playtest-list.md, "Open test failures (13 Nov)"). The entry's "6.8 km" can't be right with the 1,060 m crossing (orbit.json:59), so the job re-measures first. Before a guard in `Bindings.cs` it also threw at line 107 and never built the Skiff. That points at the vessel's climb (thrust, mass or drag against the world's gravity and air), not the surface-to-orbit seam.
