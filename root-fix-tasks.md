@@ -57,7 +57,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
   - the owner's settings file (`owner-settings.cfg`);
   - the quiet frame check (`quietpop.ps1`). Its parameters are made explicit: today it hard-codes the Director's scratchpad paths, writes the "lead" pause, waits for Godot to exit, then runs PopRoute `--check=1 --settings=... --seed=`.
 - **Also:**
-  - the same-seed A/B step, with the baseline taken from test-build's reflog;
+  - the same-seed A/B step, with the baseline at test-build's tip (its first parent when the check runs on test-build itself; test-build's reflog is empty, so it isn't used);
   - PopRoute gets a `--live` pass;
   - the gate passes `--airless`;
   - one min-spec flag shared by every test: CombatTest `--minspec=1` and PopRoute's own stand-in become one;
@@ -72,7 +72,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
   1. Rebuild every project, so a stale DLL can't fake a result (owner rule).
   2. Run the test suites through the queue, at most 4 Godot runs.
   3. Give every scene a hard timeout. A scene that doesn't quit itself fails the run and reports its PID to the owner. Nothing is killed (owner rule).
-  4. Run the frame check on the branch against the baseline from test-build's reflog (T0.2). Only a regression fails the gate: today's build already fails bike and fly frame checks (ARCHITECTURE.md 2b, 13 fails on 18 Nov), and those stand as the baseline.
+  4. Run the frame check on the branch against the baseline, test-build's tip (T0.2). Only a regression fails the gate: today's build already fails bike and fly frame checks (ARCHITECTURE.md 2b, 13 fails on 18 Nov), and those stand as the baseline.
   5. Scan the diff for the ARCHITECTURE.md section 10 patterns: a `readonly` world field, `Game.Surface`, `Game.Zone` or `Game.Survivor` in simulation code, a `+=` on a world outside `Attach`, `?.` on a system, a direct `GetWorld3D()` query, string ID compares, new statics with state.
 - **Known failures:** built from a full run of test-build when T0.5 merges, so the gate is green on today's code. Every entry gives its cause and its owner: a T task, or "outside the root fixes" with its playtest item. The gate fails only on failures not on the list, and the owner takes its entry off when it fixes it. Known before that run:
   - InsideTest `--unseen` (T2.6), SleeperToolTest "a door on someone else's structure is shot out of it" (T4.2), MoonTest's climb into orbit (T1.6);
