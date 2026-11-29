@@ -90,7 +90,6 @@ public partial class MoonTest : Node
         foreach (int x in BuildSkiff()) yield return x;
         if (_skiff == null) yield break;
         foreach (int x in ClimbOut()) yield return x;
-        if (OS.GetCmdlineUserArgs().Contains("--climb-only")) yield break; // TEMP T1.6
         if (!_game.InOrbit) yield break;
         Celestial moon = null;
         foreach (int x in ToTheMoon()) yield return x;
@@ -619,8 +618,10 @@ public partial class MoonTest : Node
         GD.Print("-- and back up off it --");
         Vessel v = _skiff;
         int crossings = _game.Spaceflight.Crossings.Count;
-        foreach (int x in _drive.Harness.Climb()) yield return x;
-        Check(_game.InOrbit && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Orbit.Anchor == _game.Orbit.Moon, "the climb off the moon crossed back into orbit, the moon still the frame");
+        var climb = new ClimbWatch(_game, v);
+        foreach (int x in _drive.Harness.Climb(climb.Tick)) yield return x;
+        Check(climb.CrossedIn <= ClimbWatch.Within && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Orbit.Anchor == _game.Orbit.Moon,
+            $"the climb off the moon crossed back into orbit within {ClimbWatch.Within:F0} s, the moon still the frame: {climb}");
         if (!_game.InOrbit) yield break;
         Check(_game.Spaceflight.Crossings[^1].Audit.Count == 0, "nothing lost or doubled on the way up");
         // On over the band's top and back toward the world, round the moon if it stands between.
@@ -702,7 +703,7 @@ sealed class ClimbWatch
 
     public ClimbWatch(Game.Game game, Vessel v)
     {
-        (_game, _v, _world) = (game, v, game.Surface.Physics);
+        (_game, _v, _world) = (game, v, v.Zone.Physics); // the ground it climbs from
         _from = v.Body.Position.Y;
     }
 
