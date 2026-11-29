@@ -56,8 +56,24 @@ public partial class GcPacer : Node
         return false;
     }
 
+    /// <summary>The frame a freed world's full collection is due on (the most there is: none due).</summary>
+    ulong _fullDue = ulong.MaxValue;
+
+    /// <summary>
+    /// A world was freed: one full collection in the background, a couple of frames on once its nodes are gone, so its managed
+    /// memory (and the engine's that its finalizers hold) goes back. Young collections alone never reach it, and a blocking
+    /// one took 392 to 609 ms (ARCHITECTURE.md 2b).
+    /// </summary>
+    public void WorldFreed() => _fullDue = Engine.GetProcessFrames() + 2;
+
     public override void _Process(double delta)
     {
+        if (Engine.GetProcessFrames() >= _fullDue && !FullRunning())
+        {
+            _fullDue = ulong.MaxValue;
+            GC.Collect(2, GCCollectionMode.Forced, blocking: false, compacting: false);
+            return;
+        }
         // Counted from the last collection, the runtime's own too.
         if (GC.CollectionCount(0) != _count) (_count, _last) = (GC.CollectionCount(0), GC.GetTotalAllocatedBytes(false));
         long since = GC.GetTotalAllocatedBytes(false) - _last;

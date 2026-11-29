@@ -42,6 +42,9 @@ public partial class Game
 
     /// <summary>Paces the frames evenly against the screen's refresh (the frame cap NONE with vsync on).</summary>
     public FramePacer Pacer { get; private set; }
+
+    /// <summary>The one garbage collector pacer: every world's garbage shares it, and a freed world asks it for a full collection.</summary>
+    public GcPacer Gc { get; private set; }
     int _appliedVersion = -1;
     SurfaceZone _appliedZone;
 

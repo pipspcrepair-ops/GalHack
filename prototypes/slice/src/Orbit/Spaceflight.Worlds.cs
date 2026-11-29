@@ -243,6 +243,7 @@ public partial class Spaceflight
         if (!IsInstanceValid(z)) return;
         if (z.IsInsideTree()) z.QueueFree();
         else z.Free();
+        Game.Gc.WorldFreed(); // its memory goes back to the system
     }
 
     /// <summary>What the flight keeps of a zone let go of, dropped.</summary>

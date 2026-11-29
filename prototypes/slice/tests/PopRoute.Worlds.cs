@@ -258,6 +258,7 @@ public partial class PopRoute
         if (_args.ContainsKey("census")) GD.Print($"WORLDS {label}, the managed heap: {MemoryCensus.Generations()}; {MemoryCensus.Pipelines()}");
         GD.Print($"WORLDS {label}, against the last read: {now.Less(_was)}");
         _was = now;
+        Bodies(label);
         if (by == null || !_args.ContainsKey("census")) yield break;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         int spaces = 1 + GetTree().Root.FindChildren("*", "SubViewport", true, false).OfType<SubViewport>().Count(v => v.OwnWorld3D);
@@ -267,6 +268,33 @@ public partial class PopRoute
         // The census's own sets let go before the next read.
         foreach (int x in Settled(start, way)) yield return x;
         _was = MemoryCensus.Now();
+    }
+
+    /// <summary>
+    /// The physics bodies in each engine space (a world's, a cabin's): every collision object's node in it and the streamer's flora
+    /// columns. Jolt sizes every space by one limit (its broadphase alone 11.4 MB a space at 20480), so the busiest space must
+    /// stay well under it: past 75 % fails.
+    /// </summary>
+    void Bodies(string label)
+    {
+        int limit = (int)ProjectSettings.GetSetting("physics/jolt_physics_3d/limits/max_bodies");
+        var count = new Dictionary<Rid, (int Bodies, bool Cabin)>();
+        var stack = new Stack<Node>();
+        stack.Push(GetTree().Root);
+        while (stack.Count > 0)
+        {
+            Node n = stack.Pop();
+            int bodies = n switch { CollisionObject3D => 1, PlanetSurface.Terrain.TerrainStreamer s => s.SolidBodies, _ => 0 };
+            if (bodies > 0 && n is Node3D at && at.GetWorld3D() is { } w)
+            {
+                var (b, _) = count.GetValueOrDefault(w.Space);
+                count[w.Space] = (b + bodies, at.GetViewport() is CabinWorld);
+            }
+            foreach (Node k in n.GetChildren()) stack.Push(k);
+        }
+        int world = count.Values.Where(c => !c.Cabin).Select(c => c.Bodies).DefaultIfEmpty().Max(), cabin = count.Values.Where(c => c.Cabin).Select(c => c.Bodies).DefaultIfEmpty().Max();
+        GD.Print($"WORLDS {label}: physics bodies in the busiest world space {world}, the busiest cabin space {cabin} ({count.Count} spaces with bodies; the limit a space {limit})");
+        Checks.Check(Math.Max(world, cabin) <= limit * 3 / 4, $"{label}: the busiest physics space holds {Math.Max(world, cabin)} bodies (at most 75% of the limit, {limit * 3 / 4})");
     }
 
     /// <summary>A world's holders, in the order the census walks them (what two share goes to the first).</summary>
