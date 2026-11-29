@@ -34,8 +34,8 @@ New-Item -ItemType Directory -Force -Path $queueState | Out-Null
 
 # Logs are UTF-8 (PowerShell's `*>` and `>` write UTF-16): run a command through this to echo it and append it to a log file.
 #   & $queue ... 2>&1 | Tee-Utf8 $log
-function Tee-Utf8([Parameter(Mandatory)][string]$Path) {
+function Tee-Utf8([Parameter(Mandatory, Position = 0)][string]$Path, [Parameter(ValueFromPipeline)]$InputObject) {
     begin { $w = New-Object IO.StreamWriter($Path, $true, (New-Object Text.UTF8Encoding($false))); $w.AutoFlush = $true }
-    process { $line = "$_"; $w.WriteLine($line); $line }
+    process { $line = "$InputObject"; $w.WriteLine($line); $line }
     end { $w.Dispose() }
 }
