@@ -763,6 +763,7 @@ Design clarified: small vessels never auto-hover; only Hover Mode holds a craft 
 - [x] MOONS: NO RINGS, SMALL ONES AIRLESS (owner, 17 Nov, playing test build 5987c13f): "moons shouldn't have rings, and if they're small they shouldn't have atmo, either! I was on one starter planet with three small moons, every one had atmo, so no warp fuel since warp fuel spawns in vacuum worlds." [high] [with INTERSTELLAR TRAVEL job 1, proto/sysrules] **Fixed in code (26 Nov check, not yet seen in play):** 6008d0f4 sysrules (no ring, air or storm on moons). Duplicates 704 job 1
 - [ ] J SHOWS 'NOT FITTED' WHILE A FOLD SPOOLS (found by T0.1a, 29 Nov): pressing J for a fold that does spool flashes the 'NOT FITTED' warning; cause: `Spaceflight.JumpKey()` ends in `?? "NOT FITTED"`, which catches the null that means success [not started] [normal]
 - [ ] WARP LANDINGS REST METRES UP (T0.3 gate, 30 Nov): WarpTest and WarpLevelTest: after a warp the Skiff now and then comes to rest 3 to 6 m up instead of on its gear (seed 1937781029258497099; test-build on the same seed rested 6.0 m up on a moon) [not started] [normal]
+- [ ] WARPLEVELTEST: ORBIT EDGE AND PILOT FACING (T1.3 gate, 30 Nov; seed 4837528579208751860, same on test-build bbd3fe4b): on the warp back to the start world's orbit the ship stops short of its highest orbit's edge (6519 m against 6806) and the pilot isn't turned to face the world (9 to 20 degrees off) [not started] [normal]
 
 ## Building and blueprints
 
