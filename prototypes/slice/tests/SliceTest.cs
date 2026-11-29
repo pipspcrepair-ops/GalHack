@@ -135,7 +135,7 @@ public partial class SliceTest : Node
         // the parts the Skiff's bill needs and opens the tech tree. The real-player test
         // (PlayerTest) crafts every part and earns every unlock by playing.
         foreach (var (item, n) in _game.Builder.TotalCost(_game.StarterPlan)) _game.Pack.Add(item, n);
-        _game.Progress.Creative = true;
+        _game.Progress.AllOpen = true;
         GD.Print($"  (systems test: handed over the Skiff's parts, {_game.Zone.Data.Items.Describe(_game.Builder.TotalCost(_game.StarterPlan), 6)}, and opened the tech tree)");
         foreach (int x in Build()) yield return x;
         if (OS.GetCmdlineUserArgs().Contains("--fly-only"))
@@ -183,7 +183,7 @@ public partial class SliceTest : Node
     static HandlingStats Stats(Structure s)
     {
         GameData data = GameData.Shared;
-        return HandlingModel.Compute(new StructureVessel(s, data.Handling), new FlightConditions(data.Rules.Planet.Gravity, true), data.Handling);
+        return HandlingModel.Compute(new StructureVessel(s, data.Handling), new FlightConditions(GalHack.Physics.Units.StandardGravity, true), data.Handling);
     }
 
     // ==== Crash-landed ==============================================================================

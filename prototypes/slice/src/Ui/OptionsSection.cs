@@ -374,7 +374,7 @@ public sealed class OptionsSection : IMenuSection
     public const float DetailStepsFrom = PlanetSurface.Terrain.DetailReach.Default, DetailStepsTo = PlanetSurface.Terrain.DetailReach.Most;
 
     /// <summary>The spawn distance slider's two ends, m, and the value it gives at a point along it (0..1).</summary>
-    public const float SpawnStepsFrom = Slice.Surface.SpawnReach.Default, SpawnStepsTo = Slice.Surface.SpawnReach.Most;
+    public const float SpawnStepsFrom = GameSettings.SpawnDefault, SpawnStepsTo = GameSettings.SpawnMost;
     public static float SpawnAt(float t) => Mathf.Clamp(Mathf.Snapped(SpawnStepsFrom + Mathf.Clamp(t, 0f, 1f) * (SpawnStepsTo - SpawnStepsFrom), 20f), SpawnStepsFrom, SpawnStepsTo);
 
     /// <summary>The value the detail distance slider gives at a point along it (0..1), as dragging it does.</summary>

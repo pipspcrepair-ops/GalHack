@@ -54,7 +54,7 @@ public sealed class Pilot
     {
         foreach (int x in new Playthrough(_game).MakeTool()) yield return x; // you wake empty-handed: the tool is made first
         foreach (var (item, n) in _game.Builder.TotalCost(_game.StarterPlan)) _game.Pack.Add(item, n);
-        _game.Progress.Creative = true;
+        _game.Progress.AllOpen = true;
         GD.Print("  (setup: handed over the Skiff's parts and opened the tech tree)");
         _game.Pack.Grid.SetBlock(3, Slice.Items.PlayerInventory.BlueprintBlock);
         Vector3 pad = default;

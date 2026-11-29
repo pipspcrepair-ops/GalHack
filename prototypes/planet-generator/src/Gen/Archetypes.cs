@@ -68,6 +68,10 @@ public sealed record ArchetypeDef
     public float Rain { get; init; } = 1f;
     public float BaseTemperature { get; init; } = 0.6f;
     public float LatitudeRange { get; init; } = 0.5f;      // how much colder the poles are than the equator
+
+    /// <summary>The temperature field's range at sea level, 0 to 1 (<see cref="Climate.Run"/>'s one formula): the poles' cold to the equator's warmth, the weather's noise either side. Height only takes it lower.</summary>
+    public (float Coldest, float Warmest) SeaLevelTemperature =>
+        (Math.Clamp(BaseTemperature - LatitudeRange - Climate.Noise, 0f, 1f), Math.Clamp(BaseTemperature + Climate.Noise, 0f, 1f));
     public float BaseHumidity { get; init; } = 0.5f;
     public Liquid Liquid { get; init; } = Liquid.Water;
     public bool SeaFreezes { get; init; } = true;

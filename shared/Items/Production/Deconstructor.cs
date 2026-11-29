@@ -39,7 +39,7 @@ public sealed class Deconstructor
     public MachineDef Def { get; }
     public ItemCatalogue Items { get; }
     public SharedStorage Storage { get; }
-    public WorldRules Rules { get; }
+    public GameRules Rules { get; }
     public int Version { get; private set; }
 
     public double ReturnRate => Items.Machines.DeconstructorReturn;
@@ -50,7 +50,7 @@ public sealed class Deconstructor
     /// <summary>Everything ever given back, for the screen and the conservation tests.</summary>
     public Bill Returned { get; } = new();
 
-    public Deconstructor(ItemCatalogue items, MachineDef def, SharedStorage storage, WorldRules rules)
+    public Deconstructor(ItemCatalogue items, MachineDef def, SharedStorage storage, GameRules rules)
     {
         if (def.Kind != MachineKind.Deconstructor) throw new ArgumentException($"{def.Id} is not a deconstructor");
         Items = items;

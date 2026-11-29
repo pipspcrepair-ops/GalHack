@@ -30,13 +30,11 @@ public partial class SliceAudio : Node
     int _placed, _taken;
     float _saveIn;
 
-    /// <summary>The four volumes, as they are saved.</summary>
-    public AudioSettings Settings { get; private set; }
+    /// <summary>The four volumes: the game's settings' own (<see cref="GameSettings.Audio"/>), saved in its file.</summary>
+    public AudioSettings Settings => Game.Settings.Audio;
 
     /// <summary>The music.</summary>
     public SliceMusic Music { get; private set; }
-
-    static string SettingsPath => ProjectSettings.GlobalizePath("user://audio-settings.json");
 
     /// <summary>A volume, 0 to 1, by its key in <see cref="AudioSettings.Volumes"/>: applied now, saved a moment later.</summary>
     /// <summary>Turns the sound direction marker on or off (remembered).</summary>
@@ -77,7 +75,7 @@ public partial class SliceAudio : Node
         set
         {
             float v = MathF.Round(Math.Max(0f, value) * 2f) / 2f;
-            if (v == _hushShown || Settings == null) return;
+            if (v == _hushShown) return;
             _hushShown = v;
             Apply(AudioSettings.Effects);
             Apply(AudioSettings.Ambience);
@@ -117,13 +115,12 @@ public partial class SliceAudio : Node
     {
         GetTree().NodeAdded -= Route;
         Muffle(false); // the buses outlive the game: a NEW GAME taken under water must not start muffled
-        if (_saveIn > 0f) Settings.Save(SettingsPath);
+        if (_saveIn > 0f) Game.SaveSettings();
     }
 
     public override void _Ready()
     {
         MakeBuses();
-        Settings = AudioSettings.Load(SettingsPath);
         foreach (string key in AudioSettings.Volumes) Apply(key);
         foreach (Node n in Game.FindChildren("*", "", true, false)) Route(n);
         GetTree().NodeAdded += Route;
@@ -205,7 +202,7 @@ public partial class SliceAudio : Node
         if (_saveIn > 0f)
         {
             _saveIn -= (float)delta;
-            if (_saveIn <= 0f) Settings.Save(SettingsPath);
+            if (_saveIn <= 0f) Game.SaveSettings();
         }
         Game g = Game;
         if (g?.Survivor == null || g.Phase != Phase.Playing) return;

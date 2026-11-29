@@ -49,7 +49,7 @@ public sealed partial class Staging
         Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
-        _game.Progress.Creative = true;
+        _game.Progress.AllOpen = true;
         Hand((DecoCatalogue.UniversalItem, 40));
         foreach (int x in Play.ToToolbar(DecoCatalogue.UniversalItem, 1)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;

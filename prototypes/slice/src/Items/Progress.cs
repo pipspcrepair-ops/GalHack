@@ -98,8 +98,14 @@ public sealed class Progress
     readonly HashSet<string> _unlocked;
     readonly HashSet<string> _found;
 
-    /// <summary>Everything is unlocked (Creative).</summary>
-    public bool Creative;
+    /// <summary>The game's mode, read when asked: in Creative everything is unlocked.</summary>
+    readonly GameRules _mode;
+
+    /// <summary>The game is in Creative (the game's one setting, read now).</summary>
+    public bool Creative => _mode.Creative;
+
+    /// <summary>TEST SHORTCUT: the whole tree open, still paying as the mode says. False in play; a test of building, not of unlocking, sets it (marked where it does).</summary>
+    public bool AllOpen;
 
     /// <summary>Experience earned: amount and why ("+3 XP ore").</summary>
     public event Action<double, string> Earned;
@@ -118,9 +124,10 @@ public sealed class Progress
 
     public static string TabName(string tab) => tab.ToUpperInvariant();
 
-    public Progress(ProgressRules rules, ItemCatalogue items, GalHack.Structures.Catalogue blocks, ProgressState state = null)
+    public Progress(ProgressRules rules, ItemCatalogue items, GalHack.Structures.Catalogue blocks, GameRules mode, ProgressState state = null)
     {
         Rules = rules;
+        _mode = mode;
         State = state ?? new ProgressState { PointsEarned = rules.StartPoints };
         Nodes = Build(items, blocks);
         _byId = Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
@@ -236,7 +243,7 @@ public sealed class Progress
 
     // ---- The tree ------------------------------------------------------------------------------
 
-    public bool IsUnlocked(string nodeId) => Creative || nodeId == null || _unlocked.Contains(nodeId) || Node(nodeId) == null;
+    public bool IsUnlocked(string nodeId) => Creative || AllOpen || nodeId == null || _unlocked.Contains(nodeId) || Node(nodeId) == null;
 
     /// <summary>Can this item be made? (Items without a node always can.)</summary>
     public bool ItemAllowed(ItemDef item) => item.Unlock == null || IsUnlocked(item.Id);

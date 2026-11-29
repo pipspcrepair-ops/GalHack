@@ -150,9 +150,6 @@ public sealed class StarSystem
     /// <summary>A giant's radius: eight to eleven of the home world's, and always bigger than the biggest world you could land on (so the star, bigger still, and every giant out-size every world).</summary>
     static double GiantRadius(double homeRadius, float roll) => Math.Max(homeRadius * (8.0 + 3.0 * roll), LargestLandableRadius * 1.5);
 
-    /// <summary>Surface gravity of a world with ground, m/s², given the start world's: from its size alone (<see cref="PlanetSpec.Gravities"/>).</summary>
-    public float GravityOf(Orbiter b, float homeGravity) => homeGravity * b.Spec.GravityScale / Home.Spec.GravityScale;
-
     /// <summary>The longitude whose solar time the game's clock tells, radians: the map's middle, where start sites stand.</summary>
     public const double NoonLongitude = Math.PI;
 

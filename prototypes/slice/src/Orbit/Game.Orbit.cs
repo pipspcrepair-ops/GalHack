@@ -53,7 +53,6 @@ public partial class Game
             if (n != null && n.GetParent() is SurfaceZone && n.GetParent() != zone) n.Reparent(zone, false);
         zone.Camera = Camera;
         zone.Focus = Focus;
-        zone.WorldRules.Mode = Mode;
         Zone = zone;
         if (zone.Planet != null) zone.Planet.Context.Load.End(); // played there now: its load is over
         CloseContainer();
