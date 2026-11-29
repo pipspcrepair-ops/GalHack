@@ -1132,7 +1132,7 @@ Movement scales with the ladder: feet and jetpack, then hover, then flight, then
 **Flight model**
 
 - Six degrees of freedom with assisted inertial dampening: release the controls and the ship stops while its thrusters are on. Hover assist holds altitude near the ground.
-- Each axis needs its own thrusters; RCS gyros set turn rate, which falls as mass rises.
+- Each axis needs its own thrusters; RCS gyros set turn rate, which falls as mass rises and as it spreads out from the centre.
 - A sizing rule of thumb: thrusters needed per axis = total mass ÷ thrust per thruster, scaled by local gravity. A ship that flies on a light moon may be grounded on a heavy world.
 
 **Ship handling**
@@ -1142,7 +1142,7 @@ Ships handle like their build, but the rules are simple and the numbers readable
 | Rule | How it works |
 | --- | --- |
 | Thrust | Each thruster pushes along its facing. Acceleration in a direction is that direction's total thrust divided by mass. Bigger thrusters give more thrust per tonne, so big engines are worth building, and they look the part |
-| Turning | Gyros set the turn rate: total gyro torque divided by mass, with a floor so even the heaviest capital ship turns at a usable rate. Thruster placement never adds torque, so a lopsided build can't send a ship spinning |
+| Turning | Gyros set the turn rate: total gyro torque against how the ship's mass is spread (owner, 29 Nov), so a long ship turns slower than a compact one of the same mass, with a floor so even the heaviest capital ship turns at a usable rate. Thruster placement never adds torque, so a lopsided build can't send a ship spinning |
 | Top speed | Every core structure is capped at 200 m/s above the 1,060 m crossing (owner, 15 Nov). Below the crossing, over any planet or moon, a lower speed holds whatever the atmosphere, so terrain streaming keeps up (owner, 16 Nov): one number for every structure in Flight mode, 70 m/s (owner, 16 Nov: "70 m/s for everyone", after the minimum-spec stand-in held only 50), and 50 m/s in Hover mode. Size and mass never change it (owner: "there's no distinction between small vessels and capital ships besides scale"). A ship coming down through the crossing is slowed to them smoothly, never stopped dead. Later, once streaming is much faster, the speed below the crossing goes back up (owner: "at some point in the future, and bumping speed back up"). Speed is measured against the body whose reach the ship is in. Mass changes acceleration and turning, never top speed |
 | Lift margin | Upward thrust minus weight on the current planet. If it's negative the ship can't take off, and the console says so before anyone tries |
 | Flight assist | On while thrusters are on, which is the default: let go of the controls and the ship slows to a smooth stop and holds its position and attitude, burning fuel the whole time, as far as its thrusters can support that attitude. Releasing a key fires the opposite thrusters to brake. A hotkey switches this holding off, shown by an on-screen indicator, and it stays off until switched back on. Thrusters then fire only when the pilot calls for them, including to adjust attitude, and nothing brakes or holds the ship: it falls on a planet, and in space it coasts on Newtonian physics, burning no fuel between inputs. Cruise holds a set speed; the autopilot holds course when the pilot stands up |
