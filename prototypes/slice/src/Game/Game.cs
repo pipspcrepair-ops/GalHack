@@ -235,7 +235,7 @@ public partial class Game : Node3D
     {
         GD.Print($"world: {World}");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
-        Zone = new SurfaceZone { Name = "Surface", Spec = World.Spec(), Force = World.Force, PickStart = PickStart };
+        Zone = new SurfaceZone { Name = "Surface", Spec = World.Spec(), Context = new PlanetSurface.World.BuildContext { Start = true, Force = World.Force }, PickStart = PickStart };
         AddChild(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         Zone.WorldRules.Mode = _mode;

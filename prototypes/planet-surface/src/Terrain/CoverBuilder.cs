@@ -12,7 +12,8 @@ namespace PlanetSurface.Terrain;
 public sealed class CoverCell
 {
     public int Cx, Cz;
-    public int Version;
+    /// <summary>The streamer's world when it began: dropped if that was cleared meanwhile.</summary>
+    public PlanetSurface.World.Generation.Stamp Of;
 
     /// <summary>When it landed in sight (TerrainStreamer.CoverClock; 0: before it could be seen): its tufts grow in from then (flora_cover.gdshader).</summary>
     public int Born;

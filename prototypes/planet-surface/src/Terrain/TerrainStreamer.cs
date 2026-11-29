@@ -151,7 +151,10 @@ public partial class TerrainStreamer : Node3D
     /// </summary>
     readonly Stack<MeshInstance3D> _spareMeshes = new();
     readonly Dictionary<Int3, VChunk> _chunks = new();
-    readonly ConcurrentQueue<(int, int)> _heightsDone = new();
+    readonly ConcurrentQueue<(int Cx, int Cz, Generation.Stamp Of)> _heightsDone = new();
+
+    /// <summary>The world streamed, as a generation: moved on by <see cref="Clear"/>, so every worker job begun for the world before drops its result as it lands.</summary>
+    readonly Generation _world = new();
     readonly ConcurrentQueue<(VoxelJob job, int shiftX, int shiftZ)> _voxelDone = new();
     readonly PriorityQueue<Int3, int> _queue = new();
     readonly List<(int dx, int dz)> _ring = new();
@@ -512,12 +515,16 @@ public partial class TerrainStreamer : Node3D
     }
 
     /// <summary>A column's heights worked out on a worker. (Its own method: a lambda in the ring's loop made a closure for every column every frame.)</summary>
-    void RequestHeights(PlanetTerrainSource source, int cx, int cz) => Task.Run(() =>
+    void RequestHeights(PlanetTerrainSource source, int cx, int cz)
     {
-        try { source.ColumnAt(cx, cz); }
-        catch (Exception e) { GD.PushError($"column {cx},{cz} failed: {e}"); }
-        _heightsDone.Enqueue((cx, cz));
-    });
+        Generation.Stamp of = _world.Now;
+        Task.Run(() =>
+        {
+            try { source.ColumnAt(cx, cz); }
+            catch (Exception e) { GD.PushError($"column {cx},{cz} failed: {e}"); }
+            _heightsDone.Enqueue((cx, cz, of));
+        });
+    }
 
     void StreamVoxels()
     {
@@ -548,10 +555,11 @@ public partial class TerrainStreamer : Node3D
         int sx = _shiftX, sz = _shiftZ;
         while (_heightsDone.TryDequeue(out var done))
         {
+            if (!done.Of.Current) continue; // the world before's
             _heightsInFlight--;
             // A shift while it was computing moved the column; the cache is keyed canonically.
             foreach (Column c in _columns.Values)
-                if (Mod(c.Cx, World.Terrain.ChunksX) == Mod(done.Item1, World.Terrain.ChunksX) && Mod(c.Cz, World.Terrain.ChunksZ) == Mod(done.Item2, World.Terrain.ChunksZ))
+                if (Mod(c.Cx, World.Terrain.ChunksX) == Mod(done.Cx, World.Terrain.ChunksX) && Mod(c.Cz, World.Terrain.ChunksZ) == Mod(done.Cz, World.Terrain.ChunksZ))
                     c.HeightsReady = true;
         }
 
@@ -589,7 +597,7 @@ public partial class TerrainStreamer : Node3D
             c.InFlight = true;
             _voxelInFlight++;
             bool near = CollisionEnabled && Math.Max(Math.Abs(next.X - fcx), Math.Abs(next.Z - fcz)) <= CollisionRadius + 2;
-            var job = new VoxelJob { Key = next, Version = c.Version, Hood = World.Terrain.Store.CaptureNeighborhood(next), NeedFaces = near };
+            var job = new VoxelJob { Key = next, Version = c.Version, Hood = World.Terrain.Store.CaptureNeighborhood(next), NeedFaces = near, Of = _world.Now };
             GroundPalette palette = World.Palette;
             double w = World.Terrain.Width, h = World.Terrain.Height;
             Task.Run(() => GalHack.Testing.AllocMeter.Measure("voxels", () =>
@@ -606,6 +614,7 @@ public partial class TerrainStreamer : Node3D
         {
             if (applied > 0 && Stopwatch.GetElapsedTime(start).TotalMilliseconds > UploadBudgetMs) break;
             _voxelDone.TryDequeue(out var done);
+            if (!done.job.Of.Current) continue; // the world before's
             _voxelInFlight--;
             applied++;
             Int3 key = new(done.job.Key.X + (_shiftX - done.shiftX), done.job.Key.Y, done.job.Key.Z + (_shiftZ - done.shiftZ));
@@ -810,6 +819,7 @@ public partial class TerrainStreamer : Node3D
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
         HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
+        job.Of = _world.Now;
         Task.Run(() => GalHack.Testing.AllocMeter.Measure("far chunks", () =>
         {
             FarBuilder.Build(job, source, palette, dug, felled);
@@ -911,6 +921,7 @@ public partial class TerrainStreamer : Node3D
             if (applied > 0 || Stopwatch.GetElapsedTime(_frameStart).TotalMilliseconds > UploadBudgetMs && _farWaited < FarPatience) break;
             _farWaited = 0;
             _farDone.TryDequeue(out FarJob job);
+            if (!job.Of.Current) continue; // the world before's
             _farInFlight--;
             applied++;
             if (!_far.TryGetValue((job.Fx, job.Fz), out FarChunk f)) continue;
@@ -1245,6 +1256,7 @@ public partial class TerrainStreamer : Node3D
     /// <summary>Drops every node and pending result (switching planets).</summary>
     public void Clear()
     {
+        _world.Next(); // what is still in flight belongs to the world before: dropped as it lands
         foreach (VChunk c in _chunks.Values)
         {
             c.Mesh?.QueueFree();
@@ -1262,10 +1274,9 @@ public partial class TerrainStreamer : Node3D
         _dug.Clear();
         _dugSnapshot = new HashSet<long>();
         _floraDirty.Clear();
-        // Results still in flight belong to the old planet: count them out as they land.
-        while (_voxelDone.TryDequeue(out _)) _voxelInFlight--;
-        while (_farDone.TryDequeue(out _)) _farInFlight--;
-        while (_heightsDone.TryDequeue(out _)) _heightsInFlight--;
+        _voxelDone.Clear();
+        _farDone.Clear();
+        _heightsDone.Clear();
         _voxelInFlight = _heightsInFlight = _farInFlight = 0;
         if (_horizon != null) _horizon.Mesh = null;
         _horizonJob = null;

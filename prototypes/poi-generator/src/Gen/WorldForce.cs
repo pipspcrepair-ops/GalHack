@@ -29,12 +29,6 @@ public sealed record WorldForce
     /// <summary>Any other values to force, as <c>layer.id</c> separated by commas (a test's Hollow world: <c>flora.hollow_overrun</c>); null: none.</summary>
     public string? Layers { get; init; }
 
-    /// <summary>
-    /// The force on the world being built now. The slice sets it with <c>PoiSiting.StartWorld</c>,
-    /// before the world is built, and the planet's build reads it.
-    /// </summary>
-    public static WorldForce Current = new();
-
     public bool Empty => this == new WorldForce();
 
     /// <summary>The galaxy zone of a depth (data/world-layers.txt): rim, arm, inner or core, at the galaxy map's bands.</summary>

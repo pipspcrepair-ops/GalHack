@@ -44,6 +44,8 @@
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
     <Compile Include="..\building\src\Presentation\DamageFx.cs" />
     <Compile Include="..\planet-surface\src\World\PlanetWorld.cs" />
+    <Compile Include="..\planet-surface\src\World\BuildContext.cs" />
+    <Compile Include="..\planet-surface\src\World\Generation.cs" />
     <Compile Include="..\planet-surface\src\World\RuinGrowth.cs" />
     <!-- Only for PlanetWorld's NearestCopy: this prototype draws a fixed patch, not a stream. -->
     <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.cs" />

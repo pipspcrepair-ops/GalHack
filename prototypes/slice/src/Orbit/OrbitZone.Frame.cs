@@ -41,6 +41,7 @@ public partial class OrbitZone
         };
         Bodies.Add(Home);
         Anchor = Home;
+        _preparedOf = Generation.Now;
         _preparing = Task.FromResult<(GlobePaint, List<DerelictPlan>)>((null, new List<DerelictPlan>()));
     }
 

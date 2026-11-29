@@ -24,16 +24,12 @@ public partial class LayersTest
     void WarLoads()
     {
         GD.Print("-- what the craters cost --");
-        WorldForce before = WorldForce.Current;
-        bool start = PlanetSurface.Poi.PoiSiting.StartWorld;
-        PlanetSurface.Poi.PoiSiting.StartWorld = false;
         var ms = new Dictionary<string, List<double>>();
         var bareMs = new Dictionary<string, List<double>>();
         var cover = new List<double>();
         var height = new List<double>();
         var plain = new List<double>();
         var plan = new List<double>();
-        try
         {
             // Each world is built twice, the same seed and the same fall, with its war's strikes and without (in turn
             // which first): what the strikes add. Two different worlds' loads differ by seconds with their places and
@@ -42,7 +38,7 @@ public partial class LayersTest
             foreach (string fall in new[] { "nuclear_war", "orbital_bombardment", "kinetic_strikes", "invasion" })
                 for (int i = 0; i < 3; i++, turn++)
                 {
-                    WorldForce.Current = new WorldForce { Fall = fall, MidCollapse = false, Before = TechLevel.Mid };
+                    var force = new WorldForce { Fall = fall, MidCollapse = false, Before = TechLevel.Mid };
                     PlanetSpec spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0);
                     PlanetWorld w = null, bare = null;
                     double took = 0, without = 0;
@@ -51,7 +47,7 @@ public partial class LayersTest
                         PlanetSurface.Infra.StrikeSites.Off = off;
                         var watch = Stopwatch.StartNew();
                         PlanetWorld built;
-                        try { built = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog); }
+                        try { built = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force }); }
                         finally { PlanetSurface.Infra.StrikeSites.Off = false; }
                         if (off) (bare, without) = (built, watch.Elapsed.TotalMilliseconds);
                         else (w, took) = (built, watch.Elapsed.TotalMilliseconds);
@@ -91,11 +87,6 @@ public partial class LayersTest
                     for (int k = 0; k < 4000; k++) w.Source.SurfaceHeight(s.X + _rng.NextDouble() * 200 - 100, s.Z + _rng.NextDouble() * 200 - 100);
                     height.Add(t.Elapsed.TotalMilliseconds * 1000 / 4000);
                 }
-        }
-        finally
-        {
-            WorldForce.Current = before;
-            PlanetSurface.Poi.PoiSiting.StartWorld = start;
         }
         // The worst war against the same worlds without their strikes.
         var falls = ms.Select(k => (Fall: k.Key, With: k.Value.Average(), Without: bareMs[k.Key].Average())).ToList();

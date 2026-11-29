@@ -51,6 +51,9 @@ public sealed partial class PlanetWorld
     /// <summary>What this world rolled, lived on or not (null only where no layers are compiled in): the same roll as <see cref="Roll"/> where there is one.</summary>
     public PoiGenerator.Gen.WorldRoll Layers { get; private set; }
 
+    /// <summary>How it was built: the start world or not, what the new game forced onto its roll, and its load's counts.</summary>
+    public BuildContext Context { get; private set; }
+
     /// <summary>The POI library the world was built from (its dressing table among it); null where none was given.</summary>
     public PoiGenerator.Gen.PoiLibrary Library { get; private set; }
 
@@ -232,31 +235,35 @@ public sealed partial class PlanetWorld
         BuildMs = ms;
     }
 
-    /// <summary>Generates the planet, finds where to land, places and seats its POIs. Runs on a worker.</summary>
-    public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog)
+    /// <summary>
+    /// Generates the planet, finds where to land, places and seats its POIs. Runs on a worker. Everything about this one world
+    /// (the start or not, what was forced onto its roll, its load's counts) comes from <paramref name="context"/>, its own; none
+    /// given: a plain world, not the start, nothing forced.
+    /// </summary>
+    public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog, BuildContext context = null)
     {
+        context ??= new BuildContext();
         var watch = Stopwatch.StartNew();
-        // From here until the game says its sleeper stands, a place built because something read it unasked is counted (PoiSite.Loading).
-        PoiSite.Loading = true;
-        PoiSite.UnaskedLoadBuilds = PoiSite.LoadLayouts = 0;
-        PoiGenerator.Gen.WorldForce force = PoiGenerator.Gen.WorldForce.Current;
-        WorldProfile profile = force.Apply(ProfileFor(spec, PoiSiting.StartWorld, force));
+        PoiGenerator.Gen.WorldForce force = context.Force;
+        WorldProfile profile = force.Apply(ProfileFor(spec, context.Start, force));
         // Its star first: where it lies in the galaxy is part of what the world rolls from.
         object chart = null;
         float depth = -1f;
         Chart(spec, force.Depth, ref chart, ref depth);
         // Only a start world (or one a depth was asked for) has its real place yet: any other is found
         // a rim star for its sky, so its zone is still rolled by the odds rather than read off that star.
-        float rollDepth = PoiSiting.StartWorld || force.Depth != null ? depth : -1f;
+        float rollDepth = context.Start || force.Depth != null ? depth : -1f;
         double Lap() { double t = watch.Elapsed.TotalMilliseconds; return t; }
         WorldMap map = PlanetGenerator.Generate(spec);
         double tMap = Lap();
         LandingSite landing = Planets.Gen.Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
         var bare = new PlanetTerrainSource(map);
-        PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.RollOf(catalog.Library, map, profile, depth: rollDepth);
-        PoiGenerator.Gen.WorldRoll layers = roll ?? (catalog == null ? null : PoiSiting.LayersOf(catalog.Library, map, profile, depth: rollDepth));
+        PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.RollOf(catalog.Library, map, profile, context, rollDepth);
+        PoiGenerator.Gen.WorldRoll layers = roll ?? (catalog == null ? null : PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth));
         if (roll != null) profile = profile with { Barred = roll.Barred };
-        List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, profile: profile, depth: rollDepth);
+        List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, context, profile, rollDepth);
+        // From here until the game first plays there, a place laid out or built because something read it unasked counts on this world's load.
+        foreach (PoiSite p in pois) p.Load = context.Load;
         double tPlaces = Lap();
         var stamps = new List<TerrainStamp>();
         var anchors = new List<TerrainDigging.Terrain.PoiSite>();
@@ -271,7 +278,7 @@ public sealed partial class PlanetWorld
         // A war's strikes are planned there too, on its targets, with the craters they punched.
         object around = null;
         List<PoiGenerator.Gen.Strike> blasts = PoiSiting.SiteBlasts(pois);
-        PlanAround(spec, catalog, map, bare, pois, profile, landing, stamps, roll, blasts, ref around);
+        PlanAround(spec, catalog, map, bare, pois, profile, landing, stamps, roll, blasts, context, ref around);
         // A ground burst in a town's middle took the places in its bowl: nothing holds the ground for them now.
         if (pois.Count != seated.Count || !seated.TrueForAll(pois.Contains))
         {
@@ -293,7 +300,7 @@ public sealed partial class PlanetWorld
         }
         double tEnd = Lap();
         LastTimes = $"map {tMap / 1000:F1} s, places {(tPlaces - tMap) / 1000:F1} s (plan {PoiSiting.LastPlanMs / 1000:F1}, layouts {PoiSiting.LastLayoutMs / 1000:F1}, seats {PoiSiting.LastSeatMs / 1000:F1} s), around {(tAround - tPlaces) / 1000:F1} s [{LastAroundTimes}], finish {(tEnd - tAround) / 1000:F1} s";
-        var world = new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(layers), blasts) { Depth = depth, Roll = roll, Layers = layers, Library = catalog?.Library };
+        var world = new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(layers), blasts) { Depth = depth, Roll = roll, Layers = layers, Library = catalog?.Library, Context = context };
         // Tests: build every place while the world loads, as a world did before places were built when wanted (to time one against the other).
         if (BuildPlacesAtLoad) System.Threading.Tasks.Parallel.ForEach(pois, p => p.Build());
         world.TakeChart(chart);
@@ -312,7 +319,7 @@ public sealed partial class PlanetWorld
 
     /// <param name="blasts">the world's blasts so far (its blast sites'); a war's strikes are added to it</param>
     static partial void PlanAround(PlanetSpec spec, PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile, LandingSite landing, List<TerrainStamp> stamps,
-        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, ref object around);
+        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, ref object around);
     static partial void FinishAround(PlanetSpec spec, PlanetTerrainSource source, List<PoiSite> pois, object around);
 
     /// <summary>

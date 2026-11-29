@@ -29,9 +29,8 @@ public partial class SurfaceTest
             if (p.Population == pop && p.Inhabited == pop > 0 && p.Current == now) took++;
         }
         Check(took == 40, $"forced populations reach the profile: {took}/40");
-        PoiGenerator.Gen.WorldForce.Current = new PoiGenerator.Gen.WorldForce { Population = 9, PopulationNow = PoiGenerator.Gen.PopulationNow.Settled };
-        PlanetWorld crowded = await Task.Run(() => PlanetWorld.Build(PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Temperate, 0, 16), Main.Catalog));
-        PoiGenerator.Gen.WorldForce.Current = new PoiGenerator.Gen.WorldForce();
+        var force = new PoiGenerator.Gen.WorldForce { Population = 9, PopulationNow = PoiGenerator.Gen.PopulationNow.Settled };
+        PlanetWorld crowded = await Task.Run(() => PlanetWorld.Build(PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Temperate, 0, 16), Main.Catalog, new BuildContext { Force = force }));
         Check(crowded.Profile is { Population: 9, Current: PoiGenerator.Gen.PopulationNow.Settled, Inhabited: true }, $"a forced crowded world builds crowded: {crowded.Profile}, {crowded.Pois.Count} places, {crowded.Pois.Count(q => q.Siting == "city")} city buildings");
         var kinds = new[] { Archetype.Temperate, Archetype.Arid, Archetype.Ice };
         // -- --sizes=64 (or 32,64) builds just those sizes, three worlds each (for timing).

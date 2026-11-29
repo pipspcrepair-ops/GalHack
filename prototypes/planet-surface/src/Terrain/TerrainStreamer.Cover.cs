@@ -36,7 +36,7 @@ public partial class TerrainStreamer
     readonly Dictionary<int, CoverDraw> _coverDraws = new();
     Node3D _coverRoot;
     ShaderMaterial _coverMaterial;
-    int _coverVersion, _coverFocusX = int.MinValue, _coverFocusZ;
+    int _coverFocusX = int.MinValue, _coverFocusZ;
     bool _coverDirty;
     long _coverLast;
     int _coverEvict;
@@ -79,8 +79,8 @@ public partial class TerrainStreamer
 
         while (_coverDone.TryDequeue(out CoverCell done))
         {
+            if (!done.Of.Current) continue;
             _coverPending.Remove((done.Cx, done.Cz));
-            if (done.Version != _coverVersion) continue;
             _coverCells[(done.Cx, done.Cz)] = done;
             _coverDirty = true;
             NoteCover(done);
@@ -122,13 +122,13 @@ public partial class TerrainStreamer
     /// <summary>A cover cell built on a worker (its own method: a closure in the ring loop's body was made on every pass round it, thousands a frame).</summary>
     void AskCover(int cx, int cz)
     {
-        int version = _coverVersion;
+        PlanetSurface.World.Generation.Stamp of = _world.Now;
         PlanetSurface.World.PlanetWorld world = World;
         HashSet<long> dug = _dugSnapshot;
         Task.Run(() => GalHack.Testing.AllocMeter.Measure("cover", () =>
         {
             CoverCell cell = CoverBuilder.Build(cx, cz, world.Source, world.Palette, dug);
-            cell.Version = version;
+            cell.Of = of;
             _coverDone.Enqueue(cell);
         }));
     }
@@ -255,7 +255,6 @@ public partial class TerrainStreamer
 
     void ClearCover()
     {
-        _coverVersion++;
         _coverCells.Clear();
         _coverPending.Clear();
         _coverDraws.Clear();
