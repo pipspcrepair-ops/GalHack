@@ -40,14 +40,14 @@ public partial class SurfaceTest
         {
             foreach (TechLevel era in new[] { TechLevel.Low, TechLevel.Mid, TechLevel.High, TechLevel.Low })
             {
-                WorldForce.Current = new WorldForce { Before = era };
+                var context = new BuildContext { Force = new WorldForce { Before = era } };
                 var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Temperate, 0);
                 // The same world laid out the old way (most families from one authored seed) and the new, timed side by side.
                 PoiSiting.FixedLayouts = true;
-                await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
+                await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context));
                 double was = PoiSiting.LastLayoutMs;
                 PoiSiting.FixedLayouts = false;
-                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
+                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context));
                 double now = PoiSiting.LastLayoutMs;
                 fixedMs += was;
                 freshMs += now;
@@ -96,7 +96,6 @@ public partial class SurfaceTest
         }
         finally
         {
-            WorldForce.Current = new WorldForce();
             PoiSiting.FixedLayouts = false;
         }
         Check(repeats == 0 && pairs > 0, $"no two spawns of a family are one building: {repeats} alike in {pairs} pairs{first}");

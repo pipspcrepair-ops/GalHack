@@ -90,11 +90,10 @@ public partial class PlacePerf : Node
         if (_args.TryGetValue("survey", out string survey))
         {
             // Fresh start worlds, and how far each is from a large place: --survey=N.
-            PoiSiting.StartWorld = true;
             for (int i = 0; i < int.Parse(survey); i++)
             {
                 WorldChoice w = WorldChoice.Fresh("temperate");
-                var world = PlanetSurface.World.PlanetWorld.Build(w.Spec(), Slice.Surface.SurfaceZone.PoiCatalog);
+                var world = PlanetSurface.World.PlanetWorld.Build(w.Spec(), Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Start = true });
                 var grand = world.Pois.Where(s => s.Family.Tags.Contains("grand")).Select(s =>
                 {
                     double dx = Planets.Gen.Mathx.WrapDelta(s.Center.X - world.Landing.X, world.Width), dz = Planets.Gen.Mathx.WrapDelta(s.Center.Z - world.Landing.Y, world.Height);

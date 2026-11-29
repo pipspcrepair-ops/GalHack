@@ -30,45 +30,33 @@ public static class InfraViews
         {
             double px = double.Parse(a[4]), pz = double.Parse(a[5]);
             float back = float.Parse(a[6]), up = float.Parse(a[7]), bearing = a.Length > 8 ? float.Parse(a[8]) : 30f;
-            if (a.Length > 9) PlanetSurface.Poi.PoiSiting.StartWorld = true;
-            return new(PlanetSpec.Roll(seed, arch, 0), m =>
+            PlanetSpec at = PlanetSpec.Roll(seed, arch, 0);
+            return new(at, m =>
             {
                 var w = m.World;
                 double vx = px + Mathf.Sin(Mathf.DegToRad(bearing)) * back, vz = pz + Mathf.Cos(Mathf.DegToRad(bearing)) * back;
                 float target = w.GroundHeight(Mathx.WrapX(px, w.Width), Mathx.Wrap(pz, w.Height));
                 float eye = Math.Max(target + up, w.GroundHeight(Mathx.WrapX(vx, w.Width), Mathx.Wrap(vz, w.Height)) + 3f);
                 return Look(w, vx, vz, eye, px, pz, target);
-            }, 0.4, WeatherKind.Clear);
+            }, 0.4, WeatherKind.Clear, World: a.Length > 9 ? Start(at) : null);
         }
-        if (what == "roads")
-        {
-            PlanetSurface.Poi.PoiSiting.StartWorld = true;
-            return new(PlanetSpec.Roll(seed, arch, 0), m => default, 0.4, WeatherKind.Clear, Series: RoadSeries);
-        }
+        PlanetSpec spec = PlanetSpec.Roll(seed, arch, 0);
+        if (what == "roads") return new(spec, m => default, 0.4, WeatherKind.Clear, Series: RoadSeries, World: Start(spec));
         // The tracks and dirt roads, close and from the air; "ways-wet" the same after rain (clear sky, wet ground).
         if (what is "ways" or "ways-wet")
-        {
-            PlanetSurface.Poi.PoiSiting.StartWorld = true;
-            return new(PlanetSpec.Roll(seed, arch, 0), m => default, 0.4, WeatherKind.Clear, Ground: what == "ways-wet" ? new GroundCover { Wetness = 0.75f } : null, Series: WaySeries);
-        }
+            return new(spec, m => default, 0.4, WeatherKind.Clear, Ground: what == "ways-wet" ? new GroundCover { Wetness = 0.75f } : null, Series: WaySeries, World: Start(spec));
         // Where a track leaves a road (and a road with its markings): from standing height and from 30 m up.
-        if (what == "junction")
-        {
-            PlanetSurface.Poi.PoiSiting.StartWorld = true;
-            return new(PlanetSpec.Roll(seed, arch, 0), m => default, 0.4, WeatherKind.Clear, Series: JunctionSeries);
-        }
+        if (what == "junction") return new(spec, m => default, 0.4, WeatherKind.Clear, Series: JunctionSeries, World: Start(spec));
         // The grid: a substation and its lines, a house's drop close, and a street of drops from above.
-        if (what == "power")
-        {
-            PlanetSurface.Poi.PoiSiting.StartWorld = true;
-            return new(PlanetSpec.Roll(seed, arch, 0), m => default, 0.4, WeatherKind.Clear, Series: PowerSeries);
-        }
+        if (what == "power") return new(spec, m => default, 0.4, WeatherKind.Clear, Series: PowerSeries, World: Start(spec));
         if (what == "pylon") PylonBearing = a.Length > 4 ? float.Parse(a[4]) : 20f;
         bool town = what is "town" or "manhole" or "sewer" or "drain" or "metro" or "culvert" or "gallery";
-        if (town) PlanetSurface.Poi.PoiSiting.StartWorld = true;
         Action<Main> torch = what is "sewer" or "drain" or "metro" or "gallery" ? Torch : null;
-        return new(PlanetSpec.Roll(seed, arch, 0), m => Frame(m, what), 0.4, WeatherKind.Clear, BeforeCapture: torch);
+        return new(spec, m => Frame(m, what), 0.4, WeatherKind.Clear, BeforeCapture: torch, World: town ? Start(spec) : null);
     }
+
+    /// <summary>A start world's build (a ruined town by its landing site), for the views that want one.</summary>
+    static Func<World.PlanetWorld> Start(PlanetSpec spec) => () => World.PlanetWorld.Build(spec, Main.Catalog, new World.BuildContext { Start = true });
 
     /// <summary>What you'd have with you down there: a soft light at the eye (it's black underground without one).</summary>
     static void Torch(Main m) => m.GetViewport().GetCamera3D()?.AddChild(new OmniLight3D

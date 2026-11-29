@@ -258,6 +258,8 @@ public partial class Place : Node3D
         public List<Int3> Keys;
         /// <summary><see cref="_meshSerial"/> when it began: a chunk meshed here and now since keeps that newer mesh.</summary>
         public int Serial, Next, CubeNext;
+        /// <summary>Its world when it began: what it meshed is dropped if that world was freed meanwhile.</summary>
+        public PlanetSurface.World.Generation.Stamp Of;
         public readonly List<ChunkMesh> Chunks = new();
         public readonly List<(Group Group, List<ChunkMesh> Built)> Cubes = new();
         /// <summary>Chunks whose drawing went in with their cube's.</summary>
@@ -286,6 +288,11 @@ public partial class Place : Node3D
             return;
         }
         if (!_rebuilding.IsCompleted) return;
+        if (!job.Of.Current)
+        {
+            _rebuilt = null;
+            return;
+        }
         if (_rebuilding.IsFaulted)
         {
             // (A block went while the worker read its cell: done again.)
@@ -346,7 +353,7 @@ public partial class Place : Node3D
     /// <summary>The stale chunks handed to a worker to mesh (and the merged cubes near among them, to draw a chunk at a time).</summary>
     void StartRebuild()
     {
-        var job = new Rebuilt { Keys = new List<Int3>(_stale), Serial = _meshSerial };
+        var job = new Rebuilt { Keys = new List<Int3>(_stale), Serial = _meshSerial, Of = Places.Zone.Generation.Now };
         _stale.Clear();
         foreach (Int3 ch in job.Keys)
         {

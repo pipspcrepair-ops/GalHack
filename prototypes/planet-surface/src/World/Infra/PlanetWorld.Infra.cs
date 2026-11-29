@@ -31,7 +31,7 @@ public sealed partial class PlanetWorld
     }
 
     static partial void PlanAround(PlanetSpec spec, PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile, LandingSite landing, List<TerrainStamp> stamps,
-        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, ref object around)
+        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, ref object around)
     {
         // The roads, railways, bridges and tunnels between the places, laid after the places' own stamps.
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -41,7 +41,7 @@ public sealed partial class PlanetWorld
         Lap("roads");
         // A start world begins at the edge of a ruined town by the landing site.
         var ruins = new List<FlavourRuin>();
-        if (PlanetSurface.Poi.PoiSiting.StartWorld)
+        if (context.Start)
             infra.Town = StartTown.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0x57A2), ruins);
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
         Lap("town");
@@ -49,6 +49,7 @@ public sealed partial class PlanetWorld
         if (infra.City != null)
         {
             pois.AddRange(infra.City.Sites);
+            foreach (PoiSite p in infra.City.Sites) p.Load = context.Load;
             stamps.AddRange(infra.City.Stamps);
             foreach (PoiSite p in infra.City.Sites) stamps.AddRange(p.Stamps);   // the pad, then a house's front garden
             Godot.GD.Print($"city: {infra.City.Streets.Count} streets, {infra.City.Lots.Count} lots, {infra.City.Sites.Count} buildings, fall {infra.City.Fall:F2}, {infra.City.BridgeAnchors.Count} bridge anchors, {infra.City.PlanMs:F0} ms {infra.City.Why}");
@@ -58,7 +59,7 @@ public sealed partial class PlanetWorld
         // pads and the roads, which keep off it), the bridges they hit dropped. The world's blasts are one list.
         Lap("city");
         List<PoiGenerator.Gen.Strike> strikes = StrikeSites.Plan(catalog?.Library.Strikes, roll, infra, map, bare, pois, profile, landing, ruins,
-            PlanetSurface.Poi.PoiSiting.StartWorld, Hash.Of(spec.Seed, 0x57B1), stamps);
+            context.Start, Hash.Of(spec.Seed, 0x57B1), stamps);
         blasts.AddRange(strikes);
         infra.Blasts.AddRange(blasts);
         stamps.AddRange(infra.Craters.Where(c => !stamps.Contains(c)));

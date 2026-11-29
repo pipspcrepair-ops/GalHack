@@ -1143,16 +1143,13 @@ public partial class SurfaceTest
 
     async Task StartTownChecks()
     {
-        bool was = PlanetSurface.Poi.PoiSiting.StartWorld;
-        PlanetSurface.Poi.PoiSiting.StartWorld = true;
         int worlds = 0, towns = 0, houses = 0, streets = 0, jams = 0, settlementsNear = 0, landmarks = 0, walkable = 0;
         var notes = new List<string>();
-        try
         {
             foreach (var (a, seed) in new[] { (0, 31UL), (1, 32UL), (2, 33UL), (0, 34UL) })
             {
                 var spec = PlanetSpec.Roll(seed, (Archetype)a, 0);
-                PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog);
+                PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, new BuildContext { Start = true });
                 worlds++;
                 StartTown town = w.StartTown;
                 if (town == null) { notes.Add($"no town on {spec.Archetype} {seed}"); continue; }
@@ -1186,10 +1183,6 @@ public partial class SurfaceTest
                 else notes.Add($"only {ways} walkable ways from the edge on {spec.Archetype} {seed}");
                 await Frames(1);
             }
-        }
-        finally
-        {
-            PlanetSurface.Poi.PoiSiting.StartWorld = was;
         }
         Check(towns == worlds && houses >= towns * 6 && streets >= towns * 2 && jams == towns,
             $"start worlds begin at a ruined town by the landing site: {towns} of {worlds} worlds, {houses} abandoned houses on {streets} streets, rusted cars on the main street of {jams}{(notes.Count > 0 ? "; " + string.Join("; ", notes.Take(3)) : "")}");
@@ -1399,11 +1392,7 @@ public partial class SurfaceTest
         }
         foreach (var (a, seed, start) in new[] { (0, 61UL, false), (0, 900UL, false), (1, 62UL, false), (2, 63UL, false), (0, 31UL, true), (0, 34UL, true) })
         {
-            bool was = PlanetSurface.Poi.PoiSiting.StartWorld;
-            PlanetSurface.Poi.PoiSiting.StartWorld = start;
-            PlanetWorld w;
-            try { w = PlanetWorld.Build(PlanetSpec.Roll(seed, (Archetype)a, 0), Main.Catalog); }
-            finally { PlanetSurface.Poi.PoiSiting.StartWorld = was; }
+            PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(seed, (Archetype)a, 0), Main.Catalog, new BuildContext { Start = start });
             PlanetTerrainSource source = w.Source;
             worlds++;
 
@@ -1504,16 +1493,13 @@ public partial class SurfaceTest
     /// </summary>
     async Task UnderChecks()
     {
-        bool was = PlanetSurface.Poi.PoiSiting.StartWorld;
-        PlanetSurface.Poi.PoiSiting.StartWorld = true;
         int worlds = 0, cells = 0, closed = 0, moved = 0, surfaced = 0, buried = 0, unreached = 0, stations = 0, outfalls = 0, shallow = 0, tested = 0, spaces = 0, houses = 0;
         var notes = new List<string>();
-        try
         {
             foreach (var (a, seed) in new[] { (0, 31UL), (1, 32UL), (2, 33UL), (0, 34UL) })
             {
                 var spec = PlanetSpec.Roll(seed, (Archetype)a, 0);
-                PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog);
+                PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, new BuildContext { Start = true });
                 UnderTown under = w.StartTown?.Under;
                 if (under == null) { notes.Add($"no underground on {spec.Archetype} {seed}"); continue; }
                 worlds++;
@@ -1588,10 +1574,6 @@ public partial class SurfaceTest
                 }
                 await Frames(1);
             }
-        }
-        finally
-        {
-            PlanetSurface.Poi.PoiSiting.StartWorld = was;
         }
         Check(worlds >= 3 && closed == 0 && shallow == 0 && moved == 0,
             $"under {worlds} towns the ground is opened for every tunnel ({cells} cells sampled, {closed} still solid), their cover kept ({shallow} too shallow), no cellar in the way ({moved}){(notes.Count > 0 ? "; " + string.Join("; ", notes.Take(4)) : "")}");
