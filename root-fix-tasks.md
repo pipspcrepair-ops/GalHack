@@ -51,7 +51,7 @@
 ## Tier 0: the proof first
 Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 first, because every later gate and T0.4's numbers run on them. T0.5 carries the known-failure list, so the gate is green on today's code from the start. Then T0.1a and T0.4 side by side, then T0.3. T0.1b and T0.6 are clean-ups that fit in any gap and hold nothing up.
 
-**T0.2 Tools into the repo** (S, low effort; FIRST)
+**T0.2 Tools into the repo** (S, low effort; FIRST) — **DONE 29 Nov** (test-build 2570bebb)
 - **Moves in:**
   - the test queue scripts (`test-all-q.ps1` and the rest);
   - the owner's settings file (`owner-settings.cfg`);
