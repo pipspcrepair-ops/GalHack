@@ -59,13 +59,17 @@ public partial class PopRoute
         if (_args.ContainsKey("census"))
         {
             GD.Print($"WORLDS 1 world, the Windows heaps: {MemoryCensus.HeapBlocks()}; {MemoryCensus.Pipelines()}");
-            // What a physics space costs empty (each cabin is one): 8 made and stepped, then freed.
-            var spaces = Enumerable.Range(0, 8).Select(i => new SubViewport { Name = $"Empty space {i}", OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, Size = new Vector2I(2, 2) }).ToList();
-            foreach (SubViewport v in spaces) _game.AddChild(v);
-            foreach (int x in Step("8 empty physics spaces made", start, way)) yield return x;
-            GD.Print($"WORLDS 8 empty physics spaces, the Windows heaps: {MemoryCensus.HeapBlocks()}");
-            foreach (SubViewport v in spaces) v.QueueFree();
-            foreach (int x in Step("8 empty physics spaces freed", start, way)) yield return x;
+            // What a physics space costs (each cabin is one): 8 made as a cabin's are, each with one box, stepped, then freed.
+            var spaces = Enumerable.Range(0, 8).Select(i => CabinWorld.Create($"Probe space {i}")).ToList();
+            foreach (CabinWorld v in spaces)
+            {
+                _game.AddChild(v);
+                v.Cabin.AddChild(new CollisionShape3D { Shape = new BoxShape3D() });
+            }
+            foreach (int x in Step("8 physics spaces made (a box each)", start, way)) yield return x;
+            GD.Print($"WORLDS 8 physics spaces, the Windows heaps: {MemoryCensus.HeapBlocks()}");
+            foreach (CabinWorld v in spaces) v.QueueFree();
+            foreach (int x in Step("8 physics spaces freed", start, way)) yield return x;
             _allocs = new AllocCensus { On = true };
             _allocatedAt = GC.GetTotalAllocatedBytes(false);
         }
