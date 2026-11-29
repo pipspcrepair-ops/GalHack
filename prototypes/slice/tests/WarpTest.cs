@@ -20,13 +20,14 @@ namespace Slice.Tests;
 
 /// <summary>
 /// In-system warp, round trips, headless, by the game's own controls: the Skiff is built, a warp drive fitted (and lift
-/// for its weight), flown up to orbit and given warp cells; then, twice over on the same fresh system: warp to another
+/// for its weight), flown up to orbit and given warp cells; then, on a fresh system: warp to another
 /// world, down through its crossing and landed on it (a world no zone was made for before), back up, warp to a moon (a
 /// short-range warp if it is that world's own), landed, up, a warp to a gas giant stopping at its high orbit, one to the
 /// star stopping at its high orbit, and a warp home, landed. Every arrival is checked at the right body and orbit edge, clear of every body and wreck, facing it, at
 /// rest, fuel spent as routed, the sleeper aboard; nothing of the zone left (its light, sky, sound, gravity, globes, input)
-/// shows after; nothing lost in the ledger; and after the second loop the nodes, objects, physics bodies, drawn instances and
-/// memory are back at the first loop's level. Frame times through every warp are printed and held to the budget.
+/// shows after; nothing lost in the ledger. Frame times through every warp are printed and held to the budget. That is one
+/// round trip, WarpTest.tscn. WarpLevelTest.tscn flies three short ones (another world and home, both landed): after the third
+/// the nodes, objects, physics bodies, drawn instances and memory are back at the second's level.
 ///
 /// Setting up is the one shortcut, printed when it happens: the Skiff's parts and its drive are handed over, the tech tree
 /// opened, the warp cells given. Fresh system every run.
@@ -40,7 +41,15 @@ namespace Slice.Tests;
 /// </summary>
 public partial class WarpTest : Node
 {
-    const int WatchdogMinutes = 50;
+    /// <summary>Round trips (WarpTest.tscn: one, every leg's checks; WarpLevelTest.tscn: three short ones, for the levels held from
+    /// the second to the third); --loops=N for any other number.</summary>
+    [Export] public int Loops = 1;
+
+    /// <summary>Short round trips: to another world and home, both landed (the levels' scene; the moon, giant and star legs and
+    /// their checks are WarpTest's).</summary>
+    [Export] public bool Short;
+
+    const int WatchdogMinutes = 14;
     Game.Game _game;
     Driver _drive;
     Pilot _pilot;
@@ -128,28 +137,32 @@ public partial class WarpTest : Node
         idle.Remove();
         _cpu.Clear();
         _wall.Clear();
-        Refusals();
-        foreach (int x in CallOff(planet, moon, giant)) yield return x;
+        if (!Short)
+        {
+            Refusals();
+            foreach (int x in CallOff(planet, moon, giant)) yield return x;
+        }
 
         var levels = new List<(string When, Level At)>();
-        int loops = int.Parse(_args.GetValueOrDefault("loops", "3"));
+        int loops = _args.TryGetValue("loops", out string given) ? int.Parse(given) : Loops;
         for (int loop = 1; loop <= loops; loop++)
         {
             _loop = loop;
             GD.Print($"== round trip {loop} ==");
             foreach (int x in Leg(planet, land: true, $"{loop}: another world")) yield return x;
             if (!_ok) yield break;
-            if (moon != null)
+            if (moon != null && !Short)
             {
                 foreach (int x in Leg(moon, land: true, $"{loop}: a moon")) yield return x;
                 if (!_ok) yield break;
             }
-            if (giant != null)
+            if (giant != null && !Short)
             {
                 foreach (int x in Leg(giant, land: false, $"{loop}: a gas giant")) yield return x;
                 if (!_ok) yield break;
             }
-            foreach (int x in Leg(Model.Star, land: false, $"{loop}: the star")) yield return x;
+            if (!Short)
+                foreach (int x in Leg(Model.Star, land: false, $"{loop}: the star")) yield return x;
             if (!_ok) yield break;
             foreach (int x in Leg(Model.Home, land: true, $"{loop}: home")) yield return x;
             if (!_ok) yield break;
