@@ -42,6 +42,9 @@ public enum ToolMode { Gather, Repair }
 public sealed class SleeperTool
 {
     readonly SurfaceZone _zone;
+
+    /// <summary>The world it acts on (tests' world probe reads it).</summary>
+    public SurfaceZone Zone => _zone;
     readonly Survivor _survivor;
     readonly Suit _suit;
     readonly PlayerInventory _pack;

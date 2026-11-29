@@ -149,8 +149,7 @@ public partial class FoldTest : Node
             Check((long)Process.GetCurrentProcess().ProcessorAffinity == 0x55, "the stand-in holds 4 cores (affinity read back)");
         }
         _game.Mode = GameMode.Creative; // free power: the generators run on nothing, the drive still burns its crystal
-        foreach (int x in SetDownShip()) yield return x;
-        if (_ship == null) yield break;
+        foreach (int x in _drive.Harness.Ship(v => _ship = v)) yield return x;
         foreach (int x in ClimbOut()) yield return x;
         if (!_game.InOrbit) yield break;
 
@@ -402,50 +401,6 @@ public partial class FoldTest : Node
         foreach (int x in _drive.Wait(60)) yield return x;
     }
     // ---- Setting up ------------------------------------------------------------------------------
-
-    /// <summary>The Skiff with a fold drive T1 at its tail, set down whole beside the start, its hold holding fold crystal.</summary>
-    IEnumerable<int> SetDownShip()
-    {
-        GameData data = _game.Zone.Data;
-        // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
-        string text = System.IO.File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
-            + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
-        Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
-        if (!Check(s != null && errors.Count == 0, $"the Skiff's blueprint loads ({string.Join("; ", errors)})")) yield break;
-        data.Catalogue.TryGetType("fold-drive-t1", out BlockType drive);
-        Block block = Building.Make(s, drive);
-        bool fitted = false;
-        foreach (int z in Enumerable.Range(3, 7))
-        foreach (int y in new[] { 0, -1, 1 })
-        foreach (int x in new[] { 0, -1, 1 })
-            if (!fitted && Building.Check(s, new Int3(x, y, z), block) == PlaceError.None)
-                fitted = Building.Place(s, new Int3(x, y, z), block) == PlaceError.None;
-        if (!Check(fitted && Fit(s, "warp-drive"), "a fold drive T1 and a warp drive fit at the Skiff's tail")) yield break;
-        // Where the sleeper can walk to it: about their own height (on a cliff's top 57 m up, boarding failed).
-        Vector3 pad = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 26f, within: 3f, span: 12f);
-        _ship = Vessel.Spawn(_game.Zone, s, pad.ToNumerics() + N.Vector3.UnitY * 2.5f, 0f, landed: true);
-        // Fuelled for the whole trip: generator fuel for hours of full thrust, the capacitor full, fold crystal for five
-        // folds of the drive's longest (one a light year), warp cells for every warp's AU.
-        ItemDef fuel = _ship.Power.Rules.Fuels[^1];
-        _ship.Storage.Add(fuel.Id, 200);
-        _ship.Power.ChargeMJ = _ship.Power.CapacityMJ;
-        _ship.Storage.Add("fold-crystal", 300);
-        _ship.Storage.Add("warp-cell", 60);
-        GD.Print($"  (setup: the Skiff with a fold drive, a warp drive and six more lift jets set down whole at {pad}; in its hold 200 {fuel.Id}, 300 fold crystal and 60 warp cells; its capacitor full; Creative's free power besides)");
-        foreach (int x in _drive.Wait(30)) yield return x;
-    }
-
-    /// <summary>A block of a type fitted at the first free place behind the tail it attaches to.</summary>
-    bool Fit(Structure s, string type)
-    {
-        _game.Zone.Data.Catalogue.TryGetType(type, out BlockType t);
-        Block block = Building.Make(s, t);
-        foreach (int z in Enumerable.Range(3, 12))
-        foreach (int y in new[] { 0, -1, 1, 2 })
-        foreach (int x in new[] { 0, -1, 1, -3, 3 })
-            if (Building.Check(s, new Int3(x, y, z), block) == PlaceError.None && Building.Place(s, new Int3(x, y, z), block) == PlaceError.None) return true;
-        return false;
-    }
 
     IEnumerable<int> ClimbOut()
     {

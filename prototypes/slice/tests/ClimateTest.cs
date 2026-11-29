@@ -72,7 +72,7 @@ public partial class ClimateTest : Node
     IEnumerable<int> Scenario()
     {
         bool airless = Array.IndexOf(OS.GetCmdlineUserArgs(), "--airless") >= 0;
-        _game = new Game.Game { Interactive = false, SkipIntro = false, World = airless ? AirlessWorld() : WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = false, World = airless ? WorldChoice.Airless() :WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
         AddChild(_game);
         _play = new Playthrough(_game);
         _drive = _play.Drive;

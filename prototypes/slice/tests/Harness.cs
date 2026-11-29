@@ -1,0 +1,275 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GalHack.Items;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using Godot;
+using PlanetSurface.Skies;
+using Slice.Game;
+using Slice.Orbit;
+using Slice.Surface;
+using Slice.Vessels;
+using N = System.Numerics;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The shared test harness (ARCHITECTURE.md 9). Any suite starts where its world choice says (<see cref="WorldChoice.Start"/>,
+/// <c>-- --start starter|vacuum|moon|orbit|star</c>): <see cref="Driver.UntilPlaying"/> runs <see cref="Start"/>, which takes the
+/// sleeper there by the game's own travel (a ship set down whole is the one shortcut, printed: no teleports) and then probes the
+/// world it arrived on (<see cref="Probe"/>). A start that can't be reached throws, so the suite reports it as its own failure.
+/// <see cref="AddSleeper"/> and <see cref="SaveAndReload"/> fail loudly until root-fix tasks T2.3 and T3.3b give the game what they need.
+/// </summary>
+public sealed class Harness
+{
+    readonly Driver _drive;
+    readonly Pilot _pilot;
+    Vessel _ship;
+
+    public Harness(Driver drive)
+    {
+        _drive = drive;
+        _pilot = new Pilot(drive.Game, drive);
+    }
+
+    Game.Game Game => _drive.Game;
+    Spaceflight Flight => Game.Spaceflight;
+
+    /// <summary>Once the start world is up: to the start the world choice names, if any, and the probe of the world arrived on.</summary>
+    public IEnumerable<int> Start()
+    {
+        if (Game.World.Start is not StartAt start || Game.Zone != Game.Surface) yield break;
+        if (start is StartAt.Moon or StartAt.Orbit or StartAt.Star)
+        {
+            GD.Print($"-- harness: to the {start} start, by the game's own travel --");
+            Game.FreePower = true;
+            AirCells.Give(Game);
+            GD.Print("  (setup: free power for the ship's generators, as in Creative)");
+            IEnumerable<int> trip = start switch
+            {
+                StartAt.Moon => Arrive(Flight.HomeSystem.FuelMoon),
+                StartAt.Orbit => ToOrbit(),
+                _ => ToStar(),
+            };
+            foreach (int x in trip) yield return x;
+        }
+        GD.Print($"(harness: started at {Here()}, in {Game.Zone.Name})");
+        Probe(Game.Zone);
+    }
+
+    /// <summary>The world the sleeper is in, as its key.</summary>
+    public WorldKey Here()
+    {
+        SurfaceZone z = Game.Zone;
+        Orbiter body = z is OrbitZone o ? o.Anchor.Body : z.Body ?? Flight.SystemHere.Home;
+        return WorldKey.At(Game.World.Seed, Flight.StarHere, Flight.SystemHere.Bodies.ToList().IndexOf(body), z is OrbitZone ? Layer.Orbit : Layer.Surface);
+    }
+
+    // ---- Travel ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// SETUP SHORTCUT (printed): the Skiff with a fold drive T1 and a warp drive at its tail and six more lift jets, set down whole
+    /// beside the sleeper; in its hold generator fuel for hours of full thrust, fold crystal for five of the drive's longest folds
+    /// (one a light year) and warp cells for every warp; its capacitor full. Once per harness.
+    /// </summary>
+    public IEnumerable<int> Ship(Action<Vessel> set)
+    {
+        if (_ship == null)
+        {
+            GameData data = Game.Zone.Data;
+            // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
+            string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
+                + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
+            Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
+            if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
+            if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
+                throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
+            // Where the sleeper can walk to it: about their own height (on a cliff's top 57 m up, boarding failed).
+            Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, within: 3f, span: 12f);
+            _ship = Vessel.Spawn(Game.Zone, s, pad.ToNumerics() + N.Vector3.UnitY * 2.5f, 0f, landed: true);
+            ItemDef fuel = _ship.Power.Rules.Fuels[^1];
+            _ship.Storage.Add(fuel.Id, 200);
+            _ship.Power.ChargeMJ = _ship.Power.CapacityMJ;
+            _ship.Storage.Add("fold-crystal", 300);
+            _ship.Storage.Add("warp-cell", 60);
+            GD.Print($"  (setup: the Skiff with a fold drive, a warp drive and six more lift jets set down whole at {pad}; in its hold 200 {fuel.Id}, 300 fold crystal and 60 warp cells; its capacitor full)");
+            foreach (int x in _drive.Wait(30)) yield return x;
+        }
+        set(_ship);
+    }
+
+    /// <summary>A block of a type fitted at the first free place behind the tail it attaches to.</summary>
+    bool Fit(Structure s, string type, IEnumerable<int> zs, int[] ys, int[] xs)
+    {
+        Game.Zone.Data.Catalogue.TryGetType(type, out BlockType t);
+        Block block = Building.Make(s, t);
+        foreach (int z in zs)
+        foreach (int y in ys)
+        foreach (int x in xs)
+            if (Building.Check(s, new Int3(x, y, z), block) == PlaceError.None && Building.Place(s, new Int3(x, y, z), block) == PlaceError.None) return true;
+        return false;
+    }
+
+    /// <summary>Up off the ground the sleeper is on into its orbit, seated in the ship, clear of the band and stopped there.</summary>
+    public IEnumerable<int> ToOrbit()
+    {
+        if (Game.InOrbit) yield break;
+        foreach (int x in Ship(_ => { })) yield return x;
+        if (Game.Bunker?.Mine is Slice.Start.CryoPod { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
+        if (Game.Survivor.Seated != _ship) foreach (int x in _pilot.Board(_ship)) yield return x;
+        if (Game.Survivor.Seated != _ship) throw new InvalidOperationException($"harness: the sleeper never reached the ship's controls on {Game.Zone.Name}");
+        Game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++) yield return 0;
+        for (int i = 0; i < 60 * 30 && Game.InOrbit && Flight.Band < 1f; i++) yield return 0;
+        Game.Controls.ReleaseAll();
+        if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN)");
+        foreach (int x in _pilot.Stop()) yield return x;
+    }
+
+    /// <summary>A fold to a star in the drive's reach, picked at random, then down onto the nearest of its worlds the ship can land on.</summary>
+    public IEnumerable<int> ToStar()
+    {
+        foreach (int x in ToOrbit()) yield return x;
+        var galaxy = Flight.Stars.Galaxy;
+        List<int> near = galaxy.Neighbours(Flight.StarHere, (float)_ship.Power.JumpReach(Spaceflight.FoldDrive));
+        if (near.Count == 0) throw new InvalidOperationException("harness: no star in the fold drive's reach");
+        int star = near[Random.Shared.Next(near.Count)];
+        _ship.Power.ShieldsOn = false;
+        Flight.Target = JumpTarget.ToStar(star);
+        foreach (int x in Through(Flight.JumpKey(), $"the fold to {galaxy.Name(star)}")) yield return x;
+        if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
+        // Light enough to come down on with the ship's jets, and near: a rocky world first, a moon if there is none.
+        bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= Game.Surface.Spec.GravityScale * 1.05f;
+        StarSystem system = Flight.SystemHere;
+        Orbiter world = system.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).OrderBy(o => Flight.Route(o).Au).FirstOrDefault()
+            ?? system.Bodies.Where(o => o.Kind == OrbiterKind.Moon && Light(o)).OrderBy(o => Flight.Route(o).Au).FirstOrDefault()
+            ?? throw new InvalidOperationException($"harness: {galaxy.Name(star)} has no world the ship can come down on");
+        foreach (int x in Arrive(world)) yield return x;
+    }
+
+    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, landed, and out onto its ground beside the ship.</summary>
+    public IEnumerable<int> Arrive(Orbiter body)
+    {
+        foreach (int x in ToOrbit()) yield return x;
+        // A short-range warp (a body of the world you are round) goes from speed: nose first, away from what is near.
+        bool fast = Flight.Route(body).Short;
+        if (fast) Game.Controls.Hold(Key.W);
+        for (int i = 0; i < 60 * 20 && fast && _ship.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
+        foreach (int x in Through(Flight.Warp(body), $"the warp to {Charts.Tidy(body.Name)}")) yield return x;
+        Game.Controls.ReleaseAll();
+        OrbitZone o = Game.Orbit;
+        Celestial c = Spaceflight.CelestialOf(o, body) ?? throw new InvalidOperationException($"harness: the warp to {Charts.Tidy(body.Name)} arrived in {Game.Zone.Name}, which doesn't hold it");
+        for (int i = 0; i < 60 * 240 && (o.Anchor != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
+        if (o.Anchor != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
+        foreach (int x in MoonTest.Upright(_pilot, c, _ship)) yield return x;
+        // Down at a pilot's pace, a sink rate it can stop from, till the crossing hands it to the ground.
+        int crossings = Flight.Crossings.Count;
+        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings; i++)
+        {
+            Game.Controls.Hold(Key.Ctrl, -_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
+            yield return 0;
+        }
+        Game.Controls.ReleaseAll();
+        if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
+        for (int tries = 0; tries < 2 && _ship.Controller?.Frozen != true; tries++)
+        {
+            foreach (int x in _pilot.Land(_ship, OrbitTest.FlatSpot(Game.Zone, _ship.Body.Position.ToGodot(), tries == 0 ? 40f : 30f))) yield return x;
+            foreach (int x in _drive.Wait(40)) yield return x;
+        }
+        if (_ship.Controller?.Frozen != true) throw new InvalidOperationException($"harness: the ship never settled on {c.Name}'s ground ({_ship.AboveGround:F1} m up)");
+        // Out of the seat and onto the ground beside it.
+        foreach (int x in _drive.Tap(Key.F)) yield return x;
+        Vector3 there = _ship.Body.Position.ToGodot() + MathX.Rotate(_ship.Body.Rotation, N.Vector3.UnitX).ToGodot() * 7f;
+        there.Y = Game.Zone.GroundAt(there.X, there.Z).Y;
+        foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false)) yield return x;
+    }
+
+    /// <summary>A jump spooled (null: no refusal) and waited through to its arrival.</summary>
+    IEnumerable<int> Through(string refused, string what)
+    {
+        if (refused != null) throw new InvalidOperationException($"harness: {what} won't spool: {refused}");
+        Slice.Orbit.Jump j = Flight.Jumping;
+        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        if (j.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"harness: {what} ended {j.Now}: {j.Trouble}");
+        foreach (int x in _drive.Wait(60)) yield return x;
+    }
+
+    // ---- Sleepers and saves ---------------------------------------------------------------------------------------------------
+
+    /// <summary>Another sleeper on a world (ARCHITECTURE.md 2c). Fails loudly: the game holds one sleeper until root-fix task T2.3.</summary>
+    public IEnumerable<int> AddSleeper(WorldKey world) => throw new NotImplementedException($"Harness.AddSleeper({world}): the game holds one sleeper until root-fix task T2.3");
+
+    /// <summary>The game saved and loaded again. Fails loudly: the game has no saves until root-fix task T3.3b.</summary>
+    public IEnumerable<int> SaveAndReload() => throw new NotImplementedException("Harness.SaveAndReload: the game has no saves until root-fix task T3.3b");
+
+    // ---- The world probe ------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The world probe (ARCHITECTURE.md 8): every system of a world is present (made: nothing of a kind is the same system holding
+    /// empty data, never none), ready (set up for this world and running) and attached (acting on this world, not another). One
+    /// line for the systems that pass, one FAIL line per system that doesn't. The problems, in the order checked.
+    /// </summary>
+    public List<string> Probe(SurfaceZone w)
+    {
+        Game.Game g = Game;
+        var problems = new List<string>();
+        int count = 0;
+        void Sys(string name, object system, bool ready = true, bool attached = true)
+        {
+            count++;
+            if (system == null) problems.Add($"{name}: missing");
+            else if (!ready) problems.Add($"{name}: not ready");
+            else if (!attached) problems.Add($"{name}: not attached to this world");
+        }
+        // A node system: running in the tree, and under this world.
+        void Part(string name, Node n, bool ready = true) => Sys(name, n, ready && n?.CanProcess() == true, n != null && w.IsAncestorOf(n));
+
+        Sys("the world itself", w, w.Arrived && w.CanProcess() && w.Visible, g.Survivor.Zone == w && w.Camera == g.Camera);
+        Sys("its planet", w.Planet);
+        Part("terrain streaming", w.Streamer, w.Streamer?.ReadyAround(g.Survivor.WorldFeet, 1, needCollision: true) == true);
+        Part("sky", w.Sky);
+        Part("sky light", w.Light);
+        Sys("physics", w.Physics);
+        Part("physics host", w.Host);
+        Sys("ground", w.Ground);
+        Sys("terrain edits", w.Edits);
+        Sys("water", w.Water);
+        Part("weather", w.Weather);
+        Sys("weather sim", w.Weather?.Sim);
+        Sys("weather bridge", w.Weather?.Bridge);
+        Part("wildlife", w.Wildlife);
+        Sys("wildlife sim", w.Wildlife?.Sim);
+        Part("places layer", w.Pois, w.Pois?.Built == true);
+        Part("infrastructure", w.Infra, w.Infra is { Planned: true, Built: true });
+        Part("loot", w.Loot);
+        Part("blood", w.Blood);
+        Part("sound effects", w.Sfx);
+        Part("underwater view", w.Underwater);
+        Part("places", g.Places);
+        Sys("place fauna", g.Places?.Fauna);
+        Part("hulks", g.Hulks);
+        Part("sky traffic", g.Sky);
+        Part("caves", g.Caves);
+        Part("underworld", g.Underworld);
+        Part("block doors", g.Doors);
+        Sys("force fields", g.Fields, g.Fields?.CanProcess() == true, g.Fields?.ZoneOf?.Invoke() == w);
+        Sys("sleeper tool", g.Tool, attached: g.Tool?.Zone == w);
+        Sys("build tool", g.Builder, attached: g.Builder?.Zone == w);
+        Sys("suit", g.Suit, attached: g.Suit?.Zone == w);
+        Part("hover bikes", g.Bikes);
+        Part("arms", g.Arms);
+        Part("creature bodies", g.Bodies);
+        Part("shots", g.Shots);
+        Part("wind howl", g.Howl);
+        Part("exposure", g.Exposure);
+        Part("camera", g.Camera);
+
+        string on = $"the world probe on {Here()} ({w.Name})";
+        GD.Print($"  {(problems.Count == 0 ? "ok   " : "FAIL ")} {on}: {count - problems.Count} of {count} systems present, ready and attached");
+        foreach (string p in problems) GD.Print($"  FAIL  {on}: {p}");
+        return problems;
+    }
+}

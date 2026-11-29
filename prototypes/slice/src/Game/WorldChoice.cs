@@ -8,6 +8,13 @@ using PoiGenerator.Gen;
 namespace Slice.Game;
 
 /// <summary>
+/// Where a run starts (<c>--start</c>): the start world's bunker; the start world rolled with no air; or a world the test
+/// harness takes the sleeper to by the game's own travel once the start world is up (tests/Harness.cs), whose
+/// <see cref="WorldKey"/> it makes from the galaxy then: the start world's thruster moon, its orbit, or a world of another star.
+/// </summary>
+public enum StartAt { Starter, Vacuum, Moon, Orbit, Star }
+
+/// <summary>
 /// Which world a game is played on: its seed, its planet type and size, and what a new game forced
 /// onto its roll (depth, theme, fall, mid-collapse, the two eras: <see cref="WorldForce"/>; null
 /// when nothing is). A new game rolls a fresh seed (and, if asked, a random type); a saved game keeps
@@ -50,6 +57,32 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
 
     /// <summary>The world a test run plays: rolled fresh once per run, like a new game, so no two runs prove the same world. The run prints it; <c>--seed N</c> replays it.</summary>
     public static readonly WorldChoice Tested = Fresh();
+
+    /// <summary>Where the run starts, as a test asked (<c>--start</c>); null when nothing asked (a played game, a test as it always ran).</summary>
+    public StartAt? Start { get; init; }
+
+    /// <summary>A fresh world of any type that rolled airless (a cratered barren body).</summary>
+    public static WorldChoice Airless()
+    {
+        for (int i = 0; i < 4096; i++)
+        {
+            WorldChoice w = Fresh("random");
+            if (w.Spec().Airless) return w;
+        }
+        throw new InvalidOperationException("no airless world in 4,096 rolls");
+    }
+
+    /// <summary>This choice, started where the command line's <c>--start</c> says (a vacuum start rolls an airless world in its place), or as it is.</summary>
+    public WorldChoice StartingFrom(IReadOnlyList<string> args)
+    {
+        if (Value(args, "--start") is not string name) return this;
+        if (!Enum.TryParse(name, true, out StartAt at) || int.TryParse(name, out _))
+        {
+            Godot.GD.PrintErr($"--start {name}: one of {string.Join(", ", Enum.GetNames<StartAt>()).ToLowerInvariant()}");
+            return this;
+        }
+        return (at == StartAt.Vacuum && !Spec().Airless ? Airless() with { Force = Force } : this) with { Start = at };
+    }
 
     /// <summary>A fresh seed: one of about 9 quintillion, different for every new game (stays positive as a long, so saves can hold it).</summary>
     public static ulong FreshSeed() => (ulong)Random.Shared.NextInt64(1, long.MaxValue);
@@ -98,7 +131,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
 
     public PlanetSpec Spec() => PlanetSpec.Roll(Seed, Archetype, Variant, WidthKm);
 
-    public override string ToString() => $"seed {Seed}, {Name}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}";
+    public override string ToString() => $"seed {Seed}, {Name}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Start is StartAt s ? $", start {s}" : "")}";
 
     /// <summary>
     /// What the command line pins, rolling everything it leaves out: <c>--seed N</c>, <c>--planet</c>
