@@ -237,7 +237,7 @@ public partial class Spaceflight
         if (_orbits.Count == 1) _orbits.Clear();
     }
 
-    void Free(SurfaceZone z)
+    internal void Free(SurfaceZone z)
     {
         Forget(z);
         if (!IsInstanceValid(z)) return;

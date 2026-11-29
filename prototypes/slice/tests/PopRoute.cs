@@ -55,6 +55,7 @@ public partial class PopRoute : Node
         if (_args.ContainsKey("places-at-load"))
             typeof(PlanetSurface.World.PlanetWorld).GetField("BuildPlacesAtLoad")?.SetValue(null, true);
         ProcessPhysicsPriority = 100;
+        _bare = MemoryCensus.Now(); // the memory check's floor (--only=worlds)
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
         AddChild(_game);
         _drive = new Driver(_game);
@@ -85,7 +86,7 @@ public partial class PopRoute : Node
         SetPhysicsProcess(false);
         if (_args.ContainsKey("minspec")) GD.Print($"ROUTE min-spec: {MinSpec.Report} (held for the run)");
         if (_args.ContainsKey("check")) GD.Print(_gateFails == 0 && !_failed ? "ALL PASSED (the moving picture is within its limits)" : $"{_gateFails} CHECK(S) FAILED");
-        Wildlife.Shutdown.Quit(this, _failed || _gateFails > 0 ? 1 : 0);
+        Wildlife.Shutdown.Quit(this, _failed || _gateFails > 0 || GalHack.Testing.Checks.Failures > 0 ? 1 : 0);
     }
 
     public override void _Process(double delta)
@@ -134,6 +135,11 @@ public partial class PopRoute : Node
         if (_args.ContainsKey("pinholes-only"))
         {
             foreach (int x in Pinholes(start, way)) yield return x;
+            yield break;
+        }
+        if (_args.GetValueOrDefault("only", "").Split(',').Contains("worlds"))
+        {
+            foreach (int x in Worlds(start, way)) yield return x;
             yield break;
         }
         PopLog.On = true;
