@@ -297,6 +297,31 @@ public sealed class BlockGrid : IBlockStructure
         _chunks = new Block[]?[_cx * _cy * _cz];
     }
 
+    /// <summary>
+    /// A fingerprint of every cell and every finish kept under one (FNV-1a over them in a fixed order): a grid made again from
+    /// the same plan and seed has the same one (T1.8: a place's grid is let go while it doesn't stand, and made again).
+    /// </summary>
+    public ulong Print()
+    {
+        ulong h = 14695981039346656037UL;
+        void Mix(ulong v) { h = (h ^ v) * 1099511628211UL; }
+        static ulong Of(Block b) => (ulong)b.Type | (ulong)b.Material << 8 | (ulong)b.Role << 16 | (ulong)b.Facing << 24
+            | (ulong)b.Color.R << 32 | (ulong)b.Color.G << 40 | (ulong)b.Color.B << 48 | (ulong)b.Variant << 56;
+        for (int i = 0; i < _chunks.Length; i++)
+        {
+            if (_chunks[i] is not { } c) continue;
+            Mix((ulong)i);
+            foreach (Block b in c) Mix(Of(b));
+        }
+        if (_under != null)
+            foreach (var (p, b) in _under.OrderBy(kv => kv.Key.Y).ThenBy(kv => kv.Key.Z).ThenBy(kv => kv.Key.X).Select(kv => (kv.Key, kv.Value)))
+            {
+                Mix((ulong)(uint)p.X | (ulong)(uint)p.Z << 32);
+                Mix((ulong)(uint)p.Y ^ Of(b));
+            }
+        return h;
+    }
+
     public BlockGrid Clone()
     {
         var copy = new BlockGrid(Min, Size) { Look = Look, Rounds = Rounds };

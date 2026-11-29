@@ -20,4 +20,7 @@ public sealed class BuildContext
 
     /// <summary>This world's load: what was laid out or built unasked while it loaded.</summary>
     public readonly PlaceLoad Load = new();
+
+    /// <summary>The flavour ruins' layouts drawn for this world, by family, variant, facing, tech, salt and home (a street's houses share them).</summary>
+    public readonly System.Collections.Concurrent.ConcurrentDictionary<(string, int, Dir, TechLevel?, int, HomeHints), Layout> FlavourLayouts = new();
 }

@@ -120,7 +120,12 @@ public partial class PoiPlaces : Node3D
         return MathF.Sqrt(dx * dx + dz * dz);
     }
 
-    public override void _Ready() => ProcessPhysicsPriority = 60; // after the zone's frame shift (50)
+    public override void _Ready()
+    {
+        ProcessPhysicsPriority = 60; // after the zone's frame shift (50)
+        // A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).
+        Zone.Pois.Keeps = site => _placeOf.ContainsKey(site) || _ahead == site;
+    }
 
     public override void _PhysicsProcess(double delta)
     {
@@ -409,7 +414,11 @@ public partial class PoiPlaces : Node3D
             if (!done) { _goingDown[0] = (p, ms, pieces, worst); continue; }
             _goingDown.RemoveAt(0);
             TakenDown.Add((p.Site.Name, ms, pieces, worst));
-            if (!_placeOf.ContainsKey(p.Site)) ShowFar(p.Site, true);
+            if (!_placeOf.ContainsKey(p.Site))
+            {
+                ShowFar(p.Site, true);
+                if (_ahead != p.Site) p.Site.DropGrid(); // taken down: its blocks go, made again from its plan if it stands again
+            }
         }
         PlanetSurface.Fx.LoadBudget.Spend(clock.Elapsed.TotalMilliseconds);
     }

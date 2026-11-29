@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -110,7 +111,7 @@ public partial class PoiLayer
                 var all = new ChunkMesh();
                 foreach (PoiSite s in members)
                 {
-                    ChunkMesh one = Mesher.Coarse(s.Built.Blocks, s.Layout.Occupied);
+                    ChunkMesh one = Mesher.Coarse(s.Instance.Blocks, s.Layout.Occupied);
                     float ox = (float)Planets.Gen.Mathx.WrapDelta(s.Origin.X - anchor.X, w), oy = s.Origin.Y - anchor.Y, oz = (float)Planets.Gen.Mathx.WrapDelta(s.Origin.Z - anchor.Z, h);
                     all.Quads += one.Quads;
                     // Their finish codes with them, so the far tile is drawn in the same surfaces as each building near.
@@ -141,7 +142,20 @@ public partial class PoiLayer
 
             DressFromDecoLibrary(p.Node, inst);
             AddChild(p.Node);
+            LetGo(p.Site);
         }
+    }
+
+    /// <summary>
+    /// Whether the game keeps a place's blocks (it stands the place, or is standing it up): a place the far drawing is done with lets
+    /// its blocks go otherwise (<see cref="PoiSite.DropGrid"/>), and anything that needs them again makes them again from its plan.
+    /// Null (a layer standing its own places, as planet-surface's): every place keeps them.
+    /// </summary>
+    public Func<PoiSite, bool> Keeps;
+
+    void LetGo(PoiSite site)
+    {
+        if (Keeps != null && !Keeps(site)) site.DropGrid();
     }
 
     static MeshOptions MidOptions(BlockGrid g) => new()
@@ -172,6 +186,7 @@ public partial class PoiLayer
         Far?.Add(p.Site, inst);
         AddSmoke(node, inst);
         DressFromDecoLibrary(node, inst);
+        LetGo(p.Site);
         return node;
     }
 
@@ -222,8 +237,11 @@ public partial class PoiLayer
         bool built = false;
         // A place's far mesh as soon as it has been built (PoiBuilds builds them nearest first); a city tile's once all of it has.
         foreach (Place p in _places)
-            if (p.Node == null && p.LowMesh == null && !_tileOf.ContainsKey(p) && p.Site.Built is { } made)
-                p.LowMesh = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places low", () => Mesher.Coarse(made.Blocks, made.Layout.Occupied)));
+            if (p.Node == null && p.LowMesh == null && !_tileOf.ContainsKey(p) && p.Site.Built != null)
+            {
+                PoiSite site = p.Site;
+                p.LowMesh = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places low", () => Mesher.Coarse(site.Instance.Blocks, site.Layout.Occupied)));
+            }
         foreach (Tile t in _tiles)
             if (t.Node == null && t.Mesh == null && t.Members.All(p => p.Site.Built != null)) StartTile(t);
         foreach (Place p in _places)
@@ -335,10 +353,15 @@ public partial class PoiLayer
     void StartMid(Place p)
     {
         _midJobs.Add(p);
-        BlockGrid g = p.Site.Instance.Blocks;
-        CellMask occupied = p.Site.Instance.Layout.Occupied;
-        p.MidMeshes = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places mid", () => Mesher.Build(g, occupied, MidOptions(g))));
-        p.MidOccluders = Occlude ? p.MidMeshes.ContinueWith(t => t.Result.ConvertAll(c => OccluderOf(c, g)), TaskContinuationOptions.OnlyOnRanToCompletion) : null;
+        PoiSite site = p.Site;
+        // Its blocks taken on the worker: a place the far drawing let go of makes them again there, never on the main thread.
+        var made = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places mid", () =>
+        {
+            BlockGrid g = site.Instance.Blocks;
+            return (Grid: g, Meshes: Mesher.Build(g, site.Layout.Occupied, MidOptions(g)));
+        }));
+        p.MidMeshes = made.ContinueWith(t => t.Result.Meshes); // a failed build fails this too (said once where it is read)
+        p.MidOccluders = Occlude ? made.ContinueWith(t => t.Result.Meshes.ConvertAll(c => OccluderOf(c, t.Result.Grid)), TaskContinuationOptions.OnlyOnRanToCompletion) : null;
     }
 
     readonly List<Place> _blending = new();
@@ -454,7 +477,7 @@ public partial class PoiLayer
         p.Mid ??= new Node3D { Name = "Mid", Visible = false };
         if (p.Mid.GetParent() == null) p.Node.AddChild(p.Mid);
         List<ChunkMesh> meshes = p.MidMeshes.Result;
-        Material[] materials = MaterialsFor(p.Site.Instance).BySurface;
+        Material[] materials = MaterialsFor(p.Site.Built).BySurface;
         while (p.MidNext < meshes.Count && clock.Elapsed.TotalMilliseconds < TierBudgetMs)
         {
             ChunkMesh c = meshes[p.MidNext++];
@@ -467,6 +490,7 @@ public partial class PoiLayer
         p.Whole = true;
         p.MidMeshes = null;
         p.MidOccluders = null;
+        LetGo(p.Site);
         p.MidNext = 0;
         // A city's building waits for the rest of its tile, hidden; a lone place dissolves in now.
         if (_tileOf.ContainsKey(p)) return true;

@@ -307,6 +307,9 @@ public partial class PopRoute
         yield return ("ground palette", p.Palette);
         yield return ("flora (planet)", p.Flora);
         yield return ("terrain voxels (PlanetTerrain)", p.Terrain);
+        // Before the infra plan (which reaches the sites): the places' plans, then what is built of them (each its own copy of the grid).
+        yield return ($"place layouts ({p.Pois.Count(s => !s.Pending)} of {p.Pois.Count} laid out)", p.Pois.Where(s => !s.Pending).Select(s => s.Layout).ToList());
+        yield return ($"places built ({p.Pois.Count(s => s.Built != null)})", p.Pois.Select(s => s.Built).Where(b => b != null).ToList());
         yield return ("infra plan", p.Infra);
         yield return ("world roll, layers and library", (p.Roll, p.Layers, p.Library, p.Reading, p.Blasts));
         yield return ("place sites and layouts", p.Pois);
