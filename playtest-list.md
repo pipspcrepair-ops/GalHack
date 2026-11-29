@@ -7,7 +7,7 @@ Every issue the owner raised while playing the batch build. Tick an item only wh
 **Status key and counts** (157 open items): main 14, batch 39, branch 22, running 7, partly 26, plan only 7, not started 38, unknown 4.
 
 **Not started and unassigned** (most noticeable first):
-1. Hollow growth blocks look bad
+1. Hollow growth blocks look bad → replaced: Hollow blooms, a pink and black biome patch with no blocks (owner, 29 Nov; root-fix-tasks.md F15)
 2. Hollow mystery
 3. Text encoding bug
 4. Quieter UI

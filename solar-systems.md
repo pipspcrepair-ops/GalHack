@@ -474,7 +474,7 @@ So a red dwarf's temperate world has a huge dull sun, and a blue star's has a ti
 
 **Floor.** Draw anything naked-eye bright as at least a 1.5 px point, so neighbours don't vanish, with brightness from S, size and phase.
 
-**Rings.** Ring plane comes from the parent's equator and tilt, so a ring's look depends on where you stand. On a ringed world, you see a thin line at the equator, widening arcs at mid latitudes, and nothing from the far pole. Today `RingTilt` is a random number per sky, so this needs changing. Ring shadow bands then land at the right latitudes without further work.
+**Rings.** Ring plane comes from the parent's equator and tilt, so a ring's look depends on where you stand. On a ringed world, you see a thin line at the equator, widening arcs at mid latitudes, and nothing from the far pole. Today `RingTilt` is a random number per sky, so this needs changing. Ring shadow bands then land at the right latitudes without further work. The planet's shadow also falls across its ring on the night side (one ray-sphere test in the ring shader). Ring radii, tilt and band pattern are the body's own values, read by the sky and the orbit view alike (T2.9).
 
 ### One timetable, three zones
 
