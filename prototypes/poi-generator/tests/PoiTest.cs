@@ -42,8 +42,10 @@ public partial class PoiTest : Node
             foreach (var (name, run) in checks)
                 if (only == null || only.Split(',').Contains(name))
                 {
+                    long from = Stopwatch.GetTimestamp();
                     try { run(); }
                     catch (Exception e) { Fail($"{name}: exception {e}"); }
+                    GD.Print($"  [{name}: {Stopwatch.GetElapsedTime(from).TotalSeconds:F0} s]");
                 }
         }
         catch (Exception e)
