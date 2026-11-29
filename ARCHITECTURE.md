@@ -132,14 +132,25 @@ The frame budget has to hold that peak.
 
   Each gets a per-world share, or is split per world.
   - Freeing a world must also give its memory back. `GcPacer` only collects young objects, so a parked or freed world's native memory waits for a full collection (warp work's memory trace). A freed world triggers one, spread so it doesn't cost a frame.
-- **Threads:** heavy world work (generation, place building, AI batches, record writing) runs on workers across the cores (owner: "use all the cores"). The plan for which thread runs which world comes from the prototype.
+- **Threads:** heavy world work (generation, place building, AI batches, record writing) runs on workers across the cores (owner: "use all the cores"). The plan, from T0.4 (29 Nov: the game used at most 2 of the stand-in's 4 cores, and the main thread limits the frame): each world's simulation (wildlife thinking and moving, our own `PhysicsWorld` step, town ticks, weather) is one job per world per tick on the worker cores, joined before the tick ends. The main thread keeps engine calls and the drawn world's view. Generation, baking and place meshing share the same pool at lower priority. Jolt needs no thread of its own: its whole step was 0.1 to 0.2 ms a tick for 4 worlds and about 30 cabins.
+- **The budget split (T0.4, 16.7 ms):**
+  - the drawn world: 9 ms (the walk measured 5.8);
+  - each other occupied world at the full rate: 1.5 ms of main-thread time, simulation only;
+  - game-wide work: 1 ms;
+  - headroom: 2.2 ms;
+  - a whole outermost world nobody occupies runs at a quarter rate. A destination being prepared gets no tick until it arrives, and each piece of its arrival fits 2 ms (today up to 79 ms, and a first place standing up takes one frame of 0.7 to 0.9 s);
+  - shares: one `FramePacer`, paced from the drawn picture; `UploadBudgetMs` gives the drawn world half its room and the other running worlds split the rest; one `GcPacer` (one heap), its thresholds unchanged, and a freed world starts a background full collection, never a blocking one (blocking took 392 to 609 ms); `PoiPlaces.BudgetMs` becomes one place-standing job across all worlds.
+- **Memory (owner, 29 Nov: "10gb be the max, with 16gb being the recommended"):** the whole process stays under 10 GB at the stated peak, on a 16 GB machine. One world on the minimum spec fits inside 8 GB. T0.4 measured 4.9 to 9.3 GB for one world, so T1.8 measures and cuts first.
 - **No whole-world writes on the main thread:** records are dirty-tracked and written in small pieces off the main thread. *(The ledger's own note, Fold.cs:487-490: one wreck's blueprint at every commit "was 140 ms a fold".)*
 - **The gate:** the full stated peak: 4 occupied worlds, each at the full rate with all its per-world sims, each sleeper inside a three-deep cabin chain, plus every structure's cabin within the per-point sims' range at the count T0.4 measures, with their seam mirrors, plus four destinations being prepared at once and their transit worlds (the destination slots: one pool for every climb, warp and fold, NPC or not; a crossing waits for a free one), on the 4-core GTX 1050 stand-in at the lowest preset, holding 16.7 ms with headroom.
   - It runs as a multi-world PopRoute route.
   - There is no headroom to assume. Today's single world on the owner's settings already fails bike and fly frame checks (13 fails on 18 Nov), so step 2a starts from a measured baseline.
   - It's measured on the Mobile renderer. Forward+ was rolled back on 23 Nov (far lamps bloomed into flickering blobs) and stays off until that's understood.
 - **View-side jobs follow rule 12:** far tree models (proto/forests) and voxel ground to the horizon (`TerrainStreamer`). They exist only for the drawn world.
-- **Engine options for the owner** (engine work is on the table): physics spaces stepped on their own threads, and a simulation-only World3D with no rendering cost.
+- **Engine options for the owner** (engine work is on the table): physics spaces stepped on their own threads, and a simulation-only World3D with no rendering cost. T0.4's findings (29 Nov), with its recommendations, **waiting on the owner's choice**:
+  - **physics threads:** not worth it now. Jolt's step is tiny, and our own C# physics can move to workers with no engine work;
+  - **no-render World3D:** an undrawn World3D still costs about 0.75 ms of renderer time and 120 to 230 MB of video memory. A game-side simulation-only mode (no view nodes for undrawn worlds) removed the renderer cost with no engine work. Recommendation: game-side first, and the engine option only if video memory won't come down;
+  - **largest orbit zone:** a float's step is 2 mm out to 32.8 km and 7.8 mm at 131 km. Start orbits have wrecks out to about 9 km and the near moon at 14 to 17 km (other moons at 36 to 295 km). Recommendation: a 32 km radius from the zone's fixed centre, with a moon past about 26 km in its own orbit world (anchor plus layer). Double precision would mean a custom engine build and doubles throughout our physics.
 
 ## 2c. Jumps with several players
 Players warp and fold independently and may each be in any system (owner, 25 Nov). Several sleepers may be aboard one ship that another sleeper jumps, seated or standing.

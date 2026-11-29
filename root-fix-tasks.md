@@ -93,7 +93,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 **T0.1b One shared `Check`** (S, low effort; after T0.2)
 - **Replaces:** the 81 copies of `Check` with one in the shared testing code. This is mechanical.
 
-**T0.4 Prototype: several real worlds at once** (M, high effort; after T0.2, beside T0.1a and T0.1b)
+**T0.4 Prototype: several real worlds at once** (M, high effort; after T0.2, beside T0.1a and T0.1b) — **MEASURED 29 Nov** (proto/t04-multiworld 422c63e6, never merged; numbers, budget split and thread plan in ARCHITECTURE.md 2b; memory answered by the owner, T1.8; the engine options and the orbit zone's size wait on the owner)
 - **On a throwaway branch that never merges.**
 - **What:** 2 to 4 real slice worlds made by the game's own generator (the starter plus a moon, and more), with wildlife live, places and streaming running. Not empty scenes: a prototype without the game's load measures nothing useful. Also tried, per DESIGN.md 1578:
   - one Godot world each, with per-world physics spaces;
@@ -134,7 +134,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 ---
 
 ## Tier 1: small root fixes for live bugs
-Once Tier 0 is in, T1.1, T1.2, T1.3 and T1.7 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1.
+Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1.
 
 **T1.1 A per-world build context instead of statics** (M, high effort; after T0.1a, which gives `WorldKey`)
 - **Replaces:**
@@ -212,6 +212,12 @@ Once Tier 0 is in, T1.1, T1.2, T1.3 and T1.7 are independent of each other. T1.4
 - **Proof:** `Staging.ZFight` becomes a check in the test run that fails on any fighting pair, at the start's place, a city lot, a ruin, a capital hulk, a player-built ship and base with every block and device, and the cargo containers, over fresh seeds; and one per generated piece (every block, device, deco, POI part, creature, ship form). Owner's shots re-taken from a distance and at grazing angles: floor finishes, containers, door insides, ship parts.
 - **Closes:** the playtest list's z-fighting entries ("Lots of z-fighting on a lot of objects", "Z-fighting still on painted floor finishes", "Z-FIGHTING ON ASSETS", "Z-fighting on the inside faces of doors").
 - **Every builder after it** (F10's places, F12's fauna, F13's ship forms from `proto/shipforms`) goes through the same path, and the check covers it.
+
+**T1.8 Memory per world** (M, high effort, 2 slices: measure, then cut; after T0.4; owner, 29 Nov: "Memory task first", "10gb be the max, with 16gb being the recommended")
+- **Today (T0.4, 29 Nov, on the 4-core stand-in):** one world's process already holds 4.9 to 9.3 GB private memory, depending on the seed, against a minimum spec of 8 GB. Each extra loaded planet adds 0.5 to 2.7 GB private and 0.3 to 2.6 GB managed, and 120 to 230 MB of video memory, a moon less. Freeing 2 planets gives back 0.5 to 1 GB of managed heap but only 95 to 250 MB of private memory.
+- **Measures first:** where one world's memory goes, by owner: terrain voxels and heights, place layouts and meshes, collision, flora and far-tree nodes, wildlife, the galaxy and system records, textures and shader caches, and the managed heap against native. Also why freeing returns so little private memory.
+- **Then cuts,** by the largest holders first, until the host's stated peak (ARCHITECTURE.md 2b: 4 occupied worlds with their cabins and destinations) stays under **10 GB** for the whole process. The machine it's judged on has the **16 GB** recommended. One world on the minimum spec fits inside its 8 GB with headroom. Nothing is cut by lowering what a world is (its size, places or life). Undrawn worlds hold no view nodes, which is rule 12 (T2.7). Freed memory goes back to the system.
+- **Proof:** a memory check in the multi-world PopRoute route (T0.4's `--only=worlds`, brought in as a test): private, managed and video memory per world loaded, frozen and freed, with the 10 GB peak failing the check when crossed, on fresh seeds.
 
 ---
 

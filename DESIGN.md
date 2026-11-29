@@ -1687,9 +1687,10 @@ GalHack is built in Godot 4 with C#, by a team of AI agents directed by a human 
 **Performance targets** (suggested)
 
 - Minimum spec: 4-core CPU, 8 GB RAM, GTX 1050-class or Iris Xe-class GPU.
+- Recommended: 16 GB RAM. The game never uses more than 10 GB, a host running 4 occupied worlds included (owner, 29 Nov: "10gb be the max, with 16gb being the recommended"; root-fix-tasks.md T1.8).
 - A steady 60 fps at 1080p on low settings in normal play, never below 30 fps in the biggest fights.
 - **A flat 60 fps on every screen** (owner, 16 Nov: "It's fine if the game runs at a flat 60hz regardless of screen, if that helps"). Frames are paced evenly at 60 on any refresh rate, every 4 refreshes on a 240 Hz screen, so the target everywhere is an even 16.7 ms frame. On refresh rates that 60 doesn't divide, pacing uses the nearest even divisor.
-- A minimum-spec test machine runs the performance suite on every build; a frame-time regression blocks the merge.
+- A minimum-spec test machine runs the performance suite in batches, when the owner asks (owner, 29 Nov: every merge gets only a 10 to 15 minute quick gate); a frame-time regression found there is fixed before the next batch.
 
 **Keeping it fast**
 
