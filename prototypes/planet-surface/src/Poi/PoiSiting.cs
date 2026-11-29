@@ -214,7 +214,14 @@ public sealed class PlaceLoad
     /// <summary>The game plays there now: what is built from here on isn't counted.</summary>
     public void End() => _ended = true;
 
-    internal void Unasked() { if (!_ended) System.Threading.Interlocked.Increment(ref _unasked); }
+    /// <summary>Where the first unasked build came from (its stack), for the check that fails on it; null while there is none.</summary>
+    public string FirstUnasked { get; private set; }
+
+    internal void Unasked()
+    {
+        if (_ended) return;
+        if (System.Threading.Interlocked.Increment(ref _unasked) == 1) FirstUnasked = Environment.StackTrace;
+    }
     internal void Laid() { if (!_ended) System.Threading.Interlocked.Increment(ref _layouts); }
 }
 
