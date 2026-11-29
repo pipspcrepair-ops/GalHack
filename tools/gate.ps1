@@ -1,0 +1,172 @@
+# The one scripted merge gate (T0.5). Every merge to test-build runs it, on the branch, and stops at the first step that fails:
+#   1. Diff scan: the lines this branch adds against test-build, for ARCHITECTURE.md section 10's patterns (below). Every hit is
+#      printed and fails the gate unless the reviewer accepts it by id (-Accept id,id); accepted hits are echoed.
+#   2. Rebuild every project's csproj, so a stale DLL can't fake a result.
+#   3. test-all.ps1 through the queue, each scene under a hard timeout. Every FAIL line must match an entry in
+#      known-failures.tsv for its scene; an unlisted FAIL line fails the gate, even in a listed scene. A scene past its timeout
+#      fails and its Godot PID is printed (nothing is killed).
+#   4. ab.ps1, quiet and once --live: only a frame check that fails on the branch and passes on the baseline (test-build's tip) on
+#      the same seed is a regression, and it fails the gate only if a second run on a fresh seed shows it again.
+# known-failures.tsv, tab-separated: scene ("<project> <SceneName>"), a regex matched against the FAIL line (stable text, not
+# the numbers, and without the "FAIL" in front), the cause, the owner (a T task, or "outside the root fixes" plus its playtest-list.md entry). Lines of "EXIT n"
+# stand for a scene that ended with that exit code and no FAIL line. The owner takes an entry off when the fix lands.
+# -Only SceneName,...: proof and confirmation runs only. It skips step 4 and the run never reports a merge pass.
+#   .\tools\gate.ps1 [-Accept id,...] [-Only SceneName,...] [-SceneTimeout s] [-FrameTimeout s]
+param(
+    [string[]]$Accept = @(),
+    [string[]]$Only = @(),
+    [int]$SceneTimeout = 1200,   # the slowest scene, BlueprintTest, takes 450 s loaded
+    [int]$FrameTimeout = 2400    # one side of the A/B takes about 13 minutes
+)
+
+. "$PSScriptRoot\env.ps1"
+$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$gateLog = Join-Path $env:TEMP "gate-$stamp.log"
+$testLog = Join-Path $env:TEMP "gate-$stamp-tests.log"
+$utf8 = New-Object Text.UTF8Encoding($false)
+function Say($t) { Write-Host $t; [IO.File]::AppendAllText($gateLog, "$t`n", $utf8) }
+function Stop-Gate($why) { Say "`nGATE FAILED: $why"; Say "log: $gateLog"; exit 1 }
+Say "gate: branch $(git -C $root rev-parse --abbrev-ref HEAD) at $(git -C $root rev-parse --short HEAD), log $gateLog"
+if ($Only) { Say "gate: -Only $($Only -join ',') is a PARTIAL run (proof or confirmation): step 4 is skipped and it is not a merge pass." }
+
+# ---- 1. diff scan -------------------------------------------------------------------------------------------------------
+$base = git -C $root merge-base test-build HEAD
+$worlds = 'SurfaceZone|OrbitZone|Zone|World\w*'
+$rules = @(
+    @{ n = "readonly-world"; re = "\breadonly\s+(?:$worlds)\b";                    say = "a readonly world field (a world is held by its thing's one World field, set by Attach)" },
+    @{ n = "game-surface";   re = '\bGame\.Surface\b';                              say = "Game.Surface outside the world manager" },
+    @{ n = "game-zone";      re = '\bGame\.Zone\b';                                 say = "Game.Zone in simulation code (the local view's world only)" },
+    @{ n = "game-survivor";  re = '\bGame\.Survivor\b';                             say = "Game.Survivor in simulation code (use the sleeper acted for)" },
+    @{ n = "world-subscribe"; re = '\b(?:zone|world|surface|orbit)\w*\.\w+\s*\+=';  say = "+= on a world outside Attach" },
+    @{ n = "system-null-cond"; re = '\b(?:Weather|Wildlife|Places|Planet|Climate|Sky|Fauna|Zone|Surface|World)\w*\?\.'; say = "?. on a system (a missing system throws)" },
+    @{ n = "world3d-query";  re = '\bGetWorld3D\s*\(';                              say = "a direct GetWorld3D() query (go through the world's WorldQuery)" },
+    @{ n = "string-id";      re = '(?i)\b\w*(?:id|name|key|kind)\w*\s*[!=]=\s*"|"\s*[!=]=\s*\w*(?:id|name|key|kind)\b|\b\w*(?:id|name|key)\w*\.(?:StartsWith|EndsWith|Contains)\s*\("'; say = "an ID, name or key string compared to decide behaviour" },
+    @{ n = "static-state";   re = '^\s*(?:public |private |internal |protected )?static\s+(?!readonly\b|class\b|void\b|extern\b|partial\b|async\b|implicit\b|explicit\b)[^(=;]*?\s\w+\s*(?:=|;)|\bstatic\s+readonly\s+(?:\w+\.)*(?:Dictionary|List|HashSet|Queue|Stack|ConcurrentDictionary|ConcurrentBag|Array)\b'; say = "a new static holding state" }
+)
+$hits = @()
+$diff = @(git -C $root diff -U0 --no-color $base -- '*.cs' '*.gdshader')
+$file = $null; $line = 0
+foreach ($d in $diff) {
+    if ($d -match '^\+\+\+ b/(.*)$') { $file = $Matches[1]; continue }
+    if ($d -eq '+++ /dev/null') { $file = $null; continue }
+    if ($d -match '^@@ -\S+ \+(\d+)') { $line = [int]$Matches[1]; continue }
+    if ($d.StartsWith("+") -and -not $d.StartsWith("+++") -and $file) {
+        $text = $d.Substring(1); $n = $line++
+        if ($file -match '(^|/)tests/') { continue }
+        if ($file.EndsWith(".gdshader")) {
+            # Moving vertices from CAMERA_POSITION_WORLD in a shadow-casting shader: in the shadow pass that is the light's eye.
+            if ($text -notmatch 'CAMERA_POSITION_WORLD') { continue }
+            $all = [IO.File]::ReadAllLines((Join-Path $root $file))
+            if ($all -match 'render_mode[^;]*shadows_disabled') { continue }
+            $fn = ""
+            for ($i = $n - 1; $i -ge 0; $i--) { if ($all[$i] -match '^\s*void\s+(\w+)\s*\(') { $fn = $Matches[1]; break } }
+            if ($fn -eq "vertex") { $hits += @{ n = "shader-camera-vertex"; f = $file; l = $n; t = $text; say = "CAMERA_POSITION_WORLD in vertex() of a shadow-casting shader" } }
+            continue
+        }
+        $code = ($text -replace '//.*$', '')
+        foreach ($r in $rules) {
+            if ($code -notmatch $r.re) { continue }
+            if ($r.n -eq "world-subscribe") {
+                # An Attach method is where registrations belong: find the method this line is in.
+                $all = [IO.File]::ReadAllLines((Join-Path $root $file)); $m = ""
+                for ($i = $n - 1; $i -ge 0; $i--) { if ($all[$i] -match '^\s*(?:(?:public|private|internal|protected|static|override|virtual|async)\s+)+[\w<>\[\],.?]+\s+(\w+)\s*\(') { $m = $Matches[1]; break } }
+                if ($m -match 'Attach') { continue }
+            }
+            $hits += @{ n = $r.n; f = $file; l = $n; t = $text; say = $r.say }
+        }
+    }
+}
+$sha = [Security.Cryptography.SHA1]::Create()
+$bad = 0
+foreach ($h in $hits) {
+    $h.id = "$($h.n)-" + (($sha.ComputeHash($utf8.GetBytes("$($h.f)|$($h.t.Trim())"))[0..2] | ForEach-Object { $_.ToString("x2") }) -join "")
+    if ($Accept -contains $h.id) { Say ("  ACCEPTED {0}  {1}:{2}  {3}" -f $h.id, $h.f, $h.l, $h.t.Trim()) }
+    else { $bad++; Say ("  HIT      {0}  {1}:{2}  {3}`n           {4}" -f $h.id, $h.f, $h.l, $h.t.Trim(), $h.say) }
+}
+if ($bad) { Stop-Gate "$bad diff-scan hit(s) not accepted (a reviewer accepts one by id: -Accept <id>)" }
+Say "PASS  diff scan against test-build ($($hits.Count) hit(s), all accepted)"
+
+# ---- 2. rebuild every project --------------------------------------------------------------------------------------------
+$pause = Join-Path $queueState "pause"; $told = $false
+while (Test-Path $pause) { if (-not $told) { Say "queue: paused; holding the builds until the pause lifts..."; $told = $true }; Start-Sleep -Seconds 5 }
+foreach ($proj in Get-ChildItem -Path (Join-Path $root "prototypes") -Filter *.csproj -Recurse) {
+    dotnet build $proj.FullName -nologo -v q | Out-Null
+    if ($LASTEXITCODE) { Stop-Gate "BUILD FAILED  $($proj.Name)" }
+}
+Say "PASS  every project builds"
+
+# ---- 3. the test suites against the known failures -----------------------------------------------------------------------
+$known = @(Get-Content (Join-Path $PSScriptRoot "known-failures.tsv") -Encoding UTF8 | Where-Object { $_.Trim() -and -not $_.StartsWith("#") } | ForEach-Object {
+    $c = $_ -split "`t"; [pscustomobject]@{ Scene = $c[0]; Pattern = $c[1]; Cause = $c[2]; Owner = $c[3]; Used = 0 } })
+$env:GODOT_Q_TIMEOUT = $SceneTimeout
+$allArgs = @{ Log = $testLog }; if ($Only) { $allArgs.Only = $Only }
+Say "tests: running every scene through the queue, $SceneTimeout s each; log $testLog"
+& (Join-Path $PSScriptRoot "test-all.ps1") @allArgs *>&1 | ForEach-Object { Say "$_" }
+$lines = @(Get-Content $testLog -Encoding UTF8)
+if (-not ($lines -match '^DONE \d+')) { Stop-Gate "test-all did not finish (see $testLog)" }
+$unlisted = @(); $failScenes = 0; $seen = @()
+$results = @{}      # label -> @{ exit; fails }
+$cur = $null
+foreach ($l in $lines) {
+    if ($l -match '^=== (.*) ===$') { $cur = $Matches[1]; $seen += ($cur -replace '^(\S+) res://tests/(\w+)\.tscn.*$', '$1 $2'); $results[$cur] = @{ exit = 0; fails = @(); timeout = $false }; continue }
+    if ($l -match '^RESULT (.*) exit (-?\d+)$') {
+        $k = $Matches[1]; if (-not $results.ContainsKey($k)) { $results[$k] = @{ exit = 0; fails = @(); timeout = $false } }
+        $results[$k].exit = [int]$Matches[2]; $cur = $null; continue
+    }
+    if (-not $cur) { if ($l -match '^FAIL\s+asset rule') { $cur = "asset rule"; $results[$cur] = @{ exit = 1; fails = @($l); timeout = $false }; $cur = $null }; continue }
+    if ($l -match '^TIMEOUT:') { $results[$cur].timeout = $true; $results[$cur].fails += $l; continue }
+    if ($l -match '\bFAIL\b' -and $l -notmatch '^\s*(ok|PASS)\b') { $results[$cur].fails += $l.Trim() -replace '^FAIL\s+', '' }
+}
+foreach ($label in $results.Keys) {
+    $r = $results[$label]
+    if ($r.exit -eq 0 -and -not $r.timeout) { continue }
+    $failScenes++
+    $key = if ($label -match '^(\S+) res://tests/(\w+)\.tscn') { "$($Matches[1]) $($Matches[2])" } else { $label }
+    $fails = @($r.fails); if (-not $fails) { $fails = @("EXIT $($r.exit)") }
+    foreach ($f in ($fails | Select-Object -Unique)) {
+        $e = $null
+        if (-not $r.timeout -and $f -notmatch '^TIMEOUT:') { $e = $known | Where-Object { $_.Scene -eq $key -and $f -match $_.Pattern } | Select-Object -First 1 }
+        if ($e) { $e.Used++ } else { $unlisted += "$label : $f" }
+    }
+}
+Say "tests: $failScenes scene(s) failed, $(@($known | Where-Object Used).Count) known failure entries seen"
+$known | Where-Object { -not $_.Used -and $seen -contains $_.Scene } | ForEach-Object { Say "  note: known failure no longer seen: $($_.Scene) /$($_.Pattern)/ (owner $($_.Owner)); its owner can take it off" }
+if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }
+Say "PASS  tests: every failure is on the known-failure list"
+
+if ($Only) { Say "`nPARTIAL RUN PASSED (-Only): not a merge pass. log: $gateLog"; exit 0 }
+
+# ---- 4. the frame check against the baseline -----------------------------------------------------------------------------
+# A check's identity is its FAIL line with the numbers taken out; a regression is one the branch fails and the baseline doesn't.
+$env:GODOT_Q_TIMEOUT = $FrameTimeout
+function Get-Fails($path, $code) {
+    $f = @(Get-Content $path -Encoding UTF8 | Where-Object { $_ -match '^\s*FAIL\s' } | ForEach-Object { ($_.Trim() -replace '\d+(\.\d+)?', '#') })
+    if (-not $f -and $code) { $f = @("EXIT $code") }
+    $f | Select-Object -Unique
+}
+function Invoke-Ab([string[]]$extra) {
+    $abArgs = @{}; if ($extra) { $abArgs.Extra = $extra }
+    & (Join-Path $PSScriptRoot "ab.ps1") @abArgs *>&1 | Tee-Utf8 $gateLog | Tee-Object -Variable out | Out-Host
+    $res = @{}
+    foreach ($side in "baseline", "branch") {
+        $m = $out | Select-String -Pattern "^\s+$side\s+exit (-?\d+)\s+(\S+)" | Select-Object -Last 1
+        if (-not $m) { Stop-Gate "A/B printed no $side result" }
+        $res[$side] = @(Get-Fails $m.Matches[0].Groups[2].Value ([int]$m.Matches[0].Groups[1].Value))
+        # A side that failed without a FAIL line never ran its check (no screen, no quiet window, a build): nothing to compare.
+        if ($res[$side] -match '^EXIT') { Stop-Gate "the frame check could not run on the $side ($($res[$side] -join ', '))" }
+    }
+    ,@($res.branch | Where-Object { $res.baseline -notcontains $_ })
+}
+foreach ($mode in @(@("quiet", @()), @("live", @("--live")))) {
+    Say "frames ($($mode[0])): same-seed A/B against test-build's tip"
+    $flips = Invoke-Ab $mode[1]
+    if ($flips) {
+        Say "frames ($($mode[0])): $($flips.Count) check(s) fail on the branch and pass on the baseline; confirming on a fresh seed"
+        $again = Invoke-Ab $mode[1]
+        $flips = @($flips | Where-Object { $again -contains $_ })
+    }
+    if ($flips) { $flips | ForEach-Object { Say "REGRESSION ($($mode[0]))  $_" }; Stop-Gate "frame regression ($($mode[0])), confirmed on a second seed" }
+    Say "PASS  frames ($($mode[0])): no regression against the baseline"
+}
+Say "`nGATE PASSED. log: $gateLog"
+exit 0

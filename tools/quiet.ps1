@@ -19,8 +19,15 @@ function Enter-Quiet([string]$Tag = "quiet") {
         }
     }
     $told = $false
-    while (Get-Process -Name "Godot*" -ErrorAction SilentlyContinue) {
+    $waited = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($left = @(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue)) {
         if (-not $told) { Write-Host "quiet: pause is up; waiting for every Godot run to end..."; $told = $true }
+        # With $env:GODOT_Q_TIMEOUT (the gate's), a Godot that never ends (hung, or someone's) fails the step instead of holding it forever.
+        if ($env:GODOT_Q_TIMEOUT -and $waited.Elapsed.TotalSeconds -gt [double]$env:GODOT_Q_TIMEOUT) {
+            Exit-Quiet
+            Write-Host "FAIL  no quiet window after $env:GODOT_Q_TIMEOUT s: Godot still running, PIDs $(($left | ForEach-Object Id) -join ','). Owner: stop them."
+            exit 1
+        }
         Start-Sleep -Seconds 5
     }
     Set-Content -Path (Join-Path $queueState "quiet-last") -Value (Get-Date -Format "o")
