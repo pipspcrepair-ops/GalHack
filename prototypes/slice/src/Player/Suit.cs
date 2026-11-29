@@ -136,7 +136,7 @@ public sealed class Suit : IDamageSink
         if (planet == null) return SurvivalVitals.Model.Exposure.Mild;
         double x = Mathx.WrapX(p.X, planet.Width), z = Mathx.Wrap(p.Z, planet.Height);
         float field = planet.Map.Sample(planet.Map.Temperature, x, z);
-        double baseline = _climate.ColdestC + (_climate.HottestC - _climate.ColdestC) * field;
+        double baseline = _zone.WorldRules.Celsius(field);
         // The weather model's temperature is its archetype's base plus the weather's own change;
         // only the change is added here (the base is already in the field).
         double weather = _zone.Weather.Sim == null ? 0 : _zone.Weather.Sim.Current.Temperature - _zone.Weather.Sim.Archetype.BaseTemperature;

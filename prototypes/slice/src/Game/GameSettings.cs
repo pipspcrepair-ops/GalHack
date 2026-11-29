@@ -12,14 +12,29 @@ public enum WindowKind { Windowed, Borderless, Fullscreen }
 public enum AntiAliasing { Off, Fxaa, Smaa, Msaa2x, Msaa4x }
 
 /// <summary>
-/// The player's settings: graphics, mouse and keys (the four volumes keep their own file,
-/// <see cref="AudioSettings"/>). Kept in a small config file in user://, read at start; a missing
-/// or broken file, or a value out of range, just means the default. Every field is plain data:
-/// the game applies them (<see cref="Game.ApplySettings"/>) and the escape menu changes them.
+/// The game's one settings object (root-fix T1.3): the game's mode, the host's simulation, and the player's graphics, sound,
+/// mouse and keys. One per game, read when acting: every world, machine and tool holds this same object and asks it, so
+/// nothing is copied into a world or a machine. All but the mode are kept in one config file in user://, read at start; a
+/// missing or broken file, or a value out of range, just means the default. Every field is plain data: the game applies them
+/// (<see cref="Game.ApplySettings"/>) and the escape menu changes them.
 /// </summary>
 public sealed class GameSettings
 {
     public const string DefaultPath = "user://settings.cfg";
+
+    // ---- The game (chosen at its start, never written to the file) ----
+    /// <summary>Survival or Creative: placement, every machine, the build and Sleeper tools, vessel damage and the tech tree read it when they act.</summary>
+    public readonly GalHack.Items.GameRules Rules = new();
+
+    // ---- Host simulation (the host's, never a client's display setting) ----
+    /// <summary>How far round you life is kept and drawn, m, from <see cref="SpawnDefault"/> out toward the detail distance (<see cref="SpawnMost"/>): every world's wild patch and people's bodies take theirs from it (WildlifePatch.AroundYou).</summary>
+    public float SpawnDistance = SpawnDefault;
+    /// <summary>The spawn distance: the lively ring before it was a setting, the default, and the most, m.</summary>
+    public const float SpawnOld = 250f, SpawnDefault = 400f, SpawnMost = 1200f;
+
+    // ---- Sound ----
+    /// <summary>The four volumes and the sound direction marker.</summary>
+    public readonly AudioSettings Audio = new();
 
     // ---- Graphics ----
     public WindowKind Window = WindowKind.Windowed;
@@ -42,8 +57,6 @@ public sealed class GameSettings
     public float DetailDistance = DetailReach.Default;
     /// <summary>How far trees and large plants draw, m: from <see cref="DetailReach.LeastTrees"/> up to the detail distance, which it follows down (the default is the most, so it follows the detail distance).</summary>
     public float TreeDistance = DetailReach.Most;
-    /// <summary>How far round you life is kept and drawn, m: from the default out toward the detail distance (SpawnReach).</summary>
-    public float SpawnDistance = Slice.Surface.SpawnReach.Default;
     /// <summary>How far the sun's real-time shadows reach, m; past it the far land shades itself (TerrainStreamer.FarShade).</summary>
     public float ShadowDistance = SunShadows.DefaultReach;
     /// <summary>The picture's gamma: above 1 lifts the shadows, below darkens them.</summary>
@@ -89,10 +102,13 @@ public sealed class GameSettings
         Changed();
     }
 
-    /// <summary>Reads the file; anything missing, unreadable or out of range keeps its default.</summary>
-    public static GameSettings Load(string path)
+    /// <summary>Settings read from the file; anything missing, unreadable or out of range keeps its default.</summary>
+    public static GameSettings Load(string path) => new GameSettings().Read(path);
+
+    /// <summary>Reads the file into these settings (the game's one object stays the one every world holds); anything missing, unreadable or out of range keeps what it is.</summary>
+    public GameSettings Read(string path)
     {
-        var s = new GameSettings();
+        GameSettings s = this;
         var file = new ConfigFile();
         if (path == null || file.Load(path) != Error.Ok) return s;
         s.Window = Enum.TryParse(Str(file, "graphics", "window"), true, out WindowKind w) ? w : s.Window;
@@ -108,7 +124,9 @@ public sealed class GameSettings
         s.DetailDistance = Math.Clamp(Float(file, "graphics", "detail_distance", s.DetailDistance), DetailReach.Default, DetailReach.Most);
         s.TreeDistance = Math.Clamp(Float(file, "graphics", "tree_distance", s.TreeDistance), DetailReach.LeastTrees, DetailReach.Most);
         s.ShadowDistance = Math.Clamp(Float(file, "graphics", "shadow_distance", s.ShadowDistance), SunShadows.DefaultReach, SunShadows.MostReach);
-        s.SpawnDistance = Math.Clamp(Float(file, "graphics", "spawn_distance", s.SpawnDistance), Slice.Surface.SpawnReach.Default, Slice.Surface.SpawnReach.Most);
+        s.SpawnDistance = Math.Clamp(Float(file, "simulation", "spawn_distance", s.SpawnDistance), SpawnDefault, SpawnMost);
+        foreach (string key in AudioSettings.Volumes) s.Audio.Set(key, Float(file, "audio", key, s.Audio.Get(key)));
+        s.Audio.SoundDirection = Bool(file, "audio", AudioSettings.Direction, s.Audio.SoundDirection);
         s.Gamma = Math.Clamp(Float(file, "graphics", "gamma", s.Gamma), MinGamma, MaxGamma);
         s.MarkersInWorld = !string.Equals(Str(file, "graphics", "markers"), "compass", StringComparison.OrdinalIgnoreCase);
         s.Sensitivity = Math.Clamp(Float(file, "mouse", "sensitivity", s.Sensitivity), MinSense, MaxSense);
@@ -135,7 +153,9 @@ public sealed class GameSettings
         file.SetValue("graphics", "ground_detail", GroundDetail);
         file.SetValue("graphics", "detail_distance", DetailDistance);
         file.SetValue("graphics", "tree_distance", TreeDistance);
-        file.SetValue("graphics", "spawn_distance", SpawnDistance);
+        file.SetValue("simulation", "spawn_distance", SpawnDistance);
+        foreach (string key in AudioSettings.Volumes) file.SetValue("audio", key, Audio.Get(key));
+        file.SetValue("audio", AudioSettings.Direction, Audio.SoundDirection);
         file.SetValue("graphics", "shadow_distance", ShadowDistance);
         file.SetValue("graphics", "gamma", Gamma);
         file.SetValue("graphics", "markers", MarkersInWorld ? "world" : "compass");

@@ -176,7 +176,7 @@ public partial class SkyshipTest : Node
     /// <summary>Losing a thruster costs it what it would cost a player: the handling model counts what's left.</summary>
     void Losses(GameData data)
     {
-        float g = data.Rules.Planet.Gravity;
+        float g = GalHack.Physics.Units.StandardGravity;
         Structure s = SmallCraft.Roll(data.Catalogue, CraftRole.Trader, CraftStyle.Freeholder, new Random().Next(), g);
         if (!Check(s != null, "a trader to shoot thrusters off")) return;
         HandlingStats Stats() => HandlingModel.Compute(new StructureVessel(s, data.Handling), new FlightConditions(g, true), data.Handling);

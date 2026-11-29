@@ -114,7 +114,7 @@ public sealed class Constructor
     public MachineDef Def { get; }
     public ItemCatalogue Items { get; }
     public SharedStorage Storage { get; }
-    public WorldRules Rules { get; }
+    public GameRules Rules { get; }
     public AmmoRestock Restock { get; } = new();
 
     public int Version { get; private set; }
@@ -136,7 +136,7 @@ public sealed class Constructor
     }
     public bool Busy => _orders.Count + _subParts.Count + _restock.Count > 0;
 
-    public Constructor(ItemCatalogue items, MachineDef def, SharedStorage storage, WorldRules rules)
+    public Constructor(ItemCatalogue items, MachineDef def, SharedStorage storage, GameRules rules)
     {
         if (def.Kind != MachineKind.Constructor) throw new ArgumentException($"{def.Id} is not a constructor");
         Items = items;

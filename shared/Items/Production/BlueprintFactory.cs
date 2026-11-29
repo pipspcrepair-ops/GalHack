@@ -48,7 +48,7 @@ public sealed class BlueprintFactory
     public MachineDef Def { get; }
     public ItemCatalogue Items { get; }
     public SharedStorage Storage { get; }
-    public WorldRules Rules { get; }
+    public GameRules Rules { get; }
     public int Version { get; private set; }
 
     public FactoryQuote Current { get; private set; }
@@ -61,7 +61,7 @@ public sealed class BlueprintFactory
     /// <summary>Raised when a blueprint is done: the world spawns its structure.</summary>
     public event Action<FactoryQuote> Finished;
 
-    public BlueprintFactory(ItemCatalogue items, MachineDef def, SharedStorage storage, WorldRules rules)
+    public BlueprintFactory(ItemCatalogue items, MachineDef def, SharedStorage storage, GameRules rules)
     {
         if (def.Kind != MachineKind.BlueprintFactory) throw new ArgumentException($"{def.Id} is not a blueprint factory");
         Items = items;

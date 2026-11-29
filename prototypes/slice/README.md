@@ -112,7 +112,7 @@ The visor stays minimal: vitals, warnings, the compass with contacts, what is in
 | **CONTROLS** | Every action and its key, by group; click one and press the new key (Esc cancels). A key on two actions shows red on both, with what else it does. The game reads each action by its default key (`KeyBindings`): a key pressed becomes the actions bound to it, so nothing else in the game knows about rebinding. The menus' own keys (Esc, /, Ctrl+A, + and -) and the mouse buttons are fixed |
 | **MOUSE** | Look sensitivity and invert, and the flight stick's own sensitivity and invert (flying, the mouse pushes a stick that recentres) |
 
-Everything applies at once; nothing needs a restart. Each page has its own reset. Graphics, mouse and keys are kept in `user://settings.cfg` (`GameSettings`), the volumes in `user://audio-settings.json` as before; a missing or broken file, or a value out of range, means the default. Tests and screenshots play on the defaults and write nothing unless they set a path.
+Everything applies at once; nothing needs a restart. Each page has its own reset. Graphics, sound, mouse, keys and the host's spawn distance are kept in one file, `user://settings.cfg` (`GameSettings`, the game's one settings object, which also holds the game's mode); a missing or broken file, or a value out of range, means the default. Tests and screenshots play on the defaults and write nothing unless they set a path.
 
 ## Phase 2: orbit
 
@@ -183,7 +183,7 @@ Orbit starts at **1,060 m** on every world, a hard cap on Empyrion's scale (`dat
 | Piece | From | What the slice does with it |
 | --- | --- | --- |
 | Physics | `shared/Physics` | One physics world for the zone: the survivor on the shared walk controller, riding hulls in cabin worlds and stepping off them onto the ground (`Riding.StepsOntoGround`), bases as fixed bodies walked on in the zone's world, every vessel one body flown by the handling model through the physics sandbox's bridges |
-| Items | `shared/Items` | The catalogue with the slice's additions (`data/items.json`, appended as it loads), `SharedStorage` under every bag, container and structure, `Constructor` for the suit fabricator, the survival constructor and every constructor block, block family items and their classes, `WorldRules` for Survival and Creative, the unlock and stack fields |
+| Items | `shared/Items` | The catalogue with the slice's additions (`data/items.json`, appended as it loads), `SharedStorage` under every bag, container and structure, `Constructor` for the suit fabricator, the survival constructor and every constructor block, block family items and their classes, `GameRules` for Survival and Creative (one for the game, held in `GameSettings`), the unlock and stack fields |
 | Terrain | `shared/Terrain`, `terrain-digging` | The planet as diggable voxels. `PlanetEdits` is the physics module's terrain editor; a base's blocks cut the ground they reach into |
 | Planet | `planet-generator`, `planet-surface` | A fresh world every game (tests too), streamed by planet-surface's `TerrainStreamer` with its sky, sea, fog and flora; trees are solid and felled for good |
 | Weather | `weather`, `planet-surface` | The weather model pushes bodies; planet-surface's effects and its wind and rain sounds |
@@ -192,7 +192,7 @@ Orbit starts at **1,060 m** on every world, a hard cap on Empyrion's scale (`dat
 | Building | `building` | Its structure model, rules, blueprint format, mesher and ghosts |
 | Handling | `ship-handling` | The four numbers and the flight rules |
 | UI | `diegetic-ui` | Its theme, fonts, glass shader and widgets; the slice's menu, visor and cockpit console |
-| Sound | `planet-surface`, `building`, `diegetic-ui`, `wildlife` | All synthesised in code where it lives: digging, ore, clanks, thunder, wind and rain; block place and remove, UI clicks and the upgrade chime; the chirp; creature calls. The slice adds three small loops of its own (the jetpack, a vessel's engines, footsteps). Master, music, effects and ambience volumes are in the escape menu (OPTIONS, SOUND) and Stats > Settings, remembered between runs (`user://audio-settings.json`) |
+| Sound | `planet-surface`, `building`, `diegetic-ui`, `wildlife` | All synthesised in code where it lives: digging, ore, clanks, thunder, wind and rain; block place and remove, UI clicks and the upgrade chime; the chirp; creature calls. The slice adds three small loops of its own (the jetpack, a vessel's engines, footsteps). Master, music, effects and ambience volumes are in the escape menu (OPTIONS, SOUND) and Stats > Settings, remembered between runs (`user://settings.cfg`) |
 | Music | `shared/Music` | All generated, no audio files. `MusicScenes` reads the world's layers (type, biome, climate, star, tech, what became of it) and the place and time of day; `Composer` builds each scene from those parts over the world's own rolled voice (root, scale, pace, instruments, theme); `SliceMusic` synthesises on a worker and crossfades scenes in key, and to space over the climb. It never reacts to the player. Stats > Credits lists everything |
 
 ### The slice's additions to shared/Items (`data/items.json`)

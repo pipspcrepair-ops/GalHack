@@ -168,7 +168,7 @@ public partial class BlueprintTest : Node
         }
 
         // A craft: lift, push, brake, turn on the start world's gravity.
-        float g = data.Rules.Planet.Gravity;
+        float g = GalHack.Physics.Units.StandardGravity;
         bool hover = s.Mode == CoreMode.Hover;
         HandlingStats h = HandlingModel.Compute(new StructureVessel(s, data.Handling), new FlightConditions(g, true), data.Handling);
         float lift = h.UpwardThrust / MathF.Max(1e-3f, h.Weight);

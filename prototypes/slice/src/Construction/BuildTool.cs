@@ -118,7 +118,7 @@ public sealed partial class BuildTool
         Progress = progress;
         _rules = zone.Data.Rules.Build;
         _catalogue = zone.Data.Catalogue;
-        _placer = new BlockPlacer(zone.Data.Items, zone.WorldRules, new CrateYard(zone.Data.Items));
+        _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));
         _ghosts = new GhostPreview { Name = "BuildGhosts" };
         zone.AddChild(_ghosts);
         _planGhost = new MeshInstance3D
@@ -135,7 +135,7 @@ public sealed partial class BuildTool
         zone.AddChild(_deviceGhost);
     }
 
-    bool Creative => _zone.WorldRules.Creative;
+    bool Creative => _zone.Settings.Rules.Creative;
     ItemCatalogue Items => _zone.Data.Items;
 
     /// <summary>The armour shapes the wheel steps through.</summary>

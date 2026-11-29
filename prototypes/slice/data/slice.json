@@ -3,7 +3,6 @@
   "planet": {
     // The world: every new game rolls a fresh seed and the player picks the planet type on the
     // start screen (Game.World, WorldChoice); tests and screenshots pin both (-- --seed N --planet type).
-    "gravity": 9.8,
     // Top of the atmosphere, m: no weight above it (the handling model's switch). Above the
     // highest mountains any planet makes.
     "ceiling": 4000,

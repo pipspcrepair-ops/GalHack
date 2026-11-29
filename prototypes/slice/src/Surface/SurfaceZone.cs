@@ -124,8 +124,12 @@ public partial class SurfaceZone : Node3D
     /// <summary>Standalone devices set down on the ground (the survival constructor).</summary>
     public readonly List<Device> Devices = new();
 
-    /// <summary>The world's one game-mode setting (shared/Items): placement, every constructor and the tech tree read it.</summary>
-    public readonly GalHack.Items.WorldRules WorldRules = new();
+    /// <summary>The game's one settings object (its mode, the host's simulation), the same for every world; set by whoever makes the world, read when acting.</summary>
+    public GameSettings Settings;
+
+    /// <summary>This world's own rules, from its spec: its gravity and its temperature range.</summary>
+    public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate);
+    WorldRules _rules;
 
     /// <summary>Containers on the ground: creature bodies and bags.</summary>
     public Slice.Items.Lootables Loot { get; protected set; }
@@ -166,6 +170,7 @@ public partial class SurfaceZone : Node3D
         ProcessPhysicsPriority = 50; // after the physics host (-10) and game logic (0): frame shifts see where things ended up
         StandStill();
         Data ??= GameData.Shared;
+        if (Settings == null) throw new InvalidOperationException($"{Name} was made without the game's settings");
         SliceRules.PlanetRules p = Data.Rules.Planet;
         // A zone made without a world (a tool, a probe): the world the slice's tests are tuned on.
         Spec ??= Slice.Game.WorldChoice.Tested.Spec();
@@ -192,7 +197,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sfx);
 
         Physics = new PhysicsWorld(Data.Physics);
-        Physics.Zone.Strength = p.Gravity * Spec.GravityScale; // the start world's 1 g, scaled by this world's size (PlanetSpec.Gravities)
+        Physics.Zone.Strength = WorldRules.Gravity;
         Physics.Zone.Ceiling = p.Ceiling;
         Host = new PhysicsHost(Physics);
         AddChild(Host);

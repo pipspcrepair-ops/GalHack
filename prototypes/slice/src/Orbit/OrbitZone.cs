@@ -162,6 +162,7 @@ public partial class OrbitZone : SurfaceZone
     {
         ProcessPhysicsPriority = 50;
         StandStill();
+        if (Settings == null) throw new InvalidOperationException($"{Name} was made without the game's settings");
         if (_preparing.IsFaulted) throw new InvalidOperationException("the orbit failed to build", _preparing.Exception);
         Physics = new PhysicsWorld(Data.Physics);
         // No weight anywhere and never in the atmosphere: the handling model flies by its space rules.

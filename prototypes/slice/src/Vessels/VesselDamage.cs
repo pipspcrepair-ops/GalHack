@@ -211,7 +211,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     public RepairStatus Repair(Int3 cell, float share = 1f)
     {
         if (!Building.IsDamaged(S, cell)) return RepairStatus.NotDamaged;
-        if (!_v.Zone.WorldRules.Creative)
+        if (!_v.Zone.Settings.Rules.Creative)
         {
             Bill bill = RepairBill(cell, share);
             if (!_v.Storage.TryTake(bill)) return RepairStatus.NotEnoughMaterials;

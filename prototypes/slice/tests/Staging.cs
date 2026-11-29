@@ -257,7 +257,7 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         // Staging shortcut: the Skiff's parts in the bag and the tech open (the screenshots show building, not gathering).
         foreach (var (item, n) in _game.Builder.TotalCost(_game.StarterPlan)) _game.Pack.Add(item, n);
-        _game.Progress.Creative = true;
+        _game.Progress.AllOpen = true;
         _game.Builder.Project();
         Vector3 pod = _game.Start;
         Vector3 pad = default;

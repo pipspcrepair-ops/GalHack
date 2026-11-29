@@ -161,7 +161,7 @@ public partial class WildlifePatch : Node3D
         Task<WorldLife> rolling = _rollingAhead = Task.Run(() => RollLife(planet));
         _life = new Lazy<WorldLife>(() => rolling.Result);
         Vector3 at = Snapped(new Vector3((float)planet.Landing.X, 0f, (float)planet.Landing.Y));
-        float half = SpawnReach.PatchHalf(Zone.Data.Rules.Wildlife.PatchHalfSize);
+        float half = PatchHalf;
         _bakingAhead = Task.Run(() => Bake(planet, at, half, null));
     }
 
@@ -216,7 +216,7 @@ public partial class WildlifePatch : Node3D
         Tells = new TellView { Name = "Tells", Audio = Audio };
         AddChild(Tells);
         // The first is baked here and now (or was, ahead, on a worker), without its woods: the next is baked with them as soon as it can be.
-        var (terrain, nav, origin, trunks) = _bakingAhead is { } ahead && ahead.Result.Item3 == Snapped(landing) ? ahead.Result : Bake(planet, Snapped(landing), SpawnReach.PatchHalf(rules.PatchHalfSize), null);
+        var (terrain, nav, origin, trunks) = _bakingAhead is { } ahead && ahead.Result.Item3 == Snapped(landing) ? ahead.Result : Bake(planet, Snapped(landing), PatchHalf, null);
         _bakingAhead = null;
         Swap(terrain, nav, origin, trunks, keepClear: landing, clear: rules.SafeRadius);
     }
@@ -401,7 +401,7 @@ public partial class WildlifePatch : Node3D
     }
 
     /// <summary>The most wild creatures this patch holds: the data's most, by how livable the world is.</summary>
-    public int Most => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * SpawnReach.HoldScale(Sim?.Terrain.HalfSize ?? Zone.Data.Rules.Wildlife.PatchHalfSize, Zone.Data.Rules.Wildlife.PatchHalfSize));
+    public int Most => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(Sim?.Terrain.HalfSize ?? Zone.Data.Rules.Wildlife.PatchHalfSize, Zone.Data.Rules.Wildlife.PatchHalfSize));
 
     /// <summary>How many go about together: the species' own group, smaller on a harsher world.</summary>
     int GroupSize(Species s, Rng rng) => Math.Max(1, (int)MathF.Round(rng.Int(s.GroupMin, s.GroupMax) * Mathf.Lerp(0.5f, 1f, Math.Min(1f, Livable))));
@@ -422,7 +422,13 @@ public partial class WildlifePatch : Node3D
     bool Wild(Creature c) => !c.Removed && !c.Dead && c.Species.Domestic == DomesticKind.None && c.Keeper == null && !Kept(c);
 
     /// <summary>How far round you the land is kept lively, m (patch frame, flat).</summary>
-    public static float AroundYou => SpawnReach.Distance; // the spawn distance setting (SpawnReach)
+    public float AroundYou => Zone.Settings.SpawnDistance;
+
+    /// <summary>The patch's half size, m: the lively ring and a margin, so nothing in it is dropped when the patch moves on (never less than the data's).</summary>
+    public float PatchHalf => MathF.Max(Zone.Data.Rules.Wildlife.PatchHalfSize, AroundYou + 50f);
+
+    /// <summary>How many more a patch holds than the data's: as its ground grows, at most six times (far life thins, it doesn't cost what near life does).</summary>
+    static float HoldScale(float half, float data) => MathF.Min(half * half / (data * data), 6f);
 
     /// <summary>Groups brought back by <see cref="Refill"/>, and creatures let go far behind to make room (tests).</summary>
     public int Refilled { get; private set; }
@@ -585,7 +591,7 @@ public partial class WildlifePatch : Node3D
         }
         if (Sim == null) return;
         // A new spawn distance: the patch is baked again round you at its new size, whatever you are on.
-        float half = SpawnReach.PatchHalf(Zone.Data.Rules.Wildlife.PatchHalfSize);
+        float half = PatchHalf;
         bool resized = half != Sim.Terrain.HalfSize;
         if (!resized && (_wooded || NoWoods) && (!onFoot || new Vector2(at.X - Origin.X, at.Z - Origin.Z).Length() < Sim.Terrain.HalfSize * 0.5f)) return;
         PlanetWorld planet = _planet;
@@ -861,18 +867,20 @@ public partial class WildlifePatch : Node3D
     /// <summary>Main-thread time the patch's sim has taken so far, ms (measurements).</summary>
     public double StepMs { get; private set; }
 
-    int _reachVersion = -1;
+    /// <summary>The spawn distance the view and the spawning were last laid out for, m.</summary>
+    float _laidOutFor = -1f;
 
     public override void _Process(double delta)
     {
         if (Sim == null || Zone.Camera == null) return;
-        if (_reachVersion != SpawnReach.Version)
+        if (_laidOutFor != AroundYou)
         {
-            // How far bodies are drawn and nothing new is put in sight: the spawn distance's.
-            _reachVersion = SpawnReach.Version;
-            View.FarDistance = SpawnReach.Distance;
-            View.MidDistance = View.AmbientDistance = MathF.Max(120f, SpawnReach.Distance * 0.45f);
-            Sim.Data.Spawning.ViewDistance = SpawnReach.ViewDistance;
+            // How far bodies are drawn (people's too), and nothing new is put in anyone's sight nearer than just short of it: the spawn distance's.
+            _laidOutFor = AroundYou;
+            View.FarDistance = AroundYou;
+            View.MidDistance = View.AmbientDistance = MathF.Max(120f, AroundYou * 0.45f);
+            PersonView.FarRange = MathF.Max(340f, AroundYou);
+            Sim.Data.Spawning.ViewDistance = AroundYou - 30f;
         }
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         View.Sync(PatchLocal(Zone.Camera.GlobalPosition));

@@ -274,16 +274,17 @@ public partial class MusicTest : Node
 
     void Volumes()
     {
-        string path = Path.Combine(Path.GetTempPath(), $"galhack-volumes-{Guid.NewGuid():N}.json");
-        AudioSettings fresh = AudioSettings.Load(path);
-        Check(Mathf.IsEqualApprox(fresh.Get(AudioSettings.Master), 0.5f) && fresh.Get(AudioSettings.Music) == 1f, "the master starts at 50%");
-        fresh.Set(AudioSettings.Music, 0.3f);
-        fresh.Set(AudioSettings.Ambience, 2f);
+        // The volumes are kept in the game's one settings file (GameSettings.Audio), beside everything else it keeps.
+        string path = Path.Combine(Path.GetTempPath(), $"galhack-volumes-{Guid.NewGuid():N}.cfg");
+        GameSettings fresh = GameSettings.Load(path);
+        Check(Mathf.IsEqualApprox(fresh.Audio.Get(AudioSettings.Master), 0.5f) && fresh.Audio.Get(AudioSettings.Music) == 1f, "the master starts at 50%");
+        fresh.Audio.Set(AudioSettings.Music, 0.3f);
+        fresh.Audio.Set(AudioSettings.Ambience, 2f);
         fresh.Save(path);
-        AudioSettings loaded = AudioSettings.Load(path);
-        Check(Mathf.IsEqualApprox(loaded.Get(AudioSettings.Music), 0.3f) && loaded.Get(AudioSettings.Ambience) == 1f && Mathf.IsEqualApprox(loaded.Get(AudioSettings.Master), 0.5f), "the volumes come back, held to 0 to 1");
-        File.WriteAllText(path, "not json");
-        Check(Mathf.IsEqualApprox(AudioSettings.Load(path).Get(AudioSettings.Master), 0.5f), "a broken file means the defaults");
+        AudioSettings loaded = GameSettings.Load(path).Audio;
+        Check(Mathf.IsEqualApprox(loaded.Get(AudioSettings.Music), 0.3f) && loaded.Get(AudioSettings.Ambience) == 1f && Mathf.IsEqualApprox(loaded.Get(AudioSettings.Master), 0.5f), "the volumes come back from the settings file, held to 0 to 1");
+        File.WriteAllText(path, "not a settings file [");
+        Check(Mathf.IsEqualApprox(GameSettings.Load(path).Audio.Get(AudioSettings.Master), 0.5f), "a broken file means the defaults");
         File.Delete(path);
 
         var wind = new AudioStreamPlayer { Name = "Wind" };

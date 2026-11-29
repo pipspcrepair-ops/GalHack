@@ -317,7 +317,7 @@ public partial class Spaceflight
     {
         var orbit = new OrbitZone(body, away?.System ?? HomeSystem, away?.Light ?? Game.Surface.Planet.Sky, Game.Surface.Data, Rules)
         {
-            Name = "Orbit" + (away == null ? "" : $"Star{away.Star}") + Charts.Tidy(body.Name).Replace(" ", ""),
+            Name = "Orbit" + (away == null ? "" : $"Star{away.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
             ProcessMode = ProcessModeEnum.Disabled, Visible = false, Surfaces = away?.Surfaces ?? Game.Surface.Sky.Surfaces,
         };
         orbit.Days = () => Below.Sky.Days;

@@ -37,10 +37,10 @@ public readonly record struct TakeDownResult(RemoveResult Removal, Bill Refunded
 public sealed class BlockPlacer
 {
     public ItemCatalogue Items { get; }
-    public WorldRules Rules { get; }
+    public GameRules Rules { get; }
     public CrateYard Crates { get; }
 
-    public BlockPlacer(ItemCatalogue items, WorldRules rules, CrateYard crates)
+    public BlockPlacer(ItemCatalogue items, GameRules rules, CrateYard crates)
     {
         Items = items;
         Rules = rules;

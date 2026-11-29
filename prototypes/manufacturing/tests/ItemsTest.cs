@@ -140,7 +140,7 @@ public partial class ItemsTest : TestBase
             "assembly time and XP go by the cells a block fills (0.4 s at one cell, 1.6 s at eight; 1 XP an armour block, up to 8 a device)");
 
         // The fabricator tiers make the right blocks.
-        Constructor Make(string tier) => new(_items, _items.Machines.Get(tier), SharedStorage.Unbounded(_items, "t"), new WorldRules());
+        Constructor Make(string tier) => new(_items, _items.Machines.Get(tier), SharedStorage.Unbounded(_items, "t"), new GameRules());
         Constructor survival = Make("survival"), smallFab = Make("small"), large = Make("large");
         foreach (string id in new[] { "base-block", "iron-plated", "glass-plated", "concrete-plated", "container-t1", "generator-t1", "fabricator-t1", "light", "ladder", "core" })
             Check(survival.Knows(_items.BlockItem(id)), $"the survival constructor makes {_items.BlockItem(id).Name}");
@@ -273,7 +273,7 @@ public partial class ItemsTest : TestBase
         double rate = _items.Machines.DeconstructorReturn;
         int checkedItems = 0;
         var storage = SharedStorage.Unbounded(_items, "bench");
-        var decon = new Deconstructor(_items, _items.Machines.Deconstructor, storage, new WorldRules());
+        var decon = new Deconstructor(_items, _items.Machines.Deconstructor, storage, new GameRules());
         foreach (ItemDef item in _items.Items.Where(i => i.Recipe != null))
         {
             var before = _items.Graph.RawCost(item);

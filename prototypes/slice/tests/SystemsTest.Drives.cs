@@ -152,7 +152,7 @@ public partial class SystemsTest
     /// <summary>Orders things at a constructor of a kind on a hold and runs its queue, sub-parts and all, till it is idle; true if all were made.</summary>
     static bool Make(ItemCatalogue items, SharedStorage hold, string machine, params (string Id, int Count)[] orders)
     {
-        var fab = new Constructor(items, items.Machines.Get(machine), hold, new WorldRules());
+        var fab = new Constructor(items, items.Machines.Get(machine), hold, new GameRules());
         int[] before = orders.Select(o => hold.Count(o.Id)).ToArray();
         if (!orders.All(o => fab.Order(o.Id, o.Count).Ok)) return false;
         for (int t = 0; t < 20000 && fab.Busy; t++) fab.Tick(1.0);

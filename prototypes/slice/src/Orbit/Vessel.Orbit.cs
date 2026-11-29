@@ -55,10 +55,10 @@ public sealed partial class Vessel
     /// yours, and its core's gravity holds whoever is aboard to its floor. A wreck claimed in orbit
     /// is a craft in Flight Mode, ready to fly; a grounded one a base where it lies.
     /// </summary>
-    public void Claimed(float gravity, bool inOrbit)
+    public void Claimed(bool inOrbit)
     {
         Structure.GravityOn = true;
-        Body.Core = new CoreGravity { On = true, Strength = gravity };
+        Body.Core = new CoreGravity { On = true }; // its core's 1 g, whatever the world pulls
         Cabin.SetGravity(Body.Core);
         if (inOrbit)
         {
