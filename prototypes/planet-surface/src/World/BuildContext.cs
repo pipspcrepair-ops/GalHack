@@ -16,7 +16,7 @@ public sealed class BuildContext
 
     /// <summary>What the new game (or a test) forced onto this world's roll (depth, theme, fall, mid-collapse, eras, population); null sets nothing.</summary>
     public WorldForce Force { get => _force; init => _force = value ?? new WorldForce(); }
-    readonly WorldForce _force = new();
+    WorldForce _force = new();
 
     /// <summary>This world's load: what was laid out or built unasked while it loaded.</summary>
     public readonly PlaceLoad Load = new();
