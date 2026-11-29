@@ -91,10 +91,10 @@ public partial class PopRoute
         foreach (int x in Walking(180, start, way)) yield return x;
         foreach (int x in Read($"{count} worlds, {extra.Count} frozen", start, way)) yield return x;
         // Freed: the planets this route made (the moon stays: the start orbit holds it, as ParkHome does), by the game's own path.
-        var gone = new List<(string Key, WeakReference Planet, WeakReference Places, WeakReference Builds)>();
+        var gone = new List<(string Key, WeakReference Planet, WeakReference Places)>();
         foreach (World w in extra.Where(w => w.Holder != null))
         {
-            gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Places), new WeakReference(w.Zone.Pois.Builds)));
+            gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Places)));
             _game.Spaceflight.Free(w.Zone);
             w.Holder.QueueFree();
             _worlds.Remove(w);
@@ -109,20 +109,18 @@ public partial class PopRoute
         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         foreach (int x in Walking(5, start, way)) yield return x;
         GD.Print($"WORLDS {gone.Count} planets freed, after an aggressive collection: {MemoryCensus.Now()}");
-        foreach (var (key, planet, places, builds) in gone)
+        // Every freed planet goes: its managed side collected (a place still building on its builder's thread may hold it a while).
+        for (int i = 0; i < 30 && gone.Any(g => g.Planet.IsAlive || g.Places.IsAlive); i++)
         {
-            bool held = planet.IsAlive || places.IsAlive;
-            GD.Print($"WORLDS {key} after freeing: its planet {(planet.IsAlive ? "still held" : "gone")}, its places {(places.IsAlive ? "still held" : "gone")}, its place builder {(builds.IsAlive ? "still held" : "gone")}");
-            if (!held || !_args.ContainsKey("census")) continue;
+            foreach (int x in Walking(60, start, way)) yield return x;
+            MemoryCensus.Collect();
+        }
+        foreach (var (key, planet, places) in gone)
+        {
+            Checks.Check(!planet.IsAlive && !places.IsAlive, $"{key} freed: its planet {(planet.IsAlive ? "still held" : "gone")}, its places {(places.IsAlive ? "still held" : "gone")}");
+            if (!_args.ContainsKey("census")) continue;
             if (planet.Target is { } p) GD.Print($"WORLDS {key}'s planet held by: {MemoryCensus.WhoHolds(p, GetTree().Root)}");
             if (places.Target is { } q) GD.Print($"WORLDS {key}'s places held by: {MemoryCensus.WhoHolds(q, GetTree().Root)}");
-            // Its place builder's thread (a thread's stack is no walkable root): what it reaches.
-            if (builds.Target is { } b)
-            {
-                var walk = new HeapWalk { Track = true };
-                walk.From(b, "its place builder (a thread of its own)", everyNode: true);
-                GD.Print($"WORLDS {key}'s place builder reaches its planet: {walk.Path(planet.Target) ?? "no"}; its places: {walk.Path(places.Target) ?? "no"}");
-            }
         }
     }
 
@@ -272,7 +270,7 @@ public partial class PopRoute
 
     /// <summary>
     /// The physics bodies in each engine space (a world's, a cabin's): every collision object's node in it and the streamer's flora
-    /// columns. Jolt sizes every space by one limit (its broadphase alone 11.4 MB a space at 20480), so the busiest space must
+    /// columns. Jolt sizes every space by one limit (its broadphase alone was 11.4 MB a space at 20480; the busiest space held 1123 at 4 worlds, so it is 4096), so the busiest space must
     /// stay well under it: past 75 % fails.
     /// </summary>
     void Bodies(string label)
