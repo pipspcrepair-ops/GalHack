@@ -124,7 +124,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Closes:** TC.
 - **Rule for every later task:** its first step writes failing checks for the findings it closes, off the starter. It merges when they pass. Checks aren't written for all findings up front, because some need harness features that come later (two sleepers in T2.3, save and reload in T3.3b).
 
-**T0.6 Repo hygiene** (S, low effort; mostly done 25 Nov)
+**T0.6 Repo hygiene** (S, low effort; mostly done 25 Nov) — **DONE 30 Nov** (test-build 917c3613: checked again, no zero-byte files, no docs/ and no new screenshots tracked; the history rewrite stays left for later, the owner's choice)
 - **Done (owner, 25 Nov: "that should get a clean"):**
   - the 16 zero-byte stray `.cs` files in the main checkout (7 in the root, and 9 empty copies of files that have content on test-build) were removed;
   - `asset-notes/` was committed;
