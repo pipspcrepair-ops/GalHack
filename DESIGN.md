@@ -1068,7 +1068,7 @@ Two budgets (power and mass; there is no CPU, owner, 12 Nov) make every device a
 
 - **Generators charge capacitors, and everything draws from the capacitors** (owner, 15 Nov). Devices (thrusters, gyros, drives, shields, turrets, machines, lights, and life support such as the climate node) take their power from the structure's capacitors. Life support uses power only, never its own fuel or materials (owner, 15 Nov). Generators burn fuel to keep the capacitors charged, so the burn follows the load: idle devices cost nothing, and a structure at full thrust with shields charging burns fuel fast. Solar panels also charge the capacitors and are used before fuel. Their output depends on day and night, latitude and weather, which gives the choice of landing site a real cost. A panel's output follows the real sun: how squarely the sun strikes it, and nothing when something shades it, so tilting panels and placing them clear of shade are real choices (owner's Empyrion review, 29 Nov).
 - **Turrets** draw their power from the capacitors and their ammo from core storage (owner, 15 Nov).
-- **No fuel tanks.** Generator fuel, warp fuel and fold fuel are all kept in **core storage**, the cargo containers (owner, 15 Nov). Anything that draws materials for use (generators, drives, constructors, turrets, replicators) draws from that one place. The fuel's volume competes with cargo, so a long voyage is a cargo choice.
+- **No fuel tanks.** Generator fuel, warp fuel and fold fuel are all kept in **core storage**, the cargo containers (owner, 15 Nov). Anything that draws materials for use (generators, drives, constructors, turrets, replicators) draws from that one place. The fuel's volume competes with cargo, so a long voyage is a cargo choice. Core storage is one store to the player and every machine, but each container keeps track of what is actually in it (owner, 29 Nov): a destroyed container drops exactly its own contents in a bag, and nothing if it was empty.
 - **Tiered generator fuel.** The fuel made early is the least efficient: fewer units per item and per storage unit, so early fuel fills the hold fast. Better fuels come through the tech tree (the tiers follow Empyrion's biofuel, energy cells and fusion cells).
 
 | Fuel item | Fuel units (reference) | Source |
@@ -1455,7 +1455,7 @@ The Dominion invades player bases with troops sent from its nearby bases (outpos
 
 - **Scaled to the base:** the force grows with the base's local resources (stored goods, size, defences) and the number of players present. A small outpost faces a squad; a fortress faces an army.
 - **What invaders want:** they damage the base as they fight their way to the core, and try to destroy it. If the core falls, the base goes offline and the invaders withdraw; placing a new core brings it back with every block that survived.
-  - **Loot is never at risk:** invaders never take items, and items are never destroyed. If containers are wrecked, their contents spill into a crate that stays until collected.
+  - **Loot is never at risk:** invaders never take items, and items are never destroyed. If containers are wrecked, each one's own contents spill into a bag that stays until collected.
 - **Sirens** keep sounding until the last invader is down or gone.
 - **Only when someone is there:** a base with no player in its playfield is never invaded, so nobody logs in to find their home wrecked.
 
