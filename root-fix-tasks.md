@@ -118,6 +118,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Not here:** the two tests that assert bugs are rewritten in the tasks that fix those bugs, T4.3 and T4.7. Rewritten now, they would turn the gate red until Tier 4.
 - **Removes:** about 30 silent passes. They retry up to N rolls, then fail with the seeds.
 - **Stops:** travel tests calming weather and freezing wildlife before they leave.
+- **One watchdog (found 29 Nov):** about 80 tests each have a private wall-clock watchdog. It calls `Environment.Exit` from a side thread while the main thread is still in managed code, so the runtime crashes (exit 0xC0000602: "managed code after the runtime's thread state is destroyed") instead of quitting with its code. PoiTest's 30-minute timer can't fire either, because its checks hold the main thread. Fix: one watchdog in `shared/Testing/Backstop.cs`, which ends the process with its exit code through the `TerminateProcess` path Backstop already has. Every copy is deleted. A test that runs out of time then fails with its own code, never a crash.
 - **Moves** any new flaky or old failure it finds onto T0.5's known-failure list, with its cause and owning task.
 - **Closes:** TC.
 - **Rule for every later task:** its first step writes failing checks for the findings it closes, off the starter. It merges when they pass. Checks aren't written for all findings up front, because some need harness features that come later (two sleepers in T2.3, save and reload in T3.3b).
