@@ -9,6 +9,8 @@ using Planets.Gen;
 using Slice.Game;
 using Slice.Ui;
 using Biome = Planets.Gen.Biome;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -23,7 +25,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class MusicTest : Node
 {
-    int _failures, _passes;
     const int Rate = SliceMusic.Rate;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     SliceMusic _music;
@@ -68,8 +69,8 @@ public partial class MusicTest : Node
 
     void Finish()
     {
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static (float[] L, float[] R) Render(DroneMood mood, ulong seed, int seconds) => Render(new MusicWorld(mood, seed), default, seconds);
@@ -329,13 +330,4 @@ public partial class MusicTest : Node
         Check(MusicScenes.DayOf(0.5) == DayPart.Day && MusicScenes.DayOf(0.0) == DayPart.Night && MusicScenes.DayOf(0.25) == DayPart.Dawn && MusicScenes.DayOf(0.77) == DayPart.Dusk, "the clock falls into parts of the day");
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else
-        {
-            _failures++;
-            GD.Print($"FAIL: {what}");
-        }
-    }
 }

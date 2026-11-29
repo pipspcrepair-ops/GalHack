@@ -4,4 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>SurvivalVitals</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
+  </ItemGroup>
 </Project>

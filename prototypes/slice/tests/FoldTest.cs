@@ -16,6 +16,8 @@ using Slice.Surface;
 using Slice.Vessels;
 using Weather.Model;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -40,7 +42,6 @@ public partial class FoldTest : Node
     Driver _drive;
     Pilot _pilot;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
     Vessel _ship;
@@ -74,10 +75,10 @@ public partial class FoldTest : Node
         }
         if (more) return;
         GD.Print($"frames through each fold{(_minSpec ? " (min-spec stand-in)" : "")}:\n  {string.Join("\n  ", _foldFrames)}");
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
         SetProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Frame times through a fold --------------------------------------------------------------
@@ -119,13 +120,6 @@ public partial class FoldTest : Node
     /// <summary>Each fold's frames in a line, printed together at the end.</summary>
     readonly List<string> _foldFrames = new();
 
-    bool Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-        return ok;
-    }
 
     Spaceflight Flight => _game.Spaceflight;
     Galaxy Catalogue => Flight.Stars.Galaxy;
@@ -137,7 +131,7 @@ public partial class FoldTest : Node
         AddChild(_game);
         _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "fold-test-zones");
         _drive = new Driver(_game);
-        _pilot = new Pilot(_game, _drive);
+        _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         SurfaceZone zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;

@@ -7,6 +7,8 @@ using GalHack.Items;
 using GalHack.Persistence;
 using Godot;
 using Slice.Orbit;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -22,7 +24,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class ZoneTest : Node
 {
-    int _failures, _passes;
     string _root;
 
     public override void _Ready()
@@ -38,8 +39,8 @@ public partial class ZoneTest : Node
         }
         catch (Exception e) { Check(false, $"threw: {e}"); }
         if (Directory.Exists(_root)) Directory.Delete(_root, true);
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static List<Holder> World(string shipZone) => new()
@@ -133,10 +134,4 @@ public partial class ZoneTest : Node
         Check(ledger.Audit(wrong, totals).Any(p => p.Contains("record says")), "and something in a zone its record doesn't say");
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        if (!ok || !what.StartsWith("a fresh") && !what.StartsWith("the crossing crashed")) GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 }

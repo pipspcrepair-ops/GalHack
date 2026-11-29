@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Linq;
 using Godot;
 using Planets.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 
@@ -26,7 +28,7 @@ public partial class ViewTest : Node
     const int Flights = 3;
 
     Main _main;
-    int _stage, _failures, _flight;
+    int _stage, _flight;
     double _stageTime, _flown, _worstFrameMs;
     readonly double[] _flightWorst = new double[Flights];
     long _lastTicks;
@@ -62,7 +64,7 @@ public partial class ViewTest : Node
                 break;
             case 1: // initial terrain streamed in
                 if (!_main.Surface.Streamer.Settled) return;
-                Pass($"terrain around the landing site settled in {_stageTime:F1} s ({_main.Surface.Streamer.ChunkCount} chunks)");
+                Check(true, $"terrain around the landing site settled in {_stageTime:F1} s ({_main.Surface.Streamer.ChunkCount} chunks)");
                 StartFlight();
                 Next(true, null);
                 break;
@@ -78,7 +80,7 @@ public partial class ViewTest : Node
                 break;
             case 3: // streaming catches up after the flight
                 if (!_main.Surface.Streamer.Settled) return;
-                Pass($"streaming caught up {_stageTime:F1} s after a {FlySeconds * FlySpeed / 1000:F1} km flight (flight {_flight + 1} of {Flights})");
+                Check(true, $"streaming caught up {_stageTime:F1} s after a {FlySeconds * FlySpeed / 1000:F1} km flight (flight {_flight + 1} of {Flights})");
                 _flightWorst[_flight++] = _worstFrameMs;
                 if (_flight < Flights)
                 {
@@ -102,7 +104,7 @@ public partial class ViewTest : Node
                 break;
             case 5:
                 if (!_main.Surface.Streamer.Settled) return;
-                Pass($"second landing settled in {_stageTime:F1} s");
+                Check(true, $"second landing settled in {_stageTime:F1} s");
                 _main.ReturnToOrbit();
                 Finish();
                 break;
@@ -126,22 +128,10 @@ public partial class ViewTest : Node
 
     void Finish()
     {
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
         SetProcess(false);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) Pass(what);
-        else Fail(what);
-    }
 
-    static void Pass(string what) => GD.Print($"PASS  {what}");
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

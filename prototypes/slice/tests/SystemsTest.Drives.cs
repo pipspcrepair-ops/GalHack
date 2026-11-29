@@ -9,6 +9,8 @@ using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Items;
 using TerrainDigging.Terrain;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

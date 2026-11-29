@@ -4,6 +4,8 @@ using GalHack.Items;
 using Godot;
 using Slice.Items;
 using Slice.Ui;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

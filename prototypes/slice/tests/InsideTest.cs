@@ -10,6 +10,8 @@ using Slice.Game;
 using Slice.Places;
 using Wildlife;
 using Int3 = PoiGenerator.Gen.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -27,7 +29,6 @@ public partial class InsideTest : Node
 {
     const int WatchdogMinutes = 8;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
     readonly List<string> _thrown = new();
@@ -59,17 +60,11 @@ public partial class InsideTest : Node
         }
         if (more) return;
         Check(_thrown.Count == 0, $"no town threw while planning or ticking: {_thrown.Count} thrown{(_thrown.Count > 0 ? $" ({_thrown[0]})" : "")}");
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     static string Arg(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith($"--{name}="))?[(name.Length + 3)..];
 

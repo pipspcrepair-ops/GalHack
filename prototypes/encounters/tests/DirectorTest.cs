@@ -6,6 +6,8 @@ using Encounters.Director;
 using Godot;
 using static Encounters.Director.MathX;
 using Vector3 = System.Numerics.Vector3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Encounters;
 
@@ -19,7 +21,6 @@ public partial class DirectorTest : Node
 {
     const string Orbit = "veyra-orbit", Deep = "drift-deep", Lanes = "outer-lanes", Moon = "kessa-moon-orbit", Surface = "veyra-surface";
 
-    int _failures, _checks;
     string _configJson, _zonesJson, _deckJson;
 
     public override void _Ready()
@@ -51,8 +52,8 @@ public partial class DirectorTest : Node
             try { run(); }
             catch (Exception e) { Fail($"{name} threw {e}"); }
         }
-        GD.Print(_failures == 0 ? $"\nALL PASSED ({_checks} checks)" : $"\n{_failures} OF {_checks} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"\nALL PASSED ({Checks.Total} checks)" : $"\n{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Tests --------------------------------------------------------------------------
@@ -792,18 +793,6 @@ public partial class DirectorTest : Node
     static Gate GateOf(EventDeck deck, ZoneDef zone, string id, DirectorConfig cfg) =>
         DeckWeights.Evaluate(deck, zone, Vector3.Zero, cfg).First(w => w.Def.Id == id).Gate;
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 
     /// <summary>
     /// A scripted player: flies about at a steady speed, turning at random and looking where it

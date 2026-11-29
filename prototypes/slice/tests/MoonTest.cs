@@ -15,6 +15,8 @@ using Slice.Ui;
 using Slice.Vessels;
 using Weather.Model;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -46,7 +48,6 @@ public partial class MoonTest : Node
     Driver _drive;
     Pilot _pilot;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Vessel _skiff;
 
@@ -73,19 +74,11 @@ public partial class MoonTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
-
-    void Fail(string what) => Check(false, what);
 
 
 
@@ -95,7 +88,7 @@ public partial class MoonTest : Node
         AddChild(_game);
         _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "moon-test-zones");
         _drive = new Driver(_game);
-        _pilot = new Pilot(_game, _drive);
+        _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         SurfaceZone zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;

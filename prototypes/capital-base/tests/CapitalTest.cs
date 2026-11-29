@@ -19,6 +19,8 @@ using N = System.Numerics;
 using SInt3 = GalHack.Structures.Int3;
 using Structure = GalHack.Structures.Structure;
 using TInt3 = TerrainDigging.Terrain.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace CapitalBase.Tests;
 
@@ -38,7 +40,6 @@ public partial class CapitalTest : Node
     CapitalWorld _w;
     SaveGame _save;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly List<RescueInfo> _rescues = new();
     readonly List<ImpactInfo> _impacts = new();
@@ -74,35 +75,20 @@ public partial class CapitalTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0
-            ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
-            : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0
+            ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
+            : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        if (_failures == 0 && _saveDir != null && Directory.Exists(_saveDir)) Directory.Delete(_saveDir, true); // test scratch only
+        if (Checks.Failures == 0 && _saveDir != null && Directory.Exists(_saveDir)) Directory.Delete(_saveDir, true); // test scratch only
         // C# wrappers the run dropped (collision results, rebuilt hull shapes) are finalized now,
         // while the engine is whole, not by the finalizer thread racing its teardown: that race
         // crashed the exit (0xC0000005 in GodotObject.Finalize) after every check had passed.
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok)
-        {
-            _passes++;
-            GD.Print($"  ok    {what}");
-        }
-        else Fail(what);
-    }
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"  FAIL  {what}");
-    }
 
     // ==== Pure rules ===============================================================================
 

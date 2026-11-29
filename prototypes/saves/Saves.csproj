@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
     <!-- The kill test's worker is a plain console app with its own build output; keep it out of the game. -->
     <Compile Remove="tests/SaveWorker/**" />
     <!-- Build the worker whenever the game builds, so tests/SaveTest.tscn can launch it. -->

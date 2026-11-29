@@ -7,6 +7,8 @@ using Godot;
 using PhysicsSandbox.Bridges;
 using PhysicsSandbox.World;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PhysicsSandbox;
 

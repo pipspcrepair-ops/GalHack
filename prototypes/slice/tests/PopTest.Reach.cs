@@ -10,6 +10,8 @@ using PlanetSurface.Poi;
 using PlanetSurface.Terrain;
 using Slice.Game;
 using Slice.Ui;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

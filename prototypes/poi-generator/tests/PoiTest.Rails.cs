@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using PoiGenerator.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 

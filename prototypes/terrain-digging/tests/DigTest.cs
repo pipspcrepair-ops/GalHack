@@ -6,6 +6,8 @@ using System.Linq;
 using Godot;
 using TerrainDigging.Terrain;
 using NVector3 = System.Numerics.Vector3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace TerrainDigging;
 
@@ -22,7 +24,6 @@ public partial class DigTest : Node
     const int Seed = Main.WorldSeed;
 
     Main _main;
-    int _failures, _checks;
     string _saveDir;
 
     public override void _Ready()
@@ -66,10 +67,10 @@ public partial class DigTest : Node
         }
 
         GD.Print("");
-        GD.Print(_failures == 0
-            ? $"ALL PASSED ({_checks} checks in {total.Elapsed.TotalSeconds:F1} s)"
-            : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0
+            ? $"ALL PASSED ({Checks.Total} checks in {total.Elapsed.TotalSeconds:F1} s)"
+            : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     async System.Threading.Tasks.Task RunEverything()
@@ -931,22 +932,11 @@ public partial class DigTest : Node
     static void Section(string name) => GD.Print($"\n== {name}");
     static void Info(string what) => GD.Print($"      {what}");
 
-    void Check(bool ok, string what)
-    {
-        if (ok) Pass(what);
-        else Fail(what);
-    }
-
-    void Pass(string what)
-    {
-        _checks++;
-        GD.Print($"PASS  {what}");
-    }
 
     void Fail(string what)
     {
-        _checks++;
-        _failures++;
+        Checks.Total++;
+        Checks.Failures++;
         GD.PrintErr($"FAIL  {what}");
     }
 }

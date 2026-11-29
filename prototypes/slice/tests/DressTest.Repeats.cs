@@ -6,6 +6,8 @@ using GalHack.Items;
 using Godot;
 using Slice.Places;
 using NV3 = System.Numerics.Vector3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

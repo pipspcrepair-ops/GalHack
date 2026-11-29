@@ -5,6 +5,8 @@ using System.Linq;
 using Godot;
 using Weather.Forces;
 using Weather.Model;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Weather;
 
@@ -21,7 +23,6 @@ public partial class WeatherTest : Node
     const float Dt = 1f / 60f;
 
     WeatherData _data;
-    int _failures;
 
     // Scene stage
     Main _main;
@@ -822,8 +823,8 @@ public partial class WeatherTest : Node
             }
 
             default:
-                GD.Print(_failures == 0 ? "\nALL PASSED" : $"\n{_failures} CHECK(S) FAILED");
-                GetTree().Quit(_failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? "\nALL PASSED" : $"\n{Checks.Failures} CHECK(S) FAILED");
+                GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
                 break;
         }
     }
@@ -854,15 +855,6 @@ public partial class WeatherTest : Node
 
     static void Section(string name) => GD.Print($"\n== {name}");
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else
-        {
-            _failures++;
-            GD.PrintErr($"FAIL  {what}");
-        }
-    }
 
     /// <summary>A point mass with a flat ground at y = 0, standing in for a real body.</summary>
     sealed class TestBody : IForceBody

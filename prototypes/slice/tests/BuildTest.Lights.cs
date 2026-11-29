@@ -3,6 +3,8 @@ using System.Linq;
 using GalHack.Structures;
 using Godot;
 using Structure = GalHack.Structures.Structure;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

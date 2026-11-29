@@ -4,6 +4,8 @@ using System.Linq;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace BlockBuilding;
 
@@ -17,7 +19,7 @@ namespace BlockBuilding;
 public partial class PlayTest : Node
 {
     Main _main;
-    int _tick, _step, _failures, _passes, _wait;
+    int _tick, _step, _wait;
     int _shipCount;
     readonly List<(string name, Action act)> _steps = new();
 
@@ -42,8 +44,8 @@ public partial class PlayTest : Node
         _framesAtStep = _frames;
         if (_step >= _steps.Count)
         {
-            GD.Print($"\n{_passes} passed, {_failures} failed");
-            GetTree().Quit(_failures == 0 ? 0 : 1);
+            GD.Print($"\n{Checks.Passes} passed, {Checks.Failures} failed");
+            GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
             return;
         }
         var (name, act) = _steps[_step++];
@@ -159,9 +161,4 @@ public partial class PlayTest : Node
         Build.HandleInput(new InputEventKey { PhysicalKeycode = key, Pressed = true });
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) { _passes++; GD.Print($"PASS  {what}"); }
-        else { _failures++; GD.PrintErr($"FAIL  {what}"); }
-    }
 }

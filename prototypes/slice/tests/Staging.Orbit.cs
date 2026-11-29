@@ -54,7 +54,7 @@ public sealed partial class Staging
     /// <summary>Builds the Skiff and takes its seat.</summary>
     IEnumerable<int> Seated()
     {
-        _pilot = new Pilot(_game, _drive);
+        _pilot = _drive.Pilot;
         _game.Said += (text, _) => _said = text;
         if (_args.ContainsKey("time")) _game.Zone.Sky.TimeOfDay = Num("time", 0.5); // the same moment for a before-and-after pair
         foreach (int x in Build(half: false)) yield return x;

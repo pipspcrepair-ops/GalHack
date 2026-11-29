@@ -13,6 +13,8 @@ using Wildlife;
 using PInt3 = PoiGenerator.Gen.Int3;
 using WNav = Wildlife.NavGrid;
 using WTerrain = Wildlife.Terrain;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -36,7 +38,6 @@ public partial class FurnitureTest : Node
 {
     const int WatchdogMinutes = 9;
     const float Dt = 1f / 30f;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly System.Random _rng = new();
     PoiLibrary _lib;
@@ -61,16 +62,10 @@ public partial class FurnitureTest : Node
         }
         catch (Exception e) { Check(false, $"the test threw: {e}"); }
         finally { PlaceParts.Legacy = false; }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     ulong Seed() => (ulong)_rng.NextInt64();
 

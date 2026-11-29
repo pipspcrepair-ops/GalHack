@@ -4,6 +4,8 @@ using Godot;
 using Slice.Game;
 using Slice.Places;
 using Slice.Player;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

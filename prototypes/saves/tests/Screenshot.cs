@@ -1,5 +1,7 @@
 using System;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Saves.Tests;
 

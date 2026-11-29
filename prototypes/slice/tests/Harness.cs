@@ -6,6 +6,7 @@ using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Testing;
 using Godot;
 using PlanetSurface.Skies;
 using Slice.Game;
@@ -13,6 +14,7 @@ using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -32,7 +34,7 @@ public sealed class Harness
     public Harness(Driver drive)
     {
         _drive = drive;
-        _pilot = new Pilot(drive.Game, drive);
+        _pilot = drive.Pilot;
     }
 
     Game.Game Game => _drive.Game;
@@ -285,21 +287,15 @@ public sealed class Harness
 
     /// <summary>
     /// The world probe (ARCHITECTURE.md 8): every system of a world is present (made: nothing of a kind is the same system holding
-    /// empty data, never none), ready (set up for this world and running) and attached (acting on this world, not another). One
-    /// line for the systems that pass, one FAIL line per system that doesn't. The problems, in the order checked.
+    /// empty data, never none), attached (acting on this world, not another) and ready (set up for this world and running).
+    /// One check a system, through the shared <see cref="Checks"/>.
     /// </summary>
-    public List<string> Probe(SurfaceZone w)
+    public void Probe(SurfaceZone w)
     {
         Game.Game g = Game;
-        var problems = new List<string>();
-        int count = 0;
-        void Sys(string name, object system, bool ready = true, bool attached = true)
-        {
-            count++;
-            if (system == null) problems.Add($"{name}: missing");
-            else if (!attached) problems.Add($"{name}: not attached to this world");
-            else if (!ready) problems.Add($"{name}: not ready");
-        }
+        string on = $"the world probe on {Here()} ({w.Name})";
+        void Sys(string name, object system, bool ready = true, bool attached = true) =>
+            Check(system != null && attached && ready, $"{on}: {name} {(system == null ? "missing" : !attached ? "not attached to this world" : !ready ? "not ready" : "present, attached and ready")}");
         // A node system: running in the tree, and under this world.
         void Part(string name, Node n, bool ready = true) => Sys(name, n, ready && n?.CanProcess() == true, n != null && w.IsAncestorOf(n));
 
@@ -342,10 +338,5 @@ public sealed class Harness
         Part("wind howl", g.Howl);
         Part("exposure", g.Exposure);
         Part("camera", g.Camera);
-
-        string on = $"the world probe on {Here()} ({w.Name})";
-        GD.Print($"  {(problems.Count == 0 ? "ok   " : "FAIL ")} {on}: {count - problems.Count} of {count} systems present, ready and attached");
-        foreach (string p in problems) GD.Print($"  FAIL  {on}: {p}");
-        return problems;
     }
 }

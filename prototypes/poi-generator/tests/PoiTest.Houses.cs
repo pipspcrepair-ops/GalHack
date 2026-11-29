@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using PoiGenerator.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 
@@ -129,7 +131,7 @@ public partial class PoiTest
         Check(exits >= houses && offSize == 0, $"every door out of a house is the standard {DoorSize.Tall} m door: {exits} doors, {offSize} not{first}");
         Check(noHeadroom == 0, $"nothing comes lower than {DoorSize.Headroom} m over a door or {DoorSize.Approach} m in front of it: {noHeadroom} of {exits} doors with something in the way{first}");
         Check(overDoor == 0, $"no service fixing within 2 m either side of a door: {overDoor}{first}");
-        fence.Report(Check, first);
+        fence.Report((ok, what) => Check(ok, what), first);
         Check(badSize == 0 && garages > 60, $"garage doors are real size: {garages} doors, {badSize} not 4, 6 or 8 m wide by 3 m{first}");
         Check(kinds.Count >= 6 && kinds.Values.All(n => n >= garages / 40) && singles > garages / 8 && doubles > garages / 8,
             $"garage doors come in every kind (panelled, ribbed, glazed, timber, side-hung, carport) and both widths: {kinds.Count} kinds, {singles} single, {doubles} double");

@@ -7,6 +7,8 @@ using GalHack.Physics.Engine;
 using Godot;
 using Slice.Ui;
 using Slice.Vessels;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

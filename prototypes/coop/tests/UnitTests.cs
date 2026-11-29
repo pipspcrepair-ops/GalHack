@@ -4,6 +4,8 @@ using System.Linq;
 using GalHack.Net;
 using Godot;
 using Mode = Godot.MultiplayerPeer.TransferModeEnum;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Coop;
 
@@ -13,17 +15,16 @@ namespace Coop;
 /// </summary>
 public static class UnitTests
 {
-    static int _failures;
 
     const ulong HostId = 76561190000000001, AId = 76561190000000002, BId = 76561190000000003,
         CId = 76561190000000004, DId = 76561190000000005, EId = 76561190000000006, FId = 76561190000000007;
 
     public static int Run()
     {
-        _failures = 0;
+        Checks.Failures = 0;
         SteamPeer();
         Buffer();
-        return _failures;
+        return Checks.Failures;
     }
 
     // ---- SteamMultiplayerPeer against FakeSteamNetwork ------------------------------------------------
@@ -264,13 +265,4 @@ public static class UnitTests
             $"interpolation buffer: through a 300 ms stall it glides {SnapshotBuffer<double>.MaxExtrapolation * 1000:F0} ms, waits, then carries on with no jump (largest step {worstStep * 60:F2} frames of time) and is back to {delayAtEnd * 1000:F0} ms behind");
     }
 
-    static void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else
-        {
-            _failures++;
-            GD.PrintErr($"FAIL  {what}");
-        }
-    }
 }

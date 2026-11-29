@@ -4,6 +4,8 @@ using Godot;
 using Invasions.Combat;
 using Invasions.Director;
 using Invasions.World;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Invasions.Tests;
 

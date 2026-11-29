@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Godot;
 using PlanetSurface.Terrain;
 using Slice.Game;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

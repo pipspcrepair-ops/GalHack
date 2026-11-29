@@ -9,6 +9,8 @@ using Godot;
 using Slice.Game;
 using Slice.Vehicles;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -28,7 +30,6 @@ public partial class VehicleGroundTest : Node
     Game.Game _game;
     Driver _drive;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>The deepest a hover bike's hull may go into anything solid, m.</summary>
@@ -57,23 +58,11 @@ public partial class VehicleGroundTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"  FAIL  {what}");
-    }
-
-    bool Check(bool ok, string what)
-    {
-        if (ok) { _passes++; GD.Print($"  ok    {what}"); }
-        else Fail(what);
-        return ok;
-    }
 
     IEnumerable<int> Scenarios()
     {

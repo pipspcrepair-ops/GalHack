@@ -14,6 +14,8 @@ using Slice.Game;
 using Slice.Orbit;
 using Slice.Surface;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -41,7 +43,6 @@ public partial class SystemsTest : Node
     /// <summary>Warp cells for one jump of the smallest warp drive, its longest: 15 AU at one cell an AU (docs/grid-figures.md section 4.4).</summary>
     const int FirstJumpCells = 15;
 
-    int _failures, _passes;
 
     public override void _Ready()
     {
@@ -54,16 +55,10 @@ public partial class SystemsTest : Node
         var clock = Stopwatch.StartNew();
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-    }
 
     /// <summary>The worlds you can land on: planets and moons with ground.</summary>
     static IEnumerable<Orbiter> Landable(StarSystem s) => s.Bodies.Where(b => b.Spec != null);

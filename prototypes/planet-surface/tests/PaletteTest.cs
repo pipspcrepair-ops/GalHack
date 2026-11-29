@@ -9,6 +9,8 @@ using PlanetSurface.Terrain;
 using PlanetSurface.World;
 using TerrainDigging.Terrain;
 using Archetype = Planets.Gen.Archetype;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface.Tests;
 
@@ -29,15 +31,9 @@ namespace PlanetSurface.Tests;
 /// </summary>
 public partial class PaletteTest : Node
 {
-    int _failures;
     static readonly ulong RunSeed = (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
     ulong _seeds = RunSeed;
 
-    void Check(bool ok, string text)
-    {
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {text}");
-        if (!ok) _failures++;
-    }
 
     ulong Fresh() => _seeds = Planets.Gen.Hash.Mix(_seeds + 0x9E37);
 
@@ -68,8 +64,8 @@ public partial class PaletteTest : Node
         {
             Check(false, $"test crashed: {e}");
         }
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static readonly string[] Channels = { "zenith", "horizon", "plants", "soil", "rock", "sea", "shore" };

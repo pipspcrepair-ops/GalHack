@@ -17,6 +17,8 @@ using Slice.Vessels;
 using Weather.Model;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -43,7 +45,6 @@ public partial class OrbitTest : Node
     Driver _drive;
     Pilot _pilot;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Vessel _skiff;
     int _zoneViolations;
@@ -82,9 +83,9 @@ public partial class OrbitTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     int _skyBandTicks, _cloudsOver;
@@ -108,15 +109,6 @@ public partial class OrbitTest : Node
         _firstCloudsOver ??= $"at {height:F0} m the clouds were seen from {seenFrom:F0} m, their tops at {top:F0} m";
     }
 
-    bool Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-        return ok;
-    }
-
-    void Fail(string what) => _ = Check(false, what);
 
     /// <summary>
     /// Every tick: the sleeper and the Skiff are each registered in exactly one zone's world, the

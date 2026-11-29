@@ -22,6 +22,10 @@ public sealed class Driver
 
     public Driver(Game.Game game) => Game = game;
 
+    /// <summary>The one pilot for this game's controls: it mirrors the cockpit's stick, so two would each mirror it wrong.</summary>
+    public Pilot Pilot => _pilot ??= new Pilot(Game, this);
+    Pilot _pilot;
+
     /// <summary>The shared harness for this game: the start the world choice names, travel, the world probe.</summary>
     public Harness Harness => _harness ??= new Harness(this);
     Harness _harness;

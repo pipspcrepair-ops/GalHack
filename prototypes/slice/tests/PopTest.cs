@@ -9,6 +9,8 @@ using Planets.Gen;
 using PlanetSurface.Fx;
 using PlanetSurface.Poi;
 using Slice.Game;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -44,7 +46,6 @@ public partial class PopTest : Node
 
     Game.Game _game;
     IEnumerator<int> _run;
-    int _failures, _passes;
     bool _report;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
@@ -74,10 +75,10 @@ public partial class PopTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetProcess(false);
         PopLog.On = false;
-        Wildlife.Shutdown.Quit(this, _failures == 0 || _report ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 || _report ? 0 : 1);
     }
 
     double _delta;
@@ -87,14 +88,6 @@ public partial class PopTest : Node
     int _gc0, _gc2;
     SystemSplit _split;
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
-
-    void Fail(string what) => Check(false, what);
 
     IEnumerable<int> Scenario()
     {

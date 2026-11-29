@@ -11,6 +11,8 @@ using PlanetSurface.World;
 using Weather.Model;
 using Archetype = Planets.Gen.Archetype;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 
@@ -50,7 +52,6 @@ namespace PlanetSurface;
 /// </summary>
 public partial class SkyTest : Node
 {
-    int _failures;
 
     public override async void _Ready()
     {
@@ -80,17 +81,10 @@ public partial class SkyTest : Node
         string saves = ProjectSettings.GlobalizePath(PlanetWorld.SaveDirectory);
         try { if (System.IO.Directory.Exists(saves)) System.IO.Directory.Delete(saves, recursive: true); }
         catch (Exception) { } // this run's own folder: nothing else reads it
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-        if (!ok) _failures++;
-    }
-
-    void Fail(string what) => Check(false, what);
 
     Task Frames(int n) => FramesAsync(n);
 
@@ -138,7 +132,7 @@ public partial class SkyTest : Node
                 return false;
             }
             int failures = SkySeams.Report($"the slice's sky {what}", await SkySeams.LookAround(stage, eye, SkySeams.Probes().Where(Clear).ToList()));
-            _failures += failures;
+            Checks.Failures += failures;
         }
 
         // Night under the galaxy's own stars and nebulae: a cube's faces and the like, if they showed,
@@ -160,12 +154,12 @@ public partial class SkyTest : Node
             GD.Print($"(a nebula world at midnight: {p.Name} left out, the galaxy's central black hole is in view there)");
             return false;
         }
-        _failures += SkySeams.Report("a nebula world's sky at midnight", await SkySeams.LookAround(stage, eye, SkySeams.Probes().Where(NoHole).ToList()));
+        Checks.Failures += SkySeams.Report("a nebula world's sky at midnight", await SkySeams.LookAround(stage, eye, SkySeams.Probes().Where(NoHole).ToList()));
         // The backdrop alone, six times as bright: a pinch or a wrap in how the nebula is looked
         // up shows plainly even where the night dims it out of sight (the pole is far from its band).
         rig.DebugView(3);
         await Frames(4);
-        _failures += SkySeams.Report("a nebula world's night backdrop alone, brightened", await SkySeams.LookAround(stage, eye, SkySeams.Probes().Where(NoHole).ToList()));
+        Checks.Failures += SkySeams.Report("a nebula world's night backdrop alone, brightened", await SkySeams.LookAround(stage, eye, SkySeams.Probes().Where(NoHole).ToList()));
         rig.DebugView(0);
         RemoveChild(stage);
         stage.QueueFree();

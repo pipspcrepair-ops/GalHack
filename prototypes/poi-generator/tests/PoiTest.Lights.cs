@@ -3,6 +3,8 @@ using System.Linq;
 using GalHack.Structures;
 using Godot;
 using PoiGenerator.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 

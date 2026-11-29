@@ -14,6 +14,8 @@ using Wildlife;
 using Habitat = GalHack.Plants.Habitat;
 using Material = PoiGenerator.Gen.Material;
 using Plant = GalHack.Plants.Plant;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -32,7 +34,6 @@ namespace Slice.Tests;
 public partial class LayersTest : Node
 {
     const int WatchdogMinutes = 12;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
     PoiLibrary _lib;
@@ -75,16 +76,10 @@ public partial class LayersTest : Node
             done:;
         }
         catch (Exception e) { Check(false, $"the test threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     static readonly string[] Archetypes = { "Temperate", "Arid", "Ice", "Lava", "Alien" };
 

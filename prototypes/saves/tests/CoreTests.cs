@@ -1,3 +1,4 @@
+using GalHack.Testing;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -46,7 +47,7 @@ public sealed class CoreTests
             }
             catch (Exception e)
             {
-                _log.Fail($"{name}: unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
+                Checks.Fail($"{name}: unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
             }
         }
         Group("crash", CrashPoints);
@@ -89,18 +90,18 @@ public sealed class CoreTests
             && SameBlocks(coreData, baseBefore)
             && table.PendingChanges == 1
             && before.Where(kv => kv.Key != StarterWorld.BaseId).All(kv => after[kv.Key] == kv.Value);
-        _log.Check(switched && onlyModeChanged,
+        Checks.Check(switched && onlyModeChanged,
             $"switching the base's core to capital-ship mode changes one field of one record: the same {coreData.Blocks.Count} blocks in the same cells, every other record untouched");
 
         Commit(store, table);
         LoadResult reloaded = new SaveStore(pristine, _schemas).Load();
-        _log.Check(reloaded.Ok && Same(reloaded.Table.Snapshot(), after) && reloaded.Found.Items == AuditCounts.Of(before.Values).Items,
+        Checks.Check(reloaded.Ok && Same(reloaded.Table.Snapshot(), after) && reloaded.Found.Items == AuditCounts.Of(before.Values).Items,
             $"saved and reloaded in capital-ship mode: all {reloaded.Found?.Blocks} blocks and {reloaded.Found?.Items} items come back, crates included");
 
         bool typeChangeRefused = false;
         try { table.Put(core with { Type = RecordTypes.Ship }); }
         catch (ArgumentException) { typeChangeRefused = true; }
-        _log.Check(typeChangeRefused, "a record can never change type, so a mode switch can't turn into a copy-and-delete");
+        Checks.Check(typeChangeRefused, "a record can never change type, so a mode switch can't turn into a copy-and-delete");
 
         // Crash the mode-switch commit at every step: either mode, but never a block or item short.
         string switchedBack = Copy(pristine, "coremode/traced");
@@ -124,10 +125,10 @@ public sealed class CoreTests
                 || d.Mode != (i >= trace.IndexOf(Committed) ? CoreModes.Base : CoreModes.CapitalShip))
             {
                 wrong++;
-                _log.Fail($"mode switch crashed at point {i} ({trace[i]}): {(r.Ok ? "wrong mode or blocks" : r.Summary())}");
+                Checks.Fail($"mode switch crashed at point {i} ({trace[i]}): {(r.Ok ? "wrong mode or blocks" : r.Summary())}");
             }
         }
-        _log.Check(wrong == 0, $"a switch back to base mode crashed at each of its {trace.Count} steps: always one mode or the other, never a block or item short");
+        Checks.Check(wrong == 0, $"a switch back to base mode crashed at each of its {trace.Count} steps: always one mode or the other, never a block or item short");
     }
 
     static bool SameBlocks(StructureData a, StructureData b) =>
@@ -201,12 +202,12 @@ public sealed class CoreTests
             if (problem != null)
             {
                 wrong++;
-                _log.Fail($"crash at point {i} ({trace[i]}): {problem}");
+                Checks.Fail($"crash at point {i} ({trace[i]}): {problem}");
             }
             else if (landed) keptNew++;
             else rolledBack++;
         }
-        _log.Check(wrong == 0,
+        Checks.Check(wrong == 0,
             $"crashed after each of the {trace.Count} write steps in turn: {rolledBack} came back exactly as before the save, " +
             $"{keptNew} exactly as after it; none mixed, nothing missing, no stray files left");
 
@@ -230,10 +231,10 @@ public sealed class CoreTests
             if (!crashed || !r.Ok || !Same(r.Table.Snapshot(), before) || Leftovers(dir).Count > 0)
             {
                 sweepWrong++;
-                _log.Fail($"recovery crashed at its step {j}, and the next start did not recover exactly");
+                Checks.Fail($"recovery crashed at its step {j}, and the next start did not recover exactly");
             }
         }
-        _log.Check(leftovers > 0 && sweepWrong == 0,
+        Checks.Check(leftovers > 0 && sweepWrong == 0,
             $"the recovery itself crashed at each of its {leftovers} clean-up steps, and the next start still came back exactly as before the save");
     }
 
@@ -253,9 +254,9 @@ public sealed class CoreTests
         var trace = new List<string>();
         string traced = Copy(pristine, "restore/traced");
         LoadResult restored = new SaveStore(traced, _schemas).Restore(backupName, new FaultInjector { Trace = trace });
-        _log.Check(restored.Ok && Same(restored.Table.Snapshot(), backup),
+        Checks.Check(restored.Ok && Same(restored.Table.Snapshot(), backup),
             $"restoring {backupName} brings back exactly its {restored.Found?.Records} records");
-        _log.Check(new SaveStore(traced, _schemas).ListBackups().Any(b => b.Kind == "prerestore"),
+        Checks.Check(new SaveStore(traced, _schemas).ListBackups().Any(b => b.Kind == "prerestore"),
             "what was live is kept as a 'prerestore' backup before the restore replaces it");
 
         int commitPoint = trace.IndexOf(Committed), wrong = 0, old = 0, back = 0;
@@ -270,12 +271,12 @@ public sealed class CoreTests
             if (!crashed || !r.Ok || !Same(r.Table.Snapshot(), landed ? backup : live))
             {
                 wrong++;
-                _log.Fail($"restore crashed at point {i} ({trace[i]}): {(r.Ok ? "wrong or mixed state" : r.Summary())}");
+                Checks.Fail($"restore crashed at point {i} ({trace[i]}): {(r.Ok ? "wrong or mixed state" : r.Summary())}");
             }
             else if (landed) back++;
             else old++;
         }
-        _log.Check(wrong == 0,
+        Checks.Check(wrong == 0,
             $"a restore crashed at each of its {trace.Count} steps: {old} times the live save was untouched, {back} times the backup was fully in place; never a mix");
     }
 
@@ -286,7 +287,7 @@ public sealed class CoreTests
         _log.Section("Real process kills");
         if (WorkerDll == null || !File.Exists(WorkerDll))
         {
-            _log.Fail($"the save worker isn't built ({WorkerDll}); build Saves.csproj, which builds it too");
+            Checks.Fail($"the save worker isn't built ({WorkerDll}); build Saves.csproj, which builds it too");
             return;
         }
 
@@ -319,7 +320,7 @@ public sealed class CoreTests
             var ready = process.StandardOutput.ReadLineAsync();
             if (!ready.Wait(TimeSpan.FromSeconds(30)) || ready.Result == null || !ready.Result.StartsWith("READY", StringComparison.Ordinal))
             {
-                _log.Fail($"kill {kills}: the worker did not start ({(ready.IsCompleted ? ready.Result : "timed out")})");
+                Checks.Fail($"kill {kills}: the worker did not start ({(ready.IsCompleted ? ready.Result : "timed out")})");
                 try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
                 process.WaitForExit(10_000);
                 failures++;
@@ -331,7 +332,7 @@ public sealed class CoreTests
             process.Kill(entireProcessTree: true);
             if (!process.WaitForExit(10_000))
             {
-                _log.Fail($"kill {kills}: the worker was still running 10 s after being killed");
+                Checks.Fail($"kill {kills}: the worker was still running 10 s after being killed");
                 failures++;
                 break;
             }
@@ -344,7 +345,7 @@ public sealed class CoreTests
             List<string> broken = load.Ok ? Invariants.Check(load.Table.All, start.Items, start.Blocks) : load.Problems;
             if (!load.Ok || broken.Count > 0 || load.Generation < lastGeneration)
             {
-                _log.Fail($"after kill {kills}: {(load.Ok ? string.Join("; ", broken) : load.Summary())} (generation {load.Generation})");
+                Checks.Fail($"after kill {kills}: {(load.Ok ? string.Join("; ", broken) : load.Summary())} (generation {load.Generation})");
                 failures++;
                 break;
             }
@@ -356,9 +357,9 @@ public sealed class CoreTests
         final.Load();
         List<BackupInfo> list = final.ListBackups();
         LoadResult newest = list.Count > 0 ? final.ReadBackup(list[0].Name) : null;
-        _log.Check(newest != null && newest.Ok && Invariants.Check(newest.Table.All, start.Items, start.Blocks).Count == 0,
+        Checks.Check(newest != null && newest.Ok && Invariants.Check(newest.Table.All, start.Items, start.Blocks).Count == 0,
             $"the newest of the {list.Count} backups the worker took between kills is whole and adds up");
-        _log.Check(failures == 0 && kills >= Minimum,
+        Checks.Check(failures == 0 && kills >= Minimum,
             $"killed a saving process {kills} times ({midSave} of them mid-save or mid-backup, judging by what was left behind): " +
             $"every reload verified every checksum and passed the audit with all {start.Items} items and {start.Blocks} blocks; " +
             $"generation {firstGeneration} -> {lastGeneration}, {watch.Elapsed.TotalSeconds:F0} s (worker start-up {startupTotal / Math.Max(1, kills):F0} ms on average)");
@@ -398,7 +399,7 @@ public sealed class CoreTests
             if (broken.Count > 0)
             {
                 wrong++;
-                _log.Fail($"cycle {cycle}: {string.Join("; ", broken)}");
+                Checks.Fail($"cycle {cycle}: {string.Join("; ", broken)}");
                 break;
             }
 
@@ -428,7 +429,7 @@ public sealed class CoreTests
                 if (!r.Ok || !Same(r.Table.Snapshot(), expected))
                 {
                     wrong++;
-                    _log.Fail($"cycle {cycle}: after a crash {(landed ? "after" : "before")} the commit point: {(r.Ok ? "wrong state" : r.Summary())}");
+                    Checks.Fail($"cycle {cycle}: after a crash {(landed ? "after" : "before")} the commit point: {(r.Ok ? "wrong state" : r.Summary())}");
                     break;
                 }
                 table = r.Table;
@@ -445,7 +446,7 @@ public sealed class CoreTests
                 if (!r.Ok || !Same(r.Table.Snapshot(), committed))
                 {
                     wrong++;
-                    _log.Fail($"cycle {cycle}: a reload did not match the last commit: {(r.Ok ? "wrong state" : r.Summary())}");
+                    Checks.Fail($"cycle {cycle}: a reload did not match the last commit: {(r.Ok ? "wrong state" : r.Summary())}");
                     break;
                 }
                 table = r.Table;
@@ -457,7 +458,7 @@ public sealed class CoreTests
         LoadResult last = new SaveStore(dir, _schemas).Load();
         bool finalOk = last.Ok && Same(last.Table.Snapshot(), table.Snapshot())
             && Invariants.Check(last.Table.All, start.Items, start.Blocks).Count == 0;
-        _log.Check(wrong == 0 && finalOk,
+        Checks.Check(wrong == 0 && finalOk,
             $"{Cycles} random edit, save and load cycles ({saves} saves, {loads} reloads, {crashes} crashes mid-save of which {rolledBack} rolled back): " +
             $"items stayed {start.Items} and blocks {start.Blocks} throughout, and every reload matched the last commit exactly ({watch.Elapsed.TotalSeconds:F1} s, ended at generation {last.Generation})");
         _log.Info("edits: " + string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}")));
@@ -482,7 +483,7 @@ public sealed class CoreTests
             string before = Fingerprint(dir);
             LoadResult r = new SaveStore(dir, _schemas).Load();
             bool refused = !r.Ok && r.Problems.Any(p => p.Contains(expect, StringComparison.Ordinal));
-            _log.Check(refused && r.Backups.Count > 0 && Fingerprint(dir) == before,
+            Checks.Check(refused && r.Backups.Count > 0 && Fingerprint(dir) == before,
                 $"{name}: the load refuses (\"{r.Problems.FirstOrDefault() ?? "no reason given"}\"), lists {r.Backups.Count} backup(s), and changes nothing on disk");
         }
 
@@ -533,13 +534,13 @@ public sealed class CoreTests
         LoadResult refusedLoad = damaged.Load();
         string pick = refusedLoad.Backups.FirstOrDefault()?.Name;
         LoadResult restored = pick == null ? refusedLoad : damaged.Restore(pick);
-        _log.Check(!refusedLoad.Ok && restored.Ok && Same(restored.Table.Snapshot(), backedUp),
+        Checks.Check(!refusedLoad.Ok && restored.Ok && Same(restored.Table.Snapshot(), backedUp),
             $"restoring {pick} over the damaged save loads cleanly, with exactly the backup's {restored.Found?.Items} items");
         string quarantine = Path.Combine(damagedDir, "quarantine");
         int kept = Directory.Exists(quarantine) ? Directory.GetFiles(quarantine, "*", SearchOption.AllDirectories).Length : 0;
-        _log.Check(kept > 0, $"the damaged save's {kept} files were copied into quarantine/ first, not thrown away");
+        Checks.Check(kept > 0, $"the damaged save's {kept} files were copied into quarantine/ first, not thrown away");
         LoadResult reopened = new SaveStore(damagedDir, _schemas).Load();
-        _log.Check(reopened.Ok && Same(reopened.Table.Snapshot(), backedUp), "and it keeps loading cleanly afterwards");
+        Checks.Check(reopened.Ok && Same(reopened.Table.Snapshot(), backedUp), "and it keeps loading cleanly afterwards");
     }
 
     // ---- No silent cleanup ---------------------------------------------------------------
@@ -552,26 +553,26 @@ public sealed class CoreTests
         int records = table.Count;
 
         string owned = table.Cleanup(StarterWorld.BaseId);
-        _log.Check(owned != null && table.Contains(StarterWorld.BaseId), $"cleaning up the player's base is refused: \"{owned}\"");
+        Checks.Check(owned != null && table.Contains(StarterWorld.BaseId), $"cleaning up the player's base is refused: \"{owned}\"");
 
         var fresh = new RecordTable();
         StarterWorld.Create(fresh);
-        _log.Check(fresh.Cleanup(StarterWorld.Wreck) == null && !fresh.Contains(StarterWorld.Wreck),
+        Checks.Check(fresh.Cleanup(StarterWorld.Wreck) == null && !fresh.Contains(StarterWorld.Wreck),
             "an untouched, world-generated wreck is the only kind of thing a cleanup may remove");
 
         WorldOps.MoveItems(table, StarterWorld.Wreck, StarterWorld.PlayerId, ItemKinds.Ice, 1);
         string touched = table.Cleanup(StarterWorld.Wreck);
-        _log.Check(touched != null && table.Contains(StarterWorld.Wreck), $"once a player has touched it, it is refused too: \"{touched}\"");
+        Checks.Check(touched != null && table.Contains(StarterWorld.Wreck), $"once a player has touched it, it is refused too: \"{touched}\"");
 
         List<SaveRecord> protectedOnes = table.All.Where(r => r.IsProtected).ToList();
         int refused = protectedOnes.Count(r => table.Cleanup(r.Id) != null);
-        _log.Check(refused == protectedOnes.Count && table.Count == records,
+        Checks.Check(refused == protectedOnes.Count && table.Count == records,
             $"all {refused} owned or touched records refuse cleanup, and all {records} records are still there");
 
         bool threw = false;
         try { table.Remove(StarterWorld.CrateA); }
         catch (InvalidOperationException) { threw = true; }
-        _log.Check(threw && table.Contains(StarterWorld.CrateA), "removing a crate that still holds items is refused");
+        Checks.Check(threw && table.Contains(StarterWorld.CrateA), "removing a crate that still holds items is refused");
 
         Commit(store, table);
         long generation = store.Generation;
@@ -582,14 +583,14 @@ public sealed class CoreTests
         string refusal = null;
         try { table.PrepareCommit(); }
         catch (SaveRefusedException e) { refusal = e.Message; }
-        _log.Check(refusal != null && store.Generation == generation,
+        Checks.Check(refusal != null && store.Generation == generation,
             $"a bug that loses one item can't be saved over the last good save: \"{refusal}\"");
 
         table.Put(crate); // the ore is back
         bool built = WorldOps.PlaceBlock(table, StarterWorld.BaseId, new[] { 2, 2, 2 }, StarterWorld.Orange, StarterWorld.PlayerId);
         Commit(store, table);
         LoadResult reloaded = new SaveStore(dir, _schemas).Load();
-        _log.Check(built && reloaded.Ok && store.Generation == generation + 1 && Same(reloaded.Table.Snapshot(), table.Snapshot()),
+        Checks.Check(built && reloaded.Ok && store.Generation == generation + 1 && Same(reloaded.Table.Snapshot(), table.Snapshot()),
             "building a block from a plate is declared, so it saves and loads back fine");
     }
 
@@ -633,20 +634,20 @@ public sealed class CoreTests
         for (int day = Days - 30 + 0; day < Days - 1; day++)
             if (now - origin.AddDays(day).AddHours(23) < TimeSpan.FromDays(30)) expected.Add(origin.AddDays(day).AddHours(23));
         var actual = new SortedSet<DateTime>(store.ListBackups().Select(b => b.TakenAtUtc));
-        _log.Check(actual.SetEquals(expected),
+        Checks.Check(actual.SetEquals(expected),
             $"after {Days} simulated days ({ticks} scheduler ticks, {made} snapshots taken every 15 minutes of play), exactly the right {actual.Count} are kept: " +
             $"all {expected.Count(t => now - t < TimeSpan.FromDays(1))} from the last day and one per day for the {expected.Count(t => now - t >= TimeSpan.FromDays(1))} days before, none older than 30 days");
         if (!actual.SetEquals(expected))
             _log.Info($"expected {string.Join(", ", expected.Except(actual))} / unexpected {string.Join(", ", actual.Except(expected))}");
 
         int readable = store.ListBackups().Count(b => store.ReadBackup(b.Name).Ok);
-        _log.Check(readable == actual.Count, $"every kept backup reads back whole ({readable}/{actual.Count})");
+        Checks.Check(readable == actual.Count, $"every kept backup reads back whole ({readable}/{actual.Count})");
 
         // A long break: 90 days later, the newest few survive, so the save is never left with no backups.
         clock.Advance(TimeSpan.FromDays(90));
         scheduler.Tick();
         List<BackupInfo> afterBreak = store.ListBackups();
-        _log.Check(afterBreak.Count == 3 && afterBreak[0].TakenAtUtc == clock.UtcNow && afterBreak[1].TakenAtUtc == expected.Max,
+        Checks.Check(afterBreak.Count == 3 && afterBreak[0].TakenAtUtc == clock.UtcNow && afterBreak[1].TakenAtUtc == expected.Max,
             $"after a 90-day break, a fresh snapshot is taken and the newest 3 are kept however old ({string.Join(", ", afterBreak.Select(b => b.TakenAtUtc.ToString("MM-dd HH:mm")))})");
         _log.Info($"retention simulation took {watch.Elapsed.TotalSeconds:F1} s");
     }
@@ -658,7 +659,7 @@ public sealed class CoreTests
         _log.Section("Migration");
         if (FixtureV1 == null || !File.Exists(Path.Combine(FixtureV1, SaveStore.ManifestFileName)))
         {
-            _log.Fail($"the v1 fixture is missing ({FixtureV1})");
+            Checks.Fail($"the v1 fixture is missing ({FixtureV1})");
             return;
         }
         string dir = Dir("migration");
@@ -676,7 +677,7 @@ public sealed class CoreTests
 
         var store = new SaveStore(dir, _schemas);
         LoadResult r = store.Load();
-        _log.Check(r.Ok && v1Items.Count > 0 && r.Migrated == v1Items.Count,
+        Checks.Check(r.Ok && v1Items.Count > 0 && r.Migrated == v1Items.Count,
             $"a v1 save (checked in at tests/fixtures/save-v1) loads, migrating {r.Migrated} of its {r.Checked} records from container v1 to v2");
         if (!r.Ok)
         {
@@ -695,12 +696,12 @@ public sealed class CoreTests
             if (same) exact++;
             else _log.Info($"{id}: v1 {string.Join(",", names)} became {Stacks.Describe(stacks)}");
         }
-        _log.Check(exact == v1Items.Count && r.Found.Items == r.Expected.Items,
+        Checks.Check(exact == v1Items.Count && r.Found.Items == r.Expected.Items,
             $"every item in every v1 container is in its v2 stacks, nothing more or less ({r.Found.Items} items, as the v1 manifest promised)");
 
         Commit(store, r.Table);
         LoadResult again = new SaveStore(dir, _schemas).Load();
-        _log.Check(again.Ok && again.Migrated == 0 && Same(again.Table.Snapshot(), r.Table.Snapshot()),
+        Checks.Check(again.Ok && again.Migrated == 0 && Same(again.Table.Snapshot(), r.Table.Snapshot()),
             "saved again it is v2 on disk, and loads back identical with nothing left to migrate");
     }
 
@@ -792,9 +793,9 @@ public sealed class CoreTests
         LoadResult load = new SaveStore(dir, _schemas).Load();
         double loadMs = watch.Elapsed.TotalMilliseconds;
 
-        _log.Check(median < 2000,
+        Checks.Check(median < 2000,
             $"incremental save of {Dirty} dirty records out of {Records}: median {median:F0} ms over {times.Count} saves (each also rewrites the {manifestBytes / 1024} KB manifest)");
-        _log.Check(load.Ok && load.Checked == Records && loadMs < 20000,
+        Checks.Check(load.Ok && load.Checked == Records && loadMs < 20000,
             $"full load of {load.Checked} records, every checksum verified and the audit passed: {loadMs:F0} ms");
     }
 

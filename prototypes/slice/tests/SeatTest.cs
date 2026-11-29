@@ -9,6 +9,8 @@ using ShipHandling.Handling;
 using Slice.Game;
 using Slice.Vessels;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -24,7 +26,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class SeatTest : Node
 {
-    int _failures, _passes;
 
     const string Hull = """
         schema galhack.blueprint
@@ -58,8 +59,8 @@ public partial class SeatTest : Node
             Roles();
         }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static Structure Blocks(string hull = Hull)
@@ -247,10 +248,4 @@ public partial class SeatTest : Node
         Check(roles.Pilot == null && roles.PilotSeat == null && changes > 0, "with nobody seated it stands empty");
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 }

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Slice.Arms;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -15,7 +17,6 @@ public partial class HeldMergeTest : Node
 {
     SubViewport _view;
     Camera3D _camera;
-    int _failures, _passes;
 
     public override void _Ready()
     {
@@ -62,8 +63,8 @@ public partial class HeldMergeTest : Node
             parts.Root.Free();
             merged.Root.Free();
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     async System.Threading.Tasks.Task<Image> Shot(Node3D world, Node3D model, Vector3 eye, Vector3 look)
@@ -94,10 +95,4 @@ public partial class HeldMergeTest : Node
         return (worst, sum / n);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok  " : "FAIL")}  {what}");
-    }
 }

@@ -22,6 +22,8 @@ using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
 using Survivor = Slice.Player.Survivor;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -40,7 +42,6 @@ public partial class BuildTest : Node
     Driver _drive;
     Playthrough _play;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     ItemCatalogue Items => _game?.Zone.Data.Items ?? GameData.Shared.Items;
@@ -75,26 +76,19 @@ public partial class BuildTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        if (Checks.Failures > 0) Diagnose();
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Fail(string what)
+    void Diagnose()
     {
-        _failures++;
-        GD.PrintErr($"  FAIL  {what}");
         if (_game?.Survivor == null) return;
         bool seen = WorldRay.Cast(_game.Zone, _game.Survivor, 30f, Layers.World | Layers.Hull, out LookHit look);
         GD.Print($"    (feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, frame {_game.Survivor.Body.Frame?.Label}, selected {Pack.Selected} {Pack.InHand} hand {Pack.Hand}; look {(seen ? $"meets {look.Vessel?.Name ?? "ground"} at {look.Distance:F1} m" : "nothing")}; verdict \"{_game.Builder.Verdict}\"; target {_game.Builder.TargetVessel?.Name}, menu {_game.Menu.IsOpen})");
     }
 
-    bool Check(bool ok, string what)
-    {
-        if (ok) { _passes++; GD.Print($"  ok    {what}"); }
-        else Fail(what);
-        return ok;
-    }
 
     IEnumerable<int> Scenarios()
     {

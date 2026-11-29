@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using Godot;
 using Slice.Game;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -22,7 +24,6 @@ namespace Slice.Tests;
 public partial class ThrusterSoundTest : Node
 {
     const int Rate = ThrusterVoice.Rate;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     ThrusterPlayer _player;
     double _waited;
@@ -74,19 +75,10 @@ public partial class ThrusterSoundTest : Node
 
     void Finish()
     {
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else
-        {
-            _failures++;
-            GD.Print($"FAIL: {what}");
-        }
-    }
 
     // ---- rendering and measuring -----------------------------------------------------------
 

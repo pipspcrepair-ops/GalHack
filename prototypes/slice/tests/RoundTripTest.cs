@@ -13,6 +13,8 @@ using Slice.Surface;
 using Slice.Vessels;
 using Weather.Model;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -65,7 +67,6 @@ public partial class RoundTripTest : Node
     Driver _drive;
     Pilot _pilot;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Vessel _skiff;
     readonly Dictionary<string, string> _args = new();
@@ -229,17 +230,11 @@ public partial class RoundTripTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     IEnumerable<int> Scenario()
     {
@@ -247,7 +242,7 @@ public partial class RoundTripTest : Node
         AddChild(_game);
         _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "round-trip-zones");
         _drive = new Driver(_game);
-        _pilot = new Pilot(_game, _drive);
+        _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         _probe = new FrameProbe(this);
         TimeSpan cpuAtStart = Process.GetCurrentProcess().TotalProcessorTime;
