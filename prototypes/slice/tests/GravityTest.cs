@@ -67,7 +67,6 @@ public partial class GravityTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     static bool Near(float got, float want, float share, float slack = 0f) => MathF.Abs(got - want) <= MathF.Abs(want) * share + slack;
 

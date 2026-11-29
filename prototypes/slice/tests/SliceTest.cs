@@ -1209,6 +1209,5 @@ public partial class SliceTest : Node
 
     // ---- Reporting --------------------------------------------------------------------------
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
 }

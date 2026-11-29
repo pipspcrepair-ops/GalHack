@@ -58,7 +58,6 @@ public partial class OcclusionTest : Node
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     Block Rotated(string id)
     {

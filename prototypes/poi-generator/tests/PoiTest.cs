@@ -2222,6 +2222,5 @@ public partial class PoiTest : Node
     static bool Reached(Vector3 at, Gen.Int3 c) =>
         new Vector2(at.X - (c.X + 0.5f), at.Z - (c.Z + 0.5f)).Length() < 0.45f && Mathf.Abs(at.Y - c.Y) < 1.2f;
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

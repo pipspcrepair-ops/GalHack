@@ -49,7 +49,6 @@ public partial class GibsTest : Node3D
         GD.Print($"(burst {bodies.Count} bodies: {_gibs.Thrown} pieces)");
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     public override void _PhysicsProcess(double delta)
     {

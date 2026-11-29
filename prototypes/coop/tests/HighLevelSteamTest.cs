@@ -17,7 +17,6 @@ namespace Coop;
 /// </summary>
 public static class HighLevelSteamTest
 {
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
     public static async Task<int> Run(Node owner, string over, Func<MultiplayerPeer> makeHost, Func<MultiplayerPeer> makeClient)
     {
         int before = Checks.Failures;

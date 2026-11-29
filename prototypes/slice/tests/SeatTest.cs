@@ -248,5 +248,4 @@ public partial class SeatTest : Node
         Check(roles.Pilot == null && roles.PilotSeat == null && changes > 0, "with nobody seated it stands empty");
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 }

@@ -30,7 +30,6 @@ public partial class WorkshopProbe : Node
         Run();
     }
 
-    static readonly bool _shape = Checks.Use("  ok   ", "  FAIL ", Checks.Sink.Err);
 
     async Task Frames(int n)
     {

@@ -61,7 +61,6 @@ public partial class MatrixTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>The bands a cell's depth is drawn from: null is the rim as a default game rolls it (an arm's outer tip).</summary>
     static readonly (string Band, float Lo, float Hi)[] Bands = { ("rim", -1f, -1f), ("outer", 0.3f, 0.45f), ("inner", 0.55f, 0.75f), ("core", 0.85f, 0.97f) };

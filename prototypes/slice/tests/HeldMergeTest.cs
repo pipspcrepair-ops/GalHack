@@ -95,5 +95,4 @@ public partial class HeldMergeTest : Node
         return (worst, sum / n);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 }

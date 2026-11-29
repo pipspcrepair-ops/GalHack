@@ -67,7 +67,6 @@ public partial class HulkTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ", Checks.Sink.Err);
 
     /// <summary>A crashed freighter near the start, abandoned, in one of its four poses (a fresh pick each run unless given). Set before the world is made.</summary>
     public static void Force(int? variant = null)

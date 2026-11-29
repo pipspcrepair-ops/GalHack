@@ -108,7 +108,6 @@ public partial class BonesTest : Node
         if (_told.Count < 6) _told.Add(s);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     IEnumerable<int> Scenario()
     {

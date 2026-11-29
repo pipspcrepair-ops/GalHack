@@ -38,7 +38,6 @@ public partial class VortexTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     record struct Tally(int Born, int BornHigh, float SecondsHigh, int StayedHigh, float RiseAheadWorst);
 

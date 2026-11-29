@@ -59,7 +59,6 @@ public partial class SoundTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     static readonly string Nl = ((char)10).ToString();
     static readonly string Header = string.Join(Nl, "schema galhack.blueprint", "version 1", "name \"Shut\"", "grid large", "mode base", "gravity off") + Nl;

@@ -88,7 +88,6 @@ public partial class PopTest : Node
     int _gc0, _gc2;
     SystemSplit _split;
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     IEnumerable<int> Scenario()
     {

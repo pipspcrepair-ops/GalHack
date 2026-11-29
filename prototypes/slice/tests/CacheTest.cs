@@ -29,7 +29,6 @@ public partial class CacheTest : Node
         GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>Where a ray enters a box, or null.</summary>
     static float? Enter(Vector3 o, Vector3 d, Vector3 lo, Vector3 hi)

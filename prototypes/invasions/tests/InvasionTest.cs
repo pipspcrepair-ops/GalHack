@@ -913,6 +913,5 @@ public partial class InvasionTest : Node
 
     static void Section(string name) => GD.Print($"-- {name}");
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

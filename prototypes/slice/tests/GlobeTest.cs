@@ -599,5 +599,4 @@ public partial class GlobeTest : Node
 
     static Vector3 G(N.Vector3 d) => new(d.X, d.Y, d.Z);
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 }

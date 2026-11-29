@@ -63,7 +63,6 @@ public partial class BodyTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>One solid piece of each kind in one room of a place, none with another solid piece within 1.2 m, in the order of <see cref="Kinds"/>.</summary>
     static List<(PlaceRoom Room, int Index)> Targets(PlaceMemory memory)

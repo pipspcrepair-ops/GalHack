@@ -89,7 +89,6 @@ public partial class CapitalTest : Node
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ", Checks.Sink.Err);
 
     // ==== Pure rules ===============================================================================
 

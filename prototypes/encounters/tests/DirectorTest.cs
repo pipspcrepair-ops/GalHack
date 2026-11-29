@@ -793,7 +793,6 @@ public partial class DirectorTest : Node
     static Gate GateOf(EventDeck deck, ZoneDef zone, string id, DirectorConfig cfg) =>
         DeckWeights.Evaluate(deck, zone, Vector3.Zero, cfg).First(w => w.Def.Id == id).Gate;
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
     /// <summary>
     /// A scripted player: flies about at a steady speed, turning at random and looking where it

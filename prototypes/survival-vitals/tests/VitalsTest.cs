@@ -877,6 +877,5 @@ public partial class VitalsTest : Node
         catch (Exception e) { Fail($"{body.Method.Name} threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}"); }
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

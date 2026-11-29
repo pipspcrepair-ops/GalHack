@@ -48,7 +48,6 @@ public partial class CoreScanTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     static readonly Vector2 Size = new(1920, 1080);
 

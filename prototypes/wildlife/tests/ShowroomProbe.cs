@@ -82,7 +82,6 @@ public partial class ShowroomProbe : Node
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = false });
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Both);
 
     void Fail(string what)
     {

@@ -1638,6 +1638,5 @@ public partial class SurfaceTest : Node
 
     // ---- Reporting ---------------------------------------------------------------------------
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

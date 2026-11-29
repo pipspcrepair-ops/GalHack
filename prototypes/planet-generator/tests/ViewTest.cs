@@ -133,6 +133,5 @@ public partial class ViewTest : Node
         SetProcess(false);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

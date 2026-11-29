@@ -66,7 +66,6 @@ public partial class DamageTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     IEnumerable<int> Scenarios()
     {

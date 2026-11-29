@@ -265,5 +265,4 @@ public static class UnitTests
             $"interpolation buffer: through a 300 ms stall it glides {SnapshotBuffer<double>.MaxExtrapolation * 1000:F0} ms, waits, then carries on with no jump (largest step {worstStep * 60:F2} frames of time) and is back to {delayAtEnd * 1000:F0} ms behind");
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 }

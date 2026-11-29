@@ -29,7 +29,6 @@ public partial class FloraTest : Node
     /// <summary>The body-size limits every species keeps to, so forests stay cheap.</summary>
     const int NearBudget = 400, FarBudget = 160, CoverBudget = 75, CropBudget = 240;
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     ulong Fresh() => _seeds = Planets.Gen.Hash.Mix(_seeds + 0x9E37);
 

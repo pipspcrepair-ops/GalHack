@@ -134,5 +134,4 @@ public partial class ZoneTest : Node
         Check(ledger.Audit(wrong, totals).Any(p => p.Contains("record says")), "and something in a zone its record doesn't say");
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ", silent: what => what.StartsWith("a fresh") || what.StartsWith("the crossing crashed"));
 }

@@ -236,7 +236,6 @@ public partial class PilotCamTest : Node
         return (t * ((lo + hi) * 0.5f), (hi - lo).Length() * 0.5f);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     static string Stats(List<float> xs, float scale, string unit)
     {

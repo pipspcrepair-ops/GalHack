@@ -58,7 +58,6 @@ public partial class BarTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>The bar's default order on the rig: equipment from the left, core systems from the right.</summary>
     static readonly string[] Expected = { "spotlights", "guns.gatling", "turrets", "scanner", null, null, "fabricators", "life-support", "gravity" };

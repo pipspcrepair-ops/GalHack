@@ -643,6 +643,5 @@ public partial class UiTest : Node
 
     static bool Near(double a, double b) => Math.Abs(a - b) < 1e-9;
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

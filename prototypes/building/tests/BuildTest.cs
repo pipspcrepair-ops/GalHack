@@ -836,6 +836,5 @@ public partial class BuildTest : Node
         catch (Exception e) { Fail($"{name} threw {e}"); }
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

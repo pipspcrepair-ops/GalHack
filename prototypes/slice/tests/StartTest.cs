@@ -58,7 +58,6 @@ public partial class StartTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>The fewest stairs blocks side by side on any step of the bunker's stairwell (its steps rise a cell per cell from z -4).</summary>
     static int WellWidth(Bunker b)

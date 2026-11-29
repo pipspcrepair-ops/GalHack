@@ -258,7 +258,6 @@ public partial class SteamSmokeTest : Node
 
     async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
     void Skip(string why)
     {

@@ -1872,6 +1872,5 @@ public partial class CreaturesTest : Node
 
     // ---- Plumbing -----------------------------------------------------------------------
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Both);
 
 }

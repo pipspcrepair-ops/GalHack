@@ -467,5 +467,4 @@ public partial class GalaxyTest : Node
 
     static double Angle(N.Vector3 a, N.Vector3 b) => Math.Atan2(N.Vector3.Cross(a, b).Length(), N.Vector3.Dot(a, b)) * 180.0 / Math.PI;
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 }

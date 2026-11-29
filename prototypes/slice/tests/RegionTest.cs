@@ -37,7 +37,6 @@ public partial class RegionTest : Node
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>One rolled world, ready for the weather: its map, and the sim's view of its land.</summary>
     sealed class World

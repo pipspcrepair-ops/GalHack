@@ -59,7 +59,6 @@ public partial class SystemsTest : Node
         GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>The worlds you can land on: planets and moons with ground.</summary>
     static IEnumerable<Orbiter> Landable(StarSystem s) => s.Bodies.Where(b => b.Spec != null);

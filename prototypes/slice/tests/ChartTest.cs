@@ -197,5 +197,4 @@ public partial class ChartTest : Node
         Check(charts.Charted(galaxy, one[1].Id) && !charts.Charted(galaxy, 0), "the neighbours are charted; the far core isn't");
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 }

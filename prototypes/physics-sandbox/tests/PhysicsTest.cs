@@ -2476,6 +2476,5 @@ public partial class PhysicsTest : Node
 
     // ==== Reporting ============================================================================
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

@@ -160,7 +160,6 @@ public partial class ShakeTest : Node
         }
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     static float Pct(List<float> xs, float p) => xs.Count == 0 ? float.MaxValue : xs.OrderBy(x => x).ElementAt(Math.Min(xs.Count - 1, (int)(xs.Count * p)));
 

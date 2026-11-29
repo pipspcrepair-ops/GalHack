@@ -70,7 +70,6 @@ public partial class CombatTest : Node
 
     /// <summary>Whether checks count (off: a run as it was, printed only).</summary>
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>--seed=N (the first world) and --edge-seed=N (the town's edge): a failure's worlds again, for an A/B.</summary>
     static ulong? Seeded(string name) =>
@@ -109,12 +108,12 @@ public partial class CombatTest : Node
         // bodies (how it was: counted, not checked), then as it is, on the same world.
         WorldChoice edge = WorldChoice.Fresh("temperate", Seeded("edge-seed"));
         Slice.Arms.FireLine.On = false;
-        Checks.Counting = false;
+        _counted = false;
         int strays = Slice.Arms.ArmsHost.Strays, rounds = Slice.Arms.ArmsHost.NpcRounds;
         foreach (int x in TownEdge(edge)) yield return x;
         int offStrays = Slice.Arms.ArmsHost.Strays - strays, offRounds = Slice.Arms.ArmsHost.NpcRounds - rounds;
         Slice.Arms.FireLine.On = true;
-        Checks.Counting = true;
+        _counted = true;
         (strays, rounds) = (Slice.Arms.ArmsHost.Strays, Slice.Arms.ArmsHost.NpcRounds);
         int held = Slice.Arms.FireLine.Held;
         foreach (int x in TownEdge(edge)) yield return x;
@@ -128,6 +127,11 @@ public partial class CombatTest : Node
     /// side and of no account to either. The town fires on them, its guards and whoever else has the nerve,
     /// with their own weapons (the aim and shots they'd use on you), and none of it is at you.
     /// </summary>
+    bool _counted = true;
+
+    /// <summary>A check of the town-edge fight, which runs twice and counts only the second time.</summary>
+    void CheckHere(bool ok, string what) { if (_counted) Check(ok, what); }
+
     IEnumerable<int> TownEdge(WorldChoice world)
     {
         PlanetSurface.Poi.PoiSiting.ForceFamily = "survivor_town";
@@ -140,7 +144,7 @@ public partial class CombatTest : Node
         game.Zone.Weather.Bridge.Calm = true;
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
         var site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == "survivor_town" && s.Instance?.Townsfolk != null);
-        if (site == null) { Check(false, "a survivor town stands on this world"); game.QueueFree(); yield break; }
+        if (site == null) { CheckHere(false, "a survivor town stands on this world"); game.QueueFree(); yield break; }
         if (site.Instance.Mood == Mood.Hostile)
         {
             site.Instance.Mood = Mood.Wary;
@@ -166,7 +170,7 @@ public partial class CombatTest : Node
         for (int i = 0; i < 600 && town != null && !town.People.Any(Out); i++) { game.Suit.Vitals.Health = max; yield return 0; }
         bool Out(Town.Person q) => q.Role == "guard" && !q.Dead && q.Looks != null && Weapons.Armed(q.Figure.Prop);
         Town.Person guard = town?.People.Where(Out).OrderByDescending(q => Weapons.Ranged(q.Figure.Prop)).ThenBy(q => (patch.FromPatch(q.Position) - gate).Length()).FirstOrDefault();
-        Check(guard != null, $"the town stands with an armed guard out ({town?.People.Count(q => q.Role == "guard")} guards, {town?.People.Count} people)");
+        CheckHere(guard != null, $"the town stands with an armed guard out ({town?.People.Count(q => q.Role == "guard")} guards, {town?.People.Count} people)");
         if (guard == null) { game.QueueFree(); yield break; }
         Vector3 post = patch.FromPatch(guard.Position), middle = town.World(new Vector3(town.Data.AreaCenter.X, 0f, town.Data.AreaCenter.Z));
         Vector3 away = new Vector3(post.X - middle.X, 0f, post.Z - middle.Z);
@@ -174,7 +178,7 @@ public partial class CombatTest : Node
         Species raider = patch.Life.People.Person((ulong)_rng.NextInt64(), PersonRole.Raider, Occupancy.Raider);
         raider.Figure.Prop = "rifle";
         List<Creature> band = Staging.PutBand(patch.Sim, raider, patch.PatchLocal(Ground(post + away * 20f)), 3); // (in reach of a fight from the guard, and of the town's look round from its edge)
-        Check(band.Count > 0, $"a band of raiders put down 20 m out from the guard ({band.Count})");
+        CheckHere(band.Count > 0, $"a band of raiders put down 20 m out from the guard ({band.Count})");
         if (band.Count == 0) { game.QueueFree(); yield break; }
         band[0].Herd.Party.Temper.Stance = Stance.Hostile;
         // (They stay about where they were put: a new herd's first update counts its time from long ago, so its timer is long.)
@@ -186,8 +190,8 @@ public partial class CombatTest : Node
         town.Aimed += _ => atYou++; // (every burst at you is aimed where you can see it first)
         for (int i = 0; i < 60 * 40 && guardShots < 3; i++) { game.Suit.Vitals.Health = max; yield return 0; }
         GD.Print($"  (the raiders: {string.Join(", ", band.Select(c => $"{c.State} {(c.Dead ? "down" : $"{c.Health:F0}")} {(patch.FromPatch(c.Position) - post).Length():F0} m"))}; {game.Arms.People.Shots - bandShots} shots of theirs; the town fought {town.Fought}, {town.Shots} shots)");
-        Check(fire > 0, $"raiders near a town draw its fire: {fire} rounds, {guardShots} of them its guards', in {(guardShots >= 3 ? "under " : "")}40 s");
-        Check(atYou == 0 && town.Memory.Mood == mood, $"none of it at you, and the town still {town.Memory.Mood} with you ({atYou} aimed at you)");
+        CheckHere(fire > 0, $"raiders near a town draw its fire: {fire} rounds, {guardShots} of them its guards', in {(guardShots >= 3 ? "under " : "")}40 s");
+        CheckHere(atYou == 0 && town.Memory.Mood == mood, $"none of it at you, and the town still {town.Memory.Mood} with you ({atYou} aimed at you)");
         game.QueueFree();
         yield return 0;
     }

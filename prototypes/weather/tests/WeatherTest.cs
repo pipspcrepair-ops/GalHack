@@ -855,7 +855,6 @@ public partial class WeatherTest : Node
 
     static void Section(string name) => GD.Print($"\n== {name}");
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
     /// <summary>A point mass with a flat ground at y = 0, standing in for a real body.</summary>
     sealed class TestBody : IForceBody

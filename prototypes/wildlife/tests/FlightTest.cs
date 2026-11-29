@@ -659,7 +659,6 @@ public partial class FlightTest : Node
 
     // ---- Reporting ----------------------------------------------------------------------------
 
-    static readonly bool _shape = Checks.Use("  ok: ", "FAIL: ", Checks.Sink.Both);
 
     void Note(string what) => GD.Print($"  note: {what}");
 

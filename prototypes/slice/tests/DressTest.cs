@@ -47,7 +47,6 @@ public partial class DressTest : Node
         GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>A rolled place, dressed as the game dresses it.</summary>
     sealed record Rolled(FamilyDef Family, PoiInstance Inst, PlaceMemory Memory, string Name);

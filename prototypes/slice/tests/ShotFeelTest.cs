@@ -123,7 +123,6 @@ public partial class ShotFeelTest : Node
 
     readonly List<SimArms.Kit> _kits = new();
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     void Shoot(string name)
     {

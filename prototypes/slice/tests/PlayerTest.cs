@@ -1052,6 +1052,5 @@ public partial class PlayerTest : Node
 
     // ---- Reporting --------------------------------------------------------------------------
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
 }

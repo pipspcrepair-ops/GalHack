@@ -36,7 +36,6 @@ public partial class DustStormTest : Node
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     sealed record World(PlanetSpec Spec, WorldMap Map, Func<float, float, Ground> Land);
 

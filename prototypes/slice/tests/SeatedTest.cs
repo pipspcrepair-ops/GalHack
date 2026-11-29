@@ -58,7 +58,6 @@ public partial class SeatedTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     IEnumerable<int> Scenario()
     {

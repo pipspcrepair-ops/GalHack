@@ -120,7 +120,6 @@ public partial class FoldTest : Node
     /// <summary>Each fold's frames in a line, printed together at the end.</summary>
     readonly List<string> _foldFrames = new();
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     Spaceflight Flight => _game.Spaceflight;
     Galaxy Catalogue => Flight.Stars.Galaxy;

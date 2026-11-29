@@ -85,7 +85,6 @@ public partial class SkyTest : Node
         GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     Task Frames(int n) => FramesAsync(n);
 

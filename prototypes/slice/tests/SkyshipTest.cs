@@ -73,7 +73,6 @@ public partial class SkyshipTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ", Checks.Sink.Err);
 
     IEnumerable<int> Scenario()
     {

@@ -66,7 +66,6 @@ public partial class FurnitureTest : Node
         Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     ulong Seed() => (ulong)_rng.NextInt64();
 

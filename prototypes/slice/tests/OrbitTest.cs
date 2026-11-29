@@ -109,7 +109,6 @@ public partial class OrbitTest : Node
         _firstCloudsOver ??= $"at {height:F0} m the clouds were seen from {seenFrom:F0} m, their tops at {top:F0} m";
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>
     /// Every tick: the sleeper and the Skiff are each registered in exactly one zone's world, the

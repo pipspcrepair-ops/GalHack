@@ -58,7 +58,6 @@ public partial class FogLayerTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>What the fog takes of a thing, 0 to 1, as Godot's fog has it: by its distance, and by how deep it lies under the height fog's top.</summary>
     static float Fogged(Godot.Environment env, float distance, float y)

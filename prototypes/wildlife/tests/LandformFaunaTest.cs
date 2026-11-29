@@ -241,6 +241,5 @@ public partial class LandformFaunaTest : Node
             $"fauna without landforms unchanged: {f.Species.Count} species, none with home landforms or adaptations");
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

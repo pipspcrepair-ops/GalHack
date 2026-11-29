@@ -13,7 +13,6 @@ namespace Manufacturing.Tests;
 /// </summary>
 public abstract partial class TestBase : Node
 {
-    static readonly bool _shape = Checks.Use(null, "  FAIL ", Checks.Sink.Err);
 
     protected abstract void RunAll();
 

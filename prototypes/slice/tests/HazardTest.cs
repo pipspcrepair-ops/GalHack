@@ -56,7 +56,6 @@ public partial class HazardTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>A place's dressed room with two hazards in each other's reach: the room, the first and its neighbour.</summary>
     static (PlaceRoom Room, int First, int Next)? Pair(PlaceMemory memory)

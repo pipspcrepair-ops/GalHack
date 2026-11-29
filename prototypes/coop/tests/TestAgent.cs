@@ -772,6 +772,5 @@ public partial class TestAgent : Node
     static string On(bool on) => on ? "on" : "off";
     static string Ids(Variant ids) => string.Join(",", ids.AsInt32Array().Select(i => i > 1000 ? "peer" : i.ToString()));
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
 }

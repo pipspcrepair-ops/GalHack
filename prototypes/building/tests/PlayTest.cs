@@ -161,5 +161,4 @@ public partial class PlayTest : Node
         Build.HandleInput(new InputEventKey { PhysicalKeycode = key, Pressed = true });
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 }

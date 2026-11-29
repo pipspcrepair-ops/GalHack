@@ -932,7 +932,6 @@ public partial class DigTest : Node
     static void Section(string name) => GD.Print($"\n== {name}");
     static void Info(string what) => GD.Print($"      {what}");
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
     void Fail(string what)
     {

@@ -46,7 +46,6 @@ public partial class LooseTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>A short spar of plated blocks with a fitting on its end, set down as a base; shooting the middle cuts the fitting loose.</summary>
     Vessel Spar(Vector3 at, string fitting)

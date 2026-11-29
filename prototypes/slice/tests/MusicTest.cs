@@ -330,5 +330,4 @@ public partial class MusicTest : Node
         Check(MusicScenes.DayOf(0.5) == DayPart.Day && MusicScenes.DayOf(0.0) == DayPart.Night && MusicScenes.DayOf(0.25) == DayPart.Dawn && MusicScenes.DayOf(0.77) == DayPart.Dusk, "the clock falls into parts of the day");
     }
 
-    static readonly bool _shape = Checks.Use(null, "FAIL: ");
 }

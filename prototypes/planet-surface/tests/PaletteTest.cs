@@ -34,7 +34,6 @@ public partial class PaletteTest : Node
     static readonly ulong RunSeed = (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
     ulong _seeds = RunSeed;
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     ulong Fresh() => _seeds = Planets.Gen.Hash.Mix(_seeds + 0x9E37);
 

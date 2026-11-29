@@ -54,7 +54,6 @@ public partial class GunFeelTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     static int Nodes() => (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
 

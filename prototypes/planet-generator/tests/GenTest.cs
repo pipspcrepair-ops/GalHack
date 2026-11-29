@@ -730,5 +730,4 @@ public partial class GenTest : Node
 
     // ---- Helpers ------------------------------------------------------------------------
 
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 }

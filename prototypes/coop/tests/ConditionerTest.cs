@@ -17,7 +17,6 @@ namespace Coop;
 /// </summary>
 public static class ConditionerTest
 {
-    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
     public static int Run()
     {
         int before = Checks.Failures;

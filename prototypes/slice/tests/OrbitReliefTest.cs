@@ -237,6 +237,5 @@ public partial class OrbitReliefTest : Node
         GD.Print($"  (screenshot {path}: {e})");
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
 }

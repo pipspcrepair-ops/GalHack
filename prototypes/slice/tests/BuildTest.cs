@@ -54,7 +54,6 @@ public partial class BuildTest : Node
 
     public override void _Ready()
     {
-        Checks.OnFail = Diagnose;
         // Its own time limit: a hung run quits itself.
         var thread = new System.Threading.Thread(() =>
         {
@@ -78,18 +77,18 @@ public partial class BuildTest : Node
         }
         if (more) return;
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        if (Checks.Failures > 0) Diagnose();
         SetPhysicsProcess(false);
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Diagnose(string what)
+    void Diagnose()
     {
         if (_game?.Survivor == null) return;
         bool seen = WorldRay.Cast(_game.Zone, _game.Survivor, 30f, Layers.World | Layers.Hull, out LookHit look);
         GD.Print($"    (feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, frame {_game.Survivor.Body.Frame?.Label}, selected {Pack.Selected} {Pack.InHand} hand {Pack.Hand}; look {(seen ? $"meets {look.Vessel?.Name ?? "ground"} at {look.Distance:F1} m" : "nothing")}; verdict \"{_game.Builder.Verdict}\"; target {_game.Builder.TargetVessel?.Name}, menu {_game.Menu.IsOpen})");
     }
 
-    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ", Checks.Sink.Err);
 
     IEnumerable<int> Scenarios()
     {
