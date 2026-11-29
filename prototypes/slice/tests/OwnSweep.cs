@@ -56,7 +56,7 @@ public partial class OwnSweep : Node
 
     public override void _Ready()
     {
-        GalHack.Testing.Backstop.Arm(1, WatchdogMinutes * 60);
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

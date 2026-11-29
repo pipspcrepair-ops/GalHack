@@ -58,13 +58,7 @@ public partial class WarpTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            System.Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         foreach (string a in OS.GetCmdlineUserArgs())
         {
             string[] kv = a.TrimStart('-').Split('=', 2);

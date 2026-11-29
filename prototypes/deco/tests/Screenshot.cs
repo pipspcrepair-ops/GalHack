@@ -32,13 +32,7 @@ public partial class Screenshot : Node
     public override void _Ready()
     {
         // A wall-clock limit: a hung shot quits itself.
-        var watchdog = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromSeconds(240));
-            Console.Error.WriteLine($"screenshot '{_view}' took over 4 minutes of wall-clock time: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        watchdog.Start();
+        GalHack.Testing.Backstop.Limit(4);
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--view=")) _view = arg["--view=".Length..];

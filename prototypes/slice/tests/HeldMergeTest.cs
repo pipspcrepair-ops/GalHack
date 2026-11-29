@@ -20,12 +20,7 @@ public partial class HeldMergeTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(5));
-            Console.Error.WriteLine("FAIL  the run took over 5 minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(5);
         _view = new SubViewport { Size = new Vector2I(512, 256), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Disabled };
         AddChild(_view);
         var world = new Node3D();

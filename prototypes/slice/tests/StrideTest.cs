@@ -42,12 +42,7 @@ public partial class StrideTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100; // (after the towns' ticks: a held body is put back after its step)
         ProcessPriority = 100; // (and after their pose pass, to time it)
         if (_shots != null) Directory.CreateDirectory(_shots);

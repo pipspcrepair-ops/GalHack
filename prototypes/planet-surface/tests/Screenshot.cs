@@ -74,11 +74,7 @@ public partial class Screenshot : Node
             foreach (string line in System.IO.File.ReadAllLines(batch)) if (line.Trim().Length > 0) _batch.Enqueue(line.Trim());
         // A hung run quits on its own (--limit=SECONDS, 15 minutes by default), even if the main thread never returns.
         double limit = Num("limit", 900);
-        _ = System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(limit)).ContinueWith(_ =>
-        {
-            GD.PrintErr($"TIMED OUT after {limit:F0} s: the run quits itself");
-            System.Environment.Exit(2);
-        });
+        GalHack.Testing.Backstop.Limit(limit / 60);
         if (_args.TryGetValue("out", out string o)) _out = o;
         if (_args.TryGetValue("view", out string v)) _view = v;
         if (_batch.Count > 0) NextInBatch();

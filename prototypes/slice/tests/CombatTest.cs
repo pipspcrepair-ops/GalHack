@@ -41,13 +41,7 @@ public partial class CombatTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         MinSpec.Apply(new Dictionary<string, string>()); // --minspec=1: the minimum spec's CPU stand-in for the firefight's frames
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();

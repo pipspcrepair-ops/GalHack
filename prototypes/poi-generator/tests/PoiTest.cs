@@ -22,19 +22,8 @@ public partial class PoiTest : Node
 
     public override void _Ready()
     {
-        // Its own time limit: a run that hangs quits by itself and says so (nobody has to end it by hand).
-        // A wall-clock limit on a thread of its own, for a run whose loop has hung.
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(35));
-            Console.Error.WriteLine("PoiTest took over 35 minutes of wall-clock time: watchdog");
-            System.Environment.Exit(2);
-        }) { IsBackground = true }.Start();
-        GetTree().CreateTimer(1800.0, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () =>
-        {
-            GD.PrintErr("PoiTest timed out after 30 minutes");
-            GalHack.Testing.Backstop.Quit(this, 2);
-        };
+        // Its own time limit: a run that hangs ends itself and says so, even with a check holding the main thread.
+        GalHack.Testing.Backstop.Limit(35);
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?["--only=".Length..];
         Round.Cut = !OS.GetCmdlineUserArgs().Contains("--flat"); // (every round laid as whole cubes, as they were: to measure against)
         var checks = new (string Name, Action Run)[]

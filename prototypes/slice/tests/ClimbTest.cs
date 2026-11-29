@@ -45,13 +45,7 @@ public partial class ClimbTest : Node
         string[] args = OS.GetCmdlineUserArgs();
         int m = Array.IndexOf(args, "--minutes");
         int minutes = m >= 0 && m + 1 < args.Length && int.TryParse(args[m + 1], out int given) ? given : WatchdogMinutes;
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(minutes));
-            Console.Error.WriteLine($"FAIL  the run took over {minutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(minutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

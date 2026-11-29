@@ -41,12 +41,7 @@ public partial class BonesTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         BonesWatch.Install();
         ProcessPriority = 100; // (after the towns' pose pass)
         _run = Scenario().GetEnumerator();

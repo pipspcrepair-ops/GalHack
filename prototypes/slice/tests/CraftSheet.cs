@@ -30,7 +30,7 @@ public partial class CraftSheet : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(TimeSpan.FromMinutes(10)); Console.Error.WriteLine("CraftSheet: watchdog"); System.Environment.Exit(2); }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(10);
         foreach (string a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--dir=")) _dir = a[6..];
         System.IO.Directory.CreateDirectory(_dir);

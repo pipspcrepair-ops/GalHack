@@ -48,13 +48,10 @@ public partial class BlueprintTest : Node
     /// <summary>Generator fuel each craft flies on, in its storage: energy cells.</summary>
     const int FuelCells = 40;
 
-    /// <summary>Whatever happens the run ends: a watchdog that exits the process after twenty minutes.</summary>
-    static System.Threading.Timer _watchdog;
-
     public override void _Ready()
     {
         Designer.OnFrames = m => GD.Print("    frame blocks " + m);
-        _watchdog = new System.Threading.Timer(_ => System.Environment.Exit(3), null, TimeSpan.FromMinutes(20), System.Threading.Timeout.InfiniteTimeSpan);
+        GalHack.Testing.Backstop.Limit(20);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }

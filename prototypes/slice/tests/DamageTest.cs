@@ -41,13 +41,7 @@ public partial class DamageTest : Node
     public override void _Ready()
     {
         ProcessPhysicsPriority = 100;
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(10));
-            Console.Error.WriteLine("FAIL  the run took over 10 minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true, Name = "DamageTest watchdog" };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(10);
         _run = Scenarios().GetEnumerator();
     }
 

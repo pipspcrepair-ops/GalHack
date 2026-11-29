@@ -51,13 +51,7 @@ public partial class PopTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         _report = OS.GetCmdlineUserArgs().Contains("--report=1");
         PlanetSurface.Infra.CityPlan.Force = true; // a city on any lived-in world, for the flight over it
         ProcessPriority = 100;

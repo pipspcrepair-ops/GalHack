@@ -40,11 +40,7 @@ public partial class PaletteTest : Node
     public override void _Ready()
     {
         // A hung run quits on its own rather than wait for someone to kill it.
-        _ = System.Threading.Tasks.Task.Delay(TimeSpan.FromMinutes(15)).ContinueWith(_ =>
-        {
-            GD.PrintErr("TIMED OUT after 15 minutes: the run quits itself");
-            System.Environment.Exit(2);
-        });
+        GalHack.Testing.Backstop.Limit(15);
         CallDeferred(nameof(RunAll));
     }
 

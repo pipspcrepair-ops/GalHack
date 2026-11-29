@@ -11,28 +11,26 @@ namespace Saves.Tests;
 ///   godot --headless --path prototypes/saves res://tests/SaveTest.tscn
 /// Options, after --:
 ///   --only=crash,kills,soak,...   run some groups (see CoreTests.Run, plus "zones")
-///   --watchdog-seconds=N          fail if the run takes longer than this (default 25 minutes)
+///   --watchdog-seconds=N          fail if the run takes longer than this (25 minutes at most, the default)
 ///   --write-v1-fixture[=PATH]     a helper, not a test: write a v1-format save to PATH (default
 ///                                 tests/fixtures/save-v1, which it refuses to overwrite)
 /// Every mode exits 0 on success and 1 on failure, including when something throws or hangs:
-/// a watchdog thread ends the process with code 1 if it runs past its limit.
+/// the backstop ends the process with code 1 if it runs past its limit.
 /// </summary>
 public partial class SaveTest : Node
 {
     static readonly TimeSpan SuiteLimit = TimeSpan.FromMinutes(25);
     static readonly TimeSpan FixtureLimit = TimeSpan.FromMinutes(2);
-    static readonly TimeSpan QuitLimit = TimeSpan.FromSeconds(60);
 
     readonly TestLog _log = new();
     DateTime _started;
-    Watchdog _watchdog;
     bool _finished;
 
     public override void _Ready()
     {
         _started = DateTime.UtcNow;
         // Armed before anything else can go wrong, so no mode of this scene can ever sit forever.
-        _watchdog = new Watchdog(SuiteLimit, "SaveTest");
+        Backstop.Limit(SuiteLimit.TotalMinutes);
         try
         {
             Run();
@@ -60,14 +58,14 @@ public partial class SaveTest : Node
 
         if (fixturePath != null)
         {
-            _watchdog.Rearm(limit < SuiteLimit ? limit : FixtureLimit, "--write-v1-fixture");
+            Backstop.Limit((limit < SuiteLimit ? limit : FixtureLimit).TotalMinutes);
             CoreTests.WriteV1Fixture(fixturePath);
             Checks.Check(true, $"wrote a v1-format save to {fixturePath}");
             Finish();
             return;
         }
 
-        _watchdog.Rearm(limit, "the test suite");
+        Backstop.Limit(limit.TotalMinutes);
         string[] groups = only?.Split(',');
         bool Wanted(string group) => groups == null || groups.Contains(group);
 
@@ -91,10 +89,9 @@ public partial class SaveTest : Node
     {
         if (_finished) return;
         _finished = true;
-        // Quitting happens at the end of the frame; if even that never comes, the watchdog ends it.
-        _watchdog.Rearm(QuitLimit, "quitting");
         GD.Print($"\n{Checks.Passes} passed, {Checks.Failures} failed in {(DateTime.UtcNow - _started).TotalSeconds:F0} s");
         GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        // Quitting happens at the end of the frame; if even that never comes, the backstop ends it.
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 }

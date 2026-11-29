@@ -22,12 +22,7 @@ public partial class SeaTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(6));
-            Console.Error.WriteLine("FAIL  the run took over 6 minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(6);
         var clock = Stopwatch.StartNew();
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }

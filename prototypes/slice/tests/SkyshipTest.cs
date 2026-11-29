@@ -41,12 +41,7 @@ public partial class SkyshipTest : Node
 
     public override void _Ready()
     {
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  SkyshipTest took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(2);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             int eq = arg.IndexOf('=');

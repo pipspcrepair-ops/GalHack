@@ -1198,13 +1198,7 @@ public partial class SliceTest : Node
     /// <summary>A thread of its own, so even a stuck main thread can't keep the run going for ever.</summary>
     static void StartWatchdog()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true, Name = "SliceTest watchdog" };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
     }
 
     // ---- Reporting --------------------------------------------------------------------------

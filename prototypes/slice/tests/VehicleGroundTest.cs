@@ -39,12 +39,7 @@ public partial class VehicleGroundTest : Node
     {
         ProcessPhysicsPriority = 100; // checks after the game has stepped
         ProcessPriority = 1000; // and each drawn frame after it has posed the figure
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(20));
-            Console.Error.WriteLine("VehicleGroundTest took over 20 minutes of wall-clock time: watchdog");
-            System.Environment.Exit(2);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(20);
         _run = Scenarios().GetEnumerator();
     }
 

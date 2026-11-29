@@ -27,14 +27,7 @@ public partial class BestiaryTest : Node
     public override void _Ready()
     {
         // A wall-clock quit: a run that hangs never outlives itself.
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(6));
-            Console.Error.WriteLine("FAIL  the run took over 6 minutes: watchdog");
-            // (Exit can wait on a busy main thread: the process ends itself regardless.)
-            new System.Threading.Thread(() => { System.Threading.Thread.Sleep(5000); System.Diagnostics.Process.GetCurrentProcess().Kill(); }) { IsBackground = true }.Start();
-            System.Environment.Exit(1);
-        }) { IsBackground = true }.Start();
+        GalHack.Testing.Backstop.Limit(6);
         try
         {
             _data = DataFiles.LoadWildlife();

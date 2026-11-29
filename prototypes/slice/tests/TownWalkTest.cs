@@ -41,13 +41,7 @@ public partial class TownWalkTest : Node
     public override void _Ready()
     {
         GD.Print($"(run seed {RunSeed}: --seed={RunSeed} rolls these worlds again)");
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         try
         {
             _lib = WorldChoice.Library;

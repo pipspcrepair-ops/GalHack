@@ -21,7 +21,6 @@ public partial class Screenshot : Node
     static readonly string[] Views = { "base", "tunnel", "orbit", "reentry", "recovery" };
 
     Main _main;
-    Watchdog _watchdog;
     int _tick, _captureTick = 150;
     string _view = "base";
     string _out = "shot.png";
@@ -29,7 +28,7 @@ public partial class Screenshot : Node
 
     public override void _Ready()
     {
-        _watchdog = new Watchdog(TimeSpan.FromSeconds(120), "Screenshot");
+        GalHack.Testing.Backstop.Limit(2);
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--view=")) _view = arg["--view=".Length..];
@@ -161,7 +160,6 @@ public partial class Screenshot : Node
     void Quit(int code)
     {
         _done = true;
-        _watchdog.Rearm(TimeSpan.FromSeconds(30), "quitting"); // if quitting itself stalls, end it the hard way
-        GetTree().Quit(code);
+        GalHack.Testing.Backstop.Quit(this, code); // if quitting itself stalls, the process ends itself
     }
 }
