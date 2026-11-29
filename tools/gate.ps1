@@ -132,7 +132,7 @@ function Get-Unlisted($results) {
     $known | ForEach-Object { $_.Used = 0 }
     foreach ($label in $results.Keys) {
         $r = $results[$label]
-        if ($r.exit -eq 0 -and -not $r.timeout) { continue }
+        if ($r.exit -eq 0 -and -not $r.timeout -and -not $r.fails) { continue }   # a FAIL line counts even when the scene exits 0
         $script:failScenes++
         $key = if ($label -match '^(\S+) res://tests/(\w+)\.tscn') { "$($Matches[1]) $($Matches[2])" } else { $label }
         $fails = @($r.fails); if (-not $fails -or $r.exit -notin 0, 1) { $fails += "EXIT $($r.exit)" }   # tests quit 0 or 1: any other exit is a crash, listed only as "EXIT n"

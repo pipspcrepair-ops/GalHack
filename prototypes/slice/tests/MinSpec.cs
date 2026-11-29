@@ -15,7 +15,10 @@ namespace Slice.Tests;
 static class MinSpec
 {
     const long Cores = 0x55;
-    static readonly Process Me = Process.GetCurrentProcess();
+    static readonly Process _me = Process.GetCurrentProcess();
+    // A Process caches its affinity after the first read, so every use refreshes it: otherwise an outside reset to all cores
+    // is never seen and Hold never puts the 4 back (found by T0.4, 29 Nov).
+    static Process Me { get { _me.Refresh(); return _me; } }
 
     /// <summary>How many times <see cref="Hold"/> had to put the cores back.</summary>
     public static int Resets { get; private set; }
