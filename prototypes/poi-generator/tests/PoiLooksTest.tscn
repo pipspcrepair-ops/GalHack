@@ -2,5 +2,6 @@
 
 [ext_resource type="Script" path="res://tests/PoiTest.cs" id="1_test"]
 
-[node name="PoiTest" type="Node"]
+[node name="PoiLooksTest" type="Node"]
 script = ExtResource("1_test")
+Part = 7

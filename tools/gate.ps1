@@ -20,7 +20,7 @@ param(
     [string[]]$Accept = @(),
     [switch]$Full,
     [string[]]$Only = @(),
-    [int]$SceneTimeout = $(if ($Full) { 3600 } else { 900 }),   # -Full: PoiTest alone takes about 33 minutes; the quick gate's whole budget is 15
+    [int]$SceneTimeout = $(if ($Full) { 3600 } else { 900 }),   # every scene fits well inside 900 s with 4 at once (T0.3); the quick gate's whole budget is 15
     [int]$FrameTimeout = 2400    # one side of the A/B takes about 13 minutes
 )
 
