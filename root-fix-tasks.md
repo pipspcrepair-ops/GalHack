@@ -114,7 +114,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Then:** two things go to the owner: the engine options (physics spaces on threads, a no-render World3D), and the largest orbit zone that still holds precision.
 - **This is a decision gate. T2.2 and the world-model tasks after it don't start before it.** T2.9 doesn't depend on it.
 
-**T0.3 Clean up the tests that hide bugs** (S, medium effort; after T0.1a)
+**T0.3 Clean up the tests that hide bugs** (S, medium effort; after T0.1a) — **DONE 30 Nov** (test-build bbd3fe4b)
 - **Not here:** the two tests that assert bugs are rewritten in the tasks that fix those bugs, T4.3 and T4.7. Rewritten now, they would turn the gate red until Tier 4.
 - **Removes:** about 30 silent passes. They retry up to N rolls, then fail with the seeds.
 - **Stops:** travel tests calming weather and freezing wildlife before they leave.
