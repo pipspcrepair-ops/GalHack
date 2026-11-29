@@ -47,27 +47,32 @@ public sealed class PoiSite
     // dressing, who is in it) and fitting it to the world waits until it is wanted, on whatever thread wants it,
     // and comes out the same from its seed whenever that is.
 
-    /// <summary>The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out when first read, off the load.</summary>
+    /// <summary>
+    /// The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out when first
+    /// wanted, off the load: when it is built, or read; a read while its world loads is counted (<see cref="PlaceLoad.Layouts"/>).
+    /// </summary>
     public Layout Layout
     {
         get
         {
-            if (_layout == null && Lay != null)
-                lock (_building)
-                {
-                    if (_layout == null && Lay != null)
-                    {
-                        Load.Laid();
-                        try { _layout = Lay(); }
-                        catch (Exception e) { Godot.GD.PushWarning($"{Name}: no layout ({e.GetBaseException().Message})"); }
-                        Lay = null;
-                    }
-                }
+            if (_layout == null && Lay != null) LayOut(counted: true);
             return _layout;
         }
         set => _layout = value;
     }
     Layout _layout;
+
+    void LayOut(bool counted)
+    {
+        lock (_building)
+        {
+            if (_layout != null || Lay == null) return;
+            if (counted) Load.Laid();
+            try { _layout = Lay(); }
+            catch (Exception e) { Godot.GD.PushWarning($"{Name}: no layout ({e.GetBaseException().Message})"); }
+            Lay = null;
+        }
+    }
     /// <summary>Lays the place out, for one whose layout waits until it is wanted (null once laid).</summary>
     public Func<Layout> Lay;
     /// <summary>Its layout hasn't been made yet: a load path reading it would make it, so it leaves it be.</summary>
@@ -115,6 +120,7 @@ public sealed class PoiSite
         lock (_building)
         {
             if (_inst != null) return _inst;
+            LayOut(counted: false); // wanted: built, so laid out first
             PoiInstance inst = Make();
             foreach (Action<PoiInstance> f in Fit) f(inst);
             _inst = inst;
