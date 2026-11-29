@@ -146,6 +146,9 @@ public partial class WildlifePatch : Node3D
     Task<WorldLife> _rollingAhead;
     Task<(Terrain, NavGrid, Vector3, List<(long, Obstacle)>)> _bakingAhead;
 
+    /// <summary>The world the life was rolled ahead for, and its generation then: <see cref="SetWorld"/> takes it only for that world, still current.</summary>
+    (PlanetWorld Planet, PlanetSurface.World.Generation.Stamp Of) _ahead;
+
     /// <summary>
     /// Starts rolling a world's life on a worker ahead of <see cref="SetWorld"/>, and baking its first patch round its landing
     /// site: a world made while you are elsewhere (a warp's destination) then sets its life in its arrival's piece instead of
@@ -154,6 +157,7 @@ public partial class WildlifePatch : Node3D
     public void RollAhead(PlanetWorld planet)
     {
         if (_life != null || planet.Sky.Density < SurfaceWeather.NoAir) return;
+        _ahead = (planet, Zone.Generation.Now);
         Task<WorldLife> rolling = _rollingAhead = Task.Run(() => RollLife(planet));
         _life = new Lazy<WorldLife>(() => rolling.Result);
         Vector3 at = Snapped(new Vector3((float)planet.Landing.X, 0f, (float)planet.Landing.Y));
@@ -166,6 +170,9 @@ public partial class WildlifePatch : Node3D
 
     public void SetWorld(PlanetWorld planet, Vector3 landing)
     {
+        // Life rolled ahead for another world, or for one freed since: dropped.
+        if (_ahead.Planet != null && (_ahead.Planet != planet || !_ahead.Of.Current)) (_life, _bakingAhead) = (null, null);
+        _ahead = default;
         Airless = planet.Sky.Density < SurfaceWeather.NoAir;
         _life ??= new Lazy<WorldLife>(() => RollLife(planet));
         // An airless world has no creatures, so nothing here to bake or show (and no patch of it: the per-frame work stands down on _planet and Sim, never touching Life):

@@ -29,8 +29,22 @@ public partial class SurfaceZone : Node3D
     public GameData Data;
     public PlanetSpec Spec;
 
-    /// <summary>What the new game forced onto this world's roll (depth, theme, fall, mid-collapse, eras), or null for nothing.</summary>
-    public PoiGenerator.Gen.WorldForce Force;
+    /// <summary>How its world is built, passed into its build: the game's start world's (with what the new game forced onto it), or a plain one's.</summary>
+    public PlanetSurface.World.BuildContext Context = new();
+
+    /// <summary>
+    /// Its world's generation: moved on when the zone is freed, so a worker job begun for it (its build, its orbit's paint and
+    /// wrecks, a place's rebuild, its life rolled ahead) drops what it made rather than hand it on.
+    /// </summary>
+    public readonly PlanetSurface.World.Generation Generation = new();
+
+    /// <summary>What the ore scanner has counted left in each ore body near (DepositFinder), recounted only once the ground round it is dug.</summary>
+    internal readonly Dictionary<(int, int, int), (ulong[][] Masks, int Left)> OreLeft = new();
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete) Generation.Next();
+    }
 
     /// <summary>
     /// Another body of a world's system (its moon), made from <see cref="Body"/>'s own spec: it shares
@@ -130,6 +144,7 @@ public partial class SurfaceZone : Node3D
     public event Action<Vector3> FrameShifted;
 
     Task<PlanetWorld> _building;
+    PlanetSurface.World.Generation.Stamp _buildingOf;
     readonly Dictionary<Body, Vessel> _vesselOf = new();
     double _valleyTimer;
     float _valleyFloor;
@@ -215,11 +230,9 @@ public partial class SurfaceZone : Node3D
             return;
         }
         PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
-        // Every game starts on a start world: no faction holds ground there (the POI siting's rule).
-        PlanetSurface.Poi.PoiSiting.StartWorld = true;
-        // And what the new game forced onto its roll (its depth, theme, fall, mid-collapse and eras), or nothing.
-        PoiGenerator.Gen.WorldForce.Current = Force ?? new PoiGenerator.Gen.WorldForce();
-        _building = Task.Run(() => PlanetWorld.Build(spec, catalog));
+        PlanetSurface.World.BuildContext context = Context;
+        _buildingOf = Generation.Now;
+        _building = Task.Run(() => PlanetWorld.Build(spec, catalog, context));
     }
 
     /// <summary>
@@ -232,9 +245,11 @@ public partial class SurfaceZone : Node3D
         SystemShare of = ShareFrom;
         Orbiter body = Body;
         PlanetSpec spec = Spec;
+        PlanetSurface.World.BuildContext context = Context;
+        _buildingOf = Generation.Now;
         _building = Task.Run(() =>
         {
-            PlanetWorld w = PlanetWorld.Build(spec, null);
+            PlanetWorld w = PlanetWorld.Build(spec, null, context);
             w.ShareSystem(of, body);
             PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
             return w;
@@ -329,7 +344,7 @@ public partial class SurfaceZone : Node3D
     public string ArriveSteps { get; private set; } = "";
 
     /// <summary>The world, once made, whether or not it has arrived in the scene yet (any thread may read its maps).</summary>
-    public PlanetWorld Made => Planet ?? (_building is { IsCompletedSuccessfully: true } b ? b.Result : null);
+    public PlanetWorld Made => Planet ?? (_building is { IsCompletedSuccessfully: true } b && _buildingOf.Current ? b.Result : null);
 
     /// <summary>How long arriving took on the main thread, ms: all of it at once, or the longest piece of a stepped arrival (tests read it: it must not show as a hitch).</summary>
     public double ArriveMs { get; private set; }

@@ -44,22 +44,26 @@ public sealed class Harness
     public IEnumerable<int> Start()
     {
         if (Game.World.Start is not StartAt start || Game.Zone != Game.Surface) yield break;
-        if (start is StartAt.Moon or StartAt.Orbit or StartAt.Star)
-        {
-            GD.Print($"-- harness: to the {start} start, by the game's own travel --");
-            Game.FreePower = true;
-            AirCells.Give(Game);
-            GD.Print("  (setup: free power for the ship's generators, as in Creative)");
-            IEnumerable<int> trip = start switch
-            {
-                StartAt.Moon => Arrive(Flight.HomeSystem.FuelMoon),
-                StartAt.Orbit => ToOrbit(),
-                _ => ToStar(),
-            };
-            foreach (int x in trip) yield return x;
-        }
+        foreach (int x in Travel(start)) yield return x;
         GD.Print($"(harness: started at {Here()}, in {Game.Zone.Name})");
         Probe(Game.Zone);
+    }
+
+    /// <summary>From the start world to a start the harness travels to (the thruster moon, orbit, another star's world) by the game's own travel; nothing for one it starts on.</summary>
+    public IEnumerable<int> Travel(StartAt start)
+    {
+        if (start is not (StartAt.Moon or StartAt.Orbit or StartAt.Star)) yield break;
+        GD.Print($"-- harness: to the {start} start, by the game's own travel --");
+        Game.FreePower = true;
+        AirCells.Give(Game);
+        GD.Print("  (setup: free power for the ship's generators, as in Creative)");
+        IEnumerable<int> trip = start switch
+        {
+            StartAt.Moon => Arrive(Flight.HomeSystem.FuelMoon),
+            StartAt.Orbit => ToOrbit(),
+            _ => ToStar(),
+        };
+        foreach (int x in trip) yield return x;
     }
 
     /// <summary>The world the sleeper is in, as its key.</summary>

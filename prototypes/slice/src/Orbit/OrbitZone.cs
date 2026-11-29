@@ -102,7 +102,7 @@ public partial class OrbitZone : SurfaceZone
     public bool DrawLater { get; init; }
 
     /// <summary>Its paint and its wrecks are made (worker threads); it can enter the scene.</summary>
-    public bool Prepared => _preparing.IsCompletedSuccessfully;
+    public bool Prepared => _preparing.IsCompletedSuccessfully && _preparedOf.Current;
 
     /// <summary>Complete, in the scene, ready for anyone to cross into.</summary>
     public bool Ready { get; private set; }
@@ -114,6 +114,7 @@ public partial class OrbitZone : SurfaceZone
     public double LongestBuildMs { get; private set; }
 
     readonly Task<(GlobePaint paint, List<DerelictPlan> wrecks)> _preparing;
+    readonly PlanetSurface.World.Generation.Stamp _preparedOf;
     IEnumerator<int> _building;
 
     /// <summary>Starts making the orbit round a world, on worker threads. It enters the scene when that's done.</summary>
@@ -135,6 +136,7 @@ public partial class OrbitZone : SurfaceZone
         GlobeMap map = Map;
         float shell = ShellRadius;
         var library = PoiCatalog.Library;
+        _preparedOf = Generation.Now;
         _preparing = Task.Run(() =>
         {
             var watch = Stopwatch.StartNew();
@@ -219,6 +221,7 @@ public partial class OrbitZone : SurfaceZone
 
     IEnumerable<int> Build()
     {
+        if (!Prepared) throw new InvalidOperationException($"{Name}: set up before its paint and wrecks were made for it");
         var (paint, wrecks) = _preparing.Result;
         foreach (int x in Space.Setup(paint?.Look, Below?.Sky ?? _lit, Home.Seen, Rules.Space, Surfaces, (float)Rules.Globe.Atmosphere)) yield return x;
         yield return 0;

@@ -54,6 +54,7 @@ public partial class Game
         zone.Camera = Camera;
         zone.Focus = Focus;
         Zone = zone;
+        if (zone.Planet != null) zone.Planet.Context.Load.End(); // played there now: its load is over
         CloseContainer();
     }
 }

@@ -6,6 +6,7 @@ using GalHack.Terrain;
 using Planets.Gen;
 using PoiGenerator.Gen;
 using TerrainDigging.Terrain;
+using BuildContext = PlanetSurface.World.BuildContext;
 using PBiome = PoiGenerator.Gen.Biome;
 using GBiome = Planets.Gen.Biome;
 using PInt3 = PoiGenerator.Gen.Int3;
@@ -46,33 +47,38 @@ public sealed class PoiSite
     // dressing, who is in it) and fitting it to the world waits until it is wanted, on whatever thread wants it,
     // and comes out the same from its seed whenever that is.
 
-    /// <summary>The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out when first read, off the load.</summary>
+    /// <summary>
+    /// The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out when first
+    /// wanted, off the load: when it is built, or read; a read while its world loads is counted (<see cref="PlaceLoad.Layouts"/>).
+    /// </summary>
     public Layout Layout
     {
         get
         {
-            if (_layout == null && Lay != null)
-                lock (_building)
-                {
-                    if (_layout == null && Lay != null)
-                    {
-                        if (Loading) System.Threading.Interlocked.Increment(ref LoadLayouts);
-                        try { _layout = Lay(); }
-                        catch (Exception e) { Godot.GD.PushWarning($"{Name}: no layout ({e.GetBaseException().Message})"); }
-                        Lay = null;
-                    }
-                }
+            if (_layout == null && Lay != null) LayOut(counted: true);
             return _layout;
         }
         set => _layout = value;
     }
     Layout _layout;
+
+    void LayOut(bool counted)
+    {
+        lock (_building)
+        {
+            if (_layout != null || Lay == null) return;
+            if (counted) Load.Laid();
+            try { _layout = Lay(); }
+            catch (Exception e) { Godot.GD.PushWarning($"{Name}: no layout ({e.GetBaseException().Message})"); }
+            Lay = null;
+        }
+    }
     /// <summary>Lays the place out, for one whose layout waits until it is wanted (null once laid).</summary>
     public Func<Layout> Lay;
     /// <summary>Its layout hasn't been made yet: a load path reading it would make it, so it leaves it be.</summary>
     public bool Pending => _layout == null && Lay != null;
-    /// <summary>Layouts made while the world loads, by anything (a typed place's parts must make none).</summary>
-    public static int LoadLayouts;
+    /// <summary>The load of the world it was set down on, which counts what is laid out or built unasked while it loads.</summary>
+    public PlaceLoad Load = PlaceLoad.None;
     /// <summary>The typed place it is a part of (an airfield's terminal, a hangar, a fence run), or null.</summary>
     public TypedPlace Whole;
     public PoiState State;
@@ -84,10 +90,6 @@ public sealed class PoiSite
     public readonly List<Action<PoiInstance>> Fit = new();
     /// <summary>Fires once a place is built (on the thread that built it).</summary>
     public static event Action<PoiSite> Made;
-    /// <summary>Counts builds nobody asked for while the world loads (a load path reading <see cref="Instance"/>): must stay 0.</summary>
-    public static int UnaskedLoadBuilds;
-    /// <summary>The world is loading: a read of <see cref="Instance"/> that builds is counted.</summary>
-    public static bool Loading;
     readonly object _building = new();
     volatile PoiInstance _inst;
 
@@ -99,7 +101,7 @@ public sealed class PoiSite
     {
         get
         {
-            if (_inst == null && Loading) System.Threading.Interlocked.Increment(ref UnaskedLoadBuilds);
+            if (_inst == null) Load.Unasked();
             return Build();
         }
         set
@@ -118,6 +120,7 @@ public sealed class PoiSite
         lock (_building)
         {
             if (_inst != null) return _inst;
+            LayOut(counted: false); // wanted: built, so laid out first
             PoiInstance inst = Make();
             foreach (Action<PoiInstance> f in Fit) f(inst);
             _inst = inst;
@@ -189,6 +192,40 @@ public sealed class PoiSite
 public readonly record struct PoiGate(string Kind, TInt3 Cell, int OutX, int OutZ);
 
 /// <summary>
+/// One world's load (StartTest's counts): from its build until the game first plays there (<see cref="End"/>), a place laid out
+/// or built because something read it unasked is counted. Each world's own, in its <see cref="PlanetSurface.World.BuildContext"/>.
+/// </summary>
+public sealed class PlaceLoad
+{
+    volatile bool _ended;
+    int _unasked, _layouts;
+
+    /// <summary>A place set down by no world's build (a test's own): nothing counted.</summary>
+    public static readonly PlaceLoad None = new() { _ended = true };
+
+    public bool Loading => !_ended;
+
+    /// <summary>Places built by a read of their <see cref="PoiSite.Instance"/> nobody asked for while it loaded: must stay 0.</summary>
+    public int UnaskedBuilds => System.Threading.Volatile.Read(ref _unasked);
+
+    /// <summary>Layouts made while it loaded, by anything (a typed place's parts must make none).</summary>
+    public int Layouts => System.Threading.Volatile.Read(ref _layouts);
+
+    /// <summary>The game plays there now: what is built from here on isn't counted.</summary>
+    public void End() => _ended = true;
+
+    /// <summary>Where the first unasked build came from (its stack), for the check that fails on it; null while there is none.</summary>
+    public string FirstUnasked { get; private set; }
+
+    internal void Unasked()
+    {
+        if (_ended) return;
+        if (System.Threading.Interlocked.Increment(ref _unasked) == 1) FirstUnasked = Environment.StackTrace;
+    }
+    internal void Laid() { if (!_ended) System.Threading.Interlocked.Increment(ref _layouts); }
+}
+
+/// <summary>
 /// Places POIs on a planet with the POI generator's own placement rules, then fits each one to
 /// the real terrain and seats it:
 /// 1. A placement map of the whole planet: biomes from the planet's own, faction territories,
@@ -220,19 +257,13 @@ public static partial class PoiSiting
     public static int? ForceVariant;
     /// <summary>Tests: who is in the forced place.</summary>
     public static OccupancyRoll ForceOccupancy;
-    /// <summary>
-    /// Start worlds: no faction holds ground (faction places only as ruins, no cores, no defenders;
-    /// wrecks, abandoned and infested places, the Bloom, wildlife and gang camps stay). The slice sets
-    /// this when it rolls a start world, before the world is built; <see cref="Place"/> can also be told directly.
-    /// </summary>
-    public static bool StartWorld;
     const float Apron = 4f;
     const float MaxCutFill = 16f;
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
     /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its sky has.</summary>
-    static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant)
+    static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, WorldForce force)
     {
         var given = new WorldRoll.Given();
         string arch = $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}";
@@ -246,38 +277,26 @@ public static partial class PoiSiting
         };
         if (air != null) given.Set(LayerKind.Air, air);
         // What a new game or a test forces (the theme, the fall, mid-collapse or not).
-        WorldForce.Current.Into(given);
+        force.Into(given);
         return given;
     }
 
     /// <summary>
-    /// A lived-in world's roll, as its places are laid out from it: the same planet, profile and
-    /// depth always roll the same. Null for a world nobody ever lived on, or a library with no layers.
+    /// A lived-in world's roll, as its places are laid out from it: the same planet, profile, build
+    /// and depth always roll the same. Null for a world nobody ever lived on, or a library with no layers.
     /// </summary>
-    public static WorldRoll RollOf(PoiLibrary lib, WorldMap map, WorldProfile profile, bool? startWorld = null, float depth = -1f)
-    {
-        if (profile is not { Inhabited: true } || lib == null) return null;
-        PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, startWorld ?? StartWorld, Given(lib, spec, map.Def.VariantName), depth);
-    }
+    public static WorldRoll RollOf(PoiLibrary lib, WorldMap map, WorldProfile profile, BuildContext build, float depth = -1f) =>
+        profile is not { Inhabited: true } ? null : LayersOf(lib, map, profile, build, depth);
 
     /// <summary>
     /// Any world's roll, lived on or not: the same as <see cref="RollOf"/> where there is one, and for a
     /// world nobody lived on, its wild layers (its flora, creatures, sky and sound read them). Null only without a library.
     /// </summary>
-    public static WorldRoll LayersOf(PoiLibrary lib, WorldMap map, WorldProfile profile, bool? startWorld = null, float depth = -1f)
+    public static WorldRoll LayersOf(PoiLibrary lib, WorldMap map, WorldProfile profile, BuildContext build, float depth = -1f)
     {
         if (lib == null || profile == null) return null;
-        if (profile.Inhabited) return RollOf(lib, map, profile, startWorld, depth);
         PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, startWorld ?? StartWorld, Given(lib, spec, map.Def.VariantName), depth);
-    }
-
-    /// <summary>A world's profile with what its roll rules out, so the ruins along its roads keep the same rules as its places.</summary>
-    public static WorldProfile WithRules(PoiLibrary lib, WorldMap map, WorldProfile profile, bool? startWorld = null, float depth = -1f)
-    {
-        WorldRoll roll = RollOf(lib, map, profile, startWorld, depth);
-        return roll == null ? profile : profile with { Barred = roll.Barred, Ruin = RuinAge.Of(roll), Paint = WorldReading.Of(roll).Paint };
+        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, build.Start, Given(lib, spec, map.Def.VariantName, build.Force), depth);
     }
 
     /// <summary>
@@ -290,9 +309,9 @@ public static partial class PoiSiting
         return new PRng(GHash.Of(seed, 0x44454550)).Chance(depth * 0.35f) ? r + 1 : r;
     }
 
-    public static List<PoiSite> Place(PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, LandingSite landing, bool? startWorld = null, WorldProfile profile = null, float depth = -1f)
+    public static List<PoiSite> Place(PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, LandingSite landing, BuildContext build, WorldProfile profile = null, float depth = -1f)
     {
-        bool start = startWorld ?? StartWorld;
+        bool start = build.Start;
         LastPlanned = LastSkipped = LastUnseated = LastTyped = 0;
         LastTypedMs = 0;
         LastLayoutMs = LastSeatMs = 0;
@@ -303,7 +322,7 @@ public static partial class PoiSiting
         PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, GHash.Of(spec.Seed, 0x504F49));
         ThemeDef theme = ThemeParser.For(lib, spec.Archetype.ToString(), map.Def.VariantName.Replace(' ', '_'), start);
         // A world that was ever lived in is laid out by its plan; only the wild is scattered.
-        WorldRoll roll = RollOf(lib, map, profile, start, depth);
+        WorldRoll roll = RollOf(lib, map, profile, build, depth);
         if (roll != null) profile = profile with { Barred = roll.Barred, Ruin = RuinAge.Of(roll), Paint = WorldReading.Of(roll).Paint };
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();

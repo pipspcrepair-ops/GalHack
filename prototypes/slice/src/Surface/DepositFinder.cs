@@ -27,10 +27,6 @@ public sealed class DepositFinder
 
     readonly List<(string kind, Vector3 at)> _near = new();
     ulong _lastFrame;
-    static readonly Dictionary<(int, int, int), (ulong[][] masks, int left)> Remaining = new();
-
-    /// <summary>The ground <see cref="Remaining"/> was counted in: another world's (a NEW GAME, a test's next world) starts it afresh, and it never holds the last one.</summary>
-    static readonly System.WeakReference<object> CountedIn = new(null);
 
     public IReadOnlyList<(string kind, Vector3 at)> Near(SurfaceZone zone, Vector3 from)
     {
@@ -75,15 +71,10 @@ public sealed class DepositFinder
     public static bool Depleted(SurfaceZone zone, DepositKind kind, double ox, double oy, double oz)
     {
         var store = zone.Planet.Terrain.Store;
-        if (!CountedIn.TryGetTarget(out object counted) || !ReferenceEquals(counted, store))
-        {
-            Remaining.Clear();
-            CountedIn.SetTarget(store);
-        }
         int cx = (int)System.Math.Floor(ox), cy = (int)System.Math.Floor(oy), cz = (int)System.Math.Floor(oz);
         var key = (cx, cy, cz);
         ulong[][] masks = MasksRound(store, cx, cy, cz);
-        if (Remaining.TryGetValue(key, out var seen) && (seen.left == 0 || Same(seen.masks, masks))) return seen.left == 0;
+        if (zone.OreLeft.TryGetValue(key, out var seen) && (seen.Left == 0 || Same(seen.Masks, masks))) return seen.Left == 0;
         int left = 0;
         for (int y = -BodyReach; y <= BodyReach; y++)
         for (int z = -BodyReach; z <= BodyReach; z++)
@@ -92,7 +83,7 @@ public sealed class DepositFinder
             var cell = new Int3(cx + x, cy + y, cz + z);
             if (store.MaterialAt(cell) == CellMaterial.Ore && zone.Planet.Source.OreKindAt(cell) == kind) left++;
         }
-        Remaining[key] = (masks, left);
+        zone.OreLeft[key] = (masks, left);
         return left == 0;
     }
 

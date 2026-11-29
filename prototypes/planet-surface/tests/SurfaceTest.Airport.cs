@@ -41,14 +41,13 @@ public partial class SurfaceTest
                 // (On a world someone lived on: nobody built one anywhere else.)
                 PlanetSpec spec;
                 do spec = PlanetSpec.Roll((ulong)rand.NextInt64(1, long.MaxValue), k == 0 ? Archetype.Arid : Archetype.Temperate, 0);
-                while (!PlanetWorld.ProfileFor(spec, PoiSiting.StartWorld).Inhabited);
+                while (!PlanetWorld.ProfileFor(spec).Inhabited);
                 PoiSiting.ForceType = types[k % types.Length];
                 // (The first world's airport with its second runway, so the junction is always looked at.)
                 if (k == 0) PlaceTypes.Always.Add("crosswind"); else PlaceTypes.Always.Remove("crosswind");
-                PoiSite.LoadLayouts = 0;
                 PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
                 worlds++;
-                loadLayouts += PoiSite.LoadLayouts;
+                loadLayouts += w.Context.Load.Layouts;
                 TypedPlace place = w.Pois.Select(p => p.Whole).FirstOrDefault(t => t != null);
                 if (place == null) { notes.Add($"{spec}: no {family} sited (last search: {PoiSiting.LastTypedRejects})"); continue; }
                 sited++;
