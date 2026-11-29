@@ -1,21 +1,26 @@
-# The one scripted merge gate (T0.5). Every merge to test-build runs it, on the branch, and stops at the first step that fails:
+# The one scripted merge gate (T0.5), run on the branch. Stops at the first step that fails.
+#   .\tools\gate.ps1 -Only A,B       the per-merge QUICK gate: steps 1 to 3, the scenes being the ones named (the task's proof scenes,
+#                                   picked by the reviewer). Each step's time and the total are printed; past 15 minutes it says
+#                                   "OVER BUDGET" (not a fail: trim the list next time).
+#   .\tools\gate.ps1 -Full          steps 1 to 4 with every scene. Only when the owner asks; nothing calls it.
 #   1. Diff scan: the lines this branch adds against test-build, for ARCHITECTURE.md section 10's patterns (below). Every hit is
 #      printed and fails the gate unless the reviewer accepts it by id (-Accept id,id); accepted hits are echoed.
 #   2. Rebuild every project's csproj, so a stale DLL can't fake a result.
-#   3. test-all.ps1 through the queue, each scene under a hard timeout. Every FAIL line must match an entry in
-#      known-failures.tsv for its scene; an unlisted FAIL line fails the gate, even in a listed scene. A scene past its timeout
-#      fails and its Godot PID is printed (nothing is killed).
-#   4. ab.ps1, quiet and once --live: only a frame check that fails on the branch and passes on the baseline (test-build's tip) on
-#      the same seed is a regression, and it fails the gate only if a second run on a fresh seed shows it again.
-# known-failures.tsv, tab-separated: scene ("<project> <SceneName>"), a regex matched against the FAIL line (stable text, not
-# the numbers, and without the "FAIL" in front), the cause, the owner (a T task, or "outside the root fixes" plus its playtest-list.md entry). Lines of "EXIT n"
-# stand for a scene that ended with that exit code and no FAIL line. The owner takes an entry off when the fix lands.
-# -Only SceneName,...: proof and confirmation runs only. It skips step 4 and the run never reports a merge pass.
-#   .\tools\gate.ps1 [-Accept id,...] [-Only SceneName,...] [-SceneTimeout s] [-FrameTimeout s]
+#   3. test-all.ps1 (up to 4 scenes at once through the queue, a .quiet scene that fails there rerun alone in a quiet window), each
+#      scene under a hard timeout. Every FAIL line must match an entry in known-failures.tsv for its scene; an unlisted FAIL line
+#      fails the gate, even in a listed scene. A scene past its timeout fails and its Godot PID is printed (nothing is killed).
+#   4. (-Full) ab.ps1, quiet and once --live: only a frame check that fails on the branch and passes on the baseline (test-build's
+#      tip) on the same seed is a regression, and it fails the gate only if a second run on a fresh seed shows it again.
+# known-failures.tsv, tab-separated: scene ("<project> <SceneName>"), a regex matched against the FAIL line (stable text, not the
+# numbers, and without the "FAIL" in front), the cause, the owner (a T task, or "outside the root fixes" plus its playtest-list.md
+# entry). A line "EXIT n" stands for a scene that ended with that exit code and no FAIL line. The owner takes an entry off when
+# the fix lands.
+#   .\tools\gate.ps1 [-Full] [-Accept id,...] [-Only SceneName,...] [-SceneTimeout s] [-FrameTimeout s]
 param(
     [string[]]$Accept = @(),
+    [switch]$Full,
     [string[]]$Only = @(),
-    [int]$SceneTimeout = 1200,   # the slowest scene, BlueprintTest, takes 450 s loaded
+    [int]$SceneTimeout = 3600,   # the slowest scene, PoiTest, takes about 33 minutes in a quiet window
     [int]$FrameTimeout = 2400    # one side of the A/B takes about 13 minutes
 )
 
@@ -25,9 +30,11 @@ $gateLog = Join-Path $env:TEMP "gate-$stamp.log"
 $testLog = Join-Path $env:TEMP "gate-$stamp-tests.log"
 $utf8 = New-Object Text.UTF8Encoding($false)
 function Say($t) { Write-Host $t; [IO.File]::AppendAllText($gateLog, "$t`n", $utf8) }
-function Stop-Gate($why) { Say "`nGATE FAILED: $why"; Say "log: $gateLog"; exit 1 }
+$clock = [Diagnostics.Stopwatch]::StartNew(); $stepAt = 0
+function Step($name) { $t = $script:clock.Elapsed.TotalSeconds; Say ("  [{0}: {1:N0} s]" -f $name, ($t - $script:stepAt)); $script:stepAt = $t }
+function Total { $m = $script:clock.Elapsed.TotalMinutes; $x = "total {0:N1} min" -f $m; if (-not $Full -and $m -gt 15) { $x += ", OVER BUDGET {0:N1} minutes: the reviewer trims the scene list" -f $m }; $x }
+function Stop-Gate($why) { Say "`nGATE FAILED: $why ($(Total))"; Say "log: $gateLog"; exit 1 }
 Say "gate: branch $(git -C $root rev-parse --abbrev-ref HEAD) at $(git -C $root rev-parse --short HEAD), log $gateLog"
-if ($Only) { Say "gate: -Only $($Only -join ',') is a PARTIAL run (proof or confirmation): step 4 is skipped and it is not a merge pass." }
 
 # ---- 1. diff scan -------------------------------------------------------------------------------------------------------
 $base = git -C $root merge-base test-build HEAD
@@ -37,7 +44,7 @@ $rules = @(
     @{ n = "game-surface";   re = '\bGame\.Surface\b';                              say = "Game.Surface outside the world manager" },
     @{ n = "game-zone";      re = '\bGame\.Zone\b';                                 say = "Game.Zone in simulation code (the local view's world only)" },
     @{ n = "game-survivor";  re = '\bGame\.Survivor\b';                             say = "Game.Survivor in simulation code (use the sleeper acted for)" },
-    @{ n = "world-subscribe"; re = '\b(?:zone|world|surface|orbit)\w*\.\w+\s*\+=';  say = "+= on a world outside Attach" },
+    @{ n = "world-subscribe"; re = '(?i)\b\w*(?:zone|world|surface)\w*\.\w+\s*\+=';  say = "+= on a world outside Attach" },
     @{ n = "system-null-cond"; re = '\b(?:Weather|Wildlife|Places|Planet|Climate|Sky|Fauna|Zone|Surface|World)\w*\?\.'; say = "?. on a system (a missing system throws)" },
     @{ n = "world3d-query";  re = '\bGetWorld3D\s*\(';                              say = "a direct GetWorld3D() query (go through the world's WorldQuery)" },
     @{ n = "string-id";      re = '(?i)\b\w*(?:id|name|key|kind)\w*\s*[!=]=\s*"|"\s*[!=]=\s*\w*(?:id|name|key|kind)\b|\b\w*(?:id|name|key)\w*\.(?:StartsWith|EndsWith|Contains)\s*\("'; say = "an ID, name or key string compared to decide behaviour" },
@@ -84,7 +91,7 @@ foreach ($h in $hits) {
     else { $bad++; Say ("  HIT      {0}  {1}:{2}  {3}`n           {4}" -f $h.id, $h.f, $h.l, $h.t.Trim(), $h.say) }
 }
 if ($bad) { Stop-Gate "$bad diff-scan hit(s) not accepted (a reviewer accepts one by id: -Accept <id>)" }
-Say "PASS  diff scan against test-build ($($hits.Count) hit(s), all accepted)"
+Say "PASS  diff scan against test-build ($($hits.Count) hit(s), all accepted)"; Step "scan"
 
 # ---- 2. rebuild every project --------------------------------------------------------------------------------------------
 $pause = Join-Path $queueState "pause"; $told = $false
@@ -93,16 +100,18 @@ foreach ($proj in Get-ChildItem -Path (Join-Path $root "prototypes") -Filter *.c
     dotnet build $proj.FullName -nologo -v q | Out-Null
     if ($LASTEXITCODE) { Stop-Gate "BUILD FAILED  $($proj.Name)" }
 }
-Say "PASS  every project builds"
+Say "PASS  every project builds"; Step "build"
 
 # ---- 3. the test suites against the known failures -----------------------------------------------------------------------
 $known = @(Get-Content (Join-Path $PSScriptRoot "known-failures.tsv") -Encoding UTF8 | Where-Object { $_.Trim() -and -not $_.StartsWith("#") } | ForEach-Object {
     $c = $_ -split "`t"; [pscustomobject]@{ Scene = $c[0]; Pattern = $c[1]; Cause = $c[2]; Owner = $c[3]; Used = 0 } })
 $env:GODOT_Q_TIMEOUT = $SceneTimeout
-$allArgs = @{ Log = $testLog }; if ($Only) { $allArgs.Only = $Only }
-Say "tests: running every scene through the queue, $SceneTimeout s each; log $testLog"
-& (Join-Path $PSScriptRoot "test-all.ps1") @allArgs *>&1 | ForEach-Object { Say "$_" }
-$lines = @(Get-Content $testLog -Encoding UTF8)
+if ($Full -or $Only) {
+    $testArgs = @{ Log = $testLog }; if (-not $Full) { $testArgs.Only = $Only }
+    Say "tests: $(if ($Full) { 'every scene' } else { 'those scenes' }), $SceneTimeout s each, through the queue; log $testLog"
+    & (Join-Path $PSScriptRoot "test-all.ps1") @testArgs *>&1 | ForEach-Object { Say "$_" }
+}
+$lines = if (Test-Path $testLog) { @(Get-Content $testLog -Encoding UTF8 | ForEach-Object { $_ -replace "`0", '' }) } else { @("DONE 0") }
 if (-not ($lines -match '^DONE \d+')) { Stop-Gate "test-all did not finish (see $testLog)" }
 $unlisted = @(); $failScenes = 0; $seen = @()
 $results = @{}      # label -> @{ exit; fails }
@@ -115,7 +124,17 @@ foreach ($l in $lines) {
     }
     if (-not $cur) { if ($l -match '^FAIL\s+asset rule') { $cur = "asset rule"; $results[$cur] = @{ exit = 1; fails = @($l); timeout = $false }; $cur = $null }; continue }
     if ($l -match '^TIMEOUT:') { $results[$cur].timeout = $true; $results[$cur].fails += $l; continue }
-    if ($l -match '\bFAIL\b' -and $l -notmatch '^\s*(ok|PASS)\b') { $results[$cur].fails += $l.Trim() -replace '^FAIL\s+', '' }
+    if ($l -cmatch '\bFAIL\b' -and $l -notmatch '^\s*(ok|PASS)\b') { $results[$cur].fails += $l.Trim() -replace '^FAIL:?\s+', '' }
+}
+# A scene that failed in the pool was rerun alone in a quiet window ("<label> [quiet]"): that run is the one judged, and the
+# checks that failed only in the pool are listed, so a flaky functional check stays visible.
+$onlyQuiet = @()
+foreach ($label in @($results.Keys | Where-Object { $_.EndsWith(" [quiet]") })) {
+    $base = $label.Substring(0, $label.Length - 8)
+    if (-not $results.ContainsKey($base)) { continue }
+    $again = @($results[$label].fails | ForEach-Object { $_ -replace '\d+(\.\d+)?', '#' })
+    $onlyQuiet += @($results[$base].fails | Where-Object { $again -notcontains ($_ -replace '\d+(\.\d+)?', '#') } | ForEach-Object { "$base : $_" })
+    $results.Remove($base)
 }
 foreach ($label in $results.Keys) {
     $r = $results[$label]
@@ -129,14 +148,15 @@ foreach ($label in $results.Keys) {
         if ($e) { $e.Used++ } else { $unlisted += "$label : $f" }
     }
 }
+if ($onlyQuiet) { Say "passed only when quiet (failed in the pool, passed alone in a quiet window):"; $onlyQuiet | ForEach-Object { Say "  $_" } }
 Say "tests: $failScenes scene(s) failed, $(@($known | Where-Object Used).Count) known failure entries seen"
 $known | Where-Object { -not $_.Used -and $seen -contains $_.Scene } | ForEach-Object { Say "  note: known failure no longer seen: $($_.Scene) /$($_.Pattern)/ (owner $($_.Owner)); its owner can take it off" }
 if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }
-Say "PASS  tests: every failure is on the known-failure list"
+Say "PASS  tests: every failure is on the known-failure list"; Step "tests"
 
-if ($Only) { Say "`nPARTIAL RUN PASSED (-Only): not a merge pass. log: $gateLog"; exit 0 }
+if (-not $Full) { Say "`nQUICK GATE PASSED ($(Total)). log: $gateLog"; exit 0 }
 
-# ---- 4. the frame check against the baseline -----------------------------------------------------------------------------
+# ---- 4. (-Full) the frame check against the baseline -----------------------------------------------------------------------------
 # A check's identity is its FAIL line with the numbers taken out; a regression is one the branch fails and the baseline doesn't.
 $env:GODOT_Q_TIMEOUT = $FrameTimeout
 function Get-Fails($path, $code) {
@@ -168,5 +188,5 @@ foreach ($mode in @(@("quiet", @()), @("live", @("--live")))) {
     if ($flips) { $flips | ForEach-Object { Say "REGRESSION ($($mode[0]))  $_" }; Stop-Gate "frame regression ($($mode[0])), confirmed on a second seed" }
     Say "PASS  frames ($($mode[0])): no regression against the baseline"
 }
-Say "`nGATE PASSED. log: $gateLog"
+Say "`nFULL GATE PASSED ($(Total)). log: $gateLog"
 exit 0

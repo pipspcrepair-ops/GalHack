@@ -1,7 +1,7 @@
 # Runs Godot through a machine-wide queue, always with sound off (--audio-driver Dummy).
 # - At most $Slots Godot runs at once across every worktree and agent (owner, 22 Nov: a max of 4). The file "one" in the queue
 #   state folder ($queueState, see env.ps1) means one at a time (the owner is gaming).
-# - Fair: each worktree runs one Godot at a time, so an agent that queues five runs can't take every slot.
+# - Fair: each worktree runs one Godot at a time, so an agent that queues five runs can't take every slot.  -Wide lifts that for one caller.
 # - The file "pause" in the state folder holds every new run back (the owner needs the machine, or a quiet window is measuring
 #   frames); runs already going finish. -Lead is for the one who wrote a "lead" pause (quiet.ps1): its own runs pass it.
 # - No run starts while 4 or more Godot console processes are alive machine-wide, whoever started them: a hung run still counts
@@ -14,6 +14,7 @@ param(
     [switch]$Console,
     [switch]$Headless,
     [switch]$Lead,
+    [switch]$Wide,   # this worktree may hold several runs at once (the gate's test-all); the slots still cap them
     [Parameter()][string[]]$After = @(),   # test arguments, passed after "--"; named only, so it never swallows --path
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)][string[]]$Rest
 )
@@ -34,6 +35,7 @@ function Take([string]$name) {
 }
 
 $tree = (Split-Path -Leaf $root) -replace '[^A-Za-z0-9_-]', '_'
+if ($Wide) { $tree = "$tree-$PID" }
 $Slots = if (Test-Path (Join-Path $queueState "one")) { 1 } else { 4 }
 # Lock names carry a generation ("Q2"): wrappers started before 13 Nov 05:10 held the old names while hung runs
 # from the scrambled-argument window sat on them, so new runs use fresh names and never wait behind them.
@@ -62,6 +64,7 @@ try {
     # The run's output goes to files and is echoed as it comes, so an abandoned run keeps its output and is never cut off.
     $o = Join-Path $env:TEMP "q-$PID.out"; $e = Join-Path $env:TEMP "q-$PID.err"
     $p = Start-Process -FilePath $exe -ArgumentList $godotArgs -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+    $null = $p.Handle   # Windows PowerShell 5.1 loses a -PassThru process's ExitCode unless its handle is held from the start
     $readers = @($o, $e) | ForEach-Object { New-Object IO.StreamReader((New-Object IO.FileStream($_, 'Open', 'Read', 'ReadWrite')), [Text.Encoding]::UTF8) }
     $limit = if ($env:GODOT_Q_TIMEOUT) { [double]$env:GODOT_Q_TIMEOUT } else { 0 }
     $run = [System.Diagnostics.Stopwatch]::StartNew()
