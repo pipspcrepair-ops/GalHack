@@ -186,7 +186,7 @@ public partial class RulesTest : Node
 
         Structure hull = data.Blueprint(data.Rules.Build.StarterBlueprint);
         Int3 cell = hull.Core.Value;
-        Building.Remove(hull, cell, null);
+        hull.Clear(cell); // its core shot out: a wreck
         Vector3 beside = at + new Vector3(30f, 0f, 0f);
         beside.Y = ground.GroundAt(beside.X, beside.Z).Y + 3f;
         Vessel wreck = Vessel.Spawn(ground, hull, beside.ToNumerics(), 0f, landed: true);
