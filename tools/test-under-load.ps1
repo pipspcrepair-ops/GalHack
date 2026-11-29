@@ -44,7 +44,7 @@ try {
     for ($run = 1; $run -le $Runs; $run++) {
         $log = Join-Path $logs "run$run.txt"
         $start = Get-Date
-        & $GodotConsole --headless --path (Join-Path $root $Project) $Scene *> $log
+        & $GodotConsole --headless --path (Join-Path $root $Project) $Scene 2>&1 | Tee-Utf8 $log | Out-Null
         $code = $LASTEXITCODE
         $minutes = ((Get-Date) - $start).TotalMinutes
         $busy = @(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue).Count

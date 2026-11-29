@@ -26,3 +26,16 @@ New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
 $GodotDir = Join-Path $tools "godot\Godot_v4.7.2-stable_mono_win64"
 $GodotEditor = Join-Path $GodotDir "Godot_v4.7.2-stable_mono_win64.exe"
 $GodotConsole = Join-Path $GodotDir "Godot_v4.7.2-stable_mono_win64_console.exe"
+
+# The test queue's state (the "pause", "lead pause", "one" and "quiet-last" files) lives in ONE machine-wide folder, because the
+# 4-Godot-run limit is machine-wide: every worktree's .tools is a junction to the same place. Only the scripts live in the repo.
+$queueState = Join-Path $tools "queue"
+New-Item -ItemType Directory -Force -Path $queueState | Out-Null
+
+# Logs are UTF-8 (PowerShell's `*>` and `>` write UTF-16): run a command through this to echo it and append it to a log file.
+#   & $queue ... 2>&1 | Tee-Utf8 $log
+function Tee-Utf8([Parameter(Mandatory, Position = 0)][string]$Path, [Parameter(ValueFromPipeline)]$InputObject) {
+    begin { $w = New-Object IO.StreamWriter($Path, $true, (New-Object Text.UTF8Encoding($false))); $w.AutoFlush = $true }
+    process { $line = "$InputObject"; $w.WriteLine($line); $line }
+    end { $w.Dispose() }
+}

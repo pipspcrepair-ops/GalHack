@@ -45,6 +45,7 @@ public partial class FoldTest : Node
     readonly Random _rng = new();
     Vessel _ship;
     bool _minSpec;
+    readonly Dictionary<string, string> _args = new();
 
     public override void _Ready()
     {
@@ -55,13 +56,7 @@ public partial class FoldTest : Node
             System.Environment.Exit(1);
         }) { IsBackground = true };
         thread.Start();
-        _minSpec = OS.GetCmdlineUserArgs().Contains("--minspec=1");
-        if (_minSpec)
-        {
-            // The minimum spec's stand-in: 4 cores held (read back below), workers sized for 4.
-            Process.GetCurrentProcess().ProcessorAffinity = 0x55;
-            PlanetSurface.Terrain.TerrainStreamer.Cores = 4;
-        }
+        _minSpec = MinSpec.Apply(_args);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -69,7 +64,7 @@ public partial class FoldTest : Node
     public override void _PhysicsProcess(double delta)
     {
         // Held: something in the run resets the process's cores (read back 0xffff once).
-        if (_minSpec && (long)Process.GetCurrentProcess().ProcessorAffinity != 0x55) Process.GetCurrentProcess().ProcessorAffinity = 0x55;
+        if (_minSpec) MinSpec.Hold();
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -138,7 +133,7 @@ public partial class FoldTest : Node
     IEnumerable<int> Scenario()
     {
         // The min-spec stand-in plays at the stand-in's own settings (tests/minspec.cfg: the lowest, 1080p, vsync), as PopRoute's.
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Fresh(), SettingsPath = _minSpec ? "res://tests/minspec.cfg" : null };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Fresh(), SettingsPath = _args.GetValueOrDefault("settings") };
         AddChild(_game);
         _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "fold-test-zones");
         _drive = new Driver(_game);
@@ -148,7 +143,7 @@ public partial class FoldTest : Node
         zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim.Snap(WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
-        GD.Print($"world: {_game.World}{(_minSpec ? $"; min-spec stand-in: affinity 0x{(long)Process.GetCurrentProcess().ProcessorAffinity:x}, lowest settings" : "")}");
+        GD.Print($"world: {_game.World}{(_minSpec ? $"; min-spec stand-in: {MinSpec.Report}, lowest settings" : "")}");
         if (_minSpec)
         {
             Check((long)Process.GetCurrentProcess().ProcessorAffinity == 0x55, "the stand-in holds 4 cores (affinity read back)");

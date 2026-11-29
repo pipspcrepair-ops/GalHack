@@ -47,17 +47,7 @@ public partial class PopRoute : Node
             int eq = arg.IndexOf('=');
             if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
         }
-        // --minspec=1: the minimum spec's stand-in (4 cores, one thread each: logical CPUs 0, 2, 4 and 6; workers sized for 4; the lowest
-        // graphics, tests/minspec.cfg, unless --settings says otherwise). Run it on the 60 Hz screen.
-        if (_args.ContainsKey("minspec"))
-        {
-            Process.GetCurrentProcess().ProcessorAffinity = 0x55;
-            GD.Print($"ROUTE min-spec: affinity read back 0x{(long)Process.GetCurrentProcess().ProcessorAffinity:X}, {System.Environment.ProcessorCount} logical CPUs on the machine");
-            if (!_args.ContainsKey("screen")) // the slowest screen
-                _args["screen"] = Enumerable.Range(0, DisplayServer.GetScreenCount()).MinBy(DisplayServer.ScreenGetRefreshRate).ToString(CultureInfo.InvariantCulture);
-            TerrainStreamer.Cores = 4;
-            _args.TryAdd("settings", "res://tests/minspec.cfg");
-        }
+        MinSpec.Apply(_args); // --minspec=1: the minimum spec's stand-in, on the slowest screen
         // As the owner plays: his settings file (--settings=path), vsync on, full screen at 1920 x 1080.
         if (_args.TryGetValue("screen", out string screen)) DisplayServer.WindowSetCurrentScreen(int.Parse(screen)); // --screen=N: full screen on that one
         DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
@@ -86,6 +76,7 @@ public partial class PopRoute : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_args.ContainsKey("minspec")) MinSpec.Hold();
         if (_hold is Vector3 hold) _game.Survivor.PlaceOutside(hold.ToNumerics());
         bool more;
         try { more = _run.MoveNext(); }
@@ -97,7 +88,7 @@ public partial class PopRoute : Node
         }
         if (more) return;
         SetPhysicsProcess(false);
-        if (_args.ContainsKey("minspec")) GD.Print($"ROUTE min-spec: affinity at the end 0x{(long)Process.GetCurrentProcess().ProcessorAffinity:X} (held for the run)");
+        if (_args.ContainsKey("minspec")) GD.Print($"ROUTE min-spec: {MinSpec.Report} (held for the run)");
         if (_args.ContainsKey("check")) GD.Print(_gateFails == 0 && !_failed ? "ALL PASSED (the moving picture is within its limits)" : $"{_gateFails} CHECK(S) FAILED");
         Wildlife.Shutdown.Quit(this, _failed || _gateFails > 0 ? 1 : 0);
     }
