@@ -90,7 +90,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Closes:** TC harness gaps.
 - **Proof:** any existing suite starts on a moon, a vacuum world, orbit and another star, and reports. Those runs fail today (that is the bug), so they stay out of the gate until the task that fixes each makes it pass.
 
-**T0.1b One shared `Check`** (S, low effort; after T0.2)
+**T0.1b One shared `Check`** (S, low effort; after T0.2) — **DONE 30 Nov** (test-build 33fc912c)
 - **Replaces:** the 81 copies of `Check` with one in the shared testing code. This is mechanical.
 
 **T0.4 Prototype: several real worlds at once** (M, high effort; after T0.2, beside T0.1a and T0.1b) — **MEASURED 29 Nov** (proto/t04-multiworld 422c63e6, never merged; numbers, budget split and thread plan in ARCHITECTURE.md 2b; memory answered by the owner, T1.8; the engine options and the orbit zone's size wait on the owner)
