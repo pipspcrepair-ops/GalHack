@@ -120,6 +120,15 @@ public sealed class Harness
         foreach (int x in Ship(_ => { })) yield return x;
         if (Game.Bunker?.Mine is Slice.Start.CryoPod { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
         if (Game.Survivor.Seated != _ship) foreach (int x in _pilot.Board(_ship)) yield return x;
+        if (Game.Survivor.Seated != _ship && _ship.Stand is N.Vector3 stood)
+        {
+            // Set down out of reach (on a ledge over the sleeper): the setup moves its stand to flat ground by them, printed.
+            Vector3 spot = OrbitTest.FlatSpot(Game.Zone, Game.Survivor.WorldFeet, 30f);
+            _ship.Stand = new N.Vector3(spot.X, Game.Zone.GroundAt(spot.X, spot.Z).Y + _ship.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
+            GD.Print($"  (setup: the Skiff stood out of reach at {stood.ToGodot()}: its stand moved to flat ground at {spot})");
+            foreach (int x in _drive.Wait(10)) yield return x;
+            foreach (int x in _pilot.Board(_ship)) yield return x;
+        }
         if (Game.Survivor.Seated != _ship) throw new InvalidOperationException($"harness: the sleeper never reached the ship's controls on {Game.Zone.Name}");
         Game.Controls.Hold(Key.Space);
         for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++) yield return 0;
