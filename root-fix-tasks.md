@@ -146,7 +146,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
   - C-A2 (the forced roll on every world);
   - C-A3 and C-A4 (counters and races).
 - **Also swept:** `WildlifePatch.RollAhead` (the destination's first wildlife patch) and `MakeOrbit`'s wreck shapes built on a worker (`StructureShapes.Hold`/`Return`). Neither has a generation check.
-- **Proof:** a moon and another star's world roll their own profile and keep their forced roll off. Two worlds building at once give the same result as one at a time. After the `TerrainStreamer` changes, rerun the fly route's column-wait p95: a streamer change regressed fly on 14 Nov (fixed in 5987c13f).
+- **Found (T1.1, 30 Nov):** the `DepositFinder` recount runs on the main thread; its fault was a static cache keyed to the last world's store, and the ore counts now live on each zone. The streamer's horizon job was already dropped when `Clear` nulls it. `MakeOrbit`'s worker part is the orbit's prepare job; `StructureShapes.Hold`/`Return` run on the main thread. The context comes from the world's maker, not its key (T3.1a). Two worlds building at once give the same result as one at a time. After the `TerrainStreamer` changes, rerun the fly route's column-wait p95: a streamer change regressed fly on 14 Nov (fixed in 5987c13f).
 
 **T1.2 Attach and Detach with handles** (M, high effort)
 - **Replaces:** `Vessel.Register`, `Handover.Move` and `SurfaceZone.Remove`'s hand-kept lists with `Attach(world)` returning a handle, and `Detach(handle)`. Every `+=` on a world moves inside one.
@@ -195,7 +195,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **Proof:** the world probe passes on every body for the zone's systems (T2.6 adds the places rows). A missing system throws in tests. A swallowed generator fault fails a test run.
 
 **T1.5 The same seed builds the same world** (M, high effort; after T0.1a, to build the moon and another star's world; T0.5, so its check runs in the full gate; and T1.1, because worker threads racing on `StartWorld` and `WorldForce.Current` are one cause)
-- **Today:** the world fingerprint test (`SurfaceTest --only=Dump`, 13 Nov) found city planning giving a different city, lots and grounds for the same seed on two runs: 2 of 12 worlds at 16 km and 1 of 4 at 64 km. Storage keeps only the seed and the changes (ARCHITECTURE.md 4b), so a world that rebuilds differently puts its saved changes on the wrong things. Co-op (F4) needs every machine to build the same world too.
+- **Today:** the world fingerprint test (`SurfaceTest --only=Dump`, 13 Nov) found city planning giving a different city, lots and grounds for the same seed on two runs: 2 of 12 worlds at 16 km and 1 of 4 at 64 km. T1.1's WorldBuildTest (30 Nov) also saw two Water Treatment Works seated 1 m apart when the same seed was built twice; it fingerprints only what the context decides and prints a note when seating differs, for this task to make a check. Storage keeps only the seed and the changes (ARCHITECTURE.md 4b), so a world that rebuilds differently puts its saved changes on the wrong things. Co-op (F4) needs every machine to build the same world too.
 - **Finds and fixes the cause:** a step that depends on run order, time or threads (worker completion order, hash or dictionary order, a shared random stream drawn from more than one thread, the clock). Fixed at that step, not by retrying until two runs agree.
 - **Not this task:** seeds that change when the generator's order changes (SA 5.2: `SpawnSeed = rng.NextU64()` during placement). That is T3.1a's seed helper. This task is the same code giving two answers.
 - **Closes:** playtest "Worlds are not deterministic" (playtest-list.md, "Worlds are not deterministic").
@@ -354,7 +354,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
 - **Builds:**
   - **the system tree of anchors** (ARCHITECTURE.md 4): system → barycentre → star or body → … → site, with a star, a barycentre (close binaries, circumbinary planets), a gap site between orbits, a rogue body and a black hole's inner systems each an anchor with its own orbital path. `WorldKey` is an anchor plus a layer, the layer a fact of its anchor. Which asteroid field or ring is part of an orbit world, and which is its own world, is settled in the tree. A fold arrives in orbit of a star, which is an anchor. A cabin's key is its structure's ID, a transit world's its jump's ID;
   - **opaque IDs** for everything that lasts, carrying no location: nothing reads where a thing is out of its ID, only from the record of what holds it;
-  - `Seed(worldKey, siteId, purpose)` for every persistent roll.
+  - `Seed(worldKey, siteId, purpose)` for every persistent roll;
 - **Closes:**
   - OW#15, #21 to #24 (deposit, milestone, chart and species IDs);
   - SA A-R4 and A-R5, including A-5.1 (the same loot in every copy of a layout) and A-4.4 (creature drops rolled again).
