@@ -10,6 +10,8 @@ using Slice.Places;
 using Slice.Surface;
 using Wildlife;
 using Int3 = PoiGenerator.Gen.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

@@ -11,6 +11,8 @@ using Slice.Places;
 using Slice.Surface;
 using Wildlife;
 using PInt3 = PoiGenerator.Gen.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -29,7 +31,6 @@ namespace Slice.Tests;
 public partial class TownWalkTest : Node
 {
     const int WatchdogMinutes = 9;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     /// <summary>The run's dice: --seed=N rolls a failing run's worlds and places again (an A/B; never pinned), else fresh. Told at the start.</summary>
     static readonly int RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? int.Parse(s[7..]) : System.Environment.TickCount;
@@ -54,16 +55,11 @@ public partial class TownWalkTest : Node
             Walks();
         }
         catch (Exception e) { Check(false, $"the test threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     ulong Seed() => (ulong)_rng.NextInt64();
 

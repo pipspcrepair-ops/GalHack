@@ -7,6 +7,8 @@ using Planets.Gen;
 using PoiGenerator.Gen;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Boarding;
 
@@ -15,7 +17,6 @@ namespace Boarding;
 public partial class BoardingTest : Node
 {
     Main _main;
-    int _failures, _checks;
 
     Ship Ship => _main.Ship;
     Player Player => _main.Player;
@@ -42,8 +43,8 @@ public partial class BoardingTest : Node
         {
             Fail($"exception: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL {_checks} CHECKS PASSED" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL {Checks.Total} CHECKS PASSED" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Groups ----------------------------------------------------------------------------
@@ -500,16 +501,6 @@ public partial class BoardingTest : Node
 
     static void Section(string name) => GD.Print($"-- {name}");
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

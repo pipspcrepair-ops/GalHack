@@ -7,6 +7,8 @@ using Planets.Gen;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
 using Rng = Planets.Gen.Rng;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface.Tests;
 

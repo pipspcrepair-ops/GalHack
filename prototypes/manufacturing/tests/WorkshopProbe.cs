@@ -9,6 +9,8 @@ using GalHack.Structures;
 using Godot;
 using Manufacturing.Game;
 using Manufacturing.Screens;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Manufacturing.Tests;
 
@@ -19,7 +21,6 @@ namespace Manufacturing.Tests;
 /// </summary>
 public partial class WorkshopProbe : Node
 {
-    int _passes, _failures;
     Main _main;
 
     public override void _Ready()
@@ -29,12 +30,7 @@ public partial class WorkshopProbe : Node
         Run();
     }
 
-    bool Check(bool ok, string what)
-    {
-        if (ok) { _passes++; GD.Print($"  ok   {what}"); }
-        else { _failures++; GD.PrintErr($"  FAIL {what}"); }
-        return ok;
-    }
+    static readonly bool _shape = Checks.Use("  ok   ", "  FAIL ", Checks.Sink.Err);
 
     async Task Frames(int n)
     {
@@ -90,10 +86,10 @@ public partial class WorkshopProbe : Node
     async void Run()
     {
         try { await Probe(); }
-        catch (Exception e) { _failures++; GD.PrintErr($"  FAIL probe threw: {e}"); }
-        GD.Print($"\n{_passes} checks passed, {_failures} failed");
-        GD.Print(_failures == 0 ? "ALL PASSED" : "SOME CHECKS FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        catch (Exception e) { Checks.Failures++; GD.PrintErr($"  FAIL probe threw: {e}"); }
+        GD.Print($"\n{Checks.Passes} checks passed, {Checks.Failures} failed");
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : "SOME CHECKS FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     async Task Probe()

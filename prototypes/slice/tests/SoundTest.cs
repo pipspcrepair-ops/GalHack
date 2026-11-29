@@ -10,6 +10,8 @@ using Slice.Surface;
 using Weather.Model;
 using WeatherKind = Weather.Model.WeatherKind;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -27,7 +29,6 @@ public partial class SoundTest : Node
     Playthrough _play;
     Driver _drive;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public override void _Ready()
@@ -53,17 +54,12 @@ public partial class SoundTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     static readonly string Nl = ((char)10).ToString();
     static readonly string Header = string.Join(Nl, "schema galhack.blueprint", "version 1", "name \"Shut\"", "grid large", "mode base", "gravity off") + Nl;

@@ -5,6 +5,8 @@ using System.Linq;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace BlockBuilding;
 
@@ -15,7 +17,6 @@ namespace BlockBuilding;
 /// </summary>
 public partial class BuildTest : Node
 {
-    int _passes, _failures;
     Catalogue _cat;
     BlockType _base, _steel, _hardened, _combat, _window, _glass, _core, _thruster, _generator, _container, _door, _ladder;
 
@@ -60,8 +61,8 @@ public partial class BuildTest : Node
         Run("Device detail", TestDeviceDetail);
         MultiCellTests();
 
-        GD.Print($"\n{_passes} passed, {_failures} failed");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print($"\n{Checks.Passes} passed, {Checks.Failures} failed");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Device detail --------------------------------------------------------------------
@@ -782,7 +783,7 @@ public partial class BuildTest : Node
 
     // ---- Meshing --------------------------------------------------------------------------
 
-    void TestMeshing() => MeshBenchmark.Run(_cat, Check);
+    void TestMeshing() => MeshBenchmark.Run(_cat, (ok, what) => Check(ok, what));
 
     // ---- Helpers --------------------------------------------------------------------------
 
@@ -835,15 +836,6 @@ public partial class BuildTest : Node
         catch (Exception e) { Fail($"{name} threw {e}"); }
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) { _passes++; GD.Print($"PASS  {what}"); }
-        else { _failures++; GD.PrintErr($"FAIL  {what}"); }
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

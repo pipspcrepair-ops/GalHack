@@ -4,6 +4,8 @@ using System.Linq;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Items;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -17,23 +19,17 @@ namespace Slice.Tests;
 /// </summary>
 public partial class CacheTest : Node
 {
-    int _failures, _passes;
 
     public override void _Ready()
     {
         var clock = Stopwatch.StartNew();
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>Where a ray enters a box, or null.</summary>
     static float? Enter(Vector3 o, Vector3 d, Vector3 lo, Vector3 hi)

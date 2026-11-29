@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Linq;
 using Godot;
 using TD = TerrainDigging.Terrain;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -20,7 +22,6 @@ public partial class CreaturesTest : Node
     const float Dt = 1f / 60f;
     WildlifeData _data;
     FaunaGenerator _gen;
-    int _failures, _checks;
 
     public override void _Ready() => Run();
 
@@ -52,8 +53,8 @@ public partial class CreaturesTest : Node
                 {
                     Fail($"crashed: {e.InnerException}");
                 }
-                GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-                Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             ActivityData();
@@ -89,8 +90,8 @@ public partial class CreaturesTest : Node
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Day and night --------------------------------------------------------------------
@@ -1871,22 +1872,6 @@ public partial class CreaturesTest : Node
 
     // ---- Plumbing -----------------------------------------------------------------------
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else
-        {
-            _failures++;
-            GD.PrintErr($"FAIL  {what}");
-            GD.Print($"FAIL  {what}");
-        }
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Both);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-        GD.Print($"FAIL  {what}");
-    }
 }

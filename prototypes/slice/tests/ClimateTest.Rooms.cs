@@ -12,6 +12,8 @@ using SurvivalVitals.Model;
 using WeatherKind = Weather.Model.WeatherKind;
 using N = System.Numerics;
 using PInt3 = PoiGenerator.Gen.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

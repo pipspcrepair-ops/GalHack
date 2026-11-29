@@ -11,6 +11,8 @@ using Slice.Game;
 using Slice.Places;
 using Slice.Surface;
 using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -33,7 +35,6 @@ public partial class CrowdTest : Node
     /// <summary>A flick: a turn at least this far (rad) one way and back again as far, within this long (s).</summary>
     const float FlickTurn = 0.6f, FlickSpan = 2.5f;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     /// <summary>The staging's dice, rolled from each world's seed (so --seeds rolls the same staging again).</summary>
     System.Random _rng = new();
@@ -74,17 +75,12 @@ public partial class CrowdTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     void TopUp() => _game.Suit.Vitals.Health = _max;
 

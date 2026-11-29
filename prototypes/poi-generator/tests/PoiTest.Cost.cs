@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Linq;
 using Godot;
 using PoiGenerator.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 

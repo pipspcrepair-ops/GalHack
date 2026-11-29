@@ -5,6 +5,8 @@ using Godot;
 using Slice.Game;
 using Slice.Ui;
 using WeatherKind = Weather.Model.WeatherKind;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -24,7 +26,6 @@ public partial class MarkerSweep : Node
 
     Game.Game _game;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Dictionary<string, (Vector2 at, Vector2 proj, bool pinned)> _last = new();
     readonly Dictionary<string, Vector2> _lastAt2 = new();
     float _worstOff, _worstStep, _worstFlip;
@@ -59,16 +60,10 @@ public partial class MarkerSweep : Node
         _run = null;
         RenderingServer.Singleton.FramePostDraw -= Sample;
         Report();
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) { _passes++; GD.Print($"PASS  {what}"); }
-        else Fail(what);
-    }
-
-    void Fail(string what) { _failures++; GD.PrintErr($"FAIL  {what}"); }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
     IEnumerable<int> Scenario()
     {
@@ -184,6 +179,6 @@ public partial class MarkerSweep : Node
         Check(_worstOff <= Tolerance, $"each marker within {Tolerance} px of the projection of its target");
         Check(_worstStep <= Tolerance, $"no marker moves more than its target plus {Tolerance} px");
         Check(_flips == 0, "no pinned marker flips back and forth");
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks)" : $"{_failures} CHECK(S) FAILED");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED");
     }
 }

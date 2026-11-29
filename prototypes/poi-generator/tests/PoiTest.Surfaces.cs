@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using PoiGenerator.Gen;
 using FinishKind = PoiGenerator.Gen.Finish;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 

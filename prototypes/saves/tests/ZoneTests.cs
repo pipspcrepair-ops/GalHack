@@ -1,3 +1,4 @@
+using GalHack.Testing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -38,7 +39,7 @@ public partial class ZoneTests : Node
         void Group(string name, Action test)
         {
             try { test(); }
-            catch (Exception e) { _log.Fail($"{name}: unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}"); }
+            catch (Exception e) { Checks.Fail($"{name}: unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}"); }
         }
         Group("cap and linger", CapAndLinger);
         Group("unload and reload", UnloadAndReload);
@@ -179,11 +180,11 @@ public partial class ZoneTests : Node
             most = Math.Max(most, w.Zones.Live.Count);
         }
         List<string> live = w.Zones.Live.Select(z => z.ZoneId).OrderBy(z => z, StringComparer.Ordinal).ToList();
-        _log.Check(most == 4 && live.SequenceEqual(new[] { "site/2", "site/3", "site/4", "site/5" }),
+        Checks.Check(most == 4 && live.SequenceEqual(new[] { "site/2", "site/3", "site/4", "site/5" }),
             $"hopping through 6 zones, never more than {most} were live; the two empty the longest were unloaded to make room (live now: {string.Join(", ", live)})");
 
         LoadResult disk = new SaveStore(w.Store.Folder, _schemas).Load();
-        _log.Check(disk.Ok && disk.Table.Contains("crate-site0") && disk.Table.Contains("crate-site1") && Same(disk.Table.Snapshot(), w.Table.Snapshot()),
+        Checks.Check(disk.Ok && disk.Table.Contains("crate-site0") && disk.Table.Contains("crate-site1") && Same(disk.Table.Snapshot(), w.Table.Snapshot()),
             $"the evicted zones saved before they unloaded, and their crates are in the table and on disk ({w.Commits} commits)");
 
         // Linger: site/4 is empty now (the player is in site/5).
@@ -202,8 +203,8 @@ public partial class ZoneTests : Node
         bool lingered = w.Zones.Get("site/4") == site4;
         for (int s = 0; s < 2; s++) w.Zones.Tick(1.0);
         bool gone = w.Zones.Get("site/4") == null && w.Commits > before && w.Table.Contains("crate-site4");
-        _log.Check(stillThere && reused, "hopping back into an empty zone within its linger window reuses the same live zone: no reload");
-        _log.Check(lingered && gone,
+        Checks.Check(stillThere && reused, "hopping back into an empty zone within its linger window reuses the same live zone: no reload");
+        Checks.Check(lingered && gone,
             $"an empty zone stays live for {w.Zones.LingerSeconds:F0} s (still there at 119 s), then saves and unloads (gone at 121 s), its records kept");
         Dispose(w);
     }
@@ -217,7 +218,7 @@ public partial class ZoneTests : Node
         Zone surface = w.Zones.LoadNow(ZoneIds.Surface);
         List<string> expected = w.Zones.ExpectedIn(ZoneIds.Surface).ToList();
         int aboard = w.Table.InZone(ZoneIds.Cabin(StarterWorld.ShipId)).Count();
-        _log.Check(surface.AuditProblems.Count == 0 && expected.All(surface.Spawned.ContainsKey),
+        Checks.Check(surface.AuditProblems.Count == 0 && expected.All(surface.Spawned.ContainsKey),
             $"the surface loads and every one of its {expected.Count} records came back, {aboard} of them aboard the ship");
 
         Dictionary<string, SaveRecord> before = w.Table.Snapshot();
@@ -225,11 +226,11 @@ public partial class ZoneTests : Node
         w.Zones.SetActive(null, Vector2I.One);
         bool unloaded = w.Zones.Unload(surface);
         LoadResult disk = new SaveStore(w.Store.Folder, _schemas).Load();
-        _log.Check(unloaded && w.Zones.Get(ZoneIds.Surface) == null && disk.Ok && Same(disk.Table.Snapshot(), before) && Same(w.Table.Snapshot(), before),
+        Checks.Check(unloaded && w.Zones.Get(ZoneIds.Surface) == null && disk.Ok && Same(disk.Table.Snapshot(), before) && Same(w.Table.Snapshot(), before),
             "unloading the surface saves first and keeps every record, in memory and on disk");
 
         Zone again = w.Zones.LoadNow(ZoneIds.Surface);
-        _log.Check(again.AuditProblems.Count == 0 && expected.All(again.Spawned.ContainsKey),
+        Checks.Check(again.AuditProblems.Count == 0 && expected.All(again.Spawned.ContainsKey),
             $"loading it again brings all {expected.Count} back");
         Dispose(w);
 
@@ -239,7 +240,7 @@ public partial class ZoneTests : Node
         forgetful.Real = broken.Places;
         Zone zone = broken.Zones.LoadNow(ZoneIds.Surface);
         int drops = broken.Table.All.Count(r => r.Type == RecordTypes.Drop);
-        _log.Check(drops > 0 && zone.AuditProblems.Count == drops,
+        Checks.Check(drops > 0 && zone.AuditProblems.Count == drops,
             $"a zone whose records don't all come back names them (\"{zone.AuditProblems.FirstOrDefault()}\") and drops none of them");
         Dispose(broken);
 
@@ -255,7 +256,7 @@ public partial class ZoneTests : Node
         }
         bool droppedInBackground = pending != null && failing.Zones.Get(ZoneIds.Orbit) == null;
         Zone now = failing.Zones.LoadNow(ZoneIds.Orbit);
-        _log.Check(droppedInBackground && now == null && failing.Zones.Live.Count == 0 && failing.Table.Count == records
+        Checks.Check(droppedInBackground && now == null && failing.Zones.Live.Count == 0 && failing.Table.Count == records
                    && failing.Zones.Trouble?.Contains("failed to load") == true,
             $"a zone whose load throws is dropped with a reason (\"{failing.Zones.Trouble}\"), never left loading, and no record is touched");
         Dispose(failing);
@@ -279,7 +280,7 @@ public partial class ZoneTests : Node
         Zone surface = w.Zones.LoadNow(ZoneIds.Surface);
         Zone orbit = w.Zones.LoadNow(ZoneIds.Orbit);
         w.Zones.SetActive(surface, new Vector2I(64, 64));
-        _log.Check(surface.FindWorld3D() != orbit.FindWorld3D() && surface.RenderTargetUpdateMode == SubViewport.UpdateMode.Always
+        Checks.Check(surface.FindWorld3D() != orbit.FindWorld3D() && surface.RenderTargetUpdateMode == SubViewport.UpdateMode.Always
                    && orbit.RenderTargetUpdateMode == SubViewport.UpdateMode.Disabled,
             "each live zone is its own World3D, and only the one the host stands in is drawn");
 
@@ -298,12 +299,12 @@ public partial class ZoneTests : Node
             node => node.Position = arrival);
 
         LoadResult disk = new SaveStore(w.Store.Folder, _schemas).Load();
-        _log.Check(crossed && ship.GetParent() == orbit.Root && !surface.Spawned.ContainsKey(StarterWorld.ShipId) && orbit.Spawned[StarterWorld.ShipId] == ship
+        Checks.Check(crossed && ship.GetParent() == orbit.Root && !surface.Spawned.ContainsKey(StarterWorld.ShipId) && orbit.Spawned[StarterWorld.ShipId] == ship
                    && disk.Ok && disk.Table.Get(StarterWorld.ShipId).ZoneId == ZoneIds.Orbit,
             "the ship crossed to orbit: its record says orbit on disk, and its node left the surface's world for orbit's");
-        _log.Check(w.LastCommit.Written == 1 && disk.Table.Get(StarterWorld.CrateC) == crateRecord && disk.Table.Get(StarterWorld.PlayerId) == passengerRecord,
+        Checks.Check(w.LastCommit.Written == 1 && disk.Table.Get(StarterWorld.CrateC) == crateRecord && disk.Table.Get(StarterWorld.PlayerId) == passengerRecord,
             "the crossing wrote exactly one record: the passenger and the cargo aboard were not rewritten at all");
-        _log.Check(ship.CabinWorld == cabin && cabin.FindWorld3D() == cabinWorld && cabinWorld != orbit.FindWorld3D() && passenger.GetParent() == ship && passenger.Position == passengerAt
+        Checks.Check(ship.CabinWorld == cabin && cabin.FindWorld3D() == cabinWorld && cabinWorld != orbit.FindWorld3D() && passenger.GetParent() == ship && passenger.Position == passengerAt
                    && crate.Position == crateAt && orbit.Spawned.ContainsKey(StarterWorld.PlayerId) && orbit.Spawned.ContainsKey(StarterWorld.CrateC),
             "passengers and cargo rode through untouched: the same cabin world, the same nodes, the same positions");
         Dispose(w);
@@ -339,12 +340,12 @@ public partial class ZoneTests : Node
             if (!crashed || !r.Ok || places != 1 || r.Table.Get(StarterWorld.ShipId).ZoneId != expect || broken.Count > 0 || aboard != 3)
             {
                 wrong++;
-                _log.Fail($"crossing crashed at point {i} ({trace[i]}): {(r.Ok ? $"in {places} zones; {string.Join("; ", broken)}" : r.Summary())}");
+                Checks.Fail($"crossing crashed at point {i} ({trace[i]}): {(r.Ok ? $"in {places} zones; {string.Join("; ", broken)}" : r.Summary())}");
             }
             else if (expect == ZoneIds.Orbit) moved++;
             else stayed++;
         }
-        _log.Check(wrong == 0 && trace.Count > 0,
+        Checks.Check(wrong == 0 && trace.Count > 0,
             $"a crossing crashed at each of its {trace.Count} steps (the commit's, then leaving the old zone, then arriving in the new one): " +
             $"after a restart the ship was in exactly one zone every time ({stayed} times still on the surface, {moved} in orbit), with all 3 things aboard and every item");
     }
@@ -387,11 +388,11 @@ public partial class ZoneTests : Node
             worst = Mathf.Max(worst, Places.SurfacePointBelow(up).DistanceTo(spot));
             worst = Mathf.Max(worst, Places.SurfacePointBelow(down).DistanceTo(spot));
         }
-        _log.Check(worst < 0.05f,
+        Checks.Check(worst < 0.05f,
             $"climbing out over any of 200 spots and re-entering above it brings you down within {worst * 100:F1} cm of where you crossed");
         bool clear = Places.OrbitArrivalAltitude > Places.OrbitPreloadAltitude && Places.OrbitPreloadAltitude > Places.OrbitEdgeAltitude
                      && Places.SurfaceArrivalAltitude < Places.SurfaceEdgeAltitude && Places.SurfaceArrivalAltitude > Places.SurfacePreloadAltitude;
-        _log.Check(clear,
+        Checks.Check(clear,
             $"you arrive clear of the edge you just crossed (in orbit {Places.OrbitArrivalAltitude} m up, above a {Places.OrbitEdgeAltitude} m edge; on the surface {Places.SurfaceArrivalAltitude} m up, below a {Places.SurfaceEdgeAltitude} m edge), so you never bounce straight back");
     }
 
@@ -422,7 +423,7 @@ public partial class ZoneTests : Node
         try { step(); }
         catch (Exception e)
         {
-            _log.Fail($"zone tests, stage {_stage}: unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
+            Checks.Fail($"zone tests, stage {_stage}: unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
             _faller = null;
             _stage = Stage.Done;
         }
@@ -464,7 +465,7 @@ public partial class ZoneTests : Node
                 Zone orbit = _w.Zones.Get(ZoneIds.Orbit);
                 if (orbit == null || _now - _tunnelAt > 60)
                 {
-                    _log.Fail($"orbit never became ready ({_w.Zones.Trouble ?? "no reason given"})");
+                    Checks.Fail($"orbit never became ready ({_w.Zones.Trouble ?? "no reason given"})");
                     _stage = Stage.NextRun;
                     break;
                 }
@@ -477,15 +478,15 @@ public partial class ZoneTests : Node
                           $"climb {ClimbSeconds:F1} s + tunnel {tunnel:F2} s; longest frame {_longestFrame:F1} ms");
                 if (_run == 0)
                 {
-                    _log.Check(readyAfter < ClimbSeconds + Tunnel.MinimumSeconds && tunnel < Tunnel.MinimumSeconds + 0.1,
+                    Checks.Check(readyAfter < ClimbSeconds + Tunnel.MinimumSeconds && tunnel < Tunnel.MinimumSeconds + 0.1,
                         $"preloading from the preload altitude, orbit was ready {readyAfter:F2} s in, before the tunnel's minimum {Tunnel.MinimumSeconds} s ran out: the tunnel did not have to wait");
                 }
                 else
                 {
-                    _log.Check(tunnel > Tunnel.MinimumSeconds + 0.3 && readyAfter <= ClimbSeconds + tunnel + 0.05,
+                    Checks.Check(tunnel > Tunnel.MinimumSeconds + 0.3 && readyAfter <= ClimbSeconds + tunnel + 0.05,
                         $"on a slow PC the tunnel stretched to {tunnel:F2} s and ended as soon as orbit was ready");
                 }
-                _log.Check(_longestFrame < 100, $"no frame froze while orbit loaded in the background (longest {_longestFrame:F1} ms)");
+                Checks.Check(_longestFrame < 100, $"no frame froze while orbit loaded in the background (longest {_longestFrame:F1} ms)");
                 _stage = Stage.NextRun;
                 break;
 
@@ -536,7 +537,7 @@ public partial class ZoneTests : Node
         if (_stage != Stage.Physics || _faller == null) return;
         if (++_physicsTicks < 120) return;
         float y = _faller.Position.Y;
-        _log.Check(Mathf.Abs(y - 2001f) < 0.1f,
+        Checks.Check(Mathf.Abs(y - 2001f) < 0.1f,
             $"a crate in orbit, which is live but not drawn, fell and landed on a floor there (y {y:F2}): hidden zones keep simulating");
         _faller = null;
         StartHands();
@@ -587,24 +588,24 @@ public partial class ZoneTests : Node
             case 10:
                 int ore = Stack(ItemKinds.Ore);
                 _hands.Handle(Key.E);
-                _log.Check(!t.Contains(StarterWorld.DropOre) && Stack(ItemKinds.Ore) == ore + 5 && !_handsZone.Spawned.ContainsKey(StarterWorld.DropOre),
+                Checks.Check(!t.Contains(StarterWorld.DropOre) && Stack(ItemKinds.Ore) == ore + 5 && !_handsZone.Spawned.ContainsKey(StarterWorld.DropOre),
                     $"E on a loose stack picks it up: the drop's record is gone and its 5 ore are in the pack (\"{_said}\")");
                 StandAt(new Vector3(4.5f, 0.05f, 15.6f), -0.4f); // facing the supply crate
                 break;
             case 20:
                 _hands.Handle(Key.E);
-                _log.Check(_hands.Carrying == StarterWorld.CrateB && t.Get(StarterWorld.CrateB).ZoneId == ZoneIds.Surface,
+                Checks.Check(_hands.Carrying == StarterWorld.CrateB && t.Get(StarterWorld.CrateB).ZoneId == ZoneIds.Surface,
                     $"E on a crate picks it up to carry: its record follows the player, still in exactly one zone (\"{_said}\")");
                 StandAt(new Vector3(8f, 0.05f, 15.6f), -0.6f);
                 break;
             case 30:
                 _hands.Handle(Key.E);
                 double[] at = GameRecords.Read<ContainerData>(t.Get(StarterWorld.CrateB)).Position;
-                _log.Check(_hands.Carrying == null && Math.Abs(at[0] - 8) < 0.5 && at[2] > 16 && _handsZone.Spawned.ContainsKey(StarterWorld.CrateB),
+                Checks.Check(_hands.Carrying == null && Math.Abs(at[0] - 8) < 0.5 && at[2] > 16 && _handsZone.Spawned.ContainsKey(StarterWorld.CrateB),
                     $"E again sets it down where the player looks ({at[0]:F1}, {at[1]:F1}, {at[2]:F1}), and it is drawn there");
                 int plates = Stack(ItemKinds.Plate), drops = t.All.Count(r => r.Type == RecordTypes.Drop);
                 _hands.Handle(Key.Z);
-                _log.Check(Stack(ItemKinds.Plate) == plates - 5 && t.All.Count(r => r.Type == RecordTypes.Drop) == drops + 1
+                Checks.Check(Stack(ItemKinds.Plate) == plates - 5 && t.All.Count(r => r.Type == RecordTypes.Drop) == drops + 1
                            && AuditCounts.Of(t.All).Items == _handsStart.Items,
                     $"Z drops 5 plates as a new loose stack, and the item total doesn't change (\"{_said}\")");
                 StandAt(new Vector3(-2.5f, 0.05f, 21.5f), 0f); // facing the base's wall
@@ -613,18 +614,18 @@ public partial class ZoneTests : Node
                 int platesBefore = Stack(ItemKinds.Plate);
                 _hands.Handle(Key.X);
                 var after = GameRecords.Read<StructureData>(t.Get(StarterWorld.BaseId));
-                _log.Check(after.Blocks.Count == _baseBefore.Blocks.Count - 1 && Stack(ItemKinds.Plate) == platesBefore + 1,
+                Checks.Check(after.Blocks.Count == _baseBefore.Blocks.Count - 1 && Stack(ItemKinds.Plate) == platesBefore + 1,
                     $"X takes the block under the crosshair off the base, and it goes back into the pack as a plate (\"{_said}\")");
                 break;
             case 50:
                 _hands.Handle(Key.B);
                 var rebuilt = GameRecords.Read<StructureData>(t.Get(StarterWorld.BaseId));
                 bool sameCells = rebuilt.Blocks.Select(b => (b[0], b[1], b[2])).ToHashSet().SetEquals(_baseBefore.Blocks.Select(b => (b[0], b[1], b[2])));
-                _log.Check(rebuilt.Blocks.Count == _baseBefore.Blocks.Count && sameCells,
+                Checks.Check(rebuilt.Blocks.Count == _baseBefore.Blocks.Count && sameCells,
                     $"B builds a block into the gap from one plate: the base has all its cells again (\"{_said}\")");
                 _hands.Handle(Key.M);
                 var switched = GameRecords.Read<StructureData>(t.Get(StarterWorld.BaseId));
-                _log.Check(switched.Mode == CoreModes.CapitalShip && switched.Blocks.Count == rebuilt.Blocks.Count,
+                Checks.Check(switched.Mode == CoreModes.CapitalShip && switched.Blocks.Count == rebuilt.Blocks.Count,
                     $"M switches the base's core to capital-ship mode, every block kept (\"{_said}\")");
                 break;
             case 60:
@@ -632,7 +633,7 @@ public partial class ZoneTests : Node
                 Commit(_w, null);
                 LoadResult disk = new SaveStore(_w.Store.Folder, _schemas).Load();
                 AuditCounts found = disk.Ok ? disk.Found : null;
-                _log.Check(disk.Ok && found.Items == _handsStart.Items && found.Blocks == _handsStart.Blocks
+                Checks.Check(disk.Ok && found.Items == _handsStart.Items && found.Blocks == _handsStart.Blocks
                            && Invariants.Check(disk.Table.All, _handsStart.Items, _handsStart.Blocks).Count == 0
                            && disk.Table.Get(StarterWorld.PlayerId).ZoneId == ZoneIds.Surface,
                     $"saved and reloaded: {found?.Items} items and {found?.Blocks} blocks, as before; the player's record moved off the ship with them");

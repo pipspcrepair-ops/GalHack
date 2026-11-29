@@ -5,6 +5,8 @@ using Planets.Gen;
 using PlanetSurface.Skies;
 using Weather.Model;
 using Archetype = Planets.Gen.Archetype;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 

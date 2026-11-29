@@ -8,6 +8,7 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
     <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
     <!-- The item catalogue (bills, items, the deco catalogue loader), compiled from where it lives. -->

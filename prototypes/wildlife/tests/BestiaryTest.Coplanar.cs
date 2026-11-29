@@ -4,6 +4,8 @@ using GalHack.Geometry;
 using Godot;
 using NV3 = System.Numerics.Vector3;
 using NV4 = System.Numerics.Vector4;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 

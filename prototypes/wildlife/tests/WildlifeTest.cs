@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -21,7 +23,6 @@ public partial class WildlifeTest : Node
     FaunaGenerator _gen;
     SpaceFaunaData _space;
     SpaceFaunaGenerator _spaceGen;
-    int _failures, _checks;
 
     public override void _Ready() => Run();
 
@@ -65,9 +66,9 @@ public partial class WildlifeTest : Node
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
         // Stop sound and release shared resources before quitting, so nothing is left running.
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- The playable scene, driven through its real input path -------------------------
@@ -1291,16 +1292,6 @@ public partial class WildlifeTest : Node
 
     static Vector3 Ground(WildSim w, Vector3 p) => new(p.X, w.Terrain.Height(p.X, p.Z), p.Z);
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

@@ -9,6 +9,8 @@ using Godot;
 using Slice.Ui;
 using Slice.Vessels;
 using Structure = GalHack.Structures.Structure;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

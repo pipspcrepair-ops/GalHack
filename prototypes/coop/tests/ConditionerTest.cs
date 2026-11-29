@@ -4,6 +4,8 @@ using System.Linq;
 using GalHack.Net;
 using Godot;
 using Mode = Godot.MultiplayerPeer.TransferModeEnum;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Coop;
 
@@ -15,18 +17,10 @@ namespace Coop;
 /// </summary>
 public static class ConditionerTest
 {
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
     public static int Run()
     {
-        int failures = 0;
-        void Check(bool ok, string what)
-        {
-            if (ok) GD.Print($"PASS  {what}");
-            else
-            {
-                failures++;
-                GD.PrintErr($"FAIL  {what}");
-            }
-        }
+        int before = Checks.Failures;
 
         double now = 0; // the test's own clock, in seconds
         var net = new FakeSteamNetwork();
@@ -104,7 +98,7 @@ public static class ConditionerTest
             $"network simulator: 500 reliable packets stay in order through 40 ms jitter and 10% loss (resends) ({order.Count} arrived)");
         client2.Close();
         host2.Close();
-        return failures;
+        return Checks.Failures - before;
     }
 
     static void Send(MultiplayerPeer peer, int channel, Mode mode, int value)

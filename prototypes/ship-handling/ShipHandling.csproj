@@ -4,4 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>ShipHandling</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
+  </ItemGroup>
 </Project>

@@ -5,6 +5,8 @@ using GalHack.Physics.Engine;
 using Godot;
 using Slice.Vehicles;
 using Weather.Model;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

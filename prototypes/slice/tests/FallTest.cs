@@ -13,6 +13,8 @@ using Slice.Surface;
 using Wildlife;
 using Layers = GalHack.Physics.Layers;
 using TInt3 = TerrainDigging.Terrain.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -34,7 +36,6 @@ public partial class FallTest : Node
     const int WatchdogMinutes = 25;
     const float Tick = 1f / 60f;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Game.Game _game;
     Driver _drive;
@@ -69,17 +70,12 @@ public partial class FallTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     void TopUp() => _game.Suit.Vitals.Health = _max;
     static object Get(object o, string name) => o?.GetType().GetField(name)?.GetValue(o) ?? o?.GetType().GetProperty(name)?.GetValue(o);

@@ -5,6 +5,8 @@ using System.Linq;
 using Godot;
 using Planets.Gen;
 using Planets.Look;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 
@@ -16,7 +18,6 @@ namespace Planets;
 public partial class GenTest : Node
 {
     // The landform checks live in GenTest.Landforms.cs.
-    int _failures;
 
     public override void _Ready()
     {
@@ -56,8 +57,8 @@ public partial class GenTest : Node
         Run("TerrainCeiling", TerrainCeiling);
         Run("BarrenWorlds", BarrenWorlds);
         GD.Print($"total test time {total.Elapsed.TotalSeconds:F1} s");
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     static IEnumerable<(Archetype a, int v)> Variants()
@@ -729,13 +730,5 @@ public partial class GenTest : Node
 
     // ---- Helpers ------------------------------------------------------------------------
 
-    internal void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else
-        {
-            _failures++;
-            GD.PrintErr($"FAIL  {what}");
-        }
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 }

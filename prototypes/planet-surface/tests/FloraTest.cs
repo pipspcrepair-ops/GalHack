@@ -10,6 +10,8 @@ using PlanetSurface.Skies;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
 using Rng = Planets.Gen.Rng;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface.Tests;
 
@@ -21,18 +23,13 @@ namespace PlanetSurface.Tests;
 /// </summary>
 public partial class FloraTest : Node
 {
-    int _failures;
     static readonly ulong RunSeed = (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
     ulong _seeds = RunSeed;
 
     /// <summary>The body-size limits every species keeps to, so forests stay cheap.</summary>
     const int NearBudget = 400, FarBudget = 160, CoverBudget = 75, CropBudget = 240;
 
-    void Check(bool ok, string text)
-    {
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {text}");
-        if (!ok) _failures++;
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     ulong Fresh() => _seeds = Planets.Gen.Hash.Mix(_seeds + 0x9E37);
 
@@ -75,8 +72,8 @@ public partial class FloraTest : Node
         {
             Check(false, $"test crashed: {e}");
         }
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static (WorldMap map, SkySystem sky, PlanetFlora flora) Roll(ulong seed, Archetype a, int v)

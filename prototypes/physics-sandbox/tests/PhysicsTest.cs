@@ -16,6 +16,8 @@ using N = System.Numerics;
 using SInt3 = GalHack.Structures.Int3;
 using Structure = GalHack.Structures.Structure;
 using TInt3 = TerrainDigging.Terrain.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PhysicsSandbox;
 
@@ -34,7 +36,6 @@ public partial class PhysicsTest : Node
 
     SandboxWorld _w;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly List<ImpactInfo> _impacts = new();
     readonly List<CraterInfo> _craters = new();
@@ -62,11 +63,11 @@ public partial class PhysicsTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0
-            ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
-            : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0
+            ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
+            : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     IEnumerable<int> Scenarios()
@@ -2475,19 +2476,6 @@ public partial class PhysicsTest : Node
 
     // ==== Reporting ============================================================================
 
-    void Check(bool ok, string what)
-    {
-        if (ok)
-        {
-            _passes++;
-            GD.Print($"PASS  {what}");
-        }
-        else Fail(what);
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

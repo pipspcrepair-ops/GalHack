@@ -10,6 +10,8 @@ using PoiGenerator.Gen;
 using Slice.Places;
 using NV2 = System.Numerics.Vector2;
 using NV3 = System.Numerics.Vector3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -26,7 +28,6 @@ public partial class DressTest : Node
 {
     const int Places = 60;
     const double TimeLimitMinutes = 8;
-    int _failures, _passes;
     readonly Dictionary<string, int> _kinds = new();
     int _flecks;
     static readonly List<(double Ms, string Name)> PlanMs = new();
@@ -42,16 +43,11 @@ public partial class DressTest : Node
         var clock = Stopwatch.StartNew();
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>A rolled place, dressed as the game dresses it.</summary>
     sealed record Rolled(FamilyDef Family, PoiInstance Inst, PlaceMemory Memory, string Name);

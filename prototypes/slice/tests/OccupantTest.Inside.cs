@@ -5,6 +5,8 @@ using Godot;
 using PoiGenerator.Gen;
 using Slice.Places;
 using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

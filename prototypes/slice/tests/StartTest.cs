@@ -8,6 +8,8 @@ using GalHack.Physics.Engine;
 using Slice.Game;
 using Slice.Start;
 using Slice.Ui;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -26,7 +28,6 @@ public partial class StartTest : Node
 {
     const int WatchdogMinutes = 25;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public override void _Ready()
@@ -52,19 +53,12 @@ public partial class StartTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
-
-    void Fail(string what) => Check(false, what);
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>The fewest stairs blocks side by side on any step of the bunker's stairwell (its steps rise a cell per cell from z -4).</summary>
     static int WellWidth(Bunker b)
@@ -172,7 +166,7 @@ public partial class StartTest : Node
         }
         Bunker.KeepsClear = true;
         GD.Print($"crowded: {crowded} of {found} sites; by kind: {string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}"))}");
-        _passes++;
+        Checks.Passes++;
     }
 
     /// <summary>-- --exit-only: just the way-out check on each world (cheap, for many worlds).</summary>
@@ -261,7 +255,8 @@ public partial class StartTest : Node
         yield return 0;
         WorldChoice world = game.World;
         _lastWorld = world;
-        int failuresBefore = _failures;
+        int failuresBefore = Checks.Failures;
+
         seeds.Add(world.Seed);
         GD.Print($"-- {world} {(pinned == null ? "(a fresh game: rolled its own)" : "(pinned)")} --");
         var watch = Stopwatch.StartNew();
@@ -356,14 +351,14 @@ public partial class StartTest : Node
             for (int i = 0; i < 10; i++) yield return 0;
             yield break;
         }
-        foreach (int x in Watched(play.WakeAndLeave(Check, $"{world.Name}, seed {world.Seed}: "))) yield return x;
+        foreach (int x in Watched(play.WakeAndLeave((ok, what) => Check(ok, what), $"{world.Name}, seed {world.Seed}: "))) yield return x;
         Check(rescues == 0 && worstStep < 1.5f, $"{world.Name}, seed {world.Seed}: no teleports (largest move in a tick {worstStep:F2} m), never rescued");
         Bunker b = game.Bunker;
         Check(b.Poi != null && b.SeesPoi(game.Zone) && b.Landmark is Vector3 seen && new Vector2(seen.X - b.Outside.X, seen.Z - b.Outside.Z).Length() is >= 300f and <= 1200f
               && b.Poi.Instance?.State != PoiGenerator.Gen.PoiState.Active,
             $"{world.Name}, seed {world.Seed}: from the way out, {b.Poi?.Name} ({b.Poi?.Instance?.State}) in clear view {(b.Landmark is Vector3 lm ? new Vector2(lm.X - b.Outside.X, lm.Z - b.Outside.Z).Length() : 0):F0} m off");
         GD.Print($"  ({b.Steps} steps; {game.Stats.Seconds:F0} s of play)");
-        if (_failures > failuresBefore) _failedWorlds.Add($"{world.Key} {world.Seed}");
+        if (Checks.Failures > failuresBefore) _failedWorlds.Add($"{world.Key} {world.Seed}");
         game.QueueFree();
         for (int i = 0; i < 10; i++) yield return 0;
     }

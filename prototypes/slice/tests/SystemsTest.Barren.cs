@@ -4,6 +4,8 @@ using System.Linq;
 using Planets.Gen;
 using PlanetSurface.Skies;
 using Slice.Surface;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

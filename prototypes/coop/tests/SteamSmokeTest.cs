@@ -8,6 +8,8 @@ using GalHack.Net;
 using Godot;
 using Steamworks;
 using Mode = Godot.MultiplayerPeer.TransferModeEnum;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Coop;
 
@@ -26,7 +28,6 @@ namespace Coop;
 public partial class SteamSmokeTest : Node
 {
     const double Watchdog = 120;
-    int _failures;
     bool _skipped, _done;
     readonly double _started = NetClock.RealNow;
 
@@ -67,8 +68,8 @@ public partial class SteamSmokeTest : Node
             SteamworksApi.Shutdown();
             Check(!SteamworksApi.Initialized, "SteamAPI shut down cleanly (the account no longer shows as in game)");
         }
-        GD.Print(_skipped ? "SKIPPED" : _failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(_skipped ? "SKIPPED" : Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     async Task Body()
@@ -93,7 +94,7 @@ public partial class SteamSmokeTest : Node
             else Fail($"SteamAPI init: {error}");
             return;
         }
-        Pass($"SteamAPI initialised (steam_api64.dll from {library})");
+        Check(true, $"SteamAPI initialised (steam_api64.dll from {library})");
         if (!SteamUser.BLoggedOn())
         {
             Skip("Steam is running but not logged on.");
@@ -108,7 +109,7 @@ public partial class SteamSmokeTest : Node
 
         using var host = new SteamworksSockets();
         using var client = new SteamworksSockets { LoopbackTo = host };
-        _failures += await HighLevelSteamTest.Run(this, "real Steam sockets, loopback pair",
+        await HighLevelSteamTest.Run(this, "real Steam sockets, loopback pair",
             () => SteamMultiplayerPeer.CreateHost(host, listen: false),
             () => SteamMultiplayerPeer.CreateClient(client, host.LocalId));
     }
@@ -176,7 +177,7 @@ public partial class SteamSmokeTest : Node
         finally
         {
             SteamMatchmaking.LeaveLobby(lobby);
-            Pass("left the private lobby (an empty lobby is deleted by Steam)");
+            Check(true, "left the private lobby (an empty lobby is deleted by Steam)");
         }
     }
 
@@ -234,7 +235,7 @@ public partial class SteamSmokeTest : Node
             $"real Steam sockets: unreliable-ordered packets never arrive out of order ({ordered.Count} of 300 delivered)");
         Check(mapped && unreliable > 0, $"real Steam sockets: channels 3/5/7 and their transfer modes map through ({unreliable} of 300 plain unreliable delivered)");
         int ping = client.GetPing(1);
-        Pass($"real Steam sockets: loopback round trip reported as {ping} ms");
+        Check(true, $"real Steam sockets: loopback round trip reported as {ping} ms");
 
         client.Close();
         start = NetClock.RealNow;
@@ -257,19 +258,7 @@ public partial class SteamSmokeTest : Node
 
     async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-    void Check(bool ok, string what)
-    {
-        if (ok) Pass(what);
-        else Fail(what);
-    }
-
-    static void Pass(string what) => GD.Print($"PASS  {what}");
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
     void Skip(string why)
     {

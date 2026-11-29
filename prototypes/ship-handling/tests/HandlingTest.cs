@@ -4,6 +4,8 @@ using System.Linq;
 using Godot;
 using ShipHandling.Handling;
 using ShipHandling.Physics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace ShipHandling;
 
@@ -24,7 +26,6 @@ public partial class HandlingTest : Node
     VesselLoadout _roverBuild, _fighterBuild, _capitalBuild;
     readonly List<ImpactInfo> _impacts = new();
     int _landed, _liftedOff;
-    int _failures;
     IEnumerator<int> _run;
     int _wait = 3;
 
@@ -61,8 +62,8 @@ public partial class HandlingTest : Node
         {
             if (!_run.MoveNext())
             {
-                GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-                GetTree().Quit(_failures == 0 ? 0 : 1);
+                GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+                GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
                 SetPhysicsProcess(false);
                 return;
             }
@@ -857,15 +858,6 @@ public partial class HandlingTest : Node
 
     // ==== Reporting ========================================================================
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

@@ -10,6 +10,8 @@ using PlanetSurface.World;
 using Archetype = Planets.Gen.Archetype;
 using NV = System.Numerics.Vector3;
 using Layers = GalHack.Physics.Layers;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 
@@ -45,7 +47,6 @@ public partial class SteepGroundTest : Node
     /// <summary>Whether the shader in use holds far triangles to their true facing: set from its source.</summary>
     static readonly bool FlatFaces = FileAccess.GetFileAsString("res://shaders/terrain.gdshader").Contains("dFdx(wpos)");
 
-    int _failures;
     Main _main;
     readonly Random _rand = new();
     readonly Tally _tally = new();
@@ -83,22 +84,11 @@ public partial class SteepGroundTest : Node
             Fail($"test crashed: {e}");
         }
         GD.Print($"total test time {watch.Elapsed.TotalSeconds:F1} s");
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-        GD.Print($"FAIL  {what}");
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Both);
 
     async Task Frames(int n)
     {
@@ -139,11 +129,11 @@ public partial class SteepGroundTest : Node
         public void Report(SteepGroundTest t)
         {
             string aimed = string.Join(", ", AimedAt.OrderByDescending(a => a.Value).Select(a => $"{a.Value} at {a.Key} ({ThroughAt.GetValueOrDefault(a.Key)} through)"));
-            t.Check(Through == 0 && Worlds > 0 && Open > Rays / 20 && Rays > 2000 * Worlds,
+            Checks.Check(Through == 0 && Worlds > 0 && Open > Rays / 20 && Rays > 2000 * Worlds,
                 $"no ray reaches solid ground without crossing a drawn face: {Rays} rays over {Views} views of {Worlds} worlds, {Open} clear as far as the steep ground, {Through} saw through; {aimed}{(Through > 0 ? $"; first: {string.Join("; ", First)}" : "")}");
-            t.Check(Flight > 0, $"the rays held in mid-stream too: {Flight} views taken in flight, in the count above");
-            t.Check(Untouched * 200 <= Touched && Touched > 100, $"what is drawn near the camera is what is solid: {Touched} rays hit drawn steep ground, and collision there, {Untouched} did not{(FirstSolid.Count > 0 ? $"; first: {string.Join("; ", FirstSolid)}" : "")}");
-            t.Check(Painted * 500 <= Cliffs && Cliffs > 300 * Worlds,
+            Checks.Check(Flight > 0, $"the rays held in mid-stream too: {Flight} views taken in flight, in the count above");
+            Checks.Check(Untouched * 200 <= Touched && Touched > 100, $"what is drawn near the camera is what is solid: {Touched} rays hit drawn steep ground, and collision there, {Untouched} did not{(FirstSolid.Count > 0 ? $"; first: {string.Join("; ", FirstSolid)}" : "")}");
+            Checks.Check(Painted * 500 <= Cliffs && Cliffs > 300 * Worlds,
                 $"a cliff reads as a cliff: {Cliffs} rays hit faces steeper than 70 degrees, {Painted} of them on soil paint or a normal turned from the eye, the pale streak that looks like a hole (one in 500 allowed){(FirstPaint.Count > 0 ? $"; first: {string.Join("; ", FirstPaint)}" : "")}");
             GD.Print($"worst step up at a boundary, outward: {string.Join(", ", WorstStep.Select(s => $"{s.Key} {s.Value:F1} m"))}");
             static string Spread(List<(int Level, float Error)> e) => string.Join("; ", e.GroupBy(x => x.Level).OrderBy(g => g.Key).Select(g =>
@@ -160,7 +150,7 @@ public partial class SteepGroundTest : Node
                 {
                     var v = g.Select(x => x.Error).OrderBy(x => x).ToList();
                     float p95 = v[(int)(v.Count * 0.95)], bound = Terrain.ClipGround.Spacing(g.Key) / 2f + 0.5f;
-                    t.Check(p95 <= bound, $"ring {g.Key}'s drawn ground within {bound:F1} m of the true ground at the 95th percentile: {p95:F2} m");
+                    Checks.Check(p95 <= bound, $"ring {g.Key}'s drawn ground within {bound:F1} m of the true ground at the 95th percentile: {p95:F2} m");
                 }
             }
             GD.Print($"workers' mean time on a far chunk, levels 0, 1, 2: {string.Join(", ", Enumerable.Range(0, 3).Select(l => $"{t._main.Streamer.FarBuildMs[l] / Math.Max(1, t._main.Streamer.FarBuilds[l]):F1} ms of {t._main.Streamer.FarBuilds[l]}"))}");

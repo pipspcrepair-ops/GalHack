@@ -11,6 +11,8 @@ using PoiGenerator.Gen;
 using Archetype = Planets.Gen.Archetype;
 using Material = PoiGenerator.Gen.Material;
 using PoiSite = PlanetSurface.Poi.PoiSite;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 

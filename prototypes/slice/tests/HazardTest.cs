@@ -10,6 +10,8 @@ using Slice.Game;
 using Slice.Places;
 using Layers = GalHack.Physics.Layers;
 using PInt3 = PoiGenerator.Gen.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -25,7 +27,6 @@ public partial class HazardTest : Node
 {
     const int WatchdogMinutes = 10;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public override void _Ready()
@@ -50,17 +51,12 @@ public partial class HazardTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     /// <summary>A place's dressed room with two hazards in each other's reach: the room, the first and its neighbour.</summary>
     static (PlaceRoom Room, int First, int Next)? Pair(PlaceMemory memory)

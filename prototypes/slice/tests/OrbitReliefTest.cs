@@ -10,6 +10,8 @@ using Slice.Orbit;
 using Slice.Vessels;
 using Weather.Model;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -40,7 +42,6 @@ public partial class OrbitReliefTest : Node
     Pilot _pilot;
     Vessel _skiff;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Dictionary<string, string> _args = new();
 
@@ -78,10 +79,10 @@ public partial class OrbitReliefTest : Node
         if (more) return;
         Engine.TimeScale = 1;
         Report();
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
         SetProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     bool InBand => _game?.InOrbit == true && _game.Spaceflight.Aligned && _game.Spaceflight.Band < 1f && _game.Orbit?.Anchor != null;
@@ -236,13 +237,6 @@ public partial class OrbitReliefTest : Node
         GD.Print($"  (screenshot {path}: {e})");
     }
 
-    bool Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-        return ok;
-    }
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
-    void Fail(string what) => _ = Check(false, what);
 }

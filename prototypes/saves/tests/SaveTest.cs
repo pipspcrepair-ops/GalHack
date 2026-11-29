@@ -1,3 +1,4 @@
+using GalHack.Testing;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -39,7 +40,7 @@ public partial class SaveTest : Node
         catch (Exception e)
         {
             // An exception in _Ready is otherwise only logged, and the scene would run on forever.
-            _log.Fail($"unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
+            Checks.Fail($"unexpected {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
             Finish();
         }
     }
@@ -61,7 +62,7 @@ public partial class SaveTest : Node
         {
             _watchdog.Rearm(limit < SuiteLimit ? limit : FixtureLimit, "--write-v1-fixture");
             CoreTests.WriteV1Fixture(fixturePath);
-            _log.Check(true, $"wrote a v1-format save to {fixturePath}");
+            Checks.Check(true, $"wrote a v1-format save to {fixturePath}");
             Finish();
             return;
         }
@@ -92,8 +93,8 @@ public partial class SaveTest : Node
         _finished = true;
         // Quitting happens at the end of the frame; if even that never comes, the watchdog ends it.
         _watchdog.Rearm(QuitLimit, "quitting");
-        GD.Print($"\n{_log.Passes} passed, {_log.Failures} failed in {(DateTime.UtcNow - _started).TotalSeconds:F0} s");
-        GD.Print(_log.Failures == 0 ? "ALL PASSED" : $"{_log.Failures} CHECK(S) FAILED");
-        GetTree().Quit(_log.Failures == 0 ? 0 : 1);
+        GD.Print($"\n{Checks.Passes} passed, {Checks.Failures} failed in {(DateTime.UtcNow - _started).TotalSeconds:F0} s");
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 }

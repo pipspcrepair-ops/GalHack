@@ -10,6 +10,8 @@ using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

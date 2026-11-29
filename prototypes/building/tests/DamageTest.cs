@@ -6,6 +6,8 @@ using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace BlockBuilding;
 
@@ -17,7 +19,6 @@ namespace BlockBuilding;
 /// </summary>
 public partial class DamageTest : Node
 {
-    int _passes, _failures;
     Catalogue _cat;
 
     public override void _Ready()
@@ -31,16 +32,11 @@ public partial class DamageTest : Node
             catch (Exception e) { Check(false, $"{test.Method.Name} threw {e.Message}"); }
         }
 
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-        if (ok) _passes++;
-        else _failures++;
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     Structure Plate(int width, int depth, string type = "iron-plated")
     {

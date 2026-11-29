@@ -4,6 +4,8 @@ using System.Linq;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace BlockBuilding;
 
@@ -15,7 +17,6 @@ namespace BlockBuilding;
 /// </summary>
 public partial class OcclusionTest : Node
 {
-    int _passes, _failures;
     Catalogue _cat;
 
     public override void _Ready()
@@ -53,16 +54,11 @@ public partial class OcclusionTest : Node
         Seams();
         Cost();
 
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-        if (ok) _passes++;
-        else _failures++;
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ");
 
     Block Rotated(string id)
     {

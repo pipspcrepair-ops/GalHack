@@ -7,6 +7,8 @@ using PlanetSurface.Skies;
 using Planets.Gen;
 using Slice.Game;
 using Slice.Orbit;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -19,7 +21,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class ChartTest : Node
 {
-    int _failures, _passes;
     const double W = 16000, H = 8000;
 
     public override void _Ready()
@@ -35,8 +36,8 @@ public partial class ChartTest : Node
             Profiles();
         }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     void Discovery()
@@ -196,10 +197,5 @@ public partial class ChartTest : Node
         Check(charts.Charted(galaxy, one[1].Id) && !charts.Charted(galaxy, 0), "the neighbours are charted; the far core isn't");
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 }

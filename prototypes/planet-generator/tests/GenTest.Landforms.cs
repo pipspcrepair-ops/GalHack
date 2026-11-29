@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Planets.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 

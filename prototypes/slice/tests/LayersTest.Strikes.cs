@@ -10,6 +10,8 @@ using CoverBuilder = PlanetSurface.Terrain.CoverBuilder;
 using PlanetSurface.World;
 using Wildlife;
 using PoiSite = PlanetSurface.Poi.PoiSite;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

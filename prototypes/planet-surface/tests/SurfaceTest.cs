@@ -21,6 +21,8 @@ using TInt3 = TerrainDigging.Terrain.Int3;
 using PInt3 = PoiGenerator.Gen.Int3;
 using PoiSite = PlanetSurface.Poi.PoiSite;
 using Layers = GalHack.Physics.Layers;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 
@@ -33,7 +35,6 @@ namespace PlanetSurface;
 /// </summary>
 public partial class SurfaceTest : Node
 {
-    int _failures;
     Main _main;
     readonly HashSet<string> _only = new();
     readonly Stopwatch _total = Stopwatch.StartNew();
@@ -115,10 +116,10 @@ public partial class SurfaceTest : Node
             Fail($"test crashed: {e}");
         }
         GD.Print($"total test time {_total.Elapsed.TotalSeconds:F1} s");
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
         try { System.IO.Directory.Delete(saves, recursive: true); }
         catch (Exception) { } // already gone, or a file still held: it is this run's own folder, nothing else reads it
-        GalHack.Testing.Backstop.Quit(this, _failures == 0 ? 0 : 1);
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     async Task Run(string name, Func<Task> check)
@@ -1637,15 +1638,6 @@ public partial class SurfaceTest : Node
 
     // ---- Reporting ---------------------------------------------------------------------------
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

@@ -7,6 +7,7 @@ using GalHack.Testing;
 using PoiGenerator.Gen;
 using NV3 = System.Numerics.Vector3;
 using NV4 = System.Numerics.Vector4;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 

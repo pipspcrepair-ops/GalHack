@@ -12,6 +12,8 @@ using Slice.Game;
 using Slice.Places;
 using Slice.Surface;
 using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -34,7 +36,6 @@ public partial class CombatTest : Node
 {
     const int WatchdogMinutes = 12;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
 
@@ -62,21 +63,14 @@ public partial class CombatTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     /// <summary>Whether checks count (off: a run as it was, printed only).</summary>
-    bool _counting = true;
 
-    void Check(bool ok, string what)
-    {
-        if (!_counting) { GD.Print($"  (as it was) {what}"); return; }
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>--seed=N (the first world) and --edge-seed=N (the town's edge): a failure's worlds again, for an A/B.</summary>
     static ulong? Seeded(string name) =>
@@ -115,12 +109,12 @@ public partial class CombatTest : Node
         // bodies (how it was: counted, not checked), then as it is, on the same world.
         WorldChoice edge = WorldChoice.Fresh("temperate", Seeded("edge-seed"));
         Slice.Arms.FireLine.On = false;
-        _counting = false;
+        Checks.Counting = false;
         int strays = Slice.Arms.ArmsHost.Strays, rounds = Slice.Arms.ArmsHost.NpcRounds;
         foreach (int x in TownEdge(edge)) yield return x;
         int offStrays = Slice.Arms.ArmsHost.Strays - strays, offRounds = Slice.Arms.ArmsHost.NpcRounds - rounds;
         Slice.Arms.FireLine.On = true;
-        _counting = true;
+        Checks.Counting = true;
         (strays, rounds) = (Slice.Arms.ArmsHost.Strays, Slice.Arms.ArmsHost.NpcRounds);
         int held = Slice.Arms.FireLine.Held;
         foreach (int x in TownEdge(edge)) yield return x;

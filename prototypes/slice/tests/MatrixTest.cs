@@ -8,6 +8,8 @@ using PoiGenerator.Gen;
 using Slice.Game;
 using Slice.Start;
 using N = System.Numerics;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -28,7 +30,6 @@ public partial class MatrixTest : Node
 {
     const int WatchdogMinutes = 55;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
 
@@ -55,19 +56,12 @@ public partial class MatrixTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
-
-    void Fail(string what) => Check(false, what);
+    static readonly bool _shape = Checks.Use("  ok    ", "  FAIL  ");
 
     /// <summary>The bands a cell's depth is drawn from: null is the rim as a default game rolls it (an arm's outer tip).</summary>
     static readonly (string Band, float Lo, float Hi)[] Bands = { ("rim", -1f, -1f), ("outer", 0.3f, 0.45f), ("inner", 0.55f, 0.75f), ("core", 0.85f, 0.97f) };
@@ -113,9 +107,10 @@ public partial class MatrixTest : Node
                 Now = Eras[e].Now,
             };
             var world = WorldChoice.Fresh(type.Id) with { WidthKm = _rng.Next(4) == 0 ? 8 : 16, Force = force };
-            int before = _failures;
+            int before = Checks.Failures;
+
             foreach (int x in Cell(world, band.Band)) yield return x;
-            if (_failures > before) failed.Add($"{band.Band}/{WorldProfile.Tag(Eras[e].Old)}-{WorldProfile.Tag(Eras[e].Now)} {world}");
+            if (Checks.Failures > before) failed.Add($"{band.Band}/{WorldProfile.Tag(Eras[e].Old)}-{WorldProfile.Tag(Eras[e].Now)} {world}");
         }
         GD.Print($"cells: {n - failed.Count} of {n} passed{(failed.Count > 0 ? $" (failed: {string.Join("; ", failed)})" : "")}");
     }
@@ -266,7 +261,7 @@ public partial class MatrixTest : Node
         game.Zone.Weather.Bridge.Calm = true;
         game.Zone.Wildlife.Frozen = true;
         var play = new Playthrough(game);
-        foreach (int x in play.WakeAndLeave(Check, $"{band}: ")) yield return x;
+        foreach (int x in play.WakeAndLeave((ok, what) => Check(ok, what), $"{band}: ")) yield return x;
         Check(!game.Suit.Dead, "the sleeper is alive at the end");
         game.QueueFree();
         for (int i = 0; i < 10; i++) yield return 0;

@@ -11,6 +11,8 @@ using PlanetGenerator = Planets.Gen.PlanetGenerator;
 using PlanetSpec = Planets.Gen.PlanetSpec;
 using WorldMap = Planets.Gen.WorldMap;
 using CellFlags = Planets.Gen.CellFlags;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -24,7 +26,6 @@ public partial class LandformFaunaTest : Node
 {
     WildlifeData _data;
     FaunaGenerator _gen;
-    int _failures, _checks;
 
     public override void _Ready()
     {
@@ -46,8 +47,8 @@ public partial class LandformFaunaTest : Node
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static readonly Landform[] Mixed = { Landform.Plains, Landform.Mountains, Landform.DuneSea, Landform.Delta, Landform.Hills, Landform.Steppe };
@@ -240,16 +241,6 @@ public partial class LandformFaunaTest : Node
             $"fauna without landforms unchanged: {f.Species.Count} species, none with home landforms or adaptations");
     }
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

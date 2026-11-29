@@ -10,6 +10,8 @@ using Slice.Game;
 using Slice.Places;
 using Slice.Surface;
 using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 

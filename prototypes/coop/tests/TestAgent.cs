@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using GalHack.Net;
 using Godot;
 using Dict = Godot.Collections.Dictionary;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Coop;
 
@@ -33,7 +35,6 @@ public partial class TestAgent : Node
     /// <summary>Where the "capture" command saves screenshots (windowed runs only).</summary>
     public string CaptureDir = "";
 
-    public int Failures { get; private set; }
     bool IsDirector => Scenario.Length > 0;
     CoopWorld World => Game.World;
 
@@ -100,7 +101,7 @@ public partial class TestAgent : Node
         }
         if (IsDirector) return; // the director finishes in its own time
         GD.Print($"[{TestName}] ENDED graceful={graceful} ({reason})");
-        if (!graceful) Failures++;
+        if (!graceful) Checks.Failures++;
         Finish();
     }
 
@@ -108,7 +109,7 @@ public partial class TestAgent : Node
     {
         if (_done) return;
         _done = true;
-        GetTree().Quit(Failures == 0 ? 0 : 1);
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- RPC plumbing -----------------------------------------------------------------------------
@@ -495,7 +496,7 @@ public partial class TestAgent : Node
         {
             Fail($"scenario stopped: {e.Message}");
         }
-        GD.Print(Failures == 0 ? $"[{TestName}] SCENARIO PASSED" : $"[{TestName}] SCENARIO FAILED: {Failures} check(s)");
+        GD.Print(Checks.Failures == 0 ? $"[{TestName}] SCENARIO PASSED" : $"[{TestName}] SCENARIO FAILED: {Checks.Failures} check(s)");
         Game.Leave(); // ends the session for everyone, gracefully
         await SimSeconds(1.0);
         Finish();
@@ -507,7 +508,7 @@ public partial class TestAgent : Node
     {
         string[] clients = { "A", "B", "C" };
         await Until(() => clients.All(_ready.ContainsKey), StateTimeout, "3 clients to join");
-        Pass($"host + 3 clients joined over ENet loopback, clients on {SimDescription}");
+        Check(true, $"host + 3 clients joined over ENet loopback, clients on {SimDescription}");
         Ship shipA = World.Ships[1];
 
         // Everyone aboard ship A, then the host flies it hard: barrel rolls at 100 m/s.
@@ -763,7 +764,7 @@ public partial class TestAgent : Node
             GD.Print($"[{TestName}]   {name}: down {Kb(m["bytes_in"], s)} KB/s payload / {Kb(m["wire_in"], s)} KB/s wire ({m["packets_in"].AsInt64() / s:F0} pkt/s), "
                      + $"up {Kb(m["bytes_out"], s)} KB/s payload / {Kb(m["wire_out"], s)} KB/s wire ({m["packets_out"].AsInt64() / s:F0} pkt/s)");
         }
-        Pass($"bandwidth measured for {meters.Count} clients ({what})");
+        Check(true, $"bandwidth measured for {meters.Count} clients ({what})");
     }
 
     static string Kb(Variant bytes, double seconds) => (bytes.AsInt64() / 1024.0 / seconds).ToString("F1");
@@ -771,17 +772,6 @@ public partial class TestAgent : Node
     static string On(bool on) => on ? "on" : "off";
     static string Ids(Variant ids) => string.Join(",", ids.AsInt32Array().Select(i => i > 1000 ? "peer" : i.ToString()));
 
-    void Check(bool ok, string what)
-    {
-        if (ok) Pass(what);
-        else Fail(what);
-    }
+    static readonly bool _shape = Checks.Use("PASS  ", "FAIL  ", Checks.Sink.Err);
 
-    void Pass(string what) => GD.Print($"PASS  {what}");
-
-    void Fail(string what)
-    {
-        Failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }
