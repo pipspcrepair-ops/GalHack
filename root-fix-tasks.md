@@ -756,3 +756,8 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - **The rule:** a ship turns at its gyro torque against its moment of inertia, not its mass, so a long spine turns slower than a compact ship of the same mass. The floor stays, so the heaviest capital ship still turns at a usable rate, and thruster placement still adds no torque.
 - **Today:** turn rate is gyro torque / mass (HandlingModel.cs:149), though the physics body already has its mass properties (StructureBridge.cs:79).
 - **Proof:** two ships of equal mass and gyros, one long and one compact: the long one turns slower about its long axis's normal, and both show it in the console's turn rate.
+
+**F17 Base Mode settles on the ground** (owner, 29 Nov; after T2.7, since a base keeps its cabin)
+- **The rule** (DESIGN.md 12, "Settling on a planet"): switched to Base Mode on a planet, a structure is turned so the command chair (the pilot's, else its first) stands upright under the world's up, keeping the chair's heading, and lowered straight down until its lowest blocks rest on the ground. Landing gear plays no part. In space it holds still where it is, as today.
+- **Today:** a structure in Base Mode falls, comes to rest on its landing legs at whatever tilt they leave it, and is anchored there (`TickMode` and `Anchor`, prototypes/slice/src/Vessels/Vessel.Mode.cs:145-149, 186-199).
+- **Proof:** over fresh seeds, a ship landed tilted on a slope on its legs and switched to Base Mode ends with its chair upright and its heading kept, its lowest blocks on the ground and none inside it; switched in the air, it ends the same way; switched in space, it doesn't turn.
