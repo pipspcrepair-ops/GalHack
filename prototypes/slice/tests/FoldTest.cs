@@ -284,29 +284,18 @@ public partial class FoldTest : Node
         if (!Check(orbit == Flight.OrbitOf(world) && c != null && away.Orbits.Contains(orbit) && Flight.Away == away,
                 $"arrived in {name}'s orbit, a zone of {star}'s system ({orbit.Name})")) yield break;
         foreach (int x in NoGlare($"in {name}'s orbit, warped to from {star}'s high orbit")) yield return x;
-        for (int i = 0; i < 60 * 240 && (orbit.Anchor != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
+        foreach (int x in _drive.Harness.UntilUp(orbit, c)) yield return x;
         if (!Check(orbit.Anchor == c && c.Ready && c.Surface.Arrived, $"{name}'s globe and ground are up")) yield break;
 
         // Down: upright over it, sinking at a pace it can stop from, till the crossing hands it to the ground.
-        foreach (int x in MoonTest.Upright(_pilot, c, _ship)) yield return x;
-        int crossings = Flight.Crossings.Count;
-        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings; i++)
-        {
-            _game.Controls.Hold(Key.Ctrl, -_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
-            yield return 0;
-        }
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Descend(c, _ship)) yield return x;
         SurfaceZone surface = c.Surface;
         if (!Check(_game.Zone == surface && _ship.Zone == surface && _game.Survivor.Seated == _ship && Flight.Crossings[^1].Audit.Count == 0,
                 $"down through its crossing onto {name}'s ground, seated, nothing lost ({_game.Zone.Name})")) yield break;
         // On dry land, flat: the nearest such ground within a few km of where it came down.
         Vector3 under = _ship.Body.Position.ToGodot();
         Vector3 pad = new[] { 40f, 300f, 900f, 2000f, 4000f }.Select(d => OrbitTest.FlatSpot(surface, under, d)).FirstOrDefault(p => p.Y > 1f, OrbitTest.FlatSpot(surface, under, 40f));
-        for (int tries = 0; tries < 2 && _ship.Controller?.Frozen != true; tries++)
-        {
-            foreach (int x in _pilot.Land(_ship, tries == 0 ? pad : OrbitTest.FlatSpot(surface, _ship.Body.Position.ToGodot(), 30f))) yield return x;
-            foreach (int x in _drive.Wait(40)) yield return x;
-        }
+        foreach (int x in _drive.Harness.Land(_ship, pad)) yield return x;
         Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, the suit's air {_game.Suit.OxygenShare:P0})");
 
         // The world is the one in A's system, by its own rules; nothing of home's world shows.
@@ -396,16 +385,16 @@ public partial class FoldTest : Node
         GD.Print($"-- the warp to {Charts.Tidy(to.Name)} ({Flight.Route(to).Cells} cells; {Fuel()}) --");
         string refused = Flight.Warp(to);
         if (!Check(refused == null, $"the warp to {Charts.Tidy(to.Name)} spools ({refused ?? $"{Flight.Jumping.Distance:F2} AU"})")) yield break;
-        for (int i = 0; i < 60 * 240 && Flight.Jumping.Running; i++) yield return 0;
+        foreach (int x in _drive.Harness.UntilJumped()) yield return x;
         Check(Flight.Jumping.Now == Jump.Stage.Done && Flight.Jumping.Audit.Count == 0, $"the warp arrived ({Flight.Jumping.Now}{(Flight.Jumping.Trouble != null ? ", " + Flight.Jumping.Trouble : "")}; the ledger {(Flight.Jumping.Audit.Count == 0 ? "clean" : string.Join("; ", Flight.Jumping.Audit))})");
-        foreach (int x in _drive.Wait(60)) yield return x;
     }
-    // ---- Setting up ------------------------------------------------------------------------------
+
+    // ---- Up to orbit -----------------------------------------------------------------------------
 
     IEnumerable<int> ClimbOut()
     {
         GD.Print("-- up to orbit --");
-        foreach (int x in _pilot.Board(_ship)) yield return x;
+        foreach (int x in _drive.Harness.Board(_ship)) yield return x;
         if (!Check(_game.Survivor.Seated == _ship, "at the ship's controls")) yield break;
         if (!Check(_ship.Stats?.LiftMargin > 0f, $"it can lift off this world: {_ship.Stats?.LiftMargin:F0} kN to spare")) yield break;
         foreach (int x in Climb()) yield return x;
@@ -416,17 +405,10 @@ public partial class FoldTest : Node
     {
         string from = _game.Zone.Name;
         if (!Check(_ship.Powered && (_ship.Power.FuelUnits > 0 || _ship.Power.ChargeMJ > 0), $"fuelled to climb off {from}: {Fuel()}")) yield break;
-        _game.Controls.Hold(Key.Space);
         int ticks = 0;
-        while (!_game.InOrbit && ticks++ < 60 * 150) yield return 0;
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Climb(() => { if (!_game.InOrbit) ticks++; })) yield return x;
         Check(_game.InOrbit, _game.InOrbit ? $"the climb off {from} crossed into orbit after {ticks / 60f:F0} s (lift margin {_ship.Stats?.LiftMargin:F0} kN; {Fuel()})"
             : $"NO CLIMB: off {from} the Skiff didn't reach orbit in {ticks / 60f:F0} s, {_ship.Body.Position.ToGodot().Y:F0} m up ({(_ship.Powered ? "powered" : "no power")}; {Fuel()})");
-        // Clear of the band, where nothing of the surface is drawn.
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 30 && Flight.Band < 1f; i++) yield return 0;
-        _game.Controls.ReleaseAll();
-        foreach (int x in _pilot.Stop()) yield return x;
     }
 
     // ---- A fold ----------------------------------------------------------------------------------

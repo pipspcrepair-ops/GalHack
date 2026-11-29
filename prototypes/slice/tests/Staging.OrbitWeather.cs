@@ -51,9 +51,7 @@ public sealed partial class Staging
         }
         // Straight up and out.
         Hurry(4);
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Climb()) yield return x;
         Hurry(1);
         if (!_game.InOrbit) yield break;
         for (int i = 0; i < 30; i++) yield return 0;

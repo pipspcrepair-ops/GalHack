@@ -134,16 +134,7 @@ public partial class WarpTest : Node
         _ship.Power.ChargeMJ = _ship.Power.CapacityMJ;
         _ship.Storage.Add("warp-cell", 60);
         GD.Print($"  (setup: in the Skiff's hold 200 {fuel.Id} and 60 warp cells, its capacitor full: {Fuelled()})");
-        foreach (int x in _pilot.Board(_ship)) yield return x;
-        if (_game.Survivor.Seated != _ship && _ship.Stand is N.Vector3 stood)
-        {
-            // Set down out of reach (the projector's ray met a roof in a town): the setup moves its stand to flat ground by you.
-            Vector3 spot = OrbitTest.FlatSpot(_game.Zone, _game.Survivor.WorldFeet, 30f);
-            _ship.Stand = new N.Vector3(spot.X, _game.Zone.GroundAt(spot.X, spot.Z).Y + _ship.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
-            GD.Print($"  (setup: the Skiff stood out of reach at {stood.ToGodot()}: its stand moved to flat ground at {spot})");
-            foreach (int x in _drive.Wait(10)) yield return x;
-            foreach (int x in _pilot.Board(_ship)) yield return x;
-        }
+        foreach (int x in _drive.Harness.Board(_ship)) yield return x;
         if (_game.Survivor.Seated != _ship) { Fail("not at the Skiff's controls"); yield break; }
         foreach (int x in TakeOff("the start world")) yield return x;
         if (!_game.InOrbit) yield break;
@@ -443,8 +434,7 @@ public partial class WarpTest : Node
         if (watch) foreach (int x in TurnAway(target)) yield return x;
         WarpRoute route = Flight.Route(target);
         // A short-range warp from 30 m/s: away from what is near, nose first, held there till it spools.
-        if (route.Short) _game.Controls.Hold(Key.W);
-        for (int i = 0; i < 60 * 20 && route.Short && _ship.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
+        foreach (int x in _drive.Harness.WarpSpeed(_ship, target)) yield return x;
         route = Flight.Route(target);
         int before = _ship.Storage.Count("warp-cell");
         int riders = _ship.Zone.Physics.Bodies.Count(b => b.Frame == _ship.Body);
@@ -613,31 +603,16 @@ public partial class WarpTest : Node
         Celestial c = Spaceflight.CelestialOf(o, target);
         string name = Charts.Tidy(target.Name);
         bool before = c.Surface.Making;
-        for (int i = 0; i < 60 * 240 && (o.Anchor != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
+        foreach (int x in _drive.Harness.UntilUp(o, c)) yield return x;
         Check(o.Anchor == c && c.Ready && c.Surface.Arrived, $"{name} is the frame you fly in, its globe painted from its own surface, made from its seed ({c.Surface.Made?.Spec})");
         if (o.Anchor != c) { _ok = false; yield break; }
         GD.Print($"-- down onto {name} --");
-        int t = 0;
-        foreach (int x in MoonTest.Upright(_pilot, c, _ship))
-        {
-            if (++t == 60) GD.Print($"  (turning upright, a second in: {Attitude(c)})");
-            yield return x;
-        }
-        for (int tries = 0; tries < 2 && Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.Rotation).ToGodot().AngleTo((_ship.Body.Position.ToGodot() - c.Centre).Normalized())) > 20f; tries++)
-        {
-            GD.Print($"  (not upright yet: {Attitude(c)}; turning again)");
-            foreach (int x in MoonTest.Upright(_pilot, c, _ship)) yield return x;
-        }
-        GD.Print($"  (upright over {name}: {Attitude(c)}, {c.Height(_ship.Body.Position.ToGodot()):F0} m up)");
-        int crossings = Flight.Crossings.Count;
-        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings; i++)
-        {
-            _game.Controls.Hold(Key.Ctrl, -_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
-            yield return 0;
-            if (i % 1200 == 1199)
-                GD.Print($"  ({i / 60 + 1} s down: {c.Height(_ship.Body.Position.ToGodot()):F0} m over {name}, sinking {-_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()):F1} m/s, {Attitude(c)}, in {_game.Zone.Name}, frame {o.Anchor.Name}, band {Flight.Band:F2}, aligned {Flight.Aligned}, streaming {Flight.StreamingAhead}, its surface arrived {c.Surface.Arrived}, ground ready {c.Surface.Streamer.ReadyAround(_ship.Body.Position.ToGodot(), 1, needCollision: false)}, ceiling {c.Surface.Physics.Zone.Ceiling:F0})");
-        }
-        _game.Controls.ReleaseAll();
+        int down = 0;
+        foreach (int x in _drive.Harness.Descend(c, _ship, () =>
+                 {
+                     if (++down % 1200 == 0)
+                         GD.Print($"  ({down / 60} s down: {c.Height(_ship.Body.Position.ToGodot()):F0} m over {name}, sinking {-_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()):F1} m/s, {Attitude(c)}, in {_game.Zone.Name}, frame {o.Anchor.Name}, band {Flight.Band:F2}, aligned {Flight.Aligned}, streaming {Flight.StreamingAhead}, its surface arrived {c.Surface.Arrived}, ground ready {c.Surface.Streamer.ReadyAround(_ship.Body.Position.ToGodot(), 1, needCollision: false)}, ceiling {c.Surface.Physics.Zone.Ceiling:F0})");
+                 })) yield return x;
         SurfaceZone surface = c.Surface;
         Check(_game.Zone == surface && _ship.Zone == surface && _game.Survivor.Seated == _ship && Flight.Crossings[^1].Audit.Count == 0,
             $"down through its crossing onto {name}'s own surface, seated, nothing lost ({_game.Zone.Name}{(_game.Zone == surface ? "" : $"; {Attitude(c)}")})");
@@ -662,15 +637,7 @@ public partial class WarpTest : Node
             pad = OrbitTest.FlatSpot(surface, at, 40f);
             _sites[target] = new Vector2(Mathf.PosMod(pad.X, width), Mathf.PosMod(pad.Z, height));
         }
-        foreach (int x in _pilot.Land(_ship, pad)) yield return x;
-        foreach (int x in _drive.Wait(40)) yield return x;
-        if (_ship.Controller?.Frozen != true)
-        {
-            // A bounce off a slope: once more, on the flattest spot near where it stands.
-            GD.Print($"  (not settled {_ship.AboveGround:F1} m up: down again on another spot)");
-            foreach (int x in _pilot.Land(_ship, OrbitTest.FlatSpot(surface, _ship.Body.Position.ToGodot(), 30f))) yield return x;
-            foreach (int x in _drive.Wait(40)) yield return x;
-        }
+        foreach (int x in _drive.Harness.Land(_ship, pad)) yield return x;
         Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, the suit's air {_game.Suit.OxygenShare:P0})");
         if (target != Model.Home && !before)
             Check(true, $"{name} had no zone of its own before this trip's warp: it was made from its seed and the system's rules");
@@ -699,20 +666,14 @@ public partial class WarpTest : Node
             _ok = false;
             yield break;
         }
-        _game.Controls.Hold(Key.Space);
         int climbed = 0;
-        for (; climbed < 60 * 150 && !_game.InOrbit; climbed++) yield return 0;
+        foreach (int x in _drive.Harness.Climb(() => { if (!_game.InOrbit) climbed++; })) yield return x;
         if (!_game.InOrbit)
         {
-            _game.Controls.ReleaseAll();
             Fail($"NO CLIMB: off {from} the Skiff didn't reach orbit in {climbed / 60} s, {_ship.AboveGround:F0} m up ({(_ship.Powered ? "powered" : "no power")}, lift margin {_ship.Stats?.LiftMargin:F0} kN; {Fuelled()})");
             _ok = false;
             yield break;
         }
-        for (int i = 0; i < 60 * 60 && _game.InOrbit && Flight.Band < 1f; i++) yield return 0;
-        for (int i = 0; i < 60 * 6; i++) yield return 0;
-        _game.Controls.ReleaseAll();
-        foreach (int x in _pilot.Stop()) yield return x;
         Vector3 upNow = N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.Rotation).ToGodot();
         Check(_game.InOrbit && Flight.Band >= 1f, $"up off {from} into orbit and over its band ({_game.Zone.Name}; the Skiff at {_ship.Body.Position.ToGodot()}, moving {_ship.Body.Velocity.ToGodot()}, its top {upNow}, power {_ship.Powered}, mode {_ship.Structure.Mode}, seated {_game.Survivor.Seated == _ship})");
         _ok = _game.InOrbit;

@@ -119,23 +119,10 @@ public sealed class Harness
         if (Game.InOrbit) yield break;
         foreach (int x in Ship(_ => { })) yield return x;
         if (Game.Bunker?.Mine is Slice.Start.CryoPod { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
-        if (Game.Survivor.Seated != _ship) foreach (int x in _pilot.Board(_ship)) yield return x;
-        if (Game.Survivor.Seated != _ship && _ship.Stand is N.Vector3 stood)
-        {
-            // Set down out of reach (on a ledge over the sleeper): the setup moves its stand to flat ground by them, printed.
-            Vector3 spot = OrbitTest.FlatSpot(Game.Zone, Game.Survivor.WorldFeet, 30f);
-            _ship.Stand = new N.Vector3(spot.X, Game.Zone.GroundAt(spot.X, spot.Z).Y + _ship.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
-            GD.Print($"  (setup: the Skiff stood out of reach at {stood.ToGodot()}: its stand moved to flat ground at {spot})");
-            foreach (int x in _drive.Wait(10)) yield return x;
-            foreach (int x in _pilot.Board(_ship)) yield return x;
-        }
+        foreach (int x in Board(_ship)) yield return x;
         if (Game.Survivor.Seated != _ship) throw new InvalidOperationException($"harness: the sleeper never reached the ship's controls on {Game.Zone.Name}");
-        Game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++) yield return 0;
-        for (int i = 0; i < 60 * 30 && Game.InOrbit && Flight.Band < 1f; i++) yield return 0;
-        Game.Controls.ReleaseAll();
+        foreach (int x in Climb()) yield return x;
         if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN)");
-        foreach (int x in _pilot.Stop()) yield return x;
     }
 
     /// <summary>A fold to a star in the drive's reach, picked at random, then down onto the nearest of its worlds the ship can land on.</summary>
@@ -164,47 +151,126 @@ public sealed class Harness
     public IEnumerable<int> Arrive(Orbiter body)
     {
         foreach (int x in ToOrbit()) yield return x;
-        // A short-range warp (a body of the world you are round) goes from speed: nose first, away from what is near.
-        bool fast = Flight.Route(body).Short;
-        if (fast) Game.Controls.Hold(Key.W);
-        for (int i = 0; i < 60 * 20 && fast && _ship.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
+        foreach (int x in WarpSpeed(_ship, body)) yield return x;
         foreach (int x in Through(Flight.Warp(body), $"the warp to {Charts.Tidy(body.Name)}")) yield return x;
         Game.Controls.ReleaseAll();
         OrbitZone o = Game.Orbit;
         Celestial c = Spaceflight.CelestialOf(o, body) ?? throw new InvalidOperationException($"harness: the warp to {Charts.Tidy(body.Name)} arrived in {Game.Zone.Name}, which doesn't hold it");
-        for (int i = 0; i < 60 * 240 && (o.Anchor != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
+        foreach (int x in UntilUp(o, c)) yield return x;
         if (o.Anchor != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
-        foreach (int x in MoonTest.Upright(_pilot, c, _ship)) yield return x;
-        // Down at a pilot's pace, a sink rate it can stop from, till the crossing hands it to the ground.
-        int crossings = Flight.Crossings.Count;
-        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings; i++)
-        {
-            Game.Controls.Hold(Key.Ctrl, -_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
-            yield return 0;
-        }
-        Game.Controls.ReleaseAll();
+        foreach (int x in Descend(c, _ship)) yield return x;
         if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
-        for (int tries = 0; tries < 2 && _ship.Controller?.Frozen != true; tries++)
-        {
-            foreach (int x in _pilot.Land(_ship, OrbitTest.FlatSpot(Game.Zone, _ship.Body.Position.ToGodot(), tries == 0 ? 40f : 30f))) yield return x;
-            foreach (int x in _drive.Wait(40)) yield return x;
-        }
+        foreach (int x in Land(_ship, OrbitTest.FlatSpot(Game.Zone, _ship.Body.Position.ToGodot(), 40f))) yield return x;
         if (_ship.Controller?.Frozen != true) throw new InvalidOperationException($"harness: the ship never settled on {c.Name}'s ground ({_ship.AboveGround:F1} m up)");
-        // Out of the seat and onto the ground beside it.
-        foreach (int x in _drive.Tap(Key.F)) yield return x;
-        Vector3 there = _ship.Body.Position.ToGodot() + MathX.Rotate(_ship.Body.Rotation, N.Vector3.UnitX).ToGodot() * 7f;
-        there.Y = Game.Zone.GroundAt(there.X, there.Z).Y;
-        foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false)) yield return x;
+        foreach (int x in StepOut(_ship, 7f)) yield return x;
+    }
+
+    // ---- The steps of a trip, shared by every test that travels -----------------------------------------------------------------
+
+    /// <summary>Walks up to a vessel's seat and takes it; set down out of reach (on a ledge over the sleeper), its stand is moved to flat ground by them first (a setup shortcut, printed).</summary>
+    public IEnumerable<int> Board(Vessel v)
+    {
+        if (Game.Survivor.Seated == v) yield break;
+        foreach (int x in _pilot.Board(v)) yield return x;
+        if (Game.Survivor.Seated == v || v.Stand is not N.Vector3 stood) yield break;
+        Vector3 spot = OrbitTest.FlatSpot(Game.Zone, Game.Survivor.WorldFeet, 30f);
+        v.Stand = new N.Vector3(spot.X, Game.Zone.GroundAt(spot.X, spot.Z).Y + v.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
+        GD.Print($"  (setup: the {v.Name} stood out of reach at {stood.ToGodot()}: its stand moved to flat ground at {spot})");
+        foreach (int x in _drive.Wait(10)) yield return x;
+        foreach (int x in _pilot.Board(v)) yield return x;
+    }
+
+    /// <summary>
+    /// At the controls, up off the ground into orbit: Space held till it crosses (150 s at most), on till clear of the band (60 s)
+    /// and six seconds more, then stopped. <paramref name="each"/> runs once a tick on the way up.
+    /// </summary>
+    public IEnumerable<int> Climb(Action each = null)
+    {
+        Game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
+        for (int i = 0; i < 60 * 60 && Game.InOrbit && Flight.Band < 1f; i++) { each?.Invoke(); yield return 0; }
+        for (int i = 0; i < 60 * 6 && Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
+        Game.Controls.ReleaseAll();
+        if (Game.InOrbit) foreach (int x in _pilot.Stop()) yield return x;
+    }
+
+    /// <summary>A short-range warp (a body of the world you are round) goes from speed: W held, nose first, till past the speed it needs (20 s at most), and left held through the spool.</summary>
+    public IEnumerable<int> WarpSpeed(Vessel v, Orbiter body)
+    {
+        if (!Flight.Route(body).Short) yield break;
+        Game.Controls.Hold(Key.W);
+        for (int i = 0; i < 60 * 20 && v.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
+    }
+
+    /// <summary>The jump under way, waited through (four minutes at most), and a second after it ends.</summary>
+    public IEnumerable<int> UntilJumped()
+    {
+        Slice.Orbit.Jump j = Flight.Jumping;
+        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        foreach (int x in _drive.Wait(60)) yield return x;
     }
 
     /// <summary>A jump spooled (null: no refusal) and waited through to its arrival.</summary>
     IEnumerable<int> Through(string refused, string what)
     {
         if (refused != null) throw new InvalidOperationException($"harness: {what} won't spool: {refused}");
-        Slice.Orbit.Jump j = Flight.Jumping;
-        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
-        if (j.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"harness: {what} ended {j.Now}: {j.Trouble}");
-        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in UntilJumped()) yield return x;
+        if (Flight.Jumping.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"harness: {what} ended {Flight.Jumping.Now}: {Flight.Jumping.Trouble}");
+    }
+
+    /// <summary>Waits (four minutes at most) for a body to be the frame flown in, its globe painted and its ground arrived.</summary>
+    public IEnumerable<int> UntilUp(OrbitZone o, Celestial c)
+    {
+        for (int i = 0; i < 60 * 240 && (o.Anchor != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
+    }
+
+    /// <summary>
+    /// Down onto a body from over it: turned upright over the point under it, nose north (again, twice at most, while more than
+    /// 20° off), then sinking at a pace it can stop from till the crossing hands it to the ground (150 s at most).
+    /// <paramref name="each"/> runs once a tick on the way down.
+    /// </summary>
+    public IEnumerable<int> Descend(Celestial c, Vessel v, Action each = null)
+    {
+        float Off() => Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation).ToGodot().AngleTo((v.Body.Position.ToGodot() - c.Centre).Normalized()));
+        for (int turns = 0; turns < 3 && (turns == 0 || Off() > 20f); turns++)
+        {
+            var (x0, z0) = c.Under(v.Body.Position.ToGodot());
+            N.Quaternion toWorld = N.Quaternion.Normalize(c.Turn * c.Map.Frame(x0, z0));
+            foreach (int x in _pilot.TurnTo(v, N.Vector3.Transform(-N.Vector3.UnitZ, toWorld).ToGodot(), N.Vector3.Transform(N.Vector3.UnitY, toWorld).ToGodot())) yield return x;
+        }
+        int crossings = Flight.Crossings.Count;
+        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings; i++)
+        {
+            Game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
+            each?.Invoke();
+            yield return 0;
+        }
+        Game.Controls.ReleaseAll();
+    }
+
+    /// <summary>Landed on its gear near a point, as a pilot would, and once more on the flattest ground near where it stands if it bounced off. <paramref name="each"/> runs once a tick of the landing.</summary>
+    public IEnumerable<int> Land(Vessel v, Vector3 pad, Action each = null)
+    {
+        for (int tries = 0; tries < 2 && v.Controller?.Frozen != true; tries++)
+        {
+            foreach (int x in _pilot.Land(v, tries == 0 ? pad : OrbitTest.FlatSpot(Game.Zone, v.Body.Position.ToGodot(), 30f)))
+            {
+                each?.Invoke();
+                yield return x;
+            }
+            foreach (int x in _drive.Wait(40)) yield return x;
+        }
+    }
+
+    /// <summary>Up out of the seat and at a walk onto the ground off the vessel's right side, this far out; <paramref name="to"/> is told where, once standing.</summary>
+    public IEnumerable<int> StepOut(Vessel v, float off, Action<Vector3> to = null)
+    {
+        foreach (int x in _drive.Tap(Key.F)) yield return x;
+        foreach (int x in _drive.Wait(20)) yield return x;
+        Vector3 there = v.Body.Position.ToGodot() + MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * off;
+        there.Y = Game.Zone.GroundAt(there.X, there.Z).Y;
+        to?.Invoke(there);
+        foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false, hop: false)) yield return x;
     }
 
     // ---- Sleepers and saves ---------------------------------------------------------------------------------------------------

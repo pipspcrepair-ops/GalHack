@@ -90,9 +90,7 @@ public sealed partial class Staging
     IEnumerable<int> UpAndOut()
     {
         Hurry(4);
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 240 && _game.Spaceflight.Band < 1f; i++) yield return 0;
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Climb()) yield return x;
         Hurry(1);
         GD.Print($"(galaxy: climbed, {(_game.InOrbit ? "in orbit" : "still on the surface")}, band {_game.Spaceflight.Band:F2})");
         for (int i = 0; i < 30; i++) yield return 0;
@@ -341,8 +339,7 @@ public sealed partial class Staging
         for (int i = 0; i < 60 * 120 && v.Body.Position.Y < (float)Num("top", 1035); i++) yield return 0;
         foreach (int x in Shoot("b-climb", false)) yield return x;
         Hurry(4);
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 240 && _game.Spaceflight.Band < 1f; i++) yield return 0;
+        foreach (int x in _drive.Harness.Climb()) yield return x;
         for (int i = 0; i < 30; i++) yield return 0;
         foreach (int x in Shoot("c-orbit", true)) yield return x;
     }

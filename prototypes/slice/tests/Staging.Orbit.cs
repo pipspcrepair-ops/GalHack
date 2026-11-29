@@ -75,9 +75,7 @@ public sealed partial class Staging
     {
         foreach (int x in Seated()) yield return x;
         Hurry(4);
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Climb()) yield return x;
         Hurry(1);
         GD.Print($"(screenshot: {(_game.InOrbit ? "in orbit" : "still on the surface")}, the Skiff at {Skiff.Body.Position.ToGodot()})");
         if (!_game.InOrbit) yield break;

@@ -350,22 +350,15 @@ public partial class RoundTripTest : Node
     IEnumerable<int> Down(Celestial body)
     {
         Vessel v = _skiff;
-        foreach (int x in MoonTest.Upright(_pilot, body, v)) yield return x;
         int crossings = _game.Spaceflight.Crossings.Count;
         _comingDown = true;
         // --profile=1: the first descent onto the start world, what each kind of node costs on the way down.
         ProcessProfiler profiler = _args.ContainsKey("profile") && body == _game.Orbit.Home && crossings < 4 ? new ProcessProfiler(_probe, GetTree().Root, int.MaxValue, this) : null;
-        for (int i = 0; i < 60 * 120 && _game.Spaceflight.Crossings.Count == crossings; i++)
-        {
-            _game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - body.Centre).Normalized()) < 40f);
-            profiler?.Step();
-            yield return 0;
-        }
+        foreach (int x in _drive.Harness.Descend(body, v, () => profiler?.Step())) yield return x;
         profiler?.Restore();
         if (profiler != null) foreach (string line in profiler.Report()) GD.Print($"  (profile coming down: {line})");
         _comingDown = false;
         Arrived();
-        _game.Controls.ReleaseAll();
         foreach (int x in _pilot.Stop()) yield return x;
         Check(_game.Zone == body.Surface && v.Zone == body.Surface && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Spaceflight.Crossings[^1].Audit.Count == 0,
             $"down through {body.Name}'s cap onto its surface, in the seat, nothing lost or doubled");
