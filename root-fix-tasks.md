@@ -137,7 +137,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 ## Tier 1: small root fixes for live bugs
 Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1.
 
-**T1.1 A per-world build context instead of statics** (M, high effort; after T0.1a, which gives `WorldKey`) — **DONE 30 Nov** (test-build c503bf4e; the fly column-wait A/B in a quiet window is still owed, blocked by two hung Godot PIDs only the owner may stop)
+**T1.1 A per-world build context instead of statics** (M, high effort; after T0.1a, which gives `WorldKey`) — **DONE 30 Nov** (test-build c503bf4e; quiet fly A/B, seed 1640873221: column-wait p95 500.7 ms against 533.9 ms before it, frames alike, so no regression; the fly route fails its limits on both sides)
 - **Replaces:**
   - `PoiSiting.StartWorld`, `WorldForce.Current` and `PoiSiting.Loading` with a context passed into `PlanetWorld.Build`, made from the world key;
   - plus a generation check on every worker job: `Place.RebuildStale`, the `DepositFinder` recount, `TerrainStreamer` voxel and height jobs, world builds.
