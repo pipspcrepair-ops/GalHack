@@ -46,6 +46,9 @@ public enum NewThing { None, Base, Device }
 public sealed partial class BuildTool
 {
     readonly SurfaceZone _zone;
+
+    /// <summary>The world it acts on (tests' world probe reads it).</summary>
+    public SurfaceZone Zone => _zone;
     readonly Survivor _survivor;
     readonly PlayerInventory _pack;
     readonly SliceRules.BuildRules _rules;

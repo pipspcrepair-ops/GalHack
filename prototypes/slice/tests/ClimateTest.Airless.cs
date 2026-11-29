@@ -16,17 +16,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class ClimateTest
 {
-    /// <summary>A fresh world of any type that rolled airless (a cratered barren body).</summary>
-    static WorldChoice AirlessWorld()
-    {
-        for (int i = 0; i < 4096; i++)
-        {
-            WorldChoice w = WorldChoice.Fresh("random");
-            if (w.Spec().Airless) return w;
-        }
-        throw new InvalidOperationException("no airless world in 4,096 rolls");
-    }
-
     IEnumerable<int> Airless()
     {
         GD.Print($"-- an airless world, started on: {Zone.Planet.Spec} --");

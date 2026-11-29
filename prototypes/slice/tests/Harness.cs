@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GalHack.Items;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using PlanetSurface.Skies;
+using Slice.Game;
+using Slice.Orbit;
+using Slice.Surface;
+using Slice.Vessels;
+using N = System.Numerics;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The shared test harness (ARCHITECTURE.md 9). Any suite starts where its world choice says (<see cref="WorldChoice.Start"/>,
+/// <c>-- --start starter|vacuum|moon|orbit|star</c>): <see cref="Driver.UntilPlaying"/> runs <see cref="Start"/>, which takes the
+/// sleeper there by the game's own travel (a ship set down whole is the one shortcut, printed: no teleports) and then probes the
+/// world it arrived on (<see cref="Probe"/>). A start that can't be reached throws, so the suite reports it as its own failure.
+/// <see cref="AddSleeper"/> and <see cref="SaveAndReload"/> fail loudly until root-fix tasks T2.3 and T3.3b give the game what they need.
+/// </summary>
+public sealed class Harness
+{
+    readonly Driver _drive;
+    readonly Pilot _pilot;
+    Vessel _ship;
+
+    public Harness(Driver drive)
+    {
+        _drive = drive;
+        _pilot = drive.Pilot;
+    }
+
+    Game.Game Game => _drive.Game;
+    Spaceflight Flight => Game.Spaceflight;
+
+    /// <summary>Once the start world is up: to the start the world choice names, if any, and the probe of the world arrived on.</summary>
+    public IEnumerable<int> Start()
+    {
+        if (Game.World.Start is not StartAt start || Game.Zone != Game.Surface) yield break;
+        if (start is StartAt.Moon or StartAt.Orbit or StartAt.Star)
+        {
+            GD.Print($"-- harness: to the {start} start, by the game's own travel --");
+            Game.FreePower = true;
+            AirCells.Give(Game);
+            GD.Print("  (setup: free power for the ship's generators, as in Creative)");
+            IEnumerable<int> trip = start switch
+            {
+                StartAt.Moon => Arrive(Flight.HomeSystem.FuelMoon),
+                StartAt.Orbit => ToOrbit(),
+                _ => ToStar(),
+            };
+            foreach (int x in trip) yield return x;
+        }
+        GD.Print($"(harness: started at {Here()}, in {Game.Zone.Name})");
+        Probe(Game.Zone);
+    }
+
+    /// <summary>The world the sleeper is in, as its key.</summary>
+    public WorldKey Here()
+    {
+        SurfaceZone z = Game.Zone;
+        Orbiter body = z is OrbitZone o ? o.Anchor.Body : z.Body ?? Flight.SystemHere.Home;
+        return WorldKey.At(Game.World.Seed, Flight.StarHere, Flight.SystemHere.Bodies.ToList().IndexOf(body), z is OrbitZone ? Layer.Orbit : Layer.Surface);
+    }
+
+    // ---- Travel ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// SETUP SHORTCUT (printed): the Skiff with a fold drive T1 and a warp drive at its tail and six more lift jets, set down whole
+    /// beside the sleeper; in its hold generator fuel for hours of full thrust, fold crystal for five of the drive's longest folds
+    /// (one a light year) and warp cells for every warp; its capacitor full. Once per harness.
+    /// </summary>
+    public IEnumerable<int> Ship(Action<Vessel> set)
+    {
+        if (_ship == null)
+        {
+            GameData data = Game.Zone.Data;
+            // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
+            string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
+                + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
+            Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
+            if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
+            if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
+                throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
+            // Where the sleeper can walk to it: about their own height (on a cliff's top 57 m up, boarding failed).
+            Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, within: 3f, span: 12f);
+            _ship = Vessel.Spawn(Game.Zone, s, pad.ToNumerics() + N.Vector3.UnitY * 2.5f, 0f, landed: true);
+            ItemDef fuel = _ship.Power.Rules.Fuels[^1];
+            _ship.Storage.Add(fuel.Id, 200);
+            _ship.Power.ChargeMJ = _ship.Power.CapacityMJ;
+            _ship.Storage.Add("fold-crystal", 300);
+            _ship.Storage.Add("warp-cell", 60);
+            GD.Print($"  (setup: the Skiff with a fold drive, a warp drive and six more lift jets set down whole at {pad}; in its hold 200 {fuel.Id}, 300 fold crystal and 60 warp cells; its capacitor full)");
+            foreach (int x in _drive.Wait(30)) yield return x;
+        }
+        set(_ship);
+    }
+
+    /// <summary>A block of a type fitted at the first free place behind the tail it attaches to.</summary>
+    bool Fit(Structure s, string type, IEnumerable<int> zs, int[] ys, int[] xs)
+    {
+        Game.Zone.Data.Catalogue.TryGetType(type, out BlockType t);
+        Block block = Building.Make(s, t);
+        foreach (int z in zs)
+        foreach (int y in ys)
+        foreach (int x in xs)
+            if (Building.Check(s, new Int3(x, y, z), block) == PlaceError.None && Building.Place(s, new Int3(x, y, z), block) == PlaceError.None) return true;
+        return false;
+    }
+
+    /// <summary>Up off the ground the sleeper is on into its orbit, seated in the ship, clear of the band and stopped there.</summary>
+    public IEnumerable<int> ToOrbit()
+    {
+        if (Game.InOrbit) yield break;
+        foreach (int x in Ship(_ => { })) yield return x;
+        if (Game.Bunker?.Mine is Slice.Start.CryoPod { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
+        foreach (int x in Board(_ship)) yield return x;
+        if (Game.Survivor.Seated != _ship) throw new InvalidOperationException($"harness: the sleeper never reached the ship's controls on {Game.Zone.Name}");
+        foreach (int x in Climb()) yield return x;
+        if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN)");
+    }
+
+    /// <summary>A fold to a star in the drive's reach, picked at random, then down onto the nearest of its worlds the ship can land on.</summary>
+    public IEnumerable<int> ToStar()
+    {
+        foreach (int x in ToOrbit()) yield return x;
+        var galaxy = Flight.Stars.Galaxy;
+        List<int> near = galaxy.Neighbours(Flight.StarHere, (float)_ship.Power.JumpReach(Spaceflight.FoldDrive));
+        if (near.Count == 0) throw new InvalidOperationException("harness: no star in the fold drive's reach");
+        int star = near[Random.Shared.Next(near.Count)];
+        _ship.Power.ShieldsOn = false;
+        Flight.Target = JumpTarget.ToStar(star);
+        // The fold drive's own entry, not JumpKey: that says NOT FITTED for a fold that spooled (its "?? NOT FITTED" takes the null of success).
+        foreach (int x in Through(Flight.FoldTo(star), $"the fold to {galaxy.Name(star)}")) yield return x;
+        if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
+        // Light enough to come down on with the ship's jets, and near: a rocky world first, a moon if there is none.
+        bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= Game.Surface.Spec.GravityScale * 1.05f;
+        StarSystem system = Flight.SystemHere;
+        Orbiter world = system.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).OrderBy(o => Flight.Route(o).Au).FirstOrDefault()
+            ?? system.Bodies.Where(o => o.Kind == OrbiterKind.Moon && Light(o)).OrderBy(o => Flight.Route(o).Au).FirstOrDefault()
+            ?? throw new InvalidOperationException($"harness: {galaxy.Name(star)} has no world the ship can come down on");
+        foreach (int x in Arrive(world)) yield return x;
+    }
+
+    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, landed, and out onto its ground beside the ship.</summary>
+    public IEnumerable<int> Arrive(Orbiter body)
+    {
+        foreach (int x in ToOrbit()) yield return x;
+        foreach (int x in WarpSpeed(_ship, body)) yield return x;
+        foreach (int x in Through(Flight.Warp(body), $"the warp to {Charts.Tidy(body.Name)}")) yield return x;
+        Game.Controls.ReleaseAll();
+        OrbitZone o = Game.Orbit;
+        Celestial c = Spaceflight.CelestialOf(o, body) ?? throw new InvalidOperationException($"harness: the warp to {Charts.Tidy(body.Name)} arrived in {Game.Zone.Name}, which doesn't hold it");
+        foreach (int x in UntilUp(o, c)) yield return x;
+        if (o.Anchor != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
+        foreach (int x in Descend(c, _ship)) yield return x;
+        if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
+        foreach (int x in Land(_ship, OrbitTest.FlatSpot(Game.Zone, _ship.Body.Position.ToGodot(), 40f))) yield return x;
+        if (_ship.Controller?.Frozen != true) throw new InvalidOperationException($"harness: the ship never settled on {c.Name}'s ground ({_ship.AboveGround:F1} m up)");
+        foreach (int x in StepOut(_ship, 7f)) yield return x;
+    }
+
+    // ---- The steps of a trip, shared by every test that travels -----------------------------------------------------------------
+
+    /// <summary>Walks up to a vessel's seat and takes it; set down out of reach (on a ledge over the sleeper), its stand is moved to flat ground by them first (a setup shortcut, printed).</summary>
+    public IEnumerable<int> Board(Vessel v)
+    {
+        if (Game.Survivor.Seated == v) yield break;
+        foreach (int x in _pilot.Board(v)) yield return x;
+        if (Game.Survivor.Seated == v || v.Stand is not N.Vector3 stood) yield break;
+        Vector3 spot = OrbitTest.FlatSpot(Game.Zone, Game.Survivor.WorldFeet, 30f);
+        v.Stand = new N.Vector3(spot.X, Game.Zone.GroundAt(spot.X, spot.Z).Y + v.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
+        GD.Print($"  (setup: the {v.Name} stood out of reach at {stood.ToGodot()}: its stand moved to flat ground at {spot})");
+        foreach (int x in _drive.Wait(10)) yield return x;
+        foreach (int x in _pilot.Board(v)) yield return x;
+    }
+
+    /// <summary>
+    /// At the controls, up off the ground into orbit: Space held till it crosses (150 s at most), on till clear of the band (60 s)
+    /// and six seconds more, then stopped. <paramref name="each"/> runs once a tick on the way up.
+    /// </summary>
+    public IEnumerable<int> Climb(Action each = null)
+    {
+        Game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
+        for (int i = 0; i < 60 * 60 && Game.InOrbit && Flight.Band < 1f; i++) { each?.Invoke(); yield return 0; }
+        for (int i = 0; i < 60 * 6 && Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
+        Game.Controls.ReleaseAll();
+        if (Game.InOrbit) foreach (int x in _pilot.Stop()) yield return x;
+    }
+
+    /// <summary>A short-range warp (a body of the world you are round) goes from speed: W held, nose first, till past the speed it needs (20 s at most), and left held through the spool.</summary>
+    public IEnumerable<int> WarpSpeed(Vessel v, Orbiter body)
+    {
+        if (!Flight.Route(body).Short) yield break;
+        Game.Controls.Hold(Key.W);
+        for (int i = 0; i < 60 * 20 && v.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
+    }
+
+    /// <summary>The jump under way, waited through (four minutes at most), and a second after it ends.</summary>
+    public IEnumerable<int> UntilJumped()
+    {
+        Slice.Orbit.Jump j = Flight.Jumping;
+        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        foreach (int x in _drive.Wait(60)) yield return x;
+    }
+
+    /// <summary>A jump spooled (null: no refusal) and waited through to its arrival.</summary>
+    IEnumerable<int> Through(string refused, string what)
+    {
+        if (refused != null) throw new InvalidOperationException($"harness: {what} won't spool: {refused}");
+        foreach (int x in UntilJumped()) yield return x;
+        if (Flight.Jumping.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"harness: {what} ended {Flight.Jumping.Now}: {Flight.Jumping.Trouble}");
+    }
+
+    /// <summary>Waits (four minutes at most) for a body to be the frame flown in, its globe painted and its ground arrived.</summary>
+    public IEnumerable<int> UntilUp(OrbitZone o, Celestial c)
+    {
+        for (int i = 0; i < 60 * 240 && (o.Anchor != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
+    }
+
+    /// <summary>
+    /// Down onto a body from over it: turned upright over the point under it, nose north (again, twice at most, while more than
+    /// 20° off), then sinking at a pace it can stop from till the crossing hands it to the ground (150 s at most).
+    /// <paramref name="each"/> runs once a tick on the way down.
+    /// </summary>
+    public IEnumerable<int> Descend(Celestial c, Vessel v, Action each = null)
+    {
+        float Off() => Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation).ToGodot().AngleTo((v.Body.Position.ToGodot() - c.Centre).Normalized()));
+        for (int turns = 0; turns < 3 && (turns == 0 || Off() > 20f); turns++)
+        {
+            var (x0, z0) = c.Under(v.Body.Position.ToGodot());
+            N.Quaternion toWorld = N.Quaternion.Normalize(c.Turn * c.Map.Frame(x0, z0));
+            foreach (int x in _pilot.TurnTo(v, N.Vector3.Transform(-N.Vector3.UnitZ, toWorld).ToGodot(), N.Vector3.Transform(N.Vector3.UnitY, toWorld).ToGodot())) yield return x;
+        }
+        int crossings = Flight.Crossings.Count;
+        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings; i++)
+        {
+            Game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
+            each?.Invoke();
+            yield return 0;
+        }
+        Game.Controls.ReleaseAll();
+    }
+
+    /// <summary>Landed on its gear near a point, as a pilot would, and once more on the flattest ground near where it stands if it bounced off. <paramref name="each"/> runs once a tick of the landing.</summary>
+    public IEnumerable<int> Land(Vessel v, Vector3 pad, Action each = null)
+    {
+        for (int tries = 0; tries < 2 && v.Controller?.Frozen != true; tries++)
+        {
+            foreach (int x in _pilot.Land(v, tries == 0 ? pad : OrbitTest.FlatSpot(Game.Zone, v.Body.Position.ToGodot(), 30f)))
+            {
+                each?.Invoke();
+                yield return x;
+            }
+            foreach (int x in _drive.Wait(40)) yield return x;
+        }
+    }
+
+    /// <summary>Up out of the seat and at a walk onto the ground off the vessel's right side, this far out; <paramref name="to"/> is told where, once standing.</summary>
+    public IEnumerable<int> StepOut(Vessel v, float off, Action<Vector3> to = null)
+    {
+        foreach (int x in _drive.Tap(Key.F)) yield return x;
+        foreach (int x in _drive.Wait(20)) yield return x;
+        Vector3 there = v.Body.Position.ToGodot() + MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * off;
+        there.Y = Game.Zone.GroundAt(there.X, there.Z).Y;
+        to?.Invoke(there);
+        foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false, hop: false)) yield return x;
+    }
+
+    // ---- Sleepers and saves ---------------------------------------------------------------------------------------------------
+
+    /// <summary>Another sleeper on a world (ARCHITECTURE.md 2c). Fails loudly: the game holds one sleeper until root-fix task T2.3.</summary>
+    public IEnumerable<int> AddSleeper(WorldKey world) => throw new NotImplementedException($"Harness.AddSleeper({world}): the game holds one sleeper until root-fix task T2.3");
+
+    /// <summary>The game saved and loaded again. Fails loudly: the game has no saves until root-fix task T3.3b.</summary>
+    public IEnumerable<int> SaveAndReload() => throw new NotImplementedException("Harness.SaveAndReload: the game has no saves until root-fix task T3.3b");
+
+    // ---- The world probe ------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The world probe (ARCHITECTURE.md 8): every system of a world is present (made: nothing of a kind is the same system holding
+    /// empty data, never none), attached (acting on this world, not another) and ready (set up for this world and running).
+    /// One check a system, through the shared <see cref="Checks"/>.
+    /// </summary>
+    public void Probe(SurfaceZone w)
+    {
+        Game.Game g = Game;
+        string on = $"the world probe on {Here()} ({w.Name})";
+        void Sys(string name, object system, bool ready = true, bool attached = true) =>
+            Check(system != null && attached && ready, $"{on}: {name} {(system == null ? "missing" : !attached ? "not attached to this world" : !ready ? "not ready" : "present, attached and ready")}");
+        // A node system: running in the tree, and under this world.
+        void Part(string name, Node n, bool ready = true) => Sys(name, n, ready && n?.CanProcess() == true, n != null && w.IsAncestorOf(n));
+
+        Sys("the world itself", w, w.Arrived && w.CanProcess() && w.Visible, g.Survivor.Zone == w && w.Camera == g.Camera);
+        Sys("its planet", w.Planet);
+        Part("terrain streaming", w.Streamer, w.Streamer?.ReadyAround(g.Survivor.WorldFeet, 1, needCollision: true) == true);
+        Part("sky", w.Sky);
+        Part("sky light", w.Light);
+        Sys("physics", w.Physics);
+        Part("physics host", w.Host);
+        Sys("ground", w.Ground);
+        Sys("terrain edits", w.Edits);
+        Sys("water", w.Water);
+        Part("weather", w.Weather);
+        Sys("weather sim", w.Weather?.Sim);
+        Sys("weather bridge", w.Weather?.Bridge);
+        Part("wildlife", w.Wildlife);
+        Sys("wildlife sim", w.Wildlife?.Sim);
+        Part("places layer", w.Pois, w.Pois?.Built == true);
+        Part("infrastructure", w.Infra, w.Infra is { Planned: true, Built: true });
+        Part("loot", w.Loot);
+        Part("blood", w.Blood);
+        Part("sound effects", w.Sfx);
+        Part("underwater view", w.Underwater);
+        Part("places", g.Places);
+        Sys("place fauna", g.Places?.Fauna);
+        Part("hulks", g.Hulks);
+        Part("sky traffic", g.Sky);
+        Part("caves", g.Caves);
+        Part("underworld", g.Underworld);
+        Part("block doors", g.Doors);
+        Sys("force fields", g.Fields, g.Fields?.CanProcess() == true, g.Fields?.ZoneOf?.Invoke() == w);
+        Sys("sleeper tool", g.Tool, attached: g.Tool?.Zone == w);
+        Sys("build tool", g.Builder, attached: g.Builder?.Zone == w);
+        Sys("suit", g.Suit, attached: g.Suit?.Zone == w);
+        Part("hover bikes", g.Bikes);
+        Part("arms", g.Arms);
+        Part("creature bodies", g.Bodies);
+        Part("shots", g.Shots);
+        Part("wind howl", g.Howl);
+        Part("exposure", g.Exposure);
+        Part("camera", g.Camera);
+    }
+}

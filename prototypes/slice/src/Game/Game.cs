@@ -159,7 +159,8 @@ public partial class Game : Node3D
             AddChild(StartScreen);
             return;
         }
-        World ??= WorldChoice.Fresh();
+        // Where a test asked to start (--start): a vacuum start rolls an airless world, the rest the harness travels to.
+        World = (World ?? WorldChoice.Fresh()).StartingFrom(args);
         Begin();
     }
 

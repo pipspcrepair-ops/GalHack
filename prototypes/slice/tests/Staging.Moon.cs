@@ -28,10 +28,6 @@ public sealed partial class Staging
         Vessel v = Skiff;
         OrbitZone o = _game.Orbit;
         Hurry(4);
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 60 && _game.Spaceflight.Band < 1f; i++) yield return 0;
-        _game.Controls.ReleaseAll();
-        foreach (int x in _pilot.Stop()) yield return x;
         for (int i = 0; i < 60 * 300 && (o.Moon?.Ready != true || _game.Spaceflight.MoonSurface?.Made == null); i++) yield return 0;
         Celestial moon = o.Moon;
         if (moon == null || !_game.InOrbit) yield break;
@@ -96,22 +92,13 @@ public sealed partial class Staging
         Snap("over");
         _game.FixedCamera = null;
         Hurry(3);
-        foreach (int x in MoonTest.Upright(_pilot, moon, v)) yield return x;
-        // Down at a pilot's pace, a sink rate it can stop from.
-        for (int i = 0; i < 60 * 90 && _game.InOrbit; i++)
-        {
-            _game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - moon.Centre).Normalized()) < 40f);
-            yield return 0;
-        }
-        _game.Controls.ReleaseAll();
-        foreach (int x in _pilot.Land(v, OrbitTest.FlatSpot(_game.Zone, v.Body.Position.ToGodot(), 40f))) yield return x; // on dry, level ground
+        foreach (int x in _drive.Harness.Descend(moon, v)) yield return x;
+        foreach (int x in _drive.Harness.Land(v, OrbitTest.FlatSpot(_game.Zone, v.Body.Position.ToGodot(), 40f))) yield return x; // on dry, level ground
         Hurry(1);
         Where("landed");
         // Out of the seat and onto the moon's ground, the world it came from in its sky.
-        foreach (int x in _drive.Tap(Key.F)) yield return x;
-        Vector3 there = v.Body.Position.ToGodot() + MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * 7f;
-        there.Y = _game.Zone.GroundAt(there.X, there.Z).Y;
-        foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false)) yield return x;
+        Vector3 there = default;
+        foreach (int x in _drive.Harness.StepOut(v, 7f, to => there = to)) yield return x;
         Where($"standing on the moon, {_game.Survivor.WorldFeet.DistanceTo(there):F1} m from the spot");
         _game.Visor.Visible = true;
         _game.ThirdPerson = true;

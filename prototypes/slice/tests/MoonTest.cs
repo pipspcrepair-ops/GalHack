@@ -88,7 +88,7 @@ public partial class MoonTest : Node
         AddChild(_game);
         _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "moon-test-zones");
         _drive = new Driver(_game);
-        _pilot = new Pilot(_game, _drive);
+        _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         SurfaceZone zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;
@@ -298,20 +298,14 @@ public partial class MoonTest : Node
         foreach (int x in _pilot.Board(v)) yield return x;
         Check(_game.Survivor.Seated == v, "at the Skiff's controls");
         if (_game.Survivor.Seated != v) yield break;
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
-        Check(_game.InOrbit, "it crossed into orbit");
-        // On up through the band, the readout the world's altitude the whole way.
+        // Up through the band, the readout the world's altitude the whole way.
         bool altInBand = true;
         float bandTop = _game.Surface.Physics.Zone.Ceiling + OrbitRules.Shared.Crossing.Band;
-        for (int i = 0; i < 60 * 60 && _game.InOrbit && _game.Spaceflight.Band < 1f; i++)
-        {
-            if (_game.Orbit.Home.Height(v.Body.Position.ToGodot()) < bandTop - 5f) altInBand &= _game.Spaceflight.FlightLine(v).Contains("ALT");
-            yield return 0;
-        }
-        for (int i = 0; i < 60 * 8; i++) yield return 0; // well clear of the top
-        _game.Controls.ReleaseAll();
-        foreach (int x in _pilot.Stop()) yield return x;
+        foreach (int x in _drive.Harness.Climb(() =>
+                 {
+                     if (_game.InOrbit && _game.Spaceflight.Band < 1f && _game.Orbit.Home.Height(v.Body.Position.ToGodot()) < bandTop - 5f) altInBand &= _game.Spaceflight.FlightLine(v).Contains("ALT");
+                 })) yield return x;
+        Check(_game.InOrbit, "it crossed into orbit");
         Check(altInBand, "near the world the flight readout gives its altitude");
         string line = _game.Spaceflight.FlightLine(v);
         Check(!line.Contains("ALT") && line.Contains("m/s"), $"over the band's top it gives no world altitude, only speed and the nearest body: '{line}'");
@@ -510,14 +504,6 @@ public partial class MoonTest : Node
             foreach (int x in pilot.FlyTo(v, () => way, 300f, 120f, through: true)) yield return x;
     }
 
-    /// <summary>Turns the vessel's top to a body's sky over the point under it, nose north, so Ctrl takes it straight down.</summary>
-    internal static IEnumerable<int> Upright(Pilot pilot, Celestial body, Vessel v)
-    {
-        var (x, z) = body.Under(v.Body.Position.ToGodot());
-        N.Quaternion toWorld = N.Quaternion.Normalize(body.Turn * body.Map.Frame(x, z));
-        return pilot.TurnTo(v, N.Vector3.Transform(-N.Vector3.UnitZ, toWorld).ToGodot(), N.Vector3.Transform(N.Vector3.UnitY, toWorld).ToGodot());
-    }
-
     // ---- Down onto it --------------------------------------------------------------------------
 
     IEnumerable<int> Descent(Celestial moon)
@@ -525,17 +511,11 @@ public partial class MoonTest : Node
         GD.Print($"-- down through {moon.Name}'s crossing --");
         Vessel v = _skiff;
         var (tx, tz) = moon.Under(v.Body.Position.ToGodot());
-        foreach (int x in Upright(_pilot, moon, v)) yield return x;
-        int crossings = _game.Spaceflight.Crossings.Count;
-        // Down at a pilot's pace: a sink rate it can still stop from over the moon's ground.
         string alt = null;
-        for (int i = 0; i < 60 * 120 && _game.Spaceflight.Crossings.Count == crossings; i++)
-        {
-            _game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - moon.Centre).Normalized()) < 40f);
-            if (alt == null && _game.InOrbit && _game.Spaceflight.Band < 0.5f) alt = $"'{_game.Spaceflight.FlightLine(v)}' at {moon.Height(v.Body.Position.ToGodot()):F0} m over the moon";
-            yield return 0;
-        }
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Descend(moon, v, () =>
+                 {
+                     if (alt == null && _game.InOrbit && _game.Spaceflight.Band < 0.5f) alt = $"'{_game.Spaceflight.FlightLine(v)}' at {moon.Height(v.Body.Position.ToGodot()):F0} m over the moon";
+                 })) yield return x;
         Check(alt != null && alt.Contains("ALT"), $"down in the moon's band the readout gives the moon's altitude: {alt}");
         SurfaceZone surface = moon.Surface;
         Check(_game.Zone == surface && v.Zone == surface && _game.Survivor.Seated == v, "down through its band it crossed onto the moon's own surface, in the seat, no loading screen");
@@ -556,13 +536,11 @@ public partial class MoonTest : Node
         Vector3 pad = OrbitTest.FlatSpot(surface, v.Body.Position.ToGodot(), 40f);
         float hurtBefore = v.Body.Damage;
         int t = 0;
-        foreach (int x in _pilot.Land(v, pad))
-        {
-            if (++t % 600 == 0 && v.Controller is { } c)
-                GD.Print($"  ({t / 60} s: {v.AboveGround:F1} m up, moving {v.Body.Velocity}, settling {c.Settling}, gear {c.Gear?.Attached}, ground {c.GroundDistance:F1} m under, {v.Body.Position.ToGodot().DistanceTo(pad):F0} m from the pad, asleep {v.Body.Asleep}, input {v.Flight.Input.Move} seated {v.Flight.Input.Seated} thrust {v.Flight.Input.AnyThrust}, tossed {v.Body.Tossed:F2}, in air {c.Zone.InAtmosphere} gravity {c.Zone.Gravity:F1}, in the seat {_game.Survivor.Seated == v} as {v.Roles.Pilot}, the controls' up {_game.Controls.Axis(Key.Space, Key.Ctrl)}, held {string.Join(",", new[] { Key.W, Key.A, Key.S, Key.D, Key.Space, Key.Ctrl, Key.Shift }.Where(k => _game.Controls.IsHeld(k)))})");
-            yield return x;
-        }
-        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in _drive.Harness.Land(v, pad, () =>
+                 {
+                     if (++t % 600 == 0 && v.Controller is { } c)
+                         GD.Print($"  ({t / 60} s: {v.AboveGround:F1} m up, moving {v.Body.Velocity}, settling {c.Settling}, gear {c.Gear?.Attached}, ground {c.GroundDistance:F1} m under, {v.Body.Position.ToGodot().DistanceTo(pad):F0} m from the pad, asleep {v.Body.Asleep}, input {v.Flight.Input.Move} seated {v.Flight.Input.Seated} thrust {v.Flight.Input.AnyThrust}, tossed {v.Body.Tossed:F2}, in air {c.Zone.InAtmosphere} gravity {c.Zone.Gravity:F1}, in the seat {_game.Survivor.Seated == v} as {v.Roles.Pilot}, the controls' up {_game.Controls.Axis(Key.Space, Key.Ctrl)}, held {string.Join(",", new[] { Key.W, Key.A, Key.S, Key.D, Key.Space, Key.Ctrl, Key.Shift }.Where(k => _game.Controls.IsHeld(k)))})");
+                 })) yield return x;
         Check(v.Controller?.Frozen == true && v.Body.Damage == hurtBefore && !_game.Suit.Dead, $"landed on {moon.Name} on its gear, undamaged, the sleeper alive at the controls (settled {v.Controller?.Frozen}, {v.AboveGround:F1} m up, damage {v.Body.Damage - hurtBefore:F2}, the suit's air at {_game.Suit.OxygenShare:P0})");
         float g = surface.Physics.Zone.Strength, home = _game.Surface.Physics.Zone.Strength;
         float sized = home * surface.Spec.GravityScale / _game.Surface.Spec.GravityScale; // the owner's ladder by size (22 Nov): 0.2 g at 8 km
@@ -584,11 +562,8 @@ public partial class MoonTest : Node
         SurfaceZone surface = _game.Zone;
         if (v.Controller?.Frozen != true) yield break;
         var s = _game.Survivor;
-        foreach (int x in _drive.Tap(Key.F)) yield return x;
-        foreach (int x in _drive.Wait(20)) yield return x;
-        Vector3 from = s.WorldFeet, there = v.Body.Position.ToGodot() + MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * 9f;
-        there.Y = surface.GroundAt(there.X, there.Z).Y;
-        foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false, hop: false)) yield return x;
+        Vector3 from = default, there = default;
+        foreach (int x in _drive.Harness.StepOut(v, 9f, to => (from, there) = (s.WorldFeet, to))) yield return x;
         foreach (int x in _drive.Wait(90)) yield return x;
         Vector3 feet = s.WorldFeet;
         float ground = surface.GroundAt(feet.X, feet.Z).Y;
@@ -652,20 +627,11 @@ public partial class MoonTest : Node
         GD.Print("-- and back up off it --");
         Vessel v = _skiff;
         int crossings = _game.Spaceflight.Crossings.Count;
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Climb()) yield return x;
         Check(_game.InOrbit && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Orbit.Anchor == _game.Orbit.Moon, "the climb off the moon crossed back into orbit, the moon still the frame");
         if (!_game.InOrbit) yield break;
         Check(_game.Spaceflight.Crossings[^1].Audit.Count == 0, "nothing lost or doubled on the way up");
-        // On out over the band's top and back toward the world, round the moon if it stands between.
-        for (int i = 0; i < 60 * 30 && _game.Spaceflight.Band < 1f; i++)
-        {
-            _game.Controls.Hold(Key.Space);
-            yield return 0;
-        }
-        _game.Controls.ReleaseAll();
-        foreach (int x in _pilot.Stop()) yield return x;
+        // On over the band's top and back toward the world, round the moon if it stands between.
         OrbitZone orbit = _game.Orbit;
         Celestial home = orbit.Home, moon = orbit.Moon;
         // Over the world's band on the line to the moon: out of the moon's reach, the world the nearer of the two.

@@ -26,6 +26,9 @@ public sealed class Suit : IDamageSink
 {
     public readonly SurvivalSim Sim;
     readonly SurfaceZone _zone;
+
+    /// <summary>The world it acts on (tests' world probe reads it).</summary>
+    public SurfaceZone Zone => _zone;
     readonly SliceRules.ClimateRules _climate;
 
     public Vitals Vitals => Sim.Player.Vitals;

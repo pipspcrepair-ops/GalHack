@@ -22,9 +22,17 @@ public sealed class Driver
 
     public Driver(Game.Game game) => Game = game;
 
+    /// <summary>The one pilot for this game's controls: it mirrors the cockpit's stick, so two would each mirror it wrong.</summary>
+    public Pilot Pilot => _pilot ??= new Pilot(Game, this);
+    Pilot _pilot;
+
+    /// <summary>The shared harness for this game: the start the world choice names, travel, the world probe.</summary>
+    public Harness Harness => _harness ??= new Harness(this);
+    Harness _harness;
+
     const float Sensitivity = 0.0025f;
 
-    /// <summary>Waits for the planet, the pod's landing and the ground under the survivor.</summary>
+    /// <summary>Waits for the planet, the pod's landing and the ground under the survivor; then on to the start the world choice names (<see cref="Harness.Start"/>).</summary>
     public IEnumerable<int> UntilPlaying(double timeout = 120)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -39,6 +47,7 @@ public sealed class Driver
             yield return 0;
         }
         for (int i = 0; i < 10; i++) yield return 0;
+        foreach (int x in Harness.Start()) yield return x;
     }
 
     /// <summary>Waits a number of ticks with the hands off.</summary>
