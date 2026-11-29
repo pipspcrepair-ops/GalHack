@@ -158,7 +158,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **Force fields re-bind** their emitters on `Attach` and `Detach`, so fields on a ship that crosses worlds keep working.
 - **Proof:** a lightning strike on a moon reaches the handler of a ship there. A freed hulk is gone from every list. Shots in flight on a moon stay on their line across a frame shift. (Shots in orbit only step after T2.5, which proves them there.)
 
-**T1.3 One settings object, and rules per world** (S, medium effort)
+**T1.3 One settings object, and rules per world** (S, medium effort) — **DONE 30 Nov** (test-build 73f41f8a; the suit's 12 to 26 °C clamp named in OW risk 2, Suit.cs:118, is the climate pod's band, a device rule, so it stays game-wide)
 - **Replaces:**
   - mode and Creative living in three flags and copied into every world and machine, with one game-level settings object read when acting;
   - planet and climate rules, which become the world's own, read from its spec.
