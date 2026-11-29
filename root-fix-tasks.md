@@ -93,7 +93,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 **T0.1b One shared `Check`** (S, low effort; after T0.2) — **DONE 30 Nov** (test-build 33fc912c)
 - **Replaces:** the 81 copies of `Check` with one in the shared testing code. This is mechanical.
 
-**T0.4 Prototype: several real worlds at once** (M, high effort; after T0.2, beside T0.1a and T0.1b) — **MEASURED 29 Nov** (proto/t04-multiworld 422c63e6, never merged; numbers, budget split and thread plan in ARCHITECTURE.md 2b; memory answered by the owner, T1.8; the engine options and the orbit zone's size wait on the owner)
+**T0.4 Prototype: several real worlds at once** (M, high effort; after T0.2, beside T0.1a and T0.1b) — **DONE 30 Nov** (measured 29 Nov on proto/t04-multiworld 422c63e6, never merged; its MinSpec fix in test-build 735c39ee; numbers, budget split and thread plan in ARCHITECTURE.md 2b; memory answered by the owner, T1.8; the engine options and the 32 km orbit zone decided by the owner 30 Nov, ARCHITECTURE.md decisions 9 and 10)
 - **On a throwaway branch that never merges.**
 - **What:** 2 to 4 real slice worlds made by the game's own generator (the starter plus a moon, and more), with wildlife live, places and streaming running. Not empty scenes: a prototype without the game's load measures nothing useful. Also tried, per DESIGN.md 1578:
   - one Godot world each, with per-world physics spaces;
@@ -247,10 +247,10 @@ In slices, each merged on its own, within the budgets T0.4 set.
   - the separate AI sight masks;
   - parking by clearing collision layers.
 - **Builds the pause for a world's space** and moves `Park` and `ParkHome` onto it. Today's parking is deleted: `Spaceflight.Park` (Spaceflight.cs:481) is `SetProcess(false)` plus `Hold` (out of physics) plus `Shelve`, with the Run, Park and Prepare piece machinery and the `CanProcess()` skip at :493. T2.4 changes only what triggers a pause.
-- **Frames:** `FrameAt` (Spaceflight.Jump.cs:260) switches the frame to the body whose reach you arrive in, and zones shift frames. That breaks "simulation positions never shift". Each world gets one fixed frame, within the orbit-zone size the owner signs off from T0.4.
+- **Frames:** `FrameAt` (Spaceflight.Jump.cs:260) switches the frame to the body whose reach you arrive in, and zones shift frames. That breaks "simulation positions never shift". Each world gets one fixed frame; an orbit world's is centred on the zone with a 32 km radius (owner, 30 Nov; ARCHITECTURE.md decision 10). A moon within about 26 km of its planet (the start world's near moon, 14 to 17 km) stays in the planet's orbit world. A moon past that becomes its own orbit world, and flying out of the parent's orbit towards it crosses into that world through the same seam path as the climb from the surface (Spaceflight.Seam.cs), never a second crossing path; the moon stays in view the whole way (DESIGN.md 163). `FrameAt` and the frame switch are deleted.
 - **Also per world:** our own A* grids (`NavGrid`, `SpaceNav` and the town walking grid). Pathing leftovers wait on this: getting stuck indoors, cliffs.
 - **Closes:** architecture review finding 1; SA B-B19, B-B20, A-2.2 (frame shifts).
-- **Proof:** two occupied worlds never collide or hit each other's rays. Parking pauses a space without touching layers.
+- **Proof:** two occupied worlds never collide or hit each other's rays. Parking pauses a space without touching layers. A ship flown from the start orbit to a moon past 26 km crosses into the moon's orbit world with no jump in its position or in the moon's place in view, and lands on it; nothing in any orbit world is more than 32 km from its frame's centre.
 
 **T2.3 Sleepers, the four cryopods and the local view** (L, high effort, 5 slices: the sleeper object and shots' `Source`; claims and the faction record; the four pods and respawn; world things out of the suit; the breather; depends on T1.2, and T2.2 for per-world diggable bodies)
 - **Builds:** a `Sleeper` object owning body, suit, pack, progress, tools, shots' `Source`, death bag and the open container. `Game` holds the list and "the local sleeper".
@@ -612,7 +612,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, and no reported bug waits on them. Until T3.3b, a crash or a quit loses the session, as today.
 
 **T2.8c The climb and descent between surface and orbit** (M, high effort; depends on T2.8a, T2.8b, T2.7, T3.3a)
-- **What:** the seam (Spaceflight.Seam.cs, 621 lines) becomes a vessel `Move`, like warp and fold.
+- **What:** the seam (Spaceflight.Seam.cs, 621 lines) becomes a vessel `Move`, like warp and fold. That covers both crossings it carries: surface and orbit, and (from T2.2) a planet's orbit and a far moon's orbit world.
 - **Its view half goes under rule 12:** the sky fade, the environment swap, the wreck fade through `GeometryInstance.Transparency`, the sky's `eye_lift` and `HoldSurfaceBehind`.
 - **NPC climbs and descents** follow ARCHITECTURE.md 2c rule 1: between two running worlds an ordinary `Move`, otherwise untracked unless they carry anything of ours.
 - **Climbs and descents take destination slots** from T2.8a's pool: each asks at "transition likely" and holds short of the crossing while none is free (ARCHITECTURE.md 2c rule 1).
