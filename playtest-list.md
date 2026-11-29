@@ -930,6 +930,7 @@ Design clarified: small vessels never auto-hover; only Hover Mode holds a craft 
 - [ ] VEHICLEGROUNDTEST'S LAKE RUN NEEDS WATER NEAR THE START (T0.3 gate, 30 Nov): with no gentle land-water-land crossing within 750 m of the start the bike's lake run can't happen, and now fails instead of passing quietly; setting the sleeper down by a farther crossing left the bike at 0 m/s, so that was reverted [not started] [normal]
 - [ ] VEHICLEGROUNDTEST'S PHYSICS CHECKS DIFFER RUN TO RUN (T0.3 gate, 30 Nov): one world gave different bike crash, hop and keel results on two runs of the same branch (test-build passed it once); the same run-to-run drift as PLAYERTEST'S LATE SECTIONS [not started] [normal]
 - [ ] STARTTEST: A PLACE BUILT UNASKED WHILE THE WORLD LOADS (T1.1, 30 Nov): now and then StartTest's 'nothing in the load built a place by reading it unasked' finds 1 (seed 2263371905496078636 Ice; it passed when replayed). Until T1.1 each moon's build reset the count, so it always read 0. The check now prints the stack of the first such build; trace it from there. Likely run-order dependent, so T1.5 [not started] [normal]
+- [ ] SURFACETEST TOO LONG FOR THE QUICK GATE (T1.8 gate, 30 Nov): planet-surface SurfaceTest ran 943 s under gate load, past the 900 s cap, so a merge can't prove it whole. Split it into scenes with the same checks, each well inside 900 s with 4 running, as T0.3 did for WarpTest and PoiTest [not started] [normal]
 
 ## Systems and design decisions
 
