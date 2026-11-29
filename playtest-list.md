@@ -764,6 +764,7 @@ Design clarified: small vessels never auto-hover; only Hover Mode holds a craft 
 - [ ] J SHOWS 'NOT FITTED' WHILE A FOLD SPOOLS (found by T0.1a, 29 Nov): pressing J for a fold that does spool flashes the 'NOT FITTED' warning; cause: `Spaceflight.JumpKey()` ends in `?? "NOT FITTED"`, which catches the null that means success [not started] [normal]
 - [ ] WARP LANDINGS REST METRES UP (T0.3 gate, 30 Nov): WarpTest and WarpLevelTest: after a warp the Skiff now and then comes to rest 3 to 6 m up instead of on its gear (seed 1937781029258497099; test-build on the same seed rested 6.0 m up on a moon) [not started] [normal]
 - [ ] WARPLEVELTEST: ORBIT EDGE AND PILOT FACING (T1.3 gate, 30 Nov; seed 4837528579208751860, same on test-build bbd3fe4b): on the warp back to the start world's orbit the ship stops short of its highest orbit's edge (6519 m against 6806) and the pilot isn't turned to face the world (9 to 20 degrees off) [not started] [normal]
+- [ ] SKYSHIP NEVER SPAWNS ON SOME WORLDS (T1.2 gate, 30 Nov; seed 1570497671396972533 Temperate, same on test-build c503bf4e): on some start worlds the skyship finds no clear ground by its home place and gives up for the whole game (`SkyTraffic.Spawn`, Missing); SkyshipTest 'no clear ground by its home' [not started] [normal]
 
 ## Building and blueprints
 
