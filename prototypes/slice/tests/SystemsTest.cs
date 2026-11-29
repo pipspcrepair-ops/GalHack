@@ -153,7 +153,7 @@ public partial class SystemsTest : Node
             foreach (Orbiter b in Landable(s))
             {
                 worlds++;
-                float g = s.GravityOf(b, 9.8f);
+                float g = new Slice.Surface.WorldRules(b.Spec, Slice.Game.GameData.Shared.Rules.Climate).Gravity; // the world's own rules
                 // The owner's ladder (22 Nov): 8 km 0.2 g, 16 km 1 g, 32 km 2.2 g, 64 km 5 g, from the one table.
                 float want = 9.8f * (b.Spec.WidthKm switch { 8 => 0.2f, 16 => 1f, 32 => 2.2f, 64 => 5f, _ => float.NaN });
                 if (!(Math.Abs(g - want) < 1e-3f)) off++;

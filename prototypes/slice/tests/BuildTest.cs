@@ -689,15 +689,15 @@ public partial class BuildTest : Node
         GD.Print("-- the universal deco block --");
         ItemDef block = Items.Item(DecoCatalogue.UniversalItem);
         Check(block.IsBlock && block.Family == BlockFamily.Deco && block.Recipe.Tier >= 1, $"one deco block item goes on every class of structure and needs a small constructor or better (tier {block.Recipe.Tier})");
-        var survival = new Constructor(Items, Items.Machines.Get("survival"), SharedStorage.Unbounded(Items, "t"), new WorldRules());
-        var small = new Constructor(Items, Items.Machines.Get("small"), SharedStorage.Unbounded(Items, "t2"), new WorldRules());
+        var survival = new Constructor(Items, Items.Machines.Get("survival"), SharedStorage.Unbounded(Items, "t"), new GameRules());
+        var small = new Constructor(Items, Items.Machines.Get("small"), SharedStorage.Unbounded(Items, "t2"), new GameRules());
         Check(!survival.Knows(block) && small.Knows(block), "the survival tier doesn't make the deco block; the small constructor does");
         var pieces = Items.Items.Where(i => i.IsDecoPiece).ToList();
         Check(pieces.Count > 100 && !block.IsDecoPiece && pieces.All(p => p.Group != null), $"individual deco items ({pieces.Count}) are marked as pieces, kept off the constructor lists");
         Check(Items.Has("ceiling-light") && Items.Has("strip-light"), "ceiling lights and strip lights are in the deco catalogue");
 
         // The gallery.
-        _game.Progress.Creative = true;
+        _game.Progress.AllOpen = true;
         var tool = _game.Builder;
         int all = tool.DecoChoices().Count;
         tool.DecoTheme = "industrial";
@@ -745,7 +745,7 @@ public partial class BuildTest : Node
         Check(lights.All(l => !l.Visible), "and goes dark with the structure's lights");
         _base.LightsOn = true;
         _base.RemoveDeco(lit);
-        _game.Progress.Creative = false;
+        _game.Progress.AllOpen = false;
         Pack.Remove(block.Id, Pack[block.Id]);
     }
     IEnumerable<int> BackIntoInventories()
@@ -876,7 +876,7 @@ public partial class BuildTest : Node
         foreach (int x in StandByBase(0, 11)) yield return x;
         // A small constructor and a generator on the base, from its own storage, on the structure toolbar.
         string fab = Item("smallfab"), gen = Item("generator");
-        _game.Progress.Creative = true;
+        _game.Progress.AllOpen = true;
         _base.Storage.Add(fab, 1);
         _base.Storage.Add(gen, 1);
         _base.Storage.Add("biofuel", 10); // the generator's fuel, in core storage
@@ -891,7 +891,7 @@ public partial class BuildTest : Node
         foreach (int x in _drive.Wait(2)) yield return x; // a tick of its power: the generator takes up its fuel
         Check(on && _base.Machines.Count == 1 && _base.Powered, $"a constructor and a generator built on the base from its own storage, its fuel in it (placed {on}, {_base.Machines.Count} machines, powered {_base.Powered}; in storage {_base.Storage.Count(fab)} {fab}, {_base.Storage.Count(gen)} {gen}, {_base.Storage.FreeSu:F0} SU free)");
         if (_base.Machines.Count == 0) yield break;
-        _game.Progress.Creative = false;
+        _game.Progress.AllOpen = false;
         Constructor c = _base.Machines.Values.First();
         // A plated block is its base block (polymer, from stone) and its plates (iron and carbon).
         Bill ores = Bill.Of(("iron-ore", 60), ("carbon-ore", 60), ("stone", 10));
@@ -927,7 +927,7 @@ public partial class BuildTest : Node
     {
         GD.Print("-- the tech tree: one Structures tree from the core, tiers in chains --");
         var data = _game.Zone.Data;
-        var fresh = new Progress(data.Progress, data.Items, data.Catalogue);
+        var fresh = new Progress(data.Progress, data.Items, data.Catalogue, new GameRules());
         Check(Progress.Tabs.SequenceEqual(new[] { "structures", "tools", "weapons", "deco", "misc" }), $"five tabs: {string.Join(", ", Progress.Tabs)}");
         var stray = fresh.Nodes.Where(n => !Progress.Tabs.Contains(n.Tab)).Select(n => $"{n.Id}:{n.Tab}").ToList();
         Check(stray.Count == 0, $"every node sits on one of them{(stray.Count > 0 ? ": " + string.Join(", ", stray) : "")}");
@@ -940,7 +940,7 @@ public partial class BuildTest : Node
         var rules = data.Progress;
         var steps = Enumerable.Range(2, rules.Cap - 1).Select(l => rules.XpFor(l) - rules.XpFor(l - 1)).ToList();
         Check(rules.Cap == 25 && steps.Zip(steps.Skip(1), (x, y) => y > x).All(b => b) && rules.XpFor(rules.Cap + 5) == rules.XpFor(rules.Cap), $"each level costs more than the one before, to a cap of {rules.Cap}: {rules.XpFor(2)}, {rules.XpFor(5)}, {rules.XpFor(10)}, {rules.XpFor(15)}, {rules.XpFor(20)}, {rules.XpFor(rules.Cap)} XP");
-        var paced = new Progress(data.Progress, data.Items, data.Catalogue);
+        var paced = new Progress(data.Progress, data.Items, data.Catalogue, new GameRules());
         paced.Earn(100, "gain test");
         Check(rules.Xp.Gain == 0.05 && Math.Abs(paced.State.Xp - 5) < 1e-9, $"every gain is {rules.Xp.Gain:P0} of its listed value (100 earns {paced.State.Xp})");
         int cost = fresh.Nodes.Sum(n => n.Cost), byCap = rules.StartPoints + rules.Points.Sum();
@@ -972,7 +972,7 @@ public partial class BuildTest : Node
     IEnumerable<int> DeviceUnlock()
     {
         GD.Print("-- a device's tier: unlock, craft, place --");
-        Check(_game.Mode == GameMode.Survival && !_game.Progress.Creative, "in Survival");
+        Check(_game.Mode == GameMode.Survival && !_game.Progress.Creative && !_game.Progress.AllOpen, "in Survival");
         TechNode node = _game.Progress.NodeOfBlock("container-t3");
         Check(node != null, "Container T3 is a node on the tech tree");
         if (node == null) yield break;

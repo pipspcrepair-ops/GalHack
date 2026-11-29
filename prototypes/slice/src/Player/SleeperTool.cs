@@ -829,7 +829,7 @@ public sealed class SleeperTool
     /// </summary>
     bool Pay(Slice.Vessels.Vessel v, SInt3 cell, GalHack.Structures.Block b, float share, bool commit = true)
     {
-        if (_zone.WorldRules.Creative) return true;
+        if (_zone.Settings.Rules.Creative) return true;
         if (_owedFor != (v, cell)) { _owed.Clear(); _owedFor = (v, cell); }
         var due = new Bill();
         var next = new Dictionary<string, double>(_owed, StringComparer.Ordinal);

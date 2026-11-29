@@ -24,7 +24,7 @@ public sealed class Workshop
 {
     public ItemCatalogue Items { get; }
     public Catalogue Blocks { get; }
-    public WorldRules Rules { get; } = new(GameMode.Survival);
+    public GameRules Rules { get; } = new(GameMode.Survival);
     public CrateYard Crates { get; }
     public BlockPlacer Placer { get; }
     public Structure Base { get; }

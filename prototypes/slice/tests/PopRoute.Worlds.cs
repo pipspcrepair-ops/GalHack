@@ -139,7 +139,7 @@ public partial class PopRoute
             _game.AddChild(w.Holder);
             w.Holder.AddChild(new Camera3D { Name = "Eye", Current = true, Near = 0.05f, Far = 4000f });
             var choice = Game.WorldChoice.Fresh("random");
-            zone = new SurfaceZone { Name = $"Planet{k}", Data = _game.Zone.Data, Spec = choice.Spec(), ProcessMode = ProcessModeEnum.Disabled, Visible = false };
+            zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Data = _game.Zone.Data, Spec = choice.Spec(), ProcessMode = ProcessModeEnum.Disabled, Visible = false };
             w.Holder.AddChild(zone); // its _Ready starts the generator on a worker
             zone.Camera = w.Holder.GetCamera3D();
             GD.Print($"WORLDS {key}: a planet, {choice}");

@@ -97,7 +97,7 @@ public partial class CoreTest : Node
         Check(!items.Items.Any(i => gone.Contains(i.Id)), "no old core is an item of its own");
         var named = items.Items.Where(i => i.Id != "core" && i.Id != "fusion-core" && i.Name.EndsWith(" core", StringComparison.OrdinalIgnoreCase)).Select(i => i.Name).ToList();
         Check(named.Count == 0, $"nothing else calls itself a structure's core{(named.Count > 0 ? ": " + string.Join(", ", named) : "")}");
-        var tree = new Progress(Data.Progress, items, Data.Catalogue);
+        var tree = new Progress(Data.Progress, items, Data.Catalogue, new GameRules());
         var nodes = tree.Nodes.Where(n => n.BlockId == "core").Select(n => (n.Id, n.Tab)).ToList();
         Check(nodes.SequenceEqual(new[] { ("core", "structures") }), $"one core node, on the Structures tab: {string.Join(", ", nodes)}");
         Check(!tree.Nodes.Any(n => gone.Contains(n.Id) || gone.Contains(n.Unlock.Parent)), "no node is or hangs from an old core");
@@ -110,7 +110,7 @@ public partial class CoreTest : Node
         foreach (string old in new[] { "big-core", "small-core", "base-core", "capital-core", "vessel-core", "hover-core" })
             Check(items.Item(old).Id == "core", $"the old id {old} reads as the core");
         var saved = new ProgressState { PointsEarned = 9, PointsSpent = 3, Unlocked = new List<string> { "small-core", "hover@small" } };
-        var tree = new Progress(Data.Progress, items, Data.Catalogue, saved);
+        var tree = new Progress(Data.Progress, items, Data.Catalogue, new GameRules(), saved);
         Check(tree.IsUnlocked("core") && tree.IsUnlocked("hover-t1"), "a saved tech tree keeps its core and per-grid blocks unlocked under the new ids");
 
         // A blueprint from before: "mode capital" on a small grid, a hover pad on the block list.

@@ -244,7 +244,7 @@ public partial class PowerTest : Node
     {
         GD.Print("-- the start: the first things a sleeper makes --");
         ItemCatalogue items = data.Items;
-        var fresh = new Progress(data.Progress, items, data.Catalogue);
+        var fresh = new Progress(data.Progress, items, data.Catalogue, new GameRules());
         string[] first = { "core", "generator-t1", "container-t1", "biofuel", "energy-cell", Device.ClimateItem };
         var late = first.Where(id => !fresh.ItemAllowed(items.Item(id)) || items.Item(id).Recipe.Tier > 0).ToList();
         Check(late.Count == 0, $"a sleeper at level 1 makes a core, a generator, a container, biofuel and a climate pod at the survival constructor{(late.Count > 0 ? ": not " + string.Join(", ", late) : "")}");

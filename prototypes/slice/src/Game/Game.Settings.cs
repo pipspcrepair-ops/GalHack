@@ -15,10 +15,11 @@ namespace Slice.Game;
 /// </summary>
 public partial class Game
 {
-    /// <summary>The settings file: user://settings.cfg in play. Tests and screenshots leave it null and play on the defaults (nothing read, nothing written) unless they set one.</summary>
+    /// <summary>The settings file (every setting the game keeps, the volumes too): user://settings.cfg in play. Tests and screenshots leave it null and play on the defaults (nothing read, nothing written) unless they set one.</summary>
     public string SettingsPath;
 
-    public GameSettings Settings { get; private set; } = new();
+    /// <summary>The game's one settings object: its mode, the host's simulation and the player's own, held by every world and read when acting.</summary>
+    public GameSettings Settings { get; } = new();
 
     /// <summary>The escape menu: Resume, Save, Load, Options, Quit.</summary>
     public EscapeMenu Escape { get; private set; }
@@ -51,7 +52,7 @@ public partial class Game
     void LoadSettings()
     {
         SettingsPath ??= Interactive ? GameSettings.DefaultPath : null;
-        Settings = GameSettings.Load(SettingsPath);
+        Settings.Read(SettingsPath);
         _brightness = new Brightness { Name = "Brightness" };
         AddChild(_brightness);
         AddChild(Pacer = new FramePacer { Name = "Frame pacer" });
@@ -120,7 +121,6 @@ public partial class Game
         float reach = SunShadows.Apply(Settings.Shadows, Settings.ShadowDistance, GetViewport(), Suns().ToArray());
         if (Surface?.Streamer != null) Surface.Streamer.VoxelRadius = Settings.GroundDetail;
         PlanetSurface.Terrain.DetailReach.Set(Settings.DetailDistance, Settings.TreeDistance);
-        Slice.Surface.SpawnReach.Set(Settings.SpawnDistance);
         if (Surface?.Streamer != null) Surface.Streamer.ShadowReach = reach;
     }
 

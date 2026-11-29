@@ -56,8 +56,8 @@ public partial class ProductionTest : TestBase
         return s;
     }
 
-    Constructor Fab(string tier, SharedStorage storage, WorldRules rules = null) =>
-        new(_items, _items.Machines.Get(tier), storage, rules ?? new WorldRules());
+    Constructor Fab(string tier, SharedStorage storage, GameRules rules = null) =>
+        new(_items, _items.Machines.Get(tier), storage, rules ?? new GameRules());
 
     static Bill Ores(int n) => Bill.Of(("iron-ore", n), ("copper-ore", n), ("silicon-ore", n), ("carbon-ore", n), ("ice", n), ("stone", n),
         ("cobalt-ore", n), ("magnesium-ore", n), ("neodymium-ore", n), ("gold-ore", n));
@@ -346,7 +346,7 @@ public partial class ProductionTest : TestBase
 
     void TestDeconstructor()
     {
-        var rules = new WorldRules();
+        var rules = new GameRules();
         SharedStorage storage = Storage(contents: Bill.Of(("winding", 10), ("iron-ore", 5), ("echo-shard", 1)));
         var decon = new Deconstructor(_items, _items.Machines.Deconstructor, storage, rules);
         Check(Math.Abs(decon.ReturnRate - 0.5) < 1e-9, "the deconstructor returns 50%");
@@ -398,7 +398,7 @@ public partial class ProductionTest : TestBase
         fab.Order("circuit-board", 3);
         RunUntilIdle(fab);
         Check(storage.Count("servo") == 4 && storage.Count("circuit-board") == 3, "the constructor made the parts");
-        var decon = new Deconstructor(_items, _items.Machines.Deconstructor, storage, new WorldRules());
+        var decon = new Deconstructor(_items, _items.Machines.Deconstructor, storage, new GameRules());
         Bill made = Bill.Of(("servo", 4), ("circuit-board", 3));
         decon.BreakItems("servo", 4);
         decon.BreakItems("circuit-board", 3);
@@ -414,7 +414,7 @@ public partial class ProductionTest : TestBase
 
     void TestFactory()
     {
-        var rules = new WorldRules();
+        var rules = new GameRules();
         SharedStorage storage = Storage();
         var factory = new BlueprintFactory(_items, _items.Machines.Factory, storage, rules);
         var blocks = new List<BlockCount>
@@ -489,7 +489,7 @@ public partial class ProductionTest : TestBase
         var steps = new List<string>();
         foreach (GameMode mode in new[] { GameMode.Survival, GameMode.Creative })
         {
-            var rules = new WorldRules(mode);
+            var rules = new GameRules(mode);
             var crates = new CrateYard(_items);
             var placer = new BlockPlacer(_items, rules, crates);
             Structure s = Base(out _);
@@ -544,7 +544,7 @@ public partial class ProductionTest : TestBase
     void TestCraftPlaceRemove()
     {
         // Craft a block item in a constructor, place it, take it down: the item is back.
-        var rules = new WorldRules();
+        var rules = new GameRules();
         var crates = new CrateYard(_items);
         var placer = new BlockPlacer(_items, rules, crates);
         Structure s = Base(out _);
@@ -604,7 +604,7 @@ public partial class ProductionTest : TestBase
         Constructor fab4 = Fab("survival", Storage(contents: Ores(400)));
         Check(!fab4.Order(thruster.Id, 1).Ok, "the survival constructor refuses a block it doesn't know");
         ItemDef hardened = BlockItemOf("hardened");
-        Constructor fab5 = new(_items, new MachineDef { Id = "t", Name = "Test", Tag = "T", Kind = MachineKind.Constructor, Tier = 2, Speed = 1 }, Storage(contents: Ores(400)), new WorldRules());
+        Constructor fab5 = new(_items, new MachineDef { Id = "t", Name = "Test", Tag = "T", Kind = MachineKind.Constructor, Tier = 2, Speed = 1 }, Storage(contents: Ores(400)), new GameRules());
         Check(fab5.Knows(hardened), "a large constructor knows hardened steel");
         // A part only a higher tier makes, deep inside something this tier knows: the order says
         // which part and which constructor it needs. Forced here by a block item whose recipe sits
@@ -612,7 +612,7 @@ public partial class ProductionTest : TestBase
         ItemDef over = _items.Items.FirstOrDefault(i => i.Recipe != null && _items.Graph.TierNeeded(i) > i.Recipe.Tier);
         if (over != null)
         {
-            Constructor gated = new(_items, new MachineDef { Id = "t2", Name = "Test", Tag = "T", Kind = MachineKind.Constructor, Tier = over.Recipe.Tier, Speed = 1 }, Storage(contents: Ores(400)), new WorldRules());
+            Constructor gated = new(_items, new MachineDef { Id = "t2", Name = "Test", Tag = "T", Kind = MachineKind.Constructor, Tier = over.Recipe.Tier, Speed = 1 }, Storage(contents: Ores(400)), new GameRules());
             Check(gated.Order(over.Id, 1).Ok && gated.Blockers.Any(b => b.Contains("constructor")), $"{over.Name}: a sub-part beyond this tier is reported exactly: {string.Join("; ", gated.Blockers)}");
         }
         else
@@ -641,7 +641,7 @@ public partial class ProductionTest : TestBase
 
     void TestClasses()
     {
-        var rules = new WorldRules();
+        var rules = new GameRules();
         var placer = new BlockPlacer(_items, rules, new CrateYard(_items));
         SharedStorage storage = Storage();
         storage.TryAdd(Bill.Of((ItemOf("steel"), 4), (ItemOf("decon"), 1), (ItemOf("concrete"), 2), (ItemOf("thruster"), 1), (ItemOf("steel"), 2), (ItemOf("concrete"), 1)));
@@ -661,7 +661,7 @@ public partial class ProductionTest : TestBase
 
     void TestSpill()
     {
-        var rules = new WorldRules();
+        var rules = new GameRules();
         var crates = new CrateYard(_items);
         var placer = new BlockPlacer(_items, rules, crates);
         Structure s = Base(out Int3 firstContainer);
@@ -700,7 +700,7 @@ public partial class ProductionTest : TestBase
     void TestUpgrade()
     {
         var crates = new CrateYard(_items);
-        var placer = new BlockPlacer(_items, new WorldRules(), crates);
+        var placer = new BlockPlacer(_items, new GameRules(), crates);
         Structure s = Base(out _);
         SharedStorage storage = new(_items, "base", BuildingBridge.StorageCapacity(s));
         Bill start = Bill.Of((ItemOf("steel"), 1), (ItemOf("hardened"), 1), (ItemOf("combat"), 1));
@@ -717,7 +717,7 @@ public partial class ProductionTest : TestBase
 
     void TestCreativeMachines()
     {
-        var rules = new WorldRules(GameMode.Creative);
+        var rules = new GameRules(GameMode.Creative);
         SharedStorage storage = Storage();
         Constructor fab = Fab("small", storage, rules);
         Check(fab.Order("circuit-board", 3).Ok && fab.SubParts.Count == 0 && fab.Missing.IsEmpty, "creative: an order needs no sub-parts and misses nothing");

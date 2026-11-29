@@ -356,7 +356,7 @@ public partial class DamageTest : Node
         int holed = WorstInMesh(v, cell);
 
         v.Storage.CapacitySu = 1000;
-        bool survival = !Zone.WorldRules.Creative;
+        bool survival = !Zone.Settings.Rules.Creative;
         Check(survival && v.Hits.Repair(cell) == RepairStatus.NotEnoughMaterials && v.Structure.Get(cell).Hp < max, "with its storage empty, nothing is repaired");
         Bill bill = v.Hits.RepairBill(cell);
         foreach (var (id, n) in bill) v.Storage.Add(id, n * 2);

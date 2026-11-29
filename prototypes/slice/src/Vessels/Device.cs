@@ -78,7 +78,7 @@ public partial class Device : Node3D
         var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity);
         var d = new Device { Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId };
         d.Grid = new ItemGrid(storage, 8, 5, growable: true);
-        d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.WorldRules);
+        d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules);
         zone.AddChild(d);
         d.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), at);
         zone.Devices.Add(d);
