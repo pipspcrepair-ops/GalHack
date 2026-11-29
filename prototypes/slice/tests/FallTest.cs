@@ -33,7 +33,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class FallTest : Node
 {
-    const int WatchdogMinutes = 25;
+    const int WatchdogMinutes = 14;
     const float Tick = 1f / 60f;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();

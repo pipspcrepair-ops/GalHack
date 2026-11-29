@@ -46,7 +46,7 @@ public partial class WindTest : Node
 
     public override void _Ready()
     {
-        GalHack.Testing.Backstop.Limit(15);
+        GalHack.Testing.Backstop.Limit(14);
         ProcessPhysicsPriority = 100;
         _run = Scenarios().GetEnumerator();
     }

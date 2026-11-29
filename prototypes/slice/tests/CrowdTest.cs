@@ -31,7 +31,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class CrowdTest : Node
 {
-    const int WatchdogMinutes = 25;
+    const int WatchdogMinutes = 14;
     /// <summary>A flick: a turn at least this far (rad) one way and back again as far, within this long (s).</summary>
     const float FlickTurn = 0.6f, FlickSpan = 2.5f;
     IEnumerator<int> _run;
@@ -124,7 +124,7 @@ public partial class CrowdTest : Node
     IEnumerable<int> Scenario()
     {
         int worlds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--worlds=")) is { } w ? int.Parse(w[9..]) : 2;
-        for (int i = 0; i < worlds && _clock.Elapsed.TotalMinutes < 18; i++)
+        for (int i = 0; i < worlds && _clock.Elapsed.TotalMinutes < 10; i++)
             foreach (int x in World(i)) yield return x;
         Report();
     }

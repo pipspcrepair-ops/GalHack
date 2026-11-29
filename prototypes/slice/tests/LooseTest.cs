@@ -35,7 +35,7 @@ public partial class LooseTest : Node
 
     public override void _Ready()
     {
-        GalHack.Testing.Backstop.Limit(15);
+        GalHack.Testing.Backstop.Limit(14);
         _run = Scenarios().GetEnumerator();
     }
 

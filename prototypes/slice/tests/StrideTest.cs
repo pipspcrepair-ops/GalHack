@@ -29,7 +29,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class StrideTest : Node
 {
-    const int WatchdogMinutes = 20;
+    const int WatchdogMinutes = 14;
     const float Dt = 1f / 60f;
     IEnumerator<int> _run;
     int _round;

@@ -27,7 +27,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class ScavTest : Node
 {
-    const int WatchdogMinutes = 25;
+    const int WatchdogMinutes = 14;
     /// <summary>The most a body moves in a tick, m (9 m/s: StartleTest's), and within this of the sleeper nobody may pop in or out of sight, m.</summary>
     const float TickMove = 0.15f, Near = 40f;
     IEnumerator<int> _run;

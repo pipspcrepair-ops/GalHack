@@ -28,7 +28,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class MatrixTest : Node
 {
-    const int WatchdogMinutes = 55;
+    const int WatchdogMinutes = 14;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();

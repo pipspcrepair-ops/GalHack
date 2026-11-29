@@ -32,7 +32,7 @@ public partial class MusicTest : Node
 
     public override void _Ready()
     {
-        GalHack.Testing.Backstop.Limit(20);
+        GalHack.Testing.Backstop.Limit(14);
         ulong seed = WorldChoice.Tested.Seed;
         GD.Print($"world: {WorldChoice.Tested}");
         try

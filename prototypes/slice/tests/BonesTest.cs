@@ -27,7 +27,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class BonesTest : Node
 {
-    const int WatchdogMinutes = 20;
+    const int WatchdogMinutes = 14;
     IEnumerator<int> _run;
     int _round;
     Wanted _town, _swarm;

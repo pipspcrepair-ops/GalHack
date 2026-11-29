@@ -26,8 +26,9 @@ namespace Slice.Tests;
 /// star stopping at its high orbit, and a warp home, landed. Every arrival is checked at the right body and orbit edge, clear of every body and wreck, facing it, at
 /// rest, fuel spent as routed, the sleeper aboard; nothing of the zone left (its light, sky, sound, gravity, globes, input)
 /// shows after; nothing lost in the ledger. Frame times through every warp are printed and held to the budget. That is one
-/// round trip, WarpTest.tscn. WarpLevelTest.tscn flies three short ones (another world and home, both landed): after the third
-/// the nodes, objects, physics bodies, drawn instances and memory are back at the second's level.
+/// round trip, WarpTest.tscn. The level scenes fly several round trips of some of the legs (<see cref="Legs"/>): after the last
+/// the nodes, objects, physics bodies, drawn instances and memory are back at the one before's level. WarpLevelTest.tscn flies
+/// three to another world and home; WarpLevelFarTest.tscn two to the moon, the giant, the star and home.
 ///
 /// Setting up is the one shortcut, printed when it happens: the Skiff's parts and its drive are handed over, the tech tree
 /// opened, the warp cells given. Fresh system every run.
@@ -41,13 +42,17 @@ namespace Slice.Tests;
 /// </summary>
 public partial class WarpTest : Node
 {
-    /// <summary>Round trips (WarpTest.tscn: one, every leg's checks; WarpLevelTest.tscn: three short ones, for the levels held from
-    /// the second to the third); --loops=N for any other number.</summary>
+    /// <summary>Round trips flown (WarpTest.tscn: one; the level scenes: several, the levels held from one to the next); --loops=N
+    /// for any other number.</summary>
     [Export] public int Loops = 1;
 
-    /// <summary>Short round trips: to another world and home, both landed (the levels' scene; the moon, giant and star legs and
-    /// their checks are WarpTest's).</summary>
-    [Export] public bool Short;
+    /// <summary>
+    /// The steps of the trip, in order, set in each scene: "refusals" and "calloff" once before the round trips, then each round
+    /// trip's legs: "world" (another world, landed), "moon" (landed), "giant" (its high orbit), "star" (its high orbit) and
+    /// "home" (landed, always last). WarpTest.tscn flies them all; WarpLevelTest.tscn world and home; WarpLevelFarTest.tscn
+    /// the moon, giant, star and home.
+    /// </summary>
+    [Export] public string[] Legs = { "refusals", "calloff", "world", "moon", "giant", "star", "home" };
 
     const int WatchdogMinutes = 14;
     Game.Game _game;
@@ -137,11 +142,9 @@ public partial class WarpTest : Node
         idle.Remove();
         _cpu.Clear();
         _wall.Clear();
-        if (!Short)
-        {
-            Refusals();
+        if (Legs.Contains("refusals")) Refusals();
+        if (Legs.Contains("calloff"))
             foreach (int x in CallOff(planet, moon, giant)) yield return x;
-        }
 
         var levels = new List<(string When, Level At)>();
         int loops = _args.TryGetValue("loops", out string given) ? int.Parse(given) : Loops;
@@ -149,23 +152,22 @@ public partial class WarpTest : Node
         {
             _loop = loop;
             GD.Print($"== round trip {loop} ==");
-            foreach (int x in Leg(planet, land: true, $"{loop}: another world")) yield return x;
-            if (!_ok) yield break;
-            if (moon != null && !Short)
+            foreach (string leg in Legs)
             {
-                foreach (int x in Leg(moon, land: true, $"{loop}: a moon")) yield return x;
+                (Orbiter body, bool land, string what) = leg switch
+                {
+                    "world" => (planet, true, "another world"),
+                    "moon" => (moon, true, "a moon"),
+                    "giant" => (giant, false, "a gas giant"),
+                    "star" => (Model.Star, false, "the star"),
+                    "home" => (Model.Home, true, "home"),
+                    _ => (null, false, null),
+                };
+                if (what == null) continue; // (a step before the round trips)
+                if (body == null) { if (loop == 1) new Wanted($"{what} in the system to warp to").Lacked(_game.World.ToString()); continue; }
+                foreach (int x in Leg(body, land, $"{loop}: {what}")) yield return x;
                 if (!_ok) yield break;
             }
-            if (giant != null && !Short)
-            {
-                foreach (int x in Leg(giant, land: false, $"{loop}: a gas giant")) yield return x;
-                if (!_ok) yield break;
-            }
-            if (!Short)
-                foreach (int x in Leg(Model.Star, land: false, $"{loop}: the star")) yield return x;
-            if (!_ok) yield break;
-            foreach (int x in Leg(Model.Home, land: true, $"{loop}: home")) yield return x;
-            if (!_ok) yield break;
             foreach (int x in _drive.Wait(300)) yield return x;
             foreach (int x in Settle()) yield return x;
             levels.Add(($"landed home after round trip {loop}", Measure()));

@@ -5,4 +5,4 @@
 [node name="WarpLevelTest" type="Node"]
 script = ExtResource("1")
 Loops = 3
-Short = true
+Legs = PackedStringArray("world", "home")
