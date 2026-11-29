@@ -81,7 +81,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Today:** `tools/test-all.ps1` and the queue scripts exist, but they're run by hand. The rebuild and quit-yourself rules live only in briefs and memory.
 - **Proof:** a branch with a stale DLL, a hanging test or a captured zone fails the quick gate on its own; a dozen scenes, two with timing checks, run through the shared runs and the quiet rerun; `-Full` starts.
 
-**T0.1a Test harness and probe** (M, high effort; after T0.2)
+**T0.1a Test harness and probe** (M, high effort; after T0.2) — **DONE 30 Nov** (test-build 917c3613)
 - **Builds:**
   - `WorldKey` as a typed value (game seed, an anchor in the system tree, a layer; a cabin's key is its structure's ID, a transit world's its jump's ID; ARCHITECTURE.md 4). Only the type here: the tree and storage come in T3.1a.
   - `WorldChoice` taking a start `WorldKey`.
