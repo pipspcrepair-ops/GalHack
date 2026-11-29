@@ -1,20 +1,27 @@
 # Runs Godot through a machine-wide queue, always with sound off (--audio-driver Dummy).
 # - At most $Slots Godot runs at once across every worktree and agent (owner, 22 Nov: a max of 4). The file "one" in the queue
 #   state folder ($queueState, see env.ps1) means one at a time (the owner is gaming).
-# - Fair: each worktree runs one Godot at a time, so an agent that queues five runs can't take every slot.
+# - Fair: each worktree runs one Godot at a time, so an agent that queues five runs can't take every slot.  -Wide lifts that for one caller.
 # - The file "pause" in the state folder holds every new run back (the owner needs the machine, or a quiet window is measuring
 #   frames); runs already going finish. -Lead is for the one who wrote a "lead" pause (quiet.ps1): its own runs pass it.
+# - No run starts while 4 or more Godot console processes are alive machine-wide, whoever started them: a hung run still counts
+#   toward the 4 after its slot is gone.
+# - user:// (APPDATA) is per slot held (.tools-local\appdata-s<n>): no two live runs share it.
+# - $env:GODOT_Q_TIMEOUT (seconds; gate.ps1 sets it): a run past it is abandoned, never killed. Its PIDs are printed for the owner
+#   and the exit code is 124. Without it a run is waited for as long as it takes.
 # Every lock is a named mutex, so one held by a process that dies is freed automatically.
 #   .\tools\godot-q.ps1 [-Console] [-Headless] [-Lead] [-After <test args>] <godot args...>
 param(
     [switch]$Console,
     [switch]$Headless,
     [switch]$Lead,
+    [switch]$Wide,   # this worktree may hold several runs at once (the gate's test-all); the slots still cap them
     [Parameter()][string[]]$After = @(),   # test arguments, passed after "--"; named only, so it never swallows --path
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)][string[]]$Rest
 )
 
 . "$PSScriptRoot\env.ps1"
+$ErrorActionPreference = "Stop"   # a run that could not start must not look like a pass (exit 0)
 $exe = if ($Console) { $GodotConsole } else { $GodotEditor }
 $godotArgs = @("--audio-driver", "Dummy")
 if ($Headless) { $godotArgs += "--headless" }
@@ -30,6 +37,7 @@ function Take([string]$name) {
 }
 
 $tree = (Split-Path -Leaf $root) -replace '[^A-Za-z0-9_-]', '_'
+if ($Wide) { $tree = "$tree-$PID" }
 $Slots = if (Test-Path (Join-Path $queueState "one")) { 1 } else { 4 }
 # Lock names carry a generation ("Q2"): wrappers started before 13 Nov 05:10 held the old names while hung runs
 # from the scrambled-argument window sat on them, so new runs use fresh names and never wait behind them.
@@ -38,7 +46,7 @@ $names = @(0..($Slots - 1) | ForEach-Object { "Global\$($gen)_Slot$_" })
 
 $waited = [System.Diagnostics.Stopwatch]::StartNew()
 Write-Host "queue: waiting for this worktree's turn ($tree), then one of $Slots Godot slots..."
-$own = $null; $slot = $null
+$own = $null; $slot = $null; $full = $false
 $pause = Join-Path $queueState "pause"; $told = $false
 while (-not $slot) {
     if (-not $Lead -and (Test-Path $pause)) {
@@ -46,13 +54,43 @@ while (-not $slot) {
         Start-Sleep -Seconds 5; continue
     }
     if (-not $own) { $own = Take "Global\$($gen)_Tree_$tree" }
-    if ($own) { foreach ($n in $names) { if (-not $slot) { $slot = Take $n } } }
+    if ($own -and @(Get-Process -Name "Godot*console*" -ErrorAction SilentlyContinue).Count -ge 4) {
+        if (-not $full) { Write-Host "queue: 4 Godot processes are alive (a hung one counts); waiting..."; $full = $true }
+        Start-Sleep -Seconds 5; continue
+    }
+    if ($own) { foreach ($n in $names) { if (-not $slot) { $slot = Take $n; if ($slot) { $slotName = $n } } } }
     if (-not $slot) { Start-Sleep -Seconds 3 }
 }
+# user:// is per slot, so no two live runs of one project share saves or logs (the slot lock is machine-wide, so this tree is the only one using it).
+$env:APPDATA = Join-Path $root (".tools-local\appdata-s" + $slotName.Substring($slotName.Length - 1))
+New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
 Write-Host ("queue: got a slot after {0:N0} s" -f $waited.Elapsed.TotalSeconds)
 try {
-    & $exe @godotArgs
-    $code = $LASTEXITCODE
+    # The run's output goes to files and is echoed as it comes, so an abandoned run keeps its output and is never cut off.
+    $o = Join-Path $env:TEMP "q-$PID.out"; $e = Join-Path $env:TEMP "q-$PID.err"
+    $p = Start-Process -FilePath $exe -ArgumentList $godotArgs -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+    $null = $p.Handle   # Windows PowerShell 5.1 loses a -PassThru process's ExitCode unless its handle is held from the start
+    $readers = @($o, $e) | ForEach-Object { New-Object IO.StreamReader((New-Object IO.FileStream($_, 'Open', 'Read', 'ReadWrite')), [Text.Encoding]::UTF8) }
+    $limit = if ($env:GODOT_Q_TIMEOUT) { [double]$env:GODOT_Q_TIMEOUT } else { 0 }
+    $run = [System.Diagnostics.Stopwatch]::StartNew()
+    $timedOut = $false
+    do {
+        $done = $p.HasExited
+        foreach ($r in $readers) { while ($null -ne ($line = $r.ReadLine())) { $line } }
+        if (-not $done) {
+            if ($limit -and $run.Elapsed.TotalSeconds -gt $limit) { $timedOut = $true; break }
+            Start-Sleep -Milliseconds 100
+        }
+    } until ($done)
+    $readers | ForEach-Object { $_.Dispose() }
+    if ($timedOut) {
+        $kids = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | ForEach-Object { $_.ProcessId })
+        "TIMEOUT: still running after {0:N0} s and left alone. Godot console PID {1}, engine PID {2}. Owner: stop them (output: {3})." -f $limit, $p.Id, ($kids -join ','), $o
+        $code = 124
+    } else {
+        $p.WaitForExit(); $code = $p.ExitCode
+        Remove-Item $o, $e -Force -ErrorAction SilentlyContinue
+    }
 }
 finally {
     $slot.ReleaseMutex(); $slot.Dispose()
