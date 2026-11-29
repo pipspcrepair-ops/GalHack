@@ -44,6 +44,7 @@ public partial class FallTest : Node
     bool _snapping, _shot, _swimShot;
     int _solidSeen;
     readonly HashSet<string> _proven = new();
+    readonly List<string> _tried = new(); // the worlds rolled, for a failure's line
 
     public override void _Ready()
     {
@@ -100,7 +101,7 @@ public partial class FallTest : Node
             foreach (int x in World(i == 0, i == 0 ? FirstSeed : null)) yield return x;
         // Every case shown on at least one of the worlds (a world may have nobody sitting, or no creature near, at the time).
         foreach (string kind in new[] { "standing", "walking", "sitting", "asleep in bed", "out on the land", "into deep water", "into shallow water", "a creature into deep water", "one of a place's creatures", "a small creature", "a large creature", "set high", "a killing height", "onto a roof" })
-            Check(_proven.Contains(kind), $"shown falling on at least one world: {kind}");
+            Check(_proven.Contains(kind), $"shown falling on at least one world: {kind}{(_proven.Contains(kind) ? "" : $" (not on {string.Join("; ", _tried)})")}");
     }
 
     /// <summary>--seed=N: the first world's seed (a failure's world again, for an A/B; never pinned in a run).</summary>
@@ -121,6 +122,7 @@ public partial class FallTest : Node
         _game.Zone.Sky.TimeOfDay = 0.42;
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         GD.Print($"-- a settlement, {world}, gravity {G:F1} m/s² --");
+        _tried.Add(world.ToString());
         foreach (int x in Settlement(family, first)) yield return x;
         _game.QueueFree();
         _game = null;

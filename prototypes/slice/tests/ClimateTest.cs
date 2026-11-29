@@ -60,8 +60,8 @@ public partial class ClimateTest : Node
 
     IEnumerable<int> Scenario()
     {
-        bool airless = Array.IndexOf(OS.GetCmdlineUserArgs(), "--airless") >= 0;
-        _game = new Game.Game { Interactive = false, SkipIntro = false, World = airless ? WorldChoice.Airless() :WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        bool airless = Array.IndexOf(OS.GetCmdlineUserArgs(), "--airless") >= 0, lava = Array.IndexOf(OS.GetCmdlineUserArgs(), "--lava") >= 0;
+        _game = new Game.Game { Interactive = false, SkipIntro = false, World = airless ? WorldChoice.Airless() : lava ? WorldChoice.Fresh("lava") : WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
         AddChild(_game);
         _play = new Playthrough(_game);
         _drive = _play.Drive;
@@ -73,8 +73,9 @@ public partial class ClimateTest : Node
         foreach (int x in Bunker()) yield return x;
         foreach (int x in _play.WakeAndLeave((_, _) => { })) yield return x;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
-        // -- --airless: a fresh airless world started on, out of the bunker: vacuum, as one landed on from orbit is.
-        foreach (int x in airless ? Airless() : Sections()) yield return x;
+        // -- --airless: a fresh airless world started on, out of the bunker: vacuum, as one landed on from orbit is. -- --lava: a
+        // fresh lava world, its lava.
+        foreach (int x in airless ? Airless() : lava ? Lava() : Sections()) yield return x;
     }
 
     IEnumerable<int> Sections()
@@ -84,7 +85,6 @@ public partial class ClimateTest : Node
         foreach (int x in PlaceRoom()) yield return x;
         foreach (int x in Swim()) yield return x;
         foreach (int x in Storms()) yield return x;
-        foreach (int x in Lava()) yield return x;
         foreach (int x in Cells()) yield return x;
         SwimmingAnimal();
     }
@@ -256,14 +256,10 @@ public partial class ClimateTest : Node
         node.QueueFree();
     }
 
-    /// <summary>Lava worlds only: pass --planet lava. The real distance reaches the visor, and beside it and in it health goes fast.</summary>
+    /// <summary>The --lava pass, on a fresh lava world: the real distance reaches the visor, and beside it and in it health goes fast.</summary>
     IEnumerable<int> Lava()
     {
-        if (!Zone.Water.IsLava)
-        {
-            GD.Print("  (no lava on this world: run with -- --planet lava to try it)");
-            yield break;
-        }
+        if (!Check(Zone.Water.IsLava, $"a lava world's liquid is lava ({_game.World})")) yield break;
         Vector3 near = Me.WorldFeet, shore = default, inside = default;
         bool found = false;
         for (float r = 30f; r < 3000f && !found; r += 15f)
@@ -286,7 +282,7 @@ public partial class ClimateTest : Node
         }
         if (!found)
         {
-            GD.Print("  (no lava shore within 3 km on this world: not tried)");
+            new Wanted("lava shore within 3 km").Lacked(_game.World.ToString());
             yield break;
         }
         Exposure far = _game.Suit.Exposure(new Pos(near.X, near.Y, near.Z), _game.Suit.Sim.Time);
@@ -420,23 +416,26 @@ public partial class ClimateTest : Node
     /// <summary>A funnel set down among trees and an animal: the trees go, for good, and it is thrown.</summary>
     IEnumerable<int> Ravage()
     {
-        foreach (int x in OnOpenGround(Me.WorldFeet + new Vector3(30f, 0f, 30f))) yield return x;
-        Weather.Model.WeatherSim sky = Zone.Weather.Sim;
-        Vector3 stand = Me.WorldFeet;
+        // Open ground with a tree within reach: tried at four spots 400 m apart round the start.
+        var near = new Wanted("tree within 90 m of open ground", 4);
+        Vector3 first = Me.WorldFeet, stand = default, trunk = default;
         long tree = 0;
-        Vector3 trunk = default;
-        foreach (var (solid, offset) in Zone.Streamer.SolidsNear(stand, 90f))
+        for (int spot = 0; near.Again; spot++)
         {
-            if (!solid.Fellable || (solid.Center + offset).DistanceTo(stand) < 30f) continue;
-            tree = solid.Id;
-            trunk = solid.Center + offset;
-            break;
+            foreach (int x in OnOpenGround(first + new Vector3(30f, 0f, 30f) + new Basis(Vector3.Up, spot * MathF.PI / 2f) * new Vector3(400f * Math.Sign(spot), 0f, 0f))) yield return x;
+            stand = Me.WorldFeet;
+            foreach (var (solid, offset) in Zone.Streamer.SolidsNear(stand, 90f))
+            {
+                if (!solid.Fellable || (solid.Center + offset).DistanceTo(stand) < 30f) continue;
+                tree = solid.Id;
+                trunk = solid.Center + offset;
+                break;
+            }
+            if (tree != 0) near.Have();
+            else near.Lacked($"{_game.World}, at {stand.X:F0}, {stand.Z:F0}");
         }
-        if (tree == 0)
-        {
-            GD.Print("  (no tree within reach on this world: the tornado's trail is not tried)");
-            yield break;
-        }
+        if (tree == 0) yield break;
+        Weather.Model.WeatherSim sky = Zone.Weather.Sim;
         WildlifePatch patch = Zone.Wildlife;
         Species kind = patch.Fauna.Species.Find(s => s.Body.Size < 2f && s.Rig == RigKind.Legged) ?? patch.Fauna.Species[0];
         Creature beast = patch.Sim.Spawn(kind, patch.PatchLocal(trunk + Vector3.Right * 2f));
@@ -474,7 +473,7 @@ public partial class ClimateTest : Node
     {
         if (DeepWater(Zone, Me.WorldFeet, 5f, 3000f) is not Vector3 water)
         {
-            GD.Print("  (no deep water within 3 km on this world: going under is not tried)");
+            new Wanted("deep water within 3 km").Lacked(_game.World.ToString());
             yield break;
         }
         // STAGING: set down over the water (swimming is tested, not the walk there).

@@ -655,7 +655,7 @@ public partial class MoonTest : Node
         Celestial next = orbit.Moons.Where(c => c != orbit.Moon && !c.Body.Spec.HighGravity).OrderBy(c => at.DistanceTo(c.Centre)).FirstOrDefault();
         if (next == null)
         {
-            GD.Print("  (no second moon to fly to: the thruster moon is this world's only light one)");
+            new Wanted("second moon light enough to fly to").Lacked(_game.World.ToString());
             yield break;
         }
         found(next);

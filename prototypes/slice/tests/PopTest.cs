@@ -100,7 +100,7 @@ public partial class PopTest : Node
         var places = world.Pois.Where(s => s.Instance != null).ToList();
         if (places.Count == 0)
         {
-            Check(true, "(no places on this world: the routes cross open land)");
+            new Wanted("place on the world (the routes would cross open land)").Lacked(_game.World.ToString());
             places = null;
         }
         PoiSite Pick(Func<PoiSite, bool> want) => places?.Where(want).OrderBy(_ => rng.Next()).FirstOrDefault() ?? places?.OrderBy(_ => rng.Next()).FirstOrDefault();

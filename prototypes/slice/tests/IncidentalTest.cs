@@ -63,10 +63,10 @@ public partial class IncidentalTest : Node
         }
         foreach (WorldChoice w in worlds)
             foreach (int x in OneWorld(w)) yield return x;
-        Check(_withTown > 0, $"some world had a town with an underground to look at ({_withTown} of {worlds.Count})");
-        Check(_withTown == 0 || _cells > 0 && _people + _threats + _ambient > 0, $"people {_people}, threats {_threats}, vermin {_ambient} in {_cells} cells of the network; {_pockets} sealed pockets left empty");
+        Check(_withTown > 0, $"some world had a town with an underground to look at ({_withTown} of {worlds.Count}: {string.Join("; ", worlds)})");
+        Check(_cells > 0 && _people + _threats + _ambient > 0, $"people {_people}, threats {_threats}, vermin {_ambient} in {_cells} cells of the network; {_pockets} sealed pockets left empty");
         GD.Print($"  by kind: {string.Join(", ", _kinds.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}"))}");
-        Check(_ruinsFilled + _wrecksFilled > 0 || worlds.Count == 0, $"ruins picked over {_ruinsFilled}, wrecks picked over {_wrecksFilled} (creatures found within reach of one, over the worlds)");
+        Check(_ruinsFilled + _wrecksFilled > 0, $"ruins picked over {_ruinsFilled}, wrecks picked over {_wrecksFilled} (creatures found within reach of one, over the worlds {string.Join("; ", worlds)})");
     }
 
     IEnumerable<int> OneWorld(WorldChoice pinned)
@@ -128,7 +128,7 @@ public partial class IncidentalTest : Node
         Check(budget, $"{tag}: every cell keeps its budget ({IncidentalFauna.Budget}: people {IncidentalFauna.PeopleMax}, threats {IncidentalFauna.ThreatMax}, vermin {IncidentalFauna.AmbientMax})");
         int inPocket = all.Count(m => !air.Contains(m.Cell) || !built.Open.Contains(m.Cell));
         Check(inPocket == 0, $"{tag}: nobody in a sealed pocket or in rock ({all.Count} creatures, {pocket} sealed open cells)");
-        Check(all.Count(m => m.Role == IncidentalFauna.Role.Ambient) > 0 || air.Count == 0, $"{tag}: something lives in the drains ({all.Count} in {_cells} cells so far: {string.Join(", ", all.GroupBy(m => m.Net).Select(g => $"{g.Key} {g.Count()}"))})");
+        Check(air.Count > 0 && all.Count(m => m.Role == IncidentalFauna.Role.Ambient) > 0, $"{tag}: something lives in the drains ({air.Count} open cells) ({all.Count} in {_cells} cells so far: {string.Join(", ", all.GroupBy(m => m.Net).Select(g => $"{g.Key} {g.Count()}"))})");
     }
 
     static PlanetSurface.World.PlanetWorld planet(Game.Game g) => g.Zone.Planet;
@@ -195,7 +195,7 @@ public partial class IncidentalTest : Node
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 1800 && game.Underworld.Standing == 0; i++) yield return 0;
         int made = game.Underworld.All.Count();
-        Check(game.Underworld.Standing > 0 || made == 0, $"{tag}: a sim stands near the way in ({game.Underworld.Standing} standing, {made} filled in {watch.Elapsed.TotalSeconds:F1} s)");
+        Check(game.Underworld.Standing > 0, $"{tag}: a sim stands near the way in ({game.Underworld.Standing} standing, {made} filled in {watch.Elapsed.TotalSeconds:F1} s)");
         for (int i = 0; i < 300; i++) yield return 0;
         Check(game.Underworld.WorstMs < 8.0, $"{tag}: the main thread's look over the network took {game.Underworld.WorstMs:F2} ms at worst");
         Check(game.Underworld.Standing <= 3, $"{tag}: at most three cells stand at once ({game.Underworld.Standing})");

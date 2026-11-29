@@ -33,6 +33,7 @@ public partial class StrideTest : Node
     const float Dt = 1f / 60f;
     IEnumerator<int> _run;
     int _round;
+    Wanted _town;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly System.Random _rng = new();
     readonly ulong[] _seeds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seeds=")) is { } s ? s[8..].Split(':').Select(ulong.Parse).ToArray() : Array.Empty<ulong>();
@@ -246,6 +247,7 @@ public partial class StrideTest : Node
     IEnumerable<int> Scenario()
     {
         int rounds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--rounds=")) is { } r ? int.Parse(r[9..]) : 2;
+        _town = new("survivor_town with people seated (forced)", rounds);
         var wild = new Tally();
         var folk = new Tally();
         var town = new Tally();
@@ -413,7 +415,8 @@ public partial class StrideTest : Node
     IEnumerable<int> Settlement(string family, Tally t)
     {
         var site = _game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family && s.Instance?.Townsfolk != null);
-        if (site == null) { GD.Print($"  (no {family} with people could be seated on this world)"); yield break; }
+        if (site == null) { _town.Lacked(_game.World.ToString()); yield break; }
+        _town.Have();
         if (site.Instance.Mood == Mood.Hostile) site.Instance.Mood = Mood.Wary;
         PoiGenerator.Gen.Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);

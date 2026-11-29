@@ -808,7 +808,7 @@ public partial class PlaceTest : Node
         GD.Print($"-- scavengers in a large place, {world} --");
         game.Zone.Weather.Bridge.Calm = true;
         var site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == "sewage_works" && s.Instance.Occupancy?.Main == Occupant.Scavengers);
-        if (site == null) { GD.Print("  (no works could be seated on this world: on to the next test)"); game.QueueFree(); yield return 0; yield break; }
+        if (site == null) { new Wanted("scavengers' works seated (forced)").Lacked(world.ToString()); game.QueueFree(); yield return 0; yield break; }
         Vector3 Local(PoiGenerator.Gen.Int3 c) => game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c.X + 0.5f, site.Origin.Y + c.Y, site.Origin.Z + c.Z + 0.5f), game.Survivor.WorldFeet);
         ActivitySpot camp = site.Instance.Townsfolk?.Spots.FirstOrDefault();
         Check(camp != null && site.Instance.Mood == Mood.Wary && site.Instance.Enemies.Count == 0, $"they are in the place as people, not enemies: {site.Instance.Townsfolk?.People.Count} people, {site.Instance.Mood}, {site.Instance.Enemies.Count} enemies");

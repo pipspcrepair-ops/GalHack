@@ -319,7 +319,7 @@ public partial class WarpTest : Node
         }
         var taken = trip.Where(b => b != null).Select(Root).Append(Model.Home).ToHashSet();
         Orbiter fresh = Model.Bodies.FirstOrDefault(b => b.Parent == Model.Star && b.Spec != null && !taken.Contains(b) && Flight.OrbitOf(b) == null);
-        if (fresh == null) { GD.Print("  (no world left out of the trip to call a warp off on)"); yield break; }
+        if (fresh == null) { new Wanted("world left out of the trip to call a warp off on").Lacked(_game.World.ToString()); yield break; }
         List<ulong> before = _game.GetChildren().OfType<SurfaceZone>().Select(z => z.GetInstanceId()).ToList();
         int cells = _ship.Storage.Count("warp-cell");
         Flight.Target = JumpTarget.To(fresh);
@@ -589,7 +589,6 @@ public partial class WarpTest : Node
         OrbitZone o = _game.Orbit;
         Celestial c = Spaceflight.CelestialOf(o, target);
         string name = Charts.Tidy(target.Name);
-        bool before = c.Surface.Making;
         foreach (int x in _drive.Harness.UntilUp(o, c)) yield return x;
         Check(o.Anchor == c && c.Ready && c.Surface.Arrived, $"{name} is the frame you fly in, its globe painted from its own surface, made from its seed ({c.Surface.Made?.Spec})");
         if (o.Anchor != c) { _ok = false; yield break; }
@@ -626,8 +625,6 @@ public partial class WarpTest : Node
         }
         foreach (int x in _drive.Harness.Land(_ship, pad)) yield return x;
         Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, the suit's air {_game.Suit.OxygenShare:P0})");
-        if (target != Model.Home && !before)
-            Check(true, $"{name} had no zone of its own before this trip's warp: it was made from its seed and the system's rules");
         float g = surface.Physics.Zone.Strength;
         Check(MathF.Abs(g - 9.81f * (float)surface.Spec.GravityScale / (float)_game.Surface.Spec.GravityScale * _game.Surface.Physics.Zone.Strength / 9.81f) < 0.02f,
             $"its gravity from its size: {g:F1} m/s² on a {surface.Planet.Width / 1000:F0} km world");

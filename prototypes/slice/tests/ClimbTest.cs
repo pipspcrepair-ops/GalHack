@@ -89,8 +89,16 @@ public partial class ClimbTest : Node
             foreach (int x in Built()) yield return x;
     }
 
-    /// <summary>A fresh world with the family's place seated near the start, stood up round the survivor, and then the walk.</summary>
+    /// <summary>A fresh world with the family's place seated near the start, stood up round the survivor, and then the walk;
+    /// rolled again (three tries) while the place can't be seated.</summary>
     IEnumerable<int> Place(string family, Func<Game.Game, Driver, Place, IEnumerable<int>> walk)
+    {
+        var seated = new Wanted($"{family} seated (forced)", 3);
+        while (seated.Again)
+            foreach (int x in Place(family, walk, seated)) yield return x;
+    }
+
+    IEnumerable<int> Place(string family, Func<Game.Game, Driver, Place, IEnumerable<int>> walk, Wanted seated)
     {
         PoiSiting.ForceFamily = family;
         PoiSiting.ForceState = P.PoiState.Abandoned;
@@ -105,7 +113,8 @@ public partial class ClimbTest : Node
         game.Zone.Wildlife.Frozen = true;
         GD.Print($"-- {family}, {game.World} --");
         PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family);
-        if (site == null) { GD.Print($"  (no {family} could be seated on this world: on to the next)"); game.QueueFree(); yield return 0; yield break; }
+        if (site == null) { seated.Lacked(game.World.ToString()); game.QueueFree(); yield return 0; yield break; }
+        seated.Have();
         Vector3 entrance = game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y + 0.2f, site.Entrance.Z + 0.5f), game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside(entrance.ToNumerics());
         var waited = Stopwatch.StartNew();

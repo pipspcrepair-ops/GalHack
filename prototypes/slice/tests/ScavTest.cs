@@ -33,6 +33,7 @@ public partial class ScavTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Game.Game _game;
+    readonly List<string> _tried = new(); // the worlds rolled, for the failure's line
     Driver _drive;
     double _max;
 
@@ -110,7 +111,7 @@ public partial class ScavTest : Node
         bool done = false;
         for (int i = 0; i < worlds && !done; i++)
             foreach (int x in Round(ok => done = ok)) yield return x;
-        if (!done) Check(false, $"a settlement with scavengers on one of {worlds} fresh worlds");
+        if (!done) Check(false, $"a settlement with scavengers on one of {worlds} fresh worlds ({string.Join("; ", _tried)})");
     }
 
     IEnumerable<int> Round(Action<bool> found)
@@ -138,7 +139,8 @@ public partial class ScavTest : Node
     {
         // (One not held by raiders: their people are all raiders, and raiders do not go on runs.)
         var site = _game.Zone.Planet.Pois.Where(s => s.Family.Id == family).Take(4).Where(s => s.Instance?.Townsfolk != null).OrderBy(s => s.Instance.Mood == Mood.Hostile ? 1 : 0).FirstOrDefault();
-        if (site == null) { GD.Print($"  (no {family} with people on this world)"); yield break; }
+        _tried.Add(_game.World.ToString());
+        if (site == null) { GD.Print($"  (no {family} with people on this world: on to the next)"); yield break; }
         if (site.Instance.Mood == Mood.Hostile) site.Instance.Mood = Mood.Wary;
         Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);

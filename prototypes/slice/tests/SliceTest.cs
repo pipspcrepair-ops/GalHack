@@ -435,7 +435,7 @@ public partial class SliceTest : Node
                     deep = source.SurfaceHeight(wx, wz - d * 10f) < source.WaterLevel - 1f;
                 if (deep) lake = new Vector3(wx, source.WaterLevel, wz);
             }
-        if (lake is not Vector3 water) { GD.Print("  (no lake within 750 m of the sleeper on this world: the water ride is not tried)"); yield break; }
+        if (lake is not Vector3 water) { new Wanted("lake within 750 m of the sleeper").Lacked(_game.World.ToString()); yield break; }
         Slice.Vehicles.HoverBike boat = _game.Bikes.Place(water, 0f);
         boat.Ridden = true;
         boat.Throttle = 1f;
