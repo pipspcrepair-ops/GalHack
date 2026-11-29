@@ -139,7 +139,8 @@ public sealed class Harness
         int star = near[Random.Shared.Next(near.Count)];
         _ship.Power.ShieldsOn = false;
         Flight.Target = JumpTarget.ToStar(star);
-        foreach (int x in Through(Flight.JumpKey(), $"the fold to {galaxy.Name(star)}")) yield return x;
+        // The fold drive's own entry, not JumpKey: that says NOT FITTED for a fold that spooled (its "?? NOT FITTED" takes the null of success).
+        foreach (int x in Through(Flight.FoldTo(star), $"the fold to {galaxy.Name(star)}")) yield return x;
         if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
         // Light enough to come down on with the ship's jets, and near: a rocky world first, a moon if there is none.
         bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= Game.Surface.Spec.GravityScale * 1.05f;
@@ -221,8 +222,8 @@ public sealed class Harness
         {
             count++;
             if (system == null) problems.Add($"{name}: missing");
-            else if (!ready) problems.Add($"{name}: not ready");
             else if (!attached) problems.Add($"{name}: not attached to this world");
+            else if (!ready) problems.Add($"{name}: not ready");
         }
         // A node system: running in the tree, and under this world.
         void Part(string name, Node n, bool ready = true) => Sys(name, n, ready && n?.CanProcess() == true, n != null && w.IsAncestorOf(n));
