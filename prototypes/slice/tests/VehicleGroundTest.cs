@@ -434,17 +434,18 @@ public partial class VehicleGroundTest : Node
         var source = _game.Zone.Planet.Source;
         bool Wet(float x, float z) => source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(x, _game.Zone.Planet.Width), Planets.Gen.Mathx.Wrap(z, _game.Zone.Planet.Height), out _);
         float Top(float x, float z) => Wet(x, z) ? MathF.Max(source.WaterLevel, source.SurfaceHeight(x, z)) : source.SurfaceHeight(x, z);
-        // A straight line from the start's ring outward: 70 m of gentle dry land to get up to speed, at least 40 m of
-        // water, then 20 m of land beyond, from the terrain's own fields.
+        // A straight line from a ring round the start outward (out to 3 km): 70 m of gentle dry land to get up to speed, at least
+        // 40 m of water, then 20 m of land beyond, from the terrain's own fields.
         const float Step = 2.5f;
         Vector3 from = default, way = default;
         int shore = 0, back = 0;
         Vector3 feet = _game.Survivor.WorldFeet;
-        for (int ring = 1; ring <= 30 && shore == 0; ring++)
-            for (int k = 0; k < 24 && shore == 0; k++)
+        for (int ring = 1; ring <= 120 && shore == 0; ring++)
+            for (int k = 0; k < 24 * ((ring + 29) / 30) && shore == 0; k++)
                 for (int d = 0; d < 8 && shore == 0; d++)
                 {
-                    var p = feet + new Vector3(MathF.Cos(k * MathF.Tau / 24f), 0f, MathF.Sin(k * MathF.Tau / 24f)) * (ring * 25f);
+                    float turn = k * MathF.Tau / (24 * ((ring + 29) / 30));
+                    var p = feet + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * (ring * 25f);
                     var dir = new Vector3(MathF.Cos(d * MathF.Tau / 8f), 0f, MathF.Sin(d * MathF.Tau / 8f));
                     int i = 0, wetFrom = -1, wetTo = -1;
                     bool gentle = true;
@@ -463,7 +464,14 @@ public partial class VehicleGroundTest : Node
                     if (gentle && wetFrom >= 28 && wetTo - wetFrom >= 16 && i >= wetTo + 8 && !Wet(p.X + dir.X * i * Step, p.Z + dir.Z * i * Step))
                         (from, way, shore, back) = (p, dir, wetFrom, wetTo);
                 }
-        if (shore == 0) { new Wanted("gentle land-water-land crossing within 750 m of the start").Lacked(_game.World.ToString()); yield break; }
+        if (shore == 0) { new Wanted("gentle land-water-land crossing within 3 km of the start").Lacked(_game.World.ToString()); yield break; }
+        if (from.DistanceTo(feet) > 600f)
+        {
+            // STAGING: the sleeper set down beside a crossing past the streamed ground round the start, and the ground waited for.
+            GD.Print($"  (staging: the sleeper set down {from.DistanceTo(feet):F0} m off, beside the crossing)");
+            _game.Survivor.PlaceOutside((new Vector3(from.X, source.SurfaceHeight(from.X, from.Z), from.Z) - way * 6f + Vector3.Up * 0.3f).ToNumerics());
+            for (int i = 0; i < 1800 && !_game.Zone.Streamer.ReadyAround(_game.Survivor.WorldFeet, 1, needCollision: true); i++) yield return 0;
+        }
 
         HoverBike bike = _game.Bikes.Place(new Vector3(from.X, source.SurfaceHeight(from.X, from.Z), from.Z), YawOf(way));
         bike.Ridden = true;
@@ -489,6 +497,9 @@ public partial class VehicleGroundTest : Node
             $"the hover bike rides water as ground: flat out off the land, {(back - shore) * Step:F0} m across the water and out on the far shore, riding within {MathF.Abs(water - land) * 100f:F1} cm of its height over the ground, " +
             $"no dip at either shore ({dip:F2} m at worst, under 0.25), {waterV:F1} m/s on the water against {landV:F1} on land");
         _game.Bikes.Remove(bike);
+        if (from.DistanceTo(feet) <= 600f) yield break;
+        _game.Survivor.PlaceOutside((feet + Vector3.Up * 0.3f).ToNumerics()); // (back at the start for what follows)
+        for (int i = 0; i < 1800 && !_game.Zone.Streamer.ReadyAround(feet, 1, needCollision: true); i++) yield return 0;
     }
 }
 

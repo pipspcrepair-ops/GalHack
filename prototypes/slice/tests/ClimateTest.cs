@@ -262,7 +262,7 @@ public partial class ClimateTest : Node
         if (!Check(Zone.Water.IsLava, $"a lava world's liquid is lava ({_game.World})")) yield break;
         Vector3 near = Me.WorldFeet, shore = default, inside = default;
         bool found = false;
-        for (float r = 30f; r < 3000f && !found; r += 15f)
+        for (float r = 30f; r < 8000f && !found; r += 15f)
         for (int i = 0; i < 64 && !found; i++)
         {
             float a = i * MathF.Tau / 64f, x = near.X + MathF.Cos(a) * r, z = near.Z + MathF.Sin(a) * r;
@@ -282,7 +282,7 @@ public partial class ClimateTest : Node
         }
         if (!found)
         {
-            new Wanted("lava shore within 3 km").Lacked(_game.World.ToString());
+            new Wanted("lava shore within 8 km").Lacked(_game.World.ToString());
             yield break;
         }
         Exposure far = _game.Suit.Exposure(new Pos(near.X, near.Y, near.Z), _game.Suit.Sim.Time);
