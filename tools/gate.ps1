@@ -173,7 +173,8 @@ if ($Full -or $Only) {
 if ($onlyQuiet) { Say "passed only when quiet (failed in the pool, passed alone in a quiet window):"; $onlyQuiet | ForEach-Object { Say "  $_" } }
 Say "tests: $failScenes scene(s) failed, $(@($known | Where-Object Used).Count) known failure entries seen"
 $known | Where-Object { -not $_.Used -and $seen -contains $_.Scene } | ForEach-Object { Say "  note: known failure no longer seen: $($_.Scene) /$($_.Pattern)/ (owner $($_.Owner)); its owner can take it off" }
-if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }Say "PASS  tests: every failure is on the known-failure list"; Step "tests"
+if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }
+Say "PASS  tests: every failure is on the known-failure list"; Step "tests"
 
 if (-not $Full) { Say "`nQUICK GATE PASSED ($(Total)). log: $gateLog"; exit 0 }
 
