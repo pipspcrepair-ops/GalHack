@@ -270,7 +270,7 @@ public partial class PopRoute
 
     /// <summary>
     /// The physics bodies in each engine space (a world's, a cabin's): every collision object's node in it and the streamer's flora
-    /// columns. Jolt sizes every space by one limit (its broadphase alone was 11.4 MB a space at 20480; the busiest space held 1123 at 4 worlds, so it is 4096), so the busiest space must
+    /// columns (the busiest held 182 to 1123 at 4 worlds, a cabin 1). Jolt sizes every space by one set of limits, so the busiest space must
     /// stay well under it: past 75 % fails.
     /// </summary>
     void Bodies(string label)
