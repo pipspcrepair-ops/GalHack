@@ -111,8 +111,15 @@ public sealed class CharacterBinding : BodyBinding
         b.Velocity = Character.Velocity.ToNumerics();
         b.OnFloor = Character.IsOnFloor();
         N.Vector3 up = b.Up;
-        bool stepped = (wasOnFloor || b.OnFloor) && !Floating && b.Controller is not WalkController { Jumped: true }
-                       && StepUp(step, before.ToNumerics(), dt);
+        bool jumped = b.Controller is WalkController { Jumped: true };
+        bool stepped = (wasOnFloor || b.OnFloor) && !Floating && !jumped && StepUp(step, before.ToNumerics(), dt);
+        // Walked off a ledge no deeper than a step (a stair's tread): down onto what is under it, never off its feet.
+        if (!stepped && wasOnFloor && !b.OnFloor && !Floating && !MagBoots && !jumped && Steps.Down(Character, up.ToGodot(), before, step, Radius))
+        {
+            b.Position = Character.GlobalPosition.ToNumerics();
+            b.Velocity = Character.Velocity.ToNumerics();
+            b.OnFloor = true;
+        }
 
         // The hardest thing it ran into this move: landing, or being thrown into a wall. A new
         // contact counts its full closing speed. A surface it was already touching last move
