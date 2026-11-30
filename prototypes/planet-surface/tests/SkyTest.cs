@@ -32,7 +32,7 @@ namespace PlanetSurface;
 ///   falls by the share of its disc hidden (<c>--only=eclipse</c>).
 /// - <b>Bodies are whole.</b> A ringed giant, big and small, lit and on its night side, is drawn
 ///   over the whole of its disc, its ring in front of its near half and behind its far half
-///   (<c>--only=bodies</c>); and the sun from each kind of world is a sensible size (<c>--only=sun</c>).
+///   (<c>--only=bodies</c>); and every world's sun is the size solar-systems.md section 6 gives its star at its distance (<c>--only=sun</c>).
 /// - <b>No seams.</b> The sky alone, from the planet's own <see cref="SkyRig"/>, looked at straight
 ///   along a cube's edges and corners, the zenith, the axes and the azimuth's wrap: by day under
 ///   broken cloud with the sun up and in the afternoon west (the slice's world and weather), at
@@ -826,22 +826,33 @@ public partial class SkyTest : Node
         stage.QueueFree();
     }
 
-    /// <summary>The sun's size from each kind of world, with the star its kind has: a scorched world's sun big and fierce, an ice world's small, neither a wall nor a dot.</summary>
+    /// <summary>
+    /// Every world's sun is the size docs/solar-systems.md section 6 gives ("Stars"): at h = 1 its disc's radius is
+    /// 0.0095 rad × R / √L (its star's radius and brightness, suns) times the one sun scale the owner set (orbit.json's
+    /// starSkyScale, 8 Nov: "Simply make it bigger"), falling as 1 / chart distance from there. 24 worlds of each type, under
+    /// the stars they roll, each within 3% of it.
+    /// </summary>
     void SunBands()
     {
-        // A scorched world's sun is meant big and angry. One that is a close giant's moon sees it swell through its month (it
-        // passes between the giant and the star, as much as a third nearer), so the top reaches past a lone planet's 15.
-        foreach (var (type, least, most) in new[] { (Archetype.Lava, 6f, 21f), (Archetype.Arid, 2.8f, 7f), (Archetype.Temperate, 2.4f, 4.6f), (Archetype.Ice, 0.9f, 3f) })
-        {
-            var sizes = new List<float>();
+        int worlds = 0, off = 0;
+        double most = 0;
+        string worst = null;
+        foreach (Archetype type in new[] { Archetype.Lava, Archetype.Arid, Archetype.Temperate, Archetype.Ice })
             for (int i = 0; i < 24; i++)
             {
                 PlanetSpec spec = PlanetSpec.Roll((ulong)System.Random.Shared.NextInt64(), type, System.Random.Shared.Next(PlanetSpec.VariantCount));
-                SkySystem system = SkySystem.For(spec);
-                sizes.Add(2f * Mathf.RadToDeg(StarSystem.For(spec, system, 16000.0).SunAngular));
+                SkySystem sky = SkySystem.For(spec);
+                StarSystem system = StarSystem.For(spec, sky, 16000.0);
+                StarModel star = StarModel.Of(sky.Star);
+                double atH1 = 0.0095 * StarSystem.StarSkyScale * star.Radius / Math.Sqrt(star.Brightness);
+                double distance = system.See(system.Star, 0.0, new D3(0, system.Home.Radius, 0)).Distance;
+                double want = Math.Asin(Math.Min(1.0, atH1 * system.Spread * StarSystem.AuMetres / distance)), ratio = system.SunAngular / want;
+                worlds++;
+                if (Math.Abs(ratio - 1.0) <= 0.03) continue;
+                off++;
+                if (Math.Abs(ratio - 1.0) > most) (most, worst) = (Math.Abs(ratio - 1.0), $"a {type} world under a {sky.Star} star: {2 * Mathf.RadToDeg(system.SunAngular):F2} degrees across, the rule's {2 * Mathf.RadToDeg(want):F2}");
             }
-            Check(sizes.All(w => w >= least && w <= most), $"a {type} world's sun is {sizes.Min():F1} to {sizes.Max():F1} degrees across over 24 worlds (between {least:F1} and {most:F1})");
-        }
+        Check(worlds == 96 && off == 0, $"every world's sun is the rule's size for its star and its chart distance, within 3%: {off} of {worlds} not{(worst == null ? "" : $", the worst {worst}")}");
     }
 
     // ---- The sun's size ------------------------------------------------------------------------------

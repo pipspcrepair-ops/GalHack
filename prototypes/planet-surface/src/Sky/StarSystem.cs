@@ -445,13 +445,20 @@ public sealed class StarSystem
 
     // ---- The recipe (docs/solar-systems.md, sections 4 and 6) ------------------------------------
 
+    /// <summary>The chart's spread for a star of this brightness: chart distance = spread × h^0.7 AU.</summary>
+    static double SpreadOf(double brightness) => Math.Clamp(Math.Pow(brightness, 0.1), 0.75, 1.6);
+
     /// <summary>
-    /// How big a star looks from its habitable distance against a yellow one, from its radius and brightness: a dim
-    /// star stands close to its worlds, so it looks bigger, and a bright one smaller. Eased (the
-    /// square root of the true ratio), so a red dwarf's lava world is never a wall of fire and a
-    /// blue-white star's ice world never a dot.
+    /// A star's radius as its system draws it, m (docs/solar-systems.md section 6, "Stars"): at h = 1 its disc's radius is
+    /// 0.0095 rad × R / √L, its own radius and brightness in suns, times the one sun scale (<see cref="StarSkyScale"/>), and
+    /// it falls as 1 / chart distance from there. A dim star stands close to its worlds, so it looks bigger: a red dwarf's
+    /// temperate world has a huge dull sun, a blue star's a tiny fierce point.
     /// </summary>
-    static double LooksAtHome(StarModel s) => Math.Sqrt(s.Radius / Math.Sqrt(s.Brightness));
+    public static double StarRadius(StarKind kind)
+    {
+        StarModel m = StarModel.Of(kind);
+        return 0.0095 * StarSkyScale * m.Radius / Math.Sqrt(m.Brightness) * SpreadOf(m.Brightness) * AuMetres;
+    }
 
     /// <summary>The zone at a habitable distance: 1 furnace, 4 temperate, 8 deep.</summary>
     public static int ZoneAt(double h) => h < 0.4 ? 1 : h < 0.75 ? 2 : h < 0.95 ? 3 : h < 1.35 ? 4 : h < 1.7 ? 5 : h < 2.7 ? 6 : h < 10.0 ? 7 : 8;
@@ -479,7 +486,7 @@ public sealed class StarSystem
         var rng = new Rng(Hash.Of(seed, 0x535953, (long)spec.Archetype, spec.Variant));
         float next() => rng.NextFloat();
         StarModel model = StarModel.Of(sky.Star);
-        double L = model.Brightness, homeRadius = RadiusOf(width), spread = Math.Clamp(Math.Pow(L, 0.1), 0.75, 1.6);
+        double L = model.Brightness, homeRadius = RadiusOf(width), spread = SpreadOf(L);
         var s = new StarSystem { Kind = sky.Star, Luminosity = L, StarKey = seed, Spread = spread };
         double chart(double h) => spread * Math.Pow(h, 0.7) * AuMetres;
         double year(double h) => TemperateYearDays * Math.Pow(h, 1.5);
@@ -524,8 +531,8 @@ public sealed class StarSystem
         // Rolled from the seed the moon is about to get: smaller than what it orbits, a giant's any size.
         int moonWidth(Orbiter parent) => PlanetSpec.RollWidthKm(upcoming(), WorldKind.Moon, parent.Kind == OrbiterKind.GasGiant ? int.MaxValue : widths[parent]);
 
-        // Its size: a yellow star at a temperate world about 3 degrees across, closer worlds' suns bigger as their distances say.
-        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = 0.0095 * StarSkyScale * LooksAtHome(model) * chart(1.0), Color = sky.StarColor };
+        // Its size: the rule's for its kind (StarRadius), a yellow star at a temperate world about 3 degrees across, closer worlds' suns bigger as their distances say.
+        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = StarRadius(sky.Star), Color = sky.StarColor };
         s.Star = star;
         add(star);
 

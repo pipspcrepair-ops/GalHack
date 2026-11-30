@@ -221,6 +221,24 @@ public partial class GalaxyTest : Node
             if (off > most) (most, worst) = (off, $"a {k}: far ({far.X:F2}, {far.Y:F2}, {far.Z:F2}), its disc ({disc.R:F2}, {disc.G:F2}, {disc.B:F2})");
         }
         Check(kinds >= 10 && unlike == 0, $"every star is the same colour in the far galaxy as its disc on arrival: {unlike} of {kinds} kinds differ{(worst == null ? "" : $", the worst {worst}")}");
+
+        // No star's high orbit (where a warp or a fold arrives, and as close as you get) is nearer than a yellow dwarf's, so play
+        // round a compact star stands as it does round any star until F1 draws them. Every kind the galaxy has, the hole's among them.
+        int yellow = Array.FindIndex(g.Stars, s => s.Kind == StarKind.YellowDwarf);
+        if (!Check(yellow >= 0, $"galaxy {g.Seed} has a yellow dwarf to measure against")) return;
+        WarpRules warp = WarpRules.Shared;
+        float least = Spaceflight.HighOrbitOf(StarProfile.Of(g, yellow).Star, warp);
+        var nearer = new List<string>();
+        int measured = 0;
+        foreach (StarKind k in Enum.GetValues<StarKind>())
+        {
+            int id = Array.FindIndex(g.Stars, s => s.Kind == k);
+            if (id < 0) continue;
+            measured++;
+            float high = Spaceflight.HighOrbitOf(StarProfile.Of(g, id).Star, warp);
+            if (high < least * 0.999f) nearer.Add($"a {k}'s {high / 1000f:F1} km");
+        }
+        Check(measured >= 10 && nearer.Count == 0, $"no star's high orbit is nearer than a yellow dwarf's ({least / 1000f:F0} km): {measured} kinds measured{(nearer.Count == 0 ? "" : $"; nearer: {string.Join(", ", nearer)}")}");
     }
 
     // ---- The sky ---------------------------------------------------------------------------------
