@@ -21,10 +21,11 @@ namespace Slice.Tests;
 /// <summary>
 /// The air a body can use at a point (owner, 30 Nov): its world's oxygen figure times its air's thickness, thinning steadily with
 /// height over sea level and fading to none just under the air's ceiling, never above the figure; free breathing at the suit's
-/// breathable figure and up, short of breath below it down to the floor, where the helmet seals itself. Worlds of each size roll
-/// their own thickness. Every world is fresh and every staged value rolled from the run's seed (<c>--seed N</c> replays a run):
-/// a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air and thickness staged in turn; a
-/// medium world that rolled thin air; and two worlds whose air is staged just over and just under the floor before they're made.
+/// breathable figure and up, short of breath below it down to the floor, where the helmet seals itself; toxic air never breathed
+/// at all. Worlds of each size roll their own thickness. Every world is fresh and every staged value rolled from the run's seed
+/// (<c>--seed N</c> replays a run): a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air and
+/// thickness staged in turn; a medium world that rolled thin air; a swamp, an ice and a lava world as they roll; and two worlds
+/// whose air is staged just over and just under the floor before they're made.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/AirTest.tscn
 /// </summary>
@@ -213,12 +214,25 @@ public partial class AirTest : Node
                 $"in thin air ({thin.Spec().AirThickness:F2}) the sleeper breathes freely 3 m over the low ground ({_low.Y:F0} m: {lowThin:F1}%) and is short of breath held 300 m up ({Reading:F1}%), the helmet open");
         }
 
+        // ---- The start screen's other kinds of air, as their worlds roll them: swamp air is toxic, ice air is under the floor, lava's ash air is thin ----
+        foreach (int x in Play(WithAir("swamp", rng), "a swamp world")) yield return x;
+        foreach (int x in StepOut()) yield return x;
+        int swampMasked = Masked(rng);
+        Check(Sealed && swampMasked == Dressed,
+            $"on a swamp world ({_game.Zone.Planet.Sky.Air} air, {Reading:F1}% oxygen at the way out) the sleeper steps out of the bunker and the helmet {(Sealed ? "seals itself" : "stays open")}, and {swampMasked} of {Dressed} people its world dresses wear a respirator");
+        foreach (int x in Play(WithAir("ice", rng), "an ice world")) yield return x;
+        foreach (int x in StepOut()) yield return x;
+        Check(Sealed, $"on an ice world ({_game.Zone.Planet.Sky.Air} air, {Reading:F1}% oxygen at the way out) the helmet {(Sealed ? "seals itself" : "stays open")} as the sleeper steps out");
+        foreach (int x in Play(WithAir("lava", rng), "a lava world")) yield return x;
+        foreach (int x in StepOut()) yield return x;
+        Check(!Sealed && Shortness is > 0 and < 1,
+            $"on a lava world ({_game.Zone.Planet.Sky.Air} air, {Reading:F1}% oxygen at the way out) the sleeper steps out short of breath ({Shortness:F2}), the helmet {(Sealed ? "sealed" : "open")}");
+
         // ---- The floor: air staged just over it and just under it, before each world is made ----
         Thick(1f);
         double over = Math.Round(O2.FloorPercent + 0.6 + rng.NextDouble() * 0.3, 1), under = Math.Round(O2.FloorPercent - 0.1 - rng.NextDouble() * 0.8, 1);
         bool overOpen = false, underSealed = false;
         int overBare = 0, underMasked = 0;
-        const int Dressed = 12;
         foreach (var (staged, isOver) in new[] { (over, true), (under, false) })
         {
             Air(staged);
@@ -227,11 +241,7 @@ public partial class AirTest : Node
             if (Sealed) Suit.Sim.ToggleHelmet();
             foreach (int x in _drive.Wait(5)) yield return x;
             foreach (int x in HeadAt(_low.Y + 3f, 30)) yield return x;
-            PeopleGenerator people = _game.Zone.Wildlife.Life.People;
-            PersonRole[] roles = Enum.GetValues<PersonRole>();
-            int masked = 0;
-            for (int i = 0; i < Dressed; i++)
-                if (people.Person((ulong)rng.NextInt64(), roles[rng.Next(roles.Length)], Occupancy.Friendly).Figure.Has("respirator")) masked++;
+            int masked = Masked(rng);
             if (isOver) (overOpen, overBare) = (!Sealed, Dressed - masked);
             else (underSealed, underMasked) = (Sealed, masked);
             GD.Print($"  ({staged}%: held 3 m over the low ground at {Reading:F2}%, the helmet {(Sealed ? "sealed" : "open")}, {masked} of {Dressed} people masked)");
@@ -282,12 +292,41 @@ public partial class AirTest : Node
     /// <summary>The sleeper wakes breathing freely: out of the bunker and stood at its way out, the helmet open.</summary>
     IEnumerable<int> StepsOut(string world)
     {
-        if (Sealed) Suit.Sim.ToggleHelmet();
-        Vector3 exit = _game.Bunker.Outside;
-        _game.Survivor.PlaceOutside((exit + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in StepOut()) yield return x;
         Check(!Sealed && Shortness == 0,
-            $"on {world} the sleeper steps out of the bunker breathing freely, the helmet open: {Reading:F1}% at the way out, {exit.Y:F0} m up (shortness {Shortness:F2})");
+            $"on {world} the sleeper steps out of the bunker breathing freely, the helmet open: {Reading:F1}% at the way out, {_game.Bunker.Outside.Y:F0} m up (shortness {Shortness:F2})");
+    }
+
+    /// <summary>The helmet opened in the bunker's air, then out of the bunker and stood at its way out: in air that can't be breathed it seals itself.</summary>
+    IEnumerable<int> StepOut()
+    {
+        if (Sealed) Suit.Sim.ToggleHelmet();
+        foreach (int x in _drive.Wait(5)) yield return x;
+        _game.Survivor.PlaceOutside((_game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>A fresh world of a start type with air (one of a type that can be airless rolled again until it has some), from the run's seed.</summary>
+    static WorldChoice WithAir(string type, Random rng)
+    {
+        WorldChoice w;
+        int tries = 0;
+        do w = WorldChoice.Fresh(type, (ulong)rng.NextInt64(1, long.MaxValue));
+        while (w.Spec().Airless && ++tries < 64);
+        return w;
+    }
+
+    const int Dressed = 12;
+
+    /// <summary>How many of a dozen people the world dresses, in any role, wear a respirator.</summary>
+    int Masked(Random rng)
+    {
+        PeopleGenerator people = _game.Zone.Wildlife.Life.People;
+        PersonRole[] roles = Enum.GetValues<PersonRole>();
+        int masked = 0;
+        for (int i = 0; i < Dressed; i++)
+            if (people.Person((ulong)rng.NextInt64(), roles[rng.Next(roles.Length)], Occupancy.Friendly).Figure.Has("respirator")) masked++;
+        return masked;
     }
 
     /// <summary>The sleeper over the low spot in the world's own air, the helmet open.</summary>

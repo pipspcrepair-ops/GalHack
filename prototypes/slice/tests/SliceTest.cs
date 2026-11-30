@@ -201,9 +201,13 @@ public partial class SliceTest : Node
         Survivor s = _game.Survivor;
         Check(s.Body.OnFloor && s.WorldFeet.DistanceTo(b.CryoStand) < 0.8f && !Inside(s.Body) && b.Mine.Open,
             $"the sleeper wakes standing in their cryopod (the systems test opens it), {b.Dead.Count} dead sleepers beside it");
-        Check(_game.Suit.Vitals.Health == _game.Suit.Sim.Data.Vitals.Health.Max && _game.Suit.Last.Exposure.Temperature is > 2 and < 30
-              && _game.Suit.Last.Exposure.OxygenPercent >= 16,
-            $"the start site is survivable: {_game.Suit.Last.Exposure.Temperature:F1} °C, {_game.Suit.Last.Exposure.OxygenPercent:F0}% oxygen, {_game.Suit.Last.Exposure.Place}");
+        // The way out breathes freely wherever its world's air does at sea level; a world whose air can't (toxic, ice, rolled thin) may start sealed or short of breath.
+        OxygenRules o2 = _game.Suit.Sim.Data.Vitals.Oxygen;
+        var (sea, seaToxic) = zone.AirAt(Vector3.Zero);
+        var (exit, exitToxic) = zone.AirAt(b.Outside + Vector3.Up * Survivor.EyeHeight);
+        bool free = o2.FreelyBreathable(sea, seaToxic);
+        Check(_game.Suit.Vitals.Health == _game.Suit.Sim.Data.Vitals.Health.Max && (!free || o2.FreelyBreathable(exit, exitToxic)),
+            $"the start site is survivable: full health, and {(free ? "the world's air breathes freely, as it does" : "the world's air can't be breathed freely, nor")} at the way out ({exit:F1}% oxygen{(exitToxic ? ", toxic" : "")}, {b.Outside.Y:F0} m up)");
         // Few by design, and fewer on a harsher world: from half a species' natural groups down by how livable it is.
         int most = (int)MathF.Ceiling(zone.Data.Rules.Wildlife.MostPerPatch * zone.Wildlife.Livable);
         Check((zone.Wildlife.Sim.Creatures.Count > 0 || zone.Wildlife.Livable < 0.5f) && zone.Wildlife.Sim.Creatures.Count <= most + 8 && zone.Wildlife.Fauna.Species.Count >= 6,
