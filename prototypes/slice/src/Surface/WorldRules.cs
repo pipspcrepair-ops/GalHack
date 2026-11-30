@@ -47,6 +47,9 @@ public sealed class WorldRules
     /// </summary>
     public double Oxygen => _air is AirKind air ? _scale.OxygenByAir[air] : 0;
 
+    /// <summary>Its kind of air is toxic (data/slice.json climate.toxicByAir), never breathed without the helmet whatever its oxygen.</summary>
+    public bool Toxic => _air is AirKind air && _scale.ToxicByAir[air];
+
     /// <summary>
     /// How thick its air is at a height over sea level, m, against a normal world's at sea level (owner, 30 Nov): its own thickness
     /// (<see cref="PlanetSpec.AirThickness"/>) at sea level and below, thinning steadily with height (by e every climate.airScaleHeight

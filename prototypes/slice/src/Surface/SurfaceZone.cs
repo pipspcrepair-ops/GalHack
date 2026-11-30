@@ -155,16 +155,20 @@ public partial class SurfaceZone : Node3D
     /// <summary>The oxygen in its air, %: the world's one figure, from its spec (<see cref="WorldRules.Oxygen"/>), none in space. What a body can use is the air at its point (<see cref="OxygenAt"/>).</summary>
     public virtual double Oxygen => WorldRules.Oxygen;
 
-    /// <summary>
-    /// The oxygen a body can use at a point, %: the world's figure times its air's thickness at the point's height
-    /// (<see cref="WorldRules.ThicknessAt"/>), never above the figure, so thick air doesn't make bad air good; none in space. Every
-    /// reader of the outside air at a place asks here: the suit at the sleeper's head, the people dressing for a place's height and,
-    /// through the suit, the visor. (T4.4 puts the sealed volume a point is in ahead of the world's air, in this same call.)
-    /// </summary>
-    public double OxygenAt(Vector3 at) => Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y, Physics.Zone.Ceiling));
+    /// <summary>Its kind of air is toxic, never breathed without the helmet whatever its oxygen (<see cref="WorldRules.Toxic"/>); space has no air to be.</summary>
+    public virtual bool Toxic => WorldRules.Toxic;
 
-    /// <summary>Its air can be breathed unaided at sea level, short of breath or not: over the floor (its wildlife and its world's people read this).</summary>
-    public bool Breathable => Data.Breathing.Breathable(OxygenAt(Vector3.Zero));
+    /// <summary>
+    /// The air a body breathes at a point: the oxygen it can use, %, the world's figure times its air's thickness at the point's
+    /// height (<see cref="WorldRules.ThicknessAt"/>), never above the figure, so thick air doesn't make bad air good, none in space;
+    /// and whether it's toxic. Every reader of the outside air at a place asks here: the suit at the sleeper's head, the people
+    /// dressing for a place's height and, through the suit, the visor. (T4.4 puts the sealed volume a point is in ahead of the
+    /// world's air, in this same call.)
+    /// </summary>
+    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y, Physics.Zone.Ceiling)), Toxic);
+
+    /// <summary>Its air can be breathed unaided at sea level, short of breath or not (its wildlife and its world's people read this).</summary>
+    public bool Breathable => AirAt(Vector3.Zero) is var (oxygen, toxic) && Data.Breathing.Breathable(oxygen, toxic);
 
     /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
     public bool HasLife => HasAir;

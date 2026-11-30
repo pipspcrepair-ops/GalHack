@@ -1366,7 +1366,8 @@ public sealed partial class Town : IKeeper
         double wx = ((x % map.WidthMeters) + map.WidthMeters) % map.WidthMeters, wz = ((z % map.HeightMeters) + map.HeightMeters) % map.HeightMeters;
         int cx = (int)Math.Floor(wx / map.CellSize) % map.Width, cz = (int)Math.Floor(wz / map.CellSize) % map.Height;
         int k = Math.Clamp(cz, 0, map.Height - 1) * map.Width + Math.Clamp(cx, 0, map.Width - 1);
-        bool bad = !zone.Data.Breathing.Breathable(zone.OxygenAt(new Vector3((float)x, map.Elevation[k], (float)z)));
+        var (oxygen, toxic) = zone.AirAt(new Vector3((float)x, map.Elevation[k], (float)z));
+        bool bad = !zone.Data.Breathing.Breathable(oxygen, toxic);
         return new Locale { TempC = Mathf.Lerp(-45f, 65f, map.Temperature[k]), Humidity = map.Humidity[k], BadAir = bad };
     }
 

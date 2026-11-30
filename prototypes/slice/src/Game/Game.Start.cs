@@ -34,7 +34,7 @@ public partial class Game
         if (_site is not Bunker.Site site) return null;
         Bunker.Reserve(Zone, site);
         Vector3 exit = Bunker.ExitOf(site);
-        GD.Print($"start site: {World}; {site.FromLanding:F0} m from the landing site, {site.Steps} steps up to {exit.Y:F0} m ({Zone.OxygenAt(exit + Vector3.Up * Survivor.EyeHeight):F1}% oxygen){(site.Landmark is Vector3 l ? $", facing {site.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}");
+        GD.Print($"start site: {World}; {site.FromLanding:F0} m from the landing site, {site.Steps} steps up to {exit.Y:F0} m ({Zone.AirAt(exit + Vector3.Up * Survivor.EyeHeight).Oxygen:F1}% oxygen){(site.Landmark is Vector3 l ? $", facing {site.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}");
         return Bunker.ExitOf(site);
     }
 

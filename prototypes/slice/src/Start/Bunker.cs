@@ -207,7 +207,7 @@ public sealed class Bunker
     /// </summary>
     public static Site? FindSite(SurfaceZone zone, Vector3 near, int maxRings = 130)
     {
-        _freeAir = zone.Data.Breathing.FreelyBreathable(zone.OxygenAt(Vector3.Zero));
+        _freeAir = FreeAir(zone, Vector3.Zero);
         Site? site = Within(zone, near, maxRings);
         if (site == null && _freeAir)
         {
@@ -222,7 +222,9 @@ public sealed class Bunker
     [ThreadStatic] static bool _freeAir;
 
     /// <summary>Whether the air at a way out, at a standing eye over it, does for a start (<see cref="_freeAir"/>).</summary>
-    static bool AirDoes(SurfaceZone zone, Vector3 exit) => !_freeAir || zone.Data.Breathing.FreelyBreathable(zone.OxygenAt(exit + Vector3.Up * Survivor.EyeHeight));
+    static bool AirDoes(SurfaceZone zone, Vector3 exit) => !_freeAir || FreeAir(zone, exit + Vector3.Up * Survivor.EyeHeight);
+
+    static bool FreeAir(SurfaceZone zone, Vector3 at) => zone.AirAt(at) is var (oxygen, toxic) && zone.Data.Breathing.FreelyBreathable(oxygen, toxic);
 
     static Site? Within(SurfaceZone zone, Vector3 near, int maxRings)
     {

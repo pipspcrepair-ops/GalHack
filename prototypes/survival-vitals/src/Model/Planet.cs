@@ -6,10 +6,11 @@ namespace SurvivalVitals.Model;
 /// What the environment does to a body standing at one spot at one moment.
 /// <paramref name="Volume"/> is set inside a breathable room or cockpit, where suit oxygen
 /// refills. <paramref name="LavaMetres"/> is the distance to the nearest lava pool's edge
-/// (zero or less means standing in it).
+/// (zero or less means standing in it). <paramref name="Toxic"/>: the air is of a toxic kind,
+/// never breathed without the helmet whatever its oxygen.
 /// </summary>
 public readonly record struct Exposure(
-    double Temperature, double OxygenPercent, double Radiation, VolumeKind? Volume, string Place, double LavaMetres)
+    double Temperature, double OxygenPercent, double Radiation, VolumeKind? Volume, string Place, double LavaMetres, bool Toxic = false)
 {
     /// <summary>Shirt-sleeve conditions: what tests use for "no hazard at all".</summary>
     public static Exposure Mild => new(20, 21, 0, null, "Mild", double.PositiveInfinity);

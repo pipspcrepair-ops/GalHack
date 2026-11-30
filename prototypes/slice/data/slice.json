@@ -42,6 +42,8 @@
     // read against the suit's breathablePercent and floorPercent (survival-vitals' vitals.json) by the suit, its rooms and its
     // people alike. A world with no air has none.
     "oxygenByAir": { "Thin": 9, "Breathable": 21, "Humid": 21, "Dusty": 18, "Ash": 13, "Sulfurous": 6, "Exotic": 11 },
+    // Toxic air (owner, 30 Nov) is never breathed without the helmet, whatever its oxygen; every other kind follows the oxygen scale.
+    "toxicByAir": { "Thin": false, "Breathable": false, "Humid": false, "Dusty": false, "Ash": false, "Sulfurous": false, "Exotic": false },
     // Air thins with height (owner, 30 Nov), the same share per metre on every world: from its thickness at sea level by e every
     // airScaleHeight m, so a normal world's air (21%, thickness 1) gives the suit's breathablePercent at 600 m (owner):
     // 600 / ln(21/16). Over the last airFadeMetres under the air's ceiling it fades smoothly to nothing, never a cliff.

@@ -126,16 +126,17 @@ public sealed class OxygenRules
 
     /// <summary>
     /// How short of breath air holding this much oxygen, %, leaves you, 0 to 1 (owner, 30 Nov: "Yes, gradual"): none at or over
-    /// <see cref="BreathablePercent"/>, rising evenly to 1 at <see cref="FloorPercent"/>, where there is no breath at all. The one
-    /// place either figure is compared.
+    /// <see cref="BreathablePercent"/>, rising evenly to 1 at <see cref="FloorPercent"/>, where there is no breath at all; toxic
+    /// air is no breath at all whatever its oxygen (owner, 30 Nov). The one place either figure, or toxicity, is read.
     /// </summary>
-    public double Shortness(double oxygenPercent) => System.Math.Clamp((BreathablePercent - oxygenPercent) / (BreathablePercent - FloorPercent), 0, 1);
+    public double Shortness(double oxygenPercent, bool toxic) =>
+        toxic ? 1 : System.Math.Clamp((BreathablePercent - oxygenPercent) / (BreathablePercent - FloorPercent), 0, 1);
 
-    /// <summary>Air holding this much oxygen, %, can be breathed unaided, short of breath or not: over the floor.</summary>
-    public bool Breathable(double oxygenPercent) => Shortness(oxygenPercent) < 1;
+    /// <summary>The air can be breathed unaided, short of breath or not.</summary>
+    public bool Breathable(double oxygenPercent, bool toxic) => Shortness(oxygenPercent, toxic) < 1;
 
-    /// <summary>Air holding this much oxygen, %, is breathed freely: not short of breath at all.</summary>
-    public bool FreelyBreathable(double oxygenPercent) => Shortness(oxygenPercent) == 0;
+    /// <summary>The air is breathed freely: not short of breath at all.</summary>
+    public bool FreelyBreathable(double oxygenPercent, bool toxic) => Shortness(oxygenPercent, toxic) == 0;
 }
 
 public sealed class TemperatureRules
