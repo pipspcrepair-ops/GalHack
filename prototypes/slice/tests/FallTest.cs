@@ -25,10 +25,11 @@ namespace Slice.Tests;
 /// land; the floor goes from under one of the place's creatures; a crater is blown under a small and a large creature on the land;
 /// and one of the people is set high over the ground (30 m, then a killing height), and one a killing height over a roof. Each must come down to what is below in the time a free fall
 /// under the world's pull takes (a tick either way), never be inside anything solid, be hurt by the sleeper's fall rule for the
-/// height (a long drop kills, limp), and keep acting after. (New members are read by name, so the same test runs, and fails, on a
+/// height (a long drop kills, limp), and keep acting after. And the sleeper set down far off on open ground whose collision isn't
+/// built yet never falls through it. (New members are read by name, so the same test runs, and fails, on a
 /// build from before the falls.)
 ///
-/// -- --worlds=N: settlements (default 3); --seed=N the first world's. --shots=DIR (windowed): falling.png, landed.png of a person below a blown floor.
+/// -- --worlds=N: settlements (default 3); --seed=N the first world's; --set-down: only the sleeper's set-down, on one world. --shots=DIR (windowed): falling.png, landed.png of a person below a blown floor.
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/FallTest.tscn
 /// </summary>
 public partial class FallTest : Node
@@ -97,12 +98,16 @@ public partial class FallTest : Node
     IEnumerable<int> Scenario()
     {
         int worlds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--worlds=")) is { } w ? int.Parse(w[9..]) : 3;
+        if (SetDownOnly) worlds = 1;
         for (int i = 0; i < worlds; i++)
             foreach (int x in World(i == 0, i == 0 ? FirstSeed : null)) yield return x;
+        if (SetDownOnly) yield break;
         // Every case shown on at least one of the worlds (a world may have nobody sitting, or no creature near, at the time).
         foreach (string kind in new[] { "standing", "walking", "sitting", "asleep in bed", "out on the land", "into deep water", "into shallow water", "a creature into deep water", "one of a place's creatures", "a small creature", "a large creature", "set high", "a killing height", "onto a roof" })
             Check(_proven.Contains(kind), $"shown falling on at least one world: {kind}{(_proven.Contains(kind) ? "" : $" (not on {string.Join("; ", _tried)})")}");
     }
+
+    static readonly bool SetDownOnly = OS.GetCmdlineUserArgs().Contains("--set-down");
 
     /// <summary>--seed=N: the first world's seed (a failure's world again, for an A/B; never pinned in a run).</summary>
     static readonly ulong? FirstSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : null;
@@ -123,10 +128,50 @@ public partial class FallTest : Node
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         GD.Print($"-- a settlement, {world}, gravity {G:F1} m/s² --");
         _tried.Add(world.ToString());
-        foreach (int x in Settlement(family, first)) yield return x;
+        if (!SetDownOnly) foreach (int x in Settlement(family, first)) yield return x;
+        foreach (int x in SetDown()) yield return x;
         _game.QueueFree();
         _game = null;
         yield return 0;
+    }
+
+    /// <summary>
+    /// The sleeper set down on open ground far off while the ground's collision isn't built (the streamer builds none till it is
+    /// let, as when it lags behind a set-down at a place's way in or a respawn): never into the ground (sinking into it, or pulled
+    /// back out of it by the stuck-safety), and standing on it once it is built.
+    /// </summary>
+    IEnumerable<int> SetDown()
+    {
+        var play = new Playthrough(_game);
+        Vector3 spot = play.FlatSpot(_game.Survivor.WorldFeet, 900f, span: 6f);
+        var streamer = _game.Zone.Streamer;
+        int rescues = 0;
+        Action<RescueInfo> rescued = r => { if (r.Body == _game.Survivor.Body) rescues++; };
+        _game.Zone.Physics.Rescued += rescued;
+        streamer.CollisionEnabled = false;
+        _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.2f).ToNumerics());
+        float lowest = float.MaxValue;
+        bool unbuilt = true;
+        for (int t = 0; t < 120; t++)
+        {
+            TopUp();
+            yield return 0;
+            unbuilt &= !streamer.ReadyAround(spot, 1, needCollision: true);
+            lowest = MathF.Min(lowest, _game.Survivor.WorldFeet.Y - spot.Y);
+        }
+        streamer.CollisionEnabled = true;
+        int stood = 0;
+        for (int t = 0; t < 3600 && stood < 60; t++)
+        {
+            TopUp();
+            yield return 0;
+            lowest = MathF.Min(lowest, _game.Survivor.WorldFeet.Y - spot.Y);
+            stood = streamer.ReadyAround(spot, 1, needCollision: true) && _game.Survivor.Body.OnFloor ? stood + 1 : 0;
+        }
+        _game.Zone.Physics.Rescued -= rescued;
+        float over = _game.Survivor.WorldFeet.Y - spot.Y;
+        Check(unbuilt && lowest > -0.3f && rescues == 0 && stood >= 60 && MathF.Abs(over) < 1f,
+            $"set down on open ground whose collision wasn't built for 2 s{(unbuilt ? "" : " (it was built)")}: never into it (lowest {lowest:+0.00;-0.00} m to its surface, {rescues} rescues out of it), standing on it once built ({over:+0.00;-0.00} m)");
     }
 
     IEnumerable<int> Settlement(string family, bool shots)

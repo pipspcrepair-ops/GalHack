@@ -43,6 +43,7 @@ public sealed class Survivor
     public Attachment Attach(SurfaceZone world)
     {
         Zone = world;
+        HeldAt = null; // a set-down's hold is in the world it was made in
         var a = Attached = new Attachment();
         world.Removing += SetOutOf;
         a.OnDetach(() => world.Removing -= SetOutOf);
@@ -54,7 +55,11 @@ public sealed class Survivor
         return a;
     }
 
-    void OnShifted(Vector3 by) => Shifted?.Invoke(by);
+    void OnShifted(Vector3 by)
+    {
+        if (HeldAt is N.Vector3 at) HeldAt = at + by.ToNumerics(); // the hold moves with the frame, as the body does
+        Shifted?.Invoke(by);
+    }
 
     /// <summary>A vessel about to be taken out of the world: seated in it or aboard, the sleeper gets up and is set out of it first, so their body stays theirs.</summary>
     void SetOutOf(Vessel vessel)
@@ -172,8 +177,8 @@ public sealed class Survivor
         // Sprinting tops out just under the safe impact speed, so running into a rock never hurts;
         // only airborne speed (falls, flings, the jetpack) can, and the visor warns of that.
         survivor.Legs.SprintSpeed = MathF.Min(survivor.Legs.SprintSpeed, zone.Physics.Rules.Contacts.SafeSpeed - 0.1f);
-        survivor.Binding.Teleport();
         survivor.Attach(zone);
+        survivor.PlaceOutside(feet);
         return survivor;
     }
 
@@ -184,6 +189,7 @@ public sealed class Survivor
         PhysicsRules.RidingData rules = Zone.Physics.Rules.Riding;
         _rejoinBlocked -= dt;
         UpdateCrouch(dt);
+        Hold();
 
         if (OnBike != null)
         {
@@ -375,17 +381,11 @@ public sealed class Survivor
         bike.Throttle = bike.Steer = 0f;
         bike.Aim = float.NaN;
         bike.Boost = bike.Hop = false;
-        Body.Asleep = false;
         Node.CollisionLayer = Layers.Player;
         Node.CollisionMask = Layers.PlayerMask;
         Vector3 beside = bike.Position + bike.Right * 1.3f;
         float ground = Bikes != null ? Bikes.SurfaceAt(beside.X, beside.Z, bike.Position.Y + 3f, out _) : bike.Position.Y - HoverBike.Hover;
-        Body.Position = new N.Vector3(beside.X, ground + 0.15f, beside.Z);
-        Body.Velocity = N.Vector3.Zero;
-        Body.Rotation = N.Quaternion.Identity;
-        Body.Up = N.Vector3.UnitY;
-        ViewFrame = N.Quaternion.Identity;
-        Binding.Teleport();
+        PlaceOutside(new N.Vector3(beside.X, ground + 0.15f, beside.Z));
     }
 
     static GalHack.Structures.Int3 FirstChair(Vessel vessel) => System.Linq.Enumerable.First(vessel.Chairs);
@@ -449,14 +449,19 @@ public sealed class Survivor
         Body.OnFloor = false;
     }
 
-    /// <summary>Puts the survivor in the zone's world, upright (respawns, tests, screenshots). <paramref name="glide"/>: drawn moving there from where they were, not jumping (a test carrying them along a route a tick at a time).</summary>
-    public void PlaceOutside(N.Vector3 feet, N.Vector3 velocity = default, bool glide = false)
+    /// <summary>
+    /// Sets the survivor down in the zone's world, upright, at rest: every set-down by position goes this way (the start, a
+    /// respawn, getting off a bike, tests, screenshots). They are held there (<see cref="HeldAt"/>) till the ground's collision
+    /// round the spot is built, so nothing set down falls through ground not yet built. <paramref name="glide"/>: drawn moving
+    /// there from where they were, not jumping (a test carrying them along a route a tick at a time).
+    /// </summary>
+    public void PlaceOutside(N.Vector3 feet, bool glide = false)
     {
         if (Seated != null) StandUp();
         if (OnBike != null) Dismount();
         if (Body.Frame != null) Leave();
         Body.Position = feet;
-        Body.Velocity = velocity;
+        Body.Velocity = N.Vector3.Zero;
         Body.Rotation = N.Quaternion.Identity;
         Body.Up = N.Vector3.UnitY;
         ViewFrame = N.Quaternion.Identity;
@@ -464,6 +469,30 @@ public sealed class Survivor
         _letGoOf = null;
         if (glide) Binding.Glide();
         else Binding.Teleport();
+        HeldAt = feet;
+        Hold();
+    }
+
+    /// <summary>Where the survivor was set down and is held still, till the ground's collision round it is built; null once let go.</summary>
+    public N.Vector3? HeldAt { get; private set; }
+
+    /// <summary>The hold of a set-down, every tick: let go once the ground round the spot collides, else kept still there (put back if anything moved it).</summary>
+    void Hold()
+    {
+        if (HeldAt is not N.Vector3 at) return;
+        if (Zone.Streamer == null || Zone.Streamer.ReadyAround(at.ToGodot(), 1, needCollision: true))
+        {
+            HeldAt = null;
+            Body.Asleep = Seated != null || OnBike != null;
+            return;
+        }
+        if (N.Vector3.DistanceSquared(Body.Position, at) > 1e-4f)
+        {
+            Body.Position = at;
+            Binding.Teleport();
+        }
+        Body.Velocity = N.Vector3.Zero;
+        Body.Asleep = true;
     }
 
     // ---- View ---------------------------------------------------------------------------------
