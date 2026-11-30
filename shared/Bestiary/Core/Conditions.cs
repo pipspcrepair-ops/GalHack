@@ -22,8 +22,10 @@ public sealed class WorldConditions
     public float Coreward;
     /// <summary>Mean surface temperature, C.</summary>
     public float TempC = 15f;
-    /// <summary>Oxygen in the air, percent.</summary>
+    /// <summary>Oxygen in the air, percent: the world's one figure, as its world gives it (Earth's where none does).</summary>
     public float Oxygen = 21f;
+    /// <summary>The air won't keep anyone alive for long (a mask outdoors, or a suit): its world reads its oxygen against the one breathable threshold.</summary>
+    public bool BadAir;
     /// <summary>How thick the air is: 0 in vacuum, 0.5 thin to 2 dense (the world's size sets it).</summary>
     public float Thickness = 1f;
     /// <summary>No air to speak of: nothing that breathes lives out in it.</summary>
@@ -68,21 +70,12 @@ public sealed class WorldConditions
     /// <summary>How much oxygen the air holds against Earth's (its thickness and share): insects grow big only in rich air.</summary>
     public float Rich => Thickness * Oxygen / 21f;
 
-    /// <summary>The air won't keep anyone alive for long: a mask outdoors, or a suit.</summary>
-    public bool BadAir => Vacuum || Oxygen < 15f;
-
-    /// <summary>The usual oxygen of an archetype (a game with a sky passes the sky's real value).</summary>
-    static float OxygenOf(Archetype a) => a switch
-    {
-        Archetype.Lava => 8f, Archetype.Alien => 13f, Archetype.Arid => 18f, Archetype.Ice => 19f, _ => 21f,
-    };
-
     static float RadiationOf(Archetype a) => a switch
     {
         Archetype.Lava => 1.5f, Archetype.Alien => 2f, Archetype.Arid => 0.5f, Archetype.Ice => 0.2f, _ => 0f,
     };
 
-    /// <summary>A world's conditions from its spec; the same spec always gives the same world.</summary>
+    /// <summary>A world's conditions from its spec; the same spec always gives the same world. Its air's oxygen, and whether that is bad air, its world sets (<see cref="Oxygen"/>, <see cref="BadAir"/>).</summary>
     public static WorldConditions Of(PlanetSpec spec, float alienness = 0.25f, bool bloom = false)
     {
         ArchetypeDef def = Archetypes.For(spec);
@@ -93,13 +86,11 @@ public sealed class WorldConditions
             Alienness = alienness,
             Bloom = bloom,
             TempC = Mathf.Lerp(-45f, 65f, def.BaseTemperature),
-            Oxygen = OxygenOf(spec.Archetype),
             Radiation = RadiationOf(spec.Archetype),
             // Cratered rock with nothing but the sky above it holds no air.
             Vacuum = spec.Airless,
             Thickness = spec.AirThickness,
         };
-        if (w.Vacuum) w.Oxygen = 0f;
         w.Backdrop = w.Climate == ClimateBand.Frozen ? new Color(0.86f, 0.88f, 0.9f) : spec.Archetype switch
         {
             Archetype.Arid => new Color(0.74f, 0.6f, 0.4f), Archetype.Ice => new Color(0.8f, 0.83f, 0.86f), Archetype.Lava => new Color(0.18f, 0.15f, 0.14f), Archetype.Alien => new Color(0.3f, 0.32f, 0.38f), _ => new Color(0.32f, 0.38f, 0.22f),

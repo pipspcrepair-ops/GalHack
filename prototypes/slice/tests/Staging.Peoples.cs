@@ -160,7 +160,7 @@ public sealed partial class Staging
         {
             ("frozen", new WorldConditions { TempC = -30f }), ("cold", new WorldConditions { TempC = 0f }), ("mild", new WorldConditions { TempC = 16f }),
             ("hot", new WorldConditions { TempC = 34f }), ("scorching", new WorldConditions { TempC = 50f }), ("hazard", new WorldConditions { TempC = 16f, Radiation = 3f }),
-            ("bad air", new WorldConditions { TempC = 16f, Oxygen = 9f }),
+            ("bad air", new WorldConditions { TempC = 16f, Oxygen = 9f, BadAir = true }),
         };
         var line = new List<Species>();
         foreach (var (name, cw) in climates)

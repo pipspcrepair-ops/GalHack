@@ -8,7 +8,6 @@
   "startHour": 6,
   "baseTemperature": 15,
   "dayNightSwing": 0,
-  "oxygenPercent": 21,
   "weather": { "intervalSeconds": 0, "kinds": [] },
   "zones": [],
   "volumes": [],
