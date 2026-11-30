@@ -327,6 +327,8 @@ public partial class MusicTest : Node
         Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Temperate, 0, Modifier.Archipelago)) == DroneMood.Ocean, "an island world plays ocean");
         Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Alien, 1, Modifier.None)) == DroneMood.Swamp, "the alien swamp plays swamp");
         Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Lava, 0, Modifier.None)) == DroneMood.Lava, "lava plays lava");
+        PlanetSpec bare = PlanetSpec.Roll(seed, Archetype.Barren, 0, 8);
+        Check(bare.Airless && MusicScenes.MoodOf(bare) == DroneMood.Airless, $"a world with no air plays the airless drone ({bare}: {MusicScenes.MoodOf(bare)})");
         Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Temperate, 0, Modifier.None), bloom: true) == DroneMood.Hollow, "a Bloom-taken world plays the Hollow");
         Check(MusicScenes.GroundOf(Biome.Forest) == MusicGround.Forest && MusicScenes.GroundOf(Biome.Dunes) == MusicGround.Dry && MusicScenes.GroundOf(Biome.Glacier) == MusicGround.Snow, "biomes fall into their ground families");
         Check(MusicScenes.DayOf(0.5) == DayPart.Day && MusicScenes.DayOf(0.0) == DayPart.Night && MusicScenes.DayOf(0.25) == DayPart.Dawn && MusicScenes.DayOf(0.77) == DayPart.Dusk, "the clock falls into parts of the day");

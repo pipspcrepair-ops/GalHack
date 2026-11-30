@@ -6,8 +6,6 @@ using Planets.Look;
 
 namespace PlanetSurface.Skies;
 
-public enum AirKind { Thin, Breathable, Humid, Dusty, Ash, Sulfurous, Exotic }
-
 public enum BodyKind { Moon, GasGiant }
 
 /// <summary>Something in the sky besides the sun: a moon or a neighbouring giant, with or without rings.</summary>

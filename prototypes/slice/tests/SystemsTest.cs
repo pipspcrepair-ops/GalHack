@@ -75,6 +75,7 @@ public partial class SystemsTest : Node
         Gravity(systems);
         Vacuum(systems);
         Barren(systems);
+        OneRecord(systems);
         Moons(systems);
         Planes(systems);
         Rings(systems);

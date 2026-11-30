@@ -323,9 +323,9 @@ public static partial class PoiSiting
         if (lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == arch) is { } type) given.Set(LayerKind.Type, type.Id);
         string air = PlanetSurface.Skies.SkySystem.For(spec).Air switch
         {
-            PlanetSurface.Skies.AirKind.Thin => "thin",
-            PlanetSurface.Skies.AirKind.Ash or PlanetSurface.Skies.AirKind.Sulfurous => "foul",
-            PlanetSurface.Skies.AirKind.Exotic => null,
+            Planets.Gen.AirKind.Thin => "thin",
+            Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
+            Planets.Gen.AirKind.Exotic => null,
             _ => "open",
         };
         if (air != null) given.Set(LayerKind.Air, air);

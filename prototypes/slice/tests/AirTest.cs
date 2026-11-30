@@ -93,6 +93,7 @@ public partial class AirTest : Node
         void Thick(float t) => ranges[1] = (t, t);
 
         Spread(rng);
+        FromTheRecord(rng);
 
         // ---- A normal world: 21% air, its thickness staged at 1 ----
         Thick(1f);
@@ -312,6 +313,23 @@ public partial class AirTest : Node
             lines.Add($"{PlanetSpec.Widths[c]} km {t.Min():F2} to {t.Max():F2} ({t.Distinct().Count()} values) in {lo:F2} to {hi:F2}");
         }
         Check(spread, $"forty worlds of each size roll their own air thickness, spread inside their size's range: {string.Join("; ", lines)}");
+    }
+
+    /// <summary>
+    /// Air is read from the body's record, never from its terrain (T2.9): an ice world whose record has thin air at a normal
+    /// thickness, staged with natural craters in its ground, has that air to every reader: the world's air and its oxygen, its
+    /// creatures' conditions, its sky, its music.
+    /// </summary>
+    static void FromTheRecord(Random rng)
+    {
+        PlanetSpec rolled = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Ice, 0);
+        PlanetSpec spec = rolled with { Modifiers = rolled.Modifiers | Modifier.Cratered, Air = new Planets.Gen.Air(AirKind.Thin, 1f) };
+        var rules = new Slice.Surface.WorldRules(spec, GameData.Shared.Rules.Climate);
+        WorldConditions living = WorldConditions.Of(spec);
+        SkySystem sky = SkySystem.For(spec);
+        GalHack.Music.DroneMood mood = MusicScenes.MoodOf(spec);
+        Check(!spec.Airless && rules.Oxygen > 0 && rules.ThicknessAt(0, 1060) > 0.99 && !living.Vacuum && sky.Density >= Slice.Surface.SurfaceWeather.NoAir && mood != GalHack.Music.DroneMood.Airless,
+            $"an ice world whose record has air, its ground cratered, has that air to every reader: airless {spec.Airless}, oxygen {rules.Oxygen:F0}%, thickness at sea level {rules.ThicknessAt(0, 1060):F2}, creatures' vacuum {living.Vacuum}, sky density {sky.Density:F2}, music {mood}");
     }
 
     /// <summary>A fresh game on a world, played (the last one let go first), and the low spot near its start.</summary>

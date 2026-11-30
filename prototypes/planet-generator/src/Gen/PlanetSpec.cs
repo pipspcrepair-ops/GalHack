@@ -28,9 +28,30 @@ public enum Modifier
 /// <summary>What a world is, for its size roll (<see cref="PlanetSpec.RollWidthKm"/>).</summary>
 public enum WorldKind { Planet, Moon, Start }
 
+/// <summary>A world's kind of air; <see cref="None"/> for a body with none.</summary>
+public enum AirKind { Thin, Breathable, Humid, Dusty, Ash, Sulfurous, Exotic, None }
+
+/// <summary>
+/// A body's air, one fact of its record (T2.9): its kind and how thick it is at sea level against a normal world's 1, rolled once
+/// with the body and read from here by everything that breathes it, lights it or draws it.
+/// </summary>
+public readonly record struct Air(AirKind Kind, float Thickness)
+{
+    /// <summary>No air at all.</summary>
+    public static readonly Air None = new(AirKind.None, 0f);
+
+    public bool Present => Kind != AirKind.None;
+}
+
 /// <summary>Everything needed to regenerate a planet exactly. Sizes are in kilometres.</summary>
 public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Modifier Modifiers, int WidthKm = 16)
 {
+    /// <summary>The star whose light it gets (<see cref="GalHack.Stars.StarModel"/>): its system's.</summary>
+    public GalHack.Stars.StarKind Star { get; init; }
+
+    /// <summary>Its air (<see cref="Planets.Gen.Air"/>), rolled with it.</summary>
+    public Air Air { get; init; }
+
     public const int VariantCount = 2;
     public static readonly int[] Widths = { 8, 16, 32, 64 };
     public const Modifier TerrainModifiers =
@@ -112,8 +133,38 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// A planet of the given archetype with 1-2 modifiers rolled from the seed (craters only where the archetype keeps them).
     /// <paramref name="airless"/>: whether it has air, when its place already decided (a system's body); else as rolled.
     /// </summary>
-    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null) =>
-        new(seed, archetype, variant, RollModifiers(seed, 0, archetype, airless), widthKm);
+    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null)
+    {
+        var spec = new PlanetSpec(seed, archetype, variant, RollModifiers(seed, 0, archetype, airless), widthKm);
+        return spec with { Star = StarFor(seed, archetype, variant), Air = spec.Airless ? Air.None : new Air(KindOf(archetype, variant), spec.AirThickness) };
+    }
+
+    /// <summary>A world's kind of air, from its type and variant.</summary>
+    static AirKind KindOf(Archetype archetype, int variant) => (archetype, variant) switch
+    {
+        (Archetype.Temperate, 0) => AirKind.Breathable,
+        (Archetype.Temperate, _) => AirKind.Humid,
+        (Archetype.Arid, _) => AirKind.Dusty,
+        (Archetype.Ice, 0) => AirKind.Thin,
+        (Archetype.Ice, _) => AirKind.Humid,
+        (Archetype.Lava, 0) => AirKind.Ash,
+        (Archetype.Lava, _) => AirKind.Sulfurous,
+        _ => AirKind.Exotic,
+    };
+
+    /// <summary>The star a world of this type is found under, rolled from its seed (until the galaxy gives every body its system's: T2.9 S3).</summary>
+    static GalHack.Stars.StarKind StarFor(ulong seed, Archetype archetype, int variant)
+    {
+        float r = new Rng(Hash.Of(seed, 0x534B59, (long)archetype, variant)).NextFloat();
+        return archetype switch
+        {
+            Archetype.Temperate => r < 0.7f ? GalHack.Stars.StarKind.YellowDwarf : GalHack.Stars.StarKind.OrangeDwarf,
+            Archetype.Arid => r < 0.55f ? GalHack.Stars.StarKind.YellowDwarf : GalHack.Stars.StarKind.WhiteStar,
+            Archetype.Ice => r < 0.5f ? GalHack.Stars.StarKind.WhiteStar : r < 0.75f ? GalHack.Stars.StarKind.BlueGiant : GalHack.Stars.StarKind.OrangeDwarf,
+            Archetype.Lava => r < 0.5f ? GalHack.Stars.StarKind.OrangeDwarf : GalHack.Stars.StarKind.RedDwarf,
+            _ => r < 0.3f ? GalHack.Stars.StarKind.BlueGiant : r < 0.55f ? GalHack.Stars.StarKind.RedDwarf : r < 0.8f ? GalHack.Stars.StarKind.WhiteStar : GalHack.Stars.StarKind.YellowDwarf,
+        };
+    }
 
     /// <summary>
     /// A world's width in km, rolled from its seed on Empyrion's planet classes 2-5 (5/40/50/5%):

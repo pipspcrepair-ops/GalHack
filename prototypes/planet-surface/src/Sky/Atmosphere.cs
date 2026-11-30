@@ -63,13 +63,13 @@ public static class Atmosphere
         float skyAffect = SkyAffectOf(visibility);
 
         // Morning fog: strongest just after sunrise, gone by mid-morning; damp air holds it.
-        float damp = sky.Air switch { AirKind.Humid => 1f, AirKind.Breathable => 0.75f, AirKind.Exotic => 0.6f, AirKind.Thin => 0.25f, _ => 0.1f };
+        float damp = sky.Air switch { Planets.Gen.AirKind.Humid => 1f, Planets.Gen.AirKind.Breathable => 0.75f, Planets.Gen.AirKind.Exotic => 0.6f, Planets.Gen.AirKind.Thin => 0.25f, _ => 0.1f };
         float dawn = Smooth(-0.12f, 0.02f, sunHeight) * Smooth(0.4f, 0.12f, sunHeight);
         float valley = Math.Clamp(Math.Max(c.GroundFog, dawn * damp * (1f - c.Dust)), 0f, 1f);
 
         // Which clouds the air makes: damp, warm air heaps cumulus; cold air lies in grey stratus; dry air
         // and wind comb out high cirrus. (The shader varies them across the map and over time.)
-        float humid = Math.Clamp(sky.Air switch { AirKind.Humid => 0.9f, AirKind.Breathable => 0.6f, AirKind.Exotic => 0.5f, AirKind.Sulfurous => 0.4f, AirKind.Ash => 0.3f, _ => 0.15f } + 0.5f * c.Rain + 0.3f * c.GroundFog, 0f, 1f);
+        float humid = Math.Clamp(sky.Air switch { Planets.Gen.AirKind.Humid => 0.9f, Planets.Gen.AirKind.Breathable => 0.6f, Planets.Gen.AirKind.Exotic => 0.5f, Planets.Gen.AirKind.Sulfurous => 0.4f, Planets.Gen.AirKind.Ash => 0.3f, _ => 0.15f } + 0.5f * c.Rain + 0.3f * c.GroundFog, 0f, 1f);
         float cold = Smooth(12f, -2f, c.Temperature);
         float wind = Smooth(3f, 16f, c.WindSpeed);
         float solar = Math.Clamp(c.Solar, 0f, 1f);
