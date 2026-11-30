@@ -26,7 +26,14 @@ public sealed class WorldMap
     public readonly int Width, Height;
     public readonly float CellSize;
 
-    public readonly float[] Elevation;    // metres above sea level, river channels carved in
+    /// <summary>Ground height by cell in the world's frame, m, river channels carved in: its sea stands at its record's level (<see cref="PlanetSpec.Sea"/>; <see cref="AboveSea"/>).</summary>
+    public readonly float[] Elevation;
+
+    /// <summary>A cell's ground over its sea, m: its height less its record's sea level.</summary>
+    public float AboveSea(int cell) => Elevation[cell] - Spec.Sea.Level;
+
+    /// <summary>The ground over its sea at a point in metres (both axes wrap), as <see cref="Sample"/> blends it.</summary>
+    public float AboveSea(double x, double y) => Sample(Elevation, x, y) - Spec.Sea.Level;
 
     /// <summary>
     /// Metres below sea level by cell as the land lies before the rivers cut their channels into it (negative on

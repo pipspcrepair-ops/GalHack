@@ -93,7 +93,7 @@ public partial class GenTest : Node
     /// <summary>
     /// Natural impact craters only on the bodies that keep them (barren, airless rock: cratered arid, ice
     /// and lava worlds): a living world's rolls never carry them, nor its terrain when asked for them.
-    /// Fresh seeds every run.
+    /// Each small body's air is rolled as its system rolls it (<see cref="PlanetSpec.RollsAirless"/>). Fresh seeds every run.
     /// </summary>
     void NaturalCraters()
     {
@@ -102,7 +102,8 @@ public partial class GenTest : Node
         foreach (var (a, v) in Variants())
             for (int i = 0; i < 300; i++)
             {
-                var spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8);
+                ulong seed = (ulong)rng.NextInt64(1, long.MaxValue);
+                var spec = PlanetSpec.Roll(seed, a, v, 8, PlanetSpec.RollsAirless(seed, 8));
                 bool craters = Archetypes.For(spec).CraterSpacing > 0f;
                 if (!spec.Has(Modifier.Cratered)) { if (craters) wrong++; continue; }
                 rolled++;

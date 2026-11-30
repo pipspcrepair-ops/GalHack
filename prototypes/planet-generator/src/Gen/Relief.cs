@@ -127,7 +127,7 @@ public static class Relief
             double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
             int cell = map.CellAt(x, y);
             if (map.Has(cell, CellFlags.Water)) continue;
-            if (map.Elevation[cell] < 2f) continue;
+            if (map.AboveSea(cell) < 2f) continue;
             list.Add((x, y));
         }
         return list;

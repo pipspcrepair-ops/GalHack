@@ -649,7 +649,7 @@ public static partial class PoiSiting
             for (double sx = -halfX - Apron; sx <= halfX + Apron + 0.01; sx += (halfX + Apron) / 3)
             {
                 GroundSample g = bare.Sampler.Sample(cx + sx, cz + sz, 2);
-                if (g.InRiver || g.Height < 2.5f) wet = true;
+                if (bare.Wet(g, 2.5f)) wet = true;
                 samples.Add(g.Height);
             }
             if (wet) return;

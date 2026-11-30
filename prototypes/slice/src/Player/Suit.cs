@@ -142,7 +142,7 @@ public sealed class Suit : IDamageSink
         // only the change is added here (the base is already in the field).
         double weather = _zone.Weather.Sim.Current.Temperature - _zone.Weather.Sim.Archetype.BaseTemperature;
         double day = _climate.DayNightSwing * Math.Clamp(_zone.Sky.ToSun.Y * 2f, -1f, 1f);
-        double height = -_climate.LapsePerKm * Math.Max(0, p.Y) / 1000.0;
+        double height = -_climate.LapsePerKm * Math.Max(0, p.Y - planet.Source.WaterLevel) / 1000.0; // over its sea
         // The world's air at the head; under water, nothing to breathe: the suit on its own oxygen (or held breath).
         var head = new Godot.Vector3((float)p.X, (float)p.Y + Survivor.EyeHeight, (float)p.Z);
         var (oxygen, toxic) = _zone.Water.Under(head, out _) ? (0.0, false) : _zone.AirAt(head);

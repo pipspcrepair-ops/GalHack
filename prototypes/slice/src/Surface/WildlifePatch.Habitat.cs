@@ -62,7 +62,7 @@ public partial class WildlifePatch
         float r = LifeOf((Biome)map.Biome[cell]);
         if (map.Has(cell, CellFlags.River) || map.Has(cell, CellFlags.Riparian)) r *= 1.3f;
         else if (map.Has(cell, CellFlags.Coast)) r *= 1.1f;
-        float slope = map.Sample(map.Slope, wx, wz), height = map.Sample(map.Elevation, wx, wz);
+        float slope = map.Sample(map.Slope, wx, wz), height = map.AboveSea(wx, wz);
         r *= 1f - Math.Clamp((slope - 0.25f) * 0.9f, 0f, 0.55f);
         r *= 1f - Math.Clamp((height - 400f) / 900f, 0f, 0.5f);
         return r;

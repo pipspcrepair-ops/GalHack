@@ -238,7 +238,7 @@ public static class Wrecks
             lo = Math.Min(lo, h);
             hi = Math.Max(hi, h);
         }
-        if (hi - lo > (site == "airliner-crash" ? 3.5f : 2f) || lo < 1f) return null;
+        if (hi - lo > (site == "airliner-crash" ? 3.5f : 2f) || lo < source.WaterLevel + 1f) return null;
         w.Y = lo;
         return w;
     }

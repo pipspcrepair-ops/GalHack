@@ -119,7 +119,7 @@ public static class MusicScenes
         Vessel aboard = s.Aboard;
         if (g.Bunker != null && g.Bunker.Inside(eye, g.Surface)) place = MusicPlace.Bunker;
         else if (aboard != null && !s.OnOuterHull) place = aboard.IsBase ? MusicPlace.Base : MusicPlace.Ship;
-        else if (s.Legs.Swimming && eye.Y < 0f) place = MusicPlace.Underwater;
+        else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;
         else if (g.Places.TownAt(eye) != null) place = MusicPlace.Town;
         else if (eye.Y < planet.GroundHeight(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;

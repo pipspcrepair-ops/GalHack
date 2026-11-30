@@ -115,7 +115,7 @@ public sealed class CityPlan
         var city = new CityPlan();
 
         GroundSample G(double x, double z) => bare.Sampler.Sample(Mathx.WrapX(x, w), Mathx.Wrap(z, h), 2);
-        bool Wet(GroundSample g) => g.InRiver || g.Height < 2.5f;
+        bool Wet(GroundSample g) => bare.Wet(g, 2.5f);
         bool WetAt(double x, double z) => Wet(G(x, z));
         double Dist(double ax, double az, double bx, double bz) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(ax - bx, w), 2) + Math.Pow(Mathx.WrapDelta(az - bz, h), 2));
 

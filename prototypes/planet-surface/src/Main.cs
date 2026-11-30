@@ -272,7 +272,7 @@ public partial class Main : Node3D
         Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
         long t2 = Stopwatch.GetTimestamp();
         UpdateValleyFog(delta, focus);
-        Sea.GlobalPosition = new Vector3(Camera.GlobalPosition.X, 0f, Camera.GlobalPosition.Z);
+        Sea.GlobalPosition = new Vector3(Camera.GlobalPosition.X, World.Source.WaterLevel, Camera.GlobalPosition.Z);
         UpdateUnderwater();
         long t3 = Stopwatch.GetTimestamp();
         UpdateHud();
@@ -335,14 +335,15 @@ public partial class Main : Node3D
         {
             _valleyTimer = 1.0;
             var heights = new List<float>(48);
+            float sea = World.Source.WaterLevel;
             for (int r = 1; r <= 3; r++)
             for (int a = 0; a < 16; a++)
             {
                 double angle = a * Math.Tau / 16;
-                heights.Add(Math.Max(0f, World.Map.Sample(World.Map.Elevation,
+                heights.Add(Math.Max(sea, World.Map.Sample(World.Map.Elevation,
                     Mathx.WrapX(focus.X + Math.Cos(angle) * r * 350, World.Width), Mathx.Wrap(focus.Z + Math.Sin(angle) * r * 350, World.Height))));
             }
-            heights.Add(Math.Max(0f, World.GroundHeight(focus.X, focus.Z)));
+            heights.Add(Math.Max(sea, World.GroundHeight(focus.X, focus.Z)));
             heights.Sort();
             _valleyFloor = heights[heights.Count / 6];
         }

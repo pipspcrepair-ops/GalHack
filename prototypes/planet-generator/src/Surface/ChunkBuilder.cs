@@ -105,6 +105,7 @@ static class ChunkBuilder
     {
         Rgb c = pal.ColorAt(x, z, out float glow);
         c = Rgb.Lerp(c, pal.Cliff, Mathx.Smooth(0.78f, 0.6f, up) * 0.85f);       // bare rock on steep faces
+        h -= pal.Map.Spec.Sea.Level;                                                 // over its sea
         if (h < 0f) c = Rgb.Lerp(c, pal.Seabed, Mathx.Smooth(0f, -5f, h));
         else c *= 0.82f + 0.18f * Mathx.Smooth(0f, 1.5f, h);                      // damp at the waterline
         if (inRiver) c = Rgb.Lerp(c, pal.RiverBed, 0.7f);

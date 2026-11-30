@@ -93,7 +93,7 @@ public sealed class ColorMap
         RasterizeRivers(map, x0, y0, metres, width, height, rivers);
         var jitter = new Fractal(Hash.Of(map.Spec.Seed, 0x6A6974), BorderWave, 4);
         Rgb riverColor = Rgb.Lerp(look.ShallowSea, look.DeepSea, 0.25f);
-        bool lava = map.Def.Liquid == Liquid.Lava;
+        bool lava = map.Spec.Sea.Liquid == Liquid.Lava;
 
         Parallel.For(0, height, py =>
         {
@@ -107,7 +107,7 @@ public sealed class ColorMap
                 int c = map.Index(i0, j0 + 1), d = map.Index(i0 + 1, j0 + 1);
                 float wa = (1 - tx) * (1 - ty), wb = tx * (1 - ty), wc = (1 - tx) * ty, wd = tx * ty;
                 // The shore from a cubic spread over the cells round it: straight between cells it traced the grid, a stair of 32 m steps.
-                float e = map.SampleSmooth(map.Elevation, x, y);
+                float e = map.SampleSmooth(map.Elevation, x, y) - map.Spec.Sea.Level; // over its sea
                 bool liquid = e < 0f;
 
                 Rgb col, emit = default;

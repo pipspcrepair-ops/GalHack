@@ -35,12 +35,11 @@ public static partial class PoiSiting
         public (float Height, bool Wet) Ground(double x, double z)
         {
             GroundSample g = _bare.Sampler.Sample(x, z, 2);
-            return (g.Height, g.InRiver || g.Height < 2.5f);
+            return (g.Height, _bare.Wet(g, 2.5f));
         }
         public bool Wet(double x, double z)
         {
-            GroundSample g = _bare.Sampler.Sample(x, z, 2);
-            return g.InRiver || g.Height < 2.5f;
+            return _bare.Wet(_bare.Sampler.Sample(x, z, 2), 2.5f);
         }
         public bool Rich(double x, double z)
         {

@@ -20,14 +20,15 @@ namespace Slice.Orbit;
 public partial class OrbitZone
 {
     /// <summary>A body's sizes in the zone, from its map: true scale, as the start world's.</summary>
-    void Size(Celestial c, double width, double height, float ceiling)
+    void Size(Celestial c, double width, double height, float ceiling, float sea)
     {
         c.GlobeRadius = (float)(width / (2 * Math.PI) * Rules.Globe.RadiusScale);
+        c.Sea = sea;
         c.AtmosphereRadius = c.GlobeRadius;
         c.Ceiling = ceiling;
-        c.ShellRadius = c.GlobeRadius + ceiling - Rules.Crossing.Gap;
+        c.ShellRadius = c.RadiusFor(ceiling - Rules.Crossing.Gap);
         c.Map = new GlobeMap(width, height, c.GlobeRadius);
-        c.Reach = c.IsHome ? float.PositiveInfinity : c.GlobeRadius + ceiling + Rules.Crossing.Band + Rules.Space.TakesOverWithin;
+        c.Reach = c.IsHome ? float.PositiveInfinity : c.RadiusFor(ceiling + Rules.Crossing.Band) + Rules.Space.TakesOverWithin;
     }
 
     /// <summary>
@@ -38,7 +39,7 @@ public partial class OrbitZone
     public Celestial AddMoon(Orbiter body, SurfaceZone surface, float ceiling)
     {
         var c = new Celestial(body, home: false) { Surface = surface, Seen = Home.Seen.SeenFrom(body) };
-        Size(c, body.Spec.WidthMeters, body.Spec.HeightMeters, ceiling);
+        Size(c, body.Spec.WidthMeters, body.Spec.HeightMeters, ceiling, body.Spec.Sea.Level);
         if (!body.Spec.Airless) c.AtmosphereRadius = c.GlobeRadius * (1f + (float)Rules.Globe.Atmosphere);
         Moon ??= c;
         Bodies.Add(c);
