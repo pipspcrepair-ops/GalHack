@@ -68,6 +68,11 @@ public partial class ZFightTest : Node
         Section = "rule";
         foreach (var (name, ok) in CoplanarCases.Run(_rng)) Check(ok, name);
         FarOut();
+        // Rooms' dressing against itself and its room, set up directly from the library, on rolls of their own (the run's go on as before: they pose the hulk).
+        Section = "dressing";
+        Random own = Rolls.From(world.Seed ^ 0x5D2E55);
+        foreach (var (name, ok) in DressingCases.Run(own)) Check(ok, name);
+        Drawn(own);
         // A city and a capital hulk among the stops, as the zfight view asks (the hulk's pose is the seed's: it seats every place round it).
         PlanetSurface.Infra.CityPlan.Force = true;
         HulkTest.Force(_rng.Next(4));
@@ -101,17 +106,59 @@ public partial class ZFightTest : Node
     void FarOut()
     {
         var look = new DecoLook("home-bed", DecoState.Broken, DecoFall.None, false, DecoCover.Vines, "residential", false, DecoAge.OldWorld, true);
-        var bed = new MeshInstance3D { Mesh = GalHack.Deco.Engine.DecoGodot.ToMesh(Decor.Shared.Forge.Mesh(look)) };
+        int pairs = DrawnPairs(look, new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2f), new Vector3(6374.9f, 16.6f, 3578f)), new Vector3(6370.5f, 17.0089f, 3586.5f));
+        Check(pairs == 0, $"a broken bed 6 km out keeps its millimetres in the drawn scene's check: none of its own faces fight ({pairs} pairs)");
+    }
+
+    /// <summary>
+    /// Looks drawn as the engine draws them, their colours kept in eight bits a channel: none of a piece's own faces fight. The
+    /// looks found fighting in drawn places (a broken workbench's top folded over itself, an overgrown valve assembly's vines,
+    /// an overgrown sofa), then looks of every kind at random, each turned and set out in a place.
+    /// </summary>
+    void Drawn(Random rng)
+    {
+        var looks = new List<DecoLook>
+        {
+            new("workbench", DecoState.Broken, DecoFall.None, false, DecoCover.Vines, "industrial", false, DecoAge.OldWorld, false),
+            new("valve-assembly", DecoState.Overgrown, DecoFall.None, false, DecoCover.Vines, "industrial", false, DecoAge.OldWorld, false),
+            new("sofa", DecoState.Overgrown, DecoFall.None, false, DecoCover.Vines, "residential", false, DecoAge.OldWorld, false),
+        };
+        IReadOnlyList<DecoPiece> pieces = Decor.Shared.Catalogue.Pieces;
+        for (int i = 0; i < 200; i++)
+        {
+            DecoPiece p = pieces[rng.Next(pieces.Count)];
+            DecoState st = p.States[rng.Next(p.States.Count)];
+            DecoFall fall = st == DecoState.Knocked && p.Falls.Count > 0 ? p.Falls[rng.Next(p.Falls.Count)] : DecoFall.None;
+            var age = (DecoAge)rng.Next(3);
+            looks.Add(new DecoLook(p.Id, st, fall, rng.Next(2) == 0, rng.Next(2) == 0 ? DecoCover.Vines : DecoCover.Bloom, p.Palette, false, age, age == DecoAge.OldWorld && rng.Next(2) == 0));
+        }
+        int bad = 0;
+        string seen = "";
+        foreach (DecoLook look in looks)
+        {
+            var origin = new Vector3(rng.Next(-300, 300), rng.Next(0, 60), rng.Next(-300, 300));
+            var at = new Transform3D(new Basis(Vector3.Up, (float)(rng.NextDouble() * Math.Tau)), origin + new Vector3((float)rng.NextDouble() * 20f, (float)rng.NextDouble(), (float)rng.NextDouble() * 20f));
+            int pairs = DrawnPairs(look, at, origin);
+            if (pairs == 0) continue;
+            bad++;
+            if (seen.Length < 200) seen += $" {look.Piece} {look.State} {look.Age} ({pairs})";
+        }
+        Check(bad == 0, $"looks drawn, their colours as the engine keeps them: none of a piece's own faces fight ({bad} of {looks.Count}:{seen})");
+    }
+
+    /// <summary>A look drawn where <paramref name="at"/> sets it and gathered as the drawn scene's check gathers it (round <paramref name="origin"/>): its own fighting pairs.</summary>
+    int DrawnPairs(DecoLook look, Transform3D at, Vector3 origin)
+    {
+        var mesh = new MeshInstance3D { Mesh = GalHack.Deco.Engine.DecoGodot.ToMesh(Decor.Shared.Forge.Mesh(look)) };
         var holder = new Node3D();
         AddChild(holder);
-        holder.AddChild(bed);
-        var origin = new Vector3(6370.5f, 17.0089f, 3586.5f);
-        bed.GlobalTransform = new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2f), new Vector3(6374.9f, 16.6f, 3578f));
+        holder.AddChild(mesh);
+        mesh.GlobalTransform = at;
         var scene = new CoplanarScene();
         scene.Gather(holder, origin, origin);
         int pairs = scene.Fighting(new Coplanar.Depth(true, 0.05f)).Count;
         holder.QueueFree();
-        Check(pairs == 0, $"a broken bed 6 km out keeps its millimetres in the drawn scene's check: none of its own faces fight ({pairs} pairs)");
+        return pairs;
     }
 
     /// <summary>One piece's fighting pairs, and the worst kinds of them, under a label.</summary>
