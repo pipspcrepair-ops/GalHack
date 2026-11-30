@@ -240,15 +240,16 @@ public static class Round
 
     /// <summary>
     /// One course of a round: its outer circle, and, hollow, its inner one (0: solid). A cell the outline crosses is the piece
-    /// cut that way; a cell cut by both rounds (a wall thinner than two cells) keeps the outer cut and stays solid inward.
+    /// cut that way; a cell cut by both rounds (a wall thinner than two cells) keeps the outer cut and stays solid inward. <paramref name="whole"/>:
+    /// whole cubes wherever a cell's middle is inside (a course in the ground), as when <see cref="Cut"/> is off.
     /// </summary>
-    public static Course Ring(double cx, double cz, double outer, double inner = 0)
+    public static Course Ring(double cx, double cz, double outer, double inner = 0, bool whole = false)
     {
         var course = new Course();
         if (outer <= 0) return course;
         int x0 = (int)Math.Floor(cx - outer) - 1, x1 = (int)Math.Ceiling(cx + outer) + 1, z0 = (int)Math.Floor(cz - outer) - 1, z1 = (int)Math.Ceiling(cz + outer) + 1;
         double D(double x, double z) => Math.Sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz));
-        if (!Cut || outer < 0.75)
+        if (whole || !Cut || outer < 0.75)
         {
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
@@ -407,13 +408,9 @@ public static class Round
             bool ground = Ground(y);
             Course? course;
             if (body.Sloped && !ground) course = Slope(body, y);
-            else if (!made.TryGetValue((ro, ri, ground), out course))
-            {
-                bool was = Cut;
-                if (ground) Cut = false;
-                try { made[(ro, ri, ground)] = course = Ring(cx, cz, ro, ri); }
-                finally { Cut = was; }
-            }
+            // (A course in the ground is whole by its own argument: switching the shared Cut off for it, another thread laying a
+            // round meanwhile came out uncut, and one seed's place came out a cell larger or smaller from run to run: T1.5.)
+            else if (!made.TryGetValue((ro, ri, ground), out course)) made[(ro, ri, ground)] = course = Ring(cx, cz, ro, ri, whole: ground);
             Block b = block(y);
             foreach (Piece p in course.Solid)
             {

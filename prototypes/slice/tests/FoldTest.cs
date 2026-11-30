@@ -42,7 +42,7 @@ public partial class FoldTest : Node
     Pilot _pilot;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    Random _rng; // the test's own rolls, from the world's seed (Rolls)
     Vessel _ship;
     bool _minSpec;
     readonly Dictionary<string, string> _args = new();
@@ -120,7 +120,8 @@ public partial class FoldTest : Node
     IEnumerable<int> Scenario()
     {
         // The min-spec stand-in plays at the stand-in's own settings (tests/minspec.cfg: the lowest, 1080p, vsync), as PopRoute's.
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Fresh(), SettingsPath = _args.GetValueOrDefault("settings") };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested), SettingsPath = _args.GetValueOrDefault("settings") };
+        _rng = Rolls.From(_game.World.Seed);
         AddChild(_game);
         _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "fold-test-zones");
         _drive = new Driver(_game);

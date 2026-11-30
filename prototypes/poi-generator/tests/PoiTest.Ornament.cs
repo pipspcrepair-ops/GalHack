@@ -19,7 +19,10 @@ public partial class PoiTest
     /// </summary>
     void OrnamentCheck()
     {
-        var rand = new Random();
+        // Its places rolled from a seed the run prints, so a failure replays (--seed).
+        ulong seed = ulong.TryParse(OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed="))?["--seed=".Length..], out ulong given) ? given : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+        GD.Print($"  (ornament: places rolled from seed {seed}; --seed={seed} replays them)");
+        Random rand = Rolls.From(seed);
         int places = 0, broken = 0, floating = 0, blocked = 0, irregular = 0, orphans = 0, freeEnds = 0, thinParts = 0, standOff = 0, flat = 0, faceBars = 0;
         string unjoined = "";
         var build = new List<double>();
