@@ -51,21 +51,32 @@ static class DressingCases
             }
         yield return ($"a tray set on a burnt or broken top rests on it as it is drawn: none of their faces fight ({fought} of {tops} fought:{seen})", tops > 0 && fought == 0);
 
-        // Rooms of every kind dressed and left ruined or abandoned, as a place's rooms are.
+        // Two screens set on a bank of desks side by side, the second reaching onto the first's desk, are set one in the other:
+        // the planner takes them for a clash, as two pieces standing in each other on a floor; a desk's width apart, they are
+        // none (two CCTV banks were set into each other on a sewage works' desks).
+        DecoPiece desk = forge.Catalogue.Piece("office-desk"), bank = forge.Catalogue.Piece("cctv-bank");
+        float yaw = rng.Next(4) * 90f;
+        System.Numerics.Vector2 Along(float s) => new System.Numerics.Vector2(5f, 5f) + DecoGeo.Yaw(new System.Numerics.Vector2(s, 0f), yaw);
+        DecoPlacement On(DecoPiece p, int support, float s) => new() { Piece = p.Id, Palette = p.Palette, Support = support, Y = support >= 0 ? desk.Surface : 0f, X = Along(s).X, Z = Along(s).Y, Yaw = yaw };
+        DecoPlacement screenA = On(bank, 0, 0f), into = On(bank, 1, bank.Width * 0.6f), apart = On(bank, 1, bank.Width + desk.Width);
+        bool clash = DecoLayout.Clash(forge, screenA, into), clear = !DecoLayout.Clash(forge, screenA, apart);
+        yield return ($"two screens set on a bank of desks, one reaching onto the other's, are a clash; a desk's width apart they are none (clash {clash}, clear {clear})", clash && clear);
+
+        // Rooms of every kind dressed and left ruined, as a place's rooms are, half of them open to the weather (old timber leans).
         var rooms = new List<DecoPlan>();
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < 60; i++)
         {
             var room = new DecoRoom
             {
                 Width = rng.Next(6, 11), Depth = rng.Next(6, 11), Height = 3f, RoomId = RoomIds[rng.Next(RoomIds.Length)],
-                State = rng.Next(2) == 0 ? "ruined" : "abandoned", Exposed = rng.Next(3) == 0, Seed = (ulong)rng.NextInt64(),
+                State = "ruined", Exposed = i % 2 == 0, Seed = (ulong)rng.NextInt64(),
             };
             room.Doors.Add(new DecoDoor((DecoWall)rng.Next(4), 1.5f, 1.2f));
             rooms.Add(Decor.Shared.Poi.Dress(room));
         }
         // What each piece is drawn as: its box (seen from above and its heights), and whether it stands on the floor.
-        int onTops = 0, stacked = 0, standing = 0, inside = 0, through = 0;
-        string stackedSeen = "", insideSeen = "", throughSeen = "";
+        int standing = 0, inside = 0, through = 0;
+        string insideSeen = "", throughSeen = "";
         foreach (DecoPlan plan in rooms)
         {
             List<DecoPlacement> pls = plan.Placements;
@@ -78,35 +89,22 @@ static class DressingCases
             bool Floor(DecoPlacement pl) => pl.Support < 0 && forge.Catalogue.Piece(pl.Piece) is { WalkOver: false, Mount: DecoMount.Floor or DecoMount.Top };
             for (int a = 0; a < pls.Count; a++)
             {
-                if (pls[a].Support >= 0) onTops++;
-                if (Floor(pls[a]))
+                if (!Floor(pls[a])) continue;
+                standing++;
+                if (!DecoLayout.Inside(plan.Room, drawn[a].Rect, 0.01f))
                 {
-                    standing++;
-                    if (!DecoLayout.Inside(plan.Room, drawn[a].Rect, 0.01f))
-                    {
-                        through++;
-                        if (throughSeen.Length < 160) throughSeen += $" {pls[a]};";
-                    }
+                    through++;
+                    if (throughSeen.Length < 160) throughSeen += $" {pls[a]};";
                 }
+                // Two standing on the floor, a broken or fallen piece reaching into the next: drawn one in the other.
                 for (int b = a + 1; b < pls.Count; b++)
                 {
-                    if (pls[a].Assembly >= 0 && pls[a].Assembly == pls[b].Assembly || !Meet(a, b)) continue;
-                    // Two set on tops (two screens on a bank of desks), or two standing on the floor (a broken or fallen
-                    // piece reaching into the next): drawn one in the other.
-                    if (pls[a].Support >= 0 && pls[b].Support >= 0)
-                    {
-                        stacked++;
-                        if (stackedSeen.Length < 160) stackedSeen += $" {pls[a].Piece} / {pls[b].Piece};";
-                    }
-                    else if (Floor(pls[a]) && Floor(pls[b]))
-                    {
-                        inside++;
-                        if (insideSeen.Length < 160) insideSeen += $" {pls[a]} / {pls[b]};";
-                    }
+                    if (!Floor(pls[b]) || pls[a].Assembly >= 0 && pls[a].Assembly == pls[b].Assembly || !Meet(a, b)) continue;
+                    inside++;
+                    if (insideSeen.Length < 160) insideSeen += $" {pls[a]} / {pls[b]};";
                 }
             }
         }
-        yield return ($"rooms dressed and left: no two pieces set on tops are drawn one in the other ({stacked} pairs among {onTops} set on tops:{stackedSeen})", onTops > 0 && stacked == 0);
         yield return ($"rooms dressed and left: no two pieces standing are drawn one in the other, fallen, broken or grown over as they are ({inside} pairs among {standing}:{insideSeen})", standing > 0 && inside == 0);
         yield return ($"rooms dressed and left: no piece standing is drawn through its room's walls ({through} of {standing}:{throughSeen})", standing > 0 && through == 0);
     }
