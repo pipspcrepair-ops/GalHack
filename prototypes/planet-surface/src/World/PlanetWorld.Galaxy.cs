@@ -22,7 +22,7 @@ public sealed partial class PlanetWorld
     static partial void Chart(PlanetSpec spec, float? wanted, ref object chart, ref float depth)
     {
         SkySystem sky = SkySystem.For(spec);
-        StarKind kind = SkyRig.KindOf(sky.Star);
+        StarKind kind = sky.Star;
         Galaxy galaxy = Galaxy.Make(spec.Seed);
         ulong key = Galaxy.HomeKey(spec.Seed, kind, sky.Nebula);
         int home = wanted is float d ? galaxy.Home(kind, key, sky.Nebula, d) : galaxy.Home(kind, key, sky.Nebula);
@@ -40,7 +40,7 @@ public sealed partial class PlanetWorld
     partial void FindHomeStar()
     {
         if (Catalogue != null) return;
-        StarKind kind = SkyRig.KindOf(Sky.Star);
+        StarKind kind = Sky.Star;
         Galaxy galaxy = Galaxy.Make(Spec.Seed);
         HomeStar = galaxy.Home(kind, Galaxy.HomeKey(Spec.Seed, kind, Sky.Nebula), Sky.Nebula);
         Catalogue = galaxy;

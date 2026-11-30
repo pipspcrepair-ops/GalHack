@@ -315,14 +315,14 @@ public partial class FloraTest : Node
         {
             var bands = new Dictionary<string, int>();
             int species = 0, green = 0, yellow = 0, yellowGreen = 0;
-            var value = new Dictionary<StarClass, List<float>>();
+            var value = new Dictionary<GalHack.Stars.StarKind, List<float>>();
             for (int i = 0; i < 20; i++)
             {
                 var (_, sky, flora) = Roll(Fresh(), a, v);
                 Herbarium book = flora.Book;
                 string band = Band(HueOf(book.Style.Leaves[0]));
                 bands[band] = bands.GetValueOrDefault(band) + 1;
-                if (sky.Star == StarClass.Yellow) { yellow++; if (band == "green") yellowGreen++; }
+                if (sky.Star == GalHack.Stars.StarKind.YellowDwarf) { yellow++; if (band == "green") yellowGreen++; }
                 GalHack.Plants.Tone l = book.Style.Leaves[0];
                 (value.TryGetValue(sky.Star, out var vs) ? vs : value[sky.Star] = new List<float>()).Add(MathF.Max(l.R, MathF.Max(l.G, l.B)));
                 foreach (Plant p in book.Plants.Where(p => p.Family is PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle or PlantFamily.Grass))
@@ -336,10 +336,10 @@ public partial class FloraTest : Node
             // scarce; and green is one colour among many, not the default, even under a yellow star (owner, 23 Nov: "blue grass").
             if (a == Archetype.Temperate)
             {
-                float Mean(StarClass s) => value.TryGetValue(s, out var vs) ? vs.Average() : float.NaN;
-                bool darker = !value.ContainsKey(StarClass.RedDwarf) || !value.ContainsKey(StarClass.Yellow) || Mean(StarClass.RedDwarf) < Mean(StarClass.Yellow);
+                float Mean(GalHack.Stars.StarKind s) => value.TryGetValue(s, out var vs) ? vs.Average() : float.NaN;
+                bool darker = !value.ContainsKey(GalHack.Stars.StarKind.RedDwarf) || !value.ContainsKey(GalHack.Stars.StarKind.YellowDwarf) || Mean(GalHack.Stars.StarKind.RedDwarf) < Mean(GalHack.Stars.StarKind.YellowDwarf);
                 Check(darker && bands.Count >= 3,
-                    $"{name} leaves follow their star: red dwarfs' {Mean(StarClass.RedDwarf):F2} against yellow's {Mean(StarClass.Yellow):F2} bright, {bands.Count} colours ({yellowGreen} of {yellow} under yellow stars green)");
+                    $"{name} leaves follow their star: red dwarfs' {Mean(GalHack.Stars.StarKind.RedDwarf):F2} against yellow's {Mean(GalHack.Stars.StarKind.YellowDwarf):F2} bright, {bands.Count} colours ({yellowGreen} of {yellow} under yellow stars green)");
             }
         }
     }

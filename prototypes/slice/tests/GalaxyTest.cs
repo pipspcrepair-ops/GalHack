@@ -68,7 +68,7 @@ public partial class GalaxyTest : Node
             GD.Print($"catalogue: {g.Stars.Length} stars in {makeMs:F0} ms, {catalogue / 1024} KB; sky baked in {bakeMs:F0} ms, {sky / 1024} KB on the heap ({view.StarTexels.Length / 4} list entries)");
         }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Fresh() };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) }; // -- --seed N replays the climb's world
         AddChild(_game);
         GD.Print($"world: seed {_game.World.Seed}, {_game.World.Name}");
         _climb = new Staging(_game, new Dictionary<string, string>()).Run("galaxy-climb").GetEnumerator();
@@ -150,7 +150,7 @@ public partial class GalaxyTest : Node
             var archetype = (Archetype)_rng.Next(Enum.GetValues<Archetype>().Length);
             PlanetSpec spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, _rng.Next(PlanetSpec.VariantCount));
             SkySystem sky = SkySystem.For(spec);
-            StarKind want = SkyRig.KindOf(sky.Star);
+            StarKind want = sky.Star;
             int home = g.Home(want, spec.Seed, sky.Nebula);
             Star s = g.Stars[home];
             bool rim = new Vector2(s.Position.X, s.Position.Z).Length() >= Galaxy.RimFrom;
@@ -173,7 +173,7 @@ public partial class GalaxyTest : Node
     // ---- One star model (T2.9) ---------------------------------------------------------------------
 
     /// <summary>The sky a world of a catalogue star's system gets, as the game makes it on a fold there (Spaceflight.Fold, MakeSpace).</summary>
-    static SkySystem SkyOf(Galaxy g, int id, StarSystem system) => SkySystem.For(system.Home.Spec, SkyRig.ClassOf(g.Stars[id].Kind));
+    static SkySystem SkyOf(Galaxy g, int id, StarSystem system) => SkySystem.For(system.Home.Spec, g.Stars[id].Kind);
 
     /// <summary>
     /// One star model: a red giant, a white dwarf and a black hole each keep their own kind through to the sky their worlds
@@ -200,8 +200,9 @@ public partial class GalaxyTest : Node
             if (!Check(id >= 0, $"galaxy {g.Seed} has a {k} to look at")) continue;
             StarSystem system = StarProfile.Of(g, id);
             SkySystem sky = SkyOf(g, id, system);
-            StarKind shown = SkyRig.KindOf(sky.Star);
-            Check(shown == k, $"a {k}'s worlds see a {k} in their sky: {g.Name(id)} (star {id}) shows as a {shown}");
+            StarModel model = StarModel.Of(k);
+            Check(system.Kind == k && sky.Star == k && sky.Palette.Kelvin == model.Kelvin && system.Luminosity == model.Brightness,
+                $"a {k}'s worlds see a {k} in their sky: {g.Name(id)} (star {id}): its system's star a {system.Kind} of {system.Luminosity:G3} suns, its sky's a {sky.Star} lighting at {sky.Palette.Kelvin:F0} K (the model: {model.Brightness:G3} suns, {model.Kelvin:F0} K)");
         }
 
         int kinds = 0, unlike = 0;
@@ -212,7 +213,7 @@ public partial class GalaxyTest : Node
             int id = Array.FindIndex(g.Stars, s => s.Kind == k);
             if (id < 0) continue;
             kinds++;
-            N.Vector3 far = SkyView.TintOf(g, id);
+            N.Vector3 far = SkyView.Colour(g.Stars[id].Kind);
             Planets.Look.Rgb disc = SkyOf(g, id, StarProfile.Of(g, id)).Palette.Disc;
             float off = MathF.Max(MathF.Abs(far.X - disc.R), MathF.Max(MathF.Abs(far.Y - disc.G), MathF.Abs(far.Z - disc.B)));
             if (off <= 0.01f) continue;
@@ -498,7 +499,7 @@ public partial class GalaxyTest : Node
         Check(_worstStep < 0.5, $"no star jumps anywhere on the way: worst step in one tick {_worstStep:F3} degrees ({_worstAt})");
         foreach (var (where, angle) in _truth) Check(angle < 0.5, $"{where}: the sky's own uniforms agree with the map's direction to a star, worst {angle:F3} degrees");
         GalaxySky s = _game.Surface.Sky.Stars;
-        Check(s.Galaxy.Stars[s.Home].Kind == SkyRig.KindOf(_game.Surface.Planet.Sky.Star), $"this world's home star is a {s.Galaxy.Stars[s.Home].Kind}, the class of its own sun; id {s.Home}, {s.Galaxy.Name(s.Home)}");
+        Check(s.Galaxy.Stars[s.Home].Kind == _game.Surface.Planet.Sky.Star, $"this world's home star is a {s.Galaxy.Stars[s.Home].Kind}, the class of its own sun; id {s.Home}, {s.Galaxy.Name(s.Home)}");
         StarSystem system = _game.Surface.Planet.StarSystem;
         Check(system.StarKey == s.Galaxy.SystemSeed(s.Home), "and the system model is built from that star's own catalogue seed");
         Check(system.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8 && system.StartFault() == null, "with all a start system promises");

@@ -253,38 +253,18 @@ public sealed class SkyView
             StarTexels[at * 4] = d.X;
             StarTexels[at * 4 + 1] = d.Y;
             StarTexels[at * 4 + 2] = d.Z;
-            StarTexels[at * 4 + 3] = Pack(TintOf(g, star), Shown[star]);
+            StarTexels[at * 4 + 3] = Pack(Colour(g.Stars[star].Kind), Shown[star]);
         }
         CellTexels = new float[counts.Length];
         for (int c = 0; c < counts.Length; c++) CellTexels[c] = start[c] * 16 + counts[c];
     }
 
-    /// <summary>A star's colour by kind, each a little its own: no two whites quite the same.</summary>
-    public static Vector3 TintOf(Galaxy g, int star)
+    /// <summary>A star's colour in the far galaxy: its light's own (<see cref="StarModel.Colour"/>), as its disc is when you arrive.</summary>
+    public static Vector3 Colour(StarKind k)
     {
-        Star s = g.Stars[star];
-        Vector3 c = Colour(s.Kind);
-        ulong h = Mix.Of(g.Seed, 0x54494E54, star);
-        float warm = Mix.Unit(h) - 0.5f;
-        c += new Vector3(warm * 0.1f, 0f, -warm * 0.12f);
-        return Vector3.Clamp(c, Vector3.Zero, Vector3.One);
+        Planets.Look.Rgb c = StarModel.Colour(k);
+        return new Vector3(c.R, c.G, c.B);
     }
-
-    public static Vector3 Colour(StarKind k) => k switch
-    {
-        StarKind.BrownDwarf => new Vector3(1f, 0.42f, 0.25f),
-        StarKind.RedDwarf => new Vector3(1f, 0.62f, 0.42f),
-        StarKind.OrangeDwarf => new Vector3(1f, 0.8f, 0.58f),
-        StarKind.YellowDwarf => new Vector3(1f, 0.94f, 0.8f),
-        StarKind.WhiteStar => new Vector3(0.93f, 0.95f, 1f),
-        StarKind.BlueGiant => new Vector3(0.66f, 0.78f, 1f),
-        StarKind.Protostar => new Vector3(1f, 0.66f, 0.5f),
-        StarKind.RedGiant => new Vector3(1f, 0.55f, 0.3f),
-        StarKind.WhiteDwarf => new Vector3(0.82f, 0.88f, 1f),
-        StarKind.Pulsar => new Vector3(0.64f, 0.86f, 1f),
-        StarKind.Magnetar => new Vector3(0.76f, 0.72f, 1f),
-        _ => new Vector3(1f, 0.82f, 0.6f),
-    };
 
     /// <summary>R5 G6 B5 and a brightness step, in an integer a float holds exactly.</summary>
     public static float Pack(Vector3 tint, float shown)
@@ -321,7 +301,7 @@ public sealed class SkyView
             if (core && Galaxy.InBulge(g.Stars[i].Position)) continue; // the bulge's light is summed whole (Bulge), these few among it
             // Per texel: a finer cube spreads the same light over more of them.
             float amount = MathF.Min(Shown[i], 0.45f) * SoftGain * (GlowSize / 256f) * (GlowSize / 256f) * (core ? CoreShare : Resolved[i] ? SoftShare : 1f) / Samples;
-            Vector3 tint = Vector3.Lerp(TintOf(g, i), Vector3.One, 0.35f) * amount;
+            Vector3 tint = Vector3.Lerp(Colour(g.Stars[i].Kind), Vector3.One, 0.35f) * amount;
             Vector3 dir = Direction[i];
             Vector3 a = Vector3.Normalize(Vector3.Cross(dir, MathF.Abs(dir.Y) > 0.8f ? Vector3.UnitX : Vector3.UnitY)), b = Vector3.Cross(dir, a);
             var rng = new GalaxyRng(Mix.Of(g.Seed, 0x534F4654, i));

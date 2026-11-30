@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Stars;
 using Planets.Gen;
 using Planets.Look;
 
@@ -197,6 +198,9 @@ public sealed class StarSystem
     /// <summary>The galaxy catalogue's key for this star.</summary>
     public ulong StarKey { get; private set; }
 
+    /// <summary>What its star is (<see cref="StarModel"/>): the catalogue's kind, kept through to every sky of the system.</summary>
+    public StarKind Kind { get; private set; }
+
     public Orbiter Star { get; private set; }
     public Orbiter Home { get; private set; }
     /// <summary>The giant this world circles, if it is a moon of one.</summary>
@@ -232,7 +236,7 @@ public sealed class StarSystem
         if (body == origin.Home) return origin;
         var s = new StarSystem
         {
-            StarKey = StarKey, Star = Star, Home = body, FuelMoon = FuelMoon, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt,
+            StarKey = StarKey, Kind = Kind, Star = Star, Home = body, FuelMoon = FuelMoon, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt,
             Neighbour = body.Parent?.Kind == OrbiterKind.GasGiant ? body.Parent : null, Axis = body.RingNormal, _spun = true, Origin = origin,
         };
         s._bodies.AddRange(_bodies);
@@ -441,26 +445,13 @@ public sealed class StarSystem
 
     // ---- The recipe (docs/solar-systems.md, sections 4 and 6) ------------------------------------
 
-    static double LuminosityOf(StarClass s) => s switch
-    {
-        StarClass.RedDwarf => 0.03, StarClass.Orange => 0.25, StarClass.Yellow => 1.0, StarClass.White => 3.0, _ => 16.0,
-    };
-
-    static double StarRadiusOf(StarClass s) => s switch
-    {
-        StarClass.RedDwarf => 0.4, StarClass.Orange => 0.72, StarClass.Yellow => 1.0, StarClass.White => 1.35, _ => 1.7,
-    };
-
     /// <summary>
-    /// How big a star of this class looks from its habitable distance against a yellow one: a dim
+    /// How big a star looks from its habitable distance against a yellow one, from its radius and brightness: a dim
     /// star stands close to its worlds, so it looks bigger, and a bright one smaller. Eased (the
     /// square root of the true ratio), so a red dwarf's lava world is never a wall of fire and a
     /// blue-white star's ice world never a dot.
     /// </summary>
-    static double LooksAtHome(StarClass s) => Math.Sqrt(StarRadiusOf(s) / Math.Sqrt(LuminosityOf(s)));
-
-    /// <summary>Slots past the frost line, the most a star has.</summary>
-    static int OuterSlots(StarClass s, ref Rng rng) => s is StarClass.White or StarClass.BlueWhite ? 1 + rng.Next(2) : 1 + rng.Next(3);
+    static double LooksAtHome(StarModel s) => Math.Sqrt(s.Radius / Math.Sqrt(s.Brightness));
 
     /// <summary>The zone at a habitable distance: 1 furnace, 4 temperate, 8 deep.</summary>
     public static int ZoneAt(double h) => h < 0.4 ? 1 : h < 0.75 ? 2 : h < 0.95 ? 3 : h < 1.35 ? 4 : h < 1.7 ? 5 : h < 2.7 ? 6 : h < 10.0 ? 7 : 8;
@@ -487,8 +478,9 @@ public sealed class StarSystem
         if (seed == 0) seed = spec.Seed;
         var rng = new Rng(Hash.Of(seed, 0x535953, (long)spec.Archetype, spec.Variant));
         float next() => rng.NextFloat();
-        double L = LuminosityOf(sky.Star), homeRadius = RadiusOf(width), spread = Math.Clamp(Math.Pow(L, 0.1), 0.75, 1.6);
-        var s = new StarSystem { Luminosity = L, StarKey = seed, Spread = spread };
+        StarModel model = StarModel.Of(sky.Star);
+        double L = model.Brightness, homeRadius = RadiusOf(width), spread = Math.Clamp(Math.Pow(L, 0.1), 0.75, 1.6);
+        var s = new StarSystem { Kind = sky.Star, Luminosity = L, StarKey = seed, Spread = spread };
         double chart(double h) => spread * Math.Pow(h, 0.7) * AuMetres;
         double year(double h) => TemperateYearDays * Math.Pow(h, 1.5);
         double rockMonth(double radii) => 3.8 * Math.Pow(radii / 16.0, 1.5);
@@ -533,7 +525,7 @@ public sealed class StarSystem
         int moonWidth(Orbiter parent) => PlanetSpec.RollWidthKm(upcoming(), WorldKind.Moon, parent.Kind == OrbiterKind.GasGiant ? int.MaxValue : widths[parent]);
 
         // Its size: a yellow star at a temperate world about 3 degrees across, closer worlds' suns bigger as their distances say.
-        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = 0.0095 * StarSkyScale * LooksAtHome(sky.Star) * chart(1.0), Color = sky.StarColor };
+        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = 0.0095 * StarSkyScale * LooksAtHome(model) * chart(1.0), Color = sky.StarColor };
         s.Star = star;
         add(star);
 
@@ -551,7 +543,7 @@ public sealed class StarSystem
         var outer = new List<double>();
         // Past the home world, and with the belt that comes of it clear of any home outside the temperate band.
         double oh = Math.Max(3.4 + 2.1 * next(), homeH > 1.7 ? homeH * 2.75 : homeH * LeastOrbitStep);
-        for (int i = 0, n = OuterSlots(sky.Star, ref rng); i < n && oh <= 18.0; i++, oh *= 1.5 + 0.7 * next()) outer.Add(oh);
+        for (int i = 0, n = 1 + rng.Next(model.OuterMost); i < n && oh <= 18.0; i++, oh *= 1.5 + 0.7 * next()) outer.Add(oh);
 
         // The first giant out sets the rock belt, between its 4:1 and 2:1 resonances, clear of the temperate band.
         double beltFrom = outer[0] * 0.40, beltTo = outer[0] * 0.63;
@@ -825,11 +817,11 @@ public sealed class StarSystem
     }
 
     /// <summary>
-    /// The system of any star of the galaxy's catalogue but a start's, from its catalogue seed and class: the same
+    /// The system of any star of the galaxy's catalogue but a start's, from its catalogue seed and kind: the same
     /// recipe as a start system's (<see cref="For"/>), round an anchor world rolled from the seed (the body its frames
     /// hang on, as a start world anchors its own) of a type its star suits. The same star always gives the same system.
     /// </summary>
-    public static StarSystem ForStar(ulong seed, StarClass star)
+    public static StarSystem ForStar(ulong seed, StarKind star)
     {
         var rng = new Rng(Hash.Of(seed, 0x414E43));
         Archetype[] suits = AnchorTypes(star);
@@ -837,13 +829,16 @@ public sealed class StarSystem
         return For(anchor, SkySystem.For(anchor, star), anchor.WidthMeters, seed, "world 1");
     }
 
-    /// <summary>The world types a star of this class lights (the other way round from the sky's own pick of a star for a type).</summary>
-    static Archetype[] AnchorTypes(StarClass star) => star switch
+    /// <summary>
+    /// The world types a star's light suits, by its temperature (<see cref="StarModel.Kelvin"/>): the other way round from the
+    /// sky's own pick of a star for a type. The bands fall between the M, K, G, F and blue stars' temperatures.
+    /// </summary>
+    static Archetype[] AnchorTypes(StarKind star) => StarModel.Of(star).Kelvin switch
     {
-        StarClass.RedDwarf => new[] { Archetype.Lava, Archetype.Alien },
-        StarClass.Orange => new[] { Archetype.Temperate, Archetype.Lava, Archetype.Ice },
-        StarClass.Yellow => new[] { Archetype.Temperate, Archetype.Arid, Archetype.Alien },
-        StarClass.White => new[] { Archetype.Arid, Archetype.Ice, Archetype.Alien },
+        < 3850f => new[] { Archetype.Lava, Archetype.Alien },
+        < 5100f => new[] { Archetype.Temperate, Archetype.Lava, Archetype.Ice },
+        < 6400f => new[] { Archetype.Temperate, Archetype.Arid, Archetype.Alien },
+        < 8000f => new[] { Archetype.Arid, Archetype.Ice, Archetype.Alien },
         _ => new[] { Archetype.Ice, Archetype.Alien },
     };
 

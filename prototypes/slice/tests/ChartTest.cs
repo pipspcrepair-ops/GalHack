@@ -186,7 +186,7 @@ public partial class ChartTest : Node
         Check(bodies.Zip(later).Any(p => p.First.Bearing != p.Second.Bearing), "the system map reads the moment: its worlds move on along their orbits");
         // The stars are the galaxy's own: GalaxyTest holds the map to the sky.
         Galaxy galaxy = Galaxy.Make(spec.Seed);
-        int home = galaxy.Home(PlanetSurface.Skies.SkyRig.KindOf(sky.Star), spec.Seed, false);
+        int home = galaxy.Home(sky.Star, spec.Seed, false);
         SkyView view = SkyView.From(galaxy, home);
         var one = Charts.Stars(galaxy, view, home);
         Check(one.Select(s => s.Id).SequenceEqual(Charts.Stars(galaxy, view, home).Select(s => s.Id)), "the star map is the same every time for a world");

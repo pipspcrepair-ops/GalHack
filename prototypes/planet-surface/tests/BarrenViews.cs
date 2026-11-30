@@ -48,7 +48,7 @@ public static class BarrenViews
             SkySystem sky = SkySystem.For(home);
             // Out of the nebulae: inside one its glow washes even a vacuum's black sky (the system's truth, not this rule's).
             if (sky.Nebula) continue;
-            StarKind kind = SkyRig.KindOf(sky.Star);
+            StarKind kind = sky.Star;
             Galaxy galaxy = Galaxy.Make(home.Seed);
             ulong seed = galaxy.SystemSeed(galaxy.Home(kind, Galaxy.HomeKey(home.Seed, kind, sky.Nebula), sky.Nebula));
             StarSystem system = StarSystem.For(home, sky, home.WidthMeters, seed);

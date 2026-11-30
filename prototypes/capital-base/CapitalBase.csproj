@@ -26,6 +26,8 @@
     <Compile Include="..\weather\src\Glue.cs" />
     <Compile Include="..\planet-generator\src\Gen\**\*.cs" />
     <Compile Include="..\planet-generator\src\Look\**\*.cs" />
+    <!-- The one star model the sky reads (and the galaxy's catalogue it sits in). -->
+    <Compile Include="..\..\shared\Galaxy\Core\**\*.cs" />
     <Compile Include="..\planet-generator\src\Surface\FloraMeshes.cs" />
     <Compile Include="..\..\shared\Flora\**\*.cs" />
     <Compile Include="..\poi-generator\src\Gen\**\*.cs" />
