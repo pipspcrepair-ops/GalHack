@@ -319,22 +319,24 @@ public partial class ClimateTest : Node
     /// <summary>Back on dry open ground, whole and fed: each section starts as a sleeper would.</summary>
     IEnumerable<int> OnOpenGround(Vector3 near)
     {
-        Vector3 spot = Open(near);
+        Vector3 spot = OpenGround(_game, near);
         Me.PlaceOutside((spot + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         _game.Suit.Vitals.Health = _game.Suit.Sim.Data.Vitals.Health.Max;
         _game.Suit.Vitals.Normalise();
     }
 
-    Vector3 Open(Vector3 near)
+    /// <summary>Dry open ground out of every place, the nearest of a spiral round a point within 400 m (or the ground at the point).</summary>
+    public static Vector3 OpenGround(Game.Game game, Vector3 near)
     {
+        SurfaceZone zone = game.Zone;
         for (float r = 0f; r < 400f; r += 12f)
         for (int i = 0; i < 16; i++)
         {
-            Vector3 g = Zone.GroundAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
-            if (g.Y > 1.5f && !Zone.Water.LiquidAt(g.X, g.Z, out _) && _game.Places?.PlaceAt(g) == null) return g;
+            Vector3 g = zone.GroundAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
+            if (g.Y > 1.5f && !zone.Water.LiquidAt(g.X, g.Z, out _) && game.Places?.PlaceAt(g) == null) return g;
         }
-        return Zone.GroundAt(near.X, near.Z);
+        return zone.GroundAt(near.X, near.Z);
     }
 
     IEnumerable<int> Storms()

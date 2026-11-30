@@ -195,7 +195,7 @@ public partial class ClimateTest
         {
             Vector3 origin = planet.NearestCopy(new Vector3(site.Origin.X, from.Y, site.Origin.Z), from);
             // STAGING: set down by it, for it to stand up.
-            Me.PlaceOutside((Open(origin + new Vector3(70f, 0f, 0f)) + Vector3.Up * 0.3f).ToNumerics());
+            Me.PlaceOutside((OpenGround(_game, origin + new Vector3(70f, 0f, 0f)) + Vector3.Up * 0.3f).ToNumerics());
             Place p = null;
             for (int i = 0; i < 60 * 40 && p is not { Ready: true }; i++)
             {
