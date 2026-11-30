@@ -936,6 +936,7 @@ Design clarified: small vessels never auto-hover; only Hover Mode holds a craft 
 - [ ] SURFACETEST TOO LONG FOR THE QUICK GATE (T1.8 gate, 30 Nov): planet-surface SurfaceTest ran 943 s under gate load, past the 900 s cap, so a merge can't prove it whole. Split it into scenes with the same checks, each well inside 900 s with 4 running, as T0.3 did for WarpTest and PoiTest [not started] [normal]
 - [ ] PLACETEST: THE START WORLD'S PLACE IN VIEW CAN HAVE NO OPEN CACHE (T1.8 gate, 30 Nov; seed 1690943039901183726, same on test-build): the place PlaceTest walks to can roll with no open cache to walk to, and the test threw instead of failing; it now fails through Wanted with the seeds [not started] [normal]
 - [ ] MOONTEST WANTS A SECOND LIGHT MOON (T1.6 gate, 30 Nov; seed 5698128252448645298, also on test-build 73f41f8a): on start systems with no moon under 2.2 g besides the thruster moon, the second-moon leg fails as 'nothing to test' after its one roll, which it can't roll again [not started] [normal]
+- [ ] FOLDTEST SUN TOO BIG AFTER A WARP NEAR A STAR (T1.8 gate, 30 Nov): after a warp to World 1 (lava, 16 km, airless) in Torishdor's system, 0.34 AU from the star's high orbit, the sky's sun was 12.17 degrees across, past the check's 0.1 rad (about 11.5 degrees) cap. The star isn't rolled from --seed, so the run can't be repeated (see T1.5's seed notes); either the cap's premise is wrong for close worlds or the disc is drawn too big. Log the star's radius and the world's distance when it fails [not started] [normal]
 
 ## Systems and design decisions
 
