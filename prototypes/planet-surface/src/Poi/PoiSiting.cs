@@ -405,8 +405,7 @@ public static partial class PoiSiting
             Layout forcedLayout = PoiFactory.SpawnLayout(lib, forced, forcedVariant, forced.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE), new LayoutHints(Dir.North, forcedAge, Ruin: profile?.Ruin), out string why);
             if (forcedLayout == null) Godot.GD.PushWarning($"forced place skipped: {why}");
             // A start world's settlements near the landing site are never hostile (as Make has it below): the forced one too.
-            ulong forcedSpawn = 7;
-            for (ulong k = 1; k < 32 && start && forced.Tags.Contains("settlement") && Dressing.MoodFor(forcedSpawn) == Mood.Hostile; k++) forcedSpawn = PoiGenerator.Gen.Hash.Combine(7, k);
+            ulong forcedSpawn = start && forced.Tags.Contains("settlement") ? NeverHostile(7) : 7;
             for (int k = 0; forcedLayout != null && k < 60 && sites.Count == 0; k++)
             {
                 double a = k * Math.PI / 6, r = 700 + k / 12 * 240;
@@ -416,6 +415,13 @@ public static partial class PoiSiting
                 site.Make = () => PoiFactory.Spawn(lib, forcedLayout, state, forcedSpawn, profile, ForceOccupancy);
                 sites.Add(site);
             }
+        }
+        // The first of a spawn seed and its next rolls whose mood isn't hostile: a start world's near settlements.
+        static ulong NeverHostile(ulong seed)
+        {
+            ulong s = seed;
+            for (ulong k = 1; k < 32 && Dressing.MoodFor(s) == Mood.Hostile; k++) s = PoiGenerator.Gen.Hash.Combine(seed, k);
+            return s;
         }
         if (plan is { Places.Count: >= 4 })
         {
@@ -456,8 +462,7 @@ public static partial class PoiSiting
                 // No living settlement near the start: the bunker sits at the edge of a ruined town by the
                 // landing site, and survivors live further out (never hostile in the near country).
                 if (p.Family.Tags.Contains("settlement") && Away(p) < 3000) return null;
-                if (p.Family.Tags.Contains("settlement") && Away(p) < 4000)
-                    for (ulong k = 1; k < 32 && Dressing.MoodFor(spawnSeed) == Mood.Hostile; k++) spawnSeed = PoiGenerator.Gen.Hash.Combine(p.SpawnSeed, k);
+                if (p.Family.Tags.Contains("settlement") && Away(p) < 4000) spawnSeed = NeverHostile(p.SpawnSeed);
             }
             // Who is in it follows the world's theme and fall here as on a planned world.
             OccupancyRoll occ = roll != null && OccupancyLayer.Applies(p.Family, p.State) ? OccupancyLayer.Roll(roll.Occupancy, p.Family, spawnSeed, null, OccupancyLayer.Peopled(roll, profile) && OccupancyLayer.Livable(p.Family, p.State)) with { Tags = roll.Tags } : null;
