@@ -50,7 +50,7 @@ public static partial class DecoModels
                 b.Box(x - 0.03f, 0.25f, -0.95f, x + 0.03f, 0.3f, 0.45f, Body);
                 b.Box(x - 0.025f, 0, -0.85f, x + 0.025f, 0.25f, -0.8f, Body);
                 b.Box(x - 0.025f, 0, 0.3f, x + 0.025f, 0.25f, 0.35f, Body);
-                b.Tube(x, 0.08f, 0.45f, x, 0.08f, 0.45f, 0.08f, Rubber).Ghost();
+                b.Tube(x - 0.015f, 0.08f, 0.4f, x + 0.015f, 0.08f, 0.4f, 0.08f, Rubber).Ghost(); // a wheel at the back leg's foot, on the floor
             }
             for (int i = 0; i < 8; i++) b.Box(-0.37f, 0.28f, -0.92f + i * 0.17f, 0.37f, 0.31f, -0.8f + i * 0.17f, Wood);
             b.Box(-0.34f, 0.31f, -0.9f, 0.34f, 0.36f, 0.42f, Fabric).Soft();
@@ -342,8 +342,9 @@ public static partial class DecoModels
             b.Box(-0.4f, 0.45f, -0.9f, 0.4f, 0.53f, 0.9f, Dark);
             b.Box(-0.4f, 0.53f, -0.9f, -0.36f, 0.56f, 0.9f, Lamp).Lit();
             b.Box(0.36f, 0.53f, -0.9f, 0.4f, 0.56f, 0.9f, Lamp).Lit();
-            b.Box(-0.38f, 0.53f, -0.88f, 0.38f, 0.92f, 0.88f, Glass).Pane().Door(new Vector3(0, 0.92f, 0.88f), Vector3.UnitX, -60);
-            b.Box(-0.38f, 0.88f, -0.88f, 0.38f, 0.93f, 0.88f, Frost).Ghost();
+            // The canopy lifts at the front on its hinge along the head end's top edge, its frost with it.
+            b.Box(-0.38f, 0.53f, -0.88f, 0.38f, 0.92f, 0.88f, Glass).Pane().Door(new Vector3(0, 0.92f, 0.88f), Vector3.UnitX, 60);
+            b.Box(-0.38f, 0.88f, -0.88f, 0.38f, 0.93f, 0.88f, Frost).Ghost().Door(new Vector3(0, 0.92f, 0.88f), Vector3.UnitX, 60);
             b.Box(-0.2f, 0.3f, -0.96f, 0.2f, 0.42f, -0.95f, Screen).Screen();
             Buttons(b, -0.35f, 0.1f, 0.35f, 0.2f, -0.95f, 4, 1, Signal, Screen);
             b.Light(0, 0.8f, 0, Lamp);

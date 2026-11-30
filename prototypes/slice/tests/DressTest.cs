@@ -46,8 +46,12 @@ public partial class DressTest : Node
     /// <summary>A rolled place, dressed as the game dresses it.</summary>
     sealed record Rolled(FamilyDef Family, PoiInstance Inst, PlaceMemory Memory, string Name);
 
-    /// <summary>Places of families picked at random (or of the families named), each in a random variant and state, dressed.</summary>
-    static IEnumerable<Rolled> Roll(int count, int seed, Func<FamilyDef, bool> only = null)
+    /// <summary>
+    /// Places of families picked at random (or of the families named), each in a random variant and state, stood up as the game
+    /// stands one (its rooms dressed). <paramref name="again"/>: then taken down and stood again, as the game does as you come
+    /// and go: its blocks let go and made again from its plan, as generated, and its dressing set back.
+    /// </summary>
+    static IEnumerable<Rolled> Roll(int count, int seed, Func<FamilyDef, bool> only = null, bool again = false)
     {
         PoiLibrary lib = Slice.Surface.SurfaceZone.PoiCatalog.Library;
         var rng = new Random(seed);
@@ -58,14 +62,21 @@ public partial class DressTest : Node
             int variant = rng.Next(f.Variants.Count);
             var state = (PoiState)rng.Next(4);
             ulong spawn = (ulong)rng.NextInt64();
+            var site = new PoiSite { Make = () => PoiFactory.Generate(lib, f, variant, f.Rarity, state, spawn), Family = f, Name = $"{f.Id}/{f.Variants[variant].Name} {state}" };
             PoiInstance inst;
-            try { inst = PoiFactory.Generate(lib, f, variant, f.Rarity, state, spawn); }
+            try { inst = site.Instance; }
             catch (Exception) { continue; } // a place that can't lay itself out is left out of the world too
-            var site = new PoiSite { Instance = inst, Family = f, Name = $"{f.Id}/{f.Variants[variant].Name} {state}" };
             var memory = new PlaceMemory(site);
             var watch = Stopwatch.StartNew();
-            memory.Rooms = Decor.Shared.Plan(memory);
+            PoiPlaces.Prepare(memory, Decor.Shared, null, null);
             PlanMs.Add((watch.Elapsed.TotalMilliseconds, site.Name));
+            if (again)
+            {
+                // As the game stands it again: its instance first (its blocks made again), then what it worked out once.
+                site.DropGrid();
+                inst = memory.Inst;
+                PoiPlaces.Prepare(memory, Decor.Shared, null, null);
+            }
             made++;
             yield return new Rolled(f, inst, memory, site.Name);
         }
@@ -76,12 +87,14 @@ public partial class DressTest : Node
         Decor decor = Decor.Shared;
         Check(decor != null, "the decorations library loads");
         if (decor == null) return;
-        int seed = (int)(System.Environment.TickCount64 & 0x7fffffff);
-        GD.Print($"rolling {Places} places from {seed}");
+        int seed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? int.Parse(s[7..]) : (int)(System.Environment.TickCount64 & 0x7fffffff);
+        GD.Print($"rolling {Places} places from {seed} (--seed={seed} rolls them again)");
         var rolled = Roll(Places, seed).ToList();
         Resting(decor, rolled);
+        Resting(decor, Roll(12, seed + 2, again: true).ToList(), ", taken down and stood again");
         Repeats(decor, rolled);
         Hovering(decor, rolled);
+        Overgrown(decor);
         // Mines and airfields every run, beside whatever the dice brought.
         rolled.AddRange(Roll(16, seed + 1, f => f.Tags.Contains("mine") || f.Tags.Contains("aviation")));
         Fitting(decor, rolled);
@@ -89,8 +102,8 @@ public partial class DressTest : Node
         GD.Print($"dressing took {PlanMs.Average(p => p.Ms):F0} ms a place on average, {PlanMs.Max(p => p.Ms):F0} ms at most ({PlanMs.MaxBy(p => p.Ms).Name})");
     }
 
-    /// <summary>Everything a piece lays on the floor lies on floor, nothing is drawn in a block, no flat faces flicker.</summary>
-    void Resting(Decor decor, List<Rolled> rolled)
+    /// <summary>Everything a piece lays on the floor lies on floor, nothing is drawn in a block, no flat faces flicker (<paramref name="of"/>: which places, in the checks' words).</summary>
+    void Resting(Decor decor, List<Rolled> rolled, string of = "")
     {
         int rooms = 0, pieces = 0;
         var floating = new List<string>();
@@ -111,6 +124,8 @@ public partial class DressTest : Node
                     DecoMeshData mesh = decor.Forge.Mesh(pl.Look);
                     bool onFloor = pl.Support < 0 && piece.Mount is DecoMount.Floor or DecoMount.Top;
                     float floor = room.Corner.Y + room.Floor;
+                    // The middle of what is drawn (a fallen piece lies off where it stood), in room metres as the game finds a piece's cells.
+                    NV3 mid = NV3.Transform((mesh.Min + mesh.Max) / 2, pl.Transform);
                     string bad = null;
                     for (int si = 0; si < mesh.Surfaces.Length; si++)
                     {
@@ -120,13 +135,11 @@ public partial class DressTest : Node
                             NV3 a = At(room, pl, s.Positions[t]), b = At(room, pl, s.Positions[t + 1]), c = At(room, pl, s.Positions[t + 2]);
                             if (s.Normals[t].Y > 0.999f && (a.Y + b.Y + c.Y) / 3f - floor is > 0.002f and < 0.12f) flats.Add((i, (a.Y + b.Y + c.Y) / 3f, a, b, c, si, s.Colors[t]));
                             if (bad != null) continue;
-                            foreach (NV3 v in new[] { a, b, c })
+                            for (int k = 0; k < 3; k++)
                             {
-                                // A hair in toward the piece's middle: a face flush with a wall isn't in it.
-                                var flat = new NV2(v.X, v.Z);
-                                NV2 inward = new NV2(room.Corner.X + pl.X, room.Corner.Z + pl.Z) - flat;
-                                flat += new NV2(MathF.Sign(inward.X) * MathF.Min(0.01f, MathF.Abs(inward.X)), MathF.Sign(inward.Y) * MathF.Min(0.01f, MathF.Abs(inward.Y)));
-                                var cell = new PoiGenerator.Gen.Int3((int)MathF.Floor(flat.X), (int)MathF.Floor(MathF.Max(v.Y, floor) + 0.005f), (int)MathF.Floor(flat.Y));
+                                NV3 v = k == 0 ? a : k == 1 ? b : c;
+                                // The cell the game takes it to be drawn in: a hair in toward the middle, a face flush with a wall isn't in it.
+                                var cell = Decor.CellOf(room, new NV2(mid.X, mid.Z), NV3.Transform(s.Positions[t + k], pl.Transform));
                                 Block here = r.Inst.Blocks.Get(cell);
                                 if (!here.IsAir && !(here.Type == BlockType.Plate && cell.Y == room.Corner.Y) && !(here.Type is BlockType.Sign or BlockType.Cable or BlockType.Vine))
                                 {
@@ -166,9 +179,9 @@ public partial class DressTest : Node
         GD.Print($"{rolled.Count} places, {rooms} rooms, {pieces} pieces ({_flecks} pairs of a model's own faces a hair apart, above its floor marks or flecks)");
         foreach (var kv in _kinds.OrderByDescending(k => k.Value).Take(20)) GD.Print($"  {kv.Key}: {kv.Value}");
         foreach (string s in floating.Take(4).Concat(sunk.Take(4)).Concat(coplanar.Where((_, n) => coplanar.Count <= 14 || n % 97 == 0).Take(14))) GD.Print("  e.g. " + s);
-        Check(floating.Count == 0, $"every piece, and the debris and ash it lays, lies on a floor at its room's height ({floating.Count} over a hole, a step or a ledge)");
-        Check(sunk.Count == 0, $"no piece is drawn inside a block ({sunk.Count} are)");
-        Check(coplanar.Count == 0, $"no two flat faces near the floor lie a hair apart one over the other ({coplanar.Count} pairs)");
+        Check(floating.Count == 0, $"every piece, and the debris and ash it lays, lies on a floor at its room's height ({floating.Count} over a hole, a step or a ledge{of})");
+        Check(sunk.Count == 0, $"no piece is drawn inside a block ({sunk.Count} are{of})");
+        Check(coplanar.Count == 0, $"no two flat faces near the floor lie a hair apart one over the other ({coplanar.Count} pairs{of})");
     }
 
     /// <summary>The words of a room id that say it is an office.</summary>

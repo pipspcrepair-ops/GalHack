@@ -259,9 +259,14 @@ public partial class PoiPlaces : Node3D
     }
 
     /// <summary>What a place needs worked out once, off the main thread: its rooms' dressing (clearing the generic props there) and its creatures.</summary>
-    static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlanetSurface.World.PlanetWorld planet)
+    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlanetSurface.World.PlanetWorld planet)
     {
-        if (memory.Prepared) return;
+        if (memory.Prepared)
+        {
+            // Its blocks may have been let go and made again from its plan, as generated: what its dressing cleared is cleared again.
+            foreach (PoiGenerator.Gen.Int3 c in memory.Cleared) memory.Inst.Blocks.Set(c, PoiGenerator.Gen.Block.Air);
+            return;
+        }
         memory.Rooms = GalHack.Testing.AllocMeter.Measure("  its rooms' plans", () => decor.Plan(memory));
         // Every look its rooms are dressed with, as far as a worker can take it: on the main thread a piece is only handed over.
         foreach (PlaceRoom room in memory.Rooms.Values)

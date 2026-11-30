@@ -63,7 +63,7 @@ public sealed class DecoPlanner
     {
         public DecoPiece Piece;
         public Vector2 At;
-        public float Yaw, Y;
+        public float Yaw;
         public int Support = -1;
         public string Role;
     }
@@ -233,7 +233,7 @@ public sealed class DecoPlanner
                         m.Add(new Member { Piece = c, At = dir * (sides[s].off + _rng.Range(0f, 0.1f)) + tangent * (along + _rng.Range(-0.04f, 0.04f)), Yaw = sides[s].yaw + _rng.Range(-8f, 8f), Role = c.Roles.First(t.Members.Contains) });
                         DecoPiece tray = t.Top.Length > 0 && a.Surface > 0 && s < 2 && _rng.Chance(t.TopChance) ? Pick(t.Top, t.Id + ":top") : null;
                         if (tray != null)
-                            m.Add(new Member { Piece = tray, At = dir * (a.Depth / 2 - tray.Depth / 2 - 0.03f) + tangent * along, Yaw = sides[s].yaw, Y = a.Surface, Support = 0, Role = "tray" });
+                            m.Add(new Member { Piece = tray, At = dir * (a.Depth / 2 - tray.Depth / 2 - 0.03f) + tangent * along, Yaw = sides[s].yaw, Support = 0, Role = "tray" });
                     }
                 break;
             }
@@ -243,7 +243,7 @@ public sealed class DecoPlanner
                 if (f != null) m.Add(new Member { Piece = f, At = new Vector2(0, -(a.Depth / 2 + 0.08f + f.Depth / 2)), Yaw = 180, Role = f.Roles.First(t.Front.Contains) });
                 DecoPiece top = a.Surface > 0 ? Pick(t.Top, t.Id + ":top") : null;
                 if (top != null && top.Width < a.Width && top.Depth < a.Depth)
-                    m.Add(new Member { Piece = top, At = new Vector2(_rng.Range(-0.15f, 0.15f) * (a.Width - top.Width), a.Depth / 2 - top.Depth / 2 - 0.03f), Y = a.Surface, Support = 0, Role = "top" });
+                    m.Add(new Member { Piece = top, At = new Vector2(_rng.Range(-0.15f, 0.15f) * (a.Width - top.Width), a.Depth / 2 - top.Depth / 2 - 0.03f), Support = 0, Role = "top" });
                 DecoPiece side = _rng.Chance(0.6f) ? Pick(t.Beside, t.Id + ":beside", x => x.Mount == DecoMount.Floor) : null;
                 if (side != null)
                 {
@@ -281,7 +281,7 @@ public sealed class DecoPlanner
                             // Each stool as it was last pushed in or out, turned a little.
                             m.Add(new Member { Piece = stool, At = new Vector2(i * step + sx + _rng.Range(-0.08f, 0.08f), -(a.Depth / 2 + 0.12f + stool.Depth / 2) - _rng.Range(0f, 0.12f)), Yaw = 180 + _rng.Range(-15f, 15f), Role = "stool" });
                     DecoPiece tray = a.Surface > 0 && _rng.Chance(t.TopChance) ? Pick(t.Top, t.Id + ":top") : null;
-                    if (tray != null) m.Add(new Member { Piece = tray, At = new Vector2(i * step + _rng.Range(-0.4f, 0.4f) * a.Width, -a.Depth / 2 + tray.Depth / 2 + 0.05f), Y = a.Surface, Support = idx, Role = "tray" });
+                    if (tray != null) m.Add(new Member { Piece = tray, At = new Vector2(i * step + _rng.Range(-0.4f, 0.4f) * a.Width, -a.Depth / 2 + tray.Depth / 2 + 0.05f), Support = idx, Role = "tray" });
                 }
                 // A line's middle piece (a sink in a worktop run), as wide as the rest.
                 var anchors = m.Where(x => x.Role == "anchor").ToList();
@@ -303,7 +303,7 @@ public sealed class DecoPlanner
                 {
                     int n = m.Count;
                     for (int i = 0; i < n; i++)
-                        m.Add(new Member { Piece = m[i].Piece, At = new Vector2(m[i].At.X, a.Depth - m[i].At.Y), Yaw = m[i].Yaw + 180, Y = m[i].Y, Support = m[i].Support >= 0 ? m[i].Support + n : -1, Role = m[i].Role });
+                        m.Add(new Member { Piece = m[i].Piece, At = new Vector2(m[i].At.X, a.Depth - m[i].At.Y), Yaw = m[i].Yaw + 180, Support = m[i].Support >= 0 ? m[i].Support + n : -1, Role = m[i].Role });
                 }
                 // Centre the row on its middle.
                 float mid = (m.Min(x => x.At.X - x.Piece.Width / 2) + m.Max(x => x.At.X + x.Piece.Width / 2)) / 2;
@@ -370,15 +370,23 @@ public sealed class DecoPlanner
         List<DecoPlacement> added = _added;
         added.Clear();
         _addedBodies.Clear();
+        List<int> of = _addedOf;
+        of.Clear();
         foreach (Member mem in members)
         {
             Vector2 at = new Vector2(x, z) + DecoGeo.Yaw(mem.At, yaw);
+            int under = mem.Support >= 0 ? of[mem.Support] : -1;
             var pl = new DecoPlacement
             {
                 Piece = mem.Piece.Id, State = DecoState.Intact, X = at.X, Z = at.Y, Yaw = Norm(yaw + mem.Yaw),
-                Y = mem.Piece.Mount == DecoMount.Wall ? mem.Piece.MountY : mem.Piece.Mount == DecoMount.Ceiling ? _room.Height - mem.Piece.Height : mem.Y,
-                Group = group, Role = mem.Role, Support = mem.Support >= 0 ? first + mem.Support : -1, Palette = mem.Piece.Palette,
+                Y = mem.Piece.Mount == DecoMount.Wall ? mem.Piece.MountY : mem.Piece.Mount == DecoMount.Ceiling ? _room.Height - mem.Piece.Height : 0,
+                Group = group, Role = mem.Role, Support = under >= 0 ? first + under : -1, Palette = mem.Piece.Palette,
+                Age = _room.AgeOrDefault, Exposed = _room.Exposed,
             };
+            // What is set on another lies on its top as drawn there, or isn't set at all where something already stands on that
+            // spot (a glass on a table): the rest of the use stands without it.
+            if (mem.Support >= 0 && (under < 0 || !DecoLayout.SetOn(_forge, pl, added[under]))) { of.Add(-1); continue; }
+            of.Add(added.Count);
             added.Add(pl);
         }
         for (int k = 0; k < added.Count; k++)
@@ -452,6 +460,7 @@ public sealed class DecoPlanner
     readonly List<DecoPiece> _pickAll = new();
     readonly List<float> _pickWeights = new();
     readonly List<DecoPlacement> _added = new(), _all = new();
+    readonly List<int> _addedOf = new();
     readonly List<DecoLayout.Body> _addedBodies = new();
 
     /// <summary>Whether a piece clashes with any set down (those set down without a try, supports and a ceiling's fitting, included).</summary>
@@ -801,7 +810,7 @@ public sealed class DecoPlanner
             var pl = new DecoPlacement
             {
                 Piece = p.Id, State = DecoState.Intact, X = alongX ? s : across / 2, Z = alongX ? across / 2 : s, Yaw = alongX ? 90 : 0, Y = 0,
-                Group = _groups, Role = "support", Palette = p.Palette,
+                Group = _groups, Role = "support", Palette = p.Palette, Age = _room.AgeOrDefault, Exposed = _room.Exposed,
             };
             if (!DecoLayout.Inside(_room, DecoLayout.Footprint(_forge, pl)) || Clashes(new DecoLayout.Body(_forge, pl))) continue;
             _plan.Placements.Add(pl);
@@ -841,7 +850,7 @@ public sealed class DecoPlanner
         var pl = new DecoPlacement
         {
             Piece = p.Id, State = DecoState.Intact, X = _room.Width / 2, Z = _room.Depth / 2, Y = _room.Height - p.Height, Yaw = _room.Width >= _room.Depth ? 0 : 90,
-            Group = _groups, Role = p.Roles.First(roles.Contains), Palette = p.Palette,
+            Group = _groups, Role = p.Roles.First(roles.Contains), Palette = p.Palette, Age = _room.AgeOrDefault, Exposed = _room.Exposed,
         };
         if (!DecoLayout.Inside(_room, DecoLayout.Footprint(_forge, pl)) || Clashes(new DecoLayout.Body(_forge, pl))) return;
         _plan.Placements.Add(pl);

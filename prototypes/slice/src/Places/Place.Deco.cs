@@ -100,11 +100,15 @@ public sealed class Decor
             if (kept.Count > 0) memory.DecoTaken[m.Index] = kept;
             // The generator's generic props in this room go, and its loose litter wherever a piece lies:
             // the library's pieces stand there instead, so nothing is drawn one inside another.
-            RoomDecor.ClearProps(inst, dressable);
+            RoomDecor.ClearProps(inst, dressable, memory.Cleared);
             foreach (var (i, cells) in touched)
                 if (!kept.Contains(i))
                     foreach (Int3 c in cells)
-                        if (!inst.Blocks.Get(c).IsAir && Clearable(inst.Blocks.Get(c))) inst.Blocks.Set(c, Block.Air);
+                        if (!inst.Blocks.Get(c).IsAir && Clearable(inst.Blocks.Get(c)))
+                        {
+                            inst.Blocks.Set(c, Block.Air);
+                            memory.Cleared.Add(c);
+                        }
             rooms[m.Index] = placeRoom;
         }
         GalHack.Testing.AllocMeter.Measure("    ways kept open", () => KeepWaysOpen(memory, rooms, openings));
@@ -125,7 +129,9 @@ public sealed class Decor
         DecoMeshData mesh = Forge.Mesh(pl.Look);
         System.Numerics.Matrix4x4 at = pl.Transform;
         bool onFloor = pl.Support < 0 && piece.Mount is DecoMount.Floor or DecoMount.Top;
-        var centre = new NV2(pl.X, pl.Z);
+        // The middle of what is drawn (a fallen piece lies off where it stood).
+        System.Numerics.Vector3 mid = System.Numerics.Vector3.Transform((mesh.Min + mesh.Max) / 2, at);
+        var centre = new NV2(mid.X, mid.Z);
         var floors = new HashSet<Int3>();
         // Most pieces stand clear of everything: if every cell of the box round all of it is clear (and floor at
         // the room's height under it), that is enough, and the vertices needn't be walked one by one.
@@ -135,14 +141,9 @@ public sealed class Decor
             foreach (System.Numerics.Vector3 v0 in s.Positions)
             {
                 System.Numerics.Vector3 v = System.Numerics.Vector3.Transform(v0, at);
-                // A hair in toward the piece's middle: a face flush with a wall isn't in it.
-                var flat = new NV2(v.X, v.Z);
-                NV2 inward = centre - flat;
-                flat += new NV2(MathF.Sign(inward.X) * MathF.Min(0.01f, MathF.Abs(inward.X)), MathF.Sign(inward.Y) * MathF.Min(0.01f, MathF.Abs(inward.Y)));
-                float up = MathF.Max(v.Y, 0f);
-                var c = new Int3(room.Corner.X + (int)MathF.Floor(flat.X), room.Corner.Y + (int)MathF.Floor(room.Floor + up + 0.005f), room.Corner.Z + (int)MathF.Floor(flat.Y));
+                Int3 c = CellOf(room, centre, v);
                 cells.Add(c);
-                if (onFloor && up < 0.03f) floors.Add(c with { Y = room.Corner.Y });
+                if (onFloor && v.Y < 0.03f) floors.Add(c with { Y = room.Corner.Y });
             }
         foreach (Int3 c in cells)
         {
@@ -178,6 +179,19 @@ public sealed class Decor
                 if (!nav.Solid(c) || inst.Blocks.Get(c) is var wb && (BlockInfo.IsShaped(wb.Type) || wb.Type == BlockType.Ramp) && !Shapes.FlatToward(wb, face)) return false;
             }
         return true;
+    }
+
+    /// <summary>
+    /// The cell a corner of a piece is drawn in (<paramref name="v"/>: in room metres, as placed), a hair (a centimetre at
+    /// most) in toward the middle of what is drawn (<paramref name="centre"/>): a face flush with a wall isn't in it. The box
+    /// round all of a piece (<see cref="ClearBox"/>) takes in every such cell of its corners.
+    /// </summary>
+    public static Int3 CellOf(PlaceRoom room, NV2 centre, System.Numerics.Vector3 v)
+    {
+        var flat = new NV2(v.X, v.Z);
+        NV2 inward = centre - flat;
+        flat += new NV2(MathF.Sign(inward.X) * MathF.Min(0.01f, MathF.Abs(inward.X)), MathF.Sign(inward.Y) * MathF.Min(0.01f, MathF.Abs(inward.Y)));
+        return new Int3(room.Corner.X + (int)MathF.Floor(flat.X), room.Corner.Y + (int)MathF.Floor(room.Floor + MathF.Max(v.Y, 0f) + 0.005f), room.Corner.Z + (int)MathF.Floor(flat.Y));
     }
 
     /// <summary>Whether every cell of the box round a floor piece's mesh is clear and floored at the room's height (the cells go in <paramref name="cells"/>).</summary>

@@ -68,7 +68,8 @@ public partial class Screenshot : Node
         if (_view == "craters" && _args.GetValueOrDefault("pick", "gz") == "gz") { PlanetSurface.Infra.CityPlan.Force = true; PoiGenerator.Gen.StrikePlan.Force = "capital"; } // a city for the war to hit, and its first strike on it
         if (_view == "corescan") CoreScanStage.ForceCoreFamily(); // a place that keeps a core, near the start
         if (_view == "hulk") HulkTest.Force(_args.TryGetValue("variant", out string hv) ? int.Parse(hv) : null); // a crashed freighter down near the start
-        if (_view is "zfight" or "zshots") { PlanetSurface.Infra.CityPlan.Force = true; HulkTest.Force(); } // a city and a hulk among the stops
+        // A city and a hulk among the stops (--hulk poses the hulk as ZFightTest's seed does: its world, place for place).
+        if (_view is "zfight" or "zshots") { PlanetSurface.Infra.CityPlan.Force = true; HulkTest.Force(_args.TryGetValue("hulk", out string zv) ? int.Parse(zv) : null); }
         if (_view == "placesurf")
         {
             // The place surfaces proof: a city to frame, and an alien place set down near the start.
