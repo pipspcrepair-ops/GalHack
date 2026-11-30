@@ -1,5 +1,6 @@
 using GalHack.Physics;
 using Planets.Gen;
+using PlanetSurface.Skies;
 using Slice.Game;
 
 namespace Slice.Surface;
@@ -8,7 +9,8 @@ namespace Slice.Surface;
 /// One world's own rules, read from its spec, never the start world's (root-fix T1.3). Its gravity is standard g times its
 /// size's scale (<see cref="PlanetSpec.GravityScale"/>, DESIGN.md: gravity from size alone). Its temperatures are its
 /// generator's temperature field on the game's climate scale (data/slice.json climate): any point's reading in °C, and its
-/// range, the coldest and warmest its ground gets at sea level (<see cref="ArchetypeDef.SeaLevelTemperature"/>).
+/// range, the coldest and warmest its ground gets at sea level (<see cref="ArchetypeDef.SeaLevelTemperature"/>). Its oxygen
+/// is its kind of air's figure (T1.4).
 /// </summary>
 public sealed class WorldRules
 {
@@ -20,6 +22,9 @@ public sealed class WorldRules
 
     readonly SliceRules.ClimateRules _scale;
 
+    /// <summary>Its kind of air, or none (<see cref="PlanetSpec.Airless"/>).</summary>
+    readonly AirKind? _air;
+
     public WorldRules(PlanetSpec spec, SliceRules.ClimateRules scale)
     {
         _scale = scale;
@@ -27,8 +32,15 @@ public sealed class WorldRules
         var (coldest, warmest) = Archetypes.For(spec).SeaLevelTemperature;
         ColdestC = Celsius(coldest);
         HottestC = Celsius(warmest);
+        _air = spec.Airless ? null : SkySystem.AirOf(spec);
     }
 
     /// <summary>A reading of its temperature field (0 to 1) in °C.</summary>
     public double Celsius(float field) => _scale.ColdestC + (_scale.HottestC - _scale.ColdestC) * field;
+
+    /// <summary>
+    /// The oxygen in its air, %: its kind of air's (data/slice.json climate.oxygenByAir), none with no air. The world's one figure:
+    /// the suit, its rooms' drift and its people all read it, through the world (<see cref="SurfaceZone.Oxygen"/>).
+    /// </summary>
+    public double Oxygen => _air is AirKind air ? _scale.OxygenByAir[air] : 0;
 }

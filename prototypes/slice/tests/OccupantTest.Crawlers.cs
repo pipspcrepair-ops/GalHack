@@ -40,6 +40,7 @@ public partial class OccupantTest
                     widths[k == 1 ? _rng.Next(2, widths.Length) : _rng.Next(widths.Length)]);
                 WorldRoll roll = Roll(seed, a.ToString());
                 WorldConditions w = WorldConditions.Of(spec);
+                w.Oxygen = (float)new Slice.Surface.WorldRules(spec, Slice.Game.GameData.Shared.Rules.Climate).Oxygen; // its oxygen as its world gives it
                 WorldReading reading = WorldReading.Of(roll);
                 w.Density = reading.Density;
                 Slice.Surface.WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, a.ToString(), false), reading);

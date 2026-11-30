@@ -149,8 +149,17 @@ public partial class SurfaceZone : Node3D
     /// <summary>Ground to stand on, dig and stream: a world's surface has it, space has none.</summary>
     public virtual bool HasGround => true;
 
-    /// <summary>Air over its ground, once made: today's figure, its sky's density (one oxygen figure replaces it, T1.4's slice 3).</summary>
+    /// <summary>Air over its ground, once made: an atmosphere, breathable or not (weather, wind and sound follow it). Whether it can be breathed is <see cref="Breathable"/>.</summary>
     public virtual bool HasAir => Made.Sky.Density >= SurfaceWeather.NoAir;
+
+    /// <summary>
+    /// The oxygen in its air, %: the world's one figure, from its spec (<see cref="WorldRules.Oxygen"/>), none in space. The suit,
+    /// its rooms' drift and its people read it here. (A figure at a point, rooms' own air, is T4.4's.)
+    /// </summary>
+    public virtual double Oxygen => WorldRules.Oxygen;
+
+    /// <summary>Its air can be breathed: its oxygen at or over the suit's one breathable threshold.</summary>
+    public bool Breathable => Data.Breathing.Breathable(Oxygen);
 
     /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
     public bool HasLife => HasAir;
