@@ -181,17 +181,23 @@ public partial class PlaceLootTest : PlaceScene
             foreach (int x in drive.HoldPrimary(mid, 3600, () => { held++; label = game.Tool.TargetLabel.Length > 0 ? game.Tool.TargetLabel : label; return !piece.Node.Visible; })) yield return x;
             Check(!piece.Node.Visible && game.Pack.Storage.Contents.Total + Carried() > bag + carried, $"the Sleeper tool salvages a {piece.Piece.Name} of {PoiPlaces.HpOf(piece.Piece):F0} hit points ('{label}' by the crosshair): {(piece.Node.Visible ? "still in the room" : "gone from the room")} after {held / 60f:F1} s of work, {game.Pack.Storage.Contents.Total - bag} items in the bag, {Carried() - carried:+0.##;-0.##;0} owed toward the next whole item");
         }
-        // A block of a built wall at chest height beside a floor you can get to.
+        // A block of a built wall at chest height beside a floor you can get to, that the crosshair meets from there (dressing can stand before the nearest).
         PoiInstance inst = place.Inst;
         var walls = open.OrderBy(c => c.Manhattan(place.CellAt(game.Survivor.WorldFeet))).SelectMany(c => Dirs.Horizontal.Select(d => (Stand: c, Wall: c + d.Vec() + Int3.Up)))
-            .Where(w => inst.Blocks.Get(w.Wall) is { Type: BlockType.Cube } b && game.Places.Yield(b) != null).Take(1).ToList();
-        if (walls.Count == 0) { Fail($"a built wall beside a floor of the {seat.Site.Family.Id} ({inst.Layout.Family.Id} may be cut from the rock)"); yield break; }
-        var (at, wallCell) = walls[0];
-        foreach (int x in seat.Put(at)) yield return x;
-        Block was = inst.Blocks.Get(wallCell);
+            .Where(w => inst.Blocks.Get(w.Wall) is { Type: BlockType.Cube } b && game.Places.Yield(b) != null).Take(8).ToList();
+        Int3? wallCell = null;
+        foreach (var (at, cell) in walls)
+        {
+            foreach (int x in seat.Put(at)) yield return x;
+            foreach (int x in drive.LookAt(place.WorldOf(cell), 10)) yield return x;
+            if (game.Tool.PlaceHit is { Piece: null } hit && hit.Cell == cell) { wallCell = cell; break; }
+            GD.Print($"  (the wall block at {cell} is behind something from beside it: '{game.Tool.TargetLabel}' by the crosshair; the next)");
+        }
+        if (wallCell is not Int3 wall) { Fail($"a built wall beside a floor of the {seat.Site.Family.Id} the crosshair meets ({walls.Count} looked at; {inst.Layout.Family.Id} may be cut from the rock)"); yield break; }
+        Block was = inst.Blocks.Get(wall);
         int had = game.Pack.Storage.Contents.Total;
-        foreach (int x in drive.HoldPrimary(place.WorldOf(wallCell), 1200, () => inst.Blocks.Get(wallCell).IsAir)) yield return x; // (a piece of dressing in front of it comes away first)
-        Check(inst.Blocks.Get(wallCell).IsAir && place.Memory.Modified, $"and a {was.Material.ToString().ToLowerInvariant()} block of the wall comes away, finite: {BlockInfo.HitPoints(was)} hit points worked through ({game.Pack.Storage.Contents.Total - had} items, {game.Places.Salvaged} pieces salvaged)");
+        foreach (int x in drive.HoldPrimary(place.WorldOf(wall), 1200, () => inst.Blocks.Get(wall).IsAir)) yield return x;
+        Check(inst.Blocks.Get(wall).IsAir && place.Memory.Modified, $"and a {was.Material.ToString().ToLowerInvariant()} block of the wall comes away, finite: {BlockInfo.HitPoints(was)} hit points worked through ({game.Pack.Storage.Contents.Total - had} items, {game.Places.Salvaged} pieces salvaged)");
     }
 
     /// <summary>A wreck the POI agent's flavour layer registers (set down for the test outside the bunker, printed): finite, taken a share at a time.</summary>

@@ -45,7 +45,7 @@ public partial class CreatureShotTest : PlaceScene
         GD.Print("  (set-up: the sleeper on open ground by the bunker; the wild held still and emptied round them; creatures set down by hand)");
         W.Frozen = true;
         foreach (Creature c in W.Sim.Creatures.ToList()) W.Sim.Remove(c);
-       PlanetFauna fauna = FaunaOf(_game);
+        PlanetFauna fauna = FaunaOf(_game);
 
         foreach (int x in Flyer(fauna)) yield return x;
         foreach (int x in Walkers(fauna)) yield return x;
@@ -83,7 +83,7 @@ public partial class CreatureShotTest : PlaceScene
     {
         float near = float.MaxValue;
         Vector3 past = W.WorldOf(c) + toward * 3f;
-        foreach (int x in _drive.WalkTo(past with { Y = Feet.Y }, 0.5f, 6f, sprint: false, dig: false, hop: false))
+        foreach (int x in _drive.WalkStraight(past, 0.5f, 360))
         {
             Vector3 w = W.WorldOf(c);
             near = MathF.Min(near, new Vector2(Feet.X - w.X, Feet.Z - w.Z).Length());
@@ -98,10 +98,16 @@ public partial class CreatureShotTest : PlaceScene
     /// </summary>
     IEnumerable<int> Flyer(PlanetFauna fauna)
     {
-        // One that leaves a body where it falls if the world has one; else a swarm, which goes in a burst.
-        var wings = fauna.Species.Where(s => s.Flies && s.Rig != RigKind.Swarm).ToList();
-        if (wings.Count == 0) wings = fauna.Species.Where(s => s.Flies).ToList();
-        if (wings.Count == 0) { new Wanted("flyer in the world's fauna").Lacked(World.ToString()); yield break; }
+        // One that leaves a body where it falls if the world has one; else a swarm, which goes in a burst. A world with none: one of
+        // a fauna rolled for another seed (printed; a creature is put down by its species, whatever world it is of).
+        List<Species> Wings(PlanetFauna f) => f.Species.Where(s => s.Flies && s.Rig != RigKind.Swarm).ToList() is { Count: > 0 } w ? w : f.Species.Where(s => s.Flies).ToList();
+        var wings = Wings(fauna);
+        for (ulong k = 1; k <= 8 && wings.Count == 0; k++)
+        {
+            wings = Wings(new FaunaGenerator(_game.Zone.Data.Wildlife.Fauna).Generate(_game.Zone.Planet.Spec.Seed ^ (k * 0x9E3779B97F4A7C15UL), 0.25f, bloom: false));
+            if (wings.Count > 0) GD.Print($"  (TEST: no flyer in this world's fauna: one of a fauna rolled for another seed, the {k}th tried)");
+        }
+        if (wings.Count == 0) { new Wanted("flyer in the world's fauna or 8 others rolled").Lacked(World.ToString()); yield break; }
         Species wing = Pick(wings);
         bool swarm = wing.Rig == RigKind.Swarm;
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
@@ -126,7 +132,14 @@ public partial class CreatureShotTest : PlaceScene
         float hp = flyer.Health;
         GD.Print("  (set-up: a line rifle given, loaded, in hand: the Sleeper tool's arc reaches 9 m)");
         WeaponDef rifle = WeaponTest.Arm(_game, "line-rifle", 4);
-        foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig.BoundsCenter))) { Pin(); yield return x; }
+        // At the middle of its biggest hit sphere (its body: a glider's bounds are mostly wing).
+        Vector3 Body()
+        {
+            Vector4 b = new(flyer.Rig.BoundsCenter.X, flyer.Rig.BoundsCenter.Y, flyer.Rig.BoundsCenter.Z, 0f);
+            for (int i = 0; i < flyer.Rig.HitCount; i++) if (flyer.Rig.Hits[i].W > b.W) b = flyer.Rig.Hits[i];
+            return W.FromPatch(new Vector3(b.X, b.Y, b.Z));
+        }
+        foreach (int x in WeaponTest.Shoot(_drive, rifle, Body)) { Pin(); yield return x; }
         for (int i = 0; i < 30; i++) { if (!flyer.Dead) Pin(); yield return 0; }
         Check(flyer.Health < hp || flyer.Dead, $"a {wing.CommonName} 10 m off in clear air: a shot lands ({hp:F0} to {flyer.Health:F0} health; its rig {flyer.Rig?.BoundsCenter.DistanceTo(flyer.Position):F1} m from it, {flyer.Rig?.BoundsRadius:F1} m round, {W.FromPatch(flyer.Position).DistanceTo(_game.Survivor.WorldEye()):F1} m from the eye)");
         Check(_game.Zone.Blood.Bursts > bursts, $"and its blood shows: {_game.Zone.Blood.Bursts - bursts} spurts where it landed, {_game.Zone.Blood.Splats} splats on the ground under it");
@@ -171,9 +184,10 @@ public partial class CreatureShotTest : PlaceScene
         else Check(W.HitScale(target, W.FromPatch(new Vector3(h4.X, h4.Y, h4.Z))) > 1f && W.HitScale(target, W.FromPatch(new Vector3(target.Rig.Hits[0].X, target.Rig.Hits[0].Y, target.Rig.Hits[0].Z))) == 1f, "a hit on the head counts half as much again as one on the body");
         W.Sim.Remove(target);
 
-        // A walker you can't walk under (of the world's fauna, the lowest bodied) blocks you too.
-        Species mid = fauna.Species.Where(s => !s.Flies && s.Rig != RigKind.Swarm && s.Body.Size > 0.8f && s.BodyHeight < Slice.Player.Survivor.Height).OrderBy(s => s.BodyHeight).FirstOrDefault(); // (the lowest: one you can't walk under)
-        if (mid == null) Fail($"a walker of the world's fauna you can't walk under ({string.Join(", ", fauna.Species.Where(s => !s.Flies).Select(s => $"{s.CommonName} {s.Body.Size:F1} m, {s.BodyHeight:F1} m up"))})");
+        // A walker you can't walk under or step up onto (of the world's fauna, the lowest bodied) blocks you too.
+        float step = _game.Zone.Physics.Rules.Walking.StepHeight;
+        Species mid = fauna.Species.Where(s => !s.Flies && s.Rig != RigKind.Swarm && s.Body.Size > 0.8f && s.BodyHeight > step && s.BodyHeight < Slice.Player.Survivor.Height).OrderBy(s => s.BodyHeight).FirstOrDefault(); // (the lowest: one you can't walk under)
+        if (mid == null) Fail($"a walker of the world's fauna you can't walk under or step onto ({string.Join(", ", fauna.Species.Where(s => !s.Flies).Select(s => $"{s.CommonName} {s.Body.Size:F1} m, {s.BodyHeight:F1} m up"))})");
         else
         {
             Creature c = W.Sim.Spawn(mid, Spot(toward, 4f));
@@ -189,6 +203,7 @@ public partial class CreatureShotTest : PlaceScene
 
         // A vessel hits a small creature: knocked aside, and the vessel takes the formula's share.
         Species small = fauna.Species.Where(s => !s.Flies && s.Rig != RigKind.Swarm).OrderBy(s => s.Body.Size).First();
+        foreach (Creature c in W.Sim.Creatures.ToList()) W.Sim.Remove(c); // (the patch fills again as it goes: nothing else in the vessel's way)
         Creature critter = W.Sim.Spawn(small, Spot(toward, 14f, 6f));
         foreach (int x in _drive.Wait(5)) yield return x;
         Vector3 was = W.FromPatch(critter.Position);
@@ -196,8 +211,8 @@ public partial class CreatureShotTest : PlaceScene
         int hits = _game.Bodies.VesselHits;
         for (int t = 0; t < 90 && !critter.Dead && W.FromPatch(critter.Position).DistanceTo(was) < 0.5f; t++)
         {
-            // At the creature itself: on a slope the ground lifts a vessel held to a level course clean over it.
-            skiff.Body.Velocity = ((W.FromPatch(critter.Position) - skiff.Body.Position.ToGodot()).Normalized() * 18f).ToNumerics();
+            // At the creature's middle: on a slope the ground lifts a vessel held to a level course clean over it, and one aimed at its feet ploughs in short of it.
+            skiff.Body.Velocity = ((W.FromPatch(critter.Rig?.BoundsCenter ?? critter.Position) - skiff.Body.Position.ToGodot()).Normalized() * 18f).ToNumerics();
             yield return 0;
         }
         foreach (int x in _drive.Wait(5)) yield return x;
@@ -259,27 +274,34 @@ public partial class CreatureShotTest : PlaceScene
     /// <summary>A cave: the planet's own chamber nearest the start (from the ground's density), the sleeper set down in it: something lives in it.</summary>
     IEnumerable<int> Cave()
     {
-        Vector3 c0 = Feet;
+        Vector3 c0 = _game.Bunker.Outside; // (round the start, wherever the walk before left the sleeper)
         var source = _game.Zone.Planet.Source;
         var tried = new List<Vector3>();
-        for (float r = 20f; r < 900f && _game.Caves.Found == 0 && tried.Count < 6; r += 12f)
-            for (int a = 0; a < 24 && _game.Caves.Found == 0 && tried.Count < 6; a++)
+        // Something living in a cave round you (a cave's spawns are never in your sight: one can be filled with nothing, so the next).
+        int Living() => W.Sites.Where(s => s.GetParent() == _game.Caves && s.GlobalPosition.DistanceTo(Feet) < 40f).Sum(s => s.Sim.Creatures.Count);
+        for (float r = 20f; r < 900f && Living() == 0 && tried.Count < 8; r += 12f)
+            for (int a = 0; a < 24 && Living() == 0 && tried.Count < 8; a++)
             {
                 float px = c0.X + MathF.Cos(a * MathF.Tau / 24f) * r, pz = c0.Z + MathF.Sin(a * MathF.Tau / 24f) * r, h = _game.Zone.GroundAt(px, pz).Y;
                 int x = (int)MathF.Floor((float)Planets.Gen.Mathx.WrapX(px, _game.Zone.Planet.Width)), z = (int)MathF.Floor((float)Planets.Gen.Mathx.Wrap(pz, _game.Zone.Planet.Height));
                 for (float d = 6f; d < 34f; d += 1f)
                 {
                     int y = (int)MathF.Floor(h - d);
-                    if (!(source.CellDensity(x, y, z) < 0f && source.CellDensity(x, y + 1, z) < 0f && source.CellDensity(x, y + 2, z) < 0f && source.CellDensity(x, y + 3, z) < 0f && source.CellDensity(x, y - 1, z) > 0f)) continue;
+                    // A floor with head room and room about it (a chamber, not a crack: the finder fills the roomiest round you).
+                    if (!(source.CellDensity(x, y - 1, z) > 0f && Enumerable.Range(0, 4).All(k => source.CellDensity(x, y + k, z) < 0f)
+                          && new[] { (2, 0), (-2, 0), (0, 2), (0, -2) }.All(o => source.CellDensity(x + o.Item1, y + 1, z + o.Item2) < 0f))) continue;
                     // A chamber under a place or too shallow to count as underground: the next one out, as a player would try.
                     if (tried.Any(t => t.DistanceTo(new Vector3(px, y, pz)) < 50f)) break;
                     tried.Add(new Vector3(px, y, pz));
                     _game.Survivor.PlaceOutside(new Vector3(px, y + 0.4f, pz).ToNumerics());
-                    for (int i = 0; i < 600 && _game.Caves.Found == 0; i++) yield return 0;
+                    int found = _game.Caves.Found;
+                    for (int i = 0; i < 600 && _game.Caves.Found == found; i++) yield return 0;
+                    // (Its creatures are put down on a worker once it is found: by the clock.)
+                    for (var sw = System.Diagnostics.Stopwatch.StartNew(); _game.Caves.Found > found && sw.Elapsed.TotalSeconds < 10 && Living() == 0;) yield return 0;
                     break;
                 }
             }
         if (tried.Count == 0) { new Wanted("cave within 900 m of the start").Lacked(World.ToString()); yield break; }
-        Check(_game.Caves.Found > 0 && W.Sites.Any(s => s.Sim.Creatures.Count > 0), $"set down in a chamber of the planet's own (the {tried.Count} tried, the last {tried[^1].DistanceTo(c0):F0} m off), it is found round you and something lives in it: {W.Sites.Sum(s => s.Sim.Creatures.Count)} creatures; the search took {_game.Caves.WorstMs:F1} ms at worst, on a worker");
+        Check(_game.Caves.Found > 0 && Living() > 0, $"set down in a chamber of the planet's own (the {tried.Count} tried, the last {tried[^1].DistanceTo(c0):F0} m off), it is found round you and something lives in it: {Living()} creatures, {_game.Caves.Found} caves found; the search took {_game.Caves.WorstMs:F1} ms at worst, on a worker");
     }
 }

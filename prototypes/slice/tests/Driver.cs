@@ -204,6 +204,21 @@ public sealed class Driver
         for (int i = 0; i < 20; i++) yield return 0;
     }
 
+    /// <summary>
+    /// Straight at a point with W held, looking at it: no hop, sidestep or digging, as a player walks into whatever is in the way.
+    /// Returns within a distance of it on the flat, or after the ticks.
+    /// </summary>
+    public IEnumerable<int> WalkStraight(Vector3 target, float within, int ticks)
+    {
+        for (int t = 0; t < ticks && new Vector2(target.X - Game.Survivor.WorldFeet.X, target.Z - Game.Survivor.WorldFeet.Z).Length() > within; t++)
+        {
+            Face(new Vector3(target.X, Game.Survivor.WorldEye().Y, target.Z));
+            Controls.Hold(Key.W);
+            yield return 0;
+        }
+        Controls.Hold(Key.W, false);
+    }
+
     /// <summary>How far the feet are under the ground's own surface (in a cave, a pit dug, a shell hole), m.</summary>
     public float Below()
     {

@@ -113,6 +113,10 @@ public partial class PlaceWalkInTest : PlaceScene
                     {
                         bool ok = true;
                         if (way.ToFoot != null) foreach (int x in walk.Follow(place, way.ToFoot, r => ok = r)) yield return x;
+                        // At its foot, still (as ClimbTest stands one there), before the rungs.
+                        if (ok) foreach (int x in walk.Step(PlaceWalk.Feet(place, way.Run.Foot.Value), 0.15f, 3f, _ => { })) yield return x;
+                        game.Controls.Hold(Key.W, false);
+                        foreach (int x in seat.Drive.Wait(20)) yield return x;
                         string note = null;
                         if (ok) foreach (int x in ClimbTest.ClimbUp(game, seat.Drive, place, way.Run, r => note = r)) yield return x;
                         if (note != null) walk.Notes.Add($"the ladder {way.Run.Low}..{way.Run.High}: {note}");
@@ -138,14 +142,14 @@ public partial class PlaceWalkInTest : PlaceScene
         Check(walk.DoorsOpened > 0 && walk.StairCells > 0 && walk.LadderCells > 0, $"the walks in went through shut doors, stairs and ladders: {walk.DoorsOpened} doors opened with E, {walk.StairCells} stair and {walk.LadderCells} ladder cells");
 
         // And out of the last one the way it was come into, onto the open ground round it.
-        if (seat.Place is { } out0)
+        if (routes.LastOrDefault() is { } last && seat.Place is { } out0 && out0.Site == last.Site)
         {
             Layout layout = out0.Inst.Layout;
             Int3 entry = layout.EntranceCell;
             bool ok = false;
             walk.Notes.Clear();
             walking = true;
-            foreach (int x in walk.To(out0, entry, v => ok = v)) yield return x;
+            foreach (int x in walk.Follow(out0, Enumerable.Reverse(last.Path).ToList(), v => ok = v)) yield return x;
             Vector3 outward = out0.ToWorld(new Vector3(entry.X + 0.5f, entry.Y, entry.Z + 0.5f) + new Vector3(layout.EntranceFacing.Vec().X, 0, layout.EntranceFacing.Vec().Z) * 12f);
             foreach (int x in seat.Drive.WalkTo(outward, 1.5f, 30f, sprint: false, dig: false, hop: false)) yield return x;
             walking = false;
