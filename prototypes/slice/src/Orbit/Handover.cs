@@ -10,13 +10,14 @@ using N = System.Numerics;
 namespace Slice.Orbit;
 
 /// <summary>
-/// Moves what crosses a zone's edge into the next zone in one step on the main thread: a vessel
-/// with whoever rides in its cabin (the sleeper in its seat or aboard), or the sleeper alone.
-/// The bodies keep their identity (shared physics' <see cref="PhysicsWorld.Release"/> and
-/// <see cref="PhysicsWorld.Adopt"/>: riders stay aboard, nothing lets go), their nodes move under
-/// the new zone (a vessel's cabin, and anyone in it, inside its hull), and nothing is ever in both
-/// zones' worlds or in neither: there is no tick between leaving one and arriving in the other.
-/// The record of where it is was committed before this runs (<see cref="ZoneLedger"/>).
+/// A crossing's move into the next zone (ARCHITECTURE.md 4c), at once, in memory, on the main thread: a vessel with whoever
+/// rides in its cabin (the sleeper in its seat or aboard), or the sleeper alone. Each thing that goes leaves the old world by
+/// its handle and joins the new one by its <c>Attach</c>, so no list of steps is kept here. The bodies keep their identity
+/// (shared physics' <see cref="PhysicsWorld.Release"/> and <see cref="PhysicsWorld.Adopt"/>: riders stay aboard, nothing lets
+/// go) and their nodes move under the new zone (a vessel's cabin, and anyone in it, inside its hull), so nothing is ever in
+/// both zones' worlds or in neither: there is no tick between leaving one and arriving in the other. The crosser's record is
+/// marked dirty by the caller (<see cref="ZoneLedger.Moved"/>). (Root-fix task T3.3a audits the move for loss or duplication
+/// first, before anything leaves.)
 /// </summary>
 public static class Handover
 {
@@ -26,17 +27,13 @@ public static class Handover
     {
         Body carried = vessel?.Body ?? survivor.Body;
         bool riding = vessel != null && survivor.Body.Frame == vessel.Body;
+        bool sleeper = vessel == null || riding; // the sleeper goes with what is carried
 
-        // Out of the old world, as it is: its host lets go of the bindings as each body leaves.
+        // Out of the old world: each thing by its handle, then the bodies as they are (its host lets go of each binding).
+        vessel?.Attached.Detach();
+        if (sleeper) survivor.Attached.Detach();
         List<Body> moving = from.Physics.Release(carried);
         foreach (Body b in moving) from.Host.Query.Forget(b);
-        if (vessel != null)
-        {
-            from.Physics.StuckFields.Remove(vessel.Field);
-            from.Weather.Bridge?.Untrack(vessel.Body);
-            from.Untrack(vessel);
-        }
-        if (moving.Contains(survivor.Body)) from.Weather.Bridge?.Untrack(survivor.Body);
 
         // The new place. Riders keep their place aboard (their positions are the cabin's).
         N.Quaternion turn = N.Quaternion.Normalize(rotation * N.Quaternion.Conjugate(carried.Rotation));
@@ -50,24 +47,20 @@ public static class Handover
         carried.Rotation = rotation;
         carried.Velocity = velocity;
 
-        // Into the new world.
+        // Into the new world: the bodies and their bindings, then each thing by its Attach.
         to.Physics.Adopt(moving);
         if (vessel != null)
         {
-            vessel.Zone = to;
             to.Host.Bind(vessel.Body, vessel.Binding);
-            to.Physics.StuckFields.Add(vessel.Field);
-            to.Weather.Bridge?.Track(vessel.Body);
-            to.Track(vessel);
+            vessel.Attach(to);
             vessel.Node.Reparent(to, false);
             vessel.Binding.Teleport();
             vessel.Node.ResetPhysicsInterpolation();
         }
-        if (moving.Contains(survivor.Body))
+        if (sleeper)
         {
-            survivor.Zone = to;
             to.Host.Bind(survivor.Body, survivor.Binding);
-            to.Weather.Bridge?.Track(survivor.Body);
+            survivor.Attach(to);
             if (!riding)
             {
                 survivor.Node.Reparent(to, false);

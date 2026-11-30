@@ -597,17 +597,23 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     // ---- Each tick: the model has stepped inside the physics host; pass on what happened ------
 
+    /// <summary>Something happened in this world's weather: a strike is shown, and everything attached to the world hears it.</summary>
+    public void Raise(WeatherEvent e)
+    {
+        if (e.Kind == WeatherEventKind.LightningStrike) _lightning.Strike(e.Position);
+        Happened?.Invoke(e);
+    }
+
+    /// <summary>Whether a listener hears this world's weather events (tests).</summary>
+    public bool Hears(object listener) => Happened?.GetInvocationList().Any(d => d.Target == listener) == true;
+
     public override void _PhysicsProcess(double delta)
     {
         if (Sim == null) return;
         if (Sim.Time != _lastStep)
         {
             _lastStep = Sim.Time;
-            foreach (WeatherEvent e in Sim.Events)
-            {
-                if (e.Kind == WeatherEventKind.LightningStrike) _lightning.Strike(e.Position);
-                Happened?.Invoke(e);
-            }
+            foreach (WeatherEvent e in Sim.Events) Raise(e);
         }
         SyncTornadoes();
         if ((_ravageTimer -= (float)delta) <= 0f)

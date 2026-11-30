@@ -368,7 +368,7 @@ public partial class OrbitTest : Node
         GD.Print("-- across space to a derelict --");
         OrbitZone orbit = _game.Orbit;
         Vessel v = _skiff;
-        Check(orbit.Wrecks.Count >= 8, $"the start system has wrecks round the world: {orbit.Wrecks.Count} pieces from {orbit.Plans.Select(p => p.Site.Id).Distinct().Count()} kinds of place ({string.Join(", ", orbit.Plans.Select(p => p.Site.Id).Distinct())})");
+        Check(orbit.Wrecks.Count() >= 8, $"the start system has wrecks round the world: {orbit.Wrecks.Count()} pieces from {orbit.Plans.Select(p => p.Site.Id).Distinct().Count()} kinds of place ({string.Join(", ", orbit.Plans.Select(p => p.Site.Id).Distinct())})");
         Check(orbit.Wrecks.All(w => w.IsDerelict && w.Structure.Core == null && w.Body.Core == null), "none of them has a core or any gravity");
         Vector3 from = v.Body.Position.ToGodot();
         _wreck = orbit.Wrecks.Where(w => w.Derelict.Site.Kind == "wreck" && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
