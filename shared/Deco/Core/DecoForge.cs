@@ -53,10 +53,7 @@ public sealed class DecoForge
     public void ClearMeshes() => _meshes.Clear();
 
     /// <summary>A palette by id (from deco.json), or one registered with <see cref="AddPalette"/>.</summary>
-    public DecoPalette Palette(string id)
-    {
-        return _palettes.TryGetValue(id, out DecoPalette p) ? p : _palettes.GetOrAdd(id, DecoPalette.From(Catalogue, id));
-    }
+    public DecoPalette Palette(string id) => _palettes.TryGetValue(id, out DecoPalette p) ? p : _palettes.GetOrAdd(id, DecoPalette.From(Catalogue, id));
 
     /// <summary>Registers a palette made for a place (a style kit's tint) under its id.</summary>
     public void AddPalette(DecoPalette p) => _palettes[p.Id] = p;
