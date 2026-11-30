@@ -52,7 +52,7 @@ GalHack is an open-world space survival sandbox: the player wakes from cryosleep
 - One-sided extremes are kept, the sexes swapped at random per world, with seclusion on at most 1 world in 30.
 - Culture never reacts to the sleeper's own sex: sleepers always get the outsider rules.
 - A forbidden quarter gets a wave-off, then a warning, then a small standing loss for lingering; it's never blocked or locked.
-- Gestures are each culture's own manner.
+- Gestures are the same on every world (owner, 30 Nov): one set of forms and meanings, learned once. Culture changes only their accent: how big and how quick they are and how far apart people stand, plus each faction's manner (Meridian crisp, Reavers showy), never what a gesture looks like or means.
 - Belief stays its own layer (creed); culture sets only how it's practised.
 - About 3 in 10 settled worlds stay near today's behaviour, and about 1 in 8 gets an extreme. A research job first collects science-fiction culture tropes and works out how each could practically change places, how people treat each other and how they treat sleepers.
 
