@@ -179,6 +179,7 @@ public partial class JetpackAlertTest : FocusScene
                          ?? w.Fauna.Species.FirstOrDefault(s => s.Behaviour == Behaviour.PackHunter && !s.Flies)
                          ?? w.Fauna.Species.FirstOrDefault(s => s.Attack != null && !s.Flies);
         if (hunter == null) { new Wanted("walking hunter in the world's fauna").Lacked(World.ToString()); yield break; }
+        foreach (int x in WildlifeHere(_game)) yield return x;
         Creature g = SpawnNear(w, hunter, _game.Survivor.WorldFeet, 8f);
         if (g == null) { Fail($"a {hunter.CommonName} set down 8 m from the sleeper"); yield break; }
         g.ProvokedBy = w.Player;

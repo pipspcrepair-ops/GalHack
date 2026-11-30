@@ -118,6 +118,19 @@ public abstract partial class FocusScene : Node
         return p;
     }
 
+    /// <summary>
+    /// Set-up: the world's creatures caught up with the sleeper put somewhere new (their patch baked round them again and swapped
+    /// in, waited for), so one set down now isn't swapped for a new object a moment later.
+    /// </summary>
+    protected static IEnumerable<int> WildlifeHere(Game.Game game)
+    {
+        Slice.Surface.WildlifePatch w = game.Zone.Wildlife;
+        float Away() { Vector3 l = w.PatchLocal(game.Survivor.WorldFeet); return new Vector2(l.X, l.Z).Length(); }
+        for (int i = 0; i < 600 && Away() > w.Sim.Terrain.HalfSize * 0.5f; i++) yield return 0;
+        w.FinishFollowing();
+        for (int i = 0; i < 5; i++) yield return 0;
+    }
+
     /// <summary>One of a species set down this far from the sleeper, round them until a spot takes it; null if none would.</summary>
     protected static Wildlife.Creature SpawnNear(Slice.Surface.WildlifePatch w, Wildlife.Species s, Vector3 feet, float distance)
     {
