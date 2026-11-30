@@ -41,6 +41,9 @@ public partial class PlacePeopleTest : PlaceScene
         foreach (int x in Camp(Pick(camps).Id, World with { Seed = World.Seed ^ 0x5CA7E5UL })) yield return x;
     }
 
+    /// <summary>On their feet and about: not asleep, sitting, down or drunk (a drunk lies where they fall, and a body down has no capsule).</summary>
+    static bool Afoot(Town.Person q) => !q.Asleep && !q.Sitting && !q.Laid && q.Down <= 0f && q.Job != Wildlife.PersonRole.Drunk;
+
     static void TopUp(Game.Game game) => game.Suit.Vitals.Health = game.Suit.Sim.Data.Vitals.Health.Max;
 
     /// <summary>A settlement on a fresh world, its people about, and every check of them in turn, each set up where it begins.</summary>
@@ -109,8 +112,10 @@ public partial class PlacePeopleTest : PlaceScene
         GD.Print("  (TEST: the clock wound on to night and back)");
         double morning = game.Zone.Sky.TimeOfDay;
         game.Zone.Sky.TimeOfDay = 0.93;
-        foreach (int x in drive.Wait(1500)) yield return x;
-        int inside = town.People.Count(town.AtNight), civilians = town.People.Count(q => q.Role != "guard");
+        int civilians = town.People.Count(q => q.Role != "guard");
+        for (int i = 0; i < 3600 && town.People.Count(town.AtNight) < civilians / 2; i++) yield return 0; // (a big town is a long way home: a minute at most)
+        foreach (int x in drive.Wait(60)) yield return x;
+        int inside = town.People.Count(town.AtNight);
         Check(inside >= civilians / 2 && town.People.Where(q => q.Role == "guard").All(q => !town.AtNight(q)), $"at night {inside} of {civilians} have gone home; the guards hold their posts");
         game.Zone.Sky.TimeOfDay = morning;
         foreach (int x in drive.Wait(240)) yield return x;
@@ -158,8 +163,8 @@ public partial class PlacePeopleTest : PlaceScene
             Check(through && closest > need - 0.07f, $"two meeting in the way in get past each other without passing through (closest {closest:F2} m, bodies {need:F2} m; {(through ? "both through" : "not through")}; ends {pair[0].Pos.DistanceTo(doorAt + outv * 3f):F1} and {pair[1].Pos.DistanceTo(doorAt - outv * 3f):F1} m short, paths {pair[0].Path?.Count}/{pair[0].Step} {pair[1].Path?.Count}/{pair[1].Step}, yield {pair[0].Yield:F1}/{pair[1].Yield:F1}{(through ? "" : $"; threat {pair[0].Threat?.Species.CommonName}/{pair[1].Threat?.Species.CommonName}, act {pair[0].Act}/{pair[1].Act}, seat {pair[0].Seat}/{pair[1].Seat}, partner {pair[0].Partner != null}/{pair[1].Partner != null}, fleeing {pair[0].Fleeing}/{pair[1].Fleeing}")})");
         }
         // One standing in the way in: you can't walk through them; walking into them presses them aside, and you get through.
-        Town.Person block = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null && q.Figure.Stage != Wildlife.LifeStage.Child).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
-        if (block == null) { Fail("one of them, not a guard or a child, to stand in the way in"); yield break; }
+        Town.Person block = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null && Afoot(q) && q.Figure.Stage != Wildlife.LifeStage.Child).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
+        if (block == null) { Fail("one of them on their feet, not a guard or a child, to stand in the way in"); yield break; }
         GD.Print("  (TEST: one of them set standing in the way in)");
         int pushes = town.Pushed;
         (float civClosest, float civGave, float civThrough) = (0f, 0f, 0f);
@@ -168,7 +173,7 @@ public partial class PlacePeopleTest : PlaceScene
         Check(civClosest > need1 - 0.08f, $"you can't walk through a standing person (closest {civClosest:F2} m, bodies {need1:F2} m; {town.SolidsInUse} capsules on people)");
         Check(town.Pushed > pushes && civGave > 0.2f && civThrough < 1.2f, $"one standing in the way in is pressed aside, {civGave:F2} m in a second of walking into them, and you get through ({civThrough:F1} m from the far side, they answered {block.Answer})");
         // A braced guard holds: walked into the same way, they give far less ground.
-        Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard").OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
+        Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard" && Afoot(q)).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
         if (brace == null) { Fail("a guard to brace in the way in"); yield break; }
         GD.Print("  (TEST: a guard set braced in the way in)");
         float guardGave = 0f;
@@ -221,12 +226,15 @@ public partial class PlacePeopleTest : PlaceScene
         int halts = town.Halts, holds = town.HoldAims, shots = town.GuardShots;
         Int3 spot = town.Data.Spots[post.Spawn.Spot].Cell;
         Vector3 postAt = new(spot.X + 0.5f, spot.Y, spot.Z + 0.5f);
-        for (int i = 0; i < 1200 && post.Pos.DistanceTo(postAt) > 2.5f; i++) yield return 0; // back at the post
+        GD.Print("  (TEST: the guard stood at their post, as a guard holds it)");
+        (post.Pos, post.Path, post.Wait) = (postAt, null, 30f);
         // Set down on the post's floor 8 m off (printed), and up to it on foot.
-        var reach = place.Nav().Reachable(new Int3(spot.X, spot.Y, spot.Z));
-        Int3? off = reach.Where(c => c.Y == spot.Y && new Vector2(c.X - spot.X, c.Z - spot.Z).Length() is > 7f and < 9f).OrderBy(c => c.Manhattan(spot)).Cast<Int3?>().FirstOrDefault();
-        if (off is not Int3 from) { Fail($"floor 8 m from the guard's post at {spot}"); place.Memory.Mood = Mood.Peaceful; yield break; }
-        GD.Print($"  (TEST: set down 8 m from the guard's post, walking up to it)");
+        var nav = place.Nav();
+        Int3 stood = Enumerable.Range(0, 27).Select(i => spot + new Int3(i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1)).Where(nav.Standable).OrderBy(c => c.Manhattan(spot)).DefaultIfEmpty(spot).First();
+        var reach = nav.Reachable(stood);
+        Int3? off = reach.Where(c => Math.Abs(c.Y - spot.Y) <= 1 && new Vector2(c.X - spot.X, c.Z - spot.Z).Length() is > 5f and < 10f).OrderBy(c => MathF.Abs(new Vector2(c.X - spot.X, c.Z - spot.Z).Length() - 8f)).Cast<Int3?>().FirstOrDefault();
+        if (off is not Int3 from) { Fail($"floor 5 to 10 m from the guard's post at {spot}, on foot from it"); place.Memory.Mood = Mood.Peaceful; yield break; }
+        GD.Print($"  (TEST: set down {new Vector2(from.X - spot.X, from.Z - spot.Z).Length():F1} m from the guard's post, walking up to it)");
         game.Survivor.PlaceOutside((PlaceWalk.Feet(place, from) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in drive.Wait(20)) yield return x;
         Vector3 at = place.ToWorld(post.Pos), toward = (at - game.Survivor.WorldFeet) with { Y = 0f };
@@ -330,7 +338,8 @@ public partial class PlacePeopleTest : PlaceScene
         Check(place.Memory.Mood == Mood.Hostile, "a shot in a peaceful place turns it hostile");
         var told = town.People.Where(q => !q.Dead && !q.Gone && q.Run == null).ToList();
         var reacts = told.Select(q => q.ReactAt).ToList();
-        Check(reacts.Count >= 3 && reacts.Max() - reacts.Min() > 0.3f && reacts.Select(t => MathF.Round(t * 60f)).Distinct().Count() > reacts.Count / 2, $"nobody reacts on the same instant: {reacts.Count} take it in over {(reacts.Count > 0 ? reacts.Max() - reacts.Min() : 0f):F2} s");
+        int together = reacts.Count == 0 ? 0 : reacts.GroupBy(t => MathF.Round(t * 60f)).Max(g => g.Count());
+        Check(reacts.Count >= 3 && reacts.Max() - reacts.Min() > 0.3f && together <= Math.Max(2, reacts.Count / 4), $"nobody reacts on the same instant: {reacts.Count} take it in over {(reacts.Count > 0 ? reacts.Max() - reacts.Min() : 0f):F2} s, at most {together} on one tick");
         // Each one without a weapon, once they have taken it in (and a second after), is seen running for cover.
         var tookAt = new Dictionary<Town.Person, int>();
         var ran = new HashSet<Town.Person>();

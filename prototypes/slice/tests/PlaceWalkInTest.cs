@@ -15,12 +15,12 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Walking into places, with the game's own inputs (PlaceWalk: the look and W, E at a shut door, into a ladder's rungs). On a
-/// fresh world with a place of a random one of the families whose places have ladders (ClimbTest's) seated near the start, five
-/// places, that one first and the rest the world's own as rolled (none whose people would shoot), the sleeper put at each one's
-/// way in and walked to a cache: of those within <see cref="MaxSteps"/> cells (more up or down a ladder), the one whose way goes
-/// through the most kinds of shut door, stair and ladder the five still lack. Then out of the last one's way in onto open ground.
-/// Creatures are held still (printed). On every
-/// walk no teleport and no rescue, and nothing alive of the places is inside a wall or a floor. First, a door block on a base
+/// fresh world with a place of a random one of the families whose places have ladders (ClimbTest's) seated near the start: the
+/// sleeper put at its way in walks to one of its ladders, up it and over its top, and on to a cache. Then four of the world's own
+/// places as rolled (none with people in it: they and their gates are PlacePeopleTest's), from each one's way in to a cache: of
+/// those within <see cref="MaxSteps"/> cells, the one whose way goes through the most kinds of shut door and stair the picks still
+/// lack. Then out of the last one's way in onto open ground. Creatures are held still (printed). On every walk no teleport and
+/// no rescue, and nothing alive of the places is inside a wall or a floor. First, a door block on a base
 /// (its wall set down whole by the bunker, printed) opens as you walk up, lets you through, shuts behind you, and E works it.
 /// -- --typed=airport (or airstrip, spaceport...): a typed place's own route walked instead (PlaceWalkInTest.Typed.cs).
 ///
@@ -28,12 +28,12 @@ namespace Slice.Tests;
 /// </summary>
 public partial class PlaceWalkInTest : PlaceScene
 {
-    /// <summary>Places walked; the most cells a way in may be (one up or down a ladder, more); places looked at for them.</summary>
-    const int Places = 5, MaxSteps = 90, LadderSteps = 200, Scanned = 16;
+    /// <summary>Places walked (the ladders' place and four more); the most cells a way in may be; places looked at for them.</summary>
+    const int Places = 5, MaxSteps = 90, Scanned = 30;
     protected override double WatchdogMinutes => 12;
 
     /// <summary>A place's way to a cache from its way in, and what is on it.</summary>
-    sealed record Route(PoiSite Site, Int3 To, int Steps, int Doors, int Stairs, int Ladders)
+    sealed record Route(PoiSite Site, Int3 From, Int3 To, int Steps, int Doors, int Stairs, int Ladders)
     {
         public int Kinds => (Doors > 0 ? 1 : 0) + (Stairs > 0 ? 2 : 0) + (Ladders > 0 ? 4 : 0);
     }
@@ -64,30 +64,26 @@ public partial class PlaceWalkInTest : PlaceScene
         };
         float worst = 0f;
         var walk = new PlaceWalk(game, seat.Drive);
-        List<Route> routes = Pick(game, climbs);
-        if (routes.Count < Places) new GalHack.Testing.Wanted($"{Places} places with a cache on foot from the way in").Lacked($"{World} ({routes.Count})");
         int walked = 0, creatures = 0;
         var stuck = new List<Wildlife.Creature>();
-        foreach (Route r in routes)
+        // One walk: from where the sleeper stands, its legs walked with the game's own inputs, one check, and the place's creatures read while it stands.
+        IEnumerable<int> Walked(Place place, string what, Int3 to, Func<Action<bool>, IEnumerable<int>> legs)
         {
-            foreach (int x in seat.Arrive(r.Site)) yield return x;
-            if (seat.Place == null) continue;
-            Place place = seat.Place;
             walked++;
             int doors = walk.DoorsOpened, stairs = walk.StairCells, ladders = walk.LadderCells;
             walk.Notes.Clear();
             bool ok = false;
             Vector3 last = game.Survivor.WorldFeet;
             walking = true;
-            foreach (int x in walk.To(place, r.To, v => ok = v))
+            foreach (int x in legs(v => ok = v))
             {
                 worst = MathF.Max(worst, game.Survivor.WorldFeet.DistanceTo(last));
                 last = game.Survivor.WorldFeet;
                 yield return x;
             }
             walking = false;
-            bool there = walk.Here(place, place.Nav()).Manhattan(r.To) <= 1;
-            Check(ok && there, $"{r.Site.Name} [{r.Site.Family.Id}]: in from the way in to a cache {r.Steps} cells in, {walk.DoorsOpened - doors} shut doors opened with E, {walk.StairCells - stairs} stair and {walk.LadderCells - ladders} ladder cells on the way"
+            bool there = walk.Here(place, place.Nav()).Manhattan(to) <= 1;
+            Check(ok && there, $"{place.Site.Name} [{place.Site.Family.Id}]: {what}, {walk.DoorsOpened - doors} shut doors opened with E, {walk.StairCells - stairs} stair and {walk.LadderCells - ladders} ladder cells on the way"
                 + (ok && there ? "" : $" (stopped: {string.Join("; ", walk.Notes.TakeLast(2))})"));
             // Nothing alive inside a wall, a floor or a stair of it (read while it stands: a place left behind is taken down).
             if (game.Zone.Wildlife.Sites.FirstOrDefault(s => s.Sim == place.Memory.Fauna?.Sim) is { } site)
@@ -95,6 +91,31 @@ public partial class PlaceWalkInTest : PlaceScene
                 creatures += site.Sim.Creatures.Count;
                 stuck.AddRange(Wildlife.Interpenetration.Scan(site.Sim));
             }
+        }
+
+        // The ladders' place: from its way in to a ladder's foot, up its rungs and over its top, and on to a cache.
+        PoiSite climbing = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == climbs);
+        if (climbing == null) new GalHack.Testing.Wanted($"{climbs} seated near the start").Lacked(World.ToString());
+        else
+        {
+            foreach (int x in seat.Arrive(climbing)) yield return x;
+            if (seat.Place is { } place)
+            {
+                Int3 from = walk.Here(place, place.Nav());
+                List<Int3> path = ThroughLadder(place, from);
+                if (path == null) Fail($"a ladder of the {climbs} on foot from its way in, with a cache on foot from its top ({ClimbTest.Runs(place).Count} ladders)");
+                else foreach (int x in Walked(place, $"from its way in up a ladder and over its top, and on to a cache, {path.Count} cells", path[^1], done => walk.Follow(place, path, done))) yield return x;
+            }
+        }
+        // And the rest, the world's own, to a cache each.
+        List<Route> routes = Pick(game, climbs);
+        if (routes.Count < Places - 1) new GalHack.Testing.Wanted($"{Places - 1} places nobody lives in with a cache on foot from the way in").Lacked($"{World} ({routes.Count})");
+        foreach (Route r in routes)
+        {
+            foreach (int x in seat.Arrive(r.Site)) yield return x;
+            if (seat.Place is not { } place) continue;
+            foreach (int x in seat.Put(r.From)) yield return x; // (on the way in's floor the way was worked out from)
+            foreach (int x in Walked(place, $"in from the way in to a cache {r.Steps} cells in", r.To, done => walk.To(place, r.To, done))) yield return x;
         }
         Check(walk.DoorsOpened > 0 && walk.StairCells > 0 && walk.LadderCells > 0, $"the walks in went through shut doors, stairs and ladders: {walk.DoorsOpened} doors opened with E, {walk.StairCells} stair and {walk.LadderCells} ladder cells");
 
@@ -124,20 +145,20 @@ public partial class PlaceWalkInTest : PlaceScene
     }
 
     /// <summary>
-    /// The places to walk, in the run's rolled order, one of a family (a city's lots are many): none whose people would shoot
-    /// (they are PlacePeopleTest's), each with its best way to a cache, those that bring a kind of shut door, stair or ladder the
-    /// picks still lack first.
+    /// The other places to walk, in the run's rolled order (the ladders' family left to its own walk), one of a family (a city's
+    /// lots are many), none with people in it (PlacePeopleTest's, whose gates can be barred), each with its best way to a cache:
+    /// those that bring a kind of shut door, stair or ladder the picks still lack first.
     /// </summary>
     List<Route> Pick(Game.Game game, string ladders)
     {
         var all = new List<Route>();
         int have = 0, looked = 0;
-        foreach (PoiSite site in Shuffled(game).OrderBy(s => s.Family.Id == ladders ? 0 : 1)) // (the ladders' place first)
+        foreach (PoiSite site in Shuffled(game))
         {
-            if (all.Count >= Places && have == 7 || looked == Scanned) break;
-            if (site.Instance.Mood == Mood.Hostile || all.Any(r => r.Site.Family == site.Family)) continue;
+            if (all.Count >= Places - 1 && (have & 3) == 3 || looked == Scanned) break;
+            if (site.Family.Id == ladders || site.Instance.Townsfolk != null || all.Any(r => r.Site.Family == site.Family)) continue;
             looked++;
-            Route best = Best(game, site, every: site.Family.Id == ladders);
+            Route best = Best(site);
             GD.Print($"  ({site.Name} [{site.Family.Id}]: {(best == null ? $"no cache on foot within {MaxSteps} cells" : $"a cache {best.Steps} cells in, {best.Doors} shut doors, {best.Stairs} stair and {best.Ladders} ladder cells on the way")})");
             if (best == null) continue;
             all.Add(best);
@@ -152,26 +173,54 @@ public partial class PlaceWalkInTest : PlaceScene
             picks.Add(r);
             got |= r.Kinds;
         }
-        picks.AddRange(all.Except(picks).Take(Math.Max(0, Places - picks.Count)));
-        return picks.Take(Places).ToList();
+        picks.AddRange(all.Except(picks));
+        return picks.Take(Places - 1).ToList();
     }
 
-    /// <summary>A place's best way to a cache from its way in (of its nearest caches, or of <paramref name="every"/> one): within <see cref="MaxSteps"/> cells (more up or down a ladder), the most kinds on it, then the most of them, then the shortest.</summary>
-    static Route Best(Game.Game game, PoiSite site, bool every)
+    /// <summary>
+    /// A place's best way to a cache from its way in (of its 24 nearest caches), on its routes as they will be once it stands (its
+    /// rooms dressed, read from a memory of its own as the game will plan it): within <see cref="MaxSteps"/> cells, none riding a
+    /// lift, the most kinds on it, then the most of them, then the shortest.
+    /// </summary>
+    static Route Best(PoiSite site)
     {
         PoiInstance inst = site.Instance;
-        PoiGenerator.Gen.NavGrid nav = Place.NavOf(game.Places.MemoryOf(site));
+        var dressed = new PlaceMemory(site);
+        dressed.Rooms = Decor.Shared?.Plan(dressed);
+        PoiGenerator.Gen.NavGrid nav = Place.NavOf(dressed);
         Int3 entry = inst.Layout.EntranceCell, from = entry;
         for (int k = 0; k < 27 && !nav.Standable(from); k++) from = entry + new Int3(k % 3 - 1, k / 9 - 1, k / 3 % 3 - 1);
+        bool Rungs(Int3 q) => inst.Blocks.Get(q).Type == BlockType.Ladder;
         Route best = null;
-        foreach (LootCache c in inst.Caches.Where(c => !c.Secret).OrderBy(c => c.Cell.Manhattan(entry)).Take(every ? int.MaxValue : 24))
+        foreach (LootCache c in inst.Caches.Where(c => !c.Secret).OrderBy(c => c.Cell.Manhattan(entry)).Take(24))
         {
-            if (nav.AccessCell(c.Cell) is not Int3 to || nav.FindPath(from, to, 200_000) is not { } path) continue;
-            int ladders = path.Count(q => inst.Blocks.Get(q).Type == BlockType.Ladder);
-            if (path.Count > (ladders > 0 ? LadderSteps : MaxSteps)) continue;
+            if (nav.AccessCell(c.Cell) is not Int3 to || nav.FindPath(from, to, 200_000) is not { Count: <= MaxSteps } path) continue;
+            if (Enumerable.Range(1, path.Count - 1).Any(i => path[i].X == path[i - 1].X && path[i].Z == path[i - 1].Z && path[i].Y != path[i - 1].Y && !Rungs(path[i]) && !Rungs(path[i - 1]))) continue; // (a lift's stops)
             int doors = inst.Layout.Doorways.Count(d => d.Cells.Any(q => inst.Blocks.Get(q) is { Type: BlockType.Door } b && b.Variant is not (DoorState.Open or DoorState.Jammed) && path.Any(p => p == q || p + Int3.Up == q)));
-            var r = new Route(site, to, path.Count, doors, path.Count(q => inst.Blocks.Get(q).Type == BlockType.Stair), ladders);
+            var r = new Route(site, from, to, path.Count, doors, path.Count(q => inst.Blocks.Get(q).Type == BlockType.Stair), path.Count(Rungs));
             if (best == null || (Pop(r.Kinds), r.Doors + r.Stairs + r.Ladders, -r.Steps).CompareTo((Pop(best.Kinds), best.Doors + best.Stairs + best.Ladders, -best.Steps)) > 0) best = r;
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// The shortest way from where the sleeper stands to a cache through one of the place's ladders (ClimbTest's runs): to its
+    /// foot, up its rungs and off its top, and on to the cache nearest from there; null if no ladder has both.
+    /// </summary>
+    static List<Int3> ThroughLadder(Place place, Int3 from)
+    {
+        var nav = place.Nav();
+        List<Int3> best = null;
+        foreach (ClimbTest.Run run in ClimbTest.Runs(place).Where(r => r.Foot != null && r.Top != null))
+        {
+            if (nav.FindPath(from, run.Foot.Value, 200_000) is not { } toFoot) continue;
+            var rungs = new List<Int3>();
+            for (Int3 c = run.Low; c.Y <= run.High.Y; c += Int3.Up) rungs.Add(c);
+            List<Int3> on = place.Inst.Caches.Where(c => !c.Secret).Select(c => nav.AccessCell(c.Cell)).OfType<Int3>().OrderBy(a => a.Manhattan(run.Top.Value)).Take(8)
+                .Select(a => nav.FindPath(run.Top.Value, a, 200_000)).Where(p => p != null).OrderBy(p => p.Count).FirstOrDefault();
+            if (on == null) continue;
+            var path = toFoot.Concat(rungs).Concat(on).ToList();
+            if (best == null || path.Count < best.Count) best = path;
         }
         return best;
     }

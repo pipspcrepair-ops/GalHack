@@ -255,7 +255,7 @@ public partial class ClimbTest : Node
     // ---- Ladders --------------------------------------------------------------------------------
 
     /// <summary>A run of ladder up a column: its lowest and highest cell, the way it looks out from its wall, and the floors you get on and off it from.</summary>
-    readonly record struct Run(P.Int3 Low, P.Int3 High, P.Dir Out, P.Int3? Foot, P.Int3? Top);
+    internal readonly record struct Run(P.Int3 Low, P.Int3 High, P.Dir Out, P.Int3? Foot, P.Int3? Top);
 
     static bool Wall(Place place, P.NavGrid nav, P.Int3 c)
     {
@@ -274,7 +274,8 @@ public partial class ClimbTest : Node
                && g.Get(off).Type != P.BlockType.Ladder && P.BlockInfo.Supports(under.Type);
     }
 
-    static List<Run> Runs(Place place)
+    /// <summary>A place's ladders, each from its lowest rung to its highest, with the floor at its foot and the one off its top (null where there is none).</summary>
+    internal static List<Run> Runs(Place place)
     {
         var g = place.Inst.Blocks;
         var nav = place.Nav();

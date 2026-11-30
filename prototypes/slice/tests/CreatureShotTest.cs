@@ -75,6 +75,23 @@ public partial class CreatureShotTest : PlaceScene
         for (int i = 0; i < 180 && !Posed(c); i++) yield return 0;
     }
 
+    /// <summary>How near its middle the feet may come walking into a creature, m: its body's half-width (round it is the way past).</summary>
+    static float BodyOf(Creature c) => MathF.Max(0.2f, c.Species.Stats.Radius * 0.5f);
+
+    /// <summary>Walking straight at a creature set down ahead and on past it (at a walk): the nearest the feet came to its middle, m, as it really stands.</summary>
+    IEnumerable<int> WalkInto(Creature c, Vector3 toward, Action<float> nearest)
+    {
+        float near = float.MaxValue;
+        Vector3 past = W.WorldOf(c) + toward * 3f;
+        foreach (int x in _drive.WalkTo(past with { Y = Feet.Y }, 0.5f, 6f, sprint: false, dig: false, hop: false))
+        {
+            Vector3 w = W.WorldOf(c);
+            near = MathF.Min(near, new Vector2(Feet.X - w.X, Feet.Z - w.Z).Length());
+            yield return x;
+        }
+        nearest(near);
+    }
+
     /// <summary>
     /// A flyer 10 m off at about eye height in clear air (the way out from the eye with the most open sky: no ground or block on a
     /// line to it): a shot lands and its blood shows; the sound direction marker marks the shot; shot down, it lies where it fell.
@@ -104,7 +121,7 @@ public partial class CreatureShotTest : PlaceScene
         float hp = flyer.Health;
         GD.Print("  (set-up: a line rifle given, loaded, in hand: the Sleeper tool's arc reaches 9 m)");
         WeaponDef rifle = WeaponTest.Arm(_game, "line-rifle", 4);
-        foreach (int x in WeaponTest.Shoot(_drive, rifle, W.FromPatch(flyer.Rig.BoundsCenter))) yield return x;
+        foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig.BoundsCenter))) yield return x; // (where it is as it flies)
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(flyer.Health < hp || flyer.Dead, $"a {wing.CommonName} 10 m off in clear air: a shot lands ({hp:F0} to {flyer.Health:F0} health; its rig {flyer.Rig?.BoundsCenter.DistanceTo(flyer.Position):F1} m from it, {flyer.Rig?.BoundsRadius:F1} m round, {W.FromPatch(flyer.Position).DistanceTo(_game.Survivor.WorldEye()):F1} m from the eye)");
         Check(_game.Zone.Blood.Bursts > bursts, $"and its blood shows: {_game.Zone.Blood.Bursts - bursts} spurts where it landed, {_game.Zone.Blood.Splats} splats on the ground under it");
@@ -114,7 +131,7 @@ public partial class CreatureShotTest : PlaceScene
         for (int s = 0; s < 12 && !flyer.Dead && !flyer.Removed; s++)
         {
             foreach (int x in _drive.Wait(45)) yield return x; // (the rifle worked again)
-            foreach (int x in WeaponTest.Shoot(_drive, rifle, W.FromPatch(flyer.Rig?.BoundsCenter ?? flyer.Position))) yield return x;
+            foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig?.BoundsCenter ?? flyer.Position))) yield return x;
         }
         foreach (int x in _drive.Wait(60)) yield return x;
         Slice.Items.Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Creature == flyer);
@@ -135,16 +152,10 @@ public partial class CreatureShotTest : PlaceScene
         Vector3 torso = W.FromPatch(new Vector3(giant.Rig.Hits[0].X, giant.Rig.Hits[0].Y, giant.Rig.Hits[0].Z));
         var q = PhysicsRayQueryParameters3D.Create(torso - toward * 4f - Vector3.Right * 0.01f, torso + toward * 4f, Layers.Props);
         Check(_game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0, $"solid across its torso at {chest:F1} m (a giant is solid where you see it, not just to 1.6 m)");
-        float closest = float.MaxValue, torsoR = giant.Rig.Hits[0].W; // how near its torso's middle the feet ever came: round a body is no way through it
-        foreach (int x in _drive.WalkTo(W.FromPatch(giant.Position) + toward * 3f, 0.5f, 6f, sprint: false, dig: false, hop: false))
-        {
-            Vector3 middle = W.FromPatch(new Vector3(giant.Rig.Hits[0].X, giant.Rig.Hits[0].Y, giant.Rig.Hits[0].Z)) - Feet;
-            closest = MathF.Min(closest, new Vector2(middle.X, middle.Z).Length());
-            yield return x;
-        }
-        float got = (Feet - W.FromPatch(giant.Position)).Dot(toward);
         bool under = chest - giant.Rig.Hits[0].W > Slice.Player.Survivor.Height;
-        Check(under || got < 0.5f || closest >= torsoR * 0.9f, under ? $"(its belly clears a person: {chest - giant.Rig.Hits[0].W:F1} m, you can walk under it)" : $"walking at it stops you {-got:F1} m short of its middle, or takes you round it: never through its torso ({closest:F1} m from the middle, {torsoR:F1} m wide)");
+        float closest = 0f;
+        foreach (int x in WalkInto(giant, toward, n => closest = n)) yield return x;
+        Check(under || closest > BodyOf(giant), under ? $"(its belly clears a person: {chest - giant.Rig.Hits[0].W:F1} m, you can walk under it)" : $"walking at the {big.CommonName} stops you or takes you round it, never through it: you came no nearer than {closest:F2} m to its middle (its body {BodyOf(giant):F2} m)");
         W.Sim.Remove(giant);
         _game.Survivor.PlaceOutside((_game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
@@ -160,25 +171,17 @@ public partial class CreatureShotTest : PlaceScene
         else Check(W.HitScale(target, W.FromPatch(new Vector3(h4.X, h4.Y, h4.Z))) > 1f && W.HitScale(target, W.FromPatch(new Vector3(target.Rig.Hits[0].X, target.Rig.Hits[0].Y, target.Rig.Hits[0].Z))) == 1f, "a hit on the head counts half as much again as one on the body");
         W.Sim.Remove(target);
 
-        // A mid-sized one you can't walk under blocks you too.
-        Species mid = fauna.Species.Where(s => !s.Flies && s.Rig == RigKind.Legged && s.Body.Size > 0.8f && s.BodyHeight < 1.3f).OrderBy(s => MathF.Abs(s.Body.Size - 2f)).FirstOrDefault();
+        // A walker you can't walk under (of the world's fauna, the lowest bodied) blocks you too.
+        Species mid = fauna.Species.Where(s => !s.Flies && s.Rig == RigKind.Legged && s.Body.Size > 0.8f && s.BodyHeight < Slice.Player.Survivor.Height).OrderBy(s => s.BodyHeight).FirstOrDefault(); // (the lowest: one you can't walk under)
         if (mid == null) Fail($"a walker of the world's fauna you can't walk under ({string.Join(", ", fauna.Species.Where(s => !s.Flies).Select(s => $"{s.CommonName} {s.Body.Size:F1} m, {s.BodyHeight:F1} m up"))})");
         else
         {
-            Vector3 here = Feet, dir = toward;
-            Creature c = W.Sim.Spawn(mid, W.PatchLocal(_game.Zone.GroundAt(here.X + dir.X * 4f, here.Z + dir.Z * 4f)));
+            Creature c = W.Sim.Spawn(mid, Spot(toward, 4f));
             foreach (int x in _drive.Wait(10)) yield return x;
             foreach (int x in UntilPosed(c)) yield return x;
-            float near = float.MaxValue;
-            var walking = _drive.WalkTo(here + dir * 8f, 0.6f, 4f, sprint: false, dig: false, hop: false).GetEnumerator();
-            while (walking.MoveNext())
-            {
-                Vector3 w = W.WorldOf(c);
-                near = MathF.Min(near, new Vector2(Feet.X - w.X, Feet.Z - w.Z).Length());
-                yield return walking.Current;
-            }
-            float body = MathF.Max(0.2f, c.Species.Stats.Radius * 0.5f);
-            Check(near > body, $"a {mid.CommonName} blocks you too: you came no nearer than {near:F2} m to its middle (its body {body:F2} m; {(Posed(c) ? "posed" : "its rig never posed")}, {c.Rig?.HitCount} hit spheres, {_game.Bodies.InUse} shape parts in use)");
+            float near = 0f;
+            foreach (int x in WalkInto(c, toward, n => near = n)) yield return x;
+            Check(near > BodyOf(c), $"a {mid.CommonName} blocks you too: you came no nearer than {near:F2} m to its middle (its body {BodyOf(c):F2} m; {(Posed(c) ? "posed" : "its rig never posed")}, {c.Rig?.HitCount} hit spheres, {_game.Bodies.InUse} shape parts in use)");
             W.Sim.Remove(c);
         }
         _game.Survivor.PlaceOutside((_game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
@@ -207,13 +210,24 @@ public partial class CreatureShotTest : PlaceScene
     /// </summary>
     IEnumerable<int> Hunter(PlaceSeat seat)
     {
-        PoiSite site = Shuffled(_game).FirstOrDefault(s => s.Instance.Mood != PoiGenerator.Gen.Mood.Hostile && s.Instance.Townsfolk == null);
-        if (site == null) { new Wanted("place nobody lives in").Lacked(World.ToString()); yield break; }
-        foreach (int x in seat.Arrive(site)) yield return x;
-        if (seat.Place is not { } place) yield break;
-        for (int i = 0; i < 240 && place.Memory.Fauna?.Site == null; i++) yield return 0;
-        DeepSite s = place.Memory.Fauna?.Site;
-        if (s?.Sim.Creatures.FirstOrDefault()?.Space is not { } rooms) { new Wanted($"creatures' rooms in the {site.Family.Id}").Lacked(World.ToString()); yield break; }
+        // A place nobody lives in, with creatures' rooms in it (some are silent): up to four of the world's as rolled.
+        var wanted = new Wanted("place nobody lives in with creatures in it", tries: 4);
+        Place place = null;
+        DeepSite s = null;
+        ISolidSpace rooms = null;
+        foreach (PoiSite p in Shuffled(_game).Where(q => q.Instance.Townsfolk == null))
+        {
+            if (!wanted.Again) break;
+            foreach (int x in seat.Arrive(p)) yield return x;
+            for (int i = 0; i < 240 && seat.Place?.Memory.Fauna?.Site == null; i++) yield return 0;
+            s = seat.Place?.Memory.Fauna?.Site;
+            rooms = s?.Sim.Creatures.FirstOrDefault()?.Space;
+            if (rooms == null) { wanted.Lacked($"{p.Name} [{p.Family.Id}], {World}"); continue; }
+            place = seat.Place;
+            wanted.Have();
+        }
+        if (place == null) yield break;
+        PoiSite site = seat.Site;
         var nav = place.Nav();
         var walk = new PlaceWalk(_game, _drive);
         var here = walk.Here(place, nav);

@@ -224,9 +224,16 @@ public partial class WeaponTest : Node
     }
 
     /// <summary>Aims at a point and pulls the trigger the way this weapon fires: a click, a short burst held, a full charge, a held cone (any test may use it).</summary>
-    public static IEnumerable<int> Shoot(Driver drive, WeaponDef d, Vector3 at, int holdTicks = -1)
+    public static IEnumerable<int> Shoot(Driver drive, WeaponDef d, Vector3 at, int holdTicks = -1) => Shoot(drive, d, () => at, holdTicks);
+
+    /// <summary>The same at a point that moves (a target on the wing): looked at, and fired at, where it is each tick.</summary>
+    public static IEnumerable<int> Shoot(Driver drive, WeaponDef d, Func<Vector3> at, int holdTicks = -1)
     {
-        foreach (int x in drive.LookAt(at, 8)) yield return x;
+        for (int i = 0; i < 8; i++)
+        {
+            drive.Face(at());
+            yield return 0;
+        }
         int ticks = holdTicks >= 0 ? holdTicks : d.Trigger switch
         {
             Trigger.Auto => 8,
@@ -237,7 +244,7 @@ public partial class WeaponTest : Node
         drive.Controls.PrimaryPressed = true;
         for (int i = 0; i < ticks; i++)
         {
-            drive.Face(at);
+            drive.Face(at());
             drive.Controls.Primary = true;
             yield return 0;
         }
