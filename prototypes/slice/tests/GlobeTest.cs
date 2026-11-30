@@ -35,6 +35,8 @@ public partial class GlobeTest : Node
         RingsCrossInOrder();
         OrbitsStandApart();
         RingsFitTheirSpheres();
+        try { RingsFromTheRecord(); }
+        catch (Exception e) { Check(false, $"rings: threw {e}"); }
         BodiesWearTheirOwnWorlds();
         TheCloudsRepeatExactly();
         try { TheWeatherShows(); }
@@ -301,6 +303,107 @@ public partial class GlobeTest : Node
         }
         string sky = Godot.FileAccess.GetFileAsString("res://../planet-surface/shaders/sky.gdshader");
         Check(sky.Contains($"smoothstep({SpaceSky.RingInner:F2}, ") && sky.Contains($"smoothstep(2.35, {SpaceSky.RingOuter:F2}, rr)"), "globe: the sky's shader and space's mesh draw a giant's ring from the same radii");
+    }
+
+    /// <summary>
+    /// Every ring is its body's record's (T2.9), the same from the ground and from orbit. On a fresh crystal world (a kind whose
+    /// look is ringed) that is a ringed giant's moon, rolled until one is (up to 64): the ground sky's giant ring and space's
+    /// (edges, bands' seed, colour, plane) are the giant's <see cref="PlanetSurface.Skies.Ring"/> in its equator
+    /// (<see cref="PlanetSurface.Skies.Orbiter.Axis"/>), and the orbit's globe draws the start world no ring, for its record has
+    /// none (no moon has). On one with no giant, its own ring in the ground sky and on the orbit's globe is its record's, in the
+    /// globe's equator, which is its record's axis.
+    /// </summary>
+    void RingsFromTheRecord()
+    {
+        Slice.Boot.ResourceMount.Mount();
+        var rng = new Random();
+        PlanetSurface.World.PlanetWorld Rolled(string what, Func<PlanetSurface.Skies.SkySystem, bool> wanted)
+        {
+            for (int roll = 1; roll <= 64; roll++)
+            {
+                var spec = Planets.Gen.PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Planets.Gen.Archetype.Alien, 0);
+                if (!wanted(PlanetSurface.Skies.SkySystem.For(spec))) continue;
+                GD.Print($"  (rings: a crystal world {what}: seed {spec.Seed}, roll {roll})");
+                return PlanetSurface.World.PlanetWorld.Build(spec, null);
+            }
+            Check(false, $"rings: nothing to test: no crystal world {what} in 64 fresh rolls");
+            return null;
+        }
+        bool Giant(PlanetSurface.Skies.SkyBody b) => b.Kind == PlanetSurface.Skies.BodyKind.GasGiant;
+        var moon = Rolled("that is a ringed giant's moon", s => s.Bodies.Any(b => Giant(b) && b.Rings));
+        var planet = Rolled("with no giant", s => !s.Bodies.Any(Giant));
+        if (moon == null || planet == null) return;
+
+        float F(ShaderMaterial m, string name) => m == null || m.GetShaderParameter(name).VariantType == Variant.Type.Nil ? float.NaN : (float)m.GetShaderParameter(name);
+        bool Is(ShaderMaterial m, string name) => m.GetShaderParameter(name).VariantType == Variant.Type.Bool && (bool)m.GetShaderParameter(name);
+        bool Near(float drawn, double record) => MathF.Abs(drawn - (float)record) < 1e-4f;
+        bool SameColour(ShaderMaterial m, string name, Planets.Look.Rgb record) => m != null && m.GetShaderParameter(name).VariantType == Variant.Type.Color
+            && ((Color)m.GetShaderParameter(name)).IsEqualApprox(new Color(record.R, record.G, record.B));
+        string Ring(PlanetSurface.Skies.Ring r) => $"{r.Inner:F2} to {r.Outer:F2} radii, bands {r.Band:F3}";
+        string Drawn(ShaderMaterial m, string inner, string outer, string band) => $"{F(m, inner):F2} to {F(m, outer):F2}, bands {F(m, band):F3}";
+        Vector3 V(PlanetSurface.Skies.D3 d) => new((float)d.X, (float)d.Y, (float)d.Z);
+        // The ground's sky over a world, stood at a random place and moment of it.
+        ShaderMaterial Sky(PlanetSurface.World.PlanetWorld w, out PlanetSurface.Skies.SkyRig rig)
+        {
+            rig = new PlanetSurface.Skies.SkyRig { Name = "Sky" };
+            AddChild(rig);
+            rig.SetWorld(w);
+            rig.Days = rng.NextDouble() * 100.0;
+            rig.Stand(rng.NextDouble() * Math.Tau, 0.3 + 2.5 * rng.NextDouble(), 2.0);
+            rig.Track();
+            return (ShaderMaterial)rig.Environment.Sky.SkyMaterial;
+        }
+        // The orbit's globe of a world, set up and drawn once from over it with its ring all shown.
+        ShaderMaterial Globe(PlanetSurface.World.PlanetWorld w, out bool shown)
+        {
+            OrbitRules.GlobeRules rules = OrbitRules.Shared.Globe;
+            float radius = (float)(w.Width / Math.Tau * rules.RadiusScale);
+            var globe = new Globe { Name = "Globe" };
+            AddChild(globe);
+            foreach (int _ in globe.Setup(GlobePaint.Make(w.Spec, w.Map, rules), radius, radius * (1f + (float)rules.Atmosphere), rules, new Vector2((float)w.Width, (float)w.Height))) { }
+            globe.PlaceRing(Transform3D.Identity);
+            globe.Draw(new WorldView { Up = Vector3.Up, East = Vector3.Right, South = Vector3.Back, Height = 5000f, Eye = Vector3.Up * 5000f, Bend = 1f / radius, RingRadius = radius, RingShown = 1f, ToSun = Vector3.Up });
+            var ring = globe.GetNode<MeshInstance3D>("Ring");
+            shown = ring.Visible;
+            return (ShaderMaterial)ring.MaterialOverride;
+        }
+
+        // A ringed giant's moon: the giant's ring from the ground and from space, and none round the moon's own globe.
+        PlanetSurface.Skies.StarSystem ms = moon.StarSystem;
+        PlanetSurface.Skies.Orbiter giant = ms.Neighbour;
+        if (giant?.Ring is not PlanetSurface.Skies.Ring gr) { Check(false, $"rings: seed {moon.Spec.Seed}'s giant has no ring in its record"); return; }
+        ShaderMaterial sky = Sky(moon, out var rig);
+        float off = ((Vector3)sky.GetShaderParameter("ring_normal")).AngleTo(rig.SkyToStars.Inverse() * V(giant.Axis)) * 180f / MathF.PI;
+        Check(Is(sky, "rings") && Near(F(sky, "ring_inner"), gr.Inner) && Near(F(sky, "ring_outer"), gr.Outer) && Near(F(sky, "ring_band"), gr.Band) && SameColour(sky, "ring_color", gr.Color) && off < 0.05f,
+            $"rings: seed {moon.Spec.Seed}: the ground's sky draws its giant's ring as its record has it ({Ring(gr)}): {Drawn(sky, "ring_inner", "ring_outer", "ring_band")}, its plane {off:F2} degrees off the giant's equator");
+        var space = new SpaceSky { Name = "Space" };
+        AddChild(space);
+        foreach (int _ in space.Setup(Planets.Look.ArchetypeLook.For(moon.Spec), moon.Sky, ms, OrbitRules.Shared.Space, null, (float)OrbitRules.Shared.Globe.Atmosphere)) { }
+        space.ShowBodies(true);
+        double days = rng.NextDouble() * 100.0;
+        space.Track(ms, days, Basis.Identity, new PlanetSurface.Skies.D3(0, ms.Home.Radius + 50000.0, 0), Vector3.Zero);
+        var spaceRing = space.GetNodeOrNull<MeshInstance3D>($"{giant.Name.Replace(" ", "")}/Rings");
+        Vector3[] faces = spaceRing?.Mesh.GetFaces() ?? Array.Empty<Vector3>();
+        float least = faces.Length > 0 ? faces.Min(v => v.Length()) : float.NaN, most = faces.Length > 0 ? faces.Max(v => v.Length()) : float.NaN;
+        float spaceOff = spaceRing == null ? float.NaN : spaceRing.Basis.Y.Normalized().AngleTo(V(ms.Orient(days).ToGlobe(giant.Axis)).Normalized()) * 180f / MathF.PI;
+        var spaceLook = spaceRing?.MaterialOverride as ShaderMaterial;
+        Check(spaceRing != null && Near(least, gr.Inner) && Near(most, gr.Outer) && Near(F(spaceLook, "band"), gr.Band) && SameColour(spaceLook, "color", gr.Color) && spaceOff < 0.05f,
+            $"rings: seed {moon.Spec.Seed}: space draws its giant's ring as its record has it ({Ring(gr)}): {least:F2} to {most:F2}, bands {F(spaceLook, "band"):F3}, its plane {spaceOff:F2} degrees off the giant's equator");
+        Globe(moon, out bool moonRing);
+        Check(ms.Home.Ring == null && !moonRing, $"rings: seed {moon.Spec.Seed}: a crystal world that is a giant's moon has no ring in its record ({ms.Home.Ring != null}), so its globe from orbit draws none ({moonRing})");
+
+        // A ringed world of its own: its ring in its equator from the ground and on its globe.
+        PlanetSurface.Skies.StarSystem ps = planet.StarSystem;
+        if (ps.Home.Ring is not PlanetSurface.Skies.Ring own) { Check(false, $"rings: seed {planet.Spec.Seed}, a crystal world with no giant, has no ring in its record"); return; }
+        ShaderMaterial psky = Sky(planet, out var prig);
+        // The ground's sky and the globe draw it in the globe's equator: its record's axis is the globe's pole.
+        float tilt = V(ps.Orient(prig.Days).ToGlobe(ps.Home.Axis)).Normalized().AngleTo(Vector3.Up) * 180f / MathF.PI;
+        Check(Is(psky, "home_ring") && Near(F(psky, "home_ring_inner"), own.Inner) && Near(F(psky, "home_ring_outer"), own.Outer) && Near(F(psky, "home_ring_band"), own.Band) && SameColour(psky, "home_ring_color", own.Color) && tilt < 0.05f,
+            $"rings: seed {planet.Spec.Seed}: the ground's sky draws its own ring as its record has it ({Ring(own)}): {Drawn(psky, "home_ring_inner", "home_ring_outer", "home_ring_band")}, its axis {tilt:F2} degrees off the globe's pole");
+        ShaderMaterial globeRing = Globe(planet, out bool planetRing);
+        float globeOff = ((Vector3)globeRing.GetShaderParameter("axis")).AngleTo(Vector3.Up) * 180f / MathF.PI;
+        Check(planetRing && Near(F(globeRing, "inner"), own.Inner) && Near(F(globeRing, "outer"), own.Outer) && Near(F(globeRing, "band"), own.Band) && SameColour(globeRing, "color", own.Color) && globeOff < 0.05f,
+            $"rings: seed {planet.Spec.Seed}: its globe from orbit draws its own ring as its record has it ({Ring(own)}): shown {planetRing}, {Drawn(globeRing, "inner", "outer", "band")}, its plane {globeOff:F2} degrees off the globe's equator");
     }
 
     /// <summary>

@@ -34,6 +34,13 @@ public static class Deposit
     public const string CapitalMaterials = "capital-ship-materials";
 }
 
+/// <summary>
+/// A body's ring, one fact of its record (T2.9): its inner and outer edges in the body's radii, its colour (its brightness is
+/// in it) and the seed of its bands (0 to 1). It lies in the body's equator (<see cref="Orbiter.Axis"/>). Every view draws it
+/// from here.
+/// </summary>
+public readonly record struct Ring(double Inner, double Outer, Rgb Color, float Band);
+
 /// <summary>One real thing in a system: a star, a world, a moon, a belt. Anything seen in any sky is one of these.</summary>
 public sealed record Orbiter
 {
@@ -77,6 +84,14 @@ public sealed record Orbiter
     public double RingOuter { get; internal set; } = 2.42;
     /// <summary>The ring plane's normal, in the system's frame.</summary>
     public D3 RingNormal { get; init; } = new(0, 1, 0);
+    /// <summary>Its ring, if it has one (a moon never has: owner, 17 Nov).</summary>
+    public Ring? Ring { get; internal set; }
+    /// <summary>
+    /// Its axis in the system's frame: its equator is the plane its ring lies in. A giant's is tilted from the system's pole
+    /// (<see cref="StarSystem.GiantAxis"/>); the start world's is its own (<see cref="StarSystem.Axis"/>); every other world's and
+    /// moon's is the pole.
+    /// </summary>
+    public D3 Axis { get; internal set; } = new(0, 1, 0);
 }
 
 /// <summary>A point on a world, resolved upward: which world, where on it, and where that is in the system at this moment.</summary>
@@ -521,6 +536,7 @@ public sealed class StarSystem
         Orbiter add(Orbiter b)
         {
             b.Seed = upcoming();
+            if (b.Kind == OrbiterKind.GasGiant) b.Axis = GiantAxis(b.Seed);
             s._bodies.Add(b);
             return b;
         }
@@ -611,6 +627,7 @@ public sealed class StarSystem
             Orbit = host == null ? chart(homeH) : host.Radius * monthRadii, Period = host == null ? year(homeH) : capped(host.Radius * monthRadii, giantMonth(monthRadii)), Phase0 = phase(),
             Inclination = host == null ? 0.0 : equator(), Node = host == null ? 0.0 : equatorNode(), Temperature = TemperatureAt(homeH), Zone = ZoneAt(homeH),
             Rings = host == null && ArchetypeLook.For(spec).Ring, Color = sky.Horizon, // a moon has no rings (owner, 17 Nov)
+            Axis = s.Axis,
         };
         s.Home = home;
         widths[home] = spec.WidthKm;
@@ -868,11 +885,30 @@ public sealed class StarSystem
     void DressRing(Orbiter b, Rgb tint, Dictionary<Orbiter, int> widths)
     {
         if (!b.Rings) return;
+        Ring ring = RingOf(b, true, tint, widths).Value;
+        (b.Ring, b.RingColor, b.RingOuter) = (ring, ring.Color, ring.Outer);
+    }
+
+    /// <summary>The same, as the body's record has it: null where it has <paramref name="has"/> no ring.</summary>
+    Ring? RingOf(Orbiter b, bool has, Rgb tint, Dictionary<Orbiter, int> widths)
+    {
+        if (!has) return null;
         bool ice = b.Habitable > FrostLine;
         bool small = b.Kind != OrbiterKind.GasGiant || Under(b).Count(m => widths.TryGetValue(m, out int w) && PlanetSpec.Heavy(w)) >= CrowdingMoons;
         // Its brightness is in its colour, the one value every view draws a ring in.
-        b.RingColor = (ice ? Rgb.Lerp(Rgb.Hex("eef2f6"), tint, 0.15f) : Rgb.Lerp(Rgb.Hex("9a8672"), tint, 0.3f) * 0.55f) * (small ? 0.5f : 1f);
-        b.RingOuter = small ? 1.75 : ice ? 2.42 : 2.1;
+        Rgb color = (ice ? Rgb.Lerp(Rgb.Hex("eef2f6"), tint, 0.15f) : Rgb.Lerp(Rgb.Hex("9a8672"), tint, 0.3f) * 0.55f) * (small ? 0.5f : 1f);
+        return new Ring(RingInner, small ? 1.75 : ice ? 2.42 : 2.1, color, Hash.Unit(Hash.Of(b.Seed, 0x52494E47)));
+    }
+
+    /// <summary>Where every ring starts, in its body's radii.</summary>
+    public const double RingInner = 1.45;
+
+    /// <summary>A giant's axis, from its seed: tilted from the system's pole by 5 to 30 degrees (the start world's own range), toward any side.</summary>
+    public static D3 GiantAxis(ulong seed)
+    {
+        var rng = new Rng(Hash.Of(seed, 0x41584953));
+        double tilt = (5.0 + 25.0 * rng.NextFloat()) * Math.PI / 180.0, toward = rng.NextFloat() * Math.Tau;
+        return new D3(Math.Sin(tilt) * Math.Cos(toward), Math.Cos(tilt), Math.Sin(tilt) * Math.Sin(toward));
     }
 
     /// <summary>How many large moons crowd a giant's ring down to a small, faint one.</summary>
@@ -892,6 +928,9 @@ public sealed class StarSystem
             if (b == Home)
             {
                 b.Spec = home;
+                // Its ring by the rule every rocky world's has (below): the record's, read by no view yet.
+                ArchetypeLook own = ArchetypeLook.For(home with { Modifiers = home.Modifiers & ~Modifier.RingedSky });
+                b.Ring = RingOf(b, b.Kind == OrbiterKind.Planet && home.WidthKm >= PlanetSpec.StartWidthKm && own.Ring, own.RingColor, widths);
                 continue;
             }
             if (!widths.TryGetValue(b, out int width)) continue;
