@@ -67,5 +67,36 @@ public partial class SeaTest : Node
             Check(coast > 1000 && disagree == 0, $"{kind} world {seed}: the drawn sea and the terrain's agree along its coasts ({coast} points, {disagree} differ)");
             Check(hanging == 0, $"{kind} world {seed}: and where it isn't drawn the ground stands clear of its surface ({hanging} points under it, the worst {worst:F2} m)");
         }
+        FromTheRecord(rand);
+    }
+
+    /// <summary>
+    /// The sea is read from the body's record (T2.9): a temperate world whose record stands its sea 4 m up, at a land share staged
+    /// under its type's band, has its waterline there (the terrain's water level, the water over a sea cell, the ground of every
+    /// sea cell under it) and that much land; one whose record's liquid is lava has a lava sea, which is no water.
+    /// </summary>
+    static void FromTheRecord(Random rand)
+    {
+        const float Level = 4f, Share = 0.25f;
+        PlanetSpec rolled = PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Temperate, 0);
+        PlanetSpec spec = rolled with { Sea = new Sea(Level, Share, Liquid.Water) };
+        PlanetWorld w = PlanetWorld.Build(spec, null);
+        WorldMap map = w.Map;
+        int sea = 0, under = 0, deep = -1;
+        for (int k = 0; k < map.Count; k += 3)
+        {
+            if (!map.Has(k, CellFlags.Water)) continue;
+            sea++;
+            if (map.Elevation[k] < Level) under++;
+            if (map.SeaDepth[k] > 20f) deep = k;
+        }
+        Vector3 deepAt = deep < 0 ? Vector3.Zero : new Vector3((float)map.CellX(deep % map.Width), 0f, (float)map.CellY(deep / map.Width));
+        float? surface = deep < 0 ? null : w.WaterSurfaceAt(deepAt);
+        Check(sea > 1000 && w.Source.WaterLevel == Level && under == sea && surface == Level && MathF.Abs(map.LandFraction - Share) < 0.05f,
+            $"a world whose record stands its sea {Level} m up at {Share:P0} land ({spec.Seed}): the water level {w.Source.WaterLevel}, the water over a deep sea cell {surface?.ToString("F2") ?? "none"}, "
+            + $"{under} of {sea} sea cells' ground under it, {map.LandFraction:P0} land");
+        PlanetWorld lava = PlanetWorld.Build(rolled with { Sea = rolled.Sea with { Liquid = Liquid.Lava } }, null);
+        float? over = deep < 0 ? null : lava.WaterSurfaceAt(deepAt);
+        Check(deep >= 0 && lava.Look.Lava && over == null, $"a temperate world whose record's sea is lava has a lava sea ({lava.Look.Lava}), no water over it ({over?.ToString("F2") ?? "none"})");
     }
 }

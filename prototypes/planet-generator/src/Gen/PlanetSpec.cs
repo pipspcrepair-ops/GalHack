@@ -44,6 +44,17 @@ public readonly record struct Air(AirKind Kind, float Thickness)
 }
 
 /// <summary>
+/// A body's sea, one fact of its record (T2.9): where its liquid's surface stands in the world's frame (m), the share of its
+/// ground above that, and what the liquid is (<see cref="Planets.Gen.Liquid.None"/> on a body with none: its basins are dry).
+/// The generator builds every world's ground round its own waterline and stands it at <see cref="Level"/>; everything that asks
+/// where the sea is reads it here. Every body's level is 0 until landscape mixing rolls others (F11).
+/// </summary>
+public readonly record struct Sea(float Level, float LandShare, Liquid Liquid)
+{
+    public bool Present => Liquid != Liquid.None;
+}
+
+/// <summary>
 /// Everything needed to regenerate a planet exactly: a body's record (T2.9), each fact rolled once by <see cref="Roll"/> and read
 /// from here, never derived again by its readers. Sizes are in kilometres.
 /// </summary>
@@ -54,6 +65,9 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
 
     /// <summary>Its air (<see cref="Planets.Gen.Air"/>): none, or its kind and thickness. Everything that breathes, lights or draws it reads it.</summary>
     public required Air Air { get; init; }
+
+    /// <summary>Its sea (<see cref="Planets.Gen.Sea"/>): its level, its land share and its liquid. The generator and everything that asks where the water is read it.</summary>
+    public required Sea Sea { get; init; }
 
     public const int VariantCount = 2;
     public static readonly int[] Widths = { 8, 16, 32, 64 };
@@ -125,11 +139,22 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null, GalHack.Stars.StarKind? star = null)
     {
         bool none = airless ?? archetype == Archetype.Barren;
-        return new PlanetSpec(seed, archetype, variant, RollModifiers(seed, 0, archetype, none), widthKm)
+        Modifier modifiers = RollModifiers(seed, 0, archetype, none);
+        ArchetypeDef def = Archetypes.Get(archetype, variant);
+        return new PlanetSpec(seed, archetype, variant, modifiers, widthKm)
         {
             Star = star ?? StarFor(seed, archetype, variant),
             Air = none ? Air.None : new Air(KindOf(archetype, variant), ThicknessOf(seed, widthKm)),
+            Sea = new Sea(0f, LandShareOf(seed, def, modifiers), none ? Liquid.None : def.Liquid),
         };
+    }
+
+    /// <summary>The share of its ground above its sea level, rolled from its seed inside its type's band; an archipelago sits low in it: many small islands.</summary>
+    static float LandShareOf(ulong seed, ArchetypeDef def, Modifier modifiers)
+    {
+        var rng = new Rng(Hash.Of(seed, 0x4C414E44));
+        float t = (modifiers & Modifier.Archipelago) != 0 ? rng.Range(0.1f, 0.4f) : rng.Range(0.15f, 0.85f);
+        return Mathx.Lerp(def.LandMin, def.LandMax, t);
     }
 
     /// <summary>Whether a body of this size has no air, rolled from its seed (owner, 22 Nov: <see cref="VacuumChances"/>, the smallest almost all vacuum, the largest never).</summary>

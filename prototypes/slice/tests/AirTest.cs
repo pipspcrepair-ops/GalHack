@@ -332,6 +332,14 @@ public partial class AirTest : Node
         GalHack.Music.DroneMood mood = MusicScenes.MoodOf(spec);
         Check(!spec.Airless && rules.Oxygen > 0 && rules.ThicknessAt(0, 1060) > 0.99 && !living.Vacuum && sky.Density >= Slice.Surface.SurfaceWeather.NoAir && mood != GalHack.Music.DroneMood.Airless,
             $"an ice world whose record has air, its ground cratered, has that air to every reader: airless {spec.Airless}, oxygen {rules.Oxygen:F0}%, thickness at sea level {rules.ThicknessAt(0, 1060):F2}, creatures' vacuum {living.Vacuum}, sky density {sky.Density:F2}, music {mood}");
+
+        // The air thins with height over the world's own sea level, as its record stands it (staged 50 m up).
+        PlanetSpec temperate = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Temperate, 0);
+        PlanetSpec high = temperate with { Sea = temperate.Sea with { Level = 50f } };
+        var highRules = new Slice.Surface.WorldRules(high, GameData.Shared.Rules.Climate);
+        double atSea = highRules.ThicknessAt(50, 1060);
+        Check(Math.Abs(atSea - high.Air.Thickness) < 1e-4,
+            $"a world whose record stands its sea 50 m up has its full air there: {atSea:F4} thick at 50 m against its {high.Air.Thickness:F4}");
     }
 
     /// <summary>A fresh game on a world, played (the last one let go first), and the low spot near its start.</summary>
