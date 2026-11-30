@@ -249,6 +249,12 @@ public partial class TerrainStreamer : Node3D
     /// <summary>The GPU rings for this world, as many as the detail distance wants.</summary>
     void SetClip() => Clip.SetWorld(World.Source, World.Palette, World.Pois, World.Terrain.Width, World.Terrain.Height, FarMaterial, ClipGround.LevelsFor(DetailReach.Distance));
 
+    string _worldName = "";
+    ulong _worldSeed;
+
+    /// <summary>A fault in making this world's ground (a column's heights, a chunk's mesh), from any thread: reported once through the one fault path, naming the world (the node the streamer hangs in) and its seed.</summary>
+    void Fault(string what, Exception e) => GalHack.Testing.Checks.Fault(_worldName, _worldSeed, what, e);
+
     /// <summary>Starts streaming a planet (dropping everything of the previous one).</summary>
     public void SetWorld(PlanetWorld world, Vector3 focus, Material water)
     {
@@ -263,6 +269,7 @@ public partial class TerrainStreamer : Node3D
     {
         Clear();
         World = world;
+        (_worldName, _worldSeed) = (GetParent()?.Name ?? Name, world.Spec.Seed);
         Focus = focus;
         _felledSnapshot = new HashSet<long>(world.Felled); // trees felled here before stay felled
         _waterMaterial = water;
@@ -521,7 +528,7 @@ public partial class TerrainStreamer : Node3D
         Task.Run(() =>
         {
             try { source.ColumnAt(cx, cz); }
-            catch (Exception e) { GD.PushError($"column {cx},{cz} failed: {e}"); }
+            catch (Exception e) { Fault($"the heights of column {cx},{cz}", e); }
             _heightsDone.Enqueue((cx, cz, of));
         });
     }
@@ -622,7 +629,7 @@ public partial class TerrainStreamer : Node3D
             c.InFlight = false;
             if (done.job.Error != null)
             {
-                GD.PushError($"meshing chunk {key} failed: {done.job.Error}");
+                Fault($"meshing chunk {key}", done.job.Error);
                 continue;
             }
             Apply(c, done.job);
@@ -928,7 +935,7 @@ public partial class TerrainStreamer : Node3D
             f.InFlight = false;
             if (job.Error != null)
             {
-                GD.PushError($"far chunk {job.Fx},{job.Fz} failed: {job.Error}");
+                Fault($"far chunk {job.Fx},{job.Fz}", job.Error);
                 continue;
             }
             FarBuildMs[job.Lod] += job.Milliseconds;

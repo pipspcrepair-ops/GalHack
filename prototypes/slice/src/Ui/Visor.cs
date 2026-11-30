@@ -646,7 +646,7 @@ public partial class Visor : CanvasLayer
         var cur = builder.CurrentDeco();
         Rect2 r = layout.Shapes;
         var chip = new Rect2(r.Position, new Vector2(92 * s, r.Size.Y));
-        string theme = builder.DecoTheme == null ? "ALL THEMES" : Slice.Places.Decor.Shared?.Catalogue.Set(builder.DecoTheme).Name.ToUpperInvariant() ?? builder.DecoTheme;
+        string theme = builder.DecoTheme == null ? "ALL THEMES" : Slice.Places.Decor.Shared.Catalogue.Set(builder.DecoTheme).Name.ToUpperInvariant();
         _hud.Block(chip, new Color(C.Holo, 0.85f));
         _hud.TextIn(UiTheme.Label, (int)(10 * s), new Rect2(chip.Position + new Vector2(2, 3 * s), new Vector2(chip.Size.X - 4, 14 * s)), "THEME", C.Glass, HorizontalAlignment.Center);
         _hud.TextIn(UiTheme.Display, (int)(12 * s), new Rect2(chip.Position + new Vector2(2, 20 * s), new Vector2(chip.Size.X - 4, r.Size.Y - 22 * s)), HudLayout.Fit(UiTheme.Display, (int)(12 * s), theme, chip.Size.X - 6), C.Glass, HorizontalAlignment.Center);

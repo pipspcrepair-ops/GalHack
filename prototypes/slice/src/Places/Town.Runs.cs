@@ -91,7 +91,7 @@ public sealed partial class Town
         if (_planFor == p)
         {
             if (!_planning.IsCompleted) return true;
-            if (_planning.IsFaulted) GD.PushError($"run from {Memory.Site?.Name} failed: {_planning.Exception?.GetBaseException()}");
+            if (_planning.IsFaulted) _places.Zone.Fault($"a scavenging run from {Memory.Site.Name}", _planning.Exception);
             ScavRun found = _planning.IsFaulted ? null : _planning.Result;
             (_planning, _planFor) = (null, null);
             if (found == null || !Rolled) { p.Wait = 40f; return true; } // (nothing worth the walk: about the way in a while)

@@ -28,7 +28,12 @@ public partial class SkyTraffic : Node
     public SurfaceZone Zone;
 
     /// <summary>The sleeper: where the ship keeps its routes near, and what it runs from.</summary>
-    public Func<Vector3> Focus = () => Vector3.Zero;
+    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
+
+    public override void _Ready()
+    {
+        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
+    }
 
     /// <summary>Where the world is seen from (the camera), for the stand-in.</summary>
     public Func<Vector3> Eye;

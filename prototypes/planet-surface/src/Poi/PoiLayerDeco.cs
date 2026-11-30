@@ -19,7 +19,6 @@ public partial class PoiLayer
 {
     static DecoPoi _decoPoi;
     static DecoMeshCache _decoMeshes;
-    static bool _decoTried;
 
     static string ItemsData => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "shared", "Items", "data"));
 
@@ -31,22 +30,14 @@ public partial class PoiLayer
     void DressFromDecoLibrary(Node3D node, PoiInstance inst)
     {
         if (!Alien(inst)) return;
-        if (!_decoTried)
+        if (_decoPoi == null)
         {
-            _decoTried = true;
-            try
-            {
-                var catalogue = DecoCatalogue.LoadDirectory(ItemsData);
-                var forge = new DecoForge(catalogue);
-                _decoPoi = new DecoPoi(forge, DecoArrangements.LoadDirectory(ItemsData, catalogue));
-                _decoMeshes = new DecoMeshCache(forge);
-            }
-            catch (Exception e)
-            {
-                GD.PushWarning($"decorations library unavailable: {e.Message}");
-            }
+            // Shipped data: a library that can't be read throws.
+            var catalogue = DecoCatalogue.LoadDirectory(ItemsData);
+            var forge = new DecoForge(catalogue);
+            _decoPoi = new DecoPoi(forge, DecoArrangements.LoadDirectory(ItemsData, catalogue));
+            _decoMeshes = new DecoMeshCache(forge);
         }
-        if (_decoPoi == null) return;
         var layout = inst.Layout;
         var holder = new Node3D { Name = "Deco" };
         node.AddChild(holder);
@@ -82,7 +73,7 @@ public partial class PoiLayer
             }
             catch (Exception e)
             {
-                GD.PushWarning($"could not dress {m.Purpose}: {e.Message}");
+                Fault($"dressing the {m.Purpose} of {inst.Family.Name} (spawn seed {inst.SpawnSeed})", e);
             }
         }
     }

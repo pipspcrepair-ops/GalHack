@@ -308,10 +308,8 @@ public partial class Game : Node3D
 
         Shots = new ShotFx { Name = "Shots" };
         Zone.AddChild(Shots);
-        Tool = new SleeperTool(Zone, Survivor, Suit, Pack) { Sfx = Zone.Sfx, Fx = Shots };
         Arms = new Slice.Arms.ArmsHost { Name = "Arms", Game = this };
         Survivor.Shifted += Arms.Shift; // the shots fly in the sleeper's world, wherever they go
-        Tool.Arms = Arms;
         Zone.AddChild(Arms);
         var debris = new PlanetSurface.Fx.Debris
         {
@@ -320,20 +318,21 @@ public partial class Game : Node3D
         };
         Zone.AddChild(debris);
         Zone.Dust = debris;
-        Tool.Debris = debris;
         Bikes = new HoverBikes(Zone) { Puff = (at, colour, size) => debris.Puff(at, colour, size) };
         Bikes.Bumped += at => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.8f, -6f);
         Bikes.TornOff = bike => { if (Survivor.OnBike == bike) Survivor.Dismount(); };
         Zone.AddChild(Bikes);
         Survivor.Bikes = Bikes;
-        Tool.Said += Say;
-        Tool.Overflowed += left => SetDown(left, Survivor.WorldFeet);
-        Tool.CreatureHit += c => Arms?.Confirm(c.Dead);
-        Tool.CreatureStruck += OnCreatureStruck;
         Builder = new BuildTool(Zone, Survivor, Pack, Progress);
-        Tool.Builder = Builder;
         Builder.Said += Say;
         Builder.Spilled += SetDown;
+        SetUpPlaces();
+        Tool = new SleeperTool(Zone, Survivor, Suit, Pack, Places, debris, Zone.Sfx, Shots, Arms, Builder);
+        Tool.Said += Say;
+        Tool.Overflowed += left => SetDown(left, Survivor.WorldFeet);
+        Tool.CreatureHit += c => Arms.Confirm(c.Dead);
+        Tool.CreatureStruck += OnCreatureStruck;
+        Tool.Salvaged += () => Progress.Earn(2, "salvage");
         WireProgress();
 
         Target = new PlayerTarget(this);
@@ -378,7 +377,6 @@ public partial class Game : Node3D
         AddChild(Figure);
         Bodies = new CreatureBodies { Name = "CreatureBodies", Game = this };
         Zone.AddChild(Bodies);
-        SetUpPlaces();
         Hooks = Attach(Zone);
         Places.WarmUp(); // still loading: the first build's one-off costs are paid now
     }

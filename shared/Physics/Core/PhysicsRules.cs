@@ -32,9 +32,18 @@ public sealed class PhysicsRules
         ReadCommentHandling = JsonCommentHandling.Skip,
     };
 
-    /// <summary>Parses the rules file. The caller reads the file, so this stays engine-free.</summary>
-    public static PhysicsRules FromJson(string json) =>
-        JsonSerializer.Deserialize<PhysicsRules>(json, Options) ?? throw new InvalidOperationException("empty physics rules");
+    /// <summary>
+    /// Parses the rules file (the caller reads it, so this stays engine-free). Every block is in the file: one missing (the
+    /// hover cushion's, say) throws rather than leave the code's defaults standing in for it unseen.
+    /// </summary>
+    public static PhysicsRules FromJson(string json)
+    {
+        using (JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
+            foreach (System.Reflection.PropertyInfo block in typeof(PhysicsRules).GetProperties())
+                if (!System.Linq.Enumerable.Any(doc.RootElement.EnumerateObject(), e => string.Equals(e.Name, block.Name, StringComparison.OrdinalIgnoreCase)))
+                    throw new System.IO.InvalidDataException($"physics rules: no \"{block.Name.ToLowerInvariant()}\" block");
+        return JsonSerializer.Deserialize<PhysicsRules>(json, Options) ?? throw new InvalidOperationException("empty physics rules");
+    }
 
     public sealed class ContactData
     {

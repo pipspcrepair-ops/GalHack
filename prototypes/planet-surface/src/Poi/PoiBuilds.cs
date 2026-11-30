@@ -19,6 +19,8 @@ public sealed class PoiBuilds : IDisposable
     readonly double _width, _height;
     readonly ConcurrentQueue<PoiSite> _asked = new();
     readonly HashSet<PoiSite> _failed = new();
+    /// <summary>How a place that fails to build is reported (its world's one fault path); the place is kept as it was, never built.</summary>
+    readonly Action<string, Exception> _fault;
     readonly AutoResetEvent _wake = new(false);
     readonly Thread _thread;
     volatile bool _stop;
@@ -42,9 +44,10 @@ public sealed class PoiBuilds : IDisposable
     /// <summary>Where the builder's time went, ms (tests): building, and held while a place stood up.</summary>
     public double BusyMs, HeldMs;
 
-    public PoiBuilds(IReadOnlyList<PoiSite> sites, double width, double height, double focusX, double focusZ)
+    public PoiBuilds(IReadOnlyList<PoiSite> sites, double width, double height, double focusX, double focusZ, Action<string, Exception> fault)
     {
         _sites = sites;
+        _fault = fault ?? throw new ArgumentNullException(nameof(fault));
         _width = width;
         _height = height;
         (_fx, _fz) = (focusX, focusZ);
@@ -108,7 +111,7 @@ public sealed class PoiBuilds : IDisposable
             }
             double began = _clock.Elapsed.TotalMilliseconds;
             try { next.Build(); Built++; BusyMs += _clock.Elapsed.TotalMilliseconds - began; }
-            catch (Exception e) { Godot.GD.PushError($"could not build {next.Name}: {e.GetBaseException().Message}"); _failed.Add(next); }
+            catch (Exception e) { _fault($"building {next.Name} at {next.Origin}", e); _failed.Add(next); }
         }
     }
 
