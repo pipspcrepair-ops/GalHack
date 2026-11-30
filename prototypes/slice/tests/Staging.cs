@@ -194,6 +194,7 @@ public sealed partial class Staging
             "zfight" => ZFightView(),
             "tiershots" => TierShots(),
             "nightlights" => NightLightsView(),
+            "farbloom" => FarBloomView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;
