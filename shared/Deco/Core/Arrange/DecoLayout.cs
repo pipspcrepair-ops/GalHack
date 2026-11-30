@@ -59,8 +59,9 @@ public static class DecoLayout
 
     /// <summary>
     /// Two placements that may not share floor: both block (or both stand on the floor), their heights overlap, and they
-    /// aren't parts of one machine. A piece standing on the floor shares it with one walked over (a rug) only standing wholly
-    /// on it (<see cref="Rest"/> sets it on its top), never half on, half off.
+    /// aren't parts of one machine. A piece standing on the floor shares it with a rug, a floor covering laid under a room's
+    /// furniture, only standing wholly on it (<see cref="Rest"/> sets it on its top), never half on, half off; with anything
+    /// else walked over (a site's scar or track, a mine's rails) as it falls.
     /// </summary>
     public static bool Clash(DecoForge forge, DecoPlacement a, DecoPlacement b)
     {
@@ -70,7 +71,7 @@ public static class DecoLayout
         if (pa.WalkOver != pb.WalkOver)
         {
             var (flat, stood) = pa.WalkOver ? (a, b) : (b, a);
-            if (forge.Catalogue.Piece(stood.Piece).Mount is not (DecoMount.Floor or DecoMount.Top)) return false;
+            if (!forge.Catalogue.Piece(flat.Piece).Has("rug") || forge.Catalogue.Piece(stood.Piece).Mount is not (DecoMount.Floor or DecoMount.Top)) return false;
             DecoRect on = Footprint(forge, stood), under = Laid(forge, flat);
             return on.Shrink(0.01f).Overlaps(under.Shrink(0.01f)) && !Within(on, under);
         }
