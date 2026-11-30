@@ -62,21 +62,38 @@ public static class DecoLayout
     {
         public readonly int Assembly, Support;
         public readonly bool WalkOver;
+        /// <summary>A rug (a floor covering laid under a room's furniture), and a piece that stands on the floor or a top.</summary>
+        public readonly bool Rug, Stands;
         public readonly float Lo, Hi;
-        /// <summary>Its footprint a centimetre in all round, and that one's box.</summary>
-        public readonly DecoRect Rect;
+        /// <summary>Its footprint, the same a centimetre in all round, and the box round that (a rug's: round its cloth too).</summary>
+        public readonly DecoRect Foot, Rect;
         public readonly Vector2 Min, Max;
+        /// <summary>A rug's cloth as it is made (its look's shape, not its declared box).</summary>
+        public readonly DecoRect Cloth;
 
         public Body(DecoForge forge, DecoPlacement pl)
         {
-            (Assembly, Support, WalkOver) = (pl.Assembly, pl.Support, forge.Catalogue.Piece(pl.Piece).WalkOver);
+            DecoPiece p = forge.Catalogue.Piece(pl.Piece);
+            (Assembly, Support, WalkOver) = (pl.Assembly, pl.Support, p.WalkOver);
+            (Rug, Stands) = (p.WalkOver && p.Has("rug"), !p.WalkOver && p.Mount is DecoMount.Floor or DecoMount.Top);
             (Lo, Hi) = Heights(forge, pl);
-            Rect = Footprint(forge, pl).Shrink(0.01f);
+            Foot = Footprint(forge, pl);
+            Rect = Foot.Shrink(0.01f);
             (Min, Max) = Rect.Bounds();
+            Cloth = default;
+            if (!Rug) return;
+            Cloth = Laid(forge, pl);
+            var (lo, hi) = Cloth.Bounds();
+            (Min, Max) = (Vector2.Min(Min, lo), Vector2.Max(Max, hi));
         }
     }
 
-    /// <summary>Two placements that may not share floor: both block (or both stand on the floor), their heights overlap, and they aren't parts of one machine.</summary>
+    /// <summary>
+    /// Two placements that may not share floor: both block (or both stand on the floor), their heights overlap, and they
+    /// aren't parts of one machine. A piece standing on the floor shares it with a rug only standing wholly on its cloth
+    /// (<see cref="Rest"/> sets it on its top), never half on, half off; with anything else walked over (a site's scar or
+    /// track, a mine's rails) as it falls.
+    /// </summary>
     public static bool Clash(DecoForge forge, DecoPlacement a, DecoPlacement b) => Clash(new Body(forge, a), new Body(forge, b));
 
     public static bool Clash(in Body a, in Body b)
@@ -85,9 +102,53 @@ public static class DecoLayout
         if (a.Min.X > b.Max.X + 0.01f || b.Min.X > a.Max.X + 0.01f || a.Min.Y > b.Max.Y + 0.01f || b.Min.Y > a.Max.Y + 0.01f) return false;
         if (a.Assembly >= 0 && a.Assembly == b.Assembly) return false;
         if (a.Support >= 0 || b.Support >= 0) return false;
-        if (a.WalkOver != b.WalkOver) return false;
+        if (a.WalkOver != b.WalkOver) return a.WalkOver ? HalfOn(a, b) : HalfOn(b, a);
         if (a.Lo >= b.Hi - 0.01f || b.Lo >= a.Hi - 0.01f) return false;
         return a.Rect.Overlaps(b.Rect);
+    }
+
+    /// <summary>Whether a piece standing on the floor stands half on a rug, half off: over its cloth, not wholly within it.</summary>
+    static bool HalfOn(in Body rug, in Body stood) => rug.Rug && stood.Stands && stood.Rect.Overlaps(rug.Cloth.Shrink(0.01f)) && !Within(stood.Foot, rug.Cloth);
+
+    /// <summary>What a walked-over piece lies over as it is made (a rug's own cloth, not its declared box), in its look.</summary>
+    static DecoRect Laid(DecoForge forge, DecoPlacement pl)
+    {
+        DecoForge.Shape s = forge.ShapeOf(pl.Piece, pl.State, pl.Fall, pl.Doors, pl.Age, pl.Exposed);
+        return RectOf(s.Min, s.Max, pl.X, pl.Z, pl.Yaw);
+    }
+
+    /// <summary>Whether a footprint lies wholly within another (to a millimetre).</summary>
+    static bool Within(DecoRect r, DecoRect outer)
+    {
+        DecoRect s = r.Shrink(0.001f);
+        return outer.Contains(s.Centre - s.U - s.V) && outer.Contains(s.Centre + s.U - s.V) && outer.Contains(s.Centre + s.U + s.V) && outer.Contains(s.Centre - s.U + s.V);
+    }
+
+    /// <summary>
+    /// Every piece standing wholly on one walked over (a chair on a rug, a cart on its rails) set on that one's top, with
+    /// what stands on it: never through it, its feet and whatever it lays on the floor in the rug's own plane. Run once
+    /// a room's placements and looks are final (a rug's top is its look's: an old one's is worn thinner).
+    /// </summary>
+    public static void Rest(DecoForge forge, List<DecoPlacement> pls)
+    {
+        for (int i = 0; i < pls.Count; i++)
+        {
+            DecoPlacement s = pls[i];
+            if (s.Support >= 0 || forge.Catalogue.Piece(s.Piece) is not { WalkOver: false, Mount: DecoMount.Floor or DecoMount.Top }) continue;
+            float top = s.Y;
+            foreach (DecoPlacement f in pls)
+                if (f.Support < 0 && forge.Catalogue.Piece(f.Piece).WalkOver && !(f.Assembly >= 0 && f.Assembly == s.Assembly) && Within(Footprint(forge, s), Laid(forge, f)))
+                    top = MathF.Max(top, f.Y + forge.ShapeOf(f.Piece, f.State, f.Fall, f.Doors, f.Age, f.Exposed).Max.Y);
+            Raise(pls, i, top - s.Y);
+        }
+    }
+
+    static void Raise(List<DecoPlacement> pls, int i, float by)
+    {
+        if (by <= 0f) return;
+        pls[i].Y += by;
+        for (int j = 0; j < pls.Count; j++)
+            if (pls[j].Support == i) Raise(pls, j, by);
     }
 
     /// <summary>Inside the room, within a millimetre: not through a wall.</summary>

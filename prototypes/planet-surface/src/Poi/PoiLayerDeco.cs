@@ -67,7 +67,7 @@ public partial class PoiLayer
             {
                 DecoPlan plan = _decoPoi.Dress(room);
                 var view = DecoPlanView.Create(_decoMeshes, plan, collide: false, lights: false);
-                view.Position = new Vector3(x0, m.Min.Y, z0);
+                view.Position = new Vector3(x0, m.Min.Y + DecoPlanView.Lift, z0);
                 holder.AddChild(view);
                 DecoRooms++;
             }

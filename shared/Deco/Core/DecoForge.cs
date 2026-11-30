@@ -779,8 +779,8 @@ public sealed class DecoForge
         mesh.RecomputeBounds();
 
         if (clampBox) mesh.Clamp(boxMin, boxMax);
-        // No two faces fight: nothing lies in the floor plane, and whatever lies on a face is cut into it.
-        DecoCut.Apply(mesh);
+        // No two faces fight: nothing lies in the floor plane or squashed into the box facing in, and whatever lies on a face is cut into it.
+        DecoCut.Apply(mesh, box: clampBox ? (boxMin, boxMax) : null);
         DecoEmit.Collision(mesh, model.Parts);
         mesh.CentreOfMass = shape.CentreOfMass;
         if (powered)

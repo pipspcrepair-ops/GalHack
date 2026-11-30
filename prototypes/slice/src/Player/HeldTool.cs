@@ -71,6 +71,7 @@ public static class HeldTool
         // The barrel's tip (the barrel is 0.14 long, centred at z -0.48): where flashes and bolts begin.
         var tip = new Node3D { Name = "BarrelTip", Position = new Vector3(0.17f, -0.145f, -0.56f) };
         root.AddChild(tip);
+        Slice.Game.Assembled.Cut(root, HeldFinish.Worn); // the plates and caps lie on the body: no two faces fight
         return new ItemModel { Root = root, Tip = tip, Lenses = lenses };
     }
 }

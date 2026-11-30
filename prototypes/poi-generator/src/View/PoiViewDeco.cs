@@ -59,7 +59,7 @@ public partial class PoiView
                 DecoPlan plan = _decoPoi.Dress(room.Room, Poi.Kit?.Id);
                 RoomDecor.ClearProps(Poi, room);
                 var view = DecoPlanView.Create(_decoMeshes, plan, collide: false, lights: false);
-                view.Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + 0.008f, room.Corner.Z);
+                view.Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + GalHack.Deco.Engine.DecoPlanView.Lift, room.Corner.Z);
                 holder.AddChild(view);
             }
             catch (Exception e)
