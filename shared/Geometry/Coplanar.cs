@@ -649,7 +649,7 @@ public static class Coplanar
         }
         var list = new List<(string, int)>();
         foreach (var kv in counts) list.Add((kv.Key, kv.Value));
-        list.Sort((x, y) => y.Item2.CompareTo(x.Item2));
+        list.Sort((x, y) => x.Item2 != y.Item2 ? y.Item2.CompareTo(x.Item2) : string.CompareOrdinal(x.Item1, y.Item1)); // ties by name: a seed names the same worst every run
         return list;
     }
 }
