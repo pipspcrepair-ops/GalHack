@@ -27,18 +27,36 @@ public sealed class Survivor
     /// <summary>Crouched, the capsule and the eye drop: low enough for a 1.2 m gap.</summary>
     public const float CrouchHeight = 1.1f, CrouchEyeHeight = 0.95f;
 
-    /// <summary>The zone the sleeper is in (the planet's surface, or its orbit): it changes only at a zone handover.</summary>
-    public SurfaceZone Zone
+    /// <summary>The zone the sleeper is in (the planet's surface, or its orbit): set by <see cref="Attach"/>, so it changes only at a zone handover.</summary>
+    public SurfaceZone Zone { get; private set; }
+
+    /// <summary>Their registrations with the world they are in (<see cref="Attach"/>), undone by their Detach when they move on.</summary>
+    public Attachment Attached { get; private set; }
+
+    /// <summary>The world the sleeper is in moved its frame by a whole world (a seam crossed): what acts where they are (their shots in flight) moves with it.</summary>
+    public event Action<Vector3> Shifted;
+
+    /// <summary>
+    /// Joins a world (ARCHITECTURE.md 5): its vessels' removal (they are set out of one first), the weather's forces, and its frame
+    /// shifts, which carry what acts where the sleeper is. Their body and node are the handover's to carry.
+    /// </summary>
+    public Attachment Attach(SurfaceZone world)
     {
-        get => _zone;
-        internal set
+        Zone = world;
+        var a = Attached = new Attachment();
+        world.Removing += SetOutOf;
+        a.OnDetach(() => world.Removing -= SetOutOf);
+        if (world.Weather.Bridge is { } bridge) // none on an airless world
         {
-            if (_zone != null) _zone.Removing -= SetOutOf;
-            _zone = value;
-            if (_zone != null) _zone.Removing += SetOutOf;
+            bridge.Track(Body);
+            a.OnDetach(() => bridge.Untrack(Body));
         }
+        world.FrameShifted += OnShifted;
+        a.OnDetach(() => world.FrameShifted -= OnShifted);
+        return a;
     }
-    SurfaceZone _zone;
+
+    void OnShifted(Vector3 by) => Shifted?.Invoke(by);
 
     /// <summary>A vessel about to be taken out of the world: seated in it or aboard, the sleeper gets up and is set out of it first, so their body stays theirs.</summary>
     void SetOutOf(Vessel vessel)
@@ -123,9 +141,8 @@ public sealed class Survivor
     readonly CapsuleShape3D _capsule;
     readonly PhysicsShapeQueryParameters3D _standing;
 
-    Survivor(SurfaceZone zone, Body body, CharacterBinding binding, CollisionShape3D shape)
+    Survivor(Body body, CharacterBinding binding, CollisionShape3D shape)
     {
-        Zone = zone;
         Body = body;
         Binding = binding;
         body.Controller = Legs;
@@ -153,12 +170,12 @@ public sealed class Survivor
         var shape = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = Radius, Height = Height }, Position = Vector3.Up * (Height / 2f) };
         c.AddChild(shape);
         zone.AddChild(c);
-        var survivor = new Survivor(zone, body, zone.Host.Bind(body, new CharacterBinding(c)), shape);
+        var survivor = new Survivor(body, zone.Host.Bind(body, new CharacterBinding(c)), shape);
         // Sprinting tops out just under the safe impact speed, so running into a rock never hurts;
         // only airborne speed (falls, flings, the jetpack) can, and the visor warns of that.
         survivor.Legs.SprintSpeed = MathF.Min(survivor.Legs.SprintSpeed, zone.Physics.Rules.Contacts.SafeSpeed - 0.1f);
         survivor.Binding.Teleport();
-        zone.Weather.Bridge?.Track(body); // none on an airless world
+        survivor.Attach(zone);
         return survivor;
     }
 

@@ -50,8 +50,6 @@ public partial class Game
             Fauna = Zone.Wildlife.Airless || Zone.Wildlife.Life == null ? null : new PlaceFauna.Deep(Zone.Wildlife.Life, Zone.Planet, Zone.Wildlife.Livable), // no creatures on an airless world (its people are still planned)
         };
         Zone.AddChild(Places);
-        Zone.Infra.WreckStood += Places.WreckStood;
-        Zone.Edits.Edited += edit => Places.Dug(edit.Removed); // a town's people over it fall in
         Zone.AddChild(new RuinLoot { Name = "Ruin loot", Zone = Zone, Focus = Focus });
         Hulks = new Hulks { Name = "Hulks", Zone = Zone, Focus = Focus, Places = Places };
         Zone.AddChild(Hulks);
@@ -79,11 +77,17 @@ public partial class Game
         Tool.Salvaged += () => Progress.Earn(2, "salvage");
         Places.WallBroken += (p, s) => Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, p.WorldOf(s.WallCells[0], 1f), 0.5f, -2f);
         Places.Stood += OnPlaceStood;
-        // Every shot, blow and blast (yours, a structure's guns, anyone's) is heard by the towns standing in earshot.
-        Zone.Wildlife.Loud += (at, radius, dir, by) => { foreach (Town t in _towns) t.Gunfire(at, radius, dir, by); };
         Places.Exploded += OnExploded;
-        Places.WarmUp(); // still loading: the first build's one-off costs are paid now
     }
+
+    /// <summary>Every shot, blow and blast (yours, a structure's guns, anyone's) is heard by the towns standing in earshot.</summary>
+    void OnLoud(Vector3 at, float radius, Vector3 dir, object by)
+    {
+        foreach (Town t in _towns) t.Gunfire(at, radius, dir, by);
+    }
+
+    /// <summary>Ground dug: a town's people over it fall in.</summary>
+    void OnDug(GalHack.Terrain.PlanetEdit edit) => Places.Dug(edit.Removed);
 
     /// <summary>The share of a hazard's damage the survivor takes: a suit stands it better than a wall.</summary>
     const float BlastOnSurvivor = 0.5f;
