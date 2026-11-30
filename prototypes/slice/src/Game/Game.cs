@@ -282,6 +282,13 @@ public partial class Game : Node3D
 
     public void Say(string text, Color colour) => Said?.Invoke(text, colour);
 
+    /// <summary>The jump key pressed: its readout said, good while a drive spools, a warning otherwise.</summary>
+    public void SayJump()
+    {
+        string readout = Spaceflight.JumpKey();
+        Say(readout, Spaceflight.Spooling ? Tones.Good : Tones.Warning);
+    }
+
     // ---- Arriving ---------------------------------------------------------------------------
 
     void OnPlanetBuilt()
@@ -695,7 +702,7 @@ public partial class Game : Node3D
         vessel.Flight.Input = PilotInput.Hands(move, turn, c.IsHeld(Key.Shift));
         if (c.WasPressed(Key.C)) vessel.Flight.ToggleCruise();
         if (c.WasPressed(Key.I)) vessel.Flight.ToggleAssist();
-        if (c.WasPressed(Key.J) && Spaceflight.JumpKey() is { } no) Say(no, Tones.Warning); // the map may be open: pick, then J
+        if (c.WasPressed(Key.J)) SayJump(); // the map may be open: pick, then J
     }
 
     void ToggleTorch()

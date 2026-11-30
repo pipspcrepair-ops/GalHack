@@ -141,7 +141,7 @@ public sealed class Harness
         int star = near[Rolls.From(Game.World.Seed).Next(near.Count)];
         _ship.Power.ShieldsOn = false;
         Flight.Target = JumpTarget.ToStar(star);
-        // The fold drive's own entry, not JumpKey: that says NOT FITTED for a fold that spooled (its "?? NOT FITTED" takes the null of success).
+        // The fold drive's own entry: null once it spools, else what stops it.
         foreach (int x in Through(Flight.FoldTo(star), $"the fold to {galaxy.Name(star)}")) yield return x;
         if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
         // Light enough to come down on with the ship's jets, and near: a rocky world first, a moon if there is none.

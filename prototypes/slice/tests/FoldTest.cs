@@ -166,7 +166,13 @@ public partial class FoldTest : Node
         foreach (int x in PickOnMap(a)) yield return x;
         if (Shooting) Shot("fold-1-map-route"); // the panel: route, LY, crystal, IN REACH and [J] FOLD
         int before = _ship.Storage.Count("fold-crystal");
+        var said = new List<string>();
+        void Hear(string text, Color _) => said.Add(text);
+        _game.Said += Hear;
         foreach (int x in _drive.Tap(Key.J)) yield return x;
+        _game.Said -= Hear;
+        Check(said.Count == 1 && said[0].StartsWith("SPOOLING ") && Flight.Jumping is { Now: Jump.Stage.Spool, Drive: Spaceflight.FoldDrive },
+            $"J on a fitted ship: the readout shows the fold spooling ({(said.Count == 0 ? "nothing said" : string.Join(" | ", said))})");
         foreach (int x in _drive.Wait(90)) yield return x;
         bool spooled = Flight.Jumping is { Now: Jump.Stage.Spool, Drive: Spaceflight.FoldDrive };
         foreach (int x in _drive.Tap(Key.J)) yield return x;
@@ -243,6 +249,20 @@ public partial class FoldTest : Node
         if (Flight.StarHere != home) yield break;
         foreach (int x in Settle()) yield return x;
         Level(atHome, Measure($"round home's star again, {Catalogue.Name(home)}"), "A's world, then home's star again");
+
+        // The fold drive taken out, a star targeted, J: the readout says NOT FITTED.
+        Int3 drive = _ship.Structure.Cells().First(c => _ship.Structure.TypeOf(c.block).Id == "fold-drive-t1").pos;
+        _game.Builder.Remove(_ship, drive);
+        foreach (int x in _drive.Wait(5)) yield return x;
+        var heard = new List<string>();
+        void Heard(string text, Color _) => heard.Add(text);
+        _game.Said += Heard;
+        foreach (int x in PickOnMap(a)) yield return x;
+        foreach (int x in _drive.Tap(Key.J)) yield return x;
+        _game.Said -= Heard;
+        _game.Menu.Close();
+        Check(_ship.Power.Range(Spaceflight.FoldDrive) == null && heard.LastOrDefault() == "NOT FITTED" && Flight.Jumping?.Running != true,
+            $"J with the fold drive taken out: the readout says NOT FITTED ({(heard.Count == 0 ? "nothing said" : string.Join(" | ", heard))})");
     }
 
     // ---- A world out among the stars -------------------------------------------------------------

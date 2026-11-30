@@ -522,7 +522,7 @@ public sealed class PlaceFauna
         lock (Pending) all = Pending.ToArray();
         foreach (PlaceFauna f in all)
         {
-            if (f.Sim == null) continue;
+            if (f.Sim == null || f.Site == null) continue; // (a place taken down has let its blocks go: its spawns wait for it to stand again)
             lock (deep.Lock) PoiFauna.PutDeferred(f.Sim, f.Population, f._space, Fair(deep, deep.Planet, f._origin, f._space), 2);
             CullUnreached(f.Sim, f._reaches);
             if (f.Population.Deferred.Count == 0) lock (Pending) Pending.Remove(f);

@@ -257,6 +257,8 @@ public sealed class SleeperTool
     readonly Dictionary<Int3, (float Hurt, double At)> _cellHurt = new();
     /// <summary>Resources earned in fractions, paid out as whole items as they add up.</summary>
     readonly Dictionary<string, double> _pool = new(StringComparer.Ordinal);
+    /// <summary>What has been earned and is not yet a whole item, all told (tests).</summary>
+    public double Owed => _pool.Values.Sum();
     double _clock;
 
     /// <summary>Hurt cells still being remembered (tests and stats).</summary>
