@@ -74,9 +74,10 @@ public partial class GatherTest : FocusScene
         if (ore == null) { Fail($"a {kind} deposit gives no item the tool can give"); yield break; }
         // The whole world over (ice lies only in the cold, which can be far from a temperate start).
         float world = (float)Math.Max(_game.Zone.Planet.Width, _game.Zone.Planet.Height);
-        // Of the nearest still holding ore (a dig at another kind can take an overlapping body's), one on gentle ground first (on a mountainside the walker slides off what it digs), then the shallowest.
+        // Of the nearest still holding ore (a dig at another kind can take an overlapping body's) and not over a cave's mouth or a pit, one on gentle ground first (on a mountainside the walker slides off what it digs), then the shallowest.
         float Rough(Vector3 at) => Enumerable.Range(0, 8).Max(k => MathF.Abs(_game.Zone.GroundAt(at.X + MathF.Cos(k * 0.785f) * 4f, at.Z + MathF.Sin(k * 0.785f) * 4f).Y - _game.Zone.GroundAt(at.X, at.Z).Y));
-        var near = Play.Deposits(kind, world).Where(at => Play.NearestOre(at, at, kind) != null).Take(12).OrderBy(at => Rough(at) > 1.5f).ThenBy(at => _game.Zone.GroundAt(at.X, at.Z).Y - at.Y).ToList();
+        var near = Play.Deposits(kind, world).Where(at => Play.NearestOre(at, at, kind) != null).DistinctBy(at => ((int)at.X / 8, (int)at.Z / 8)).Take(12)
+            .OrderBy(at => Play.Hollowed(_game.Zone.GroundAt(at.X, at.Z), 4f)).ThenBy(at => Rough(at) > 1.5f).ThenBy(at => _game.Zone.GroundAt(at.X, at.Z).Y - at.Y).ToList();
         if (near.Count == 0) { new Wanted($"{kind} deposit the tool can dig anywhere on the world").Lacked(World.ToString()); yield break; }
         int per = _game.Zone.Data.Rules.Materials.OrePerCell;
         string[] ores = DepositFinder.Kinds.Select(_game.Tool.OreOf).OfType<ItemDef>().Select(i => i.Id).Distinct().ToArray();
@@ -88,7 +89,10 @@ public partial class GatherTest : FocusScene
         {
             at = near[tried];
             if (tried > 0) GD.Print($"  (the dig at the {kind} deposit stalled after {_game.Tool.OreCells - cells} cells: the next one)");
-            foreach (int x in StandAt(_game, at + new Vector3(2.5f, 0f, 0f))) yield return x;
+            // On solid ground beside it (a cave's mouth or a pit there drops the sleeper out of reach).
+            Vector3 stand = new[] { 2.5f, 3.5f }.SelectMany(r => Enumerable.Range(0, 8).Select(k => at + new Vector3(MathF.Cos(k * 0.785f), 0f, MathF.Sin(k * 0.785f)) * r))
+                .FirstOrDefault(p => !Play.Hollowed(_game.Zone.GroundAt(p.X, p.Z), 1.5f), at + new Vector3(2.5f, 0f, 0f));
+            foreach (int x in StandAt(_game, stand)) yield return x;
             foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
             // Ten cells' worth: the cells only partly worn round those taken pay their share too, and over ten cells they are too few
             // to make up for a cell paying less than its whole yield.

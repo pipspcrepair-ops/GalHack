@@ -980,14 +980,14 @@ public sealed class Playthrough
                 worst = MathF.Max(worst, rise - 1f);
                 Vector3 g = zone.GroundAt(p.X, p.Z);
                 bool clear = zone.Vessels.All(v => v.IsWreck || v.IsRuin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-                             && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span) && !Dug(g, span);
+                             && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
                 if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
             }
         return zone.GroundAt(near.X + distance, near.Z);
     }
 
-    /// <summary>Whether the ground within a span of a point has been dug (a pit the height map doesn't show): the cell just under its natural surface is air.</summary>
-    bool Dug(Vector3 ground, float span)
+    /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
+    public bool Hollowed(Vector3 ground, float span)
     {
         var store = Game.Zone.Planet.Terrain.Store;
         for (int k = 0; k < 9; k++)
