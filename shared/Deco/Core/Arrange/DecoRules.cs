@@ -35,7 +35,7 @@ public static class DecoRules
     /// <summary>A placement's footprint as it stands open: its drawers out, its doors wide.</summary>
     public static DecoRect Open(DecoForge forge, DecoPlacement pl)
     {
-        var (min, max) = DecoLayout.LocalBounds(forge, forge.Catalogue.Piece(pl.Piece), pl.State, pl.Fall, true);
+        var (min, max) = DecoLayout.LocalBounds(forge, pl.Look with { Doors = true });
         return DecoLayout.RectOf(min, max, pl.X, pl.Z, pl.Yaw);
     }
 

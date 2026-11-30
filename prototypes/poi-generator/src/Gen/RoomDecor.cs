@@ -175,8 +175,8 @@ public static class RoomDecor
         return of;
     }
 
-    /// <summary>The generator's generic props in a dressed room go (and a barricade it stacked): the library's pieces stand there instead, so nothing is drawn one inside another.</summary>
-    public static void ClearProps(PoiInstance inst, Dressable room)
+    /// <summary>The generator's generic props in a dressed room go (and a barricade it stacked): the library's pieces stand there instead, so nothing is drawn one inside another. The cells go in <paramref name="cleared"/>.</summary>
+    public static void ClearProps(PoiInstance inst, Dressable room, ICollection<Int3>? cleared = null)
     {
         int y = room.Corner.Y, x0 = room.Corner.X, z0 = room.Corner.Z, x1 = x0 + (int)room.Room.Width - 1, z1 = z0 + (int)room.Room.Depth - 1;
         foreach (Int3 c in room.Module.Cells)
@@ -184,7 +184,9 @@ public static class RoomDecor
             if (c.Y != y && c.Y != y + 1) continue;
             if (c.X < x0 || c.X > x1 || c.Z < z0 || c.Z > z1) continue;
             Block b = inst.Blocks.Get(c);
-            if (b.Role == Role.Prop || b.Role == Role.Story && b.Type == BlockType.Barricade) inst.Blocks.Set(c, Block.Air);
+            if (!(b.Role == Role.Prop || b.Role == Role.Story && b.Type == BlockType.Barricade)) continue;
+            inst.Blocks.Set(c, Block.Air);
+            cleared?.Add(c);
         }
     }
 

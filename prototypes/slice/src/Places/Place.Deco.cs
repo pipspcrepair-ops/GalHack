@@ -100,11 +100,15 @@ public sealed class Decor
             if (kept.Count > 0) memory.DecoTaken[m.Index] = kept;
             // The generator's generic props in this room go, and its loose litter wherever a piece lies:
             // the library's pieces stand there instead, so nothing is drawn one inside another.
-            RoomDecor.ClearProps(inst, dressable);
+            RoomDecor.ClearProps(inst, dressable, memory.Cleared);
             foreach (var (i, cells) in touched)
                 if (!kept.Contains(i))
                     foreach (Int3 c in cells)
-                        if (!inst.Blocks.Get(c).IsAir && Clearable(inst.Blocks.Get(c))) inst.Blocks.Set(c, Block.Air);
+                        if (!inst.Blocks.Get(c).IsAir && Clearable(inst.Blocks.Get(c)))
+                        {
+                            inst.Blocks.Set(c, Block.Air);
+                            memory.Cleared.Add(c);
+                        }
             rooms[m.Index] = placeRoom;
         }
         GalHack.Testing.AllocMeter.Measure("    ways kept open", () => KeepWaysOpen(memory, rooms, openings));
@@ -125,7 +129,9 @@ public sealed class Decor
         DecoMeshData mesh = Forge.Mesh(pl.Look);
         System.Numerics.Matrix4x4 at = pl.Transform;
         bool onFloor = pl.Support < 0 && piece.Mount is DecoMount.Floor or DecoMount.Top;
-        var centre = new NV2(pl.X, pl.Z);
+        // The middle of what is drawn (a fallen piece lies off where it stood).
+        System.Numerics.Vector3 mid = System.Numerics.Vector3.Transform((mesh.Min + mesh.Max) / 2, at);
+        var centre = new NV2(mid.X, mid.Z);
         var floors = new HashSet<Int3>();
         // Most pieces stand clear of everything: if every cell of the box round all of it is clear (and floor at
         // the room's height under it), that is enough, and the vertices needn't be walked one by one.

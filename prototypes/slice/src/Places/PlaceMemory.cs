@@ -45,6 +45,12 @@ public sealed class PlaceMemory
     /// <summary>The rooms the decorations library dresses, made once (worker): the generic props there are cleared.</summary>
     public Dictionary<int, PlaceRoom> Rooms;
     public bool Prepared;
+    /// <summary>
+    /// The cells the dressing cleared (the generator's props in a dressed room, the litter where a piece stands). A place taken
+    /// down lets its blocks go and makes them again from its plan when it stands again (<see cref="PoiSite.DropGrid"/>): these
+    /// are cleared again then, or its pieces would stand in the props they replaced.
+    /// </summary>
+    public readonly HashSet<Int3> Cleared = new();
 
     /// <summary>A block changed since it was generated: the planet's far drawing of it is stale, so this one stays.</summary>
     public bool Modified;
