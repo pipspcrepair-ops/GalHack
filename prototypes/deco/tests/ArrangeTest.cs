@@ -228,12 +228,14 @@ public partial class ArrangeTest : TestBase
                 bad.Add($"{pls[i]} pokes outside the room");
             var (lo, hi) = DecoLayout.Heights(_forge, pls[i]);
             if (lo < -0.002f || (!room.Outdoor && hi > room.Height + 0.01f)) bad.Add($"{pls[i]} is through the floor or ceiling ({lo:0.00}..{hi:0.00})");
+            // What is set on another sits on that one's top as it is drawn under it (dented, burnt or grown over), not its declared height.
             if (pls[i].Support >= 0)
             {
                 DecoPlacement s = pls[pls[i].Support];
-                DecoPiece sp = _forge.Catalogue.Piece(s.Piece);
-                if (!rects[pls[i].Support].Contains(new Vector2(pls[i].X, pls[i].Z)) || MathF.Abs(pls[i].Y - (s.Y + sp.Surface)) > 0.01f)
-                    bad.Add($"{pls[i]} doesn't sit on {s}");
+                var (dmin, dmax) = _forge.Bounds(pls[i].Look);
+                float? top = DecoLayout.TopUnder(_forge, s, DecoLayout.RectOf(dmin, dmax, pls[i].X, pls[i].Z, pls[i].Yaw));
+                if (!rects[pls[i].Support].Contains(new Vector2(pls[i].X, pls[i].Z)) || top is not float y || MathF.Abs(pls[i].Y - y) > 0.001f)
+                    bad.Add($"{pls[i]} doesn't sit on {s} (its top there {top:0.000})");
             }
             for (int j = i + 1; j < pls.Count; j++)
                 if (DecoLayout.Clash(_forge, pls[i], pls[j])) bad.Add($"{pls[i]} overlaps {pls[j]}");

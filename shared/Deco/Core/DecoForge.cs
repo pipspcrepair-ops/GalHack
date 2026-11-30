@@ -1032,7 +1032,12 @@ public sealed class DecoForge
         bool bloom = cover == DecoCover.Bloom;
         DecoSlot stem = bloom ? DecoSlot.Bloom : DecoSlot.Vine;
         float r = (bloom ? 0.022f : 0.012f) * MathF.Sqrt(scale);
-        Vector3 Clamp(Vector3 v) => clampMin is Vector3 lo && clampMax is Vector3 hi ? Vector3.Clamp(v, lo, hi) : v;
+        // Growth stays within the box a standing piece is squashed into, and over the floor always (a fallen piece's, one with its doors open).
+        Vector3 Clamp(Vector3 v)
+        {
+            if (clampMin is Vector3 lo && clampMax is Vector3 hi) v = Vector3.Clamp(v, lo, hi);
+            return v.Y < 0 ? v with { Y = 0 } : v;
+        }
 
         (Vector3 at, Vector3 n)? Cast(Vector3 o, Vector3 d)
         {
