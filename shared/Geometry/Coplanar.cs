@@ -16,7 +16,7 @@ namespace GalHack.Geometry;
 /// what it gets back. Whatever lies on a face is cut into it: the face underneath loses the area the laid-on face covers,
 /// so nothing is left behind it for the depth buffer to tell apart, at any distance and any angle.</para>
 /// </summary>
-public static partial class Coplanar
+public static class Coplanar
 {
     /// <summary>One drawn, opaque triangle. <see cref="Front"/> is the side it is seen from (any length; zero takes the winding as given).</summary>
     public readonly record struct Face(Vector3 A, Vector3 B, Vector3 C, Vector3 Front, int Look, int Source);
@@ -31,8 +31,8 @@ public static partial class Coplanar
     public const float Gap = 0.002f;
     /// <summary>The least shared area that is a flicker anyone sees (m2): 1 cm2.</summary>
     public const float MinArea = 1e-4f;
-    /// <summary>The farthest a face laid on another lies off it (m): faces further apart are not laid on one another.</summary>
-    public const float Laid = 0.05f;
+    /// <summary>The farthest a face laid on another lies off it (m): a stand-off a mesher once gave it, give or take. Faces further apart are two things, and the depth buffer's step is theirs to clear.</summary>
+    public const float Laid = 0.005f;
 
     /// <summary>The cameras' near plane (m): every camera that draws a world is made with it.</summary>
     public const float Near = 0.05f;
@@ -63,10 +63,10 @@ public static partial class Coplanar
     {
         /// <summary>A ship's or base's blocks: no end to it, so as far as a hulk is drawn.</summary>
         public const float Structure = 1500f;
-        /// <summary>A place's full blocks (built within 320 m, gone past 460 m).</summary>
-        public const float Place = 460f;
+        /// <summary>A place's blocks: full within 320 m, merged into big quads out to 960 m.</summary>
+        public const float Place = 960f;
         /// <summary>A deco model: as far as the place it stands in.</summary>
-        public const float Deco = 460f;
+        public const float Deco = Place;
         /// <summary>A body: as far as anything is spawned (the spawn distance's top).</summary>
         public const float Body = 1200f;
     }
@@ -274,7 +274,8 @@ public static partial class Coplanar
         for (int i = 0; i < faces.Count; i++) parts = Math.Max(parts, part[i] + 1);
         var size = new float[parts];
         for (int i = 0; i < faces.Count; i++) size[part[i]] += Vector3.Cross(faces[i].B - faces[i].A, faces[i].C - faces[i].A).Length() * 0.5f;
-        List<int>[]? partFaces = null;
+        List<int>[]? bodyFaces = null;
+        int[]? bodyOf = null;
         var under = new Dictionary<int, List<int>>();
         foreach (Pair p in pairs)
         {
@@ -290,15 +291,18 @@ public static partial class Coplanar
             {
                 Vector3 n = Front(faces[p.P]);
                 back = Vector3.Dot(n, Middle(faces[p.P])) < Vector3.Dot(n, Middle(faces[p.Q])) ? p.P : p.Q;
-                // An open face standing off another can't be cut into it: what is behind would show through the gap.
+                // An open face standing off another can't be cut into it: what is behind would show through the gap. The
+                // front one must belong to a body that comes down to the face behind (its parts welded where their
+                // corners meet: a flat-shaded box is six quads of its own).
                 int front = back == p.P ? p.Q : p.P;
-                if (partFaces == null)
+                if (bodyFaces == null)
                 {
-                    partFaces = new List<int>[parts];
-                    for (int i = 0; i < faces.Count; i++) (partFaces[part[i]] ??= new List<int>()).Add(i);
+                    bodyOf = Bodies(faces, part, parts);
+                    bodyFaces = new List<int>[parts];
+                    for (int i = 0; i < faces.Count; i++) (bodyFaces[bodyOf[part[i]]] ??= new List<int>()).Add(i);
                 }
                 float lowest = float.MaxValue;
-                foreach (int i in partFaces[part[front]])
+                foreach (int i in bodyFaces[bodyOf![part[front]]])
                     lowest = MathF.Min(lowest, MathF.Min(Vector3.Dot(n, faces[i].A), MathF.Min(Vector3.Dot(n, faces[i].B), Vector3.Dot(n, faces[i].C))));
                 if (lowest > Vector3.Dot(n, Middle(faces[back])) + Gap) continue;
             }
@@ -310,6 +314,26 @@ public static partial class Coplanar
     }
 
     static Vector3 Middle(Face f) => (f.A + f.B + f.C) / 3f;
+
+    /// <summary>Each part's body: parts welded wherever a corner of one lies on a corner of another (to a tenth of a millimetre).</summary>
+    static int[] Bodies(IReadOnlyList<Face> faces, IReadOnlyList<int> part, int parts)
+    {
+        var parent = new int[parts];
+        for (int g = 0; g < parts; g++) parent[g] = g;
+        int Root(int x) { while (parent[x] != x) x = parent[x] = parent[parent[x]]; return x; }
+        var at = new Dictionary<(int, int, int), int>();
+        void Weld(Vector3 v, int g)
+        {
+            var key = ((int)MathF.Round(v.X * 1e4f), (int)MathF.Round(v.Y * 1e4f), (int)MathF.Round(v.Z * 1e4f));
+            if (!at.TryGetValue(key, out int h)) { at[key] = g; return; }
+            int a = Root(h), b = Root(g);
+            if (a != b) parent[b] = a;
+        }
+        for (int i = 0; i < faces.Count; i++) { Weld(faces[i].A, part[i]); Weld(faces[i].B, part[i]); Weld(faces[i].C, part[i]); }
+        var body = new int[parts];
+        for (int g = 0; g < parts; g++) body[g] = Root(g);
+        return body;
+    }
 
     /// <summary>What is left of a face once the faces over it are taken out, in its own corners' weights (clipped in its barycentric plane, so every piece lies on it).</summary>
     static List<Piece> Subtract(Face t, List<int> over, IReadOnlyList<Face> faces)

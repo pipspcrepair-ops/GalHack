@@ -722,8 +722,8 @@ public sealed class DecoForge
             return s;
         }
 
-        // Each part's triangles are kept apart, so the standoff pass can move a part whole (DecoStandoff).
-        var parts = new DecoStandoff.Parts(mesh);
+        // Each part's triangles are kept apart, so the cut knows what lies on what (DecoCut).
+        var parts = new DecoCut.Parts(mesh);
         foreach (DecoPart part in model.Parts)
         {
             parts.Next();
@@ -792,9 +792,8 @@ public sealed class DecoForge
         mesh.RecomputeBounds();
 
         if (clampBox) mesh.Clamp(boxMin, boxMax);
-        // No two faces fight: nothing lies in the floor plane, and whatever lies on a face stands off it.
-        bool fits = upright && look.State is not (DecoState.Open or DecoState.Buried);
-        DecoStandoff.Apply(mesh, parts, fits ? (boxMin, boxMax) : null);
+        // No two faces fight: nothing lies in the floor plane, and whatever lies on a face is cut into it.
+        DecoCut.Apply(mesh, parts);
         DecoEmit.Collision(mesh, model.Parts);
         mesh.CentreOfMass = shape.CentreOfMass;
         if (powered)

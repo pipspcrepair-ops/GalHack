@@ -38,6 +38,7 @@ public partial class ZFightTest : Node
     IEnumerator<int> _run;
     Game.Game _game;
     readonly Random _rng = new();
+    int _dbg;
 
     public override void _Ready()
     {
@@ -76,6 +77,7 @@ public partial class ZFightTest : Node
         Places();
         Bodies();
 
+        if (args.Contains("--pieces")) { Section = ""; yield break; }
         Section = "scenes";
         var opts = new Dictionary<string, string> { ["check"] = "1" };
         foreach (string a in args)
@@ -88,6 +90,7 @@ public partial class ZFightTest : Node
     sealed class Tally(string what)
     {
         public int Pieces, Bad, Pairs;
+        readonly int[] _gaps = new int[4];
         readonly Dictionary<string, int> _by = new();
 
         public void Add(string piece, List<Coplanar.Face> faces, float reach, Func<int, string> source = null)
@@ -97,6 +100,7 @@ public partial class ZFightTest : Node
             if (pairs.Count == 0) return;
             Bad++;
             Pairs += pairs.Count;
+            foreach (Coplanar.Pair p in pairs) _gaps[p.Gap < 0.002f ? 0 : p.Gap < 0.005f ? 1 : p.Gap < 0.02f ? 2 : 3]++;
             if (source == null) _by[piece] = _by.GetValueOrDefault(piece) + pairs.Count;
             else foreach (var (k, n) in Coplanar.BySource(faces, pairs, source)) _by[$"{piece}: {k}"] = _by.GetValueOrDefault($"{piece}: {k}") + n;
         }
@@ -104,6 +108,7 @@ public partial class ZFightTest : Node
         public void Report()
         {
             foreach (var kv in _by.OrderByDescending(k => k.Value).Take(10)) GD.Print($"    {kv.Value,6}  {kv.Key}");
+            GD.Print($"    by gap: {_gaps[0]} under 2 mm, {_gaps[1]} to 5 mm, {_gaps[2]} to 2 cm, {_gaps[3]} to 5 cm");
             Check(Pairs == 0, $"no two faces of {what} fight: {Pairs} pairs in {Bad} of {Pieces}");
         }
     }
@@ -145,15 +150,34 @@ public partial class ZFightTest : Node
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
         var tally = new Tally("every ship form");
+        var clock = new System.Diagnostics.Stopwatch();
+        int chunks = 0;
         foreach (var (role, forms) in SmallCraft.FormsOf)
             foreach (CraftForm form in forms)
             {
                 Structure s = SmallCraft.Roll(cat, role, CraftStyle.Freeholder, _rng.Next(), 9.81f, out _, form: form);
                 if (s == null) continue;
                 var faces = new List<Coplanar.Face>();
-                foreach (Int3 chunk in s.Chunks.Keys.ToList()) Faces(ChunkMesher.Build(s, chunk, colliders: false).Opaque, faces);
-                tally.Add($"{role} {form}", faces, Coplanar.Reach.Structure);
+                foreach (Int3 chunk in s.Chunks.Keys.ToList())
+                {
+                    clock.Start();
+                    ChunkMeshData built = ChunkMesher.Build(s, chunk, colliders: false);
+                    clock.Stop();
+                    chunks++;
+                    Faces(built.Opaque, faces);
+                }
+                // Who drew each: the block a hair behind its middle (a cell is centred on its whole coordinates).
+                for (int i = 0; i < faces.Count; i++)
+                {
+                    Coplanar.Face f = faces[i];
+                    NV3 inside = (f.A + f.B + f.C) / 3f - Coplanar.Front(f) * 0.01f;
+                    var cell = new Int3((int)MathF.Round(inside.X), (int)MathF.Round(inside.Y), (int)MathF.Round(inside.Z));
+                    faces[i] = f with { Source = s.TryGet(cell, out var bl) && !bl.IsEmpty ? s.TypeOf(bl).Index : 0 };
+                }
+                if (_dbg++ < 8) foreach (var pr in Coplanar.Fighting(faces, _ => Coplanar.Reach.Structure).Take(2)) GD.Print($"DBGS {form}: gap {pr.Gap * 1000:F2} area {pr.Area * 1e4:F0} {cat.Types[faces[pr.P].Source].Id} {faces[pr.P].A} {faces[pr.P].B} {faces[pr.P].C} n {Coplanar.Front(faces[pr.P])} / {cat.Types[faces[pr.Q].Source].Id} {faces[pr.Q].A} {faces[pr.Q].B} {faces[pr.Q].C}");
+                tally.Add($"{role} {form}", faces, Coplanar.Reach.Structure, i => i == 0 ? "air" : cat.Types[i].Id);
             }
+        GD.Print($"    meshing {chunks} chunks took {clock.Elapsed.TotalMilliseconds / Math.Max(1, chunks):F2} ms each, the cut included");
         tally.Report();
     }
 
@@ -196,11 +220,13 @@ public partial class ZFightTest : Node
             var faces = new List<Coplanar.Face>();
             var names = new List<string>();
             var ids = new Dictionary<string, int>();
+            var dbgPart = new List<int>(); var dbgSurf = new List<int>(); int dbgBase = 0;
             foreach (ChunkMesh chunk in Mesher.Build(p.Blocks, p.Layout.Occupied, new MeshOptions { Rock = false, Collision = false }))
                 for (int si = 0; si < chunk.Surfaces.Length; si++)
                 {
                     if ((PoiGenerator.Gen.Surface)si == PoiGenerator.Gen.Surface.Glass) continue;
                     MeshBuffer m = chunk.Surfaces[si];
+                    int[] dbgOf = Coplanar.PartsOf(m.Indices, m.VertexCount); int dbgMost = 0;
                     for (int t = 0; t + 2 < m.Indices.Count; t += 3)
                     {
                         int i0 = m.Indices[t], i1 = m.Indices[t + 1], i2 = m.Indices[t + 2];
@@ -214,8 +240,13 @@ public partial class ZFightTest : Node
                         if (!ids.TryGetValue(who, out int id)) { ids[who] = id = names.Count; names.Add(who); }
                         var col = new NV4(m.Colors[i0 * 4], m.Colors[i0 * 4 + 1], m.Colors[i0 * 4 + 2], m.Colors[i0 * 4 + 3]);
                         faces.Add(new Coplanar.Face(a, b, c, n, Coplanar.Look(si * 1000 + (int)m.Codes[i0 * 2], col), id));
+                        dbgPart.Add(dbgBase + dbgOf[i0]); dbgSurf.Add(si); dbgMost = Math.Max(dbgMost, dbgOf[i0] + 1);
                     }
+                    dbgBase += dbgMost;
                 }
+            var dbgPairs = Coplanar.Fighting(faces, _ => Coplanar.Reach.Place);
+            var dbgCuts = dbgPairs.Count > 0 && _dbg < 6 ? Coplanar.Cut(faces, dbgPart, Coplanar.Reach.Place) : null;
+            if (dbgPairs.Count > 0 && _dbg++ < 6) foreach (var pr in dbgPairs.Take(3)) GD.Print($"DBG {f.Id}: gap {pr.Gap * 1000:F2} mm area {pr.Area * 1e4:F0} cm2 width {pr.Width:F3} parts {dbgPart[pr.P]}/{dbgPart[pr.Q]} surf {dbgSurf[pr.P]}/{dbgSurf[pr.Q]} who {names[faces[pr.P].Source]}/{names[faces[pr.Q].Source]} at {faces[pr.P].A} n {Coplanar.Front(faces[pr.P])} / {Coplanar.Front(faces[pr.Q])} cut {dbgCuts.ContainsKey(pr.P)}/{dbgCuts.ContainsKey(pr.Q)} {faces[pr.P].Look == faces[pr.Q].Look}");
             tally.Add(f.Id, faces, Coplanar.Reach.Place, i => names[i]);
         }
         tally.Report();

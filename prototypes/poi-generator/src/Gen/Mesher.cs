@@ -22,7 +22,7 @@ public sealed class MeshBuffer
     public readonly List<float> Colors = new();
     public readonly List<float> Codes = new();
     public readonly List<int> Indices = new();
-    /// <summary>The first vertex of each grid cell face (a cube's or the ground's, or a merged run of them): four vertices of its own, never over another (<see cref="MeshStandoff"/>).</summary>
+    /// <summary>The first vertex of each grid cell face (a cube's or the ground's, or a merged run of them): four vertices of its own, never over another (<see cref="MeshCut"/>).</summary>
     internal readonly List<int> Grid = new();
     public int VertexCount => Positions.Count / 3;
 
@@ -126,8 +126,8 @@ public sealed class MeshOptions
     public Func<Int3, bool>? Only;
     /// <summary>Small floor clutter (papers, ash, scorch, weeds). Off for distant views.</summary>
     public bool Detail = true;
-    /// <summary>Set apart faces that would z-fight (<see cref="MeshStandoff"/>).</summary>
-    public bool Standoff = true;
+    /// <summary>Cut whatever lies on a face into it, so nothing z-fights (<see cref="MeshCut"/>); off where only collision is wanted.</summary>
+    public bool Cut = true;
     /// <summary>
     /// How many cells of buried ground below ground level hide no faces. On a planet nothing keeps the
     /// ground where it was generated: it dips round a room carved under the pad, a cut or a bank leaves it
@@ -214,7 +214,7 @@ public static class Mesher
         ctx.Flush();
         ctx.MergeFaces();
         var list = new List<ChunkMesh>(chunks.Values);
-        if (opt.Standoff) MeshStandoff.Apply(list);
+        if (opt.Cut) MeshCut.Apply(list);
         list.Sort((a, b) => (a.Chunk.Y, a.Chunk.Z, a.Chunk.X).CompareTo((b.Chunk.Y, b.Chunk.Z, b.Chunk.X)));
         return list;
     }

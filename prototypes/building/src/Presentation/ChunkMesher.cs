@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Godot;
+using GalHack.Geometry;
 using GalHack.Structures;
 using NVec = System.Numerics.Vector3;
 
@@ -240,7 +241,9 @@ public static class ChunkMesher
 
         float size = s.Grid.CellSize;
         GreedyCubes(s, origin, size, data);
+        int cubes = data.Opaque.Indices.Count;
         Parts(s, origin, size, data);
+        Cut(data.Opaque, cubes);
         if (colliders) Colliders(s, origin, size, data);
         return data;
     }
@@ -527,6 +530,43 @@ public static class ChunkMesher
                         }
                     }
                 }
+    }
+
+    /// <summary>
+    /// The chunk's opaque faces through the one rule against z-fighting (<see cref="Coplanar.Cut"/>): whatever lies on a
+    /// face (a device's plate on its body, a foot or flange on the next block's face) is cut into it. A part is what
+    /// shares vertices (a polygon); the cube faces, the first <paramref name="cubes"/> indices, never lie on one another.
+    /// Glass blends: it is drawn apart and never fights.
+    /// </summary>
+    static void Cut(MeshBuffers m, int cubes)
+    {
+        int tris = m.Indices.Count / 3;
+        if (tris * 3 == cubes) return;
+        int[] partOf = Coplanar.PartsOf(m.Indices, m.VertexCount);
+        var faces = new Coplanar.Face[tris];
+        var part = new int[tris];
+        var grid = new bool[tris];
+        for (int t = 0; t < tris; t++)
+        {
+            int a = m.Indices[t * 3], b = m.Indices[t * 3 + 1], c = m.Indices[t * 3 + 2];
+            Color k = m.Colors[a];
+            Vector2 uv2 = m.UV2s[a];
+            faces[t] = new Coplanar.Face(ToN(m.Vertices[a]), ToN(m.Vertices[b]), ToN(m.Vertices[c]), ToN(m.Normals[a] + m.Normals[b] + m.Normals[c]),
+                Coplanar.Look(HashCode.Combine(uv2.X, uv2.Y), new System.Numerics.Vector4(k.R, k.G, k.B, k.A)), 0);
+            part[t] = partOf[a];
+            grid[t] = t * 3 < cubes;
+        }
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, Coplanar.Reach.Structure, grid);
+        if (cuts.Count == 0) return;
+        Coplanar.Rewrite(m.Indices, cuts, (a, b, c, w) =>
+        {
+            m.Vertices.Add(m.Vertices[a] * w.X + m.Vertices[b] * w.Y + m.Vertices[c] * w.Z);
+            m.Normals.Add((m.Normals[a] * w.X + m.Normals[b] * w.Y + m.Normals[c] * w.Z).Normalized());
+            m.Colors.Add(m.Colors[a] * w.X + m.Colors[b] * w.Y + m.Colors[c] * w.Z);
+            m.UVs.Add(m.UVs[a] * w.X + m.UVs[b] * w.Y + m.UVs[c] * w.Z);
+            m.UV2s.Add(m.UV2s[a]); // a face's pattern and accent, not a measure
+            return m.VertexCount - 1;
+        });
     }
 
     /// <summary>One polygon of a shaped block (no part) or of one of a component's parts.</summary>

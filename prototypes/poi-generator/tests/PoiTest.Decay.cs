@@ -186,8 +186,8 @@ public partial class PoiTest
                         float plane = Along(a);
                         if (MathF.Abs(Along(b) - plane) > 1e-3f || MathF.Abs(Along(c) - plane) > 1e-3f) continue;
                         V3 mid = (a + b + c) * (1f / 3f);
-                        // A face may stand a few standoffs off its cell's plane (MeshStandoff sets fighting faces apart).
-                        if (MathF.Abs(plane - MathF.Round(plane)) < 4f * GalHack.Geometry.Coplanar.Standoff)
+                        // A face on its cell's plane (what lies on one is cut into it, never moved off it: MeshCut).
+                        if (MathF.Abs(plane - MathF.Round(plane)) < 1e-3f)
                         {
                             V3 inside = mid - new V3(n.X, n.Y, n.Z) * 0.5f;
                             var cell = new Int3((int)MathF.Floor(inside.X), (int)MathF.Floor(inside.Y), (int)MathF.Floor(inside.Z));
