@@ -512,13 +512,20 @@ public partial class LoopTest : FocusScene
         foreach (var (id, n) in carried) if (n > stays[id]) drops.Add(id, n - stays[id]);
         foreach (int x in Drive.Tap(Key.F)) yield return x;
         foreach (int x in Drive.Wait(5)) yield return x;
-        // Out of the seat on top of it: a slow step off the edge (a run-up would carry the fall far off the flat ground below).
-        Vector3 off = v.ToWorld(new N.Vector3(-8f, 0f, 0f));
-        for (int t = 0; t < 120 && (_game.Survivor.Aboard == v || _game.Survivor.Body.Frame != null || _game.Survivor.Body.OnFloor); t++)
+        // Out of the seat on top of it: a slow step off the edge (a run-up would carry the fall far off the flat ground below);
+        // round the deck to another side when a block on top stands in the way.
+        bool OnBoard() => _game.Survivor.Aboard == v || _game.Survivor.Body.Frame != null || _game.Survivor.Body.OnFloor;
+        foreach (N.Vector3 side in new[] { new N.Vector3(-8f, 0f, 0f), new N.Vector3(8f, 0f, 0f), new N.Vector3(0f, 0f, -8f), new N.Vector3(0f, 0f, 8f) })
         {
-            Drive.Face(new Vector3(off.X, _game.Survivor.WorldEye().Y, off.Z));
-            _game.Controls.Hold(Key.W);
-            yield return 0;
+            Vector3 off = v.ToWorld(side);
+            for (int t = 0; t < 120 && OnBoard(); t++)
+            {
+                Drive.Face(new Vector3(off.X, _game.Survivor.WorldEye().Y, off.Z));
+                _game.Controls.Hold(Key.W);
+                yield return 0;
+            }
+            _game.Controls.ReleaseAll();
+            if (!OnBoard()) break;
         }
         _game.Controls.ReleaseAll();
         // On the way down, steered back over the flat ground (the step off carries the body on; a landing on a slope only glances).
