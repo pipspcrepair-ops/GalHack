@@ -21,13 +21,23 @@ public sealed class DecoPlanner
     readonly DecoCatalogue _cat;
     DecoRoom _room;
     DecoPlan _plan;
-    DecoRaster _raster, _walk;
-    /// <summary>Each two doors' walk line through the bare room, raster steps for the walk line's walker (-1: none).</summary>
-    int[,] _routes;
+    DecoRaster _raster;
+    /// <summary>
+    /// What each try is held to over the floor, a try at a time (a hall is tried tens of thousands of times): the room's agent from
+    /// its first doorway (<see cref="DecoRaster.DoorsJoined"/>; null with no doorway), the walk lines' walker and its lines between
+    /// the doorways, and the walk to every piece's use side.
+    /// </summary>
+    DecoWalk _joins, _walker;
+    DecoLines _lines;
+    DecoUseSides _use;
+    /// <summary>What each placement set down clashes by, worked out once (<see cref="Clashes"/>).</summary>
+    readonly List<DecoLayout.Body> _bodies = new();
     /// <summary>The one wall a narrow room is lined along (null: a room wide enough to furnish all round).</summary>
     DecoWall? _lining;
     DecoRng _rng;
     List<DecoRect> _reserved;
+    /// <summary>Of <see cref="_reserved"/>, those whose boxes reach into each metre square of the floor (a hall's floor can't take a thousand and more patches).</summary>
+    List<int>[] _reservedAt;
     /// <summary>How many of <see cref="_reserved"/> are the doorways' aprons and what the floor can't take (the rest: the walkways).</summary>
     int _aprons;
     int _groups;
@@ -91,14 +101,19 @@ public sealed class DecoPlanner
         string named = room.Recipe ?? room.RoomId;
         DecoSetPlan mix = (named != null && _arr.Recipes.TryGetValue(named, out var recipe)) ? recipe : _arr.Sets.TryGetValue(room.Set, out var sp) ? sp : new DecoSetPlan { Set = room.Set };
         Reserve();
+        IndexReserved();
         // What its floor can't take stands in the way like furniture, so nothing set down shuts the only way round it (unless
         // it splits the room already: then the planner can't tell a way through, and only keeps clear of it).
         foreach (DecoRect r in room.Blocked) _raster.Add(r, 1);
         if (room.Blocked.Count > 0 && !_raster.DoorsJoined(room)) foreach (DecoRect r in room.Blocked) _raster.Add(r, -1);
+        int agent = _raster.AgentCells(room);
+        _joins = room.Doors.Count == 0 ? null : new DecoWalk(_raster, agent, _raster.DoorStarts(room, room.Doors[0], agent), over: false);
         // The walk lines between its doors as they run through the bare room: nothing set down may lengthen one by more than a metre.
-        _walk = new DecoRaster(room.Width, room.Depth, Cell);
-        foreach (DecoRect r in room.Blocked) _walk.Add(r, 1);
-        _routes = Routes();
+        var walk = new DecoRaster(room.Width, room.Depth, Cell);
+        foreach (DecoRect r in room.Blocked) walk.Add(r, 1);
+        _walker = new DecoWalk(walk, Walker, null, over: false);
+        _lines = new DecoLines(_walker, room);
+        _use = new DecoUseSides(_forge, room);
         // A room under 2.5 m across is lined along one wall (DecoRules.Lining), never down its middle. One with nothing named to
         // be arranged round, or whose focal piece won't stand there with the walk past it, is a way through or a store: a few
         // things along that wall.
@@ -354,6 +369,7 @@ public sealed class DecoPlanner
         }
         List<DecoPlacement> added = _added;
         added.Clear();
+        _addedBodies.Clear();
         foreach (Member mem in members)
         {
             Vector2 at = new Vector2(x, z) + DecoGeo.Yaw(mem.At, yaw);
@@ -374,18 +390,17 @@ public sealed class DecoPlanner
             {
                 DecoRect shrunk = r.Shrink(0.01f);
                 int from = loose ? _room.Doors.Count : 0, to = loose ? _aprons : _reserved.Count;
-                bool reserved = false;
-                for (int q = from; q < to && !reserved; q++) reserved = _reserved[q].Overlaps(shrunk);
-                if (reserved && DecoLayout.Blocks(_forge, pl)) return false;
+                if (Reserved(shrunk, from, to) && DecoLayout.Blocks(_forge, pl)) return false;
                 // Nothing lies in a doorway either, not even a rug a person walks over.
                 DecoRect tight = r.Shrink(0.02f);
                 foreach (DecoDoor d in _room.Doors)
                     if (_room.Apron(d, 0.9f, 0).Overlaps(tight)) return false;
             }
-            foreach (DecoPlacement o in _plan.Placements)
-                if (DecoLayout.Clash(_forge, o, pl)) return false;
+            var body = new DecoLayout.Body(_forge, pl);
+            if (Clashes(body)) return false;
             for (int q = 0; q < k; q++)
-                if (DecoLayout.Clash(_forge, added[q], pl)) return false;
+                if (DecoLayout.Clash(_addedBodies[q], body)) return false;
+            _addedBodies.Add(body);
             // The room's rules (DecoRules): nothing taller than a sill before a window, a fire only at a chimney breast and nothing else there, what the room
             // is arranged round on a solid wall, a narrow room lined along its one wall.
             if (DecoRules.BeforeWindow(_forge, _room, pl) || DecoRules.OffFlue(_forge, _room, pl) || DecoRules.BeforeBreast(_forge, _room, pl)) return false;
@@ -398,30 +413,55 @@ public sealed class DecoPlanner
         all.Clear();
         all.AddRange(_plan.Placements);
         all.AddRange(added);
-        if (DecoRules.Share(_forge, _room, all) > DecoRules.MostFloor || DecoRules.AnyUnreached(_forge, _room, all)) return false;
-        List<DecoRect> blocking = _blocking;
-        blocking.Clear();
-        foreach (DecoPlacement p in added)
-            if (DecoLayout.Blocks(_forge, p)) blocking.Add(DecoLayout.Footprint(_forge, p));
-        foreach (DecoRect r in blocking) { _raster.Add(r, 1); _walk.Add(r, 1); }
-        if (!_raster.DoorsJoined(_room) || !Lines())
+        if (DecoRules.Share(_forge, _room, all) > DecoRules.MostFloor) return false;
+        // Set down for the try on each floor it is held to, and taken up again if any says no: the doorways still joined, no walk
+        // line between them shut or a metre longer.
+        bool held = _use.Reached(_plan.Placements, added);
+        if (held)
         {
-            foreach (DecoRect r in blocking) { _raster.Add(r, -1); _walk.Add(r, -1); }
+            foreach (DecoPlacement p in added)
+                if (DecoLayout.Blocks(_forge, p))
+                {
+                    DecoRect r = DecoLayout.Footprint(_forge, p);
+                    _joins?.Lay(r);
+                    _walker.Lay(r);
+                }
+            _joins?.Settle();
+            _walker.Settle();
+            held = (_joins == null || _raster.Joined(_room, _joins.K, _joins.Reach)) && _lines.Hold(Slack);
+        }
+        if (!held)
+        {
+            _use.Undo();
+            _joins?.Undo();
+            _walker.Undo();
+            _lines.Undo();
             return false;
         }
+        _use.Keep();
+        _joins?.Keep();
+        _walker.Keep();
+        _lines.Keep();
         _plan.Placements.AddRange(added);
         foreach (DecoPlacement pl in added) _count[pl.Piece] = _count.GetValueOrDefault(pl.Piece) + 1;
         _groups++;
         return true;
     }
 
-    // Pick's candidates and weights, TryPlace's lists, and Routes' distances and queue, kept between tries (never held past one).
+    // Pick's candidates and weights and TryPlace's lists, kept between tries (never held past one).
     readonly List<DecoPiece> _pickAll = new();
     readonly List<float> _pickWeights = new();
-    int[] _dist;
-    Queue<int> _routeQueue;
     readonly List<DecoPlacement> _added = new(), _all = new();
-    readonly List<DecoRect> _blocking = new();
+    readonly List<DecoLayout.Body> _addedBodies = new();
+
+    /// <summary>Whether a piece clashes with any set down (those set down without a try, supports and a ceiling's fitting, included).</summary>
+    bool Clashes(in DecoLayout.Body body)
+    {
+        while (_bodies.Count < _plan.Placements.Count) _bodies.Add(new DecoLayout.Body(_forge, _plan.Placements[_bodies.Count]));
+        foreach (ref readonly DecoLayout.Body o in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies))
+            if (DecoLayout.Clash(o, body)) return true;
+        return false;
+    }
 
     static float Norm(float yaw) => ((yaw % 360) + 360) % 360;
 
@@ -763,7 +803,7 @@ public sealed class DecoPlanner
                 Piece = p.Id, State = DecoState.Intact, X = alongX ? s : across / 2, Z = alongX ? across / 2 : s, Yaw = alongX ? 90 : 0, Y = 0,
                 Group = _groups, Role = "support", Palette = p.Palette,
             };
-            if (!DecoLayout.Inside(_room, DecoLayout.Footprint(_forge, pl)) || _plan.Placements.Any(o => DecoLayout.Clash(_forge, o, pl))) continue;
+            if (!DecoLayout.Inside(_room, DecoLayout.Footprint(_forge, pl)) || Clashes(new DecoLayout.Body(_forge, pl))) continue;
             _plan.Placements.Add(pl);
             _count[p.Id] = _count.GetValueOrDefault(p.Id) + 1;
             _groups++;
@@ -803,13 +843,49 @@ public sealed class DecoPlanner
             Piece = p.Id, State = DecoState.Intact, X = _room.Width / 2, Z = _room.Depth / 2, Y = _room.Height - p.Height, Yaw = _room.Width >= _room.Depth ? 0 : 90,
             Group = _groups, Role = p.Roles.First(roles.Contains), Palette = p.Palette,
         };
-        if (!DecoLayout.Inside(_room, DecoLayout.Footprint(_forge, pl)) || _plan.Placements.Any(o => DecoLayout.Clash(_forge, o, pl))) return;
+        if (!DecoLayout.Inside(_room, DecoLayout.Footprint(_forge, pl)) || Clashes(new DecoLayout.Body(_forge, pl))) return;
         _plan.Placements.Add(pl);
         _count[p.Id] = _count.GetValueOrDefault(p.Id) + 1;
         _groups++;
     }
 
     // ---- reserving doorways and the walkway --------------------------------------------------------
+
+    /// <summary>Each reserved patch under the floor's metre squares its box reaches into.</summary>
+    void IndexReserved()
+    {
+        _reservedAt = new List<int>[Squares(_room.Width) * Squares(_room.Depth)];
+        for (int q = 0; q < _reserved.Count; q++)
+        {
+            var (i0, i1, j0, j1) = SquaresOf(_reserved[q]);
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++) (_reservedAt[j * Squares(_room.Width) + i] ??= new List<int>()).Add(q);
+        }
+    }
+
+    /// <summary>Whether a footprint overlaps any of the reserved patches from <paramref name="from"/> up to <paramref name="to"/>.</summary>
+    bool Reserved(DecoRect r, int from, int to)
+    {
+        var (i0, i1, j0, j1) = SquaresOf(r);
+        for (int j = j0; j <= j1; j++)
+            for (int i = i0; i <= i1; i++)
+                if (_reservedAt[j * Squares(_room.Width) + i] is { } there)
+                    foreach (int q in there)
+                        if (q >= from && q < to && _reserved[q].Overlaps(r)) return true;
+        return false;
+    }
+
+    /// <summary>How many metre squares the floor is across a side.</summary>
+    static int Squares(float side) => (int)MathF.Floor(side) + 1;
+
+    /// <summary>The floor's metre squares a rect's box reaches into, a centimetre round (past a wall: the squares along it).</summary>
+    (int I0, int I1, int J0, int J1) SquaresOf(DecoRect r)
+    {
+        var (lo, hi) = r.Bounds();
+        int nx = Squares(_room.Width) - 1, nz = Squares(_room.Depth) - 1;
+        return (Math.Clamp((int)MathF.Floor(lo.X - 0.01f), 0, nx), Math.Clamp((int)MathF.Floor(hi.X + 0.01f), 0, nx),
+            Math.Clamp((int)MathF.Floor(lo.Y - 0.01f), 0, nz), Math.Clamp((int)MathF.Floor(hi.Y + 0.01f), 0, nz));
+    }
 
     void Reserve()
     {
@@ -837,50 +913,6 @@ public sealed class DecoPlanner
             _reserved.Add(Segment(a, corner, w));
             _reserved.Add(Segment(corner, b, w));
         }
-    }
-
-    /// <summary>Each two doors' walk line through the floor as it stands (<see cref="_walk"/>), raster steps; null for a room of fewer than two.</summary>
-    int[,] Routes()
-    {
-        int n = _room.Doors.Count;
-        if (n < 2) return null;
-        bool[] fit = _walk.Fits(Walker);
-        var routes = new int[n, n];
-        var dist = _dist is { } kept && kept.Length == fit.Length ? kept : _dist = new int[fit.Length];
-        var q = _routeQueue ??= new Queue<int>();
-        for (int a = 0; a < n; a++)
-        {
-            Array.Fill(dist, -1);
-            q.Clear();
-            foreach (int s in _walk.DoorStarts(_room, _room.Doors[a], Walker))
-                if (s >= 0 && s < fit.Length && fit[s] && dist[s] < 0) { dist[s] = 0; q.Enqueue(s); }
-            while (q.Count > 0)
-            {
-                int c = q.Dequeue(), i = c % _walk.Nx, j = c / _walk.Nx;
-                if (i + 1 < _walk.Nx) Step(c + 1);
-                if (i > 0) Step(c - 1);
-                if (j + 1 < _walk.Nz) Step(c + _walk.Nx);
-                if (j > 0) Step(c - _walk.Nx);
-                void Step(int nb)
-                {
-                    if (fit[nb] && dist[nb] < 0) { dist[nb] = dist[c] + 1; q.Enqueue(nb); }
-                }
-            }
-            for (int b = 0; b < n; b++)
-                routes[a, b] = _walk.DoorStarts(_room, _room.Doors[b], Walker).Where(s => s >= 0 && s < fit.Length && dist[s] >= 0).Select(s => dist[s]).DefaultIfEmpty(-1).Min();
-        }
-        return routes;
-    }
-
-    /// <summary>No walk line between two doors shut or a metre longer than through the bare room.</summary>
-    bool Lines()
-    {
-        if (_routes == null) return true;
-        int[,] now = Routes();
-        for (int a = 0; a < _room.Doors.Count; a++)
-            for (int b = a + 1; b < _room.Doors.Count; b++)
-                if (_routes[a, b] >= 0 && (now[a, b] < 0 || now[a, b] - _routes[a, b] > Slack)) return false;
-        return true;
     }
 
     static DecoRect Segment(Vector2 a, Vector2 b, float width)

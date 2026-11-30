@@ -243,6 +243,15 @@ public sealed class Decor
                 Need(c + s.Facing.Vec());
                 Need(c - s.Facing.Vec());
             }
+        // The solid pieces standing in the way on each cell (a hall has a thousand and more): a cut way's are looked up by its cells.
+        var standing = new Dictionary<Int3, List<(int, int)>>();
+        foreach (PlaceRoom r in rooms.Values)
+            foreach (var (i, cells) in r.Blocking)
+                foreach (Int3 c in cells)
+                {
+                    if (!standing.TryGetValue(c, out var there)) standing[c] = there = new List<(int, int)>();
+                    there.Add((r.Module, i));
+                }
         for (int round = 0; round < 40 && need.Count > 0; round++)
         {
             var reach = Place.NavOf(memory, rooms).Reachable(entry);
@@ -253,10 +262,13 @@ public sealed class Decor
             {
                 List<Int3> way = NavGrid.PathInTree(tree, cut);
                 if (way == null) { need.Remove(cut); continue; }
-                var on = new HashSet<Int3>(way);
+                var on = new HashSet<(int, int)>();
+                foreach (Int3 c in way)
+                    if (standing.TryGetValue(c, out var there)) on.UnionWith(there);
+                if (on.Count == 0) continue;
                 foreach (PlaceRoom r in rooms.Values)
                     foreach (int i in r.Solid.ToList())
-                        if (r.Blocking[i].Overlaps(on))
+                        if (on.Contains((r.Module, i)))
                         {
                             Drop(memory, r, i);
                             freed = true;
