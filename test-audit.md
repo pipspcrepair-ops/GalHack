@@ -248,3 +248,6 @@ About 131 rows stay. 25 are owned by root-fix tasks (T1.1, T1.2, T1.4, T2.4, T2.
 9. **Stale fixtures and pins**: rebuild building PlayTest's Lancer on 1 m cells; ArrangeTest checks rules on fresh seeds; delete WorkshopProbe (or refresh its ids); unpin GenTest's seed 7. 16 rows go.
 10. **Prints and vacuous checks**: replace print-and-leave exits with direct set-up or Wanted (FallTest 13, ScavTest 6, CrowdTest 5, VehicleGroundTest 3, WindTest 2, and one each in ClimateTest, CombatTest, LooseTest, MoonTest, OrbitTest, StartleTest and VortexTest). Remove Check(true) in ViewTest (3), PoiTest's walks and building DamageTest, and IncidentalTest's four ORs. Flip SleeperToolTest's coreless-hulk check when B-B8 is fixed. No rows, but green starts to mean the checks ran.
 11. **Skies**: delete the four sandbox SkySeamTests (building, physics-sandbox, encounters, wildlife). Add one in the slice for the sky the player sees from the ground and in orbit; none of the seven checks the slice's own sky today.
+
+## Done
+- 30 Nov: rewrite 1 (the 28 dead Interiors rows under CrowdTest, test-build 1ee7ac67). Deleted with the owner's OK: the building, encounters, physics-sandbox and wildlife SkySeamTests, WorkshopProbe and its 9 rows, OwnSweep (test-build 455898ed). SliceTest goes in rewrite 3, once its unique checks have moved.
