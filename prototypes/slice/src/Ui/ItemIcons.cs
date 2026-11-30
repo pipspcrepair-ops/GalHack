@@ -287,7 +287,7 @@ public partial class ItemIcons : Node
     static Node3D PieceModel(string pieceId)
     {
         Decor decor = Decor.Shared;
-        if (decor == null || !decor.Catalogue.TryGet(pieceId, out DecoPiece piece)) return null;
+        if (!decor.Catalogue.TryGet(pieceId, out DecoPiece piece)) return null;
         var look = new DecoLook(pieceId, DecoState.Intact, DecoFall.None, true, DecoCover.Vines, piece.Palette);
         var root = new Node3D();
         root.AddChild(new MeshInstance3D { Mesh = decor.Meshes.Mesh(look) });

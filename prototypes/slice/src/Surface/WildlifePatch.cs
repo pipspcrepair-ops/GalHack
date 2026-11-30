@@ -860,7 +860,7 @@ public partial class WildlifePatch : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_sim == null) return; // its world still being made
+        if (!Zone.Arrived) return; // its world not yet arrived (its one readiness signal)
         Sim.Clock.Time01 = (float)Zone.TimeOfDay;
         Vector2 wind = Zone.Weather.Wind2D;
         Sim.Wind = new Vector3(wind.X, 0f, wind.Y);
@@ -889,7 +889,7 @@ public partial class WildlifePatch : Node3D
 
     public override void _Process(double delta)
     {
-        if (_sim == null || Zone.Camera == null) return; // its world still being made
+        if (!Zone.Arrived || Zone.Camera == null) return; // its world not yet arrived (its one readiness signal), or nothing draws it
         if (_laidOutFor != AroundYou)
         {
             // How far bodies are drawn (people's too), and nothing new is put in anyone's sight nearer than just short of it: the spawn distance's.

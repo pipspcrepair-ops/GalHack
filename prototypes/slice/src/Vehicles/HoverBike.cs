@@ -437,8 +437,7 @@ public sealed partial class HoverBikes : Node3D
     public HoverBikes(SurfaceZone zone) { _zone = zone; Name = "HoverBikes"; }
 
     /// <summary>The hover cushion's rules, shared with the hover vessels.</summary>
-    internal PhysicsRules.HoverData Rules => _zone.Physics?.Rules.Hover ?? DefaultRules;
-    static readonly PhysicsRules.HoverData DefaultRules = new();
+    internal PhysicsRules.HoverData Rules => _zone.Physics.Rules.Hover;
 
     /// <summary>Sets a bike down on the ground at a point.</summary>
     public HoverBike Place(Vector3 at, float yaw)

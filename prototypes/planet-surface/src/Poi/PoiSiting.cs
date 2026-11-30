@@ -68,11 +68,14 @@ public sealed class PoiSite
         {
             if (_layout != null || Lay == null) return;
             if (counted) Load.Laid();
+            // A layout that throws leaves the place with none (the world is set down round it), and building the place throws
+            // that fault, so whatever builds it reports it with its world: never a place gone with no word why.
             try { _layout = Lay(); }
-            catch (Exception e) { Godot.GD.PushWarning($"{Name}: no layout ({e.GetBaseException().Message})"); }
+            catch (Exception e) { _layoutFault = e; }
             Lay = null;
         }
     }
+    Exception _layoutFault;
     /// <summary>Lays the place out, for one whose layout waits until it is wanted (null once laid).</summary>
     public Func<Layout> Lay;
     /// <summary>Its layout hasn't been made yet: a load path reading it would make it, so it leaves it be.</summary>
@@ -128,6 +131,7 @@ public sealed class PoiSite
                 return built;
             }
             LayOut(counted: false); // wanted: built, so laid out first
+            if (_layoutFault != null) throw new InvalidOperationException($"{Name} has no layout: it threw as it was laid out", _layoutFault);
             PoiInstance inst = Spawn();
             GridPrint = inst.Blocks.Print();
             _inst = inst;

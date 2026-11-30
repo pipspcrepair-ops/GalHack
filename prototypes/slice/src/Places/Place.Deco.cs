@@ -21,7 +21,8 @@ public sealed class Decor
     public readonly DecoPoi Poi;
     public readonly DecoMeshCache Meshes;
 
-    Decor(string dir)
+    /// <summary>The library in a folder: one missing or unreadable there throws, naming it.</summary>
+    public Decor(string dir)
     {
         Catalogue = DecoCatalogue.LoadDirectory(dir);
         Forge = new DecoForge(Catalogue);
@@ -30,30 +31,18 @@ public sealed class Decor
     }
 
     static Decor _shared;
-    static bool _tried;
 
-    /// <summary>The library (null if it can't be read: places then keep the generator's own props).</summary>
+    /// <summary>The library. It is shipped data: one that can't be read throws (<see cref="Decor(string)"/>), never a null that leaves every room bare.</summary>
     public static Decor Shared
     {
-        get
-        {
-            if (_tried) return _shared;
-            _tried = true;
-            try { _shared = new Decor(GameData.SharedPath("Items", "data")); }
-            catch (Exception e) { GD.PushWarning($"decorations library unavailable: {e.Message}"); }
-            return _shared;
-        }
+        get => _shared ??= new Decor(GameData.SharedPath("Items", "data"));
     }
 
     /// <summary>
     /// Lets the library go with its caches (a NEW GAME: the last world's looks, in its own paint, are no use to the
     /// next); the next use loads it afresh. Anything of the last world still working keeps the old one to itself.
     /// </summary>
-    public static void Forget()
-    {
-        _shared = null;
-        _tried = false;
-    }
+    public static void Forget() => _shared = null;
 
     /// <summary>
     /// Works out how each room of a place is dressed (worker-safe): the room's interior, its doors,
@@ -74,9 +63,7 @@ public sealed class Decor
         {
             if (GalHack.Testing.AllocMeter.Measure("    room shape", () => RoomDecor.Room(inst, m, nav, reserved)) is not { } dressable) continue;
             var (_, room, corner, floor, own) = dressable;
-            DecoPlan plan;
-            try { plan = GalHack.Testing.AllocMeter.Measure("    planner", () => Poi.Dress(room, inst.Kit?.Id)); }
-            catch (Exception) { continue; }
+            DecoPlan plan = GalHack.Testing.AllocMeter.Measure("    planner", () => Poi.Dress(room, inst.Kit?.Id)); // a planner fault is the place's build's (PoiPlaces reports it)
             var placeRoom = new PlaceRoom { Module = m.Index, Corner = corner, Floor = floor, Room = room, Plan = plan };
             // Pieces on a reserved cell (or standing on one that is), or not standing as they're drawn, are left out.
             var dropped = new HashSet<int>();
@@ -455,7 +442,7 @@ public partial class Place
     /// </summary>
     internal IEnumerable<int> Dress()
     {
-        if (Decor.Shared == null || Memory.Rooms == null) yield break;
+        if (Memory.Rooms == null) yield break;
         PlaceRules rules = Places.Rules;
         _dressByRoom = Memory.Rooms.Values.Sum(r => r.Plan.Placements.Count) > rules.DressAllUnder;
         Vector3 at = FromWorld(Places.Focus());
@@ -556,7 +543,7 @@ public partial class Place
             try { n = DecoNode.Create(decor.Meshes, pl.Look, at, collide: false, lights: false); }
             catch (Exception e)
             {
-                GD.PushWarning($"could not dress {room.Room.RoomId} with {pl.Piece}: {e.Message}");
+                Places.Zone.Fault($"dressing {Site.Name}'s {room.Room.RoomId} with {pl.Piece}", e);
                 d.Pieces.Add(null);
                 continue;
             }

@@ -364,7 +364,7 @@ public sealed partial class Town : IKeeper
         }
         if (!search.IsCompleted) return false;
         _searches.Remove((from, spot));
-        if (search.IsFaulted) GD.PushError($"route in {Memory.Site?.Name} failed: {search.Exception?.GetBaseException()}");
+        if (search.IsFaulted) _places.Zone.Fault($"a route in {Memory.Site.Name}", search.Exception);
         else path = search.Result;
         return true;
     }
@@ -510,7 +510,7 @@ public sealed partial class Town : IKeeper
                 || kind == DomesticKind.Stock && _tech != "low" && !Memory.Inst.Family.Tags.Contains("farm")) continue;
             Species s;
             try { s = life.Domestic(kind, n++); }
-            catch (Exception) { continue; }
+            catch (Exception e) { _places.Zone.Fault($"rolling {Memory.Site.Name}'s {kind} animals", e); continue; } // (the farm keeps its other kinds)
             Vector3 pen = World(Walk(cell));
             int count = kind == DomesticKind.Stock ? 3 : 1;
             for (int i = 0; i < count; i++)
