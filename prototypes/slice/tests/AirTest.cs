@@ -5,29 +5,42 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Testing;
 using Godot;
+using PlanetSurface.Skies;
+using Planets.Gen;
 using Slice.Game;
+using SurvivalVitals.Model;
 using Wildlife;
 using static GalHack.Testing.Checks;
+using Activity = SurvivalVitals.Model.Activity;
+using Pace = SurvivalVitals.Model.Pace;
+using Suit = Slice.Player.Suit;
+using Survivor = Slice.Player.Survivor;
 
 namespace Slice.Tests;
 
 /// <summary>
-/// One oxygen figure per world, read against one breathable threshold, the suit's (root-fix T1.4, slice 3). On a fresh start
-/// world with air, its air staged just under the suit's breathable threshold (no world's air sits there today; new air values
-/// will): the sleeper's helmet seals itself on open ground, and everyone the world dresses wears a respirator, because the suit
-/// and the world's people read the same figure against the same threshold. Fresh world every run.
+/// The air a body can use at a point (owner, 30 Nov): its world's oxygen figure times its air's thickness, thinning steadily with
+/// height over sea level and fading to none just under the air's ceiling, never above the figure; free breathing at the suit's
+/// breathable figure and up, short of breath below it down to the floor, where the helmet seals itself. Worlds of each size roll
+/// their own thickness. Every world is fresh and every staged value rolled from the run's seed (<c>--seed N</c> replays a run):
+/// a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air and thickness staged in turn; a
+/// medium world that rolled thin air; and two worlds whose air is staged just over and just under the floor before they're made.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/AirTest.tscn
 /// </summary>
 public partial class AirTest : Node
 {
     Game.Game _game;
+    Driver _drive;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
+    /// <summary>Where the sleeper is held: over the lowest ground near the start, sea or land.</summary>
+    Vector3 _low;
+
     public override void _Ready()
     {
-        Backstop.Limit(8);
+        Backstop.Limit(15);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -47,60 +60,299 @@ public partial class AirTest : Node
         Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
     }
 
-    /// <summary>A fresh start world, of the type the command line names if it names one, rolled again until it has air (a pinned <c>--seed</c> is as it is).</summary>
-    static WorldChoice WithAir(IReadOnlyList<string> args)
-    {
-        WorldChoice w;
-        int tries = 0;
-        do w = WorldChoice.FromArgs(args, WorldChoice.Fresh("random"));
-        while (w.Spec().Airless && ++tries < 64);
-        return w;
-    }
+    Suit Suit => _game.Suit;
+    OxygenRules O2 => Suit.Sim.Data.Vitals.Oxygen;
+    bool Sealed => Suit.Sim.Player.Gear.HelmetOn;
+    double Reading => Suit.Last.Exposure.OxygenPercent;
+    double Shortness => O2.Shortness(Reading);
+
+    /// <summary>The air's ceiling on the world being played, m.</summary>
+    float Ceiling => _game.Zone.Physics.Zone.Ceiling;
 
     IEnumerable<int> Scenario()
     {
-        WorldChoice world = WithAir(OS.GetCmdlineUserArgs());
-        if (world.Spec().Airless)
+        WorldChoice run = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh("temperate"));
+        Random rng = Rolls.From(run.Seed);
+        Dictionary<AirKind, double> figures = GameData.Shared.Rules.Climate.OxygenByAir;
+        var figuresWere = new Dictionary<AirKind, double>(figures);
+        void Air(double figure)
         {
-            Fail($"{world} has no air: the check needs a world with air");
-            yield break;
+            foreach (AirKind k in figuresWere.Keys) figures[k] = figure;
         }
-        Random rng = Rolls.From(world.Seed);
-        GameData data = GameData.Shared;
-        double breathable = data.Survival().Vitals.Oxygen.BreathablePercent;
-        double staged = Math.Round(breathable - 0.1 - rng.NextDouble() * 0.8, 1);
-        var table = data.Rules.Climate.OxygenByAir;
-        foreach (var air in table.Keys.ToList()) table[air] = staged;
-        GD.Print($"  (setup: every kind of air holds {staged}% oxygen, just under the suit's {breathable}% breathable, before the world is made)");
+        void AirAsIs()
+        {
+            foreach (var (k, v) in figuresWere) figures[k] = v;
+        }
+        var ranges = PlanetSpec.AirThicknessRanges;
+        var medium = ranges[1];
+        void Thick(float t) => ranges[1] = (t, t);
 
+        Spread(rng);
+
+        // ---- A normal world: 21% air, its thickness staged at 1 ----
+        Thick(1f);
+        foreach (int x in Play(WorldChoice.Fresh("temperate", run.Seed), "a normal world, its air's thickness staged at 1")) yield return x;
+        foreach (int x in StepsOut("a normal world")) yield return x;
+
+        // Short of breath from 600 m (owner).
+        foreach (int x in Ready()) yield return x;
+        foreach (int x in HeadAt(590f)) yield return x;
+        double at590 = Reading, short590 = Shortness;
+        bool open590 = !Sealed;
+        foreach (int x in HeadAt(610f)) yield return x;
+        Check(open590 && short590 == 0 && !Sealed && Shortness > 0,
+            $"on a normal world the sleeper breathes freely held at 590 m ({at590:F2}%) and is short of breath at 610 m ({Reading:F2}%, shortness {Shortness:F3}), the helmet {(Sealed ? "sealed" : "open")}");
+
+        // Free at 500 m, short at 900 m with the helmet open, and rising through the fade band the helmet seals itself.
+        foreach (int x in HeadAt(500f)) yield return x;
+        double short500 = Shortness;
+        foreach (int x in HeadAt(900f)) yield return x;
+        double at900 = Reading, short900 = Shortness;
+        bool open900 = !Sealed;
+        float sealedAt = float.NaN;
+        foreach (int x in Rise(900f, Ceiling - 1f, 1f, h =>
+        {
+            if (float.IsNaN(sealedAt) && Sealed) sealedAt = h;
+        })) yield return x;
+        Check(short500 == 0 && open900 && short900 > 0 && sealedAt >= Ceiling - 100f && sealedAt < Ceiling,
+            $"rising on a normal world: free at 500 m, short of breath at 900 m ({at900:F1}%, shortness {short900:F2}) with the helmet {(open900 ? "open" : "sealed")}, "
+            + $"and it seals itself {(float.IsNaN(sealedAt) ? "at no height under the ceiling" : $"at {sealedAt:F0} m")}, inside the last 100 m under the air's {Ceiling:F0} m ceiling");
+
+        // Thick air breathes freely higher up.
+        foreach (int x in Ready()) yield return x;
+        Thick(1.4f);
+        foreach (int x in HeadAt(900f)) yield return x;
+        Check(short900 > 0 && Shortness == 0 && !Sealed,
+            $"at 900 m the sleeper is short of breath in a normal world's air ({at900:F1}%) and breathes freely in thick air, 1.4 ({Reading:F1}%)");
+        Thick(1f);
+
+        // Air with less oxygen in it, 18%: free on the ground, short of breath on low hills.
+        foreach (int x in Ready()) yield return x;
+        Air(18);
+        foreach (int x in HeadAt(200f)) yield return x;
+        double at200 = Reading, short200 = Shortness;
+        foreach (int x in HeadAt(300f)) yield return x;
+        Check(short200 == 0 && Shortness > 0 && !Sealed,
+            $"in 18% air the sleeper breathes freely at 200 m ({at200:F1}%) and is short of breath at 300 m ({Reading:F1}%), the helmet open");
+        AirAsIs();
+
+        // Half-thick air: short of breath on the ground; the helmet seals itself about 900 m up.
+        foreach (int x in Ready()) yield return x;
+        Thick(0.5f);
+        foreach (int x in HeadAt(_low.Y + 3f)) yield return x;
+        double low = Reading, shortLow = Shortness;
+        bool openLow = !Sealed;
+        float halfSealed = float.NaN;
+        foreach (int x in Rise(_low.Y + 3f, Ceiling - 1f, 2f, h =>
+        {
+            if (float.IsNaN(halfSealed) && Sealed) halfSealed = h;
+        })) yield return x;
+        Check(openLow && shortLow > 0 && halfSealed is > 870f and < 920f,
+            $"in half-thick air the sleeper is short of breath held 3 m over the low ground ({_low.Y:F0} m: {low:F1}%, shortness {shortLow:F2}) with the helmet {(openLow ? "open" : "sealed")}, "
+            + $"and rising, the helmet seals itself {(float.IsNaN(halfSealed) ? "at no height under the ceiling" : $"at {halfSealed:F0} m")} (about 900 m)");
+        Thick(1f);
+
+        // Short of breath: stamina comes back slower and goes faster, in step with how short.
+        foreach (int x in Ready()) yield return x;
+        var (back, spent) = Stamina();
+        Air(12);
+        foreach (int x in HeadAt(_low.Y + 3f)) yield return x;
+        bool open12 = !Sealed;
+        double reading12 = Suit.Sim.Environment(Suit.Sim.Player.Position, Suit.Sim.Time).OxygenPercent, s12 = O2.Shortness(reading12);
+        var (back12, spent12) = Stamina();
+        StaminaRules st = Suit.Sim.Data.Vitals.Stamina;
+        double slower = (back - back12) / st.RestIdlePerSecond, faster = (spent12 - spent) / (st.SprintDrainPerSecond * Suit.Sim.Mods.StaminaUse * 0.5);
+        Check(open12 && s12 > 0.3 && Math.Abs(slower - s12) < 0.01 && Math.Abs(faster - s12) < 0.01,
+            $"at {reading12:F1}% oxygen the helmet stays {(open12 ? "open" : "sealed")} and the sleeper is short of breath ({s12:F2}): stamina comes back {back12:F2} a second against {back:F2} in free air "
+            + $"({slower:F2} slower) and goes {spent12:F2} in half a second's sprint against {spent:F2} ({faster:F2} faster)");
+        AirAsIs();
+
+        // The suit's drain rises with height, with no jump anywhere under the ceiling.
+        foreach (int x in Ready()) yield return x;
+        if (!Sealed) Suit.Sim.ToggleHelmet();
+        Suit.Vitals.Oxygen = Suit.Sim.OxygenCapacity;
+        var drains = new List<(float Height, double Drain)>();
+        double was = Suit.Vitals.Oxygen, then = Suit.Sim.Time;
+        foreach (int x in Rise(500f, Ceiling - 1f, 1f, _ =>
+        {
+            double now = Suit.Sim.Time;
+            if (now > then) drains.Add(((float)Suit.Sim.Player.Position.Y + Survivor.EyeHeight, (was - Suit.Vitals.Oxygen) / (now - then)));
+            (was, then) = (Suit.Vitals.Oxygen, now);
+        })) yield return x;
+        double full = O2.DrainPerSecond * Suit.Sim.Mods.OxygenUse, jump = 0, fell = 0;
+        for (int i = 1; i < drains.Count; i++)
+        {
+            jump = Math.Max(jump, drains[i].Drain - drains[i - 1].Drain);
+            fell = Math.Max(fell, drains[i - 1].Drain - drains[i].Drain);
+        }
+        double top = drains.Count > 0 ? drains[^1].Drain : 0;
+        bool none600 = drains.Where(d => d.Height < 595f).All(d => d.Drain == 0);
+        Check(drains.Count > 400 && none600 && fell < 1e-6 && jump < 0.03 * full && top > 0.95 * full,
+            $"the helmet sealed by hand, rising 1 m a tick from 500 m to {Ceiling - 1f:F0} m, the suit's oxygen drain {(none600 ? "is nothing up to 600 m" : "already runs under 600 m")}, "
+            + $"then grows to {top:F3} a second ({top / full:P0} of vacuum's) with its biggest step {jump / full:P1} of vacuum's{(fell > 1e-6 ? $", but it falls by {fell:F4} somewhere" : "")} ({drains.Count} ticks)");
+
+        // ---- A medium world that rolled thin air, about 0.8 ----
+        ranges[1] = medium;
+        WorldChoice thin = null;
+        for (int i = 0; i < 512 && thin == null; i++)
+        {
+            WorldChoice w = WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue));
+            if (w.Spec().AirThickness is >= 0.78f and <= 0.84f) thin = w;
+        }
+        if (thin == null)
+            Fail($"no 16 km world of 512 rolls air about 0.8 thick (they roll {string.Join(", ", Enumerable.Range(0, 6).Select(_ => WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)).Spec().AirThickness.ToString("F2")))}...)");
+        else
+        {
+            foreach (int x in Play(thin, $"a medium world that rolled thin air ({thin.Spec().AirThickness:F2} thick)")) yield return x;
+            foreach (int x in StepsOut("a medium world with thin air")) yield return x;
+            foreach (int x in Ready()) yield return x;
+            double lowThin = Reading, shortThin = Shortness;
+            foreach (int x in HeadAt(300f)) yield return x;
+            Check(shortThin == 0 && Shortness > 0 && !Sealed,
+                $"in thin air ({thin.Spec().AirThickness:F2}) the sleeper breathes freely 3 m over the low ground ({_low.Y:F0} m: {lowThin:F1}%) and is short of breath held 300 m up ({Reading:F1}%), the helmet open");
+        }
+
+        // ---- The floor: air staged just over it and just under it, before each world is made ----
+        Thick(1f);
+        double over = Math.Round(O2.FloorPercent + 0.6 + rng.NextDouble() * 0.3, 1), under = Math.Round(O2.FloorPercent - 0.1 - rng.NextDouble() * 0.8, 1);
+        bool overOpen = false, underSealed = false;
+        int overBare = 0, underMasked = 0;
+        const int Dressed = 12;
+        foreach (var (staged, isOver) in new[] { (over, true), (under, false) })
+        {
+            Air(staged);
+            foreach (int x in Play(WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)), $"every kind of air staged at {staged}% oxygen before it's made")) yield return x;
+            // The helmet opened in the bunker's air, then out over the low ground: under the floor it seals itself.
+            if (Sealed) Suit.Sim.ToggleHelmet();
+            foreach (int x in _drive.Wait(5)) yield return x;
+            foreach (int x in HeadAt(_low.Y + 3f, 30)) yield return x;
+            PeopleGenerator people = _game.Zone.Wildlife.Life.People;
+            PersonRole[] roles = Enum.GetValues<PersonRole>();
+            int masked = 0;
+            for (int i = 0; i < Dressed; i++)
+                if (people.Person((ulong)rng.NextInt64(), roles[rng.Next(roles.Length)], Occupancy.Friendly).Figure.Has("respirator")) masked++;
+            if (isOver) (overOpen, overBare) = (!Sealed, Dressed - masked);
+            else (underSealed, underMasked) = (Sealed, masked);
+            GD.Print($"  ({staged}%: held 3 m over the low ground at {Reading:F2}%, the helmet {(Sealed ? "sealed" : "open")}, {masked} of {Dressed} people masked)");
+            AirAsIs();
+        }
+        ranges[1] = medium;
+        Check(overOpen && overBare == Dressed && underSealed && underMasked == Dressed,
+            $"in air just over the {O2.FloorPercent}% floor ({over}%) the helmet stays {(overOpen ? "open" : "sealed")} and {overBare} of {Dressed} people go bare-faced; "
+            + $"just under it ({under}%) it {(underSealed ? "seals itself" : "stays open")} and {underMasked} of {Dressed} wear a respirator");
+    }
+
+    /// <summary>
+    /// Worlds of each size class roll their air thickness from their seed, spread inside their class's range (owner, 30 Nov):
+    /// forty worlds of each size, rolled from the run's seed.
+    /// </summary>
+    static void Spread(Random rng)
+    {
+        var lines = new List<string>();
+        bool spread = true;
+        for (int c = 0; c < PlanetSpec.Widths.Length; c++)
+        {
+            var (lo, hi) = PlanetSpec.AirThicknessRanges[c];
+            float[] t = Enumerable.Range(0, 40).Select(_ => PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Temperate, 0, PlanetSpec.Widths[c]).AirThickness).ToArray();
+            bool inside = t.All(x => x >= lo && x <= hi), wide = t.Max() - t.Min() >= 0.6f * (hi - lo) && t.Distinct().Count() >= 30;
+            spread &= inside && wide;
+            lines.Add($"{PlanetSpec.Widths[c]} km {t.Min():F2} to {t.Max():F2} ({t.Distinct().Count()} values) in {lo:F2} to {hi:F2}");
+        }
+        Check(spread, $"forty worlds of each size roll their own air thickness, spread inside their size's range: {string.Join("; ", lines)}");
+    }
+
+    /// <summary>A fresh game on a world, played (the last one let go first), and the low spot near its start.</summary>
+    IEnumerable<int> Play(WorldChoice world, string what)
+    {
+        if (_game != null)
+        {
+            _game.QueueFree();
+            for (int i = 0; i < 5; i++) yield return 0;
+        }
+        GD.Print($"world: {world}: {what}");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);
-        var drive = new Driver(_game);
-        foreach (int x in drive.UntilPlaying(300)) yield return x;
-        GD.Print($"world: {_game.World} ({_game.Zone.Planet.Sky.Air} air)");
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying(300)) yield return x;
+        _low = LowSpot();
+        GD.Print($"  (its air: {_game.Zone.Planet.Sky.Air}, {_game.Zone.Spec.AirThickness:F2} thick, {_game.Zone.Oxygen:F1}%; the low spot {_low.Y:F0} m up, {new Vector2(_low.X - _game.Start.X, _low.Z - _game.Start.Z).Length():F0} m from the start)");
+    }
 
-        // The helmet open in the bunker's air, then out on open ground: in bad air it seals itself.
-        if (_game.Suit.Sim.Player.Gear.HelmetOn) _game.Suit.Sim.ToggleHelmet();
-        foreach (int x in drive.Wait(5)) yield return x;
-        Vector3 spot = ClimateTest.OpenGround(_game, _game.Survivor.WorldFeet);
-        _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.3f).ToNumerics());
-        GD.Print($"  (setup: the helmet opened in the bunker, the sleeper put on open ground at {spot})");
-        foreach (int x in drive.UntilSettled()) yield return x;
-        foreach (int x in drive.Wait(30)) yield return x;
-        bool sealedItself = _game.Suit.Sim.Player.Gear.HelmetOn;
+    /// <summary>The sleeper wakes breathing freely: out of the bunker and stood at its way out, the helmet open.</summary>
+    IEnumerable<int> StepsOut(string world)
+    {
+        if (Sealed) Suit.Sim.ToggleHelmet();
+        Vector3 exit = _game.Bunker.Outside;
+        _game.Survivor.PlaceOutside((exit + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Check(!Sealed && Shortness == 0,
+            $"on {world} the sleeper steps out of the bunker breathing freely, the helmet open: {Reading:F1}% at the way out, {exit.Y:F0} m up (shortness {Shortness:F2})");
+    }
 
-        // Everyone the world dresses, as its places dress them.
-        PeopleGenerator people = _game.Zone.Wildlife.Life.People;
-        PersonRole[] roles = Enum.GetValues<PersonRole>();
-        var unmasked = new List<string>();
-        const int Dressed = 12;
-        for (int i = 0; i < Dressed; i++)
+    /// <summary>The sleeper over the low spot in the world's own air, the helmet open.</summary>
+    IEnumerable<int> Ready()
+    {
+        foreach (int x in HeadAt(_low.Y + 3f, 8)) yield return x;
+        if (Sealed) Suit.Sim.ToggleHelmet();
+        foreach (int x in _drive.Wait(2)) yield return x;
+    }
+
+    /// <summary>Holds the sleeper in the air over the low spot, their head at a height over sea level, for some ticks.</summary>
+    IEnumerable<int> HeadAt(float height, int ticks = 12)
+    {
+        for (int i = 0; i < ticks; i++)
         {
-            PersonRole role = roles[rng.Next(roles.Length)];
-            if (!people.Person((ulong)rng.NextInt64(), role, Occupancy.Friendly).Figure.Has("respirator")) unmasked.Add(role.ToString());
+            Hold(height);
+            yield return 0;
         }
-        Check(sealedItself && unmasked.Count == 0,
-            $"in air at {staged}% oxygen, just under breathable, the sleeper's helmet {(sealedItself ? "sealed itself" : "stayed open")} on open ground, and "
-            + $"{Dressed - unmasked.Count} of {Dressed} people its world dresses wear a respirator{(unmasked.Count > 0 ? $" (bare-faced: {string.Join(", ", unmasked)})" : "")}");
+    }
+
+    void Hold(float head) => _game.Survivor.PlaceOutside(new System.Numerics.Vector3(_low.X, head - Survivor.EyeHeight, _low.Z), glide: true);
+
+    /// <summary>Carries the sleeper's head up from one height to another a step a tick, telling each tick the height it was held at.</summary>
+    IEnumerable<int> Rise(float from, float to, float step, Action<float> each)
+    {
+        for (float h = from; h <= to; h += step)
+        {
+            Hold(h);
+            yield return 0;
+            each(h);
+        }
+    }
+
+    /// <summary>Stamina won back in a second standing still, and spent in half a second's sprint, ticked straight through the suit's model where the sleeper is.</summary>
+    (double Back, double Spent) Stamina()
+    {
+        SurvivalSim sim = Suit.Sim;
+        Vitals v = sim.Player.Vitals;
+        double was = v.Stamina;
+        v.Stamina = 50;
+        for (int i = 0; i < 60; i++) sim.Tick(1.0 / 60, new Activity(Pace.Idle));
+        double back = v.Stamina - 50;
+        v.Stamina = 60;
+        for (int i = 0; i < 30; i++) sim.Tick(1.0 / 60, new Activity(Pace.Sprint));
+        double spent = 60 - v.Stamina;
+        v.Stamina = was;
+        return (back, spent);
+    }
+
+    /// <summary>The lowest spot within 1.5 km of the start, sea or land (the sea's surface over water).</summary>
+    Vector3 LowSpot()
+    {
+        Vector3 start = _game.Start, best = start;
+        float lowest = float.MaxValue;
+        for (float r = 0f; r <= 1500f; r += 50f)
+        for (int i = 0; i < 24; i++)
+        {
+            float a = i * MathF.Tau / 24f;
+            Vector3 g = _game.Zone.GroundAt(start.X + MathF.Cos(a) * r, start.Z + MathF.Sin(a) * r);
+            float h = MathF.Max(g.Y, 0f);
+            if (h < lowest)
+            {
+                lowest = h;
+                best = g with { Y = h };
+            }
+        }
+        return best;
     }
 }
