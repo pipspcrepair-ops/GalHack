@@ -62,15 +62,16 @@ public sealed class PlaceSeat
         Vector3 at = Local(site, site.Layout.EntranceCell) + Vector3.Up * 0.2f;
         Game.Survivor.PlaceOutside(at.ToNumerics());
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        int held = 0;
+        int caught = 0;
         while (clock.Elapsed.TotalSeconds < 120 && (Game.Places.PlaceOf(site) is not { Ready: true } || !Game.Zone.Streamer.ReadyAround(at, 1, needCollision: true)))
         {
-            // Held there until the ground's collision under it is built: set down where it is not yet, the sleeper falls through
-            // the world and on for good (nothing brings a body back up from under the ground).
-            if (!Game.Zone.Streamer.ReadyAround(at, 1, needCollision: true)) { Game.Survivor.PlaceOutside(at.ToNumerics()); held++; }
+            // Set down before the ground's collision there is built, the sleeper falls through the world and on for good (nothing
+            // brings a body back up from under the ground): caught a metre down and put back until it is. (Put back every tick,
+            // its collision was not built in two minutes.)
+            if (Game.Survivor.WorldFeet.Y < at.Y - 1f) { Game.Survivor.PlaceOutside(at.ToNumerics()); caught++; }
             yield return 0;
         }
-        if (held > 0) GD.Print($"  (set-up: held at the {site.Family.Id}'s way in {held} ticks, until the ground's collision there was built)");
+        if (caught > 0) GD.Print($"  (set-up: caught falling through the ground at the {site.Family.Id}'s way in and put back, {caught} times, until its collision was built)");
         Place place = Game.Places.PlaceOf(site);
         Check(place is { Ready: true }, $"the {site.Family.Id} stands as a structure round the sleeper at its way in");
         if (place is { Ready: true }) Place = place;

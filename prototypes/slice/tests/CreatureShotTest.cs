@@ -131,10 +131,11 @@ public partial class CreatureShotTest : PlaceScene
         int marked = _game.Visor.CuesMarked, bursts = _game.Zone.Blood.Bursts;
         float hp = flyer.Health;
         GD.Print("  (set-up: a line rifle given, loaded, in hand: the Sleeper tool's arc reaches 9 m)");
-        WeaponDef rifle = WeaponTest.Arm(_game, "line-rifle", 4);
+        WeaponDef rifle = WeaponTest.Arm(_game, "line-rifle");
         // At the middle of its biggest hit sphere (its body: a glider's bounds are mostly wing).
         Vector3 Body()
         {
+            if (flyer.Rig == null) return W.FromPatch(flyer.Position);
             Vector4 b = new(flyer.Rig.BoundsCenter.X, flyer.Rig.BoundsCenter.Y, flyer.Rig.BoundsCenter.Z, 0f);
             for (int i = 0; i < flyer.Rig.HitCount; i++) if (flyer.Rig.Hits[i].W > b.W) b = flyer.Rig.Hits[i];
             return W.FromPatch(new Vector3(b.X, b.Y, b.Z));
@@ -149,7 +150,7 @@ public partial class CreatureShotTest : PlaceScene
         for (int s = 0; s < 12 && !flyer.Dead && !flyer.Removed; s++)
         {
             for (int i = 0; i < 45; i++) { if (!flyer.Dead) Pin(); yield return 0; } // (the rifle worked again)
-            foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig?.BoundsCenter ?? flyer.Position))) { if (!flyer.Dead) Pin(); yield return x; }
+            foreach (int x in WeaponTest.Shoot(_drive, rifle, Body)) { if (!flyer.Dead) Pin(); yield return x; }
         }
         foreach (int x in _drive.Wait(60)) yield return x;
         Slice.Items.Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Creature == flyer);
