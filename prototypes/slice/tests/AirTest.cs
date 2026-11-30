@@ -200,9 +200,15 @@ public partial class AirTest : Node
             $"held 800 m up in {peakO2:F1}% air felt at {peakFelt:F1} °C the sleeper is shorter of breath ({sPeak:F2}) than up there at 20 °C ({sThin:F2}) "
             + $"or down low at -14 °C ({sLowCold:F2}): cold and thin add up, the helmet {(Sealed ? "sealed" : "open")}");
 
-        // Too cold to breathe at all: the helmet seals itself.
+        // Too cold to breathe at all: the helmet seals itself, and sealed it costs the suit's oxygen at vacuum's rate.
         foreach (int x in FeltAt(_low.Y + 3f, -50)) yield return x;
-        Check(Sealed, $"felt at {Felt:F1} °C the helmet {(Sealed ? "seals itself" : "stays open")}");
+        bool sealedCold = Sealed;
+        Check(sealedCold, $"felt at {Felt:F1} °C the helmet {(sealedCold ? "seals itself" : "stays open")}");
+        double suitWas = Suit.Vitals.Oxygen, since = Suit.Sim.Time;
+        foreach (int x in HeadAt(_low.Y + 3f, 60)) yield return x;
+        double drawn = (suitWas - Suit.Vitals.Oxygen) / (Suit.Sim.Time - since), vacuumRate = O2.DrainPerSecond * Suit.Sim.Mods.OxygenUse;
+        Check(sealedCold && drawn > 0.9 * vacuumRate,
+            $"sealed in {Reading:F0}% air felt at {Felt:F1} °C, the suit's oxygen falls {drawn:F2} a second ({drawn / vacuumRate:P0} of vacuum's rate)");
         Comfortable();
 
         // The suit's drain rises with height, with no jump anywhere under the ceiling.
