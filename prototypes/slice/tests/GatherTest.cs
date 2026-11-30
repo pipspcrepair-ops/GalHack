@@ -16,7 +16,7 @@ namespace Slice.Tests;
 /// in the bunker the sleeper wakes in, a blast at its wall takes the block it meets back to the bag whole, and on its floor the
 /// tool is on the floor's block, not the ground under it. Then the sleeper stood on the ground beside a deposit of each ore every
 /// planet holds (of the twelve nearest the tool can dig, anywhere on the world, the shallowest on gentle ground): the tool digs it,
-/// and the bag gains that kind's own ore, every cell taken paying its whole share. Then beside a plant: cut down, it gives
+/// and the bag gains that kind's own ore, every cell taken paying its whole share (then taken out of the bag again, printed). Then beside a plant: cut down, it gives
 /// biomass and organics. Weather calm and creatures held still (printed).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/GatherTest.tscn [-Extra '--seed=N']
@@ -83,6 +83,9 @@ public partial class GatherTest : FocusScene
         (own, all, cells, tell) = (_game.Tool.Gathered.GetValueOrDefault(ore.Id) - own, All() - all, _game.Tool.OreCells - cells, _game.Tool.TellOre - tell);
         Check(own > 0 && cells >= 5 && all >= cells * per + tell,
             $"beside a {kind} deposit ({_game.Zone.GroundAt(at.X, at.Z).Y - at.Y:F1} m down), the tool digs it: +{own} {ore.Id} in the bag; {cells} ore cells taken at {per} a cell and {tell} off its rock, +{all} ore in all");
+        // Set-up: the dug ore and stone out of the bag again, so it never fills over the eleven kinds.
+        foreach (string id in ores.Append("stone")) if (_game.Pack[id] > 0) _game.Pack.Remove(id, _game.Pack[id]);
+        GD.Print("  (set-up: the ore and stone dug taken out of the bag)");
     }
 
     /// <summary>Beside a plant that isn't a boulder (the sleeper stood on the ground 1.5 m from it): cut down with the tool, it gives biomass and organics.</summary>

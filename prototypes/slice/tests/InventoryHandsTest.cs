@@ -84,7 +84,11 @@ public partial class InventoryHandsTest : FocusScene
         foreach (int x in Drive.LookAt(body.Position + Vector3.Up * 0.3f, 6)) yield return x;
         foreach (int x in Drive.Tap(Key.E)) yield return x;
         foreach (int x in Drive.Wait(2)) yield return x;
-        if (!Check(_game.Opened?.Loot == body && _game.Menu.IsOpen, $"E on the body opens it beside the bag ('{_game.UsePrompt()}')")) yield break;
+        // On a slope too steep to stand on the walker slides off below it: up on the jetpack and E from the air, as a player would.
+        if (_game.Opened?.Loot != body)
+            foreach (int x in Drive.HopToward(body.Position + Vector3.Up * 0.3f, Game.Game.UseReach - 0.5f, 1f, () => _game.Opened?.Loot == body, () => _game.Controls.Tap(Key.E))) yield return x;
+        if (!Check(_game.Opened?.Loot == body && _game.Menu.IsOpen,
+                $"E on the body opens it beside the bag ('{_game.UsePrompt()}'; the eye {_game.Survivor.WorldEye().DistanceTo(body.Position):F1} m from it)")) yield break;
 
         int meat = body.Storage.Count("meat"), had = Pack["meat"], free = FreeBagSlot();
         if (meat > 0) foreach (int x in Drive.DragWidget($"box:{body.Grid.IndexOf("meat")}", $"bag:{free}")) yield return x;

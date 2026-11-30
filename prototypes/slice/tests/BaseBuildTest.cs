@@ -215,12 +215,13 @@ public partial class BaseBuildTest : FocusScene
         Vector3 pad = Play.FlatSpot(site, distance, Rolled.Next(6), span: 10f);
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, pad, 12f)} trees and boulders felled round the pad)");
         foreach (int x in StandAt(_game, pad + (pad - site).Normalized() * 7f)) yield return x;
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x; // (a block in hand would go down where the blueprint should)
         _game.Builder.Project();
         for (int i = 0; i < 300 && !_game.Builder.PlanShown; i++)
             foreach (int x in Drive.LookAt(pad, 1)) yield return x;
         foreach (int x in Drive.Click()) yield return x;
         Vessel v = _game.Builder.Underway;
-        if (v == null) { Fail($"the projector's blueprint set down on flat ground ('{_game.Builder.Verdict}')"); yield break; }
+        if (v == null) { Fail($"in {_game.Mode}, the projector's blueprint set down on flat ground ('{_game.Builder.Verdict}')"); yield break; }
         int total = _game.StarterPlan.Count, stalls = 0;
         bool half = false;
         while (_game.Builder.Underway == v && stalls < 240)
