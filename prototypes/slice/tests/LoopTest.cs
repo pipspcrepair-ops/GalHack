@@ -110,10 +110,12 @@ public partial class LoopTest : FocusScene
     {
         GD.Print("-- out --");
         Bunker b = _game.Bunker;
+        int jumps = Drive.StairJumps;
         foreach (int x in Drive.ClimbOut(b)) yield return x;
         foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 3)) yield return x;
         Step(Drive.OnSurface && _game.Survivor.WorldFeet.DistanceTo(b.Outside) < 2f && _game.Survivor.Body.OnFloor, $"up the stairwell's {b.Steps} steps to the surface");
-        Milestone("out: up the stairwell to the surface on foot");
+        Step(Drive.StairJumps == jumps, $"at a walk: no jump, no jetpack ({Drive.StairJumps - jumps} needed)");
+        Milestone("out: up the stairwell to the surface at a walk");
     }
 
     // ==== A core ==================================================================================
