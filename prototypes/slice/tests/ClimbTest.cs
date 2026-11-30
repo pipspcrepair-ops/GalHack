@@ -30,7 +30,7 @@ namespace Slice.Tests;
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ClimbTest.tscn
 /// (-- --stairs a,b / --ladders a,b: only those families, none of the other kind; --built: only the
-/// built ladder; --minutes N: the watchdog)
+/// built ladder; --minutes N: the watchdog; --seed N: every world that seed's, to replay a failure)
 /// </summary>
 public partial class ClimbTest : Node
 {
@@ -66,6 +66,9 @@ public partial class ClimbTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
+
+    /// <summary>A fresh world each time, or with --seed N that seed's (a failure's world again; never pinned in a run).</summary>
+    static WorldChoice Replay() => WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh());
 
     IEnumerable<int> Scenario()
     {
@@ -104,7 +107,7 @@ public partial class ClimbTest : Node
         PoiSiting.ForceFamily = family;
         PoiSiting.ForceState = P.PoiState.Abandoned;
         // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
-        var game = new Game.Game { FreePower = true, Interactive = false, World = WorldChoice.Fresh(), SkipIntro = true };
+        var game = new Game.Game { FreePower = true, Interactive = false, World = Replay(), SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
@@ -433,7 +436,7 @@ public partial class ClimbTest : Node
     /// </summary>
     IEnumerable<int> Built()
     {
-        var game = new Game.Game { FreePower = true, Interactive = false, World = WorldChoice.Fresh(), SkipIntro = true };
+        var game = new Game.Game { FreePower = true, Interactive = false, World = Replay(), SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
