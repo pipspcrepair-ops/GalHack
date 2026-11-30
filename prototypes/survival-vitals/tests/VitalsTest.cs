@@ -237,8 +237,8 @@ public partial class VitalsTest : Node
         double used = Used(helmet, vacuum, 10);
         Check(vacuum.OxygenPercent == 0 && Math.Abs(used - o.DrainPerSecond * 10) < 1e-6,
             $"helmet on in the sinkhole's no air: -{used:F2} suit oxygen in 10 s (data says {o.DrainPerSecond * 10:F2})");
-        double thin = Used(helmet, Exposure.Mild with { OxygenPercent = o.BreathablePercent / 2 }, 10);
-        Check(Math.Abs(thin - used / 2) < 1e-6, $"thin air at {o.BreathablePercent / 2}% drains half as fast (-{thin:F2})");
+        double thinPercent = (o.BreathablePercent + o.FloorPercent) / 2, thin = Used(helmet, Exposure.Mild with { OxygenPercent = thinPercent }, 10);
+        Check(Math.Abs(thin - used / 2) < 1e-6, $"thin air at {thinPercent}%, halfway to the floor, drains half as fast as none (-{thin:F2})");
         Exposure field = planet.Sample(d.Planet.Start.Position, 0);
         Check(Used(open, field, 10) == 0 && Used(helmet, field, 10) == 0, "breathable open air costs no suit oxygen, helmet on or off");
 
