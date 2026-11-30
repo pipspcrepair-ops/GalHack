@@ -25,7 +25,7 @@ namespace Slice.Tests;
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceLootTest.tscn [-Extra '--seed=N']
 /// </summary>
-public partial class PlaceLootTest : PlaceScene
+public partial class PlaceLootTest : FocusScene
 {
     /// <summary>Places looked at for a cache or a hidden room.</summary>
     const int Scanned = 16;

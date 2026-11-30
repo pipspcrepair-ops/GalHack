@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Items;
+using GalHack.Testing;
+using Godot;
+using Slice.Game;
+using Slice.Items;
+using Slice.Surface;
+using Slice.Ui;
+using Wildlife;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// A body's loot and the bag, by the mouse on the Tab menu. On a fresh world, the sleeper stood on flat ground with the Sleeper
+/// tool, a stack of biomass, patch kits and air given (printed): one of the world's walking animals is set down 5 m off, held
+/// still (printed), and shot with the tool until it falls (the kill is worth its experience). Its body holds meat and hide, and a
+/// few more stacks put in it (printed). E on it opens it beside the bag; the meat is dragged onto a bag slot, the hide sent across
+/// with a double-click, a range picked with Shift+click and dragged across as one, and TAKE ALL takes the rest, the emptied body
+/// going at once with its panel. Then in the bag: a right click splits a stack, a patch kit dragged onto the toolbar stays there,
+/// and an air bottle and an air cell used from the toolbar give the design's air.
+///
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/InventoryHandsTest.tscn [-Extra '--seed=N']
+/// </summary>
+public partial class InventoryHandsTest : FocusScene
+{
+    protected override double WatchdogMinutes => 8;
+
+    Game.Game _game;
+    Driver Drive => Play.Drive;
+    PlayerInventory Pack => _game.Pack;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        foreach (int x in Begin()) yield return x;
+        _game = Play.Game;
+        Quiet(_game);
+        foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 8f))) yield return x;
+        foreach (int x in ToolInHand(Play)) yield return x;
+        foreach (var (item, n) in new[] { ("biomass", 12), ("patch-kit", 2), ("o2-bottle", 1), ("air-cell", 1) }) Pack.Add(item, n);
+        GD.Print("  (set-up: 12 biomass, 2 patch kits, an air bottle and an air cell in the bag)");
+        Lootable body = null;
+        foreach (int x in Kill(b => body = b)) yield return x;
+        if (body == null) yield break;
+        foreach (int x in Loot(body)) yield return x;
+        foreach (int x in Bag()) yield return x;
+        _game.QueueFree();
+        yield return 0;
+    }
+
+    /// <summary>One of the world's walking animals set down 5 m ahead, held still, shot with the tool until it falls: its body, or null (a failed check says why).</summary>
+    IEnumerable<int> Kill(Action<Lootable> body)
+    {
+        WildlifePatch w = _game.Zone.Wildlife;
+        var walkers = w.Fauna.Species.Where(s => !s.Flies && !s.Mechanical && s.Figure == null && s.Plan is BodyPlan.Walker or BodyPlan.Hopper && s.Drops.Meat > 0).ToList();
+        if (walkers.Count == 0) { new Wanted("walking animal with meat in the world's fauna").Lacked(World.ToString()); yield break; }
+        Species prey = Pick(walkers);
+        Vector3 look = _game.Survivor.WorldLook() with { Y = 0f };
+        Vector3 at = _game.Zone.GroundAt(_game.Survivor.WorldFeet.X + look.Normalized().X * 5f, _game.Survivor.WorldFeet.Z + look.Normalized().Z * 5f);
+        Creature c = w.Sim.SpawnGroup(prey, w.PatchLocal(at), 1).FirstOrDefault();
+        if (c == null) { Fail($"a {prey.CommonName} set down 5 m from the sleeper"); yield break; }
+        GD.Print($"  (set-up: a {prey.CommonName} set down 5 m ahead, held still; {prey.Stats.MaxHealth:F0} health)");
+        foreach (int x in Drive.Wait(10)) yield return x;
+        double xp = _game.Progress.State.Xp;
+        for (int shot = 0; shot < 30 && !c.Dead; shot++)
+            foreach (int x in Play.ShootAt(() => w.FromPatch(c.Rig.BoundsCenter))) yield return x;
+        foreach (int x in Drive.Wait(10)) yield return x;
+        double gain = _game.Progress.Rules.Xp.Gain;
+        Check(c.Dead && _game.Progress.State.Xp >= xp + prey.Stats.Xp * gain - 1e-6,
+            $"the {prey.CommonName}, shot with the tool, is brought down: +{_game.Progress.State.Xp - xp:F2} XP ({prey.Stats.Xp} at a gain of {gain})");
+        Lootable l = _game.Zone.Loot.All.FirstOrDefault(b => b.Kind == LootKind.Corpse && b.Creature == c);
+        Check(l != null && l.Storage.Count("meat") > 0 && l.Storage.Count("hide") > 0,
+            $"its body lies where it fell, holding meat and hide: {(l == null ? "no body" : _game.Zone.Data.Items.Describe(l.Storage.Contents))}");
+        body(l);
+    }
+
+    /// <summary>E on the body, and its stacks taken by drag, double-click, a Shift+click range and TAKE ALL.</summary>
+    IEnumerable<int> Loot(Lootable body)
+    {
+        foreach (var (item, n) in new[] { ("trail-ration", 3), ("polymer", 2), ("copper-wire", 2), ("iron-bar", 1) }) body.Storage.Add(item, n);
+        body.Grid.Reconcile();
+        GD.Print($"  (set-up: four more stacks put in the body: {_game.Zone.Data.Items.Describe(body.Storage.Contents)})");
+        foreach (int x in Drive.WalkTo(body.Position, 1.6f, 15f)) yield return x;
+        foreach (int x in Drive.LookAt(body.Position + Vector3.Up * 0.3f, 6)) yield return x;
+        foreach (int x in Drive.Tap(Key.E)) yield return x;
+        foreach (int x in Drive.Wait(2)) yield return x;
+        if (!Check(_game.Opened?.Loot == body && _game.Menu.IsOpen, $"E on the body opens it beside the bag ('{_game.UsePrompt()}')")) yield break;
+
+        int meat = body.Storage.Count("meat"), had = Pack["meat"], free = FreeBagSlot();
+        foreach (int x in Drive.DragWidget($"box:{body.Grid.IndexOf("meat")}", $"bag:{free}")) yield return x;
+        Check(Pack.Grid[free].Item == "meat" && Pack["meat"] == had + meat && body.Storage.Count("meat") == 0, $"the meat dragged onto a bag slot moves there, the whole stack ({meat})");
+
+        int hide = body.Storage.Count("hide");
+        foreach (int x in Drive.DoubleClickWidget($"box:{body.Grid.IndexOf("hide")}")) yield return x;
+        Check(Pack["hide"] == hide && body.Storage.Count("hide") == 0, $"a double-click sends the hide across ({hide})");
+
+        // A range: the first stack shown, then Shift on the third: those between are picked too, and one dragged takes them all.
+        var stacks = ItemViews.Get("box").Visible(body.Grid).Where(i => body.Grid[i].Item != null).ToList();
+        foreach (int x in Drive.ClickWidget($"box:{stacks[0]}")) yield return x;
+        foreach (int x in Drive.ClickWidget($"box:{stacks[2]}", shift: true)) yield return x;
+        var picked = Selection.Grid == body.Grid ? Selection.Slots.Select(i => body.Grid[i].Item).Where(i => i != null).ToList() : new List<string>();
+        var bagBefore = picked.ToDictionary(i => i, i => Pack[i]);
+        var inBody = picked.ToDictionary(i => i, i => body.Storage.Count(i));
+        foreach (int x in Drive.DragWidget($"box:{stacks[0]}", $"bag:{FreeBagSlot()}")) yield return x;
+        Check(picked.Count >= 3 && picked.All(i => Pack[i] == bagBefore[i] + inBody[i] && body.Storage.Count(i) == 0),
+            $"Shift+click picks a range, and the lot dragged onto the bag goes across ({string.Join(", ", picked)})");
+
+        foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
+        foreach (int x in Drive.Wait(3)) yield return x;
+        Check(body.Storage.IsEmpty && _game.Opened?.Loot != body && !_game.Zone.Loot.All.Contains(body),
+            "TAKE ALL takes the rest, and the emptied body goes at once with its panel");
+    }
+
+    /// <summary>In the bag: a right click splits a stack, a patch kit dragged onto the toolbar, and air used from the toolbar.</summary>
+    IEnumerable<int> Bag()
+    {
+        foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
+        int stacks = Pack.Grid.Slots.Count(s => s.Item == "biomass"), total = Pack["biomass"];
+        foreach (int x in Drive.RightClickWidget($"bag:{Play.BagSlotOf("biomass")}")) yield return x;
+        Check(Pack.Grid.Slots.Count(s => s.Item == "biomass") == stacks + 1 && Pack["biomass"] == total, $"a right click splits a stack in two ({total} biomass in {stacks + 1} stacks)");
+        foreach (int x in Drive.DragWidget($"bag:{Play.BagSlotOf("patch-kit")}", "bar:7")) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Check(Pack.Grid[7].Item == "patch-kit" && Pack.Grid[7].Count == 2, "a patch kit stack dragged onto toolbar slot 8 is there");
+
+        var oxygen = _game.Suit.Sim.Data.Vitals.Oxygen;
+        var gained = new List<double>();
+        foreach (string air in new[] { "o2-bottle", "air-cell" })
+        {
+            _game.Suit.Vitals.Oxygen = 10;
+            int slot = -1;
+            foreach (int x in CoreScanStage.Hold(Play, air, s => slot = s)) yield return x;
+            double before = _game.Suit.Vitals.Oxygen;
+            _game.Controls.PrimaryPressed = true;
+            foreach (int x in Drive.Wait(3)) yield return x;
+            gained.Add(_game.Suit.Vitals.Oxygen - before);
+        }
+        Check(Math.Abs(gained[0] - oxygen.SmallBottle) < 1 && Math.Abs(gained[1] - oxygen.LargeBottle) < 1 && Pack["o2-bottle"] + Pack["air-cell"] == 0,
+            $"an air bottle used from the toolbar gives the design's +{oxygen.SmallBottle} suit air, an air cell +{oxygen.LargeBottle} (+{gained[0]:F1}, +{gained[1]:F1})");
+    }
+
+    int FreeBagSlot() => Enumerable.Range(PlayerInventory.ToolbarSlots, Pack.Grid.BagSlots).First(i => Pack.Grid[i].IsEmpty);
+}

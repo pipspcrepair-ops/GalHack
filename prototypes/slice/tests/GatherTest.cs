@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Items;
+using GalHack.Testing;
+using Godot;
+using Planets.Gen;
+using Slice.Game;
+using Slice.Surface;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// What the Sleeper tool gives, each check set up where it begins. On a fresh world, the Sleeper tool given (printed):
+/// in the bunker the sleeper wakes in, a blast at its wall takes the block it meets back to the bag whole, and on its floor the
+/// tool is on the floor's block, not the ground under it. Then the sleeper stood on the ground beside a deposit of each ore every
+/// planet holds (the nearest the tool can dig within 3 km, its ore body the shallowest of the eight nearest): the tool digs it,
+/// and the bag gains that kind's own ore, every cell taken paying its whole share. Then beside a plant: cut down, it gives
+/// biomass and organics. Weather calm and creatures held still (printed).
+///
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/GatherTest.tscn [-Extra '--seed=N']
+/// </summary>
+public partial class GatherTest : FocusScene
+{
+    /// <summary>How far from the start a deposit of each kind is looked for, m (the scarcest are one to about a square kilometre).</summary>
+    const float Within = 3000f;
+    protected override double WatchdogMinutes => 15;
+
+    Game.Game _game;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        foreach (int x in Begin()) yield return x;
+        _game = Play.Game;
+        Quiet(_game);
+        foreach (int x in ToolInHand(Play)) yield return x;
+        foreach (int x in Bunker()) yield return x;
+        foreach (DepositKind kind in DepositFinder.Kinds)
+            foreach (int x in DigDeposit(kind)) yield return x;
+        foreach (int x in Plant()) yield return x;
+        _game.QueueFree();
+        yield return 0;
+    }
+
+    /// <summary>In the bunker: its blocks are the sleeper's, so a blast takes the one it meets back to the bag whole; on its floor the tool works the floor's block.</summary>
+    IEnumerable<int> Bunker()
+    {
+        Slice.Start.Bunker b = _game.Bunker;
+        foreach (int x in Play.Drive.WalkTo(b.LockerFront, 0.4f, 15f)) yield return x;
+        int blocks = b.Ruin.Structure.Count, bolts = _game.Shots.LightningBolts, whole = _game.Tool.TakenWhole;
+        Vector3 wall = b.At(new Vector3(3.25f, 1.4f, -1.75f)); // past the lockers on the side wall
+        Bill bag = _game.Pack.Storage.Contents;
+        foreach (int x in Play.ShootAt(() => wall)) yield return x;
+        foreach (int x in Play.Drive.Wait(20)) yield return x;
+        var back = _game.Pack.Storage.Contents.Where(kv => kv.Value > bag[kv.Key]).Select(kv => kv.Key).ToList();
+        Check(_game.Shots.LightningBolts > bolts && _game.Tool.TakenWhole == whole + 1 && b.Ruin.Structure.Count == blocks - 1 && back.Count == 1,
+            $"a blast inside the bunker: lightning at its wall, and the block it met back in the bag whole ({string.Join(", ", back)}; {blocks - b.Ruin.Structure.Count} blocks gone)");
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        foreach (int x in Play.Drive.LookAt(b.At(new Vector3(0f, 0.25f, -1.5f)), 8)) yield return x;
+        Check(_game.Tool.OnBlock && _game.Tool.OnStructure, $"the tool on the bunker's floor is on its block, not the ground under it ('{_game.Tool.TargetLabel}')");
+    }
+
+    /// <summary>Beside the shallowest of the nearest deposits of a kind (the sleeper stood on the ground there): the tool digs it, and the bag gains its ore.</summary>
+    IEnumerable<int> DigDeposit(DepositKind kind)
+    {
+        ItemDef ore = _game.Tool.OreOf(kind);
+        if (ore == null) { Fail($"a {kind} deposit gives no item the tool can give"); yield break; }
+        var near = Play.Deposits(kind, Within).Take(8).OrderBy(at => _game.Zone.GroundAt(at.X, at.Z).Y - at.Y).ToList();
+        if (near.Count == 0) { new Wanted($"{kind} deposit the tool can dig within {Within:F0} m").Lacked(World.ToString()); yield break; }
+        Vector3 at = near[0];
+        foreach (int x in StandAt(_game, at + new Vector3(2.5f, 0f, 0f))) yield return x;
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        int per = _game.Zone.Data.Rules.Materials.OrePerCell;
+        string[] ores = DepositFinder.Kinds.Select(_game.Tool.OreOf).OfType<ItemDef>().Select(i => i.Id).Distinct().ToArray();
+        int All() => ores.Sum(id => _game.Tool.Gathered.GetValueOrDefault(id));
+        int own = _game.Tool.Gathered.GetValueOrDefault(ore.Id), all = All(), cells = _game.Tool.OreCells, tell = _game.Tool.TellOre;
+        foreach (int x in Play.DigOut(at, kind, _game.Pack[ore.Id] + 4 * per)) yield return x;
+        (own, all, cells, tell) = (_game.Tool.Gathered.GetValueOrDefault(ore.Id) - own, All() - all, _game.Tool.OreCells - cells, _game.Tool.TellOre - tell);
+        Check(own > 0 && cells > 0 && all >= cells * per + tell,
+            $"beside a {kind} deposit ({_game.Zone.GroundAt(at.X, at.Z).Y - at.Y:F1} m down), the tool digs it: +{own} {ore.Id} in the bag; {cells} ore cells taken at {per} a cell and {tell} off its rock, +{all} ore in all");
+    }
+
+    /// <summary>Beside a plant that isn't a boulder (the sleeper stood on the ground 1.5 m from it): cut down with the tool, it gives biomass and organics.</summary>
+    IEnumerable<int> Plant()
+    {
+        var wanted = new Wanted("plant to cut within 40 m of a flat spot", 3);
+        for (int roll = 0; wanted.Again; roll++)
+        {
+            Vector3 spot = Play.FlatSpot(_game.Start, 30f + 60f * roll, Rolled.Next(6));
+            foreach (int x in StandAt(_game, spot)) yield return x;
+            Vector3 feet = _game.Survivor.WorldFeet;
+            var plant = _game.Zone.Streamer.FloraNear(feet, 40f)
+                .Where(p => !SurfaceZone.IsBoulder(p.Kind) && p.Root.Y > 0.6f && MathF.Abs(p.Root.Y - feet.Y) < 3f && !_game.Zone.Planet.Felled.Contains(p.Id))
+                .OrderBy(p => p.Root.DistanceTo(feet)).FirstOrDefault();
+            if (plant.Id == 0) { wanted.Lacked($"{World}, at {spot}"); continue; }
+            wanted.Have();
+            Vector3 away = new Vector3(feet.X - plant.Root.X, 0f, feet.Z - plant.Root.Z);
+            away = away.LengthSquared() < 0.01f ? Vector3.Right : away.Normalized();
+            foreach (int x in StandAt(_game, plant.Root + away * 1.5f)) yield return x;
+            foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+            int biomass = _game.Pack["biomass"], cut = _game.Tool.PlantsCut;
+            double organics = _game.Suit.Kit.Organics;
+            Vector3 aim = plant.Root + Vector3.Up * MathF.Min(0.9f, 0.5f * plant.Scale);
+            foreach (int x in Play.Drive.HoldPrimary(aim, 1500, () => _game.Zone.Planet.Felled.Contains(plant.Id))) yield return x;
+            foreach (int x in Play.Drive.Wait(20)) yield return x;
+            Check(_game.Zone.Planet.Felled.Contains(plant.Id) && _game.Tool.PlantsCut > cut && _game.Pack["biomass"] > biomass && _game.Suit.Kit.Organics > organics,
+                $"beside a plant ({plant.Kind}), the tool cuts it down: +{_game.Pack["biomass"] - biomass} biomass in the bag, +{_game.Suit.Kit.Organics - organics:F2} kg organics");
+        }
+    }
+}

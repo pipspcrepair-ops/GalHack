@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Testing;
+using Godot;
+using Slice.Game;
+using Slice.Player;
+using Slice.Surface;
+using SurvivalVitals.Model;
+using Wildlife;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The jetpack, and the suit's warnings coming before harm. On a fresh world, the sleeper stood on flat open ground (the trees
+/// round it felled, printed), weather calm and creatures held still (printed). Rising is never a fall: lifting off on the
+/// jetpack, or thrown up 15 m/s by a blow, raises no fall alert on the way up; coming down from the blow fast, the alert shows
+/// before the landing hurts. An empty pack with Space held never reads below nothing and doesn't stutter, a held Space jumps
+/// once, a spent pack stays off until it has taken a little back, and left alone it fills. A hunter provoked 8 m off (set
+/// down, printed): THREAT on the visor before its bite. And over the whole run, every loss of health comes after its warning.
+///
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/JetpackAlertTest.tscn [-Extra '--seed=N']
+/// </summary>
+public partial class JetpackAlertTest : FocusScene
+{
+    /// <summary>How hard the blow throws the sleeper up, m/s: faster than a safe landing, so a rise counted as a fall would show.</summary>
+    const float Thrown = 15f;
+    protected override double WatchdogMinutes => 6;
+
+    Game.Game _game;
+    Driver Drive => Play.Drive;
+    readonly List<string> _unwarned = new();
+    double _lastHealth = -1;
+
+    public override void _PhysicsProcess(double delta)
+    {
+        base._PhysicsProcess(delta);
+        if (_game != null && IsInstanceValid(_game) && _game.Suit is { } suit) WatchVitals(suit);
+    }
+
+    /// <summary>Every tick: any health lost must follow a warning of its kind on an earlier tick.</summary>
+    void WatchVitals(Suit suit)
+    {
+        double now = suit.Vitals.Health;
+        if (_lastHealth >= 0 && now < _lastHealth - 1e-6)
+        {
+            double t = suit.Sim.Time;
+            Alert harm = suit.Last.Harm;
+            bool warned = harm == Alert.None
+                ? _game.Visor.ThreatShowing || suit.WarnedAt.TryGetValue(Alert.Fall, out double fall) && fall < t
+                : Enum.GetValues<Alert>().Where(a => a != Alert.None && (harm & a) != 0).All(a => suit.WarnedAt.TryGetValue(a, out double at) && at < t);
+            if (!warned) _unwarned.Add($"{_lastHealth - now:F1} health at {t:F1} s ({harm})");
+        }
+        _lastHealth = now;
+    }
+
+    double BodyHarm() => _game.Suit.Lost.GetValueOrDefault(DamageKind.Hit) + _game.Suit.Lost.GetValueOrDefault(DamageKind.Fall);
+
+    protected override IEnumerable<int> Scenario()
+    {
+        foreach (int x in Begin()) yield return x;
+        _game = Play.Game;
+        Quiet(_game);
+        Vector3 site = Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 12f);
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, site, 14f)} trees and boulders felled round the spot)");
+        foreach (int x in StandAt(_game, site)) yield return x;
+        foreach (int x in Rising()) yield return x;
+        foreach (int x in EmptyPack()) yield return x;
+        foreach (int x in Hunter()) yield return x;
+        Check(_unwarned.Count == 0, _unwarned.Count == 0
+            ? $"every loss of health in the run came after its warning ({_game.Suit.TotalLost:F0} health lost in all)"
+            : $"health was lost without a warning first: {string.Join("; ", _unwarned.Take(5))}");
+        _game.QueueFree();
+        yield return 0;
+    }
+
+    /// <summary>Up on the jetpack, then thrown up by a blow: no fall alert while rising; the blow's way down warns before it lands.</summary>
+    IEnumerable<int> Rising()
+    {
+        var legs = _game.Survivor.Legs;
+        Alert Warnings() => _game.Suit.Last.Warnings;
+        float up = 0f;
+        bool warnedRising = false;
+        void Watch()
+        {
+            float vy = _game.Survivor.Body.Velocity.Y;
+            up = MathF.Max(up, vy);
+            if (vy > 0.5f && (Warnings() & Alert.Fall) != 0) warnedRising = true;
+        }
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 60 && !_game.Suit.Dead; i++) { yield return 0; Watch(); }
+        _game.Controls.Hold(Key.Space, false);
+        float jetted = up;
+        foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 10)) yield return x;
+        foreach (int x in Play.WaitFor(() => legs.JetpackFuel >= legs.JetpackFuelMax, 12)) yield return x;
+
+        // A blow throws the sleeper up (the game's own knock, set up here): faster than the safe landing speed, both ways.
+        double safe = _game.Suit.Sim.Data.Vitals.Fall.SafeSpeed, harm = BodyHarm();
+        up = 0f;
+        _game.Survivor.Knock(Vector3.Up * Thrown);
+        int alertAt = -1, hurtAt = -1, landed = 0;
+        for (int i = 0; i < 600 && landed < 10 && !_game.Suit.Dead; i++)
+        {
+            yield return 0;
+            Watch();
+            if (alertAt < 0 && (Warnings() & Alert.Fall) != 0) alertAt = i;
+            if (hurtAt < 0 && BodyHarm() > harm) hurtAt = i;
+            if (i > 30 && _game.Survivor.Body.OnFloor) landed++;
+        }
+        Check(!warnedRising && jetted > 2f && up > safe,
+            $"rising is never a fall: lifted off on the jetpack ({jetted:F1} m/s up) and thrown up by a blow ({up:F1} m/s, past the safe {safe:F0}), no fall alert on the way up");
+        Check(alertAt >= 0 && hurtAt > alertAt,
+            $"coming down from the blow, the fall alert shows ({(alertAt < 0 ? "never" : $"{alertAt / 60f:F2} s in")}) before the landing hurts ({(hurtAt < 0 ? "no harm" : $"{hurtAt / 60f:F2} s in, {BodyHarm() - harm:F0} health")})");
+        foreach (int x in Drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>
+    /// An empty pack with Space held: fuel never dips below nothing, the pack doesn't stutter on and off a tick at a time, the held
+    /// Space jumps once (landing with it held stands, never hops), and the pack fills again underfoot while held. Spent again, it
+    /// stays off until it has taken a little back on the ground; left alone, it fills.
+    /// </summary>
+    IEnumerable<int> EmptyPack()
+    {
+        var legs = _game.Survivor.Legs;
+        foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 10)) yield return x;
+        legs.JetpackFuel = 0.02f;
+        float lowest = legs.JetpackFuel, prev = legs.JetpackFuel, atFire = -1f;
+        int bursts = 0, firingTicks = 0, airTicks = 0, jumps = 0;
+        bool wasFiring = false, readsZero = true;
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 300 && !_game.Suit.Dead; i++)
+        {
+            yield return 0;
+            lowest = MathF.Min(lowest, legs.JetpackFuel);
+            // Underfoot it fills on the ground until the jump lifts it off: the burst is whatever it held when it first fired.
+            if (legs.JetpackFiring) { firingTicks++; if (!wasFiring) bursts++; if (atFire < 0f) atFire = prev; }
+            prev = legs.JetpackFuel;
+            wasFiring = legs.JetpackFiring;
+            if (legs.Jumped) jumps++;
+            if (legs.JetpackSpent && legs.JetpackFuel < 0.005f) readsZero &= string.Format("{0:0.00}", MathF.Max(0f, legs.JetpackFuel)) == "0.00";
+            if (!_game.Survivor.Body.OnFloor) airTicks++;
+        }
+        float refilled = legs.JetpackFuel;
+        _game.Controls.Hold(Key.Space, false);
+        float tick = 1f / Engine.PhysicsTicksPerSecond;
+        int held = atFire < 0f ? 0 : (int)MathF.Ceiling(atFire / tick - 0.01f);
+        Check(lowest >= 0f && atFire < 3f * tick && firingTicks <= held && bursts <= 1 && readsZero,
+            $"an empty pack with Space held 5 s: fuel never below zero ({lowest:0.000}), it fired {firingTicks} ticks in {bursts} burst on the {atFire:0.000} s it held, then stayed off, the spent pack reading 0.00, never -0.00");
+        Check(jumps == 1 && refilled > legs.JetpackFuelMax - 0.5f,
+            $"and the held Space jumped once ({jumps} jumps, {airTicks} airborne ticks): landed, the sleeper stands, the pack filling again underfoot with Space still held ({refilled:0.00} s)");
+        // Spent again: it stays off until it has taken a little back on the ground.
+        legs.JetpackFuel = 0.02f;
+        foreach (int x in Drive.Tap(Key.Space)) yield return x;
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 20; i++) yield return 0;
+        _game.Controls.Hold(Key.Space, false);
+        foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 10)) yield return x;
+        foreach (int x in Drive.Wait(12)) yield return x; // 0.2 s on the ground: not yet enough
+        bool stillOff = true;
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 30; i++)
+        {
+            yield return 0;
+            stillOff &= !legs.JetpackFiring;
+        }
+        _game.Controls.Hold(Key.Space, false);
+        Check(legs.JetpackFuel < legs.JetpackMinRefill && legs.JetpackSpent && stillOff, $"a spent pack stays off until it has taken back {legs.JetpackMinRefill:0.0} s of fuel (has {legs.JetpackFuel:0.00})");
+        foreach (int x in Play.WaitFor(() => legs.JetpackFuel >= legs.JetpackFuelMax, 12)) yield return x;
+        Check(!legs.JetpackSpent && legs.JetpackFuel >= legs.JetpackFuelMax, "left alone on the ground it fills again and is ready");
+    }
+
+    /// <summary>A hunter of the world's own, provoked 8 m off (set down, printed): THREAT on the visor before its bite lands.</summary>
+    IEnumerable<int> Hunter()
+    {
+        WildlifePatch w = _game.Zone.Wildlife;
+        Species hunter = w.Fauna.Species.FirstOrDefault(s => s.Behaviour == Behaviour.Predator && !s.Flies)
+                         ?? w.Fauna.Species.FirstOrDefault(s => s.Behaviour == Behaviour.PackHunter && !s.Flies)
+                         ?? w.Fauna.Species.FirstOrDefault(s => s.Attack != null && !s.Flies);
+        if (hunter == null) { new Wanted("walking hunter in the world's fauna").Lacked(World.ToString()); yield break; }
+        Vector3 feet = _game.Survivor.WorldFeet, look = _game.Survivor.WorldLook() with { Y = 0f };
+        List<Creature> group = w.Sim.SpawnGroup(hunter, w.PatchLocal(feet + look.Normalized() * 8f), 1);
+        foreach (Creature g in group)
+        {
+            g.ProvokedBy = w.Player;
+            g.ProvokedAt = w.Sim.Time;
+        }
+        GD.Print($"  (set-up: a {hunter.CommonName} set down 8 m off, provoked; creatures let go)");
+        w.Frozen = false;
+        double threatAt = -1, hurtAt = -1, health = _game.Suit.Vitals.Health, bitten = BodyHarm();
+        for (int i = 0; i < 60 * 25 && hurtAt < 0; i++)
+        {
+            if (threatAt < 0 && _game.Visor.ThreatShowing) threatAt = i;
+            if (BodyHarm() > bitten) hurtAt = i; // the climate can wear at you all the while: only a blow counts
+            yield return 0;
+        }
+        w.Frozen = true;
+        foreach (Creature g in group) if (!g.Dead) w.Sim.Kill(g, w.Player);
+        Check(threatAt >= 0 && hurtAt > threatAt,
+            $"a {hunter.CommonName}'s attack: THREAT on the visor {(threatAt < 0 ? "never" : $"at {threatAt / 60.0:F1} s")}, its bite {(hurtAt < 0 ? "never in 25 s" : $"at {hurtAt / 60.0:F1} s, {health - _game.Suit.Vitals.Health:F0} health")}");
+    }
+}

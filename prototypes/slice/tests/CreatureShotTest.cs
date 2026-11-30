@@ -27,7 +27,7 @@ namespace Slice.Tests;
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CreatureShotTest.tscn [-Extra '--seed=N']
 /// </summary>
-public partial class CreatureShotTest : PlaceScene
+public partial class CreatureShotTest : FocusScene
 {
     protected override double WatchdogMinutes => 10;
 

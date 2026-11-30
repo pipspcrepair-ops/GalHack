@@ -1,0 +1,518 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Items;
+using GalHack.Items.Bridge;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using Planets.Gen;
+using PhysicsSandbox.Bridges;
+using Slice.Game;
+using Slice.Items;
+using Slice.Start;
+using Slice.Ui;
+using Slice.Vessels;
+using N = System.Numerics;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The loop, the one chain played the way a person plays it, headless: the pod comes down for real with the sleeper strapped
+/// in, and from then on only the game's own inputs are used (look, walk, keys, the mouse on the Tab menu). No teleports, no
+/// grants: every part is crafted from ore dug, every block paid for, every unlock earned. The one help is the marked TEST
+/// TIME-SCALE on crafting, so an hour of fabricating fits in a run; weather is calm and creatures still (printed). Its point is
+/// the chain, so it checks only the milestones: woke, out, a core, a base, a vessel, flew, landed, died and got the bag back.
+/// Every step on the way prints what it did; a milestone fails with the steps it missed, and the rest isn't played. The detail
+/// of each step is its own scene's (GatherTest, InventoryHandsTest, BaseBuildTest, TabMenuTest, JetpackAlertTest). Slow: once
+/// a batch.
+///
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/LoopTest.tscn [-Extra '--seed=N']
+/// </summary>
+public partial class LoopTest : FocusScene
+{
+    const double CraftScale = 40;
+    const string Fuel = "energy-cell";
+    const int FuelCells = 20;
+    protected override double WatchdogMinutes => 25;
+
+    Game.Game _game;
+    Driver Drive => Play.Drive;
+    PlayerInventory Pack => _game.Pack;
+    Device _fab;
+    Vessel _base, _vessel;
+    readonly List<string> _missed = new();
+    readonly List<RescueInfo> _rescues = new();
+
+    /// <summary>A step on the way to a milestone: printed, and a miss remembered for the milestone's check.</summary>
+    void Step(bool ok, string what)
+    {
+        GD.Print($"  ({(ok ? "done" : "MISSED")}: {what})");
+        if (!ok) _missed.Add(what);
+    }
+
+    /// <summary>A milestone: passed if no step on the way to it was missed.</summary>
+    bool Milestone(string what)
+    {
+        bool ok = Check(_missed.Count == 0, _missed.Count == 0 ? what : $"{what}: missed {string.Join("; ", _missed)}");
+        _missed.Clear();
+        _stopped |= !ok;
+        return ok;
+    }
+
+    /// <summary>A milestone failed: the rest of the loop is not played.</summary>
+    bool _stopped;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        foreach (int x in Begin(CraftScale, skipIntro: false)) yield return x;
+        _game = Play.Game;
+        Quiet(_game);
+        // The steps are tested at full experience; the pace of levelling (the gain) is BuildTest's.
+        _game.Zone.Data.Progress.Xp.Gain = 1;
+        _game.Zone.Physics.Rescued += r =>
+        {
+            if (r.Body != _game.Survivor.Body) return;
+            _rescues.Add(r);
+            GD.Print($"  (rescued the sleeper at {_game.Stats.Seconds:F0} s: {r.From} -> {r.To}, inside {r.Inside})");
+        };
+        foreach (Func<IEnumerable<int>> part in new Func<IEnumerable<int>>[] { Woke, Out, Core, Base, Craft, Fly, Death })
+        {
+            foreach (int x in part()) yield return x;
+            if (_game.Suit.Dead && part != Death) _missed.Add($"the sleeper died ({_game.Suit.Sim.Player.DeathCause} at {_game.Survivor.WorldFeet}, {_game.Stats.Seconds:F0} s in)");
+            if (_missed.Count > 0) Milestone($"{part.Method.Name.ToLowerInvariant()}: stopped short");
+            if (_stopped)
+            {
+                GD.Print("  (the rest of the loop is not played)");
+                break;
+            }
+        }
+        GD.Print($"  level {_game.Progress.Level}, {_game.Progress.Xp} XP; {_game.Stats.Crafted} items crafted, {_game.Builder.Placed} blocks placed, {_game.Tool.OreCells} ore cells dug; {_rescues.Count} rescues of the sleeper; {_game.Stats.Seconds / 60:F1} min of play");
+        _game.QueueFree();
+        yield return 0;
+    }
+
+    // ==== Woke, and out ===========================================================================
+
+    IEnumerable<int> Woke()
+    {
+        GD.Print("-- woke --");
+        foreach (int x in Play.Wake(Step)) yield return x;
+        Milestone("woke: in the cryopod, the Sleeper tool made, out of the pod and the locker's kit taken");
+    }
+
+    IEnumerable<int> Out()
+    {
+        GD.Print("-- out --");
+        Bunker b = _game.Bunker;
+        foreach (int x in Drive.ClimbOut(b)) yield return x;
+        foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 3)) yield return x;
+        Step(Drive.OnSurface && _game.Survivor.WorldFeet.DistanceTo(b.Outside) < 2f && _game.Survivor.Body.OnFloor, $"up the stairwell's {b.Steps} steps to the surface");
+        Milestone("out: up the stairwell to the surface on foot");
+    }
+
+    // ==== A core ==================================================================================
+
+    static readonly (string block, int n)[] BaseBlocks =
+    {
+        // Two containers: one T1 holds 1000 SU, and the ore stored for the vessel's parts can fill it,
+        // leaving the constructor no room for what it makes.
+        ("container", 2), ("generator", 1), ("smallfab", 1), ("steel", 2),
+    };
+
+    static readonly (string block, int n)[] VesselBlocks =
+        Playthrough.VesselLayout.GroupBy(b => b.block).Select(g => (g.Key, g.Count())).ToArray();
+
+    /// <summary>The toolbar slots the vessel's blocks go on.</summary>
+    static readonly Dictionary<string, int> Slots = new()
+    {
+        ["chair"] = 4, ["generator"] = 5, ["container"] = 6, ["gyro"] = 7, ["thruster"] = 8, ["steel"] = 1, ["gear"] = 2,
+    };
+
+    /// <summary>What the whole loop needs from the ground, worked out from the recipes for what this run builds.</summary>
+    Bill Plan()
+    {
+        ItemCatalogue items = _game.Zone.Data.Items;
+        var need = new Bill();
+        need.Add("survival-constructor", 1);
+        need.Add("core", 2);
+        foreach (var (block, n) in BaseBlocks.Concat(VesselBlocks)) need.Add(items.Blocks.For(BuildingBridge.ItemBlockOf(GameData.Shared.Catalogue.Type(block))), n);
+        need.Add(Fuel, FuelCells);
+        return items.Graph.Expand(need).Leaves;
+    }
+
+    bool FabPanelOpen => _game.Menu.IsOpen && _game.Menu.Tab == MenuTab.Core && _game.Menu.Root.Core.Picked == _fab;
+
+    /// <summary>Up to the constructor and E on it: at its front, or round another side if the ground stands in the way of the look, as a player would.</summary>
+    IEnumerable<int> OpenFab()
+    {
+        foreach (var (x0, z0) in new[] { (0f, -1.4f), (1.6f, 0f), (-1.6f, 0f), (0f, 1.4f) })
+        {
+            Vector3 stand = _fab.GlobalTransform * new Vector3(x0, 0f, z0);
+            foreach (int x in Play.WalkAround(_fab.GlobalPosition, stand, 2.6f)) yield return x;
+            foreach (int x in Drive.WalkTo(stand, 0.4f, 15f)) yield return x;
+            foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 5)) yield return x;
+            foreach (Vector3 aim in new[] { _fab.Front, _fab.GlobalTransform * new Vector3(0f, 1.1f, 0f) })
+            {
+                foreach (int x in Drive.LookAt(aim, 6)) yield return x;
+                foreach (int x in Drive.Tap(Key.E)) yield return x;
+                foreach (int x in Drive.Wait(2)) yield return x;
+                if (FabPanelOpen) yield break;
+            }
+        }
+        GD.Print($"  (E at the constructor: feet {_game.Survivor.WorldFeet}, {_game.Survivor.WorldFeet.DistanceTo(_fab.GlobalPosition):F1} m from it, on floor {_game.Survivor.Body.OnFloor}; prompt '{_game.UsePrompt()}')");
+    }
+
+    IEnumerable<int> Core()
+    {
+        GD.Print("-- a core: ore dug, a survival constructor, the Big Core --");
+        Bill raw = Plan();
+        GD.Print($"  the whole loop needs {_game.Zone.Data.Items.Describe(raw)} from the ground");
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        foreach (var (kind, ore) in new[] { (DepositKind.Iron, "iron-ore"), (DepositKind.Copper, "copper-ore"), (DepositKind.Carbon, "carbon-ore"), (DepositKind.Silicon, "silicon-ore") })
+            if (raw[ore] > 0)
+                foreach (int x in Play.Gather(kind, raw[ore] + 6)) yield return x;
+        Step(raw.All(kv => kv.Key == "stone" || Pack[kv.Key] >= kv.Value), $"the loop's ore dug: {string.Join(", ", raw.Select(kv => $"{Pack[kv.Key]}/{kv.Value} {kv.Key}"))}");
+
+        foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
+        foreach (int x in Play.Order("fab", "survival-constructor", 1)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        // It makes it while you walk to a flat spot near by (at about your own height: the walk may have ended at the foot of a cliff).
+        Vector3 site = Play.FlatSpot(_game.Survivor.WorldFeet, 22f, within: 12f);
+        foreach (int x in Drive.WalkTo(site, 5f, 60f)) yield return x;
+        foreach (int x in Play.WaitFor(() => Pack["survival-constructor"] > 0, 60)) yield return x;
+        Step(Pack["survival-constructor"] == 1, "the suit fabricator made a survival constructor");
+        if (Pack["survival-constructor"] == 0) yield break;
+        foreach (int x in Play.ToToolbar("survival-constructor", 2)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        var devices = _game.Zone.Devices.ToList();
+        foreach (int x in Play.PlaceOnGround(2, Play.FlatSpot(_game.Survivor.WorldFeet, 4f, within: 6f))) yield return x;
+        _fab = _game.Zone.Devices.FirstOrDefault(d => !devices.Contains(d));
+        Step(_fab != null, $"set down on open ground ('{_game.Builder.Verdict}')");
+        if (_fab == null) yield break;
+        foreach (int x in OpenFab()) yield return x;
+        Step(FabPanelOpen, "E on it opens its CORE panel");
+        if (!FabPanelOpen) yield break;
+        foreach (int x in Drive.ClickWidget("storage:store-all")) yield return x;
+        Step(_fab.Storage.Count("iron-ore") > 0 && Pack["iron-ore"] == 0, $"STORE ALL loads the bag's ore into it ({_fab.Storage.UsedSu:F0} SU)");
+        foreach (int x in Play.Order("core", "core", 1)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        foreach (int x in Play.WaitFor(() => _fab.Storage.Count("core") > 0, 120)) yield return x;
+        Step(_fab.Storage.Count("core") == 1, "the Big Core made in it");
+        Milestone("a core: the loop's ore dug, a survival constructor made and set down, and the Big Core made in it");
+    }
+
+    // ==== A base ==================================================================================
+
+    /// <summary>The core in toolbar slot 3 set down on the ground there; <paramref name="started"/> gets the structure it started, never one already standing near.</summary>
+    IEnumerable<int> PlaceCore(Vector3 site, Action<Vessel> started)
+    {
+        _game.Builder.Started += started;
+        try { foreach (int x in Play.PlaceOnGround(3, site)) yield return x; }
+        finally { _game.Builder.Started -= started; }
+    }
+
+    IEnumerable<int> Base()
+    {
+        GD.Print("-- a base --");
+        // The base's blocks and the fuel, crafted as items in the survival constructor's own lane; the small constructor once its level and node are in.
+        foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+        Bill blocks = new();
+        foreach (var (b, n) in BaseBlocks)
+            if (b != "smallfab") blocks.Add(Play.BlockItem(b), n);
+        blocks.Add(Fuel, FuelCells);
+        foreach (int x in Play.MakeAll("core", _fab.Constructor, _fab.Storage, blocks, 240)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Step(blocks.All(kv => _fab.Storage.Count(kv.Key) + Pack[kv.Key] >= kv.Value), $"the survival constructor crafted the base's blocks and fuel: {_game.Zone.Data.Items.Describe(blocks, 6)}");
+        int fabLevel = _game.Progress.Node("fabricator-t1").Level;
+        foreach (int x in Play.WaitFor(() => _game.Progress.Level >= fabLevel, 60)) yield return x;
+        foreach (int x in Play.Unlock("fabricator-t1")) yield return x;
+        Step(_game.Progress.IsUnlocked("fabricator-t1"), $"the small constructor unlocked at level {_game.Progress.Level}");
+        foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+        string smallfab = Play.BlockItem("smallfab");
+        foreach (int x in Play.MakeAll("core", _fab.Constructor, _fab.Storage, Bill.Of((smallfab, 1)), 240)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Step(_fab.Storage.Count(smallfab) == 1, "and the small constructor crafted");
+        foreach (int x in OpenFab()) yield return x;
+        foreach (int x in Drive.ClickWidget("storage:open")) yield return x; // beside the bag, for the lot
+        foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Step(Pack["core"] == 1 && blocks.All(kv => Pack[kv.Key] >= kv.Value), "taken into the bag");
+
+        foreach (int x in Play.ToToolbar("core", 3)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Vector3 site = Play.FlatSpot(_fab.GlobalPosition, 14f, 1.2f, 0.5f);
+        foreach (int x in Play.StandOff(site, _game.Survivor.WorldFeet, 6f)) yield return x;
+        foreach (int x in PlaceCore(site, v => _base = v)) yield return x;
+        Step(_base != null && _base.Structure.Mode == CoreMode.Base, "the core set down founds a base");
+        if (_base == null) yield break;
+        foreach (var (block, slot) in new[] { ("container", 4), ("generator", 5), ("smallfab", 6), ("steel", 8) })
+            foreach (int x in Play.BlockToToolbar(block, slot)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Vector3 core = _base.Body.Position.ToGodot();
+        int placed = 0;
+        var steps = new (int slot, Int3 on, Dir face)[]
+        {
+            (4, Int3.Zero, Dir.PosX), (4, new Int3(1, 0, 0), Dir.PosX), (5, Int3.Zero, Dir.NegX), (6, Int3.Zero, Dir.PosZ), (8, Int3.Zero, Dir.NegZ), (8, new Int3(0, 0, -1), Dir.NegZ),
+        };
+        foreach (var (slot, on, face) in steps)
+        {
+            Vector3 faceAt = _base.ToWorld(StructureBridge.CellCenter(_base.Structure, on) + face.Vec().ToVector3() * 1f);
+            Vector3 outward = (faceAt - core) with { Y = 0f };
+            foreach (int x in Play.WalkAround(core, faceAt + outward.Normalized() * 4f, 9f)) yield return x;
+            foreach (int x in Play.PlaceBlock(slot, _base, on, face, p => placed += p ? 1 : 0)) yield return x;
+        }
+        Step(placed == steps.Length, $"{placed} of {steps.Length} blocks built onto it: containers, a generator, the small constructor, steel");
+        // Its generator's fuel into its storage (core storage: there are no fuel tanks): half the cells, split off with a right-click.
+        foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
+        foreach (int x in Drive.RightClickWidget($"bag:{Play.BagSlotOf(Fuel)}")) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Play.StoreInto(_base, Fuel);
+        foreach (int x in Drive.Wait(2)) yield return x;
+        Step(_base.Machines.Count == 1 && _base.Powered && _base.Storage.Count(Fuel) > 0, "its generator burns the fuel put in its storage");
+        Milestone("a base: the core set down founds a base, built up with containers, a generator, a constructor and steel, and powered");
+    }
+
+    // ==== A vessel ================================================================================
+
+    IEnumerable<int> Craft()
+    {
+        GD.Print("-- a vessel: its parts and core from the base's constructor, built on its core --");
+        Vector3 core = _base.Body.Position.ToGodot();
+        foreach (int x in Drive.WalkTo(core, 6f, 30f)) yield return x;
+        foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+        foreach (int x in Play.PickCore(_base)) yield return x;
+        foreach (int x in Drive.ClickWidget("storage:store-raw")) yield return x;
+        Bill parts = new();
+        foreach (var (b, n) in VesselBlocks) parts.Add(_game.Zone.Data.Items.Blocks.For(BuildingBridge.ItemBlockOf(GameData.Shared.Catalogue.Type(b))), n);
+        // And what its core is made of, so making the core later leaves the blocks' parts whole.
+        parts.Add(_game.Zone.Data.Items.Item("core").Recipe.InputsFor(1));
+        GalHack.Items.Production.Constructor c = _base.Machines.Values.FirstOrDefault();
+        if (c == null) { Step(false, "the base has a constructor"); yield break; }
+        foreach (int x in Play.MakeAll("core", c, _base.Storage, parts, 300)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Step(!c.Busy && c.Missing.IsEmpty, $"the base's constructor made the vessel's parts: {_game.Zone.Data.Items.Describe(parts, 6)}");
+        // Level 5 by playing: a deposit or two more to dig if it isn't there yet.
+        for (int round = 0; round < 6 && _game.Progress.Level < 5; round++)
+        {
+            DepositKind kind = new[] { DepositKind.Iron, DepositKind.Copper, DepositKind.Carbon }[round % 3];
+            foreach (int x in Play.Gather(kind, Pack[_game.Tool.OreOf(kind).Id] + 60, 250f, retry: round < 3)) yield return x;
+        }
+        foreach (string node in new[] { "hover-t1", "thruster-t1", "gyro-t1", "pad-t1" })
+            foreach (int x in Play.Unlock(node)) yield return x;
+        Step(_game.Progress.Level >= 5 && new[] { "hover-t1", "thruster-t1", "gyro-t1", "pad-t1" }.All(_game.Progress.IsUnlocked),
+            $"level {_game.Progress.Level} earned by playing, and the vessel's tech unlocked");
+        for (int tries = 0; tries < 3 && _game.Survivor.WorldFeet.DistanceTo(core) > 12f; tries++)
+            foreach (int x in Drive.WalkTo(core, 6f, 60f)) yield return x;
+        foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+        foreach (int x in Play.PickCore(_base)) yield return x;
+        foreach (int x in Play.Order("core", "core", 1)) yield return x;
+        foreach (int x in Play.WaitFor(() => _base.Storage.Count("core") > 0, 120)) yield return x;
+        Bill vesselItems = new();
+        foreach (var (b, n) in VesselBlocks) vesselItems.Add(Play.BlockItem(b), n);
+        foreach (int x in Play.PickCore(_base)) yield return x;
+        foreach (int x in Play.MakeAll("core", c, _base.Storage, vesselItems, 300)) yield return x;
+        foreach (int x in Play.PickCore(_base)) yield return x;
+        foreach (int x in Drive.ClickWidget("storage:open")) yield return x;
+        foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Step(Pack["core"] == 1 && vesselItems.All(kv => Pack[kv.Key] >= kv.Value), "its core and block stacks made in the base's constructor and taken into the bag");
+
+        foreach (int x in Play.ToToolbar("core", 3)) yield return x;
+        foreach (var (block, slot) in Slots)
+            foreach (int x in Play.BlockToToolbar(block, slot)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Vector3 pad = Play.FlatSpot(core, 26f, 2.4f, 0.3f);
+        foreach (int x in Play.StandOff(pad, core, 5f)) yield return x;
+        foreach (int x in PlaceCore(pad, v => _vessel = v)) yield return x;
+        Step(_vessel != null && _vessel.IsBase, $"the second core set down starts a new structure where it stands ('{_game.Builder.Verdict}')");
+        if (_vessel == null) yield break;
+        Vessel v = _vessel;
+        int ok = 0;
+        foreach (int x in Play.BuildVessel(v, Slots, n => ok = n)) yield return x;
+        foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+        foreach (int x in Play.PickCore(v)) yield return x;
+        foreach (int x in Drive.ClickWidget("core:mode:flight")) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        foreach (int x in Drive.Wait(30)) yield return x;
+        Step(ok == Playthrough.VesselLayout.Length && v.Seat != null && v.Controller?.Gear?.Count == 3, $"built block by block from the toolbar: {ok} of {Playthrough.VesselLayout.Length}, a seat and three legs");
+        Step(v.Structure.Mode == CoreMode.Flight && v.Flight != null && v.Stats.CanLiftOff, $"switched to Flight Mode on the CORE tab, able to lift off ({(v.Flight == null ? 0 : v.Stats.LiftMargin):+0} kN)");
+        Milestone("a vessel: its parts and core made in the base's constructor, built on its core from the toolbar, in Flight Mode and able to lift off");
+    }
+
+    // ==== Flew and landed =========================================================================
+
+    void Steer(Vessel v, Vector3 to, float flat)
+    {
+        N.Vector3 f = MathX.Forward(v.Body.Rotation);
+        float heading = MathF.Atan2(-f.X, -f.Z), wanted = MathF.Atan2(-to.X, -to.Z);
+        float err = Mathf.Wrap(wanted - heading, -MathF.PI, MathF.PI);
+        _game.Controls.Look = new Vector2(Math.Clamp(-err * 12f, -4f, 4f), 0f);
+        _game.Controls.Hold(Key.W, MathF.Abs(err) < 0.35f && flat > 60f);
+    }
+
+    IEnumerable<int> Fly()
+    {
+        GD.Print("-- flew 500 m, and landed --");
+        Vessel v = _vessel;
+        Play.StoreInto(v, Fuel);
+        foreach (int x in Drive.Wait(2)) yield return x;
+        double fuelled = v.Power.FuelUnits;
+        Step(v.Storage.Count(Fuel) > 0 && v.Powered, $"its fuel in its storage: {v.Storage.Count(Fuel)} {Fuel}");
+        foreach (int x in Drive.Board(v)) yield return x;
+        Step(_game.Survivor.Seated == v, "F at its command chair");
+        if (_game.Survivor.Seated != v) yield break;
+        Vector3 start = v.Body.Position.ToGodot();
+        float built = v.Body.Damage;
+        Vector3 target = Play.FlatSpot(start, 560f, 0.5f, 0.3f);
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 120; i++) yield return 0;
+        float top = 0f;
+        for (int t = 0; t < 60 * 120; t++)
+        {
+            Vector3 p = v.Body.Position.ToGodot(), to = target - p;
+            float flat = new Vector2(to.X, to.Z).Length();
+            if (flat < 30f) break;
+            Steer(v, to, flat);
+            // Height over the ground under it and over what it is flying at: at 70 m/s a hillside arrives faster than a look straight down can tell.
+            float agl = v.AboveGround;
+            for (float ahead = 1f; ahead <= 5f; ahead += 1f)
+                agl = MathF.Min(agl, p.Y - _game.Zone.GroundAt(p.X + v.Body.Velocity.X * ahead, p.Z + v.Body.Velocity.Z * ahead).Y);
+            _game.Controls.Hold(Key.Space, agl < 45f);
+            _game.Controls.Hold(Key.Ctrl, agl > 80f);
+            if (agl < 20f) _game.Controls.Hold(Key.W, false);
+            top = MathF.Max(top, v.Body.Velocity.Length());
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        float flown = new Vector2(v.Body.Position.X - start.X, v.Body.Position.Z - start.Z).Length();
+        Step(flown >= 500f, $"it flew {flown:F0} m, top speed {top:F0} m/s");
+        if (!Milestone($"flew: lifted off and flew 500 m, burning fuel")) yield break;
+        for (int t = 0; t < 60 * 90 && v.Controller is { Frozen: false }; t++)
+        {
+            Vector3 p = v.Body.Position.ToGodot(), to = target - p;
+            Steer(v, to, new Vector2(to.X, to.Z).Length());
+            _game.Controls.Hold(Key.W, false);
+            float agl = v.AboveGround, vy = v.Body.Velocity.Y, wanted = agl > 20f ? -5f : agl > 5f ? -2.5f : -1.0f;
+            _game.Controls.Hold(Key.Ctrl, vy > wanted + 0.4f);
+            _game.Controls.Hold(Key.Space, vy < wanted - 0.4f);
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        foreach (int x in Drive.Wait(60)) yield return x;
+        Step(v.Controller.Frozen && v.Body.Damage == built, $"landed on its gear, undamaged ({v.AboveGround:F1} m up, damage {v.Body.Damage:F3}, {built:F3} before take-off)");
+        Step(v.Power.FuelUnits < fuelled, $"the flight burned fuel: {fuelled:F1} fuel units to {v.Power.FuelUnits:F1}");
+        Milestone("landed: on its gear, undamaged, 500 m from where it took off");
+    }
+
+    // ==== Died and got the bag back ================================================================
+
+    /// <summary>
+    /// The flattest stretch of ground (24 m across) with nothing built on it, along the bunker's walkable ways, 20 to 120 m out,
+    /// or round the places already walked to: a fall that hits a slope only glances.
+    /// </summary>
+    Vector3 FlattestOut(Bunker b, Vector3 pad)
+    {
+        Vector3 best = b.Outside;
+        float bestSpread = float.MaxValue;
+        bool Clear(Vector3 p) => !b.Over(p, 8f) && _game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(p) > 8f)
+            && _game.Zone.Vessels.All(v => v == _vessel || v.IsWreck || v.IsRuin || new Vector2(v.Body.Position.X - p.X, v.Body.Position.Z - p.Z).Length() > 24f);
+        void Try(Vector3 p)
+        {
+            float h = _game.Zone.GroundAt(p.X, p.Z).Y, spread = 0f;
+            if (h < 2f || !Clear(p)) return;
+            for (int k = 0; k < 12; k++)
+            {
+                float a = k * MathF.Tau / 12f;
+                foreach (float r in new[] { 4f, 8f, 12f })
+                    spread = MathF.Max(spread, MathF.Abs(_game.Zone.GroundAt(p.X + MathF.Cos(a) * r, p.Z + MathF.Sin(a) * r).Y - h) / r);
+            }
+            if (spread < bestSpread) { bestSpread = spread; best = _game.Zone.GroundAt(p.X, p.Z); }
+        }
+        foreach (Vector3 way in b.Ways.Count > 0 ? b.Ways : new List<Vector3> { (b.Outside - b.StairTop).Normalized() })
+            for (float d = 20f; d <= 120f; d += 10f) Try(b.Outside + way * d);
+        foreach (Vector3 place in new[] { pad, _base.Body.Position.ToGodot(), _fab.GlobalPosition })
+            for (float d = 16f; d <= 64f; d += 8f)
+                for (int k = 0; k < 16; k++)
+                    Try(place + new Vector3(MathF.Cos(k * MathF.Tau / 16f), 0f, MathF.Sin(k * MathF.Tau / 16f)) * d);
+        GD.Print($"  (the drop: over ground that rises at most {bestSpread:F2} m a metre, {best.DistanceTo(b.Outside):F0} m from the way out)");
+        return best;
+    }
+
+    IEnumerable<int> Death()
+    {
+        GD.Print("-- died, and the bag back --");
+        Vessel v = _vessel;
+        Vector3 pad = v.Body.Position.ToGodot();
+        // Back over the flattest ground near home on the way up (a landing on a slope glances), 220 m up: from there nobody walks away.
+        Vector3 over = FlattestOut(_game.Bunker, pad);
+        for (int t = 0; t < 60 * 60; t++)
+        {
+            Vector3 to = over - v.Body.Position.ToGodot();
+            float flat = new Vector2(to.X, to.Z).Length();
+            N.Vector3 vel = v.Body.Velocity;
+            float speed = new Vector2(vel.X, vel.Z).Length();
+            if (v.AboveGround >= 220f && flat < 4f && speed < 3f) break;
+            if (v.Body.Position.Y > _game.Zone.Physics.Zone.Ceiling - 500f) break;
+            Steer(v, to, flat);
+            // Right over it, not near it: forward while far and slow enough to stop, back thrust to brake.
+            _game.Controls.Hold(Key.W, MathF.Abs(Mathf.Wrap(MathF.Atan2(-to.X, -to.Z) - MathF.Atan2(-MathX.Forward(v.Body.Rotation).X, -MathX.Forward(v.Body.Rotation).Z), -MathF.PI, MathF.PI)) < 0.35f && speed < flat * 0.5f);
+            _game.Controls.Hold(Key.S, speed > flat * 0.6f + 1f);
+            _game.Controls.Hold(Key.Space, v.AboveGround < 220f);
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        for (int t = 0; t < 60 * 15 && MathF.Abs(v.Body.Velocity.Y) > 2f; t++)
+        {
+            _game.Controls.Hold(Key.Ctrl, v.Body.Velocity.Y > 2f);
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        foreach (int x in Drive.Wait(30)) yield return x;
+        Bill carried = Pack.Storage.Contents;
+        foreach (int x in Drive.Tap(Key.F)) yield return x;
+        foreach (int x in Drive.Wait(5)) yield return x;
+        // Out of the seat on top of it: a slow step off the edge (a run-up would carry the fall far off the flat ground below).
+        Vector3 off = v.ToWorld(new N.Vector3(-8f, 0f, 0f));
+        for (int t = 0; t < 120 && (_game.Survivor.Aboard == v || _game.Survivor.Body.Frame != null || _game.Survivor.Body.OnFloor); t++)
+        {
+            Drive.Face(new Vector3(off.X, _game.Survivor.WorldEye().Y, off.Z));
+            _game.Controls.Hold(Key.W);
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 30)) yield return x;
+        // A suited body falls no faster than about 41 m/s, and boots and armour soften the landing: a hop on the jetpack and the drop after it finish them.
+        for (int hop = 0; hop < 3 && !_game.Suit.Dead; hop++)
+        {
+            _game.Controls.Hold(Key.Space);
+            for (int t = 0; t < 60 * 4; t++) yield return 0;
+            _game.Controls.ReleaseAll();
+            foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 12)) yield return x;
+        }
+        Step(_game.Suit.Dead && _game.DeathBag != null, $"a fall from 220 m kills the sleeper, their things in their bag where they fell ({_game.Suit.Sim.Player.DeathCause})");
+        Lootable bag = _game.DeathBag;
+        if (bag == null) { Milestone("died and got the bag back"); yield break; }
+        foreach (int x in Drive.Wait(30)) yield return x;
+        foreach (int x in Drive.Tap(Key.R)) yield return x;
+        foreach (int x in Drive.Wait(10)) yield return x;
+        Step(!_game.Suit.Dead && _game.Survivor.WorldFeet.DistanceTo(_game.Bunker.CryoFront) < 1.5f, "R: awake in the bunker, by the cryopod");
+        foreach (int x in Drive.ClimbOut(_game.Bunker)) yield return x;
+        foreach (int x in Drive.WalkTo(bag.Position, 1.6f, 120f)) yield return x;
+        if (_game.Survivor.WorldFeet.DistanceTo(bag.Position) > 2.2f) foreach (int x in Drive.WalkTo(bag.Position, 1.0f, 30f)) yield return x;
+        foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 5)) yield return x;
+        foreach (int x in Drive.LookAt(bag.Position + Vector3.Up * 0.25f, 6)) yield return x;
+        foreach (int x in Drive.Tap(Key.E)) yield return x;
+        foreach (int x in Drive.Wait(2)) yield return x;
+        // On a bank over a walker's head: up on the jetpack and E from the air.
+        if (_game.Opened?.Loot != bag)
+            foreach (int x in Drive.HopToward(bag.Position + Vector3.Up * 0.25f, Game.Game.UseReach - 0.5f, 1f, () => _game.Opened?.Loot == bag, () => _game.Controls.Tap(Key.E))) yield return x;
+        if (_game.Opened?.Loot == bag) foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Step(Pack.Storage.Contents.Equals(carried) && _game.DeathBag == null, $"walked to the bag's marker: E and TAKE ALL, everything back ({bag.Position.DistanceTo(_game.Survivor.WorldFeet):F1} m from it)");
+        Milestone("died and got the bag back: a fall from high up kills, R wakes in the bunker, and the bag walked to gives everything back");
+    }
+}

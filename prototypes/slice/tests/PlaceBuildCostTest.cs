@@ -24,7 +24,7 @@ namespace Slice.Tests;
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceBuildCostTest.tscn [-Extra '--seed=N']
 /// </summary>
-public partial class PlaceBuildCostTest : PlaceScene
+public partial class PlaceBuildCostTest : FocusScene
 {
     /// <summary>Who holds it: creatures, the costly part of a place going in.</summary>
     static readonly Occupant[] Holders = { Occupant.Nesters, Occupant.Prowlers };
