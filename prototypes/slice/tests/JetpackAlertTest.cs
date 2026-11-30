@@ -31,7 +31,7 @@ public partial class JetpackAlertTest : FocusScene
     Game.Game _game;
     Driver Drive => Play.Drive;
     readonly List<string> _unwarned = new();
-    double _lastHealth = -1;
+    double _lastHealth = -1, _fallShown = double.MinValue;
 
     public override void _PhysicsProcess(double delta)
     {
@@ -48,11 +48,12 @@ public partial class JetpackAlertTest : FocusScene
             double t = suit.Sim.Time;
             Alert harm = suit.Last.Harm;
             bool warned = harm == Alert.None
-                ? _game.Visor.ThreatShowing || suit.WarnedAt.TryGetValue(Alert.Fall, out double fall) && fall < t
+                ? _game.Visor.ThreatShowing || t - _fallShown < 1.0 // a blow on the visor, or the landing of a fall the suit was warning of
                 : Enum.GetValues<Alert>().Where(a => a != Alert.None && (harm & a) != 0).All(a => suit.WarnedAt.TryGetValue(a, out double at) && at < t);
             if (!warned) _unwarned.Add($"{_lastHealth - now:F1} health at {t:F1} s ({harm})");
         }
         _lastHealth = now;
+        if ((suit.Last.Warnings & Alert.Fall) != 0) _fallShown = suit.Sim.Time; // (after the check: a warning on an earlier tick)
     }
 
     double BodyHarm() => _game.Suit.Lost.GetValueOrDefault(DamageKind.Hit) + _game.Suit.Lost.GetValueOrDefault(DamageKind.Fall);

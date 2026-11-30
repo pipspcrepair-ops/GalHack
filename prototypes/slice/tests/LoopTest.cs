@@ -83,7 +83,20 @@ public partial class LoopTest : FocusScene
         };
         foreach (Func<IEnumerable<int>> part in new Func<IEnumerable<int>>[] { Woke, Out, Core, Base, Craft, Fly, Death })
         {
-            foreach (int x in part()) yield return x;
+            // A step that throws (a widget that isn't there after a step missed) stops its milestone short, as a missed step.
+            using IEnumerator<int> steps = part().GetEnumerator();
+            while (true)
+            {
+                bool more;
+                try { more = steps.MoveNext(); }
+                catch (Exception e)
+                {
+                    _missed.Add($"threw {e.GetBaseException().GetType().Name}: {e.GetBaseException().Message.Split('(')[0].Trim()}");
+                    more = false;
+                }
+                if (!more) break;
+                yield return steps.Current;
+            }
             if (_game.Suit.Dead && part != Death) _missed.Add($"the sleeper died ({_game.Suit.Sim.Player.DeathCause} at {_game.Survivor.WorldFeet}, {_game.Stats.Seconds:F0} s in)");
             if (_missed.Count > 0) Milestone($"{part.Method.Name.ToLowerInvariant()}: stopped short");
             if (_stopped)
@@ -343,6 +356,7 @@ public partial class LoopTest : FocusScene
         foreach (int x in Play.CloseMenu()) yield return x;
         foreach (int x in Drive.Wait(30)) yield return x;
         Step(ok == Playthrough.VesselLayout.Length && v.Seat != null && v.Controller?.Gear?.Count == 3, $"built block by block from the toolbar: {ok} of {Playthrough.VesselLayout.Length}, a seat and three legs");
+        Step(!_game.Zone.Ground.IsInside(v.Body, v.Body.WorldPosition, v.Body.Shape), "standing on its legs, never in the ground");
         Step(v.Structure.Mode == CoreMode.Flight && v.Flight != null && v.Stats.CanLiftOff, $"switched to Flight Mode on the CORE tab, able to lift off ({(v.Flight == null ? 0 : v.Stats.LiftMargin):+0} kN)");
         Milestone("a vessel: its parts and core made in the base's constructor, built on its core from the toolbar, in Flight Mode and able to lift off");
     }
@@ -362,6 +376,7 @@ public partial class LoopTest : FocusScene
     {
         GD.Print("-- flew 500 m, and landed --");
         Vessel v = _vessel;
+        Step(!v.Powered, "built, it has no power until there is fuel in its storage");
         Play.StoreInto(v, Fuel);
         foreach (int x in Drive.Wait(2)) yield return x;
         double fuelled = v.Power.FuelUnits;
@@ -477,6 +492,16 @@ public partial class LoopTest : FocusScene
         _game.Controls.ReleaseAll();
         foreach (int x in Drive.Wait(30)) yield return x;
         Bill carried = Pack.Storage.Contents;
+        // What stays on the body: every toolbar stack, and the Sleeper tool wherever it sits; the rest goes in the bag.
+        Pack.Grid.Reconcile();
+        var onBar = Enumerable.Range(0, Pack.Grid.Toolbar).Select(i => Pack.Grid[i].ToString()).ToList();
+        var stays = new Bill();
+        for (int i = 0; i < Pack.Grid.Toolbar; i++)
+            if (Pack.Grid[i].Item is string id) stays.Add(id, Pack.Grid[i].Count);
+        string tool = PlayerInventory.SleeperTool;
+        if (carried[tool] > stays[tool]) stays.Add(tool, carried[tool] - stays[tool]);
+        Bill drops = new();
+        foreach (var (id, n) in carried) if (n > stays[id]) drops.Add(id, n - stays[id]);
         foreach (int x in Drive.Tap(Key.F)) yield return x;
         foreach (int x in Drive.Wait(5)) yield return x;
         // Out of the seat on top of it: a slow step off the edge (a run-up would carry the fall far off the flat ground below).
@@ -507,7 +532,9 @@ public partial class LoopTest : FocusScene
             _game.Controls.ReleaseAll();
             foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 12)) yield return x;
         }
-        Step(_game.Suit.Dead && _game.DeathBag != null, $"a fall from 220 m kills the sleeper, their things in their bag where they fell ({_game.Suit.Sim.Player.DeathCause})");
+        Step(_game.Suit.Dead && _game.DeathBag != null && _game.DeathBag.Storage.Contents.Equals(drops), $"a fall from 220 m kills the sleeper, their things in their bag where they fell ({_game.Suit.Sim.Player.DeathCause}; {_game.Zone.Data.Items.Describe(drops, 4)})");
+        Step(Pack.Storage.Contents.Equals(stays) && Enumerable.Range(0, Pack.Grid.Toolbar).All(i => Pack.Grid[i].ToString() == onBar[i]) && Pack[tool] == carried[tool],
+            $"the toolbar stays, slot for slot, and the Sleeper tool is never dropped ({_game.Zone.Data.Items.Describe(stays, 4)})");
         Lootable bag = _game.DeathBag;
         if (bag == null) { Milestone("died and got the bag back"); yield break; }
         foreach (int x in Drive.Wait(30)) yield return x;
@@ -528,6 +555,7 @@ public partial class LoopTest : FocusScene
         if (_game.Opened?.Loot == bag) foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         Step(Pack.Storage.Contents.Equals(carried) && _game.DeathBag == null, $"walked to the bag's marker: E and TAKE ALL, everything back ({bag.Position.DistanceTo(_game.Survivor.WorldFeet):F1} m from it)");
-        Milestone("died and got the bag back: a fall from high up kills, R wakes in the bunker, and the bag walked to gives everything back");
+        Step(_rescues.Count == 0, $"never rescued from the ground on the way ({_rescues.Count} rescues)");
+        Milestone("died and got the bag back: a fall from high up kills, the toolbar and the tool stay, R wakes in the bunker, the bag walked to gives everything back, and nothing on the way needed a rescue");
     }
 }

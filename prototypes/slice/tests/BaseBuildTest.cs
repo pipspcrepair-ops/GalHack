@@ -149,8 +149,11 @@ public partial class BaseBuildTest : FocusScene
         foreach (int x in Drive.Wait(3)) yield return x;
         Check(!_base.Structure.Has(end) && Pack[steel] == stock + 1, "the Sleeper tool's blast takes our block down and gives its item back to the bag");
         if (Pack[steel] == 0) { Fail("and it goes back on from the toolbar: no steel in the bag to put back"); yield break; }
-        foreach (int x in Play.BlockToToolbar("steel", 8)) yield return x;
-        foreach (int x in Play.CloseMenu()) yield return x;
+        if (Pack.Grid[8].Item != steel)
+        {
+            foreach (int x in Play.BlockToToolbar("steel", 8)) yield return x;
+            foreach (int x in Play.CloseMenu()) yield return x;
+        }
         foreach (int x in PlaceOn(8, new Int3(0, 0, -1), Dir.NegZ, _ => { })) yield return x;
         Check(_base.Structure.Has(end) && Pack[steel] == stock, "and it goes back on from the toolbar");
     }

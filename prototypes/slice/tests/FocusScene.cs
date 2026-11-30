@@ -64,15 +64,19 @@ public abstract partial class FocusScene : Node
     /// <summary>The world's seated places in an order rolled from the run's seed (each test takes those it can use).</summary>
     protected List<PoiSite> Shuffled(Game.Game game) => game.Zone.Planet.Pois.Where(p => p.Layout != null && p.Whole == null).OrderBy(_ => Rolled.Next()).ToList();
 
-    /// <summary>The Sleeper tool given (set-up, printed) and in hand.</summary>
+    /// <summary>The Sleeper tool given and put on the toolbar (set-up, printed), and in hand.</summary>
     protected static IEnumerable<int> ToolInHand(Playthrough play)
     {
-        if (play.Game.Pack["sleeper-tool"] == 0)
+        var pack = play.Game.Pack;
+        if (pack["sleeper-tool"] == 0)
         {
-            play.Game.Pack.Add("sleeper-tool", 1);
+            pack.Add("sleeper-tool", 1);
             GD.Print("  (set-up: the Sleeper tool given)");
         }
-        foreach (int x in CoreScanStage.Hold(play, "sleeper-tool", _ => { })) yield return x;
+        pack.Grid.Reconcile();
+        int bar = Slice.Items.PlayerInventory.ToolbarSlots;
+        if (!Enumerable.Range(0, bar).Any(i => pack.Grid[i].Item == "sleeper-tool"))
+            Slice.Items.ItemGrid.Move(pack.Grid, play.BagSlotOf("sleeper-tool"), pack.Grid, Enumerable.Range(0, bar).First(i => pack.Grid[i].IsEmpty), 1);
         foreach (int x in play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
     }
 

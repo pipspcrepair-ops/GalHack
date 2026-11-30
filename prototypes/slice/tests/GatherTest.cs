@@ -77,9 +77,11 @@ public partial class GatherTest : FocusScene
         string[] ores = DepositFinder.Kinds.Select(_game.Tool.OreOf).OfType<ItemDef>().Select(i => i.Id).Distinct().ToArray();
         int All() => ores.Sum(id => _game.Tool.Gathered.GetValueOrDefault(id));
         int own = _game.Tool.Gathered.GetValueOrDefault(ore.Id), all = All(), cells = _game.Tool.OreCells, tell = _game.Tool.TellOre;
-        foreach (int x in Play.DigOut(at, kind, _game.Pack[ore.Id] + 4 * per)) yield return x;
+        // Ten cells' worth: the cells only partly worn round those taken pay their share too, and over ten cells they are too few
+        // to make up for a cell paying less than its whole yield.
+        foreach (int x in Play.DigOut(at, kind, _game.Pack[ore.Id] + 10 * per)) yield return x;
         (own, all, cells, tell) = (_game.Tool.Gathered.GetValueOrDefault(ore.Id) - own, All() - all, _game.Tool.OreCells - cells, _game.Tool.TellOre - tell);
-        Check(own > 0 && cells > 0 && all >= cells * per + tell,
+        Check(own > 0 && cells >= 5 && all >= cells * per + tell,
             $"beside a {kind} deposit ({_game.Zone.GroundAt(at.X, at.Z).Y - at.Y:F1} m down), the tool digs it: +{own} {ore.Id} in the bag; {cells} ore cells taken at {per} a cell and {tell} off its rock, +{all} ore in all");
     }
 

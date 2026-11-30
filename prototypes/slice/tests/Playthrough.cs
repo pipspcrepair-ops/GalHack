@@ -523,9 +523,36 @@ public sealed class Playthrough
 
     readonly HashSet<(int, int)> _triedDeposits = new();
 
-    /// <summary>The nearest deposit of a kind not dug at yet, on dry ground (its ore body's centre), or null.</summary>
-    public Vector3? NextDeposit(DepositKind kind, float within = 700f, bool retry = false) =>
-        Deposits(kind, within).Where(at => retry ? NearestOre(at, at, kind) != null : !_triedDeposits.Contains(((int)at.X, (int)at.Z))).Cast<Vector3?>().FirstOrDefault();
+    /// <summary>
+    /// The nearest deposit of a kind not dug at yet, on dry ground (its ore body's centre), or null. Of those, first one on gentle
+    /// ground a straight walk reaches without going over a drop: the walker slides off a cliff's edge and can't climb back.
+    /// </summary>
+    public Vector3? NextDeposit(DepositKind kind, float within = 700f, bool retry = false)
+    {
+        var left = Deposits(kind, within).Where(at => retry ? NearestOre(at, at, kind) != null : !_triedDeposits.Contains(((int)at.X, (int)at.Z))).Take(12).ToList();
+        Vector3 from = Game.Survivor.WorldFeet;
+        return left.Where(at => Walkable(from, at)).Cast<Vector3?>().FirstOrDefault() ?? left.Cast<Vector3?>().FirstOrDefault();
+    }
+
+    /// <summary>Whether a straight walk from a point to another goes over no drop (2.3 m in 3 m, what the walker climbs) and ends on gentle ground.</summary>
+    bool Walkable(Vector3 from, Vector3 to)
+    {
+        SurfaceZone zone = Game.Zone;
+        Vector3 flat = new(to.X - from.X, 0f, to.Z - from.Z);
+        int steps = (int)MathF.Ceiling(flat.Length() / 3f);
+        float was = zone.GroundAt(from.X, from.Z).Y;
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector3 p = from + flat * (i / (float)steps);
+            float h = zone.GroundAt(p.X, p.Z).Y;
+            if (MathF.Abs(h - was) > 2.3f || h < 0.5f) return false;
+            was = h;
+        }
+        float g = zone.GroundAt(to.X, to.Z).Y;
+        for (int k = 0; k < 8; k++)
+            if (MathF.Abs(zone.GroundAt(to.X + MathF.Cos(k * 0.785f) * 6f, to.Z + MathF.Sin(k * 0.785f) * 6f).Y - g) > 2.3f) return false;
+        return true;
+    }
 
     /// <summary>
     /// The deposits of a kind within a distance (their ore bodies' centres), nearest first, of those the Sleeper tool can dig from
