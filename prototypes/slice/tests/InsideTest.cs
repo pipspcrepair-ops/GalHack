@@ -122,13 +122,13 @@ public partial class InsideTest : Node
         (Game.Game game, Driver drive, Place place) = (stood.Game, stood.Drive, stood.Place);
         PlaceFauna fauna = place.Memory.Fauna;
         Town town = place.Memory.Town;
-        if (game.Zone.Wildlife.Airless)
+        if (!game.Zone.HasLife)
         {
             // An airless world has no wild creatures (no fauna, no sim) but its people live in sealed places: planned, rolled and ticking.
             Townsfolk folk = place.Inst.Townsfolk;
             bool peopled = folk != null && folk.People.Count > 0 && folk.Spots.Count >= 2;
             for (int i = 0; i < 600 && town != null && !town.People.All(q => q.Looks != null); i++) yield return 0;
-            Check(fauna == null && game.Zone.Wildlife.Sim == null, "an airless world plans no creatures and has no wild sim");
+            Check(fauna == null && game.Zone.Wildlife.Sim.Creatures.Count == 0, "an airless world plans no creatures and its wild sim holds none");
             Check(!peopled || town != null && town.People.Count > 0 && town.People.All(q => q.Looks != null), $"its people are planned and rolled: {town?.People.Count ?? 0} of {folk?.People.Count ?? 0}");
             game.QueueFree();
             yield break;

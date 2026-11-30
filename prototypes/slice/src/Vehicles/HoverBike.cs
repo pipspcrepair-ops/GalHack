@@ -462,7 +462,7 @@ public sealed partial class HoverBikes : Node3D
     public void Tick(float dt)
     {
         // The weather reaches every bike as it does every other body: drag by mass, a tornado's grip and fling.
-        Weather.Forces.ForceModule forces = _zone.Weather?.Bridge?.Forces;
+        Weather.Forces.ForceModule forces = _zone.Weather.Bridge.Forces;
         foreach (HoverBike b in _bikes)
         {
             if (b.Weather == forces) continue;
@@ -475,7 +475,7 @@ public sealed partial class HoverBikes : Node3D
     }
 
     /// <summary>Is a point out of the weather (a place's roof, a deep hole): the zone's own shelter rule.</summary>
-    internal bool Sheltered(Vector3 at) => _zone.Weather?.ShelteredAt(at) ?? false;
+    internal bool Sheltered(Vector3 at) => _zone.Weather.ShelteredAt(at);
 
     /// <summary>The nearest bike whose seat is within reach of a point, and how far.</summary>
     public HoverBike Nearest(Vector3 from, float reach, out float distance)

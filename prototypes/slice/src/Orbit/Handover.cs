@@ -76,7 +76,7 @@ public static class Handover
     {
         int n = 0;
         foreach (SurfaceZone z in zones)
-            if (z?.Physics != null && Contains(z.Physics.Bodies, body)) n++;
+            if (z != null && z.IsNodeReady() && Contains(z.Physics.Bodies, body)) n++;
         return n;
     }
 

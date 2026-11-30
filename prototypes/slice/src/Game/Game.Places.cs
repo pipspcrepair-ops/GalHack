@@ -47,7 +47,7 @@ public partial class Game
         {
             Name = "Places", Zone = Zone, Focus = Focus,
             BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs, AheadSeconds = rules.AheadSeconds,
-            Fauna = Zone.Wildlife.Airless || Zone.Wildlife.Life == null ? null : new PlaceFauna.Deep(Zone.Wildlife.Life, Zone.Planet, Zone.Wildlife.Livable), // no creatures on an airless world (its people are still planned)
+            Fauna = !Zone.HasLife || Zone.Wildlife.Life == null ? null : new PlaceFauna.Deep(Zone.Wildlife.Life, Zone.Planet, Zone.Wildlife.Livable), // no creatures on an airless world (its people are still planned)
         };
         Zone.AddChild(Places);
         Zone.AddChild(new RuinLoot { Name = "Ruin loot", Zone = Zone, Focus = Focus });
@@ -75,7 +75,7 @@ public partial class Game
         Zone.Wildlife.StandingAt = p => Places.TownHolding(p, BandReach)?.Standing ?? 0f;
         Zone.Light.Places = () => Places.Standing;
         Tool.Salvaged += () => Progress.Earn(2, "salvage");
-        Places.WallBroken += (p, s) => Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, p.WorldOf(s.WallCells[0], 1f), 0.5f, -2f);
+        Places.WallBroken += (p, s) => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, p.WorldOf(s.WallCells[0], 1f), 0.5f, -2f);
         Places.Stood += OnPlaceStood;
         Places.Exploded += OnExploded;
     }
@@ -106,12 +106,11 @@ public partial class Game
             Suit.Hit(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit);
             Hands?.Jolt(at, 0.6f * Falloff(near));
         }
-        if (Zone.Wildlife?.Sim is { } sim)
-            foreach (var c in sim.Creatures.Concat(Zone.Wildlife.Sites.SelectMany(s => s.Sim.Creatures)).ToList())
-            {
-                float d = Zone.Wildlife.WorldOf(c).DistanceTo(at);
-                if (!c.Dead && d < radius) Zone.Wildlife.Damage(c, damage * Falloff(d));
-            }
+        foreach (var c in Zone.Wildlife.Sim.Creatures.Concat(Zone.Wildlife.Sites.SelectMany(s => s.Sim.Creatures)).ToList())
+        {
+            float d = Zone.Wildlife.WorldOf(c).DistanceTo(at);
+            if (!c.Dead && d < radius) Zone.Wildlife.Damage(c, damage * Falloff(d));
+        }
         var point = new System.Numerics.Vector3(at.X, at.Y, at.Z);
         foreach (Vessel v in Zone.Vessels)
             if (v.DistanceFromHull(v.Body.ToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage);
@@ -119,7 +118,7 @@ public partial class Game
         for (int i = 0; i < 5; i++)
             Zone.Dust?.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);
         Zone.Dust?.Sparks(at, Vector3.Up, new Color(1f, 0.62f, 0.25f));
-        Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Boom, at, 0.75f, 6f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Boom, at, 0.75f, 6f);
         SoundCues.Cue(at, 1.5f);
         var flash = new OmniLight3D { Name = "Blast flash", LightColor = new Color(1f, 0.72f, 0.4f), LightEnergy = 10f, OmniRange = radius * 3f };
         Zone.AddChild(flash);
@@ -136,7 +135,7 @@ public partial class Game
         {
             Visor.Threat(from);
             Alerts.Attack("hostile", from);
-            Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, from, 0.5f, -4f);
+            Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, from, 0.5f, -4f);
         };
         // Their own weapon, fired (or swung) from their own hands at you or at whatever they're fighting: the same shots and blows as the player's.
         t.ShotFired += (who, def, muzzle, dir, unsteady, meant) => Arms?.FireFrom(def, muzzle, dir, unsteady, who, who.Now > 0.6f, who.Model, meant);

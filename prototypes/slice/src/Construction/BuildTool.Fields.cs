@@ -165,7 +165,7 @@ public sealed partial class BuildTool
         v.ApplyEdits();
         Count(Bill.Of((f.Tier, 1)));
         FieldsPlaced++;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(Middle(s, f)), 0.8f, -4f);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(Middle(s, f)), 0.8f, -4f);
         BlockPlaced?.Invoke(v, XpOf(s, EmitterAt(s, f, 0)) * 4);
     }
 
@@ -201,7 +201,7 @@ public sealed partial class BuildTool
         TakenDown++;
         Vector3 at = v.ToWorld(Middle(s, f));
         GiveBack(back, v, at);
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 }

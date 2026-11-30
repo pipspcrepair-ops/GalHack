@@ -109,7 +109,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Game?.Survivor == null || Zone?.Planet == null) return;
+        if (Game?.Survivor == null) return;
         if (!_warmed) Warm();
         float dt = (float)delta;
         SyncExceptions(); // before the step: the step itself touches nothing but the shots and the world
@@ -1068,7 +1068,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         if (s.Owner == 0 && caught > 0) Confirm(killed > 0);
         Fx.Blast(p, r * 0.55f);
         Game.Shots.Impact(p, n, ImpactKind.Ground);
-        Zone.Dust?.Puff(p, Zone.Planet.Grit(p), 1.4f);
+        Zone.Dust?.Puff(p, Zone.Grit(p), 1.4f);
         Sounds.Play(s.Def, VoiceKind.Impact, p);
         Zone.Wildlife.Noise(p, 150f, default, s.Owner == 0 ? null : s.By);
         Game.Hands?.Shake(Mathf.Clamp(1f - Game.Survivor.WorldEye().DistanceTo(p) / 40f, 0f, 0.8f));
@@ -1140,6 +1140,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         _ray.TargetPosition = -normal * 0.55f;
         _ray.ForceRaycastUpdate();
         if (_ray.IsColliding()) return true;
+        if (!Zone.HasGround) return false; // space: nothing but colliders to stand in
         var store = Zone.Planet.Terrain.Store;
         foreach (float depth in Depths)
         {
@@ -1220,7 +1221,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     }
 
     /// <summary>How wet things are here, 0..1: rain falling and the ground's wetness (lightning reaches further).</summary>
-    float Wetness() => Zone.Weather?.Sim == null ? 0f : Mathf.Clamp(Zone.Weather.Sim.Ground.Wetness, 0f, 1f);
+    float Wetness() => Mathf.Clamp(Zone.Weather.Sim.Ground.Wetness, 0f, 1f);
 
     public void Saw(ShotNote note, ref Shot s, N.Vector3 at, N.Vector3 other)
     {

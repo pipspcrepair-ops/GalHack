@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using Godot;
 using PlanetSurface.Skies;
 using PlanetSurface.World;
 using Slice.Game;
@@ -20,8 +21,27 @@ public partial class OrbitZone
     /// <summary>The sky its space is lit by when it has no world below of its own: its system's anchor world's (the one star).</summary>
     SkySystem _lit;
 
-    /// <summary>The body has ground: a world, with a globe and a surface under its crossing.</summary>
-    public bool HasGround => Below != null;
+    /// <summary>The body below has ground: a world, with a globe and a surface under its crossing (the orbit itself has none: <see cref="HasGround"/>).</summary>
+    public bool HasGlobe => Below != null;
+
+    /// <summary>Space's facts: no ground, air or water anywhere in it, so its systems hold nothing of them.</summary>
+    public override bool HasGround => false;
+    public override bool HasAir => false;
+    public override bool HasWater => false;
+
+    /// <summary>Space's hour: the system's one clock's.</summary>
+    public override double TimeOfDay => Days() - Math.Floor(Days());
+
+    /// <summary>Space doesn't wrap: every point is its own nearest copy.</summary>
+    public override Vector3 NearestCopy(Vector3 p, Vector3 to) => p;
+
+    /// <summary>No ground in space: what's knocked off or blown up here is hull grey.</summary>
+    public override Color ChipColor(TerrainDigging.Terrain.CellMaterial material, Vector3 at) => new(0.5f, 0.45f, 0.4f);
+
+    public override Color Grit(Vector3 at) => ChipColor(TerrainDigging.Terrain.CellMaterial.Rock, at) with { A = 0.5f };
+
+    /// <summary>Set up and complete (<see cref="Ready"/>): space arrives whole.</summary>
+    public override bool Arrived => Ready;
 
     /// <summary>The space round <paramref name="frame"/>, a body of <paramref name="system"/>, lit as <paramref name="light"/> (its anchor world's sky) has it.</summary>
     public OrbitZone(Orbiter frame, StarSystem system, SkySystem light, GameData data, OrbitRules rules)
@@ -52,7 +72,8 @@ public partial class OrbitZone
     /// </summary>
     public void Recentre(N.Vector3 by)
     {
-        if (Physics != null)
+        bool made = IsNodeReady(); // set up: its bodies and loot made
+        if (made)
             foreach (Body b in Physics.Bodies)
             {
                 if (b.Frame != null) continue; // riders stay where they are aboard
@@ -61,7 +82,7 @@ public partial class OrbitZone
                 binding?.Teleport();
                 binding?.Node.ResetPhysicsInterpolation();
             }
-        if (Loot != null)
+        if (made)
             foreach (Slice.Items.Lootable l in Loot.All)
             {
                 l.Position -= new Godot.Vector3(by.X, by.Y, by.Z);

@@ -132,7 +132,7 @@ public partial class Spaceflight
     /// </summary>
     public float HighOrbit(OrbitZone o, Celestial c)
     {
-        if (o.HasGround || !c.IsHome)
+        if (o.HasGlobe || !c.IsHome)
             return c.GlobeRadius + c.Ceiling + Rules.Crossing.Band + Rules.Space.TakesOverWithin - Warping.Inside;
         if (c.Body.Kind is not (OrbiterKind.GasGiant or OrbiterKind.Star)) return 0f;
         // As far out as it stands HighOrbitAcross degrees across (it fills the view), and clear of its rings.

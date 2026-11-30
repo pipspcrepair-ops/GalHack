@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using GalHack.Arms;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -30,6 +31,8 @@ namespace Slice.Tests;
 /// <item>a frozen moon's own rules give its temperature range, not the start world's;</item>
 /// <item>a core gives 1 g on a high-g world, set down whole and claimed;</item>
 /// <item>with <c>-- --start=star</c> (RulesTest.passes): every world in play at another star pulls standard g times its own scale.</item>
+/// <item>every world has every system (root-fix T1.4): the world probe passes on the start world, its orbit and its moon (and,
+/// with <c>--start=star</c>, the harness's probe on another star's world); a missing system throws; shots step in orbit.</item>
 /// </list>
 /// Setting up is the harness's ship (printed) and machines set down whole on worlds (printed). Fresh world every run.
 ///
@@ -80,6 +83,9 @@ public partial class RulesTest : Node
             AtAnotherStar();
             yield break;
         }
+        GD.Print("-- every world has every system --");
+        Harness.Probe(_game.Zone);
+        MissingThrows();
         FrozenMoon();
         foreach (int x in CreativeWhileAway()) yield return x;
         foreach (int x in HighGravityCore()) yield return x;
@@ -111,6 +117,8 @@ public partial class RulesTest : Node
         Check(!home.Constructor.Missing.IsEmpty, $"in Survival the start world's machine wants its materials: {Wants(home)}");
         foreach (int x in Harness.ToOrbit()) yield return x;
         if (!_game.InOrbit) yield break;
+        Harness.Probe(_game.Zone);
+        ShotsStepInOrbit();
         Orbiter moonBody = Flight.HomeSystem.FuelMoon;
         SurfaceZone moon = Spaceflight.CelestialOf(_game.Orbit, moonBody)?.Surface;
         if (moon == null) { Fail($"the fuel moon {moonBody.Name} has no surface zone once in orbit"); yield break; }
@@ -127,8 +135,45 @@ public partial class RulesTest : Node
 
         foreach (int x in Harness.Arrive(moonBody)) yield return x;
         if (_game.Zone != moon) { Fail($"never arrived on {moon.Name} (in {_game.Zone.Name})"); yield break; }
+        Harness.Probe(moon);
         Check(there.Constructor.Missing.IsEmpty, $"arrived at {moon.Name}, made earlier: its machine charges nothing: it wants {Wants(there)}");
         Check(home.Constructor.Missing.IsEmpty, $"on {moon.Name}, the start world's machine still charges nothing: it wants {Wants(home)}");
+    }
+
+    // ---- Every world has every system ------------------------------------------------------------------------------------------
+
+    static bool Throws(Func<object> read)
+    {
+        try { read(); return false; }
+        catch (InvalidOperationException) { return true; }
+    }
+
+    /// <summary>A world made and never set up holds none of its systems: reading one throws, never hands back a null to step round.</summary>
+    static void MissingThrows()
+    {
+        var bare = new SurfaceZone { Name = "Bare" };
+        var weather = new SurfaceWeather();
+        var life = new WildlifePatch();
+        Check(Throws(() => bare.Weather) && Throws(() => bare.Wildlife) && Throws(() => bare.Loot) && Throws(() => bare.Blood) && Throws(() => bare.Physics),
+            "a world never set up: reading its weather, wildlife, loot, blood or physics throws");
+        Check(Throws(() => weather.Sim) && Throws(() => weather.Bridge) && Throws(() => life.Sim), "a weather system and a wildlife patch never given a world: reading their sims throws");
+        bare.Free();
+        weather.Free();
+        life.Free();
+    }
+
+    /// <summary>A round fired in orbit flies on the arms' own step (it hangs off the start world, parked in orbit, until T2.5: the step is run by hand, printed).</summary>
+    void ShotsStepInOrbit()
+    {
+        Slice.Arms.ArmsHost arms = _game.Arms;
+        WeaponDef d = arms.Table.All.First(w => w.Delivery == Delivery.Bolt && w.Item != null);
+        Vector3 from = _game.Survivor.WorldEye() + Vector3.Up * 40f;
+        int slot = arms.Pool.Spawn(d, 0, from.ToNumerics(), (Vector3.Up * d.Speed).ToNumerics(), 0f);
+        N.Vector3 was = arms.Pool.Shots[slot].Pos;
+        GD.Print($"  (setup: a {d.Item} round fired straight up 40 m over the sleeper in {_game.Zone.Name}; the arms' physics step run by hand, as its node runs it)");
+        arms._PhysicsProcess(1.0 / 60.0);
+        Shot s = arms.Pool.Shots[slot];
+        Check(s.Live && s.Pos.Y > was.Y + d.Speed / 120f, $"a shot fired in {_game.Zone.Name} steps: from {was} to {s.Pos} in a tick (live {s.Live})");
     }
 
     // ---- Each world's own rules -----------------------------------------------------------------------------------------------

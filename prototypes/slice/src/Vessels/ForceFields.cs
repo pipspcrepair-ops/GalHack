@@ -59,7 +59,6 @@ public partial class ForceFields : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone?.Planet == null) return;
         float dt = (float)delta * TimeScale;
         Vector3 feet = Feet?.Invoke() ?? Vector3.Zero;
         foreach (Look l in _fields.Values) l.Seen = false;

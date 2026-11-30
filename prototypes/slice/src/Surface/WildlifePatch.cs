@@ -29,9 +29,9 @@ public partial class WildlifePatch : Node3D
 
     public SurfaceZone Zone;
 
-    public WildSim Sim { get; private set; }
-    /// <summary>No air, no wild creatures: the world still has its life (its people, in sealed places) but no sim, ground to bake or fish.</summary>
-    public bool Airless { get; private set; }
+    /// <summary>The patch's creatures and people: every world has one (<see cref="SetWorld"/>, <see cref="SetSpace"/>), with nothing in it where nothing lives out in the open.</summary>
+    public WildSim Sim { get => _sim ?? throw new InvalidOperationException($"wildlife {Name} was never given its world"); private set => _sim = value; }
+    WildSim _sim;
     /// <summary>Everything that moves on this world, from the bestiary.</summary>
     public WorldLife Life => _life?.Value;
     public PlanetFauna Fauna => Life?.Fauna;
@@ -96,7 +96,7 @@ public partial class WildlifePatch : Node3D
         set
         {
             _frozen = value;
-            if (Sim != null) Sim.Frozen = value;
+            if (_sim != null) _sim.Frozen = value;
         }
     }
 
@@ -156,7 +156,7 @@ public partial class WildlifePatch : Node3D
     /// </summary>
     public void RollAhead(PlanetWorld planet)
     {
-        if (_life != null || planet.Sky.Density < SurfaceWeather.NoAir) return;
+        if (_life != null) return;
         _ahead = (planet, Zone.Generation.Now);
         Task<WorldLife> rolling = _rollingAhead = Task.Run(() => RollLife(planet));
         _life = new Lazy<WorldLife>(() => rolling.Result);
@@ -173,11 +173,7 @@ public partial class WildlifePatch : Node3D
         // Life rolled ahead for another world, or for one freed since: dropped.
         if (_ahead.Planet != null && (_ahead.Planet != planet || !_ahead.Of.Current)) (_life, _bakingAhead) = (null, null);
         _ahead = default;
-        Airless = planet.Sky.Density < SurfaceWeather.NoAir;
         _life ??= new Lazy<WorldLife>(() => RollLife(planet));
-        // An airless world has no creatures, so nothing here to bake or show (and no patch of it: the per-frame work stands down on _planet and Sim, never touching Life):
-        // its life (the people in its sealed places) is rolled when the first place wants it, on that place's worker.
-        if (Airless) return;
         _planet = planet;
         _ = Life;
         var rules = Zone.Data.Rules.Wildlife;
@@ -187,6 +183,32 @@ public partial class WildlifePatch : Node3D
             Fish = new Schools { Name = "Fish", Planet = planet, Seed = Life.Seed, Eye = () => Zone.Camera?.GlobalPosition ?? (Player != null ? FromPatch(Player.Position) : Origin) };
             AddChild(Fish);
         }
+        Dress();
+        // The first is baked here and now (or was, ahead, on a worker), without its woods: the next is baked with them as soon as it can be.
+        var (terrain, nav, origin, trunks) = _bakingAhead is { } ahead && ahead.Result.Item3 == Snapped(landing) ? ahead.Result : Bake(planet, Snapped(landing), PatchHalf, null);
+        _bakingAhead = null;
+        Swap(terrain, nav, origin, trunks, keepClear: landing, clear: rules.SafeRadius);
+    }
+
+    /// <summary>
+    /// Space round a world: no ground to bake a patch of, and nothing living out in it yet (its roster is the world's: vacuum fauna
+    /// is later), so its patch is the same sim, empty, on flat nothing.
+    /// </summary>
+    public void SetSpace()
+    {
+        Dress();
+        float half = Zone.Data.Rules.Wildlife.PatchHalfSize;
+        var sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { Frozen = _frozen, ActivityCycles = true };
+        Rule(sim);
+        if (Player != null) sim.Targets.Add(Player);
+        Sim = sim;
+        View.Bind(sim, null, new Dictionary<Creature, Creature>());
+        Tells.Bind(sim);
+    }
+
+    /// <summary>The bodies, calls, spit and tells of the patch's creatures, made once with its world.</summary>
+    void Dress()
+    {
         // People first, then threats, the harmless only near you and in sight, a few at a time (WildlifeView's tiers).
         View = new WildlifeView { Name = "Creatures", MostNew = 2, AmbientBudget = 24, ThreatsSleep = true, InView = p => Zone.Camera is not { } eye || eye.IsPositionInFrustum(FromPatch(p)) };
         View.Shown = (c, d, shown, jump) =>
@@ -215,10 +237,6 @@ public partial class WildlifePatch : Node3D
         AddChild(Spit);
         Tells = new TellView { Name = "Tells", Audio = Audio };
         AddChild(Tells);
-        // The first is baked here and now (or was, ahead, on a worker), without its woods: the next is baked with them as soon as it can be.
-        var (terrain, nav, origin, trunks) = _bakingAhead is { } ahead && ahead.Result.Item3 == Snapped(landing) ? ahead.Result : Bake(planet, Snapped(landing), PatchHalf, null);
-        _bakingAhead = null;
-        Swap(terrain, nav, origin, trunks, keepClear: landing, clear: rules.SafeRadius);
     }
 
     static Vector3 Snapped(Vector3 p) => new(MathF.Round(p.X / Snap) * Snap, 0f, MathF.Round(p.Z / Snap) * Snap);
@@ -248,7 +266,7 @@ public partial class WildlifePatch : Node3D
     /// </summary>
     void Swap(Terrain terrain, NavGrid nav, Vector3 origin, List<(long, Obstacle)> trunks, Vector3 keepClear, float clear)
     {
-        WildSim old = Sim;
+        WildSim old = _sim;
         Vector3 oldOrigin = Origin;
         // Day and night: creatures go to rest sites in their off hours (wildlife's activity cycles).
         var sim = new WildSim(Zone.Data.Wildlife, terrain, nav) { Frozen = _frozen, ActivityCycles = true };
@@ -363,7 +381,7 @@ public partial class WildlifePatch : Node3D
         Tells.Bind(sim);
         Swapped?.Invoke(old, oldOrigin, sim);
         SyncBases();
-        Populate(keepClear - origin, clear, carriedOver: old != null);
+        if (Zone.HasLife) Populate(keepClear - origin, clear, carriedOver: old != null);
         Patches++;
     }
 
@@ -401,7 +419,7 @@ public partial class WildlifePatch : Node3D
     }
 
     /// <summary>The most wild creatures this patch holds: the data's most, by how livable the world is.</summary>
-    public int Most => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(Sim?.Terrain.HalfSize ?? Zone.Data.Rules.Wildlife.PatchHalfSize, Zone.Data.Rules.Wildlife.PatchHalfSize));
+    public int Most => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(Sim.Terrain.HalfSize, Zone.Data.Rules.Wildlife.PatchHalfSize));
 
     /// <summary>How many go about together: the species' own group, smaller on a harsher world.</summary>
     int GroupSize(Species s, Rng rng) => Math.Max(1, (int)MathF.Round(rng.Int(s.GroupMin, s.GroupMax) * Mathf.Lerp(0.5f, 1f, Math.Min(1f, Livable))));
@@ -529,14 +547,12 @@ public partial class WildlifePatch : Node3D
     {
         Bunker = bunker;
         SyncBases();
-        if (Sim == null) return;
         foreach (Creature c in Sim.Creatures.ToArray())
             if (!c.Removed && Sim.InBaseZone(c.Position)) Sim.Remove(c);
     }
 
     public void SyncBases()
     {
-        if (Sim == null || _planet == null) return;
         Sim.Structures.Clear();
         foreach (Vessels.Vessel v in Zone.Vessels)
         {
@@ -551,7 +567,7 @@ public partial class WildlifePatch : Node3D
             {
                 Name = v.Name,
                 Mode = CoreMode.Base,
-                Center = PatchLocal(_planet.NearestCopy(centre, Origin)),
+                Center = PatchLocal(Zone.NearestCopy(centre, Origin)),
                 HalfExtents = new Vector2(MathF.Abs(hi.X - lo.X) * 0.5f + half, MathF.Abs(hi.Z - lo.Z) * 0.5f + half),
                 Yaw = MathF.Atan2(-along.Z, along.X),
             });
@@ -563,7 +579,7 @@ public partial class WildlifePatch : Node3D
             {
                 Name = "Bunker",
                 Mode = CoreMode.Base,
-                Center = PatchLocal(_planet.NearestCopy(centre, Origin)),
+                Center = PatchLocal(Zone.NearestCopy(centre, Origin)),
                 HalfExtents = new Vector2(hx, hz),
                 Yaw = MathF.Atan2(-along.Z, along.X),
             });
@@ -573,7 +589,6 @@ public partial class WildlifePatch : Node3D
     public void SetPlayer(ITarget player)
     {
         Player = player;
-        if (Sim == null) return; // an airless world: no life to hunt you
         Sim.Targets.Clear();
         Sim.Targets.Add(player);
     }
@@ -589,7 +604,7 @@ public partial class WildlifePatch : Node3D
             Swap(terrain, nav, origin, trunks, keepClear: _bakingFrom, clear: Zone.Data.Rules.Wildlife.SafeRadius);
             return;
         }
-        if (Sim == null) return;
+        if (!Zone.HasGround) return; // space: no ground to keep a patch of
         // A new spawn distance: the patch is baked again round you at its new size, whatever you are on.
         float half = PatchHalf;
         bool resized = half != Sim.Terrain.HalfSize;
@@ -627,7 +642,7 @@ public partial class WildlifePatch : Node3D
     /// </summary>
     public void Noise(Vector3 at, float radius, Vector3 shotDir = default, object by = null)
     {
-        Sim?.Noise(PatchLocal(at), radius, shotDir, by == null ? Player : TargetIn(Sim, by));
+        Sim.Noise(PatchLocal(at), radius, shotDir, by == null ? Player : TargetIn(Sim, by));
         foreach (DeepSite s in Sites) s.Sim.Noise(s.Local(at), radius, shotDir, s.Frame(by));
         Loud?.Invoke(at, radius, shotDir, by);
     }
@@ -638,7 +653,7 @@ public partial class WildlifePatch : Node3D
     /// <summary>A gesture of yours (zone frame), read by every band of people out here near enough to see it.</summary>
     public void Heard(PlayerGesture g, Vector3 eye, Vector3 look)
     {
-        if (Sim != null) Brain.Gestured(Sim, g, PatchLocal(eye), look);
+        Brain.Gestured(Sim, g, PatchLocal(eye), look);
     }
 
     /// <summary>A sim of this world's (the patch's, a cave's, a place's): what falls in it comes down under the world's pull and lands by the sleeper's rule.</summary>
@@ -653,7 +668,7 @@ public partial class WildlifePatch : Node3D
     /// <summary>The ground dug or blasted away: the creatures' ground over it read again, so whatever stood there falls into the hole.</summary>
     public void Dug(IReadOnlyList<TerrainDigging.Terrain.RemovedCell> cells)
     {
-        if (Sim == null || cells.Count == 0) return;
+        if (cells.Count == 0) return;
         Vector3 lo = new(float.MaxValue, 0f, float.MaxValue), hi = -lo;
         foreach (var c in cells)
         {
@@ -721,7 +736,6 @@ public partial class WildlifePatch : Node3D
     {
         point = default;
         distance = 0f;
-        if (Sim == null) return null;
         Creature c = Sim.Raycast(PatchLocal(from), dir, reach, out distance, out Vector3 local);
         if (c != null) { reach = distance; point = FromPatch(local); }
         foreach (DeepSite s in Sites)
@@ -846,9 +860,9 @@ public partial class WildlifePatch : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Sim == null) return;
-        Sim.Clock.Time01 = (float)Zone.Sky.TimeOfDay;
-        Vector2 wind = Zone.Weather?.Wind2D ?? Vector2.Zero;
+        if (_sim == null) return; // its world still being made
+        Sim.Clock.Time01 = (float)Zone.TimeOfDay;
+        Vector2 wind = Zone.Weather.Wind2D;
         Sim.Wind = new Vector3(wind.X, 0f, wind.Y);
         if ((_baseSync += (float)delta) >= 1f)
         {
@@ -856,9 +870,12 @@ public partial class WildlifePatch : Node3D
             SyncBases();
         }
         TrackTravel((float)delta);
-        Refill((float)delta);
-        Haunting((float)delta);
-        Own((float)delta);
+        if (Zone.HasLife)
+        {
+            Refill((float)delta);
+            Haunting((float)delta);
+            Own((float)delta);
+        }
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         Sim.Step((float)delta);
         StepMs += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -872,7 +889,7 @@ public partial class WildlifePatch : Node3D
 
     public override void _Process(double delta)
     {
-        if (Sim == null || Zone.Camera == null) return;
+        if (_sim == null || Zone.Camera == null) return; // its world still being made
         if (_laidOutFor != AroundYou)
         {
             // How far bodies are drawn (people's too), and nothing new is put in anyone's sight nearer than just short of it: the spawn distance's.

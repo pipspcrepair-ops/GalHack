@@ -114,7 +114,7 @@ public partial class BlockDoors : Node3D
         }
         s.Target = open ? 1f : 0f;
         if (open && !IsOpen(v, cell)) Flip(v, cell); // the way is clear at once
-        Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(Centre(v, cell)), 1.1f, -14f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(Centre(v, cell)), 1.1f, -14f);
         if (open) Opened++;
         else Shut++;
     }
@@ -163,7 +163,7 @@ public partial class BlockDoors : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone?.Planet == null || Feet == null) return;
+        if (Feet == null) return;
         float dt = (float)delta;
         Vector3 you = Feet();
         foreach (var (key, s) in _slides.ToList())

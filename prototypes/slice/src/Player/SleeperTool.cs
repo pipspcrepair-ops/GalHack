@@ -338,7 +338,7 @@ public sealed class SleeperTool
         else
         {
             // Still chipping: a puff of grit and a low scrape.
-            Debris?.Puff(at, _zone.Planet.Grit(at), 0.35f);
+            Debris?.Puff(at, _zone.Grit(at), 0.35f);
             Sfx?.Play(Sfx.Sound.Dig, at, 0.8f, -9f);
         }
         Announce(got, quietStone: got.Count > 1);
@@ -379,7 +379,7 @@ public sealed class SleeperTool
         _tellsWorked[(d.X, d.Y)] = worked + pulses;
         Vector3 at = _placePoint;
         Sfx?.Play(Sfx.Sound.Clank, at, 1.1f, -8f);
-        Debris?.Puff(at, _zone.Planet.Grit(at), 0.5f);
+        Debris?.Puff(at, _zone.Grit(at), 0.5f);
         if (OreOf(d.Kind) is ItemDef item)
         {
             Give(item.Id, TellOrePerPulse * pulses);
@@ -451,7 +451,7 @@ public sealed class SleeperTool
         }
         Vector3 crown = plant + Vector3.Up * (tree ? Math.Min(6f, species == null ? 2.2f * size + 1f : species.Height * scale * 0.5f) : 0.6f * size);
         struck = boulder ? plant + Vector3.Up * 0.4f : plant.Lerp(crown, 0.5f);
-        if (boulder) Debris?.Puff(plant + Vector3.Up * 0.4f, _zone.Planet.Grit(plant), 0.7f);
+        if (boulder) Debris?.Puff(plant + Vector3.Up * 0.4f, _zone.Grit(plant), 0.7f);
         else Trees.Leaves(crown, TreeFx.LeafOf(kind, species), tree ? 14 : 8, tree ? 1.2f : 0.4f);
         Sfx?.Play(Sfx.Sound.Dig, plant, tree ? 0.8f : 1.4f, -9f);
         if (_zone.Planet.Felled.Contains(sighting.Id))

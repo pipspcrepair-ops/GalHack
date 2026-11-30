@@ -41,7 +41,6 @@ public partial class Game
             string key = $"deposit:{Mathf.RoundToInt((float)Planets.Gen.Mathx.WrapX(at.X, Zone.Planet.Width))},{Mathf.RoundToInt((float)Planets.Gen.Mathx.Wrap(at.Z, Zone.Planet.Height))}";
             if (Progress.Discover(key, xp.Deposit, $"{kind} deposit found")) Stats.DepositsFound++;
         }
-        if (Zone.Wildlife.Sim == null) return;
         Vector3 local = Zone.Wildlife.PatchLocal(feet);
         foreach (Creature c in Zone.Wildlife.Sim.Creatures)
         {

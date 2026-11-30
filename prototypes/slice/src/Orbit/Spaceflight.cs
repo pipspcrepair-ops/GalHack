@@ -388,7 +388,7 @@ public partial class Spaceflight : Node
     void WatchOrbit()
     {
         OrbitZone orbit = Orbit;
-        if (!orbit.HasGround && Here.IsHome) return; // no ground under a giant's, the star's or a belt's space: no crossing
+        if (!orbit.HasGlobe && Here.IsHome) return; // no ground under a giant's, the star's or a belt's space: no crossing
         Vessel carrier = Carrier();
         Body b = carrier?.Body ?? Game.Survivor.Body;
         Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Survivor.WorldFeet;
@@ -696,7 +696,7 @@ public partial class Spaceflight : Node
         yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? IdOf(aboard) : null, "Sleeper", g.Pack.Storage.Contents, 0);
         foreach (SurfaceZone zone in AllZones())
         {
-            if (zone?.Physics == null) continue;
+            if (zone == null || !zone.IsNodeReady()) continue; // not set up yet: nothing in it
             string name = ZoneName(zone);
             bool freed = IsAbroad(zone); // freed when its system is left: where each thing is goes in its record, to be put back
             foreach (Vessel v in zone.Vessels)
