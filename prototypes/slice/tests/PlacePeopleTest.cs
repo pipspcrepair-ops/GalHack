@@ -144,7 +144,7 @@ public partial class PlacePeopleTest : PlaceScene
         Vector3 doorAt = new(door.X + 0.5f, door.Y, door.Z + 0.5f);
         var (wayMiddle, outv) = WayInOf(place);
         // Two of them meeting in the way in: one waits or steps aside, neither passes through the other.
-        var pair = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null).Take(2).ToList();
+        var pair = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role is "rusher" or "worker" && q.Run == null && Afoot(q)).OrderBy(q => q.Role == "rusher" ? 0 : 1).Take(2).ToList(); // (going somewhere: a wanderer stops to chat with whoever they meet)
         if (pair.Count < 2) Fail($"two of them to meet in the way in ({pair.Count} awake)");
         else
         {
@@ -225,19 +225,26 @@ public partial class PlacePeopleTest : PlaceScene
     {
         place.Memory.Mood = Mood.Wary;
         GD.Print("  (TEST: the place made wary of you, to meet its checkpoint)");
-        Town.Person post = town.People.Where(q => q.Role == "guard" && !q.Dead && !q.Gone && Wildlife.Weapons.Ranged(q.Figure.Prop) && q.Threat == null).OrderBy(q => q.Pos.DistanceTo(place.FromWorld(game.Survivor.WorldFeet))).FirstOrDefault();
-        if (post == null) { Fail("a guard with a gun at a post"); place.Memory.Mood = Mood.Peaceful; yield break; }
+        // A guard with a gun whose post has floor 5 to 10 m off on foot from it, set down there (printed), and up to it on foot.
+        var nav = place.Nav();
+        Int3? Approach(Town.Person g)
+        {
+            Int3 at = town.Data.Spots[g.Spawn.Spot].Cell;
+            Int3 stand = Enumerable.Range(0, 27).Select(i => at + new Int3(i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1)).Where(nav.Standable).OrderBy(c => c.Manhattan(at)).DefaultIfEmpty(at).First();
+            return nav.Reachable(stand).Where(c => Math.Abs(c.Y - at.Y) <= 1 && new Vector2(c.X - at.X, c.Z - at.Z).Length() is > 5f and < 10f).OrderBy(c => MathF.Abs(new Vector2(c.X - at.X, c.Z - at.Z).Length() - 8f)).Cast<Int3?>().FirstOrDefault();
+        }
+        var posts = town.People.Where(q => q.Role == "guard" && !q.Dead && !q.Gone && Wildlife.Weapons.Ranged(q.Figure.Prop) && q.Threat == null).Select(q => (Guard: q, From: Approach(q))).ToList();
+        if (posts.FirstOrDefault(g => g.From != null) is not (Town.Person post, Int3 from))
+        {
+            Fail($"a guard with a gun at a post with floor 5 to 10 m off on foot from it ({posts.Count} guards with guns)");
+            place.Memory.Mood = Mood.Peaceful;
+            yield break;
+        }
         int halts = town.Halts, holds = town.HoldAims, shots = town.GuardShots;
         Int3 spot = town.Data.Spots[post.Spawn.Spot].Cell;
         Vector3 postAt = new(spot.X + 0.5f, spot.Y, spot.Z + 0.5f);
         GD.Print("  (TEST: the guard stood at their post, as a guard holds it)");
         (post.Pos, post.Path, post.Wait) = (postAt, null, 30f);
-        // Set down on the post's floor 8 m off (printed), and up to it on foot.
-        var nav = place.Nav();
-        Int3 stood = Enumerable.Range(0, 27).Select(i => spot + new Int3(i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1)).Where(nav.Standable).OrderBy(c => c.Manhattan(spot)).DefaultIfEmpty(spot).First();
-        var reach = nav.Reachable(stood);
-        Int3? off = reach.Where(c => Math.Abs(c.Y - spot.Y) <= 1 && new Vector2(c.X - spot.X, c.Z - spot.Z).Length() is > 5f and < 10f).OrderBy(c => MathF.Abs(new Vector2(c.X - spot.X, c.Z - spot.Z).Length() - 8f)).Cast<Int3?>().FirstOrDefault();
-        if (off is not Int3 from) { Fail($"floor 5 to 10 m from the guard's post at {spot}, on foot from it"); place.Memory.Mood = Mood.Peaceful; yield break; }
         GD.Print($"  (TEST: set down {new Vector2(from.X - spot.X, from.Z - spot.Z).Length():F1} m from the guard's post, walking up to it)");
         game.Survivor.PlaceOutside((PlaceWalk.Feet(place, from) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in drive.Wait(20)) yield return x;

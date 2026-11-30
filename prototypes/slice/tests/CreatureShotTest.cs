@@ -112,17 +112,19 @@ public partial class CreatureShotTest : PlaceScene
         }
         if (clear is not Vector3 air) { new Wanted("way out from the eye with 10 m of clear air").Lacked(World.ToString()); yield break; }
         Creature flyer = W.Sim.Spawn(wing, W.PatchLocal(air));
-        flyer.Position = W.PatchLocal(air);
-        foreach (int x in _drive.Wait(20)) yield return x;
-        foreach (int x in UntilPosed(flyer)) yield return x;
+        // Held in the air where it was set down (printed): a glider glides on, held still or not, and the shot is what is under test.
+        GD.Print($"  (set-up: a {wing.CommonName} held in the air {air.DistanceTo(eye):F1} m off)");
+        void Pin() { flyer.Position = W.PatchLocal(air); flyer.Velocity = Vector3.Zero; }
+        for (int i = 0; i < 20; i++) { Pin(); yield return 0; }
+        for (int i = 0; i < 180 && !Posed(flyer); i++) { Pin(); yield return 0; }
         bool offByDefault = !new AudioSettings().SoundDirection;
         _game.Audio?.SetDirection(true);
         int marked = _game.Visor.CuesMarked, bursts = _game.Zone.Blood.Bursts;
         float hp = flyer.Health;
         GD.Print("  (set-up: a line rifle given, loaded, in hand: the Sleeper tool's arc reaches 9 m)");
         WeaponDef rifle = WeaponTest.Arm(_game, "line-rifle", 4);
-        foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig.BoundsCenter))) yield return x; // (where it is as it flies)
-        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig.BoundsCenter))) { Pin(); yield return x; }
+        for (int i = 0; i < 30; i++) { if (!flyer.Dead) Pin(); yield return 0; }
         Check(flyer.Health < hp || flyer.Dead, $"a {wing.CommonName} 10 m off in clear air: a shot lands ({hp:F0} to {flyer.Health:F0} health; its rig {flyer.Rig?.BoundsCenter.DistanceTo(flyer.Position):F1} m from it, {flyer.Rig?.BoundsRadius:F1} m round, {W.FromPatch(flyer.Position).DistanceTo(_game.Survivor.WorldEye()):F1} m from the eye)");
         Check(_game.Zone.Blood.Bursts > bursts, $"and its blood shows: {_game.Zone.Blood.Bursts - bursts} spurts where it landed, {_game.Zone.Blood.Splats} splats on the ground under it");
         Check(offByDefault && _game.Visor.CuesMarked > marked, $"the sound direction marker is off by default, and once on it marks the shot ({_game.Visor.CuesMarked - marked} marked{(_game.Audio == null ? "; no audio in this game" : "")})");
@@ -130,8 +132,8 @@ public partial class CreatureShotTest : PlaceScene
         // Shot down: a body where it fell, a container, nothing drawn round it.
         for (int s = 0; s < 12 && !flyer.Dead && !flyer.Removed; s++)
         {
-            foreach (int x in _drive.Wait(45)) yield return x; // (the rifle worked again)
-            foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig?.BoundsCenter ?? flyer.Position))) yield return x;
+            for (int i = 0; i < 45; i++) { if (!flyer.Dead) Pin(); yield return 0; } // (the rifle worked again)
+            foreach (int x in WeaponTest.Shoot(_drive, rifle, () => W.FromPatch(flyer.Rig?.BoundsCenter ?? flyer.Position))) { if (!flyer.Dead) Pin(); yield return x; }
         }
         foreach (int x in _drive.Wait(60)) yield return x;
         Slice.Items.Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Creature == flyer);

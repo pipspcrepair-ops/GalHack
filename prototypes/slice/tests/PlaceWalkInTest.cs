@@ -29,7 +29,7 @@ namespace Slice.Tests;
 public partial class PlaceWalkInTest : PlaceScene
 {
     /// <summary>Places walked (the ladders' place and four more); the most cells a way in may be; places looked at for them.</summary>
-    const int Places = 5, MaxSteps = 90, Scanned = 30;
+    const int Places = 5, MaxSteps = 90, Scanned = 60;
     protected override double WatchdogMinutes => 12;
 
     /// <summary>A place's way to a cache from its way in, and what is on it.</summary>
