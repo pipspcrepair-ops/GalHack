@@ -46,11 +46,28 @@ public partial class PlaceBuildCostTest : PlaceScene
         PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family);
         if (site == null) { new Wanted($"{family} seated near the start").Lacked(World.ToString()); yield break; }
 
-        // On the ground beyond its build radius, toward where the sleeper woke: from there it is a drawing only.
+        // Creature bodies in budget: the world's biggest walker set down 8 m from the sleeper by the bunker, where the wild already
+        // is (printed), standing in its capsules a while.
+        game.Survivor.PlaceOutside((game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in drive.UntilSettled()) yield return x;
+        WildlifePatch w = game.Zone.Wildlife;
+        w.Frozen = true;
+        Wildlife.Species big = CreatureShotTest.Biggest(CreatureShotTest.FaunaOf(game));
+        Vector3 ahead = game.Bunker.Ahead(8f);
+        GD.Print($"  (set-up: a {big.CommonName} set down 8 m from the sleeper, held still)");
+        Wildlife.Creature giant = w.Sim.Spawn(big, w.PatchLocal(game.Zone.GroundAt(ahead.X, ahead.Z)));
+        foreach (int x in drive.Wait(120)) yield return x;
+        Check(game.Bodies.InUse > 0 && game.Bodies.WorstMs < 3.0, $"creature bodies stay in budget: worst tick {game.Bodies.WorstMs:F2} ms (under 3), {game.Bodies.MostParts} capsules at most, {game.Bodies.InUse} in use");
+        w.Sim.Remove(giant);
+
+        // On the ground beyond the reach places stand at (the build radius, as far as the detail setting takes it), toward where
+        // the sleeper woke: from there it is a drawing only.
+        float reach = places.BuildRadius * PlanetSurface.Terrain.DetailReach.StandScale;
         Vector3 centre = game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z), game.Survivor.WorldFeet);
         Vector3 away = (game.Survivor.WorldFeet - centre) with { Y = 0f };
         away = away.LengthSquared() > 1f ? away.Normalized() : Vector3.Back;
-        float from = places.BuildRadius + 60f;
+        float from = reach + 40f;
+        while (places.DistanceTo(site, centre + away * from) < reach + 40f) from += 10f;
         Vector3 stand = centre + away * from;
         game.Survivor.PlaceOutside((stand with { Y = game.Zone.GroundAt(stand.X, stand.Z).Y + 0.3f }).ToNumerics());
         foreach (int x in drive.UntilSettled()) yield return x;
@@ -59,7 +76,7 @@ public partial class PlaceBuildCostTest : PlaceScene
         Check(far != null && !far.GetChildren().OfType<CollisionObject3D>().Any() && places.PlaceOf(site) == null, $"the far drawing of the {family} {places.DistanceTo(site, game.Survivor.WorldFeet):F0} m off is only a drawing ({(far == null ? "none drawn" : $"{far.GetChildren().OfType<CollisionObject3D>().Count()} bodies on it")})");
 
         // The focus walked in at a walking pace (moved by hand: the costs are the place's, not the walker's).
-        GD.Print($"  (TEST: the build focus walked in by hand at {Pace} m/s from {from:F0} m; the costs measured from here)");
+        GD.Print($"  (TEST: the build focus walked in by hand at {Pace} m/s from {places.DistanceTo(site, stand):F0} m; the costs measured from here)");
         places.ResetWorst();
         places.StageWorst.Clear();
         var watch = Stopwatch.StartNew();
@@ -73,7 +90,7 @@ public partial class PlaceBuildCostTest : PlaceScene
             yield return 0;
         }
         Place p = places.PlaceOf(site);
-        Check(p is { Ready: true }, $"it stands up as a structure as you walk within {places.BuildRadius} m ({frames / 60f:F1} s of walking, {watch.Elapsed.TotalSeconds:F1} s; stood at {d:F0} m)");
+        Check(p is { Ready: true }, $"it stands up as a structure as you walk within {reach:F0} m ({frames / 60f:F1} s of walking, {watch.Elapsed.TotalSeconds:F1} s; it stood {places.DistanceTo(site, centre + away * d):F0} m off)");
         if (p == null) yield break;
         Check(places.WorstFrameMs < Hitch, $"built over frames with no hitch: worst frame {places.WorstFrameMs:F1} ms of building (under {Hitch}), worst single step {places.WorstStepMs:F1} ms ({string.Join(", ", places.StageWorst.Select(kv => $"{kv.Key} {kv.Value:F1}"))}; budget {places.BudgetMs} ms a frame)");
         for (int i = 0; i < 240; i++) yield return 0; // the creatures and lair marks go in over these frames
@@ -100,17 +117,6 @@ public partial class PlaceBuildCostTest : PlaceScene
         }
         places.Eye = null;
 
-        // Creature bodies in budget: the world's biggest walker set down 8 m from the sleeper on open ground by the bunker (printed), standing in its capsules a while.
-        game.Survivor.PlaceOutside((game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in drive.UntilSettled()) yield return x;
-        WildlifePatch w = game.Zone.Wildlife;
-        w.Frozen = true;
-        Wildlife.Species big = CreatureShotTest.Biggest(CreatureShotTest.FaunaOf(game));
-        Vector3 at = game.Bunker.Ahead(8f);
-        GD.Print($"  (set-up: a {big.CommonName} set down 8 m from the sleeper, held still)");
-        w.Sim.Spawn(big, w.PatchLocal(game.Zone.GroundAt(at.X, at.Z)));
-        foreach (int x in drive.Wait(120)) yield return x;
-        Check(game.Bodies.InUse > 0 && game.Bodies.WorstMs < 3.0, $"creature bodies stay in budget: worst tick {game.Bodies.WorstMs:F2} ms (under 3), {game.Bodies.MostParts} capsules at most, {game.Bodies.InUse} in use");
         game.QueueFree();
         yield return 0;
     }
