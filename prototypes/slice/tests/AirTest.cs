@@ -22,7 +22,8 @@ namespace Slice.Tests;
 /// The air a body can use at a point (owner, 30 Nov): its world's oxygen figure times its air's thickness, thinning steadily with
 /// height over sea level and fading to none just under the air's ceiling, never above the figure; free breathing at the suit's
 /// breathable figure and up, short of breath below it down to the floor, where the helmet seals itself; toxic air never breathed
-/// at all. Worlds of each size roll their own thickness. Every world is fresh and every staged value rolled from the run's seed
+/// at all; extreme cold and heat short of breath too, adding up with thin air. Every world's climate is pinned comfortable unless
+/// a check sets the temperature it's about. Worlds of each size roll their own thickness. Every world is fresh and every staged value rolled from the run's seed
 /// (<c>--seed N</c> replays a run): a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air and
 /// thickness staged in turn; a medium world that rolled thin air; a swamp, an ice and a lava world as they roll; and two worlds
 /// whose air is staged just over and just under the floor before they're made.
@@ -169,6 +170,38 @@ public partial class AirTest : Node
             + $"({slower:F2} slower) and goes {spent12:F2} in half a second's sprint against {spent:F2} ({faster:F2} faster)");
         AirAsIs();
 
+        // Extreme cold and heat are hard to breathe (owner, 30 Nov): the air as it's felt, the breath going past the suit. How short of
+        // breath is read off the stamina won back in a second against the same air felt at 20 °C.
+        foreach (int x in Ready()) yield return x;
+        foreach (int x in FeltAt(_low.Y + 3f, 20)) yield return x;
+        var (backFree, _) = Stamina();
+        double ShortBy(double backHere) => (backFree - backHere) / st.RestIdlePerSecond;
+        foreach (int x in FeltAt(_low.Y + 3f, -20)) yield return x;
+        double feltCold = Felt;
+        double sCold = ShortBy(Stamina().Back);
+        bool openCold = !Sealed;
+        Check(openCold && Math.Abs(sCold - 0.4) < 0.02,
+            $"in 21% air felt at {feltCold:F1} °C the sleeper is short of breath ({sCold:F2}, about 0.4) with the helmet {(openCold ? "open" : "sealed")}");
+        foreach (int x in FeltAt(_low.Y + 3f, 30)) yield return x;
+        double feltWarm = Felt, sWarm = ShortBy(Stamina().Back);
+        Check(!Sealed && Math.Abs(sWarm) < 0.01, $"felt at {feltWarm:F1} °C the sleeper breathes freely ({sWarm:F2}), the helmet {(Sealed ? "sealed" : "open")}");
+
+        // On a thin peak, cold and thin add up.
+        foreach (int x in FeltAt(800f, 20)) yield return x;
+        double sThin = ShortBy(Stamina().Back);
+        foreach (int x in FeltAt(_low.Y + 3f, -14)) yield return x;
+        double sLowCold = ShortBy(Stamina().Back);
+        foreach (int x in FeltAt(800f, -14)) yield return x;
+        double peakO2 = Reading, peakFelt = Felt, sPeak = ShortBy(Stamina().Back);
+        Check(!Sealed && sPeak > sThin + 0.1 && sPeak > sLowCold + 0.1 && Math.Abs(sPeak - (sThin + sLowCold)) < 0.03,
+            $"held 800 m up in {peakO2:F1}% air felt at {peakFelt:F1} °C the sleeper is shorter of breath ({sPeak:F2}) than up there at 20 °C ({sThin:F2}) "
+            + $"or down low at -14 °C ({sLowCold:F2}): cold and thin add up, the helmet {(Sealed ? "sealed" : "open")}");
+
+        // Too cold to breathe at all: the helmet seals itself.
+        foreach (int x in FeltAt(_low.Y + 3f, -50)) yield return x;
+        Check(Sealed, $"felt at {Felt:F1} °C the helmet {(Sealed ? "seals itself" : "stays open")}");
+        Comfortable();
+
         // The suit's drain rises with height, with no jump anywhere under the ceiling.
         foreach (int x in Ready()) yield return x;
         if (!Sealed) Suit.Sim.ToggleHelmet();
@@ -286,6 +319,7 @@ public partial class AirTest : Node
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying(300)) yield return x;
         _low = LowSpot();
+        Comfortable();
         GD.Print($"  (its air: {_game.Zone.Planet.Sky.Air}, {_game.Zone.Spec.AirThickness:F2} thick, {_game.Zone.Oxygen:F1}%; the low spot {_low.Y:F0} m up, {new Vector2(_low.X - _game.Start.X, _low.Z - _game.Start.Z).Length():F0} m from the start)");
     }
 
@@ -335,6 +369,33 @@ public partial class AirTest : Node
         foreach (int x in HeadAt(_low.Y + 3f, 8)) yield return x;
         if (Sealed) Suit.Sim.ToggleHelmet();
         foreach (int x in _drive.Wait(2)) yield return x;
+    }
+
+    /// <summary>The air's temperature as the sleeper feels it, before the suit's insulation, °C.</summary>
+    double Felt => Suit.Last.Exposure.Temperature;
+
+    /// <summary>
+    /// The climate pinned comfortable, 30 °C at sea level before the weather's and the day's swing and the height's lapse: the air's
+    /// own checks feel no cold or heat.
+    /// </summary>
+    static void Comfortable()
+    {
+        Game.SliceRules.ClimateRules climate = GameData.Shared.Rules.Climate;
+        climate.ColdestC = climate.HottestC = 30;
+    }
+
+    /// <summary>Holds the sleeper's head at a height with the climate shifted so the air there is felt at a temperature (the weather's, the day's and the height's own changes allowed for).</summary>
+    IEnumerable<int> FeltAt(float head, double c)
+    {
+        Game.SliceRules.ClimateRules climate = GameData.Shared.Rules.Climate;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            foreach (int x in HeadAt(head, 6)) yield return x;
+            double off = c - Felt;
+            climate.ColdestC += off;
+            climate.HottestC += off;
+        }
+        foreach (int x in HeadAt(head, 6)) yield return x;
     }
 
     /// <summary>Holds the sleeper in the air over the low spot, their head at a height over sea level, for some ticks.</summary>
