@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// pair fights where the depth buffer can't tell its faces apart as far off as both are drawn and seen
 /// (<see cref="CoplanarScene.Fighting"/>). Pairs are printed by source, worst first ("ZFIGHT" lines); --check=1 makes
 /// each stop a check that fails on any pair. In a window the worst --shots (3) pairs over all stops are framed from a
-/// metre and a half by day into --dir, led by --tag.
+/// metre and a half by day into --dir, led by --tag; --why=1 prints every pair's two nodes.
 /// </summary>
 public sealed partial class Staging
 {
@@ -39,10 +39,11 @@ public sealed partial class Staging
         var worst = new List<(string Source, int Count, Vector3 At, Vector3 Normal, string Stop)>();
         int all = 0;
 
+        // Round a stop's own point (where the sleeper was put, not where the step's physics left them: a seed counts the same faces every run).
         void Measure(string stop, Vector3? centre, float? within)
         {
-            Vector3 eye = _game.GetViewport().GetCamera3D()?.GlobalPosition ?? _game.Survivor.WorldFeet;
-            Vector3 at = centre ?? eye;
+            Vector3 eye = centre ?? _game.GetViewport().GetCamera3D()?.GlobalPosition ?? _game.Survivor.WorldFeet;
+            Vector3 at = eye;
             var scene = new CoplanarScene();
             scene.Gather(_game, at, eye, within ?? radius);
             List<Coplanar.Pair> pairs = scene.Fighting(CoplanarScene.Live(_game.Camera));
@@ -65,6 +66,7 @@ public sealed partial class Staging
                 GD.Print($"ZFIGHT   e.g. {src}: {p.Area * 1e4f:F1} cm2, {p.Gap * 1000f:F2} mm apart at {where}");
             }
             if (check) Check(pairs.Count == 0, $"no faces fight at {stop}: {pairs.Count} pairs{(by.Count > 0 ? $", the most between {by[0].Sources}" : "")}");
+            if (_args.ContainsKey("why")) WhyDump(stop, at, eye, within ?? radius);
         }
 
         // The start's own place, from inside its fullest room.
@@ -72,7 +74,7 @@ public sealed partial class Staging
         foreach (int x in GoTo(home, Gate(home) + Vector3.Up * 0.1f)) yield return x;
         foreach (int x in IntoRoom(home)) yield return x;
         foreach (int x in UntilQuiet(check)) yield return x;
-        Measure($"the start's place ({home.Family.Id})", null, null);
+        Measure($"the start's place ({home.Family.Id})", Spot(home), null);
 
         // Places: a city lot, the hulk, then the nearest of other families, one each, in whatever state they rolled; nearest
         // to the start's gate, so a seed visits the same places every run.
@@ -94,7 +96,7 @@ public sealed partial class Staging
             foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
             foreach (int x in IntoRoom(site)) yield return x;
             foreach (int x in UntilQuiet(check)) yield return x;
-            Measure($"{name} ({site.Family.Id} {site.Instance.State})", null, null);
+            Measure($"{name} ({site.Family.Id} {site.Instance.State})", Spot(site), null);
         }
 
         // A flavour ruin, from its middle.
@@ -108,7 +110,7 @@ public sealed partial class Staging
             foreach (int x in _drive.UntilSettled()) yield return x;
             foreach (int x in _drive.Wait(240)) yield return x;
             foreach (int x in UntilQuiet(check)) yield return x;
-            Measure($"a ruin ({ruin.Layout.Name} {ruin.State})", null, null);
+            Measure($"a ruin ({ruin.Layout.Name} {ruin.State})", c + Vector3.Up * 1.1f, null);
         }
         else ruined.Lacked(_game.World.ToString());
 
@@ -125,7 +127,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in UntilQuiet(check)) yield return x;
-        Measure("the hover bike", null, null);
+        Measure("the hover bike", _game.Survivor.WorldFeet + Vector3.Up * 1.6f, null);
 
         GD.Print($"ZFIGHT TOTAL {all} pairs");
         foreach (var kv in totals.OrderByDescending(k => k.Value).Take(15)) GD.Print($"ZFIGHT TOTAL {kv.Value,6}  {kv.Key}");
@@ -157,15 +159,19 @@ public sealed partial class Staging
     IEnumerable<int> UntilQuiet(bool check)
     {
         int quiet = 0;
+        string moving = "";
         for (int i = 0; i < 60 * 60 && quiet < 60; i++)
         {
-            bool still = _game.Zone.Streamer.Settled && _game.Zone.Streamer.Pending == 0 && !_game.Zone.Pois.MidPending
-                && _game.Zone.Infra.NearestBehind > 400 && _game.Places.Idle && _game.Places.Standing.All(p => !p.Dressing);
-            quiet = still ? quiet + 1 : 0;
+            moving = !_game.Zone.Streamer.Settled ? "ground" : _game.Zone.Streamer.Pending > 0 ? "ground's queue" : _game.Zone.Pois.MidPending ? "places' merged blocks"
+                : _game.Zone.Infra.NearestBehind <= 400 ? "road tiles" : !_game.Places.Idle ? "places standing up" : _game.Places.Standing.Any(p => p.Dressing) ? "rooms dressing" : "";
+            quiet = moving == "" ? quiet + 1 : 0;
             yield return 0;
         }
-        if (check) Check(quiet >= 60, "what is drawn round the stop settles before it is counted");
+        if (check) Check(quiet >= 60, $"what is drawn round the stop settles before it is counted{(quiet >= 60 ? "" : $" (still moving: {moving})")}");
     }
+
+    /// <summary>Where a place's stop is seen from: its fullest room's view, else its gate at eye height.</summary>
+    Vector3 Spot(PoiSite site) => _game.Places.PlaceOf(site) is Place p && p.Memory.Rooms?.Count > 0 ? RoomView(p).Eye : Gate(site) + Vector3.Up * 1.6f;
 
     /// <summary>Into a place's fullest room, looking along it (nothing if it has no rooms).</summary>
     IEnumerable<int> IntoRoom(PoiSite site)
@@ -254,6 +260,30 @@ public sealed partial class Staging
             x += size.X * 2 + 2;
         }
         return s;
+    }
+
+    /// <summary>--why=1: every fighting pair at a stop, each face's node, look (a deco piece's) and corners in its node's frame ("WHY" lines).</summary>
+    void WhyDump(string stop, Vector3 at, Vector3 eye, float r)
+    {
+        static string F(Vector3 v) => System.FormattableString.Invariant($"({v.X:F4},{v.Y:F4},{v.Z:F4})");
+        var why = new CoplanarScene { Label = n => n.GetPath().ToString() };
+        why.Gather(_game, at, eye, r);
+        foreach (Coplanar.Pair p in why.Fighting(CoplanarScene.Live(_game.Camera)))
+        {
+            Coplanar.Face a = why.Faces[p.P], b = why.Faces[p.Q];
+            string Side(Coplanar.Face f)
+            {
+                string path = why.Sources[f.Source];
+                Node n = _game.GetNodeOrNull(path);
+                string look = n?.GetParent() is GalHack.Deco.Engine.DecoNode dn ? dn.Look.ToString() : n?.GetType().Name;
+                Transform3D inv = n is Node3D n3 ? n3.GlobalTransform.AffineInverse() : Transform3D.Identity;
+                Vector3 L(System.Numerics.Vector3 v) => inv * (at + new Vector3(v.X, v.Y, v.Z));
+                return $"{path} || {look} local [{F(L(f.A))} {F(L(f.B))} {F(L(f.C))}]";
+            }
+            var mid = (a.A + a.B + a.C) / 3f;
+            var nr = Coplanar.Front(a);
+            GD.Print(System.FormattableString.Invariant($"WHY {stop} | gap {p.Gap * 1000f:F3} mm area {p.Area * 1e4f:F2} cm2 n ({nr.X:F3},{nr.Y:F3},{nr.Z:F3}) at {F(at + new Vector3(mid.X, mid.Y, mid.Z))} | {Side(a)} | {Side(b)}"));
+        }
     }
 
     static string PairSources(CoplanarScene scene, Coplanar.Pair p)

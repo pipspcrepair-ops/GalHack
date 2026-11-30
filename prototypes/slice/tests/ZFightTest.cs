@@ -37,7 +37,8 @@ public partial class ZFightTest : Node
 {
     IEnumerator<int> _run;
     Game.Game _game;
-    readonly Random _rng = new();
+    /// <summary>The run's own rolls (the hulk's pose, the pieces' turns and seeds), from the world's seed: a seed counts the same every run.</summary>
+    Random _rng;
     Coplanar.Depth Depth => CoplanarScene.Live(_game.Camera);
 
     public override void _Ready()
@@ -61,13 +62,16 @@ public partial class ZFightTest : Node
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
+        WorldChoice world = WorldChoice.FromArgs(args) ?? WorldChoice.Fresh();
+        _rng = Rolls.From(world.Seed);
         // The rule itself, on the cases it once got wrong.
         Section = "rule";
         foreach (var (name, ok) in CoplanarCases.Run(_rng)) Check(ok, name);
-        // A city and a capital hulk among the stops, as the zfight view asks.
+        FarOut();
+        // A city and a capital hulk among the stops, as the zfight view asks (the hulk's pose is the seed's: it seats every place round it).
         PlanetSurface.Infra.CityPlan.Force = true;
-        HulkTest.Force();
-        _game = new Game.Game { Interactive = false, World = WorldChoice.FromArgs(args) ?? WorldChoice.Fresh(), SkipIntro = true };
+        HulkTest.Force(_rng.Next(4));
+        _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         GD.Print($"-- z-fighting, {_game.World} --");
         var drive = new Driver(_game);
@@ -87,6 +91,27 @@ public partial class ZFightTest : Node
             if (a.StartsWith("--") && a.IndexOf('=') is int eq and > 2) opts[a[2..eq]] = a[(eq + 1)..];
         foreach (int x in new Staging(_game, opts).Run("zfight")) yield return x;
         Section = "";
+    }
+
+    /// <summary>
+    /// The drawn scene's check keeps a piece's millimetres 6 km out: a broken bed (its dents lean faces 3 degrees across each
+    /// other, cut apart in its own frame), set down as a terrace row's was, turned a quarter, is gathered as drawn and none of
+    /// its faces fight (each corner rounded to the world's floats first, its thin faces leant degrees and fought over 30 cm2).
+    /// </summary>
+    void FarOut()
+    {
+        var look = new DecoLook("home-bed", DecoState.Broken, DecoFall.None, false, DecoCover.Vines, "residential", false, DecoAge.OldWorld, true);
+        var bed = new MeshInstance3D { Mesh = GalHack.Deco.Engine.DecoGodot.ToMesh(Decor.Shared.Forge.Mesh(look)) };
+        var holder = new Node3D();
+        AddChild(holder);
+        holder.AddChild(bed);
+        var origin = new Vector3(6370.5f, 17.0089f, 3586.5f);
+        bed.GlobalTransform = new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2f), new Vector3(6374.9f, 16.6f, 3578f));
+        var scene = new CoplanarScene();
+        scene.Gather(holder, origin, origin);
+        int pairs = scene.Fighting(new Coplanar.Depth(true, 0.05f)).Count;
+        holder.QueueFree();
+        Check(pairs == 0, $"a broken bed 6 km out keeps its millimetres in the drawn scene's check: none of its own faces fight ({pairs} pairs)");
     }
 
     /// <summary>One piece's fighting pairs, and the worst kinds of them, under a label.</summary>

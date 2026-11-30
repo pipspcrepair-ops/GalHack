@@ -136,11 +136,15 @@ public sealed class CoplanarScene
         int matId = mat == null ? 0 : (int)(mat.GetInstanceId() & 0x7fffffff);
         bool both = mat != null && TwoSided(mat);
         Basis nb = at.Basis.Inverse().Transposed();
+        // Into the frame centred on the origin before its corners: rounded to the world's floats first (a millimetre's step
+        // 6 km out), a piece's corners would each move on their own and lean its thin faces degrees off. The renderer moves a
+        // mesh whole (its model-view matrix), so its own faces keep their millimetres, as here.
+        var near = new Transform3D(at.Basis, at.Origin - origin);
         int tris = idx != null ? idx.Length / 3 : v.Length / 3;
         for (int t = 0; t < tris; t++)
         {
             int i0 = idx != null ? idx[t * 3] : t * 3, i1 = idx != null ? idx[t * 3 + 1] : t * 3 + 1, i2 = idx != null ? idx[t * 3 + 2] : t * 3 + 2;
-            NV3 a = N(at * v[i0] - origin), b = N(at * v[i1] - origin), c = N(at * v[i2] - origin);
+            NV3 a = N(near * v[i0]), b = N(near * v[i1]), c = N(near * v[i2]);
             if (((a + b + c) / 3f).Length() > _radius) continue;
             // Godot's front faces wind clockwise: the face normal from the winding, or the vertex normal where one is given.
             NV3 front = nr != null ? N((nb * (nr[i0] + nr[i1] + nr[i2])).Normalized()) : -NV3.Cross(b - a, c - a);
