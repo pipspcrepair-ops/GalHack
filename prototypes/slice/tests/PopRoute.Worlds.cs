@@ -157,7 +157,7 @@ public partial class PopRoute
             .Cast<Vector3?>().FirstOrDefault() ?? zone.Start;
         zone.Focus = () => StandIn(w);
         zone.Wildlife.SetPlayer(w.Target);
-        if (zone.ShareFrom == null && !zone.Wildlife.Airless) StandPlaces(w);
+        if (zone.ShareFrom == null && zone.HasAir) StandPlaces(w);
         foreach (WorldEnvironment e in zone.Sky.GetChildren().OfType<WorldEnvironment>()) e.Environment = null; // as a parked body's: it draws and lights nothing
         zone.Light.Active = false;
         _game.Spaceflight.Prepare(zone);
