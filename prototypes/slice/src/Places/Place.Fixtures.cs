@@ -113,7 +113,9 @@ public partial class Place
                 var size = alongX ? new Vector3(half, height, thick) : new Vector3(thick, height, half);
                 var leaf = new AnimatableBody3D { Name = side == 0 ? "Leaf A" : "Leaf B", CollisionLayer = Layers.World, CollisionMask = 0, SyncToPhysics = true };
                 leaf.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-                leaf.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = paint });
+                // The leaf stands in its own reveal, clear of the sill and the head: its top and bottom never lie in theirs (where
+                // the two would flicker). Its collision fills the opening.
+                leaf.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size - new Vector3(0f, 2f * Inset, 0f) }, MaterialOverride = paint });
                 // Hazard stripes across a dangerous opening's own door (a blast door, an airlock), never on a person's
                 // door, and the dark edge where the leaves meet. Each stands proud of the leaf's faces (the seam prouder
                 // than the stripes it crosses) and stops short of its ends, top and bottom: no face of one lies in a
@@ -136,7 +138,7 @@ public partial class Place
                 float edge = (side == 0 ? 1f : -1f) * (half / 2f - 0.02f - 2f * Inset);
                 leaf.AddChild(new MeshInstance3D
                 {
-                    Mesh = new BoxMesh { Size = alongX ? new Vector3(0.04f, height - 2f * Inset, thick + 0.04f) : new Vector3(thick + 0.04f, height - 2f * Inset, 0.04f) },
+                    Mesh = new BoxMesh { Size = alongX ? new Vector3(0.04f, height - 4f * Inset, thick + 0.04f) : new Vector3(thick + 0.04f, height - 4f * Inset, 0.04f) },
                     MaterialOverride = _seam, Position = along * edge,
                 });
                 door.Shut[side] = centre + along * ((side == 0 ? -1f : 1f) * half / 2f);

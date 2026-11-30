@@ -160,7 +160,8 @@ public partial class PoiTest
 
     /// <summary>
     /// Only a full cube hides a face: meshed as a planet draws them, every floor, wall and ceiling face of a full cube
-    /// beside anything else (furniture, props, debris, bars) is drawn, and so is every finish under a thing.
+    /// beside anything else (furniture, props, debris, bars) shows, whole: drawn itself, or, where a thing lies flush on
+    /// it, drawn by that thing (whatever lies on a face is cut into it, MeshCut), never a hole; and so is every finish under a thing.
     /// </summary>
     static (int Faces, int Missing, int Tops, int MissingTops) MeshedFaces(IEnumerable<PoiInstance> places, Action<string> note)
     {
@@ -169,6 +170,8 @@ public partial class PoiTest
         {
             var g = p.Blocks;
             var drawn = new HashSet<(Int3 Cell, Int3 Out)>();
+            // Every face drawn on a cell plane, by its plane: a cube face cut whole by a thing laid flush on it is drawn by that thing.
+            var onPlane = new Dictionary<(Int3 Out, int Plane), List<(V3 A, V3 B, V3 C)>>();
             // What each floor top is painted with: its surface and its finish.
             var paint = new Dictionary<Int3, (int Surface, Finish Finish)>();
             foreach (ChunkMesh chunk in Mesher.Build(g, p.Layout.Occupied, MeshOptions.OnPlanet(g.Min)))
@@ -192,6 +195,9 @@ public partial class PoiTest
                             V3 inside = mid - new V3(n.X, n.Y, n.Z) * 0.5f;
                             var cell = new Int3((int)MathF.Floor(inside.X), (int)MathF.Floor(inside.Y), (int)MathF.Floor(inside.Z));
                             drawn.Add((cell, n));
+                            var key = (n, (int)MathF.Round(plane));
+                            if (!onPlane.TryGetValue(key, out var list)) onPlane[key] = list = new();
+                            list.Add((a, b, c));
                             if (n.Y == 1) paint[cell] = (si, PoiGenerator.Gen.Surfaces.FinishOf(buf.Codes[i0 * 2]));
                         }
                     }
@@ -204,7 +210,7 @@ public partial class PoiTest
                     Int3 n = c + d.Vec();
                     if (!BlockInfo.IsFullCube(g.Get(n).Type)) continue;
                     faces++;
-                    if (!drawn.Contains((n, c - n))) { missing++; note($"{p.Family.Id}: the face of the {g.Get(n).Role} at {n} toward the {b.Type} at {c} is not drawn"); }
+                    if (!drawn.Contains((n, c - n)) && !Covered(onPlane, n, c - n)) { missing++; note($"{p.Family.Id}: the face of the {g.Get(n).Role} at {n} toward the {b.Type} at {c} is not drawn"); }
                 }
                 // Under a thing set on a finished floor the floor is painted as round it: no hole, no other finish.
                 Block fin = g.Under(c);
@@ -222,6 +228,32 @@ public partial class PoiTest
             }
         }
         return (faces, missing, tops, missingTops);
+    }
+
+    /// <summary>
+    /// Whether a cube's face toward <paramref name="facing"/> shows something everywhere: its middle and four points near its
+    /// corners each lie in a face drawn in its plane, facing out (its own pieces, or a thing laid flush and cut into it).
+    /// </summary>
+    static bool Covered(Dictionary<(Int3 Out, int Plane), List<(V3 A, V3 B, V3 C)>> onPlane, Int3 cell, Int3 facing)
+    {
+        int axis = facing.X != 0 ? 0 : facing.Y != 0 ? 1 : 2;
+        float At(Int3 v) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+        int plane = (int)At(cell) + (At(facing) > 0 ? 1 : 0);
+        if (!onPlane.TryGetValue((facing, plane), out var tris)) return false;
+        (float U, float V) Flat(V3 p) => axis == 0 ? (p.Y, p.Z) : axis == 1 ? (p.X, p.Z) : (p.X, p.Y);
+        float Side((float U, float V) a, (float U, float V) b, (float U, float V) p) => (b.U - a.U) * (p.V - a.V) - (b.V - a.V) * (p.U - a.U);
+        var (u0, v0) = axis == 0 ? (cell.Y, cell.Z) : axis == 1 ? (cell.X, cell.Z) : (cell.X, cell.Y);
+        foreach (var (du, dv) in new[] { (0.5f, 0.5f), (0.1f, 0.1f), (0.9f, 0.1f), (0.1f, 0.9f), (0.9f, 0.9f) })
+        {
+            var q = (u0 + du, v0 + dv);
+            bool In((V3 A, V3 B, V3 C) t)
+            {
+                float s0 = Side(Flat(t.A), Flat(t.B), q), s1 = Side(Flat(t.B), Flat(t.C), q), s2 = Side(Flat(t.C), Flat(t.A), q);
+                return s0 >= -1e-6f && s1 >= -1e-6f && s2 >= -1e-6f || s0 <= 1e-6f && s1 <= 1e-6f && s2 <= 1e-6f;
+            }
+            if (!tris.Any(In)) return false;
+        }
+        return true;
     }
 
     static string Kind(int k) => k switch { Debris.Slab => "slabs", Debris.Chunks => "chunk piles", Debris.Heap => "heaps", Debris.Tiles => "tile falls", Debris.Timber => "timbers", Debris.Glass => "glass", _ => "lumps" };

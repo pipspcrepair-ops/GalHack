@@ -133,6 +133,8 @@ public sealed class ChunkMeshData
 
     /// <summary>Devices in this chunk so badly damaged they smoke and spark.</summary>
     public readonly List<Int3> Smoking = new();
+    /// <summary>How long the last build spent keeping the rule against z-fighting (ms): what <see cref="ChunkMesher"/>'s cut costs.</summary>
+    public double CutMs;
 
     public void Clear()
     {
@@ -243,7 +245,9 @@ public static class ChunkMesher
         GreedyCubes(s, origin, size, data);
         int cubes = data.Opaque.Indices.Count;
         Parts(s, origin, size, data);
+        long cutFrom = System.Diagnostics.Stopwatch.GetTimestamp();
         Cut(s, origin, size, data.Opaque, cubes);
+        data.CutMs = System.Diagnostics.Stopwatch.GetElapsedTime(cutFrom).TotalMilliseconds;
         if (colliders) Colliders(s, origin, size, data);
         return data;
     }
@@ -510,35 +514,102 @@ public static class ChunkMesher
                     else
                     {
                         if (_damage[c] == 3) data.Smoking.Add(origin + new Int3(x, y, z));
-                        foreach (Part part in t.Parts)
+                        // Its parts, then its detail while the face it sits on shows, each as drawn (Drawn: cut within it).
+                        int all = Math.Min(64, t.Parts.Count + t.Detail.Count);
+                        ulong shown = 0;
+                        for (int k = 0; k < all; k++)
                         {
-                            if (!part.Shows(b)) continue;
-                            MeshBuffers target = part.Style == PartStyle.Glass ? data.Glass : data.Opaque;
-                            foreach (Polygon poly in part.Polygons)
-                                AddPart(s, b, c, centre, size, poly, part, target);
+                            Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
+                            if (!part.Shows(b) || part.Mount is Dir mount && FaceHidden(s, b, c, centre, Orientations.ToWorld(b.Rot, mount))) continue;
+                            shown |= 1UL << k;
                         }
-                        // The device's detail, while the face it sits on shows.
-                        foreach (Part part in t.Detail)
+                        Polygon[][] drawn = Drawn(t, shown);
+                        for (int k = 0; k < all; k++)
                         {
-                            if (!part.Shows(b)) continue;
-                            if (part.Mount is Dir mount)
-                            {
-                                if (FaceHidden(s, b, c, centre, Orientations.ToWorld(b.Rot, mount))) continue;
-                            }
-                            foreach (Polygon poly in part.Polygons)
-                                AddPart(s, b, c, centre, size, poly, part, data.Opaque);
+                            if ((shown & (1UL << k)) == 0) continue;
+                            Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
+                            MeshBuffers target = part.Style == PartStyle.Glass ? data.Glass : data.Opaque;
+                            foreach (Polygon poly in drawn[k])
+                                AddPart(s, b, c, centre, size, poly, part, target);
                         }
                     }
                 }
     }
 
     /// <summary>
+    /// A device's parts and details as drawn when these show (a bit each, parts first), through the one rule against
+    /// z-fighting (<see cref="Coplanar.Cut"/>): where one lies on another the face underneath is cut. Worked out once for
+    /// each set that shows, in the block's own frame (stretched over its cells as it is drawn), and kept on the type, so
+    /// a chunk's rebuild pays nothing for it; <see cref="Cut"/> then takes only what lies across a cell's face.
+    /// </summary>
+    static Polygon[][] Drawn(BlockType t, ulong shown)
+    {
+        lock (t.Drawn)
+            if (t.Drawn.TryGetValue(shown, out Polygon[][] known)) return known;
+        int all = Math.Min(64, t.Parts.Count + t.Detail.Count);
+        Part PartAt(int k) => k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
+        var faces = new List<Coplanar.Face>();
+        var part = new List<int>();
+        var from = new List<(int Part, int Poly, int Tri)>();
+        for (int k = 0; k < all; k++)
+        {
+            Part p = PartAt(k);
+            // Glass blends: it never fights.
+            if ((shown & (1UL << k)) == 0 || p.Style == PartStyle.Glass) continue;
+            for (int q = 0; q < p.Polygons.Count; q++)
+            {
+                NVec[] pts = p.Polygons[q].Points;
+                NVec At(int i) => t.Multi ? Footprint.PartPoint(t, pts[i]) : pts[i];
+                for (int i = 1; i + 1 < pts.Length; i++)
+                {
+                    faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), p.Polygons[q].Normal, k, k));
+                    part.Add(faces.Count - 1); // a polygon's triangle is its own part: one part may lay faces on its own
+                    from.Add((k, q, i));
+                }
+            }
+        }
+        var cutOf = new Dictionary<(int, int), List<(int Tri, List<Coplanar.Piece> Pieces)>>();
+        foreach (var (f, pieces) in Coplanar.Cut(faces, part))
+        {
+            var (k, q, i) = from[f];
+            if (!cutOf.TryGetValue((k, q), out var list)) cutOf[(k, q)] = list = new();
+            list.Add((i, pieces));
+        }
+        var drawn = new Polygon[all][];
+        for (int k = 0; k < all; k++)
+        {
+            List<Polygon> polys = PartAt(k).Polygons;
+            var res = new List<Polygon>(polys.Count);
+            for (int q = 0; q < polys.Count; q++)
+            {
+                Polygon poly = polys[q];
+                if (!cutOf.TryGetValue((k, q), out var tris)) { res.Add(poly); continue; }
+                // The polygon as its fan of triangles, each cut one as its pieces.
+                NVec[] pts = poly.Points;
+                for (int i = 1; i + 1 < pts.Length; i++)
+                {
+                    int at = tris.FindIndex(x => x.Tri == i);
+                    if (at < 0) { res.Add(Piece(poly, pts[0], pts[i], pts[i + 1])); continue; }
+                    NVec Blend(NVec w) => pts[0] * w.X + pts[i] * w.Y + pts[i + 1] * w.Z;
+                    foreach (Coplanar.Piece pc in tris[at].Pieces) res.Add(Piece(poly, Blend(pc.A), Blend(pc.B), Blend(pc.C)));
+                }
+            }
+            drawn[k] = res.ToArray();
+        }
+        lock (t.Drawn) t.Drawn[shown] = drawn;
+        return drawn;
+    }
+
+    static Polygon Piece(Polygon of, NVec a, NVec b, NVec c) => new() { Points = new[] { a, b, c }, Normal = of.Normal, Boundary = of.Boundary, SmoothAxis = of.SmoothAxis };
+
+    /// <summary>
     /// The chunk's opaque faces through the one rule against z-fighting (<see cref="Coplanar.Cut"/>): whatever lies on a
     /// face (a device's plate on its body, a foot or flange on the next block's face) is cut into it. A part is what
     /// shares vertices (a polygon); the cube faces, the first <paramref name="cubes"/> indices, never lie on one another.
     /// The devices the chunks round it draw that reach into it (<see cref="Neighbours"/>) cut its faces too, so a chunk's
-    /// edge is no seam in the rule; they are drawn there. Only faces near a device are tried: the cubes' faces lie on
-    /// nothing else. Glass blends: it is drawn apart and never fights.
+    /// edge is no seam in the rule; they are drawn there. A device is cut within itself once for its type (<see cref="Drawn"/>):
+    /// here only its faces lying in a cell's face are tried, against the cubes' faces round them and the neighbours'.
+    /// Glass blends: it is drawn apart and never fights.
     /// </summary>
     static void Cut(Structure s, Int3 origin, float size, MeshBuffers m, int cubes)
     {
@@ -560,8 +631,21 @@ public static class ChunkMesher
             return false;
         }
         Vector3 V(MeshBuffers b, int t, int k) => b.Vertices[b.Indices[t * 3 + k]];
-        for (int t = cubes / 3; t < tris; t++) Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), true);
-        for (int t = 0; t < near.Indices.Count / 3; t++) Cells(V(near, t, 0), V(near, t, 1), V(near, t, 2), true);
+        // A device's faces lie on one another's only within it, and that is cut already (Drawn): here only a face lying in a
+        // cell's face can lie on another block's.
+        bool Edge(MeshBuffers b, int t)
+        {
+            Vector3 a = V(b, t, 0), p = V(b, t, 1), q = V(b, t, 2), n = (p - a).Cross(q - a);
+            int axis = MathF.Abs(n.X) > 0.999f * n.Length() ? 0 : MathF.Abs(n.Y) > 0.999f * n.Length() ? 1 : MathF.Abs(n.Z) > 0.999f * n.Length() ? 2 : -1;
+            if (axis < 0) return false;
+            float at = a[axis] / size + 0.5f;
+            return MathF.Abs(at - MathF.Round(at)) * size <= Coplanar.Laid;
+        }
+        var edges = new List<int>();
+        for (int t = cubes / 3; t < tris; t++) if (Edge(m, t)) { edges.Add(t); Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), true); }
+        var theirs = new List<int>();
+        for (int t = 0; t < near.Indices.Count / 3; t++) if (Edge(near, t)) { theirs.Add(t); Cells(V(near, t, 0), V(near, t, 1), V(near, t, 2), true); }
+        if (cells.Count == 0) return;
         int[] partOf = Coplanar.PartsOf(m.Indices, m.VertexCount), nearPart = Coplanar.PartsOf(near.Indices, near.VertexCount);
         int parts = 0;
         foreach (int p in partOf) parts = Math.Max(parts, p + 1);
@@ -580,14 +664,11 @@ public static class ChunkMesher
             grid.Add(cube);
             tri.Add(at);
         }
-        for (int t = 0; t < tris; t++)
-        {
-            bool cube = t * 3 < cubes;
-            if (cube && !Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), false)) continue;
-            Add(m, t, partOf[m.Indices[t * 3]], cube, t);
-        }
-        for (int t = 0; t < near.Indices.Count / 3; t++) Add(near, t, parts + nearPart[near.Indices[t * 3]], false, -1);
-        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, Coplanar.Reach.Structure, grid);
+        for (int t = 0; t < cubes / 3; t++)
+            if (Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), false)) Add(m, t, partOf[m.Indices[t * 3]], true, t);
+        foreach (int t in edges) Add(m, t, partOf[m.Indices[t * 3]], false, t);
+        foreach (int t in theirs) Add(near, t, parts + nearPart[near.Indices[t * 3]], false, -1);
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, grid);
         var mine = new Dictionary<int, List<Coplanar.Piece>>();
         foreach (var (f, pieces) in cuts)
             if (tri[f] >= 0) mine[tri[f]] = pieces;

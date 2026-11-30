@@ -38,6 +38,7 @@ public partial class ZFightTest : Node
     IEnumerator<int> _run;
     Game.Game _game;
     readonly Random _rng = new();
+    Coplanar.Depth Depth => CoplanarScene.Live(_game.Camera);
 
     public override void _Ready()
     {
@@ -86,7 +87,7 @@ public partial class ZFightTest : Node
     }
 
     /// <summary>One piece's fighting pairs, and the worst kinds of them, under a label.</summary>
-    sealed class Tally(string what)
+    sealed class Tally(string what, Coplanar.Depth depth)
     {
         public int Pieces, Bad, Pairs;
         readonly int[] _gaps = new int[4];
@@ -95,7 +96,7 @@ public partial class ZFightTest : Node
         public void Add(string piece, List<Coplanar.Face> faces, float reach, Func<int, string> source = null)
         {
             Pieces++;
-            List<Coplanar.Pair> pairs = Coplanar.Fighting(faces, _ => reach);
+            List<Coplanar.Pair> pairs = Coplanar.Fighting(faces, _ => reach, depth);
             if (pairs.Count == 0) return;
             Bad++;
             Pairs += pairs.Count;
@@ -132,7 +133,7 @@ public partial class ZFightTest : Node
     void Blocks()
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
-        var tally = new Tally("every block in every shape and every device");
+        var tally = new Tally("every block in every shape and every device", Depth);
         var s = new Structure(cat);
         foreach (BlockType t in cat.Types.Skip(1))
             foreach (ShapeDef shape in t.IsArmor ? cat.Shapes : new[] { (ShapeDef)null })
@@ -148,9 +149,10 @@ public partial class ZFightTest : Node
     void ShipForms()
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
-        var tally = new Tally("every ship form");
+        var tally = new Tally("every ship form", Depth);
         var clock = new System.Diagnostics.Stopwatch();
         int chunks = 0;
+        double cutMs = 0;
         foreach (var (role, forms) in SmallCraft.FormsOf)
             foreach (CraftForm form in forms)
             {
@@ -163,6 +165,7 @@ public partial class ZFightTest : Node
                     ChunkMeshData built = ChunkMesher.Build(s, chunk, colliders: false);
                     clock.Stop();
                     chunks++;
+                    cutMs += built.CutMs;
                     Faces(built.Opaque, faces);
                 }
                 // Who drew each: the block a hair behind its middle (a cell is centred on its whole coordinates).
@@ -175,7 +178,26 @@ public partial class ZFightTest : Node
                 }
                 tally.Add($"{role} {form}", faces, Coplanar.Reach.Structure, i => i == 0 ? "air" : cat.Types[i].Id);
             }
-        GD.Print($"    meshing {chunks} chunks took {clock.Elapsed.TotalMilliseconds / Math.Max(1, chunks):F2} ms each, the cut included");
+        GD.Print($"    meshing {chunks} chunks took {clock.Elapsed.TotalMilliseconds / Math.Max(1, chunks):F2} ms each, the cut {cutMs / Math.Max(1, chunks):F2} ms of it");
+        // Again, warm (every device type's own cut known, the code compiled), as a rebuild in play meets it.
+        var warm = new System.Diagnostics.Stopwatch();
+        double warmCut = 0;
+        int again = 0;
+        foreach (var (role, forms) in SmallCraft.FormsOf)
+        {
+            Structure s = SmallCraft.Roll(cat, role, CraftStyle.Freeholder, _rng.Next(), 9.81f, out _, form: forms[0]);
+            if (s == null) continue;
+            foreach (Int3 chunk in s.Chunks.Keys.ToList()) ChunkMesher.Build(s, chunk, colliders: false);
+            foreach (Int3 chunk in s.Chunks.Keys.ToList())
+            {
+                warm.Start();
+                ChunkMeshData built = ChunkMesher.Build(s, chunk, colliders: false);
+                warm.Stop();
+                warmCut += built.CutMs;
+                again++;
+            }
+        }
+        GD.Print($"    rebuilt warm: {warm.Elapsed.TotalMilliseconds / Math.Max(1, again):F2} ms a chunk, the cut {warmCut / Math.Max(1, again):F2} ms of it ({again} chunks)");
         tally.Report();
     }
 
@@ -183,7 +205,7 @@ public partial class ZFightTest : Node
     void Decos()
     {
         if (Decor.Shared is not { } decor) { Check(false, "the decorations library loads"); return; }
-        var tally = new Tally("every deco model");
+        var tally = new Tally("every deco model", Depth);
         foreach (DecoPiece p in decor.Catalogue.Pieces)
             foreach (DecoState st in p.States)
                 foreach (DecoFall f in st == DecoState.Knocked ? p.Falls : new[] { DecoFall.None })
@@ -207,7 +229,7 @@ public partial class ZFightTest : Node
     void Places()
     {
         PoiLibrary lib = WorldChoice.Library;
-        var tally = new Tally("every family's places");
+        var tally = new Tally("every family's places", Depth);
         foreach (FamilyDef f in lib.Families)
         {
             var states = Enum.GetValues<PoiState>().Where(s => f.StateWeights[(int)s] > 0f).ToList();
@@ -248,7 +270,7 @@ public partial class ZFightTest : Node
     {
         WorldLife life = _game.Zone.Wildlife.Life;
         if (life == null) { Check(false, "the world has life to draw"); return; }
-        var tally = new Tally("the world's people and animals");
+        var tally = new Tally("the world's people and animals", Depth);
         var bodies = new List<(string Name, IReadOnlyList<Piece> Pieces)>();
         for (int i = 0; i < 20; i++)
         {

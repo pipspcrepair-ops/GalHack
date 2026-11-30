@@ -34,29 +34,30 @@ public static class Coplanar
     /// <summary>The farthest a face laid on another lies off it (m): a stand-off a mesher once gave it, give or take. Faces further apart are two things, and the depth buffer's step is theirs to clear.</summary>
     public const float Laid = 0.005f;
 
-    /// <summary>The cameras' near plane (m): every camera that draws a world is made with it.</summary>
-    public const float Near = 0.05f;
-
     /// <summary>
-    /// One step of the depth buffer: 24 bits, unsigned. The Mobile renderer takes a 24-bit depth buffer wherever the card
-    /// has one (measured on the owner's card: 3 mm apart fights from about 50 m, 3 cm at 500 m, 10 cm at 1 km).
+    /// The depth buffer a world is drawn with, as the renderer in use and the camera give it (the check reads both off the
+    /// live game: <c>CoplanarScene.Live</c>). Mobile takes a 24-bit unsigned buffer wherever the card has one: a step
+    /// there is seen² / near of a 2^24th (measured on the owner's card: 3 mm apart fights from about 50 m, 3 cm at 500 m,
+    /// 10 cm at 1 km). Forward+ takes a 32-bit float buffer with depth reversed: a step is about seen of a 2^23rd, near or
+    /// not (measured: 3 mm apart holds at 1 km).
     /// </summary>
-    const float DepthStep = 1f / (1 << 24);
+    public readonly record struct Depth(bool Float, float Near)
+    {
+        /// <summary>One step of the buffer at <paramref name="seen"/> metres (m).</summary>
+        public float Step(float seen) => Float ? seen / (1 << 23) : seen * seen / ((1 << 24) * Near);
+    }
 
     /// <summary>One pixel's angle (rad): the owner's 1440p screen at the game's 75 degree view.</summary>
     const float Pixel = 1.066e-3f;
 
-    /// <summary>
-    /// How far apart two faces must lie not to fight when seen from <paramref name="seen"/> metres: two steps of the depth
-    /// buffer there (a step is seen² / near of a 2^24th), and never under <see cref="Gap"/>.
-    /// </summary>
-    public static float Apart(float seen) => MathF.Max(Gap, 2f * seen * seen * DepthStep / Near);
+    /// <summary>How far apart two faces must lie not to fight when seen from <paramref name="seen"/> metres: two steps of the depth buffer there, and never under <see cref="Gap"/>.</summary>
+    public static float Apart(float seen, Depth depth) => MathF.Max(Gap, 2f * depth.Step(seen));
 
     /// <summary>
     /// Whether a pair fights in a mesh drawn out to <paramref name="reach"/> metres: its planes are nearer than the depth
     /// buffer tells apart at the farthest it is seen, which is the reach or, nearer, where its overlap shrinks under a pixel.
     /// </summary>
-    public static bool Fights(Pair p, float reach) => p.Gap < Apart(MathF.Min(reach, p.Width / Pixel));
+    public static bool Fights(Pair p, float reach, Depth depth) => p.Gap < Apart(MathF.Min(reach, p.Width / Pixel), depth);
 
     /// <summary>How far off each kind of mesh is still drawn (m).</summary>
     public static class Reach
@@ -246,29 +247,29 @@ public static class Coplanar
     }
 
     /// <summary>The pairs that fight (<see cref="Fights"/>) among faces drawn out to their own reach each (a pair is seen as far as the nearer reach of its two).</summary>
-    public static List<Pair> Fighting(IReadOnlyList<Face> faces, Func<int, float> reach)
+    public static List<Pair> Fighting(IReadOnlyList<Face> faces, Func<int, float> reach, Depth depth)
     {
         float most = 0f;
         for (int i = 0; i < faces.Count; i++) most = MathF.Max(most, reach(i));
         var fights = new List<Pair>();
-        foreach (Pair p in Find(faces, MathF.Min(Laid, Apart(most))))
-            if (Fights(p, MathF.Min(reach(p.P), reach(p.Q)))) fights.Add(p);
+        foreach (Pair p in Find(faces, MathF.Min(Laid, Apart(most, depth))))
+            if (Fights(p, MathF.Min(reach(p.P), reach(p.Q)), depth)) fights.Add(p);
         return fights;
     }
 
     /// <summary>
     /// The one rule every mesher keeps by construction: whatever lies on a face is cut into it. Face <c>i</c> belongs to
     /// part <c>part[i]</c> (what was built as one piece: a box, a quad, a lump); faces of one part never lie on one
-    /// another, nor do two marked <paramref name="grid"/> (a block grid's cell faces). Of two faces that fight in a mesh
-    /// drawn out to <paramref name="reach"/> metres, the one laid on keeps its place and look (a part's face on a grid's;
+    /// another, nor do two marked <paramref name="grid"/> (a block grid's cell faces). Of two faces of different looks lying
+    /// within <see cref="Laid"/> of one plane over each other, at any distance and on any depth buffer, the one laid on keeps its place and look (a part's face on a grid's;
     /// else, lying in one plane, the smaller part's; else the one in front, when its part comes down to the face behind,
     /// so nothing shows through the gap) and the other loses the area it covers. Returns each cut face's kept pieces
     /// (none: it is covered whole); faces not in it are drawn as they are.
     /// </summary>
-    public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, float reach, IReadOnlyList<bool>? grid = null)
+    public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, IReadOnlyList<bool>? grid = null)
     {
         var cuts = new Dictionary<int, List<Piece>>();
-        List<Pair> pairs = Find(faces, MathF.Min(Laid, Apart(reach)), group: part, apart: grid);
+        List<Pair> pairs = Find(faces, Laid, group: part, apart: grid);
         if (pairs.Count == 0) return cuts;
         int parts = 0;
         for (int i = 0; i < faces.Count; i++) parts = Math.Max(parts, part[i] + 1);
@@ -279,7 +280,6 @@ public static class Coplanar
         var under = new Dictionary<int, List<int>>();
         foreach (Pair p in pairs)
         {
-            if (!Fights(p, reach)) continue;
             int back;
             if (p.Gap <= Gap)
             {

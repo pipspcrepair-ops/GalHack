@@ -156,6 +156,12 @@ public sealed class BlockType
     /// </summary>
     public List<Part> Detail = new();
 
+    /// <summary>
+    /// Its parts' and details' polygons as drawn, by which of them show (a bit each, parts first): where one lies on another
+    /// it is cut into it (filled by the block mesher as it meets each set; lock it to use it).
+    /// </summary>
+    public readonly Dictionary<ulong, Polygon[][]> Drawn = new();
+
     public bool IsArmor => Kind == BlockKind.Armor;
     public bool IsCore => Function == "core";
     public bool IsDoor => Function == "door";

@@ -42,7 +42,7 @@ public static class DecoCut
                 where.Add((s, t));
             }
         }
-        Dictionary<int, List<Coplanar.Piece>> cuts = faces.Count > 1 ? Coplanar.Cut(faces, group, Coplanar.Reach.Deco) : new();
+        Dictionary<int, List<Coplanar.Piece>> cuts = faces.Count > 1 ? Coplanar.Cut(faces, group) : new();
         if (cuts.Count == 0 && drop.Count == 0) return;
         var cut = new Dictionary<(int, int), List<Coplanar.Piece>>();
         foreach (var (f, pieces) in cuts) cut[where[f]] = pieces;

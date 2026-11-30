@@ -45,7 +45,7 @@ public sealed partial class Staging
             Vector3 at = centre ?? eye;
             var scene = new CoplanarScene();
             scene.Gather(_game, at, eye, within ?? radius);
-            List<Coplanar.Pair> pairs = scene.Fighting();
+            List<Coplanar.Pair> pairs = scene.Fighting(CoplanarScene.Live(_game.Camera));
             var by = Coplanar.BySource(scene.Faces, pairs, s => scene.Sources[s]);
             all += pairs.Count;
             GD.Print($"ZFIGHT {stop}: {scene.Faces.Count} faces, {pairs.Count} pairs");

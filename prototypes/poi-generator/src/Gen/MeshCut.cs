@@ -49,7 +49,7 @@ public static class MeshCut
             }
             parts += most;
         }
-        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, Coplanar.Reach.Place, grid);
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, grid: grid);
         if (cuts.Count == 0) return;
         // Each cut back to its own buffer, by its triangle there (every buffer holds triangles, so the starts rise).
         var mine = new Dictionary<int, List<Coplanar.Piece>>[buffers.Count];

@@ -252,7 +252,7 @@ public sealed class MeshBuilder
                     GalHack.Geometry.Coplanar.Look((int)(_uv[a].Y * 16f), new System.Numerics.Vector4(k.R, k.G, k.B, k.A)), 0));
                 part.Add(primOf[a]);
             }
-            foreach (var (f, pieces) in GalHack.Geometry.Coplanar.Cut(faces, part, GalHack.Geometry.Coplanar.Reach.Body)) cut[own[f]] = pieces;
+            foreach (var (f, pieces) in GalHack.Geometry.Coplanar.Cut(faces, part)) cut[own[f]] = pieces;
         }
         if (cut.Count == 0) return;
         GalHack.Geometry.Coplanar.Rewrite(tris, cut, (a, b, c, w) =>

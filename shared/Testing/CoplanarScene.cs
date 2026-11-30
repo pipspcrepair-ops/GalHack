@@ -49,8 +49,17 @@ public sealed class CoplanarScene
 
     float _radius = float.PositiveInfinity, _reach = float.PositiveInfinity;
 
-    /// <summary>The pairs that fight where they are drawn (<see cref="Coplanar.Fighting"/>).</summary>
-    public List<Coplanar.Pair> Fighting() => Coplanar.Fighting(Faces, i => Reaches[i]);
+    /// <summary>The pairs that fight where they are drawn, on this depth buffer (<see cref="Coplanar.Fighting"/>).</summary>
+    public List<Coplanar.Pair> Fighting(Coplanar.Depth depth) => Coplanar.Fighting(Faces, i => Reaches[i], depth);
+
+    /// <summary>The depth buffer the game draws with: the renderer in use (Forward+ keeps a 32-bit float buffer, the others a 24-bit one) and the camera's near plane.</summary>
+    public static Coplanar.Depth Live(Camera3D camera)
+    {
+        // A headless run draws with no renderer of its own: the project's is the one the game draws with.
+        string method = RenderingServer.GetCurrentRenderingMethod();
+        if (method is not ("forward_plus" or "mobile" or "gl_compatibility")) method = ProjectSettings.GetSetting("rendering/renderer/rendering_method").AsString();
+        return new Coplanar.Depth(method == "forward_plus", camera.Near);
+    }
 
     public void Gather(Node root, Vector3 origin, Vector3? eye = null, float radius = float.PositiveInfinity)
     {
