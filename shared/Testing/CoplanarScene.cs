@@ -16,6 +16,8 @@ namespace GalHack.Testing;
 public sealed class CoplanarScene
 {
     public readonly List<Coplanar.Face> Faces = new();
+    /// <summary>How far off each face is still drawn (its node's visibility range; none: as far as the camera sees).</summary>
+    public readonly List<float> Reaches = new();
     public readonly List<string> Sources = new();
     readonly Dictionary<string, int> _source = new();
     public int MaxInstances = 4000;
@@ -45,7 +47,10 @@ public sealed class CoplanarScene
         return id;
     }
 
-    float _radius = float.PositiveInfinity;
+    float _radius = float.PositiveInfinity, _reach = float.PositiveInfinity;
+
+    /// <summary>The pairs that fight where they are drawn (<see cref="Coplanar.Fighting"/>).</summary>
+    public List<Coplanar.Pair> Fighting() => Coplanar.Fighting(Faces, i => Reaches[i]);
 
     public void Gather(Node root, Vector3 origin, Vector3? eye = null, float radius = float.PositiveInfinity)
     {
@@ -57,6 +62,7 @@ public sealed class CoplanarScene
             if (g.VisibilityRangeEnd > 0f && far > g.VisibilityRangeEnd + g.VisibilityRangeEndMargin) return;
             if (g.VisibilityRangeBegin > 0f && far < g.VisibilityRangeBegin) return;
         }
+        _reach = root is GeometryInstance3D gi && gi.VisibilityRangeEnd > 0f ? gi.VisibilityRangeEnd + gi.VisibilityRangeEndMargin : float.PositiveInfinity;
         if (root is MeshInstance3D mi && mi.Mesh != null && Near(mi, origin, radius))
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
                 Add(mi.Mesh, s, mi.GetActiveMaterial(s), mi.GlobalTransform, origin, Source(mi), null);
@@ -133,7 +139,8 @@ public sealed class CoplanarScene
             if (tint is Color tc) k *= tc;
             int look = Coplanar.Look(matId, new NV4(k.R, k.G, k.B, k.A));
             Faces.Add(new Coplanar.Face(a, b, c, front, look, src));
-            if (both) Faces.Add(new Coplanar.Face(a, b, c, -front, look, src));
+            Reaches.Add(_reach);
+            if (both) { Faces.Add(new Coplanar.Face(a, b, c, -front, look, src)); Reaches.Add(_reach); }
         }
     }
 

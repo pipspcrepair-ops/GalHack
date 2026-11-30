@@ -1,0 +1,261 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Deco;
+using GalHack.Items;
+using GalHack.Geometry;
+using GalHack.Structures;
+using GalHack.Structures.Presentation;
+using GalHack.Testing;
+using Godot;
+using PoiGenerator.Gen;
+using Slice.Game;
+using Slice.Places;
+using Wildlife;
+using static GalHack.Testing.Checks;
+using NV3 = System.Numerics.Vector3;
+using NV4 = System.Numerics.Vector4;
+using Structure = GalHack.Structures.Structure;
+using BlockType = GalHack.Structures.BlockType;
+using Building = GalHack.Structures.Building;
+using Int3 = GalHack.Structures.Int3;
+using Block = PoiGenerator.Gen.Block;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// No faces z-fight, anywhere the game draws (T1.7). On a fresh world: every generated piece meshed as the game meshes
+/// it (every block in every shape, every device, every deco model, fresh places of every family, the world's people and
+/// animals, every ship form), then the drawn scene (<see cref="Staging"/>'s zfight stops: the start's place, a city lot,
+/// the capital hulk, other families, a ruin, a base and a ship with every block and device, cargo containers, the
+/// hover bike). Any two faces of different looks lying in one plane over each other, closer than the depth buffer
+/// tells apart at the distance they are drawn to (<see cref="Coplanar.Apart"/>), fail.
+///
+/// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/ZFightTest.tscn
+/// </summary>
+public partial class ZFightTest : Node
+{
+    IEnumerator<int> _run;
+    Game.Game _game;
+    readonly Random _rng = new();
+
+    public override void _Ready()
+    {
+        Backstop.Limit(14);
+        ProcessPhysicsPriority = 100;
+        _run = Scenario().GetEnumerator();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        bool more;
+        try { more = _run.MoveNext(); }
+        catch (Exception e) { Check(false, $"scenario threw: {e}"); more = false; }
+        if (more) return;
+        GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
+        SetPhysicsProcess(false);
+        Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
+    }
+
+    IEnumerable<int> Scenario()
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        // A city and a capital hulk among the stops, as the zfight view asks.
+        PlanetSurface.Infra.CityPlan.Force = true;
+        HulkTest.Force();
+        _game = new Game.Game { Interactive = false, World = WorldChoice.FromArgs(args) ?? WorldChoice.Fresh(), SkipIntro = true };
+        AddChild(_game);
+        GD.Print($"-- z-fighting, {_game.World} --");
+        var drive = new Driver(_game);
+        foreach (int x in drive.UntilPlaying()) yield return x;
+
+        Section = "pieces";
+        Blocks();
+        ShipForms();
+        Decos();
+        Places();
+        Bodies();
+
+        Section = "scenes";
+        var opts = new Dictionary<string, string> { ["check"] = "1" };
+        foreach (string a in args)
+            if (a.StartsWith("--") && a.IndexOf('=') is int eq and > 2) opts[a[2..eq]] = a[(eq + 1)..];
+        foreach (int x in new Staging(_game, opts).Run("zfight")) yield return x;
+        Section = "";
+    }
+
+    /// <summary>One piece's fighting pairs, and the worst kinds of them, under a label.</summary>
+    sealed class Tally(string what)
+    {
+        public int Pieces, Bad, Pairs;
+        readonly Dictionary<string, int> _by = new();
+
+        public void Add(string piece, List<Coplanar.Face> faces, float reach, Func<int, string> source = null)
+        {
+            Pieces++;
+            List<Coplanar.Pair> pairs = Coplanar.Fighting(faces, _ => reach);
+            if (pairs.Count == 0) return;
+            Bad++;
+            Pairs += pairs.Count;
+            if (source == null) _by[piece] = _by.GetValueOrDefault(piece) + pairs.Count;
+            else foreach (var (k, n) in Coplanar.BySource(faces, pairs, source)) _by[$"{piece}: {k}"] = _by.GetValueOrDefault($"{piece}: {k}") + n;
+        }
+
+        public void Report()
+        {
+            foreach (var kv in _by.OrderByDescending(k => k.Value).Take(10)) GD.Print($"    {kv.Value,6}  {kv.Key}");
+            Check(Pairs == 0, $"no two faces of {what} fight: {Pairs} pairs in {Bad} of {Pieces}");
+        }
+    }
+
+    /// <summary>The opaque faces of a block chunk as drawn: its colour and its pattern (accent and flags) are its look.</summary>
+    static void Faces(MeshBuffers m, List<Coplanar.Face> into, int source = 0)
+    {
+        for (int t = 0; t + 2 < m.Indices.Count; t += 3)
+        {
+            int a = m.Indices[t], b = m.Indices[t + 1], c = m.Indices[t + 2];
+            Color k = m.Colors[a];
+            Vector2 uv2 = m.UV2s[a];
+            Vector3 n = m.Normals[a] + m.Normals[b] + m.Normals[c];
+            into.Add(new Coplanar.Face(N(m.Vertices[a]), N(m.Vertices[b]), N(m.Vertices[c]), N(n),
+                Coplanar.Look(HashCode.Combine(uv2.X, uv2.Y), new NV4(k.R, k.G, k.B, k.A)), source));
+        }
+    }
+
+    static NV3 N(Vector3 v) => new(v.X, v.Y, v.Z);
+
+    /// <summary>Every block type, armour in every shape, each on its own, nothing culled.</summary>
+    void Blocks()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var tally = new Tally("every block in every shape and every device");
+        var s = new Structure(cat);
+        foreach (BlockType t in cat.Types.Skip(1))
+            foreach (ShapeDef shape in t.IsArmor ? cat.Shapes : new[] { (ShapeDef)null })
+            {
+                var faces = new List<Coplanar.Face>();
+                Faces(ChunkMesher.BuildSingle(s, Building.Make(s, t, shape)).Opaque, faces);
+                tally.Add(shape == null ? t.Id : $"{t.Id} {shape.Id}", faces, Coplanar.Reach.Structure);
+            }
+        tally.Report();
+    }
+
+    /// <summary>Every ship form a craft is rolled in, on fresh seeds, meshed chunk by chunk as a vessel draws it.</summary>
+    void ShipForms()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var tally = new Tally("every ship form");
+        foreach (var (role, forms) in SmallCraft.FormsOf)
+            foreach (CraftForm form in forms)
+            {
+                Structure s = SmallCraft.Roll(cat, role, CraftStyle.Freeholder, _rng.Next(), 9.81f, out _, form: form);
+                if (s == null) continue;
+                var faces = new List<Coplanar.Face>();
+                foreach (Int3 chunk in s.Chunks.Keys.ToList()) Faces(ChunkMesher.Build(s, chunk, colliders: false).Opaque, faces);
+                tally.Add($"{role} {form}", faces, Coplanar.Reach.Structure);
+            }
+        tally.Report();
+    }
+
+    /// <summary>Every deco model: every piece in every state, fall and cover.</summary>
+    void Decos()
+    {
+        if (Decor.Shared is not { } decor) { Check(false, "the decorations library loads"); return; }
+        var tally = new Tally("every deco model");
+        foreach (DecoPiece p in decor.Catalogue.Pieces)
+            foreach (DecoState st in p.States)
+                foreach (DecoFall f in st == DecoState.Knocked ? p.Falls : new[] { DecoFall.None })
+                    foreach (DecoCover c in st == DecoState.Overgrown ? new[] { DecoCover.Vines, DecoCover.Bloom } : st == DecoState.Buried ? new[] { DecoCover.Snow } : new[] { DecoCover.Vines })
+                    {
+                        DecoMeshData m = decor.Forge.Mesh(new DecoLook(p.Id, st, f, true, c, p.Palette));
+                        var faces = new List<Coplanar.Face>();
+                        for (int si = 0; si < m.Surfaces.Length; si++)
+                        {
+                            if ((DecoSurface)si == DecoSurface.Glass) continue;
+                            DecoSurfaceData d = m.Surfaces[si];
+                            for (int t = 0; t + 2 < d.Positions.Count; t += 3)
+                                faces.Add(new(d.Positions[t], d.Positions[t + 1], d.Positions[t + 2], d.Normals[t] + d.Normals[t + 1] + d.Normals[t + 2], Coplanar.Look(si, d.Colors[t]), si));
+                        }
+                        tally.Add($"{p.Id} {st}", faces, Coplanar.Reach.Deco);
+                    }
+        tally.Report();
+    }
+
+    /// <summary>Fresh places of every family (city lots and the hulk among them), in whatever state they roll, meshed as the game meshes them.</summary>
+    void Places()
+    {
+        PoiLibrary lib = WorldChoice.Library;
+        var tally = new Tally("every family's places");
+        foreach (FamilyDef f in lib.Families)
+        {
+            var states = Enum.GetValues<PoiState>().Where(s => f.StateWeights[(int)s] > 0f).ToList();
+            if (states.Count == 0) continue;
+            PoiInstance p;
+            try { p = PoiFactory.Generate(lib, f, _rng.Next(f.Variants.Count), f.Rarity, states[_rng.Next(states.Count)], (ulong)_rng.NextInt64()); }
+            catch (Exception) { continue; } // a family that refuses this roll is another check's business
+            var faces = new List<Coplanar.Face>();
+            var names = new List<string>();
+            var ids = new Dictionary<string, int>();
+            foreach (ChunkMesh chunk in Mesher.Build(p.Blocks, p.Layout.Occupied, new MeshOptions { Rock = false, Collision = false }))
+                for (int si = 0; si < chunk.Surfaces.Length; si++)
+                {
+                    if ((PoiGenerator.Gen.Surface)si == PoiGenerator.Gen.Surface.Glass) continue;
+                    MeshBuffer m = chunk.Surfaces[si];
+                    for (int t = 0; t + 2 < m.Indices.Count; t += 3)
+                    {
+                        int i0 = m.Indices[t], i1 = m.Indices[t + 1], i2 = m.Indices[t + 2];
+                        NV3 P(int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+                        NV3 Nm(int i) => new(m.Normals[i * 3], m.Normals[i * 3 + 1], m.Normals[i * 3 + 2]);
+                        NV3 a = P(i0), b = P(i1), c = P(i2), n = Nm(i0) + Nm(i1) + Nm(i2);
+                        // Who drew it: the block a hair behind the face's middle.
+                        NV3 inside = (a + b + c) / 3f - NV3.Normalize(n == NV3.Zero ? NV3.UnitY : n) * 0.01f;
+                        Block bl = p.Blocks.Get(new PoiGenerator.Gen.Int3((int)MathF.Floor(inside.X), (int)MathF.Floor(inside.Y), (int)MathF.Floor(inside.Z)));
+                        string who = bl.IsAir ? "air" : $"{bl.Type}";
+                        if (!ids.TryGetValue(who, out int id)) { ids[who] = id = names.Count; names.Add(who); }
+                        var col = new NV4(m.Colors[i0 * 4], m.Colors[i0 * 4 + 1], m.Colors[i0 * 4 + 2], m.Colors[i0 * 4 + 3]);
+                        faces.Add(new Coplanar.Face(a, b, c, n, Coplanar.Look(si * 1000 + (int)m.Codes[i0 * 2], col), id));
+                    }
+                }
+            tally.Add(f.Id, faces, Coplanar.Reach.Place, i => names[i]);
+        }
+        tally.Report();
+    }
+
+    /// <summary>The world's people of every role and its animals, each piece of a body on its own bone, as drawn.</summary>
+    void Bodies()
+    {
+        WorldLife life = _game.Zone.Wildlife.Life;
+        if (life == null) { Check(false, "the world has life to draw"); return; }
+        var tally = new Tally("the world's people and animals");
+        var bodies = new List<(string Name, IReadOnlyList<Piece> Pieces)>();
+        for (int i = 0; i < 20; i++)
+        {
+            var role = (PersonRole)(i % 10);
+            Species p = life.People.Person((ulong)_rng.NextInt64(), role);
+            bodies.Add(($"{p.Figure.Folk?.Covering ?? "human"} {role}", HumanBody.Build(p).Pieces));
+        }
+        foreach (Species s in life.Fauna.Species) bodies.Add(($"{s.CommonName} ({s.Rig})", Rig.Create(s, null).Layout.Pieces));
+        foreach (var (name, pieces) in bodies)
+        {
+            MeshBuilder.Prepared m = MeshBuilder.Skinning(pieces);
+            var faces = new List<Coplanar.Face>();
+            for (int t = 0; t + 2 < m.I.Length; t += 3)
+            {
+                int a = m.I[t], b = m.I[t + 1], c = m.I[t + 2];
+                Color k = m.C[a];
+                // Wound for the engine (clockwise from outside): the winding says which side is drawn. A wing beat's blur blends: it can't fight.
+                if (pieces[m.Bones[a * 4]].Blur) continue;
+                faces.Add(new Coplanar.Face(N(m.V[a]), N(m.V[c]), N(m.V[b]), NV3.Zero, Coplanar.Look((int)(m.Uv[a].Y * 16f), new NV4(k.R, k.G, k.B, k.A)), m.Bones[a * 4]));
+            }
+            // Pieces sit on their own bones, laid over each other in the arrays: only faces of one piece can fight.
+            var one = new List<Coplanar.Face>();
+            foreach (var g in faces.GroupBy(f => f.Source))
+            {
+                one.Clear();
+                one.AddRange(g);
+                tally.Add(name, one, Coplanar.Reach.Body);
+            }
+        }
+        tally.Report();
+    }
+}
