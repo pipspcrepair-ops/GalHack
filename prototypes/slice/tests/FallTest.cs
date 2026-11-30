@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// land; the floor goes from under one of the place's creatures; a crater is blown under a small and a large creature on the land;
 /// and one of the people is set high over the ground (30 m, then a killing height), and one a killing height over a roof. Each must come down to what is below in the time a free fall
 /// under the world's pull takes (a tick either way), never be inside anything solid, be hurt by the sleeper's fall rule for the
-/// height (a long drop kills, limp), and keep acting after. And, on the first world, the sleeper set down far off on open ground whose
+/// height (a long drop kills, limp), and keep acting after. And, on the first world, the sleeper set down on open ground whose
 /// collision isn't built yet never falls through it. (New members are read by name, so the same test runs, and fails, on a
 /// build from before the falls.)
 ///
@@ -136,14 +136,14 @@ public partial class FallTest : Node
     }
 
     /// <summary>
-    /// The sleeper set down on open ground far off while the ground's collision isn't built (the streamer builds none till it is
+    /// The sleeper set down on open ground nearby while the ground's collision isn't built (the streamer builds none till it is
     /// let, as when it lags behind a set-down at a place's way in or a respawn): never into the ground (sinking into it, or pulled
     /// back out of it by the stuck-safety), and standing on it once it is built.
     /// </summary>
     IEnumerable<int> SetDown()
     {
         var play = new Playthrough(_game);
-        Vector3 spot = play.FlatSpot(_game.Survivor.WorldFeet, 900f, span: 6f);
+        Vector3 spot = play.FlatSpot(_game.Survivor.WorldFeet, 40f, span: 6f); // (near: with no collision built anywhere, near is as unbuilt as far, and quicker)
         var streamer = _game.Zone.Streamer;
         int rescues = 0;
         Action<RescueInfo> rescued = r => { if (r.Body == _game.Survivor.Body) rescues++; };
