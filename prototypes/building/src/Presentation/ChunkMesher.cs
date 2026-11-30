@@ -633,22 +633,14 @@ public static class ChunkMesher
         Vector3 V(MeshBuffers b, int t, int k) => b.Vertices[b.Indices[t * 3 + k]];
         // A device's faces lie on one another's only within it, and that is cut already (Drawn): here only a face lying in a
         // cell's face can lie on another block's.
-        bool Edge(MeshBuffers b, int t)
-        {
-            Vector3 a = V(b, t, 0), p = V(b, t, 1), q = V(b, t, 2), n = (p - a).Cross(q - a);
-            int axis = MathF.Abs(n.X) > 0.999f * n.Length() ? 0 : MathF.Abs(n.Y) > 0.999f * n.Length() ? 1 : MathF.Abs(n.Z) > 0.999f * n.Length() ? 2 : -1;
-            if (axis < 0) return false;
-            float at = a[axis] / size + 0.5f;
-            return MathF.Abs(at - MathF.Round(at)) * size <= Coplanar.Laid;
-        }
+        bool Edge(MeshBuffers b, int t) => OnCellFace(V(b, t, 0), (V(b, t, 1) - V(b, t, 0)).Cross(V(b, t, 2) - V(b, t, 0)), size);
         var edges = new List<int>();
         for (int t = cubes / 3; t < tris; t++) if (Edge(m, t)) { edges.Add(t); Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), true); }
         var theirs = new List<int>();
         for (int t = 0; t < near.Indices.Count / 3; t++) if (Edge(near, t)) { theirs.Add(t); Cells(V(near, t, 0), V(near, t, 1), V(near, t, 2), true); }
         if (cells.Count == 0) return;
-        int[] partOf = Coplanar.PartsOf(m.Indices, m.VertexCount), nearPart = Coplanar.PartsOf(near.Indices, near.VertexCount);
-        int parts = 0;
-        foreach (int p in partOf) parts = Math.Max(parts, p + 1);
+        // A polygon is a part: its fan starts at its first vertex, its own.
+        int parts = m.VertexCount;
         var faces = new List<Coplanar.Face>();
         var part = new List<int>();
         var grid = new List<bool>();
@@ -665,9 +657,9 @@ public static class ChunkMesher
             tri.Add(at);
         }
         for (int t = 0; t < cubes / 3; t++)
-            if (Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), false)) Add(m, t, partOf[m.Indices[t * 3]], true, t);
-        foreach (int t in edges) Add(m, t, partOf[m.Indices[t * 3]], false, t);
-        foreach (int t in theirs) Add(near, t, parts + nearPart[near.Indices[t * 3]], false, -1);
+            if (Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), false)) Add(m, t, m.Indices[t * 3], true, t);
+        foreach (int t in edges) Add(m, t, m.Indices[t * 3], false, t);
+        foreach (int t in theirs) Add(near, t, parts + near.Indices[t * 3], false, -1);
         Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, grid);
         var mine = new Dictionary<int, List<Coplanar.Piece>>();
         foreach (var (f, pieces) in cuts)
@@ -682,6 +674,16 @@ public static class ChunkMesher
             m.UV2s.Add(m.UV2s[a]); // a face's pattern and accent, not a measure
             return m.VertexCount - 1;
         });
+    }
+
+    /// <summary>Whether a face through <paramref name="at"/> facing <paramref name="normal"/> lies in a cell's face, where another block's face may lie.</summary>
+    static bool OnCellFace(Vector3 at, Vector3 normal, float size)
+    {
+        float l = normal.Length() * 0.999f;
+        int axis = MathF.Abs(normal.X) > l ? 0 : MathF.Abs(normal.Y) > l ? 1 : MathF.Abs(normal.Z) > l ? 2 : -1;
+        if (axis < 0) return false;
+        float c = at[axis] / size + 0.5f;
+        return MathF.Abs(c - MathF.Round(c)) * size <= Coplanar.Laid;
     }
 
     [ThreadStatic] static MeshBuffers _near;
@@ -710,22 +712,26 @@ public static class ChunkMesher
                     Vector3 centre = MeshBuffers.ToGodot(anchor.ToVector3());
                     Basis basis = Bases[b.Rot];
                     Block a = b;
-                    bool Shut(Dir local)
+                    Span<sbyte> shut = stackalloc sbyte[6] { -1, -1, -1, -1, -1, -1 }; // each side asked once
+                    bool Shut(Dir local, Span<sbyte> known)
                     {
+                        if (known[(int)local] >= 0) return known[(int)local] == 1;
                         Dir world = Orientations.ToWorld(a.Rot, local);
-                        if (t.Multi) return FaceHidden(s, a, -1, centre, world);
                         int back = 1 << ((int)world ^ 1);
-                        return s.TryGet(anchor + world.Vec(), out Block n) && (cat.OccludeMask(n) & back) != 0;
+                        bool hidden = t.Multi ? FaceHidden(s, a, -1, centre, world) : s.TryGet(anchor + world.Vec(), out Block n) && (cat.OccludeMask(n) & back) != 0;
+                        known[(int)local] = (sbyte)(hidden ? 1 : 0);
+                        return hidden;
                     }
                     for (int k = 0; k < t.Parts.Count + t.Detail.Count; k++)
                     {
                         Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
-                        if (!part.Shows(b) || part.Style == PartStyle.Glass || part.Mount is Dir mount && Shut(mount)) continue;
+                        if (!part.Shows(b) || part.Style == PartStyle.Glass || part.Mount is Dir mount && Shut(mount, shut)) continue;
                         foreach (Polygon poly in part.Polygons)
                         {
-                            if (poly.Boundary is Dir local && Shut(local)) continue;
                             for (int i = 0; i < poly.Points.Length; i++)
                                 _poly[i] = (centre + basis * ToG(t.Multi ? Footprint.PartPoint(t, poly.Points[i]) : poly.Points[i])) * size;
+                            if (!OnCellFace(_poly[0], basis * ToG(poly.Normal), size)) continue; // nothing here can lie on it
+                            if (poly.Boundary is Dir local && Shut(local, shut)) continue;
                             into.AddPolygon(_poly.AsSpan(0, poly.Points.Length), basis * ToG(poly.Normal), Dir.PosX, size, new FaceLook(Colors.White, (uint)k, k));
                         }
                     }

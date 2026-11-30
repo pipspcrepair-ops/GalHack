@@ -187,7 +187,7 @@ public sealed partial class Staging
     /// What a player can build, on a steel floor: every armour block in every shape in rows, and every device beside one
     /// another with room about them, each given what it hangs from (a wall behind a light or ladder, a block over a hover plate or leg).
     /// </summary>
-    static Structure EveryBlock(Catalogue cat)
+    internal static Structure EveryBlock(Catalogue cat)
     {
         var s = new Structure(cat) { Name = "Every block" };
         BlockType steel = cat.Type("steel");
