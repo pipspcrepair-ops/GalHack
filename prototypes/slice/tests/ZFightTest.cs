@@ -215,12 +215,21 @@ public partial class ZFightTest : Node
                     {
                         DecoMeshData m = decor.Forge.Mesh(new DecoLook(p.Id, st, f, true, c, p.Palette));
                         var faces = new List<Coplanar.Face>();
+                        // Set down as a room sets it: turned any way, anywhere.
+                        var at = System.Numerics.Matrix4x4.CreateRotationY((float)(_rng.NextDouble() * Math.Tau))
+                            * System.Numerics.Matrix4x4.CreateTranslation((float)(_rng.NextDouble() * 200 - 100), (float)(_rng.NextDouble() * 40), (float)(_rng.NextDouble() * 200 - 100));
+                        NV3 P(NV3 v) => NV3.Transform(v, at);
                         for (int si = 0; si < m.Surfaces.Length; si++)
                         {
                             if ((DecoSurface)si == DecoSurface.Glass) continue;
                             DecoSurfaceData d = m.Surfaces[si];
                             for (int t = 0; t + 2 < d.Positions.Count; t += 3)
-                                faces.Add(new(d.Positions[t], d.Positions[t + 1], d.Positions[t + 2], d.Normals[t] + d.Normals[t + 1] + d.Normals[t + 2], Coplanar.Look(si, d.Colors[t]), si));
+                            {
+                                NV3 front = NV3.TransformNormal(d.Normals[t] + d.Normals[t + 1] + d.Normals[t + 2], at);
+                                faces.Add(new(P(d.Positions[t]), P(d.Positions[t + 1]), P(d.Positions[t + 2]), front, Coplanar.Look(si, d.Colors[t]), si));
+                                // A leaf's card is drawn from both sides.
+                                if ((DecoSurface)si == DecoSurface.Leaf) faces.Add(new(P(d.Positions[t]), P(d.Positions[t + 1]), P(d.Positions[t + 2]), -front, Coplanar.Look(si, d.Colors[t]), si));
+                            }
                         }
                         tally.Add($"{p.Id} {st}", faces, Coplanar.Reach.Deco);
                     }

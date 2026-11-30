@@ -57,6 +57,7 @@ public static class HeldScanner
         // Where its ping would leave: the middle of the coil.
         var tip = new Node3D { Name = "SensorTip", Position = new Vector3(0.17f, -0.15f, -0.64f) };
         root.AddChild(tip);
+        Slice.Game.Assembled.Cut(root, HeldFinish.Worn); // the plates and cap lie on the housing: no two faces fight
         return new ItemModel { Root = root, Tip = tip, Lenses = lenses };
     }
 }

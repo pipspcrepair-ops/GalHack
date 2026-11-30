@@ -160,6 +160,9 @@ void fragment() {
     static ShaderMaterial _mergedMaterial;
     static readonly StringName[] Params = { "base_color", "wear", "base_rough", "base_metal", "half_size", "shape", "seed" };
 
+    /// <summary>Whether a part is drawn with the worn finish (<see cref="Make"/>): opaque, so it is cut (<see cref="Slice.Game.Assembled.Cut"/>) and merged; an emitter's lens blends.</summary>
+    public static bool Worn(MeshInstance3D mi) => mi.Mesh != null && mi.MaterialOverride is ShaderMaterial m && m.Shader == _shader;
+
     /// <summary>
     /// A model's worn parts (the meshes under the root drawn with <see cref="Make"/>'s finish, the emitters left as they are) as
     /// one mesh, one draw: a townsman's gun was a draw a part, twenty of them. Each part's vertices keep its own frame in a channel
@@ -177,7 +180,8 @@ void fragment() {
         var merged = new System.Collections.Generic.List<MeshInstance3D>();
         foreach (Node n in root.GetChildren())
         {
-            if (n is not MeshInstance3D mi || mi.Mesh == null || mi.MaterialOverride is not ShaderMaterial m || m.Shader != _shader) continue;
+            if (n is not MeshInstance3D mi || !Worn(mi)) continue;
+            var m = (ShaderMaterial)mi.MaterialOverride;
             Color colour = m.GetShaderParameter(Params[0]).AsColor().SrgbToLinear();
             float wear = m.GetShaderParameter(Params[1]).AsSingle(), rough = m.GetShaderParameter(Params[2]).AsSingle(), metal = m.GetShaderParameter(Params[3]).AsSingle();
             Vector3 half = m.GetShaderParameter(Params[4]).AsVector3();
