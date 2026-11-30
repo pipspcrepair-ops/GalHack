@@ -62,6 +62,12 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     public static readonly float[] AirThicknesses = { 0.5f, 1.0f, 1.4f, 2.0f };
 
     /// <summary>
+    /// The range a world's air thickness is rolled in, by size class, beside <see cref="Widths"/> (owner, 30 Nov: thickness varies
+    /// within each size class; thin on the smallest that keep any, dense on the largest).
+    /// </summary>
+    public static readonly (float Low, float High)[] AirThicknessRanges = { (0.4f, 0.7f), (0.75f, 1.2f), (1.1f, 1.7f), (1.6f, 2.4f) };
+
+    /// <summary>
     /// This world's air thickness, from its size alone: 0 in vacuum, then thin up to dense (<see cref="AirThicknesses"/>).
     /// The one value its sky and its globe's air shell read, beside its air kind (<c>SkySystem.Air</c>, <c>SkySystem.Thickness</c>).
     /// </summary>

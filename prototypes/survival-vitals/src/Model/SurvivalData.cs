@@ -113,6 +113,8 @@ public sealed class OxygenRules
     public double Max { get; set; }
     public double DrainPerSecond { get; set; }
     public double BreathablePercent { get; set; }
+    /// <summary>At or below this much oxygen, %, there is no breath at all (owner, 30 Nov: people survive on Everest; "Yes, gradual").</summary>
+    public double FloorPercent { get; set; }
     public double RefillPerSecond { get; set; }
     public double SmallBottle { get; set; }
     public double LargeBottle { get; set; }
@@ -124,6 +126,12 @@ public sealed class OxygenRules
 
     /// <summary>Air holding this much oxygen, %, can be breathed: at or over the one threshold, <see cref="BreathablePercent"/>.</summary>
     public bool Breathable(double oxygenPercent) => oxygenPercent >= BreathablePercent;
+
+    /// <summary>
+    /// How short of breath air holding this much oxygen, %, leaves you, 0 to 1: none at or over <see cref="BreathablePercent"/>,
+    /// rising evenly to 1 at <see cref="FloorPercent"/>, where there is no breath at all.
+    /// </summary>
+    public double Shortness(double oxygenPercent) => System.Math.Clamp((BreathablePercent - oxygenPercent) / (BreathablePercent - FloorPercent), 0, 1);
 }
 
 public sealed class TemperatureRules

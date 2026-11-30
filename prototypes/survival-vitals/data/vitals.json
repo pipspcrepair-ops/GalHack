@@ -32,7 +32,8 @@
   "oxygen": {
     "max": 500,                       // suit oxygen; boosters can add capacity
     "drainPerSecond": 1.0,            // helmet on in no air at all; thin air drains less
-    "breathablePercent": 16,          // ambient oxygen at or above this is breathable
+    "breathablePercent": 16,          // ambient oxygen at or above this is breathed freely
+    "floorPercent": 7,                // at or below this there is no breath at all; in between, short of breath
     "refillPerSecond": 80,            // inside any breathable room or cockpit
     "smallBottle": 75,
     "largeBottle": 250,
