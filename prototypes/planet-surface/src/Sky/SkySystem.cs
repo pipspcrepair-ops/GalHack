@@ -233,7 +233,8 @@ public sealed record SkySystem
         return p with { Star = starColor, Disc = starColor, Zenith = zenith, Horizon = horizon, Band = horizon, Haze = haze, Sunset = sunset, CloudTint = cloud, Shade = zenith };
     }
 
-    static AirKind AirOf(PlanetSpec spec) => (spec.Archetype, spec.Variant) switch
+    /// <summary>A world's kind of air, from its spec (its type and variant; whether it has any is <see cref="PlanetSpec.Airless"/>).</summary>
+    public static AirKind AirOf(PlanetSpec spec) => (spec.Archetype, spec.Variant) switch
     {
         (Archetype.Temperate, 0) => AirKind.Breathable,
         (Archetype.Temperate, _) => AirKind.Humid,

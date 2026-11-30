@@ -24,9 +24,10 @@ public partial class OrbitZone
     /// <summary>The body below has ground: a world, with a globe and a surface under its crossing (the orbit itself has none: <see cref="HasGround"/>).</summary>
     public bool HasGlobe => Below != null;
 
-    /// <summary>Space's facts: no ground, air or water anywhere in it, so its systems hold nothing of them.</summary>
+    /// <summary>Space's facts: no ground, air, oxygen or water anywhere in it, so its systems hold nothing of them.</summary>
     public override bool HasGround => false;
     public override bool HasAir => false;
+    public override double Oxygen => 0;
     public override bool HasWater => false;
 
     /// <summary>Space's hour: the system's one clock's.</summary>

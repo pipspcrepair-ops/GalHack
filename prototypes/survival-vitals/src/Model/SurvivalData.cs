@@ -121,6 +121,9 @@ public sealed class OxygenRules
     public double SuffocationDamagePerSecond { get; set; }
     public bool AutoHelmet { get; set; }
     public bool AutoBottle { get; set; }
+
+    /// <summary>Air holding this much oxygen, %, can be breathed: at or over the one threshold, <see cref="BreathablePercent"/>.</summary>
+    public bool Breathable(double oxygenPercent) => oxygenPercent >= BreathablePercent;
 }
 
 public sealed class TemperatureRules

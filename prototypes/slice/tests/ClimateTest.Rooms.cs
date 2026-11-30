@@ -37,7 +37,7 @@ public partial class ClimateTest
         foreach (int x in _drive.Wait(2)) yield return x;
         var climate = Zone.Data.Rules.Climate;
         Exposure e = _game.Suit.Last.Exposure;
-        Check(_game.Suit.Room == RoomKind.Bunker && _game.Suit.InSealedRoom && e.Temperature == climate.SealedRoomC && e.OxygenPercent == 21,
+        Check(_game.Suit.Room == RoomKind.Bunker && _game.Suit.InSealedRoom && e.Temperature == climate.SealedRoomC && e.OxygenPercent == climate.SealedRoomOxygen,
             $"the bunker is sealed and heated at once: {e.Temperature:F0} Â°C, {e.OxygenPercent:F0}% (the world's {OutsideC:F0} Â°C)");
     }
 
@@ -103,8 +103,8 @@ public partial class ClimateTest
 
         // Power off on the cold world: it holds, then drifts toward the outside, its oxygen too.
         Pin(climate, -40);
-        string air = Zone.Planet.Sky.Air.ToString();
-        bool hadO2 = climate.OxygenByAir.TryGetValue(air, out double o2);
+        PlanetSurface.Skies.AirKind air = Zone.Planet.Sky.Air;
+        double o2 = climate.OxygenByAir[air];
         climate.OxygenByAir[air] = 4; // STAGING: thin air outside, so the room's own can be seen to run down
         for (int i = 0; i < 600 && Math.Abs(RoomC - climate.SealedRoomC) > 0.5; i++) yield return 0;
         room.PowerOn = false;
@@ -119,8 +119,7 @@ public partial class ClimateTest
         double share = (climate.SealedRoomC - drifted) / (climate.SealedRoomC - outsideNow);
         Check(share > 0.7 && share < 1 && driftedO2 < 8,
             $"then drifts toward the outside: {drifted:F1} Â°C ({outsideNow:F0} outside, {share:P0} of the way) and {driftedO2:F1}% oxygen after {Since():F0} s");
-        if (hadO2) climate.OxygenByAir[air] = o2;
-        else climate.OxygenByAir.Remove(air);
+        climate.OxygenByAir[air] = o2;
 
         // Power back on, then the door held open: its force field holds the air while the room is
         // powered; with the power off the outside comes straight in.

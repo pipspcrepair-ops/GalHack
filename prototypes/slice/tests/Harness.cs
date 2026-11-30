@@ -312,7 +312,7 @@ public sealed class Harness
 
         Sys("the world itself", w, w.Arrived && w.CanProcess() && w.Visible, g.Survivor.Zone == w && w.Camera == g.Camera);
         Check(w.HasGround == w is not OrbitZone && (w.HasGround || !w.HasAir && !w.HasLife && !w.HasWater),
-            $"{on}: its facts: ground {w.HasGround}, air {w.HasAir}, life {w.HasLife}, water {w.HasWater}");
+            $"{on}: its facts: ground {w.HasGround}, air {w.HasAir} ({w.Oxygen:F0}% oxygen, breathable {w.Breathable}), life {w.HasLife}, water {w.HasWater}");
         if (w.HasGround)
         {
             Sys("its planet", w.Planet);

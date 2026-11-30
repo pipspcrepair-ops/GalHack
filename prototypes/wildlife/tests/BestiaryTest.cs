@@ -187,9 +187,9 @@ public partial class BestiaryTest : Node
 
     ulong Seed() => _fresh.NextU64();
 
-    WorldConditions World(float tempC, bool vacuum = false, float oxygen = 21f, float mutagen = 0f, float alien = 0.25f) => new()
+    WorldConditions World(float tempC, bool vacuum = false, bool badAir = false, float mutagen = 0f, float alien = 0.25f) => new()
     {
-        Seed = Seed(), Alienness = alien, TempC = tempC, Vacuum = vacuum, Oxygen = vacuum ? 0f : oxygen, Mutagen = mutagen,
+        Seed = Seed(), Alienness = alien, TempC = tempC, Vacuum = vacuum, BadAir = vacuum || badAir, Mutagen = mutagen,
     };
 
     void SameWorldSameLife()
@@ -299,7 +299,7 @@ public partial class BestiaryTest : Node
         Check(Count(PersonRole.Drunk, Occupancy.Friendly, mild, f => f.Stagger > 0.3f) == 40, "drunks stagger");
         Check(Count(PersonRole.Trader, Occupancy.Friendly, Bestiary.Roll(_data, World(-25f)).People, f => f.Dress == "furs") == 40, "on ice everyone is in furs");
         Check(Count(PersonRole.Trader, Occupancy.Friendly, Bestiary.Roll(_data, World(45f)).People, f => f.Dress == "wraps" && (f.Has("head_wrap") | f.Has("wide_hat"))) >= 30, "in the heat, wraps and something on the head");
-        Check(Count(PersonRole.Trader, Occupancy.Friendly, Bestiary.Roll(_data, World(10f, oxygen: 9f)).People, f => f.Dress == "hazard" && f.Has("respirator")) == 40, "where the air is bad, masks");
+        Check(Count(PersonRole.Trader, Occupancy.Friendly, Bestiary.Roll(_data, World(10f, badAir: true)).People, f => f.Dress == "hazard" && f.Has("respirator")) == 40, "where the air is bad, masks");
         Check(Count(PersonRole.Raider, Occupancy.Raider, Bestiary.Roll(_data, World(-60f, vacuum: true)).People, f => f.Dress == "suit" && f.Has("suit_helmet") && f.Has("air_tank")) == 40, "on a vacuum world, even raiders are in suits");
     }
 

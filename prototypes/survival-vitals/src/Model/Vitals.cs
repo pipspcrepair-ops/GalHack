@@ -135,7 +135,7 @@ public sealed class Vitals
         OxygenRules o = _r.Oxygen;
         Oxygen = Math.Min(Oxygen, gear.OxygenCapacity); // capacity shrinks when an oxygen booster comes off
         bool pressurised = env.Volume != null;
-        bool airOk = pressurised || env.OxygenPercent >= o.BreathablePercent;
+        bool airOk = pressurised || o.Breathable(env.OxygenPercent);
         if (pressurised) Oxygen = Math.Min(gear.OxygenCapacity, Oxygen + o.RefillPerSecond * dt);
         else if (gear.HelmetOn && !airOk) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
         bool breathing = airOk || (gear.HelmetOn && Oxygen > 0);
