@@ -187,8 +187,8 @@ public partial class PlaceWalkInTest : PlaceScene
 
     /// <summary>
     /// A place's best way to a cache from its way in (of its 24 nearest caches), on its routes as they will be once it stands (its
-    /// rooms dressed, read from a memory of its own as the game will plan it): within <see cref="MaxSteps"/> cells, none riding a
-    /// lift, the most kinds on it, then the most of them, then the shortest.
+    /// rooms dressed, read from a memory of its own as the game will plan it): within <see cref="MaxSteps"/> cells, by its floors and
+    /// stairs (no lift, ladder or drop), the most kinds on it, then the most of them, then the shortest.
     /// </summary>
     static Route Best(PoiSite site)
     {
@@ -203,7 +203,8 @@ public partial class PlaceWalkInTest : PlaceScene
         foreach (LootCache c in inst.Caches.Where(c => !c.Secret).OrderBy(c => c.Cell.Manhattan(entry)).Take(24))
         {
             if (nav.AccessCell(c.Cell) is not Int3 to || nav.FindPath(from, to, 200_000) is not { Count: <= MaxSteps } path) continue;
-            if (Enumerable.Range(1, path.Count - 1).Any(i => path[i].X == path[i - 1].X && path[i].Z == path[i - 1].Z && path[i].Y != path[i - 1].Y && !Rungs(path[i]) && !Rungs(path[i - 1]))) continue; // (a lift's stops)
+            // (Not through a lift's stops, a ladder (the ladders' place walks one) or a drop down a hole: a step of a storey at most, by stairs.)
+            if (path.Any(Rungs) || Enumerable.Range(1, path.Count - 1).Any(i => Math.Abs(path[i].Y - path[i - 1].Y) > 1 || path[i].X == path[i - 1].X && path[i].Z == path[i - 1].Z && path[i].Y != path[i - 1].Y)) continue;
             int doors = inst.Layout.Doorways.Count(d => d.Cells.Any(q => inst.Blocks.Get(q) is { Type: BlockType.Door } b && b.Variant is not (DoorState.Open or DoorState.Jammed) && path.Any(p => p == q || p + Int3.Up == q)));
             var r = new Route(site, from, to, path.Count, doors, path.Count(q => inst.Blocks.Get(q).Type == BlockType.Stair), path.Count(Rungs));
             if (best == null || (Pop(r.Kinds), r.Doors + r.Stairs + r.Ladders, -r.Steps).CompareTo((Pop(best.Kinds), best.Doors + best.Stairs + best.Ladders, -best.Steps)) > 0) best = r;

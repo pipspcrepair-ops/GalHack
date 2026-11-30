@@ -174,7 +174,7 @@ public partial class PlacePeopleTest : PlaceScene
         (float civClosest, float civGave, float civThrough) = (0f, 0f, 0f);
         foreach (int x in Press(game, drive, place, town, block, wayMiddle, outv, (c, g, th) => (civClosest, civGave, civThrough) = (c, g, th))) yield return x;
         float need1 = block.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius;
-        Check(civClosest > need1 - 0.08f, $"you can't walk through a standing person (closest {civClosest:F2} m, bodies {need1:F2} m; {town.SolidsInUse} capsules on people)");
+        Check(civClosest > need1 - 0.08f, $"you can't walk through a standing person (closest {civClosest:F2} m, bodies {need1:F2} m; {town.SolidsInUse} capsules on people, theirs {(town.HasSolid(block) ? "on" : "none")}; they were {block.Job} {block.Act}, far {block.Far}, {place.ToWorld(block.Pos).Y - game.Survivor.WorldFeet.Y:+0.00;-0.00} m above your feet)");
         Check(town.Pushed > pushes && civGave > 0.2f && civThrough < 1.2f, $"one standing in the way in is pressed aside, {civGave:F2} m in a second of walking into them, and you get through ({civThrough:F1} m from the far side, they answered {block.Answer})");
         // A braced guard holds: walked into the same way, they give far less ground.
         Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard" && Afoot(q)).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
@@ -419,7 +419,7 @@ public partial class PlacePeopleTest : PlaceScene
         int hunters = pop == null || pop.Silent ? 0 : pop.Spawns.Count(s => s.Role != Wildlife.DeepRole.Subsister && (kept?.Contains(s.Room) ?? true));
         Check(hunters == 0, $"nothing that hunts lives where they do ({pop?.Note ?? "nothing"}; {kept?.Count.ToString() ?? "all"} of {place.Memory.Fauna?.Rooms.Rooms.Count} rooms theirs)");
         Check(game.Zone.Wildlife.Sim.Settlements.Any(q => q.Name == site.Name), "and wildlife knows their ground as it knows a town's");
-        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 4f + Vector3.Down * 1.4f)) yield return x;
+        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x; // (into the air: a bolt at a floor in reach works it)
         foreach (int x in drive.Wait(10)) yield return x;
         Check(place.Memory.Mood == Mood.Hostile, "a shot starts it: they turn on you");
         game.QueueFree();
