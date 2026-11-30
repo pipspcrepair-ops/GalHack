@@ -139,15 +139,8 @@ public sealed partial class Staging
         {
             if (taken++ >= shots) break;
             GD.Print(System.FormattableString.Invariant($"ZFIGHT spot {w.At.X},{w.At.Y},{w.At.Z},{w.Normal.X:F2},{w.Normal.Y:F2},{w.Normal.Z:F2}"));
-            // From a metre and a half off the face, a little to one side and above, so a floor is seen at a slant.
-            Vector3 side = w.Normal.Cross(MathF.Abs(w.Normal.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
-            Vector3 eye = w.At + (MathF.Abs(w.Normal.Y) > 0.9f ? w.Normal * 0.9f + side * 1.1f : w.Normal * 1.2f + Vector3.Up * 0.35f);
-            _game.Survivor.PlaceOutside((eye + Vector3.Down * 1.6f).ToNumerics());
-            foreach (int x in _drive.Wait(90)) yield return x;
-            for (int i = 0; i < 20; i++) { _game.FixedCamera = new Transform3D(Basis.LookingAt(w.At - eye, Vector3.Up), eye); yield return 0; }
             GD.Print($"ZFIGHT shot {taken}: {w.Source} at {w.Stop}, {w.At}");
-            foreach (int x in Shot(System.IO.Path.Combine(dir, $"{tag}-{taken}.png"))) yield return x;
-            _game.FixedCamera = null;
+            foreach (int x in FrameSpot(w.At, w.Normal, System.IO.Path.Combine(dir, $"{tag}-{taken}.png"))) yield return x;
         }
     }
 
