@@ -583,7 +583,7 @@ Rings on a moon: real rings only survive close inside a body's small zone of gra
 
 1. **Planets move.** On rails, from one clock.
 2. **Warps.** About 20 seconds typically, 80 at worst.
-3. **Free flight.** The player can drop out of warp and fly anywhere in a system. Suns and gas giants can't be entered. (The heat damage and cloud skimming first written here were replaced on 22 Nov: high orbit is the limit, enforced by a push back out; see "Interstellar travel" item 15.)
+3. **Free flight.** ~~The player can drop out of warp and fly anywhere in a system.~~ Replaced (owner, 1 Dec): a warp goes to a body or to a deep-space site that a vessel's deep space scanner has marked; sites are anchors between orbits (ARCHITECTURE.md 4), never one continuous space (DESIGN.md 5, "Flying in a system"). Suns and gas giants can't be entered. (The heat damage and cloud skimming first written here were replaced on 22 Nov: high orbit is the limit, enforced by a push back out; see "Interstellar travel" item 15.)
 4. **Red dwarfs.** About 28% of stars, not the real 76%.
 5. **Star table.** Follows the real rule: red dwarfs have close, often locked worlds under a big dull sun.
 
