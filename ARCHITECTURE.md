@@ -145,7 +145,7 @@ The frame budget has to hold that peak.
 - **The gate:** the full stated peak: 4 occupied worlds, each at the full rate with all its per-world sims, each sleeper inside a three-deep cabin chain, plus every structure's cabin within the per-point sims' range at the count T0.4 measures, with their seam mirrors, plus four destinations being prepared at once and their transit worlds (the destination slots: one pool for every climb, warp and fold, NPC or not; a crossing waits for a free one), on the 4-core GTX 1050 stand-in at the lowest preset, holding 16.7 ms with headroom.
   - It runs as a multi-world PopRoute route.
   - There is no headroom to assume. Today's single world on the owner's settings already fails bike and fly frame checks (13 fails on 18 Nov), so step 2a starts from a measured baseline.
-  - It's measured on the Mobile renderer. Forward+ was rolled back on 23 Nov (far lamps bloomed into flickering blobs) and stays off until that's understood.
+  - It's measured on the Forward+ renderer (every prototype since 30 Nov, test-build 9cdd57cb; the far blobs were NaN pixels, fixed at their cause). Same-seed A/B against Mobile on the owner's settings: CPU about level, GPU p50 lower (fly 5.09 to 4.87 ms); bike and fly p99 fail 21/25 on both renderers.
 - **View-side jobs follow rule 12:** far tree models (proto/forests) and voxel ground to the horizon (`TerrainStreamer`). They exist only for the drawn world.
 - **Engine options, decided by the owner (30 Nov, "Yes to both")** on T0.4's findings (29 Nov). Engine work stays on the table, but none is planned now:
   - **physics threads: no engine work.** Jolt's step is tiny (0.1 to 0.2 ms), and our own C# physics moves to workers;
