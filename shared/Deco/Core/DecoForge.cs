@@ -43,6 +43,7 @@ public sealed class DecoForge
     readonly Dictionary<DecoLook, DecoMeshData> _meshes = new();
     readonly ConcurrentDictionary<(string, DecoState, DecoFall, bool, DecoAge, bool), Shape> _shapes = new();
     readonly ConcurrentDictionary<string, DecoPalette> _palettes = new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<DecoLook, (Vector3 Min, Vector3 Max)> _bounds = new();
 
     public DecoForge(DecoCatalogue catalogue) => Catalogue = catalogue;
 
@@ -50,7 +51,11 @@ public sealed class DecoForge
     static DecoRgb Stain(DecoPalette pal) => pal[DecoSlot.Grime].Scale(0.55f);
 
     public int CachedMeshes => _meshes.Count;
-    public void ClearMeshes() => _meshes.Clear();
+    public void ClearMeshes()
+    {
+        _meshes.Clear();
+        _bounds.Clear();
+    }
 
     /// <summary>A palette by id (from deco.json), or one registered with <see cref="AddPalette"/>.</summary>
     public DecoPalette Palette(string id) => _palettes.TryGetValue(id, out DecoPalette p) ? p : _palettes.GetOrAdd(id, DecoPalette.From(Catalogue, id));
@@ -555,6 +560,18 @@ public sealed class DecoForge
         }
     }
 
+    /// <summary>
+    /// The box a look is drawn in, in its own frame: its mesh's, all of it (a fallen piece as it lies, its cables, debris and
+    /// growth). Its colours (palette, power) don't move a corner, so it is worked out once for every colouring.
+    /// </summary>
+    public (Vector3 Min, Vector3 Max) Bounds(DecoLook look)
+    {
+        DecoLook shape = look with { Palette = Catalogue.Piece(look.Piece).Palette, Powered = false };
+        if (_bounds.TryGetValue(shape, out var b)) return b;
+        DecoMeshData m = Mesh(shape);
+        return _bounds.GetOrAdd(shape, (m.Min, m.Max));
+    }
+
     public DecoMeshData Mesh(string piece, DecoState state = DecoState.Intact, DecoFall fall = DecoFall.None, bool powered = true, DecoCover cover = DecoCover.Vines, string palette = null, bool doors = false) =>
         Mesh(new DecoLook(piece, state, fall, powered, cover, palette ?? Catalogue.Piece(piece).Palette, doors));
 
@@ -983,6 +1000,24 @@ public sealed class DecoForge
     }
 
     /// <summary>
+    /// A four-sided stem of corner radius r from a to b, lying on a face facing <paramref name="n"/> along one edge: its axis
+    /// r off the face, turned so a corner, not a side, meets it. It rests on the face, and no side of it lies flat on that
+    /// face (or on another just under it, under a pane): nothing to fight.
+    /// </summary>
+    static Matrix4x4 OnEdge(Vector3 a, Vector3 b, Vector3 n, float r)
+    {
+        Vector3 y = b - a;
+        float len = y.Length();
+        Vector3 across = len < 1e-6f ? Vector3.Zero : n - y / len * Vector3.Dot(n, y / len);
+        if (across.LengthSquared() < 1e-6f) return DecoGeo.Along(a, b, r * 2, r * 2);
+        y /= len;
+        across = Vector3.Normalize(across);
+        // The prism's corners lie along its frame's diagonals: one of them along the face's facing.
+        Vector3 x = Vector3.Normalize(across + Vector3.Cross(y, across)), z = Vector3.Cross(x, y);
+        return DecoGeo.Basis(x * r * 2, y * len, z * r * 2, (a + b) * 0.5f);
+    }
+
+    /// <summary>
     /// Vines feel their way up the piece (rays from outside find its surface) and over its top,
     /// with leaves; moss tufts and grass at its foot. In an infested place the growth is the
     /// Bloom's: thicker fleshy tendrils with nodules.
@@ -1023,7 +1058,8 @@ public sealed class DecoForge
         for (int v = 0; v < vines; v++)
         {
             float ang = (v + rng.Range(0.1f, 0.9f)) * MathF.Tau / vines;
-            var path = new List<Vector3>();
+            // Where the stem runs, its axis r off the face it climbs, and that face's facing.
+            var path = new List<(Vector3 At, Vector3 N)>();
             float limit = min.Y + height * rng.Range(0.6f, 1f);
             for (float y = min.Y + 0.04f; y <= limit; y += step)
             {
@@ -1031,13 +1067,13 @@ public sealed class DecoForge
                 var dir = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
                 var hit = Cast(new Vector3(centre.X, y, centre.Z) + dir * reach, -dir);
                 if (hit == null) { if (path.Count > 2) break; continue; }
-                path.Add(Clamp(hit.Value.at + hit.Value.n * (r + 0.006f)));
+                path.Add((Clamp(hit.Value.at + hit.Value.n * r), hit.Value.n));
                 if (rng.Chance(0.6f)) leaves.Add((hit.Value.at + hit.Value.n * LeafLift, hit.Value.n, rng.Range(0.05f, 0.09f) * MathF.Sqrt(scale)));
             }
             // Over the top: down-rays from above, walking inward.
-            if (path.Count > 0 && path[^1].Y > max.Y - 0.25f * MathF.Max(1, height / 1.5f))
+            if (path.Count > 0 && path[^1].At.Y > max.Y - 0.25f * MathF.Max(1, height / 1.5f))
             {
-                Vector3 last = path[^1];
+                Vector3 last = path[^1].At;
                 var inward = new Vector3(centre.X - last.X, 0, centre.Z - last.Z);
                 if (inward.LengthSquared() > 1e-4f)
                 {
@@ -1048,14 +1084,14 @@ public sealed class DecoForge
                         Vector3 p = last + inward * s + new Vector3(-inward.Z, 0, inward.X) * MathF.Sin(s * 9f) * 0.05f;
                         var hit = Cast(new Vector3(p.X, max.Y + 1f, p.Z), -Vector3.UnitY);
                         if (hit == null) break;
-                        path.Add(Clamp(hit.Value.at + hit.Value.n * (r + 0.006f)));
+                        path.Add((Clamp(hit.Value.at + hit.Value.n * r), hit.Value.n));
                         if (rng.Chance(0.7f)) leaves.Add((hit.Value.at + hit.Value.n * LeafLift, hit.Value.n, rng.Range(0.05f, 0.1f) * MathF.Sqrt(scale)));
                     }
                 }
             }
             for (int i = 0; i + 1 < path.Count; i++)
-                if (Vector3.Distance(path[i], path[i + 1]) < 0.5f * MathF.Max(1, height / 1.5f))
-                    stems.Add(new DecoPart { Kind = DecoPrim.Cylinder, Segments = 4, Slot = stem, M = DecoGeo.Along(path[i], path[i + 1], r * 2, r * 2) });
+                if (Vector3.Distance(path[i].At, path[i + 1].At) < 0.5f * MathF.Max(1, height / 1.5f))
+                    stems.Add(new DecoPart { Kind = DecoPrim.Cylinder, Segments = 4, Slot = stem, M = OnEdge(path[i].At, path[i + 1].At, path[i].N, r) });
         }
         foreach (DecoPart s in stems)
             DecoEmit.Part(mesh, s, (at, n, slot) => pal[slot].Scale(0.85f + 0.3f * DecoHash.At(at, 5)), slot => DecoPalette.SurfaceOf(slot), v => Clamp(v));

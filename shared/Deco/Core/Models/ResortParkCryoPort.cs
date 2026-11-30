@@ -50,7 +50,7 @@ public static partial class DecoModels
                 b.Box(x - 0.03f, 0.25f, -0.95f, x + 0.03f, 0.3f, 0.45f, Body);
                 b.Box(x - 0.025f, 0, -0.85f, x + 0.025f, 0.25f, -0.8f, Body);
                 b.Box(x - 0.025f, 0, 0.3f, x + 0.025f, 0.25f, 0.35f, Body);
-                b.Tube(x, 0.08f, 0.45f, x, 0.08f, 0.45f, 0.08f, Rubber).Ghost();
+                b.Tube(x - 0.015f, 0.08f, 0.4f, x + 0.015f, 0.08f, 0.4f, 0.08f, Rubber).Ghost(); // a wheel at the back leg's foot, on the floor
             }
             for (int i = 0; i < 8; i++) b.Box(-0.37f, 0.28f, -0.92f + i * 0.17f, 0.37f, 0.31f, -0.8f + i * 0.17f, Wood);
             b.Box(-0.34f, 0.31f, -0.9f, 0.34f, 0.36f, 0.42f, Fabric).Soft();
