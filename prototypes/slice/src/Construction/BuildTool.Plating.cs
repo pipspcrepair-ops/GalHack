@@ -116,7 +116,7 @@ public sealed partial class BuildTool
         Vector3 at = v.ToWorld(StructureBridge.BlockCenter(v.Structure, anchor, was));
         v.ApplyEdits();
         GiveBack(back, v, at);
-        _zone.Sfx?.Play(sound, at, 1.1f, -6f);
+        _zone.Sfx.Play(sound, at, 1.1f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 }

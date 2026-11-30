@@ -52,7 +52,6 @@ public partial class WildlifePatch
     /// <summary>A tree felled: nothing walks round it any more.</summary>
     public void Felled(long id)
     {
-        if (Sim == null) return;
         foreach (var (of, o) in _trunks)
             if (of == id) Sim.Nav.SetActive(o, false);
     }

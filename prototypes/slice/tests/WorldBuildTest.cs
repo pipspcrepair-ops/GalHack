@@ -68,7 +68,7 @@ public partial class WorldBuildTest : Node
 
     /// <summary>
     /// What a world's context decides: its profile, layers, depth, start town, and the places set down with their states (where
-    /// each is seated to the metre, and its city, are the same seed's to keep alike: T1.5's, noted below when they differ).
+    /// each is seated, to the metre, is checked on its own: <see cref="Seats"/>; SameWorldTest prints every part of a world).
     /// </summary>
     static string Print(PlanetWorld w) =>
         $"profile {w.Profile}; layers {w.Layers}; depth {w.Depth:F3}; start town {w.StartTown != null}; places {string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} {p.State}").Order())}";
@@ -100,7 +100,7 @@ public partial class WorldBuildTest : Node
         foreach (int x in Wait(Task.WhenAll(a, b))) yield return x;
         string startBoth = Print(a.Result), otherBoth = Print(b.Result);
         Check(startBoth == startAlone, $"the start world built beside another comes out as built alone{(startBoth == startAlone ? "" : $": alone {startAlone}; beside {startBoth}")}");
-        if (Seats(a.Result) != Seats(first)) GD.Print($"  (the start world's places were seated a little apart the second time, the same seed: T1.5's; first {Seats(first)}; then {Seats(a.Result)})");
+        Check(Seats(a.Result) == Seats(first), $"the start world built beside another seats its places where built alone, to the metre{(Seats(a.Result) == Seats(first) ? "" : $": {PlanetSurface.WorldPrint.FirstUnlike(PlanetSurface.WorldPrint.Of("places", first.Pois), PlanetSurface.WorldPrint.Of("places", a.Result.Pois))}")}");
         Check(otherBoth == otherAlone, $"a plain world built beside the start comes out as built alone{(otherBoth == otherAlone ? "" : $": alone {otherAlone}; beside {otherBoth}")}");
         WorldProfile plain = PlanetWorld.ProfileFor(other);
         Check(Rolled(b.Result.Profile) == Rolled(plain), $"the plain world rolled its own profile ({b.Result.Profile}; its own {plain})");
@@ -169,7 +169,7 @@ public partial class WorldBuildTest : Node
 
     IEnumerable<int> Travelled(StartAt to)
     {
-        WorldChoice world = WorldChoice.Tested with { Force = Forced };
+        WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) with { Force = Forced };
         GD.Print($"-- {world}, then to the {to} --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);

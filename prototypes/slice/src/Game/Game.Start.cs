@@ -54,7 +54,7 @@ public partial class Game
     {
         if (_site is not Bunker.Site site) throw new InvalidOperationException($"no start site for a bunker on {World} ({Zone.Planet.Pois.Count} places on the planet: {string.Join(", ", System.Linq.Enumerable.Select(Zone.Planet.Pois, q => $"{q.Name} {q.State} {new Vector2(q.Origin.X - Zone.LandingSite.X, q.Origin.Z - Zone.LandingSite.Z).Length():F0} m off, {q.Siting}"))})");
         Bunker = Bunker.Dig(Zone, site);
-        Zone.Wildlife?.SetBunker(Bunker);
+        Zone.Wildlife.SetBunker(Bunker);
         foreach (var (id, n) in Zone.Data.Rules.Materials.StartKit) Bunker.MineLocker.Loot.Storage.Add(id, n);
         if (Mode == GameMode.Creative) StockArmoury(Bunker.MineLocker.Loot.Storage);
         Bunker.MineLocker.Loot.Grid.Reconcile();
@@ -114,7 +114,7 @@ public partial class Game
         if (Bunker?.Mine is not CryoPod pod || pod.Open) return false;
         if (Survivor.WorldFeet.DistanceTo(Bunker.CryoStand) > 1.5f) return false;
         pod.OpenLid();
-        Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Bunker.CryoStand + Vector3.Up * 1.5f, 0.6f, -10f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Bunker.CryoStand + Vector3.Up * 1.5f, 0.6f, -10f);
         return true;
     }
 

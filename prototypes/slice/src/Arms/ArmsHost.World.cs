@@ -58,6 +58,7 @@ public partial class ArmsHost
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
         places?.Blast(p, r, damage);
         PlacesMs = Math.Max(PlacesMs, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds);
+        if (!Zone.HasGround) return; // space: no plants or ground in its reach
         t = System.Diagnostics.Stopwatch.GetTimestamp();
         _blasted.Clear();
         foreach (TerrainStreamer.PlantSighting s in Zone.Streamer.FloraNear(p, r))

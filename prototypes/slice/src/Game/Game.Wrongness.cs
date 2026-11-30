@@ -34,8 +34,8 @@ public partial class Game
 
     void StepWrongness(float dt)
     {
-        WildlifePatch patch = Zone?.Wildlife;
-        if (patch?.Sim == null || Survivor == null) return;
+        if (Survivor == null) return;
+        WildlifePatch patch = Zone.Wildlife;
         _wrongClock += dt;
         if ((_wrongIn -= dt) <= 0f)
         {
@@ -49,7 +49,6 @@ public partial class Game
                 foreach (Creature c in s.Sim.Creatures)
                     if (c.Species.Husk && !c.Dead && !c.Removed) patch.Sim.WrongPlaces.Add(patch.PatchLocal(s.World(c.Position)));
             }
-            if (InSpace) raw = 0f;
             _wrongRaw = raw;
         }
         // It builds as you come near (it takes a few seconds), and fades a little faster as you go.
@@ -65,7 +64,7 @@ public partial class Game
         float t = _wrongClock;
         CompassDrift = WrongShown * MostDrift * (MathF.Sin(t * 0.31f) + 0.6f * MathF.Sin(t * 0.83f + 1.7f)) / 1.6f;
         Vector3 axis = new Vector3(MathF.Sin(t * 0.05f), 0.25f, MathF.Cos(t * 0.05f)).Normalized();
-        Zone.Sky.ShadowSkew = WrongShown > 0.002f ? new Basis(axis, Mathf.DegToRad(MostSkew) * WrongShown) : Basis.Identity;
+        if (Zone.HasGround) Zone.Sky.ShadowSkew = WrongShown > 0.002f ? new Basis(axis, Mathf.DegToRad(MostSkew) * WrongShown) : Basis.Identity;
         Audio.Hush = WrongShown * MostHush;
     }
 

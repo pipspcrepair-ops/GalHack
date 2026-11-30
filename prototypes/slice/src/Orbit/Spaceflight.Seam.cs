@@ -441,7 +441,7 @@ public partial class Spaceflight
         }
         float cap = Ceiling, R = o.GlobeRadius;
         // The weather it shows: often while its clouds are in sight, now and then while they're under the sky's own.
-        o.Globe.Weather?.Update(_frameDelta, s.Weather?.Sim, s.Sky, s.Planet.Look.Dust, orbit || y > s.Sky.Air.CloudBase ? GlobeWeather.LeastPeriod : 15.0);
+        o.Globe.Weather?.Update(_frameDelta, s.Weather.Sim, s.Sky, s.Planet.Look.Dust, orbit || y > s.Sky.Air.CloudBase ? GlobeWeather.LeastPeriod : 15.0);
         Lap("globe weather");
         double w = s.Planet.Width, h = s.Planet.Height;
 

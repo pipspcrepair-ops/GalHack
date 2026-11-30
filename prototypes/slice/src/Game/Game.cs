@@ -316,13 +316,13 @@ public partial class Game : Node3D
         var debris = new PlanetSurface.Fx.Debris
         {
             Name = "Debris", Collector = () => Survivor.WorldEye() + Vector3.Down * 0.5f,
-            ColorOf = (material, at) => Zone.Planet?.ChipColor(material, at) ?? new Color(0.5f, 0.45f, 0.4f),
+            ColorOf = (material, at) => Zone.ChipColor(material, at),
         };
         Zone.AddChild(debris);
         Zone.Dust = debris;
         Tool.Debris = debris;
         Bikes = new HoverBikes(Zone) { Puff = (at, colour, size) => debris.Puff(at, colour, size) };
-        Bikes.Bumped += at => Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.8f, -6f);
+        Bikes.Bumped += at => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.8f, -6f);
         Bikes.TornOff = bike => { if (Survivor.OnBike == bike) Survivor.Dismount(); };
         Zone.AddChild(Bikes);
         Survivor.Bikes = Bikes;
@@ -342,7 +342,7 @@ public partial class Game : Node3D
         SetUpBodies();
         SetUpAftermath();
         Zone.Weather.Observer = () => Survivor.WorldFeet;
-        if (Zone.Weather.Bridge != null) Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
+        Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
         Suit.UnderCover = UnderCover;
         Zone.Weather.Enclosed = () => Survivor.Aboard is { } ship && !Survivor.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
@@ -703,7 +703,7 @@ public partial class Game : Node3D
     void ToggleTorch()
     {
         Torch.Visible = !Torch.Visible;
-        Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Camera.GlobalPosition, Torch.Visible ? 2.2f : 1.8f, -18f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Camera.GlobalPosition, Torch.Visible ? 2.2f : 1.8f, -18f);
     }
 
     /// <summary>F on foot: the nearest command chair within reach.</summary>
@@ -810,7 +810,7 @@ public partial class Game : Node3D
     {
         float near = Survivor.WorldFeet.DistanceTo(e.Position);
         if (near < e.Reach) Hands?.Shake(e.Strength * (1f - near / e.Reach));
-        if (e.Stomp) Zone.Dust?.Puff(e.Position, Zone.Planet.Grit(e.Position), 1.2f + 3f * e.Strength);
+        if (e.Stomp) Zone.Dust?.Puff(e.Position, Zone.Grit(e.Position), 1.2f + 3f * e.Strength);
     }
 
     /// <summary>A weapon's hit on a creature: the same smack and blood as the tool's.</summary>
@@ -858,7 +858,7 @@ public partial class Game : Node3D
     public IReadOnlyList<WarningEntry> WeatherWarnings()
     {
         _warnings.Clear();
-        if (ForecastReaches) Zone.Weather.Sim?.GetWarnings(_warnings, Survivor?.WorldFeet ?? Vector3.Zero);
+        if (ForecastReaches) Zone.Weather.Sim.GetWarnings(_warnings, Survivor?.WorldFeet ?? Vector3.Zero);
         return _warnings;
     }
 

@@ -126,12 +126,12 @@ public sealed class GlobeWeather
             _sheet.SetShaderParameter(PlanetSurface.Fx.Names.Of("dust_color"), dust);
             _sheet.SetShaderParameter(PlanetSurface.Fx.Names.Of("clock"), (float)_clock);
         }
-        if (sim != null)
+        if (!sim.IsStill)
         {
             Strikes(sim);
             Fill(sim, sky.System, BudgetMs);
         }
-        else if (Passes == 0) Passes = 1; // nothing to read: the quiet layer it started with stands
+        else if (Passes == 0) Passes = 1; // no air, no weather: the quiet layer it started with stands
         if (_sheet != null)
         {
             float blend = (float)Math.Clamp((_clock - _lastDone) / Math.Max(Period, 0.1), 0.0, 1.0);

@@ -126,7 +126,8 @@ public partial class Game
     /// </summary>
     void KeepRisen()
     {
-        if (++_risenTick % 60 != 0 || Zone.Wildlife?.Sim is not { } sim) return;
+        if (++_risenTick % 60 != 0) return;
+        Wildlife.WildSim sim = Zone.Wildlife.Sim;
         WildlifePatch patch = Zone.Wildlife;
         foreach (Lootable l in Zone.Loot.All)
         {

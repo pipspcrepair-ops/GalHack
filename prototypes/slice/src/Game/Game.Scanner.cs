@@ -57,16 +57,16 @@ public partial class Game
 
     /// <summary>
     /// The one scan, from the handheld or a structure's scanner: the last scan's marks go and every place within
-    /// <paramref name="range"/> of <paramref name="from"/> is marked for <see cref="MarkSeconds"/>. False while the
-    /// scanner cools down, in orbit, or off a planet.
+    /// <paramref name="range"/> of <paramref name="from"/> is marked for <see cref="MarkSeconds"/>, on any world (space has no ground
+    /// places to mark). False while the scanner cools down.
     /// </summary>
     public bool Scan(Vector3 from, float range)
     {
-        if (ScanWait > 0 || InSpace || Zone?.Planet == null) return false;
+        if (ScanWait > 0) return false;
         _scanReady = Stats.Seconds + ScanCooldown;
         _pings.Clear();
         _pings.AddRange(PlacesInScan(from, range, Stats.Seconds + MarkSeconds));
-        Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Survivor.WorldEye(), 1.4f, -10f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Survivor.WorldEye(), 1.4f, -10f);
         return true;
     }
 
@@ -87,8 +87,8 @@ public partial class Game
     public List<Ping> PlacesInScan(Vector3 feet, float range, double until)
     {
         var marks = new List<Ping>();
+        if (range <= 0f || !Zone.HasGround) return marks;
         var planet = Zone.Planet;
-        if (range <= 0f || planet == null) return marks;
         var city = planet.Infra.City;
         void Add(float x, float z, string icon, string key)
         {

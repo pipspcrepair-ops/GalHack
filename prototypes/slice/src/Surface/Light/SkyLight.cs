@@ -88,7 +88,7 @@ public partial class SkyLight : Node
             EyeOpen = 1f;
             return;
         }
-        if (Zone?.Planet == null) return;
+        if (!Zone.Arrived) return; // its world still being made
         _since += delta;
         _sincePoll += delta;
         Finish();

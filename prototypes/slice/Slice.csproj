@@ -96,8 +96,9 @@
     <Compile Include="..\building\src\Game\Sfx.cs" />
     <Compile Include="..\diegetic-ui\src\World\Sfx.cs" />
 
-    <!-- Test helpers, used where they live: planet-surface's per-frame timing probe. -->
+    <!-- Test helpers, used where they live: planet-surface's per-frame timing probe and world fingerprint. -->
     <Compile Include="..\planet-surface\tests\FrameProbe.cs" />
+    <Compile Include="..\planet-surface\tests\WorldPrint.cs" />
     <Compile Include="..\building\tests\OcclusionCheck.cs" />
   </ItemGroup>
 </Project>

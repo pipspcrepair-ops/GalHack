@@ -33,7 +33,6 @@ public partial class RuinLoot : Node
 
     public override void _Process(double delta)
     {
-        if (Zone?.Planet == null) return;
         if (_spawn != null)
         {
             if (!_spawn.IsCompleted) return;

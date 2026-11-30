@@ -162,7 +162,7 @@ public partial class DebugHud : CanvasLayer
         {
             $"{Engine.GetFramesPerSecond()} fps   {z.Planet.Spec}   {z.Planet.Sky.Summary}",
             $"feet {b.WorldPosition.X:F1} {b.WorldPosition.Y:F1} {b.WorldPosition.Z:F1}   on floor {b.OnFloor}   frame {(b.Frame == null ? "world" : Game.Survivor.Aboard?.Name)}{(b.OnOuterHull ? " (hull)" : "")}",
-            $"weather {z.Weather.Sim?.Dominant}   wind {z.Weather.Wind2D.Length():F1} m/s   time {z.Sky.TimeOfDay:F3}",
+            $"weather {z.Weather.Sim.Dominant}   wind {z.Weather.Wind2D.Length():F1} m/s   time {z.Sky.TimeOfDay:F3}",
             $"exposure {Game.Suit.Last.Exposure}",
             $"terrain {z.Streamer.MeshedChunks} chunks, {z.Streamer.CollisionBodies} with collision, queue {z.Streamer.Pending}, main thread {z.Streamer.LastFrameMs:F2} ms",
             $"physics step {z.Host.LastStepMs:F2} ms, {z.Physics.Bodies.Count} bodies, creatures {z.Wildlife.Sim?.Creatures.Count}",

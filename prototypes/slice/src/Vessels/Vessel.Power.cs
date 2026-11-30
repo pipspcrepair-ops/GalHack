@@ -50,8 +50,7 @@ public sealed partial class Vessel
     {
         if (Power.SolarMW <= 0 || Zone.Sky == null) return 0;
         double sun = System.Math.Clamp(Zone.Sky.ToSun.Y, 0, 1);
-        if (Zone.Weather?.Sim is not { } sim) return sun;
-        Weather.Model.Conditions air = Slice.Surface.SurfaceWeather.AirAt(sim, Body.WorldPosition.ToGodot());
+        Weather.Model.Conditions air = Slice.Surface.SurfaceWeather.AirAt(Zone.Weather.Sim, Body.WorldPosition.ToGodot());
         return sun * System.Math.Min(1 - Power.Rules.SolarCloudCut * System.Math.Clamp(air.CloudCover, 0, 1), System.Math.Clamp(air.Solar, 0, 1));
     }
 

@@ -381,7 +381,7 @@ public sealed partial class BuildTool
                 bool climate = itemId == Device.ClimateItem;
                 MachineDef machine = climate ? null : Items.Machines.All.First(m => m.ItemId == itemId);
                 Device d = climate ? Device.PlaceClimate(_zone, at.Origin, _survivor.Yaw + YawOfFrame()) : Device.Place(_zone, machine, machine.ItemId, at.Origin, _survivor.Yaw + YawOfFrame());
-                _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
+                _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
                 DeviceSet?.Invoke(d);
             }
             else if (place && from != null) Said?.Invoke(from, Tones.Caution);
@@ -428,7 +428,7 @@ public sealed partial class BuildTool
             Said?.Invoke(why, Tones.Caution);
             return true;
         }
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
         Claimed?.Invoke(wreck.Name);
         Started?.Invoke(wreck);
         return true;
@@ -446,7 +446,7 @@ public sealed partial class BuildTool
         Vessel v = Vessel.SpawnBase(_zone, s, origin, heading);
         v.ClearGround(Int3.Zero);
         Placed++;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, frame.Origin, 0.7f, -2f);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, frame.Origin, 0.7f, -2f);
         Started?.Invoke(v);
         BlockPlaced?.Invoke(v, XpOf(s, s.Get(Int3.Zero)));
         return v;
@@ -752,7 +752,7 @@ public sealed partial class BuildTool
         if (v == Underway) v.Settle(); // a blueprint's vessel stands on the ground as it grows
         Placed++;
         _planDirty |= Underway == v;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
     }
 
     /// <summary>
@@ -800,7 +800,7 @@ public sealed partial class BuildTool
         v.ApplyEdits();
         if (v == Underway) v.Settle();
         _planDirty |= Underway == v;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 
