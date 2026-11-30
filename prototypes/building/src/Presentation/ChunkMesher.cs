@@ -648,10 +648,10 @@ public static class ChunkMesher
         void Add(MeshBuffers b, int t, int p, bool cube, int at)
         {
             int i0 = b.Indices[t * 3], i1 = b.Indices[t * 3 + 1], i2 = b.Indices[t * 3 + 2];
-            Color k = b.Colors[i0];
             Vector2 uv2 = b.UV2s[i0];
+            System.Numerics.Vector4 K(int i) => new(b.Colors[i].R, b.Colors[i].G, b.Colors[i].B, b.Colors[i].A);
             faces.Add(new Coplanar.Face(ToN(b.Vertices[i0]), ToN(b.Vertices[i1]), ToN(b.Vertices[i2]), ToN(b.Normals[i0] + b.Normals[i1] + b.Normals[i2]),
-                Coplanar.Look(HashCode.Combine(uv2.X, uv2.Y), new System.Numerics.Vector4(k.R, k.G, k.B, k.A)), 0));
+                Coplanar.Look(HashCode.Combine(uv2.X, uv2.Y), K(i0), K(i1), K(i2)), 0));
             part.Add(p);
             grid.Add(cube);
             tri.Add(at);

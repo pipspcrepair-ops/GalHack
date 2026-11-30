@@ -80,6 +80,13 @@ public static class Coplanar
     public static int Look(int material, Vector4 colour) =>
         HashCode.Combine(material, (int)MathF.Round(colour.X * 255f), (int)MathF.Round(colour.Y * 255f), (int)MathF.Round(colour.Z * 255f), (int)MathF.Round(colour.W * 255f));
 
+    /// <summary>
+    /// The look a mesher cuts by: its material and all three corners' colours. Two faces shaded across differently are two
+    /// looks however their first corners match (two crossing strips of a crate's lid): the check, taking a face by its
+    /// first corner, sees a piece of one, its corners blended, as a look of its own over the other.
+    /// </summary>
+    public static int Look(int material, Vector4 a, Vector4 b, Vector4 c) => HashCode.Combine(Look(material, a), Look(material, b), Look(material, c));
+
     /// <summary>What a pair's test needs of a face, side by side.</summary>
     struct Info
     {
@@ -469,34 +476,6 @@ public static class Coplanar
         indices.Clear();
         indices.AddRange(res);
         return origin.ToArray();
-    }
-
-    /// <summary>Each vertex's part in an indexed list: the vertices its triangles join (a quad, a box, a lump), numbered from 0 in the order triangles meet them; -1 for a vertex no triangle holds.</summary>
-    public static int[] PartsOf(IReadOnlyList<int> indices, int vertices)
-    {
-        var parent = new int[vertices];
-        for (int v = 0; v < vertices; v++) parent[v] = v;
-        int Root(int x) { while (parent[x] != x) x = parent[x] = parent[parent[x]]; return x; }
-        for (int t = 0; t + 2 < indices.Count; t += 3)
-        {
-            int r0 = Root(indices[t]);
-            int r1 = Root(indices[t + 1]);
-            if (r0 != r1) parent[r1] = r0;
-            int r2 = Root(indices[t + 2]);
-            if (r0 != r2) parent[r2] = r0;
-        }
-        var number = new int[vertices];
-        Array.Fill(number, -1);
-        var partOf = new int[vertices];
-        Array.Fill(partOf, -1);
-        int next = 0;
-        for (int t = 0; t + 2 < indices.Count; t += 3)
-        {
-            int r = Root(indices[t]);
-            if (number[r] < 0) number[r] = next++;
-        }
-        for (int v = 0; v < vertices; v++) partOf[v] = number[Root(v)];
-        return partOf;
     }
 
     /// <summary>

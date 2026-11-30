@@ -61,6 +61,9 @@ public partial class ZFightTest : Node
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
+        // The rule itself, on the cases it once got wrong.
+        Section = "rule";
+        foreach (var (name, ok) in CoplanarCases.Run(_rng)) Check(ok, name);
         // A city and a capital hulk among the stops, as the zfight view asks.
         PlanetSurface.Infra.CityPlan.Force = true;
         HulkTest.Force();
