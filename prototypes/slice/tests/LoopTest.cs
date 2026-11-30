@@ -44,6 +44,8 @@ public partial class LoopTest : FocusScene
     PlayerInventory Pack => _game.Pack;
     Device _fab;
     Vessel _base, _vessel;
+    /// <summary>Where the vessel was built and took off from, by the base.</summary>
+    Vector3 _pad;
     readonly List<string> _missed = new();
     readonly List<RescueInfo> _rescues = new();
 
@@ -366,6 +368,7 @@ public partial class LoopTest : FocusScene
         Step(_game.Survivor.Seated == v, "F at its command chair");
         if (_game.Survivor.Seated != v) yield break;
         Vector3 start = v.Body.Position.ToGodot();
+        _pad = start;
         float built = v.Body.Damage;
         Vector3 target = Play.FlatSpot(start, 560f, 0.5f, 0.3f);
         _game.Controls.Hold(Key.Space);
@@ -446,9 +449,8 @@ public partial class LoopTest : FocusScene
     {
         GD.Print("-- died, and the bag back --");
         Vessel v = _vessel;
-        Vector3 pad = v.Body.Position.ToGodot();
         // Back over the flattest ground near home on the way up (a landing on a slope glances), 220 m up: from there nobody walks away.
-        Vector3 over = FlattestOut(_game.Bunker, pad);
+        Vector3 over = FlattestOut(_game.Bunker, _pad);
         for (int t = 0; t < 60 * 60; t++)
         {
             Vector3 to = over - v.Body.Position.ToGodot();
@@ -484,7 +486,17 @@ public partial class LoopTest : FocusScene
             yield return 0;
         }
         _game.Controls.ReleaseAll();
-        foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 30)) yield return x;
+        // On the way down, steered back over the flat ground (the step off carries the body on; a landing on a slope only glances).
+        for (int t = 0; t < 60 * 30 && !_game.Suit.Dead && !_game.Survivor.Body.OnFloor; t++)
+        {
+            Vector3 feet = _game.Survivor.WorldFeet;
+            Drive.Face(new Vector3(over.X, _game.Survivor.WorldEye().Y, over.Z));
+            _game.Controls.Hold(Key.W, new Vector2(over.X - feet.X, over.Z - feet.Z).Length() > 1.5f);
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 5)) yield return x;
+        GD.Print($"  (landed {new Vector2(over.X - _game.Survivor.WorldFeet.X, over.Z - _game.Survivor.WorldFeet.Z).Length():F1} m from the flat ground picked: health {_game.Suit.Vitals.Health:F0}, dead {_game.Suit.Dead})");
         // A suited body falls no faster than about 41 m/s, and boots and armour soften the landing: a hop on the jetpack and the drop after it finish them.
         for (int hop = 0; hop < 3 && !_game.Suit.Dead; hop++)
         {
@@ -501,7 +513,8 @@ public partial class LoopTest : FocusScene
         foreach (int x in Drive.Wait(10)) yield return x;
         Step(!_game.Suit.Dead && _game.Survivor.WorldFeet.DistanceTo(_game.Bunker.CryoFront) < 1.5f, "R: awake in the bunker, by the cryopod");
         foreach (int x in Drive.ClimbOut(_game.Bunker)) yield return x;
-        foreach (int x in Drive.WalkTo(bag.Position, 1.6f, 120f)) yield return x;
+        float far = bag.Position.DistanceTo(_game.Survivor.WorldFeet);
+        foreach (int x in Drive.WalkTo(bag.Position, 1.6f, MathF.Max(120f, 30f + far / 3f))) yield return x;
         if (_game.Survivor.WorldFeet.DistanceTo(bag.Position) > 2.2f) foreach (int x in Drive.WalkTo(bag.Position, 1.0f, 30f)) yield return x;
         foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 5)) yield return x;
         foreach (int x in Drive.LookAt(bag.Position + Vector3.Up * 0.25f, 6)) yield return x;
