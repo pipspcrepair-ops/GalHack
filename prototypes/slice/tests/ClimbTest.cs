@@ -463,6 +463,13 @@ public partial class ClimbTest : Node
         for (int i = -8; i <= 8; i += 2)
             for (int k = -8; k <= 8; k += 2) highest = MathF.Max(highest, game.Zone.GroundAt(site.X + i, site.Z + k).Y);
         site.Y = highest + 2f;
+        // Cleared of plants, as a builder clears a site: a tree there grows up through the base and stands in the climb.
+        foreach (var plant in game.Zone.Streamer.FloraNear(site, 10f).ToList())
+            if (!game.Zone.Planet.Felled.Contains(plant.Id))
+            {
+                game.Zone.Planet.Felled.Add(plant.Id);
+                game.Zone.Streamer.Fell(plant.Id);
+            }
         game.Survivor.PlaceOutside((site + new Vector3(0f, 1f, -12f)).ToNumerics());
         foreach (int x in drive.Wait(30)) yield return x;
         Vessel v = Vessel.SpawnBase(game.Zone, s, (site + Vector3.Up * (cell * 0.5f + 0.05f)).ToNumerics(), 0f);

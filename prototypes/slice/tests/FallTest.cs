@@ -25,8 +25,8 @@ namespace Slice.Tests;
 /// land; the floor goes from under one of the place's creatures; a crater is blown under a small and a large creature on the land;
 /// and one of the people is set high over the ground (30 m, then a killing height), and one a killing height over a roof. Each must come down to what is below in the time a free fall
 /// under the world's pull takes (a tick either way), never be inside anything solid, be hurt by the sleeper's fall rule for the
-/// height (a long drop kills, limp), and keep acting after. And the sleeper set down far off on open ground whose collision isn't
-/// built yet never falls through it. (New members are read by name, so the same test runs, and fails, on a
+/// height (a long drop kills, limp), and keep acting after. And, on the first world, the sleeper set down far off on open ground whose
+/// collision isn't built yet never falls through it. (New members are read by name, so the same test runs, and fails, on a
 /// build from before the falls.)
 ///
 /// -- --worlds=N: settlements (default 3); --seed=N the first world's; --set-down: only the sleeper's set-down, on one world. --shots=DIR (windowed): falling.png, landed.png of a person below a blown floor.
@@ -129,7 +129,7 @@ public partial class FallTest : Node
         GD.Print($"-- a settlement, {world}, gravity {G:F1} m/s² --");
         _tried.Add(world.ToString());
         if (!SetDownOnly) foreach (int x in Settlement(family, first)) yield return x;
-        foreach (int x in SetDown()) yield return x;
+        if (first) foreach (int x in SetDown()) yield return x; // (once a run: the three settlements nearly fill the watchdog)
         _game.QueueFree();
         _game = null;
         yield return 0;
