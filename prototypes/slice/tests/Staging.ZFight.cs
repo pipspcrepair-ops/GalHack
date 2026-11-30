@@ -71,26 +71,29 @@ public sealed partial class Staging
         PoiSite home = Named();
         foreach (int x in GoTo(home, Gate(home) + Vector3.Up * 0.1f)) yield return x;
         foreach (int x in IntoRoom(home)) yield return x;
+        foreach (int x in UntilQuiet(check)) yield return x;
         Measure($"the start's place ({home.Family.Id})", null, null);
 
-        // Places: a city lot, the hulk, then the nearest of other families, one each, in whatever state they rolled.
+        // Places: a city lot, the hulk, then the nearest of other families, one each, in whatever state they rolled; nearest
+        // to the start's gate, so a seed visits the same places every run.
         var planet = _game.Zone.Planet;
-        Vector3 from = _game.Survivor.WorldFeet;
+        Vector3 from = Gate(home);
         var stops = new List<(PoiSite Site, string Name)>();
         var lot = new Wanted("city lot");
         if (planet.Infra?.City is { Sites.Count: > 0 } city) { stops.Add((city.Sites.OrderBy(s => _game.Places.DistanceTo(s, from)).First(), "a city lot")); lot.Have(); }
         else lot.Lacked(_game.World.ToString());
         var hulked = new Wanted("capital hulk");
-        PoiSite hulk = planet.Pois.FirstOrDefault(s => s.Family.Id == "crashed_freighter" && s.Instance != null);
+        PoiSite hulk = planet.Pois.Where(s => s.Family.Id == "crashed_freighter" && s.Instance != null).OrderBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault();
         if (hulk != null) { stops.Add((hulk, "the capital hulk")); hulked.Have(); }
         else hulked.Lacked(_game.World.ToString());
         foreach (var g in planet.Pois.Where(s => s.Instance != null && s != home && stops.All(t => t.Site != s)).GroupBy(s => s.Family.Id)
-                     .Select(g => g.OrderBy(s => _game.Places.DistanceTo(s, from)).First()).OrderBy(s => _game.Places.DistanceTo(s, from)).Take((int)Num("families", 5)))
+                     .Select(g => g.OrderBy(s => _game.Places.DistanceTo(s, from)).First()).OrderBy(s => _game.Places.DistanceTo(s, from)).ThenBy(s => s.Family.Id).Take((int)Num("families", 5)))
             stops.Add((g, "a place"));
         foreach (var (site, name) in stops)
         {
             foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
             foreach (int x in IntoRoom(site)) yield return x;
+            foreach (int x in UntilQuiet(check)) yield return x;
             Measure($"{name} ({site.Family.Id} {site.Instance.State})", null, null);
         }
 
@@ -104,6 +107,7 @@ public sealed partial class Staging
             _game.Survivor.PlaceOutside(c.ToNumerics());
             foreach (int x in _drive.UntilSettled()) yield return x;
             foreach (int x in _drive.Wait(240)) yield return x;
+            foreach (int x in UntilQuiet(check)) yield return x;
             Measure($"a ruin ({ruin.Layout.Name} {ruin.State})", null, null);
         }
         else ruined.Lacked(_game.World.ToString());
@@ -120,6 +124,7 @@ public sealed partial class Staging
         foreach (int x in _drive.LookAt(_game.Survivor.WorldFeet + new Vector3(0f, -1f, 0f) + Flat(_game.Survivor.WorldLook()) * 2.5f, 6)) yield return x;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in UntilQuiet(check)) yield return x;
         Measure("the hover bike", null, null);
 
         GD.Print($"ZFIGHT TOTAL {all} pairs");
@@ -142,6 +147,24 @@ public sealed partial class Staging
             GD.Print($"ZFIGHT shot {taken}: {w.Source} at {w.Stop}, {w.At}");
             foreach (int x in FrameSpot(w.At, w.Normal, System.IO.Path.Combine(dir, $"{tag}-{taken}.png"))) yield return x;
         }
+    }
+
+    /// <summary>
+    /// Until nothing drawn round the eye is still coming or going (ground, far rings, places' merged blocks, road and ruin
+    /// tiles, places standing up, rooms dressing) for a second, so a stop counts what a seed draws there every run, not
+    /// what streaming had reached (a minute at most; with <paramref name="check"/>, a stop that never settles fails).
+    /// </summary>
+    IEnumerable<int> UntilQuiet(bool check)
+    {
+        int quiet = 0;
+        for (int i = 0; i < 60 * 60 && quiet < 60; i++)
+        {
+            bool still = _game.Zone.Streamer.Settled && _game.Zone.Streamer.Pending == 0 && !_game.Zone.Pois.MidPending
+                && _game.Zone.Infra.NearestBehind > 400 && _game.Places.Idle && _game.Places.Standing.All(p => !p.Dressing);
+            quiet = still ? quiet + 1 : 0;
+            yield return 0;
+        }
+        if (check) Check(quiet >= 60, "what is drawn round the stop settles before it is counted");
     }
 
     /// <summary>Into a place's fullest room, looking along it (nothing if it has no rooms).</summary>
@@ -170,6 +193,7 @@ public sealed partial class Staging
         Vessel v = ship ? Vessel.Spawn(_game.Zone, s, at, 0f, landed: true) : Vessel.SpawnBase(_game.Zone, s, at, 0f);
         foreach (var (c, _) in s.Blocks().ToList()) v.ClearGround(c);
         foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in UntilQuiet(_args.ContainsKey("check"))) yield return x;
         var mid = new System.Numerics.Vector3(min.X + max.X, min.Y + max.Y, min.Z + max.Z) * 0.5f * cell;
         measure(stop, v.ToWorld(mid), size.Length() * 0.5f + 1f);
         _game.Zone.Remove(v);

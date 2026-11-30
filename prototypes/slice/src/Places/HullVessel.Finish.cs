@@ -152,7 +152,7 @@ public sealed partial class HullVessel
                 foreach (PoiGenerator.Gen.Int3 c in RoomDecor.CellsOf(DecoLayout.Footprint(deco.Forge, pl), corner, 0.05f))
                     for (int y = y0; y <= Math.Max(y0, y1); y++) cells.Add(At(c.X, y, c.Z));
                 if (cells.Count == 0 || cells.Any(c => S.Has(c) || !s.Floor.Contains((c.X, c.Z + Pc.V0)))) { dropped.Add(k); continue; }
-                var at = new NV3(x0 - 0.5f + pl.X, s.Y - 0.5f + pl.Y + 0.008f, z0 - Pc.V0 - 0.5f + pl.Z);
+                var at = new NV3(x0 - 0.5f + pl.X, s.Y - 0.5f + pl.Y + GalHack.Deco.Engine.DecoPlanView.Lift, z0 - Pc.V0 - 0.5f + pl.Z);
                 Out.Decor.Add(new Dressing(pl.Look, cells[0], cells, at, pl.Yaw));
             }
         }

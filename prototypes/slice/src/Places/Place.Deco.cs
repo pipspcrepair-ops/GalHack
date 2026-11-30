@@ -520,7 +520,7 @@ public partial class Place
         Decor decor = Decor.Shared;
         if (_dressed.ContainsKey(room.Module)) yield break;
         // A hair off the floor: nothing the dressing lays flat is ever coplanar with the blocks.
-        var d = new Dressed { Node = new Node3D { Name = $"Deco {room.Module}", Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + 0.008f, room.Corner.Z) } };
+        var d = new Dressed { Node = new Node3D { Name = $"Deco {room.Module}", Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + GalHack.Deco.Engine.DecoPlanView.Lift, room.Corner.Z) } };
         AddChild(d.Node);
         _dressed[room.Module] = d;
         HashSet<int> taken = Memory.DecoTaken.GetValueOrDefault(room.Module);
@@ -614,6 +614,9 @@ public partial class Place
         }
         return mesh;
     }
+
+    /// <summary>Whether a room is being dressed, or is dissolving in or out (tests wait for it).</summary>
+    public bool Dressing => _dressing != null || _dressFading.Count > 0;
 
     /// <summary>Rooms dressed now, and pieces standing in them (tests).</summary>
     public int DecoRooms => _dressed.Count;
