@@ -21,8 +21,11 @@ public static class Coplanar
     /// <summary>One drawn, opaque triangle. <see cref="Front"/> is the side it is seen from (any length; zero takes the winding as given).</summary>
     public readonly record struct Face(Vector3 A, Vector3 B, Vector3 C, Vector3 Front, int Look, int Source);
 
-    /// <summary>Two faces over each other: how far apart their planes lie, the area they share, and its width (twice the area over its perimeter, m).</summary>
-    public readonly record struct Pair(int P, int Q, float Gap, float Area, float Width);
+    /// <summary>
+    /// Two faces over each other: the nearest their planes come where they overlap (nought where they cross), the area they
+    /// share, its width (twice the area over its perimeter, m), and whether Q lies in front of P there.
+    /// </summary>
+    public readonly record struct Pair(int P, int Q, float Gap, float Area, float Width, bool Above);
 
     /// <summary>A kept piece of a cut face: each corner is the face's own three corners (A, B, C) blended by these weights, which sum to 1.</summary>
     public readonly record struct Piece(Vector3 A, Vector3 B, Vector3 C);
@@ -56,8 +59,9 @@ public static class Coplanar
     /// <summary>
     /// Whether a pair fights in a mesh drawn out to <paramref name="reach"/> metres: its planes are nearer than the depth
     /// buffer tells apart at the farthest it is seen, which is the reach or, nearer, where its overlap shrinks under a pixel.
+    /// An overlap under a pixel wide even at the camera's near plane is never seen at all.
     /// </summary>
-    public static bool Fights(Pair p, float reach, Depth depth) => p.Gap < Apart(MathF.Min(reach, p.Width / Pixel), depth);
+    public static bool Fights(Pair p, float reach, Depth depth) => p.Width / Pixel >= depth.Near && p.Gap < Apart(MathF.Min(reach, p.Width / Pixel), depth);
 
     /// <summary>How far off each kind of mesh is still drawn (m).</summary>
     public static class Reach
@@ -76,32 +80,54 @@ public static class Coplanar
     public static int Look(int material, Vector4 colour) =>
         HashCode.Combine(material, (int)MathF.Round(colour.X * 255f), (int)MathF.Round(colour.Y * 255f), (int)MathF.Round(colour.Z * 255f), (int)MathF.Round(colour.W * 255f));
 
+    /// <summary>
+    /// The look a mesher cuts by: its material and all three corners' colours. Two faces shaded across differently are two
+    /// looks however their first corners match (two crossing strips of a crate's lid): the check, taking a face by its
+    /// first corner, sees a piece of one, its corners blended, as a look of its own over the other.
+    /// </summary>
+    public static int Look(int material, Vector4 a, Vector4 b, Vector4 c) => HashCode.Combine(Look(material, a), Look(material, b), Look(material, c));
+
     /// <summary>What a pair's test needs of a face, side by side.</summary>
     struct Info
     {
         public Vector3 Normal, Lo, Hi;
-        public float D;
-        public int Look, Group, Cx, Cy, Cz;
+        public int Look, Group, Cx, Cy, Cz, Hx, Hy, Hz;
         public sbyte Axis;
+        public byte Classes;
         public bool Apart, Valid;
     }
 
-    /// <summary>Where a face goes in the buckets: its facing and plane slab, quantised, and the cells its box touches.</summary>
-    struct Bucketing
-    {
-        public int Nx, Ny, Nz, Dq, Hx, Hy, Hz;
-    }
+    /// <summary>A bucket: a class of facings and a cell.</summary>
+    readonly record struct Key(int Class, int X, int Y, int Z);
 
-    const float Cell = 2f, Slab = 0.004f;
+    const float Cell = 2f;
 
     /// <summary>Faces past this many are sorted into buckets and tried on several threads (the result is the same).</summary>
     const int ParallelFrom = 20000;
+
+    /// <summary>
+    /// The classes of facing a face is tried in (bits: the axis it faces most along, with its sign, 0 to 5): its own, and
+    /// any other axis within the lean two faces facing the same way may have between them (near a diagonal), so that two
+    /// such faces always share one. Two facings 1.8 degrees apart (the widest <see cref="Find"/> takes) differ by 0.032 in
+    /// any component, so the axes they face most along differ in share by at most twice that.
+    /// </summary>
+    static byte Classes(Vector3 n)
+    {
+        float ax = MathF.Abs(n.X), ay = MathF.Abs(n.Y), az = MathF.Abs(n.Z), most = MathF.Max(ax, MathF.Max(ay, az));
+        const float Lean = 0.064f;
+        byte mask = 0;
+        if (ax >= most - Lean) mask |= (byte)(1 << (n.X > 0 ? 0 : 1));
+        if (ay >= most - Lean) mask |= (byte)(1 << (n.Y > 0 ? 2 : 3));
+        if (az >= most - Lean) mask |= (byte)(1 << (n.Z > 0 ? 4 : 5));
+        return mask;
+    }
 
     /// <summary>
     /// Every pair of faces of different looks, facing the same way, whose planes lie within <paramref name="gap"/> and which
     /// share at least <paramref name="minArea"/> (indices into the list), in order of their indices. Pairs a caller knows
     /// can't fight are never tried: two faces of one <paramref name="group"/> (a part never lies on itself), and two faces
     /// both marked <paramref name="apart"/> (a block grid's cell faces: each is its own cell's, none lies over another).
+    /// Where the faces lie and how they are turned changes nothing: every pair that comes within the gap is tried.
     /// </summary>
     public static List<Pair> Find(IReadOnlyList<Face> faces, float gap = Gap, float minArea = MinArea, IReadOnlyList<int>? group = null, IReadOnlyList<bool>? apart = null)
     {
@@ -110,11 +136,11 @@ public static class Coplanar
         IReadOnlyList<Face> src = copy ?? faces;
         int[]? groups = group == null ? null : new List<int>(group).ToArray();
         bool[]? aparts = apart == null ? null : new List<bool>(apart).ToArray();
-        // A pair is tried in its slab and the next one up: slabs at least the gap deep.
-        float slab = MathF.Max(Slab, gap);
+        // Two faces within the gap of each other somewhere lie within twice it along their class's axis (they lean off it by
+        // 55 degrees at most): in a bucket, each is tried only against those whose spans along that axis come that near its own.
+        float reach = gap * 2f;
         var info = new Info[n];
-        var place = new Bucketing[n];
-        // Each face's facing, plane, box and cells: on their own, so on several threads for a big mesh.
+        // Each face's facing, box and cells: on their own, so on several threads for a big mesh.
         void Fill(int from, int to)
         {
             ReadOnlySpan<Face> all = src is List<Face> l ? CollectionsMarshal.AsSpan(l) : (Face[])src;
@@ -127,32 +153,28 @@ public static class Coplanar
                 c /= len;
                 if (f.Front != Vector3.Zero && Vector3.Dot(c, f.Front) < 0f) c = -c;
                 Vector3 lo = Vector3.Min(f.A, Vector3.Min(f.B, f.C)), hi = Vector3.Max(f.A, Vector3.Max(f.B, f.C));
-                float d = Vector3.Dot(c, (f.A + f.B + f.C) / 3f);
+                // The axis it faces along, when it faces along one (-1 if not): two such faces that only touch at an edge
+                // share nothing, and most neighbours in a bucket do just that.
+                c = Snap(c, f, out sbyte axis);
+                // The cells its box touches, the box grown by the reach: two faces a hair apart either side of a cell's
+                // face share a cell.
+                Vector3 clo = (lo - new Vector3(reach)) / Cell, chi = (hi + new Vector3(reach)) / Cell;
                 info[i] = new Info
                 {
-                    Normal = c, Lo = lo, Hi = hi, D = d, Look = f.Look, Group = groups?[i] ?? 0, Apart = aparts?[i] ?? false, Valid = true,
-                    // The axis it faces along, when it faces along one (-1 if not): two such faces that only touch at an
-                    // edge share nothing, and most neighbours in a bucket do just that.
-                    Axis = (sbyte)(MathF.Abs(c.X) > 0.9999f ? 0 : MathF.Abs(c.Y) > 0.9999f ? 1 : MathF.Abs(c.Z) > 0.9999f ? 2 : -1),
-                    Cx = (int)MathF.Floor(lo.X / Cell), Cy = (int)MathF.Floor(lo.Y / Cell), Cz = (int)MathF.Floor(lo.Z / Cell),
-                };
-                place[i] = new Bucketing
-                {
-                    Nx = (int)MathF.Round(c.X * 40f), Ny = (int)MathF.Round(c.Y * 40f), Nz = (int)MathF.Round(c.Z * 40f), Dq = (int)MathF.Floor(d / slab),
-                    Hx = (int)MathF.Floor(hi.X / Cell), Hy = (int)MathF.Floor(hi.Y / Cell), Hz = (int)MathF.Floor(hi.Z / Cell),
+                    Normal = c, Lo = lo, Hi = hi, Look = f.Look, Group = groups?[i] ?? 0, Apart = aparts?[i] ?? false, Valid = true, Axis = axis, Classes = Classes(c),
+                    Cx = (int)MathF.Floor(clo.X), Cy = (int)MathF.Floor(clo.Y), Cz = (int)MathF.Floor(clo.Z),
+                    Hx = (int)MathF.Floor(chi.X), Hy = (int)MathF.Floor(chi.Y), Hz = (int)MathF.Floor(chi.Z),
                 };
             }
         }
         if (n < ParallelFrom) Fill(0, n);
         else System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, n, 8192), r => Fill(r.Item1, r.Item2));
 
-        // Buckets by facing, plane slab and 2 m cell: a face in every cell its box touches; a pair is tried only in the
-        // first cell both share, so never twice. Faces marked apart are bucketed only where an unmarked face could meet
-        // them (in its own plane slab or the next either side, in one of its cells): two marked faces are never tried,
-        // so anywhere else a marked face has nothing to be tried against. The unmarked go first, so that is known when
-        // the marked come.
+        // Buckets by class of facing and 2 m cell: a face in every cell its box touches, in each of its classes; a pair is
+        // tried only in the first cell both share and the first class both are in, so never twice. Faces marked apart go
+        // only where an unmarked face is (two marked faces are never tried): the unmarked go first.
         var map = new BucketMap(n);
-        var bucketCell = new List<(int X, int Y, int Z)>();
+        var bucketKey = new List<Key>();
         var entryBucket = new List<int>(n + n / 4);
         var entryFace = new List<int>(n + n / 4);
         for (int pass = aparts == null ? 1 : 0; pass < 2; pass++)
@@ -160,26 +182,30 @@ public static class Coplanar
             {
                 ref Info fi = ref info[i];
                 if (!fi.Valid || aparts != null && fi.Apart != (pass == 1)) continue;
-                Bucketing pl = place[i];
-                for (int x = fi.Cx; x <= pl.Hx; x++)
-                    for (int y = fi.Cy; y <= pl.Hy; y++)
-                        for (int z = fi.Cz; z <= pl.Hz; z++)
-                        {
-                            ulong key = Hash(pl.Nx, pl.Ny, pl.Nz, pl.Dq, x, y, z);
-                            int b = map.Get(key);
-                            if (b < 0)
+                for (int k = 0; k < 6; k++)
+                {
+                    if ((fi.Classes & (1 << k)) == 0) continue;
+                    for (int x = fi.Cx; x <= fi.Hx; x++)
+                        for (int y = fi.Cy; y <= fi.Hy; y++)
+                            for (int z = fi.Cz; z <= fi.Hz; z++)
                             {
-                                if (pass == 1 && aparts != null && map.Get(Hash(pl.Nx, pl.Ny, pl.Nz, pl.Dq - 1, x, y, z)) < 0 && map.Get(Hash(pl.Nx, pl.Ny, pl.Nz, pl.Dq + 1, x, y, z)) < 0) continue;
-                                b = bucketCell.Count;
-                                map.Add(key, b);
-                                bucketCell.Add((x, y, z));
+                                var key = new Key(k, x, y, z);
+                                ulong h = Hash(key);
+                                int b = map.Get(h);
+                                if (b < 0)
+                                {
+                                    if (pass == 1 && aparts != null) continue;
+                                    b = bucketKey.Count;
+                                    map.Add(h, b);
+                                    bucketKey.Add(key);
+                                }
+                                entryBucket.Add(b);
+                                entryFace.Add(i);
                             }
-                            entryBucket.Add(b);
-                            entryFace.Add(i);
-                        }
+                }
             }
         // The faces bucket by bucket, and where each bucket starts.
-        int buckets = bucketCell.Count, m = entryFace.Count;
+        int buckets = bucketKey.Count, m = entryFace.Count;
         var bucketStart = new int[buckets + 1];
         foreach (int b in entryBucket) bucketStart[b + 1]++;
         for (int b = 0; b < buckets; b++) bucketStart[b + 1] += bucketStart[b];
@@ -187,38 +213,39 @@ public static class Coplanar
         var at = new int[m];
         for (int e = 0; e < m; e++) at[fill[entryBucket[e]]++] = entryFace[e];
 
+        var low = new float[m]; // each entry's low end along its bucket's axis, sorted bucket by bucket
+
         List<Pair> Try(int fromBucket, int toBucket)
         {
             var found = new List<Pair>();
             for (int b = fromBucket; b < toBucket; b++)
             {
                 int start = bucketStart[b], end = bucketStart[b + 1];
-                var (x, y, z) = bucketCell[b];
-                Bucketing pl = place[at[start]];
-                // And the bucket a slab up, the same way and cell: a pair can straddle a slab's edge.
-                int u = map.Get(Hash(pl.Nx, pl.Ny, pl.Nz, pl.Dq + 1, x, y, z));
-                int a0 = u < 0 ? 0 : bucketStart[u], a1 = u < 0 ? 0 : bucketStart[u + 1];
+                if (end - start < 2) continue;
+                Key k = bucketKey[b];
+                int axis = k.Class >> 1;
+                for (int e = start; e < end; e++) low[e] = info[at[e]].Lo[axis];
+                Array.Sort(low, at, start, end - start);
                 for (int a = start; a < end; a++)
                 {
-                    for (int c = a + 1; c < end; c++) Test(at[a], at[c], x, y, z, found);
-                    for (int c = a0; c < a1; c++) Test(at[a], at[c], x, y, z, found);
+                    float top = info[at[a]].Hi[axis] + reach;
+                    for (int c = a + 1; c < end && low[c] <= top; c++) Test(at[a], at[c], k, found);
                 }
             }
             return found;
         }
 
-        void Test(int p, int q, int x, int y, int z, List<Pair> found)
+        void Test(int p, int q, Key k, List<Pair> found)
         {
             if (p == q) return;
             ref Info a = ref info[p], b = ref info[q];
             if (a.Look == b.Look) return;
             if (groups != null && a.Group == b.Group) return;
             if (a.Apart && b.Apart) return;
-            // Only in the first cell the two share.
-            if (Math.Max(a.Cx, b.Cx) != x || Math.Max(a.Cy, b.Cy) != y || Math.Max(a.Cz, b.Cz) != z) return;
+            // Only in the first cell the two share, and the first class.
+            if (Math.Max(a.Cx, b.Cx) != k.X || Math.Max(a.Cy, b.Cy) != k.Y || Math.Max(a.Cz, b.Cz) != k.Z) return;
+            if (System.Numerics.BitOperations.TrailingZeroCount(a.Classes & b.Classes) != k.Class) return;
             if (Vector3.Dot(a.Normal, b.Normal) < 0.9995f) return;
-            float gapPq = MathF.Abs(a.D - b.D);
-            if (gapPq > gap) return;
             // Both facing along one axis: their boxes overlap across the plane both ways, or they share no area (with a
             // micrometre's overlap or less, the most they could share is far under any least area).
             int ax = a.Axis;
@@ -228,8 +255,17 @@ public static class Coplanar
                 const float Touch = 1e-6f;
                 if (ax != 0 && e.X <= Touch || ax != 1 && e.Y <= Touch || ax != 2 && e.Z <= Touch) return;
             }
-            var (area, rim) = Shared(src[p], src[q], a.Normal);
-            if (area >= minArea) found.Add(new Pair(Math.Min(p, q), Math.Max(p, q), gapPq, area, 2f * area / MathF.Max(rim, 1e-9f)));
+            // Seen along the mean of their facings. How far apart they lie where they overlap is bounded by how far each
+            // one's corners lie from the other's plane: first that, then the shared area and the gap across it.
+            Vector3 seen = Vector3.Normalize(a.Normal + b.Normal);
+            Face fp = src[p], fq = src[q];
+            if (Clear(fp, b.Normal, fq.A, seen, gap, 1f) || Clear(fq, a.Normal, fp.A, seen, gap, -1f)) return;
+            var (area, rim, low, high) = Shared(fp, fq, seen, a.Normal, b.Normal);
+            if (area < minArea) return;
+            float gapPq = low <= 0f && high >= 0f ? 0f : MathF.Min(MathF.Abs(low), MathF.Abs(high));
+            if (gapPq > gap) return;
+            bool above = low + high > 0f; // q in front of p
+            found.Add(p < q ? new Pair(p, q, gapPq, area, 2f * area / MathF.Max(rim, 1e-9f), above) : new Pair(q, p, gapPq, area, 2f * area / MathF.Max(rim, 1e-9f), !above));
         }
 
         List<Pair> pairs;
@@ -263,10 +299,12 @@ public static class Coplanar
     /// another, nor do two marked <paramref name="grid"/> (a block grid's cell faces). Of two faces of different looks lying
     /// within <see cref="Laid"/> of one plane over each other, at any distance and on any depth buffer, the one laid on keeps its place and look (a part's face on a grid's;
     /// else, lying in one plane, the smaller part's; else the one in front, when its part comes down to the face behind,
-    /// so nothing shows through the gap) and the other loses the area it covers. Returns each cut face's kept pieces
-    /// (none: it is covered whole); faces not in it are drawn as they are.
+    /// so nothing shows through the gap) and the other loses the area it covers. A face drawn from both sides (a leaf's
+    /// card) is in the list twice, its back a second entry facing the other way, of its part, that <paramref name="drawn"/>
+    /// names the front of: what lies on either side is cut out of the one face. Returns each cut face's kept pieces (none:
+    /// it is covered whole); faces not in it are drawn as they are.
     /// </summary>
-    public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, IReadOnlyList<bool>? grid = null)
+    public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, IReadOnlyList<bool>? grid = null, IReadOnlyList<int>? drawn = null)
     {
         var cuts = new Dictionary<int, List<Piece>>();
         List<Pair> pairs = Find(faces, Laid, group: part, apart: grid);
@@ -274,10 +312,11 @@ public static class Coplanar
         int parts = 0;
         for (int i = 0; i < faces.Count; i++) parts = Math.Max(parts, part[i] + 1);
         var size = new float[parts];
-        for (int i = 0; i < faces.Count; i++) size[part[i]] += Vector3.Cross(faces[i].B - faces[i].A, faces[i].C - faces[i].A).Length() * 0.5f;
+        for (int i = 0; i < faces.Count; i++)
+            if (drawn == null || drawn[i] == i) size[part[i]] += Vector3.Cross(faces[i].B - faces[i].A, faces[i].C - faces[i].A).Length() * 0.5f;
         List<int>[]? bodyFaces = null;
         int[]? bodyOf = null;
-        var under = new Dictionary<int, List<int>>();
+        var under = new Dictionary<int, List<(int Over, int Side)>>();
         foreach (Pair p in pairs)
         {
             int back;
@@ -289,8 +328,7 @@ public static class Coplanar
             }
             else
             {
-                Vector3 n = Front(faces[p.P]);
-                back = Vector3.Dot(n, Middle(faces[p.P])) < Vector3.Dot(n, Middle(faces[p.Q])) ? p.P : p.Q;
+                back = p.Above ? p.P : p.Q;
                 // An open face standing off another can't be cut into it: what is behind would show through the gap. The
                 // front one must belong to a body that comes down to the face behind (its parts welded where their
                 // corners meet: a flat-shaded box is six quads of its own).
@@ -301,19 +339,20 @@ public static class Coplanar
                     bodyFaces = new List<int>[parts];
                     for (int i = 0; i < faces.Count; i++) (bodyFaces[bodyOf[part[i]]] ??= new List<int>()).Add(i);
                 }
+                // How low it comes, over the plane of the face behind.
+                Vector3 n = Facing(faces[back]), floor = faces[back].A;
                 float lowest = float.MaxValue;
                 foreach (int i in bodyFaces[bodyOf![part[front]]])
-                    lowest = MathF.Min(lowest, MathF.Min(Vector3.Dot(n, faces[i].A), MathF.Min(Vector3.Dot(n, faces[i].B), Vector3.Dot(n, faces[i].C))));
-                if (lowest > Vector3.Dot(n, Middle(faces[back])) + Gap) continue;
+                    lowest = MathF.Min(lowest, MathF.Min(Vector3.Dot(n, faces[i].A - floor), MathF.Min(Vector3.Dot(n, faces[i].B - floor), Vector3.Dot(n, faces[i].C - floor))));
+                if (lowest > Gap) continue;
             }
-            if (!under.TryGetValue(back, out List<int>? over)) under[back] = over = new List<int>();
-            over.Add(back == p.P ? p.Q : p.P);
+            int face = drawn?[back] ?? back;
+            if (!under.TryGetValue(face, out var over)) under[face] = over = new();
+            over.Add((back == p.P ? p.Q : p.P, back));
         }
-        foreach (var (back, over) in under) cuts[back] = Subtract(faces[back], over, faces);
+        foreach (var (face, over) in under) cuts[face] = Subtract(faces[face], over, faces);
         return cuts;
     }
-
-    static Vector3 Middle(Face f) => (f.A + f.B + f.C) / 3f;
 
     /// <summary>Each part's body: parts welded wherever a corner of one lies on a corner of another (to a tenth of a millimetre).</summary>
     static int[] Bodies(IReadOnlyList<Face> faces, IReadOnlyList<int> part, int parts)
@@ -335,20 +374,31 @@ public static class Coplanar
         return body;
     }
 
-    /// <summary>What is left of a face once the faces over it are taken out, in its own corners' weights (clipped in its barycentric plane, so every piece lies on it).</summary>
-    static List<Piece> Subtract(Face t, List<int> over, IReadOnlyList<Face> faces)
+    /// <summary>
+    /// What is left of a face once the faces over it are taken out, in its own corners' weights (clipped in its barycentric
+    /// plane, so every piece lies on it). The weights are worked in double: a long thin face (a merged run of block faces,
+    /// a strip down a coach's side) has a Gram determinant that is the small difference of two large products, and in single
+    /// precision its cut came out millimetres off, leaving a sliver of it under the face it was cut for. A face over it is
+    /// laid onto its plane along the mean of the two facings (the side of it the pair was found on), the way
+    /// <see cref="Find"/> sees what they share, so a face tilted a hair off it is taken out where the check sees it.
+    /// </summary>
+    static List<Piece> Subtract(Face t, List<(int Over, int Side)> over, IReadOnlyList<Face> faces)
     {
-        Vector3 e1 = t.B - t.A, e2 = t.C - t.A;
-        float d00 = Vector3.Dot(e1, e1), d01 = Vector3.Dot(e1, e2), d11 = Vector3.Dot(e2, e2), den = d00 * d11 - d01 * d01;
+        static double Dot(Vector3 a, Vector3 b) => (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
+        Vector3 e1 = t.B - t.A, e2 = t.C - t.A, nt = Facing(t);
+        double d00 = Dot(e1, e1), d01 = Dot(e1, e2), d11 = Dot(e2, e2), den = d00 * d11 - d01 * d01;
+        Vector3 along = nt;
         Vector2 Uv(Vector3 p)
         {
             Vector3 d = p - t.A;
-            float d20 = Vector3.Dot(d, e1), d21 = Vector3.Dot(d, e2);
-            return new Vector2((d11 * d20 - d01 * d21) / den, (d00 * d21 - d01 * d20) / den);
+            d -= along * (Vector3.Dot(nt, d) / Vector3.Dot(nt, along));
+            double d20 = Dot(d, e1), d21 = Dot(d, e2);
+            return new Vector2((float)((d11 * d20 - d01 * d21) / den), (float)((d00 * d21 - d01 * d20) / den));
         }
         var pieces = new List<List<Vector2>> { new() { Vector2.Zero, Vector2.UnitX, Vector2.UnitY } };
-        foreach (int f in over)
+        foreach (var (f, side) in over)
         {
+            along = Vector3.Normalize(Facing(faces[side]) + Facing(faces[f]));
             Vector2 a = Uv(faces[f].A), b = Uv(faces[f].B), c = Uv(faces[f].C);
             float turn = Cross(b - a, c - a);
             if (MathF.Abs(turn) < 1e-9f) continue;
@@ -358,7 +408,7 @@ public static class Coplanar
             pieces = next;
         }
         // Slivers under a square millimetre are dropped: nothing a pixel ever shows.
-        float least = 1e-6f / MathF.Max(MathF.Sqrt(MathF.Max(den, 0f)), 1e-12f);
+        float least = 1e-6f / (float)Math.Max(Math.Sqrt(Math.Max(den, 0.0)), 1e-12);
         var kept = new List<Piece>();
         static Vector3 W(Vector2 p) => new(1f - p.X - p.Y, p.X, p.Y);
         foreach (List<Vector2> poly in pieces)
@@ -428,34 +478,6 @@ public static class Coplanar
         return origin.ToArray();
     }
 
-    /// <summary>Each vertex's part in an indexed list: the vertices its triangles join (a quad, a box, a lump), numbered from 0 in the order triangles meet them; -1 for a vertex no triangle holds.</summary>
-    public static int[] PartsOf(IReadOnlyList<int> indices, int vertices)
-    {
-        var parent = new int[vertices];
-        for (int v = 0; v < vertices; v++) parent[v] = v;
-        int Root(int x) { while (parent[x] != x) x = parent[x] = parent[parent[x]]; return x; }
-        for (int t = 0; t + 2 < indices.Count; t += 3)
-        {
-            int r0 = Root(indices[t]);
-            int r1 = Root(indices[t + 1]);
-            if (r0 != r1) parent[r1] = r0;
-            int r2 = Root(indices[t + 2]);
-            if (r0 != r2) parent[r2] = r0;
-        }
-        var number = new int[vertices];
-        Array.Fill(number, -1);
-        var partOf = new int[vertices];
-        Array.Fill(partOf, -1);
-        int next = 0;
-        for (int t = 0; t + 2 < indices.Count; t += 3)
-        {
-            int r = Root(indices[t]);
-            if (number[r] < 0) number[r] = next++;
-        }
-        for (int v = 0; v < vertices; v++) partOf[v] = number[Root(v)];
-        return partOf;
-    }
-
     /// <summary>
     /// The buckets by their hashed keys, open addressed (-1 for a key not there): a mesh's million keys, with none of a
     /// general dictionary's weight. Keys are 64-bit hashes: two buckets' keys alike is as good as never.
@@ -510,16 +532,13 @@ public static class Coplanar
         }
     }
 
-    static ulong Hash(int nx, int ny, int nz, int dq, int x, int y, int z)
+    static ulong Hash(Key k)
     {
         ulong h = 1469598103934665603UL;
-        h = (h ^ (uint)nx) * 1099511628211UL;
-        h = (h ^ (uint)ny) * 1099511628211UL;
-        h = (h ^ (uint)nz) * 1099511628211UL;
-        h = (h ^ (uint)dq) * 1099511628211UL;
-        h = (h ^ (uint)x) * 1099511628211UL;
-        h = (h ^ (uint)y) * 1099511628211UL;
-        h = (h ^ (uint)z) * 1099511628211UL;
+        h = (h ^ (uint)k.Class) * 1099511628211UL;
+        h = (h ^ (uint)k.X) * 1099511628211UL;
+        h = (h ^ (uint)k.Y) * 1099511628211UL;
+        h = (h ^ (uint)k.Z) * 1099511628211UL;
         return h ^ (h >> 29);
     }
 
@@ -533,8 +552,41 @@ public static class Coplanar
         return f.Front != Vector3.Zero && Vector3.Dot(c, f.Front) < 0f ? -c : c;
     }
 
-    /// <summary>The area two nearly coplanar triangles share, seen along the first one's normal, and the perimeter round it.</summary>
-    public static (float Area, float Rim) Shared(Face p, Face q, Vector3 normal)
+    /// <summary>
+    /// The axis a facing lies along, within a hair (under 0.8 degrees off; -1 if none), and the facing itself, made that
+    /// axis exactly when the face lies flat across it (its corners within a tenth of a millimetre of one plane). A small
+    /// face's normal, from its corners in single precision, tilts off by as much as their rounding over its size, and its
+    /// plane, so measured, swings by that tilt across the face's whole reach: a fleck lying 7 mm over a floor 100 m out was
+    /// found 0.4 mm off it. A big face truly leant a little (a knocked crate's side) keeps its own facing.
+    /// </summary>
+    static Vector3 Snap(Vector3 n, Face f, out sbyte axis)
+    {
+        axis = (sbyte)(MathF.Abs(n.X) > 0.9999f ? 0 : MathF.Abs(n.Y) > 0.9999f ? 1 : MathF.Abs(n.Z) > 0.9999f ? 2 : -1);
+        if (axis < 0 || MathF.Max(f.A[axis], MathF.Max(f.B[axis], f.C[axis])) - MathF.Min(f.A[axis], MathF.Min(f.B[axis], f.C[axis])) > 1e-4f) return n;
+        var s = Vector3.Zero;
+        s[axis] = MathF.Sign(n[axis]);
+        return s;
+    }
+
+    /// <summary>A face's facing as <see cref="Find"/> takes it: its <see cref="Front"/>, snapped to an axis it lies flat across.</summary>
+    static Vector3 Facing(Face f) => Snap(Front(f), f, out _);
+
+    /// <summary>How far the plane through <paramref name="at"/> facing <paramref name="facing"/> lies above <paramref name="x"/>, measured along <paramref name="along"/>.</summary>
+    static float Height(Vector3 x, Vector3 facing, Vector3 at, Vector3 along) => Vector3.Dot(facing, at - x) / Vector3.Dot(facing, along);
+
+    /// <summary>Whether every corner of <paramref name="f"/> lies more than <paramref name="gap"/> off the other face's plane, all on one side (<paramref name="sign"/>: which of the two is f, as the gap is measured).</summary>
+    static bool Clear(Face f, Vector3 facing, Vector3 at, Vector3 along, float gap, float sign)
+    {
+        float a = sign * Height(f.A, facing, at, along), b = sign * Height(f.B, facing, at, along), c = sign * Height(f.C, facing, at, along);
+        return MathF.Min(a, MathF.Min(b, c)) > gap || MathF.Max(a, MathF.Max(b, c)) < -gap;
+    }
+
+    /// <summary>
+    /// The area two nearly coplanar triangles share, seen along <paramref name="normal"/>, the perimeter round it, and the
+    /// least and most that q's plane (facing <paramref name="nq"/>) lies in front of p's (facing <paramref name="np"/>)
+    /// across it.
+    /// </summary>
+    public static (float Area, float Rim, float Low, float High) Shared(Face p, Face q, Vector3 normal, Vector3 np, Vector3 nq)
     {
         Vector3 u = Vector3.Normalize(MathF.Abs(normal.X) < 0.9f ? Vector3.Cross(normal, Vector3.UnitX) : Vector3.Cross(normal, Vector3.UnitY));
         Vector3 v = Vector3.Cross(normal, u);
@@ -549,7 +601,7 @@ public static class Coplanar
         if (MathF.Max(clip[0].X, MathF.Max(clip[1].X, clip[2].X)) <= MathF.Min(poly[0].X, MathF.Min(poly[1].X, poly[2].X))
             || MathF.Min(clip[0].X, MathF.Min(clip[1].X, clip[2].X)) >= MathF.Max(poly[0].X, MathF.Max(poly[1].X, poly[2].X))
             || MathF.Max(clip[0].Y, MathF.Max(clip[1].Y, clip[2].Y)) <= MathF.Min(poly[0].Y, MathF.Min(poly[1].Y, poly[2].Y))
-            || MathF.Min(clip[0].Y, MathF.Min(clip[1].Y, clip[2].Y)) >= MathF.Max(poly[0].Y, MathF.Max(poly[1].Y, poly[2].Y))) return (0f, 0f);
+            || MathF.Min(clip[0].Y, MathF.Min(clip[1].Y, clip[2].Y)) >= MathF.Max(poly[0].Y, MathF.Max(poly[1].Y, poly[2].Y))) return (0f, 0f, 0f, 0f);
         if (Cross(clip[1] - clip[0], clip[2] - clip[0]) < 0f) (clip[1], clip[2]) = (clip[2], clip[1]);
         for (int e = 0; e < 3 && count > 0; e++)
         {
@@ -567,13 +619,18 @@ public static class Coplanar
             next = swap;
             count = m;
         }
-        float area = 0f, rim = 0f;
+        float area = 0f, rim = 0f, low = float.MaxValue, high = float.MinValue;
         for (int i = 0; i < count; i++)
         {
             area += Cross(poly[i], poly[(i + 1) % count]);
             rim += Vector2.Distance(poly[i], poly[(i + 1) % count]);
+            // How far apart the planes lie here: they are flat, so the nearest and farthest are at the overlap's corners.
+            Vector3 x = o + u * poly[i].X + v * poly[i].Y;
+            float apart = Height(x, nq, q.A, normal) - Height(x, np, p.A, normal);
+            low = MathF.Min(low, apart);
+            high = MathF.Max(high, apart);
         }
-        return (MathF.Abs(area) * 0.5f, rim);
+        return count == 0 ? (0f, 0f, 0f, 0f) : (MathF.Abs(area) * 0.5f, rim, low, high);
     }
 
     static Vector2 On(Vector3 w, Vector3 o, Vector3 u, Vector3 v) => new(Vector3.Dot(w - o, u), Vector3.Dot(w - o, v));
@@ -592,7 +649,7 @@ public static class Coplanar
         }
         var list = new List<(string, int)>();
         foreach (var kv in counts) list.Add((kv.Key, kv.Value));
-        list.Sort((x, y) => y.Item2.CompareTo(x.Item2));
+        list.Sort((x, y) => x.Item2 != y.Item2 ? y.Item2.CompareTo(x.Item2) : string.CompareOrdinal(x.Item1, y.Item1)); // ties by name: a seed names the same worst every run
         return list;
     }
 }

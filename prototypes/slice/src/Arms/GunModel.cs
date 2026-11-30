@@ -124,9 +124,16 @@ public static class GunModel
 
     static readonly StringName Glow = "glow";
 
+    /// <summary>A weapon's model, its worn parts cut where one lies on another (<see cref="Slice.Game.Assembled.Cut"/>): no two faces fight.</summary>
     public static Built Build(WeaponDef def)
     {
-        if (def.Delivery == Delivery.Strike) return Hand(def);
+        Built b = def.Delivery == Delivery.Strike ? Hand(def) : Gun(def);
+        Slice.Game.Assembled.Cut(b.Root, HeldFinish.Worn);
+        return b;
+    }
+
+    static Built Gun(WeaponDef def)
+    {
         GunModelSpec spec = GunLook.Build(def);
         var b = new Built { Root = new Node3D { Name = def.Id }, Spec = spec, Id = def.Id };
         foreach (LookPart p in spec.Parts)

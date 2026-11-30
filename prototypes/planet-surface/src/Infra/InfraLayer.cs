@@ -168,9 +168,7 @@ public partial class InfraLayer : Node3D
         {
             var b = new TileBuilder(world, ox, oz);
             foreach (Piece p in list) p.Emit(b);
-            // What the tile lays on what (markings on roads, plates on pads) is cut into it: no two faces fight.
-            GalHack.Deco.DecoCut.Apply(b.Mesh, floor: false);
-            return b;
+            return b.Cut();
         }));
         return tile;
     }
@@ -918,6 +916,14 @@ public sealed partial class TileBuilder
     /// <summary>The tile's ore tells, on their own: a broken one takes its rock and collider with it, and the rest of the tile stands.</summary>
     public TileBuilder Tells;
     public bool HasContent => Mesh.Triangles > 0 || Collision.Count > 0;
+
+    /// <summary>What the tile lays on what (markings on roads, plates on pads, a tell's rocks on each other) cut into it, its tells' too: no two faces fight.</summary>
+    public TileBuilder Cut()
+    {
+        GalHack.Deco.DecoCut.Apply(Mesh, floor: false);
+        Tells?.Cut();
+        return this;
+    }
 
     public TileBuilder(PlanetWorld world, double ox, double oz)
     {

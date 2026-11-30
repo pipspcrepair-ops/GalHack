@@ -320,10 +320,13 @@ public sealed class MeshBuilder
         for (int y = 0; y <= rings; y++)
         {
             float v = y / (float)rings, phi = v * MathF.PI;
+            // The poles exactly: sin(pi) in single precision is not nought, and a big body's last ring of triangles, its
+            // corners a ten-millionth apart, was wound any way at all.
+            float across = y == 0 || y == rings ? 0f : MathF.Sin(phi), up = y == 0 ? 1f : y == rings ? -1f : MathF.Cos(phi);
             for (int x = 0; x <= segs; x++)
             {
                 float u = x / (float)segs, theta = u * MathF.Tau;
-                var n = new Vector3(MathF.Sin(phi) * MathF.Cos(theta), MathF.Cos(phi), MathF.Sin(phi) * MathF.Sin(theta));
+                var n = new Vector3(across * MathF.Cos(theta), up, across * MathF.Sin(theta));
                 _v.Add(new Vector3(n.X * r.X, n.Y * r.Y, n.Z * r.Z));
                 _n.Add(new Vector3(n.X / MathF.Max(r.X, 1e-4f), n.Y / MathF.Max(r.Y, 1e-4f), n.Z / MathF.Max(r.Z, 1e-4f)).Normalized());
             }

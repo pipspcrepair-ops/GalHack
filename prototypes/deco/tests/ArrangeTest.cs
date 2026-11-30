@@ -237,6 +237,23 @@ public partial class ArrangeTest : TestBase
             }
             for (int j = i + 1; j < pls.Count; j++)
                 if (DecoLayout.Clash(_forge, pls[i], pls[j])) bad.Add($"{pls[i]} overlaps {pls[j]}");
+            // In a room, what stands on the floor over a rug stands wholly on its cloth and on its top: never through it (its
+            // feet and the shards it lays in the rug's own plane), never half on, half off. (Anything else walked over, a site's
+            // scar or track or a mine's rails, is ground: what is laid across it lies as it was laid.)
+            if (!room.Outdoor && pls[i].Support < 0 && _forge.Catalogue.Piece(pls[i].Piece).Has("rug"))
+            {
+                DecoForge.Shape cloth = _forge.ShapeOf(pls[i].Piece, pls[i].State, pls[i].Fall, pls[i].Doors, pls[i].Age, pls[i].Exposed);
+                DecoRect lay = DecoLayout.RectOf(cloth.Min, cloth.Max, pls[i].X, pls[i].Z, pls[i].Yaw);
+                float top = pls[i].Y + cloth.Max.Y;
+                for (int j = 0; j < pls.Count; j++)
+                {
+                    if (j == i || pls[j].Support >= 0 || pls[j].Assembly >= 0 && pls[j].Assembly == pls[i].Assembly
+                        || _forge.Catalogue.Piece(pls[j].Piece) is not { WalkOver: false, Mount: DecoMount.Floor or DecoMount.Top }
+                        || !lay.Shrink(0.01f).Overlaps(rects[j].Shrink(0.01f))) continue;
+                    bool on = rects[j].Shrink(0.002f).Corners().All(lay.Contains);
+                    if (!on || pls[j].Y < top - 1e-4f) bad.Add($"{pls[j]} stands {(on ? "through" : "half on")} {pls[i]} (its top {top:0.000})");
+                }
+            }
             if (pls[i].Support < 0)
                 foreach (DecoDoor d in room.Doors)
                     if (room.Apron(d, room.Outdoor ? 0.6f : 0.9f, 0).Overlaps(rects[i].Shrink(0.02f))) bad.Add($"{pls[i]} stands in the doorway at {d.Wall} {d.Offset}");

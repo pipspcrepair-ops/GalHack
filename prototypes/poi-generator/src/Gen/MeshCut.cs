@@ -10,8 +10,9 @@ namespace PoiGenerator.Gen;
 /// <summary>
 /// The place mesher's faces through the one rule against z-fighting (<see cref="Coplanar.Cut"/>): in a finished build,
 /// whatever lies on a face (a hinge on a door's frame, a finish on a floor, flecks, growth on a wall) is cut into it.
-/// A part is what shares vertices (a quad, a lump); a grid's cell face (a cube's, the ground's, a merged run of them)
-/// never lies on another. Glass blends, so it never fights. Only the drawing changes: collision is built on its own.
+/// A part is a triangle: a lump's folds and a decayed block's leant faces lay one triangle of a piece on another, so
+/// none is trusted to keep clear of another (a body is its triangles welded at their corners); a grid's cell face (a
+/// cube's, the ground's, a merged run of them) never lies on another. Glass blends, so it never fights. Only the drawing changes: collision is built on its own.
 /// </summary>
 public static class MeshCut
 {
@@ -24,30 +25,25 @@ public static class MeshCut
             for (int s = 0; s < c.Surfaces.Length; s++)
                 if ((Surface)s != Surface.Glass && c.Surfaces[s].Indices.Count > 0) { buffers.Add(c.Surfaces[s]); surfaceOf.Add(s); }
         if (buffers.Count == 0) return;
-        var partOf = new int[buffers.Count][];
-        Parallel.For(0, buffers.Count, b => partOf[b] = Coplanar.PartsOf(buffers[b].Indices, buffers[b].VertexCount));
         var faces = new List<Coplanar.Face>();
         var part = new List<int>();
         var grid = new List<bool>();
         var first = new int[buffers.Count];
-        for (int b = 0, parts = 0; b < buffers.Count; b++)
+        for (int b = 0; b < buffers.Count; b++)
         {
             MeshBuffer m = buffers[b];
             first[b] = faces.Count;
             var cell = new bool[m.VertexCount];
             foreach (int v in m.Grid)
                 for (int k = 0; k < 4; k++) cell[v + k] = true;
-            int most = 0;
             for (int t = 0; t + 2 < m.Indices.Count; t += 3)
             {
                 int i0 = m.Indices[t], i1 = m.Indices[t + 1], i2 = m.Indices[t + 2];
-                var col = new NV4(m.Colors[i0 * 4], m.Colors[i0 * 4 + 1], m.Colors[i0 * 4 + 2], m.Colors[i0 * 4 + 3]);
-                faces.Add(new Coplanar.Face(P(m, i0), P(m, i1), P(m, i2), N(m, i0) + N(m, i1) + N(m, i2), Coplanar.Look(surfaceOf[b] * 1000 + (int)m.Codes[i0 * 2], col), surfaceOf[b]));
-                part.Add(parts + partOf[b][i0]);
+                NV4 Col(int i) => new(m.Colors[i * 4], m.Colors[i * 4 + 1], m.Colors[i * 4 + 2], m.Colors[i * 4 + 3]);
+                faces.Add(new Coplanar.Face(P(m, i0), P(m, i1), P(m, i2), N(m, i0) + N(m, i1) + N(m, i2), Coplanar.Look(surfaceOf[b] * 1000 + (int)m.Codes[i0 * 2], Col(i0), Col(i1), Col(i2)), surfaceOf[b]));
+                part.Add(part.Count);
                 grid.Add(cell[i0] && OnGrid(faces[^1]));
-                most = Math.Max(most, partOf[b][i0] + 1);
             }
-            parts += most;
         }
         Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, grid: grid);
         if (cuts.Count == 0) return;
