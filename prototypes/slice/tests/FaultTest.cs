@@ -85,7 +85,7 @@ public partial class FaultTest : Node
     /// <summary>Shipped data that can't be read stops the game where it is read: a decorations library with nothing in its folder, a physics file without its hover block.</summary>
     void MissingData()
     {
-        string empty = Path.Combine(OS.GetUserDataDir(), "fault-test-no-library");
+        string empty = Path.GetFullPath(Path.Combine(OS.GetUserDataDir(), "fault-test-no-library"));
         Directory.CreateDirectory(empty);
         string why;
         try { _ = new Decor(empty); why = null; }

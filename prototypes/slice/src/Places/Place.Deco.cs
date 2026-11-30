@@ -33,7 +33,10 @@ public sealed class Decor
     static Decor _shared;
 
     /// <summary>The library. It is shipped data: one that can't be read throws (<see cref="Decor(string)"/>), never a null that leaves every room bare.</summary>
-    public static Decor Shared => _shared ??= new Decor(GameData.SharedPath("Items", "data"));
+    public static Decor Shared
+    {
+        get => _shared ??= new Decor(GameData.SharedPath("Items", "data"));
+    }
 
     /// <summary>
     /// Lets the library go with its caches (a NEW GAME: the last world's looks, in its own paint, are no use to the
