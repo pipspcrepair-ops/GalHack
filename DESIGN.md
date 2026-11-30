@@ -1412,10 +1412,10 @@ A hostile group fights together (owner, 9 Nov): when one member is attacked or k
 | --- | --- | --- | --- | --- | --- |
 | Vharn Dominion | Expansionist empire; the main enemy | Unfriendly, quick to turn hostile | Fortress worlds, garrisons and outposts on most planets | Little by trade; their best tech comes by capture | Infantry patrols, base invasions, fortresses, heavy capital ships |
 | Kessari Clans | Self-aware robot clans resisting the Dominion | Neutral to friendly | Machine villages and relay spires on many worlds | Salvaged parts, repairs, reward weapons | Machine raiders if wronged |
-| Meridian Combine | Human corporate fleet and colonies | Friendly | Stations and colonies in the inner arms | Missions, ship parts, repair and healing services | Patrols, if crossed |
+| Meridian Combine | Human corporate fleet and colonies | Friendly | Stations and colonies in the inner arms | Ship parts, repair and healing services | Patrols, if crossed |
 | Ledger Exchange | Neutral merchant guild | Neutral; can't be made hostile by accident | Trading stations in most systems | Trade, repairs, fold crystal and fuel | Station guard ships if attacked |
 | Carrion Reavers | Pirate clans | Unfriendly | Hidden asteroid bases at system edges | Black-market goods if friendly; buried treasure caches | Ambushes, raids on haulers |
-| Freeholders | Independent settlers | Neutral | Farms, mines and small outposts | Odd jobs, local trade, a safe place to respawn | Nothing; they need protecting |
+| Freeholders | A faction born from survivors, self-interested like any collective (owner, 30 Nov) | Neutral | Farms, mines and small outposts | Local trade, a safe place to respawn | Town militias, if crossed |
 | The Husks | A legacy of the collapse that spreads like a virus: people of every race hijacked by worm parasites, hostile to all life, and animals a Husk takes rise as Husk animals with worms from their openings (owner, 17 Nov), mildly psionic and more so as they cluster, and the worm masses and ships they fill | Always hostile; can't change | Infested worlds, stations and derelicts; thickest near the core and in dead regions | Unique materials, taken by force | Husk swarms, Husked crews and ships, worm masses in infested POIs |
 
 **Standing**
@@ -1424,11 +1424,11 @@ A hostile group fights together (owner, 9 Nov): when one member is attacked or k
 | --- | --- | --- |
 | Hostile | Below 6,000 | Attacked on sight; no trade |
 | Unfriendly | 6,000–11,999 | Attacked in their territory; no trade |
-| Neutral | 12,000–17,999 | Trade allowed; faction missions offered |
+| Neutral | 12,000–17,999 | Trade allowed |
 | Friendly | 18,000–23,999 | Discounts; their teleporters and healing booths open |
 | Honored | 24,000 and up (cap about 30,000) | Best prices; minor offences forgiven |
 
-- **Gain** standing by completing faction missions, and by killing the faction's rivals and predators in its territory.
+- **Gain** standing by killing the faction's rivals and predators in its territory. There are no missions or jobs (owner, 30 Nov: never asked for); standing moves only by what you do.
 - **Lose** standing by attacking members, destroying or hijacking their cores, or mining and building in their territory (about 1 km around their bases).
 - **Rivalries:** helping one faction moves standing with its rivals. Kessari and Meridian both oppose the Dominion; Meridian hunts the Carrion Reavers.
 - **Repair:** envoy consoles at neutral stations accept reparations to restore lost standing.
