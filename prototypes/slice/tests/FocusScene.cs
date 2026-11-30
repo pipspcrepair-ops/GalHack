@@ -99,6 +99,33 @@ public abstract partial class FocusScene : Node
     }
 
     /// <summary>
+    /// A flat spot at least this far from the start where the world's creatures may be: out of every base's and town's no-spawn
+    /// zone (the bunker's among them), with room to spare.
+    /// </summary>
+    protected Vector3 WildSpot(float from, float span = 10f)
+    {
+        Slice.Surface.WildlifePatch w = Play.Game.Zone.Wildlife;
+        Vector3 p = Play.Game.Start;
+        for (int i = 0; i < 12; i++)
+        {
+            p = Play.FlatSpot(Play.Game.Start, from + 50f * i, Rolled.Next(6), span: span);
+            if (!w.Sim.InBaseZone(w.PatchLocal(p), 20f)) break;
+        }
+        return p;
+    }
+
+    /// <summary>One of a species set down this far from the sleeper, round them until a spot takes it; null if none would.</summary>
+    protected static Wildlife.Creature SpawnNear(Slice.Surface.WildlifePatch w, Wildlife.Species s, Vector3 feet, float distance)
+    {
+        for (int k = 0; k < 12; k++)
+        {
+            Vector3 at = w.Zone.GroundAt(feet.X + MathF.Cos(k * 0.52f) * distance, feet.Z + MathF.Sin(k * 0.52f) * distance);
+            if (w.Sim.SpawnGroup(s, w.PatchLocal(at), 1).FirstOrDefault() is Wildlife.Creature c) return c;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Set-up: the sleeper put on the ground at a point and kept there until the ground's collision round them is built (caught a
     /// metre down and put back if they fell through first), then left to settle. Waited for by the clock (a minute at most):
     /// the ground is built on workers, which a loaded machine slows while the fixed-rate frames run on.

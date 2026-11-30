@@ -15,7 +15,7 @@ namespace Slice.Tests;
 /// <summary>
 /// The jetpack, and the suit's warnings coming before harm. On a fresh world, the sleeper stood on flat open ground (the trees
 /// round it felled, printed), weather calm and creatures held still (printed). Rising is never a fall: lifting off on the
-/// jetpack, or thrown up 15 m/s by a blow, raises no fall alert on the way up; coming down from the blow fast, the alert shows
+/// jetpack, or thrown up 20 m/s by a blow, raises no fall alert on the way up; coming down from the blow fast, the alert shows
 /// before the landing hurts. An empty pack with Space held never reads below nothing and doesn't stutter, a held Space jumps
 /// once, a spent pack stays off until it has taken a little back, and left alone it fills. A hunter provoked 8 m off (set
 /// down, printed): THREAT on the visor before its bite. And over the whole run, every loss of health comes after its warning.
@@ -24,8 +24,8 @@ namespace Slice.Tests;
 /// </summary>
 public partial class JetpackAlertTest : FocusScene
 {
-    /// <summary>How hard the blow throws the sleeper up, m/s: faster than a safe landing, so a rise counted as a fall would show.</summary>
-    const float Thrown = 15f;
+    /// <summary>How hard a blow throws the sleeper up, m/s: past the fall alert's speed, so a rise counted as a fall would show, and past a player's safe landing (15.5), so the way down hurts.</summary>
+    const float Thrown = 20f;
     protected override double WatchdogMinutes => 6;
 
     Game.Game _game;
@@ -62,7 +62,7 @@ public partial class JetpackAlertTest : FocusScene
         foreach (int x in Begin()) yield return x;
         _game = Play.Game;
         Quiet(_game);
-        Vector3 site = Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 12f);
+        Vector3 site = WildSpot(120f, 12f);
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, site, 14f)} trees and boulders felled round the spot)");
         foreach (int x in StandAt(_game, site)) yield return x;
         foreach (int x in Rising()) yield return x;
@@ -178,13 +178,10 @@ public partial class JetpackAlertTest : FocusScene
                          ?? w.Fauna.Species.FirstOrDefault(s => s.Behaviour == Behaviour.PackHunter && !s.Flies)
                          ?? w.Fauna.Species.FirstOrDefault(s => s.Attack != null && !s.Flies);
         if (hunter == null) { new Wanted("walking hunter in the world's fauna").Lacked(World.ToString()); yield break; }
-        Vector3 feet = _game.Survivor.WorldFeet, look = _game.Survivor.WorldLook() with { Y = 0f };
-        List<Creature> group = w.Sim.SpawnGroup(hunter, w.PatchLocal(feet + look.Normalized() * 8f), 1);
-        foreach (Creature g in group)
-        {
-            g.ProvokedBy = w.Player;
-            g.ProvokedAt = w.Sim.Time;
-        }
+        Creature g = SpawnNear(w, hunter, _game.Survivor.WorldFeet, 8f);
+        if (g == null) { Fail($"a {hunter.CommonName} set down 8 m from the sleeper"); yield break; }
+        g.ProvokedBy = w.Player;
+        g.ProvokedAt = w.Sim.Time;
         GD.Print($"  (set-up: a {hunter.CommonName} set down 8 m off, provoked; creatures let go)");
         w.Frozen = false;
         double threatAt = -1, hurtAt = -1, health = _game.Suit.Vitals.Health, bitten = BodyHarm();
@@ -195,7 +192,7 @@ public partial class JetpackAlertTest : FocusScene
             yield return 0;
         }
         w.Frozen = true;
-        foreach (Creature g in group) if (!g.Dead) w.Sim.Kill(g, w.Player);
+        if (!g.Dead) w.Sim.Kill(g, w.Player);
         Check(threatAt >= 0 && hurtAt > threatAt,
             $"a {hunter.CommonName}'s attack: THREAT on the visor {(threatAt < 0 ? "never" : $"at {threatAt / 60.0:F1} s")}, its bite {(hurtAt < 0 ? "never in 25 s" : $"at {hurtAt / 60.0:F1} s, {health - _game.Suit.Vitals.Health:F0} health")}");
     }

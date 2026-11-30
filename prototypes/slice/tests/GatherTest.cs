@@ -15,7 +15,7 @@ namespace Slice.Tests;
 /// What the Sleeper tool gives, each check set up where it begins. On a fresh world, the Sleeper tool given (printed):
 /// in the bunker the sleeper wakes in, a blast at its wall takes the block it meets back to the bag whole, and on its floor the
 /// tool is on the floor's block, not the ground under it. Then the sleeper stood on the ground beside a deposit of each ore every
-/// planet holds (the nearest the tool can dig within 3 km, its ore body the shallowest of the eight nearest): the tool digs it,
+/// planet holds (of the twelve nearest the tool can dig, anywhere on the world, the shallowest on gentle ground): the tool digs it,
 /// and the bag gains that kind's own ore, every cell taken paying its whole share. Then beside a plant: cut down, it gives
 /// biomass and organics. Weather calm and creatures held still (printed).
 ///
@@ -23,8 +23,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class GatherTest : FocusScene
 {
-    /// <summary>How far from the start a deposit of each kind is looked for, m (the scarcest are one to about a square kilometre).</summary>
-    const float Within = 3000f;
     protected override double WatchdogMinutes => 15;
 
     Game.Game _game;
@@ -66,8 +64,12 @@ public partial class GatherTest : FocusScene
     {
         ItemDef ore = _game.Tool.OreOf(kind);
         if (ore == null) { Fail($"a {kind} deposit gives no item the tool can give"); yield break; }
-        var near = Play.Deposits(kind, Within).Take(8).OrderBy(at => _game.Zone.GroundAt(at.X, at.Z).Y - at.Y).ToList();
-        if (near.Count == 0) { new Wanted($"{kind} deposit the tool can dig within {Within:F0} m").Lacked(World.ToString()); yield break; }
+        // The whole world over (ice lies only in the cold, which can be far from a temperate start).
+        float world = (float)Math.Max(_game.Zone.Planet.Width, _game.Zone.Planet.Height);
+        // Of the nearest, one on gentle ground first (on a mountainside the walker slides off what it digs), then the shallowest.
+        float Rough(Vector3 at) => Enumerable.Range(0, 8).Max(k => MathF.Abs(_game.Zone.GroundAt(at.X + MathF.Cos(k * 0.785f) * 4f, at.Z + MathF.Sin(k * 0.785f) * 4f).Y - _game.Zone.GroundAt(at.X, at.Z).Y));
+        var near = Play.Deposits(kind, world).Take(12).OrderBy(at => Rough(at) > 1.5f).ThenBy(at => _game.Zone.GroundAt(at.X, at.Z).Y - at.Y).ToList();
+        if (near.Count == 0) { new Wanted($"{kind} deposit the tool can dig anywhere on the world").Lacked(World.ToString()); yield break; }
         Vector3 at = near[0];
         foreach (int x in StandAt(_game, at + new Vector3(2.5f, 0f, 0f))) yield return x;
         foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;

@@ -37,7 +37,7 @@ public partial class InventoryHandsTest : FocusScene
         foreach (int x in Begin()) yield return x;
         _game = Play.Game;
         Quiet(_game);
-        foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 8f))) yield return x;
+        foreach (int x in StandAt(_game, WildSpot(120f))) yield return x;
         foreach (int x in ToolInHand(Play)) yield return x;
         foreach (var (item, n) in new[] { ("biomass", 12), ("patch-kit", 2), ("o2-bottle", 1), ("air-cell", 1) }) Pack.Add(item, n);
         GD.Print("  (set-up: 12 biomass, 2 patch kits, an air bottle and an air cell in the bag)");
@@ -57,10 +57,8 @@ public partial class InventoryHandsTest : FocusScene
         var walkers = w.Fauna.Species.Where(s => !s.Flies && !s.Mechanical && s.Figure == null && s.Plan is BodyPlan.Walker or BodyPlan.Hopper && s.Drops.Meat > 0).ToList();
         if (walkers.Count == 0) { new Wanted("walking animal with meat in the world's fauna").Lacked(World.ToString()); yield break; }
         Species prey = Pick(walkers);
-        Vector3 look = _game.Survivor.WorldLook() with { Y = 0f };
-        Vector3 at = _game.Zone.GroundAt(_game.Survivor.WorldFeet.X + look.Normalized().X * 5f, _game.Survivor.WorldFeet.Z + look.Normalized().Z * 5f);
-        Creature c = w.Sim.SpawnGroup(prey, w.PatchLocal(at), 1).FirstOrDefault();
-        if (c == null) { Fail($"a {prey.CommonName} set down 5 m from the sleeper"); yield break; }
+        Creature c = SpawnNear(w, prey, _game.Survivor.WorldFeet, 5f);
+        if (c == null) { Fail($"a {prey.CommonName} set down 5 m from the sleeper ({w.Sim.InBaseZone(w.PatchLocal(_game.Survivor.WorldFeet))} in a no-spawn zone)"); yield break; }
         GD.Print($"  (set-up: a {prey.CommonName} set down 5 m ahead, held still; {prey.Stats.MaxHealth:F0} health)");
         foreach (int x in Drive.Wait(10)) yield return x;
         double xp = _game.Progress.State.Xp;
@@ -89,12 +87,12 @@ public partial class InventoryHandsTest : FocusScene
         if (!Check(_game.Opened?.Loot == body && _game.Menu.IsOpen, $"E on the body opens it beside the bag ('{_game.UsePrompt()}')")) yield break;
 
         int meat = body.Storage.Count("meat"), had = Pack["meat"], free = FreeBagSlot();
-        foreach (int x in Drive.DragWidget($"box:{body.Grid.IndexOf("meat")}", $"bag:{free}")) yield return x;
-        Check(Pack.Grid[free].Item == "meat" && Pack["meat"] == had + meat && body.Storage.Count("meat") == 0, $"the meat dragged onto a bag slot moves there, the whole stack ({meat})");
+        if (meat > 0) foreach (int x in Drive.DragWidget($"box:{body.Grid.IndexOf("meat")}", $"bag:{free}")) yield return x;
+        Check(meat > 0 && Pack.Grid[free].Item == "meat" && Pack["meat"] == had + meat && body.Storage.Count("meat") == 0, $"the meat dragged onto a bag slot moves there, the whole stack ({meat})");
 
         int hide = body.Storage.Count("hide");
-        foreach (int x in Drive.DoubleClickWidget($"box:{body.Grid.IndexOf("hide")}")) yield return x;
-        Check(Pack["hide"] == hide && body.Storage.Count("hide") == 0, $"a double-click sends the hide across ({hide})");
+        if (hide > 0) foreach (int x in Drive.DoubleClickWidget($"box:{body.Grid.IndexOf("hide")}")) yield return x;
+        Check(hide > 0 && Pack["hide"] == hide && body.Storage.Count("hide") == 0, $"a double-click sends the hide across ({hide})");
 
         // A range: the first stack shown, then Shift on the third: those between are picked too, and one dragged takes them all.
         var stacks = ItemViews.Get("box").Visible(body.Grid).Where(i => body.Grid[i].Item != null).ToList();

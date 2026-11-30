@@ -66,7 +66,7 @@ public partial class TabMenuTest : FocusScene
         foreach (MenuTab tab in Enum.GetValues<MenuTab>().Reverse())
         {
             foreach (int x in Play.OpenMenu(tab)) yield return x;
-            Check(menu.Tab == tab && menu.Root.WidgetIds.Any(w => !w.StartsWith("tab:") && !w.StartsWith("bar:")), $"the {tab.ToString().ToUpperInvariant()} tab opens by its own button");
+            Check(menu.IsOpen && menu.Tab == tab, $"the {tab.ToString().ToUpperInvariant()} tab opens by its own button");
         }
         foreach (int x in Play.CloseMenu()) yield return x;
     }

@@ -932,7 +932,7 @@ public sealed class Playthrough
         foreach (int x in Drive.WalkTo(stand, 0.8f, 40f)) yield return x;
     }
 
-    /// <summary>A flat, dry spot about this far from a point, clear of structures and devices and not down in a hollow (for a base or a vessel). Flatter first, then less flat.</summary>
+    /// <summary>A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a vessel). Flatter first, then less flat.</summary>
     public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f)
     {
         SurfaceZone zone = Game.Zone;
@@ -953,10 +953,24 @@ public sealed class Playthrough
                 worst = MathF.Max(worst, rise - 1f);
                 Vector3 g = zone.GroundAt(p.X, p.Z);
                 bool clear = zone.Vessels.All(v => v.IsWreck || v.IsRuin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-                             && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span);
+                             && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span) && !Dug(g, span);
                 if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
             }
         return zone.GroundAt(near.X + distance, near.Z);
+    }
+
+    /// <summary>Whether the ground within a span of a point has been dug (a pit the height map doesn't show): the cell just under its natural surface is air.</summary>
+    bool Dug(Vector3 ground, float span)
+    {
+        var store = Game.Zone.Planet.Terrain.Store;
+        for (int k = 0; k < 9; k++)
+            foreach (float r in k == 8 ? new[] { 0f } : new[] { span * 0.5f, span })
+            {
+                float b = k * MathF.Tau / 8f, x = ground.X + MathF.Cos(b) * r, z = ground.Z + MathF.Sin(b) * r;
+                var cell = new TerrainDigging.Terrain.Int3((int)MathF.Floor(x), (int)MathF.Floor(Game.Zone.GroundAt(x, z).Y) - 1, (int)MathF.Floor(z));
+                if (store.MaterialAt(cell) == TerrainDigging.Terrain.CellMaterial.Air) return true;
+            }
+        return false;
     }
 
     /// <summary>
