@@ -89,12 +89,13 @@ public sealed class Vitals
     public double FoodDrainPerSecond(Pace pace, bool mining, Modifiers mods) =>
         _r.Food.DrainPerMinute / 60.0 * _r.Food.Pace.For(pace) * (mining ? _r.Food.MiningMultiplier : 1) * mods.Hunger;
 
-    /// <summary>Suit oxygen per second with the helmet on: full rate in no air, less in thin air.</summary>
-    public double OxygenDrainPerSecond(Exposure env, Modifiers mods)
-    {
-        double thinness = Math.Clamp(1 - env.OxygenPercent / _r.Oxygen.BreathablePercent, 0, 1);
-        return _r.Oxygen.DrainPerSecond * thinness * mods.OxygenUse;
-    }
+    /// <summary>
+    /// Suit oxygen per second with the helmet sealed: the full rate times how short of breath the air outside would leave you
+    /// (<see cref="OxygenRules.Shortness"/>), which the helmet spares you (DESIGN: at the cost of suit oxygen). Free air costs
+    /// nothing, thin air less than vacuum, and air that can't be breathed at all (none, toxic, under the floor, too hot or cold) the full rate.
+    /// </summary>
+    public double OxygenDrainPerSecond(Exposure env, Modifiers mods) =>
+        _r.Oxygen.DrainPerSecond * _r.Oxygen.Shortness(env.OxygenPercent, env.Toxic, _r.Temperature.HardToBreathe(env.Temperature)) * mods.OxygenUse;
 
     public TickReport Tick(double dt, Activity act, Exposure env, GearState gear)
     {
@@ -117,7 +118,15 @@ public sealed class Vitals
         double drift = t.DriftPerSecond * (1 + Math.Max(cold, heat) / 20); // the harsher the air, the sooner it tells
         BodyTemperature = MoveToward(BodyTemperature, target, (worsening ? drift : t.RecoverPerSecond) * dt);
 
-        // Stamina: running costs it, resting restores it (fastest standing still), heat saps it.
+        // Breathing thin air unaided, below the free-breathing figure, leaves you short of breath, the more the thinner it is down to
+        // the floor, and very cold or hot air adds to it; a room's air, or a sealed helmet with oxygen in it, ends it.
+        OxygenRules o = _r.Oxygen;
+        bool pressurised = env.Volume != null;
+        double hard = t.HardToBreathe(env.Temperature);
+        double shortness = pressurised || gear.HelmetOn && Oxygen > 0 ? 0 : o.Shortness(env.OxygenPercent, env.Toxic, hard);
+
+        // Stamina: running costs it, resting restores it (fastest standing still), heat saps it. Short of breath, it comes back
+        // slower and goes faster, in step.
         StaminaRules s = _r.Stamina;
         double staminaRate = pace switch
         {
@@ -126,18 +135,17 @@ public sealed class Vitals
             Pace.Run => -s.RunDrainPerSecond * m.StaminaUse,
             _ => -s.SprintDrainPerSecond * m.StaminaUse,
         };
+        staminaRate *= staminaRate > 0 ? 1 - shortness : 1 + shortness;
         Stamina = Math.Clamp(Stamina + (staminaRate - heat * s.HeatDrainPerDegree) * dt, 0, s.Max);
         if (Stamina <= 0) Winded = true;
         else if (Winded && Stamina >= s.RunAgainAt) Winded = false;
 
-        // Oxygen: the suit only spends it with the helmet on in thin or no air, and refills in
+        // Oxygen: the suit spends it with the helmet sealed in step with the shortness it spares you, and refills in
         // any breathable room or cockpit. With nothing to breathe you hold your breath first.
-        OxygenRules o = _r.Oxygen;
         Oxygen = Math.Min(Oxygen, gear.OxygenCapacity); // capacity shrinks when an oxygen booster comes off
-        bool pressurised = env.Volume != null;
-        bool airOk = pressurised || o.Breathable(env.OxygenPercent);
+        bool airOk = pressurised || o.Breathable(env.OxygenPercent, env.Toxic, hard);
         if (pressurised) Oxygen = Math.Min(gear.OxygenCapacity, Oxygen + o.RefillPerSecond * dt);
-        else if (gear.HelmetOn && !airOk) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
+        else if (gear.HelmetOn) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
         bool breathing = airOk || (gear.HelmetOn && Oxygen > 0);
         Breath = breathing
             ? Math.Min(o.HoldBreathSeconds, Breath + o.HoldBreathSeconds * dt)

@@ -100,7 +100,7 @@ public sealed class Suit : IDamageSink
     /// <summary>
     /// The planet at a place and time, as survival's model wants it: the generator's temperature
     /// field spread over the climate's range, the weather's own swing on top, warmer by day and
-    /// colder with height; the world's oxygen figure; the world's background radiation.
+    /// colder with height; the world's air at the head; the world's background radiation.
     /// </summary>
     public Exposure Exposure(Pos p, double time)
     {
@@ -108,7 +108,9 @@ public sealed class Suit : IDamageSink
         if (InSealedRoom && Air != null)
         {
             // Its air while it lasts: a dead room on a world with none to breathe runs down to the world's.
-            VolumeKind? held = Sim.Data.Vitals.Oxygen.Breathable(Air.Oxygen) ? VolumeKind.Room : null;
+            // (A room's own air is never toxic: T4.4 lets the outside's into it.)
+            VitalsRules r = Sim.Data.Vitals;
+            VolumeKind? held = r.Oxygen.FreelyBreathable(Air.Oxygen, toxic: false, r.Temperature.HardToBreathe(Air.Temperature)) ? VolumeKind.Room : null;
             return new Exposure(Air.Temperature, Air.Oxygen, 0, held, Room == RoomKind.Sealed ? "Sealed room" : "Unpowered room", double.PositiveInfinity);
         }
         Exposure outside = Outside(p, time, out double raw);
@@ -141,9 +143,9 @@ public sealed class Suit : IDamageSink
         double weather = _zone.Weather.Sim.Current.Temperature - _zone.Weather.Sim.Archetype.BaseTemperature;
         double day = _climate.DayNightSwing * Math.Clamp(_zone.Sky.ToSun.Y * 2f, -1f, 1f);
         double height = -_climate.LapsePerKm * Math.Max(0, p.Y) / 1000.0;
-        double oxygen = p.Y > _zone.Physics.Zone.Ceiling ? 0 : _zone.Oxygen;
-        // Head under water: nothing to breathe, the suit on its own oxygen (or held breath).
-        if (_zone.Water.Under(new Godot.Vector3((float)p.X, (float)p.Y + Survivor.EyeHeight, (float)p.Z), out _)) oxygen = 0;
+        // The world's air at the head; under water, nothing to breathe: the suit on its own oxygen (or held breath).
+        var head = new Godot.Vector3((float)p.X, (float)p.Y + Survivor.EyeHeight, (float)p.Z);
+        var (oxygen, toxic) = _zone.Water.Under(head, out _) ? (0.0, false) : _zone.AirAt(head);
         // The world's background, and what a nuclear crater and its ring left in the ground here.
         double radiation = (_climate.RadiationByArchetype.TryGetValue(planet.Spec.Archetype.ToString(), out double rad) ? rad : 0) + planet.RadiationAt(x, z)
             + StormFallout(planet, new Vector3((float)p.X, (float)p.Y, (float)p.Z));
@@ -157,7 +159,7 @@ public sealed class Suit : IDamageSink
                 temperature = Math.Clamp(temperature, rules.LowC, rules.HighC);
                 break;
             }
-        return new Exposure(temperature, oxygen, radiation, null, planet.Palette.BiomeAt(x, z).ToString(), LavaMetres(p));
+        return new Exposure(temperature, oxygen, radiation, null, planet.Palette.BiomeAt(x, z).ToString(), LavaMetres(p), toxic);
     }
 
     /// <summary>

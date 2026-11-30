@@ -202,22 +202,37 @@ public sealed class Bunker
     /// <summary>
     /// Searches outward from a point (the generator's landing site) for a place to dig the
     /// bunker: the first ring that has one wins, and on it the stairs that face a place in view best.
+    /// Wherever its world's air is breathed freely at sea level, the way out is too (DESIGN: a start
+    /// site is always freely breathable); only with no such site in reach does it go without.
     /// </summary>
     public static Site? FindSite(SurfaceZone zone, Vector3 near, int maxRings = 130)
+    {
+        bool free = FreeAir(zone, Vector3.Zero);
+        return (free ? Within(zone, near, maxRings, freeAir: true) : null) ?? Within(zone, near, maxRings, freeAir: false);
+    }
+
+    /// <summary>Whether the air at a way out, at a standing eye over it, does for a start: any air, or air breathed freely when <paramref name="freeAir"/>.</summary>
+    static bool AirDoes(SurfaceZone zone, Vector3 exit, bool freeAir) => !freeAir || FreeAir(zone, exit + Vector3.Up * Survivor.EyeHeight);
+
+    /// <summary>The air itself breathes freely at a point (the weather's heat and cold come and go).</summary>
+    static bool FreeAir(SurfaceZone zone, Vector3 at) => zone.AirAt(at) is var (oxygen, toxic) && zone.Data.Breathing.Oxygen.FreelyBreathable(oxygen, toxic, hardAir: 0);
+
+    /// <summary>A site by the search's ladder (strict, rough, knife-edge), its way out breathed freely when <paramref name="freeAir"/>.</summary>
+    static Site? Within(SurfaceZone zone, Vector3 near, int maxRings, bool freeAir)
     {
         // Strict first (deep under even ground, well above the sea); then, on low wet worlds
         // (a swamp), shallower under rougher ground.
         _climb = 1.2f;
-        Site? site = Search(zone, near, maxRings, strict: true) ?? Search(zone, near, maxRings, strict: false) ?? AroundPlaces(zone, near);
+        Site? site = Search(zone, near, maxRings, strict: true, freeAir) ?? Search(zone, near, maxRings, strict: false, freeAir) ?? AroundPlaces(zone, near, freeAir);
         if (site != null) return site;
         // Rough country all round: walkable ways that climb up to 38 degrees (still well inside
         // what a person walks up).
         _climb = 1.6f;
-        site = Search(zone, near, maxRings, strict: false) ?? AroundPlaces(zone, near);
+        site = Search(zone, near, maxRings, strict: false, freeAir) ?? AroundPlaces(zone, near, freeAir);
         if (site != null) { _climb = 1.2f; return site; }
         // Knife-edge country: better ways along steep sides than no start at all.
         _alongSides = true;
-        site = Search(zone, near, maxRings, strict: false) ?? AroundPlaces(zone, near);
+        site = Search(zone, near, maxRings, strict: false, freeAir) ?? AroundPlaces(zone, near, freeAir);
         _alongSides = false;
         _climb = 1.2f;
         return site;
@@ -234,7 +249,7 @@ public sealed class Bunker
     /// site: round each place itself (nearest the landing site first), 400 to 1,100 m off it, on
     /// any side, wherever a bunker fits with that place in view.
     /// </summary>
-    static Site? AroundPlaces(SurfaceZone zone, Vector3 near)
+    static Site? AroundPlaces(SurfaceZone zone, Vector3 near, bool freeAir)
     {
         foreach (var (poi, target) in PoisNear(zone, near, 0f, 12000f))
             for (float r = 350f; r <= 1150f; r += 100f)
@@ -249,14 +264,14 @@ public sealed class Bunker
                     var site = new Site(origin, toward + turn, steps, target, new Vector2(p.X - near.X, p.Z - near.Z).Length(), poi);
                     Vector3 exit = ExitOf(site);
                     float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                    if (d >= 300f && d <= 1200f && LineOfSight(zone, exit + Vector3.Up * 1.6f, target) && Diggable(zone, site)
+                    if (d >= 300f && d <= 1200f && AirDoes(zone, exit, freeAir) && LineOfSight(zone, exit + Vector3.Up * 1.6f, target) && Diggable(zone, site)
                         && WalkableWays(zone, site, out _) >= 3) return site;
                 }
             }
         return null;
     }
 
-    static Site? Search(SurfaceZone zone, Vector3 near, int maxRings, bool strict)
+    static Site? Search(SurfaceZone zone, Vector3 near, int maxRings, bool strict, bool freeAir)
     {
         for (int ring = 0; ring < maxRings; ring++)
         {
@@ -281,7 +296,7 @@ public sealed class Bunker
                         var site = new Site(origin, heading, steps, target, r, poi);
                         Vector3 exit = ExitOf(site), eye = exit + Vector3.Up * 1.6f;
                         float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                        if (d < 300f || d > 1200f || !LineOfSight(zone, eye, target) || !Diggable(zone, site)) continue;
+                        if (d < 300f || d > 1200f || !AirDoes(zone, exit, freeAir) || !LineOfSight(zone, eye, target) || !Diggable(zone, site)) continue;
                         // Somewhere to go from the way out: walkable 60 m in at least three directions.
                         if (WalkableWays(zone, site, out bool towardPlace) < 3) continue;
                         float score = steps + MathF.Abs(turn) * 6f + (towardPlace ? 0f : 8f);

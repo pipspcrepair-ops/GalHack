@@ -138,9 +138,9 @@ public sealed class GameData
         return data;
     }
 
-    /// <summary>The suit's oxygen rules (survival-vitals' vitals.json), read once: the one breathable threshold every world's air is read against.</summary>
-    public OxygenRules Breathing => _breathing ??= Survival().Vitals.Oxygen;
-    OxygenRules _breathing;
+    /// <summary>The body's rules (survival-vitals' vitals.json), read once: the free-breathing figure, the floor and the hard-to-breathe heat and cold every world's air is read against.</summary>
+    public VitalsRules Breathing => _breathing ??= Survival().Vitals;
+    VitalsRules _breathing;
 
     public Structure Blueprint(string file)
     {
@@ -221,6 +221,11 @@ public sealed class SliceRules
         public double LapsePerKm { get; set; } = 6.5;
         /// <summary>Oxygen in a world's air, %, by its kind of air: every kind has its figure (<see cref="Slice.Surface.WorldRules.Oxygen"/>).</summary>
         public Dictionary<AirKind, double> OxygenByAir { get; set; } = new();
+        /// <summary>Whether a kind of air is toxic, never breathed without the helmet whatever its oxygen: every kind has its flag (<see cref="Slice.Surface.WorldRules.Toxic"/>).</summary>
+        public Dictionary<AirKind, bool> ToxicByAir { get; set; } = new();
+        /// <summary>Air thins with height by e every this many metres, on every world, and fades to none over the last <see cref="AirFadeMetres"/> under its ceiling (<see cref="Slice.Surface.WorldRules.ThicknessAt"/>).</summary>
+        public double AirScaleHeight { get; set; } = 2206.4;
+        public double AirFadeMetres { get; set; } = 100;
         public Dictionary<string, double> RadiationByArchetype { get; set; } = new();
         /// <summary>The share of a nuclear-blasted world's strongest crater reading that a dust storm's lifted fallout carries, deep inside it.</summary>
         public double DustFallout { get; set; } = 0.25;

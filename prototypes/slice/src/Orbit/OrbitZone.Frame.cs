@@ -28,6 +28,7 @@ public partial class OrbitZone
     public override bool HasGround => false;
     public override bool HasAir => false;
     public override double Oxygen => 0;
+    public override bool Toxic => false;
     public override bool HasWater => false;
 
     /// <summary>Space's hour: the system's one clock's.</summary>

@@ -138,7 +138,7 @@ public partial class VisorHud : Control
         Planet planet = sim.Planet;
         double hour = planet.HourOfDay(sim.Time);
         string clock = $"{(int)hour:00}:{(int)(hour % 1 * 60):00}  {(planet.IsNight(sim.Time) ? "NIGHT" : "DAY")}  ·  {planet.WeatherAt(sim.Time).Name}";
-        bool breathable = env.Volume != null || sim.Data.Vitals.Oxygen.Breathable(env.OxygenPercent);
+        bool breathable = env.Volume != null || sim.Data.Vitals.Oxygen.Breathable(env.OxygenPercent, env.Toxic, sim.Data.Vitals.Temperature.HardToBreathe(env.Temperature));
         string air = env.Volume != null ? "SEALED ROOM, AIR OK" : breathable ? $"AIR {env.OxygenPercent:F0}% O2" : $"NO AIR ({env.OxygenPercent:F0}% O2)";
         var lines = new List<(string, Color)>
         {

@@ -143,7 +143,7 @@ public sealed class SurvivalSim
 
         Exposure env = Here;
         OxygenRules o = Rules.Oxygen;
-        bool airOk = env.Volume != null || o.Breathable(env.OxygenPercent);
+        bool airOk = env.Volume != null || o.Breathable(env.OxygenPercent, env.Toxic, Rules.Temperature.HardToBreathe(env.Temperature));
         // The helmet seals itself on the way into bad air, once; the player can still open it.
         if (o.AutoHelmet && _airOkBefore && !airOk && Player.Gear.HasSuit && !Player.Gear.HelmetOn)
         {

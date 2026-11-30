@@ -46,7 +46,7 @@ public sealed record SkySystem
     public Rgb StarColor { get; init; }
     public float SunEnergy { get; init; }
     public AirKind Air { get; init; }
-    /// <summary>How thick its air is, from the world's size (<see cref="PlanetSpec.AirThickness"/>): 0 in vacuum, 0.5 thin to 2 dense.</summary>
+    /// <summary>How thick its air is, from the world's size (<see cref="PlanetSpec.AirThickness"/>): 0 in vacuum, 0.4 thin to 2.4 dense.</summary>
     public float Thickness { get; init; }
     /// <summary>Its air kind's own density at that thickness: haze, horizon brightness, sunset strength, the air shell seen from space.</summary>
     public float Density { get; init; }

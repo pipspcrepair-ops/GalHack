@@ -113,6 +113,8 @@ public sealed class OxygenRules
     public double Max { get; set; }
     public double DrainPerSecond { get; set; }
     public double BreathablePercent { get; set; }
+    /// <summary>At or below this much oxygen, %, there is no breath at all (owner, 30 Nov: people survive on Everest; "Yes, gradual").</summary>
+    public double FloorPercent { get; set; }
     public double RefillPerSecond { get; set; }
     public double SmallBottle { get; set; }
     public double LargeBottle { get; set; }
@@ -122,8 +124,20 @@ public sealed class OxygenRules
     public bool AutoHelmet { get; set; }
     public bool AutoBottle { get; set; }
 
-    /// <summary>Air holding this much oxygen, %, can be breathed: at or over the one threshold, <see cref="BreathablePercent"/>.</summary>
-    public bool Breathable(double oxygenPercent) => oxygenPercent >= BreathablePercent;
+    /// <summary>
+    /// How short of breath air leaves you, breathing it unaided, 0 to 1 (owner, 30 Nov): from its oxygen, none at or over
+    /// <see cref="BreathablePercent"/>, rising evenly to 1 at <see cref="FloorPercent"/> ("Yes, gradual"); plus how hard its heat
+    /// or cold makes it to breathe (<paramref name="hardAir"/>, <see cref="TemperatureRules.HardToBreathe"/>), the two adding up;
+    /// toxic air is no breath at all whatever its oxygen. The one place the two figures and toxicity are read.
+    /// </summary>
+    public double Shortness(double oxygenPercent, bool toxic, double hardAir) =>
+        toxic ? 1 : System.Math.Clamp(System.Math.Max(0, (BreathablePercent - oxygenPercent) / (BreathablePercent - FloorPercent)) + hardAir, 0, 1);
+
+    /// <summary>The air can be breathed unaided, short of breath or not.</summary>
+    public bool Breathable(double oxygenPercent, bool toxic, double hardAir) => Shortness(oxygenPercent, toxic, hardAir) < 1;
+
+    /// <summary>The air is breathed freely: not short of breath at all.</summary>
+    public bool FreelyBreathable(double oxygenPercent, bool toxic, double hardAir) => Shortness(oxygenPercent, toxic, hardAir) == 0;
 }
 
 public sealed class TemperatureRules
@@ -137,6 +151,16 @@ public sealed class TemperatureRules
     public double RecoverPerSecond { get; set; }
     public double DamagePerSecond { get; set; }
     public double DamagePerDegree { get; set; }
+    /// <summary>Felt air this many degrees past <see cref="AmbientComfort"/> can't be breathed at all.</summary>
+    public double BreathRampDegrees { get; set; }
+
+    /// <summary>
+    /// How hard air felt at this temperature, °C, is to breathe, 0 to 1 (owner, 30 Nov: extreme heat and cold are hard to breathe):
+    /// nothing inside <see cref="AmbientComfort"/>, growing evenly with the degrees past it to 1 at <see cref="BreathRampDegrees"/>
+    /// past. The felt air before the suit's insulation, since the breath goes past the suit; <see cref="OxygenRules.Shortness"/> adds it.
+    /// </summary>
+    public double HardToBreathe(double feltC) =>
+        System.Math.Clamp(System.Math.Max(AmbientComfort.Low - feltC, feltC - AmbientComfort.High) / BreathRampDegrees, 0, 1);
 }
 
 public sealed class RadiationRules

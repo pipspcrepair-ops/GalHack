@@ -152,14 +152,23 @@ public partial class SurfaceZone : Node3D
     /// <summary>Air over its ground, once made: an atmosphere, breathable or not (weather, wind and sound follow it). Whether it can be breathed is <see cref="Breathable"/>.</summary>
     public virtual bool HasAir => Made.Sky.Density >= SurfaceWeather.NoAir;
 
-    /// <summary>
-    /// The oxygen in its air, %: the world's one figure, from its spec (<see cref="WorldRules.Oxygen"/>), none in space. The suit,
-    /// its rooms' drift and its people read it here. (A figure at a point, rooms' own air, is T4.4's.)
-    /// </summary>
+    /// <summary>The oxygen in its air, %: the world's one figure, from its spec (<see cref="WorldRules.Oxygen"/>), none in space. What a body can use is the air at its point (<see cref="AirAt"/>).</summary>
     public virtual double Oxygen => WorldRules.Oxygen;
 
-    /// <summary>Its air can be breathed: its oxygen at or over the suit's one breathable threshold.</summary>
-    public bool Breathable => Data.Breathing.Breathable(Oxygen);
+    /// <summary>Its kind of air is toxic, never breathed without the helmet whatever its oxygen (<see cref="WorldRules.Toxic"/>); space has no air to be.</summary>
+    public virtual bool Toxic => WorldRules.Toxic;
+
+    /// <summary>
+    /// The air a body breathes at a point: the oxygen it can use, %, the world's figure times its air's thickness at the point's
+    /// height (<see cref="WorldRules.ThicknessAt"/>), never above the figure, so thick air doesn't make bad air good, none in space;
+    /// and whether it's toxic. Every reader of the outside air at a place asks here: the suit at the sleeper's head, the people
+    /// dressing for a place's height and, through the suit, the visor. (T4.4 puts the sealed volume a point is in ahead of the
+    /// world's air, in this same call.)
+    /// </summary>
+    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y, Physics.Zone.Ceiling)), Toxic);
+
+    /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
+    public bool Breathable => AirAt(Vector3.Zero) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
 
     /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
     public bool HasLife => HasAir;

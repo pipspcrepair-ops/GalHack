@@ -56,16 +56,26 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     public static readonly float[] VacuumChances = { 0.95f, 0.6f, 0.25f, 0f };
 
     /// <summary>
-    /// How thick a world's air is by size class, against a start world's (owner, 22 Nov: air density grows with size,
-    /// thin on the smallest that keep any, always dense on the largest).
+    /// The range a world's air thickness is rolled in, by size class, beside <see cref="Widths"/>, against a normal world's 1
+    /// (owner, 22 Nov: air density grows with size; 30 Nov: it varies within each size class, thin on the smallest that keep
+    /// any, dense on the largest).
     /// </summary>
-    public static readonly float[] AirThicknesses = { 0.5f, 1.0f, 1.4f, 2.0f };
+    public static readonly (float Low, float High)[] AirThicknessRanges = { (0.4f, 0.7f), (0.75f, 1.2f), (1.1f, 1.7f), (1.6f, 2.4f) };
 
     /// <summary>
-    /// This world's air thickness, from its size alone: 0 in vacuum, then thin up to dense (<see cref="AirThicknesses"/>).
-    /// The one value its sky and its globe's air shell read, beside its air kind (<c>SkySystem.Air</c>, <c>SkySystem.Thickness</c>).
+    /// This world's air thickness at sea level: 0 in vacuum, else rolled from its seed inside its size class's range
+    /// (<see cref="AirThicknessRanges"/>; the same seed, the same air). The one value its sky, its globe's air shell and the air
+    /// a body breathes on it read, beside its air kind (<c>SkySystem.Air</c>, <c>SkySystem.Thickness</c>).
     /// </summary>
-    public float AirThickness => Airless ? 0f : AirThicknesses[SizeClass];
+    public float AirThickness
+    {
+        get
+        {
+            if (Airless) return 0f;
+            var (low, high) = AirThicknessRanges[SizeClass];
+            return low + (high - low) * new Rng(Hash.Of(Seed, 0x41495254)).NextFloat();
+        }
+    }
 
     /// <summary>A width's size class: its place in <see cref="Widths"/> and the tables beside it.</summary>
     public static int ClassOf(int widthKm) => Math.Max(0, Array.FindLastIndex(Widths, w => w <= widthKm));
