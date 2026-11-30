@@ -28,6 +28,7 @@ public sealed partial class Staging
     {
         string dir = _args.GetValueOrDefault("dir", "farbloom");
         Directory.CreateDirectory(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1920, 1080)); // the owner's 1080p screen
         string r = RenderingServer.GetCurrentRenderingMethod() == "forward_plus" ? "fplus" : RenderingServer.GetCurrentRenderingMethod();
         int drawn = 0;
         Action count = () => drawn++;
@@ -101,25 +102,23 @@ public sealed partial class Staging
         }
 
         // ---- The lamps ----
-        // The lived-in place with the most lamps that show far off, within 3 km of the start.
-        for (int i = 0; i < 1800 && !far.Of.Any(o => o.Value.Lived && o.Value.Count >= 6); i++) yield return 0;
+        // The town (the lived-in places' brightest cluster, as the night view takes it) within 6 km, else the lived-in place with the most far points.
         Vector3 Near(double x, double z) => world.NearestCopy(new Vector3((float)x, 0f, (float)z), start) with { Y = world.GroundHeight(Mathx.WrapX(x, world.Width), Mathx.Wrap(z, world.Height)) };
         Vector3 Middle(PoiSite s) => Near((s.Footprint.Min.X + s.Footprint.Max.X + 1) * 0.5, (s.Footprint.Min.Z + s.Footprint.Max.Z + 1) * 0.5);
-        var lit = far.Of.Where(o => o.Value.Lived && o.Value.Count > 0 && Middle(o.Key).DistanceTo(start) < 3000f).OrderByDescending(o => o.Value.Count).FirstOrDefault();
-        if (lit.Key == null)
+        FarLights.Glow? town = FarLights.Clusters(world.Pois, world.Width, world.Height).Where(g => Near(g.X, g.Z).DistanceTo(start) < 6000f)
+            .OrderByDescending(g => g.Strength / (1f + Near(g.X, g.Z).DistanceTo(start) / 3000f)).Cast<FarLights.Glow?>().FirstOrDefault();
+        for (int i = 0; i < 1800 && town == null && !far.Of.Any(o => o.Value.Lived && o.Value.Count >= 6); i++) yield return 0;
+        PoiSite best = far.Of.Where(o => o.Value.Lived && o.Value.Count > 0).OrderByDescending(o => o.Value.Count).Select(o => o.Key).FirstOrDefault();
+        if (town == null && best == null)
         {
-            GD.Print("FARBLOOM: no lived-in place with lamps within 3 km on this world");
+            GD.Print("FARBLOOM: nobody lives near enough on this world to keep lamps");
             RenderingServer.FramePostDraw -= count;
             yield break;
         }
-        PoiSite site = lit.Key;
-        Vector3 mid = Middle(site);
-        GD.Print($"FARBLOOM {r}: {site.Name} ({site.State}, {site.Occupancy?.Main.ToString() ?? "nobody"}) {mid.DistanceTo(start):F0} m off, {lit.Value.Count} far points");
-        foreach (double t in new[] { noon, dusk })
-        {
-            foreach (int x in At(Clear(mid, 60f, 8f), mid + Vector3.Up * 3f, t, 300)) yield return x;
-            foreach (int x in Snap($"place-close-{When(t)}")) yield return x;
-        }
+        Vector3 mid = town is { } g ? Near(g.X, g.Z) : Middle(best);
+        GD.Print(town is { } t0 ? $"FARBLOOM {r}: a town of {t0.Places} places, strength {t0.Strength:F2}, {mid.DistanceTo(start):F0} m off" : $"FARBLOOM {r}: no town; {best.Name} ({best.State}) {mid.DistanceTo(start):F0} m off");
+        // Every far point counts (those off screen or out are left out where they are measured).
+        List<Vector3> Points(Vector3 eye) => Enumerable.Range(0, far.PointCount).Select(i => PointAt(far, i, eye)).ToList();
 
         var lamps = new List<Light3D>();
         foreach (Node n in _game.Zone.Pois.FindChildren("*", "Light3D", true, false)) if (n is Light3D l) lamps.Add(l);
@@ -128,21 +127,21 @@ public sealed partial class Staging
 
         foreach (float range in new[] { 200f, 1000f })
         {
-            Vector3 eye = Clear(mid, range, 4f);
+            // Over the trees, as from a hill or low flight.
+            Vector3 eye = Clear(mid, range, range < 500f ? 15f : 30f);
             Vector3 look = mid + Vector3.Up * 4f;
             foreach (double t in new[] { noon, dusk, night })
             {
                 string tag = $"{range:F0}m-{When(t)}";
                 foreach (int x in At(eye, look, t, 300)) yield return x;
-                var points = new List<Vector3>();
-                for (int i = lit.Value.First; i < lit.Value.First + lit.Value.Count; i++) points.Add(PointAt(far, i, eye));
+                var points = Points(eye);
                 GD.Print($"FARBLOOM {r} {tag}: eye {eye.DistanceTo(mid):F0} m off, daylight {sky.Daylight:F2}, {lamps.Count(l => l.IsVisibleInTree() && l.GlobalPosition.DistanceTo(eye) < FarLights.FadeBegin + FarLights.FadeLength)} real lights within their fade");
-                // The HDR value at each lamp: 1/32 exposure, no glow, no grading (sRGB back to linear, times 32).
-                (bool glow, float exposure, bool adjust) = (env.GlowEnabled, env.TonemapExposure, env.AdjustmentEnabled);
-                (env.GlowEnabled, env.TonemapExposure, env.AdjustmentEnabled) = (false, 1f / 32f, false);
+                // The HDR value at each lamp: linear tonemap at 1/32 exposure, no glow, no grading (sRGB back to linear, times 32).
+                (bool glow, float exposure, bool adjust, var tonemap) = (env.GlowEnabled, env.TonemapExposure, env.AdjustmentEnabled, env.TonemapMode);
+                (env.GlowEnabled, env.TonemapExposure, env.AdjustmentEnabled, env.TonemapMode) = (false, 1f / 32f, false, Godot.Environment.ToneMapper.Linear);
                 foreach (int x in Drawn(3)) yield return x;
                 var hdr = Peaks(Read(), points, 3).Select(v => v * 32f).OrderByDescending(v => v).ToList();
-                (env.GlowEnabled, env.TonemapExposure, env.AdjustmentEnabled) = (glow, exposure, adjust);
+                (env.GlowEnabled, env.TonemapExposure, env.AdjustmentEnabled, env.TonemapMode) = (glow, exposure, adjust, tonemap);
                 GD.Print(hdr.Count == 0 ? $"FARBLOOM {r} {tag}: no lamp on screen"
                     : string.Create(CultureInfo.InvariantCulture, $"FARBLOOM {r} {tag} hdr: brightest {hdr[0]:F2}, median {hdr[hdr.Count / 2]:F2}, over 2.0: {hdr.Count(v => v > 2f)} of {hdr.Count}"));
                 // The bright pixels round the lamps with each part out in turn.
@@ -182,6 +181,19 @@ public sealed partial class Staging
                 var flick = light.Values.Where(s => s.Count > 10 && s.Average() > 1f).Select(s => s.Zip(s.Skip(1), (p, q) => MathF.Abs(q - p)).Average() / s.Average()).OrderBy(v => v).ToList();
                 GD.Print(flick.Count == 0 ? $"FARBLOOM {r} {tag} pan: no lamp in view"
                     : string.Create(CultureInfo.InvariantCulture, $"FARBLOOM {r} {tag} pan: {flick.Count} lamps traced, flicker median {flick[flick.Count / 2]:P1}, worst {flick[^1]:P1}; white px a frame {whites.Average():F1} (low {whites.Min()}, high {whites.Max()})"));
+            }
+        }
+
+        // The town's biggest lived-in place close up, by day and at dusk.
+        PoiSite place = far.Of.Where(o => o.Value.Lived && o.Value.Count > 0).OrderBy(o => Middle(o.Key).DistanceTo(mid)).ThenByDescending(o => o.Value.Count).Select(o => o.Key).FirstOrDefault();
+        if (place != null)
+        {
+            Vector3 at = Middle(place);
+            GD.Print($"FARBLOOM {r}: close up {place.Name} ({place.State}, {far.Of[place].Count} far points)");
+            foreach (double t in new[] { noon, dusk })
+            {
+                foreach (int x in At(Clear(at, 60f, 8f), at + Vector3.Up * 3f, t, 300)) yield return x;
+                foreach (int x in Snap($"place-close-{When(t)}")) yield return x;
             }
         }
 
