@@ -117,7 +117,14 @@ public sealed class Vitals
         double drift = t.DriftPerSecond * (1 + Math.Max(cold, heat) / 20); // the harsher the air, the sooner it tells
         BodyTemperature = MoveToward(BodyTemperature, target, (worsening ? drift : t.RecoverPerSecond) * dt);
 
-        // Stamina: running costs it, resting restores it (fastest standing still), heat saps it.
+        // Breathing thin air unaided, below the free-breathing figure, leaves you short of breath, the more the thinner it is down to
+        // the floor; a room's air, or a sealed helmet with oxygen in it, ends it.
+        OxygenRules o = _r.Oxygen;
+        bool pressurised = env.Volume != null;
+        double shortness = pressurised || gear.HelmetOn && Oxygen > 0 ? 0 : o.Shortness(env.OxygenPercent);
+
+        // Stamina: running costs it, resting restores it (fastest standing still), heat saps it. Short of breath, it comes back
+        // slower and goes faster, in step.
         StaminaRules s = _r.Stamina;
         double staminaRate = pace switch
         {
@@ -126,18 +133,17 @@ public sealed class Vitals
             Pace.Run => -s.RunDrainPerSecond * m.StaminaUse,
             _ => -s.SprintDrainPerSecond * m.StaminaUse,
         };
+        staminaRate *= staminaRate > 0 ? 1 - shortness : 1 + shortness;
         Stamina = Math.Clamp(Stamina + (staminaRate - heat * s.HeatDrainPerDegree) * dt, 0, s.Max);
         if (Stamina <= 0) Winded = true;
         else if (Winded && Stamina >= s.RunAgainAt) Winded = false;
 
         // Oxygen: the suit only spends it with the helmet on in thin or no air, and refills in
         // any breathable room or cockpit. With nothing to breathe you hold your breath first.
-        OxygenRules o = _r.Oxygen;
         Oxygen = Math.Min(Oxygen, gear.OxygenCapacity); // capacity shrinks when an oxygen booster comes off
-        bool pressurised = env.Volume != null;
         bool airOk = pressurised || o.Breathable(env.OxygenPercent);
         if (pressurised) Oxygen = Math.Min(gear.OxygenCapacity, Oxygen + o.RefillPerSecond * dt);
-        else if (gear.HelmetOn && !airOk) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
+        else if (gear.HelmetOn && !o.FreelyBreathable(env.OxygenPercent)) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
         bool breathing = airOk || (gear.HelmetOn && Oxygen > 0);
         Breath = breathing
             ? Math.Min(o.HoldBreathSeconds, Breath + o.HoldBreathSeconds * dt)

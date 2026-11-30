@@ -38,9 +38,15 @@
     "hottestC": 65,
     "dayNightSwing": 7,
     "lapsePerKm": 6.5,
-    // A world's oxygen, %, by its kind of air: its one figure, read against the suit's breathablePercent (survival-vitals'
-    // vitals.json) by the suit, its rooms and its people alike. A world with no air has none.
+    // A world's oxygen, %, by its kind of air: its one figure, times its air's thickness where a body is (never above the figure),
+    // read against the suit's breathablePercent and floorPercent (survival-vitals' vitals.json) by the suit, its rooms and its
+    // people alike. A world with no air has none.
     "oxygenByAir": { "Thin": 9, "Breathable": 21, "Humid": 21, "Dusty": 18, "Ash": 13, "Sulfurous": 6, "Exotic": 11 },
+    // Air thins with height (owner, 30 Nov), the same share per metre on every world: from its thickness at sea level by e every
+    // airScaleHeight m, so a normal world's air (21%, thickness 1) gives the suit's breathablePercent at 600 m (owner):
+    // 600 / ln(21/16). Over the last airFadeMetres under the air's ceiling it fades smoothly to nothing, never a cliff.
+    "airScaleHeight": 2206.4,
+    "airFadeMetres": 100,
     // Background radiation, RAD (the visor warns above 3).
     "radiationByArchetype": { "Temperate": 0, "Arid": 0.5, "Ice": 0.2, "Lava": 1.5, "Alien": 2 },
     // On a world a nuclear war blasted, a dust storm lifts the craters' fallout: deep inside one, this share of the strongest crater's reading.

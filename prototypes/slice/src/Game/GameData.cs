@@ -138,7 +138,7 @@ public sealed class GameData
         return data;
     }
 
-    /// <summary>The suit's oxygen rules (survival-vitals' vitals.json), read once: the one breathable threshold every world's air is read against.</summary>
+    /// <summary>The suit's oxygen rules (survival-vitals' vitals.json), read once: the free-breathing figure and the floor every world's air is read against.</summary>
     public OxygenRules Breathing => _breathing ??= Survival().Vitals.Oxygen;
     OxygenRules _breathing;
 
@@ -221,6 +221,9 @@ public sealed class SliceRules
         public double LapsePerKm { get; set; } = 6.5;
         /// <summary>Oxygen in a world's air, %, by its kind of air: every kind has its figure (<see cref="Slice.Surface.WorldRules.Oxygen"/>).</summary>
         public Dictionary<AirKind, double> OxygenByAir { get; set; } = new();
+        /// <summary>Air thins with height by e every this many metres, on every world, and fades to none over the last <see cref="AirFadeMetres"/> under its ceiling (<see cref="Slice.Surface.WorldRules.ThicknessAt"/>).</summary>
+        public double AirScaleHeight { get; set; } = 2206.4;
+        public double AirFadeMetres { get; set; } = 100;
         public Dictionary<string, double> RadiationByArchetype { get; set; } = new();
         /// <summary>The share of a nuclear-blasted world's strongest crater reading that a dust storm's lifted fallout carries, deep inside it.</summary>
         public double DustFallout { get; set; } = 0.25;

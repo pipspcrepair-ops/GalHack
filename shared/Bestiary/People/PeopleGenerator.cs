@@ -39,14 +39,16 @@ public sealed class PeopleTables
 }
 
 /// <summary>
-/// A place's own spot on its world: the temperature and humidity of its region (the world map's),
-/// which dress its people. Two regions of one world dress differently; a visitor keeps their own.
+/// A place's own spot on its world: the temperature and humidity of its region (the world map's), and
+/// the air at its height, which dress its people. Two regions of one world dress differently; a visitor keeps their own.
 /// </summary>
 public sealed class Locale
 {
     /// <summary>Below this humidity a region is dry, above the next humid, above the last rainy (0 to 1, the map's).</summary>
     public const float Dry = 0.33f, Humid = 0.62f, Rainy = 0.78f;
     public float TempC = 15f, Humidity = 0.5f;
+    /// <summary>The air at its height can't be breathed unaided: its world reads it against the floor (a mask outdoors, or a suit).</summary>
+    public bool BadAir;
 
     public ClimateBand Band => new WorldConditions { TempC = TempC }.Climate;
 }
@@ -227,7 +229,7 @@ public sealed partial class PeopleGenerator
     {
         ClimateBand band = region?.Band ?? _w.Climate;
         if (_w.Vacuum) return _t.Vacuum;
-        if (_w.BadAir && band == ClimateBand.Mild) return _t.BadAir;
+        if (BadAirAt(region) && band == ClimateBand.Mild) return _t.BadAir;
         ClimateDress d = _t.Climates.TryGetValue(band.ToString(), out ClimateDress c) ? c : new ClimateDress();
         float wet = region?.Humidity ?? 0.5f;
         ClimateDress over = wet < Locale.Dry ? d.Dry : wet > Locale.Humid ? d.Humid : null;
@@ -306,7 +308,7 @@ public sealed partial class PeopleGenerator
             foreach (string g in Armed.Wear.Keys)
             {
                 string slot = HumanBody.Slot(g);
-                if (slot != "" && slot != "mouth") f.Wear.RemoveWhere(w => HumanBody.Slot(w) == slot && !(_w.BadAir && w is "suit_helmet" or "air_tank"));
+                if (slot != "" && slot != "mouth") f.Wear.RemoveWhere(w => HumanBody.Slot(w) == slot && !(BadAirAt(f.Home) && w is "suit_helmet" or "air_tank"));
             }
         Put(f, rng, Armed.Wear);
         if (Armed.Prop != "") f.Prop = Armed.Prop;
@@ -392,9 +394,9 @@ public sealed partial class PeopleGenerator
         if (occupancy != Occupancy.Feral)
         {
             // Bad air comes first: a mask whatever else they have on.
-            if (_w.BadAir) Put(f, rng, _w.Vacuum ? _t.Vacuum.Wear : _t.BadAir.Wear);
+            if (BadAirAt(region)) Put(f, rng, _w.Vacuum ? _t.Vacuum.Wear : _t.BadAir.Wear);
             // Air you can breathe but shouldn't: a filter mask and a hazard hood, over a hazard suit where it's mild enough.
-            else if (HazardWorld)
+            else if (HazardAt(region))
             {
                 var hz = Rng.For(seed, "hazard");
                 Put(f, hz, _t.Hazard.Wear);
@@ -509,8 +511,11 @@ public sealed partial class PeopleGenerator
         if (k > 0.8f && !f.Has("suit_helmet")) f.HairStyle = "bald";
     }
 
-    /// <summary>A world whose air keeps you alive but poisons you: radiation or a mutagen.</summary>
-    bool HazardWorld => !_w.BadAir && (_w.Radiation >= 2f || _w.Mutagen >= 0.5f);
+    /// <summary>The air where someone lives can't be breathed unaided: their region's, at its height, or with none the world's at sea level.</summary>
+    bool BadAirAt(Locale home) => home?.BadAir ?? _w.BadAir;
+
+    /// <summary>Where someone lives, the air keeps them alive but poisons them: the world's radiation or a mutagen.</summary>
+    bool HazardAt(Locale home) => !BadAirAt(home) && (_w.Radiation >= 2f || _w.Mutagen >= 0.5f);
 
     /// <summary>What a dress keeps you warm by itself, before any layer.</summary>
     static float DressWarmth(string dress) => dress switch { "furs" => 1.6f, "coat" => 0.9f, "suit" => 3f, "hazard" => 0.8f, "wraps" => 0.15f, "rags" => 0.1f, _ => 0.3f };

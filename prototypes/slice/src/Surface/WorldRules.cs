@@ -1,3 +1,4 @@
+using System;
 using GalHack.Physics;
 using Planets.Gen;
 using PlanetSurface.Skies;
@@ -10,7 +11,7 @@ namespace Slice.Surface;
 /// size's scale (<see cref="PlanetSpec.GravityScale"/>, DESIGN.md: gravity from size alone). Its temperatures are its
 /// generator's temperature field on the game's climate scale (data/slice.json climate): any point's reading in °C, and its
 /// range, the coldest and warmest its ground gets at sea level (<see cref="ArchetypeDef.SeaLevelTemperature"/>). Its oxygen
-/// is its kind of air's figure (T1.4).
+/// is its kind of air's figure (T1.4), and its air's thickness thins with height (owner, 30 Nov).
 /// </summary>
 public sealed class WorldRules
 {
@@ -21,6 +22,7 @@ public sealed class WorldRules
     public readonly double ColdestC, HottestC;
 
     readonly SliceRules.ClimateRules _scale;
+    readonly PlanetSpec _spec;
 
     /// <summary>Its kind of air, or none (<see cref="PlanetSpec.Airless"/>).</summary>
     readonly AirKind? _air;
@@ -28,6 +30,7 @@ public sealed class WorldRules
     public WorldRules(PlanetSpec spec, SliceRules.ClimateRules scale)
     {
         _scale = scale;
+        _spec = spec;
         Gravity = Units.StandardGravity * spec.GravityScale;
         var (coldest, warmest) = Archetypes.For(spec).SeaLevelTemperature;
         ColdestC = Celsius(coldest);
@@ -39,8 +42,19 @@ public sealed class WorldRules
     public double Celsius(float field) => _scale.ColdestC + (_scale.HottestC - _scale.ColdestC) * field;
 
     /// <summary>
-    /// The oxygen in its air, %: its kind of air's (data/slice.json climate.oxygenByAir), none with no air. The world's one figure:
-    /// the suit, its rooms' drift and its people all read it, through the world (<see cref="SurfaceZone.Oxygen"/>).
+    /// The oxygen in its air, %: its kind of air's (data/slice.json climate.oxygenByAir), none with no air. The world's one figure,
+    /// which the air at any point is made from (<see cref="SurfaceZone.OxygenAt"/>).
     /// </summary>
     public double Oxygen => _air is AirKind air ? _scale.OxygenByAir[air] : 0;
+
+    /// <summary>
+    /// How thick its air is at a height over sea level, m, against a normal world's at sea level (owner, 30 Nov): its own thickness
+    /// (<see cref="PlanetSpec.AirThickness"/>) at sea level and below, thinning steadily with height (by e every climate.airScaleHeight
+    /// metres) and fading smoothly to none over the last climate.airFadeMetres under the air's ceiling.
+    /// </summary>
+    public double ThicknessAt(double height, double ceiling)
+    {
+        double h = Math.Max(0, height), fade = Math.Clamp((ceiling - h) / _scale.AirFadeMetres, 0, 1);
+        return _spec.AirThickness * Math.Exp(-h / _scale.AirScaleHeight) * fade * fade * (3 - 2 * fade);
+    }
 }

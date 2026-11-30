@@ -24,9 +24,9 @@ public sealed class WorldConditions
     public float TempC = 15f;
     /// <summary>Oxygen in the air, percent: the world's one figure, as its world gives it (Earth's where none does).</summary>
     public float Oxygen = 21f;
-    /// <summary>The air won't keep anyone alive for long (a mask outdoors, or a suit): its world reads its oxygen against the one breathable threshold.</summary>
+    /// <summary>The air at sea level can't be breathed unaided (a mask outdoors, or a suit): its world reads it against the floor. A place's people read the air at its own height (<see cref="Locale.BadAir"/>).</summary>
     public bool BadAir;
-    /// <summary>How thick the air is: 0 in vacuum, 0.5 thin to 2 dense (the world's size sets it).</summary>
+    /// <summary>How thick the air is at sea level: 0 in vacuum, 0.4 thin to 2.4 dense (rolled inside the world's size's range).</summary>
     public float Thickness = 1f;
     /// <summary>No air to speak of: nothing that breathes lives out in it.</summary>
     public bool Vacuum;

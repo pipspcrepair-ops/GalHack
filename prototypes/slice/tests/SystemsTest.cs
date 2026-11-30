@@ -186,7 +186,7 @@ public partial class SystemsTest : Node
                     airless[w] = airless.GetValueOrDefault(w) + 1; // what it is and its weather: Barren
                     continue;
                 }
-                // The air's thickness is the world's size's, and its density the same kind's grows with it.
+                // The air's thickness is rolled inside the world's size's range, and the same world's grows with its size.
                 SkySystem sky = SkySystem.For(b.Spec), start = SkySystem.For(b.Spec with { WidthKm = PlanetSpec.StartWidthKm });
                 var (lo, hi) = thick.GetValueOrDefault(w, (float.MaxValue, 0f));
                 thick[w] = (MathF.Min(lo, sky.Thickness), MathF.Max(hi, sky.Thickness));
@@ -200,10 +200,8 @@ public partial class SystemsTest : Node
         bool falling = true;
         for (int i = 1; i < widths.Count; i++) falling &= Rate(widths[i]) < Rate(widths[i - 1]);
         Check(falling, $"vacuum: the bigger the body the likelier it keeps its air ({rates})");
-        var sized = thick.Keys.ToList();
-        bool thicker = sized.Count == 4 && thick.Values.All(t => t.Min == t.Max);
-        for (int i = 1; i < sized.Count; i++) thicker &= thick[sized[i]].Min > thick[sized[i - 1]].Max;
-        Check(thicker && kindsThinner == 0, $"air: one thickness for each size, thicker the bigger, the largest's the densest ({string.Join(", ", thick.Select(p => $"{p.Key} km {p.Value.Min:F1}"))}); the same kind of air is denser on a bigger world ({kindsThinner} were not)");
+        bool inRange = thick.Count == 4 && thick.All(p => PlanetSpec.AirThicknessRanges[PlanetSpec.ClassOf(p.Key)] is var (low, high) && p.Value.Min >= low && p.Value.Max <= high);
+        Check(inRange && kindsThinner == 0, $"air: every body's thickness inside its size's range ({string.Join(", ", thick.Select(p => $"{p.Key} km {p.Value.Min:F2} to {p.Value.Max:F2}"))}); the same world's air is denser made bigger ({kindsThinner} were not)");
         Check(fuelMoons == systems.Count && fuelMoonsBare == fuelMoons, $"vacuum: every start's thruster moon is airless ({fuelMoonsBare} of {fuelMoons})");
         // The owner's bug (17 Nov): three small moons round a start world, every one with air. A start world's own
         // moons are smaller than it, so 8 km, and those are almost all airless.

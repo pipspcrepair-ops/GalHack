@@ -202,8 +202,29 @@ public sealed class Bunker
     /// <summary>
     /// Searches outward from a point (the generator's landing site) for a place to dig the
     /// bunker: the first ring that has one wins, and on it the stairs that face a place in view best.
+    /// Wherever its world's air is breathed freely at sea level, the way out is too (DESIGN: a start
+    /// site is always freely breathable); only with no such site in reach does it go without.
     /// </summary>
     public static Site? FindSite(SurfaceZone zone, Vector3 near, int maxRings = 130)
+    {
+        _freeAir = zone.Data.Breathing.FreelyBreathable(zone.OxygenAt(Vector3.Zero));
+        Site? site = Within(zone, near, maxRings);
+        if (site == null && _freeAir)
+        {
+            _freeAir = false;
+            site = Within(zone, near, maxRings);
+        }
+        _freeAir = false;
+        return site;
+    }
+
+    /// <summary>The way out must be breathed freely (<see cref="FindSite"/>).</summary>
+    [ThreadStatic] static bool _freeAir;
+
+    /// <summary>Whether the air at a way out, at a standing eye over it, does for a start (<see cref="_freeAir"/>).</summary>
+    static bool AirDoes(SurfaceZone zone, Vector3 exit) => !_freeAir || zone.Data.Breathing.FreelyBreathable(zone.OxygenAt(exit + Vector3.Up * Survivor.EyeHeight));
+
+    static Site? Within(SurfaceZone zone, Vector3 near, int maxRings)
     {
         // Strict first (deep under even ground, well above the sea); then, on low wet worlds
         // (a swamp), shallower under rougher ground.
@@ -249,7 +270,7 @@ public sealed class Bunker
                     var site = new Site(origin, toward + turn, steps, target, new Vector2(p.X - near.X, p.Z - near.Z).Length(), poi);
                     Vector3 exit = ExitOf(site);
                     float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                    if (d >= 300f && d <= 1200f && LineOfSight(zone, exit + Vector3.Up * 1.6f, target) && Diggable(zone, site)
+                    if (d >= 300f && d <= 1200f && AirDoes(zone, exit) && LineOfSight(zone, exit + Vector3.Up * 1.6f, target) && Diggable(zone, site)
                         && WalkableWays(zone, site, out _) >= 3) return site;
                 }
             }
@@ -281,7 +302,7 @@ public sealed class Bunker
                         var site = new Site(origin, heading, steps, target, r, poi);
                         Vector3 exit = ExitOf(site), eye = exit + Vector3.Up * 1.6f;
                         float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                        if (d < 300f || d > 1200f || !LineOfSight(zone, eye, target) || !Diggable(zone, site)) continue;
+                        if (d < 300f || d > 1200f || !AirDoes(zone, exit) || !LineOfSight(zone, eye, target) || !Diggable(zone, site)) continue;
                         // Somewhere to go from the way out: walkable 60 m in at least three directions.
                         if (WalkableWays(zone, site, out bool towardPlace) < 3) continue;
                         float score = steps + MathF.Abs(turn) * 6f + (towardPlace ? 0f : 8f);
