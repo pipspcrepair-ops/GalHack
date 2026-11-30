@@ -237,3 +237,4 @@ slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ Infra/
 slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ Glass/Bezel\ /\ Glass/Surface$	Machine screens: the bezel lies on the glass surface	T1.7b
 slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ Hands/Rig$	The first-person hands rig: held models built of separate parts, flush with one another	T1.7b
 slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ View/Chunk__$	Ships and bases: a device reaching across a chunk seam	T1.7b
+slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ (?:.+\ /\ )?Place\ .+	Deco and things laid against a place's own blocks (a piece flush with a wall or floor of the place), and two of a place's meshes over each other	T1.7b
