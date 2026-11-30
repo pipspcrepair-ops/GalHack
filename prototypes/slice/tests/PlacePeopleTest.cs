@@ -1,0 +1,422 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Physics.Engine;
+using GalHack.Testing;
+using Godot;
+using PlanetSurface.Poi;
+using PoiGenerator.Gen;
+using Slice.Game;
+using Slice.Places;
+using Int3 = PoiGenerator.Gen.Int3;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// People in places, the sleeper put among them where each check begins. On a fresh world a settlement of a random family
+/// (a survivor hamlet, town or frontier base) is seated near the start and made peaceful (printed): its people go about their
+/// day and you walk among them in peace; you can't walk through one standing in the way in, though walking into them presses
+/// them aside; two of them meeting there get past each other; a braced guard holds longer; no capsule is left on anyone out of
+/// range; their jobs set their days; made wary, its checkpoint warns you off and holds you at gunpoint; a Husk among them is
+/// fought, fled or shut out; a wave on the wheel is answered and the sleeper's arm waves; a threat costs goodwill; a robbery is
+/// remembered and spreads; night sends them in and morning brings them out; wildlife keeps out; a shot turns it hostile, they
+/// take it in each in their own time and the unarmed run for cover; a silent carrier shows nothing in company and rises a Husk
+/// alone with you. Then on a second fresh world (from the run's seed), scavengers camped in a place of a random family: people,
+/// not enemies, who watch and leave you be, with nothing that hunts on their storeys and wildlife keeping off their ground,
+/// until a shot starts it.
+///
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacePeopleTest.tscn [-Extra '--seed=N']
+/// </summary>
+public partial class PlacePeopleTest : PlaceScene
+{
+    static readonly string[] Settlements = { "survivor_hamlet", "survivor_town", "frontier_base" };
+    protected override double WatchdogMinutes => 12;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        foreach (int x in Settlement(Pick(Settlements))) yield return x;
+        // A band camped in a place: any family it could make a camp of (a site or a base, as it stands abandoned).
+        var camps = PlaceSeat.Seatable().Where(f => f.Tier is PoiTier.Site or PoiTier.Base && OccupancyLayer.Applies(f, PoiState.Abandoned) && f.StateWeights[(int)PoiState.Abandoned] > 0f).ToList();
+        foreach (int x in Camp(Pick(camps).Id, World with { Seed = World.Seed ^ 0x5CA7E5UL })) yield return x;
+    }
+
+    static void TopUp(Game.Game game) => game.Suit.Vitals.Health = game.Suit.Sim.Data.Vitals.Health.Max;
+
+    /// <summary>A settlement on a fresh world, its people about, and every check of them in turn, each set up where it begins.</summary>
+    IEnumerable<int> Settlement(string family)
+    {
+        var seat = new PlaceSeat();
+        foreach (int x in PlaceSeat.Up(this, seat, World, family)) yield return x;
+        (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
+        var play = new Playthrough(game);
+        GD.Print($"-- a {family}, {World} --");
+        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family && p.Instance.Townsfolk != null);
+        if (site == null) { new Wanted($"{family} with people seated near the start").Lacked(World.ToString()); game.QueueFree(); yield break; }
+        // Peaceful before it stands, so its people are rolled as a peaceful place's (a forced place's spawn seed is always 7:
+        // every forced settlement rolls the same temper).
+        GD.Print($"  (TEST: the {family} made peaceful before it stands (it rolled {site.Instance.Mood}); creatures held still)");
+        (site.Instance.Mood, site.Instance.Friendly, game.Places.MemoryOf(site).Mood) = (Mood.Peaceful, true, Mood.Peaceful);
+        game.Zone.Wildlife.Frozen = true;
+        foreach (int x in seat.Arrive(site)) yield return x;
+        Place place = seat.Place;
+        Town town = place?.Memory.Town;
+        Check(town != null && town.People.Count > 0, $"it stands as a structure, its people about ({town?.People.Count})");
+        if (town == null) { game.QueueFree(); yield break; }
+        foreach (int x in ToolInHand(play)) yield return x;
+        for (int i = 0; i < 900 && town.People.Any(p => p.Looks == null); i++) yield return 0;
+
+        // Ten seconds among them: they go about their day, and what their bodies say changes cleanly.
+        var before = town.People.ToDictionary(q => q, q => q.Pos);
+        foreach (int x in drive.Wait(600)) yield return x;
+        int moved = town.People.Count(q => q.Pos.DistanceTo(before[q]) > 1f), stayed = town.People.Count(q => q.Role is "vendor" or "worker" && q.Pos.DistanceTo(before[q]) < 1f);
+        Check(town.Flickers == 0, $"what their bodies say changes cleanly: {town.People.Sum(q => q.ActChanges)} gestures, none flipped straight back ({town.Flickers})");
+        Check(moved >= 2 && town.People.Any(q => q.Role is "rusher" or "wanderer" && q.Pos.DistanceTo(before[q]) > 2f), $"in 10 s {moved} of {town.People.Count} have gone somewhere; {stayed} vendors and workers keep to their places ({string.Join(", ", town.People.GroupBy(q => q.Role).Select(g => $"{g.Count()} {g.Key}"))})");
+
+        // Through it at a walk and back: nobody minds.
+        var walk = new PlaceWalk(game, drive);
+        var nav = place.Nav();
+        Int3 here = walk.Here(place, nav);
+        var reach = nav.Reachable(here);
+        ActivitySpot far = town.Data.Spots.Where(q => reach.Contains(q.Cell) && q.Cell.Manhattan(here) <= 40).OrderByDescending(q => q.Cell.Manhattan(here)).FirstOrDefault();
+        double health = game.Suit.HealthShare;
+        bool ok = false;
+        if (far != null)
+        {
+            foreach (int x in walk.To(place, far.Cell, v => ok = v)) yield return x;
+            if (ok) foreach (int x in walk.To(place, here, v => ok = v)) yield return x;
+        }
+        Check(ok && place.Memory.Mood == Mood.Peaceful && town.GuardShots == 0 && game.Suit.HealthShare >= health - 0.3, $"walked through it {far?.Cell.Manhattan(here)} cells and back in peace ({(ok ? "" : $"the walk stopped: {string.Join("; ", walk.Notes.TakeLast(2))}; ")}health {game.Suit.HealthShare * 100:F0}%): still {place.Memory.Mood}, no guard raised a gun");
+
+        // In the way in: two meeting there get past each other; one standing there can't be walked through, but is pressed aside; a braced guard holds longer.
+        foreach (int x in WayIn(game, drive, place, town)) yield return x;
+
+        // Out of range, no capsule is left behind.
+        Vector3 back = game.Survivor.WorldFeet;
+        game.Survivor.PlaceOutside((back + new Vector3(0f, 0f, 160f) with { Y = game.Zone.GroundAt(back.X, back.Z + 160f).Y + 0.3f }).ToNumerics());
+        foreach (int x in drive.Wait(10)) yield return x;
+        Check(town.SolidsInUse == 0, $"out of range, no capsule is left on anyone ({town.SolidsInUse} in use, {town.SolidsMade} ever made)");
+        game.Survivor.PlaceOutside((back + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in drive.Wait(30)) yield return x;
+
+        // Each job keeps its own day, from the generator: who they are, what they carry, how they get about.
+        var jobs = town.People.Where(q => q.Looks != null).GroupBy(q => q.Job).ToDictionary(g => g.Key, g => g.Count());
+        Check(jobs.Count >= 4 && town.People.All(q => q.Looks?.Figure.Routine != null), $"their jobs set their days ({string.Join(", ", jobs.Select(kv => $"{kv.Value} {kv.Key}"))})");
+
+        foreach (int x in Checkpoint(game, drive, place, town)) yield return x;
+        foreach (int x in Husk(game, drive, place, town)) yield return x;
+        foreach (int x in Gestures(game, drive, place, town)) yield return x;
+
+        // Night sends them in (the clock wound on, printed), morning brings them out.
+        GD.Print("  (TEST: the clock wound on to night and back)");
+        double morning = game.Zone.Sky.TimeOfDay;
+        game.Zone.Sky.TimeOfDay = 0.93;
+        foreach (int x in drive.Wait(1500)) yield return x;
+        int inside = town.People.Count(town.AtNight), civilians = town.People.Count(q => q.Role != "guard");
+        Check(inside >= civilians / 2 && town.People.Where(q => q.Role == "guard").All(q => !town.AtNight(q)), $"at night {inside} of {civilians} have gone home; the guards hold their posts");
+        game.Zone.Sky.TimeOfDay = morning;
+        foreach (int x in drive.Wait(240)) yield return x;
+        Check(town.People.Count(town.AtNight) < inside, $"by day they come out again ({town.People.Count(town.AtNight)} still home)");
+        Check(game.Zone.Wildlife.Sim.Settlements.Count > 0, $"wildlife keeps out of the town: {game.Zone.Wildlife.Sim.Settlements.Count} settlement in the patch's sim; {town.Culled} strays culled");
+
+        foreach (int x in Shot(game, drive, play, place, town)) yield return x;
+        foreach (int x in Carrier(game, drive, place, town)) yield return x;
+        game.QueueFree();
+        for (int i = 0; i < 10; i++) yield return 0;
+    }
+
+    /// <summary>The way in's middle (a 2 m way is two cells: its entrance cell's middle is half a metre off it) and its outward direction, local.</summary>
+    static (Vector3 Middle, Vector3 Out) WayInOf(Place place)
+    {
+        Layout layout = place.Inst.Layout;
+        Int3 door = layout.EntranceCell, outward = layout.EntranceFacing.Vec();
+        var cells = layout.Doorways.Where(d => d.Cells.Contains(door)).SelectMany(d => d.Cells).Concat(layout.ExitCells.Where(c => c.Manhattan(door) <= 1))
+            .Where(c => c.Y == door.Y && (c - door).X * outward.X + (c - door).Z * outward.Z == 0).Append(door).Distinct().ToList();
+        return (new Vector3((float)cells.Average(c => c.X) + 0.5f, door.Y, (float)cells.Average(c => c.Z) + 0.5f), new Vector3(outward.X, 0f, outward.Z));
+    }
+
+    IEnumerable<int> WayIn(Game.Game game, Driver drive, Place place, Town town)
+    {
+        Int3 door = place.Inst.Layout.EntranceCell;
+        Vector3 doorAt = new(door.X + 0.5f, door.Y, door.Z + 0.5f);
+        var (wayMiddle, outv) = WayInOf(place);
+        // Two of them meeting in the way in: one waits or steps aside, neither passes through the other.
+        var pair = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null).Take(2).ToList();
+        if (pair.Count < 2) Fail($"two of them to meet in the way in ({pair.Count} awake)");
+        else
+        {
+            GD.Print("  (TEST: two of them set either side of the way in, each sent through it)");
+            game.Survivor.PlaceOutside(place.ToWorld(doorAt + outv * 12f + Vector3.Up * 0.3f).ToNumerics());
+            pair[0].Pos = doorAt - outv * 3f; pair[1].Pos = doorAt + outv * 3f;
+            pair[0].Path = new List<Vector3> { doorAt, doorAt + outv * 3f }; pair[1].Path = new List<Vector3> { doorAt, doorAt - outv * 3f };
+            foreach (var q in pair) { q.Step = 0; q.Wait = 30f; q.Speed = 1.3f; q.ScaredFor = 0f; q.Threat = null; }
+            float closest = float.MaxValue, need = (pair[0].Looks.Stats.Radius + pair[1].Looks.Stats.Radius) * 0.78f;
+            for (int i = 0; i < 720; i++)
+            {
+                closest = MathF.Min(closest, new Vector2(pair[0].Pos.X - pair[1].Pos.X, pair[0].Pos.Z - pair[1].Pos.Z).Length());
+                yield return 0;
+            }
+            bool through = pair[0].Pos.DistanceTo(doorAt + outv * 3f) < 1.6f && pair[1].Pos.DistanceTo(doorAt - outv * 3f) < 1.6f; // (both past the way in)
+            Check(through && closest > need - 0.07f, $"two meeting in the way in get past each other without passing through (closest {closest:F2} m, bodies {need:F2} m; {(through ? "both through" : "not through")}; ends {pair[0].Pos.DistanceTo(doorAt + outv * 3f):F1} and {pair[1].Pos.DistanceTo(doorAt - outv * 3f):F1} m short, paths {pair[0].Path?.Count}/{pair[0].Step} {pair[1].Path?.Count}/{pair[1].Step}, yield {pair[0].Yield:F1}/{pair[1].Yield:F1}{(through ? "" : $"; threat {pair[0].Threat?.Species.CommonName}/{pair[1].Threat?.Species.CommonName}, act {pair[0].Act}/{pair[1].Act}, seat {pair[0].Seat}/{pair[1].Seat}, partner {pair[0].Partner != null}/{pair[1].Partner != null}, fleeing {pair[0].Fleeing}/{pair[1].Fleeing}")})");
+        }
+        // One standing in the way in: you can't walk through them; walking into them presses them aside, and you get through.
+        Town.Person block = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null && q.Figure.Stage != Wildlife.LifeStage.Child).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
+        if (block == null) { Fail("one of them, not a guard or a child, to stand in the way in"); yield break; }
+        GD.Print("  (TEST: one of them set standing in the way in)");
+        int pushes = town.Pushed, civTicks = -1;
+        float civClosest = 0f, civThrough = 0f, civGave = 0f;
+        foreach (int x in PushThrough(game, drive, place, town, block, wayMiddle, outv, (t, c, th, g) => (civTicks, civClosest, civThrough, civGave) = (t, c, th, g))) yield return x;
+        float need1 = block.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius;
+        Check(civClosest > need1 - 0.08f, $"you can't walk through a standing person (closest {civClosest:F2} m, bodies {need1:F2} m; {town.SolidsInUse} capsules on people)");
+        Check(town.Pushed > pushes && civTicks >= 0 && civTicks <= 120 && civThrough < 1.2f, $"one standing in the way in is pushed clear in {civTicks / 60f:F1} s and you get through ({civThrough:F1} m from the far side, they answered {block.Answer})");
+        // A braced guard holds longer.
+        Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard").OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
+        if (brace == null) { Fail("a guard to brace in the way in"); yield break; }
+        GD.Print("  (TEST: a guard set braced in the way in)");
+        int guardTicks = -1;
+        float guardGave = 0f;
+        brace.Halt = 1f; // braced: they've halted someone
+        foreach (int x in PushThrough(game, drive, place, town, brace, wayMiddle, outv, (t, _, _, g) => (guardTicks, guardGave) = (t, g), keepBraced: true)) yield return x;
+        (brace.Halt, brace.Pursue, brace.Holding) = (0f, 0f, false);
+        Check(guardTicks < 0 || guardTicks > civTicks || guardGave < civGave, $"a braced guard holds longer or gives less ground ({(guardTicks < 0 ? "held the whole push" : $"{guardTicks / 60f:F1} s")} against {civTicks / 60f:F1} s; gave {guardGave:F2} m against {civGave:F2} m; it walked at up to {_pushWalked:F1} m/s)");
+    }
+
+    float _pushWalked;
+
+    /// <summary>
+    /// You walk into one set standing in the middle of the way in. Timed from first touch until they are out of its middle or you
+    /// are past them (a 2 m way has room to slip by one nudged aside): when (ticks, -1 never), the nearest you came to them, how far
+    /// short of the far side you ended, and the most ground they gave, m.
+    /// </summary>
+    IEnumerable<int> PushThrough(Game.Game game, Driver drive, Place place, Town town, Town.Person who, Vector3 doorAt, Vector3 outv, Action<int, float, float, float> result, bool keepBraced = false)
+    {
+        (who.Pos, who.Path, who.Wait, who.ScaredFor, who.Pursue, who.Threat) = (doorAt, null, 30f, 0f, 0f, null);
+        // Anyone else in the way in would part them before you touch them: sent off for the push.
+        var near = town.People.Where(q => q != who && !q.Dead && !q.Gone && new Vector2(q.Pos.X - doorAt.X, q.Pos.Z - doorAt.Z).Length() < 2.5f).ToList();
+        foreach (Town.Person q in near) (q.Pos, q.Path, q.Wait) = (town.SpotAt(q.Home), null, 15f);
+        if (near.Count > 0) GD.Print($"  (TEST: {near.Count} others in the way in sent home for the push)");
+        game.Survivor.PlaceOutside(place.ToWorld(doorAt + outv * 3f + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in drive.Wait(10)) yield return x;
+        _pushWalked = 0f;
+        int tick = 0, clear = -1; // ticks since first contact
+        float closest = float.MaxValue, gave = 0f;
+        Vector3 stood = who.Pos;
+        var walking = drive.WalkTo(place.ToWorld(doorAt - outv * 3f), 0.8f, 8f, sprint: false, dig: false, hop: false).GetEnumerator();
+        while (walking.MoveNext())
+        {
+            // Braced: holding you where they stand (as a guard who has stopped someone does), their halt kept up.
+            if (keepBraced) { who.Halt = 1f; who.Pursue = MathF.Max(who.Pursue, 1f); }
+            Vector3 you = place.FromWorld(game.Survivor.WorldFeet);
+            closest = MathF.Min(closest, new Vector2(you.X - who.Pos.X, you.Z - who.Pos.Z).Length());
+            if (tick == 1) stood = who.Pos;
+            if (tick > 0) _pushWalked = MathF.Max(_pushWalked, who.Now);
+            if (tick > 0) gave = MathF.Max(gave, new Vector2(who.Pos.X - stood.X, who.Pos.Z - stood.Z).Length());
+            // (Out of the middle of the way, or you past them.)
+            if (clear < 0 && tick > 0 && (new Vector2(who.Pos.X - doorAt.X, who.Pos.Z - doorAt.Z).Length() > 0.4f || (you - who.Pos).Dot(-outv) > 0.3f)) clear = tick;
+            // (Timed from when you first touch them.)
+            if (tick > 0 || new Vector2(you.X - who.Pos.X, you.Z - who.Pos.Z).Length() < who.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius + 0.15f) tick++;
+            yield return walking.Current;
+        }
+        result(clear, closest, (place.FromWorld(game.Survivor.WorldFeet) - (doorAt - outv * 3f)).Length(), gave);
+    }
+
+    /// <summary>A checkpoint (the place made wary of you, printed): warned off at a guard's post, then held at gunpoint if you come on; nobody fires; back off and the gun goes down.</summary>
+    IEnumerable<int> Checkpoint(Game.Game game, Driver drive, Place place, Town town)
+    {
+        place.Memory.Mood = Mood.Wary;
+        GD.Print("  (TEST: the place made wary of you, to meet its checkpoint)");
+        Town.Person post = town.People.Where(q => q.Role == "guard" && !q.Dead && !q.Gone && Wildlife.Weapons.Ranged(q.Figure.Prop) && q.Threat == null).OrderBy(q => q.Pos.DistanceTo(place.FromWorld(game.Survivor.WorldFeet))).FirstOrDefault();
+        if (post == null) { Fail("a guard with a gun at a post"); place.Memory.Mood = Mood.Peaceful; yield break; }
+        int halts = town.Halts, holds = town.HoldAims, shots = town.GuardShots;
+        Int3 spot = town.Data.Spots[post.Spawn.Spot].Cell;
+        Vector3 postAt = new(spot.X + 0.5f, spot.Y, spot.Z + 0.5f);
+        for (int i = 0; i < 1200 && post.Pos.DistanceTo(postAt) > 2.5f; i++) yield return 0; // back at the post
+        // Set down on the post's floor 8 m off (printed), and up to it on foot.
+        var reach = place.Nav().Reachable(new Int3(spot.X, spot.Y, spot.Z));
+        Int3? off = reach.Where(c => c.Y == spot.Y && new Vector2(c.X - spot.X, c.Z - spot.Z).Length() is > 7f and < 9f).OrderBy(c => c.Manhattan(spot)).Cast<Int3?>().FirstOrDefault();
+        if (off is not Int3 from) { Fail($"floor 8 m from the guard's post at {spot}"); place.Memory.Mood = Mood.Peaceful; yield break; }
+        GD.Print($"  (TEST: set down 8 m from the guard's post, walking up to it)");
+        game.Survivor.PlaceOutside((PlaceWalk.Feet(place, from) + Vector3.Up * 0.1f).ToNumerics());
+        foreach (int x in drive.Wait(20)) yield return x;
+        Vector3 at = place.ToWorld(post.Pos), toward = (at - game.Survivor.WorldFeet) with { Y = 0f };
+        foreach (int x in drive.WalkTo(at - toward.Normalized() * 3f, 0.6f, 25f, sprint: false, dig: false, hop: false)) yield return x;
+        foreach (int x in drive.Wait(200)) yield return x;
+        Check((town.Halts > halts || post.Halt > 0f) && (town.HoldAims > holds || post.Holding) && town.GuardShots == shots, $"at the post a guard warns you off, then holds you at gunpoint as you come on ({town.Halts - halts} warnings, {town.HoldAims - holds} guns up, {town.GuardShots - shots} shots, {game.Survivor.WorldFeet.DistanceTo(at):F1} m off; the guard {post.Job} {post.Pos.DistanceTo(postAt):F1} m from post, halt {post.Halt:F1}, unwelcome {town.Unwelcome}, act {post.Act})");
+        foreach (int x in drive.WalkTo(at - toward.Normalized() * 11f, 0.8f, 25f, sprint: false, dig: false, hop: false)) yield return x;
+        foreach (int x in drive.Wait(90)) yield return x;
+        Check(!post.Holding, "back off and the gun goes down");
+        place.Memory.Mood = Mood.Peaceful;
+    }
+
+    /// <summary>A Husk set down at the edge of them (printed): by the place's temper and each one's nerve they fight it, shut themselves in, or run.</summary>
+    IEnumerable<int> Husk(Game.Game game, Driver drive, Place place, Town town)
+    {
+        var sim = game.Zone.Wildlife.Sim;
+        Town.Person near = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null).OrderBy(q => q.Pos.DistanceTo(place.FromWorld(game.Survivor.WorldFeet))).First();
+        game.Zone.Wildlife.Frozen = false;
+        Wildlife.Creature h = sim.Spawn(game.Zone.Wildlife.Life.People.Person(Wildlife.Rng.Mix(place.Inst.SpawnSeed, 77), Wildlife.PersonRole.Worker, Wildlife.Occupancy.Friendly, 0.2f, husk: true), near.Position + new Vector3(11f, 0f, 0f));
+        GD.Print("  (TEST: a Husk set down 11 m from one of them, the wild let loose for it)");
+        int answered = town.Fought + town.FledFrom + town.Barricades;
+        foreach (int x in drive.Wait(100)) { TopUp(game); yield return x; }
+        int sighting = town.People.Count(q => q.Facing > 0f);
+        Check(town.Fought + town.FledFrom + town.Barricades + sighting > answered, $"a Husk among them: {town.Fought} fought it ({sighting} with it in their sights), {town.FledFrom} ran, {town.Barricades} barricades");
+        if (!h.Removed) sim.Remove(h);
+        game.Zone.Wildlife.Frozen = true;
+        for (int i = 0; i < 2400 && (town.Barricaded || town.People.Count(q => q.Fleeing) > 0 && i < 1500); i++) yield return 0; // until the scare has passed and they are out again
+    }
+
+    /// <summary>
+    /// The gesture wheel through the real keyboard (Z pressed and held through the engine's input, read by the game's own poll; the
+    /// mouse up for the top of the wheel, a wave): they answer it, and the sleeper's arm waves. A threat costs goodwill. Robbing
+    /// one of them (covered, close): they remember, word spreads, prices rise, and the guards who heard come for you.
+    /// </summary>
+    IEnumerable<int> Gestures(Game.Game game, Driver drive, Place place, Town town)
+    {
+        Vector3 Here() => place.FromWorld(game.Survivor.WorldFeet);
+        Town.Person seen = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null).OrderBy(q => q.Pos.DistanceTo(Here())).First();
+        GD.Print("  (TEST: set down 3.5 m from one of them, facing them)");
+        Vector3 off = (Here() - seen.Pos) with { Y = 0f };
+        game.Survivor.PlaceOutside(place.ToWorld(seen.Pos + (off.LengthSquared() > 0.01f ? off.Normalized() : Vector3.Right) * 3.5f + Vector3.Up * 0.2f).ToNumerics());
+        foreach (int x in drive.Wait(20)) yield return x;
+        foreach (int x in drive.LookAt(place.ToWorld(seen.Pos) + Vector3.Up * 1.5f, 10)) yield return x;
+        int heard = town.Answered;
+        drive.ReleaseAll();
+        game.Keyboard = true;
+        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Z, Keycode = Key.Z, Pressed = true });
+        for (int i = 0; i < 12; i++)
+        {
+            game.Controls.Look = new Vector2(0f, -30f); // the mouse's movement, as play hands it over
+            yield return 0;
+        }
+        bool open = game.WheelOpen && game.WheelPick == 0;
+        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Z, Keycode = Key.Z, Pressed = false });
+        float shoulder = game.Figure.ToGlobal(new Vector3(0.27f, 1.38f, 0f)).Y, hand = float.MinValue;
+        for (int i = 0; i < 40; i++)
+        {
+            hand = MathF.Max(hand, Slice.Player.CharacterModel.RightHand(game.Figure).Y);
+            yield return 0;
+        }
+        game.Keyboard = false;
+        foreach (int x in drive.Wait(50)) yield return x;
+        Check(open && game.LastGesture == Wildlife.PlayerGesture.Wave && town.Answered > heard, $"Z held on the keyboard, the wheel opens; up and let go, a wave, and they answer it ({town.LastHeard}, {town.Answered - heard} answered; the nearest {town.People.Where(q => !q.Dead && !q.Gone).Select(q => q.Pos.DistanceTo(Here())).DefaultIfEmpty(-1f).Min():F1} m off; {string.Join(", ", town.People.Where(q => q.Answer != Wildlife.BodyAct.None).GroupBy(q => q.Answer).Select(g => $"{g.Count()} {g.Key}"))})");
+        Check(hand > shoulder + 0.2f, $"and the sleeper's own arm waves: the right hand {hand - shoulder:+0.00;-0.00} m over the shoulder");
+        // A threat costs goodwill.
+        float stood = town.Standing;
+        game.MakeGesture(Wildlife.PlayerGesture.Threaten);
+        foreach (int x in drive.Wait(60)) yield return x;
+        Check(town.Standing < stood, $"a threat costs the place's goodwill ({stood:F0} to {town.Standing:F0})");
+        // Robbing one of them: possible, and costly. Covered (looked at down your sights, close), their hands go up.
+        Town.Person mark = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && !q.Fleeing && q.Role != "guard" && q.Run == null && q.Figure.Stage != Wildlife.LifeStage.Child).OrderBy(q => q.Pos.DistanceTo(Here())).FirstOrDefault();
+        if (mark == null) { Fail("one of them, not a guard or a child, to rob"); yield break; }
+        GD.Print("  (TEST: set down 1.8 m from one of them, to rob them)");
+        int holds = town.HoldAims;
+        game.Survivor.PlaceOutside(place.ToWorld(mark.Pos + new Vector3(1.8f, 0.2f, 0f)).ToNumerics());
+        for (int i = 0; i < 150 && mark.Act is not (Wildlife.BodyAct.HandsUp or Wildlife.BodyAct.Cower); i++)
+        {
+            foreach (int x in drive.LookAt(place.ToWorld(mark.Pos + Vector3.Up * mark.Figure.Height * 0.6f), 1)) yield return x;
+            if (mark.Pos.DistanceTo(Here()) > 2.4f) game.Survivor.PlaceOutside(place.ToWorld(mark.Pos + new Vector3(1.8f, 0.2f, 0f)).ToNumerics());
+        }
+        GD.Print($"  (covered, they {mark.Act})");
+        float wasStanding = town.Standing;
+        game.Controls.Tap(Key.E);
+        foreach (int x in drive.Wait(5)) yield return x;
+        Check(game.Robbed >= 1 && town.Robberies >= 1 && town.People.Any(q => q.Robbed) && town.Standing <= wasStanding - 25f, $"E on them and you take what they carry: they remember, the standing falls ({wasStanding:F0} to {town.Standing:F0})");
+        int knew = town.HeardOf;
+        foreach (int x in drive.Wait(600)) { TopUp(game); yield return x; }
+        Check(town.HeardOf >= knew && town.HeardOf >= 1 && town.PriceFactor > 1.2f, $"word spreads ({knew} knew at once, {town.HeardOf} after 10 s), prices rise ({town.PriceFactor:F2}x), gates {(town.GatesShut ? "shut" : "open")}");
+        Check(town.People.Any(q => q.Pursue > 0f || q.Holding) || town.HoldAims > holds, $"and the guards who heard come for you ({town.People.Count(q => q.Pursue > 0f)} after you, {town.HoldAims - holds} guns up)");
+    }
+
+    /// <summary>
+    /// A shot in the town (the Sleeper tool's bolt into the air: one at the ground in reach digs it, and gathering angers nobody): a peaceful place turns hostile, they take it in
+    /// each in their own time (the bold and the near first), and those without a weapon who have taken it in run for cover.
+    /// </summary>
+    IEnumerable<int> Shot(Game.Game game, Driver drive, Playthrough play, Place place, Town town)
+    {
+        place.Memory.Mood = Mood.Peaceful;
+        GD.Print("  (TEST: the place made peaceful again for the shot)");
+        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x;
+        Check(place.Memory.Mood == Mood.Hostile, "a shot in a peaceful place turns it hostile");
+        var told = town.People.Where(q => !q.Dead && !q.Gone && q.Run == null).ToList();
+        var reacts = told.Select(q => q.ReactAt).ToList();
+        Check(reacts.Count >= 3 && reacts.Max() - reacts.Min() > 0.3f && reacts.Select(t => MathF.Round(t * 60f)).Distinct().Count() > reacts.Count / 2, $"nobody reacts on the same instant: {reacts.Count} take it in over {(reacts.Count > 0 ? reacts.Max() - reacts.Min() : 0f):F2} s");
+        // Each one without a weapon, once they have taken it in (and a second after), is seen running for cover.
+        var tookAt = new Dictionary<Town.Person, int>();
+        var ran = new HashSet<Town.Person>();
+        for (int i = 0; i < 600; i++)
+        {
+            TopUp(game);
+            foreach (Town.Person q in told)
+            {
+                if (q.Reacted && !tookAt.ContainsKey(q)) tookAt[q] = i;
+                if (q.Fleeing) ran.Add(q);
+            }
+            yield return 0;
+        }
+        var unarmed = told.Where(q => q.Role != "guard" && !q.Armed && !q.Dead && !q.Asleep && tookAt.TryGetValue(q, out int at) && at < 540).ToList();
+        Check(unarmed.Count > 0 && unarmed.All(ran.Contains), $"the unarmed run for cover: {unarmed.Count(ran.Contains)} of the {unarmed.Count} without a weapon who took it in ran ({told.Count(q => !tookAt.ContainsKey(q))} yet to take it in; {told.Count(q => q.Engaged)} armed in the fight)"
+            + (unarmed.All(ran.Contains) ? "" : $"; e.g. {string.Join(", ", unarmed.Where(q => !ran.Contains(q)).Take(3).Select(q => $"{q.Role} {q.Job} act {q.Act}, sitting {q.Sitting}, far {q.Far}"))}"));
+    }
+
+    /// <summary>A silent carrier (one still out made one, the rest sent off, printed): nothing shows in company; alone with you it rises a Husk, the same body.</summary>
+    IEnumerable<int> Carrier(Game.Game game, Driver drive, Place place, Town town)
+    {
+        Town.Person carrier = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Figure.Stage != Wildlife.LifeStage.Child && Wildlife.Husks.CanTurn(q.Looks)).OrderBy(q => q.Fleeing).FirstOrDefault();
+        if (carrier == null) { Fail("one of them the worms can take, to carry them"); yield break; }
+        GD.Print($"  (TEST: {town.CarriersAtStart} carriers were rolled here; one of those still out is made a carrier, then the rest are sent off)");
+        carrier.Carrier = true;
+        Check(!carrier.Looks.Husk && !carrier.Figure.Torn && carrier.Figure.Wrongs == Wildlife.Wrong.None, "a carrier looks like anyone else in the place");
+        bool company = town.People.Any(q => q != carrier && !q.Dead && !q.Gone && q.Pos.DistanceTo(carrier.Pos) < game.Zone.Wildlife.Life.Data.Husks.CarrierAlone * 0.8f);
+        game.Survivor.PlaceOutside(place.ToWorld(carrier.Pos + new Vector3(1.2f, 0.2f, 0f)).ToNumerics());
+        foreach (int x in drive.Wait(30)) { TopUp(game); yield return x; }
+        if (company) Check(town.Risen == 0, "beside you in company it gives nothing away");
+        foreach (Town.Person q in town.People) if (q != carrier) q.Gone = true;
+        game.Survivor.PlaceOutside(place.ToWorld(carrier.Pos + new Vector3(1.2f, 0.2f, 0f)).ToNumerics());
+        foreach (int x in drive.Wait(40)) { TopUp(game); yield return x; }
+        Vector3 stood = place.ToWorld(carrier.Pos);
+        Wildlife.Creature risen = game.Zone.Wildlife.Sim.Creatures.FirstOrDefault(c => c.Species.Husk && !c.Removed && Wildlife.WildSim.Flat(game.Zone.Wildlife.WorldOf(c) - stood).Length() < 3f);
+        Check(town.Risen >= 1 && carrier.Gone && risen != null && MathF.Abs(risen.Species.Figure.Height - carrier.Figure.Height) < 0.01f,
+            $"alone with you it rises a Husk where it stood, the same body ({town.Risen} risen{(town.Risen > 0 ? "" : $"; the carrier {carrier.Role}, {(carrier.Fleeing ? "fleeing" : "not fleeing")}, {place.FromWorld(game.Survivor.WorldFeet).DistanceTo(carrier.Pos):F1} m from you")})");
+    }
+
+    /// <summary>
+    /// Scavengers camped in a place (forced, a fresh world from the run's seed): people, not enemies; among them a while they
+    /// watch and leave you be; nothing that hunts lives on the storeys they keep; wildlife knows their ground as a town's; a shot
+    /// starts it.
+    /// </summary>
+    IEnumerable<int> Camp(string family, WorldChoice world)
+    {
+        var seat = new PlaceSeat();
+        foreach (int x in PlaceSeat.Up(this, seat, world, family, PoiState.Abandoned, new OccupancyRoll(Occupant.Scavengers))) yield return x;
+        (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
+        var play = new Playthrough(game);
+        GD.Print($"-- scavengers camped in a {family}, {world} --");
+        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family && s.Instance.Occupancy?.Main == Occupant.Scavengers);
+        if (site == null) { new Wanted($"{family} held by scavengers seated near the start").Lacked(world.ToString()); game.QueueFree(); yield break; }
+        ActivitySpot camp = site.Instance.Townsfolk?.Spots.FirstOrDefault();
+        Check(camp != null && site.Instance.Mood == Mood.Wary && site.Instance.Enemies.Count == 0, $"they are in the place as people, not enemies: {site.Instance.Townsfolk?.People.Count} people, {site.Instance.Mood}, {site.Instance.Enemies.Count} enemies");
+        if (camp == null) { game.QueueFree(); yield break; }
+        foreach (int x in seat.Arrive(site)) yield return x;
+        Place place = seat.Place;
+        if (place != null) foreach (int x in seat.Put(camp.Cell)) yield return x;
+        Town town = place?.Memory.Town;
+        Check(town != null && town.People.Count > 0, $"it stands, and its people are about ({town?.People.Count})");
+        if (town == null) { game.QueueFree(); yield break; }
+        foreach (int x in ToolInHand(play)) yield return x;
+        double health = game.Suit.HealthShare;
+        // Among them for a while: a look, and nothing more.
+        foreach (int x in drive.Wait(600)) yield return x;
+        Check(town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health && place.Memory.Mood == Mood.Wary, $"they watch and leave you be: {town.GuardShots} shots in 10 s among them, health {game.Suit.HealthShare * 100:F0}%, still {place.Memory.Mood}");
+        // (They keep the storeys they are on, and one either side; a large place's others are nobody's.)
+        var pop = place.Memory.Fauna?.Population;
+        HashSet<int> kept = place.Memory.Fauna?.Rooms.Kept;
+        int hunters = pop == null || pop.Silent ? 0 : pop.Spawns.Count(s => s.Role != Wildlife.DeepRole.Subsister && (kept?.Contains(s.Room) ?? true));
+        Check(hunters == 0, $"nothing that hunts lives where they do ({pop?.Note ?? "nothing"}; {kept?.Count.ToString() ?? "all"} of {place.Memory.Fauna?.Rooms.Rooms.Count} rooms theirs)");
+        Check(game.Zone.Wildlife.Sim.Settlements.Any(q => q.Name == site.Name), "and wildlife knows their ground as it knows a town's");
+        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 4f + Vector3.Down * 1.4f)) yield return x;
+        foreach (int x in drive.Wait(10)) yield return x;
+        Check(place.Memory.Mood == Mood.Hostile, "a shot starts it: they turn on you");
+        game.QueueFree();
+        yield return 0;
+    }
+}

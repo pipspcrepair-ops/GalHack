@@ -48,7 +48,7 @@ public partial class InsideTest
         var log = new BlowLog();
         for (int w = 0; w < worlds; w++)
         {
-            var stood = new Stood();
+            var stood = new PlaceSeat();
             Occupant occ = Enum.TryParse(Arg("occ"), true, out Occupant o) ? o : Beasts[_rng.Next(Beasts.Length)];
             foreach (int x in Stand(Arg("family") ?? deep[_rng.Next(deep.Count)], occ, lands[_rng.Next(lands.Length)], stood)) yield return x;
             if (stood.Place != null) foreach (int x in UnseenWalk(stood, log)) yield return x;
@@ -56,7 +56,7 @@ public partial class InsideTest
             Vector3 feet = stood.Game.Survivor.WorldFeet;
             PoiSite next = stood.Game.Zone.Planet.Pois.Where(p => p != stood.Site && p.Layout != null)
                 .OrderBy(p => stood.Game.Zone.Planet.NearestCopy(new Vector3((float)p.Center.X, feet.Y, (float)p.Center.Z), feet).DistanceTo(feet)).FirstOrDefault();
-            if (next != null) foreach (int x in Arrive(stood, next)) yield return x;
+            if (next != null) foreach (int x in stood.Arrive(next)) yield return x;
             if (next != null && stood.Place != null) foreach (int x in UnseenWalk(stood, log)) yield return x;
             stood.Game.QueueFree();
             for (int i = 0; i < 10; i++) yield return 0;
@@ -68,7 +68,7 @@ public partial class InsideTest
         Check(log.Misposed.Count == 0, $"nothing shown within 14 m of the eye drawn over a metre from where it is: {log.Misposed.Count}");
     }
 
-    IEnumerable<int> UnseenWalk(Stood s, BlowLog log)
+    IEnumerable<int> UnseenWalk(PlaceSeat s, BlowLog log)
     {
         Game.Game game = s.Game;
         Driver drive = s.Drive;

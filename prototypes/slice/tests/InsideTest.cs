@@ -65,46 +65,13 @@ public partial class InsideTest : Node
     /// <summary>Who may hold it when nobody says: people (each kind that lives in a place), nobody, beasts and machines.</summary>
     static readonly Occupant[] Holders = { Occupant.Squatters, Occupant.Scavengers, Occupant.Gang, Occupant.Cult, Occupant.Empty, Occupant.Prowlers, Occupant.Machines };
 
-    /// <summary>A fresh world's game with one of a family seated near the start and standing round the sleeper at its way in (Place null if not).</summary>
-    sealed class Stood
+    /// <summary>A fresh world's game with one of a family seated near the start, held by an occupant, and standing round the sleeper at its way in (Place null if not).</summary>
+    IEnumerable<int> Stand(string family, Occupant occ, string archetype, PlaceSeat s)
     {
-        public Game.Game Game;
-        public Driver Drive;
-        public PoiSite Site;
-        public Place Place;
-    }
-
-    IEnumerable<int> Stand(string family, Occupant occ, string archetype, Stood s)
-    {
-        PoiSiting.ForceFamily = family;
-        PoiSiting.ForceState = PoiState.Abandoned;
-        PoiSiting.ForceOccupancy = new OccupancyRoll(occ);
         WorldChoice world = WorldChoice.Fresh(archetype, ulong.TryParse(Arg("seed"), out ulong seed) ? seed : null);
-        Game.Game game = s.Game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
-        AddChild(game);
-        s.Drive = new Driver(game);
-        foreach (int x in s.Drive.UntilPlaying()) yield return x;
-        (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy) = (null, null, null);
-        if (game.Zone.Weather?.Bridge is { } weather) weather.Calm = true; // (a world of thin air has none)
+        foreach (int x in PlaceSeat.Up(this, s, world, family, PoiState.Abandoned, new OccupancyRoll(occ))) yield return x;
         GD.Print($"-- {family} held by {occ}, {world} --");
-        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family);
-        Check(site != null, $"a {family} is seated near the start");
-        if (site == null) yield break;
-        foreach (int x in Arrive(s, site)) yield return x;
-    }
-
-    /// <summary>The sleeper put at a place's way in, and it standing round them.</summary>
-    IEnumerable<int> Arrive(Stood s, PoiSite site)
-    {
-        Game.Game game = s.Game;
-        s.Site = site;
-        s.Place = null;
-        Vector3 Local(Int3 c) => game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c.X + 0.5f, site.Origin.Y + c.Y, site.Origin.Z + c.Z + 0.5f), game.Survivor.WorldFeet);
-        game.Survivor.PlaceOutside((Local(site.Layout.EntranceCell) + Vector3.Up * 0.2f).ToNumerics());
-        for (int i = 0; i < 3600 && game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-        Place place = game.Places.PlaceOf(site);
-        Check(place is { Ready: true }, $"the {site.Family.Id} stands as a structure round the sleeper at its way in");
-        if (place is { Ready: true }) s.Place = place;
+        foreach (int x in s.AtForced(family)) yield return x;
     }
 
     IEnumerable<int> Scenario()
@@ -116,7 +83,7 @@ public partial class InsideTest : Node
         }
         string family = Arg("family") ?? "ominous_tower";
         Occupant occ = Enum.TryParse(Arg("occ"), true, out Occupant o) ? o : Holders[_rng.Next(Holders.Length)];
-        var stood = new Stood();
+        var stood = new PlaceSeat();
         foreach (int x in Stand(family, occ, "arid", stood)) yield return x;
         if (stood.Place == null) yield break;
         (Game.Game game, Driver drive, Place place) = (stood.Game, stood.Drive, stood.Place);
