@@ -199,7 +199,7 @@ public sealed class DepositField
 
     /// <summary>Usable ground: dry land, out of river channels, gentle enough to stand on.</summary>
     public static bool Usable(WorldMap map, int cell) =>
-        map.Flags[cell] is 0 or CellFlags.Riparian or CellFlags.Coast && map.Elevation[cell] >= 1.5f && map.Slope[cell] < 0.6f;
+        map.Flags[cell] is 0 or CellFlags.Riparian or CellFlags.Coast && map.AboveSea(cell) >= 1.5f && map.Slope[cell] < 0.6f;
 
     /// <summary>
     /// Where ice may lie (the owner's rule): anywhere on an ice world (moons and
@@ -235,7 +235,7 @@ public sealed class DepositField
             double x = Mathx.WrapX(x0 + (0.5 + (Hash.Unit(h, attempt * 2) - 0.5) * spread) * w, _map.WidthMeters);
             double y = Mathx.Wrap(y0 + (0.5 + (Hash.Unit(h, attempt * 2 + 1) - 0.5) * spread) * hgt, _map.HeightMeters);
             int cell = _map.CellAt(x, y);
-            if (!Usable(_map, cell) || (pass == 0 && _map.Elevation[cell] < SafeElevation) || !Allowed(kind, cell)) continue;
+            if (!Usable(_map, cell) || (pass == 0 && _map.AboveSea(cell) < SafeElevation) || !Allowed(kind, cell)) continue;
             deposit = new Deposit(x, y, kind, amount, depth);
             return true;
         }
@@ -251,7 +251,7 @@ public sealed class DepositField
         for (int mi = mi0; mi <= mi1; mi++)
         {
             int cell = _map.Index(mi, mj);
-            if (!Usable(_map, cell) || (pass == 0 && _map.Elevation[cell] < SafeElevation) || !Allowed(kind, cell)) continue;
+            if (!Usable(_map, cell) || (pass == 0 && _map.AboveSea(cell) < SafeElevation) || !Allowed(kind, cell)) continue;
             double x = Math.Clamp(_map.CellX(mi), x0 + 0.5, x1 - 0.5), y = Math.Clamp(_map.CellY(mj), y0 + 0.5, y1 - 0.5);
             double d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
             if (d < best)

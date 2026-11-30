@@ -428,15 +428,20 @@ public sealed record WorldLook
             (Archetype.Arid, _) => new() { SnowAltitude = 640f },
             (Archetype.Ice, 0) => new() { BaseSnow = 0.55f, SnowAltitude = 60f },
             (Archetype.Ice, _) => new() { BaseSnow = 0.35f, SnowAltitude = 150f, Glow = new("40fff0") },
-            (Archetype.Lava, _) => new() { Shallow = new("8a1a0a"), Deep = new("ff6a18"), Lava = true, LiquidGlow = 2.2f },
-            (Archetype.Alien, 0) => new() { SnowAltitude = 500f, Glow = new("c070ff"), LiquidGlow = 0.25f },
+            (Archetype.Lava, _) => new(),
+            (Archetype.Alien, 0) => new() { SnowAltitude = 500f, Glow = new("c070ff") },
             (Archetype.Barren, _) => new(), // no snow and no water: its dust is regolith (the palette's hand table, WorldPalette.Hand)
-            _ => new() { SnowAltitude = 500f, Glow = new("30ffc0"), LiquidGlow = 0.25f },
+            _ => new() { SnowAltitude = 500f, Glow = new("30ffc0") },
         };
-        // Water and dust are the world's palette's; lava is the type's own fire.
+        // Its seas are its record's liquid: lava is its own fire; water and the exotic seas are the palette's, the exotic glowing faintly.
         WorldPalette p = sky.Palette;
         look = look with { Dust = C(p.Dust) };
-        return look.Lava ? look : look with { Shallow = C(p.Shallow), Deep = C(p.Deep) };
+        return map.Spec.Sea.Liquid switch
+        {
+            Liquid.Lava => look with { Shallow = new("8a1a0a"), Deep = new("ff6a18"), Lava = true, LiquidGlow = 2.2f },
+            Liquid.Exotic => look with { Shallow = C(p.Shallow), Deep = C(p.Deep), LiquidGlow = 0.25f },
+            _ => look with { Shallow = C(p.Shallow), Deep = C(p.Deep) },
+        };
     }
 
     static Color C(Rgb c) => new(c.R, c.G, c.B);

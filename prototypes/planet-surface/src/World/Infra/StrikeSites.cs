@@ -227,6 +227,8 @@ public static class StrikeSites
     {
         readonly WorldMap _map;
         readonly PlanetTerrainSource _bare;
+        /// <summary>Its sea's level (its record's): dry ground and a bowl's floor stand over it.</summary>
+        readonly float _sea;
         readonly InfraNetwork _net;
         readonly IReadOnlyList<PoiSite> _pois;
         readonly IReadOnlyList<FlavourRuin> _ruins;
@@ -234,6 +236,7 @@ public static class StrikeSites
         public Land(WorldMap map, PlanetTerrainSource bare, InfraNetwork net, IReadOnlyList<PoiSite> pois, IReadOnlyList<FlavourRuin> ruins, List<(double X, double Z)> approaches)
         {
             (_map, _bare, _net, _pois, _ruins) = (map, bare, net, pois, ruins);
+            _sea = bare.WaterLevel;
             Width = map.WidthMeters;
             Depth = map.HeightMeters;
             Approaches = approaches;
@@ -261,10 +264,10 @@ public static class StrikeSites
                     double a = k * Math.Tau / around;
                     double sx = Mathx.WrapX(x + Math.Cos(a) * radius * f, Width), sz = Mathx.Wrap(z + Math.Sin(a) * radius * f, Depth);
                     GroundSample g = _bare.Sampler.Sample(sx, sz, 2);
-                    if (Sea(sx, sz) || f <= 1.25 && (g.InRiver || g.Height < 2.5f)) return false;
+                    if (Sea(sx, sz) || f <= 1.25 && _bare.Wet(g, 2.5f)) return false;
                 }
             if (Watered(x, z, radius * 1.25f)) return false;
-            return high - low <= Math.Max(9f, radius * 0.45f) && MathF.Round(pad) - radius * ShallowestBowl > 3f;
+            return high - low <= Math.Max(9f, radius * 0.45f) && MathF.Round(pad) - radius * ShallowestBowl > _sea + 3f;
         }
 
         /// <summary>A river or open water anywhere within a radius (a river's bed is narrower than any ring of samples): every map cell it covers, a river's banks included.</summary>
@@ -286,7 +289,7 @@ public static class StrikeSites
         public bool Dry(double x, double z)
         {
             GroundSample g = _bare.Sampler.Sample(Mathx.WrapX(x, Width), Mathx.Wrap(z, Depth), 2);
-            return !g.InRiver && g.Height >= 2.5f && !Sea(x, z);
+            return !_bare.Wet(g, 2.5f) && !Sea(x, z);
         }
 
         /// <summary>The ground a crater sits in: its middle's median height, and how far the land round it rises and falls.</summary>
@@ -305,7 +308,7 @@ public static class StrikeSites
                     double a = k * Math.Tau / around;
                     double sx = Mathx.WrapX(x + Math.Cos(a) * radius * f, Width), sz = Mathx.Wrap(z + Math.Sin(a) * radius * f, Depth);
                     GroundSample g = _bare.Sampler.Sample(sx, sz, 2);
-                    if (g.InRiver || g.Height < 2.5f || Sea(sx, sz)) wet = true;
+                    if (_bare.Wet(g, 2.5f) || Sea(sx, sz)) wet = true;
                     low = MathF.Min(low, g.Height);
                     high = MathF.Max(high, g.Height);
                     if (f <= 1.0) inner.Add(g.Height);
@@ -339,11 +342,11 @@ public static class StrikeSites
             if (wet || high - low > Math.Max(9f, radius * 0.45f)) return false;
             // A big bowl's ring of samples can straddle a river: the map's own cells say.
             if (radius >= 14f && Watered(x, z, radius * 1.25f)) return false;
-            return MathF.Round(pad) - depth > 3f;
+            return MathF.Round(pad) - depth > _sea + 3f;
         }
 
-        /// <summary>The height a crater's bowl is sunk from: its middle's ground.</summary>
-        public float Floor(Strike s) => MathF.Round(Ground(s.X, s.Z, s.Crater, s.BowlReach).Pad);
+        /// <summary>The height over its sea a crater's bowl is sunk from: its middle's ground.</summary>
+        public float Floor(Strike s) => MathF.Round(Ground(s.X, s.Z, s.Crater, s.BowlReach).Pad) - _sea;
 
         /// <summary>A ground burst's crater in the terrain: its bowl, glassed and ash-grey by the dead ground round it, and its thrown rim. Nothing was built in it: what grows here grows back into it (a nuclear crater's dead ground keeps it bare).</summary>
         public TerrainStamp Bowl(Strike s)

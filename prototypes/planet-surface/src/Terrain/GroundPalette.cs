@@ -265,7 +265,7 @@ public sealed class GroundPalette
         if (DeadZones.Count > 0) c = Scorched(c, x, z, 0.85f, out _);
         bare = Math.Clamp((0.85f - up) * 4f, 0f, 1f);
         c = Rgb.Lerp(c, Rock, bare);
-        if (height < 0f) c = Rgb.Lerp(c, Seabed, Math.Clamp(-height / 5f, 0f, 1f));
+        c = Rgb.Lerp(c, Seabed, Math.Clamp((Map.Spec.Sea.Level - height) / 5f, 0f, 1f));
         return c;
     }
 
@@ -339,7 +339,7 @@ public sealed class GroundPalette
             default:
                 c = SoilAt(x, z, out float glow);
                 flags.X = glow;
-                if (height < 0.6f) c = Rgb.Lerp(c, Seabed, Math.Clamp(0.6f - height, 0f, 1f)); // wet sand and silt at the waterline
+                c = Wet(c, height);
                 break;
         }
         return new Color(c.R, c.G, c.B, rock);
@@ -355,6 +355,9 @@ public sealed class GroundPalette
         return new Color(rgb.R, rgb.G, rgb.B);
     }
 
+    /// <summary>Wet sand and silt at the waterline (its record's sea level): the seabed's colour coming in over the last 0.6 m above it.</summary>
+    Rgb Wet(Rgb c, float height) => Rgb.Lerp(c, Seabed, Math.Clamp(Map.Spec.Sea.Level + 0.6f - height, 0f, 1f));
+
     /// <summary>
     /// The colour of undug ground: soil over rock by <paramref name="cover"/> (0 bare rock, 1 all
     /// soil), continuous so the near voxels and the far rings blend the same way.
@@ -369,7 +372,7 @@ public sealed class GroundPalette
             glow *= 1f - dead;
         }
         Rgb c = Rgb.Lerp(Rock, soil, cover);
-        if (height < 0.6f) c = Rgb.Lerp(c, Seabed, Math.Clamp(0.6f - height, 0f, 1f));
+        c = Wet(c, height);
         flags = new Vector2(glow * cover, 0f);
         return new Color(c.R, c.G, c.B, 1f - cover);
     }

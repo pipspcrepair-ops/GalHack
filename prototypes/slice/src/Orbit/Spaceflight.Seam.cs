@@ -74,8 +74,8 @@ public partial class Spaceflight
     }
 
     /// <summary>
-    /// Your height over the globe's ground, which is sea level, of the body you are near. Right over
-    /// the crossing point it is the world's own Y, but the globe curves away: fly sideways off it and
+    /// Your height in the surface's frame of the body you are near (its globe's ground is its sea level). Right
+    /// over the crossing point it is the world's own Y, but the globe curves away: fly sideways off it and
     /// you are climbing.
     /// </summary>
     float Height(Vector3 world) => Here.Height(world);
@@ -499,7 +499,7 @@ public partial class Spaceflight
             MapEast = MathX.Rotate(map, N.Vector3.UnitX).ToGodot(),
             MapSouth = MathX.Rotate(map, N.Vector3.UnitZ).ToGodot(),
             Nadir = new Vector2((float)nx, (float)nz),
-            Height = MathF.Max(height, 2f), // under the sea's level (a bunker) it's still the far land past what you can see
+            Height = MathF.Max(height - o.Sea, 2f), // over the globe's ground, its sea level; under it (a bunker) it's still the far land past what you can see
             Bend = bend,
             FlatFrom = PlanetSurface.Terrain.TerrainStreamer.RoundFrom * (1f - Smooth((y - cap) / 300f)),
             Eye = eye,
@@ -567,7 +567,7 @@ public partial class Spaceflight
         Lap("cloud deck");
         SetSurfaceAir(AirGone, y);
         Lap("air");
-        s.Sea.GlobalPosition = new Vector3(at.X, 0f, at.Z);
+        s.PlaceSea(at);
         // The star's light takes over from the planet's sun.
         float k = Smooth(f);
         var (sun, night) = SunOf(s);

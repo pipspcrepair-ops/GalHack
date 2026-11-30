@@ -2042,22 +2042,19 @@ public sealed class InfraNetwork
             });
         }
 
+        /// <summary>A cell's ground and its water: dry, a river, or open sea (the sea's own surface, its record's level, over ground 1.5 m under it).</summary>
         void Fill(int k)
         {
             var (x, z) = CellCentre(k);
-            float h = Ground(x, z, 16, out bool wet, out float surface);
-            _water[k] = (byte)(!wet ? 1 : surface <= 0.01f && h < -1.5f ? 3 : 2);
+            float h = Ground(x, z, 16, out bool wet, out float surface), sea = Bare.WaterLevel;
+            _water[k] = (byte)(!wet ? 1 : surface <= sea + 0.01f && h < sea - 1.5f ? 3 : 2);
             _height[k] = h;
         }
 
         float HeightAt(int k)
         {
-            if (!float.IsNaN(_height[k])) return _height[k];
-            var (x, z) = CellCentre(k);
-            float h = Ground(x, z, 16, out bool wet, out float surface);
-            _height[k] = h;
-            _water[k] = (byte)(!wet ? 1 : surface <= 0.01f && h < -1.5f ? 3 : 2);
-            return h;
+            if (float.IsNaN(_height[k])) Fill(k);
+            return _height[k];
         }
 
         /// <summary>

@@ -207,7 +207,7 @@ public sealed class Bunker
     /// </summary>
     public static Site? FindSite(SurfaceZone zone, Vector3 near, int maxRings = 130)
     {
-        bool free = FreeAir(zone, Vector3.Zero);
+        bool free = FreeAir(zone, new Vector3(0f, zone.Spec.Sea.Level, 0f));
         return (free ? Within(zone, near, maxRings, freeAir: true) : null) ?? Within(zone, near, maxRings, freeAir: false);
     }
 
@@ -374,13 +374,13 @@ public sealed class Bunker
     static bool Walkable(SurfaceZone zone, Site site, Vector3 exit, Vector3 dir)
     {
         var store = zone.Planet.Terrain.Store;
-        float last = exit.Y, climb = _climb > 0f ? _climb : 1.2f;
+        float last = exit.Y, climb = _climb > 0f ? _climb : 1.2f, sea = zone.Planet.Source.WaterLevel;
         var side = new Vector3(-dir.Z, 0f, dir.X) * 2f;
         for (float d = 2f; d <= WalkOut; d += 2f)
         {
             Vector3 p = exit + dir * d;
             float h = zone.GroundAt(p.X, p.Z).Y;
-            if (h < 1.5f || MathF.Abs(h - last) > climb) return false;
+            if (h < sea + 1.5f || MathF.Abs(h - last) > climb) return false;
             if (!_alongSides && (MathF.Abs(zone.GroundAt(p.X + side.X, p.Z + side.Z).Y - h) > climb || MathF.Abs(zone.GroundAt(p.X - side.X, p.Z - side.Z).Y - h) > climb)) return false;
             if (zone.Planet.Source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(p.X, zone.Planet.Width), Planets.Gen.Mathx.Wrap(p.Z, zone.Planet.Height), out float surface) && surface - h > 0.5f) return false;
             var under = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(h - 0.6f), (int)MathF.Floor(p.Z));
@@ -453,7 +453,7 @@ public sealed class Bunker
     /// <summary>The room's floor height and the steps to the surface for a spot and a heading, if the ground there will do.</summary>
     static (N.Vector3 origin, int steps)? Fit(SurfaceZone zone, Vector3 p, float heading, bool strict)
     {
-        float cover = strict ? Cover : 1.2f, aboveSea = strict ? 2f : 0.6f, uneven = strict ? 3f : 4.5f;
+        float sea = zone.Planet.Source.WaterLevel, cover = strict ? Cover : 1.2f, aboveSea = sea + (strict ? 2f : 0.6f), uneven = strict ? 3f : 4.5f;
         N.Quaternion turn = MathX.Yaw(heading);
         Vector3 At(float x, float z) => p + MathX.Rotate(turn, new N.Vector3(x, 0f, z)).ToGodot();
         // The ground over the room: no lower than the sea allows, not too uneven.
@@ -475,7 +475,7 @@ public sealed class Bunker
             Vector3 g = At(0f, StepZ(k));
             float ground = zone.GroundAt(g.X, g.Z).Y;
             float tread = floor + Floor + k * Cell;
-            if (ground < 1.5f) return null; // the stairs would come up in water
+            if (ground < sea + 1.5f) return null; // the stairs would come up in water
             if (tread < ground - 0.3f) continue;
             // The top tread a hair over a whole metre: the terrain's cells are whole metres, so
             // the ground dug level outside it meets it flush (a tread between two cell levels

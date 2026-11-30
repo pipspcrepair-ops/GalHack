@@ -105,6 +105,9 @@ public partial class SurfaceZone : Node3D
     public SkyLight Light { get; private set; }
     public MeshInstance3D Sea { get; private set; }
 
+    /// <summary>Stands the sea's sheet under a point, at its record's level (<see cref="PlanetTerrainSource.WaterLevel"/>).</summary>
+    public void PlaceSea(Vector3 at) => Sea.GlobalPosition = new Vector3(at.X, Planet.Source.WaterLevel, at.Z);
+
     /// <summary>The seas and rivers as a volume: what bodies swim in, and what the view sinks into.</summary>
     public PlanetWater Water { get; private set; }
 
@@ -168,7 +171,7 @@ public partial class SurfaceZone : Node3D
     public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y, Physics.Zone.Ceiling)), Toxic);
 
     /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
-    public bool Breathable => AirAt(Vector3.Zero) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
+    public bool Breathable => AirAt(new Vector3(0f, Spec.Sea.Level, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
 
     /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
     public bool HasLife => HasAir;
@@ -522,7 +525,7 @@ public partial class SurfaceZone : Node3D
     {
         foreach (var c in cells)
         {
-            if (c.Cell.Y >= 1) continue; // its floor is still over the water
+            if (c.Cell.Y >= Planet.Source.WaterLevel + 1f) continue; // its floor is still over the water
             int x = (int)Mathx.WrapX(c.Cell.X, Planet.Width), z = (int)Mathx.Wrap(c.Cell.Z, Planet.Height);
             if (_dugDry.Contains((x, z)) || !Planet.Map.IsSea(x + 0.5, z + 0.5) || Planet.Source.WaterSurfaceAt(x + 0.5, z + 0.5, out _)) continue;
             _dugDry.Add((x, z));
@@ -653,7 +656,7 @@ public partial class SurfaceZone : Node3D
         Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
         UpdateValleyFog(delta, focus);
         Vector3 eye = Camera?.GlobalPosition ?? focus;
-        Sea.GlobalPosition = new Vector3(eye.X, 0f, eye.Z);
+        PlaceSea(eye);
         KeepDry(eye);
         Sky.PlaceCloudDeck(eye);
         Light.DimFog(Sky.Environment);
@@ -720,14 +723,15 @@ public partial class SurfaceZone : Node3D
         {
             _valleyTimer = 1.0;
             var heights = new List<float>(49);
+            float sea = Planet.Source.WaterLevel;
             for (int r = 1; r <= 3; r++)
             for (int a = 0; a < 16; a++)
             {
                 double angle = a * Math.Tau / 16;
-                heights.Add(Math.Max(0f, Planet.Map.Sample(Planet.Map.Elevation,
+                heights.Add(Math.Max(sea, Planet.Map.Sample(Planet.Map.Elevation,
                     Mathx.WrapX(focus.X + Math.Cos(angle) * r * 350, Planet.Width), Mathx.Wrap(focus.Z + Math.Sin(angle) * r * 350, Planet.Height))));
             }
-            heights.Add(Math.Max(0f, Planet.GroundHeight(Mathx.WrapX(focus.X, Planet.Width), Mathx.Wrap(focus.Z, Planet.Height))));
+            heights.Add(Math.Max(sea, Planet.GroundHeight(Mathx.WrapX(focus.X, Planet.Width), Mathx.Wrap(focus.Z, Planet.Height))));
             heights.Sort();
             _valleyFloor = heights[heights.Count / 6];
         }

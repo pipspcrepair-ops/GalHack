@@ -19,6 +19,9 @@ public sealed class SurfaceSampler
 {
     public readonly WorldMap Map;
     readonly TerrainModel _model;
+
+    /// <summary>Its sea's level in the world's frame (its record's): the model and the rivers work round the waterline; every sample stands there.</summary>
+    readonly float _sea;
     readonly double _width;
 
     // River segments bucketed on a grid so each sample only checks the few nearby.
@@ -43,6 +46,7 @@ public sealed class SurfaceSampler
     {
         Map = map;
         _model = map.Model;
+        _sea = map.Spec.Sea.Level;
         _width = map.WidthMeters;
         _height = map.HeightMeters;
         _bx = Math.Max(1, (int)Math.Round(_width / Bucket));
@@ -70,7 +74,7 @@ public sealed class SurfaceSampler
         float e = _model.Elevation(x, y, spacing, out float meander);
         _model.Meander(x, y, meander, out double mx, out double my);
         if (!NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out float level, out float width, out float hold))
-            return new GroundSample(e, 0f, false);
+            return new GroundSample(e + _sea, _sea, false);
 
         // A rounded channel below the river surface, then banks that rise away from it.
         float half = width * 0.5f;
@@ -101,7 +105,7 @@ public sealed class SurfaceSampler
             bank = hold - sea * Reach;
             h = Math.Max(h, bank);
         }
-        return new GroundSample(h, level, d < half + 1.5f, bank);
+        return new GroundSample(h + _sea, level + _sea, d < half + 1.5f, bank + _sea);
     }
 
     public float HeightAt(double x, double y, double spacing = 2) => Sample(x, y, spacing).Height;

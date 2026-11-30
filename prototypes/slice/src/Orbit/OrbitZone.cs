@@ -31,8 +31,8 @@ namespace Slice.Orbit;
 /// wrecks stay salvaged, claimed and emptied.
 ///
 /// Directions from the globe's centre are places on the map (<see cref="GlobeMap"/>). One mapping
-/// joins the two zones' heights: the globe's ground is the surface's sea level, so a height on the
-/// surface is that many metres over the globe's ground.
+/// joins the two zones' heights: the globe's ground is the surface's sea level (its record's), so a
+/// height on the surface is that many metres over the globe's ground less that level.
 ///
 /// <para><b>The frame.</b> The surface can't be moved or turned (its terrain and water are drawn
 /// from world coordinates), so the orbit is laid out to fit it: its bodies live in the same world
@@ -129,7 +129,7 @@ public partial class OrbitZone : SurfaceZone
         Gap = rules.Crossing.Gap;
         PlanetSurface.Skies.StarSystem model = below.StarSystem;
         Home = new Celestial(model.Home, home: true) { World = below, Seen = model };
-        Size(Home, below.Width, below.Height, ceiling);
+        Size(Home, below.Width, below.Height, ceiling, below.Spec.Sea.Level);
         Home.AtmosphereRadius = Home.GlobeRadius * (1f + (float)rules.Globe.Atmosphere);
         Bodies.Add(Home);
         Anchor = Home;
@@ -283,7 +283,7 @@ public partial class OrbitZone : SurfaceZone
     {
         Anchor = c;
         N.Quaternion turn = N.Quaternion.Conjugate(c.Map.Frame(x, z));
-        var shift = new N.Vector3(sx, -c.GlobeRadius, sz);
+        var shift = new N.Vector3(sx, -c.RadiusFor(0f), sz);
         N.Quaternion d = N.Quaternion.Normalize(turn * N.Quaternion.Conjugate(c.Turn));
         N.Vector3 Moved(N.Vector3 w) => shift + N.Vector3.Transform(c.ToGlobe(w), turn);
         foreach (Body b in Physics.Bodies)
@@ -339,11 +339,11 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>Height above the shell, m, in the sphere's own terms.</summary>
     public float AboveShell(Vector3 world) => ToGlobe(world.ToNumerics()).Length() - ShellRadius;
 
-    /// <summary>The height on the surface a radius here stands for (the globe's ground is sea level).</summary>
-    public float SurfaceHeight(float radius) => radius - GlobeRadius;
+    /// <summary>The height on the surface a radius here stands for (the globe's ground is its sea level).</summary>
+    public float SurfaceHeight(float radius) => Home.SurfaceHeight(radius);
 
     /// <summary>The radius here a height on the surface stands for.</summary>
-    public float RadiusFor(float height) => GlobeRadius + height;
+    public float RadiusFor(float height) => Home.RadiusFor(height);
 
     /// <summary>The map place under a world point (map metres, east and south).</summary>
     public (double x, double z) Under(Vector3 world) => Map.MapPoint(ToGlobe(world.ToNumerics()));

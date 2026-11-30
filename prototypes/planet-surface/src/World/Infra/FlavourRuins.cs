@@ -529,7 +529,7 @@ public static class FlavourRuins
         {
             double t = i / (double)n;
             GroundSample g = bare.Sampler.Sample(Mathx.WrapX(gx + (ex - gx) * t, w), Mathx.Wrap(gz + (ez - gz) * t, h), 2);
-            if (g.InRiver || g.Height < 2f) return false;
+            if (bare.Wet(g, 2f)) return false;
             land[i] = g.Height;
         }
         for (int i = 0; i <= n; i++)
@@ -613,7 +613,7 @@ public static class FlavourRuins
         for (double sx = -halfX - Apron; sx <= halfX + Apron + 0.01; sx += (halfX + Apron) / 2)
         {
             GroundSample g = bare.Sampler.Sample(cx + sx, cz + sz, 2);
-            if (g.InRiver || g.Height < 2f) return null;
+            if (bare.Wet(g, 2f)) return null;
             samples.Add(g.Height);
         }
         samples.Sort();

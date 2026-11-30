@@ -140,7 +140,7 @@ public sealed class GlobePaint
     static Image ReliefOf(WorldMap map)
     {
         var bytes = new byte[map.Count * 4];
-        for (int k = 0; k < map.Count; k++) BitConverter.TryWriteBytes(bytes.AsSpan(k * 4), Math.Max(map.Elevation[k], 0f));
+        for (int k = 0; k < map.Count; k++) BitConverter.TryWriteBytes(bytes.AsSpan(k * 4), Math.Max(map.AboveSea(k), 0f));
         Image image = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rf, bytes);
         image.Convert(Image.Format.Rh); // half floats filter on every card
         image.GenerateMipmaps();

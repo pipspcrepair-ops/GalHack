@@ -115,7 +115,7 @@ public sealed class TerrainModel
         _wrinkle = new Fractal(Salt(37), WrinkleWavelength, 2, 0.45f);
         _deltaNoise = new Noise(Salt(32));
         _volcanoGrid = new FeatureGrid(Width, Height, def.VolcanoSpacing, _seed, 21, 0.75f);
-        _bare = spec.Airless;
+        _bare = !spec.Sea.Present;
         // Crater sizes from the biggest down to a few metres across, each a step smaller: the small ones far
         // the commonest (every surface saturated with them), the big ones a few to a world.
         var craters = new System.Collections.Generic.List<FeatureGrid>();
@@ -129,7 +129,7 @@ public sealed class TerrainModel
         LandformMix mix = LandformMix.Roll(spec, def);
         _archipelago = spec.Has(Modifier.Archipelago) || (mix.Single && mix.Dominant == Landform.Archipelago);
         Landforms = new LandformLayer(this, mix, (x, y, s) => Continent(Torus.At(x, y), s, out _) * Def.ContinentAmp,
-            PlanetGenerator.RollLandTarget(spec, def));
+            spec.Sea.LandShare);
 
         // Point features take the landform where they stand: a cone field's cones, a ringland's rings.
         _volcanoPresence = def.VolcanoSpacing > 0 ? Presence(_volcanoGrid, r => r.Volcano) : Array.Empty<float>();

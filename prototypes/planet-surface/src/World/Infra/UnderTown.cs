@@ -53,7 +53,7 @@ public sealed class UnderTown
         {
             double cx = Mathx.WrapX(x + 0.5, w), cz = Mathx.Wrap(z + 0.5, h);
             GroundSample g = ground.Sampler.Sample(cx, cz, 4);
-            if (g.InRiver || g.Height < 2f) return true;
+            if (ground.Wet(g, 2f)) return true;
             foreach (PoiSite p in pois)
             {
                 double dx = Math.Abs(Mathx.WrapDelta(p.Center.X - cx, w)), dz = Math.Abs(Mathx.WrapDelta(p.Center.Z - cz, h));
