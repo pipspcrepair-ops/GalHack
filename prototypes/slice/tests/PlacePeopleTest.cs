@@ -197,7 +197,7 @@ public partial class PlacePeopleTest : PlaceScene
         foreach (int x in Press(game, drive, place, town, block, spot, along, (c, g, th) => (civClosest, civGave, civThrough) = (c, g, th))) yield return x;
         float need1 = block.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius;
         Check(civClosest > need1 - 0.08f, $"you can't walk through a standing person (closest {civClosest:F2} m, bodies {need1:F2} m; {town.SolidsInUse} capsules on people, theirs {(town.HasSolid(block) ? "on" : "none")}; they were {block.Job} {block.Act}, far {block.Far}, {place.ToWorld(block.Pos).Y - game.Survivor.WorldFeet.Y:+0.00;-0.00} m above your feet)");
-        Check(town.Pushed > pushes && civGave > 0.2f && civThrough < 1.2f, $"one standing in your way is pressed aside, {civGave:F2} m in a second of walking into them, and you get past ({civThrough:F1} m from the far side; they ended {block.Pos.DistanceTo(spot):F1} m from where they stood, {MathF.Abs((block.Pos - spot).Cross(along).Y):F1} m off the line, and answered {block.Answer})");
+        Check(town.Pushed > pushes && civGave > 1f && civThrough < 1.2f, $"one standing in your way is pressed aside, {civGave:F2} m in a second of walking into them (a metre and more: they step aside, not only out of you), and you get past ({civThrough:F1} m from the far side; they ended {block.Pos.DistanceTo(spot):F1} m from where they stood, {MathF.Abs((block.Pos - spot).Cross(along).Y):F1} m off the line, and answered {block.Answer})");
         // A braced guard holds: walked into the same way, they give far less ground.
         Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard" && Afoot(q)).OrderBy(q => q.Pos.DistanceTo(spot)).FirstOrDefault();
         if (brace == null) { Fail("a guard to brace in your way"); yield break; }
@@ -403,8 +403,8 @@ public partial class PlacePeopleTest : PlaceScene
         GD.Print($"  (TEST: {town.CarriersAtStart} carriers were rolled here; one of those still out, in company, is made a carrier, then the rest are sent off)");
         carrier.Carrier = true;
         game.Survivor.PlaceOutside(place.ToWorld(carrier.Pos + new Vector3(1.2f, 0.2f, 0f)).ToNumerics());
-        foreach (int x in drive.Wait(30)) { TopUp(game); yield return x; }
-        Check(!carrier.Looks.Husk && !carrier.Figure.Torn && carrier.Figure.Wrongs == Wildlife.Wrong.None, "half a second beside you, a carrier looks like anyone else in the place");
+        foreach (int x in drive.Wait(60)) { TopUp(game); yield return x; } // (longer than one alone with you takes to rise)
+        Check(!carrier.Looks.Husk && !carrier.Figure.Torn && carrier.Figure.Wrongs == Wildlife.Wrong.None, "a second beside you, a carrier looks like anyone else in the place");
         Check(town.Risen == 0 && !carrier.Gone, $"beside you in company it gives nothing away ({town.Risen} risen)");
         foreach (Town.Person q in town.People) if (q != carrier) q.Gone = true;
         game.Survivor.PlaceOutside(place.ToWorld(carrier.Pos + new Vector3(1.2f, 0.2f, 0f)).ToNumerics());
