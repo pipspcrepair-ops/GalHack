@@ -158,7 +158,7 @@ public partial class GlobeTest : Node
             var s = PlanetSurface.Skies.StarSystem.For(spec, sky, width);
             fewest = Math.Min(fewest, s.Bodies.Count(b => b.Kind is not (PlanetSurface.Skies.OrbiterKind.Belt or PlanetSurface.Skies.OrbiterKind.Star)));
             giants += s.Neighbour != null ? 1 : 0;
-            ringed += s.Neighbour?.Rings == true ? 1 : 0;
+            ringed += s.Neighbour?.Ring != null ? 1 : 0;
             moons += s.Bodies.Count(b => b.Parent == s.Home);
             string fault = s.StartFault();
             if (fault != null) { unfit++; unfitWorld = $"{world}: {fault}"; }
@@ -288,21 +288,19 @@ public partial class GlobeTest : Node
         {
             float climb = Mathf.Clamp((y - cap) / c.Band, 0f, 1f);
             float sheet = 1f / Mathf.Lerp(1f / c.FlatCurve, 1f / radius, climb), ring = Globe.RingSphere(sheet, radius, y - cap);
-            worst = MathF.Min(worst, Globe.RingInner * ring / sheet);
+            worst = MathF.Min(worst, (float)PlanetSurface.Skies.StarSystem.RingInner * ring / sheet);
             if (y >= cap + c.Band) trueOff = MathF.Max(trueOff, MathF.Abs(ring - radius));
         }
         for (float y = 0f; y <= cap; y += 20f) under = MathF.Max(under, MathF.Abs(Globe.RingSphere(300000f, radius, y - cap) - radius));
         Check(worst > 1.4f, $"globe: from {cap + Globe.RingFitsBy:F0} m up a world's ring stands round the sheet you can see: its inner edge at {worst:F2} radii at the least, never inside the disc");
         Check(trueOff < 0.01f && under < 0.01f, $"globe: and it is the true globe's ring on the ground and in true orbit ({under:F2}, {trueOff:F2} m off)");
-        foreach (var (inner, outer, what) in new[] { (Globe.RingInner, Globe.RingOuter, "a world's"), (SpaceSky.RingInner, SpaceSky.RingOuter, "a giant's") })
+        foreach (double outer in new[] { PlanetSurface.Skies.StarSystem.SmallRing, PlanetSurface.Skies.StarSystem.RockRing, PlanetSurface.Skies.StarSystem.IceRing })
         {
-            var vertices = Globe.RingMesh(inner, outer, 160).GetFaces();
+            var vertices = Globe.RingMesh((float)PlanetSurface.Skies.StarSystem.RingInner, (float)outer, 160).GetFaces();
             float least = vertices.Min(v => v.Length()), most = vertices.Max(v => v.Length());
             Vector3 middle = vertices.Aggregate(Vector3.Zero, (sum, v) => sum + v) / vertices.Length;
-            Check(least > 1f && most <= outer * 1.001f && middle.Length() < 1e-3f, $"globe: {what} ring mesh is centred on its body ({middle.Length():F4} off) and clear of it: {least:F2} to {most:F2} radii");
+            Check(least > 1f && most <= outer * 1.001f && middle.Length() < 1e-3f, $"globe: a ring mesh out to {outer:F2} radii is centred on its body ({middle.Length():F4} off) and clear of it: {least:F2} to {most:F2} radii");
         }
-        string sky = Godot.FileAccess.GetFileAsString("res://../planet-surface/shaders/sky.gdshader");
-        Check(sky.Contains($"smoothstep({SpaceSky.RingInner:F2}, ") && sky.Contains($"smoothstep(2.35, {SpaceSky.RingOuter:F2}, rr)"), "globe: the sky's shader and space's mesh draw a giant's ring from the same radii");
     }
 
     /// <summary>
@@ -360,7 +358,7 @@ public partial class GlobeTest : Node
             float radius = (float)(w.Width / Math.Tau * rules.RadiusScale);
             var globe = new Globe { Name = "Globe" };
             AddChild(globe);
-            foreach (int _ in globe.Setup(GlobePaint.Make(w.Spec, w.Map, rules), radius, radius * (1f + (float)rules.Atmosphere), rules, new Vector2((float)w.Width, (float)w.Height))) { }
+            foreach (int _ in globe.Setup(GlobePaint.Make(w.Spec, w.Map, rules), w.StarSystem.Home.Ring, radius, radius * (1f + (float)rules.Atmosphere), rules, new Vector2((float)w.Width, (float)w.Height))) { }
             globe.PlaceRing(Transform3D.Identity);
             globe.Draw(new WorldView { Up = Vector3.Up, East = Vector3.Right, South = Vector3.Back, Height = 5000f, Eye = Vector3.Up * 5000f, Bend = 1f / radius, RingRadius = radius, RingShown = 1f, ToSun = Vector3.Up });
             var ring = globe.GetNode<MeshInstance3D>("Ring");

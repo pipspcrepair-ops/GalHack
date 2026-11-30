@@ -21,8 +21,6 @@ public sealed record SkyBody
     public float Period { get; init; }           // days per orbit across the sky
     public float Phase0 { get; init; }           // where it starts on that orbit
     public bool Rings { get; init; }
-    public Rgb RingColor { get; init; }
-    public float RingTilt { get; init; }         // radians: how open the ring ellipse looks
 }
 
 /// <summary>
@@ -246,8 +244,9 @@ public sealed record SkySystem
                 Radius = 0.09f + rng.NextFloat() * 0.1f,
                 Azimuth = rng.NextFloat() * MathF.Tau, Inclination = 0.25f + rng.NextFloat() * 0.4f,
                 Period = 3f + rng.NextFloat() * 4f, Phase0 = 0.15f + rng.NextFloat() * 0.25f,
-                Rings = rings, RingColor = Rgb.Lerp(Rgb.Hex("e8d8b8"), color, 0.3f), RingTilt = 0.18f + rng.NextFloat() * 0.3f,
+                Rings = rings,
             });
+            rng.NextFloat(); // its ring's old tilt, drawn still so the rest of the sky rolls as before (its ring is its record's; S3 drops these bodies)
         }
         int moons = rng.Next(4); // 0-3
         for (int m = 0; m < moons; m++)

@@ -231,7 +231,7 @@ public partial class OrbitZone : SurfaceZone
         yield return 0;
         if (HasGlobe)
         {
-            foreach (int x in Globe.Setup(paint, GlobeRadius, AtmosphereRadius, Rules.Globe, new Vector2((float)Below.Width, (float)Below.Height))) yield return x;
+            foreach (int x in Globe.Setup(paint, Home.Body.Ring, GlobeRadius, AtmosphereRadius, Rules.Globe, new Vector2((float)Below.Width, (float)Below.Height))) yield return x;
             Home.Ready = true;
         }
         foreach (DerelictPlan p in wrecks)

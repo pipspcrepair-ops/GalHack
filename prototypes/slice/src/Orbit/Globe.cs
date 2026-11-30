@@ -798,6 +798,9 @@ public partial class Globe : Node3D
         shader_type spatial;
         render_mode world_vertex_coords, unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
         uniform vec3 color : source_color;
+        uniform float inner; // its record's edges in its body's radii, and its bands' seed
+        uniform float outer;
+        uniform float band;
         uniform vec3 axis = vec3(0.0, 1.0, 0.0);
         uniform vec3 to_sun = vec3(0.0, 1.0, 0.0);
         uniform vec3 centre = vec3(0.0);
@@ -808,6 +811,7 @@ public partial class Globe : Node3D
         uniform float stand_at = 0.0;
         uniform float fade = 1.0;
         {{TrueDepthCode}}
+        #include "res://shaders/ring.gdshaderinc"
         void vertex() {
             if (stand_at > 0.0) {
                 vec3 to = VERTEX - CAMERA_POSITION_WORLD;
@@ -820,21 +824,16 @@ public partial class Globe : Node3D
             float denom = dot(rd, axis);
             float t = dot(centre - ro, axis) / (abs(denom) > 1e-5 ? denom : 1e-5);
             if (t <= 0.0) discard;
-            float r = (length(ro + rd * t - centre) / ring_radius - 1.45) / 0.85; // 0 at the inner edge, 1 at the outer
-            if (r <= 0.0 || r >= 1.0) discard;
+            vec2 look = ring_look((length(ro + rd * t - centre) / ring_radius - inner) / (outer - inner), band);
+            if (look.x <= 0.0) discard;
             vec3 oc = eye_up * (height + sheet_radius);
             float b = dot(oc, rd), past = b * b - dot(oc, oc) + sheet_radius * sheet_radius;
             if (past > 0.0 && -b - sqrt(past) > 0.0 && -b - sqrt(past) < t) discard;
-            float bands = 0.55 + 0.25 * sin(r * 61.0) + 0.2 * sin(r * 23.0 + 1.0);
-            float gap = smoothstep(0.0, 0.02, abs(r - 0.62)) * smoothstep(0.0, 0.05, r) * smoothstep(1.0, 0.94, r);
-            ALBEDO = color * (0.45 + 0.55 * clamp(bands, 0.0, 1.0)) * (0.8 + 0.3 * bands) * (0.35 + 0.65 * clamp(abs(dot(axis, to_sun)) * 1.5, 0.0, 1.0));
-            ALPHA = gap * mix(0.95, 1.0, clamp(bands, 0.0, 1.0)) * fade;
+            ALBEDO = color * look.y * (0.35 + 0.65 * clamp(abs(dot(axis, to_sun)) * 1.5, 0.0, 1.0));
+            ALPHA = look.x * fade;
             DEPTH = true_depth > 0.5 ? depth_of(ro + rd * t, VIEW_MATRIX, PROJECTION_MATRIX) : FRAGCOORD.z;
         }
         """;
-
-    /// <summary>The ring's edges, in radii of the sphere it stands round.</summary>
-    public const float RingInner = 1.45f, RingOuter = 2.3f;
 
     /// <summary>How far over the cap the ring has moved onto the sheet, m.</summary>
     public const float RingFitsBy = 400f;
@@ -860,7 +859,9 @@ public partial class Globe : Node3D
 
     ShaderMaterial _ground, _clouds, _air, _ringMaterial;
     MeshInstance3D _airMesh, _ring;
-    bool _hasRing;
+
+    /// <summary>Its world's ring, its record's, or none: drawn in the globe's equator, whose pole is the world's axis.</summary>
+    PlanetSurface.Skies.Ring? _ringOf;
     float _airThickness, _sphereReach;
     Basis _ringBasis = Basis.Identity;
 
@@ -890,7 +891,7 @@ public partial class Globe : Node3D
     public WorldView Drawn { get; private set; }
 
     /// <summary>Sets the sheet up a piece at a time, each upload on its own frame, so none of them shows as a hitch.</summary>
-    public IEnumerable<int> Setup(GlobePaint paint, float radius, float atmosphereRadius, OrbitRules.GlobeRules rules, Vector2 mapSize)
+    public IEnumerable<int> Setup(GlobePaint paint, PlanetSurface.Skies.Ring? ring, float radius, float atmosphereRadius, OrbitRules.GlobeRules rules, Vector2 mapSize)
     {
         Radius = radius;
         _airThickness = atmosphereRadius - radius;
@@ -923,11 +924,17 @@ public partial class Globe : Node3D
         _air.SetShaderParameter(PlanetSurface.Fx.Names.Of("shell"), AirShell);
         AddChild(_airMesh);
         _ringMaterial = new ShaderMaterial { Shader = new Shader { Code = RingSource }, RenderPriority = 5 }; // nearer than anything else up there
-        _ringMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("color"), C(look.RingColor));
-        _hasRing = look.Ring;
+        _ringOf = ring;
+        if (ring is PlanetSurface.Skies.Ring r)
+        {
+            _ringMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("color"), C(r.Color));
+            _ringMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("inner"), (float)r.Inner);
+            _ringMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("outer"), (float)r.Outer);
+            _ringMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("band"), r.Band);
+        }
         // The mesh only covers the ring: a shade wider than it, so its straight sides never cut the round edge.
         // Cast no shadow, as nothing up here does: its shader stands it round the eye, and in the sun's shadow pass that eye is the light's.
-        _ring = Instance("Ring", RingMesh(radius * (RingInner - 0.02f), radius * (RingOuter + 0.03f), 160), _ringMaterial);
+        _ring = Instance("Ring", ring is PlanetSurface.Skies.Ring edges ? RingMesh(radius * ((float)edges.Inner - 0.02f), radius * ((float)edges.Outer + 0.03f), 160) : null, _ringMaterial);
         (_ring.Visible, _ring.CustomAabb) = (false, Everywhere);
         AddChild(_ring);
         Visible = false;
@@ -1037,7 +1044,7 @@ public partial class Globe : Node3D
         }
         _clouds.SetShaderParameter(PlanetSurface.Fx.Names.Of("cloud_lift"), v.CloudLift);
         (LitFrom, CloudLift) = (v.ToSun, v.CloudLift);
-        _ring.Visible = _hasRing && v.RingShown > 0.002f;
+        _ring.Visible = _ringOf != null && v.RingShown > 0.002f;
         if (_ring.Visible)
         {
             // One centre and one scale for the ring, its shader and the sheet: nothing of it is placed apart.
@@ -1053,7 +1060,7 @@ public partial class Globe : Node3D
             _ringMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("stand_at"), v.Near * 0.9f);
             _ringMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("fade"), v.RingShown);
             Vector3 sheetCentre = v.Eye - v.Up * (v.Height + rho);
-            RingFit = (_ring.GlobalPosition.DistanceTo(sheetCentre), RingInner * v.RingRadius / rho);
+            RingFit = (_ring.GlobalPosition.DistanceTo(sheetCentre), (float)_ringOf.Value.Inner * v.RingRadius / rho);
         }
         foreach (ShaderMaterial m in new[] { _ground, _clouds, _air, _ringMaterial })
         {
