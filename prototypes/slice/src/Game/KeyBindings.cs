@@ -33,7 +33,7 @@ public sealed class KeyBindings
             new("back", Key.S, "Back", "walk back · brake · fly back", Move),
             new("left", Key.A, "Left", "strafe · steer · slide", Move),
             new("right", Key.D, "Right", "strafe · steer · slide", Move),
-            new("up", Key.Space, "Jump / up", "jetpack · swim up · fly up · hop · struggle", Move),
+            new("up", Key.Space, "Jump / up", "jetpack · swim up · fly up · hop · let go of a ladder · struggle", Move),
             new("down", Key.Ctrl, "Crouch / down", "climb · swim down · fly down", Move),
             new("sprint", Key.Shift, "Sprint / boost", "foot · bike · vessel", Move),
             new("use", Key.E, "Use", "open · take · pick up · roll right", Hands),

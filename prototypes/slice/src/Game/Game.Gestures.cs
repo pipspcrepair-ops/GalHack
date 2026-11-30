@@ -110,7 +110,7 @@ public partial class Game
             Jetting = legs.JetpackFiring || Spaceflight?.EvaThrusting == true,
             Swimming = legs.Swimming,
             Floating = legs.Floating,
-            Ladder = legs.Climb != GalHack.Physics.ClimbMode.None,
+            Ladder = legs.Climb != GalHack.Physics.ClimbMode.None && !legs.LetGo,
             Riding = s.OnBike != null,
             Seated = s.Seated != null,
             SeatDrop = s.Seated?.SeatDrop ?? 0f,

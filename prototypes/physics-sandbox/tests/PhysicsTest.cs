@@ -72,8 +72,8 @@ public partial class PhysicsTest : Node
 
     IEnumerable<int> Scenarios()
     {
-        bool standOnOnly = OS.GetCmdlineUserArgs().Contains("--stand-on"), surfOnly = OS.GetCmdlineUserArgs().Contains("--surf");
-        if (!standOnOnly && !surfOnly && !OS.GetCmdlineUserArgs().Contains("--hulls"))
+        bool standOnOnly = OS.GetCmdlineUserArgs().Contains("--stand-on"), surfOnly = OS.GetCmdlineUserArgs().Contains("--surf"), stepsOnly = OS.GetCmdlineUserArgs().Contains("--steps");
+        if (!standOnOnly && !surfOnly && !stepsOnly && !OS.GetCmdlineUserArgs().Contains("--hulls"))
         {
             GD.Print("-- determinism: two identical worlds, side by side --");
             foreach (int x in Determinism()) yield return x;
@@ -116,6 +116,12 @@ public partial class PhysicsTest : Node
             foreach (int x in Hilltops()) yield return x;
             yield break;
         }
+        if (stepsOnly)
+        {
+            GD.Print("-- stepping down a flight --");
+            foreach (int x in StepsDown()) yield return x;
+            yield break;
+        }
         if (standOnOnly)
         {
             GD.Print("-- standing on built shapes --");
@@ -147,6 +153,8 @@ public partial class PhysicsTest : Node
         foreach (int x in StuckSafety()) yield return x;
         GD.Print("-- standing on built shapes --");
         foreach (int x in StandOnShapes()) yield return x;
+        GD.Print("-- stepping down a flight --");
+        foreach (int x in StepsDown()) yield return x;
         GD.Print("-- Space: jetpack surfing and a held landing --");
         foreach (int x in Surf()) yield return x;
         foreach (int x in Hilltops()) yield return x;

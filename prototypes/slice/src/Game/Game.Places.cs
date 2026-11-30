@@ -179,7 +179,7 @@ public partial class Game
 
     // ---- Climbing ---------------------------------------------------------------------------------
 
-    /// <summary>What holds the survivor up this tick: a ladder (W or Space climbs, S or Ctrl goes down), a lift shaft (Space and Ctrl ride it, easing level with a stop when let go).</summary>
+    /// <summary>What holds the survivor up this tick: a ladder they reach (climbed the way they look, Space lets go), a lift shaft (Space and Ctrl ride it, easing level with a stop when let go).</summary>
     void Climb(Controls c)
     {
         Survivor s = Survivor;
@@ -193,7 +193,7 @@ public partial class Game
         }
         s.Legs.Ladder = default;
         if (Places == null || s.Body.Frame != null) { s.Legs.Climb = ClimbMode.None; return; }
-        ClimbMode mode = Places.ClimbAt(s.WorldFeet, out Place place, out int lift, out LadderHold ladder);
+        ClimbMode mode = Places.ClimbAt(s.WorldFeet, s.Body.Shape.Height, out Place place, out int lift, out LadderHold ladder);
         s.Legs.Climb = mode;
         s.Legs.Ladder = ladder;
         foreach (Place p in Places.Standing) p.Ride(p == place && mode == ClimbMode.Shaft ? lift : -1, place == p ? p.FromWorld(s.WorldFeet).Y : 0f);
@@ -203,10 +203,9 @@ public partial class Game
     }
 
     /// <summary>
-    /// A ladder block of a built structure in the cell at the survivor's feet or just below (so its
-    /// top rung carries them over), as the climber holds it: it looks out from the face it is mounted
-    /// on, in the survivor's own world (the cabin's when they ride the structure, the zone's when they
-    /// don't).
+    /// A ladder block of a built structure the survivor reaches in their column (<see cref="LadderHold.Reach"/>), as the climber
+    /// holds it: it looks out from the face it is mounted on, in the survivor's own world (the cabin's when they ride the
+    /// structure, the zone's when they don't).
     /// </summary>
     bool BuiltLadderAt(Survivor s, out LadderHold ladder)
     {
@@ -218,27 +217,27 @@ public partial class Game
             float cell = st.Grid.CellSize;
             bool riding = s.Body.Frame == v.Body;
             System.Numerics.Vector3 local = riding ? s.Body.Position : v.Body.ToLocal(world);
-            GalHack.Structures.Int3 CellAt(float dy) => GalHack.Structures.Int3.Round((local + System.Numerics.Vector3.UnitY * dy) / cell);
-            bool Ladder(GalHack.Structures.Int3 c, out GalHack.Structures.Block b) => st.TryGet(c, out b) && st.TypeOf(b).IsLadder;
-            foreach (float dy in new[] { 0.1f, -0.45f })
+            GalHack.Structures.Int3 column = GalHack.Structures.Int3.Round(local / cell);
+            GalHack.Structures.Int3 At(int y) => new(column.X, y, column.Z);
+            if (!LadderHold.Reach(local.Y, s.Body.Shape.Height, y => (int)MathF.Floor(y / cell + 0.5f), y => st.TryGet(At(y), out GalHack.Structures.Block b) && st.TypeOf(b).IsLadder,
+                    out int held, out bool below, out bool top))
+                continue;
+            GalHack.Structures.Int3 at = At(held);
+            st.TryGet(at, out GalHack.Structures.Block block);
+            // Mounted by its +z face: it looks out the other way.
+            GalHack.Structures.Int3 mount = GalHack.Structures.Dirs.Vec(GalHack.Structures.Orientations.ToWorld(block.Rot, GalHack.Structures.Dir.PosZ));
+            var o = new System.Numerics.Vector3(-mount.X, -mount.Y, -mount.Z);
+            var mid = new System.Numerics.Vector3(at.X, at.Y, at.Z) * cell;
+            var behind = new GalHack.Structures.Int3(at.X + mount.X, at.Y + mount.Y, at.Z + mount.Z);
+            ladder = new LadderHold
             {
-                GalHack.Structures.Int3 at = CellAt(dy);
-                if (!Ladder(at, out GalHack.Structures.Block b)) continue;
-                // Mounted by its +z face: it looks out the other way.
-                GalHack.Structures.Int3 mount = GalHack.Structures.Dirs.Vec(GalHack.Structures.Orientations.ToWorld(b.Rot, GalHack.Structures.Dir.PosZ));
-                var o = new System.Numerics.Vector3(-mount.X, -mount.Y, -mount.Z);
-                var mid = new System.Numerics.Vector3(at.X, at.Y, at.Z) * cell;
-                var behind = new GalHack.Structures.Int3(at.X + mount.X, at.Y + mount.Y, at.Z + mount.Z);
-                ladder = new LadderHold
-                {
-                    Out = riding ? o : System.Numerics.Vector3.Transform(o, v.Body.Rotation),
-                    Centre = riding ? mid : v.Body.ToParent(mid),
-                    Backed = st.TryGet(behind, out GalHack.Structures.Block wall) && !st.TypeOf(wall).IsLadder,
-                    Below = Ladder(CellAt(-0.1f), out _),
-                    Top = dy < 0f,
-                };
-                return true;
-            }
+                Out = riding ? o : System.Numerics.Vector3.Transform(o, v.Body.Rotation),
+                Centre = riding ? mid : v.Body.ToParent(mid),
+                Backed = st.TryGet(behind, out GalHack.Structures.Block wall) && !st.TypeOf(wall).IsLadder,
+                Below = below,
+                Top = top,
+            };
+            return true;
         }
         return false;
     }
