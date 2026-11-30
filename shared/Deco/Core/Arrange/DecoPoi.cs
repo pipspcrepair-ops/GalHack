@@ -34,6 +34,7 @@ public sealed class DecoPoi
         if (!Arrangements.Sets.ContainsKey(room.Set) && room.Recipe == null) (room.Set, room.Recipe) = Arrangements.Resolve(null, null, null);
         DecoPlan plan = DecoPlanner.Plan(Forge, Arrangements, room);
         if (disorder) DecoDisorder.Apply(Forge, Arrangements, plan);
+        DecoLayout.Rest(Forge, plan.Placements);
         return plan;
     }
 

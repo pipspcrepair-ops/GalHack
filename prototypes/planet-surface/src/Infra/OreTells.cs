@@ -91,7 +91,7 @@ public partial class InfraLayer
         var b = new TileBuilder(_world, tile.Ix * TileSize, tile.Iz * TileSize);
         foreach (Piece p in pieces)
             if (p is OreTellPiece t) t.Rock(b);
-        return b;
+        return b.Cut();
     }
 
     /// <summary>The kind of tell a deposit shows, by how deep it lies.</summary>

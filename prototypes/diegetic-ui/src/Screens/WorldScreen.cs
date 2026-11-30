@@ -129,14 +129,7 @@ public partial class WorldScreen : Node3D, IFocusTarget
         if (Bezel > 0)
         {
             _bezel = new StandardMaterial3D { AlbedoColor = BezelColour, Roughness = 0.45f, Metallic = 0.3f };
-            var frame = new MeshInstance3D
-            {
-                Name = "Bezel",
-                Mesh = new BoxMesh { Size = new Vector3(SizeMeters.X + Bezel * 2, SizeMeters.Y + Bezel * 2, 0.05f) },
-                MaterialOverride = _bezel,
-                Position = new Vector3(0, 0, -0.027f),
-            };
-            AddChild(frame);
+            AddChild(new MeshInstance3D { Name = "Bezel", Mesh = Frame(SizeMeters, Bezel), MaterialOverride = _bezel });
         }
 
         if (Pickable)
@@ -447,6 +440,26 @@ public partial class WorldScreen : Node3D, IFocusTarget
     }
 
     /// <summary>A quad facing +Z with UV (0,0) at the top left, wound clockwise for Godot's front face.</summary>
+    /// <summary>
+    /// The bezel: a rim <paramref name="rim"/> wide round the glass, 5 cm deep from 2 mm behind it, and a back closing the
+    /// opening a centimetre behind the glass. The glass lies in the rim's opening, so no face of the bezel is under it.
+    /// </summary>
+    static ArrayMesh Frame(Vector2 size, float rim)
+    {
+        const float Front = -0.002f, Back = -0.052f, Shut = -0.012f;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        void Box(float x0, float y0, float x1, float y1, float z0, float z1) =>
+            st.AppendFrom(new BoxMesh { Size = new Vector3(x1 - x0, y1 - y0, z1 - z0) }, 0, new Transform3D(Basis.Identity, new Vector3(x0 + x1, y0 + y1, z0 + z1) / 2));
+        float hx = size.X / 2, hy = size.Y / 2;
+        Box(-hx - rim, hy, hx + rim, hy + rim, Back, Front);
+        Box(-hx - rim, -hy - rim, hx + rim, -hy, Back, Front);
+        Box(-hx - rim, -hy, -hx, hy, Back, Front);
+        Box(hx, -hy, hx + rim, hy, Back, Front);
+        Box(-hx, -hy, hx, hy, Back, Shut);
+        return st.Commit();
+    }
+
     static ArrayMesh Quad(Vector2 size)
     {
         float hx = size.X / 2, hy = size.Y / 2;

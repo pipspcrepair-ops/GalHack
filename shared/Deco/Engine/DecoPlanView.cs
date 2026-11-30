@@ -11,6 +11,9 @@ namespace GalHack.Deco.Engine;
 /// </summary>
 public partial class DecoPlanView : Node3D
 {
+    /// <summary>How far a dressed room stands off its floor (m): what the dressing lays flat (a rug, a stain, a scorch) is never coplanar with the place's blocks. Every dressing sets its rooms down by it.</summary>
+    public const float Lift = 0.008f;
+
     public DecoPlan Plan { get; private set; }
     public readonly List<DecoNode> Nodes = new();
 
