@@ -47,17 +47,19 @@ public partial class AirTest : Node
         Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
     }
 
-    /// <summary>A fresh start world of any type that rolled with air.</summary>
-    static WorldChoice WithAir()
+    /// <summary>A fresh start world, of the type the command line names if it names one, rolled again until it has air (a pinned <c>--seed</c> is as it is).</summary>
+    static WorldChoice WithAir(IReadOnlyList<string> args)
     {
-        for (int i = 0; i < 64; i++)
-            if (WorldChoice.Fresh("random") is { } w && !w.Spec().Airless) return w;
-        throw new InvalidOperationException("no world with air in 64 rolls");
+        WorldChoice w;
+        int tries = 0;
+        do w = WorldChoice.FromArgs(args, WorldChoice.Fresh("random"));
+        while (w.Spec().Airless && ++tries < 64);
+        return w;
     }
 
     IEnumerable<int> Scenario()
     {
-        WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WithAir());
+        WorldChoice world = WithAir(OS.GetCmdlineUserArgs());
         if (world.Spec().Airless)
         {
             Fail($"{world} has no air: the check needs a world with air");
