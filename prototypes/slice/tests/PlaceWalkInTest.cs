@@ -308,8 +308,11 @@ public partial class PlaceWalkInTest : PlaceScene
         foreach (int x in drive.Tap(Key.E)) yield return x;
         foreach (int x in drive.Wait(60)) yield return x;
         Check(prompt == "E  Shut the door" && !Slice.Vessels.BlockDoors.IsOpen(gate, cell), $"'{prompt}': E shuts it, with the same sliding leaves, and it stays shut beside you");
+        // Back to 3 m off, past where it opens by itself and short of where it shuts: only E opens it there.
+        foreach (int x in drive.WalkTo(door + along * 3f, 0.25f, 8f, sprint: false, dig: false, hop: false)) yield return x;
+        foreach (int x in drive.LookAt(door, 8)) yield return x;
         foreach (int x in drive.Tap(Key.E)) yield return x;
         foreach (int x in drive.Wait(30)) yield return x;
-        Check(Slice.Vessels.BlockDoors.IsOpen(gate, cell), "E opens it again");
+        Check(Slice.Vessels.BlockDoors.IsOpen(gate, cell), $"E opens it again from {(game.Survivor.WorldFeet + Vector3.Up * 0.9f).DistanceTo(door):F1} m off, where it would not open by itself");
     }
 }
