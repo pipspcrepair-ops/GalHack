@@ -102,6 +102,14 @@ public partial class Notices : CanvasLayer
         Step(0);
     }
 
+    /// <summary>Drops every gain and use line, up or waiting (a death: the pack they were about is gone).</summary>
+    public void ForgetItems()
+    {
+        _shown.RemoveAll(n => n.Item != null);
+        _queue.RemoveAll(n => n.Item != null);
+        Step(0);
+    }
+
     /// <summary>How strongly a notice shows now: up from nothing as it comes in, full while it holds, down to nothing as it fades.</summary>
     public double Alpha(Notice n)
     {

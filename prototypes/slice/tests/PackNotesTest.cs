@@ -31,6 +31,7 @@ public partial class PackNotesTest : Node
     Driver _drive;
     Playthrough _play;
     string _shots;
+    bool _dying;
 
     public override void _Ready()
     {
@@ -49,7 +50,7 @@ public partial class PackNotesTest : Node
             Check(false, $"scenario threw: {e}");
             more = false;
         }
-        if (_game?.Suit != null) _game.Suit.Vitals.Health = _game.Suit.Sim.Data.Vitals.Health.Max;
+        if (_game?.Suit != null && !_dying) _game.Suit.Vitals.Health = _game.Suit.Sim.Data.Vitals.Health.Max;
         if (more) return;
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
@@ -112,7 +113,7 @@ public partial class PackNotesTest : Node
         int slot = Enumerable.Range(0, Pack.Grid.Count).First(i => Pack.Grid[i].Item == "iron-ore");
         _game.Drop(Pack.Grid, slot);
         foreach (int x in Clear()) yield return x;
-        Lootable bag = _game.Zone.Loot.All.OrderBy(l => l.Position.DistanceTo(_game.Survivor.WorldFeet)).First();
+        Lootable bag = _game.Zone.Loot.All.Where(l => l.Storage.Count("iron-ore") > 0).OrderBy(l => l.Position.DistanceTo(_game.Survivor.WorldFeet)).First();
         had = Pack["iron-ore"];
         foreach (int x in _drive.LookAt(bag.Position + Vector3.Up * 0.2f, 6)) yield return x;
         foreach (int x in _drive.Tap(Key.E)) yield return x;
@@ -153,7 +154,17 @@ public partial class PackNotesTest : Node
             foreach (int x in WeaponTest.Shoot(_drive, d, Ahead())) yield return x;
         foreach (int x in Reported($"firing the {d.Name}", d.Ammo, had)) yield return x;
         if (_shots != null) foreach (int x in Shot("pack-notes.png")) yield return x;
-        _game.QueueFree();
+
+        // Dying: the bag is dropped, and the lines about a pack that's gone go with it (none queued for after respawn).
+        foreach (int x in Clear()) yield return x;
+        foreach (string id in new[] { "iron-ore", "stone", food, d.Ammo }) Pack.Add(id, 4);
+        _dying = true;
+        _game.Suit.Vitals.Health = 0;
+        foreach (int x in _play.WaitFor(() => _game.DeathBag != null, 10)) yield return x;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        var up = _game.Notices.Shown.Where(n => n.Kind is NoticeKind.Gained or NoticeKind.Used).Select(n => $"{n.Label} {n.Value}").ToList();
+        Check(_game.Suit.Dead && _game.DeathBag != null && up.Count == 0 && _game.Notices.Waiting == 0,
+            $"dying drops the bag (dead {_game.Suit.Dead}, bag {_game.DeathBag != null}) and no item line is up or queued (up: {string.Join(" | ", up)}; waiting {_game.Notices.Waiting})");        _game.QueueFree();
         yield return 0;
     }
 
