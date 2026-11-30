@@ -136,16 +136,16 @@ public sealed partial class Staging
         }
         var lit = world.Pois.Where(q => FarLights.Lived(q) && FarLights.Lamps(q) > 0).Select(q => (Site: q, At: Middle(q))).Where(q => q.At.DistanceTo(start) < 9000f).ToList();
         var every = world.Pois.Select(Middle).ToList();
-        // The eye: 200 m off a lit place, 20 m over open ground (clear of every place), facing it, with lit places in a 60 degree
-        // cone at 350 to 750 m and at 900 m or more, every one in clear sight; the most such places, on the highest ground, wins.
-        (float Score, Vector3 Eye, (PoiSite Site, Vector3 At) Near, List<(PoiSite Site, Vector3 At)> InView) best = (float.MinValue, default, default, null);
+        // The eyes to try: 200 m off a lit place, 25 m over open ground (clear of every place), facing it, with lit places in a
+        // 60 degree cone at 350 to 750 m and at 900 m or more, the ground clear between; the most such places, on the highest ground, first.
+        var tries = new List<(float Score, Vector3 Eye, (PoiSite Site, Vector3 At) Near, List<(PoiSite Site, Vector3 At)> InView)>();
         foreach (var a in lit.OrderBy(q => q.At.DistanceTo(start)).Take(40))
             for (int k = 0; k < 24; k++)
             {
                 var way = new Vector3(MathF.Sin(k * MathF.Tau / 24f), 0f, MathF.Cos(k * MathF.Tau / 24f));
                 Vector3 eye = a.At + way * 200f;
                 if (every.Any(m => (m - eye with { Y = m.Y }).Length() < 70f)) continue;
-                eye.Y = GroundOf(eye) + 20f;
+                eye.Y = GroundOf(eye) + 25f;
                 if (!Seen(eye, a.At)) continue;
                 var inView = lit.Where(q =>
                 {
@@ -154,22 +154,50 @@ public sealed partial class Staging
                     return off > 120f && off < 3500f && (-way).Dot(d / off) > 0.866f && Seen(eye, q.At);
                 }).ToList();
                 bool mid = inView.Any(q => q.At.DistanceTo(eye) is > 350f and < 750f), farther = inView.Any(q => q.At.DistanceTo(eye) > 900f);
-                float score = (mid ? 1000f : 0f) + (farther ? 1000f : 0f) + inView.Count * 10f + (eye.Y - a.At.Y);
-                if (score > best.Score) best = (score, eye, a, inView);
+                tries.Add(((mid ? 1000f : 0f) + (farther ? 1000f : 0f) + inView.Count * 10f + (eye.Y - a.At.Y), eye, a, inView));
             }
-        if (best.InView == null)
+        tries = tries.OrderByDescending(c => c.Score).GroupBy(c => c.Near.Site).SelectMany(g => g.Take(2)).Take(8).ToList();
+        if (tries.Count == 0)
         {
             GD.Print("FARBLOOM: no lit place in clear sight anywhere near on this world");
             RenderingServer.FramePostDraw -= count;
             yield break;
         }
+        // Each tried at dusk, its places built: the lamps really seen (a far point lifting its pixels, drawn against hidden) near,
+        // at 350 to 750 m and at 900 m or more. The eye that sees lamps in the most of those bands, and the most lamps, is the one.
+        (float Score, Vector3 Eye, (PoiSite Site, Vector3 At) Near, List<(PoiSite Site, Vector3 At)> InView) best = default;
+        float bestSeen = -1f;
+        string bestSays = "";
+        foreach (var c in tries)
+        {
+            Vector3 look = c.Near.At + Vector3.Up * 4f;
+            foreach (int x in At(c.Eye, look, "dusk")) yield return x;
+            for (int i = 0; i < 900 && c.InView.Any(q => !far.Of.ContainsKey(q.Site)); i++) { Look(c.Eye, look); yield return 0; }
+            far.Visible = true;
+            foreach (int x in Drawn(3)) yield return x;
+            Image on = Read();
+            far.Visible = false;
+            foreach (int x in Drawn(3)) yield return x;
+            Image off = Read();
+            far.Visible = true;
+            var bands = new int[3];
+            foreach (var q in c.InView)
+            {
+                if (!far.Of.TryGetValue(q.Site, out var o)) continue;
+                var pts = Enumerable.Range(o.First, o.Count).Select(i => PointAt(far, i, c.Eye)).ToList();
+                int seen = Lifted(on, off, pts, 0.04f);
+                float d = q.At.DistanceTo(c.Eye);
+                bands[d < 350f ? 0 : d < 900f ? 1 : 2] += seen;
+            }
+            float score = bands.Count(b => b > 0) * 1000f + bands.Sum();
+            string says = $"lamps seen near {bands[0]}, 350 to 900 m {bands[1]}, past 900 m {bands[2]}";
+            GD.Print($"FARBLOOM {r}: tried the eye by {c.Near.Site.Name}: {says}");
+            if (score > bestSeen) (best, bestSeen, bestSays) = (c, score, says);
+        }
         Vector3 lampEye = best.Eye, lampLook = best.Near.At + Vector3.Up * 4f;
-        GD.Print($"FARBLOOM {r}: eye {lampEye.Y - best.Near.At.Y:F0} m over the near place; in sight: "
+        GD.Print($"FARBLOOM {r}: the eye, {lampEye.Y - best.Near.At.Y:F0} m over the near place ({bestSays}); in sight: "
             + string.Join("; ", best.InView.OrderBy(q => q.At.DistanceTo(lampEye)).Select(q => $"{q.Site.Name} ({q.Site.State}, {q.Site.Occupancy?.Main.ToString() ?? "nobody"}) {q.At.DistanceTo(lampEye):F0} m, {FarLights.Lamps(q.Site):F0} lamps")));
-        // Stood there until every place in sight is built and has its far points.
         foreach (int x in At(lampEye, lampLook, "dusk")) yield return x;
-        for (int i = 0; i < 1800 && best.InView.Any(q => !far.Of.ContainsKey(q.Site)); i++) { Look(lampEye, lampLook); yield return 0; }
-        GD.Print($"FARBLOOM {r}: {best.InView.Count(q => far.Of.ContainsKey(q.Site))} of {best.InView.Count} places in sight built, {best.InView.Sum(q => far.Of.TryGetValue(q.Site, out var o) ? o.Count : 0)} far points among them");
         // Every far point counts (those off screen or out are left out where they are measured).
         List<Vector3> Points(Vector3 eye) => Enumerable.Range(0, far.PointCount).Select(i => PointAt(far, i, eye)).ToList();
         var lamps = new List<Light3D>();
@@ -390,6 +418,23 @@ public sealed partial class Staging
                 sum += lum;
             }
         return (white, bright, sum, on.Count);
+    }
+
+    /// <summary>The points on screen whose layer lifts the brightest pixel within 3 of them by more than <paramref name="least"/> (luminance), drawn against hidden.</summary>
+    int Lifted(Image on, Image off, List<Vector3> points, float least)
+    {
+        byte[] a = on.GetData(), b = off.GetData();
+        int w = on.GetWidth(), h = on.GetHeight(), n = 0;
+        static float Lum(byte[] d, int o) => (0.2126f * d[o] + 0.7152f * d[o + 1] + 0.0722f * d[o + 2]) / 255f;
+        foreach (var (_, px, py) in Screen(on, points))
+        {
+            float most = 0f;
+            for (int y = Math.Max(0, py - 3); y <= Math.Min(h - 1, py + 3); y++)
+            for (int x = Math.Max(0, px - 3); x <= Math.Min(w - 1, px + 3); x++)
+                most = MathF.Max(most, Lum(a, (y * w + x) * 3) - Lum(b, (y * w + x) * 3));
+            if (most > least) n++;
+        }
+        return n;
     }
 
     /// <summary>Each point on screen alone: the luminance summed within <paramref name="box"/> pixels of it, and its white pixels.</summary>
