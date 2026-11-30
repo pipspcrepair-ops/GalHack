@@ -29,20 +29,24 @@ public partial class OccupantTest : Node
 {
     const int WatchdogMinutes = 10;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly System.Random _rng = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } sd ? new(int.Parse(sd[7..])) : new();
+    static readonly int RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } sd ? int.Parse(sd[7..]) : System.Environment.TickCount;
+    readonly System.Random _rng = new(RunSeed);
     PoiLibrary _lib;
     WildlifeData _data;
 
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
+        GD.Print($"(run seed {RunSeed}: --seed={RunSeed} rolls these worlds again)");
         try
         {
             _lib = WorldChoice.Library;
             _data = DataFiles.LoadWildlife();
             // -- --own: only the world's own kinds (the quick part).
             // -- --spawns: only placement by purpose (OccupantTest.Spawns).
+            // -- --people: only people where they'd be (OccupantTest.Spawns), ended within its own short limit.
             // -- --sited: only the places sited on real planets; --seed=N: the same rolls every run.
+            if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--people") >= 0) { GalHack.Testing.Backstop.Limit(PeopleMinutes); People(); Finish(); return; }
             if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--sited") >= 0) { Sited(); Finish(); return; }
             if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--spawns") >= 0) { PlacementChecks(); Finish(); return; }
             if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--unseen") >= 0) { Unseen(); Finish(); return; }
