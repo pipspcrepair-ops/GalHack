@@ -22,42 +22,30 @@ public sealed class InfraDeco
     readonly object _gate = new();
     DecoPoi _poi;
     DecoMeshCache _meshes;
-    bool _tried;
 
     static string ItemsData => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "shared", "Items", "data"));
 
-    /// <summary>The library's site planner, or null if it could not load.</summary>
+    /// <summary>The library's site planner. It is shipped data: one that can't be read throws.</summary>
     public DecoPoi Poi
     {
         get
         {
             lock (_gate)
             {
-                if (_tried) return _poi;
-                _tried = true;
-                try
-                {
-                    var catalogue = DecoCatalogue.LoadDirectory(ItemsData);
-                    var forge = new DecoForge(catalogue);
-                    _poi = new DecoPoi(forge, DecoArrangements.LoadDirectory(ItemsData, catalogue));
-                }
-                catch (Exception e)
-                {
-                    GD.PushWarning($"decorations library unavailable: {e.Message}");
-                }
-                return _poi;
+                if (_poi != null) return _poi;
+                var catalogue = DecoCatalogue.LoadDirectory(ItemsData);
+                return _poi = new DecoPoi(new DecoForge(catalogue), DecoArrangements.LoadDirectory(ItemsData, catalogue));
             }
         }
     }
 
     /// <summary>Godot meshes for the library's looks (main thread only).</summary>
-    public DecoMeshCache Meshes => _meshes ??= Poi == null ? null : new DecoMeshCache(Poi.Forge);
+    public DecoMeshCache Meshes => _meshes ??= new DecoMeshCache(Poi.Forge);
 
     /// <summary>A site of the library dressed (an evacuation jam, a derailed train...), one tile at a time.</summary>
     public DecoPlan DressSite(string site, ulong seed, TechLevel tech, string state = "abandoned")
     {
         DecoPoi poi = Poi;
-        if (poi == null) return null;
         lock (_gate)
         {
             DecoRoom room = poi.SiteRoom(site, seed, (DecoTech)(int)tech, state);
@@ -102,7 +90,6 @@ public partial class InfraLayer
             Basis toSite = new Basis(Vector3.Up, yaw).Inverse();
             b.Extra.Add(() =>
             {
-                if (deco.Meshes == null) return new Node3D { Name = "Wrecks (no library)" };
                 view = DecoPlanView.Start(plan);
                 view.Name = Site.Site;
                 view.Position = new Vector3(corner.X, siteY, corner.Z);

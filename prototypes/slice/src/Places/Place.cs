@@ -423,7 +423,7 @@ public partial class Place : Node3D
             if (g.Meshing is not { IsCompleted: true }) continue;
             if (g.Meshing.IsFaulted)
             {
-                GD.PushError($"could not mesh {Site.Name} at {g.Key}: {g.Meshing.Exception?.GetBaseException()}");
+                Places.Zone.Fault($"meshing {Site.Name}'s cube {g.Key}", g.Meshing.Exception);
                 g.Meshing = null;
                 g.Next = 0;
                 _meshing--;

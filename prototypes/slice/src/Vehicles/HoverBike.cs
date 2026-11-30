@@ -437,8 +437,7 @@ public sealed partial class HoverBikes : Node3D
     public HoverBikes(SurfaceZone zone) { _zone = zone; Name = "HoverBikes"; }
 
     /// <summary>The hover cushion's rules, shared with the hover vessels.</summary>
-    internal PhysicsRules.HoverData Rules => _zone.Physics?.Rules.Hover ?? DefaultRules;
-    static readonly PhysicsRules.HoverData DefaultRules = new();
+    internal PhysicsRules.HoverData Rules => _zone.Physics.Rules.Hover;
 
     /// <summary>Sets a bike down on the ground at a point.</summary>
     public HoverBike Place(Vector3 at, float yaw)
@@ -607,18 +606,17 @@ public sealed partial class HoverBikes : Node3D
     }
 }
 
-/// <summary>The bike's look, built from primitives: a slate hull, a nose, a seat, bars and two glowing pads.</summary>
+/// <summary>The bike's look, built from primitives (one mesh through the rule against z-fighting: <see cref="Slice.Game.Assembled"/>): a slate hull, a nose, a seat, bars and two glowing pads.</summary>
 static class BikeModel
 {
     public static Node3D Build()
     {
         var root = new Node3D();
+        var parts = new List<Slice.Game.Assembled.Part>();
         Material Paint(Color c, float metal = 0.4f, float rough = 0.5f) => new StandardMaterial3D { AlbedoColor = c, Metallic = metal, Roughness = rough };
         void Part(Mesh mesh, Vector3 at, Material m, Vector3? rot = null)
         {
-            var mi = new MeshInstance3D { Mesh = mesh, MaterialOverride = m, Position = at };
-            if (rot is Vector3 r) mi.Rotation = r;
-            root.AddChild(mi);
+            parts.Add(new(mesh, m, new Transform3D(rot is Vector3 r ? Basis.FromEuler(r) : Basis.Identity, at)));
         }
         Material shell = Paint(new Color(0.26f, 0.32f, 0.4f)), trim = Paint(new Color(0.95f, 0.55f, 0.12f), 0.2f, 0.6f), dark = Paint(new Color(0.1f, 0.11f, 0.13f), 0.2f, 0.8f);
         var glow = new StandardMaterial3D
@@ -639,6 +637,7 @@ static class BikeModel
             Part(new CylinderMesh { TopRadius = 0.26f, BottomRadius = 0.26f, Height = 0.04f }, new Vector3(side * 0.44f, -0.02f, -0.35f), glow);
             Part(new CylinderMesh { TopRadius = 0.26f, BottomRadius = 0.26f, Height = 0.04f }, new Vector3(side * 0.44f, -0.02f, 0.55f), glow);
         }
+        root.AddChild(Slice.Game.Assembled.Bake(parts));
         root.AddChild(new OmniLight3D { Position = new Vector3(0f, -0.25f, 0f), LightColor = new Color(0.3f, 0.9f, 1f), LightEnergy = 1.1f, OmniRange = 4.5f, ShadowEnabled = false });
         return root;
     }

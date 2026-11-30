@@ -68,11 +68,14 @@ public sealed class PoiSite
         {
             if (_layout != null || Lay == null) return;
             if (counted) Load.Laid();
+            // A layout that throws leaves the place with none (the world is set down round it), and building the place throws
+            // that fault, so whatever builds it reports it with its world: never a place gone with no word why.
             try { _layout = Lay(); }
-            catch (Exception e) { Godot.GD.PushWarning($"{Name}: no layout ({e.GetBaseException().Message})"); }
+            catch (Exception e) { _layoutFault = e; }
             Lay = null;
         }
     }
+    Exception _layoutFault;
     /// <summary>Lays the place out, for one whose layout waits until it is wanted (null once laid).</summary>
     public Func<Layout> Lay;
     /// <summary>Its layout hasn't been made yet: a load path reading it would make it, so it leaves it be.</summary>
@@ -128,6 +131,7 @@ public sealed class PoiSite
                 return built;
             }
             LayOut(counted: false); // wanted: built, so laid out first
+            if (_layoutFault != null) throw new InvalidOperationException($"{Name} has no layout: it threw as it was laid out", _layoutFault);
             PoiInstance inst = Spawn();
             GridPrint = inst.Blocks.Print();
             _inst = inst;
@@ -693,7 +697,9 @@ public static partial class PoiSiting
         double depthAlong = Math.Abs(outward.X) * (lx1 - lx0) + Math.Abs(outward.Z) * (lz1 - lz0);
         int buryTop = ruin ? (int)Math.Ceiling(tilt * depthAlong) + 1 : 0;
         // Rooms below the pad (and the floor layer, which sits in the ground) stay open.
-        int carveH = Math.Max(0, -occupied.Min.Y) + buryTop;
+        // ...and the ground layer under a floor drawn at the pad's height (Structure.Floored), wherever the place starts.
+        int carveMin = PoiGenerator.Gen.Structure.OpensFrom(occupied);
+        int carveH = Math.Max(0, -carveMin) + buryTop;
         bool[] carve = null, walls = null;
         PoiSite seated = null;   // (the site, once made: carving reads it as built, where it has been)
         // Under the pad, from the place as it was built: where decay took a wall the ground it held back comes up to where the wall
@@ -706,10 +712,10 @@ public static partial class PoiSiting
             for (int z = 0; z < occupied.Size.Z; z++)
             for (int x = 0; x < occupied.Size.X; x++)
             {
-                var cell = new PInt3(occupied.Min.X + x, occupied.Min.Y + y, occupied.Min.Z + z);
+                var cell = new PInt3(occupied.Min.X + x, carveMin + y, occupied.Min.Z + z);
                 int i = (y * occupied.Size.Z + z) * occupied.Size.X + x;
                 BlockGrid by = cell.Y < 0 || seated?.Built is not { } built ? layout.Blocks : built.Blocks;
-                carve[i] = PoiGenerator.Gen.Structure.Carved(by, occupied, cell);
+                carve[i] = PoiGenerator.Gen.Structure.Opens(by, occupied, cell);
                 walls[i] = PoiGenerator.Gen.Structure.OuterWall(by, occupied, cell);
             }
         }
@@ -739,7 +745,7 @@ public static partial class PoiSiting
             blend = wanted;
         }
         var stamp = new TerrainStamp(family.Name, ox + lx0, oz + lz0, ox + lx1, oz + lz1, bestPad, Apron, blend, width, height,
-            ox + occupied.Min.X, bestPad + occupied.Min.Y, oz + occupied.Min.Z, occupied.Size.X, carveH, occupied.Size.Z, carve)
+            ox + occupied.Min.X, bestPad + carveMin, oz + occupied.Min.Z, occupied.Size.X, carveH, occupied.Size.Z, carve)
         {
             Walls = walls, Surface = GroundFor(family, map.Def.Archetype), Wear = PoiInstance.AgeFor(family, state, layout.Extras.InSpace) switch { PoiGenerator.Gen.Age.New => 0.1f, PoiGenerator.Gen.Age.Preserved => 0.35f, _ => 0.85f },
         };

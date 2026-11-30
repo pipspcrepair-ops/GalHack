@@ -75,7 +75,6 @@ public partial class PoiPlaces
     public void WreckStood(PlanetSurface.Infra.WreckSite site, GalHack.Deco.Engine.DecoPlanView view)
     {
         Decor decor = Decor.Shared;
-        if (decor == null) return;
         for (int i = 0; i < view.Nodes.Count; i++)
         {
             GalHack.Deco.Engine.DecoNode node = view.Nodes[i];

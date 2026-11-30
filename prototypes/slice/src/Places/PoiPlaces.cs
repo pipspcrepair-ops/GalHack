@@ -29,7 +29,7 @@ namespace Slice.Places;
 public partial class PoiPlaces : Node3D
 {
     public SurfaceZone Zone;
-    public Func<Vector3> Focus = () => Vector3.Zero;
+    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
 
     /// <summary>Places within this of the focus (to the nearest edge of their footprint) stand as structures.</summary>
     public float BuildRadius = 320f;
@@ -123,6 +123,7 @@ public partial class PoiPlaces : Node3D
     public override void _Ready()
     {
         ProcessPhysicsPriority = 60; // after the zone's frame shift (50)
+        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
         // A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).
         Zone.Pois.Keeps = site => _placeOf.ContainsKey(site) || _ahead == site;
     }
@@ -261,15 +262,14 @@ public partial class PoiPlaces : Node3D
     static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlanetSurface.World.PlanetWorld planet)
     {
         if (memory.Prepared) return;
-        memory.Rooms = GalHack.Testing.AllocMeter.Measure("  its rooms' plans", () => decor?.Plan(memory) ?? new Dictionary<int, PlaceRoom>());
+        memory.Rooms = GalHack.Testing.AllocMeter.Measure("  its rooms' plans", () => decor.Plan(memory));
         // Every look its rooms are dressed with, as far as a worker can take it: on the main thread a piece is only handed over.
-        if (decor?.Meshes is { } meshes)
-            foreach (PlaceRoom room in memory.Rooms.Values)
-                GalHack.Testing.AllocMeter.Measure("  its dressing's meshes", () =>
-                {
-                    foreach (GalHack.Deco.DecoPlacement pl in room.Plan.Placements) meshes.Prepare(pl.Look);
-                    room.Wires = Place.WiresOf(room, null);
-                });
+        foreach (PlaceRoom room in memory.Rooms.Values)
+            GalHack.Testing.AllocMeter.Measure("  its dressing's meshes", () =>
+            {
+                foreach (GalHack.Deco.DecoPlacement pl in room.Plan.Placements) decor.Meshes.Prepare(pl.Look);
+                room.Wires = Place.WiresOf(room, null);
+            });
         GalHack.Testing.AllocMeter.Measure("  its creatures", () =>
         {
             if (deep != null) memory.Fauna = PlaceFauna.Plan(memory, deep);
@@ -313,7 +313,8 @@ public partial class PoiPlaces : Node3D
             if (!j.Meshing.IsCompleted) return false;
             if (j.Meshing.IsFaulted)
             {
-                GD.PushError($"place {j.Place.Site.Name} failed to build: {j.Meshing.Exception?.GetBaseException()}");
+                // Kept as it was: its far drawing stands, and it is not tried again.
+                Zone.Fault($"standing {j.Place.Site.Name} up at {j.Place.Site.Origin}", j.Meshing.Exception);
                 _job = null;
                 return false;
             }
@@ -444,7 +445,7 @@ public partial class PoiPlaces : Node3D
         Vector3 from = Focus();
         // The dissolves' copies of the dressing's, the blocks' and the creatures' materials, made while loading, and each put on a speck
         // in its vertex format so its pipelines are compiled now (the first cube of a kind to dissolve in took 250 ms in play).
-        if (Decor.Shared?.Meshes?.Materials is { } deco) PlanetSurface.Fx.Fade.Warm(deco.BySurface, Zone, Speck(true));
+        PlanetSurface.Fx.Fade.Warm(Decor.Shared.Meshes.Materials.BySurface, Zone, Speck(true));
         // (A surface's faces carry their finish codes, or none: two formats.)
         foreach (bool coded in new[] { true, false }) PlanetSurface.Fx.Fade.Warm(new PoiGenerator.BlockMaterials().BySurface, Zone, Speck(false, coded));
         PlanetSurface.Fx.Fade.CopyOf(Wildlife.CreatureMaterials.Clothed);

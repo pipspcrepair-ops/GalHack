@@ -9,23 +9,18 @@ namespace GalHack.Deco;
 /// The one call POI dressing makes: give it a room (size, doorways, the room id and tags from the
 /// room library, the kit, the POI's state and age, a seed) and it returns the placements, arranged
 /// as the room was used and then left as the collapse left it. Also maps the room library's generic
-/// props (bench, machine, shelf...) to pieces of the room's set.
+/// props (bench, machine, shelf...) to pieces of the room's set. It holds only the shared library: each dressing's working
+/// state is its own, so one DecoPoi serves every thread at once.
 /// </summary>
 public sealed class DecoPoi
 {
     public readonly DecoForge Forge;
     public readonly DecoArrangements Arrangements;
-    readonly DecoPlanner _planner;
-    readonly DecoDisorder _disorder;
-    readonly DecoSites _sites;
 
     public DecoPoi(DecoForge forge, DecoArrangements arrangements)
     {
         Forge = forge;
         Arrangements = arrangements;
-        _planner = new DecoPlanner(forge, arrangements);
-        _disorder = new DecoDisorder(forge, arrangements);
-        _sites = new DecoSites(forge, arrangements);
     }
 
     /// <summary>
@@ -37,19 +32,19 @@ public sealed class DecoPoi
         if (room.Set == null) (room.Set, room.Recipe) = Arrangements.Resolve(room.RoomId, room.Tags, kit);
         else if (room.Recipe == null && room.RoomId != null && Arrangements.Recipes.ContainsKey(room.RoomId)) room.Recipe = room.RoomId;
         if (!Arrangements.Sets.ContainsKey(room.Set) && room.Recipe == null) (room.Set, room.Recipe) = Arrangements.Resolve(null, null, null);
-        DecoPlan plan = _planner.Plan(room);
-        if (disorder) _disorder.Apply(plan);
+        DecoPlan plan = DecoPlanner.Plan(Forge, Arrangements, room);
+        if (disorder) DecoDisorder.Apply(Forge, Arrangements, plan);
         return plan;
     }
 
     /// <summary>The site's room (size and lane) for a site id.</summary>
-    public DecoRoom SiteRoom(string site, ulong seed, DecoTech tech = DecoTech.Mid, string state = "abandoned") => _sites.Room(site, seed, tech, state);
+    public DecoRoom SiteRoom(string site, ulong seed, DecoTech tech = DecoTech.Mid, string state = "abandoned") => DecoSites.Room(Arrangements, site, seed, tech, state);
 
     /// <summary>Dresses an outdoor site (an evacuation jam, a crashed airliner, a derailed train...).</summary>
-    public DecoPlan DressSite(DecoRoom site) => _sites.Plan(site);
+    public DecoPlan DressSite(DecoRoom site) => DecoSites.Plan(Forge, site);
 
     /// <summary>A named anchor of a placed piece in room coordinates (for stringing wires between placements).</summary>
-    public System.Numerics.Vector3 AnchorAt(DecoPlacement pl, string name) => _sites.AnchorAt(pl, name);
+    public System.Numerics.Vector3 AnchorAt(DecoPlacement pl, string name) => DecoSites.AnchorAt(Forge, pl, name);
 
     /// <summary>
     /// The piece a generic POI prop becomes in a set: one of the set's pieces playing one of the

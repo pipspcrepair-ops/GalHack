@@ -39,7 +39,6 @@ public sealed partial class BuildTool
     public List<DecoPiece> DecoChoices()
     {
         Decor decor = Decor.Shared;
-        if (decor == null) return new List<DecoPiece>();
         return decor.Catalogue.Pieces
             .Where(p => (DecoTheme == null || p.InSet(DecoTheme))
                         && (Creative || Progress == null || (Items.BlockItem(p.Id) is ItemDef i && Progress.ItemAllowed(i))))
@@ -51,7 +50,6 @@ public sealed partial class BuildTool
     public List<DecoSet> DecoThemes()
     {
         Decor decor = Decor.Shared;
-        if (decor == null) return new List<DecoSet>();
         string was = DecoTheme;
         DecoTheme = null;
         var offered = DecoChoices().Select(p => p.Set).ToHashSet();
@@ -158,7 +156,7 @@ public sealed partial class BuildTool
         _ghosts.HideGhosts();
         Aim();
         DecoPiece piece = CurrentDeco();
-        if (Decor.Shared == null || piece == null)
+        if (piece == null)
         {
             HideDeco();
             Verdict = "NO DECO UNLOCKED";
@@ -232,7 +230,7 @@ public sealed partial class BuildTool
     {
         verdict = null;
         if (AimedDeco() is not { } d) return false;
-        verdict = $"{Decor.Shared?.Catalogue.Piece(d.Piece).Name}{(Creative ? "" : " · +1 Deco block")}";
+        verdict = $"{Decor.Shared.Catalogue.Piece(d.Piece).Name}{(Creative ? "" : " · +1 Deco block")}";
         return true;
     }
 

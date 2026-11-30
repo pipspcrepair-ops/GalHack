@@ -28,7 +28,7 @@ public partial class PoiTest
                 var g = new BlockGrid(new Int3(-1, -1, -1), new Int3(3, 3, 3));
                 var b = new Block(t, Material.Concrete, new Rgb(0x80, 0x80, 0x80), Role.Wall, f);
                 g.Set(new Int3(0, 0, 0), b);
-                var tris = Mesher.Build(g, new CellMask(g.Min, g.Size), new MeshOptions { Rock = false, Standoff = false }).SelectMany(m => m.Collision).ToList();
+                var tris = Mesher.Build(g, new CellMask(g.Min, g.Size), new MeshOptions { Rock = false, Cut = false }).SelectMany(m => m.Collision).ToList();
                 V3[] plan = Shapes.Plan(b);
                 for (int i = 0; i < 9; i++)
                     for (int k = 0; k < 9; k++)

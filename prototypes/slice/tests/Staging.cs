@@ -192,6 +192,7 @@ public sealed partial class Staging
             "visor" => VisorView(),
             "feet" => FeetView(),
             "zfight" => ZFightView(),
+            "zshots" => ZShots(),
             "tiershots" => TierShots(),
             "nightlights" => NightLightsView(),
             "farbloom" => FarBloomView(),

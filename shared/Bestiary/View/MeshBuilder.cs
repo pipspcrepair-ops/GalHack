@@ -147,16 +147,19 @@ public sealed class MeshBuilder
             }
             while (bones.Count < b._v.Count) bones.Add(i);
         }
+        // Each level is cut on its own: a face a dropped prim lay on is drawn whole there.
+        var lods = new List<int>[edges.Length];
+        for (int k = 1; k <= edges.Length; k++)
+        {
+            var kept = lods[k - 1] = new List<int>();
+            for (int t = 0; t < levels.Count; t++)
+                if (levels[t] >= k) { kept.Add(b._i[t * 3]); kept.Add(b._i[t * 3 + 1]); kept.Add(b._i[t * 3 + 2]); }
+        }
+        foreach (List<int> kept in lods) b.Cut(kept, bones);
         Prepared p = b.Prepare(bones);
         p.Edges = edges;
         p.Lods = new int[edges.Length][];
-        for (int k = 1; k <= edges.Length; k++)
-        {
-            var kept = new List<int>();
-            for (int t = 0; t < levels.Count; t++)
-                if (levels[t] >= k) { kept.Add(p.I[t * 3]); kept.Add(p.I[t * 3 + 1]); kept.Add(p.I[t * 3 + 2]); }
-            p.Lods[k - 1] = kept.ToArray();
-        }
+        for (int k = 0; k < edges.Length; k++) p.Lods[k] = Wound(lods[k]);
         return p;
     }
 
@@ -217,54 +220,64 @@ public sealed class MeshBuilder
     }
 
     /// <summary>
-    /// No two prims of one piece fight: where faces of different looks lie in one plane over each other (a coat's
-    /// tuft on a flank, a plate on a shell), the smaller prim stands <see cref="GalHack.Geometry.Coplanar.Standoff"/>
-    /// out along its face. Piece by piece: each sits on its own bone, in its own frame.
+    /// No two prims of one piece fight: where a face of <paramref name="tris"/> lies on another of a different look (a
+    /// coat's tuft on a flank, a plate on a shell), it is cut into it (<see cref="GalHack.Geometry.Coplanar.Cut"/>), the
+    /// new corners added to the builder's vertices. Piece by piece: each sits on its own bone, in its own frame.
     /// </summary>
-    void Standoff(List<int> bones)
+    void Cut(List<int> tris, List<int> bones)
     {
         if (_prims.Count < 2) return;
         var primOf = new int[_v.Count];
         for (int k = 0; k < _prims.Count; k++)
             for (int v = _prims[k]; v < (k + 1 < _prims.Count ? _prims[k + 1] : _v.Count); v++) primOf[v] = k;
         var byBone = new Dictionary<int, List<int>>();
-        for (int t = 0; t + 2 < _i.Count; t += 3)
+        for (int t = 0; t + 2 < tris.Count; t += 3)
         {
-            int bone = bones == null ? 0 : bones[_i[t]];
+            int bone = bones == null ? 0 : bones[tris[t]];
             if (!byBone.TryGetValue(bone, out var list)) byBone[bone] = list = new List<int>();
-            list.Add(t);
+            list.Add(t / 3);
         }
-        var size = new float[_prims.Count];
         System.Numerics.Vector3 N(Vector3 v) => new(v.X, v.Y, v.Z);
-        foreach (List<int> tris in byBone.Values)
+        var cut = new Dictionary<int, List<GalHack.Geometry.Coplanar.Piece>>();
+        foreach (List<int> own in byBone.Values)
         {
-            var faces = new List<GalHack.Geometry.Coplanar.Face>(tris.Count);
-            var group = new List<int>(tris.Count);
-            foreach (int t in tris)
+            var faces = new List<GalHack.Geometry.Coplanar.Face>(own.Count);
+            var part = new List<int>(own.Count);
+            foreach (int t in own)
             {
-                int a = _i[t], b = _i[t + 1], c = _i[t + 2];
+                int a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
                 Color k = _c[a];
                 // The winding says which side is drawn (counter-clockwise from outside, here): the smoothed normals may not.
                 faces.Add(new(N(_v[a]), N(_v[b]), N(_v[c]), System.Numerics.Vector3.Zero,
                     GalHack.Geometry.Coplanar.Look((int)(_uv[a].Y * 16f), new System.Numerics.Vector4(k.R, k.G, k.B, k.A)), 0));
-                group.Add(primOf[a]);
-                size[primOf[a]] += (_v[b] - _v[a]).Cross(_v[c] - _v[a]).Length() * 0.5f;
+                part.Add(primOf[a]);
             }
-            System.Numerics.Vector3[] off = GalHack.Geometry.Coplanar.Separate(faces, group, size, rounds: 24); // feathers and scales lie many deep
-            for (int k = 0; k < _prims.Count; k++)
-            {
-                if (off[k] == System.Numerics.Vector3.Zero) continue;
-                var o = new Vector3(off[k].X, off[k].Y, off[k].Z);
-                for (int v = _prims[k]; v < (k + 1 < _prims.Count ? _prims[k + 1] : _v.Count); v++) _v[v] += o;
-            }
+            foreach (var (f, pieces) in GalHack.Geometry.Coplanar.Cut(faces, part)) cut[own[f]] = pieces;
         }
+        if (cut.Count == 0) return;
+        GalHack.Geometry.Coplanar.Rewrite(tris, cut, (a, b, c, w) =>
+        {
+            _v.Add(_v[a] * w.X + _v[b] * w.Y + _v[c] * w.Z);
+            _n.Add((_n[a] * w.X + _n[b] * w.Y + _n[c] * w.Z).Normalized());
+            _c.Add(_c[a] * w.X + _c[b] * w.Y + _c[c] * w.Z);
+            _uv.Add(_uv[a] * w.X + _uv[b] * w.Y + _uv[c] * w.Z);
+            bones?.Add(bones[a]);
+            return _v.Count - 1;
+        });
+    }
+
+    /// <summary>Triangles wound for the engine: the shapes are wound counter-clockwise seen from outside; Godot's front faces are clockwise.</summary>
+    static int[] Wound(List<int> tris)
+    {
+        int[] w = tris.ToArray();
+        for (int i = 0; i + 2 < w.Length; i += 3) (w[i + 1], w[i + 2]) = (w[i + 2], w[i + 1]);
+        return w;
     }
 
     Prepared Prepare(List<int> bones)
     {
-        Standoff(bones);
-        for (int i = 0; i + 2 < _i.Count; i += 3) (_i[i + 1], _i[i + 2]) = (_i[i + 2], _i[i + 1]);
-        var p = new Prepared { V = _v.ToArray(), N = _n.ToArray(), C = _c.ToArray(), Uv = _uv.ToArray(), I = _i.ToArray() };
+        Cut(_i, bones);
+        var p = new Prepared { V = _v.ToArray(), N = _n.ToArray(), C = _c.ToArray(), Uv = _uv.ToArray(), I = Wound(_i) };
         if (bones != null)
         {
             p.Bones = new int[_v.Count * 4];
@@ -278,17 +291,14 @@ public sealed class MeshBuilder
     {
         var mesh = new ArrayMesh();
         if (_v.Count == 0) return mesh;
-        Standoff(bones);
-        // The shapes above are wound counter-clockwise seen from outside; Godot's front faces
-        // are clockwise, so flip every triangle once here.
-        for (int i = 0; i + 2 < _i.Count; i += 3) (_i[i + 1], _i[i + 2]) = (_i[i + 2], _i[i + 1]);
+        Cut(_i, bones);
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = _n.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = _c.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = _uv.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = _i.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = Wound(_i);
         if (bones != null)
         {
             var b = new int[_v.Count * 4];

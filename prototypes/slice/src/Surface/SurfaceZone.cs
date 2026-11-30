@@ -95,6 +95,9 @@ public partial class SurfaceZone : Node3D
     PlanetSurface.Fx.Sfx _sfx;
 
     T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
+
+    /// <summary>A fault in work done for this world (a place, a hulk, a mesh, a route), from any thread: reported once through the one fault path, naming this world and its seed.</summary>
+    public void Fault(string what, Exception e) => GalHack.Testing.Checks.Fault(Name, Spec.Seed, what, e);
     public PlanetEdits Edits { get; private set; }
     public PlanetGround Ground { get; private set; }
 

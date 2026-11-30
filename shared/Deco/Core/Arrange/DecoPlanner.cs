@@ -11,7 +11,8 @@ namespace GalHack.Deco;
 /// screens, beds head to the wall), island templates on a lattice out in the room (tables with
 /// their chairs, pews facing the altar), then the set's fill pieces in the gaps along the walls.
 /// Doorways and a walkway between every door stay clear: each template is only kept if a walker
-/// can still get from door to door. Deterministic from the room's seed.
+/// can still get from door to door. Deterministic from the room's seed. One planner is one room's dressing (<see cref="Plan"/>):
+/// its working state is that room's alone, so rooms dressed on many threads at once never share it.
 /// </summary>
 public sealed class DecoPlanner
 {
@@ -32,12 +33,15 @@ public sealed class DecoPlanner
     int _groups;
     readonly Dictionary<string, DecoPiece> _chosen = new();
 
-    public DecoPlanner(DecoForge forge, DecoArrangements arr)
+    DecoPlanner(DecoForge forge, DecoArrangements arr)
     {
         _forge = forge;
         _arr = arr;
         _cat = forge.Catalogue;
     }
+
+    /// <summary>A room furnished as it was used, by a planner of its own.</summary>
+    public static DecoPlan Plan(DecoForge forge, DecoArrangements arr, DecoRoom room) => new DecoPlanner(forge, arr).Furnish(room);
 
     public const float Cell = 0.25f;
 
@@ -78,17 +82,14 @@ public sealed class DecoPlanner
         foreach (string k in gone) _chosen.Remove(k);
     }
 
-    public DecoPlan Plan(DecoRoom room, DecoSetPlan mix = null)
+    DecoPlan Furnish(DecoRoom room)
     {
         _room = room;
         _plan = new DecoPlan { Room = room };
         _raster = new DecoRaster(room.Width, room.Depth, Cell);
         _rng = new DecoRng(DecoHash.Combine(room.Seed, DecoHash.Fnv(room.Set ?? "")));
-        _groups = 0;
-        _chosen.Clear();
-        _count.Clear();
         string named = room.Recipe ?? room.RoomId;
-        mix ??= (named != null && _arr.Recipes.TryGetValue(named, out var recipe)) ? recipe : _arr.Sets.TryGetValue(room.Set, out var sp) ? sp : new DecoSetPlan { Set = room.Set };
+        DecoSetPlan mix = (named != null && _arr.Recipes.TryGetValue(named, out var recipe)) ? recipe : _arr.Sets.TryGetValue(room.Set, out var sp) ? sp : new DecoSetPlan { Set = room.Set };
         Reserve();
         // What its floor can't take stands in the way like furniture, so nothing set down shuts the only way round it (unless
         // it splits the room already: then the planner can't tell a way through, and only keeps clear of it).

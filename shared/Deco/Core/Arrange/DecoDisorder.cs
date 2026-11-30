@@ -11,7 +11,8 @@ namespace GalHack.Deco;
 /// first (a chair pushed back from a set table, a tray dropped mid-aisle, a gurney left out, a
 /// door left open), then pieces gone, knocked over, scattered, broken, burnt or overgrown. Every
 /// change is kept only if nothing overlaps, nothing goes through a wall, the doorways stay clear
-/// and a walker still gets from door to door. Deterministic from the room's seed.
+/// and a walker still gets from door to door. Deterministic from the room's seed. One disorder is one room's
+/// (<see cref="Apply"/>), as a planner is.
 /// </summary>
 public sealed class DecoDisorder
 {
@@ -23,13 +24,16 @@ public sealed class DecoDisorder
     DecoRng _rng;
     List<DecoRect> _aprons;
 
-    public DecoDisorder(DecoForge forge, DecoArrangements arr)
+    DecoDisorder(DecoForge forge, DecoArrangements arr)
     {
         _forge = forge;
         _arr = arr;
     }
 
-    public void Apply(DecoPlan plan)
+    /// <summary>A dressed room left as the collapse left it, by a disorder of its own.</summary>
+    public static void Apply(DecoForge forge, DecoArrangements arr, DecoPlan plan) => new DecoDisorder(forge, arr).Leave(plan);
+
+    void Leave(DecoPlan plan)
     {
         _plan = plan;
         _room = plan.Room;

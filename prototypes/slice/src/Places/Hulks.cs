@@ -27,7 +27,12 @@ namespace Slice.Places;
 public partial class Hulks : Node
 {
     public SurfaceZone Zone;
-    public Func<Vector3> Focus = () => Vector3.Zero;
+    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
+
+    public override void _Ready()
+    {
+        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
+    }
     public PoiPlaces Places;
 
     /// <summary>How near a hulk's place the sleeper comes before its vessel is built and set down, m.</summary>
@@ -41,6 +46,9 @@ public partial class Hulks : Node
 
     /// <summary>A hulk's vessel was set down.</summary>
     public event Action<PoiSite, Vessel> Set;
+
+    /// <summary>Crash sites whose hulk faulted as it was built (reported): left as they were.</summary>
+    readonly HashSet<PoiSite> _faulted = new();
 
     /// <summary>Hulks being built off the main thread, by site.</summary>
     readonly Dictionary<PoiSite, System.Threading.Tasks.Task<List<HullVessel.Result>>> _building = new();
@@ -65,8 +73,8 @@ public partial class Hulks : Node
             _building.Remove(site);
             if (task.IsFaulted)
             {
-                GD.PushError($"hulk at {site.Origin}: could not be built: {task.Exception?.InnerException}");
-                Down[site] = new List<Vessel>();
+                Zone.Fault($"building the hulk at {site.Origin} (hull seed {site.Layout.Seed})", task.Exception);
+                _faulted.Add(site); // kept as it was: never set down, and not tried again
                 continue;
             }
             SetDown(site, task.Result);
@@ -76,13 +84,13 @@ public partial class Hulks : Node
         Vector3 at = Focus();
         foreach (PoiSite site in Zone.Planet.Pois)
         {
-            if (site.Layout == null || Down.ContainsKey(site) || _building.ContainsKey(site) || CapitalHull.Of(site.Layout) == null) continue;
+            if (site.Layout == null || Down.ContainsKey(site) || _building.ContainsKey(site) || _faulted.Contains(site) || CapitalHull.Of(site.Layout) == null) continue;
             Vector3 o = Zone.Planet.NearestCopy(new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z), at);
             if (new Vector2(o.X - at.X, o.Z - at.Z).Length() > Reach) continue;
             CapitalHull.HullPlan plan = CapitalHull.Of(site.Layout);
             PoiState state = site.State;
             ulong seed = site.Layout.Seed;
-            Deco(); // (its dresser made here, on the main thread)
+            _ = Decor.Shared; // (the library loaded here, on the main thread)
             _building[site] = System.Threading.Tasks.Task.Run(() => GalHack.Testing.AllocMeter.Measure("hulks", () => HullSpace.Of(plan, state, seed).Pieces));
         }
     }
@@ -91,8 +99,7 @@ public partial class Hulks : Node
     public static List<HullVessel.Result> Build(CapitalHull.HullPlan plan, Catalogue catalogue, PoiState state, ulong seed, GalHack.Deco.DecoPoi deco)
     {
         var pieces = plan.Pieces.Select((piece, i) => HullVessel.Build(plan, piece, catalogue, state, seed + (ulong)i * 7919UL, deco)).ToList();
-        if (Decor.Shared?.Meshes is { } meshes)
-            foreach (HullVessel.Dressing d in pieces.SelectMany(p => p.Decor)) meshes.Prepare(d.Look);
+        foreach (HullVessel.Dressing d in pieces.SelectMany(p => p.Decor)) Decor.Shared.Meshes.Prepare(d.Look);
         foreach (HullVessel.Result r in pieces) r.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(r.Structure);
         return pieces;
     }
@@ -125,12 +132,6 @@ public partial class Hulks : Node
     /// <summary>Builds and sets down a crash site's vessels now (also for tests).</summary>
     public List<Vessel> SetDown(PoiSite site) =>
         Down.TryGetValue(site, out var done) ? done : SetDown(site, CapitalHull.Of(site.Layout) is { } plan ? HullSpace.Of(plan, site.State, site.Layout.Seed).Pieces : new());
-
-    static GalHack.Deco.DecoPoi _deco;
-
-    /// <summary>The hulks' own dresser (its planner is its own; the library's pieces and looks are shared), or null without the library.</summary>
-    public static GalHack.Deco.DecoPoi Deco() =>
-        Decor.Shared is not { } d ? null : _deco?.Forge == d.Forge ? _deco : _deco = new GalHack.Deco.DecoPoi(d.Forge, d.Poi.Arrangements);
 
     List<Vessel> SetDown(PoiSite site, List<HullVessel.Result> pieces)
     {
@@ -209,7 +210,7 @@ public sealed class HullSpace
 
     HullSpace(CapitalHull.HullPlan plan, PoiState state, ulong seed)
     {
-        Pieces = Hulks.Build(plan, Slice.Game.GameData.Shared.Catalogue, state, seed, Hulks.Deco());
+        Pieces = Hulks.Build(plan, Slice.Game.GameData.Shared.Catalogue, state, seed, Decor.Shared.Poi);
         foreach (HullVessel.Result r in Pieces)
         {
             Structure st = r.Structure;

@@ -60,12 +60,12 @@ public static class PlaceParts
     {
         var parts = new PartSet();
         foreach (var (c, b) in m.Inst.Blocks.Blocks()) AddBlock(parts, c, b);
-        if (m.Rooms != null && Decor.Shared is { } decor)
+        if (m.Rooms != null)
             foreach (PlaceRoom room in m.Rooms.Values)
             {
                 HashSet<int> taken = m.DecoTaken.GetValueOrDefault(room.Module);
                 for (int i = 0; i < room.Plan.Placements.Count; i++)
-                    if (taken == null || !taken.Contains(i)) AddPiece(parts, decor, room, i);
+                    if (taken == null || !taken.Contains(i)) AddPiece(parts, Decor.Shared, room, i);
             }
         return parts;
     }
@@ -81,9 +81,7 @@ public static class PlaceParts
     /// <summary>Whether a placed piece is something to go round: all but the flat litter walked over (as the dressing's own rule has it).</summary>
     public static bool Counts(Decor decor, DecoPlacement pl)
     {
-        DecoPiece p;
-        try { p = decor.Catalogue.Piece(pl.Piece); }
-        catch (KeyNotFoundException) { return false; }
+        DecoPiece p = decor.Catalogue.Piece(pl.Piece);
         return !(p.WalkOver && (pl.Fall == DecoFall.None || p.Height <= 0.3f));
     }
 

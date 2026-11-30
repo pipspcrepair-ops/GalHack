@@ -40,7 +40,7 @@ public sealed partial class Vessel
     public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, DecoLook? worn = null)
     {
         Decor decor = Decor.Shared;
-        if (decor == null || !decor.Catalogue.TryGet(piece, out DecoPiece def)) return null;
+        if (!decor.Catalogue.TryGet(piece, out DecoPiece def)) return null;
         if (_decoRoot == null)
         {
             _decoRoot = new Node3D { Name = "Deco" };
