@@ -152,7 +152,7 @@ public partial class SurfaceZone : Node3D
     /// <summary>Air over its ground, once made: an atmosphere, breathable or not (weather, wind and sound follow it). Whether it can be breathed is <see cref="Breathable"/>.</summary>
     public virtual bool HasAir => Made.Sky.Density >= SurfaceWeather.NoAir;
 
-    /// <summary>The oxygen in its air, %: the world's one figure, from its spec (<see cref="WorldRules.Oxygen"/>), none in space. What a body can use is the air at its point (<see cref="OxygenAt"/>).</summary>
+    /// <summary>The oxygen in its air, %: the world's one figure, from its spec (<see cref="WorldRules.Oxygen"/>), none in space. What a body can use is the air at its point (<see cref="AirAt"/>).</summary>
     public virtual double Oxygen => WorldRules.Oxygen;
 
     /// <summary>Its kind of air is toxic, never breathed without the helmet whatever its oxygen (<see cref="WorldRules.Toxic"/>); space has no air to be.</summary>

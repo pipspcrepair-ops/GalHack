@@ -43,7 +43,7 @@ public sealed class WorldRules
 
     /// <summary>
     /// The oxygen in its air, %: its kind of air's (data/slice.json climate.oxygenByAir), none with no air. The world's one figure,
-    /// which the air at any point is made from (<see cref="SurfaceZone.OxygenAt"/>).
+    /// which the air at any point is made from (<see cref="SurfaceZone.AirAt"/>).
     /// </summary>
     public double Oxygen => _air is AirKind air ? _scale.OxygenByAir[air] : 0;
 
