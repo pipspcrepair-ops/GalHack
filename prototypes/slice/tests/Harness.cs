@@ -131,14 +131,14 @@ public sealed class Harness
         if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN)");
     }
 
-    /// <summary>A fold to a star in the drive's reach, picked at random, then down onto the nearest of its worlds the ship can land on.</summary>
+    /// <summary>A fold to a star in the drive's reach, picked at random from the world's seed, then down onto the nearest of its worlds the ship can land on.</summary>
     public IEnumerable<int> ToStar()
     {
         foreach (int x in ToOrbit()) yield return x;
         var galaxy = Flight.Stars.Galaxy;
         List<int> near = galaxy.Neighbours(Flight.StarHere, (float)_ship.Power.JumpReach(Spaceflight.FoldDrive));
         if (near.Count == 0) throw new InvalidOperationException("harness: no star in the fold drive's reach");
-        int star = near[Random.Shared.Next(near.Count)];
+        int star = near[Rolls.From(Game.World.Seed).Next(near.Count)];
         _ship.Power.ShieldsOn = false;
         Flight.Target = JumpTarget.ToStar(star);
         // The fold drive's own entry, not JumpKey: that says NOT FITTED for a fold that spooled (its "?? NOT FITTED" takes the null of success).
