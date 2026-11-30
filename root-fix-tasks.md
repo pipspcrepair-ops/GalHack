@@ -148,7 +148,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **Also swept:** `WildlifePatch.RollAhead` (the destination's first wildlife patch) and `MakeOrbit`'s wreck shapes built on a worker (`StructureShapes.Hold`/`Return`). Neither has a generation check.
 - **Found (T1.1, 30 Nov):** the `DepositFinder` recount runs on the main thread; its fault was a static cache keyed to the last world's store, and the ore counts now live on each zone. The streamer's horizon job was already dropped when `Clear` nulls it. `MakeOrbit`'s worker part is the orbit's prepare job; `StructureShapes.Hold`/`Return` run on the main thread. The context comes from the world's maker, not its key (T3.1a). Two worlds building at once give the same result as one at a time. After the `TerrainStreamer` changes, rerun the fly route's column-wait p95: a streamer change regressed fly on 14 Nov (fixed in 5987c13f).
 
-**T1.2 Attach and Detach with handles** (M, high effort)
+**T1.2 Attach and Detach with handles** (M, high effort) — **DONE 30 Nov** (test-build 2bcc0aac; Game's own start-world hooks sit behind one `Game.Attach`, still on the start world: moving them to the sleeper's world is T2.5's)
 - **Replaces:** `Vessel.Register`, `Handover.Move` and `SurfaceZone.Remove`'s hand-kept lists with `Attach(world)` returning a handle, and `Detach(handle)`. Every `+=` on a world moves inside one.
 - **`Move` happens at once:** detach, attach, and the record marked dirty, in memory, with nothing waiting on a write (ARCHITECTURE.md 4c). T3.3a adds the loss or duplicate audit inside it, in memory, before the holder changes. Saving it is T3.3a's commit queue.
 - **Closes:**
