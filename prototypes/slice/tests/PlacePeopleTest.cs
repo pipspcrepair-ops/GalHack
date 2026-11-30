@@ -61,8 +61,9 @@ public partial class PlacePeopleTest : PlaceScene
         Town town = place?.Memory.Town;
         Check(town != null && town.People.Count > 0 && place.Memory.Mood != Mood.Hostile, $"it stands as a structure, its people about ({town?.People.Count}), and is not hostile ({place?.Memory.Mood}: a start world's settlements near the landing site never are)");
         if (town == null) { game.QueueFree(); yield break; }
-        GD.Print($"  (TEST: the place made peaceful (it rolled {place.Memory.Mood}); creatures held still)");
+        GD.Print($"  (TEST: the place made peaceful (it rolled {place.Memory.Mood}); creatures held still; the clock set to the middle of the day (it was {game.Zone.Sky.TimeOfDay:F2}), when every job is out)");
         place.Memory.Mood = Mood.Peaceful;
+        game.Zone.Sky.TimeOfDay = 0.45;
         game.Zone.Wildlife.Frozen = true;
         foreach (int x in ToolInHand(play)) yield return x;
         for (var rolled = System.Diagnostics.Stopwatch.StartNew(); rolled.Elapsed.TotalSeconds < 60 && town.People.Any(p => p.Looks == null);) yield return 0; // (rolled on a worker: by the clock)
@@ -89,7 +90,7 @@ public partial class PlacePeopleTest : PlaceScene
             foreach (int x in walk.To(place, far.Cell, _ => { })) { among = MathF.Max(among, game.Survivor.WorldFeet.DistanceTo(start)); yield return x; }
             foreach (int x in walk.To(place, here, _ => { })) yield return x;
         }
-        Check(among >= 8f && place.Memory.Mood == Mood.Peaceful && town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health - 0.3, $"walked among them {among:F0} m out ({far?.Cell.Manhattan(here)} cells to a spot of theirs) and back in peace (health {game.Suit.HealthShare * 100:F0}%): still {place.Memory.Mood}, no guard raised a gun{(walk.Notes.Count > 0 ? $" ({string.Join("; ", walk.Notes.TakeLast(1))})" : "")}");
+        Check(among >= 8f && place.Memory.Mood == Mood.Peaceful && town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health - 0.3, $"walked among them {among:F0} m out ({far?.Cell.Manhattan(here)} cells to a spot of theirs) and back in peace (health {game.Suit.HealthShare * 100:F0}%): still {place.Memory.Mood}, no guard raised a gun{(walk.Notes.Count > 0 ? $" ({string.Join("; ", walk.Notes.TakeLast(1))})" : "")}{(far == null ? $"; no spot of theirs 10 to 40 cells on foot from {here} ({(nav.Standable(here) ? "a floor" : "not a floor")}, {reach.Count} cells reached, feet {place.FromWorld(start):F2})" : "")}");
 
         // In the way in: two meeting there get past each other; one standing there can't be walked through, but is pressed aside; a braced guard holds longer.
         foreach (int x in WayIn(game, drive, place, town)) yield return x;
@@ -206,7 +207,7 @@ public partial class PlacePeopleTest : PlaceScene
     /// </summary>
     IEnumerable<int> Press(Game.Game game, Driver drive, Place place, Town town, Town.Person who, Vector3 doorAt, Vector3 outv, Action<float, float, float> result, bool keepBraced = false)
     {
-        (who.Pos, who.Path, who.Wait, who.ScaredFor, who.Pursue, who.Threat) = (doorAt, null, 30f, 0f, 0f, null);
+        (who.Pos, who.Path, who.Wait, who.ScaredFor, who.Pursue, who.Threat, who.Working) = (doorAt, null, 30f, 0f, 0f, null, false); // (standing there, not at work)
         // Anyone else there would part them before you touch them: sent off for the push.
         var near = town.People.Where(q => q != who && !q.Dead && !q.Gone && new Vector2(q.Pos.X - doorAt.X, q.Pos.Z - doorAt.Z).Length() < 2.5f).ToList();
         foreach (Town.Person q in near) (q.Pos, q.Path, q.Wait) = (town.SpotAt(q.Home), null, 15f);
@@ -227,8 +228,15 @@ public partial class PlacePeopleTest : PlaceScene
             game.Controls.Hold(Key.W, true);
             yield return 0;
         }
+        // On past at a walk, W held toward the far side (no hop: a player walks round someone, never over them).
+        Vector3 past = place.ToWorld(doorAt - outv * 3f);
+        for (int t = 0; t < 480 && new Vector2(past.X - game.Survivor.WorldFeet.X, past.Z - game.Survivor.WorldFeet.Z).Length() > 0.8f; t++)
+        {
+            Near();
+            drive.Face(past with { Y = game.Survivor.WorldEye().Y });
+            yield return 0;
+        }
         game.Controls.Hold(Key.W, false);
-        foreach (int x in drive.WalkTo(place.ToWorld(doorAt - outv * 3f), 0.8f, 8f, sprint: false, dig: false, hop: false)) { Near(); yield return x; }
         result(closest, gave, (place.FromWorld(game.Survivor.WorldFeet) - (doorAt - outv * 3f)).Length());
     }
 

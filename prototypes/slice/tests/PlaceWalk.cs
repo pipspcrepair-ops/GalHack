@@ -303,31 +303,31 @@ public sealed class PlaceWalk
         done(MathF.Abs(_game.Survivor.WorldFeet.Y - target) < 0.4f);
     }
 
-    /// <summary>
-    /// Up or down a ladder, as a climber goes (ClimbTest's way). Up: face the rungs and W up them until level with the cell beyond,
-    /// then W over the top onto it. Down: W out over its top until it holds you, then S down the rungs until on the floor, then off
-    /// to the cell (S held off a ladder only walks you back; held at its top, it took you down again).
-    /// </summary>
+    /// <summary>Up or down a ladder: walk into the rungs (W), or step off its top to the cell beside.</summary>
     IEnumerable<int> Climb(Place p, Int3 a, Int3 b, Action<bool> done)
     {
         Vector3 target = Feet(p, b);
         int ticks = 0;
-        Int3 rungs = p.Inst.Blocks.Get(b).Type == BlockType.Ladder ? b : a;
-        Block ladder = p.Inst.Blocks.Get(rungs);
-        Vector3 wall = p.ToWorld(new Vector3(a.X + 0.5f, a.Y + 1.2f, a.Z + 0.5f)) - Look(ladder.Facing) * 1.0f, column = p.ToWorld(new Vector3(rungs.X + 0.5f, 0f, rungs.Z + 0.5f));
-        bool up = b.Y > a.Y, down = b.Y < a.Y, onto = b == rungs && !up && !down; // (onto its foot: a ladder can stand in a pit below the floor beside it)
+        Block ladder = p.Inst.Blocks.Get(p.Inst.Blocks.Get(b).Type == BlockType.Ladder ? b : a);
+        Vector3 wall = p.ToWorld(new Vector3(a.X + 0.5f, a.Y + 1.2f, a.Z + 0.5f)) - Look(ladder.Facing) * 1.0f;
         while (ticks++ < 600)
         {
             Vector3 feet = _game.Survivor.WorldFeet;
-            if (MathF.Abs(feet.Y - target.Y) < (onto ? 1.2f : 0.25f) && new Vector2(feet.X - target.X, feet.Z - target.Z).Length() < 0.45f) break;
-            bool on = _game.Survivor.Legs.Climb == GalHack.Physics.ClimbMode.Ladder;
-            (Vector3 face, bool w, bool s) = up && feet.Y < target.Y - 0.05f ? (wall, true, false) // up the rungs
-                : down && !on && feet.Y > target.Y + 0.5f ? (column, true, false) // out over the top until it holds you
-                : down && on && !(_game.Survivor.Body.OnFloor && feet.Y < target.Y + 0.3f) ? (wall, false, true) // down the rungs
-                : (target, true, false); // onto the cell beyond: over the top, off at the foot, or along
-            _drive.Face(new Vector3(face.X, _game.Survivor.WorldEye().Y, face.Z));
-            Controls.Hold(Key.W, w);
-            Controls.Hold(Key.S, s);
+            if (MathF.Abs(feet.Y - target.Y) < 0.25f && new Vector2(feet.X - target.X, feet.Z - target.Z).Length() < 0.45f) break;
+            bool up = target.Y > feet.Y + 0.1f, down = target.Y < feet.Y - 0.1f;
+            if (up || down)
+            {
+                // Face the rungs and climb (W up, S down).
+                _drive.Face(new Vector3(wall.X, _game.Survivor.WorldEye().Y, wall.Z));
+                Controls.Hold(Key.W, up);
+                Controls.Hold(Key.S, down);
+            }
+            else
+            {
+                _drive.Face(new Vector3(target.X, _game.Survivor.WorldEye().Y, target.Z));
+                Controls.Hold(Key.W, true);
+                Controls.Hold(Key.S, false);
+            }
             yield return 0;
         }
         Controls.Hold(Key.W, false);

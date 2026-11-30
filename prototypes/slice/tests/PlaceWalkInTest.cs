@@ -33,9 +33,9 @@ public partial class PlaceWalkInTest : PlaceScene
     protected override double WatchdogMinutes => 12;
 
     /// <summary>A place's way to a cache from its way in, and what is on it.</summary>
-    sealed record Route(PoiSite Site, Int3 From, Int3 To, List<Int3> Path, int Doors, int Stairs, int Ladders)
+    sealed record Route(PoiSite Site, Int3 From, Int3 To, List<Int3> Path, int Doors, int Stairs)
     {
-        public int Kinds => (Doors > 0 ? 1 : 0) + (Stairs > 0 ? 2 : 0) + (Ladders > 0 ? 4 : 0);
+        public int Kinds => (Doors > 0 ? 1 : 0) + (Stairs > 0 ? 2 : 0);
     }
 
     protected override IEnumerable<int> Scenario()
@@ -101,17 +101,27 @@ public partial class PlaceWalkInTest : PlaceScene
             foreach (int x in seat.Arrive(climbing)) yield return x;
             if (seat.Place is { } place)
             {
-                var (path, fromFoot) = ThroughLadder(place, walk.Here(place, place.Nav()));
-                if (path == null) Fail($"a ladder of the {climbs} with a floor at its foot and its top ({ClimbTest.Runs(place).Count} ladders)");
+                if (ThroughLadder(place, walk.Here(place, place.Nav())) is not { } way) Fail($"a ladder of the {climbs} with a floor at its foot and its top ({ClimbTest.Runs(place).Count} ladders)");
                 else
                 {
-                    if (fromFoot)
+                    if (way.ToFoot == null)
                     {
                         GD.Print($"  (TEST: no ladder's foot is on foot from the {climbs}'s way in: set down at one's foot)");
-                        foreach (int x in seat.Put(path[0])) yield return x;
+                        foreach (int x in seat.Put(way.Run.Foot.Value)) yield return x;
                     }
-                    bool cache = place.Inst.Caches.Any(c => place.Nav().AccessCell(c.Cell) == path[^1]);
-                    foreach (int x in Walked(place, $"{(fromFoot ? "from a ladder's foot" : "from its way in")} up the ladder and over its top{(cache ? ", and on to a cache" : "")}, {path.Count} cells", path[^1], done => walk.Follow(place, path, done))) yield return x;
+                    IEnumerable<int> Legs(Action<bool> done)
+                    {
+                        bool ok = true;
+                        if (way.ToFoot != null) foreach (int x in walk.Follow(place, way.ToFoot, r => ok = r)) yield return x;
+                        string note = null;
+                        if (ok) foreach (int x in ClimbTest.ClimbUp(game, seat.Drive, place, way.Run, r => note = r)) yield return x;
+                        if (note != null) walk.Notes.Add($"the ladder {way.Run.Low}..{way.Run.High}: {note}");
+                        else if (ok) walk.LadderCells += way.Run.High.Y - way.Run.Low.Y + 1;
+                        ok &= note == null;
+                        if (ok && way.On != null) foreach (int x in walk.Follow(place, way.On, r => ok = r)) yield return x;
+                        done(ok);
+                    }
+                    foreach (int x in Walked(place, $"{(way.ToFoot == null ? "from a ladder's foot" : "from its way in")} up the ladder and over its top{(way.On != null ? $", and on to a cache {way.On.Count} cells on" : "")}", way.On?[^1] ?? way.Run.Top.Value, Legs)) yield return x;
                 }
             }
         }
@@ -153,21 +163,22 @@ public partial class PlaceWalkInTest : PlaceScene
     }
 
     /// <summary>
-    /// The other places to walk, in the run's rolled order (the ladders' family left to its own walk), one of a family (a city's
-    /// lots are many), none with people in it (PlacePeopleTest's, whose gates can be barred), each with its best way to a cache:
+    /// The other places to walk, in the run's rolled order (the ladders' family left to its own walk), one of a family before any
+    /// family's second (a city's lots are many), none with people in it (PlacePeopleTest's, whose gates can be barred), each with its best way to a cache:
     /// those that bring a kind of shut door, stair or ladder the picks still lack first.
     /// </summary>
     List<Route> Pick(Game.Game game, string ladders)
     {
         var all = new List<Route>();
         int have = 0, looked = 0;
-        foreach (PoiSite site in Shuffled(game))
+        // (A family's second place only once every family has had its turn: a small world may have few.)
+        foreach (PoiSite site in Shuffled(game).Where(s => s.Family.Id != ladders).GroupBy(s => s.Family).SelectMany(g => g.Select((s, i) => (s, i))).OrderBy(t => t.i).Select(t => t.s))
         {
             if (all.Count >= Places - 1 && (have & 3) == 3 || looked == Scanned) break;
-            if (site.Family.Id == ladders || site.Instance.Townsfolk != null || all.Any(r => r.Site.Family == site.Family)) continue;
+            if (site.Instance.Townsfolk != null) continue;
             looked++;
             Route best = Best(site);
-            GD.Print($"  ({site.Name} [{site.Family.Id}]: {(best == null ? $"no cache on foot within {MaxSteps} cells" : $"a cache {best.Path.Count} cells in, {best.Doors} shut doors, {best.Stairs} stair and {best.Ladders} ladder cells on the way")})");
+            GD.Print($"  ({site.Name} [{site.Family.Id}]: {(best == null ? $"no cache on foot within {MaxSteps} cells" : $"a cache {best.Path.Count} cells in, {best.Doors} shut doors and {best.Stairs} stair cells on the way")})");
             if (best == null) continue;
             all.Add(best);
             have |= best.Kinds;
@@ -198,49 +209,39 @@ public partial class PlaceWalkInTest : PlaceScene
         PoiGenerator.Gen.NavGrid nav = Place.NavOf(dressed);
         Int3 entry = inst.Layout.EntranceCell, from = entry;
         for (int k = 0; k < 27 && !nav.Standable(from); k++) from = entry + new Int3(k % 3 - 1, k / 9 - 1, k / 3 % 3 - 1);
-        bool Rungs(Int3 q) => inst.Blocks.Get(q).Type == BlockType.Ladder;
         Route best = null;
         foreach (LootCache c in inst.Caches.Where(c => !c.Secret).OrderBy(c => c.Cell.Manhattan(entry)).Take(24))
         {
-            if (nav.AccessCell(c.Cell) is not Int3 to || nav.FindPath(from, to, 200_000) is not { Count: <= MaxSteps } path) continue;
-            // (Not through a lift's stops, a ladder (the ladders' place walks one), a jammed door's squeeze or a drop down a hole: a storey at a step, by stairs.)
-            if (path.Any(q => Rungs(q) || inst.Blocks.Get(q) is { Type: BlockType.Door, Variant: DoorState.Jammed } || inst.Blocks.Get(q + Int3.Up) is { Type: BlockType.Door, Variant: DoorState.Jammed }) || Enumerable.Range(1, path.Count - 1).Any(i => Math.Abs(path[i].Y - path[i - 1].Y) > 1 || path[i].X == path[i - 1].X && path[i].Z == path[i - 1].Z && path[i].Y != path[i - 1].Y)) continue;
+            if (nav.AccessCell(c.Cell) is not Int3 to || nav.FindPath(from, to, 200_000) is not { Count: <= MaxSteps } path || !Afoot(inst, path)) continue;
             int doors = inst.Layout.Doorways.Count(d => d.Cells.Any(q => inst.Blocks.Get(q) is { Type: BlockType.Door } b && b.Variant is not (DoorState.Open or DoorState.Jammed) && path.Any(p => p == q || p + Int3.Up == q)));
-            var r = new Route(site, from, to, path, doors, path.Count(q => inst.Blocks.Get(q).Type == BlockType.Stair), path.Count(Rungs));
-            if (best == null || (Pop(r.Kinds), r.Doors + r.Stairs + r.Ladders, -r.Path.Count).CompareTo((Pop(best.Kinds), best.Doors + best.Stairs + best.Ladders, -best.Path.Count)) > 0) best = r;
+            var r = new Route(site, from, to, path, doors, path.Count(q => inst.Blocks.Get(q).Type == BlockType.Stair));
+            if (best == null || (Pop(r.Kinds), r.Doors + r.Stairs, -r.Path.Count).CompareTo((Pop(best.Kinds), best.Doors + best.Stairs, -best.Path.Count)) > 0) best = r;
         }
         return best;
     }
 
+    /// <summary>A way by floors and stairs only: no lift's stops, ladder (the ladders' place climbs one, ClimbTest's way), jammed door's squeeze or drop down a hole; a storey at a step.</summary>
+    static bool Afoot(PoiInstance inst, List<Int3> path) =>
+        !path.Any(q => inst.Blocks.Get(q).Type == BlockType.Ladder || inst.Blocks.Get(q) is { Type: BlockType.Door, Variant: DoorState.Jammed } || inst.Blocks.Get(q + Int3.Up) is { Type: BlockType.Door, Variant: DoorState.Jammed })
+        && !Enumerable.Range(1, path.Count - 1).Any(i => Math.Abs(path[i].Y - path[i - 1].Y) > 1 || path[i].X == path[i - 1].X && path[i].Z == path[i - 1].Z && path[i].Y != path[i - 1].Y);
+
+    /// <summary>A ladder (ClimbTest's run) and the ways on foot to its foot (null: none, the sleeper is put there) and from its top on to a cache (null: none, its top is the end).</summary>
+    sealed record LadderWay(ClimbTest.Run Run, List<Int3> ToFoot, List<Int3> On);
+
     /// <summary>
-    /// A way to a cache through one of the place's ladders (ClimbTest's runs): from where the sleeper stands to its foot, up its
-    /// rungs and off its top, and on to the cache nearest from there, the shortest such. Where no ladder's foot is on foot from
-    /// there, from a ladder's foot (<c>FromFoot</c>: the sleeper is put there, as ClimbTest stands them), and on to a cache if one is
-    /// on foot from its top, else to its top. Null if the place has no ladder with a floor at both ends.
+    /// A way to a cache through one of the place's ladders with a floor at both ends: on foot from where the sleeper stands to its
+    /// foot, up it, and on foot to the cache nearest from its top, the shortest such; else the first whose top has a cache on foot
+    /// from it, from its foot. Null if the place has no such ladder.
     /// </summary>
-    static (List<Int3> Path, bool FromFoot) ThroughLadder(Place place, Int3 from)
+    static LadderWay ThroughLadder(Place place, Int3 from)
     {
         var nav = place.Nav();
-        var runs = ClimbTest.Runs(place).Where(r => r.Foot != null && r.Top != null).ToList();
-        List<Int3> Up(ClimbTest.Run run)
-        {
-            var cells = new List<Int3>();
-            for (Int3 c = run.Low; c.Y <= run.High.Y; c += Int3.Up) cells.Add(c);
-            return cells;
-        }
-        List<Int3> OnToCache(ClimbTest.Run run) => place.Inst.Caches.Where(c => !c.Secret).Select(c => nav.AccessCell(c.Cell)).OfType<Int3>().OrderBy(a => a.Manhattan(run.Top.Value)).Take(8)
-            .Select(a => nav.FindPath(run.Top.Value, a, 200_000)).Where(p => p != null).OrderBy(p => p.Count).FirstOrDefault();
-        List<Int3> best = null;
-        foreach (ClimbTest.Run run in runs)
-            if (nav.FindPath(from, run.Foot.Value, 200_000) is { } toFoot && OnToCache(run) is { } on)
-            {
-                var path = toFoot.Concat(Up(run)).Concat(on).ToList();
-                if (best == null || path.Count < best.Count) best = path;
-            }
-        if (best != null) return (best, false);
-        if (runs.Count == 0) return (null, false);
-        ClimbTest.Run first = runs.OrderBy(r => OnToCache(r) == null ? 1 : 0).First();
-        return (Up(first).Prepend(first.Foot.Value).Concat(OnToCache(first) ?? new List<Int3> { first.Top.Value }).ToList(), true);
+        List<Int3> OnFoot(Int3 a, Int3 b) => nav.FindPath(a, b, 200_000) is { } p && Afoot(place.Inst, p) ? p : null;
+        var ways = ClimbTest.Runs(place).Where(r => r.Foot != null && r.Top != null).Select(r => new LadderWay(r, OnFoot(from, r.Foot.Value),
+            place.Inst.Caches.Where(c => !c.Secret).Select(c => nav.AccessCell(c.Cell)).OfType<Int3>().OrderBy(a => a.Manhattan(r.Top.Value)).Take(8)
+                .Select(a => OnFoot(r.Top.Value, a)).Where(p => p != null).OrderBy(p => p.Count).FirstOrDefault())).ToList();
+        return ways.Where(w => w.ToFoot != null && w.On != null).OrderBy(w => w.ToFoot.Count + w.On.Count).FirstOrDefault()
+            ?? ways.OrderBy(w => w.On == null ? 1 : 0).FirstOrDefault();
     }
 
     static int Pop(int kinds) => System.Numerics.BitOperations.PopCount((uint)kinds);

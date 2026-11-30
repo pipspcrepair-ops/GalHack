@@ -193,14 +193,15 @@ public partial class CreatureShotTest : PlaceScene
         foreach (int x in _drive.Wait(5)) yield return x;
         Vector3 was = W.FromPatch(critter.Position);
         Slice.Vessels.Vessel skiff = Slice.Vessels.Vessel.Spawn(_game.Zone, _game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint), (was - toward * 9f + Vector3.Up * 0.8f).ToNumerics(), 0f, landed: false);
-        for (int t = 0; t < 90 && _game.Bodies.VesselHits == 0; t++)
+        int hits = _game.Bodies.VesselHits;
+        for (int t = 0; t < 90 && !critter.Dead && W.FromPatch(critter.Position).DistanceTo(was) < 0.5f; t++)
         {
             // At the creature itself: on a slope the ground lifts a vessel held to a level course clean over it.
             skiff.Body.Velocity = ((W.FromPatch(critter.Position) - skiff.Body.Position.ToGodot()).Normalized() * 18f).ToNumerics();
             yield return 0;
         }
         foreach (int x in _drive.Wait(5)) yield return x;
-        Check(_game.Bodies.VesselHits > 0 && (critter.Dead || W.FromPatch(critter.Position).DistanceTo(was) > 0.5f), $"a vessel hits a {small.CommonName}: knocked aside {W.FromPatch(critter.Position).DistanceTo(was):F1} m{(critter.Dead ? ", dead" : "")}, the vessel takes {skiff.Body.Damage:F2}");
+        Check(_game.Bodies.VesselHits > hits && (critter.Dead || W.FromPatch(critter.Position).DistanceTo(was) > 0.5f), $"a vessel hits a {small.CommonName}: knocked aside {W.FromPatch(critter.Position).DistanceTo(was):F1} m{(critter.Dead ? ", dead" : "")}, the vessel takes {skiff.Body.Damage:F2} ({_game.Bodies.VesselHits - hits} hits; {W.Sim.Creatures.Count(c => !c.Removed)} creatures about{(critter.Removed ? ", it taken away" : "")})");
     }
 
     /// <summary>

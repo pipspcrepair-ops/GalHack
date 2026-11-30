@@ -338,7 +338,7 @@ public partial class ClimbTest : Node
     }
 
     /// <summary>From the floor at the foot: face the rungs, W up to the top, and over it onto the floor there.</summary>
-    static IEnumerable<int> ClimbUp(Game.Game game, Driver drive, Place place, Run run, Action<string> done)
+    internal static IEnumerable<int> ClimbUp(Game.Game game, Driver drive, Place place, Run run, Action<string> done)
     {
         Vector3 o = Level(run.Out);
         Vector3 column = place.ToWorld(new Vector3(run.Low.X + 0.5f, 0f, run.Low.Z + 0.5f));
