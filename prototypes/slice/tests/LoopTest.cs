@@ -454,6 +454,12 @@ public partial class LoopTest : FocusScene
         }
         foreach (Vector3 way in b.Ways.Count > 0 ? b.Ways : new List<Vector3> { (b.Outside - b.StairTop).Normalized() })
             for (float d = 20f; d <= 120f; d += 10f) Try(b.Outside + way * d);
+        // Near the way out if it is flat enough there to kill (the walk back to the bag is then a short one); else round the places walked to.
+        if (bestSpread < 0.12f)
+        {
+            GD.Print($"  (the drop: over ground that rises at most {bestSpread:F2} m a metre, {best.DistanceTo(b.Outside):F0} m from the way out)");
+            return best;
+        }
         foreach (Vector3 place in new[] { pad, _base.Body.Position.ToGodot(), _fab.GlobalPosition })
             for (float d = 16f; d <= 64f; d += 8f)
                 for (int k = 0; k < 16; k++)
