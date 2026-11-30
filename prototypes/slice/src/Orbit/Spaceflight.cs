@@ -388,7 +388,7 @@ public partial class Spaceflight : Node
     void WatchOrbit()
     {
         OrbitZone orbit = Orbit;
-        if (!orbit.HasGround && Here.IsHome) return; // no ground under a giant's, the star's or a belt's space: no crossing
+        if (!orbit.HasGlobe && Here.IsHome) return; // no ground under a giant's, the star's or a belt's space: no crossing
         Vessel carrier = Carrier();
         Body b = carrier?.Body ?? Game.Survivor.Body;
         Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Survivor.WorldFeet;

@@ -225,7 +225,7 @@ public partial class OrbitZone : SurfaceZone
         var (paint, wrecks) = _preparing.Result;
         foreach (int x in Space.Setup(paint?.Look, Below?.Sky ?? _lit, Home.Seen, Rules.Space, Surfaces, (float)Rules.Globe.Atmosphere)) yield return x;
         yield return 0;
-        if (HasGround)
+        if (HasGlobe)
         {
             foreach (int x in Globe.Setup(paint, GlobeRadius, AtmosphereRadius, Rules.Globe, new Vector2((float)Below.Width, (float)Below.Height))) yield return x;
             Home.Ready = true;

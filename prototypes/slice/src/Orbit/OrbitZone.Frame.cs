@@ -20,8 +20,13 @@ public partial class OrbitZone
     /// <summary>The sky its space is lit by when it has no world below of its own: its system's anchor world's (the one star).</summary>
     SkySystem _lit;
 
-    /// <summary>The body has ground: a world, with a globe and a surface under its crossing.</summary>
-    public bool HasGround => Below != null;
+    /// <summary>The body below has ground: a world, with a globe and a surface under its crossing (the orbit itself has none: <see cref="HasGround"/>).</summary>
+    public bool HasGlobe => Below != null;
+
+    /// <summary>Space's facts: no ground, air or water anywhere in it, so its systems hold nothing of them.</summary>
+    public override bool HasGround => false;
+    public override bool HasAir => false;
+    public override bool HasWater => false;
 
     /// <summary>The space round <paramref name="frame"/>, a body of <paramref name="system"/>, lit as <paramref name="light"/> (its anchor world's sky) has it.</summary>
     public OrbitZone(Orbiter frame, StarSystem system, SkySystem light, GameData data, OrbitRules rules)

@@ -292,7 +292,8 @@ public sealed class Harness
     /// <summary>
     /// The world probe (ARCHITECTURE.md 8): every system of a world is present (made: nothing of a kind is the same system holding
     /// empty data, never none), attached (acting on this world, not another) and ready (set up for this world and running).
-    /// One check a system, through the shared <see cref="Checks"/>.
+    /// One check a system, through the shared <see cref="Checks"/>. What a world's ground carries (its planet, terrain, sky and the
+    /// rest) is there wherever its facts say it has ground; every other system is there on every world, space too.
     /// </summary>
     public void Probe(SurfaceZone w)
     {
@@ -302,28 +303,39 @@ public sealed class Harness
             Check(system != null && attached && ready, $"{on}: {name} {(system == null ? "missing" : !attached ? "not attached to this world" : !ready ? "not ready" : "present, attached and ready")}");
         // A node system: running in the tree, and under this world.
         void Part(string name, Node n, bool ready = true) => Sys(name, n, ready && n?.CanProcess() == true, n != null && w.IsAncestorOf(n));
+        // A missing system throws (ARCHITECTURE.md 8): the probe reports it as missing.
+        static object Of(Func<object> read)
+        {
+            try { return read(); }
+            catch (InvalidOperationException) { return null; }
+        }
 
         Sys("the world itself", w, w.Arrived && w.CanProcess() && w.Visible, g.Survivor.Zone == w && w.Camera == g.Camera);
-        Sys("its planet", w.Planet);
-        Part("terrain streaming", w.Streamer, w.Streamer?.ReadyAround(g.Survivor.WorldFeet, 1, needCollision: true) == true);
-        Part("sky", w.Sky);
-        Part("sky light", w.Light);
-        Sys("physics", w.Physics);
-        Part("physics host", w.Host);
-        Sys("ground", w.Ground);
-        Sys("terrain edits", w.Edits);
-        Sys("water", w.Water);
-        Part("weather", w.Weather);
-        Sys("weather sim", w.Weather?.Sim);
-        Sys("weather bridge", w.Weather?.Bridge);
-        Part("wildlife", w.Wildlife);
-        Sys("wildlife sim", w.Wildlife?.Sim);
-        Part("places layer", w.Pois, w.Pois?.Built == true);
-        Part("infrastructure", w.Infra, w.Infra is { Planned: true, Built: true });
-        Part("loot", w.Loot);
-        Part("blood", w.Blood);
-        Part("sound effects", w.Sfx);
-        Part("underwater view", w.Underwater);
+        Check(w.HasGround == w is not OrbitZone && (w.HasGround || !w.HasAir && !w.HasLife && !w.HasWater),
+            $"{on}: its facts: ground {w.HasGround}, air {w.HasAir}, life {w.HasLife}, water {w.HasWater}");
+        if (w.HasGround)
+        {
+            Sys("its planet", w.Planet);
+            Part("terrain streaming", w.Streamer, w.Streamer?.ReadyAround(g.Survivor.WorldFeet, 1, needCollision: true) == true);
+            Part("sky", w.Sky);
+            Part("sky light", w.Light);
+            Sys("ground", w.Ground);
+            Sys("terrain edits", w.Edits);
+            Sys("water", w.Water);
+            Part("places layer", w.Pois, w.Pois?.Built == true);
+            Part("infrastructure", w.Infra, w.Infra is { Planned: true, Built: true });
+            Part("underwater view", w.Underwater);
+        }
+        Sys("physics", Of(() => w.Physics));
+        Part("physics host", Of(() => w.Host) as Node);
+        Part("weather", Of(() => w.Weather) as Node);
+        Sys("weather sim", Of(() => w.Weather.Sim));
+        Sys("weather bridge", Of(() => w.Weather.Bridge));
+        Part("wildlife", Of(() => w.Wildlife) as Node);
+        Sys("wildlife sim", Of(() => w.Wildlife.Sim));
+        Part("loot", Of(() => w.Loot) as Node, w.Loot is { BodyAt: not null, Settle: not null, DrawnOf: not null });
+        Part("blood", Of(() => w.Blood) as Node);
+        Part("sound effects", Of(() => w.Sfx) as Node);
         Part("places", g.Places);
         Sys("place fauna", g.Places?.Fauna);
         Part("hulks", g.Hulks);

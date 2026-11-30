@@ -131,6 +131,21 @@ public partial class SurfaceZone : Node3D
     public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate);
     WorldRules _rules;
 
+    // ---- Its facts (ARCHITECTURE.md 8): every world has every system; what it holds follows from these, never from its layer ----
+
+    /// <summary>Ground to stand on, dig and stream: a world's surface has it, space has none.</summary>
+    public virtual bool HasGround => true;
+
+    /// <summary>Air over its ground, once made: today's figure, its sky's density (one oxygen figure replaces it, T1.4's slice 3).</summary>
+    public virtual bool HasAir => Made.Sky.Density >= SurfaceWeather.NoAir;
+
+    /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
+    public bool HasLife => HasAir;
+
+    /// <summary>Open liquid on its ground (seas, lakes, rivers), once made.</summary>
+    public virtual bool HasWater => _hasWater ??= Array.Exists(Made.Map.Flags, f => (f & (CellFlags.Water | CellFlags.River)) != 0);
+    bool? _hasWater;
+
     /// <summary>Containers on the ground: creature bodies and bags.</summary>
     public Slice.Items.Lootables Loot { get; protected set; }
 
