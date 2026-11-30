@@ -290,11 +290,13 @@ public partial class MoonTest : Node
         // Up through the band, the readout the world's altitude the whole way.
         bool altInBand = true;
         float bandTop = _game.Surface.Physics.Zone.Ceiling + OrbitRules.Shared.Crossing.Band;
+        var climb = new ClimbWatch(_game, v);
         foreach (int x in _drive.Harness.Climb(() =>
                  {
+                     climb.Tick();
                      if (_game.InOrbit && _game.Spaceflight.Band < 1f && _game.Orbit.Home.Height(v.Body.Position.ToGodot()) < bandTop - 5f) altInBand &= _game.Spaceflight.FlightLine(v).Contains("ALT");
                  })) yield return x;
-        Check(_game.InOrbit, "it crossed into orbit");
+        Check(climb.CrossedIn <= ClimbWatch.Within, $"it crossed into orbit within {ClimbWatch.Within:F0} s of Space held: {climb}");
         Check(altInBand, "near the world the flight readout gives its altitude");
         string line = _game.Spaceflight.FlightLine(v);
         Check(!line.Contains("ALT") && line.Contains("m/s"), $"over the band's top it gives no world altitude, only speed and the nearest body: '{line}'");
@@ -616,8 +618,10 @@ public partial class MoonTest : Node
         GD.Print("-- and back up off it --");
         Vessel v = _skiff;
         int crossings = _game.Spaceflight.Crossings.Count;
-        foreach (int x in _drive.Harness.Climb()) yield return x;
-        Check(_game.InOrbit && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Orbit.Anchor == _game.Orbit.Moon, "the climb off the moon crossed back into orbit, the moon still the frame");
+        var climb = new ClimbWatch(_game, v);
+        foreach (int x in _drive.Harness.Climb(climb.Tick)) yield return x;
+        Check(climb.CrossedIn <= ClimbWatch.Within && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Orbit.Anchor == _game.Orbit.Moon,
+            $"the climb off the moon crossed back into orbit within {ClimbWatch.Within:F0} s, the moon still the frame: {climb}");
         if (!_game.InOrbit) yield break;
         Check(_game.Spaceflight.Crossings[^1].Audit.Count == 0, "nothing lost or doubled on the way up");
         // On over the band's top and back toward the world, round the moon if it stands between.
@@ -675,6 +679,63 @@ public partial class MoonTest : Node
         var (tx, tz) = next.Map.MapPoint(next.ToGlobe(v.Body.Position));
         Vector3 Above() => next.ToWorld(next.Map.Direction(tx, tz) * next.RadiusFor(next.Ceiling + orbit.Rules.Crossing.Band + 400f)).ToGodot();
         foreach (int x in _pilot.FlyTo(v, Above, 30f, 400f)) yield return x;
+    }
+}
+
+/// <summary>
+/// The climb into orbit, watched a tick at a time from Space first held: how long it took to cross, and what it climbed
+/// on (its climb rate, the thrust up, its mass, the world's pull, the weather's push and the power its thrusters got),
+/// so a climb that stalls says why.
+/// </summary>
+sealed class ClimbWatch
+{
+    /// <summary>The time a climb gets to the crossing from the ground, s: a craft that can lift off reaches it well inside this.</summary>
+    public const float Within = 60f;
+
+    readonly Game.Game _game;
+    readonly Vessel _v;
+    readonly PhysicsWorld _world;
+    readonly float _from;
+    int _ticks;
+    float _height, _rate, _fastest, _weather, _power = 1f, _top;
+    ShipHandling.Handling.HandlingStats _stats;
+    readonly System.Text.StringBuilder _trace = new();
+
+    public ClimbWatch(Game.Game game, Vessel v)
+    {
+        (_game, _v, _world) = (game, v, v.Zone.Physics); // the ground it climbs from
+        _from = v.Body.Position.Y;
+    }
+
+    /// <summary>Seconds from Space held to the crossing (infinity: it never crossed).</summary>
+    public float CrossedIn { get; private set; } = float.PositiveInfinity;
+
+    /// <summary>Once a tick of the climb; what it climbed on is read on the surface only, up to the crossing.</summary>
+    public void Tick()
+    {
+        if (_game.InOrbit)
+        {
+            if (float.IsPositiveInfinity(CrossedIn)) CrossedIn = _ticks / 60f;
+            return;
+        }
+        _ticks++;
+        Body b = _v.Body;
+        (_height, _rate, _stats, _top) = (b.Position.Y - _from, b.Velocity.Y, _v.Stats, _v.Flight.Top);
+        _fastest = MathF.Max(_fastest, _rate);
+        _weather = MathF.Max(_weather, b.LastForce(ForceKind.Weather).Length());
+        _power = MathF.Min(_power, _v.Flight.Power);
+        if (_ticks % 300 == 0) _trace.Append($"{_ticks / 60}s {_height:F0}m@{_rate:F1} ");
+    }
+
+    public override string ToString()
+    {
+        var s = _stats;
+        if (s == null) return "no tick of the climb watched";
+        float g = _world.Zone.Strength, up = s.Thrust[(int)ShipHandling.Handling.Direction.Up];
+        string crossed = float.IsPositiveInfinity(CrossedIn) ? $"not crossed in {_ticks / 60f:F0} s" : $"crossed in {CrossedIn:F1} s";
+        return $"{crossed}, {_height:F0} m climbed from {_from:F0} m to the {_world.Zone.Ceiling:F0} m crossing; climbing {_rate:F1} m/s (fastest {_fastest:F1}, cap {_top:F0}); "
+               + $"thrust up {up:F0} kN on {s.Mass:F1} t against {g:F2} m/s² (weight {s.Weight:F0} kN, climbs {(up - s.Weight) / s.Mass:F2} m/s²), "
+               + $"weather's push at most {_weather / 1000f:F1} kN, power share at least {_power:P0}; {_trace}";
     }
 }
 
