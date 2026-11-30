@@ -370,15 +370,30 @@ public sealed class PlaceFauna
     {
         Cells cells = CellsOf(inst);
         PInt3 min = new(cells.Min.X, cells.Min.Y, cells.Min.Z), size = new(cells.Max.X - min.X, cells.Max.Y - min.Y, cells.Max.Z - min.Z);
-        int Index(int x, int y, int z) => ((z - min.Z) * size.Y + y - min.Y) * size.X + x - min.X;
-        bool In(int x, int y, int z) => x >= min.X && y >= min.Y && z >= min.Z && x < min.X + size.X && y < min.Y + size.Y && z < min.Z + size.Z;
+        // The test holds only the cells reached: the flood's stack and the place's cells go once it is done (a test kept them,
+        // up to 256 MB a world's places, T1.8).
+        bool[] reached = Flood(cells, min, size, inst.Layout.EntranceCell, plan);
+        return c =>
+        {
+            Vector3 mid = c.Species.Climbs ? Crawl.Center(c) : c.Position + Vector3.Up * 0.5f;
+            int x = (int)MathF.Floor(mid.X), y = (int)MathF.Floor(mid.Y), z = (int)MathF.Floor(mid.Z);
+            return !Within(min, size, x, y, z) || reached[CellIndex(min, size, x, y, z)]; // out beyond the place's blocks is the open ground
+        };
+    }
+
+    static bool Within(PInt3 min, PInt3 size, int x, int y, int z) => x >= min.X && y >= min.Y && z >= min.Z && x < min.X + size.X && y < min.Y + size.Y && z < min.Z + size.Z;
+
+    static int CellIndex(PInt3 min, PInt3 size, int x, int y, int z) => ((z - min.Z) * size.Y + y - min.Y) * size.X + x - min.X;
+
+    /// <summary>The open cells reached from the sky, the way in and every room, six ways.</summary>
+    static bool[] Flood(Cells cells, PInt3 min, PInt3 size, PInt3 gate, PoiPlan plan)
+    {
         var reached = new bool[size.X * size.Y * size.Z];
         var stack = new Stack<(int, int, int)>();
         void Seed(int x, int y, int z)
         {
-            if (In(x, y, z)) stack.Push((x, y, z));
+            if (Within(min, size, x, y, z)) stack.Push((x, y, z));
         }
-        PInt3 gate = inst.Layout.EntranceCell;
         Seed(gate.X, gate.Y, gate.Z);
         foreach (PoiRoom r in plan.Rooms.Concat(plan.Yards)) Seed((int)r.Center.X, (int)MathF.Floor(r.Min.Y), (int)r.Center.Z);
         int top = min.Y + size.Y - 1;
@@ -387,17 +402,12 @@ public sealed class PlaceFauna
         while (stack.Count > 0)
         {
             var (x, y, z) = stack.Pop();
-            if (!In(x, y, z) || reached[Index(x, y, z)] || cells.Solid(x, y, z)) continue;
-            reached[Index(x, y, z)] = true;
+            if (!Within(min, size, x, y, z) || reached[CellIndex(min, size, x, y, z)] || cells.Solid(x, y, z)) continue;
+            reached[CellIndex(min, size, x, y, z)] = true;
             stack.Push((x + 1, y, z)); stack.Push((x - 1, y, z)); stack.Push((x, y + 1, z));
             stack.Push((x, y - 1, z)); stack.Push((x, y, z + 1)); stack.Push((x, y, z - 1));
         }
-        return c =>
-        {
-            Vector3 mid = c.Species.Climbs ? Crawl.Center(c) : c.Position + Vector3.Up * 0.5f;
-            int x = (int)MathF.Floor(mid.X), y = (int)MathF.Floor(mid.Y), z = (int)MathF.Floor(mid.Z);
-            return !In(x, y, z) || reached[Index(x, y, z)]; // out beyond the place's blocks is the open ground
-        };
+        return reached;
     }
 
     /// <summary>Takes out of a sim the creatures <paramref name="reaches"/> says are where nothing reaches. The number taken out.</summary>

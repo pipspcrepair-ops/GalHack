@@ -33,7 +33,7 @@ public partial class Hulks : Node
     /// <summary>How near a hulk's place the sleeper comes before its vessel is built and set down, m.</summary>
     public float Reach = 1500f;
 
-    /// <summary>Each crash site's vessels, set down.</summary>
+    /// <summary>Each crash site set down, with its vessels still lying there (one freed or flown off leaves its list).</summary>
     public readonly Dictionary<PoiSite, List<Vessel>> Down = new();
 
     /// <summary>How long the last set-down took on the main thread (its pieces built and their collision worked out on a worker before), ms.</summary>
@@ -151,6 +151,7 @@ public partial class Hulks : Node
             _dressing.Enqueue(v.DressSteps(r.Decor).GetEnumerator());
             Stock(v, rng, site.State);
             list.Add(v);
+            v.Attached.OnDetach(() => list.Remove(v)); // freed (or claimed and flown off), it is no longer the site's
             Set?.Invoke(site, v);
         }
         GD.Print($"hulk: {site.Family.Name} '{site.Layout.Variant?.Name}' ({site.State}) set down as {list.Count} wreck(s), {list.Sum(v => v.Structure.Count)} blocks, {pieces.Sum(p => p.Decor.Count)} pieces of dressing, {clock.Elapsed.TotalMilliseconds:F0} ms on the main thread");

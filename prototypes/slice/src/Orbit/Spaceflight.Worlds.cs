@@ -189,12 +189,12 @@ public partial class Spaceflight
         yield return false;
         while (!orbit.Ready)
         {
-            Doing = $"its orbit set up a piece ({orbit.Wrecks.Count} wrecks in, its globe {(orbit.Home.Ready ? "set up" : "setting up")})";
+            Doing = $"its orbit set up a piece ({orbit.Wrecks.Count()} wrecks in, its globe {(orbit.Home.Ready ? "set up" : "setting up")})";
             orbit.BuildStep();
             yield return false;
         }
         // Its wrecks made solid before you arrive (nothing there can touch them yet), within the ticks' shared budget.
-        while (orbit.Wrecks.Exists(w => w.PendingShapes > 0))
+        while (orbit.Wrecks.Any(w => w.PendingShapes > 0))
         {
             Doing = $"its wrecks made solid ({orbit.Wrecks.Sum(w => w.PendingShapes)} chunks to go)";
             foreach (Vessel w in orbit.Wrecks) w.BuildPendingShapes();
@@ -207,7 +207,7 @@ public partial class Spaceflight
         // Made parked: what its physics moves goes in shelved now, not on the frame it first runs (Spaceflight.Prepare).
         Prepare(orbit);
         if (orbit.Home.Surface is { } ground) Prepare(ground);
-        GD.Print($"[{orbit.Name} made: {orbit.Bodies.Count} bodies with ground or frame, {orbit.Wrecks.Count} wrecks, setting up {orbit.LongestBuildMs:F1} ms at most; its surface arrived {orbit.Home.Surface?.ArriveSteps}]");
+        GD.Print($"[{orbit.Name} made: {orbit.Bodies.Count} bodies with ground or frame, {orbit.Wrecks.Count()} wrecks, setting up {orbit.LongestBuildMs:F1} ms at most; its surface arrived {orbit.Home.Surface?.ArriveSteps}]");
         yield return true;
     }
 
@@ -235,12 +235,13 @@ public partial class Spaceflight
         if (_orbits.Count == 1) _orbits.Clear();
     }
 
-    void Free(SurfaceZone z)
+    internal void Free(SurfaceZone z)
     {
         Forget(z);
         if (!IsInstanceValid(z)) return;
         if (z.IsInsideTree()) z.QueueFree();
         else z.Free();
+        Game.Gc.WorldFreed(); // its memory goes back to the system
     }
 
     /// <summary>What the flight keeps of a zone let go of, dropped.</summary>

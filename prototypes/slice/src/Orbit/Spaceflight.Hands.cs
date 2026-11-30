@@ -181,7 +181,6 @@ public partial class Spaceflight
     /// <summary>The last block of a wreck salvaged: nothing is left to float there.</summary>
     void TakeAway(Vessel v)
     {
-        Orbit?.Wrecks.Remove(v);
         v.Zone.Remove(v);
     }
 

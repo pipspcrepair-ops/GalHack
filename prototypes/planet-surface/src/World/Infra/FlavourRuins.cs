@@ -1,9 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Terrain;
 using Planets.Gen;
+using PlanetSurface.World;
 using PoiGenerator.Gen;
 using PoiSite = PlanetSurface.Poi.PoiSite;
 using PInt3 = PoiGenerator.Gen.Int3;
@@ -108,8 +108,6 @@ public sealed class FlavourRuin
 /// </summary>
 public static class FlavourRuins
 {
-    static readonly ConcurrentDictionary<(string, int, Dir, TechLevel?, int, HomeHints), Layout> Layouts = new();
-
     /// <summary>
     /// How far a blast reaches into the land round its site, as a multiple of the site's own fade
     /// radius: the site holds its crater and inner ruin ring, the country round it the rest.
@@ -153,15 +151,13 @@ public static class FlavourRuins
         return (int)(PoiGenerator.Gen.Hash.Combine(map.Spec.Seed, 0xC0A7UL, (ulong)(px * 73856093L ^ pz * 19349663L)) >> 33);
     }
 
-    /// <summary>Forgets every layout drawn so far: a world's streets are no use to the next (a new game calls it between them).</summary>
-    public static void Forget() => Layouts.Clear();
-
-    /// <summary>A family's layout, turned to face a road, in the world's tech level's materials; null (with a warning) if none lays out, and the lot stays empty.</summary>
-    public static Layout LayoutFor(PoiLibrary lib, FamilyDef f, int variant, Dir front = Dir.North, TechLevel? tech = null, int salt = 0, HomeHints home = null)
+    /// <summary>
+    /// A family's layout, turned to face a road, in the world's tech level's materials; null (with a warning) if none lays out, and the
+    /// lot stays empty. Drawn once a world (the world's own <see cref="BuildContext.FlavourLayouts"/>: it goes with the world, T1.8).
+    /// </summary>
+    public static Layout LayoutFor(BuildContext context, PoiLibrary lib, FamilyDef f, int variant, Dir front = Dir.North, TechLevel? tech = null, int salt = 0, HomeHints home = null)
     {
-        // Every street's houses are its own: the cache forgets old worlds' rather than growing without end.
-        if (home != null && Layouts.Count > 3000) Layouts.Clear();
-        return Layouts.GetOrAdd((f.Id, variant, front, tech, salt, home), _ =>
+        return context.FlavourLayouts.GetOrAdd((f.Id, variant, front, tech, salt, home), _ =>
         {
             Layout l = PoiFactory.TryLayout(lib, f, variant, Rarity.Common, f.Variants[variant % f.Variants.Count].Seed + (ulong)salt * 7919UL, new LayoutHints(front, tech, Home: home), out string why);
             if (l == null) Godot.GD.PushWarning($"lot left empty: {why}");
@@ -189,7 +185,7 @@ public static class FlavourRuins
     static (double Along, double Deep) LotSize(Layout l, Dir front) =>
         front is Dir.North or Dir.South ? (l.Occupied.Size.X, l.Occupied.Size.Z) : (l.Occupied.Size.Z, l.Occupied.Size.X);
 
-    public static List<FlavourRuin> Plan(InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed,
+    public static List<FlavourRuin> Plan(BuildContext context, InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed,
         List<FlavourRuin> already = null)
     {
         var ruins = already ?? new List<FlavourRuin>();
@@ -209,10 +205,10 @@ public static class FlavourRuins
         double Dist(double ax, double az, double bx, double bz) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(ax - bx, w), 2) + Math.Pow(Mathx.WrapDelta(az - bz, h), 2));
         // A house off on its own, or a farm's, is of the people of the region it stands in, in the weather there.
         Layout Lot(FamilyDef f, Dir front, double x = 0, double z = 0) => f.Tags.Contains("house")
-            ? LayoutFor(lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, HouseSalts), Home(rng, map, plan, x, z))
+            ? LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, HouseSalts), Home(rng, map, plan, x, z))
             : f.Tags.Contains("farmstead")
-                ? LayoutFor(lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, Salts), Home(rng, map, plan, x, z) with { Wealth = 0.5f })
-                : LayoutFor(lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, Salts));
+                ? LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, Salts), Home(rng, map, plan, x, z) with { Wealth = 0.5f })
+                : LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, Salts));
 
         double roadKm = net.Routes.Where(r => r.Kind is RouteKind.Highway or RouteKind.Road).Sum(r => r.Count * InfraNetwork.Spacing) / 1000;
         double trackKm = net.Routes.Where(r => r.Kind == RouteKind.Track).Sum(r => r.Count * InfraNetwork.Spacing) / 1000;
@@ -242,7 +238,7 @@ public static class FlavourRuins
             if (built.Any(b => Dist(b.X, b.Z, px, pz) < (plan != null ? 420 : 1100))) continue;
             if (r.Span[Math.Min(i, r.Span.Length - 1)] != RoadSpan.Ground) continue;
             int length = 3 + rng.Range(0, 4);
-            if (Street(px, pz, r, length, net, lib, bare, pois, ruins, w, h, rng, Pick("house"), Pick("shed"), Pick("shop"), profile.Before, CultureAt(plan, map, px, pz))) built.Add((px, pz));
+            if (Street(context, px, pz, r, length, net, lib, bare, pois, ruins, w, h, rng, Pick("house"), Pick("shed"), Pick("shop"), profile.Before, CultureAt(plan, map, px, pz))) built.Add((px, pz));
         }
 
         // The stop each age kept on its roads (an inn, a petrol station, a charging depot): crossroads first, then wherever a long highway has gone without one.
@@ -364,7 +360,7 @@ public static class FlavourRuins
             foreach (PoiSite p in pois.Where(p => p.Family.Id == "survivor_town" && p.State == PoiState.Active))
             {
                 if (!rng.Chance(0.7f)) continue;
-                Layout layout = LayoutFor(lib, clearing, rng.Range(0, clearing.Variants.Count));
+                Layout layout = LayoutFor(context, lib, clearing, rng.Range(0, clearing.Variants.Count));
                 if (layout == null) continue;
                 // Clear of the town's square reach whichever way round it lands.
                 double start = rng.Float() * Math.PI * 2, reach = (Math.Max(p.Stamp.ReachX, p.Stamp.ReachZ) + 50) * 1.45;
@@ -411,7 +407,7 @@ public static class FlavourRuins
                 {
                     double a = start + k * Math.PI / 8, d = b.Dead + 6;
                     double px = b.X + Math.Cos(a) * d, pz = b.Z + Math.Sin(a) * d;
-                    Layout layout = LayoutFor(lib, warning, 0, Facing(Math.Cos(a), Math.Sin(a)));
+                    Layout layout = LayoutFor(context, lib, warning, 0, Facing(Math.Cos(a), Math.Sin(a)));
                     if (layout == null) break;
                     var post = Try(lib, warning, layout, px, pz, bare, net, pois, ruins, w, h, rng, roadGap: 3, spacing: 4, maxCut: 3f, clearance: 4);
                     if (post == null) continue;
@@ -444,7 +440,7 @@ public static class FlavourRuins
     /// houses down both sides facing it, shops at its road end, a shed behind the odd one. It is laid
     /// only if the ground takes a fair few lots. False if it doesn't, in any of the ways it could run.
     /// </summary>
-    static bool Street(double px, double pz, InfraRoute road, int pairs, InfraNetwork net, PoiLibrary lib, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, List<FlavourRuin> ruins,
+    static bool Street(BuildContext context, double px, double pz, InfraRoute road, int pairs, InfraNetwork net, PoiLibrary lib, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, List<FlavourRuin> ruins,
         double w, double h, PoiGenerator.Gen.Rng rng, FamilyDef house, FamilyDef shed, FamilyDef shop, TechLevel tech, int culture)
     {
         if (house == null) return false;
@@ -471,8 +467,8 @@ public static class FlavourRuins
                     FamilyDef f = shopFront ? shop : shed != null && rng.Chance(0.1f) ? shed : house;
                     Dir front = Facing(-sx * side, -sz * side);
                     // Every house on a street of one culture, each put together afresh, so no two neighbours are one model.
-                    Layout layout = f == house ? LayoutFor(lib, f, VariantFor(f, tech, rng), front, tech, rng.Range(0, HouseSalts), home)
-                        : LayoutFor(lib, f, VariantFor(f, tech, rng), front, tech, rng.Range(0, Salts));
+                    Layout layout = f == house ? LayoutFor(context, lib, f, VariantFor(f, tech, rng), front, tech, rng.Range(0, HouseSalts), home)
+                        : LayoutFor(context, lib, f, VariantFor(f, tech, rng), front, tech, rng.Range(0, Salts));
                     if (layout == null) continue;
                     var (wide, deep) = LotSize(layout, front);
                     along += wide * 0.5;

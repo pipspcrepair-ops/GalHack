@@ -83,7 +83,7 @@ public partial class AftermathTest : Node
         PlanetSurface.Poi.PoiSiting.ForceFamily = "sewage_works";
         PlanetSurface.Poi.PoiSiting.ForceState = PoiGenerator.Gen.PoiState.Abandoned;
         PlanetSurface.Poi.PoiSiting.ForceOccupancy = new PoiGenerator.Gen.OccupancyRoll(PoiGenerator.Gen.Occupant.Gang);
-        WorldChoice world = WorldChoice.Fresh("temperate");
+        WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh("temperate"));
         GD.Print($"-- {world} --");
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);

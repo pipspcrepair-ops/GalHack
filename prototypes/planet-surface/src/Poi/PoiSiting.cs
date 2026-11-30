@@ -93,10 +93,13 @@ public sealed class PoiSite
     readonly object _building = new();
     volatile PoiInstance _inst;
 
-    /// <summary>The place, or null until it has been built.</summary>
+    /// <summary>The place, or null until it has been built. Its blocks may be let go while it doesn't stand (<see cref="DropGrid"/>): <see cref="Instance"/> has them.</summary>
     public PoiInstance Built => _inst;
 
-    /// <summary>The place, built now if it isn't yet (blocking): for whatever really needs its blocks.</summary>
+    /// <summary>The fingerprint of the place's grid as first built (<see cref="BlockGrid.Print"/>): one made again must match it.</summary>
+    public ulong GridPrint { get; private set; }
+
+    /// <summary>The place, built now if it isn't yet, its blocks made again if they were let go (blocking): for whatever really needs its blocks.</summary>
     public PoiInstance Instance
     {
         get
@@ -113,20 +116,53 @@ public sealed class PoiSite
         }
     }
 
-    /// <summary>Builds the place (once; later calls wait for it or return it).</summary>
+    /// <summary>Builds the place (once; later calls wait for it or return it), its blocks made again if they were let go.</summary>
     public PoiInstance Build()
     {
-        if (_inst != null) return _inst;
+        if (_inst is { Blocks: not null } done) return done;
         lock (_building)
         {
-            if (_inst != null) return _inst;
+            if (_inst is { } built)
+            {
+                if (built.Blocks == null) Regrid(built);
+                return built;
+            }
             LayOut(counted: false); // wanted: built, so laid out first
-            PoiInstance inst = Make();
-            foreach (Action<PoiInstance> f in Fit) f(inst);
+            PoiInstance inst = Spawn();
+            GridPrint = inst.Blocks.Print();
             _inst = inst;
         }
         Made?.Invoke(this);
         return _inst;
+    }
+
+    PoiInstance Spawn()
+    {
+        PoiInstance inst = Make();
+        foreach (Action<PoiInstance> f in Fit) f(inst);
+        return inst;
+    }
+
+    /// <summary>
+    /// The place's blocks made again from its plan and seed (its layout and spawn, never planned again), on whatever thread wants
+    /// them; one that comes out unlike the first is counted against the world's load (<see cref="PlaceLoad.RegridsUnlike"/>).
+    /// </summary>
+    void Regrid(PoiInstance built)
+    {
+        BlockGrid again = Spawn().Blocks;
+        Load.Regridded(again.Print() == GridPrint, Name);
+        built.Blocks = again;
+    }
+
+    /// <summary>
+    /// Lets the place's blocks go while it doesn't stand (they are most of what a built place holds, and a world builds every
+    /// place in sight for its far drawing); everything else of it stays. A place made whole (a city's lot: no plan to spawn it
+    /// from again) keeps them.
+    /// </summary>
+    public void DropGrid()
+    {
+        lock (_building)
+            if (_inst != null && Make != null) _inst.Blocks = null;
     }
 
     /// <summary>World cell of the POI grid's origin: x and z canonical, y the pad surface.</summary>
@@ -223,6 +259,19 @@ public sealed class PlaceLoad
         if (System.Threading.Interlocked.Increment(ref _unasked) == 1) FirstUnasked = Environment.StackTrace;
     }
     internal void Laid() { if (!_ended) System.Threading.Interlocked.Increment(ref _layouts); }
+
+    int _regrids, _unlike;
+
+    /// <summary>Places whose blocks were made again after being let go, and how many came out unlike the first (must stay 0), the first such.</summary>
+    public int Regrids => System.Threading.Volatile.Read(ref _regrids);
+    public int RegridsUnlike => System.Threading.Volatile.Read(ref _unlike);
+    public string FirstUnlike { get; private set; }
+
+    internal void Regridded(bool alike, string site)
+    {
+        System.Threading.Interlocked.Increment(ref _regrids);
+        if (!alike && System.Threading.Interlocked.Increment(ref _unlike) == 1) FirstUnlike = site;
+    }
 }
 
 /// <summary>

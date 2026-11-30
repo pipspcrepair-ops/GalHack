@@ -41,8 +41,6 @@ public partial class Game
     {
         Zone.Loot.BagSize = Zone.Data.Rules.Containers.Bag;
         Zone.Loot.YourColour = BagColour(Slice.Player.CharacterModel.Sleeper.Figure);
-        Zone.Wildlife.Offered += OnOffered;
-        Zone.Wildlife.Turned += OnTurned;
     }
 
     /// <summary>Something of the wildlife hurt the sleeper (a blow, a hold): if they die of it, it was theirs.</summary>

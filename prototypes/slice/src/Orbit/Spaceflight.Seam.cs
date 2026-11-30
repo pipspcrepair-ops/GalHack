@@ -598,24 +598,35 @@ public partial class Spaceflight
     /// </summary>
     void FadeWrecks(float fade)
     {
-        List<Vessel> wrecks = Orbit.Wrecks;
+        List<Vessel> all = Orbit.Vessels; // its wrecks among them (OrbitZone.Wrecks), walked with no list made a frame
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        for (int i = 0; i < wrecks.Count; i++)
+        for (int i = 0; i < all.Count; i++)
         {
-            Vessel w = wrecks[(_wreckNext + i) % wrecks.Count];
+            Vessel w = all[(_wreckNext + i) % all.Count];
+            if (!w.IsDerelict) continue;
             float was = _wreckFadeOf.TryGetValue(w, out float f) ? f : -1f;
             if (fade == was || (Mathf.Abs(fade - was) < 0.04f && fade is > 0f and < 1f)) continue;
-            _wreckFadeOf[w] = fade;
+            Fade(w, fade);
             w.Node.Visible = fade > 0.01f;
             foreach (Node n in w.View.GetChildren())
                 if (n is GeometryInstance3D g) g.Transparency = 1f - fade;
             if (System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds < WreckFadeMs) continue;
-            _wreckNext = (_wreckNext + i + 1) % wrecks.Count;
+            _wreckNext = (_wreckNext + i + 1) % all.Count;
             return;
         }
     }
 
     const double WreckFadeMs = 1.0;
     readonly Dictionary<Vessel, float> _wreckFadeOf = new();
+
+    /// <summary>A wreck's fade, kept while it is attached to its world: its handle's Detach (freed, or flown off) drops it.</summary>
+    void Fade(Vessel w, float fade)
+    {
+        if (_wreckFadeOf.TryAdd(w, fade)) w.Attached.OnDetach(() => _wreckFadeOf.Remove(w));
+        else _wreckFadeOf[w] = fade;
+    }
+
+    /// <summary>Whether a wreck's fade is kept (tests).</summary>
+    public bool Fades(Vessel w) => _wreckFadeOf.ContainsKey(w);
     int _wreckNext;
 }

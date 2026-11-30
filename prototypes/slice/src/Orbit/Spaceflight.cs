@@ -190,7 +190,7 @@ public partial class Spaceflight : Node
         foreach (Vessel w in Orbit.Wrecks)
         {
             w.Node.Visible = false;
-            _wreckFadeOf[w] = 0f;
+            Fade(w, 0f);
         }
     }
 
@@ -336,6 +336,17 @@ public partial class Spaceflight : Node
         HighestInAir = MathF.Max(HighestInAir, b.Position.Y);
     }
 
+    /// <summary>
+    /// A crossing's move (ARCHITECTURE.md 4c), at once and in memory: what crosses goes into the zone (<see cref="Handover.Move"/>),
+    /// the crosser's record is marked dirty with its new zone, and the view goes with the sleeper.
+    /// </summary>
+    void Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity)
+    {
+        Handover.Move(from, to, s, carrier, at, rotation, velocity);
+        Ledger.Moved(carrier != null ? IdOf(carrier) : ZoneLedger.Sleeper, ZoneName(to));
+        Game.EnterZone(to);
+    }
+
     void Ascend(Vessel carrier)
     {
         GameNode g = Game;
@@ -359,8 +370,7 @@ public partial class Spaceflight : Node
         string woken = Ms(watch);
         to.Visible = true;
         string shown = Ms(watch);
-        Handover.Move(from, to, s, carrier, p, b.Rotation, b.Velocity);
-        g.EnterZone(to);
+        Move(from, to, s, carrier, p, b.Rotation, b.Velocity);
         string moved = Ms(watch);
         Park(from); // the surface waits, exactly as it was left (still on screen: the seam)
         GD.Print($"[crossing up, ms in all by: laid out {laid}, orbit woken {woken}, shown {shown}, moved {moved}, surface parked {Ms(watch)}]");
@@ -434,8 +444,7 @@ public partial class Spaceflight : Node
         to.Visible = true;
         to.Use();
         string woken = Ms(watch);
-        Handover.Move(from, to, s, carrier, p, b.Rotation, b.Velocity);
-        g.EnterZone(to);
+        Move(from, to, s, carrier, p, b.Rotation, b.Velocity);
         string moved = Ms(watch);
         Park(from); // orbit waits, wrecks as you left them
         string stilled = Ms(watch);
@@ -478,7 +487,7 @@ public partial class Spaceflight : Node
     /// never leaves the physics space, or it couldn't be moved (<see cref="Shelve"/>); a hull of two thousand shapes cost 10
     /// to 15 ms to take out or put back.
     /// </summary>
-    void Park(SurfaceZone zone)
+    internal void Park(SurfaceZone zone)
     {
         ZoneWork w = WorkOf(zone);
         w.Held.Clear();
@@ -496,7 +505,7 @@ public partial class Spaceflight : Node
         (w.Doing, w.Since) = ($"{zone.Name} parked", Engine.GetProcessFrames());
     }
 
-    void Run(SurfaceZone zone)
+    internal void Run(SurfaceZone zone)
     {
         ZoneWork w = WorkOf(zone);
         // Its physics wakes now, and whatever it moves that is out of the physics space (and every branch that hangs from):
@@ -629,7 +638,7 @@ public partial class Spaceflight : Node
     /// A zone made parked, ready before it is first woken (the orbit on the loading screen, a moon once it has arrived): what its
     /// physics moves goes into the physics shelved, so the crossing doesn't put a hull's thousands of shapes in. Once.
     /// </summary>
-    void Prepare(SurfaceZone zone)
+    internal void Prepare(SurfaceZone zone)
     {
         if (!_prepared.Add(zone)) return;
         foreach (BodyBinding b in zone.Host.Bindings)

@@ -42,6 +42,7 @@ public partial class InfraLayer : Node3D
     {
         public int Ix, Iz;
         public Node3D Node;
+        /// <summary>Its build on a worker, let go once its steps are taken (the builder's mesh data isn't held by a standing tile).</summary>
         public Task<TileBuilder> Building;
         /// <summary>What is still to be made of it on the main thread: its mesh, its collision, each extra (a wreck site, a ruin).</summary>
         public Queue<Func<Node3D>> Steps;
@@ -228,13 +229,14 @@ public partial class InfraLayer : Node3D
                 drop.Add(key);
                 continue;
             }
-            if (!tile.Done && tile.Building.IsCompleted && (steps == 0 || watch.Elapsed.TotalMilliseconds < budget))
+            if (!tile.Done && (tile.Node != null || tile.Building.IsCompleted) && (steps == 0 || watch.Elapsed.TotalMilliseconds < budget))
             {
                 if (tile.Node == null)
                 {
                     tile.Node = new Node3D { Name = $"Infra {tile.Ix},{tile.Iz}" };
                     tile.Steps = tile.Building.Result.Steps();
                     tile.Solids = tile.Building.Result.SolidSteps();
+                    tile.Building = null;
                     AddChild(tile.Node);
                 }
                 while (tile.Steps.Count > 0 && (steps == 0 || watch.Elapsed.TotalMilliseconds < budget))
@@ -1084,14 +1086,19 @@ public sealed partial class TileBuilder
     public Queue<Func<Node3D>> Steps()
     {
         var steps = new Queue<Func<Node3D>>();
+        var body = _body;
         if (Mesh.Triangles > 0) steps.Enqueue(() => new MeshInstance3D { Mesh = DecoGodot.ToMesh(Mesh), Name = "Mesh" });
-        if (Collision.Count > 0) steps.Enqueue(() => _body = new StaticBody3D { Name = "Collision", CollisionLayer = PlanetSurface.Poi.PoiLayer.PlaceLayer, CollisionMask = 0 });
+        if (Collision.Count > 0) steps.Enqueue(() => body.Value = new StaticBody3D { Name = "Collision", CollisionLayer = PlanetSurface.Poi.PoiLayer.PlaceLayer, CollisionMask = 0 });
         if (Tells is { HasContent: true }) steps.Enqueue(() => Tells.ToNode("Tells"));
         foreach (var make in Extra) steps.Enqueue(make);
         return steps;
     }
 
-    StaticBody3D _body;
+    /// <summary>
+    /// The tile's collision body, made by a step: held apart from the builder, so a tile whose colliders wait (nothing near
+    /// enough to touch it yet) keeps only its faces, never the builder's mesh data (T1.8).
+    /// </summary>
+    readonly System.Runtime.CompilerServices.StrongBox<StaticBody3D> _body = new();
 
     /// <summary>The tile's colliders as steps for the main thread, after <see cref="Steps"/>.</summary>
     public Queue<Action> SolidSteps()
@@ -1100,11 +1107,12 @@ public sealed partial class TileBuilder
         if (Collision.Count > 0)
         {
             Vector3[] faces = Collision.ToArray();
+            var body = _body;
             steps.Enqueue(() =>
             {
                 var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
                 shape.SetFaces(faces);
-                _body.AddChild(new CollisionShape3D { Shape = shape });
+                body.Value.AddChild(new CollisionShape3D { Shape = shape });
             });
         }
         foreach (Action make in Solid) steps.Enqueue(make);
