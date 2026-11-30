@@ -165,10 +165,12 @@ public sealed partial class Staging
         }
         // Each tried at dusk, its places built: the lamps really seen (a far point lifting its pixels, drawn against hidden) near,
         // at 350 to 750 m and at 900 m or more. The eye that sees lamps in the most of those bands, and the most lamps, is the one.
+        // --try=N takes the Nth (as numbered there) without trying: the other side of an A/B stands where the first one did.
         (float Score, Vector3 Eye, (PoiSite Site, Vector3 At) Near, List<(PoiSite Site, Vector3 At)> InView) best = default;
         float bestSeen = -1f;
         string bestSays = "";
-        foreach (var c in tries)
+        if (_args.TryGetValue("try", out string pick)) (best, bestSays) = (tries[int.Parse(pick)], $"try {pick}, given");
+        else foreach (var c in tries)
         {
             Vector3 look = c.Near.At + Vector3.Up * 4f;
             foreach (int x in At(c.Eye, look, "dusk")) yield return x;
@@ -195,7 +197,7 @@ public sealed partial class Staging
             if (score > bestSeen) (best, bestSeen, bestSays) = (c, score, says);
         }
         Vector3 lampEye = best.Eye, lampLook = best.Near.At + Vector3.Up * 4f;
-        GD.Print($"FARBLOOM {r}: the eye, {lampEye.Y - best.Near.At.Y:F0} m over the near place ({bestSays}); in sight: "
+        GD.Print($"FARBLOOM {r}: the eye (try {tries.IndexOf(best)}) at {lampEye:F0}, {lampEye.Y - best.Near.At.Y:F0} m over the near place ({bestSays}); in sight: "
             + string.Join("; ", best.InView.OrderBy(q => q.At.DistanceTo(lampEye)).Select(q => $"{q.Site.Name} ({q.Site.State}, {q.Site.Occupancy?.Main.ToString() ?? "nobody"}) {q.At.DistanceTo(lampEye):F0} m, {FarLights.Lamps(q.Site):F0} lamps")));
         foreach (int x in At(lampEye, lampLook, "dusk")) yield return x;
         // Every far point counts (those off screen or out are left out where they are measured).
