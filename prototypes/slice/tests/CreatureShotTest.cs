@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// clear air: a shot lands, its blood shows, the sound direction marker (off by default) marks the shot, and shot down it lies
 /// where it fell as a container with nothing drawn round it. A head takes a hit harder than a body. The biggest walker stands in
 /// capsules from its own body, solid across its torso, and you can't walk through it; a mid-sized one blocks you too; a vessel
-/// knocks a small one aside; creature bodies stay in budget; the surface's creatures keep day and night. In a place of the
+/// knocks a small one aside; the surface's creatures keep day and night. In a place of the
 /// world, a hunter set down a few metres off gives its tell before it strikes, and a bite knocks the view. Down in one of the
 /// planet's caves (the nearest chamber found under the ground), something lives in it.
 ///
@@ -45,7 +45,7 @@ public partial class CreatureShotTest : PlaceScene
         GD.Print("  (set-up: the sleeper on open ground by the bunker; the wild held still and emptied round them; creatures set down by hand)");
         W.Frozen = true;
         foreach (Creature c in W.Sim.Creatures.ToList()) W.Sim.Remove(c);
-       var fauna = new FaunaGenerator(_game.Zone.Data.Wildlife.Fauna).Generate(_game.Zone.Planet.Spec.Seed, 0.25f, bloom: false);
+       PlanetFauna fauna = FaunaOf(_game);
 
         foreach (int x in Flyer(fauna)) yield return x;
         foreach (int x in Walkers(fauna)) yield return x;
@@ -55,6 +55,12 @@ public partial class CreatureShotTest : PlaceScene
         _game.QueueFree();
         yield return 0;
     }
+
+    /// <summary>The world's own fauna, as its creatures are rolled (any test may set one down).</summary>
+    public static PlanetFauna FaunaOf(Game.Game game) => new FaunaGenerator(game.Zone.Data.Wildlife.Fauna).Generate(game.Zone.Planet.Spec.Seed, 0.25f, bloom: false);
+
+    /// <summary>The biggest walker of a fauna.</summary>
+    public static Species Biggest(PlanetFauna fauna) => fauna.Species.Where(s => !s.Flies && s.Rig == RigKind.Legged).OrderByDescending(s => s.Body.Size).First();
 
     Vector3 Feet => _game.Survivor.WorldFeet;
 
@@ -75,7 +81,7 @@ public partial class CreatureShotTest : PlaceScene
     /// </summary>
     IEnumerable<int> Flyer(PlanetFauna fauna)
     {
-        var wings = fauna.Species.Where(s => s.Flies).ToList();
+        var wings = fauna.Species.Where(s => s.Flies && s.Rig != RigKind.Swarm).ToList(); // (a swarm leaves no body)
         if (wings.Count == 0) { new Wanted("flyer in the world's fauna").Lacked(World.ToString()); yield break; }
         Species wing = Pick(wings);
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
@@ -115,12 +121,12 @@ public partial class CreatureShotTest : PlaceScene
         Check(flyer.Dead && body != null && body.Node.GetNodeOrNull("Ring") == null, $"shot down, it lies where it fell, a container with nothing drawn round it ({(flyer.Dead ? "dead" : $"{flyer.Health:F0} health left")}; {body?.Name}, {body?.Storage.Contents.Total} items)");
     }
 
-    /// <summary>The walkers: a head hit counts more; the biggest is solid where you see it; a mid-sized one blocks you; a vessel knocks a small one aside; bodies stay in budget.</summary>
+    /// <summary>The walkers: a head hit counts more; the biggest is solid where you see it; a mid-sized one blocks you; a vessel knocks a small one aside.</summary>
     IEnumerable<int> Walkers(PlanetFauna fauna)
     {
         Vector3 toward = ((_game.Bunker.Outside - _game.Bunker.StairTop) with { Y = 0f }).Normalized();
         // A big one, the torso at head height: you can't walk through it.
-        Species big = fauna.Species.Where(s => !s.Flies && s.Rig == RigKind.Legged).OrderByDescending(s => s.Body.Size).First();
+        Species big = Biggest(fauna);
         Creature giant = W.Sim.Spawn(big, Spot(toward, 8f));
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in UntilPosed(giant)) yield return x;
@@ -192,7 +198,6 @@ public partial class CreatureShotTest : PlaceScene
         }
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(_game.Bodies.VesselHits > 0 && (critter.Dead || W.FromPatch(critter.Position).DistanceTo(was) > 0.5f), $"a vessel hits a {small.CommonName}: knocked aside {W.FromPatch(critter.Position).DistanceTo(was):F1} m{(critter.Dead ? ", dead" : "")}, the vessel takes {skiff.Body.Damage:F2}");
-        Check(_game.Bodies.WorstMs < 3.0, $"creature bodies stay in budget: worst tick {_game.Bodies.WorstMs:F2} ms, {_game.Bodies.MostParts} capsules at most");
     }
 
     /// <summary>

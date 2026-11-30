@@ -40,13 +40,14 @@ public partial class PlaceLootTest : PlaceScene
         GD.Print("  (TEST: creatures held still)");
         game.Zone.Wildlife.Frozen = true;
         foreach (int x in ToolInHand(play)) yield return x;
-        List<PoiSite> places = Shuffled(game).Where(s => s.Instance.Mood != Mood.Hostile).Take(Scanned).ToList();
+        List<PoiSite> places = Shuffled(game);
 
-        PoiSite stocked = places.FirstOrDefault(s => Stocked(game, s) != null);
-        if (stocked == null) new Wanted("cache with something in it").Lacked($"{World}, {places.Count} places");
+        PoiSite stocked = places.Where(s => s.Instance.Mood != Mood.Hostile).Take(Scanned).FirstOrDefault(s => Stocked(game, s) != null);
+        if (stocked == null) new Wanted("cache with something in it").Lacked($"{World}, {Scanned} places");
         else foreach (int x in Cache(seat, play, stocked)) yield return x;
 
-        PoiSite hidden = places.FirstOrDefault(s => Hidden(s) != null);
+        // A hidden room is in a few of a world's places: every layout is looked at for one (their places are made only for those that have one).
+        PoiSite hidden = places.Where(s => s.Layout.Extras.Secrets.Count > 0).FirstOrDefault(s => s.Instance.Mood != Mood.Hostile && Hidden(s) != null);
         if (hidden == null) new Wanted("hidden room with a stash").Lacked($"{World}, {places.Count} places");
         else foreach (int x in Panel(seat, play, hidden)) yield return x;
 
@@ -156,10 +157,11 @@ public partial class PlaceLootTest : PlaceScene
         var nav = place.Nav();
         var open = nav.Reachable(new PlaceWalk(game, drive).Here(place, nav));
         Int3? Beside(Int3 at) => open.Where(c => c.Y == at.Y && c.Manhattan(at) is >= 1 and <= 3).OrderBy(c => c.Manhattan(at)).Cast<Int3?>().FirstOrDefault();
-        // A piece the crosshair meets from beside it: a furnished room can stand another piece in front of the nearest.
+        // A piece the crosshair meets from beside it (a furnished room can stand another piece in front of the nearest): of the
+        // slightest the place has, the nearest (the tool wears dressing at its blast's rate, 5 hit points a second).
         DecoHit piece = null;
         Vector3 mid = default;
-        foreach (DecoHit h in place.Pieces().Where(h => h.Room.Solid.Contains(h.Index)).OrderBy(h => h.Node.GlobalPosition.DistanceTo(game.Survivor.WorldFeet)).Take(8).ToList())
+        foreach (DecoHit h in place.Pieces().Where(h => h.Room.Solid.Contains(h.Index)).OrderBy(h => PoiPlaces.HpOf(h.Piece)).ThenBy(h => h.Node.GlobalPosition.DistanceTo(game.Survivor.WorldFeet)).Take(8).ToList())
         {
             if (Beside(place.CellAt(h.Node.GlobalPosition)) is not Int3 stand) continue;
             foreach (int x in seat.Put(stand)) yield return x;
@@ -176,8 +178,8 @@ public partial class PlaceLootTest : PlaceScene
             double carried = Carried();
             string label = "";
             int held = 0;
-            foreach (int x in drive.HoldPrimary(mid, 1200, () => { held++; label = game.Tool.TargetLabel.Length > 0 ? game.Tool.TargetLabel : label; return !piece.Node.Visible; })) yield return x;
-            Check(!piece.Node.Visible && game.Pack.Storage.Contents.Total + Carried() > bag + carried, $"the Sleeper tool salvages a {piece.Piece.Name} ('{label}' by the crosshair): gone from the room after {held / 60f:F1} s of work, {game.Pack.Storage.Contents.Total - bag} items in the bag, {Carried() - carried:+0.##;-0.##;0} owed toward the next whole item");
+            foreach (int x in drive.HoldPrimary(mid, 3600, () => { held++; label = game.Tool.TargetLabel.Length > 0 ? game.Tool.TargetLabel : label; return !piece.Node.Visible; })) yield return x;
+            Check(!piece.Node.Visible && game.Pack.Storage.Contents.Total + Carried() > bag + carried, $"the Sleeper tool salvages a {piece.Piece.Name} of {PoiPlaces.HpOf(piece.Piece):F0} hit points ('{label}' by the crosshair): {(piece.Node.Visible ? "still in the room" : "gone from the room")} after {held / 60f:F1} s of work, {game.Pack.Storage.Contents.Total - bag} items in the bag, {Carried() - carried:+0.##;-0.##;0} owed toward the next whole item");
         }
         // A block of a built wall at chest height beside a floor you can get to.
         PoiInstance inst = place.Inst;

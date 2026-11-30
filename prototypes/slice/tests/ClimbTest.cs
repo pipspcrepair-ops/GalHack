@@ -38,7 +38,7 @@ public partial class ClimbTest : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     static readonly string[] StairFamilies = { "deep_bunker", "city_house", "city_midrise", "city_tower", "abandoned_spaceport", "research_base" };
-    static readonly string[] LadderFamilies = { "old_mine", "sewage_works", "grain_elevator", "refinery", "city_fire" };
+    internal static readonly string[] LadderFamilies = { "old_mine", "sewage_works", "grain_elevator", "refinery", "city_fire" };
 
     public override void _Ready()
     {

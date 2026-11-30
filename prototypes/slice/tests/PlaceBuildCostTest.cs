@@ -19,7 +19,8 @@ namespace Slice.Tests;
 /// on the ground beyond its build radius: from there it is only a drawing. The build focus is then walked in at a walking pace
 /// (moved by hand, printed; the costs measured from here): it stands up as a structure within the build radius, over frames with
 /// no hitch, and its creatures and lair marks go in a few a frame. Up close the cubes near the eye are drawn in full and the rest
-/// stay merged, and a merged cube splits back to a mesh a chunk when a block of it goes.
+/// stay merged, and a merged cube splits back to a mesh a chunk when a block of it goes. And creature bodies stay in budget with the
+/// world's biggest walker standing by the sleeper in its capsules.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceBuildCostTest.tscn [-Extra '--seed=N']
 /// </summary>
@@ -84,7 +85,7 @@ public partial class PlaceBuildCostTest : PlaceScene
         Vector3 eye = p.WorldOf(p.Inst.Layout.EntranceCell, 1.6f);
         places.Eye = () => eye;
         for (int i = 0; i < 180 && p.NearGroups == 0; i++) yield return 0;
-        Check(p.NearGroups > 0 && p.NearGroups < p.Groups || p.Groups <= 8, $"the cubes near the eye are drawn in full ({p.NearGroups} of {p.Groups}), the rest stay merged");
+        Check(p.NearGroups > 0 && (p.NearGroups < p.Groups || p.Groups <= 8), $"the cubes near the eye are drawn in full ({p.NearGroups} of {p.Groups}), the rest stay merged (a place of 8 cubes or fewer may be all near)");
         foreach (int x in drive.Wait(90)) yield return x; // the near cubes' dissolve over the merged drawing (0.45 s)
         // A cube drawn as one mesh (Place.MergeCubes) splits back to a mesh a chunk when a block of it goes: the block is gone from the drawing, the rest drawn as it was.
         if (!Place.MergeCubes) Fail("cubes are drawn merged (Place.MergeCubes is off)");
@@ -98,6 +99,18 @@ public partial class PlaceBuildCostTest : PlaceScene
             Check(!merged && chunks > 0 && after > 0 && after != before && System.Math.Abs(after - before) < 64, $"a merged cube splits back to a mesh a chunk when a block of it goes ({chunks} chunk meshes; {before} triangles before, {after} after)");
         }
         places.Eye = null;
+
+        // Creature bodies in budget: the world's biggest walker set down 8 m from the sleeper on open ground by the bunker (printed), standing in its capsules a while.
+        game.Survivor.PlaceOutside((game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in drive.UntilSettled()) yield return x;
+        WildlifePatch w = game.Zone.Wildlife;
+        w.Frozen = true;
+        Wildlife.Species big = CreatureShotTest.Biggest(CreatureShotTest.FaunaOf(game));
+        Vector3 at = game.Bunker.Ahead(8f);
+        GD.Print($"  (set-up: a {big.CommonName} set down 8 m from the sleeper, held still)");
+        w.Sim.Spawn(big, w.PatchLocal(game.Zone.GroundAt(at.X, at.Z)));
+        foreach (int x in drive.Wait(120)) yield return x;
+        Check(game.Bodies.InUse > 0 && game.Bodies.WorstMs < 3.0, $"creature bodies stay in budget: worst tick {game.Bodies.WorstMs:F2} ms (under 3), {game.Bodies.MostParts} capsules at most, {game.Bodies.InUse} in use");
         game.QueueFree();
         yield return 0;
     }

@@ -197,7 +197,7 @@ public partial class PoiPlaces
         return (Pay(m, yield.Select(kv => (kv.Key, kv.Value))), $"Salvaged: {b.Material.ToString().ToLowerInvariant()} {b.Type.ToString().ToLowerInvariant()}");
     }
 
-    static float HpOf(DecoPiece piece) => piece.Hp > 0 ? piece.Hp : 120f;
+    internal static float HpOf(DecoPiece piece) => piece.Hp > 0 ? piece.Hp : 120f;
 
     /// <summary>
     /// A gather blast's wear on a place's door or piece of dressing: <paramref name="damage"/> hit points off it,

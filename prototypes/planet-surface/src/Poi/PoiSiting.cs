@@ -400,13 +400,16 @@ public static partial class PoiSiting
             TechLevel? forcedAge = profile == null || WorldProfile.Unbuilt(forced) ? null : profile.LevelFor(forced, state);
             Layout forcedLayout = PoiFactory.SpawnLayout(lib, forced, forcedVariant, forced.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE), new LayoutHints(Dir.North, forcedAge, Ruin: profile?.Ruin), out string why);
             if (forcedLayout == null) Godot.GD.PushWarning($"forced place skipped: {why}");
+            // A start world's settlements near the landing site are never hostile (as Make has it below): the forced one too.
+            ulong forcedSpawn = 7;
+            for (ulong k = 1; k < 32 && start && forced.Tags.Contains("settlement") && Dressing.MoodFor(forcedSpawn) == Mood.Hostile; k++) forcedSpawn = PoiGenerator.Gen.Hash.Combine(7, k);
             for (int k = 0; forcedLayout != null && k < 60 && sites.Count == 0; k++)
             {
                 double a = k * Math.PI / 6, r = 700 + k / 12 * 240;
                 PoiSite site = Seat(forcedLayout, state, forced, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(landing.Y + Math.Sin(a) * r, map.HeightMeters), landing, sites);
                 if (site == null) continue;
                 site.Occupancy = ForceOccupancy;
-                site.Make = () => PoiFactory.Spawn(lib, forcedLayout, state, 7, profile, ForceOccupancy);
+                site.Make = () => PoiFactory.Spawn(lib, forcedLayout, state, forcedSpawn, profile, ForceOccupancy);
                 sites.Add(site);
             }
         }

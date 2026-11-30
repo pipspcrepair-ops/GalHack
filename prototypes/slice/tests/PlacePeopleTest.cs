@@ -53,18 +53,16 @@ public partial class PlacePeopleTest : PlaceScene
         GD.Print($"-- a {family}, {World} --");
         PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family && p.Instance.Townsfolk != null);
         if (site == null) { new Wanted($"{family} with people seated near the start").Lacked(World.ToString()); game.QueueFree(); yield break; }
-        // Peaceful before it stands, so its people are rolled as a peaceful place's (a forced place's spawn seed is always 7:
-        // every forced settlement rolls the same temper).
-        GD.Print($"  (TEST: the {family} made peaceful before it stands (it rolled {site.Instance.Mood}); creatures held still)");
-        (site.Instance.Mood, site.Instance.Friendly, game.Places.MemoryOf(site).Mood) = (Mood.Peaceful, true, Mood.Peaceful);
-        game.Zone.Wildlife.Frozen = true;
         foreach (int x in seat.Arrive(site)) yield return x;
         Place place = seat.Place;
         Town town = place?.Memory.Town;
-        Check(town != null && town.People.Count > 0, $"it stands as a structure, its people about ({town?.People.Count})");
+        Check(town != null && town.People.Count > 0 && place.Memory.Mood != Mood.Hostile, $"it stands as a structure, its people about ({town?.People.Count}), and is not hostile ({place?.Memory.Mood}: a start world's settlements near the landing site never are)");
         if (town == null) { game.QueueFree(); yield break; }
+        GD.Print($"  (TEST: the place made peaceful (it rolled {place.Memory.Mood}); creatures held still)");
+        place.Memory.Mood = Mood.Peaceful;
+        game.Zone.Wildlife.Frozen = true;
         foreach (int x in ToolInHand(play)) yield return x;
-        for (int i = 0; i < 900 && town.People.Any(p => p.Looks == null); i++) yield return 0;
+        for (var rolled = System.Diagnostics.Stopwatch.StartNew(); rolled.Elapsed.TotalSeconds < 60 && town.People.Any(p => p.Looks == null);) yield return 0; // (rolled on a worker: by the clock)
 
         // Ten seconds among them: they go about their day, and what their bodies say changes cleanly.
         var before = town.People.ToDictionary(q => q, q => q.Pos);
@@ -163,32 +161,29 @@ public partial class PlacePeopleTest : PlaceScene
         Town.Person block = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null && q.Figure.Stage != Wildlife.LifeStage.Child).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
         if (block == null) { Fail("one of them, not a guard or a child, to stand in the way in"); yield break; }
         GD.Print("  (TEST: one of them set standing in the way in)");
-        int pushes = town.Pushed, civTicks = -1;
-        float civClosest = 0f, civThrough = 0f, civGave = 0f;
-        foreach (int x in PushThrough(game, drive, place, town, block, wayMiddle, outv, (t, c, th, g) => (civTicks, civClosest, civThrough, civGave) = (t, c, th, g))) yield return x;
+        int pushes = town.Pushed;
+        (float civClosest, float civGave, float civThrough) = (0f, 0f, 0f);
+        foreach (int x in Press(game, drive, place, town, block, wayMiddle, outv, (c, g, th) => (civClosest, civGave, civThrough) = (c, g, th))) yield return x;
         float need1 = block.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius;
         Check(civClosest > need1 - 0.08f, $"you can't walk through a standing person (closest {civClosest:F2} m, bodies {need1:F2} m; {town.SolidsInUse} capsules on people)");
-        Check(town.Pushed > pushes && civTicks >= 0 && civTicks <= 120 && civThrough < 1.2f, $"one standing in the way in is pushed clear in {civTicks / 60f:F1} s and you get through ({civThrough:F1} m from the far side, they answered {block.Answer})");
-        // A braced guard holds longer.
+        Check(town.Pushed > pushes && civGave > 0.2f && civThrough < 1.2f, $"one standing in the way in is pressed aside, {civGave:F2} m in a second of walking into them, and you get through ({civThrough:F1} m from the far side, they answered {block.Answer})");
+        // A braced guard holds: walked into the same way, they give far less ground.
         Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard").OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
         if (brace == null) { Fail("a guard to brace in the way in"); yield break; }
         GD.Print("  (TEST: a guard set braced in the way in)");
-        int guardTicks = -1;
         float guardGave = 0f;
         brace.Halt = 1f; // braced: they've halted someone
-        foreach (int x in PushThrough(game, drive, place, town, brace, wayMiddle, outv, (t, _, _, g) => (guardTicks, guardGave) = (t, g), keepBraced: true)) yield return x;
+        foreach (int x in Press(game, drive, place, town, brace, wayMiddle, outv, (_, g, _) => guardGave = g, keepBraced: true)) yield return x;
         (brace.Halt, brace.Pursue, brace.Holding) = (0f, 0f, false);
-        Check(guardTicks < 0 || guardTicks > civTicks || guardGave < civGave, $"a braced guard holds longer or gives less ground ({(guardTicks < 0 ? "held the whole push" : $"{guardTicks / 60f:F1} s")} against {civTicks / 60f:F1} s; gave {guardGave:F2} m against {civGave:F2} m; it walked at up to {_pushWalked:F1} m/s)");
+        Check(guardGave < civGave * 0.75f, $"a braced guard holds: {guardGave:F2} m given in a second of walking into them, against {civGave:F2} m by one not braced");
     }
 
-    float _pushWalked;
-
     /// <summary>
-    /// You walk into one set standing in the middle of the way in. Timed from first touch until they are out of its middle or you
-    /// are past them (a 2 m way has room to slip by one nudged aside): when (ticks, -1 never), the nearest you came to them, how far
-    /// short of the far side you ended, and the most ground they gave, m.
+    /// One set standing in the middle of the way in, you 3 m out from it: up to them and a second of walking straight into them
+    /// (W held, looking at their chest), then on through to the far side. The nearest you came to them, the most ground they gave
+    /// in that second, m, and how far short of the far side you ended.
     /// </summary>
-    IEnumerable<int> PushThrough(Game.Game game, Driver drive, Place place, Town town, Town.Person who, Vector3 doorAt, Vector3 outv, Action<int, float, float, float> result, bool keepBraced = false)
+    IEnumerable<int> Press(Game.Game game, Driver drive, Place place, Town town, Town.Person who, Vector3 doorAt, Vector3 outv, Action<float, float, float> result, bool keepBraced = false)
     {
         (who.Pos, who.Path, who.Wait, who.ScaredFor, who.Pursue, who.Threat) = (doorAt, null, 30f, 0f, 0f, null);
         // Anyone else in the way in would part them before you touch them: sent off for the push.
@@ -197,27 +192,23 @@ public partial class PlacePeopleTest : PlaceScene
         if (near.Count > 0) GD.Print($"  (TEST: {near.Count} others in the way in sent home for the push)");
         game.Survivor.PlaceOutside(place.ToWorld(doorAt + outv * 3f + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in drive.Wait(10)) yield return x;
-        _pushWalked = 0f;
-        int tick = 0, clear = -1; // ticks since first contact
-        float closest = float.MaxValue, gave = 0f;
+        float closest = float.MaxValue, gave = 0f, touch = who.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius + 0.15f;
         Vector3 stood = who.Pos;
-        var walking = drive.WalkTo(place.ToWorld(doorAt - outv * 3f), 0.8f, 8f, sprint: false, dig: false, hop: false).GetEnumerator();
-        while (walking.MoveNext())
+        void Near() => closest = MathF.Min(closest, new Vector2(game.Survivor.WorldFeet.X - place.ToWorld(who.Pos).X, game.Survivor.WorldFeet.Z - place.ToWorld(who.Pos).Z).Length());
+        for (int t = 0, pressed = -1; t < 300 && pressed < 60; t++)
         {
             // Braced: holding you where they stand (as a guard who has stopped someone does), their halt kept up.
             if (keepBraced) { who.Halt = 1f; who.Pursue = MathF.Max(who.Pursue, 1f); }
-            Vector3 you = place.FromWorld(game.Survivor.WorldFeet);
-            closest = MathF.Min(closest, new Vector2(you.X - who.Pos.X, you.Z - who.Pos.Z).Length());
-            if (tick == 1) stood = who.Pos;
-            if (tick > 0) _pushWalked = MathF.Max(_pushWalked, who.Now);
-            if (tick > 0) gave = MathF.Max(gave, new Vector2(who.Pos.X - stood.X, who.Pos.Z - stood.Z).Length());
-            // (Out of the middle of the way, or you past them.)
-            if (clear < 0 && tick > 0 && (new Vector2(who.Pos.X - doorAt.X, who.Pos.Z - doorAt.Z).Length() > 0.4f || (you - who.Pos).Dot(-outv) > 0.3f)) clear = tick;
-            // (Timed from when you first touch them.)
-            if (tick > 0 || new Vector2(you.X - who.Pos.X, you.Z - who.Pos.Z).Length() < who.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius + 0.15f) tick++;
-            yield return walking.Current;
+            Near();
+            if (pressed < 0 && closest < touch) (pressed, stood) = (0, who.Pos);
+            if (pressed >= 0) { pressed++; gave = MathF.Max(gave, new Vector2(who.Pos.X - stood.X, who.Pos.Z - stood.Z).Length()); }
+            drive.Face(place.ToWorld(who.Pos) + Vector3.Up * 1.2f);
+            game.Controls.Hold(Key.W, true);
+            yield return 0;
         }
-        result(clear, closest, (place.FromWorld(game.Survivor.WorldFeet) - (doorAt - outv * 3f)).Length(), gave);
+        game.Controls.Hold(Key.W, false);
+        foreach (int x in drive.WalkTo(place.ToWorld(doorAt - outv * 3f), 0.8f, 8f, sprint: false, dig: false, hop: false)) { Near(); yield return x; }
+        result(closest, gave, (place.FromWorld(game.Survivor.WorldFeet) - (doorAt - outv * 3f)).Length());
     }
 
     /// <summary>A checkpoint (the place made wary of you, printed): warned off at a guard's post, then held at gunpoint if you come on; nobody fires; back off and the gun goes down.</summary>
@@ -361,15 +352,17 @@ public partial class PlacePeopleTest : PlaceScene
     /// <summary>A silent carrier (one still out made one, the rest sent off, printed): nothing shows in company; alone with you it rises a Husk, the same body.</summary>
     IEnumerable<int> Carrier(Game.Game game, Driver drive, Place place, Town town)
     {
-        Town.Person carrier = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Figure.Stage != Wildlife.LifeStage.Child && Wildlife.Husks.CanTurn(q.Looks)).OrderBy(q => q.Fleeing).FirstOrDefault();
-        if (carrier == null) { Fail("one of them the worms can take, to carry them"); yield break; }
-        GD.Print($"  (TEST: {town.CarriersAtStart} carriers were rolled here; one of those still out is made a carrier, then the rest are sent off)");
+        // (One the worms can take, never a machine, with someone else near them.)
+        float alone = game.Zone.Wildlife.Life.Data.Husks.CarrierAlone * 0.8f;
+        bool Company(Town.Person c) => town.People.Any(q => q != c && !q.Dead && !q.Gone && q.Pos.DistanceTo(c.Pos) < alone);
+        Town.Person carrier = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Figure.Stage != Wildlife.LifeStage.Child && Wildlife.Husks.CanTurn(q.Looks) && Company(q)).OrderBy(q => q.Fleeing).FirstOrDefault();
+        if (carrier == null) { Fail("one of them the worms can take, in company, to carry them"); yield break; }
+        GD.Print($"  (TEST: {town.CarriersAtStart} carriers were rolled here; one of those still out, in company, is made a carrier, then the rest are sent off)");
         carrier.Carrier = true;
-        Check(!carrier.Looks.Husk && !carrier.Figure.Torn && carrier.Figure.Wrongs == Wildlife.Wrong.None, "a carrier looks like anyone else in the place");
-        bool company = town.People.Any(q => q != carrier && !q.Dead && !q.Gone && q.Pos.DistanceTo(carrier.Pos) < game.Zone.Wildlife.Life.Data.Husks.CarrierAlone * 0.8f);
         game.Survivor.PlaceOutside(place.ToWorld(carrier.Pos + new Vector3(1.2f, 0.2f, 0f)).ToNumerics());
         foreach (int x in drive.Wait(30)) { TopUp(game); yield return x; }
-        if (company) Check(town.Risen == 0, "beside you in company it gives nothing away");
+        Check(!carrier.Looks.Husk && !carrier.Figure.Torn && carrier.Figure.Wrongs == Wildlife.Wrong.None, "half a second beside you, a carrier looks like anyone else in the place");
+        Check(town.Risen == 0 && !carrier.Gone, $"beside you in company it gives nothing away ({town.Risen} risen)");
         foreach (Town.Person q in town.People) if (q != carrier) q.Gone = true;
         game.Survivor.PlaceOutside(place.ToWorld(carrier.Pos + new Vector3(1.2f, 0.2f, 0f)).ToNumerics());
         foreach (int x in drive.Wait(40)) { TopUp(game); yield return x; }

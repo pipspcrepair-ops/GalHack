@@ -48,16 +48,20 @@ public sealed class PlaceSeat
     }
 
     /// <summary>A place's cell where the sleeper stands, on the planet's copy nearest them.</summary>
-    public Vector3 Local(PoiSite site, Int3 c) => Game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c.X + 0.5f, site.Origin.Y + c.Y, site.Origin.Z + c.Z + 0.5f), Game.Survivor.WorldFeet);
+    Vector3 Local(PoiSite site, Int3 c) => Game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c.X + 0.5f, site.Origin.Y + c.Y, site.Origin.Z + c.Z + 0.5f), Game.Survivor.WorldFeet);
 
-    /// <summary>The sleeper put at a place's way in, and it standing round them (and the ground's collision round their feet).</summary>
+    /// <summary>
+    /// The sleeper put at a place's way in, and it standing round them (and the ground's collision round their feet). Waited
+    /// for by the clock, two minutes at most, not by frames: a place is built on a worker, which a loaded machine slows while the
+    /// fixed-rate frames run on (a city's lots stand one after another).
+    /// </summary>
     public IEnumerable<int> Arrive(PoiSite site)
     {
         Site = site;
         Place = null;
         Game.Survivor.PlaceOutside((Local(site, site.Layout.EntranceCell) + Vector3.Up * 0.2f).ToNumerics());
-        for (int i = 0; i < 3600 && Game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-        for (int i = 0; i < 600 && !Game.Zone.Streamer.ReadyAround(Game.Survivor.WorldFeet, 1, needCollision: true); i++) yield return 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed.TotalSeconds < 120 && (Game.Places.PlaceOf(site) is not { Ready: true } || !Game.Zone.Streamer.ReadyAround(Game.Survivor.WorldFeet, 1, needCollision: true))) yield return 0;
         Place place = Game.Places.PlaceOf(site);
         Check(place is { Ready: true }, $"the {site.Family.Id} stands as a structure round the sleeper at its way in");
         if (place is { Ready: true }) Place = place;
