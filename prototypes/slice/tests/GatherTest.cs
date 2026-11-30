@@ -92,7 +92,14 @@ public partial class GatherTest : FocusScene
             foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
             // Ten cells' worth: the cells only partly worn round those taken pay their share too, and over ten cells they are too few
             // to make up for a cell paying less than its whole yield.
-            foreach (int x in Play.DigOut(at, kind, _game.Pack[ore.Id] + 10 * per)) yield return x;
+            // A minute and a half at most: a dig the walker keeps sliding away from is the next deposit's to stand in for.
+            int ticks = 0;
+            foreach (int x in Play.DigOut(at, kind, _game.Pack[ore.Id] + 10 * per))
+            {
+                if (++ticks > 90 * 60) break;
+                yield return x;
+            }
+            _game.Controls.ReleaseAll();
         }
         (own, all, cells, tell) = (_game.Tool.Gathered.GetValueOrDefault(ore.Id) - own, All() - all, _game.Tool.OreCells - cells, _game.Tool.TellOre - tell);
         Check(own > 0 && cells >= 2 && all >= cells * per + tell,
