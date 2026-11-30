@@ -234,7 +234,7 @@ About 131 rows stay. 25 are owned by root-fix tasks (T1.1, T1.2, T1.4, T2.4, T2.
 ## Rewrites in recommended order
 
 1. **Refile the 31 CrowdTest rows** (an hour, no code). Move them to poi-generator PoiLooksTest or PoiInsideTest, whichever prints each text, so the gate stops calling PoiLooksTest's known Interiors failures new. 31 rows leave CrowdTest. **[1 Dec status: FIXED · Done 30 Nov (test-build 1ee7ac67, 794d16b2): 28 Interiors rows off CrowdTest]**
-2. **Split PlaceTest** (the biggest gain). Each new scene seats a random place of a random family near a fresh start and puts the sleeper where its check begins, as InsideTest already does: **[1 Dec status: OPEN · T0.7 · PlaceTest not split (no PlaceWalkInTest etc.); 21 rows remain]**
+2. **Split PlaceTest** (the biggest gain). Each new scene seats a random place of a random family near a fresh start and puts the sleeper where its check begins, as InsideTest already does: **[1 Dec status: FIXED · T0.7 · test-build b582d8f0: the five scenes; PlaceTest and its 21 rows gone (see Done)]**
    - PlaceWalkInTest: from the way in to a cache, through doors, stairs and ladders, on 5 places;
    - PlaceLootTest: E and TAKE ALL at a cache; the cracked panel and the hidden stash; salvage puts the piece in the bag;
    - PlacePeopleTest: you can't walk through a standing person; two pass in a doorway; a braced guard holds; the unarmed run for cover;
