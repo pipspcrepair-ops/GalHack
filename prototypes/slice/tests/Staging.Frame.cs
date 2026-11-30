@@ -25,6 +25,8 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(90)) yield return x;
         // Until what is drawn there is in (a large place dresses a room as you come near it).
         foreach (int x in UntilQuiet(false, at, 10f)) yield return x;
+        // The sleeper stands under the eye: its figure out of the shot (its helmet filled the frame's foot).
+        _game.Figure.Visible = false;
         for (int k = 0; k < frames; k++)
         {
             Vector3 drift = frames > 1 ? side.Cross(normal).Normalized() * (k / (float)(frames - 1) - 0.5f) : Vector3.Zero;
@@ -33,5 +35,6 @@ public sealed partial class Staging
             foreach (int x in Shot(name)) yield return x;
         }
         _game.FixedCamera = null;
+        _game.Figure.Visible = true;
     }
 }
