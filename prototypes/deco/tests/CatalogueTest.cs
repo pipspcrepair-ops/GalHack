@@ -31,6 +31,7 @@ public partial class CatalogueTest : TestBase
         Run("Collision", TestCollision);
         Run("Fits its declared grid size", TestFit);
         Run("Knocked over rests on the floor", TestKnocked);
+        Run("Doors and lids open clear of the floor", TestDoorsClear);
         Run("Every cable is attached", TestCables);
         Run("Godot meshes and shapes", TestGodot);
         Run("Every part has a surface", TestSurfaces);
@@ -198,6 +199,46 @@ public partial class CatalogueTest : TestBase
                 Check(hull.Count >= 3 && inside, $"{p.Id} fallen {f}: {contacts.Count} floor contacts hold its centre of mass");
             }
         Note($"{n} knocked-over poses checked");
+    }
+
+    /// <summary>
+    /// A door, lid or hatch, as the forge opens it in every look a piece can be found in (open, broken, burnt, grown over,
+    /// rusted, old and out in the weather), never reaches below the lowest point of the rest of the piece: one that does
+    /// swings on a wrong hinge or angle, which the floor's clamp would only squash flat. Knocked over with its doors left
+    /// open, a piece lies as low as with them shut: it never rests propped on an open door.
+    /// </summary>
+    void TestDoorsClear()
+    {
+        int looks = 0;
+        foreach (DecoPiece p in _cat.Pieces.Where(p => _forge.Model(p.Id).Parts.Any(x => x.Is(PartFlags.Door))))
+        {
+            string worst = null;
+            float deepest = 0;
+            void Worse(float by, string look, string what)
+            {
+                if (by <= 0.001f || by <= deepest) return;
+                deepest = by;
+                worst = $"{look}: {what} {by:0.000} m";
+            }
+            foreach (DecoState s in p.States)
+                foreach (DecoFall f in new[] { DecoFall.None }.Concat(p.Falls).Distinct())
+                    foreach (var (age, exposed) in new[] { (DecoAge.Fresh, false), (DecoAge.OldWorld, false), (DecoAge.OldWorld, true) })
+                    {
+                        string look = $"{s}{(f != DecoFall.None ? $" fallen {f}" : "")} doors open {age}{(exposed ? " exposed" : "")}";
+                        DecoForge.Shape open = _forge.ShapeOf(p.Id, s, f, true, age, exposed);
+                        var door = open.Model.Parts.Where(x => x.Is(PartFlags.Door)).SelectMany(DecoEmit.Vertices).ToList();
+                        if (door.Count == 0) continue;
+                        looks++;
+                        float rest = Lowest(open);
+                        if (f == DecoFall.None) Worse(rest - door.Min(v => v.Y), look, "a door under the rest of it by");
+                        else Worse(rest - Lowest(_forge.ShapeOf(p.Id, s, f, false, age, exposed)), look, "propped up on an open door by");
+                    }
+            if (worst != null) Note($"{p.Id} {worst}");
+            Check(worst == null, $"{p.Id}: its doors and lids open clear of its base{(worst != null ? $" ({worst})" : "")}");
+        }
+        Note($"{looks} looks with doors open checked");
+
+        static float Lowest(DecoForge.Shape s) => s.Model.Parts.Where(x => !x.Is(PartFlags.Door)).SelectMany(DecoEmit.Vertices).Select(v => v.Y).DefaultIfEmpty(0f).Min();
     }
 
     void TestCables()

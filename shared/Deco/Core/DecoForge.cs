@@ -111,6 +111,9 @@ public sealed class DecoForge
         s = new Shape { Model = model };
         // What stood on what before anything came off: a part that loses what held it falls onto what's under it.
         var held = piece.Mount is DecoMount.Floor or DecoMount.Top ? new HashSet<DecoPart>(model.Parts.Where(p => Held(p, model.Parts))) : null;
+        // Doors swing open first, as the piece was left, and lean, sag or burn with it after: opened after a lean, a gate
+        // would swing on its tilted hinge into the floor. A piece knocked over lies with them shut: the fall slams them.
+        if ((doors || state == DecoState.Open) && fall == DecoFall.None) OpenDoors(model, rng);
         if (age == DecoAge.OldWorld) Weather(piece, model, s, exposed, new DecoRng(DecoHash.Combine(DecoHash.Fnv(id), exposed ? 77UL : 78UL)));
         switch (state)
         {
@@ -134,7 +137,6 @@ public sealed class DecoForge
                 Shatter(model, s, 1f);
                 break;
         }
-        if (doors || state == DecoState.Open) OpenDoors(model, rng);
         if (held != null) Drop(model, held);
         s.Repaired = HangCables(model, state, rng);
 
@@ -324,8 +326,9 @@ public sealed class DecoForge
         // A bent frame: the whole piece leans, as far as its footprint allows.
         // A wall piece hangs skewed along its wall, never into it or off it.
         bool alongX = rng.Chance(0.5f) || piece.Mount == DecoMount.Wall;
-        float slackLo = alongX ? min.X - (-piece.Width / 2) : min.Z - (-piece.Depth / 2);
-        float slackHi = alongX ? piece.Width / 2 - max.X : piece.Depth / 2 - max.Z;
+        // (None toward a side it already reaches past: an open door.)
+        float slackLo = MathF.Max(0, alongX ? min.X - (-piece.Width / 2) : min.Z - (-piece.Depth / 2));
+        float slackHi = MathF.Max(0, alongX ? piece.Width / 2 - max.X : piece.Depth / 2 - max.Z);
         float lean = rng.Chance(0.5f) ? MathF.Min(0.12f * h, slackHi) : -MathF.Min(0.12f * h, slackLo);
         if (MathF.Abs(lean) > 0.01f && piece.Mount != DecoMount.Ceiling)
         {
@@ -450,13 +453,14 @@ public sealed class DecoForge
         for (int i = 0; i < m.Lights.Count; i++) m.Lights[i] = m.Lights[i] with { At = Vector3.Transform(m.Lights[i].At, lower) };
     }
 
-    /// <summary>Doors swing open on their hinges, each a little differently.</summary>
+    /// <summary>Doors swing open on their hinges, each a little differently; the parts of one door (a gate's rails, a lid's glass and its frost) swing as one.</summary>
     static void OpenDoors(DecoModel m, DecoRng rng)
     {
+        var swing = new Dictionary<(Vector3, Vector3), float>();
         foreach (DecoPart p in m.Parts.Where(p => p.Is(PartFlags.Door)))
         {
-            float angle = p.OpenAngle * rng.Range(0.55f, 1f);
-            p.M *= DecoGeo.About(p.Hinge, Matrix4x4.CreateFromAxisAngle(p.HingeAxis, angle * DecoGeo.Deg));
+            if (!swing.TryGetValue((p.Hinge, p.HingeAxis), out float k)) swing[(p.Hinge, p.HingeAxis)] = k = rng.Range(0.55f, 1f);
+            p.M *= DecoGeo.About(p.Hinge, Matrix4x4.CreateFromAxisAngle(p.HingeAxis, p.OpenAngle * k * DecoGeo.Deg));
         }
     }
 

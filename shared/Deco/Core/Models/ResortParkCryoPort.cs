@@ -342,8 +342,9 @@ public static partial class DecoModels
             b.Box(-0.4f, 0.45f, -0.9f, 0.4f, 0.53f, 0.9f, Dark);
             b.Box(-0.4f, 0.53f, -0.9f, -0.36f, 0.56f, 0.9f, Lamp).Lit();
             b.Box(0.36f, 0.53f, -0.9f, 0.4f, 0.56f, 0.9f, Lamp).Lit();
-            b.Box(-0.38f, 0.53f, -0.88f, 0.38f, 0.92f, 0.88f, Glass).Pane().Door(new Vector3(0, 0.92f, 0.88f), Vector3.UnitX, -60);
-            b.Box(-0.38f, 0.88f, -0.88f, 0.38f, 0.93f, 0.88f, Frost).Ghost();
+            // The canopy lifts at the front on its hinge along the head end's top edge, its frost with it.
+            b.Box(-0.38f, 0.53f, -0.88f, 0.38f, 0.92f, 0.88f, Glass).Pane().Door(new Vector3(0, 0.92f, 0.88f), Vector3.UnitX, 60);
+            b.Box(-0.38f, 0.88f, -0.88f, 0.38f, 0.93f, 0.88f, Frost).Ghost().Door(new Vector3(0, 0.92f, 0.88f), Vector3.UnitX, 60);
             b.Box(-0.2f, 0.3f, -0.96f, 0.2f, 0.42f, -0.95f, Screen).Screen();
             Buttons(b, -0.35f, 0.1f, 0.35f, 0.2f, -0.95f, 4, 1, Signal, Screen);
             b.Light(0, 0.8f, 0, Lamp);
