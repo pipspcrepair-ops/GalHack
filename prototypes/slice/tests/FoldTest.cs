@@ -142,6 +142,7 @@ public partial class FoldTest : Node
         Flight.Charts.ChosenStar = -1;
         var homeLeft = Left();
         int home = Flight.HomeStar;
+        Check(Flight.FrameSeed(home) == Catalogue.SystemSeed(home), $"the start star's galaxy frame is its system's seed, as every star's is ({Flight.FrameSeed(home)}, its system's {Catalogue.SystemSeed(home)})");
         StartTiming(); // its markers in the scene before the counts are first taken
         foreach (int x in Settle()) yield return x;
         Levels baseline = Measure("in the start world's orbit, before any fold");

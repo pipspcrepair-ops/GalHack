@@ -487,7 +487,11 @@ public partial class GlobeTest : Node
         var rng = new Random();
         var data = Weather.Model.WeatherData.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath("res://") + "../weather/data/weather.json"));
         var kinds = new[] { Planets.Gen.Archetype.Temperate, Planets.Gen.Archetype.Alien, Planets.Gen.Archetype.Arid };
-        var spec = Planets.Gen.PlanetSpec.Roll((ulong)rng.NextInt64(), kinds[rng.Next(kinds.Length)], rng.Next(Planets.Gen.PlanetSpec.VariantCount), 16);
+        // Its world from one seed, kind and variant too, so -- --weather-seed=N replays it.
+        string asked = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--weather-seed=", StringComparison.Ordinal));
+        ulong worldSeed = asked != null && ulong.TryParse(asked["--weather-seed=".Length..], out ulong given) ? given : (ulong)rng.NextInt64(1, long.MaxValue);
+        var spec = Planets.Gen.PlanetSpec.Roll(worldSeed, kinds[worldSeed % (ulong)kinds.Length], (int)(worldSeed / (ulong)kinds.Length % (ulong)Planets.Gen.PlanetSpec.VariantCount), 16);
+        GD.Print($"  (globe weather: {spec}; -- --weather-seed={worldSeed} replays it)");
         Planets.Gen.WorldMap map = Planets.Gen.PlanetGenerator.Generate(spec);
         var size = new Vector2((float)map.WidthMeters, (float)map.HeightMeters);
         var sim = new Weather.Model.WeatherSim(data, Slice.Surface.SurfaceWeather.ArchetypeFor(spec), (ulong)rng.NextInt64(), Weather.Model.WeatherKind.Thunderstorm)
@@ -640,7 +644,7 @@ public partial class GlobeTest : Node
             double rowStep = Step(true, h / 2 - 1, h / 2), colStep = Step(false, w - 1, 0);
             double rowUsual = rowSteps[(int)(rowSteps.Count * 0.9)], colUsual = colSteps[(int)(colSteps.Count * 0.9)];
             Check(equator <= Math.Max(rowMost, 1.0) && round <= Math.Max(colMost * 1.25, 1.0) && rowStep <= Math.Max(rowUsual * 1.5, 1.0) && colStep <= Math.Max(colUsual * 1.5, 1.0),
-                $"globe weather: the {what} ({w} x {h}) is the same either side of the equator (bands {bh} rows deep differ by {equator:F1} there, up to {rowMost:F1} between neighbours elsewhere; a step of {rowStep:F2} between its rows, {rowUsual:F2} usual) and either side of its edge round the globe ({round:F1} against up to {colMost:F1}; a step of {colStep:F2}, {colUsual:F2} usual)");
+                $"globe weather: the {what} ({w} x {h}) of world {spec.Seed} is the same either side of the equator (bands {bh} rows deep differ by {equator:F1} there, up to {rowMost:F1} between neighbours elsewhere; a step of {rowStep:F2} between its rows, {rowUsual:F2} usual) and either side of its edge round the globe ({round:F1} against up to {colMost:F1}; a step of {colStep:F2}, {colUsual:F2} usual)");
         }
     }
 

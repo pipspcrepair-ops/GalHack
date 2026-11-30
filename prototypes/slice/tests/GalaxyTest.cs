@@ -51,6 +51,7 @@ public partial class GalaxyTest : Node
             Nebulae(g);
             Names(g);
             Homes(g);
+            Starts();
             OneStarModel(g);
             int home = g.Home(StarKind.YellowDwarf, seed, false);
             made.Restart();
@@ -168,6 +169,97 @@ public partial class GalaxyTest : Node
         Check(Checks.Failures == was, "40 random worlds: each home is a real star of the world's own class, at the outer tip of a spiral arm, with neighbours");
         foreach (StarKind k in new[] { StarKind.RedDwarf, StarKind.OrangeDwarf, StarKind.YellowDwarf, StarKind.WhiteStar, StarKind.BlueGiant })
             Check(g.Stars[g.Home(k, 77, false)].Kind == k, $"a {k} home exists");
+    }
+
+    // ---- The start (T2.9 slice 3) ----------------------------------------------------------------------
+
+    /// <summary>A start as the game makes it from a world choice: its galaxy, its star, its system and the body it starts on.</summary>
+    static (Galaxy Galaxy, int Star, StarSystem System, Orbiter Body) StartOf(WorldChoice w)
+    {
+        PlanetSpec spec = w.Spec();
+        SkySystem sky = SkySystem.For(spec);
+        Galaxy g = Galaxy.Make(spec.Seed);
+        int star = g.Home(spec.Star, Galaxy.HomeKey(spec.Seed, spec.Star, sky.Nebula), sky.Nebula);
+        StarSystem system = StarSystem.For(spec, sky, spec.WidthMeters, g.SystemSeed(star));
+        return (g, star, system, system.Home);
+    }
+
+    /// <summary>Why a system falls short of a start of this choice, or null.</summary>
+    static string StartFault(StarSystem system, WorldChoice w) => system.StartFault();
+
+    /// <summary>Why a start body isn't the world a choice asked for (its kind, its air, its size), or null.</summary>
+    static string NotAsChosen(Orbiter body, WorldChoice w, bool vacuum)
+    {
+        PlanetSpec spec = body.Spec;
+        if (vacuum) return spec.Airless ? null : $"a vacuum start with air ({spec})";
+        if (spec.Archetype != w.Archetype || spec.Variant != w.Variant) return $"{spec.Archetype} {spec.Variant}, not {w.Archetype} {w.Variant}";
+        if (spec.Airless != (w.Archetype == Archetype.Barren)) return spec.Airless ? "airless" : "with air";
+        return spec.WidthKm != w.WidthKm ? $"{spec.WidthKm} km, not {w.WidthKm}" : null;
+    }
+
+    static bool GOrK(StarKind k) => k is StarKind.YellowDwarf or StarKind.OrangeDwarf;
+
+    /// <summary>
+    /// The start (T2.9, docs/solar-systems.md): for every kind of world a player can choose (each world-layer type the
+    /// generator makes) and a vacuum start, each on its own fresh seed, the game's start is a rim star of G or K, out at
+    /// an arm's tip, its system carrying the start's set and meeting it: its world the kind, air and size chosen, a vacuum
+    /// moon in thruster reach with the warp drive's materials, the fold drive's and the capital ship's a warp away. That
+    /// system is the one the galaxy gives that star (built again from the galaxy alone), and another rim G or K star's
+    /// system, carrying the same set, meets it too. And a world's orbit outside the start's system gets no start salvage.
+    /// </summary>
+    void Starts()
+    {
+        var choices = WorldChoice.LayerTypes.Select(t => (Id: t.Id, Choice: WorldChoice.Fresh(t.Id)))
+            .Append((Id: "vacuum", Choice: WorldChoice.Fresh().StartingFrom(new[] { "--start", "vacuum" }))).ToList();
+        int wrong = 0;
+        string first = null;
+        foreach (var (id, choice) in choices)
+        {
+            var (g, star, system, body) = StartOf(choice);
+            Star s = g.Stars[star];
+            float r = new Vector2(s.Position.X, s.Position.Z).Length();
+            string why = !GOrK(s.Kind) ? $"under a {s.Kind}" : g.DepthOf(star) >= 0.25f || r < Galaxy.RimFrom ? $"{r:F0} ly out, depth {g.DepthOf(star):F2}" : NotAsChosen(body, choice, id == "vacuum") ?? StartFault(system, choice);
+            GD.Print($"  (start {id}, seed {choice.Seed}: star {star}, a {s.Kind} {r:F0} ly out; {body.Spec}{(why != null ? $"; {why}" : "")})");
+            if (why == null) continue;
+            wrong++;
+            first ??= $"{id} (seed {choice.Seed}): {why}";
+        }
+        Check(wrong == 0, $"starts: all {choices.Count} kinds of start, each on a fresh seed, stand on a rim G or K star, their world as chosen and their set met ({wrong} not{(first != null ? ": " + first : "")})");
+
+        // The start system is the one the galaxy gives its star, and another rim G or K star carrying the same set meets it.
+        var (sg, sstar, ssystem, _) = StartOf(choices[0].Choice);
+        StarSystem again = StarProfile.Of(sg, sstar);
+        string differs = Differs(ssystem, again);
+        Check(differs == null, $"starts: the start system ({choices[0].Id}, seed {choices[0].Choice.Seed}) is the one its galaxy gives its star, built again from the galaxy alone{(differs != null ? $" (not: {differs})" : "")}");
+        var others = Enumerable.Range(0, sg.Stars.Length).Where(id => id != sstar && GOrK(sg.Stars[id].Kind) && sg.DepthOf(id) < 0.25f && sg.Stars[id].Region != Region.Satellite).ToList();
+        int other = others[(int)(choices[0].Choice.Seed % (ulong)others.Count)];
+        StarSystem carried = StarProfile.Of(sg, other);
+        string fault = NotAsChosen(carried.Home, choices[0].Choice, false) ?? StartFault(carried, choices[0].Choice);
+        Check(fault == null, $"starts: another rim {sg.Stars[other].Kind} (star {other}) carrying the start's set meets it ({fault ?? "met"})");
+
+        // A world's orbit in a system that carries no start: its salvage is the default theme's, not the start's.
+        var rng = new Random();
+        ulong seed = (ulong)rng.NextInt64();
+        var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
+        GameData data = GameData.Shared;
+        var planned = Derelicts.Plan(WorldChoice.Library, seed, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).Select(p => p.Site.Id).Distinct().ToList();
+        var plain = PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, seed, start: false).Where(p => p.Zone is "near" or "orbit").Select(p => p.Site.Id).Distinct().ToList();
+        Check(planned.SequenceEqual(plain), $"starts: an orbit outside the start's system (seed {seed}) gets the default salvage ({string.Join(", ", plain)}), not the start's ({string.Join(", ", planned)})");
+    }
+
+    /// <summary>How two builds of a system differ, or null: their bodies, kind, parent, orbit and world, one for one.</summary>
+    static string Differs(StarSystem a, StarSystem b)
+    {
+        if (a.Bodies.Count != b.Bodies.Count) return $"{a.Bodies.Count} bodies against {b.Bodies.Count}";
+        for (int i = 0; i < a.Bodies.Count; i++)
+        {
+            Orbiter x = a.Bodies[i], y = b.Bodies[i];
+            int px = x.Parent == null ? -1 : a.Bodies.ToList().IndexOf(x.Parent), py = y.Parent == null ? -1 : b.Bodies.ToList().IndexOf(y.Parent);
+            string wx = x.Spec == null ? "-" : $"{x.Spec.Archetype} {x.Spec.Variant} {x.Spec.WidthKm} {x.Spec.Airless}", wy = y.Spec == null ? "-" : $"{y.Spec.Archetype} {y.Spec.Variant} {y.Spec.WidthKm} {y.Spec.Airless}";
+            if (x.Kind != y.Kind || px != py || Math.Abs(x.Orbit - y.Orbit) > 1e-6 * Math.Max(1.0, x.Orbit) || wx != wy)
+                return $"body {i}: {x.Kind} round {px} at {x.Orbit:F0} m, {wx}, against {y.Kind} round {py} at {y.Orbit:F0} m, {wy}";
+        }
+        return null;
     }
 
     // ---- One star model (T2.9) ---------------------------------------------------------------------
