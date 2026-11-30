@@ -92,7 +92,7 @@ public partial class Screenshot : Node
         if (_args.TryGetValue("force-star", out string forced)) PlanetSurface.Skies.SkySystem.ForceStar = Enum.Parse<PlanetSurface.Skies.StarClass>(forced, true);
         if (_args.TryGetValue("star", out string star))
             world = Rolled(cmd, w => PlanetSurface.Skies.SkySystem.For(w.Spec()).Star.ToString().Equals(star, StringComparison.OrdinalIgnoreCase), $"a {star} star");
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
         AddChild(_game);
         _staging = new Staging(_game, _args) { TakeShot = file => _pending = file };
         _script = _staging.Run(_view).GetEnumerator();
