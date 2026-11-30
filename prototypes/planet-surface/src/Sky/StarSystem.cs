@@ -526,6 +526,8 @@ public sealed class StarSystem
         var widths = new Dictionary<Orbiter, int>(ReferenceEqualityComparer.Instance); // by the body itself: a record's value changes as it is dressed
         // Bodies a requirement made airless before their roll (the start's thruster moon): the size rule rolls the air of the rest (Dress).
         var airless = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
+        // The giants that rolled a ring as they were placed: what it is is decided once every moon is (Dress).
+        var ringed = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
         ulong upcoming() => Hash.Of(seed, 0x424F4459, s._bodies.Count);
         Orbiter add(Orbiter b)
         {
@@ -682,7 +684,7 @@ public sealed class StarSystem
                 Phase0 = b.Phase0, Inclination = plane.I, Node = plane.Node, Color = b.Color, Band = b.Color, Habitable = homeH, Temperature = home.Temperature, Zone = home.Zone,
             }, size);
         }
-        if (host != null) host.Ring = s.RingOf(host, big.Rings, host.Color, widths);
+        if (big?.Rings == true) ringed.Add(host);
 
         int number = 1;
         Orbiter world(double h, bool giant, bool ice)
@@ -751,7 +753,7 @@ public sealed class StarSystem
             bool giant = !hasGiant || next() < 0.55f;
             hasGiant |= giant;
             Orbiter w = world(h, giant, h > 6.0 && next() < 0.6f);
-            bool ringed = giant && next() < 0.45f;
+            if (giant && next() < 0.45f) ringed.Add(w);
             if (!giant)
             {
                 rockWorlds.Add(w);
@@ -760,7 +762,6 @@ public sealed class StarSystem
             double radii = 3.0 + next();
             for (int m = 0, n = 2 + rng.Next(4); m < n && radii <= 30.0; m++, radii *= 1.4 + 0.5 * next())
                 moonsOfMoon(moonOf(w, radii, giantMonth(radii)));
-            w.Ring = s.RingOf(w, ringed, w.Color, widths);
         }
         // A heavy world every system (owner, 13 Nov): if no roll gave one, a rock round the star grows to 32 km, now and
         // then 64. Before the rocks' moons are rolled, so theirs are sized and spaced round it.
@@ -825,7 +826,7 @@ public sealed class StarSystem
         s.FuelMoon = near;
         airless.Add(near); // a vacuum moon, fixed before its roll: warp fuel lies on vacuum worlds
         near.Deposits.Add(Deposit.WarpDrive);
-        s.Dress(spec, widths, airless);
+        s.Dress(spec, widths, airless, ringed);
 
         // The way on out of the system, a warp away (owner, 22 Nov): fold drive materials on a dangerous high-gravity
         // world (every system has one: above), capital ship materials in the rock belt. The jump fuels are no marker:
@@ -902,13 +903,15 @@ public sealed class StarSystem
     /// Every body with ground becomes the world its zone makes it: one zone table, for what you see from afar and what
     /// you land on. Its size (rolled where it was placed, <paramref name="widths"/>) sets its gravity
     /// (<see cref="PlanetSpec.Gravities"/>), whether it has air (<see cref="PlanetSpec.RollsAirless"/>, unless a requirement fixed it:
-    /// <paramref name="airless"/>) and how thick. Every body is lit by the system's star. The star and the giants get their geography instead.
+    /// <paramref name="airless"/>) and how thick. Every body is lit by the system's star. The star and the giants get their geography instead,
+    /// and a giant that rolled one (<paramref name="ringed"/>) its ring. Every ring is decided here, once every moon is placed (<see cref="RingOf"/>).
     /// </summary>
-    void Dress(PlanetSpec home, Dictionary<Orbiter, int> widths, HashSet<Orbiter> airless)
+    void Dress(PlanetSpec home, Dictionary<Orbiter, int> widths, HashSet<Orbiter> airless, HashSet<Orbiter> ringed)
     {
         foreach (Orbiter b in _bodies)
         {
             b.Geography = Geography.Of(b);
+            if (b.Kind == OrbiterKind.GasGiant) b.Ring = RingOf(b, ringed.Contains(b), b.Color, widths);
             if (!widths.TryGetValue(b, out int width)) continue;
             if (b == Home) b.Spec = home;
             else
