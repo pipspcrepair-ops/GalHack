@@ -32,7 +32,7 @@ public sealed partial class MapLevels
         {
             g.Text($"{(j.Drive == Spaceflight.WarpDrive ? "WARP" : "FOLD")} · {j.To.Name.ToUpperInvariant()}", at, C.Accent, 15);
             g.Text(j.Now == Jump.Stage.Spool ? $"SPOOL {j.Spooled:P0}" : $"TUNNEL {j.InTunnel:F0} S", at + new Vector2(0, 24), C.Text, 14);
-            if (j.Now == Jump.Stage.Spool && g.Button("map:jump", button, $"[{key}] CANCEL", C.Danger, size: 13)) sf.JumpKey();
+            if (j.Now == Jump.Stage.Spool && g.Button("map:jump", button, $"[{key}] CANCEL", C.Danger, size: 13)) _game.SayJump();
             return;
         }
         if (sf.Target?.Body is not { } body) return;
@@ -40,8 +40,8 @@ public sealed partial class MapLevels
         g.Text($"{(r.Short ? "SHORT WARP" : "WARP")} · {r.Name.ToUpperInvariant()}", at, C.Accent, 15);
         g.Text($"{r.Au:F2} AU · {r.Cells} CELLS · {r.Seconds:F0} S", at + new Vector2(0, 24), C.Text, 14);
         if (r.Refusal != null) g.Text(r.Refusal, at + new Vector2(0, 52), C.Danger, 14);
-        else if (g.Button("map:jump", button, $"[{key}] WARP", C.Accent, size: 13) && sf.JumpKey() is { } no)
-            _game.Say(no, Tones.Warning);
+        else if (g.Button("map:jump", button, $"[{key}] WARP", C.Accent, size: 13))
+            _game.SayJump();
         if (g.Drawing && places.TryGetValue(HereKey(model) ?? "world", out Vector2 from) && places.TryGetValue(Charts.KeyOf(model, body), out Vector2 to) && panel.HasPoint(from) && panel.HasPoint(to))
             g.Canvas.DrawDashedLine(from, to, r.Refusal == null ? C.Accent : C.Dim, 2f, 8f);
     }

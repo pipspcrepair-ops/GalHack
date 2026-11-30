@@ -79,27 +79,29 @@ public partial class Spaceflight
     /// <summary>What the next jump is aimed at, picked on the map (one body or one star; picking another replaces it), or null.</summary>
     public JumpTarget Target { get; set; }
 
-    /// <summary>A fold to a star, as the fold drive provides it (null where it has none): null once it spools, else what stops it.</summary>
-    public Func<int, string> FoldTo;
-
     /// <summary>
     /// The jump key (J), and the map panel's button that shows it: a jump spooling is called off; else the warp to the
-    /// target body or the fold to the target star starts. Null if so; else what stops it, as the console says it.
+    /// target body or the fold to the target star starts. The readout, as the console says it: CANCELLED, the spool and
+    /// its time left from the drive, or what stops it. <see cref="Spooling"/> tells the two apart.
     /// </summary>
     public string JumpKey()
     {
         if (Jumping?.Now == Jump.Stage.Spool)
         {
             CancelJump();
-            return null;
+            return "CANCELLED";
         }
-        return Target switch
+        string no = Target switch
         {
             null => "NO TARGET",
             { Body: { } body } => Warp(body),
-            _ => FoldTo?.Invoke(Target.Star) ?? "NOT FITTED",
+            _ => FoldTo(Target.Star),
         };
+        return no ?? $"SPOOLING {Jumping.Carrier.Power.SpoolLeft:F0} S";
     }
+
+    /// <summary>A jump's drive is spooling.</summary>
+    public bool Spooling => Jumping?.Now == Jump.Stage.Spool;
 
     /// <summary>Once a physics tick: the destination set up a piece at a time, the spool, the tunnel, the arrival.</summary>
     void TickJump(double dt)

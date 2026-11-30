@@ -121,9 +121,9 @@ public partial class Spaceflight
 
     /// <summary>
     /// Starts a fold to a star: the drive spools and the destination starts being made. Null once it spools; else what
-    /// stops it. Only by the jump key (<see cref="FoldTo"/>), with a star the one target (section 8 item 16).
+    /// stops it. By the jump key (<see cref="JumpKey"/>), with a star the one target (section 8 item 16).
     /// </summary>
-    string Fold(int star)
+    public string FoldTo(int star)
     {
         Vessel v = Folder();
         string fault = FoldFault(v, star);
