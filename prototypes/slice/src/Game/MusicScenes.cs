@@ -18,11 +18,11 @@ namespace Slice.Game;
 /// </summary>
 public static class MusicScenes
 {
-    /// <summary>A world's mood. Airless and Bloom-taken worlds aren't in the data yet, so the caller says.</summary>
-    public static DroneMood MoodOf(PlanetSpec spec, bool airless = false, bool bloom = false)
+    /// <summary>A world's mood: a world with no air (its record's) plays the airless drone; a Bloom-taken world isn't in the data yet, so the caller says.</summary>
+    public static DroneMood MoodOf(PlanetSpec spec, bool bloom = false)
     {
         if (bloom) return DroneMood.Hollow;
-        if (airless) return DroneMood.Airless;
+        if (spec.Airless) return DroneMood.Airless;
         return spec.Archetype switch
         {
             Archetype.Arid => DroneMood.Arid,

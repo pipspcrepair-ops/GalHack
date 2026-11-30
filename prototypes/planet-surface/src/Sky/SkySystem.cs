@@ -6,8 +6,6 @@ using Planets.Look;
 
 namespace PlanetSurface.Skies;
 
-public enum AirKind { Thin, Breathable, Humid, Dusty, Ash, Sulfurous, Exotic }
-
 public enum BodyKind { Moon, GasGiant }
 
 /// <summary>Something in the sky besides the sun: a moon or a neighbouring giant, with or without rings.</summary>
@@ -44,9 +42,8 @@ public sealed record SkySystem
     public StarKind Star { get; init; }
     public Rgb StarColor { get; init; }
     public float SunEnergy { get; init; }
-    public AirKind Air { get; init; }
-    /// <summary>How thick its air is, from the world's size (<see cref="PlanetSpec.AirThickness"/>): 0 in vacuum, 0.4 thin to 2.4 dense.</summary>
-    public float Thickness { get; init; }
+    /// <summary>Its world's air, as its record has it (<see cref="PlanetSpec.Air"/>): none, or its kind and thickness.</summary>
+    public Air Air { get; init; }
     /// <summary>Its air kind's own density at that thickness: haze, horizon brightness, sunset strength, the air shell seen from space.</summary>
     public float Density { get; init; }
     public Rgb Zenith { get; init; }             // clear midday sky straight up
@@ -76,26 +73,21 @@ public sealed record SkySystem
         }
     }
 
-    /// <summary>Tests and shots: every world rolled from here on circles this star (null: its own).</summary>
-    public static StarKind? ForceStar;
-
     /// <summary>The real skies: every world's palette in the game is its sky's, made with its own star and air (a generator alone has none).</summary>
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void UseRealSkies() => WorldPalette.Of = spec => For(spec).Palette;
 
-    /// <param name="star">the star it really circles, where that isn't the one its own spec would pick (a moon in another world's system)</param>
-    public static SkySystem For(PlanetSpec spec, StarKind? star = null)
+    /// <summary>A world's sky, from its record: its star's light (<see cref="PlanetSpec.Star"/>) through its air (<see cref="PlanetSpec.Air"/>), black space where it has none.</summary>
+    public static SkySystem For(PlanetSpec spec)
     {
         var rng = new Rng(Hash.Of(spec.Seed, 0x534B59, (long)spec.Archetype, spec.Variant));
+        // The star's old draw: the star is the record's now. Taken so the sky's later rolls stand where they did until T2.9 S3
+        // lays a world's sky bodies out from its system.
+        rng.NextFloat();
         bool today = WorldPalette.IsToday(spec);
-        StarKind picked = PickStar(spec, ref rng);
-        StarKind sun = star ?? ForceStar ?? picked;
-        AirKind air = AirOf(spec);
-        float density = air switch
-        {
-            AirKind.Thin => 0.45f, AirKind.Breathable => 1f, AirKind.Humid => 1.35f, AirKind.Dusty => 1.1f,
-            AirKind.Ash => 1.7f, AirKind.Sulfurous => 1.5f, _ => 1.2f,
-        } * spec.AirThickness;
+        StarKind sun = spec.Star;
+        AirKind air = spec.Air.Kind;
+        float density = DensityOf(spec.Air);
 
         // Every natural colour from one model: this star's light through this air onto this ground (WorldPalette).
         // The gas column is the air's density; its particles by kind, thicker in thicker air: clean air's sea salt
@@ -108,7 +100,7 @@ public sealed record SkySystem
             AirKind.Exotic when spec.Variant == 1 => (Particles.Haze, 0.15f), // a fungal world's spores
             _ => (Particles.Clean, 0.04f),
         };
-        AirMix mix = spec.Airless ? AirMix.None : new AirMix(density, particles, aerosol * spec.AirThickness, air is AirKind.Breathable or AirKind.Humid);
+        AirMix mix = spec.Airless ? AirMix.None : new AirMix(density, particles, aerosol * spec.Air.Thickness, air is AirKind.Breathable or AirKind.Humid);
         WorldPalette palette = WorldPalette.Make(spec, StarModel.Of(sun).Kelvin, mix);
         float hue = rng.NextFloat(); // a dusty or exotic sky's own shade in today's look
         if (palette.Today) palette = TodaySky(palette, sun, air, hue, spec.Variant);
@@ -123,10 +115,10 @@ public sealed record SkySystem
         if (air == AirKind.Ash) energy *= 0.75f;
 
         string body = bodies.Count == 0 ? "no moons" : string.Join(", ", bodies.ConvertAll(b => b.Name));
-        return new SkySystem
+        var sky = new SkySystem
         {
             Star = sun, StarColor = starColor, SunEnergy = energy, Palette = palette, // its disc's size is the system's (StarSystem.SunAngular)
-            Air = air, Thickness = spec.AirThickness, Density = density, Zenith = zenith, Horizon = horizon, Sunset = sunset, Haze = haze,
+            Air = spec.Air, Density = density, Zenith = zenith, Horizon = horizon, Sunset = sunset, Haze = haze,
             NightZenith = Rgb.Lerp(new Rgb(0.01f, 0.012f, 0.025f), zenith * 0.05f, 0.5f),
             CloudTint = cloudTint, Shade = palette.Shade,
             StarsByDay = air == AirKind.Thin ? 0.35f : 0f,
@@ -134,7 +126,15 @@ public sealed record SkySystem
             DayMinutes = 18f + rng.NextFloat() * 14f,
             Summary = $"{StarModel.Name(sun)} · {AirName(air)} air · {body}{(nebula ? " · nebula" : "")}",
         };
+        return spec.Airless ? Vacuum(sky) : sky;
     }
+
+    /// <summary>An air's own density at its thickness: its kind's (thin air the least, ash the most) times how thick it is; none with no air.</summary>
+    public static float DensityOf(Air air) => air.Kind switch
+    {
+        AirKind.Thin => 0.45f, AirKind.Breathable => 1f, AirKind.Humid => 1.35f, AirKind.Dusty => 1.1f,
+        AirKind.Ash => 1.7f, AirKind.Sulfurous => 1.5f, _ => 1.2f,
+    } * air.Thickness;
 
     /// <summary>The most a sun's light is ever worth on the ground: a blue-white star's (no world lights brighter than one did before the star model).</summary>
     public const float MostSunEnergy = 1.6f;
@@ -153,7 +153,7 @@ public sealed record SkySystem
     /// reads cool in its shadows, the simultaneous contrast painters exaggerate; owner, 23 Nov: "deep grey
     /// moons, but saturated").
     /// </summary>
-    public static SkySystem Vacuum(SkySystem star)
+    static SkySystem Vacuum(SkySystem star)
     {
         var black = new Rgb(0.004f, 0.004f, 0.006f);
         Oklab light = Oklab.Of(star.StarColor);
@@ -162,23 +162,9 @@ public sealed record SkySystem
         if (hue < low || hue > high) hue = Oklab.HueGap(hue, low) < Oklab.HueGap(hue, high) ? low : high;
         return star with
         {
-            Air = AirKind.Thin, Thickness = 0f, Density = 0.02f, Zenith = black, Horizon = black, Haze = black, Sunset = black,
+            Air = Air.None, Density = 0.02f, Zenith = black, Horizon = black, Haze = black, Sunset = black,
             NightZenith = black, StarsByDay = 1f, Nebula = star.Nebula, Shade = Oklab.Lch(0.55f, Math.Clamp(0.06f + 2f * light.Chroma, 0.06f, 0.17f), hue).ToRgb(),
             Summary = $"{StarModel.Name(star.Star)} · no air",
-        };
-    }
-
-    /// <summary>The star a world circles: its system's first roll, as it always was, so the palette never changes what a seed makes.</summary>
-    static StarKind PickStar(PlanetSpec spec, ref Rng rng)
-    {
-        float r = rng.NextFloat();
-        return spec.Archetype switch
-        {
-            Archetype.Temperate => r < 0.7f ? StarKind.YellowDwarf : StarKind.OrangeDwarf,
-            Archetype.Arid => r < 0.55f ? StarKind.YellowDwarf : StarKind.WhiteStar,
-            Archetype.Ice => r < 0.5f ? StarKind.WhiteStar : r < 0.75f ? StarKind.BlueGiant : StarKind.OrangeDwarf,
-            Archetype.Lava => r < 0.5f ? StarKind.OrangeDwarf : StarKind.RedDwarf,
-            _ => r < 0.3f ? StarKind.BlueGiant : r < 0.55f ? StarKind.RedDwarf : r < 0.8f ? StarKind.WhiteStar : StarKind.YellowDwarf,
         };
     }
 
@@ -237,19 +223,6 @@ public sealed record SkySystem
         };
         return p with { Star = starColor, Disc = starColor, Zenith = zenith, Horizon = horizon, Band = horizon, Haze = haze, Sunset = sunset, CloudTint = cloud, Shade = zenith };
     }
-
-    /// <summary>A world's kind of air, from its spec (its type and variant; whether it has any is <see cref="PlanetSpec.Airless"/>).</summary>
-    public static AirKind AirOf(PlanetSpec spec) => (spec.Archetype, spec.Variant) switch
-    {
-        (Archetype.Temperate, 0) => AirKind.Breathable,
-        (Archetype.Temperate, _) => AirKind.Humid,
-        (Archetype.Arid, _) => AirKind.Dusty,
-        (Archetype.Ice, 0) => AirKind.Thin,
-        (Archetype.Ice, _) => AirKind.Humid,
-        (Archetype.Lava, 0) => AirKind.Ash,
-        (Archetype.Lava, _) => AirKind.Sulfurous,
-        _ => AirKind.Exotic,
-    };
 
     static List<SkyBody> MakeBodies(PlanetSpec spec, ref Rng rng, AirKind air, bool today)
     {

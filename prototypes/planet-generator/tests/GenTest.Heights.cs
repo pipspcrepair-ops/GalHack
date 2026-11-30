@@ -35,7 +35,7 @@ public partial class GenTest
             {
                 // Every few worlds the modifiers that lift land most, at a size the roll can give.
                 Modifier mods = s % 3 == 0 ? Modifier.Highlands : s % 3 == 1 ? Modifier.Highlands | Modifier.Mesas : Modifier.Canyons;
-                var spec = new PlanetSpec((ulong)(7300 + s * 29 + (int)a * 7 + v), a, v, mods, s % 5 == 4 ? 32 : 16);
+                var spec = PlanetSpec.Roll((ulong)(7300 + s * 29 + (int)a * 7 + v), a, v, s % 5 == 4 ? 32 : 16) with { Modifiers = mods };
                 WorldMap map = PlanetGenerator.Generate(spec);
                 maps++;
                 ceiling = map.Def.TerrainCeiling;

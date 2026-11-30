@@ -315,17 +315,18 @@ public static partial class PoiSiting
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
-    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its sky has.</summary>
+    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its record has.</summary>
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, WorldForce force)
     {
         var given = new WorldRoll.Given();
         string arch = $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}";
         if (lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == arch) is { } type) given.Set(LayerKind.Type, type.Id);
-        string air = PlanetSurface.Skies.SkySystem.For(spec).Air switch
+        string air = spec.Air.Kind switch
         {
-            PlanetSurface.Skies.AirKind.Thin => "thin",
-            PlanetSurface.Skies.AirKind.Ash or PlanetSurface.Skies.AirKind.Sulfurous => "foul",
-            PlanetSurface.Skies.AirKind.Exotic => null,
+            Planets.Gen.AirKind.Thin => "thin",
+            Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
+            Planets.Gen.AirKind.Exotic => null,
+            Planets.Gen.AirKind.None => "none",
             _ => "open",
         };
         if (air != null) given.Set(LayerKind.Air, air);

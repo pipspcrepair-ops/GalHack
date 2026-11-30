@@ -99,7 +99,7 @@ public partial class GlobeTest : Node
     void TheCap()
     {
         OrbitRules rules = OrbitRules.Shared;
-        foreach (string air in Enum.GetNames<PlanetSurface.Skies.AirKind>())
+        foreach (string air in Enum.GetNames<Planets.Gen.AirKind>())
             Check(rules.OrbitAltitude(air) == 1060f, $"globe: orbit starts at 1,060 m under {air} air ({rules.OrbitAltitude(air):F0} m), whatever the world's peaks");
         var worlds = new Slice.Game.WorldChoice[20];
         for (int i = 0; i < worlds.Length; i++) worlds[i] = Slice.Game.WorldChoice.Fresh(Slice.Game.WorldChoice.Types[i % Slice.Game.WorldChoice.Types.Count].Key);

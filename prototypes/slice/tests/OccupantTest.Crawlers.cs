@@ -37,8 +37,10 @@ public partial class OccupantTest
                 ulong seed = Seed();
                 // Any size, and the second roll of each type a large one, so dense air (size 2 and up) is always among them.
                 int[] widths = PlanetSpec.Widths;
-                var spec = new PlanetSpec(seed, a, _rng.Next(0, Planets.Gen.Archetypes.Variants(a)), k == 1 && _rng.Next(2) == 0 ? Modifier.Cratered : Modifier.None,
-                    widths[k == 1 ? _rng.Next(2, widths.Length) : _rng.Next(widths.Length)]);
+                int variant = _rng.Next(0, Planets.Gen.Archetypes.Variants(a));
+                bool cratered = k == 1 && _rng.Next(2) == 0;
+                var spec = PlanetSpec.Roll(seed, a, variant, widths[k == 1 ? _rng.Next(2, widths.Length) : _rng.Next(widths.Length)], cratered && PlanetSpec.Craters(a))
+                    with { Modifiers = cratered ? Modifier.Cratered : Modifier.None };
                 WorldRoll roll = Roll(seed, a.ToString());
                 WorldConditions w = WorldConditions.Of(spec);
                 w.Oxygen = (float)new Slice.Surface.WorldRules(spec, Slice.Game.GameData.Shared.Rules.Climate).Oxygen; // its oxygen as its world gives it

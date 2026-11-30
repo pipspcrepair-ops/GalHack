@@ -173,7 +173,7 @@ public partial class GalaxyTest : Node
     // ---- One star model (T2.9) ---------------------------------------------------------------------
 
     /// <summary>The sky a world of a catalogue star's system gets, as the game makes it on a fold there (Spaceflight.Fold, MakeSpace).</summary>
-    static SkySystem SkyOf(Galaxy g, int id, StarSystem system) => SkySystem.For(system.Home.Spec, g.Stars[id].Kind);
+    static SkySystem SkyOf(Galaxy g, int id, StarSystem system) => SkySystem.For(system.Home.Spec);
 
     /// <summary>
     /// One star model: a red giant, a white dwarf and a black hole each keep their own kind through to the sky their worlds

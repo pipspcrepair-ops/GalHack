@@ -414,9 +414,9 @@ public sealed class StarSystem
 
     /// <summary>The eclipse seen from an eye in the home globe's frame (m from its centre).</summary>
     public (double Covered, Orbiter By) Eclipse(double days, D3 eye) => EclipseAt(days, Position(Home, days) + Orient(days).ToSystem(eye), Home);
-
+    /// <summary>Whether a body casts a shadow reddened by its air (a moon in it glows dull red): a giant, or a world or moon whose record has air.</summary>
     /// <summary>Whether a body casts a shadow reddened by its air (a moon in it glows dull red): a world or a giant, not a bare moon.</summary>
-    public static bool HasAir(Orbiter b) => b != null && b.Kind is OrbiterKind.GasGiant or OrbiterKind.Planet;
+    public static bool HasAir(Orbiter b) => b != null && (b.Kind == OrbiterKind.GasGiant || b.Spec is { Airless: false });
 
     /// <summary>How fierce the sun is at home, 0 to 1: 1 on a scorched world close in, 0 from a temperate world out (its corona, its glare, the shimmer under it).</summary>
     public float SunHeat => (float)Math.Clamp((0.95 - Home.Habitable) / 0.55, 0.0, 1.0);
@@ -485,9 +485,9 @@ public sealed class StarSystem
         if (seed == 0) seed = spec.Seed;
         var rng = new Rng(Hash.Of(seed, 0x535953, (long)spec.Archetype, spec.Variant));
         float next() => rng.NextFloat();
-        StarModel model = StarModel.Of(sky.Star);
+        StarModel model = StarModel.Of(spec.Star);
         double L = model.Brightness, homeRadius = RadiusOf(width), spread = SpreadOf(L);
-        var s = new StarSystem { Kind = sky.Star, Luminosity = L, StarKey = seed, Spread = spread };
+        var s = new StarSystem { Kind = spec.Star, Luminosity = L, StarKey = seed, Spread = spread };
         double chart(double h) => spread * Math.Pow(h, 0.7) * AuMetres;
         double year(double h) => TemperateYearDays * Math.Pow(h, 1.5);
         double rockMonth(double radii) => 3.8 * Math.Pow(radii / 16.0, 1.5);
@@ -515,6 +515,8 @@ public sealed class StarSystem
         // Every body's seed is its place in the list, given as it is added; every world with ground has its size from
         // the start, so its moons are sized smaller and spaced round its true radius (owner, 22 Nov).
         var widths = new Dictionary<Orbiter, int>(ReferenceEqualityComparer.Instance); // by the body itself: a record's value changes as it is dressed
+        // Bodies a requirement made airless before their roll (the start's thruster moon): the size rule rolls the air of the rest (Dress).
+        var airless = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
         ulong upcoming() => Hash.Of(seed, 0x424F4459, s._bodies.Count);
         Orbiter add(Orbiter b)
         {
@@ -532,7 +534,7 @@ public sealed class StarSystem
         int moonWidth(Orbiter parent) => PlanetSpec.RollWidthKm(upcoming(), WorldKind.Moon, parent.Kind == OrbiterKind.GasGiant ? int.MaxValue : widths[parent]);
 
         // Its size: the rule's for its kind (StarRadius), a yellow star at a temperate world about 3 degrees across, closer worlds' suns bigger as their distances say.
-        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = StarRadius(sky.Star), Color = sky.StarColor };
+        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = StarRadius(spec.Star), Color = sky.StarColor };
         s.Star = star;
         add(star);
 
@@ -807,13 +809,14 @@ public sealed class StarSystem
                     Phase0 = home.Phase0 + Math.Asin(chord * 0.5 / home.Orbit) / Math.PI, Inclination = home.Inclination, Node = home.Node, Habitable = homeH, Temperature = home.Temperature,
                     Zone = home.Zone, Color = Rgb.Hex("b8b0a8"), Band = Rgb.Hex("b8b0a8"),
                 };
-            // The smallest kind, so it can be airless (it always is: Dress); a sister round a giant could have rolled any size.
+            // The smallest kind; a sister round a giant could have rolled any size.
             // The start's promise outranks "smaller than what it orbits" only on a smallest world chosen to start on.
             ground(near, PlanetSpec.Widths[0]);
         }
         s.FuelMoon = near;
+        airless.Add(near); // a vacuum moon, fixed before its roll: warp fuel lies on vacuum worlds
         near.Deposits.Add(Deposit.WarpDrive);
-        s.Dress(spec, widths);
+        s.Dress(spec, widths, airless);
 
         // The way on out of the system, a warp away (owner, 22 Nov): fold drive materials on a dangerous high-gravity
         // world (every system has one: above), capital ship materials in the rock belt. The jump fuels are no marker:
@@ -832,8 +835,8 @@ public sealed class StarSystem
     {
         var rng = new Rng(Hash.Of(seed, 0x414E43));
         Archetype[] suits = AnchorTypes(star);
-        PlanetSpec anchor = PlanetSpec.Roll(seed, suits[rng.Next(suits.Length)], rng.Next(PlanetSpec.VariantCount));
-        return For(anchor, SkySystem.For(anchor, star), anchor.WidthMeters, seed, "world 1");
+        PlanetSpec anchor = PlanetSpec.Roll(seed, suits[rng.Next(suits.Length)], rng.Next(PlanetSpec.VariantCount), star: star);
+        return For(anchor, SkySystem.For(anchor), anchor.WidthMeters, seed, "world 1");
     }
 
     /// <summary>
@@ -878,10 +881,10 @@ public sealed class StarSystem
     /// <summary>
     /// Every body with ground becomes the world its zone makes it: one zone table, for what you see from afar and what
     /// you land on. Its size (rolled where it was placed, <paramref name="widths"/>) sets its gravity
-    /// (<see cref="PlanetSpec.Gravities"/>), how likely it is to have no air (<see cref="PlanetSpec.VacuumChances"/>)
-    /// and how dense its air is. The star and the giants get their geography instead.
+    /// (<see cref="PlanetSpec.Gravities"/>), whether it has air (<see cref="PlanetSpec.RollsAirless"/>, unless a requirement fixed it:
+    /// <paramref name="airless"/>) and how thick. Every body is lit by the system's star. The star and the giants get their geography instead.
     /// </summary>
-    void Dress(PlanetSpec home, Dictionary<Orbiter, int> widths)
+    void Dress(PlanetSpec home, Dictionary<Orbiter, int> widths, HashSet<Orbiter> airless)
     {
         foreach (Orbiter b in _bodies)
         {
@@ -896,9 +899,9 @@ public sealed class StarSystem
             // Vacuum or not: small bodies can't hold air. A body with none is barren (owner, 22 Nov: grey cratered
             // moonscapes, never dunes), icy out in the cold and metal on a heavy world; only a giant's tidally
             // heated moon keeps its own kind without air, its heat a reason for its lava or its warmed ice.
-            bool vacuum = b == FuelMoon || new Rng(Hash.Of(b.Seed, 0x564143)).NextFloat() < PlanetSpec.VacuumChances[PlanetSpec.ClassOf(width)];
+            bool vacuum = airless.Contains(b) || PlanetSpec.RollsAirless(b.Seed, width);
             if (vacuum && !TidallyHeated(b)) (type, variant) = (Archetype.Barren, Archetypes.BarrenVariant(b.Zone >= 5, PlanetSpec.Heavy(width)));
-            PlanetSpec spec = PlanetSpec.Roll(b.Seed, type, variant, width, vacuum);
+            PlanetSpec spec = PlanetSpec.Roll(b.Seed, type, variant, width, vacuum, Kind);
             // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
             b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
             // A rocky world's ring: rare (only the ringed kinds, start-sized or bigger); a moon never has one (owner, 17 Nov).

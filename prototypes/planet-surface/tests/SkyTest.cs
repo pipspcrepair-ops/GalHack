@@ -182,7 +182,9 @@ public partial class SkyTest : Node
         AddChild(stage);
         var rig = new SkyRig { Name = "Sky" };
         stage.AddChild(rig);
-        PlanetWorld world = PlanetWorld.Build(PlanetSpec.Roll((ulong)System.Random.Shared.NextInt64(), Archetype.Temperate, 0), Main.Catalog);
+        ulong seed = ulong.TryParse(Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--night-seed="))?["--night-seed=".Length..], out ulong s) ? s : (ulong)System.Random.Shared.NextInt64();
+        GD.Print($"(nightclouds: seed {seed}; -- --only=nightclouds --night-seed={seed} replays it)");
+        PlanetWorld world = PlanetWorld.Build(PlanetSpec.Roll(seed, Archetype.Temperate, 0), Main.Catalog);
         rig.SetWorld(world);
         rig.Stars.Finish();
         double midnight = 0.0;

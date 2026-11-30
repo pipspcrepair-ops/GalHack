@@ -260,7 +260,7 @@ public partial class SkyRig : Node3D
         NightLight = SunShadows.Light("NightLight", false);
         (NightLight.LightEnergy, NightLight.SkyMode) = (0f, DirectionalLight3D.SkyModeEnum.LightOnly);
         AddChild(NightLight);
-        Air = Atmosphere.Compute(SkySystem.For(new Planets.Gen.PlanetSpec(1, Planets.Gen.Archetype.Temperate, 0, 0)), Atmosphere.Clear(), 0.5f);
+        Air = Atmosphere.Compute(SkySystem.For(Planets.Gen.PlanetSpec.Roll(1, Planets.Gen.Archetype.Temperate, 0) with { Modifiers = 0 }), Atmosphere.Clear(), 0.5f);
     }
 
     /// <param name="surfaces">The far looks another sky of the same system already paints (a moon's sky takes the start world's), or null to paint them.</param>
@@ -596,7 +596,7 @@ public partial class SkyRig : Node3D
         // The sun: star-coloured, warming toward the horizon, dimmed by weather and, low down, by
         // the long path its light takes through the air (to under half near the horizon).
         // With no air (a vacuum world) nothing reddens or dims it on its way down: a hard white disc to the horizon.
-        bool vacuum = s.Thickness <= 0f;
+        bool vacuum = !s.Air.Present;
         float low = vacuum ? 0f : Smooth(0.35f, 0f, toSun.Y);
         Rgb light = Rgb.Lerp(s.StarColor, s.Sunset, low * 0.7f);
         // An eclipse: the light goes with the share of the disc still in sight, cooler as it goes,
@@ -645,7 +645,7 @@ public partial class SkyRig : Node3D
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("overcast_color"), C(grey));
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("cloud_lit"), C(Rgb.Lerp(new Rgb(1f, 1f, 1f), s.StarColor, 0.12f) * s.CloudTint));
         // Ash over lava glows red from underneath, more so as daylight fades.
-        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("cloud_underglow"), s.Air == AirKind.Ash ? new Color(0.55f, 0.16f, 0.05f) * (0.35f + 0.65f * (1f - day)) : new Color(0, 0, 0));
+        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("cloud_underglow"), s.Air.Kind == Planets.Gen.AirKind.Ash ? new Color(0.55f, 0.16f, 0.05f) * (0.35f + 0.65f * (1f - day)) : new Color(0, 0, 0));
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("cloud_shade"), C(Rgb.Lerp(Rgb.Lerp(s.Zenith, new Rgb(0.55f, 0.58f, 0.62f), today ? 0.6f : 0.35f) * s.CloudTint, new Rgb(0.16f, 0.17f, 0.2f), air.CloudDarkness)));
 
         // Fog: the air's haze colour, lit by the sun, greyed by overcast, dark at night. It is lit
@@ -664,7 +664,7 @@ public partial class SkyRig : Node3D
         Environment.FogSunScatter = (0.08f + 0.12f * s.Density) * (1f - air.Overcast) * (0.25f + 0.75f * climbed);
         Sun.LightSpecular = 0.2f + 0.8f * climbed;
         // Ash worlds are lit as much by their lava as their sun: never quite black.
-        float floor = s.Air == AirKind.Ash ? 0.45f : 0.25f;
+        float floor = s.Air.Kind == Planets.Gen.AirKind.Ash ? 0.45f : 0.25f;
         Environment.AmbientLightEnergy = (floor + (1f - floor) * day) * air.AmbientScale;
         // The shade's own colour goes with the daylight, as the sky's light does: night keeps its dark.
         Environment.AmbientLightColor = C(s.Shade * (0.06f + 0.94f * day));

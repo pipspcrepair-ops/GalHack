@@ -220,9 +220,9 @@ public sealed class SliceRules
         public double DayNightSwing { get; set; } = 7;
         public double LapsePerKm { get; set; } = 6.5;
         /// <summary>Oxygen in a world's air, %, by its kind of air: every kind has its figure (<see cref="Slice.Surface.WorldRules.Oxygen"/>).</summary>
-        public Dictionary<AirKind, double> OxygenByAir { get; set; } = new();
+        public Dictionary<Planets.Gen.AirKind, double> OxygenByAir { get; set; } = new();
         /// <summary>Whether a kind of air is toxic, never breathed without the helmet whatever its oxygen: every kind has its flag (<see cref="Slice.Surface.WorldRules.Toxic"/>).</summary>
-        public Dictionary<AirKind, bool> ToxicByAir { get; set; } = new();
+        public Dictionary<Planets.Gen.AirKind, bool> ToxicByAir { get; set; } = new();
         /// <summary>Air thins with height by e every this many metres, on every world, and fades to none over the last <see cref="AirFadeMetres"/> under its ceiling (<see cref="Slice.Surface.WorldRules.ThicknessAt"/>).</summary>
         public double AirScaleHeight { get; set; } = 2206.4;
         public double AirFadeMetres { get; set; } = 100;
