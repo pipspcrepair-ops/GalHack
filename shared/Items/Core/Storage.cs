@@ -162,5 +162,9 @@ public sealed class SharedStorage
         MassKg += item.MassKg * delta;
         if (_counts.Count == 0) UsedSu = MassKg = 0; // no drift from summing fractions
         Version++;
+        Changed?.Invoke(id, delta);
     }
+
+    /// <summary>Every add and take, as it happens: the item and the count (negative: taken). The one point a watcher hears them all.</summary>
+    public event Action<string, int> Changed;
 }

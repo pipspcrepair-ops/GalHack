@@ -7,11 +7,11 @@ using Palette = DiegeticUi.Theme.Palette;
 namespace Slice.Ui;
 
 /// <summary>What a notice is news of: each has its own little picture.</summary>
-public enum NoticeKind { Level, Unlock, Learnt, Claimed, Made, Saved }
+public enum NoticeKind { Level, Unlock, Learnt, Claimed, Made, Saved, Gained, Used }
 
 /// <summary>
 /// News in a slot of its own (<see cref="HudLayout.Notices"/>, the top right beside the compass): a new
-/// level, a tech unlock, a recipe learnt, a wreck claimed, an order made, a blueprint saved. Each is an icon,
+/// level, a tech unlock, a recipe learnt, a wreck claimed, an order made, a blueprint saved, an item gained or used. Each is an icon,
 /// a label and a value ("LEVEL · 4"); it slides in, holds a few seconds and fades. At most
 /// <see cref="MostShown"/> show at once, one to a row of the slot, and the rest wait their turn, so nothing
 /// ever lands on anything else. With a menu up the slot moves into the menu header's top right corner
@@ -37,6 +37,9 @@ public partial class Notices : CanvasLayer
         public string Label, Value;
         public int More;
         public double Since = -1;
+        /// <summary>A gain or a use: the item (its icon) and the summed count.</summary>
+        public string Item;
+        public int Count;
 
         /// <summary>The value as shown: with "+N" for those folded into it.</summary>
         public string Shown => More > 0 ? $"{Value} +{More}" : Value;
@@ -81,6 +84,21 @@ public partial class Notices : CanvasLayer
             return;
         }
         _queue.Add(new Notice { Kind = kind, Label = label, Value = value });
+        Step(0);
+    }
+
+    /// <summary>
+    /// A gain (+) or a use (-) of an item in the pack: its icon, name and count. The same item the same way again
+    /// while its line still holds (or waits) sums into that line and holds it on, so a burst of fire is one line.
+    /// </summary>
+    public void Item(string id, string name, int delta)
+    {
+        NoticeKind kind = delta > 0 ? NoticeKind.Gained : NoticeKind.Used;
+        Notice n = _queue.Find(q => q.Kind == kind && q.Item == id) ?? _shown.Find(s => s.Kind == kind && s.Item == id && _time - s.Since < In + Hold);
+        if (n == null) _queue.Add(n = new Notice { Kind = kind, Item = id, Label = name });
+        else if (n.Since >= 0) n.Since = Math.Max(n.Since, _time - In);
+        n.Count += delta;
+        n.Value = n.Count.ToString("+0;-0");
         Step(0);
     }
 
@@ -156,7 +174,8 @@ public partial class Notices : CanvasLayer
         _view.Block(new Rect2(r.Position, new Vector2(MathF.Max(2f, h * 0.12f), h)), new Color(tone, a));
         float icon = h * 0.62f;
         Vector2 centre = r.Position + new Vector2(h * 0.18f + h * 0.5f, h * 0.5f);
-        Glyph(n.Kind, centre, icon / 2f, new Color(tone, a));
+        if (n.Item != null && ItemIcons.Shared?.Get(n.Item) is Texture2D t) _view.DrawTextureRect(t, new Rect2(centre - new Vector2(icon, icon) / 2f, new Vector2(icon, icon)), false, new Color(1, 1, 1, a));
+        else Glyph(n.Kind, centre, icon / 2f, new Color(tone, a));
         float x = r.Position.X + h * 1.2f, room = r.End.X - x - h * 0.2f;
         int labelSize = Math.Max(8, (int)(h * 0.46f)), valueSize = Math.Max(8, (int)(h * 0.5f));
         string label = n.Label;
@@ -171,7 +190,8 @@ public partial class Notices : CanvasLayer
     {
         NoticeKind.Level => C.Accent,
         NoticeKind.Unlock or NoticeKind.Learnt => C.Holo,
-        NoticeKind.Claimed => C.Good,
+        NoticeKind.Claimed or NoticeKind.Gained => C.Good,
+        NoticeKind.Used => C.Warn,
         _ => C.Accent2,
     };
 
