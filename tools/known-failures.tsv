@@ -238,3 +238,11 @@ slice ClimateTest	^nothing\ to\ test:\ no\ lava\ shore\ within\ 8\ km\ on	The --
 wildlife BestiaryTest	^twenty\ people\ walking\ and\ gesturing\ pose\ in\ 	Pose and Husk timing over the 2 ms budget on a busy machine (test-build 3ecd692e fails them in 2 of 2 runs, 30 Nov)	outside the root fixes; playtest-list.md frame budget entries
 wildlife BestiaryTest	^and\ pose\ in\ -?\d+(?:\.\d+)?\ ms\ a\ frame\ at\ worst	Pose and Husk timing over the 2 ms budget on a busy machine (test-build 3ecd692e fails them in 2 of 2 runs, 30 Nov)	outside the root fixes; playtest-list.md frame budget entries
 wildlife BestiaryTest	^twenty\ Husks\ think,\ move,\ pose\ and\ sync\ in\ 	Pose and Husk timing over the 2 ms budget on a busy machine (test-build 3ecd692e fails them in 2 of 2 runs, 30 Nov)	outside the root fixes; playtest-list.md frame budget entries
+slice ZFightTest	^\[pieces\]\ no\ two\ faces\ of\ every\ deco\ model\ fight:\ 	Deco models: faces of one model lying on one another within 5 mm that the cut leaves (open cards over a face, overgrown and broken states)	T1.7b
+slice ZFightTest	^\[pieces\]\ no\ two\ faces\ of\ every\ family's\ places\ fight:\ 	Places: about 120 pairs a run the cut leaves (growth and rubble standing off a face, leant cubes)	T1.7b
+slice ZFightTest	^\[pieces\]\ no\ two\ faces\ of\ every\ ship\ form\ fight:\ 	Ship forms: a device reaching across a chunk seam now and then (4 pairs)	T1.7b
+slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ (?:Deco/Mesh|\w+_\w+/Mesh|\w+/Mesh(?:\ /\ \w+/Mesh)?)$	Deco against deco: pieces placed overlapping in a room (Deco/Mesh, overgrown pieces), and the Tells mesh	T1.7b
+slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ Infra/Mesh(?:\ /\ Surface/Terrain)?$	Infra against terrain: roads and pads lying 1 to 2 mm on the ground	T1.7b
+slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ Glass/Bezel\ /\ Glass/Surface$	Machine screens: the bezel lies on the glass surface	T1.7b
+slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ Hands/Rig$	The first-person hands rig: held models built of separate parts, flush with one another	T1.7b
+slice ZFightTest	^\[scenes\]\ no\ faces\ fight\ at\ .*the\ most\ between\ View/Chunk__$	Ships and bases: a device reaching across a chunk seam	T1.7b
