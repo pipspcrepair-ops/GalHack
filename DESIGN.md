@@ -1242,7 +1242,7 @@ Fights should feel punchy and readable: tight, responsive shooting with heavy fe
 - **Visible destruction:** blocks show scorching and cracks as they lose hit points, then break away in chunks; shields ripple where they're struck; hull breaches vent atmosphere; destroyed devices burst.
 - **Wear isn't damage** (owner, 25 Nov): the age cracks on places are paint, laid on by age, and hit-point damage has its own look drawn on top. The two never mean the same thing, so nothing is drawn twice.
 - **Every weapon feels different:** sound, kick, rate of fire and impact all match the weapon's job (section 9), so switching weapons changes the fight.
-- **Shots damage everything** (owner, 17 Nov: "Any weapon from any source should be able to damage any block or ground"). Every shot and blast, anyone's, damages what it hits: blocks, place pieces, doors, dressing, wrecks, vehicles, props, trees, plants, boulders and the ground. Trees, plants and boulders have real hit points and fall at zero. Weapon damage yields no materials; only the Sleeper tool extracts them.
+- **Shots damage everything** (owner, 17 Nov: "Any weapon from any source should be able to damage any block or ground"). Every shot and blast, anyone's, damages what it hits: blocks, place pieces, doors, dressing, wrecks, vehicles, props, trees, plants, boulders and the ground. Trees, plants and boulders have real hit points and fall at zero. Weapon damage yields no materials; only the Sleeper tool extracts them. **Everything is solid** (owner, 30 Nov): every place, piece and object stops ships, vehicles and shots, wherever it is and whoever is near; only flat floor clutter is walked over by people.
 - **Ship weapons too:** turrets visibly track, heavy guns shake the command chair, and plasma bolts and rockets are easy to read in a busy fight.
 - **Smooth under load:** debris and effects are capped and pooled so big fights keep a steady frame rate (guiding rule 1).
 
@@ -1651,7 +1651,7 @@ The biggest risk is the primary pillar itself: if worlds and POIs blur together,
 | Capture skips progression | Hijacking a heavy capital ship early could end the ladder | Progression guardrails (section 16) |
 | Shared-everything griefing | Any player can deconstruct any structure | Friendly fire off by default; automatic blueprint snapshots so the host can restore a lost build |
 | Performance | Large ships, many zones and many NPCs strain servers | Lazy system generation, per-zone entity caps, baked structure lighting |
-| Terrain digging | Voxel editing is the genre's most bug-prone system: floating terrain, stuck players and vehicles, holes that differ between players | Remove-only shallow digging, undiggable ground around structures and POIs, no terrain physics, server-side edit lists (section 10) |
+| Terrain digging | Voxel editing is the genre's most bug-prone system: floating terrain, stuck players and vehicles, holes that differ between players | Remove-only shallow digging, no terrain physics, server-side edit lists (section 10) |
 | Physics creep | Crashes, collisions, wind and liftoff could tangle physics into every system | One self-contained physics module with simple rules, talking to the rest through a few events (section 22) |
 | Lost player data | The genre's worst failure: bases, ships and items quietly disappearing over time | Persistence rules (section 22): one writer, atomic saves, no cleanup of player-owned things, audits on load, rolling backups, save soak tests |
 
