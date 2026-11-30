@@ -343,10 +343,11 @@ public partial class SurfaceZone : Node3D
         Sky.SetWorld(Planet, SkySurfaces);
         yield return "sky";
         Underwater.SetWorld(Planet);
+        yield return "underwater";
+        // In one piece: each reads the other as it steps (the wind on the creatures, the creatures in the wind).
         Weather.SetWorld();
-        yield return "weather";
         Wildlife.SetWorld(Planet, landing);
-        yield return "wildlife";
+        yield return "weather and wildlife";
     }
 
     IEnumerator<string> _arriving;

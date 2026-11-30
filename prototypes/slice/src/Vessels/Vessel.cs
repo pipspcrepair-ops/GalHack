@@ -399,7 +399,7 @@ public sealed partial class Vessel
         View = new StructureMesh { Name = "View", BeforeDraw = Hits.Flush, PowerSource = () => Powered };
         owner.AddChild(View);
         View.Setup(Structure, drawLater);
-        View.Fx.Airless = () => Zone is Slice.Orbit.OrbitZone;
+        View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
         Fx = new VesselFx { Name = "Fx" };
         owner.AddChild(Fx);
         Fx.Setup(this);

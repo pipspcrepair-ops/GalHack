@@ -266,7 +266,7 @@ public partial class WildlifePatch : Node3D
     /// </summary>
     void Swap(Terrain terrain, NavGrid nav, Vector3 origin, List<(long, Obstacle)> trunks, Vector3 keepClear, float clear)
     {
-        WildSim old = Sim;
+        WildSim old = _sim;
         Vector3 oldOrigin = Origin;
         // Day and night: creatures go to rest sites in their off hours (wildlife's activity cycles).
         var sim = new WildSim(Zone.Data.Wildlife, terrain, nav) { Frozen = _frozen, ActivityCycles = true };
