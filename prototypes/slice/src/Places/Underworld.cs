@@ -54,7 +54,7 @@ public partial class Underworld : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone?.Planet == null || Deep == null) return;
+        if (Deep == null) return;
         _timer -= delta;
         if (_timer > 0) return;
         _timer = 1.0;

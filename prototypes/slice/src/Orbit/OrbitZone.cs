@@ -175,12 +175,16 @@ public partial class OrbitZone : SurfaceZone
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
         Sfx = new PlanetSurface.Fx.Sfx { Name = "Sfx" };
         AddChild(Sfx);
-        // Space has no weather and (for now) no creatures: empty, so the game layer runs unchanged.
+        // A world's systems, as every world has them (ARCHITECTURE.md 8): its facts give no weather (no air) and nothing living out in it yet.
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
+        Weather.SetWorld();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
-        Loot = new Lootables { Name = "Loot", Items = Data.Items };
+        Wildlife.SetSpace();
+        Blood = new BloodFx { Name = "Blood" };
+        AddChild(Blood);
+        Loot = new Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), Settle = FloorUnder, DrawnOf = DrawnOf };
         AddChild(Loot);
         // The globe and the moons stand in the globe's frame; the sky turns with it.
         Home.Sphere = new Node3D { Name = "Sphere" };

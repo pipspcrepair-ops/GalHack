@@ -62,7 +62,7 @@ public partial class WindHowl : Node3D
 
     void Look()
     {
-        float wind = Zone.Weather.Sim?.WindAt(Eye()).Length() ?? 0f; // the wind HERE: gusts, ridges and woods
+        float wind = Zone.Weather.Sim.WindAt(Eye()).Length(); // the wind HERE: gusts, ridges and woods
         if (wind < LeastWind || Quiet() || Zone.Underwater?.CameraUnder == true)
         {
             _target = 0f;

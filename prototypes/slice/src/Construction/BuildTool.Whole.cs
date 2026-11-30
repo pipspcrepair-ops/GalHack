@@ -123,7 +123,7 @@ public sealed partial class BuildTool
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
         Placed += s.Count;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
         Started?.Invoke(v);
         if (!v.IsBase) yield break;
@@ -146,7 +146,7 @@ public sealed partial class BuildTool
     /// </summary>
     int FellUnder(Structure plan, Transform3D frame)
     {
-        if (_zone.Streamer == null || _zone.Planet == null) return 0;
+        if (!_zone.HasGround) return 0; // nothing grows without ground
         var (min, max) = plan.Bounds();
         float cell = plan.Grid.CellSize, margin = 1f;
         Vector3 lo = new Vector3(min.X, min.Y, min.Z) * cell - Vector3.One * (cell * 0.5f + margin);

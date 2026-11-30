@@ -596,7 +596,7 @@ public partial class Caves : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone?.Planet == null || Deep == null) return;
+        if (Deep == null) return;
         // Where you are and look, for the places filled on workers (fair spawning).
         Deep.Eye = new PlaceFauna.Deep.Viewer(Feet() + Vector3.Up * 1.6f, Look());
         _timer -= delta;

@@ -26,9 +26,14 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 {
     public SurfaceZone Zone;
 
-    /// <summary>The weather's forces on the one force path; also steps the model.</summary>
-    public WeatherBridge Bridge { get; private set; }
-    public WeatherSim Sim => Bridge?.Sim;
+    /// <summary>The weather's forces on the one force path; also steps the model. Every world has one, from its facts (<see cref="SetWorld"/>).</summary>
+    public WeatherBridge Bridge
+    {
+        get => _bridge ?? throw new InvalidOperationException($"weather {Name} was never given its world");
+        private set => _bridge = value;
+    }
+    WeatherBridge _bridge;
+    public WeatherSim Sim => Bridge.Sim;
 
     /// <summary>Where hazards happen: around the player.</summary>
     public Func<Vector3> Observer = () => Vector3.Zero;
@@ -41,7 +46,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     public Camera3D Camera => Zone.Camera;
     public Vector3 ToSun => Zone.Sky.ToSun;
     public float CloudBaseY => Zone.Sky.Air.CloudBase;
-    public Vector2 Wind2D => Sim?.Here.Wind ?? Vector2.Zero; // the observer's: a dust storm's gale only inside it
+    public Vector2 Wind2D => Sim.Here.Wind; // the observer's: a dust storm's gale only inside it
 
     PlanetWorld _planet;
     LightningFx _lightning;
@@ -78,7 +83,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     public PlanetSurface.WeatherView.LightningFx Lightning => _lightning;
 
     /// <summary>The rain falling where the camera is, 0 to 1.</summary>
-    public float RainHere => Sim == null || Camera == null ? 0f : Sim.RainAt(Camera.GlobalPosition);
+    public float RainHere => Camera == null ? 0f : Sim.RainAt(Camera.GlobalPosition);
 
     /// <summary>The storm towers this frame, and their rain shafts.</summary>
     readonly Vector4[] _towers = new Vector4[MostTowers];
@@ -450,27 +455,27 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     public const double CalmOpening = 12 * 60;
 
     /// <summary>
-    /// Starts the planet's weather: a quiet sky, and of the weather seeds that follow from the
-    /// planet's, the first whose forecast keeps the opening free of severe weather. After that it
-    /// is the planet's own weather, every storm warned before it arrives.
+    /// Starts the world's weather from its facts (ARCHITECTURE.md 8). With air: a quiet sky, and of the weather seeds that follow
+    /// from the planet's, the first whose forecast keeps the opening free of severe weather; after that it is the planet's own
+    /// weather, every storm warned before it arrives. With none (a vacuum body, space): still air, the same system with nothing in it.
     /// </summary>
-    public void SetWorld(PlanetWorld planet)
+    public void SetWorld()
     {
-        Dress();
-        _planet = planet;
-        // The last world's dust storms go with it (a world with no air has no weather to draw them again).
+        // The last world's dust storms go with it.
         foreach (Storm s in _storms.Values) s.Body.QueueFree();
         _storms.Clear();
         WeatherData data = Zone.Data.Weather;
-        string archetype = ArchetypeFor(planet.Spec);
-        World = WorldOf(data, planet);
-        if (planet.Sky.Density < NoAir)
+        Zone.Physics.ForceProviders.Clear();
+        if (!Zone.HasAir)
         {
-            // A body with no air (a vacuum moon) has no weather at all: no wind, cloud, rain or storm.
-            Bridge = null;
-            Zone.Physics.ForceProviders.Clear();
+            World = WorldWeather.Neutral;
+            Bridge = new WeatherBridge(WeatherSim.Still(data)) { Observer = () => Observer().ToNumerics() };
             return;
         }
+        PlanetWorld planet = _planet = Zone.Planet;
+        Dress();
+        string archetype = ArchetypeFor(planet.Spec);
+        World = WorldOf(data, planet);
         WeatherSim sim = null;
         for (ulong k = 0; k < 1024; k++)
         {
@@ -492,7 +497,6 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         sim.Land = LandOf(planet, data.Regions);
         sim.MeanWarmth = planet.Map.Temperature.Average();
         Bridge = new WeatherBridge(sim) { Observer = () => Observer().ToNumerics() };
-        Zone.Physics.ForceProviders.Clear();
         Zone.Physics.ForceProviders.Add(Bridge);
     }
 
@@ -567,7 +571,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     /// <summary>The air right now, for the sky.</summary>
     public AtmosphereState Air(float sunHeight) =>
-        Atmosphere.Compute(_planet?.Sky ?? Zone.Sky.System, Sim == null ? Atmosphere.Clear() : AirHere(), sunHeight);
+        Atmosphere.Compute(Zone.Planet.Sky, Sim.IsStill ? Atmosphere.Clear() : AirHere(), sunHeight);
 
     /// <summary>
     /// The weather where the camera is: out from under a cell the air is clear and the sun comes
@@ -609,7 +613,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Sim == null) return;
+        if (Sim.IsStill) return; // no air: nothing happens in it
         if (Sim.Time != _lastStep)
         {
             _lastStep = Sim.Time;
@@ -623,7 +627,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
                 if (t.Touchdown && t.Strength > 0.25f && t.Kind != TornadoKind.DustDevil) Ravage(t);
         }
         Gust((float)delta);
-        if (Sim != null) WindFells(Observer(), (float)delta);
+        WindFells(Observer(), (float)delta);
     }
 
     float _ravageTimer;
@@ -780,7 +784,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         if ((_treeGust -= dt) > 0f) return;
         _treeGust = 1.5f;
         float wind = Sim.WindAt(near).Length();
-        if (wind < 30f || Bridge == null || Bridge.Calm) return;
+        if (wind < 30f || Bridge.Calm) return;
         foreach (var (solid, offset) in Zone.Streamer.SolidsNear(near, 70f))
         {
             if (!solid.Fellable) continue;
@@ -802,7 +806,6 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     void ThrowCreatures(Tornado t, Vector3 at, float reach)
     {
         WildlifePatch patch = Zone.Wildlife;
-        if (patch?.Sim == null) return;
         Vector3 centre = patch.PatchLocal(at);
         foreach (Wildlife.Creature c in patch.Sim.Creatures)
         {
@@ -847,7 +850,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         if (_gustTimer > 0f) return;
         _gustTimer = 0.5f;
         WildlifePatch patch = Zone.Wildlife;
-        if (patch?.Sim == null || Bridge == null || Bridge.Calm) return;
+        if (Bridge.Calm) return;
         foreach (Wildlife.Creature c in patch.Sim.Creatures)
         {
             if (c.Thrown || c.Dead || c.Space != null || c.Species.Flies) continue;
@@ -936,7 +939,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     public override void _Process(double delta)
     {
-        if (Sim == null || Camera == null) return;
+        if (Sim.IsStill || Camera == null) return;
         float dt = (float)delta;
         Vector3 camera = Camera.GlobalPosition;
         Conditions c = Sim.LocalAt(camera); // the camera's region's weather, under its part of the front

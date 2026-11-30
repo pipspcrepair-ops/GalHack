@@ -169,9 +169,8 @@ public sealed class MapSection : IMenuSection
             g.Canvas.DrawCircle(q, r, colour);
             labels.Add(q, r, label, colour, priority);
         }
-        if (_game.Zone.Wildlife.Sim is { } sim)
-            foreach (var c in sim.Creatures)
-                if (!c.Removed && !c.Dead) Mark(_game.Zone.Wildlife.FromPatch(c.Position), null, new Color(C.Warn, 0.7f), 3f);
+        foreach (var c in _game.Zone.Wildlife.Sim.Creatures)
+            if (!c.Removed && !c.Dead) Mark(_game.Zone.Wildlife.FromPatch(c.Position), null, new Color(C.Warn, 0.7f), 3f);
         // Deposits you have been near, and the scanner's pings while they last.
         if (!_game.InOrbit)
             foreach (ChartMark m in _game.Spaceflight.Charts.OfKind("deposit")) Mark(Levels.NearYou(m.X, m.Z), m.Label.ToUpperInvariant(), C.Holo, 6f, 6);

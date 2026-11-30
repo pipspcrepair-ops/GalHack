@@ -142,7 +142,7 @@ public sealed partial class Town
     List<(Vector3, float)> Trunks()
     {
         var list = new List<(Vector3, float)>();
-        if (_places.Zone.Wildlife?.Sim is not { } sim) return list;
+        Wildlife.WildSim sim = _places.Zone.Wildlife.Sim;
         Vector3 origin = _places.Zone.Wildlife.Origin;
         foreach (Obstacle o in sim.Nav.Obstacles)
             if (o.Active) list.Add((o.Position + origin, o.Radius));
@@ -426,7 +426,7 @@ public sealed partial class Town
     {
         ScavRun r = p.Run;
         // (The rain where they are, looked at every few seconds: it comes and goes over minutes, and a look is a sample of the land's weather.)
-        if ((r.RainIn -= dt) <= 0f) (r.RainIn, r.Rain) = (RainEvery, _places.Zone.Weather?.Sim?.RainAt(World(p.Pos)) ?? 0f);
+        if ((r.RainIn -= dt) <= 0f) (r.RainIn, r.Rain) = (RainEvery, _places.Zone.Weather.Sim.RainAt(World(p.Pos)));
         float rain = r.Rain;
         bool frightened = p.ScaredFor > 0f || r.Wronged && !Fighter(p);
         // (Something only to keep wide of, they keep wide of and go on.)

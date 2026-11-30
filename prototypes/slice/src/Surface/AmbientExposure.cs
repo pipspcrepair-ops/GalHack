@@ -72,7 +72,7 @@ public partial class AmbientExposure : Node3D
             if (hit.Count > 0) walled += Mathf.Clamp((WallReach - eye.DistanceTo((Vector3)hit["position"])) / (WallReach - 4f), 0f, 1f) / Round;
         }
         float lee = 0f;
-        Vector3 wind = Zone.Weather.Sim?.WindAt(eye) ?? Vector3.Zero;
+        Vector3 wind = Zone.Weather.Sim.WindAt(eye);
         if (wind.Length() > 0.5f)
         {
             Vector3 upwind = -wind.Normalized();

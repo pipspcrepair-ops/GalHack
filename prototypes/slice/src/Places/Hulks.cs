@@ -58,7 +58,6 @@ public partial class Hulks : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone?.Planet == null) return;
         LiftClear();
         if (_dressing.TryPeek(out var dressing) && !dressing.MoveNext()) _dressing.Dequeue();
         foreach (var (site, task) in _building.Where(kv => kv.Value.IsCompleted).ToList())

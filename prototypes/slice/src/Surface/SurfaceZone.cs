@@ -80,11 +80,21 @@ public partial class SurfaceZone : Node3D
     public ScatterSolids Scatter => _scatter ??= new ScatterSolids(this);
     ScatterSolids _scatter;
     public SkyRig Sky { get; private set; }
-    public SurfaceWeather Weather { get; protected set; }
-    public WildlifePatch Wildlife { get; protected set; }
-    public BloodFx Blood { get; protected set; }
-    public PhysicsWorld Physics { get; protected set; }
-    public PhysicsHost Host { get; protected set; }
+    // Every world's own systems (ARCHITECTURE.md 8): made with it, the same on the ground and in space; reading one it lacks throws.
+    public SurfaceWeather Weather { get => Has(_weather, "weather"); protected set => _weather = value; }
+    public WildlifePatch Wildlife { get => Has(_wildlife, "wildlife"); protected set => _wildlife = value; }
+    public BloodFx Blood { get => Has(_blood, "blood"); protected set => _blood = value; }
+    public PhysicsWorld Physics { get => Has(_physics, "physics"); protected set => _physics = value; }
+    public PhysicsHost Host { get => Has(_host, "physics host"); protected set => _host = value; }
+    SurfaceWeather _weather;
+    WildlifePatch _wildlife;
+    BloodFx _blood;
+    PhysicsWorld _physics;
+    PhysicsHost _host;
+    Slice.Items.Lootables _loot;
+    PlanetSurface.Fx.Sfx _sfx;
+
+    T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
     public PlanetEdits Edits { get; private set; }
     public PlanetGround Ground { get; private set; }
 
@@ -116,7 +126,7 @@ public partial class SurfaceZone : Node3D
     }
 
     /// <summary>Planet-surface's synthesised sounds (digging, building, thunder).</summary>
-    public PlanetSurface.Fx.Sfx Sfx { get; protected set; }
+    public PlanetSurface.Fx.Sfx Sfx { get => Has(_sfx, "sound effects"); protected set => _sfx = value; }
 
     /// <summary>Every vessel, base, wreck and pod in the zone.</summary>
     public readonly List<Vessel> Vessels = new();
@@ -146,8 +156,20 @@ public partial class SurfaceZone : Node3D
     public virtual bool HasWater => _hasWater ??= Array.Exists(Made.Map.Flags, f => (f & (CellFlags.Water | CellFlags.River)) != 0);
     bool? _hasWater;
 
+    /// <summary>The hour of its day, 0 to 1: what its creatures keep their hours by.</summary>
+    public virtual double TimeOfDay => Sky.TimeOfDay;
+
+    /// <summary>The copy of a frame point nearest another: its ground wraps round the world.</summary>
+    public virtual Vector3 NearestCopy(Vector3 p, Vector3 to) => Planet.NearestCopy(p, to);
+
+    /// <summary>The colour of the grit thrown up at a point (dust, a blast's cloud): its ground's.</summary>
+    public virtual Color Grit(Vector3 at) => Planet.Grit(at);
+
+    /// <summary>The colour of a chip knocked off a material at a point: its ground's.</summary>
+    public virtual Color ChipColor(TerrainDigging.Terrain.CellMaterial material, Vector3 at) => Planet.ChipColor(material, at);
+
     /// <summary>Containers on the ground: creature bodies and bags.</summary>
-    public Slice.Items.Lootables Loot { get; protected set; }
+    public Slice.Items.Lootables Loot { get => Has(_loot, "loot"); protected set => _loot = value; }
 
     public bool IsBuilt => Planet != null;
     public int FrameShifts { get; private set; }
@@ -300,7 +322,7 @@ public partial class SurfaceZone : Node3D
         Edits = new PlanetEdits(Planet.Terrain, Streamer, Physics);
         Edits.Edited += edit => Infra.GroundDug(edit.Removed); // an ore rock doesn't hang on over a hole
         Edits.Edited += edit => DugDry(edit.Removed);
-        Edits.Edited += edit => Wildlife?.Dug(edit.Removed); // what stood over it falls in
+        Edits.Edited += edit => Wildlife.Dug(edit.Removed); // what stood over it falls in
         Edits.Edited += _ => Light.Touch();
         Physics.Terrain = Edits;
         Ground = new PlanetGround(Planet, Streamer) { Ceiling = Physics.Zone.Ceiling };
@@ -321,7 +343,7 @@ public partial class SurfaceZone : Node3D
         Sky.SetWorld(Planet, SkySurfaces);
         yield return "sky";
         Underwater.SetWorld(Planet);
-        Weather.SetWorld(Planet);
+        Weather.SetWorld();
         yield return "weather";
         Wildlife.SetWorld(Planet, landing);
         yield return "wildlife";
@@ -330,7 +352,7 @@ public partial class SurfaceZone : Node3D
     IEnumerator<string> _arriving;
 
     /// <summary>Set up, ready to be the zone you are in.</summary>
-    public bool Arrived => Planet != null && _arriving == null;
+    public virtual bool Arrived => Planet != null && _arriving == null;
 
     /// <summary>
     /// For a body made while you are elsewhere: once its world is made, one piece of setting it up
@@ -372,7 +394,7 @@ public partial class SurfaceZone : Node3D
     {
         if (Planet == null) return;
         RenderingServer.GlobalShaderParameterSet("planet_size", new Vector2((float)Planet.Width, (float)Planet.Height));
-        if (Weather?.Sim != null) return;
+        if (HasAir) return;
         RenderingServer.GlobalShaderParameterSet("weather_wind", Vector4.Zero);
         RenderingServer.GlobalShaderParameterSet("weather_ground", Vector4.Zero);
         RenderingServer.GlobalShaderParameterSet("weather_flash", Vector4.Zero);
@@ -407,8 +429,8 @@ public partial class SurfaceZone : Node3D
     /// <summary>A creature's drawn body, in whichever sim's view it is (the patch's, or a cave's or place's).</summary>
     public Node3D DrawnOf(global::Wildlife.Creature c)
     {
-        if (Wildlife?.View?.ViewOf(c) is { } v) return v;
-        if (Wildlife != null) foreach (DeepSite s in Wildlife.Sites) if (s.ViewOf(c) is { } d) return d;
+        if (Wildlife.View.ViewOf(c) is { } v) return v;
+        foreach (DeepSite s in Wildlife.Sites) if (s.ViewOf(c) is { } d) return d;
         return null;
     }
 

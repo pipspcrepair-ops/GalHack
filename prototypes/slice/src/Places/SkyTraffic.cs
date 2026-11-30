@@ -105,7 +105,7 @@ public partial class SkyTraffic : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Off || Zone?.Planet == null || !Zone.Arrived || Missing != null) return;
+        if (Off || !Zone.Arrived || Missing != null) return;
         double start = Clock();
         int gcs = GC.CollectionCount(0);
         string what;

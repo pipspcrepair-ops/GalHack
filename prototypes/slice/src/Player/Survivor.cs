@@ -46,11 +46,9 @@ public sealed class Survivor
         var a = Attached = new Attachment();
         world.Removing += SetOutOf;
         a.OnDetach(() => world.Removing -= SetOutOf);
-        if (world.Weather.Bridge is { } bridge) // none on an airless world
-        {
-            bridge.Track(Body);
-            a.OnDetach(() => bridge.Untrack(Body));
-        }
+        PhysicsSandbox.Bridges.WeatherBridge bridge = world.Weather.Bridge;
+        bridge.Track(Body);
+        a.OnDetach(() => bridge.Untrack(Body));
         world.FrameShifted += OnShifted;
         a.OnDetach(() => world.FrameShifted -= OnShifted);
         return a;

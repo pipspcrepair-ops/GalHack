@@ -465,11 +465,9 @@ public sealed partial class Vessel
         var a = Attached = new Attachment();
         world.Physics.StuckFields.Add(Field);
         a.OnDetach(() => world.Physics.StuckFields.Remove(Field));
-        if (world.Weather.Bridge is { } bridge) // none on an airless world
-        {
-            bridge.Track(Body);
-            a.OnDetach(() => bridge.Untrack(Body));
-        }
+        PhysicsSandbox.Bridges.WeatherBridge bridge = world.Weather.Bridge;
+        bridge.Track(Body);
+        a.OnDetach(() => bridge.Untrack(Body));
         world.Weather.Happened += Hits.OnWeather;
         a.OnDetach(() => world.Weather.Happened -= Hits.OnWeather);
         world.FrameShifted += OnShifted;

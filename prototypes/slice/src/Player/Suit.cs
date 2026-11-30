@@ -139,7 +139,7 @@ public sealed class Suit : IDamageSink
         double baseline = _zone.WorldRules.Celsius(field);
         // The weather model's temperature is its archetype's base plus the weather's own change;
         // only the change is added here (the base is already in the field).
-        double weather = _zone.Weather.Sim == null ? 0 : _zone.Weather.Sim.Current.Temperature - _zone.Weather.Sim.Archetype.BaseTemperature;
+        double weather = _zone.Weather.Sim.Current.Temperature - _zone.Weather.Sim.Archetype.BaseTemperature;
         double day = _climate.DayNightSwing * Math.Clamp(_zone.Sky.ToSun.Y * 2f, -1f, 1f);
         double height = -_climate.LapsePerKm * Math.Max(0, p.Y) / 1000.0;
         string air = planet.Sky.Air.ToString();
@@ -169,7 +169,7 @@ public sealed class Suit : IDamageSink
     /// </summary>
     double StormFallout(PlanetWorld planet, Vector3 at)
     {
-        float depth = _zone.Weather.Sim?.DustDepth(at) ?? 0f;
+        float depth = _zone.Weather.Sim.DustDepth(at);
         if (depth <= 0f) return 0;
         float strongest = 0f;
         foreach (PoiGenerator.Gen.Strike b in planet.Blasts) strongest = MathF.Max(strongest, b.Rad);
@@ -337,7 +337,8 @@ public sealed class Suit : IDamageSink
     /// </summary>
     void Outdoors(float dt, Survivor survivor, TickReport report)
     {
-        if (Dead || _zone.Weather.Sim is not { } weather) return;
+        if (Dead || !_zone.HasAir) return; // no air: no weather to be out in
+        Weather.Model.WeatherSim weather = _zone.Weather.Sim;
         IceWater(dt, survivor, report);
         float exposure = weather.Here.Exposure; // the region's: a blizzard that falls as rain down here does not freeze you
         if (exposure < _climate.StormWarnFrom || InSealedRoom) return;

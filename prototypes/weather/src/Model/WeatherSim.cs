@@ -166,6 +166,31 @@ public sealed class WeatherSim
         Here = Current;
     }
 
+    /// <summary>
+    /// The weather of a world with no air (a vacuum body, space): still air for ever. It answers everything any weather does,
+    /// with nothing in it: no wind, cloud, rain or storm forms, and a hit asked for (<see cref="Strike"/>) never lands.
+    /// </summary>
+    public static WeatherSim Still(WeatherData data) => new(data);
+
+    /// <summary>A world with no air's (<see cref="Still"/>): nothing in it ever changes.</summary>
+    public bool IsStill { get; }
+
+    WeatherSim(WeatherData data)
+    {
+        Data = data;
+        Archetype = new Archetype { Id = "still", Name = "No air" };
+        World = WorldWeather.Neutral;
+        IsStill = true;
+        _timelineRng = _hazardRng = _dustRng = new Rng(0);
+        var still = Conditions.FromState(new WeatherState { Kind = WeatherKind.Clear, Name = "No air" }, 0f, 0f);
+        _segments.Add(new Segment
+        {
+            Kind = WeatherKind.Clear, FromKind = WeatherKind.Clear, Duration = double.PositiveInfinity, From = still, To = still,
+            ForecastAt = double.MaxValue, WarningAt = double.MaxValue,
+        });
+        Current = Here = still;
+    }
+
     /// <summary>The timeline is always known this far ahead, so every forecast can go up on time.</summary>
     double Horizon => Data.MaxLead + 60.0;
 
@@ -176,6 +201,11 @@ public sealed class WeatherSim
     {
         _events.Clear();
         Time += dt;
+        if (IsStill)
+        {
+            _queued.Clear(); // no air: nothing to strike from
+            return;
+        }
         _observer = observer;
         EnsureTimeline(Time + Horizon);
         Current = ConditionsAt(Time);
@@ -327,12 +357,14 @@ public sealed class WeatherSim
     /// <summary>Moves to another kind of planet. The weather turns toward that planet's typical skies.</summary>
     public void SetArchetype(string id)
     {
+        if (IsStill) return;
         Archetype = Data.Archetype(id);
         Replace(PickNext(null), snap: false);
     }
 
     void Replace(WeatherKind kind, bool snap)
     {
+        if (IsStill) return; // no air to change
         Conditions now = ConditionsAt(Time);
         WeatherKind dominant = Dominant;
         Segment current = SegmentAt(Time);

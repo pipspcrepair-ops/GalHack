@@ -537,7 +537,7 @@ public partial class MoonTest : Node
         float sized = home * surface.Spec.GravityScale / _game.Surface.Spec.GravityScale; // the owner's ladder by size (22 Nov): 0.2 g at 8 km
         Check(MathF.Abs(g - sized) < 0.01f, $"its gravity comes from its size: {g:F1} m/s² on a {surface.Planet.Width / 1000:F0} km moon, the world's {home:F1} on {_game.Surface.Planet.Width / 1000:F0} km");
         if (moon.Body.Spec.Airless)
-            Check(surface.Weather.Sim == null && surface.Planet.Sky.Density < SurfaceWeather.NoAir && _game.Suit.Beyond != null && _game.Suit.InVacuum && _game.Visor.SleeperIcons()[1].On,
+            Check(surface.Weather.Sim.IsStill && surface.Planet.Sky.Density < SurfaceWeather.NoAir && _game.Suit.Beyond != null && _game.Suit.InVacuum && _game.Visor.SleeperIcons()[1].On,
                 "no air: no weather, a black sky, the suit on its own oxygen and the visor's vacuum icon lit");
         else Check(surface.Planet.Sky.Density >= SurfaceWeather.NoAir, $"air of its own: its sky's density {surface.Planet.Sky.Density:F2}");
         var seen = surface.Planet.StarSystem;

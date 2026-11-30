@@ -124,7 +124,6 @@ public partial class PoiPlaces : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone?.Planet == null) return;
         Vector3 focus = Focus();
         foreach (Place p in Standing) Keep(p, focus);
         if (_job != null) Keep(_job.Place, focus);
@@ -141,7 +140,6 @@ public partial class PoiPlaces : Node3D
 
     public override void _Process(double delta)
     {
-        if (Zone?.Planet == null) return;
         Vector3 focus = Focus();
         _scan -= delta;
         if (_scan <= 0)
