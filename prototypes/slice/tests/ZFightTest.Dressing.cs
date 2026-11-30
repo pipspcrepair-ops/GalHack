@@ -62,6 +62,31 @@ static class DressingCases
         bool clash = DecoLayout.Clash(forge, screenA, into), clear = !DecoLayout.Clash(forge, screenA, apart);
         yield return ($"two screens set on a bank of desks, one reaching onto the other's, are a clash; a desk's width apart they are none (clash {clash}, clear {clear})", clash && clear);
 
+        // Looks of every kind set down, in any state, standing or fallen, new, old or kept, in or out of the weather: what is drawn
+        // stays within the footprint the planner places it by, a centimetre either way, so one set flush against a wall or the
+        // next piece is drawn on its own side (an old back bar leant through the wall behind it; a fallen scarecrow lay a metre
+        // off the footprint it was planned by, a fallen rock drill in a debris cell beside its own).
+        var standers = forge.Catalogue.Pieces.Where(p => p.Mount is DecoMount.Floor or DecoMount.Top).ToList();
+        int spilt = 0;
+        string spiltSeen = "";
+        for (int i = 0; i < 400; i++)
+        {
+            DecoPiece p = standers[rng.Next(standers.Count)];
+            DecoState st = p.States[rng.Next(p.States.Count)];
+            var age = (DecoAge)rng.Next(3);
+            var pl = new DecoPlacement
+            {
+                Piece = p.Id, State = st, Fall = p.Falls.Count > 0 && rng.Next(2) == 0 ? p.Falls[rng.Next(p.Falls.Count)] : DecoFall.None, Palette = p.Palette,
+                Cover = rng.Next(2) == 0 ? DecoCover.Vines : DecoCover.Bloom, Age = age, Exposed = age == DecoAge.OldWorld && rng.Next(2) == 0,
+            };
+            DecoMeshData m = forge.Mesh(pl.Look);
+            DecoRect foot = DecoLayout.Footprint(forge, pl).Shrink(-0.01f), drawn = DecoLayout.RectOf(m.Min, m.Max, 0f, 0f, 0f);
+            if (drawn.Corners().All(foot.Contains)) continue;
+            spilt++;
+            if (spiltSeen.Length < 200) spiltSeen += $" {pl};";
+        }
+        yield return ($"looks of every kind set down: what is drawn stays within the footprint it is placed by ({spilt} of 400 reach past it:{spiltSeen})", spilt == 0);
+
         // Rooms of every kind dressed and left ruined, as a place's rooms are, half of them open to the weather (old timber leans).
         var rooms = new List<DecoPlan>();
         for (int i = 0; i < 60; i++)
@@ -75,8 +100,8 @@ static class DressingCases
             rooms.Add(Decor.Shared.Poi.Dress(room));
         }
         // What each piece is drawn as: its box (seen from above and its heights), and whether it stands on the floor.
-        int standing = 0, inside = 0, through = 0;
-        string insideSeen = "", throughSeen = "";
+        int standing = 0, inside = 0;
+        string insideSeen = "";
         foreach (DecoPlan plan in rooms)
         {
             List<DecoPlacement> pls = plan.Placements;
@@ -91,11 +116,6 @@ static class DressingCases
             {
                 if (!Floor(pls[a])) continue;
                 standing++;
-                if (!DecoLayout.Inside(plan.Room, drawn[a].Rect, 0.01f))
-                {
-                    through++;
-                    if (throughSeen.Length < 160) throughSeen += $" {pls[a]};";
-                }
                 // Two standing on the floor, a broken or fallen piece reaching into the next: drawn one in the other.
                 for (int b = a + 1; b < pls.Count; b++)
                 {
@@ -106,7 +126,6 @@ static class DressingCases
             }
         }
         yield return ($"rooms dressed and left: no two pieces standing are drawn one in the other, fallen, broken or grown over as they are ({inside} pairs among {standing}:{insideSeen})", standing > 0 && inside == 0);
-        yield return ($"rooms dressed and left: no piece standing is drawn through its room's walls ({through} of {standing}:{throughSeen})", standing > 0 && through == 0);
     }
 
     /// <summary>The pairs that fight between the placements' drawn faces (none within one piece: those are its own).</summary>

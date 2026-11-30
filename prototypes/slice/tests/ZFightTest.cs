@@ -113,7 +113,8 @@ public partial class ZFightTest : Node
     /// <summary>
     /// Looks drawn as the engine draws them, their colours kept in eight bits a channel: none of a piece's own faces fight. The
     /// looks found fighting in drawn places (a broken workbench's top folded over itself, an overgrown valve assembly's vines,
-    /// an overgrown sofa), then looks of every kind at random, each turned and set out in a place.
+    /// an overgrown sofa), each turned and set out in a place twenty times. (Every look's colours are the drawn ones in the
+    /// pieces section's check of every deco model.)
     /// </summary>
     void Drawn(Random rng)
     {
@@ -123,18 +124,9 @@ public partial class ZFightTest : Node
             new("valve-assembly", DecoState.Overgrown, DecoFall.None, false, DecoCover.Vines, "industrial", false, DecoAge.OldWorld, false),
             new("sofa", DecoState.Overgrown, DecoFall.None, false, DecoCover.Vines, "residential", false, DecoAge.OldWorld, false),
         };
-        IReadOnlyList<DecoPiece> pieces = Decor.Shared.Catalogue.Pieces;
-        for (int i = 0; i < 200; i++)
-        {
-            DecoPiece p = pieces[rng.Next(pieces.Count)];
-            DecoState st = p.States[rng.Next(p.States.Count)];
-            DecoFall fall = st == DecoState.Knocked && p.Falls.Count > 0 ? p.Falls[rng.Next(p.Falls.Count)] : DecoFall.None;
-            var age = (DecoAge)rng.Next(3);
-            looks.Add(new DecoLook(p.Id, st, fall, rng.Next(2) == 0, rng.Next(2) == 0 ? DecoCover.Vines : DecoCover.Bloom, p.Palette, false, age, age == DecoAge.OldWorld && rng.Next(2) == 0));
-        }
         int bad = 0;
         string seen = "";
-        foreach (DecoLook look in looks)
+        foreach (DecoLook look in looks.SelectMany(l => Enumerable.Repeat(l, 20)))
         {
             var origin = new Vector3(rng.Next(-300, 300), rng.Next(0, 60), rng.Next(-300, 300));
             var at = new Transform3D(new Basis(Vector3.Up, (float)(rng.NextDouble() * Math.Tau)), origin + new Vector3((float)rng.NextDouble() * 20f, (float)rng.NextDouble(), (float)rng.NextDouble() * 20f));
@@ -143,7 +135,7 @@ public partial class ZFightTest : Node
             bad++;
             if (seen.Length < 200) seen += $" {look.Piece} {look.State} {look.Age} ({pairs})";
         }
-        Check(bad == 0, $"looks drawn, their colours as the engine keeps them: none of a piece's own faces fight ({bad} of {looks.Count}:{seen})");
+        Check(bad == 0, $"looks drawn, their colours as the engine keeps them: none of a piece's own faces fight ({bad} of {looks.Count * 20} set down:{seen})");
     }
 
     /// <summary>A look drawn where <paramref name="at"/> sets it and gathered as the drawn scene's check gathers it (round <paramref name="origin"/>): its own fighting pairs.</summary>
