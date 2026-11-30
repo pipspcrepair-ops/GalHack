@@ -205,8 +205,8 @@ public partial class SliceTest : Node
         OxygenRules o2 = _game.Suit.Sim.Data.Vitals.Oxygen;
         var (sea, seaToxic) = zone.AirAt(Vector3.Zero);
         var (exit, exitToxic) = zone.AirAt(b.Outside + Vector3.Up * Survivor.EyeHeight);
-        bool free = o2.FreelyBreathable(sea, seaToxic);
-        Check(_game.Suit.Vitals.Health == _game.Suit.Sim.Data.Vitals.Health.Max && (!free || o2.FreelyBreathable(exit, exitToxic)),
+        bool free = o2.FreelyBreathable(sea, seaToxic, hardAir: 0);
+        Check(_game.Suit.Vitals.Health == _game.Suit.Sim.Data.Vitals.Health.Max && (!free || o2.FreelyBreathable(exit, exitToxic, hardAir: 0)),
             $"the start site is survivable: full health, and {(free ? "the world's air breathes freely, as it does" : "the world's air can't be breathed freely, nor")} at the way out ({exit:F1}% oxygen{(exitToxic ? ", toxic" : "")}, {b.Outside.Y:F0} m up)");
         // Few by design, and fewer on a harsher world: from half a species' natural groups down by how livable it is.
         int most = (int)MathF.Ceiling(zone.Data.Rules.Wildlife.MostPerPatch * zone.Wildlife.Livable);

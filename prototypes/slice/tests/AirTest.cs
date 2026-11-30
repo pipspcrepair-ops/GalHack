@@ -66,7 +66,10 @@ public partial class AirTest : Node
     OxygenRules O2 => Suit.Sim.Data.Vitals.Oxygen;
     bool Sealed => Suit.Sim.Player.Gear.HelmetOn;
     double Reading => Suit.Last.Exposure.OxygenPercent;
-    double Shortness => O2.Shortness(Reading, Suit.Last.Exposure.Toxic);
+    double Shortness => ShortnessOf(Suit.Last.Exposure);
+
+    /// <summary>How short of breath the air of an exposure leaves the sleeper breathing it unaided: its oxygen, its toxicity and its heat or cold.</summary>
+    double ShortnessOf(Exposure e) => O2.Shortness(e.OxygenPercent, e.Toxic, Suit.Sim.Data.Vitals.Temperature.HardToBreathe(e.Temperature));
 
     /// <summary>The air's ceiling on the world being played, m.</summary>
     float Ceiling => _game.Zone.Physics.Zone.Ceiling;
@@ -161,7 +164,7 @@ public partial class AirTest : Node
         foreach (int x in HeadAt(_low.Y + 3f)) yield return x;
         bool open12 = !Sealed;
         Exposure here12 = Suit.Sim.Environment(Suit.Sim.Player.Position, Suit.Sim.Time);
-        double reading12 = here12.OxygenPercent, s12 = O2.Shortness(reading12, here12.Toxic);
+        double reading12 = here12.OxygenPercent, s12 = ShortnessOf(here12);
         var (back12, spent12) = Stamina();
         StaminaRules st = Suit.Sim.Data.Vitals.Stamina;
         double slower = (back - back12) / st.RestIdlePerSecond, faster = (spent12 - spent) / (st.SprintDrainPerSecond * Suit.Sim.Mods.StaminaUse * 0.5);

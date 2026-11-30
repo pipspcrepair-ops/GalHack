@@ -167,8 +167,8 @@ public partial class SurfaceZone : Node3D
     /// </summary>
     public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y, Physics.Zone.Ceiling)), Toxic);
 
-    /// <summary>Its air can be breathed unaided at sea level, short of breath or not (its wildlife and its world's people read this).</summary>
-    public bool Breathable => AirAt(Vector3.Zero) is var (oxygen, toxic) && Data.Breathing.Breathable(oxygen, toxic);
+    /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
+    public bool Breathable => AirAt(Vector3.Zero) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
 
     /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
     public bool HasLife => HasAir;

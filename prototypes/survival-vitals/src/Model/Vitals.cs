@@ -118,10 +118,11 @@ public sealed class Vitals
         BodyTemperature = MoveToward(BodyTemperature, target, (worsening ? drift : t.RecoverPerSecond) * dt);
 
         // Breathing thin air unaided, below the free-breathing figure, leaves you short of breath, the more the thinner it is down to
-        // the floor; a room's air, or a sealed helmet with oxygen in it, ends it.
+        // the floor, and very cold or hot air adds to it; a room's air, or a sealed helmet with oxygen in it, ends it.
         OxygenRules o = _r.Oxygen;
         bool pressurised = env.Volume != null;
-        double shortness = pressurised || gear.HelmetOn && Oxygen > 0 ? 0 : o.Shortness(env.OxygenPercent, env.Toxic);
+        double hard = t.HardToBreathe(env.Temperature);
+        double shortness = pressurised || gear.HelmetOn && Oxygen > 0 ? 0 : o.Shortness(env.OxygenPercent, env.Toxic, hard);
 
         // Stamina: running costs it, resting restores it (fastest standing still), heat saps it. Short of breath, it comes back
         // slower and goes faster, in step.
@@ -141,9 +142,9 @@ public sealed class Vitals
         // Oxygen: the suit only spends it with the helmet on in thin or no air, and refills in
         // any breathable room or cockpit. With nothing to breathe you hold your breath first.
         Oxygen = Math.Min(Oxygen, gear.OxygenCapacity); // capacity shrinks when an oxygen booster comes off
-        bool airOk = pressurised || o.Breathable(env.OxygenPercent, env.Toxic);
+        bool airOk = pressurised || o.Breathable(env.OxygenPercent, env.Toxic, hard);
         if (pressurised) Oxygen = Math.Min(gear.OxygenCapacity, Oxygen + o.RefillPerSecond * dt);
-        else if (gear.HelmetOn && !o.FreelyBreathable(env.OxygenPercent, env.Toxic)) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
+        else if (gear.HelmetOn && !o.FreelyBreathable(env.OxygenPercent, env.Toxic, hard)) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
         bool breathing = airOk || (gear.HelmetOn && Oxygen > 0);
         Breath = breathing
             ? Math.Min(o.HoldBreathSeconds, Breath + o.HoldBreathSeconds * dt)

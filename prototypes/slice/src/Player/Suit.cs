@@ -109,7 +109,8 @@ public sealed class Suit : IDamageSink
         {
             // Its air while it lasts: a dead room on a world with none to breathe runs down to the world's.
             // (A room's own air is never toxic: T4.4 lets the outside's into it.)
-            VolumeKind? held = Sim.Data.Vitals.Oxygen.FreelyBreathable(Air.Oxygen, toxic: false) ? VolumeKind.Room : null;
+            VitalsRules r = Sim.Data.Vitals;
+            VolumeKind? held = r.Oxygen.FreelyBreathable(Air.Oxygen, toxic: false, r.Temperature.HardToBreathe(Air.Temperature)) ? VolumeKind.Room : null;
             return new Exposure(Air.Temperature, Air.Oxygen, 0, held, Room == RoomKind.Sealed ? "Sealed room" : "Unpowered room", double.PositiveInfinity);
         }
         Exposure outside = Outside(p, time, out double raw);

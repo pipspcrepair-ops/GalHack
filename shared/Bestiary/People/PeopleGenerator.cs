@@ -47,7 +47,7 @@ public sealed class Locale
     /// <summary>Below this humidity a region is dry, above the next humid, above the last rainy (0 to 1, the map's).</summary>
     public const float Dry = 0.33f, Humid = 0.62f, Rainy = 0.78f;
     public float TempC = 15f, Humidity = 0.5f;
-    /// <summary>The air at its height can't be breathed unaided: its world reads it against the floor (a mask outdoors, or a suit).</summary>
+    /// <summary>The air at its height, as warm or cold as it is there, can't be breathed unaided (a mask outdoors, or a suit): its world reads it.</summary>
     public bool BadAir;
 
     public ClimateBand Band => new WorldConditions { TempC = TempC }.Climate;

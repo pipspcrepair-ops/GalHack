@@ -138,9 +138,9 @@ public sealed class GameData
         return data;
     }
 
-    /// <summary>The suit's oxygen rules (survival-vitals' vitals.json), read once: the free-breathing figure and the floor every world's air is read against.</summary>
-    public OxygenRules Breathing => _breathing ??= Survival().Vitals.Oxygen;
-    OxygenRules _breathing;
+    /// <summary>The body's rules (survival-vitals' vitals.json), read once: the free-breathing figure, the floor and the hard-to-breathe heat and cold every world's air is read against.</summary>
+    public VitalsRules Breathing => _breathing ??= Survival().Vitals;
+    VitalsRules _breathing;
 
     public Structure Blueprint(string file)
     {

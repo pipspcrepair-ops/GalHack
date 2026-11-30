@@ -49,6 +49,7 @@
     "comfortBand": { "low": 35.0, "high": 39.0 },     // body: outside this, health drains while the cause lasts
     "warnBand": { "low": 36.0, "high": 38.0 },        // body: outside this, the visor flashes
     "ambientComfort": { "low": -4.0, "high": 56.0 },  // felt air that leaves the body alone: with the light suit's 6 cold and 4 heat, -10 to 60 °C
+    "breathRampDegrees": 40.0,        // felt air this far past ambientComfort can't be breathed at all; short of breath in between
     "bodyDegreesPerDegree": 0.25,     // how far the body settles per degree of felt cold or heat beyond that
     "driftPerSecond": 0.02,           // about 100 s to leave the comfort band; times 1 + felt degrees beyond comfort / 20, so sooner the harsher
     "recoverPerSecond": 0.5,

@@ -1359,16 +1359,18 @@ public sealed partial class Town : IKeeper
         Stations();
     }
 
-    /// <summary>The region at a world point: the map's temperature (as degrees) and humidity there, and the world's air at the map's height there.</summary>
+    /// <summary>The region at a world point: the map's temperature (as degrees) and humidity there, and whether the world's air at the map's height there, that warm or cold, can be breathed unaided.</summary>
     public static Locale RegionAt(SurfaceZone zone, double x, double z)
     {
         Planets.Gen.WorldMap map = zone.Planet.Map;
         double wx = ((x % map.WidthMeters) + map.WidthMeters) % map.WidthMeters, wz = ((z % map.HeightMeters) + map.HeightMeters) % map.HeightMeters;
         int cx = (int)Math.Floor(wx / map.CellSize) % map.Width, cz = (int)Math.Floor(wz / map.CellSize) % map.Height;
         int k = Math.Clamp(cz, 0, map.Height - 1) * map.Width + Math.Clamp(cx, 0, map.Width - 1);
+        float tempC = Mathf.Lerp(-45f, 65f, map.Temperature[k]);
         var (oxygen, toxic) = zone.AirAt(new Vector3((float)x, map.Elevation[k], (float)z));
-        bool bad = !zone.Data.Breathing.Breathable(oxygen, toxic);
-        return new Locale { TempC = Mathf.Lerp(-45f, 65f, map.Temperature[k]), Humidity = map.Humidity[k], BadAir = bad };
+        var breath = zone.Data.Breathing;
+        bool bad = !breath.Oxygen.Breathable(oxygen, toxic, breath.Temperature.HardToBreathe(tempC));
+        return new Locale { TempC = tempC, Humidity = map.Humidity[k], BadAir = bad };
     }
 
     // ---- The worms among them ----------------------------------------------------------------------
