@@ -90,7 +90,7 @@ public partial class Hulks : Node
             CapitalHull.HullPlan plan = CapitalHull.Of(site.Layout);
             PoiState state = site.State;
             ulong seed = site.Layout.Seed;
-            Deco(); // (its dresser made here, on the main thread)
+            _ = Decor.Shared; // (the library loaded here, on the main thread)
             _building[site] = System.Threading.Tasks.Task.Run(() => GalHack.Testing.AllocMeter.Measure("hulks", () => HullSpace.Of(plan, state, seed).Pieces));
         }
     }
@@ -132,12 +132,6 @@ public partial class Hulks : Node
     /// <summary>Builds and sets down a crash site's vessels now (also for tests).</summary>
     public List<Vessel> SetDown(PoiSite site) =>
         Down.TryGetValue(site, out var done) ? done : SetDown(site, CapitalHull.Of(site.Layout) is { } plan ? HullSpace.Of(plan, site.State, site.Layout.Seed).Pieces : new());
-
-    static GalHack.Deco.DecoPoi _deco;
-
-    /// <summary>The hulks' own dresser (its planner is its own; the library's pieces and looks are shared).</summary>
-    public static GalHack.Deco.DecoPoi Deco() =>
-        _deco?.Forge == Decor.Shared.Forge ? _deco : _deco = new GalHack.Deco.DecoPoi(Decor.Shared.Forge, Decor.Shared.Poi.Arrangements);
 
     List<Vessel> SetDown(PoiSite site, List<HullVessel.Result> pieces)
     {
@@ -216,7 +210,7 @@ public sealed class HullSpace
 
     HullSpace(CapitalHull.HullPlan plan, PoiState state, ulong seed)
     {
-        Pieces = Hulks.Build(plan, Slice.Game.GameData.Shared.Catalogue, state, seed, Hulks.Deco());
+        Pieces = Hulks.Build(plan, Slice.Game.GameData.Shared.Catalogue, state, seed, Decor.Shared.Poi);
         foreach (HullVessel.Result r in Pieces)
         {
             Structure st = r.Structure;

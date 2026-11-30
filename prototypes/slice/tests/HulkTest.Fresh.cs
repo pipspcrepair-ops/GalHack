@@ -34,7 +34,7 @@ public partial class HulkTest
         GD.Print("-- fresh hulls, every capital site, built away from the world --");
         PoiLibrary lib = WorldChoice.Library;
         Catalogue cat = _game.Zone.Data.Catalogue;
-        var deco = Hulks.Deco();
+        var deco = Decor.Shared.Poi;
         var sites = lib.Sites.Values.Where(s => s.Parts.Count > 0 && s.Parts[0].Arg("what") == "capital").ToList();
         var specs = sites.Select(s => (Site: s, Spec: CapitalHull.SpecOf(s.Parts[0]))).ToList();
         string[] roles = { "freighter", "warship", "liner", "miner", "carrier" }, sizes = { "medium", "large", "huge" }, crashes = { "broken", "nose", "scattered", "long" };

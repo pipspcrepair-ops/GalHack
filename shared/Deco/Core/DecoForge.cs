@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -32,15 +33,16 @@ public enum DecoAge { Fresh, OldWorld, Preserved }
 /// Makes deco meshes: runs a piece's builder, applies its state (broken or crushed, burnt,
 /// overgrown, rusted with flat tyres, doors open and glass gone, half buried), topples it over
 /// for a knocked-over look so it really rests on the floor, and emits flat-shaded triangles,
-/// collision boxes and light spots. Plain C#; caches models, shapes and meshes.
+/// collision boxes and light spots. Plain C#; caches models, shapes and meshes, shared by every worker that dresses at once
+/// (two that make one at the same time keep the first: they are made alike).
 /// </summary>
 public sealed class DecoForge
 {
     public DecoCatalogue Catalogue { get; }
-    readonly Dictionary<string, DecoModel> _models = new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<string, DecoModel> _models = new(StringComparer.Ordinal);
     readonly Dictionary<DecoLook, DecoMeshData> _meshes = new();
-    readonly Dictionary<(string, DecoState, DecoFall, bool, DecoAge, bool), Shape> _shapes = new();
-    readonly Dictionary<string, DecoPalette> _palettes = new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<(string, DecoState, DecoFall, bool, DecoAge, bool), Shape> _shapes = new();
+    readonly ConcurrentDictionary<string, DecoPalette> _palettes = new(StringComparer.Ordinal);
 
     public DecoForge(DecoCatalogue catalogue) => Catalogue = catalogue;
 
@@ -51,11 +53,7 @@ public sealed class DecoForge
     public void ClearMeshes() => _meshes.Clear();
 
     /// <summary>A palette by id (from deco.json), or one registered with <see cref="AddPalette"/>.</summary>
-    public DecoPalette Palette(string id)
-    {
-        if (!_palettes.TryGetValue(id, out DecoPalette p)) _palettes[id] = p = DecoPalette.From(Catalogue, id);
-        return p;
-    }
+    public DecoPalette Palette(string id) => _palettes.TryGetValue(id, out DecoPalette p) ? p : _palettes.GetOrAdd(id, DecoPalette.From(Catalogue, id));
 
     /// <summary>Registers a palette made for a place (a style kit's tint) under its id.</summary>
     public void AddPalette(DecoPalette p) => _palettes[p.Id] = p;
@@ -68,8 +66,7 @@ public sealed class DecoForge
         if (!DecoModels.All.TryGetValue(id, out Action<DecoBuilder> build)) throw new KeyNotFoundException($"no model builder for deco piece '{id}'");
         var b = new DecoBuilder(piece.Width, piece.Height, piece.Depth, DecoHash.Fnv(id));
         build(b);
-        _models[id] = b.Model;
-        return b.Model;
+        return _models.GetOrAdd(id, b.Model);
     }
 
     public static bool HasBuilder(string id) => DecoModels.All.ContainsKey(id);
@@ -166,8 +163,7 @@ public sealed class DecoForge
             s.Min -= new Vector3(s.Drift, 0, s.Drift);
             s.Max += new Vector3(s.Drift, 0, s.Drift);
         }
-        _shapes[(id, state, fall, doors, age, exposed)] = s;
-        return s;
+        return _shapes.GetOrAdd((id, state, fall, doors, age, exposed), s);
     }
 
     /// <summary>A part's box.</summary>
