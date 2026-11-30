@@ -532,7 +532,7 @@ public partial class LoopTest : FocusScene
         _game.Controls.ReleaseAll();
         foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 5)) yield return x;
         Vector3 down = _game.Survivor.WorldFeet;
-        GD.Print($"  (landed {new Vector2(over.X - down.X, over.Z - down.Z).Length():F1} m from the flat ground picked, {down.Y - _game.Zone.GroundAt(down.X, down.Z).Y:+0.0;-0.0} m from the ground, in water {_game.Zone.Water.LiquidAt(down.X, down.Z, out _)}: health {_game.Suit.Vitals.Health:F0}, dead {_game.Suit.Dead})");
+        GD.Print($"  (landed {new Vector2(over.X - down.X, over.Z - down.Z).Length():F1} m from the flat ground picked, {down.Y - _game.Zone.GroundAt(down.X, down.Z).Y:F1} m over the ground, in water {_game.Zone.Water.LiquidAt(down.X, down.Z, out _)}: health {_game.Suit.Vitals.Health:F0}, dead {_game.Suit.Dead})");
         // A suited body falls no faster than about 41 m/s, and boots and armour soften the landing: a hop on the jetpack and the drop after it finish them.
         for (int hop = 0; hop < 3 && !_game.Suit.Dead; hop++)
         {
