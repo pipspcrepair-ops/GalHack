@@ -118,9 +118,10 @@ public partial class WildlifePatch : Node3D
         var rules = Zone.Data.Rules.Wildlife;
         Livable = rules.LivableOn(planet.Spec);
         var world = WorldConditions.Of(planet.Spec, rules.Alienness);
-        // What the suit reads on this world is what bodies here live with.
+        // What the suit reads on this world is what bodies here live with: its one oxygen figure, read against the one threshold.
+        world.Oxygen = (float)Zone.Oxygen;
+        world.BadAir = !Zone.Breathable;
         var climate = Zone.Data.Rules.Climate;
-        if (!world.Vacuum && climate.OxygenByAir.TryGetValue(planet.Sky.Air.ToString(), out double oxygen)) world.Oxygen = (float)oxygen;
         if (climate.RadiationByArchetype.TryGetValue(planet.Spec.Archetype.ToString(), out double radiation)) world.Radiation = (float)radiation;
         // Its depth in the galaxy: the Husks spread outward from the core. And a world whose roll has the Bloom's country is a Hollow world.
         world.Coreward = Math.Max(0f, planet.Depth);

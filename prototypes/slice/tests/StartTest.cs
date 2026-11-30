@@ -329,8 +329,9 @@ public partial class StartTest : Node
         game.Suit.InSealedRoom = false;
         var outside = game.Suit.Exposure(at, game.Suit.Sim.Time);
         game.Suit.InSealedRoom = sealedIn;
-        double roomC = game.Zone.Data.Rules.Climate.SealedRoomC;
-        Check(sealedIn && chamber.Temperature == roomC && chamber.OxygenPercent == 21 && (world.Archetype != Planets.Gen.Archetype.Ice || outside.Temperature < roomC),
+        var climate = game.Zone.Data.Rules.Climate;
+        double roomC = climate.SealedRoomC;
+        Check(sealedIn && chamber.Temperature == roomC && chamber.OxygenPercent == climate.SealedRoomOxygen && (world.Archetype != Planets.Gen.Archetype.Ice || outside.Temperature < roomC),
             $"{world.Name}, seed {world.Seed}: the world's {outside.Temperature:F0} °C and {outside.OxygenPercent:F0}% oxygen outside don't reach the chamber: {chamber.Temperature:F0} °C, {chamber.OxygenPercent:F0}%");
         // Nothing solid (ground, a place, a hulk, a wreck, a ruin, a rock, a tree) stands over the way out's open sky.
         // The ground streamed in round the way out (terrain, then the colliders of its flora and the dressing), then a while more.

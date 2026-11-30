@@ -14,8 +14,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Places nobody marked (roadside houses, farmsteads, sheds, shops, fuel stops) on fresh worlds of every type: a few harmless
-/// crawlers on their walls and ceilings where the world keeps insects, more in a ruin than in a lived-in one, none where it
-/// doesn't (no air, frozen, sterile). They sit on a face, never in it or hanging in the air.
+/// crawlers on their walls and ceilings where the world keeps insects, more in a ruin than in the same place lived in, none where
+/// it doesn't (no air, frozen, sterile). They sit on a face, never in it or hanging in the air.
 /// </summary>
 public partial class OccupantTest
 {
@@ -24,8 +24,9 @@ public partial class OccupantTest
         GD.Print("-- crawlers in places nobody marked --");
         var flavour = _lib.Families.Where(f => f.Id.StartsWith("flavour_", StringComparison.Ordinal)).ToList();
         var marked = _lib.Families.Except(flavour).ToList();
-        int places = 0, keptPlaces = 0, keptWith = 0, crawlers = 0, forbidden = 0, forbiddenWorlds = 0, harmful = 0, ruinedN = 0, activeN = 0, floating = 0, settled = 0;
-        float ruined = 0f, active = 0f;
+        int places = 0, keptPlaces = 0, keptWith = 0, crawlers = 0, forbidden = 0, forbiddenWorlds = 0, harmful = 0, floating = 0, settled = 0;
+        int asRuins = 0, asLived = 0, ruinMore = 0, ruinFewer = 0;
+        string fewerExample = "";
         var crawl = new CrawlWatch(_data);
         var perWorld = new List<string>();
         var none = new List<string>();
@@ -40,6 +41,7 @@ public partial class OccupantTest
                     widths[k == 1 ? _rng.Next(2, widths.Length) : _rng.Next(widths.Length)]);
                 WorldRoll roll = Roll(seed, a.ToString());
                 WorldConditions w = WorldConditions.Of(spec);
+                w.Oxygen = (float)new Slice.Surface.WorldRules(spec, Slice.Game.GameData.Shared.Rules.Climate).Oxygen; // its oxygen as its world gives it
                 WorldReading reading = WorldReading.Of(roll);
                 w.Density = reading.Density;
                 Slice.Surface.WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, a.ToString(), false), reading);
@@ -60,12 +62,16 @@ public partial class OccupantTest
                         places++;
                         n++;
                         here += bugs.Count;
-                        if (state == PoiState.Ruined) { ruined += bugs.Count; ruinedN++; } else { active += bugs.Count; activeN++; }
                         if (!w.Insects) { forbidden += bugs.Count; continue; }
                         // A swarm world's insects defend themselves (none are harmless), and a warning post has no inside.
                         if (deep.Fauna.InsectsDefend || planned.Rooms.Rooms.Count == 0) continue;
                         keptPlaces++;
                         crawlers += bugs.Count;
+                        // The same place (its rooms, its seed) set as a ruin and as lived in, nothing else different.
+                        int ruin = CrawlersAs(planned.Rooms, PlaceState.Ruined, deep), lived = CrawlersAs(planned.Rooms, PlaceState.Active, deep);
+                        (asRuins, asLived) = (asRuins + ruin, asLived + lived);
+                        if (ruin > lived) ruinMore++;
+                        if (ruin < lived && ruinFewer++ == 0) fewerExample = $"; e.g. {f.Id} spawned {inst.SpawnSeed}: {ruin} as a ruin, {lived} lived in";
                         lengths.AddRange(bugs.Select(s => s.Species.Body.Size));
                         if (bugs.Count > 0) keptWith++;
                         else none.Add($"{f.Id} ({planned.Rooms.Rooms.Count} rooms)");
@@ -105,16 +111,31 @@ public partial class OccupantTest
                 perWorld.Add($"{a}{(w.Vacuum ? " airless" : "")}{(deep?.Fauna.InsectsDefend == true ? " swarm" : "")} {w.Climate} density {w.Density:F2}: {here} in {n} ({(w.Insects ? "insects" : "none allowed")}){sizes}");
             }
         foreach (string s in perWorld) GD.Print("    " + s);
-        GD.Print($"    {crawlers} crawlers in {keptPlaces} places where insects live; ruins {ruined / Math.Max(1, ruinedN):F1} a place, lived-in {active / Math.Max(1, activeN):F1}");
+        GD.Print($"    {crawlers} crawlers in {keptPlaces} places where insects live");
         Check(forbidden == 0 && markedForbidden == 0, $"no insects where the world's climate forbids them: {forbidden} in unmarked places, {markedForbidden} in {markedPlaces} marked places and {caves} cave fills ({caveLife} other creatures), on {forbiddenWorlds} such worlds");
         Check(denseBugs > 0, $"dense-air worlds tested: {denseBugs} crawlers on worlds of air thicker than a start world's");
         if (none.Count > 0) GD.Print($"    none in: {string.Join(", ", none.Distinct())}");
         Check(keptPlaces > 0 && keptWith >= keptPlaces * 0.9f && crawlers <= keptPlaces * 6, $"places nobody marked have a few crawlers where insects live: {keptWith} of {keptPlaces} places, {crawlers} in all");
-        Check(ruined / Math.Max(1, ruinedN) > active / Math.Max(1, activeN), "a ruin has more crawlers than a lived-in place");
+        // A place's crawlers are its rooms' area over 30 m2, plus one, times a roll and its state (a ruin 1.3, lived in 0.35), one to six of
+        // them, set down in the same order from the place's own seed: lived in, a place's crawlers are the first of those it has as a
+        // ruin, so never more; and a ruin has more but where its rooms are so small both round to the one, or both reach the six.
+        Check(ruinFewer == 0 && asRuins > asLived, $"a ruin has more crawlers than the same place lived in, never fewer: more in {ruinMore} of {keptPlaces}, {asRuins} against {asLived} in all{fewerExample}");
         Check(harmful == 0, $"every crawler is harmless ({harmful} that hunt)");
         Check(crawl.Insects > 10 && crawl.Inside == 0, $"crawlers crawl on their faces, never in them: {crawl.Insects} in {crawl.Places} places, {crawl.Inside} points inside a block (worst {crawl.Worst:F2} m){crawl.Example}");
         Check(small >= crawlers * 0.6f && poorBig == 0 && (richBugs < 15 || richBig > 0), $"sizes follow the air: {small} of {crawlers} small (7 to 15 cm), {poorBig} big in poor air, {richBig} big of {richBugs} in rich air");
         Check(settled > 10 && floating == 0, $"nothing hangs in the air: {floating} of {settled} crawlers off any face");
+    }
+
+    /// <summary>The harmless crawlers a place's rooms are set with in a state (its rooms and seed as they are).</summary>
+    static int CrawlersAs(PoiPlan plan, PlaceState state, PlaceFauna.Deep deep)
+    {
+        PlaceState was = plan.State;
+        plan.State = state;
+        try
+        {
+            lock (deep.Lock) return PoiFauna.Populate(plan, deep.Fauna, deep.Data.Deep).Spawns.Count(s => s.Role == DeepRole.Crawler && s.Species.Passive);
+        }
+        finally { plan.State = was; }
     }
 
     /// <summary>A place's crawlers put down in its blocks (and its furniture) on level ground, as the game does, and let settle: how many are off any face.</summary>

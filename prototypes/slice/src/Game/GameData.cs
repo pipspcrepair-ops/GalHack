@@ -6,6 +6,7 @@ using GalHack.Physics;
 using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
+using PlanetSurface.Skies;
 using ShipHandling.Handling;
 using SurvivalVitals.Model;
 using Wildlife;
@@ -137,6 +138,10 @@ public sealed class GameData
         return data;
     }
 
+    /// <summary>The suit's oxygen rules (survival-vitals' vitals.json), read once: the one breathable threshold every world's air is read against.</summary>
+    public OxygenRules Breathing => _breathing ??= Survival().Vitals.Oxygen;
+    OxygenRules _breathing;
+
     public Structure Blueprint(string file)
     {
         Structure s = GalHack.Structures.Blueprint.Load(File.ReadAllText(Own("data/blueprints/" + file)), Catalogue, out List<string> errors);
@@ -214,11 +219,14 @@ public sealed class SliceRules
         public double HottestC { get; set; } = 65;
         public double DayNightSwing { get; set; } = 7;
         public double LapsePerKm { get; set; } = 6.5;
-        public Dictionary<string, double> OxygenByAir { get; set; } = new();
+        /// <summary>Oxygen in a world's air, %, by its kind of air: every kind has its figure (<see cref="Slice.Surface.WorldRules.Oxygen"/>).</summary>
+        public Dictionary<AirKind, double> OxygenByAir { get; set; } = new();
         public Dictionary<string, double> RadiationByArchetype { get; set; } = new();
         /// <summary>The share of a nuclear-blasted world's strongest crater reading that a dust storm's lifted fallout carries, deep inside it.</summary>
         public double DustFallout { get; set; } = 0.25;
         public double SealedRoomC { get; set; } = 20;
+        /// <summary>The oxygen, %, of a room its life support keeps full (and the bunker's).</summary>
+        public double SealedRoomOxygen { get; set; }
 
         /// <summary>A sealed room's air, seconds: how fast its life support brings it to sealedRoomC (the gap shrinks by e each), how long it holds once the power is off, and how fast it then drifts to the outside's.</summary>
         public double RoomEaseSeconds { get; set; } = 30;

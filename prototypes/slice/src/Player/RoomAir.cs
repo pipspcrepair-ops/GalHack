@@ -32,7 +32,7 @@ public sealed class RoomAir
         {
             Unpowered = 0;
             Temperature = Ease(Temperature, rules.SealedRoomC, dt, rules.RoomEaseSeconds);
-            Oxygen = Ease(Oxygen, 21, dt, rules.RoomEaseSeconds);
+            Oxygen = Ease(Oxygen, rules.SealedRoomOxygen, dt, rules.RoomEaseSeconds);
             return;
         }
         double before = Unpowered;
