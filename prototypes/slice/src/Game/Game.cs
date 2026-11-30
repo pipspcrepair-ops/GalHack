@@ -172,11 +172,9 @@ public partial class Game : Node3D
     /// <summary>The last game's world let go of (at once for a game that followed none).</summary>
     public bool Settled => _settling?.IsCompleted ?? true;
 
-    /// <summary>What the last world left in the shared caches, keyed to it (its streets' layouts, its looks in its own paint), forgotten; then the sound drained, the creature caches released and all of it collected.</summary>
+    /// <summary>What the last world left in the shared caches, keyed to it (its looks in its own paint), forgotten; then the sound drained, the creature caches released and all of it collected. (Its streets' layouts and its vehicles' looks went with it: they are its own.)</summary>
     System.Threading.Tasks.Task Settle()
     {
-        PlanetSurface.Infra.FlavourRuins.Forget();
-        PlanetSurface.Infra.InfraDeco.Forget();
         Slice.Places.Decor.Forget();
         return Wildlife.Shutdown.Quiet(this);
     }
@@ -231,7 +229,7 @@ public partial class Game : Node3D
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = World.Spec(), Context = new PlanetSurface.World.BuildContext { Start = true, Force = World.Force }, PickStart = PickStart };
         AddChild(Zone);
-        AddChild(new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
+        AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         // Placed every frame from interpolated transforms, so it is not interpolated itself.
         Camera = new Camera3D { Name = "Camera", Fov = 75f, Near = 0.05f, Far = 12000f, Current = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         Zone.AddChild(Camera);

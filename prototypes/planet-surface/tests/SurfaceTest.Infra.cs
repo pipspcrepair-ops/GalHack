@@ -613,7 +613,7 @@ public partial class SurfaceTest
     /// </summary>
     Task DecoChecks()
     {
-        var forge = PlanetSurface.Infra.InfraDeco.Poi.Forge;
+        var forge = new PlanetSurface.Infra.InfraDeco().Poi.Forge;
         int wrongSize = 0, lost = 0, bald = 0, hulks = 0, inward = 0, parts = 0;
         string first = "";
         void Note(string s) { if (first.Length == 0) first = $" (first: {s})"; }
@@ -859,10 +859,10 @@ public partial class SurfaceTest
                 }
                 nextCheck:
                 if (wreckSites > 40) continue;   // dressing every site is slow: the first forty are enough
-                GalHack.Deco.DecoPlan plan = InfraDeco.DressSite(site.Site, site.Seed, site.Tech);
+                GalHack.Deco.DecoPlan plan = w.Deco.DressSite(site.Site, site.Seed, site.Tech);
                 if (plan == null) continue;
                 wreckPieces += plan.Placements.Count;
-                if (!LaneOpen(plan, site)) { blockedLanes++; if (firstBlocked.Length == 0) firstBlocked = $" (first: a {site.Site} on {spec.Archetype})"; }
+                if (!LaneOpen(w.Deco, plan, site)) { blockedLanes++; if (firstBlocked.Length == 0) firstBlocked = $" (first: a {site.Site} on {spec.Archetype})"; }
             }
             // Flavour ruins: plenty of them, none on a road bed, a place's pad or another ruin; each spawns,
             // and yields salvage.
@@ -985,12 +985,12 @@ public partial class SurfaceTest
     /// turned and placed) marked on a half-metre raster, grown by half the lane, and a way found from
     /// the north opening to the south one. Pieces you walk over (rails, scars, litter) don't count.
     /// </summary>
-    static bool LaneOpen(GalHack.Deco.DecoPlan plan, WreckSite site)
+    static bool LaneOpen(InfraDeco deco, GalHack.Deco.DecoPlan plan, WreckSite site)
     {
         const float Cell = 0.5f;
         int nx = (int)Math.Ceiling(site.Width / Cell), nz = (int)Math.Ceiling(site.Length / Cell);
         var blocked = new bool[nx * nz];
-        var forge = InfraDeco.Poi.Forge;
+        var forge = deco.Poi.Forge;
         foreach (var pl in plan.Placements)
         {
             var piece = forge.Catalogue.Piece(pl.Piece);

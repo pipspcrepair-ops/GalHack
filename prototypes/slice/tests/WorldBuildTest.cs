@@ -134,6 +134,35 @@ public partial class WorldBuildTest : Node
         _ = sites[1].Instance;
         Check(load.UnaskedBuilds == 1 && !load.Loading && after.Result.Context.Load.Loading,
             $"a world whose load has ended stays ended while another loads (it counted {load.UnaskedBuilds}; it loading {load.Loading}, the other {after.Result.Context.Load.Loading})");
+        foreach (int x in Regrids(w)) yield return x;
+    }
+
+    /// <summary>
+    /// A place's blocks let go and made again (T1.8: a place that doesn't stand lets them go) come out as first built, from its plan
+    /// and seed alone: eight places of a world, each grid's fingerprint and every cell.
+    /// </summary>
+    IEnumerable<int> Regrids(PlanetWorld w)
+    {
+        var sites = w.Pois.Where(p => p.Make != null).Take(8).ToList();
+        int unlike = 0, cells = 0, kept = 0;
+        string first = null;
+        var job = Task.Run(() =>
+        {
+            foreach (PoiSite s in sites)
+            {
+                BlockGrid was = s.Instance.Blocks;
+                s.DropGrid();
+                if (s.Built.Blocks != null) { kept++; continue; }
+                BlockGrid again = s.Instance.Blocks;
+                bool alike = again.Print() == was.Print() && again.Print() == s.GridPrint && was.Blocks().SequenceEqual(again.Blocks());
+                cells += again.Blocks().Count();
+                if (!alike && unlike++ == 0) first = s.Name;
+            }
+        });
+        foreach (int x in Wait(job)) yield return x;
+        if (job.IsFaulted) { Check(false, $"making places' blocks again threw: {job.Exception?.GetBaseException()}"); yield break; }
+        Check(sites.Count > 0 && unlike == 0 && kept == 0 && w.Context.Load.RegridsUnlike == 0,
+            $"a place's blocks let go and made again from its plan and seed match the first: {sites.Count - unlike - kept} of {sites.Count} places alike, {cells} blocks ({kept} kept their blocks{(first == null ? "" : $"; first unlike: {first}")}; the world counted {w.Context.Load.Regrids} made again, {w.Context.Load.RegridsUnlike} unlike)");
     }
 
     // ---- A game started with a forced roll, gone to a moon or another star ---------------------------------------------------

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Terrain;
 using Planets.Gen;
+using PlanetSurface.World;
 using PoiGenerator.Gen;
 using PoiSite = PlanetSurface.Poi.PoiSite;
 
@@ -44,7 +45,7 @@ public sealed class StartTown
     /// with a ruin or wreck 420 m to 1.15 km beyond it, a grid of streets on the map's axes (joined to
     /// the network by a spur), houses along them, a stalled jam on the main street. Null if no spot fits.
     /// </summary>
-    public static StartTown Plan(InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile,
+    public static StartTown Plan(BuildContext context, InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile,
         LandingSite landing, ulong seed, List<FlavourRuin> ruins)
     {
         if (profile == null || !profile.Inhabited || lib == null) return null;
@@ -142,9 +143,9 @@ public sealed class StartTown
                         FamilyDef type = s == main && shop != null && rng.Chance(0.75f) ? shop : shed != null && rng.Chance(0.1f) ? shed : house;
                         // One people to the town: its houses share its culture (a strange people's town is all strange), each put together afresh.
                         Layout lot = type == house
-                            ? FlavourRuins.LayoutFor(lib, type, FlavourRuins.VariantFor(type, profile.Before, rng), front, profile.Before, rng.Range(0, FlavourRuins.HouseSalts),
+                            ? FlavourRuins.LayoutFor(context, lib, type, FlavourRuins.VariantFor(type, profile.Before, rng), front, profile.Before, rng.Range(0, FlavourRuins.HouseSalts),
                                 new HomeHints(FlavourRuins.CultureAt(net.RegionPlan, map, s.X[i], s.Z[i]), FlavourRuins.ClimateAt(map, s.X[i], s.Z[i]), rng.Float()))
-                            : FlavourRuins.LayoutFor(lib, type, FlavourRuins.VariantFor(type, profile.Before, rng), front, profile.Before, rng.Range(0, FlavourRuins.Salts));
+                            : FlavourRuins.LayoutFor(context, lib, type, FlavourRuins.VariantFor(type, profile.Before, rng), front, profile.Before, rng.Range(0, FlavourRuins.Salts));
                         if (lot == null) continue;
                         // The street runs on a map axis, so the lot lies square to it: half the lot off the kerb.
                         double half = Math.Abs(dz) > Math.Abs(dx) ? lot.Occupied.Size.X * 0.5 : lot.Occupied.Size.Z * 0.5;

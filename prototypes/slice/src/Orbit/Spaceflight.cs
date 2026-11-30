@@ -487,7 +487,7 @@ public partial class Spaceflight : Node
     /// never leaves the physics space, or it couldn't be moved (<see cref="Shelve"/>); a hull of two thousand shapes cost 10
     /// to 15 ms to take out or put back.
     /// </summary>
-    void Park(SurfaceZone zone)
+    internal void Park(SurfaceZone zone)
     {
         ZoneWork w = WorkOf(zone);
         w.Held.Clear();
@@ -505,7 +505,7 @@ public partial class Spaceflight : Node
         (w.Doing, w.Since) = ($"{zone.Name} parked", Engine.GetProcessFrames());
     }
 
-    void Run(SurfaceZone zone)
+    internal void Run(SurfaceZone zone)
     {
         ZoneWork w = WorkOf(zone);
         // Its physics wakes now, and whatever it moves that is out of the physics space (and every branch that hangs from):
@@ -638,7 +638,7 @@ public partial class Spaceflight : Node
     /// A zone made parked, ready before it is first woken (the orbit on the loading screen, a moon once it has arrived): what its
     /// physics moves goes into the physics shelved, so the crossing doesn't put a hull's thousands of shapes in. Once.
     /// </summary>
-    void Prepare(SurfaceZone zone)
+    internal void Prepare(SurfaceZone zone)
     {
         if (!_prepared.Add(zone)) return;
         foreach (BodyBinding b in zone.Host.Bindings)

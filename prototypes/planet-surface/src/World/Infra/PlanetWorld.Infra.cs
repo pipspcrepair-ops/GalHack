@@ -18,6 +18,9 @@ public sealed partial class PlanetWorld
     /// <summary>A start world's ruined town, where the start begins: the slice's start-site search starts from its <see cref="StartTown.Edge"/>.</summary>
     public StartTown StartTown => Infra.Town;
 
+    /// <summary>This world's decorations library (its abandoned vehicles' looks and meshes), loaded on first need, gone with the world.</summary>
+    public InfraDeco Deco { get; } = new();
+
     readonly object _dressGate = new();
     WorldDress _dress;
 
@@ -42,7 +45,7 @@ public sealed partial class PlanetWorld
         // A start world begins at the edge of a ruined town by the landing site.
         var ruins = new List<FlavourRuin>();
         if (context.Start)
-            infra.Town = StartTown.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0x57A2), ruins);
+            infra.Town = StartTown.Plan(context, infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0x57A2), ruins);
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
         Lap("town");
         infra.City = CityPlan.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0xC171));
@@ -68,7 +71,7 @@ public sealed partial class PlanetWorld
         if (strikes.Count > 0) Godot.GD.Print($"strikes: {strikes.Count} ({strikes.Count(s => s.Bowl)} craters, {strikes.Count(s => s.Air && !s.Naval)} airbursts, {strikes.Count(s => s.Naval)} on the water, {strikes.Count(s => s.Miss)} missed, {strikes.Count(s => s.Wild)} over open country, {strikes.Count(s => s.Within)} in the towns they hit, {strikes.Count(s => s.Field)} shell holes) on {infra.Targets.Count} targets in {infra.StrikeMs:F0} ms");
         // Flavour ruins by the roads and in the country, their pads laid before the roads.
         Lap("strikes");
-        infra.Ruins = FlavourRuins.Plan(infra, catalog?.Library, map, bare, pois, profile, Hash.Of(spec.Seed, 0xF1A7), ruins);
+        infra.Ruins = FlavourRuins.Plan(context, infra, catalog?.Library, map, bare, pois, profile, Hash.Of(spec.Seed, 0xF1A7), ruins);
         foreach (FlavourRuin ruin in infra.Ruins) stamps.Add(ruin.Stamp);
         stamps.AddRange(infra.Stamps());
         foreach (FlavourRuin ruin in infra.Ruins) if (ruin.Drive != null) stamps.Add(ruin.Drive);

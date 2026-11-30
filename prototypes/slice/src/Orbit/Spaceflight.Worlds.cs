@@ -235,12 +235,13 @@ public partial class Spaceflight
         if (_orbits.Count == 1) _orbits.Clear();
     }
 
-    void Free(SurfaceZone z)
+    internal void Free(SurfaceZone z)
     {
         Forget(z);
         if (!IsInstanceValid(z)) return;
         if (z.IsInsideTree()) z.QueueFree();
         else z.Free();
+        Game.Gc.WorldFreed(); // its memory goes back to the system
     }
 
     /// <summary>What the flight keeps of a zone let go of, dropped.</summary>

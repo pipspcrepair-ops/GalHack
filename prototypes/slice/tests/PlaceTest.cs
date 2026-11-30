@@ -258,6 +258,14 @@ public partial class PlaceTest : Node
             .Select(c => (Cache: c, Steps: nav.FindPath(walk.Here(place, nav), nav.AccessCell(c.Cell).Value, 200_000)?.Count ?? 9999)).ToList();
         bool Below((LootCache Cache, int Steps) w) => w.Steps < 9999 && w.Cache.Cell.Y <= entry.Y - 4;
         bool downstairs = ways.Any(Below);
+        if (ways.Count == 0)
+        {
+            // A place rolled with no cache you can get to has nothing to walk to: noted with its world, never thrown.
+            new Wanted("cache you can get to in the place in view").Lacked($"{world}, {site.Name} ({inst.Caches.Count} caches, none open to reach)");
+            game.QueueFree();
+            yield return 0;
+            yield break;
+        }
         LootCache cache = ways.OrderBy(w => Below(w) ? 0 : 1).ThenBy(w => w.Steps).First().Cache;
         bool ok = false;
         foreach (int x in Watched(walk.To(place, nav.AccessCell(cache.Cell).Value, r => ok = r))) yield return x;

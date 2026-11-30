@@ -546,12 +546,18 @@ public static class Round
     static List<SlopeFace> Plane(List<SlopeFace> faces, V3 n, float d, int side)
     {
         const float e = 1e-5f;
-        if (faces.All(f => f.Pts.All(q => V3.Dot(n, q) - d <= e))) return faces;
+        bool inside = true;
+        foreach (SlopeFace f in faces)
+            foreach (V3 q in f.Pts)
+                inside &= V3.Dot(n, q) - d <= e;
+        if (inside) return faces;
+        // Each cut's working lists are the thread's own, used again (T1.8: a world's sloped courses made these by the gigabyte).
+        List<V3> pts = _pts ??= new List<V3>(), cap = _cap ??= new List<V3>(), ring = _ring ??= new List<V3>();
+        cap.Clear();
         var kept = new List<SlopeFace>(faces.Count + 1);
-        var cap = new List<V3>();
         foreach (SlopeFace f in faces)
         {
-            var pts = new List<V3>(f.Pts.Length + 2);
+            pts.Clear();
             for (int i = 0; i < f.Pts.Length; i++)
             {
                 V3 a = f.Pts[i], c = f.Pts[(i + 1) % f.Pts.Length];
@@ -568,17 +574,30 @@ public static class Round
             if (pts.Count >= 3) kept.Add(new SlopeFace(pts.ToArray(), f.Side));
         }
         // The cut face: the points on the plane, in order round their middle, wound to look along n.
-        var ring = new List<V3>();
-        foreach (V3 q in cap) if (!ring.Any(r => MathF.Abs(r.X - q.X) + MathF.Abs(r.Y - q.Y) + MathF.Abs(r.Z - q.Z) < 1e-4f)) ring.Add(q);
+        ring.Clear();
+        foreach (V3 q in cap)
+        {
+            bool seen = false;
+            foreach (V3 r in ring) seen |= MathF.Abs(r.X - q.X) + MathF.Abs(r.Y - q.Y) + MathF.Abs(r.Z - q.Z) < 1e-4f;
+            if (!seen) ring.Add(q);
+        }
         if (ring.Count >= 3)
         {
-            V3 mid = ring.Aggregate(new V3(0, 0, 0), (s, q) => s + q) * (1f / ring.Count), u = (ring[0] - mid).Normalized(), w = V3.Cross(n, u);
-            var face = ring.OrderBy(q => MathF.Atan2(V3.Dot(q - mid, w), V3.Dot(q - mid, u))).ToArray();
+            V3 mid = new(0, 0, 0);
+            foreach (V3 q in ring) mid += q;
+            mid *= 1f / ring.Count;
+            V3 u = (ring[0] - mid).Normalized(), w = V3.Cross(n, u);
+            var face = ring.ToArray();
+            var angle = new float[face.Length];
+            for (int i = 0; i < face.Length; i++) angle[i] = MathF.Atan2(V3.Dot(face[i] - mid, w), V3.Dot(face[i] - mid, u));
+            Array.Sort(angle, face);
             if (V3.Dot(V3.Cross(face[1] - face[0], face[2] - face[0]), n) < 0) Array.Reverse(face);
             kept.Add(new SlopeFace(face, side));
         }
         return kept;
     }
+
+    [ThreadStatic] static List<V3> _pts, _cap, _ring;
 
     static float Area(V3[] pts)
     {

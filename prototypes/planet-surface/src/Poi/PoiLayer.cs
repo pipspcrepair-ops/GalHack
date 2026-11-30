@@ -66,8 +66,33 @@ public partial class PoiLayer : Node3D
     /// <summary>The node drawn for a place, once built (null before): a game that stands a near place up itself hides this one's blocks.</summary>
     public Node3D NodeOf(PoiSite site) => _places.FirstOrDefault(p => p.Site == site)?.Node;
 
-    /// <summary>Builds the places nearest first, off the main thread (null before a world).</summary>
+    /// <summary>Builds the places nearest first, off the main thread (null before a world, and while out of the scene).</summary>
     public PoiBuilds Builds { get; private set; }
+
+    /// <summary>
+    /// The builder's thread runs only while the layer has a world and is in the scene (or was built out of it): left running,
+    /// it held the whole world it builds for, and all its holders reach, after the world was freed (T1.8).
+    /// </summary>
+    void StartBuilds() => Builds ??= new PoiBuilds(_world.Pois, _world.Map.WidthMeters, _world.Map.HeightMeters, _focus.X, _focus.Z);
+
+    void StopBuilds()
+    {
+        Builds?.Dispose();
+        Builds = null;
+    }
+
+    public override void _EnterTree()
+    {
+        if (_world != null) StartBuilds();
+    }
+
+    public override void _ExitTree() => StopBuilds();
+
+    /// <summary>Freed without leaving the scene (it was never in it): its builder stops too.</summary>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete) StopBuilds();
+    }
 
     /// <summary>Within this of the focus a place must stand before the world counts as standing, m: the rest are built after, nearest first.</summary>
     public float NearRadius = 760f;
@@ -82,8 +107,8 @@ public partial class PoiLayer : Node3D
         Clear();
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // places stand still; they only move by whole planets at a seam
         _world = world;
-        Builds = new PoiBuilds(world.Pois, world.Map.WidthMeters, world.Map.HeightMeters, world.Landing.X, world.Landing.Y);
         _focus = new Vector3((float)world.Landing.X, 0f, (float)world.Landing.Y);
+        StartBuilds();
         if (Far == null) AddChild(Far = new FarLights { Name = "Far lights" });
         Far.Sky = _sky;
         Far.Bind(world);
@@ -361,8 +386,7 @@ public partial class PoiLayer : Node3D
         _midJobs.Clear();
         _blending.Clear();
         _tilesBlending.Clear();
-        Builds?.Dispose();
-        Builds = null;
+        StopBuilds();
         _world = null;
     }
 }

@@ -13,24 +13,25 @@ using NV = System.Numerics.Vector3;
 namespace PlanetSurface.Infra;
 
 /// <summary>
-/// The decorations library for the world round the places: loaded once, on first need, shared by
-/// every tile. Planning a site is not thread-safe in the library, so tiles take turns.
+/// The decorations library for the world round the places: one a world (<see cref="PlanetWorld.Deco"/>), loaded on first need,
+/// shared by its tiles; its caches (the looks it has made and their meshes) go with the world (T1.8: a static one grew by every
+/// world's looks). Planning a site is not thread-safe in the library, so tiles take turns.
 /// </summary>
-public static class InfraDeco
+public sealed class InfraDeco
 {
-    static readonly object Gate = new();
-    static DecoPoi _poi;
-    static DecoMeshCache _meshes;
-    static bool _tried;
+    readonly object _gate = new();
+    DecoPoi _poi;
+    DecoMeshCache _meshes;
+    bool _tried;
 
     static string ItemsData => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "shared", "Items", "data"));
 
     /// <summary>The library's site planner, or null if it could not load.</summary>
-    public static DecoPoi Poi
+    public DecoPoi Poi
     {
         get
         {
-            lock (Gate)
+            lock (_gate)
             {
                 if (_tried) return _poi;
                 _tried = true;
@@ -50,28 +51,14 @@ public static class InfraDeco
     }
 
     /// <summary>Godot meshes for the library's looks (main thread only).</summary>
-    public static DecoMeshCache Meshes => _meshes ??= Poi == null ? null : new DecoMeshCache(Poi.Forge);
-
-    /// <summary>
-    /// Lets the library go with its caches, on the main thread (a new game: the last world's looks are no use to
-    /// the next); the next use loads it afresh, and anything of the last world still working keeps the old one.
-    /// </summary>
-    public static void Forget()
-    {
-        lock (Gate)
-        {
-            _poi = null;
-            _tried = false;
-        }
-        _meshes = null;
-    }
+    public DecoMeshCache Meshes => _meshes ??= Poi == null ? null : new DecoMeshCache(Poi.Forge);
 
     /// <summary>A site of the library dressed (an evacuation jam, a derailed train...), one tile at a time.</summary>
-    public static DecoPlan DressSite(string site, ulong seed, TechLevel tech, string state = "abandoned")
+    public DecoPlan DressSite(string site, ulong seed, TechLevel tech, string state = "abandoned")
     {
         DecoPoi poi = Poi;
         if (poi == null) return null;
-        lock (Gate)
+        lock (_gate)
         {
             DecoRoom room = poi.SiteRoom(site, seed, (DecoTech)(int)tech, state);
             return poi.DressSite(room);
@@ -94,14 +81,15 @@ public partial class InfraLayer
 
         public override void Emit(TileBuilder b)
         {
-            DecoPlan plan = InfraDeco.DressSite(Site.Site, Site.Seed, Site.Tech);
+            InfraDeco deco = b.World.Deco;
+            DecoPlan plan = deco.DressSite(Site.Site, Site.Seed, Site.Tech);
             if (plan == null) return;
             // Each piece seats on the ground under it (a pile-up keeps its stacking; a train's cars stay on their line).
             var seats = plan.Placements.Select(pl =>
             {
                 var (x, z) = Site.World(pl.X, pl.Z);
                 if (pl.Assembly >= 0 || pl.Support >= 0) return (Local: b.Local(x, b.Ground(x, z), z), Tilt: System.Numerics.Matrix4x4.Identity);
-                GalHack.Deco.DecoRect foot = GalHack.Deco.DecoLayout.Footprint(InfraDeco.Poi.Forge, pl);
+                GalHack.Deco.DecoRect foot = GalHack.Deco.DecoLayout.Footprint(deco.Poi.Forge, pl);
                 float reach = MathF.Max(0.6f, MathF.Min(foot.U.Length(), foot.V.Length()));
                 System.Numerics.Matrix4x4 seat = b.Seat(x, z, reach, 0.3f);
                 return (Local: seat.Translation, Tilt: seat with { Translation = NV.Zero });
@@ -114,7 +102,7 @@ public partial class InfraLayer
             Basis toSite = new Basis(Vector3.Up, yaw).Inverse();
             b.Extra.Add(() =>
             {
-                if (InfraDeco.Meshes == null) return new Node3D { Name = "Wrecks (no library)" };
+                if (deco.Meshes == null) return new Node3D { Name = "Wrecks (no library)" };
                 view = DecoPlanView.Start(plan);
                 view.Name = Site.Site;
                 view.Position = new Vector3(corner.X, siteY, corner.Z);
@@ -127,7 +115,7 @@ public partial class InfraLayer
                 b.Extra.Add(() =>
                 {
                     if (view == null) return null;
-                    DecoNode node = view.Add(InfraDeco.Meshes, plan.Placements[i], collide: true, lights: false);
+                    DecoNode node = view.Add(deco.Meshes, plan.Placements[i], collide: true, lights: false);
                     var (local, t) = seats[i];
                     node.Position = node.Position with { Y = local.Y - siteY + plan.Placements[i].Y };
                     // The slope, in the site's frame, under the piece's own turn.
@@ -140,7 +128,7 @@ public partial class InfraLayer
             b.Extra.Add(() =>
             {
                 if (view == null) return null;
-                view.AddWires(InfraDeco.Meshes);
+                view.AddWires(deco.Meshes);
                 view.SetMeta("wreck", world.Infra.Wrecks.IndexOf(Site));
                 return view;
             });

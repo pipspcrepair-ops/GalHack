@@ -60,10 +60,10 @@ public sealed class PoiBuilds : IDisposable
         lock (_focusLock) (_fx, _fz) = (x, z);
     }
 
-    /// <summary>Wanted now: built next, ahead of everything else.</summary>
+    /// <summary>Wanted now: built next, ahead of everything else (or its blocks made again, if it let them go).</summary>
     public void Ask(PoiSite site)
     {
-        if (site.Built != null) return;
+        if (site.Built is { Blocks: not null }) return;
         _asked.Enqueue(site);
         _wake.Set();
     }
@@ -80,7 +80,7 @@ public sealed class PoiBuilds : IDisposable
         while (!_stop)
         {
             PoiSite next = null;
-            while (next == null && _asked.TryDequeue(out PoiSite a)) if (a.Built == null && !_failed.Contains(a)) next = a;
+            while (next == null && _asked.TryDequeue(out PoiSite a)) if (a.Built is not { Blocks: not null } && !_failed.Contains(a)) next = a;
             if (next == null && Hold?.Invoke() == true)
             {
                 double held = _clock.Elapsed.TotalMilliseconds;
