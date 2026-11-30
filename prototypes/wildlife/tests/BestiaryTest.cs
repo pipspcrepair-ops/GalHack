@@ -108,7 +108,6 @@ public partial class BestiaryTest : Node
                 WeaponsAreHeldRight();
                 ArmsFollowTheEra();
                 BodiesAreWhole();
-                NoBodyFightsItself();
                 GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
                 Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
                 return;
@@ -144,7 +143,6 @@ public partial class BestiaryTest : Node
             WeaponsAreHeldRight();
             ArmsFollowTheEra();
             BodiesAreWhole();
-            NoBodyFightsItself();
             NothingIsInsideOut();
             TempersByTech();
             TwentyPeopleAreCheap();

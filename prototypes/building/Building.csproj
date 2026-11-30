@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <!-- The one rule against z-fighting the block mesher keeps (Coplanar.Cut). -->
+    <Compile Include="..\..\shared\Geometry\**\*.cs" />
     <!-- The sky seam check every prototype with a sky of its own runs (tests/SkySeamTest). -->
     <Compile Include="..\..\shared\Sky\**\*.cs" />
   </ItemGroup>
