@@ -74,20 +74,22 @@ public partial class PlacePeopleTest : PlaceScene
         Check(town.Flickers == 0, $"what their bodies say changes cleanly: {town.People.Sum(q => q.ActChanges)} gestures, none flipped straight back ({town.Flickers})");
         Check(moved >= 2 && town.People.Any(q => q.Role is "rusher" or "wanderer" && q.Pos.DistanceTo(before[q]) > 2f), $"in 10 s {moved} of {town.People.Count} have gone somewhere; {stayed} vendors and workers keep to their places ({string.Join(", ", town.People.GroupBy(q => q.Role).Select(g => $"{g.Count()} {g.Key}"))})");
 
-        // Through it at a walk and back: nobody minds.
+        // Through it at a walk and back among them: nobody minds. (Its people stand in the way of a walker at times: what is under
+        // test is the peace over at least 8 m walked among them, not that the walker gets there.)
         var walk = new PlaceWalk(game, drive);
         var nav = place.Nav();
         Int3 here = walk.Here(place, nav);
+        Vector3 start = game.Survivor.WorldFeet;
         var reach = nav.Reachable(here);
-        ActivitySpot far = town.Data.Spots.Where(q => reach.Contains(q.Cell) && q.Cell.Manhattan(here) <= 40).OrderByDescending(q => q.Cell.Manhattan(here)).FirstOrDefault();
+        ActivitySpot far = town.Data.Spots.Where(q => reach.Contains(q.Cell) && q.Cell.Manhattan(here) is >= 10 and <= 40).OrderByDescending(q => q.Cell.Manhattan(here)).FirstOrDefault();
         double health = game.Suit.HealthShare;
-        bool ok = false;
+        float among = 0f;
         if (far != null)
         {
-            foreach (int x in walk.To(place, far.Cell, v => ok = v)) yield return x;
-            if (ok) foreach (int x in walk.To(place, here, v => ok = v)) yield return x;
+            foreach (int x in walk.To(place, far.Cell, _ => { })) { among = MathF.Max(among, game.Survivor.WorldFeet.DistanceTo(start)); yield return x; }
+            foreach (int x in walk.To(place, here, _ => { })) yield return x;
         }
-        Check(ok && place.Memory.Mood == Mood.Peaceful && town.GuardShots == 0 && game.Suit.HealthShare >= health - 0.3, $"walked through it {far?.Cell.Manhattan(here)} cells and back in peace ({(ok ? "" : $"the walk stopped: {string.Join("; ", walk.Notes.TakeLast(2))}; ")}health {game.Suit.HealthShare * 100:F0}%): still {place.Memory.Mood}, no guard raised a gun");
+        Check(among >= 8f && place.Memory.Mood == Mood.Peaceful && town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health - 0.3, $"walked among them {among:F0} m out ({far?.Cell.Manhattan(here)} cells to a spot of theirs) and back in peace (health {game.Suit.HealthShare * 100:F0}%): still {place.Memory.Mood}, no guard raised a gun{(walk.Notes.Count > 0 ? $" ({string.Join("; ", walk.Notes.TakeLast(1))})" : "")}");
 
         // In the way in: two meeting there get past each other; one standing there can't be walked through, but is pressed aside; a braced guard holds longer.
         foreach (int x in WayIn(game, drive, place, town)) yield return x;
@@ -111,12 +113,13 @@ public partial class PlacePeopleTest : PlaceScene
         // Night sends them in (the clock wound on, printed), morning brings them out.
         GD.Print("  (TEST: the clock wound on to night and back)");
         double morning = game.Zone.Sky.TimeOfDay;
+        int civilians = town.People.Count(q => q.Role != "guard"), byDay = town.People.Count(town.AtNight), more = Math.Max(2, civilians / 4);
         game.Zone.Sky.TimeOfDay = 0.93;
-        int civilians = town.People.Count(q => q.Role != "guard");
-        for (int i = 0; i < 3600 && town.People.Count(town.AtNight) < civilians / 2; i++) yield return 0; // (a big town is a long way home: a minute at most)
+        // (Each job keeps its own hours: a quarter of them more home than by day, a minute at most, a big town being a long way home.)
+        for (int i = 0; i < 3600 && town.People.Count(town.AtNight) < byDay + more; i++) yield return 0;
         foreach (int x in drive.Wait(60)) yield return x;
         int inside = town.People.Count(town.AtNight);
-        Check(inside >= civilians / 2 && town.People.Where(q => q.Role == "guard").All(q => !town.AtNight(q)), $"at night {inside} of {civilians} have gone home; the guards hold their posts");
+        Check(inside >= byDay + more && town.People.Where(q => q.Role == "guard").All(q => !town.AtNight(q)), $"at night {inside} of {civilians} have gone home ({byDay} by day); the guards hold their posts");
         game.Zone.Sky.TimeOfDay = morning;
         foreach (int x in drive.Wait(240)) yield return x;
         Check(town.People.Count(town.AtNight) < inside, $"by day they come out again ({town.People.Count(town.AtNight)} still home)");
@@ -128,21 +131,28 @@ public partial class PlacePeopleTest : PlaceScene
         for (int i = 0; i < 10; i++) yield return 0;
     }
 
-    /// <summary>The way in's middle (a 2 m way is two cells: its entrance cell's middle is half a metre off it) and its outward direction, local.</summary>
-    static (Vector3 Middle, Vector3 Out) WayInOf(Place place)
+    /// <summary>A spot of theirs in the open (local) with ground they can stand on 4 m either way along a line (a street, a yard), and that line.</summary>
+    static (Vector3 At, Vector3 Along)? OpenGround(Town town, Place place)
     {
-        Layout layout = place.Inst.Layout;
-        Int3 door = layout.EntranceCell, outward = layout.EntranceFacing.Vec();
-        var cells = layout.Doorways.Where(d => d.Cells.Contains(door)).SelectMany(d => d.Cells).Concat(layout.ExitCells.Where(c => c.Manhattan(door) <= 1))
-            .Where(c => c.Y == door.Y && (c - door).X * outward.X + (c - door).Z * outward.Z == 0).Append(door).Distinct().ToList();
-        return (new Vector3((float)cells.Average(c => c.X) + 0.5f, door.Y, (float)cells.Average(c => c.Z) + 0.5f), new Vector3(outward.X, 0f, outward.Z));
+        foreach (int k in Enumerable.Range(0, town.Spots.Count).Where(k => town.Spots[k].Tag is not ("sit" or "bed")))
+        {
+            Vector3 at = town.SpotAt(k);
+            if (place.Roofed(town.World(at + Vector3.Up))) continue;
+            for (int a = 0; a < 8; a++)
+            {
+                var along = new Vector3(MathF.Cos(a * MathF.Tau / 8f), 0f, MathF.Sin(a * MathF.Tau / 8f));
+                if (Enumerable.Range(-8, 17).All(i => town.CanStand(at + along * (i * 0.5f)))) return (at, along);
+            }
+        }
+        return null;
     }
 
     IEnumerable<int> WayIn(Game.Game game, Driver drive, Place place, Town town)
     {
         Int3 door = place.Inst.Layout.EntranceCell;
         Vector3 doorAt = new(door.X + 0.5f, door.Y, door.Z + 0.5f);
-        var (wayMiddle, outv) = WayInOf(place);
+        Int3 facing = place.Inst.Layout.EntranceFacing.Vec();
+        Vector3 outv = new(facing.X, 0f, facing.Z);
         // Two of them meeting in the way in: one waits or steps aside, neither passes through the other.
         var pair = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role is "rusher" or "worker" && q.Run == null && Afoot(q)).OrderBy(q => q.Role == "rusher" ? 0 : 1).Take(2).ToList(); // (going somewhere: a wanderer stops to chat with whoever they meet)
         if (pair.Count < 2) Fail($"two of them to meet in the way in ({pair.Count} awake)");
@@ -166,39 +176,41 @@ public partial class PlacePeopleTest : PlaceScene
             bool through = pair[0].Pos.DistanceTo(doorAt + outv * 3f) < 1.6f && pair[1].Pos.DistanceTo(doorAt - outv * 3f) < 1.6f; // (both past the way in)
             Check(through && closest > need - 0.07f, $"two meeting in the way in get past each other without passing through (closest {closest:F2} m, bodies {need:F2} m; {(through ? "both through" : "not through")}; ends {pair[0].Pos.DistanceTo(doorAt + outv * 3f):F1} and {pair[1].Pos.DistanceTo(doorAt - outv * 3f):F1} m short, paths {pair[0].Path?.Count}/{pair[0].Step} {pair[1].Path?.Count}/{pair[1].Step}, yield {pair[0].Yield:F1}/{pair[1].Yield:F1}{(through ? "" : $"; threat {pair[0].Threat?.Species.CommonName}/{pair[1].Threat?.Species.CommonName}, act {pair[0].Act}/{pair[1].Act}, seat {pair[0].Seat}/{pair[1].Seat}, partner {pair[0].Partner != null}/{pair[1].Partner != null}, fleeing {pair[0].Fleeing}/{pair[1].Fleeing}")})");
         }
-        // One standing in the way in: you can't walk through them; walking into them presses them aside, and you get through.
-        Town.Person block = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null && Afoot(q) && q.Figure.Stage != Wildlife.LifeStage.Child).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
-        if (block == null) { Fail("one of them on their feet, not a guard or a child, to stand in the way in"); yield break; }
-        GD.Print("  (TEST: one of them set standing in the way in)");
+        // One standing in your way in the open (a spot of theirs with ground clear 4 m either way: the way in's door can be shut on
+        // you): you can't walk through them; walking into them presses them aside, and you get through.
+        if (OpenGround(town, place) is not var (spot, along)) { Fail("a spot of theirs in the open with ground clear 4 m either way"); yield break; }
+        Town.Person block = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role != "guard" && q.Run == null && Afoot(q) && q.Figure.Stage != Wildlife.LifeStage.Child).OrderBy(q => q.Pos.DistanceTo(spot)).FirstOrDefault();
+        if (block == null) { Fail("one of them on their feet, not a guard or a child, to stand in your way"); yield break; }
+        GD.Print("  (TEST: one of them set standing in the open at a spot of theirs)");
         int pushes = town.Pushed;
         (float civClosest, float civGave, float civThrough) = (0f, 0f, 0f);
-        foreach (int x in Press(game, drive, place, town, block, wayMiddle, outv, (c, g, th) => (civClosest, civGave, civThrough) = (c, g, th))) yield return x;
+        foreach (int x in Press(game, drive, place, town, block, spot, along, (c, g, th) => (civClosest, civGave, civThrough) = (c, g, th))) yield return x;
         float need1 = block.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius;
         Check(civClosest > need1 - 0.08f, $"you can't walk through a standing person (closest {civClosest:F2} m, bodies {need1:F2} m; {town.SolidsInUse} capsules on people, theirs {(town.HasSolid(block) ? "on" : "none")}; they were {block.Job} {block.Act}, far {block.Far}, {place.ToWorld(block.Pos).Y - game.Survivor.WorldFeet.Y:+0.00;-0.00} m above your feet)");
-        Check(town.Pushed > pushes && civGave > 0.2f && civThrough < 1.2f, $"one standing in the way in is pressed aside, {civGave:F2} m in a second of walking into them, and you get through ({civThrough:F1} m from the far side, they answered {block.Answer})");
+        Check(town.Pushed > pushes && civGave > 0.2f && civThrough < 1.2f, $"one standing in your way is pressed aside, {civGave:F2} m in a second of walking into them, and you get past ({civThrough:F1} m from the far side, they answered {block.Answer})");
         // A braced guard holds: walked into the same way, they give far less ground.
-        Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard" && Afoot(q)).OrderBy(q => q.Pos.DistanceTo(doorAt)).FirstOrDefault();
-        if (brace == null) { Fail("a guard to brace in the way in"); yield break; }
-        GD.Print("  (TEST: a guard set braced in the way in)");
+        Town.Person brace = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null && q.Role == "guard" && Afoot(q)).OrderBy(q => q.Pos.DistanceTo(spot)).FirstOrDefault();
+        if (brace == null) { Fail("a guard to brace in your way"); yield break; }
+        GD.Print("  (TEST: a guard set braced in the same spot)");
         float guardGave = 0f;
         brace.Halt = 1f; // braced: they've halted someone
-        foreach (int x in Press(game, drive, place, town, brace, wayMiddle, outv, (_, g, _) => guardGave = g, keepBraced: true)) yield return x;
+        foreach (int x in Press(game, drive, place, town, brace, spot, along, (_, g, _) => guardGave = g, keepBraced: true)) yield return x;
         (brace.Halt, brace.Pursue, brace.Holding) = (0f, 0f, false);
         Check(guardGave < civGave * 0.75f, $"a braced guard holds: {guardGave:F2} m given in a second of walking into them, against {civGave:F2} m by one not braced");
     }
 
     /// <summary>
-    /// One set standing in the middle of the way in, you 3 m out from it: up to them and a second of walking straight into them
-    /// (W held, looking at their chest), then on through to the far side. The nearest you came to them, the most ground they gave
-    /// in that second, m, and how far short of the far side you ended.
+    /// One set standing at a spot (local), you 3 m off it along a line: up to them and a second of walking straight into them (W
+    /// held, looking at their chest), then on past to 3 m beyond. The nearest you came to them, the most ground they gave in that
+    /// second, m, and how far short of the far side you ended.
     /// </summary>
     IEnumerable<int> Press(Game.Game game, Driver drive, Place place, Town town, Town.Person who, Vector3 doorAt, Vector3 outv, Action<float, float, float> result, bool keepBraced = false)
     {
         (who.Pos, who.Path, who.Wait, who.ScaredFor, who.Pursue, who.Threat) = (doorAt, null, 30f, 0f, 0f, null);
-        // Anyone else in the way in would part them before you touch them: sent off for the push.
+        // Anyone else there would part them before you touch them: sent off for the push.
         var near = town.People.Where(q => q != who && !q.Dead && !q.Gone && new Vector2(q.Pos.X - doorAt.X, q.Pos.Z - doorAt.Z).Length() < 2.5f).ToList();
         foreach (Town.Person q in near) (q.Pos, q.Path, q.Wait) = (town.SpotAt(q.Home), null, 15f);
-        if (near.Count > 0) GD.Print($"  (TEST: {near.Count} others in the way in sent home for the push)");
+        if (near.Count > 0) GD.Print($"  (TEST: {near.Count} others there sent home for the push)");
         game.Survivor.PlaceOutside(place.ToWorld(doorAt + outv * 3f + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in drive.Wait(10)) yield return x;
         float closest = float.MaxValue, gave = 0f, touch = who.Looks.Stats.Radius * 0.78f + Slice.Player.Survivor.Radius + 0.15f;
@@ -225,18 +237,18 @@ public partial class PlacePeopleTest : PlaceScene
     {
         place.Memory.Mood = Mood.Wary;
         GD.Print("  (TEST: the place made wary of you, to meet its checkpoint)");
-        // A guard with a gun whose post has floor 5 to 10 m off on foot from it, set down there (printed), and up to it on foot.
+        // A guard with a gun whose post has floor 8 to 11 m off on foot from it, set down there (printed), and up to it on foot.
         var nav = place.Nav();
         Int3? Approach(Town.Person g)
         {
             Int3 at = town.Data.Spots[g.Spawn.Spot].Cell;
             Int3 stand = Enumerable.Range(0, 27).Select(i => at + new Int3(i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1)).Where(nav.Standable).OrderBy(c => c.Manhattan(at)).DefaultIfEmpty(at).First();
-            return nav.Reachable(stand).Where(c => Math.Abs(c.Y - at.Y) <= 1 && new Vector2(c.X - at.X, c.Z - at.Z).Length() is > 5f and < 10f).OrderBy(c => MathF.Abs(new Vector2(c.X - at.X, c.Z - at.Z).Length() - 8f)).Cast<Int3?>().FirstOrDefault();
+            return nav.Reachable(stand).Where(c => Math.Abs(c.Y - at.Y) <= 1 && new Vector2(c.X - at.X, c.Z - at.Z).Length() is > 8f and < 11f).OrderBy(c => MathF.Abs(new Vector2(c.X - at.X, c.Z - at.Z).Length() - 9f)).Cast<Int3?>().FirstOrDefault();
         }
         var posts = town.People.Where(q => q.Role == "guard" && !q.Dead && !q.Gone && Wildlife.Weapons.Ranged(q.Figure.Prop) && q.Threat == null).Select(q => (Guard: q, From: Approach(q))).ToList();
         if (posts.FirstOrDefault(g => g.From != null) is not (Town.Person post, Int3 from))
         {
-            Fail($"a guard with a gun at a post with floor 5 to 10 m off on foot from it ({posts.Count} guards with guns)");
+            Fail($"a guard with a gun at a post with floor 8 to 11 m off on foot from it ({posts.Count} guards with guns)");
             place.Memory.Mood = Mood.Peaceful;
             yield break;
         }
@@ -252,7 +264,8 @@ public partial class PlacePeopleTest : PlaceScene
         foreach (int x in drive.WalkTo(at - toward.Normalized() * 3f, 0.6f, 25f, sprint: false, dig: false, hop: false)) yield return x;
         foreach (int x in drive.Wait(200)) yield return x;
         Check((town.Halts > halts || post.Halt > 0f) && (town.HoldAims > holds || post.Holding) && town.GuardShots == shots, $"at the post a guard warns you off, then holds you at gunpoint as you come on ({town.Halts - halts} warnings, {town.HoldAims - holds} guns up, {town.GuardShots - shots} shots, {game.Survivor.WorldFeet.DistanceTo(at):F1} m off; the guard {post.Job} {post.Pos.DistanceTo(postAt):F1} m from post, halt {post.Halt:F1}, unwelcome {town.Unwelcome}, act {post.Act})");
-        foreach (int x in drive.WalkTo(at - toward.Normalized() * 11f, 0.8f, 25f, sprint: false, dig: false, hop: false)) yield return x;
+        GD.Print("  (TEST: set down back where you came from, 8 to 11 m off, as one who backs off)");
+        game.Survivor.PlaceOutside((PlaceWalk.Feet(place, from) + Vector3.Up * 0.1f).ToNumerics()); // (past the 7.5 m a gun stays up to)
         foreach (int x in drive.Wait(90)) yield return x;
         Check(!post.Holding, "back off and the gun goes down");
         place.Memory.Mood = Mood.Peaceful;

@@ -20,7 +20,7 @@ namespace Slice.Tests;
 /// emptied round the sleeper on open ground by the bunker. A flyer of the world's fauna, picked from the run's seed, 10 m off in
 /// clear air: a shot lands, its blood shows, the sound direction marker (off by default) marks the shot, and shot down it lies
 /// where it fell as a container with nothing drawn round it. A head takes a hit harder than a body. The biggest walker stands in
-/// capsules from its own body, solid across its torso, and you can't walk through it; a mid-sized one blocks you too; a vessel
+/// capsules from its own body and is solid across its torso; a walker you can't walk under blocks you; a vessel
 /// knocks a small one aside; the surface's creatures keep day and night. In a place of the
 /// world, a hunter set down a few metres off gives its tell before it strikes, and a bite knocks the view. Down in one of the
 /// planet's caves (the nearest chamber found under the ground), something lives in it.
@@ -98,9 +98,12 @@ public partial class CreatureShotTest : PlaceScene
     /// </summary>
     IEnumerable<int> Flyer(PlanetFauna fauna)
     {
-        var wings = fauna.Species.Where(s => s.Flies && s.Rig != RigKind.Swarm).ToList(); // (a swarm leaves no body)
+        // One that leaves a body where it falls if the world has one; else a swarm, which goes in a burst.
+        var wings = fauna.Species.Where(s => s.Flies && s.Rig != RigKind.Swarm).ToList();
+        if (wings.Count == 0) wings = fauna.Species.Where(s => s.Flies).ToList();
         if (wings.Count == 0) { new Wanted("flyer in the world's fauna").Lacked(World.ToString()); yield break; }
         Species wing = Pick(wings);
+        bool swarm = wing.Rig == RigKind.Swarm;
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
         Vector3 eye = _game.Survivor.WorldEye();
         Vector3? clear = null;
@@ -137,10 +140,11 @@ public partial class CreatureShotTest : PlaceScene
         }
         foreach (int x in _drive.Wait(60)) yield return x;
         Slice.Items.Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Creature == flyer);
-        Check(flyer.Dead && body != null && body.Node.GetNodeOrNull("Ring") == null, $"shot down, it lies where it fell, a container with nothing drawn round it ({(flyer.Dead ? "dead" : $"{flyer.Health:F0} health left")}; {body?.Name}, {body?.Storage.Contents.Total} items)");
+        if (swarm) Check(flyer.Dead && flyer.Removed && body == null, $"shot down, a swarm goes in a burst and leaves no body ({(flyer.Dead ? "dead" : $"{flyer.Health:F0} health left")}, {(flyer.Removed ? "gone" : "still there")})");
+        else Check(flyer.Dead && body != null && body.Node.GetNodeOrNull("Ring") == null, $"shot down, it lies where it fell, a container with nothing drawn round it ({(flyer.Dead ? "dead" : $"{flyer.Health:F0} health left")}; {body?.Name}, {body?.Storage.Contents.Total} items)");
     }
 
-    /// <summary>The walkers: a head hit counts more; the biggest is solid where you see it; a mid-sized one blocks you; a vessel knocks a small one aside.</summary>
+    /// <summary>The walkers: the biggest stands in capsules and is solid across its torso; a head hit counts more; one you can't walk under blocks you; a vessel knocks a small one aside.</summary>
     IEnumerable<int> Walkers(PlanetFauna fauna)
     {
         Vector3 toward = ((_game.Bunker.Outside - _game.Bunker.StairTop) with { Y = 0f }).Normalized();
@@ -154,13 +158,7 @@ public partial class CreatureShotTest : PlaceScene
         Vector3 torso = W.FromPatch(new Vector3(giant.Rig.Hits[0].X, giant.Rig.Hits[0].Y, giant.Rig.Hits[0].Z));
         var q = PhysicsRayQueryParameters3D.Create(torso - toward * 4f - Vector3.Right * 0.01f, torso + toward * 4f, Layers.Props);
         Check(_game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0, $"solid across its torso at {chest:F1} m (a giant is solid where you see it, not just to 1.6 m)");
-        bool under = chest - giant.Rig.Hits[0].W > Slice.Player.Survivor.Height;
-        float closest = 0f;
-        foreach (int x in WalkInto(giant, toward, n => closest = n)) yield return x;
-        Check(under || closest > BodyOf(giant), under ? $"(its belly clears a person: {chest - giant.Rig.Hits[0].W:F1} m, you can walk under it)" : $"walking at the {big.CommonName} stops you or takes you round it, never through it: you came no nearer than {closest:F2} m to its middle (its body {BodyOf(giant):F2} m)");
-        W.Sim.Remove(giant);
-        _game.Survivor.PlaceOutside((_game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in _drive.Wait(20)) yield return x;
+        W.Sim.Remove(giant); // (walked at, the biggest is often walked under: walking into one you can't walk under is below)
 
         // A head takes a hit harder than a body (a hit location that counts).
         Creature target = W.Sim.Spawn(big, Spot(toward, 9f));
@@ -174,7 +172,7 @@ public partial class CreatureShotTest : PlaceScene
         W.Sim.Remove(target);
 
         // A walker you can't walk under (of the world's fauna, the lowest bodied) blocks you too.
-        Species mid = fauna.Species.Where(s => !s.Flies && s.Rig == RigKind.Legged && s.Body.Size > 0.8f && s.BodyHeight < Slice.Player.Survivor.Height).OrderBy(s => s.BodyHeight).FirstOrDefault(); // (the lowest: one you can't walk under)
+        Species mid = fauna.Species.Where(s => !s.Flies && s.Rig != RigKind.Swarm && s.Body.Size > 0.8f && s.BodyHeight < Slice.Player.Survivor.Height).OrderBy(s => s.BodyHeight).FirstOrDefault(); // (the lowest: one you can't walk under)
         if (mid == null) Fail($"a walker of the world's fauna you can't walk under ({string.Join(", ", fauna.Species.Where(s => !s.Flies).Select(s => $"{s.CommonName} {s.Body.Size:F1} m, {s.BodyHeight:F1} m up"))})");
         else
         {

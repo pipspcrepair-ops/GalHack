@@ -315,11 +315,11 @@ public sealed class PlaceWalk
         Int3 rungs = p.Inst.Blocks.Get(b).Type == BlockType.Ladder ? b : a;
         Block ladder = p.Inst.Blocks.Get(rungs);
         Vector3 wall = p.ToWorld(new Vector3(a.X + 0.5f, a.Y + 1.2f, a.Z + 0.5f)) - Look(ladder.Facing) * 1.0f, column = p.ToWorld(new Vector3(rungs.X + 0.5f, 0f, rungs.Z + 0.5f));
-        bool up = b.Y > a.Y, down = b.Y < a.Y;
+        bool up = b.Y > a.Y, down = b.Y < a.Y, onto = b == rungs && !up && !down; // (onto its foot: a ladder can stand in a pit below the floor beside it)
         while (ticks++ < 600)
         {
             Vector3 feet = _game.Survivor.WorldFeet;
-            if (MathF.Abs(feet.Y - target.Y) < 0.25f && new Vector2(feet.X - target.X, feet.Z - target.Z).Length() < 0.45f) break;
+            if (MathF.Abs(feet.Y - target.Y) < (onto ? 1.2f : 0.25f) && new Vector2(feet.X - target.X, feet.Z - target.Z).Length() < 0.45f) break;
             bool on = _game.Survivor.Legs.Climb == GalHack.Physics.ClimbMode.Ladder;
             (Vector3 face, bool w, bool s) = up && feet.Y < target.Y - 0.05f ? (wall, true, false) // up the rungs
                 : down && !on && feet.Y > target.Y + 0.5f ? (column, true, false) // out over the top until it holds you

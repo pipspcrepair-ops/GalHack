@@ -33,7 +33,7 @@ public partial class PlaceWalkInTest : PlaceScene
     protected override double WatchdogMinutes => 12;
 
     /// <summary>A place's way to a cache from its way in, and what is on it.</summary>
-    sealed record Route(PoiSite Site, Int3 From, Int3 To, int Steps, int Doors, int Stairs, int Ladders)
+    sealed record Route(PoiSite Site, Int3 From, Int3 To, List<Int3> Path, int Doors, int Stairs, int Ladders)
     {
         public int Kinds => (Doors > 0 ? 1 : 0) + (Stairs > 0 ? 2 : 0) + (Ladders > 0 ? 4 : 0);
     }
@@ -123,7 +123,7 @@ public partial class PlaceWalkInTest : PlaceScene
             foreach (int x in seat.Arrive(r.Site)) yield return x;
             if (seat.Place is not { } place) continue;
             foreach (int x in seat.Put(r.From)) yield return x; // (on the way in's floor the way was worked out from)
-            foreach (int x in Walked(place, $"in from the way in to a cache {r.Steps} cells in", r.To, done => walk.To(place, r.To, done))) yield return x;
+            foreach (int x in Walked(place, $"in from the way in to a cache {r.Path.Count} cells in", r.To, done => walk.Follow(place, r.Path, done))) yield return x;
         }
         Check(walk.DoorsOpened > 0 && walk.StairCells > 0 && walk.LadderCells > 0, $"the walks in went through shut doors, stairs and ladders: {walk.DoorsOpened} doors opened with E, {walk.StairCells} stair and {walk.LadderCells} ladder cells");
 
@@ -167,7 +167,7 @@ public partial class PlaceWalkInTest : PlaceScene
             if (site.Family.Id == ladders || site.Instance.Townsfolk != null || all.Any(r => r.Site.Family == site.Family)) continue;
             looked++;
             Route best = Best(site);
-            GD.Print($"  ({site.Name} [{site.Family.Id}]: {(best == null ? $"no cache on foot within {MaxSteps} cells" : $"a cache {best.Steps} cells in, {best.Doors} shut doors, {best.Stairs} stair and {best.Ladders} ladder cells on the way")})");
+            GD.Print($"  ({site.Name} [{site.Family.Id}]: {(best == null ? $"no cache on foot within {MaxSteps} cells" : $"a cache {best.Path.Count} cells in, {best.Doors} shut doors, {best.Stairs} stair and {best.Ladders} ladder cells on the way")})");
             if (best == null) continue;
             all.Add(best);
             have |= best.Kinds;
@@ -203,11 +203,11 @@ public partial class PlaceWalkInTest : PlaceScene
         foreach (LootCache c in inst.Caches.Where(c => !c.Secret).OrderBy(c => c.Cell.Manhattan(entry)).Take(24))
         {
             if (nav.AccessCell(c.Cell) is not Int3 to || nav.FindPath(from, to, 200_000) is not { Count: <= MaxSteps } path) continue;
-            // (Not through a lift's stops, a ladder (the ladders' place walks one) or a drop down a hole: a step of a storey at most, by stairs.)
-            if (path.Any(Rungs) || Enumerable.Range(1, path.Count - 1).Any(i => Math.Abs(path[i].Y - path[i - 1].Y) > 1 || path[i].X == path[i - 1].X && path[i].Z == path[i - 1].Z && path[i].Y != path[i - 1].Y)) continue;
+            // (Not through a lift's stops, a ladder (the ladders' place walks one), a jammed door's squeeze or a drop down a hole: a storey at a step, by stairs.)
+            if (path.Any(q => Rungs(q) || inst.Blocks.Get(q) is { Type: BlockType.Door, Variant: DoorState.Jammed } || inst.Blocks.Get(q + Int3.Up) is { Type: BlockType.Door, Variant: DoorState.Jammed }) || Enumerable.Range(1, path.Count - 1).Any(i => Math.Abs(path[i].Y - path[i - 1].Y) > 1 || path[i].X == path[i - 1].X && path[i].Z == path[i - 1].Z && path[i].Y != path[i - 1].Y)) continue;
             int doors = inst.Layout.Doorways.Count(d => d.Cells.Any(q => inst.Blocks.Get(q) is { Type: BlockType.Door } b && b.Variant is not (DoorState.Open or DoorState.Jammed) && path.Any(p => p == q || p + Int3.Up == q)));
-            var r = new Route(site, from, to, path.Count, doors, path.Count(q => inst.Blocks.Get(q).Type == BlockType.Stair), path.Count(Rungs));
-            if (best == null || (Pop(r.Kinds), r.Doors + r.Stairs + r.Ladders, -r.Steps).CompareTo((Pop(best.Kinds), best.Doors + best.Stairs + best.Ladders, -best.Steps)) > 0) best = r;
+            var r = new Route(site, from, to, path, doors, path.Count(q => inst.Blocks.Get(q).Type == BlockType.Stair), path.Count(Rungs));
+            if (best == null || (Pop(r.Kinds), r.Doors + r.Stairs + r.Ladders, -r.Path.Count).CompareTo((Pop(best.Kinds), best.Doors + best.Stairs + best.Ladders, -best.Path.Count)) > 0) best = r;
         }
         return best;
     }
