@@ -255,6 +255,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         bool moving = new Vector2(sv.Body.Velocity.X, sv.Body.Velocity.Z).Length() > 1.5f;
         float spread = moving ? d.SpreadMoving : d.Spread;
         Fired += shots;
+        Slice.Game.SoundCues.Cue(muzzle, 1f); // a shot is a significant sound, as a vessel gun's is (ShotFx.Fire): the sound direction marker marks it
         if (d.Cone != null)
         {
             for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir);

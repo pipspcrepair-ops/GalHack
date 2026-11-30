@@ -38,7 +38,7 @@ public partial class ClimbTest : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     static readonly string[] StairFamilies = { "deep_bunker", "city_house", "city_midrise", "city_tower", "abandoned_spaceport", "research_base" };
-    static readonly string[] LadderFamilies = { "old_mine", "sewage_works", "grain_elevator", "refinery", "city_fire" };
+    internal static readonly string[] LadderFamilies = { "old_mine", "sewage_works", "grain_elevator", "refinery", "city_fire" };
 
     public override void _Ready()
     {
@@ -255,7 +255,7 @@ public partial class ClimbTest : Node
     // ---- Ladders --------------------------------------------------------------------------------
 
     /// <summary>A run of ladder up a column: its lowest and highest cell, the way it looks out from its wall, and the floors you get on and off it from.</summary>
-    readonly record struct Run(P.Int3 Low, P.Int3 High, P.Dir Out, P.Int3? Foot, P.Int3? Top);
+    internal readonly record struct Run(P.Int3 Low, P.Int3 High, P.Dir Out, P.Int3? Foot, P.Int3? Top);
 
     static bool Wall(Place place, P.NavGrid nav, P.Int3 c)
     {
@@ -274,7 +274,8 @@ public partial class ClimbTest : Node
                && g.Get(off).Type != P.BlockType.Ladder && P.BlockInfo.Supports(under.Type);
     }
 
-    static List<Run> Runs(Place place)
+    /// <summary>A place's ladders, each from its lowest rung to its highest, with the floor at its foot and the one off its top (null where there is none).</summary>
+    internal static List<Run> Runs(Place place)
     {
         var g = place.Inst.Blocks;
         var nav = place.Nav();
@@ -337,7 +338,7 @@ public partial class ClimbTest : Node
     }
 
     /// <summary>From the floor at the foot: face the rungs, W up to the top, and over it onto the floor there.</summary>
-    static IEnumerable<int> ClimbUp(Game.Game game, Driver drive, Place place, Run run, Action<string> done)
+    internal static IEnumerable<int> ClimbUp(Game.Game game, Driver drive, Place place, Run run, Action<string> done)
     {
         Vector3 o = Level(run.Out);
         Vector3 column = place.ToWorld(new Vector3(run.Low.X + 0.5f, 0f, run.Low.Z + 0.5f));

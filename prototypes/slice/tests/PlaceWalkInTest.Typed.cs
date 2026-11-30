@@ -13,7 +13,7 @@ using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
-public partial class PlaceTest
+public partial class PlaceWalkInTest
 {
     /// <summary>
     /// -- --typed=airport (or airstrip, spaceport...): a body walks a typed place's world route on a fresh world with the game's own inputs (no pathfinding
@@ -23,13 +23,9 @@ public partial class PlaceTest
     /// </summary>
     IEnumerable<int> TypedWalk(string type)
     {
-        (PoiSiting.ForceFamily, PoiSiting.ForceType) = (WorldChoice.Library.Families.First(f => f.Types.Contains(type)).Id, type);
-        var game = new Game.Game { Interactive = false, World = WorldChoice.Fresh("temperate"), SkipIntro = true };
-        AddChild(game);
-        var drive = new Driver(game);
-        foreach (int x in drive.UntilPlaying()) yield return x;
-        (PoiSiting.ForceFamily, PoiSiting.ForceType) = (null, null);
-        game.Zone.Weather.Bridge.Calm = true;
+        var seat = new PlaceSeat();
+        foreach (int x in PlaceSeat.Up(this, seat, World, WorldChoice.Library.Families.First(f => f.Types.Contains(type)).Id, type: type)) yield return x;
+        (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         GD.Print($"-- the {type} walk, {game.World} --");
         GD.Print("  (TEST: creatures held still on the walk)");
         game.Zone.Wildlife.Frozen = true;
@@ -51,12 +47,12 @@ public partial class PlaceTest
                 yield return x;
             }
         }
-        Vector3 World(float x, float y, float z) => game.Zone.Planet.NearestCopy(new Vector3(x, y, z), game.Survivor.WorldFeet);
+        Vector3 At(float x, float y, float z) => game.Zone.Planet.NearestCopy(new Vector3(x, y, z), game.Survivor.WorldFeet);
         var walk = new PlaceWalk(game, drive);
         Vector3? leave = null;
         foreach (int x in drive.ClimbOut(game.Bunker)) yield return x;
         var gate = field.Anchor.Gates[0];
-        game.Survivor.PlaceOutside((World(gate.Cell.X + 0.5f, field.PadY + 0.3f, gate.Cell.Z + 0.5f)).ToNumerics());
+        game.Survivor.PlaceOutside((At(gate.Cell.X + 0.5f, field.PadY + 0.3f, gate.Cell.Z + 0.5f)).ToNumerics());
         foreach (int x in drive.UntilSettled(30)) yield return x;
 
         // Each a place of its own: up to its way in over the made ground (the terminal from its landside, the rest from the
@@ -75,7 +71,7 @@ public partial class PlaceTest
             // (An airfield's terminal's front is its airside: its landside way in is the other way. A port's hub or
             // authority building is come to from its front, as everything else.)
             bool landside = kind == "terminal" && main == "terminal";
-            Vector3 way = landside ? World(cx, field.PadY, cz) - front * reach : World(site.Entrance.X + 0.5f, field.PadY, site.Entrance.Z + 0.5f);
+            Vector3 way = landside ? At(cx, field.PadY, cz) - front * reach : At(site.Entrance.X + 0.5f, field.PadY, site.Entrance.Z + 0.5f);
             // (Out of the last one by its own way in first, as a player leaves a hall. Across a spaceport's field, whose
             // recessed pads are pits a body walking straight would fall into, set down 30 m out from the next.)
             if (leave is { } back) foreach (int x in Watched(drive.WalkTo(back, 2f, 120f, dig: false, hop: false))) yield return x;

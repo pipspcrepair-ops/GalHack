@@ -188,26 +188,28 @@ public partial class WeaponTest : Node
 
     Vector3 WallMiddle(Vessel v) => v.ToWorld(StructureBridge.CellCenter(v.Structure, new Int3(2, 2, 0)));
 
-    /// <summary>Puts a weapon in hand on slot 1 with plenty of its ammo, loaded.</summary>
-    WeaponDef Arm(string id, int ammoItems = 20)
+    /// <summary>Puts a weapon in hand on slot 1 with plenty of its ammo, loaded (a set-up any test may use).</summary>
+    public static WeaponDef Arm(Game.Game game, string id, int ammoItems = 20)
     {
-        WeaponDef d = Arms.Table.Get(id);
-        PlayerInventory pack = _game.Pack;
+        WeaponDef d = game.Arms.Table.Get(id);
+        PlayerInventory pack = game.Pack;
         int have = pack[d.Item];
         if (have < (d.Ammo == d.Item ? ammoItems : 1)) pack.Storage.Add(d.Item, (d.Ammo == d.Item ? ammoItems : 1) - have);
         // One stack of it, in slot 1 (any other stack of it folds back into the bag).
         for (int i = 1; i < pack.Grid.Count; i++)
             if (pack.Grid[i].Item == d.Item) { pack.Grid[i].Item = null; pack.Grid[i].Count = 0; }
         pack.Grid[0].Item = d.Item;
-        pack.Grid[0].Count = Math.Min(pack[d.Item], Math.Max(1, Zone.Data.Items.Item(d.Item).StackSize));
+        pack.Grid[0].Count = Math.Min(pack[d.Item], Math.Max(1, game.Zone.Data.Items.Item(d.Item).StackSize));
         foreach (WeaponDef m in d.Modes)
             if (m.Ammo != d.Item && pack[m.Ammo] < ammoItems) pack.Storage.Add(m.Ammo, ammoItems - pack[m.Ammo]);
         pack.Grid.Reconcile();
         pack.Selected = 0;
-        Gun gun = Arms.GunFor(d);
+        Gun gun = game.Arms.GunFor(d);
         if (gun.Loaded == 0) gun.LoadNow();
         return d;
     }
+
+    WeaponDef Arm(string id, int ammoItems = 20) => Arm(_game, id, ammoItems);
 
     Gun GunOf(WeaponDef d) => Arms.GunFor(d);
 
@@ -221,10 +223,17 @@ public partial class WeaponTest : Node
         return target + Vector3.Up * MathF.Max(0f, 0.5f * Zone.WorldRules.Gravity * d.Gravity * t * t - lift);
     }
 
-    /// <summary>Aims at a point and pulls the trigger the way this weapon fires: a click, a short burst held, a full charge, a held cone.</summary>
-    IEnumerable<int> Shoot(WeaponDef d, Vector3 at, int holdTicks = -1)
+    /// <summary>Aims at a point and pulls the trigger the way this weapon fires: a click, a short burst held, a full charge, a held cone (any test may use it).</summary>
+    public static IEnumerable<int> Shoot(Driver drive, WeaponDef d, Vector3 at, int holdTicks = -1) => Shoot(drive, d, () => at, holdTicks);
+
+    /// <summary>The same at a point that moves (a target on the wing): looked at, and fired at, where it is each tick.</summary>
+    public static IEnumerable<int> Shoot(Driver drive, WeaponDef d, Func<Vector3> at, int holdTicks = -1)
     {
-        foreach (int x in _drive.LookAt(at, 8)) yield return x;
+        for (int i = 0; i < 8; i++)
+        {
+            drive.Face(at());
+            yield return 0;
+        }
         int ticks = holdTicks >= 0 ? holdTicks : d.Trigger switch
         {
             Trigger.Auto => 8,
@@ -232,16 +241,18 @@ public partial class WeaponTest : Node
             Trigger.Hold => 30,
             _ => 1,
         };
-        _game.Controls.PrimaryPressed = true;
+        drive.Controls.PrimaryPressed = true;
         for (int i = 0; i < ticks; i++)
         {
-            _drive.Face(at);
-            _game.Controls.Primary = true;
+            drive.Face(at());
+            drive.Controls.Primary = true;
             yield return 0;
         }
-        _game.Controls.Primary = false;
+        drive.Controls.Primary = false;
         yield return 0;
     }
+
+    IEnumerable<int> Shoot(WeaponDef d, Vector3 at, int holdTicks = -1) => Shoot(_drive, d, at, holdTicks);
 
     string Tally() => $"fired {Arms.Fired}, hits {Arms.Hits}: ground {Arms.GroundHits}, blocks {Arms.BlockHits}, creatures {Arms.CreatureHits}";
 
