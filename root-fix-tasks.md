@@ -828,6 +828,11 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 
 **F20 Trading** (owner, 30 Nov: "we need to build trading first"; after T3.3a, whose containers the screen trades from, and T2.3, whose claims say whose goods they are)
 - **Builds:** the one trade screen (DESIGN.md 17, "Traders"): a group's leader or a trader on one side, the sleeper's pack and any docked or landed vessel's storage on the other; fragments as items; the galactic exchange's values; a trader's purse and stock that top up by the galaxy clock. A trade with nothing on one side is a gift or a demand, through the same screen.
+- **Slice 1, fragments, needs nothing above and can land on its own** (owner, 30 Nov: "We'll need to add precursor fragments as an inventory item and added to loot tables too"). Today no fragment item exists. It adds:
+  - one item, `precursor-fragment` (shared/Items/data/items.json): small, stacking, rare, with a value in the galactic exchange;
+  - no recipe, constructor, deconstructor or salvage path that makes it (DESIGN.md 17, "The trade token": nobody alive can make or replicate it), checked by a test over every recipe and yield;
+  - loot: entries in the cache pool (prototypes/poi-generator/data/loot.txt) tagged so ruins, vaults, wrecks and Precursor sites roll it and a hospital or farm rarely does; derelicts' cargo; and the purses that leaders and traders carry, dropped with their bodies (`BodyDrops`, prototypes/slice/src/Game/Game.Items.cs:364), sized by the group's rolled wealth.
+  Proof for the slice: over fresh seeds, fragments turn up in vaults and wrecks more than in homes, a dead leader drops their purse, and nothing in any recipe or yield produces one.
 - **Proof:** over fresh seeds, a sleeper trades with a town's leader and a station trader from the pack and from a landed ship's storage; totals before and after match to the fragment; a purse runs dry and tops up.
 
 **F21 The faction layer** (owner, 30 Nov; after T2.6, whose places stand per world, T3.2, whose catch-up rolls what happened while a world was frozen, and F10's place kinds, checkpoints and toll gates among them)
