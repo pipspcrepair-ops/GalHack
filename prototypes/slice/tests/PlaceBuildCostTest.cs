@@ -56,7 +56,9 @@ public partial class PlaceBuildCostTest : PlaceScene
         Vector3 ahead = game.Bunker.Ahead(8f);
         GD.Print($"  (set-up: a {big.CommonName} set down 8 m from the sleeper, held still)");
         Wildlife.Creature giant = w.Sim.Spawn(big, w.PatchLocal(game.Zone.GroundAt(ahead.X, ahead.Z)));
-        foreach (int x in drive.Wait(120)) yield return x;
+        foreach (int x in drive.Wait(10)) yield return x;
+        game.Bodies.ResetWorst(); // (measured with it there: the world's loading before is not theirs)
+        foreach (int x in drive.Wait(110)) yield return x;
         Check(game.Bodies.InUse > 0 && game.Bodies.WorstMs < 3.0, $"creature bodies stay in budget: worst tick {game.Bodies.WorstMs:F2} ms (under 3), {game.Bodies.MostParts} capsules at most, {game.Bodies.InUse} in use");
         w.Sim.Remove(giant);
 
@@ -71,6 +73,18 @@ public partial class PlaceBuildCostTest : PlaceScene
         Vector3 stand = centre + away * from;
         game.Survivor.PlaceOutside((stand with { Y = game.Zone.GroundAt(stand.X, stand.Z).Y + 0.3f }).ToNumerics());
         foreach (int x in drive.UntilSettled()) yield return x;
+        // Stood already (seated within reach of the start), a place stays up out to where it is dropped: out past that first.
+        if (places.PlaceOf(site) != null)
+        {
+            float drop = System.MathF.Max(places.DropRadius * PlanetSurface.Terrain.DetailReach.StandScale, reach + 140f) + 30f, gone = from;
+            while (places.DistanceTo(site, centre + away * gone) < drop) gone += 10f;
+            GD.Print($"  (TEST: the {family} stood already; out to {gone:F0} m until it is taken down, and back)");
+            Vector3 beyond = centre + away * gone;
+            game.Survivor.PlaceOutside((beyond with { Y = game.Zone.GroundAt(beyond.X, beyond.Z).Y + 0.3f }).ToNumerics());
+            for (int i = 0; i < 600 && places.PlaceOf(site) != null; i++) yield return 0;
+            game.Survivor.PlaceOutside((stand with { Y = game.Zone.GroundAt(stand.X, stand.Z).Y + 0.3f }).ToNumerics());
+            foreach (int x in drive.UntilSettled()) yield return x;
+        }
         Node3D far = null;
         for (int i = 0; i < 600 && (far = game.Zone.Pois.NodeOf(site)) == null; i++) yield return 0;
         Check(far != null && !far.GetChildren().OfType<CollisionObject3D>().Any() && places.PlaceOf(site) == null, $"the far drawing of the {family} {places.DistanceTo(site, game.Survivor.WorldFeet):F0} m off is only a drawing ({(far == null ? "none drawn" : $"{far.GetChildren().OfType<CollisionObject3D>().Count()} bodies on it")})");

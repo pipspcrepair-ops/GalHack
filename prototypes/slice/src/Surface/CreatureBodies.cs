@@ -43,6 +43,8 @@ public partial class CreatureBodies : Node3D
     /// <summary>Most shape parts in use at once, and the longest tick here, ms (tests).</summary>
     public int MostParts { get; private set; }
     public double WorstMs { get; private set; }
+    /// <summary>The worst tick measured afresh from now (tests).</summary>
+    public void ResetWorst() => WorstMs = 0;
     public int InUse { get; private set; }
 
     /// <summary>Hits between vessels and creatures so far (tests).</summary>
