@@ -51,6 +51,7 @@ public partial class GalaxyTest : Node
             Nebulae(g);
             Names(g);
             Homes(g);
+            OneStarModel(g);
             int home = g.Home(StarKind.YellowDwarf, seed, false);
             made.Restart();
             before = GC.GetTotalMemory(true);
@@ -167,6 +168,58 @@ public partial class GalaxyTest : Node
         Check(Checks.Failures == was, "40 random worlds: each home is a real star of the world's own class, at the outer tip of a spiral arm, with neighbours");
         foreach (StarKind k in new[] { StarKind.RedDwarf, StarKind.OrangeDwarf, StarKind.YellowDwarf, StarKind.WhiteStar, StarKind.BlueGiant })
             Check(g.Stars[g.Home(k, 77, false)].Kind == k, $"a {k} home exists");
+    }
+
+    // ---- One star model (T2.9) ---------------------------------------------------------------------
+
+    /// <summary>The sky a world of a catalogue star's system gets, as the game makes it on a fold there (Spaceflight.Fold, MakeSpace).</summary>
+    static SkySystem SkyOf(Galaxy g, int id, StarSystem system) => SkySystem.For(system.Home.Spec, SkyRig.ClassOf(g.Stars[id].Kind));
+
+    /// <summary>
+    /// One star model: a red giant, a white dwarf and a black hole each keep their own kind through to the sky their worlds
+    /// get; every star is the same colour in the far galaxy as its disc is on arrival; and every star's light in the far sky
+    /// is its kind's brightness (its companions' with it) within the per-star spread.
+    /// </summary>
+    void OneStarModel(Galaxy g)
+    {
+        int lightOff = 0;
+        string firstOff = null;
+        foreach (Star s in g.Stars)
+        {
+            float kind = StarModel.Of(s.Kind).Brightness + s.Companions * StarModel.Of(s.Companion).Brightness;
+            float share = s.Light / kind;
+            if (share >= StarModel.Least * 0.999f && share <= StarModel.Most * 1.001f) continue;
+            lightOff++;
+            firstOff ??= $"star {s.Id}, a {s.Kind}{(s.Companions > 0 ? $" with {s.Companions} {s.Companion}" : "")}, shines {s.Light:G3} suns against its kind's {kind:G3}";
+        }
+        Check(lightOff == 0, $"every star's far light is its kind's brightness within ×{StarModel.Least} to ×{StarModel.Most}: {lightOff} of {g.Stars.Length} not{(firstOff == null ? "" : $" ({firstOff})")}");
+
+        foreach (StarKind k in new[] { StarKind.RedGiant, StarKind.WhiteDwarf, StarKind.BlackHole })
+        {
+            int id = Array.FindIndex(g.Stars, s => s.Kind == k);
+            if (!Check(id >= 0, $"galaxy {g.Seed} has a {k} to look at")) continue;
+            StarSystem system = StarProfile.Of(g, id);
+            SkySystem sky = SkyOf(g, id, system);
+            StarKind shown = SkyRig.KindOf(sky.Star);
+            Check(shown == k, $"a {k}'s worlds see a {k} in their sky: {g.Name(id)} (star {id}) shows as a {shown}");
+        }
+
+        int kinds = 0, unlike = 0;
+        string worst = null;
+        float most = 0f;
+        foreach (StarKind k in Enum.GetValues<StarKind>())
+        {
+            int id = Array.FindIndex(g.Stars, s => s.Kind == k);
+            if (id < 0) continue;
+            kinds++;
+            N.Vector3 far = SkyView.TintOf(g, id);
+            Planets.Look.Rgb disc = SkyOf(g, id, StarProfile.Of(g, id)).Palette.Disc;
+            float off = MathF.Max(MathF.Abs(far.X - disc.R), MathF.Max(MathF.Abs(far.Y - disc.G), MathF.Abs(far.Z - disc.B)));
+            if (off <= 0.01f) continue;
+            unlike++;
+            if (off > most) (most, worst) = (off, $"a {k}: far ({far.X:F2}, {far.Y:F2}, {far.Z:F2}), its disc ({disc.R:F2}, {disc.G:F2}, {disc.B:F2})");
+        }
+        Check(kinds >= 10 && unlike == 0, $"every star is the same colour in the far galaxy as its disc on arrival: {unlike} of {kinds} kinds differ{(worst == null ? "" : $", the worst {worst}")}");
     }
 
     // ---- The sky ---------------------------------------------------------------------------------
