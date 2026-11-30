@@ -45,65 +45,26 @@ public static class DecoRules
     /// </summary>
     public static List<DecoPlacement> Unreached(DecoForge forge, DecoRoom room, IEnumerable<DecoPlacement> placements)
     {
-        var into = new List<DecoPlacement>();
-        Unreached(forge, room, placements as IReadOnlyList<DecoPlacement> ?? placements.ToList(), into);
-        return into;
+        var sides = new DecoUseSides(forge, room);
+        sides.Reached(placements as IReadOnlyList<DecoPlacement> ?? placements.ToList(), Array.Empty<DecoPlacement>());
+        return sides.Unreached();
     }
 
-    /// <summary>True if any piece's use side is out of reach (the planner asks this of every placement it tries: nothing is made).</summary>
-    public static bool AnyUnreached(DecoForge forge, DecoRoom room, IReadOnlyList<DecoPlacement> placements) => Unreached(forge, room, placements, null);
+    /// <summary>Whether a piece's use side is looked for: it stands in the way and is neither sat on nor without a side it is used from.</summary>
+    internal static bool HasUseSide(DecoPiece p) => !Seat(p) && !Idle(p);
 
-    [ThreadStatic] static List<DecoPlacement> _standing;
-    [ThreadStatic] static List<int> _starts;
-    [ThreadStatic] static bool[] _touched;
-
-    /// <summary>The unreached pieces into the list, or (with none) only whether there is one.</summary>
-    static bool Unreached(DecoForge forge, DecoRoom room, IReadOnlyList<DecoPlacement> placements, List<DecoPlacement> into)
-    {
-        var standing = _standing ??= new List<DecoPlacement>();
-        standing.Clear();
-        for (int i = 0; i < placements.Count; i++)
-            if (placements[i].Support < 0 && DecoLayout.Blocks(forge, placements[i])) standing.Add(placements[i]);
-        var r = DecoRaster.Scratch(room.Width, room.Depth, DecoPlanner.Cell);
-        foreach (DecoRect b in room.Blocked) r.Add(b, 1);
-        foreach (DecoPlacement pl in standing)
-            if (!Seat(forge.Catalogue.Piece(pl.Piece))) r.Add(Open(forge, pl), 1);
-        bool[] fit = r.Fits(Walker);
-        var starts = _starts ??= new List<int>();
-        starts.Clear();
-        if (room.Doors.Count > 0) foreach (DecoDoor d in room.Doors) r.DoorStarts(room, d, Walker, starts);
-        else for (int c = 0; c < fit.Length; c++) starts.Add(c);
-        bool[] reach = r.Reach(starts, Walker, fit);
-        if (_touched == null || _touched.Length != fit.Length) _touched = new bool[fit.Length];
-        else Array.Clear(_touched);
-        bool[] touched = _touched;
-        for (int c = 0; c < reach.Length; c++)
-            if (reach[c])
-                for (int dj = 0; dj < Walker; dj++)
-                    for (int di = 0; di < Walker; di++) touched[(c / r.Nx + dj) * r.Nx + c % r.Nx + di] = true;
-        bool any = false;
-        foreach (DecoPlacement pl in standing)
-        {
-            DecoPiece p = forge.Catalogue.Piece(pl.Piece);
-            if (Seat(p) || Idle(p) || Used(forge, r, touched, pl)) continue;
-            any = true;
-            if (into == null) break;
-            into.Add(pl);
-        }
-        return any;
-    }
-
-    /// <summary>Someone reaches the strip just in front of it (its front faces local -z), out past its open drawers.</summary>
-    static bool Used(DecoForge forge, DecoRaster r, bool[] touched, DecoPlacement pl)
+    /// <summary>The cells of the strip just in front of a piece as it stands open (its front faces local -z), out past its open drawers.</summary>
+    internal static int[] UseStrip(DecoForge forge, DecoRaster r, DecoPlacement pl)
     {
         DecoRect o = Open(forge, pl);
         Vector2 front = -Vector2.Normalize(o.V);
         var strip = new DecoRect(o.Centre + front * (o.V.Length() + UseDepth / 2), o.U, front * (UseDepth / 2));
         var (lo, hi) = strip.Bounds();
+        var cells = new List<int>();
         for (int j = Math.Max(0, (int)(lo.Y / r.Cell)); j <= Math.Min(r.Nz - 1, (int)(hi.Y / r.Cell)); j++)
             for (int i = Math.Max(0, (int)(lo.X / r.Cell)); i <= Math.Min(r.Nx - 1, (int)(hi.X / r.Cell)); i++)
-                if (touched[j * r.Nx + i] && strip.Contains(new Vector2((i + 0.5f) * r.Cell, (j + 0.5f) * r.Cell))) return true;
-        return false;
+                if (strip.Contains(new Vector2((i + 0.5f) * r.Cell, (j + 0.5f) * r.Cell))) cells.Add(j * r.Nx + i);
+        return cells.ToArray();
     }
 
     /// <summary>A footprint's along-wall span and its distance from a wall (offsets as a door's: x along north and south, z along west and east).</summary>
@@ -193,4 +154,122 @@ public static class DecoRules
     /// <summary>A narrow room with something standing off its one lined wall (down its middle or along the other).</summary>
     public static bool OffLining(DecoForge forge, DecoRoom room, IEnumerable<DecoPlacement> placements) =>
         Lining(room) is DecoWall w && Standing(forge, placements).Any(pl => Off(room, DecoLayout.Footprint(forge, pl), w) > 0.15f);
+}
+
+/// <summary>
+/// The rule that a walker a metre across gets from a doorway to every piece's use side (<see cref="DecoRules.Unreached"/>), kept
+/// as a room is furnished a try at a time: the walk (<see cref="DecoWalk"/>) over the floor as its pieces stand open, and the use
+/// strips of those that have one. A try asks <see cref="Reached"/>, then is kept (<see cref="Keep"/>) or taken up (<see cref="Undo"/>).
+/// </summary>
+public sealed class DecoUseSides
+{
+    readonly DecoForge _forge;
+    readonly DecoWalk _walk;
+    /// <summary>The pieces set down that have a use side, with its strip's cells; and this try's.</summary>
+    readonly List<(DecoPlacement Piece, int[] Strip)> _kept = new(), _tried = new();
+    /// <summary>How many of the planner's placements are taken in, and how many this try adds.</summary>
+    int _taken, _trying;
+    /// <summary>A piece set down has its use side cut off: for good, as pieces only ever take floor away.</summary>
+    bool _cut;
+    readonly int[] _bareAt;
+    int _stamp;
+
+    public DecoUseSides(DecoForge forge, DecoRoom room)
+    {
+        _forge = forge;
+        var floor = new DecoRaster(room.Width, room.Depth, DecoPlanner.Cell);
+        foreach (DecoRect b in room.Blocked) floor.Add(b, 1);
+        List<int> starts = null;
+        if (room.Doors.Count > 0)
+        {
+            starts = new List<int>();
+            foreach (DecoDoor d in room.Doors) floor.DoorStarts(room, d, DecoRules.Walker, starts);
+        }
+        _walk = new DecoWalk(floor, DecoRules.Walker, starts, over: true);
+        _bareAt = new int[floor.Nx * floor.Nz];
+    }
+
+    /// <summary>
+    /// Whether every piece's use side is still reached with <paramref name="added"/> set down among <paramref name="placed"/> (those
+    /// of the planner's set down without a try, a mine's supports or a ceiling's fitting, are taken in as they stand).
+    /// </summary>
+    public bool Reached(IReadOnlyList<DecoPlacement> placed, IReadOnlyList<DecoPlacement> added)
+    {
+        if (_taken < placed.Count)
+        {
+            for (; _taken < placed.Count; _taken++) Take(placed[_taken]);
+            _walk.Settle();
+            _cut |= Cut();
+            Kept();
+        }
+        if (_cut) return false;
+        foreach (DecoPlacement pl in added) Take(pl);
+        _trying = added.Count;
+        _walk.Settle();
+        return !Cut();
+    }
+
+    /// <summary>The try stands: its pieces are set down.</summary>
+    public void Keep()
+    {
+        Kept();
+        _taken += _trying;
+        _trying = 0;
+    }
+
+    /// <summary>The try is taken up again.</summary>
+    public void Undo()
+    {
+        _walk.Undo();
+        _tried.Clear();
+        _trying = 0;
+    }
+
+    /// <summary>The pieces set down whose use side no one gets to, in the order they were set down.</summary>
+    public List<DecoPlacement> Unreached() => _kept.Where(k => !Used(k.Strip)).Select(k => k.Piece).ToList();
+
+    void Kept()
+    {
+        _walk.Keep();
+        _kept.AddRange(_tried);
+        _tried.Clear();
+    }
+
+    /// <summary>A piece standing in the way stands open on the floor (but a seat, pushed aside), and has its use strip looked for if it has one.</summary>
+    void Take(DecoPlacement pl)
+    {
+        if (pl.Support >= 0 || !DecoLayout.Blocks(_forge, pl)) return;
+        DecoPiece p = _forge.Catalogue.Piece(pl.Piece);
+        if (DecoRules.Seat(p)) return;
+        _walk.Lay(DecoRules.Open(_forge, pl));
+        if (DecoRules.HasUseSide(p)) _tried.Add((pl, DecoRules.UseStrip(_forge, _walk.Floor, pl)));
+    }
+
+    /// <summary>Some use side is out of reach after the try: one of its own, or one set down before whose strip the try left bare.</summary>
+    bool Cut()
+    {
+        foreach (var (_, strip) in _tried)
+            if (!Used(strip)) return true;
+        if (!_walk.Whole && _walk.Bare.Count == 0) return false;
+        int bare = ++_stamp;
+        foreach (int c in _walk.Bare) _bareAt[c] = bare;
+        foreach (var (_, strip) in _kept)
+            if ((_walk.Whole || Touches(strip, bare)) && !Used(strip)) return true;
+        return false;
+    }
+
+    bool Touches(int[] strip, int bare)
+    {
+        foreach (int c in strip)
+            if (_bareAt[c] == bare) return true;
+        return false;
+    }
+
+    /// <summary>Someone reaches the strip just in front of it.</summary>
+    bool Used(int[] strip)
+    {
+        foreach (int c in strip)
+            if (_walk.Walked(c)) return true;
+        return false;
+    }
 }

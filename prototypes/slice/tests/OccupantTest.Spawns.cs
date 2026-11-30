@@ -326,6 +326,9 @@ public partial class OccupantTest
         Check(total > 150 && bad == 0, $"every place holds what its occupant says: {total - bad} of {total} places rolled from the worlds' own mixes{example}");
     }
 
+    /// <summary>The most --people takes (its 18 places, three of them Markets): past it, the run ends naming the place and the step it was at.</summary>
+    const double PeopleMinutes = 3;
+
     /// <summary>People in the rooms of their jobs where the place has them, and a guard up on the lookout.</summary>
     void People()
     {
@@ -338,18 +341,24 @@ public partial class OccupantTest
             WorldLife life = Fresh(out _);
             foreach (FamilyDef f in settled.OrderBy(_ => _rng.Next()).Take(6))
             {
+                Backstop.Stage($"people where they'd be: world {w + 1}, {f.Id} laid out");
                 PoiInstance inst = Place(f, PoiState.Active);
                 PlaceMemory m = Memory(inst);
-                m.Rooms = decor?.Plan(m);
+                string at = $"people where they'd be: world {w + 1}, {inst.Layout.Name} spawned {inst.SpawnSeed}";
+                Backstop.Stage($"{at}: dressed (Decor.Plan)");
+                m.Rooms = decor.Plan(m);
+                Backstop.Stage($"{at}: its town (Town.For)");
                 Town town = Town.For(m);
                 if (town == null) continue;
                 towns++;
                 var roll = Wildlife.Rng.For(Seed(), "test");
+                Backstop.Stage($"{at}: its people (Rehearse)");
                 town.Rehearse(0f, 0.1f, _ => false, (p, i) =>
                 {
                     PersonRole job = PeopleGenerator.RoleFor(p.Role, f.Tags.Contains("farm"), roll);
                     return (life.People.Person(Seed(), job, Occupancy.Friendly), job);
                 }, (_, _) => { });
+                Backstop.Stage($"{at}: its stations (Stations)");
                 town.Stations();
                 foreach (Town.Person p in town.People)
                     if (p.Job is not (PersonRole.Guard or PersonRole.Child) && Enumerable.Range(0, town.Spots.Count).Any(i => town.ForJob(p, i)))
