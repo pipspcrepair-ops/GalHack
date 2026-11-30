@@ -338,7 +338,7 @@ public partial class Spaceflight
     /// </summary>
     void PutAway(SurfaceZone z)
     {
-        if (z.IsInsideTree() && z.Host != null)
+        if (z.IsInsideTree() && z.IsNodeReady())
         {
             WorkOf(z);
             if (z.ProcessMode != ProcessModeEnum.Disabled) Park(z);
@@ -396,7 +396,7 @@ public partial class Spaceflight
                 o.Space.Show(false, 0f);
                 o.Space.Release();
             }
-            foreach (object dead in _ids.Keys.Where(k => k is Vessel w && w.Zone == z || k is Lootable l && z.Loot != null && z.Loot.All.Contains(l)).ToList()) _ids.Remove(dead);
+            foreach (object dead in _ids.Keys.Where(k => k is Vessel w && w.Zone == z || k is Lootable l && z.IsNodeReady() && z.Loot.All.Contains(l)).ToList()) _ids.Remove(dead);
             Free(z);
         }
         a.Orbits.Clear();

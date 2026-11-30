@@ -72,7 +72,8 @@ public partial class OrbitZone
     /// </summary>
     public void Recentre(N.Vector3 by)
     {
-        if (Physics != null)
+        bool made = IsNodeReady(); // set up: its bodies and loot made
+        if (made)
             foreach (Body b in Physics.Bodies)
             {
                 if (b.Frame != null) continue; // riders stay where they are aboard
@@ -81,7 +82,7 @@ public partial class OrbitZone
                 binding?.Teleport();
                 binding?.Node.ResetPhysicsInterpolation();
             }
-        if (Loot != null)
+        if (made)
             foreach (Slice.Items.Lootable l in Loot.All)
             {
                 l.Position -= new Godot.Vector3(by.X, by.Y, by.Z);

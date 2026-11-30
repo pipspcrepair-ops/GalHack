@@ -174,7 +174,7 @@ public partial class OrbitZone
             Placed(c);
         }
         foreach (var (b, shell) in _solids) shell.Position = (a.Shift + N.Vector3.Transform(G(oa.ToGlobe(model.Position(b, days) - pa)), a.Turn)).ToGodot();
-        if (Physics == null) return;
+        if (!IsNodeReady()) return; // not set up yet: no bodies to move
         foreach (Body b in Physics.Bodies)
         {
             if (b.Frame != null) continue; // riders go with what they ride

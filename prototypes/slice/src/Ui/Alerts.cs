@@ -79,7 +79,7 @@ public partial class Alerts : CanvasLayer
         _time += delta;
         _attacks.RemoveAll(a => a.until < _time);
         _hazards.Clear();
-        if (Game?.Survivor == null || Game.Zone?.Weather == null || Game.Phase != Slice.Game.Phase.Playing) { _view.QueueRedraw(); return; }
+        if (Game?.Survivor == null || Game.Phase != Slice.Game.Phase.Playing) { _view.QueueRedraw(); return; }
         var seen = new HashSet<string>();
         foreach (WarningEntry w in Game.WeatherWarnings())
         {
