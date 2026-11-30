@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Geometry;
 using FaceSide = PoiGenerator.Gen.Side;
 
 namespace PoiGenerator.Gen;
@@ -35,7 +36,8 @@ public sealed class MeshBuffer
     {
         Positions.Add(p.X); Positions.Add(p.Y); Positions.Add(p.Z);
         Normals.Add(n.X); Normals.Add(n.Y); Normals.Add(n.Z);
-        Colors.Add(r); Colors.Add(g); Colors.Add(b); Colors.Add(a);
+        // Its colour as the engine keeps it (Coplanar.Drawn): the cut (MeshCut), the drawn mesh and the check read one look.
+        Colors.Add(Coplanar.Drawn(r)); Colors.Add(Coplanar.Drawn(g)); Colors.Add(Coplanar.Drawn(b)); Colors.Add(Coplanar.Drawn(a));
         Codes.Add(code); Codes.Add(seed);
     }
 
@@ -190,17 +192,30 @@ public static class Mesher
     static readonly float[] FaceShade = { 0.9f, 0.84f, 0.94f, 0.8f, 1f, 0.66f };
     static readonly float[] AoLevels = { 1f, 0.8f, 0.64f, 0.5f };
 
+    /// <summary>
+    /// How many cells past a window's edge are meshed with it (<see cref="Build"/>): what lies across the edge is drawn by
+    /// the cell just past it (a tile fallen on a floor whose top is the edge, a rail run on round a corner, a lump over its
+    /// cell's side).
+    /// </summary>
+    const int Context = 1;
+
     public static List<ChunkMesh> Build(IBlockStructure grid, CellMask occupied, MeshOptions opt)
     {
         var chunks = new Dictionary<Int3, ChunkMesh>();
-        var ctx = new Ctx(grid, occupied, opt, chunks);
-        Int3 min = grid.Min, max = grid.Min + grid.Size - new Int3(1, 1, 1);
+        // A window into a bigger grid (a cube of a place, a chunk of it) is cut as one mesh with the rest of it: the cells
+        // round it are meshed with it, so whatever lies across its edge is cut as in a whole build, and their meshes are
+        // dropped (each is its own window's). Merged faces are a whole build's, far off.
+        ChunkWindow? window = opt.Cut && !opt.Merged ? grid as ChunkWindow : null;
+        var context = window != null ? new Dictionary<Int3, ChunkMesh>() : null;
+        IBlockStructure meshed = window?.Grown(Context) ?? grid;
+        var ctx = new Ctx(meshed, occupied, opt, chunks, window != null ? (window, context!) : null);
+        Int3 min = meshed.Min, max = meshed.Min + meshed.Size - new Int3(1, 1, 1);
         for (int y = min.Y; y <= max.Y; y++)
             for (int z = min.Z; z <= max.Z; z++)
                 for (int x = min.X; x <= max.X; x++)
                 {
                     var p = new Int3(x, y, z);
-                    var b = grid.Get(p);
+                    var b = meshed.Get(p);
                     if (!b.IsAir && (opt.Only == null || opt.Only(p))) ctx.Block(p, b);
                 }
         if (opt.Rock)
@@ -214,7 +229,8 @@ public static class Mesher
         ctx.Flush();
         ctx.MergeFaces();
         var list = new List<ChunkMesh>(chunks.Values);
-        if (opt.Cut) MeshCut.Apply(list);
+        if (opt.Cut) MeshCut.Apply(context == null ? list : list.Concat(context.Values).ToList());
+        if (context != null) ChunkMesh.Return(context.Values);
         list.Sort((a, b) => (a.Chunk.Y, a.Chunk.Z, a.Chunk.X).CompareTo((b.Chunk.Y, b.Chunk.Z, b.Chunk.X)));
         return list;
     }
@@ -321,6 +337,8 @@ public static class Mesher
         readonly CellMask _occ;
         readonly MeshOptions _o;
         readonly Dictionary<Int3, ChunkMesh> _chunks;
+        /// <summary>A window's own box, and the meshes the cells round it are drawn into (cut with it, then dropped); null for a whole build.</summary>
+        readonly (IBlockStructure Own, Dictionary<Int3, ChunkMesh> Chunks)? _context;
 
         // Occlusion questions are asked a dozen times per face, so the answers for the whole
         // region are worked out once into a flat array.
@@ -335,12 +353,13 @@ public static class Mesher
         readonly float _seed;
         readonly Dictionary<long, FinishPick> _picks = new();
 
-        public Ctx(IBlockStructure g, CellMask occ, MeshOptions o, Dictionary<Int3, ChunkMesh> chunks)
+        public Ctx(IBlockStructure g, CellMask occ, MeshOptions o, Dictionary<Int3, ChunkMesh> chunks, (IBlockStructure Own, Dictionary<Int3, ChunkMesh> Chunks)? context)
         {
             _g = g;
             _occ = occ;
             _o = o;
             _chunks = chunks;
+            _context = context;
             _look = (g is BlockGrid bg ? bg.Look : g is ChunkWindow w ? w.Look : null) ?? new PlaceLook();
             _rounds = g is BlockGrid rg ? rg.Rounds : g is ChunkWindow rw ? rw.Rounds : null;
             _seed = _look.Seed;
@@ -420,7 +439,8 @@ public static class Mesher
         {
             int s = _o.ChunkSize;
             var c = new Int3(FloorDiv(p.X, s), FloorDiv(p.Y, s), FloorDiv(p.Z, s));
-            if (!_chunks.TryGetValue(c, out var m)) _chunks[c] = m = ChunkMesh.Rent(c);
+            Dictionary<Int3, ChunkMesh> into = _context is (var own, var round) && !own.InBounds(p) ? round : _chunks;
+            if (!into.TryGetValue(c, out var m)) into[c] = m = ChunkMesh.Rent(c);
             return m;
         }
 
@@ -1419,8 +1439,8 @@ public static class Mesher
 }
 
 /// <summary>
-/// One chunk's box of a grid, read through to the whole grid, so the mesher builds that chunk alone
-/// with its neighbours' faces and shading seen exactly as in the whole build.
+/// A box of a grid (a chunk, a place's cube), read through to the whole grid, so the mesher builds that box alone
+/// with its neighbours' faces and shading seen exactly as in the whole build (and cut as in it: <see cref="Mesher.Build"/>).
 /// </summary>
 public sealed class ChunkWindow : IBlockStructure
 {
@@ -1428,12 +1448,17 @@ public sealed class ChunkWindow : IBlockStructure
     public Int3 Min { get; }
     public Int3 Size { get; }
 
-    public ChunkWindow(IBlockStructure grid, Int3 min, int size)
+    public ChunkWindow(IBlockStructure grid, Int3 min, int size) : this(grid, min, new Int3(size, size, size)) { }
+
+    public ChunkWindow(IBlockStructure grid, Int3 min, Int3 size)
     {
         _grid = grid;
         Min = min;
-        Size = new Int3(size, size, size);
+        Size = size;
     }
+
+    /// <summary>The same grid's box, grown by <paramref name="cells"/> each way.</summary>
+    public ChunkWindow Grown(int cells) => new(_grid, Min - new Int3(cells, cells, cells), Size + new Int3(2 * cells, 2 * cells, 2 * cells));
 
     public bool InBounds(Int3 p)
     {

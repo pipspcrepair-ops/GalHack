@@ -149,7 +149,7 @@ public partial class ZFightTest
         for (int k = 0; k < 8 && inst == null; k++)
         {
             PoiInstance p = PoiFactory.Generate(lib, works, rng.Next(works.Variants.Count), works.Rarity, PoiState.Abandoned, (ulong)rng.NextInt64());
-            var cells = MeshBuild.DrawnWater(p).ToList();
+            var cells = StandingWater.Cells(p).ToList();
             if (cells.Count == 0) continue;
             inst = p;
             wet = cells[rng.Next(cells.Count)];

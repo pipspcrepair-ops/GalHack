@@ -89,10 +89,13 @@ public partial class PoiPlaces : Node3D
 
     // ---- Standing places up, and taking them down -----------------------------------------------
 
+    /// <summary>What a place's stand-up works out on a worker: its collision mesh, and its water laid among its blocks.</summary>
+    readonly record struct Worked(List<ChunkMesh> Solid, List<(V3 A, V3 B, V3 C)> Water);
+
     sealed class Job
     {
         public Place Place;
-        public Task<List<ChunkMesh>> Meshing;
+        public Task<Worked> Meshing;
         public IEnumerator<int> Steps;
         public string Stage = "meshing";
         public Stopwatch Clock;
@@ -228,9 +231,9 @@ public partial class PoiPlaces : Node3D
     }
 
     PoiSite _ahead;
-    Task<List<ChunkMesh>> _aheadMeshing;
+    Task<Worked> _aheadMeshing;
 
-    Task<List<ChunkMesh>> Meshing(PlaceMemory memory)
+    Task<Worked> Meshing(PlaceMemory memory)
     {
         Decor decor = Decor.Shared; // loaded on the main thread the first time
         PlaceFauna.Deep deep = Fauna;
@@ -242,7 +245,8 @@ public partial class PoiPlaces : Node3D
             GalHack.Testing.AllocMeter.Measure("  its world's life", () => wild.Life); // (an airless world rolls it here, on first need, not on arrival)
             Prepare(memory, decor, deep, planet);
             BlockGrid g = memory.Inst.Blocks;
-            return GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min)));
+            return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
+                GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst)));
         }));
     }
 
@@ -331,19 +335,19 @@ public partial class PoiPlaces : Node3D
     }
 
     /// <summary>The main thread's work to stand a place up, in small steps (each a millisecond or two).</summary>
-    IEnumerable<int> Build(Job j, List<ChunkMesh> chunks)
+    IEnumerable<int> Build(Job j, Worked worked)
     {
         Place p = j.Place;
         j.Stage = "blocks";
         int side = Place.GroupSize / Place.ChunkSize;
         Int3 Of(Int3 c) => new(c.X >= 0 ? c.X / side : (c.X - side + 1) / side, c.Y >= 0 ? c.Y / side : (c.Y - side + 1) / side, c.Z >= 0 ? c.Z / side : (c.Z - side + 1) / side);
-        foreach (var group in chunks.GroupBy(c => Of(c.Chunk)))
+        foreach (var group in worked.Solid.GroupBy(c => Of(c.Chunk)))
         {
             foreach (int x in p.SetGroupShapes(group)) yield return x;
             yield return 0;
         }
         j.Stage = "fixtures";
-        foreach (int x in p.BuildFixtures()) yield return x;
+        foreach (int x in p.BuildFixtures(worked.Water)) yield return x;
         j.Stage = "caches";
         foreach (int x in MakeCaches(p)) yield return x;
         j.Stage = "dressing";

@@ -87,6 +87,14 @@ public static class Coplanar
         public const float Body = 1200f;
     }
 
+    /// <summary>
+    /// A colour channel as it is drawn: the engine keeps a vertex colour in eight bits a channel, cut off (74.97 is drawn as
+    /// 74), so a mesher sets each its byte, a quarter into it. A look (which rounds), the engine, and a cut piece's corners
+    /// blended from one colour then all read that one byte: rounded, 74.97 and 75.06 were one look to the cut and two drawn,
+    /// and two faces laid one on the other were never cut.
+    /// </summary>
+    public static float Drawn(float c) => (MathF.Floor(Math.Clamp(c, 0f, 1f) * 255f) + 0.25f) / 255f;
+
     /// <summary>The look of a face from a material and an RGBA colour, quantised so equal shades are one look.</summary>
     public static int Look(int material, Vector4 colour) =>
         HashCode.Combine(material, (int)MathF.Round(colour.X * 255f), (int)MathF.Round(colour.Y * 255f), (int)MathF.Round(colour.Z * 255f), (int)MathF.Round(colour.W * 255f));
@@ -309,7 +317,8 @@ public static class Coplanar
     /// part <c>part[i]</c> (what was built as one piece: a box, a quad, a lump); faces of one part never lie on one
     /// another, nor do two marked <paramref name="grid"/> (a block grid's cell faces). Of two faces of different looks lying
     /// within <see cref="Laid"/> of one plane over each other, at any distance and on any depth buffer, the one laid on keeps its place and look (a part's face on a grid's;
-    /// else, lying in one plane, the smaller part's; else the one in front, when its part comes down to the face behind,
+    /// else, lying in one plane, the smaller part's, and of two parts alike the face <see cref="Before"/> the other, so two
+    /// builds that each see the pair among other faces choose alike; else the one in front, when its part comes down to the face behind,
     /// so nothing shows through the gap) and the other loses the area it covers. A face drawn from both sides (a leaf's
     /// card) is in the list twice, its back a second entry facing the other way, of its part, that <paramref name="drawn"/>
     /// names the front of: what lies on either side is cut out of the one face. Faces marked <paramref name="flush"/> stand
@@ -343,7 +352,7 @@ public static class Coplanar
             {
                 bool gp = grid != null && grid[p.P], gq = grid != null && grid[p.Q];
                 float sp = size[part[p.P]], sq = size[part[p.Q]];
-                back = gp != gq ? (gp ? p.P : p.Q) : sp > sq || sp == sq && part[p.P] < part[p.Q] ? p.P : p.Q;
+                back = gp != gq ? (gp ? p.P : p.Q) : sp != sq ? (sp > sq ? p.P : p.Q) : Before(faces[p.P], faces[p.Q]) ? p.P : p.Q;
             }
             else
             {
@@ -371,6 +380,19 @@ public static class Coplanar
         }
         foreach (var (face, over) in under) cuts[face] = Subtract(faces[face], over, faces);
         return cuts;
+    }
+
+    /// <summary>
+    /// A fixed order of faces by where their corners lie, then their looks, whatever order they are handed in: two builds
+    /// that each cut the same two faces among others (a window of a place and the window next to it) choose alike.
+    /// </summary>
+    static bool Before(Face a, Face b)
+    {
+        static int Order(Vector3 u, Vector3 v) => u.X != v.X ? u.X.CompareTo(v.X) : u.Y != v.Y ? u.Y.CompareTo(v.Y) : u.Z.CompareTo(v.Z);
+        int c = Order(a.A, b.A);
+        if (c == 0) c = Order(a.B, b.B);
+        if (c == 0) c = Order(a.C, b.C);
+        return c != 0 ? c < 0 : a.Look < b.Look;
     }
 
     /// <summary>Each part's body: parts welded wherever a corner of one lies on a corner of another (to a tenth of a millimetre).</summary>
