@@ -13,6 +13,7 @@ static class Shaders
     /// <summary>Vertex colours and instance tints arrive as sRGB (the palettes are hex); lighting needs linear.</summary>
     const string Srgb = """
         vec3 srgb_to_linear(vec3 c) {
+            c = clamp(c, 0.0, 1.0); // total: MSAA's extrapolated colour past 0..1 would give NaN
             return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
         }
         """;

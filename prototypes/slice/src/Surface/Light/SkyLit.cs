@@ -167,7 +167,7 @@ uniform float metallic = 0.0;
 uniform float specular = 0.5;
 void fragment() {
 	vec4 c = albedo * texture(albedo_texture, UV);
-	if (vertex_albedo) c *= vec4(vertex_srgb ? pow(COLOR.rgb, vec3(2.2)) : COLOR.rgb, COLOR.a);
+	if (vertex_albedo) c *= vec4(vertex_srgb ? pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)) : COLOR.rgb, COLOR.a);
 	ALBEDO = c.rgb;
 	OPACITY
 	ROUGHNESS = roughness;
