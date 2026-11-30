@@ -30,10 +30,10 @@ The owner's rule: "nothing should be bespoke, it should all be because a combina
 | People | `ran` | 16 | Who ran the world | New |
 | People | `build` | 25 | Architecture and building culture | New |
 | People | `infra` | 20 | The networks, and the planner's style words | The `style` line of a theme |
-| Fall | `phase` | 6 | Spared, fallen, mending, recovered, falling, untouched | Part of the apocalypse rule |
+| Fall | `phase` | 5 | Spared, fallen, mending, recovered, untouched (no falling since 1 Dec) | Part of the apocalypse rule |
 | Fall | `age` | 4 | Time since the fall, and so wear | Three fixed POI ages |
 | Fall | `fall` | 85 | The apocalypse, primary and scar | The 70, plus 15 |
-| Fall | `moment` | 17 | The moment it fell | New |
+| Fall | `moment` | 16 | The moment it fell | New |
 | Identity | `theme` | 45 | A small mood | The 112 |
 | Present | `running` | 20 | What's still running | New |
 | Present | `presence` | 40 | Factions, groups, what's working the place | Overhaul's presences, widened |
@@ -59,7 +59,7 @@ POI family weights have no layer of their own, on purpose. Any value can carry `
 - **No Earth, no real brands, no copying.** New names are ours, and animals are described by what they do. Two old names that echo other works are flagged in section 11.
 - **Tech bands are low, mid and high.** The incomprehensible isn't a band. It appears only as a rare glimpse in the sky near the core.
 - **No invading drones** (superseded: the owner withdrew the no-drones rule on 9 Nov; attack drones and Empyrion-style drone waves are fine, DESIGN section 17). Machine presences hold their ground. A sentry stays on post and a harvester stays in its field, and neither comes for a base in waves.
-- **The setting holds.** The collapse was fast, galaxy-wide and a century or two ago. A fall is how it played out here, never the one true cause. Mid-collapse is a phase of the same layers, not a list of its own.
+- **The setting holds.** The collapse was fast, galaxy-wide and a century or two ago. A fall is how it played out here, never the one true cause. No world is mid-collapse (owner, 1 Dec): a world that fell only lately is a short time since the fall (`age fresh`), not a phase.
 
 ## 4. The layer tables
 
@@ -369,7 +369,7 @@ infra deep_tunnels | name tunnels with few ways up | net tunnel | weight 3 | sty
 
 The setting is fixed: the collapse was fast, galaxy-wide and a century or two ago, and each fall is how it played out here. None is ever explained as the one true cause.
 
-**Phase.** How far along the fall is. Mid-collapse isn't a separate list; it's this value on any fall tagged `now`, which gives each one its own version of a world falling. `state` is the planner's table (active, abandoned, infested, ruined). `spared` is the frontier world that barely noticed: Horse and Diesel's "did not need a collapse", which the old stack had no way to say.
+**Phase.** How far along the fall is. There is no mid-collapse phase (owner, 1 Dec); a world that fell lately is `fallen` with `age fresh`. `state` is the planner's table (active, abandoned, infested, ruined). `spared` is the frontier world that barely noticed: Horse and Diesel's "did not need a collapse", which the old stack had no way to say.
 
 ```layers
 phase fallen | name still in ruins | weight 62 | blank yes | state active 1 abandoned 6 infested 1 ruined 3 | break 0.1 | occ EMP 26 SCV 8 NST 8 | bias severity 0.6 desolate 0.3 ferals 0.3
@@ -377,19 +377,18 @@ phase mending | name mending, slowly | weight 14 | req people=survivors,outposts
 phase recovered | name recovered, the fall showing only in spots | weight 60 | is mended | req post=M,H people=settled drop=0,1,up | state active 7 abandoned 2 infested 0 ruined 1 | break 0.15 | occ EMP 12 SQT 20 FAC 8 MCH 8 | tags memorials | bias severity 0.15 living 0.6
 phase spared | name barely touched | weight 20 | is spared | req pre=L,M post=L,M people=survivors,settled,outposts drop=0,1,up | only fall.mild | state active 5 abandoned 3 infested 0 ruined 1 | break 0.1 | occ SQT 24 EMP 22 SCV 8 | bias severity 0.1 living 0.5
 phase untouched | name never settled | weight 0 | req settled=no | occ EMP 70 NST 30
-phase falling | name falling right now | weight 12 | is falling rough | req drop=0,1,up people=settled | only fall.now | state active 6 abandoned 3 infested 1 ruined 1 | break 0.08 | occ SQT 14 GNG 12 FAC 8 EMP 8 | tags front_barricades | bias severity 0.9 strife 0.7
 ```
 
-**Time since the fall.** Wear on any world comes from this. Today POIs have three fixed ages, so `wear` is what replaces them.
+**Time since the fall.** Wear, overgrowth, power and lights, who holds places and the dressing all come from this (owner, 1 Dec). Today POIs have four fixed ages (`RuinAge.Of`), so `wear` is what replaces them. `fresh` is the rare world that fell only lately: about 4 in every hundred settled worlds (weight 1.3 against the others' 12, on fallen worlds only), the aftermath, never the fall in progress; it takes only falls tagged `now` (falls that can come late), and its places are mostly held by survivors and gangs, some still lit, dressed with barricades.
 
 ```layers
-age now | name in the last few months | wear 0 | req phase=falling | weight 1 | bias age 0
-age recent | name within a generation, after holding on | wear 1 | req phase!=falling | weight 2 | bias age 0.3
-age century | name about 110 years ago | wear 2 | req phase!=falling | weight 5 | bias age 0.65 overgrown 0.25
-age long | name about 170 years ago | wear 3 | req phase!=falling | weight 5 | bias age 1 overgrown 0.45
+age fresh | name weeks to a few years ago | wear 0 | req phase=fallen people=settled | only fall.now | weight 1.3 | state active 4 abandoned 4 infested 1 ruined 1 | occ SQT 14 GNG 12 FAC 8 EMP 8 | tags front_barricades | bias age 0 severity 0.8
+age recent | name within a generation, after holding on | wear 1 | weight 2 | bias age 0.3
+age century | name about 110 years ago | wear 2 | weight 5 | bias age 0.65 overgrown 0.25
+age long | name about 170 years ago | wear 3 | weight 5 | bias age 1 overgrown 0.45
 ```
 
-**The fall.** The apocalypse layer: all 70 keep their ids and their entries in `docs/world-themes.md`, which stay the reference for what each leaves behind. Three groups of changes were needed. Requirements moved from `needs pre` to the general tags. `poi`, `occ`, `like` and `tags` hold the data form of each entry. `now` marks falls that can still be happening, `mild` marks those a spared world can have, and `stamp` says what it writes into the terrain. Z71 to Z85 at the end are new, from the gaps in section 10.
+**The fall.** The apocalypse layer: all 70 keep their ids and their entries in `docs/world-themes.md`, which stay the reference for what each leaves behind. Three groups of changes were needed. Requirements moved from `needs pre` to the general tags. `poi`, `occ`, `like` and `tags` hold the data form of each entry. `now` marks falls that can come late (a freshly fallen world takes only these), `mild` marks those a spared world can have, and `stamp` says what it writes into the terrain. Z71 to Z85 at the end are new, from the gaps in section 10.
 
 ```layers
 fall nuclear_war | name a nuclear exchange | group war | speed instant | weight 5 | is mid now | poi blast_crater 3 deep_bunker 3 command_bunker 2 missile_silo 2 nuclear_plant 1 fallout_shelter 3 shadow_wall 2 | occ SQT 10 GNG 10 MUT 10 | like hazard.radiation*10 weather.ash_fall*3 flora.dead_forest*4 fauna.mutants*3 | tags shadows sealed_doors tally_doors | stamp crater_ring | orbit debris | bias severity 0.35 strife 0.4 burnt 0.7 dead 0.4 barren 0.35 ash 1 mutagen 0.3 predators 0.2 fade 0.2
@@ -498,7 +497,6 @@ moment signing_day | name on the day a treaty was signed | weight 2 | is struck 
 moment launch_day | name on launch day | weight 2 | is struck port | tags luggage
 moment drill | name in the middle of a drill nobody knew was real | weight 2 | is struck mid | like marks.warning_stripes*2 | tags alarm_rooms
 moment over_decades | name over months and decades | weight 6 | is gradual | tags one_open_street | blank yes
-moment still_going | name and it's still going | weight 1 | req phase=falling
 ```
 
 ### 4.4 The present: who and what is here now
@@ -1238,7 +1236,7 @@ theme hollow_orchards | name The Lean | like feature.leaning_world*10 feature.si
 theme lamplight | name Lamplight | like creed.lamp_keepers*8 running.long_life_lamps*4 weather.morning_mist*3 sound.soft_drone*2 | occ EMP 12 SQT 8 | tags lamp_rooms | identity One lit window in each town, and nobody says who keeps it | bias living 0.2
 theme souvenir | name Souvenir World | like trade.roadside*10 trade.art*8 feature.giant_statues*8 marks.mural_walls*6 palette.gold_dust*3 | occ EMP 6 SQT 6 SCV 6 | identity A world made to be looked at, still smiling
 theme trench_moon | name Trench Moon | like feature.trench_lines*10 fall.civil_war*5 fall.invasion*3 feature.machine_drifts*6 hazard.mines*6 palette.ash_brown*4 sound.distant_guns*6 weather.rain_seasons*3 | is rough | occ EMP 6 GNG 6 HSK 3 | identity A stalemate cut so deep into the land that nobody can leave it | bias strife 0.6 dead 0.3 burnt 0.3
-theme eye_bloom | name The Last Days | like phase.falling*20 fall.hollow_front*5 marks.warning_stripes*2 sound.distant_guns*3 | is rough | req phase=falling | occ FAC 8 SQT 6 | identity A world with days left, and everyone in it knows | bias strife 0.6 severity 0.2
+theme eye_bloom | name The Last Days | like age.fresh*20 fall.hollow_front*5 marks.warning_stripes*2 sound.distant_guns*3 | is rough | req age=fresh | occ FAC 8 SQT 6 | identity A world that fell weeks ago, and the survivors know what came through | bias strife 0.6 severity 0.2
 theme diesel_frontier | name Hoof and Diesel | like phase.spared*8 infra.diesel_rail*8 trade.mining*2 trade.herding*3 build.gabled_timber*5 presence.bandit_riders*6 presence.freeholders*5 | is outdoors living | req pre=L,M | occ SQT 10 GNG 4 | identity A frontier that never reached the modern day and didn't need a collapse | bias working 0.6 stock 0.5 living 0.4
 theme pit_worlds | name Pit Worlds | like build.buried_warren*10 infra.deep_tunnels*8 presence.pale_folk*8 feature.sinkhole_chain*5 feature.fungal_deep*6 type.shell*6 | occ NST 6 SQT 6 | identity The surface is the lid, and everything that matters is below | bias dirt 0.4
 theme teeth_trees | name Teeth in the Trees | like flora.carnivorous*10 flora.thorn_lanes*6 fauna.hive_castes*6 fauna.sand_swimmers*6 fauna.reef_stalkers*6 feature.hive_mounds*6 feature.thorn_maze*6 feature.coral_land*6 hazard.ambush_plants*8 | is beasts rough wild | occ NST 14 MUT 10 | identity The land itself hunts | bias overgrown 0.4 predators 0.3
@@ -1254,7 +1252,7 @@ theme false_spring | name False Spring | like phase.mending*6 phase.recovered*3 
 theme imitation | name The Timber Fleet | like feature.timber_ships*12 creed.cargo_builders*10 creed.stampers*4 | is living | occ SQT 8 CLT 6 | identity People copy what they can no longer understand and wait for it to work | bias living 0.2
 theme duty | name The Good Kilometre | like creed.road_menders*8 feature.good_kilometre*10 presence.keepers*5 running.hour_horn*4 creed.horn_pausers*5 | is living | occ KPR 10 | identity Work handed down so long that nobody remembers what it was for | bias living 0.2
 theme nature_reserve | name The Reserve | like trade.parks*8 fauna.mixed_exotics*6 fauna.herds_hunters*3 flora.meadow_grass*2 running.nothing*2 | is beasts settled | occ NST 8 KPR 6 | identity The old world set this aside on purpose, and the fences outlived the reason | bias stock 0.1 barren -0.3
-theme second_wind | name The Second Wind | like phase.falling*2 fall.slide*2 presence.reclaimers*2 phase.recovered*2 presence.refugees*3 | is living | occ SQT 6 GNG 4 | identity It survived the collapse once and is finding out what that cost | bias living 0.5
+theme second_wind | name The Second Wind | like age.fresh*2 fall.slide*2 presence.reclaimers*2 presence.refugees*3 | is living | occ SQT 6 GNG 4 | identity It survived the collapse once and is finding out what that cost | bias living 0.5
 theme wild_country | name Wild Country | weight 7 | like fauna.herds_hunters*4 fauna.pack_hunters*4 flora.deep_forest*3 flora.giant_flora*4 hazard.night_predators*4 | is wild beasts | req settled=no | occ NST 10 | identity Nobody has ever stood here, and everything alive is busy | bias barren -0.2
 theme grand_scenery | name The Grand Scenery | weight 7 | like feature.buttes*5 feature.rock_spires*5 feature.columnar_towers*5 feature.natural_arches*5 feature.great_falls*5 feature.rainbow_strata*5 feature.lone_rock*5 sound.wind_low*3 | is wild | req settled=no | identity The land has no audience and puts on the show anyway
 theme stillness | name The Stillness | weight 7 | like sound.silence*6 weather.dead_calm*6 fauna.sparse*4 sky.hard_stars*3 sky.black_sky*2 | is wild | req settled=no | occ EMP 16 | identity Nothing here moves, and a footprint would last a million years | bias desolate 0.5 barren 0.3
@@ -1328,7 +1326,7 @@ old mirror_cities | n 55 | to folded_town | parts type.meadow zone.core fall.fol
 old choir_canyon | n 56 | to hollow_orchards | parts type.canyon zone.inner feature.singing_rock sound.stone_flutes pre.L post.L | keeps resonant stone
 old clockwork_hours | n 57 | to clockwork_hours | parts type.meadow running.automata pre.H post.H | keeps a handful of repair folk
 old husks | n 58 | to dissolved | parts type.meadow fall.husks_fall presence.husk_nights feature.graveyard_hills weather.morning_mist pre.M post.L
-old eye_bloom | n 59 | to eye_bloom | parts type.meadow zone.inner phase.falling age.now fall.hollow_front moment.still_going pre.M post.M people.settled | keeps survey pay
+old eye_bloom | n 59 | to eye_bloom | parts type.meadow zone.inner phase.fallen age.fresh fall.hollow_front pre.M post.M people.settled | keeps survey pay
 old dream_salt | n 60 | to dissolved | parts type.glacier fall.long_sleep sky.aurora pre.H post.L
 old black_library | n 61 | to library_towns | parts type.highland trade.archives ran.scholars pre.M post.L | keeps dangerous knowledge walled in; rename, see section 11
 old lamplight | n 62 | to lamplight | parts type.meadow land.hills creed.lamp_keepers pre.L post.L
@@ -1419,7 +1417,7 @@ Nothing here lists which values go with which. The rolled world has a few plain 
 
 - `is` lists what a value is made of, such as `is open crops`. Each word has one general rule below. `open` means built under open sky, so it needs breathable original air; every open building style, road and street market gets that one rule by saying one word.
 - `req` is a direct condition, for the few values no general word fits, such as `req temp=mild,hot`.
-- `only` narrows a later layer by tag. A spared world takes `only fall.mild`, and a mid-collapse world takes `only fall.now`, so `falling` works with any fall that can still be happening without listing them.
+- `only` narrows a later layer by tag. A spared world takes `only fall.mild`, and a freshly fallen world takes `only fall.now`, so `fresh` works with any fall that can come late without listing them.
 
 **Hard and soft.** A hard rule is physics or tech: no weather without air, no reactor failures on a world of carts, no animals roaming a vacuum. It never breaks. A soft rule is habit or rarity: domes on a good world, the Husks' warping or Hollow growth near the rim. One world in 25 may break one soft rule. That's the "rare break", and it's recorded on the world so the generator can give it a reason and a survey can show it.
 
@@ -1458,8 +1456,8 @@ rule hollow | soft yes | req zone=inner,core | why Hollow growth is rare near th
 rule deep | soft yes | req zone=inner,core | why the greatest old works lie deep in the galaxy
 rule nearcore | soft yes | req zone=core | why the incomprehensible is seen near the core
 rule mended | req phase=mending,recovered | why reclaimers need something to reclaim from
-rule struck | req speed=instant,quick phase!=falling | why a moment needs a fall fast enough to have one
-rule gradual | req speed=season,slow phase!=falling | why slow falls have no moment
+rule struck | req speed=instant,quick | why a moment needs a fall fast enough to have one
+rule gradual | req speed=season,slow | why slow falls have no moment
 clash sealed outdoors | why a world of domes doesn't have open pilgrim roads
 clash sealed open | why one world doesn't mix open streets and sealed tubes as its main network
 clash spared rough | why a barely touched world isn't a hostile one
@@ -1561,7 +1559,7 @@ The Z records keep their shape, with these changes:
 | `allow_theme` | Gone. Theme fit replaces it |
 | `scar_odds` | One world in three rolls a scar from the same table and the same rules |
 
-Mid-collapse needs nothing new: `phase.falling`, `age.now`, any fall tagged `now`, and `moment.still_going`. Buildings are near intact, because wear comes from `age`. `state` puts defenders and attackers in, and `tags front_barricades` dresses it. Moving on while the player is away, later, is a change to a place's state and needs no change here.
+A world that fell lately needs nothing new: `phase.fallen`, `age.fresh` and any fall tagged `now`. Buildings are near intact, because wear comes from `age`; `state` puts survivors and gangs in, and `tags front_barricades` dresses it. No world is mid-collapse (owner, 1 Dec), so nothing moves on while the player is away except through the catch-up's ordinary rules.
 
 ### 8.5 How orbit POIs read a world
 
@@ -1572,7 +1570,7 @@ Orbit reads, it never rolls. An orbit takes the finished roll of its parent as r
 | `type` | `world_type` | 39 values here. Ten old ones are now `mod`, `feature`, `land` or `fall` values, so read those too |
 | `theme`, and `echo` below | `world_theme` | See below |
 | `fall`, `scar` | `apocalypse` | Same ids, plus Z71 to Z82 |
-| `phase` | `world_phase` | `fallen`, `mending` (its recovering), `recovered`, `falling` (its mid-collapse), plus `spared` and `untouched` |
+| `phase` | `world_phase` | `fallen`, `mending` (its recovering), `recovered`, plus `spared` and `untouched` (no mid-collapse phase since 1 Dec; a lately fallen world is `age fresh`) |
 | `pre`, `post` | `pre_tech`, `post_tech` | `drop` is the difference. Rises are allowed, and its L > M and M > H rows need them |
 | `port` | `port_class` | A to E, 0 |
 | `people` | `people_below` | `none`, `survivors`, `outposts`, `settled` for its empty, scattered, towns and cities |
@@ -1730,7 +1728,7 @@ With the parts laid out, these were missing. All of them are in the tables above
 
 **Occupancy that bent to fit.** Four new codes: `KPR` keepers on a duty that outlived its reason, `SLP` sleepers, `GRD` guardians and `MIM` mimics. The old table was using husks for sleepwalkers and machines for Precursor guardians. `docs/space-pois.md` reached `SLP` independently, with the same name and meaning.
 
-**Falls that were missing (Z71 to Z82).** A slide into barbarism, which the design names as a mid-collapse cause but the list didn't have; the owners selling the world for parts; underground fires, which Ember World needed; a failing magnetic field; an orbital mirror turned on its own cities; children born changed, using the design's mutation rule with no horror; a broadcast that changed behaviour; cities sinking; a megaproject that broke the economy; the rich leaving in the only ship; something landing and leaving; and more refugees than a world could feed, which is how many rim worlds would really have died.
+**Falls that were missing (Z71 to Z82).** A slide into barbarism, which the design names as a cause of a late fall but the list didn't have; the owners selling the world for parts; underground fires, which Ember World needed; a failing magnetic field; an orbital mirror turned on its own cities; children born changed, using the design's mutation rule with no horror; a broadcast that changed behaviour; cities sinking; a megaproject that broke the economy; the rich leaving in the only ship; something landing and leaving; and more refugees than a world could feed, which is how many rim worlds would really have died.
 
 **World types.** Nine with no row: plateau, oasis, irradiated ice, cryo-fire, petrified forest, a rogue world, dead world, city-covered world, and the Precursor Arc. All were already named in the design or in the old themes.
 
@@ -1771,7 +1769,7 @@ Decided. These stand.
 2. Horse and Diesel is renamed Hoof and Diesel. `yurt_camp` and `church_chapel` become `felt_camp` and `shrine_hall` when built.
 3. Players never see a theme's name, only its effects. Names are for us and the debug screen.
 4. About three settled worlds in ten have no mood at all.
-5. Mid-collapse worlds stay at a few in every hundred.
+5. Freshly fallen worlds (`age fresh`) stay at a few in every hundred.
 6. ~~Husks need mid or high tech.~~ Dropped (owner, 26 Nov): that rule was about the old nanite Husks; the worm-parasite Husks can reach any world.
 7. The 112-row occupancy table is a record, not data: mixes come from adding layers.
 8. The Husks are the threat, and the names move with them (8 November). `bloom` now means the Hollow: fungal growth, and Hollow worlds, which remain as before, overrun by the growth, but rare (`flora.hollow_overrun` sets `hollow=world`, behind the soft `hollow` rule). What was `hollow` or `HOL`, "something wrong here", is the Husks' warping: the tag `warped` and the occupant `WRP` (the code `HOL` still reads as it). Value ids moved with them: `fall.hollow_front`, `feature.hollow_basin`, `feature.hollow_patch`, `presence.hollow_shore`, `orbit hollow`. Theme ids (`eye_bloom`, `hollow_orchards`) and POI family ids stay as they were.

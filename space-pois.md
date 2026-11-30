@@ -105,7 +105,7 @@ Synchronous height is 16 R × (D / 3.8)^(2/3) on a rock world and 16 R × (D / 7
 | `world_type` | The 40 types | Palette seen below, what cargo makes sense, whether a sea or ice harvest was worth it |
 | `world_theme` | The 112 themes | The strongest bias on the orbital theme, by the group tables in section 4 |
 | `apocalypse` | The 70 apocalypses, plus any scar | Picks the `fate` table for sites of that era. A nuclear world's sites have launch watch posts, a plague world's have quarantine |
-| `world_phase` | Fallen, recovering, recovered, mid-collapse | Mid-collapse worlds have orbits still emptying now: fresh wrecks, live evacuation, ships that left this week |
+| `world_phase` | Fallen, recovering, recovered (no mid-collapse since 1 Dec; a lately fallen world is `age fresh`) | Freshly fallen worlds have orbits only lately emptied: fresh wrecks, abandoned half-loaded ships, berths fought over |
 | `pre_tech`, `post_tech` | L, M, H, or none | Capacity, as in section 3 |
 | `port_class` | A to E, none | Budget and biggest size. A has a highport and yards, E has a beacon |
 | `lift` | Rocket, launch rail, mass driver, elevator, tether, lander carrier, lifter ships, none | Worked out from air and gravity. High gravity means big rockets and few of them. No air and low gravity means drivers. Thick air and big money means an elevator. Decides the junk: spent stages, driver pods, climbers or nothing |
@@ -289,7 +289,7 @@ The main table in this document. "Pre" and "post" are the parent's two bands. Ev
 | H > M | Old ruin, new climbers | The Second Space Age. Foil capsules clamped to giant high-tech hulks. Local flags on things older than their nation |
 | H > H | Hyperspace, kept | Working ports with spots of ruin. Sealed decks, a roped-off section, a memorial, a wreck field marked as a hazard. The hook to reclaim |
 | Rising from any | Whoever fixed it | New patches over old structure: two ages in one wall |
-| Falling now (mid-collapse) | Whoever still can | Fresh wrecks, half-loaded ships, fights over the last berths |
+| Fell lately (`age fresh`; no mid-collapse since 1 Dec) | Whoever got out | Fresh wrecks, half-loaded ships left behind, the marks of fights over the last berths |
 
 **Budgets for one orbit.**
 

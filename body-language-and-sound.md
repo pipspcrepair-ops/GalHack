@@ -44,7 +44,7 @@ Everything a body or a voice does is worked out from these inputs. Most already 
 | --- | --- | --- |
 | Occupancy | Bestiary `Occupancy` (friendly, raider, feral) and the world layers' codes (SQT, SCV, GNG, FAC, KPR, CLT, SLP, MIM, HSK, HOL and the rest) | Starting attitude, which gestures exist at all, what a place sounds like |
 | Settlement mood | Peaceful, wary or angry, as the design says | Starting state for everyone in it, and how quickly guards warn |
-| Gesture dialect (**new**) | Rolled from the world seed next to `Dialect.For(worldSeed)` | Greeting form, beckon form, personal distance, expressiveness, one signature gesture (section 3.3) |
+| Gesture accent (**superseded 30 Nov**: no per-world dialect) | Rolled from the world seed next to `Dialect.For(worldSeed)` | Personal distance and expressiveness only; greeting form, beckon form and signature gesture dropped (section 3.3) |
 | Faction manner (**new**, one small row per faction) | Section 17's factions | Crisp or loose, synchronised or ragged, how much they taunt |
 | Creed | World layers' creeds | Ritual pauses and habits: horn pausers look up at the hour horn, ancestor tenders kneel at graves |
 | Place and time | Town, road, POI interior, day or night, light | Indoors at night, people are quieter and startle more easily |
@@ -76,7 +76,7 @@ Pressure is one number per person, from 0 to 1, worked out from what that person
 | Weapon raised, not at them | 0.35 |
 | Weapon aimed at someone within 5 m of them | 0.55 |
 | Weapon aimed at them | 0.9 |
-| Inside their personal distance (about 1.2 m, scaled by the world's gesture dialect) | 0.2 |
+| Inside their personal distance (about 1.2 m, scaled by the world's accent) | 0.2 |
 | Coming at them fast | 0.15 |
 | Following them for more than about 15 s within 10 m | 0.2, growing |
 | Standing in the only doorway out of the room they're in | 0.25, and they count as cornered |
@@ -201,7 +201,7 @@ Each table gives when the gesture fires, how it varies, and how it reads at dist
 | Drop it (**new**) | A guard or raider surrendering, or a citizen told to by aiming | The weapon is held out to the side, then let fall. Spawns the item (section 5) | 20 m |
 | Offer (**new**) | A trader or anyone carrying goods, under heavy pressure | Holds out a bundle or an item at arm's length, head turned away; may set it down and step back (section 5) | 20 m |
 | Cower (`Cower`) | Fear high and nerve low, nowhere to go | Crouched, arms over the head, turned half away | 25 m |
-| Show the back | Some worlds' submission habit (a dialect choice) | Turns away, head bowed | 20 m |
+| Show the back | A culture's submission habit (superseded 30 Nov as a per-world dialect choice; kept only if a culture rule picks it) | Turns away, head bowed | 20 m |
 
 #### 3.4.6 Fear
 
@@ -244,7 +244,7 @@ Each table gives when the gesture fires, how it varies, and how it reads at dist
 | --- | --- | --- | --- |
 | Victory (`Celebrate`) | A raider band after a kill, guards after driving off a threat, townsfolk when a predator in town is killed | Arms up, chest out, chin up; Tracy and Matsumoto found this pride display even in athletes blind from birth, so it reads as universal | 40 m |
 | Clap or slap | Friendly crowds after a gift, a rescue, or the end of an invasion | Hands together, or slaps on each other's shoulders where the world touches | 20 m |
-| Dance | Festival-keeper creeds, celebration crowds, a drunk | Rhythmic sway and bounce at the world's dialect tempo, in loose sync | 30 m |
+| Dance | Festival-keeper creeds, celebration crowds, a drunk | Rhythmic sway and bounce at the world's accent tempo, in loose sync | 30 m |
 | Embrace | Reunions: a rescued person meets their own; a child found | Two bodies together, rocking | 20 m |
 | Raise a drink | Evenings at bars and fires | A cup lifted to someone | 15 m |
 
@@ -938,7 +938,7 @@ Chosen for being cheap, readable at distance, and built on the rig, voices and q
 | 2 | **Layered blending with head-first turns and anticipation** (section 4.5) | Makes every existing `BodyAct` read as intended, at no extra cost per gesture |
 | 3 | **Hands up when aimed at, back away when the weapon is lowered** (`HandsUp` exists) | The owner's own example, and the most important signal in the game |
 | 4 | **Guard watch, halt, wave-off to the exit and weapon show** (`Warn`, `WaveOff` exist) | Gives every wary place a readable line and an exit |
-| 5 | **Greeting wave and trader beckon, with the world's gesture dialect** (`Greet`, `Beckon`, `Present` exist) | The friendly half of every town, reading to 30 to 40 m |
+| 5 | **Greeting wave and trader beckon, one form on every world with the world's accent** (owner, 30 Nov; `Greet`, `Beckon`, `Present` exist) | The friendly half of every town, reading to 30 to 40 m |
 | 6 | **Startle and flee with glances back, plus the head-turn wave across a crowd** (`Startle`, `Panic` exist) | The cheapest big crowd effect (rule 7) |
 | 7 | **Raider taunt and brandish before attacking** (`Taunt` exists) | Delivers "warned, never ambushed" for people |
 | 8 | **Children: tether, hide, play, and adults ushering them inside** (rules 6 and 10) | Makes towns feel alive and gives the earliest mood tell |

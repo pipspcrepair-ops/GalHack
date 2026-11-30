@@ -1,5 +1,7 @@
 # Test scene audit (30 Nov 2026)
 
+**1 Dec status pass.** Every entry now ends with a `[1 Dec status: ...]` tag (FIXED, PARTLY, OPEN, SUPERSEDED or UNSURE, the task that owns what's left, and the evidence), checked against test-build's code and history; entries older than a week were only kept OPEN on code evidence. Older check tags and any "still current" claim above or below are out of date where they disagree.
+
 Read-only audit of test-build's tree at G:\GalHack-wt\batch: all 179 scenes under prototypes/*/tests, tools/known-failures.tsv (261 rows), the gate logs of 29 and 30 Nov (about 60 runs, 293 scene results, mostly the scenes each branch touched; there is no full-suite run in those two days), the earlier coverage audit and the playtest list. Nothing was run or built. Bar: root-fix-tasks.md "A test counts only if" (one player-visible thing; direct set-up; fails for the owner's reason; passes on 5 fresh seeds; no check that can't fail, no print in place of a check).
 
 How sure: scenes with gate results or rows were read in their structure (sections, set-up, check list). The ~60 model and library scenes with no rows and no failures were judged from their header, check count and set-up calls, not line by line. Row estimates are estimates.
@@ -32,170 +34,170 @@ Key: D = sets up its own situation directly; C = reaches it through a chain (sta
 
 | Scene | Verdict | Why | Rows / go |
 |---|---|---|---|
-| PlaceTest | SPLIT | C: about 8 stages from the pod, 89 chk, 68 prints, 25 early exits. Gate 0/10, fails differently on each seed and run (playtest list). Into: PlaceWalkInTest (stood at a random place's way in: walks to a cache through doors, stairs and ladders), PlaceLootTest (stood at an open cache and a hidden panel: E, TAKE ALL, the crack, salvage into the bag), PlacePeopleTest (stood among a held place's people: capsules block, two pass in a doorway, a braced guard, running for cover), CreatureShotTest (a flyer set 10 m off in clear air: the shot lands, blood shows), PlaceBuildCostTest (quiet: a place stands up inside the frame budget, a merged cube splits back) | 21 / 17 |
-| PlayerTest | SPLIT | C10 by design, 80 chk. Physics drift makes the same seed fail differently (6 rows), and the gather loop finds nothing on some worlds (6 rows). Keep a thin LoopTest whose point is the chain (about 8 milestone checks: woke, out, a core, a base, a vessel, flew, landed, died and got the bag back). Move the detail to GatherTest (stood beside a deposit or plant of each kind), InventoryHandsTest (a body's loot given directly: drag, shift-click, split, take all), BaseBuildTest (a core set on flat ground beside the sleeper: containers, generator, constructor, steel), TabMenuTest, JetpackAlertTest | 12 / 12 |
-| SliceTest | MERGE | Into LoopTest and focused scenes. An older copy of PlayerTest's chain (pod, locker, deposits, Skiff, fly 2 km), 72 chk, 13 early exits. Its bike checks duplicate VehicleGroundTest (2 rows). Unique: the Creative rebuild pays nothing and the Survival warnings come before harm | 2 / 2 |
-| StartTest | SPLIT | 1/9. Into WakeTest (wake, pod, locker, stairs, 50 m and back, timed in game ticks, not seconds) and LoadQuietTest (worlds built with no player: no typed place laid out or built unasked; a real bug, keep it failing). The wake row goes; the two load rows stay as real failures | 3 / 1 |
-| VehicleGroundTest | SPLIT | 0/4, 1,414 lines, 23 chk, 3 print-and-leave exits. Into BikeCrashTest (a flat pad the test levels itself: crash, steep hit, drop, flip; fixed ticks, no shared physics state between cases), BikeWaterTest (sleeper and bike put on a shore found by a whole-map search, so no 750 m limit), VesselOverlapTest (Skiff set 0.4 m into a place's blocks; the 7.25 m row is a real bug). The tornado heading row stays | 6 / 4 |
-| ClimateTest | SPLIT | 2/6 plain; --airless 6/6; --lava 2/4 ("no lava shore within 8 km on 1 roll"). Into SwimTest (an animal and the sleeper put in deep water the test finds or digs), ShutRoomTest (a room the test builds and shuts, not "the nearest place with a shut room", which failed 3 times), StormHarmTest (the T4.4 exposure rows stay), LavaTest (a lava world with a shore found by map scan). The howl check moves to SoundTest | 7 / 5 |
-| CombatTest | FIX | 0/3, .quiet, 50 chk. "No one fires" on some worlds, because it waits for the world's gang to notice. Set a raider with a rifle 30 m off in line of sight and a town guard with a raider in range. Move both firefight frame budgets to a quiet frame scene | 7 / 6 |
-| OccupantTest | FIX | 0/2, 2,362 lines, 77 chk, statistical checks over random places ("places roll no occupant from the world's mix on some seeds"). Make the mix checks a fixed number of rolls with a tolerance worked out from the weights; print the place and seed of each miss for replay; keep "what a place holds" per occupant with direct set-up | 6 / 3 |
-| CrowdTest | FIX | Its own 15 chk are sound (D, a settlement on a fresh world, 226 s). Its 31 rows are misfiled PoiTest Interiors texts that can never match. Turn its 5 print-and-leave exits into Wanted or a failure | 31 / 31 (refiled under the Poi scenes, or deleted by their fix) |
-| MoonTest | FIX | 0/3, C: builds the Skiff by hand, then climbs and crosses (26 min watchdog). Keep it as the one chain whose point is the flight up and down. The second-moon leg can't roll again, so give it its own scene through Harness.Travel. Move the moon's far-look brightness and the flight frame budget to quiet scenes | 3 / 1 |
-| OrbitTest | SPLIT | C: Skiff build, climb, derelict, float, door, loot, salvage, claim, back down; 64 chk, .quiet. Into DerelictTest (sleeper set beside a derelict in orbit: float, force the door, loot, salvage, claim) and OrbitLandingTest (a ship let go over a chosen globe point). Body directions stay with T2.4 | 6 / 3 |
-| RoundTripTest | FIX | C3 loops by design, 45 min watchdog, weather calmed (masks off-world bugs). Use Harness.Travel for the legs, stop calming the weather, and check the systems follow you, not only node counts. Sky rows stay (T2.4) | 3 / 0 |
-| WarpTest | FIX | 5/6, 234-541 s. Every leg flown, 7 shots. Landings move to LandingTest (below). Check the planet the warp target is (a rolled world's body). The Check(true) in the earlier audit is gone | 1 / 1 |
-| WarpLevelTest | FIX | 5/11, 522-649 s. Its point (levels hold across loops) is a chain; keep that. Landing rows move to LandingTest; "world state grows on every loop" with live weather is real | 4 / 2 |
-| WarpLevelFarTest | KEEP | 1/1, 469 s. Same script as WarpTest. Shares WarpTest's landing dependency | 0 / 0 |
-| FoldTest | FIX | 3/5, 473-530 s. The sun-size cap (0.1 rad) is wrong for close worlds; derive it from star radius and distance. 22 early exits; counts creatures instead of checking behaviour (earlier audit) | 1 / 1 |
-| WorldBuildTest | KEEP | 8/8 plain; --to=moon 7/8 and --to=star 7/8 throw in the harness's landing or fold, not in the check. Direct (plain pass) and a short Harness travel | 1 / 1 (via LandingTest) |
-| AttachTest | KEEP | 4/5, D through Harness.Travel. The one failure was a harness throw ("never reached the ship's controls") | 0 / 0 |
-| RulesTest | KEEP | Plain 3/5; --start=star 0/5, all world-probe lines. Fails for the right reason until T1.4/T2.6 land | 2 / 0 |
-| SameWorldTest | KEEP | 1/1 and --km=64 1/1, D, compares builds | 0 / 0 |
-| FallTest | FIX | 5/5 but 13 print-and-leave exits ("not tried here") and 39 prints; 562-570 s. Put the person over a hole the test cuts, in a settlement the test seats; drop the water legs unless set up directly. The asleep-in-bed timing row is a test premise | 1 / 1 |
-| AftermathTest | FIX | 3/4, 243-356 s, 29 chk. The gunpoint trader wanders off before tossing its bag; hold its brain still during the set-up. The bag and body checks are fine | 2 / 2 |
-| BuildTest | KEEP | 2,690 lines, 248 chk, a declared systems test with teleports. Rows owned by T2.7. Big but not chained across sections | 5 / 0 |
-| ClimbTest | FIX | 10 chk over many places. Its built ladder is reached through a base build; build the ladder directly. Rows look like a real climb bug | 4 / 0 |
-| CoreTest | KEEP | 74 chk, D. Rows owned by T4.5 | 2 / 0 |
-| ArmTest | FIX | 6 chk, 12 prints, real owner bug (arms flip). Rows are real; print each flip's person, pose and tick so a fix can be proved | 9 / 0 |
-| StrideTest | KEEP | 9 chk, D (a pen in the sim), real owner bug | 5 / 0 |
-| ShotFeelTest | FIX | 31 chk. "First shot later than a second" depends on gate load; time it in ticks | 5 / 2 |
-| DressTest | KEEP | D (generator only), real interiors defects | 5 / 0 |
-| FurnitureTest | KEEP | D, real walker jams | 3 / 0 |
-| EscapeMenuTest | KEEP | 51 chk, rows owned by T1.1/T1.2. The premise "SAVE and LOAD do nothing" must change when saves land | 3 / 0 |
-| WindTest | FIX | 0/1, 30 chk, 2 print-and-leave exits. Four rows say a tornado doesn't carry a landed vehicle "as the impact rule says"; check that premise against the rule before calling it a bug | 5 / 1 |
-| LayersTest | KEEP | 2/2, 172-247 s, 67 chk over hundreds of rolls. Rows unowned (T0.5) | 2 / 0 |
-| LooseTest | FIX | 6 chk, 11 prints, 1 print-and-leave exit. Props cut off by hand on the tested ground | 2 / 0 |
-| BodyTest | KEEP | D, real Lava-world ray bug | 2 / 0 |
-| PowerTest | KEEP | 1/1, 82 chk. Its one row is a T1.1 race | 1 / 0 |
-| SkyshipTest | KEEP | 0/1, real spawn bug, 40 min watchdog | 1 / 0 |
-| HulkTest | KEEP | D (hulls built away from the world) | 1 / 0 |
-| IncidentalTest | FIX | Four vacuous ORs (`_withTown == 0 ||` and three more) can pass with nothing tested | 1 / 0 |
-| MatrixTest | KEEP | Row owned by T1.4 | 1 / 0 |
-| OrbitReliefTest | FIX | C: climbs and flies to the highest ground. Put the Skiff in the band over it through the harness | 1 / 1 |
-| SoundTest | KEEP | 39 chk, measured levels; gains the howl check | 1 / 0 |
-| StartleTest | FIX | 1 print-and-leave exit, 10 prints | 1 / 0 |
-| ThrusterSoundTest | KEEP | Pure synth, fixed test-input RNG (allowed) | 1 / 0 |
-| TownWalkTest | KEEP | D, real stuck wanderer | 1 / 0 |
-| WeaponTest | FIX | 68 chk. "The burnt one is frightened: 1 in 102": a check that rarely fails isn't a guard. Make the burn deterministic | 1 / 1 |
-| WildStartTest | KEEP | D split from StartTest, a real Ice-seed defect | 1 / 0 |
-| WildlifeTest | FIX | 5 chk, 16 prints; "few animals met" is a count on one world. Base the minimum on the world's rolled density | 1 / 1 |
-| HeldMergeTest | FIX | 1 chk, windowed; its watchdog row is machine load. Give it a .quiet or a longer limit | 1 / 1 |
-| CacheTest | KEEP | D, pure, 3 chk, 6/7; one miss is real | 0 / 0 |
-| ChartTest | KEEP | Pure, 31 chk, 5/5 | 0 / 0 |
-| GlobeTest | KEEP | Pure plus engine, 5/5 | 0 / 0 |
-| ZoneTest | KEEP | Pure ledger with fault injection | 0 / 0 |
-| BackstopTest | KEEP | Harness self-test, 5/5 | 0 / 0 |
-| MusicTest | KEEP | 52 chk, 3/3 | 0 / 0 |
-| SystemsTest | KEEP | Model, 60 chk, 318 s | 0 / 0 |
-| GalaxyTest | KEEP | 74 chk, 2/2. Two pinned seeds compare "same seed, same galaxy" (allowed) | 0 / 0 |
-| ForceFieldTest | KEEP | 2/2, D | 0 / 0 |
-| ForecastTest | KEEP | 2/2, D | 0 / 0 |
-| DustStormTest | KEEP | Weather model, 1/1 | 0 / 0 |
-| FogLayerTest | KEEP | 1/1, D | 0 / 0 |
-| ShakeTest | KEEP | 2/2, 105-150 s | 0 / 0 |
-| DamageTest | KEEP | 3/3, 30-41 s, D | 0 / 0 |
-| BonesTest | KEEP | 1/1, 155 s | 0 / 0 |
-| GravityTest | KEEP | Forced 8 and 64 km worlds, D | 0 / 0 |
-| RegionTest | KEEP | Weather model only | 0 / 0 |
-| VortexTest | FIX | 1 print-and-leave exit; "thresholds off" control run is fine | 0 / 0 |
-| SeatTest | KEEP | Pure handling | 0 / 0 |
-| SeatedTest | KEEP | D, every chair | 0 / 0 |
-| PilotCamTest | KEEP | D, owner's camera bug | 0 / 0 |
-| BarTest | KEEP | D, 31 chk | 0 / 0 |
-| BlueprintTest | KEEP | Pure blueprint standards | 0 / 0 |
-| CoreScanTest | KEEP | D | 0 / 0 |
-| PlaceScanTest | KEEP | D | 0 / 0 |
-| PlatingTest | KEEP | D | 0 / 0 |
-| CrouchTest | KEEP | D | 0 / 0 |
-| DarkTest | KEEP | D, .quiet | 0 / 0 |
-| HazardTest | KEEP | D (nearest two hazards stood round you) | 0 / 0 |
-| HorizonTest | KEEP | D, 3 chk | 0 / 0 |
-| InsideTest | KEEP | D (place seated at the start, sleeper put at its way in): the model PlaceTest should follow | 0 / 0 |
-| GunFeelTest | KEEP | D | 0 / 0 |
-| SleeperToolTest | FIX | Asserts the coreless-hulk exploit as correct (earlier audit, B-B8); flip that check when the rule is fixed | 0 / 0 |
-| ScavTest | FIX | 6 print-and-leave exits ("no scavenger went"); seat a settlement with runners directly | 0 / 0 |
-| WoodsTest | KEEP | D (thickest wood near the start) | 0 / 0 |
-| PopTest | KEEP | .manual, windowed pop-in | 0 / 0 |
-| ZFightTest | n/a | Not on test-build (branch only); failed 1/1 on its branch | - |
+| PlaceTest | SPLIT | C: about 8 stages from the pod, 89 chk, 68 prints, 25 early exits. Gate 0/10, fails differently on each seed and run (playtest list). Into: PlaceWalkInTest (stood at a random place's way in: walks to a cache through doors, stairs and ladders), PlaceLootTest (stood at an open cache and a hidden panel: E, TAKE ALL, the crack, salvage into the bag), PlacePeopleTest (stood among a held place's people: capsules block, two pass in a doorway, a braced guard, running for cover), CreatureShotTest (a flyer set 10 m off in clear air: the shot lands, blood shows), PlaceBuildCostTest (quiet: a place stands up inside the frame budget, a merged cube splits back) | 21 / 17 **[1 Dec status: OPEN · T0.7, T1.2, T1.8 · SPLIT not done; scene unchanged in shape; 21 known-failure rows (21 outside the root fixes)]** |
+| PlayerTest | SPLIT | C10 by design, 80 chk. Physics drift makes the same seed fail differently (6 rows), and the gather loop finds nothing on some worlds (6 rows). Keep a thin LoopTest whose point is the chain (about 8 milestone checks: woke, out, a core, a base, a vessel, flew, landed, died and got the bag back). Move the detail to GatherTest (stood beside a deposit or plant of each kind), InventoryHandsTest (a body's loot given directly: drag, shift-click, split, take all), BaseBuildTest (a core set on flat ground beside the sleeper: containers, generator, constructor, steel), TabMenuTest, JetpackAlertTest | 12 / 12 **[1 Dec status: OPEN · T0.7 · SPLIT not done; scene unchanged in shape; 12 known-failure rows (12 outside the root fixes)]** |
+| SliceTest | MERGE | Into LoopTest and focused scenes. An older copy of PlayerTest's chain (pod, locker, deposits, Skiff, fly 2 km), 72 chk, 13 early exits. Its bike checks duplicate VehicleGroundTest (2 rows). Unique: the Creative rebuild pays nothing and the Survival warnings come before harm | 2 / 2 **[1 Dec status: OPEN · T0.7 · MERGE not done; scene unchanged in shape; 2 known-failure rows (2 outside the root fixes)]** |
+| StartTest | SPLIT | 1/9. Into WakeTest (wake, pod, locker, stairs, 50 m and back, timed in game ticks, not seconds) and LoadQuietTest (worlds built with no player: no typed place laid out or built unasked; a real bug, keep it failing). The wake row goes; the two load rows stay as real failures | 3 / 1 **[1 Dec status: OPEN · T0.7, T1.5 · SPLIT not done; scene unchanged in shape; 3 known-failure rows (3 outside the root fixes)]** |
+| VehicleGroundTest | SPLIT | 0/4, 1,414 lines, 23 chk, 3 print-and-leave exits. Into BikeCrashTest (a flat pad the test levels itself: crash, steep hit, drop, flip; fixed ticks, no shared physics state between cases), BikeWaterTest (sleeper and bike put on a shore found by a whole-map search, so no 750 m limit), VesselOverlapTest (Skiff set 0.4 m into a place's blocks; the 7.25 m row is a real bug). The tornado heading row stays | 6 / 4 **[1 Dec status: OPEN · T0.7 · SPLIT not done; scene unchanged in shape; 6 known-failure rows (6 outside the root fixes)]** |
+| ClimateTest | SPLIT | 2/6 plain; --airless 6/6; --lava 2/4 ("no lava shore within 8 km on 1 roll"). Into SwimTest (an animal and the sleeper put in deep water the test finds or digs), ShutRoomTest (a room the test builds and shuts, not "the nearest place with a shut room", which failed 3 times), StormHarmTest (the T4.4 exposure rows stay), LavaTest (a lava world with a shore found by map scan). The howl check moves to SoundTest | 7 / 5 **[1 Dec status: OPEN · T0.7, T4.4 · SPLIT not done; scene unchanged in shape; 8 known-failure rows (5 outside the root fixes)]** |
+| CombatTest | FIX | 0/3, .quiet, 50 chk. "No one fires" on some worlds, because it waits for the world's gang to notice. Set a raider with a rifle 30 m off in line of sight and a town guard with a raider in range. Move both firefight frame budgets to a quiet frame scene | 7 / 6 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 7 known-failure rows (7 outside the root fixes)]** |
+| OccupantTest | FIX | 0/2, 2,362 lines, 77 chk, statistical checks over random places ("places roll no occupant from the world's mix on some seeds"). Make the mix checks a fixed number of rolls with a tolerance worked out from the weights; print the place and seed of each miss for replay; keep "what a place holds" per occupant with direct set-up | 6 / 3 **[1 Dec status: PARTLY · T0.7 · 2ed3454d made the crawler check exact; rest not done; 6 known-failure rows (6 outside the root fixes)]** |
+| CrowdTest | FIX | Its own 15 chk are sound (D, a settlement on a fresh world, 226 s). Its 31 rows are misfiled PoiTest Interiors texts that can never match. Turn its 5 print-and-leave exits into Wanted or a failure | 31 / 31 (refiled under the Poi scenes, or deleted by their fix) **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 3 known-failure rows (3 outside the root fixes)]** |
+| MoonTest | FIX | 0/3, C: builds the Skiff by hand, then climbs and crosses (26 min watchdog). Keep it as the one chain whose point is the flight up and down. The second-moon leg can't roll again, so give it its own scene through Harness.Travel. Move the moon's far-look brightness and the flight frame budget to quiet scenes | 3 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 3 known-failure rows (3 outside the root fixes)]** |
+| OrbitTest | SPLIT | C: Skiff build, climb, derelict, float, door, loot, salvage, claim, back down; 64 chk, .quiet. Into DerelictTest (sleeper set beside a derelict in orbit: float, force the door, loot, salvage, claim) and OrbitLandingTest (a ship let go over a chosen globe point). Body directions stay with T2.4 | 6 / 3 **[1 Dec status: OPEN · T0.7, T2.3, T2.4, T2.8c · SPLIT not done; scene unchanged in shape; 6 known-failure rows (0 outside the root fixes)]** |
+| RoundTripTest | FIX | C3 loops by design, 45 min watchdog, weather calmed (masks off-world bugs). Use Harness.Travel for the legs, stop calming the weather, and check the systems follow you, not only node counts. Sky rows stay (T2.4) | 3 / 0 **[1 Dec status: OPEN · T0.7, T2.4 · FIX not done; scene unchanged in shape; 3 known-failure rows (0 outside the root fixes)]** |
+| WarpTest | FIX | 5/6, 234-541 s. Every leg flown, 7 shots. Landings move to LandingTest (below). Check the planet the warp target is (a rolled world's body). The Check(true) in the earlier audit is gone | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| WarpLevelTest | FIX | 5/11, 522-649 s. Its point (levels hold across loops) is a chain; keep that. Landing rows move to LandingTest; "world state grows on every loop" with live weather is real | 4 / 2 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 4 known-failure rows (3 outside the root fixes)]** |
+| WarpLevelFarTest | KEEP | 1/1, 469 s. Same script as WarpTest. Shares WarpTest's landing dependency | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| FoldTest | FIX | 3/5, 473-530 s. The sun-size cap (0.1 rad) is wrong for close worlds; derive it from star radius and distance. 22 early exits; counts creatures instead of checking behaviour (earlier audit) | 1 / 1 **[1 Dec status: OPEN · T0.7, T1.8 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| WorldBuildTest | KEEP | 8/8 plain; --to=moon 7/8 and --to=star 7/8 throw in the harness's landing or fold, not in the check. Direct (plain pass) and a short Harness travel | 1 / 1 (via LandingTest) **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| AttachTest | KEEP | 4/5, D through Harness.Travel. The one failure was a harness throw ("never reached the ship's controls") | 0 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| RulesTest | KEEP | Plain 3/5; --start=star 0/5, all world-probe lines. Fails for the right reason until T1.4/T2.6 land | 2 / 0 **[1 Dec status: OPEN · T2.6 · KEEP verdict; 1 known-failure rows remain (0 outside the root fixes)]** |
+| SameWorldTest | KEEP | 1/1 and --km=64 1/1, D, compares builds | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| FallTest | FIX | 5/5 but 13 print-and-leave exits ("not tried here") and 39 prints; 562-570 s. Put the person over a hole the test cuts, in a settlement the test seats; drop the water legs unless set up directly. The asleep-in-bed timing row is a test premise | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| AftermathTest | FIX | 3/4, 243-356 s, 29 chk. The gunpoint trader wanders off before tossing its bag; hold its brain still during the set-up. The bag and body checks are fine | 2 / 2 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 2 known-failure rows (2 outside the root fixes)]** |
+| BuildTest | KEEP | 2,690 lines, 248 chk, a declared systems test with teleports. Rows owned by T2.7. Big but not chained across sections | 5 / 0 **[1 Dec status: OPEN · T2.7 · KEEP verdict; 5 known-failure rows remain (0 outside the root fixes)]** |
+| ClimbTest | FIX | 10 chk over many places. Its built ladder is reached through a base build; build the ladder directly. Rows look like a real climb bug | 4 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 4 known-failure rows (4 outside the root fixes)]** |
+| CoreTest | KEEP | 74 chk, D. Rows owned by T4.5 | 2 / 0 **[1 Dec status: OPEN · T4.5 · KEEP verdict; 2 known-failure rows remain (0 outside the root fixes)]** |
+| ArmTest | FIX | 6 chk, 12 prints, real owner bug (arms flip). Rows are real; print each flip's person, pose and tick so a fix can be proved | 9 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 9 known-failure rows (9 outside the root fixes)]** |
+| StrideTest | KEEP | 9 chk, D (a pen in the sim), real owner bug | 5 / 0 **[1 Dec status: OPEN · KEEP verdict; 5 known-failure rows remain (5 outside the root fixes)]** |
+| ShotFeelTest | FIX | 31 chk. "First shot later than a second" depends on gate load; time it in ticks | 5 / 2 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 5 known-failure rows (5 outside the root fixes)]** |
+| DressTest | KEEP | D (generator only), real interiors defects | 5 / 0 **[1 Dec status: OPEN · T1.7, T1.7b · KEEP verdict; 7 known-failure rows remain (5 outside the root fixes)]** |
+| FurnitureTest | KEEP | D, real walker jams | 3 / 0 **[1 Dec status: OPEN · KEEP verdict; 3 known-failure rows remain (3 outside the root fixes)]** |
+| EscapeMenuTest | KEEP | 51 chk, rows owned by T1.1/T1.2. The premise "SAVE and LOAD do nothing" must change when saves land | 3 / 0 **[1 Dec status: OPEN · T1.1, T1.2 · KEEP verdict; 3 known-failure rows remain (0 outside the root fixes)]** |
+| WindTest | FIX | 0/1, 30 chk, 2 print-and-leave exits. Four rows say a tornado doesn't carry a landed vehicle "as the impact rule says"; check that premise against the rule before calling it a bug | 5 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 5 known-failure rows (5 outside the root fixes)]** |
+| LayersTest | KEEP | 2/2, 172-247 s, 67 chk over hundreds of rolls. Rows unowned (T0.5) | 2 / 0 **[1 Dec status: OPEN · KEEP verdict; 2 known-failure rows remain (2 outside the root fixes)]** |
+| LooseTest | FIX | 6 chk, 11 prints, 1 print-and-leave exit. Props cut off by hand on the tested ground | 2 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 2 known-failure rows (2 outside the root fixes)]** |
+| BodyTest | KEEP | D, real Lava-world ray bug | 2 / 0 **[1 Dec status: OPEN · KEEP verdict; 2 known-failure rows remain (2 outside the root fixes)]** |
+| PowerTest | KEEP | 1/1, 82 chk. Its one row is a T1.1 race | 1 / 0 **[1 Dec status: OPEN · T1.1 · KEEP verdict; 1 known-failure rows remain (0 outside the root fixes)]** |
+| SkyshipTest | KEEP | 0/1, real spawn bug, 40 min watchdog | 1 / 0 **[1 Dec status: OPEN · T1.2 · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| HulkTest | KEEP | D (hulls built away from the world) | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| IncidentalTest | FIX | Four vacuous ORs (`_withTown == 0 ||` and three more) can pass with nothing tested | 1 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| MatrixTest | KEEP | Row owned by T1.4 | 1 / 0 **[1 Dec status: OPEN · T1.4 · KEEP verdict; 1 known-failure rows remain (0 outside the root fixes)]** |
+| OrbitReliefTest | FIX | C: climbs and flies to the highest ground. Put the Skiff in the band over it through the harness | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| SoundTest | KEEP | 39 chk, measured levels; gains the howl check | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| StartleTest | FIX | 1 print-and-leave exit, 10 prints | 1 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| ThrusterSoundTest | KEEP | Pure synth, fixed test-input RNG (allowed) | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| TownWalkTest | KEEP | D, real stuck wanderer | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 2 known-failure rows remain (2 outside the root fixes)]** |
+| WeaponTest | FIX | 68 chk. "The burnt one is frightened: 1 in 102": a check that rarely fails isn't a guard. Make the burn deterministic | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| WildStartTest | KEEP | D split from StartTest, a real Ice-seed defect | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| WildlifeTest | FIX | 5 chk, 16 prints; "few animals met" is a count on one world. Base the minimum on the world's rolled density | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| HeldMergeTest | FIX | 1 chk, windowed; its watchdog row is machine load. Give it a .quiet or a longer limit | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| CacheTest | KEEP | D, pure, 3 chk, 6/7; one miss is real | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| ChartTest | KEEP | Pure, 31 chk, 5/5 | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| GlobeTest | KEEP | Pure plus engine, 5/5 | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| ZoneTest | KEEP | Pure ledger with fault injection | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| BackstopTest | KEEP | Harness self-test, 5/5 | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| MusicTest | KEEP | 52 chk, 3/3 | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| SystemsTest | KEEP | Model, 60 chk, 318 s | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| GalaxyTest | KEEP | 74 chk, 2/2. Two pinned seeds compare "same seed, same galaxy" (allowed) | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| ForceFieldTest | KEEP | 2/2, D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| ForecastTest | KEEP | 2/2, D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| DustStormTest | KEEP | Weather model, 1/1 | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| FogLayerTest | KEEP | 1/1, D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| ShakeTest | KEEP | 2/2, 105-150 s | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| DamageTest | KEEP | 3/3, 30-41 s, D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| BonesTest | KEEP | 1/1, 155 s | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| GravityTest | KEEP | Forced 8 and 64 km worlds, D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| RegionTest | KEEP | Weather model only | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| VortexTest | FIX | 1 print-and-leave exit; "thresholds off" control run is fine | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
+| SeatTest | KEEP | Pure handling | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| SeatedTest | KEEP | D, every chair | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| PilotCamTest | KEEP | D, owner's camera bug | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| BarTest | KEEP | D, 31 chk | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| BlueprintTest | KEEP | Pure blueprint standards | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| CoreScanTest | KEEP | D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| PlaceScanTest | KEEP | D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| PlatingTest | KEEP | D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| CrouchTest | KEEP | D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| DarkTest | KEEP | D, .quiet | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| HazardTest | KEEP | D (nearest two hazards stood round you) | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| HorizonTest | KEEP | D, 3 chk | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| InsideTest | KEEP | D (place seated at the start, sleeper put at its way in): the model PlaceTest should follow | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| GunFeelTest | KEEP | D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| SleeperToolTest | FIX | Asserts the coreless-hulk exploit as correct (earlier audit, B-B8); flip that check when the rule is fixed | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| ScavTest | FIX | 6 print-and-leave exits ("no scavenger went"); seat a settlement with runners directly | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
+| WoodsTest | KEEP | D (thickest wood near the start) | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| PopTest | KEEP | .manual, windowed pop-in | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| ZFightTest | n/a | Not on test-build (branch only); failed 1/1 on its branch | - **[1 Dec status: FIXED · T1.7, T1.7b · ZFightTest merged with T1.7 (faf5aaa9); 5 rows owned by T1.7b slices]** |
 
 ### planet-surface, planet-generator, poi-generator
 
 | Scene | Verdict | Why | Rows / go |
 |---|---|---|---|
-| SurfaceTest | SPLIT | 5,234 lines, 154 chk, 193 awaits, over the 900 s cap. Into one scene per partial file (Infra, Shores, Tracks, City and Airport, Ground and Teeth, Plans and Eras, Shade and Lazy). Each "on random worlds" check prints a replayable seed and spot. Most rows are real infrastructure bugs that stay | 17 / 5 |
-| FaceTest | KEEP | 0/2, 4 chk, rays at what is drawn: it fails for the right reason (real mesher gaps) | 3 / 0 |
-| FloraTest | FIX | Canopy shots flaky since 14 Nov (682 of 692 stopped): a screenshot leg in a functional scene; move it out | 1 / 1 |
-| SeaTest | KEEP | 5/5, 9-11 s, D | 0 / 0 |
-| SkyTest | KEEP | Windowed sky render, 23 chk | 0 / 0 |
-| SteepGroundTest | FIX | 5 chk, 10 prints | 0 / 0 |
-| PaletteTest | KEEP | 11 chk, statistics with stated bounds | 0 / 0 |
-| GenTest | FIX | Pins seed 7 for "plains are flat" (against the random-seed rule) and fails on every run; roll plains worlds fresh | 1 / 1 |
-| ViewTest | FIX | 6 chk, 3 are Check(true) timing lines ("settled in N s") that can't fail; give them limits | 0 / 0 |
-| SkySeamTest (planet-generator) | KEEP | The ground sky with a real galaxy; the closest to what the slice draws | 0 / 0 |
-| PoiLooksTest | FIX | 0/7, a different set of Interiors and shape lines each run. Fixed rolls per family; each miss printed with family, seed, state and room; --replay; tolerance stated per check, not zero. Gets its 31 rows back from CrowdTest | 8 / 4 |
-| PoiFamiliesTest | KEEP | Rows name families (old_farm, sewage_works, works_complex) and fail the same way: real | 8 / 0 |
-| PoiShapesTest | FIX | 0/2, different lines each run (weed on nothing, rails); same treatment as PoiLooksTest | 4 / 2 |
-| PoiThousandsTest | FIX | 0/3, "zero failures among those placed" over thousands; print the failing layouts' seeds | 1 / 0 |
-| PoiArchTest | KEEP | 0/1, validation of named layouts, real | 1 / 0 |
-| PoiCostsTest | FIX | 0/6. The "averages under 250 ms" budget fails on load and runs in every gate; move it to a quiet frame check. The rare out-of-range sketches are real | 3 / 1 |
-| PoiInsideTest | KEEP | No gate data. Owns Interiors checks along with PoiLooksTest | 0 / 0 |
-| PoiLootTest | KEEP | No gate data | 0 / 0 |
-| PoiWalksTest | FIX | 2/2, but PoiTest.cs:2180 is a Check(true) per walk; a failed walk must fail | 0 / 0 |
+| SurfaceTest | SPLIT | 5,234 lines, 154 chk, 193 awaits, over the 900 s cap. Into one scene per partial file (Infra, Shores, Tracks, City and Airport, Ground and Teeth, Plans and Eras, Shade and Lazy). Each "on random worlds" check prints a replayable seed and spot. Most rows are real infrastructure bugs that stay | 17 / 5 **[1 Dec status: OPEN · T0.7 · SPLIT not done; scene unchanged in shape; 17 known-failure rows (17 outside the root fixes)]** |
+| FaceTest | KEEP | 0/2, 4 chk, rays at what is drawn: it fails for the right reason (real mesher gaps) | 3 / 0 **[1 Dec status: OPEN · KEEP verdict; 3 known-failure rows remain (3 outside the root fixes)]** |
+| FloraTest | FIX | Canopy shots flaky since 14 Nov (682 of 692 stopped): a screenshot leg in a functional scene; move it out | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| SeaTest | KEEP | 5/5, 9-11 s, D | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| SkyTest | KEEP | Windowed sky render, 23 chk | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| SteepGroundTest | FIX | 5 chk, 10 prints | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
+| PaletteTest | KEEP | 11 chk, statistics with stated bounds | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| GenTest | FIX | Pins seed 7 for "plains are flat" (against the random-seed rule) and fails on every run; roll plains worlds fresh | 1 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| ViewTest | FIX | 6 chk, 3 are Check(true) timing lines ("settled in N s") that can't fail; give them limits | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
+| SkySeamTest (planet-generator) | KEEP | The ground sky with a real galaxy; the closest to what the slice draws | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| PoiLooksTest | FIX | 0/7, a different set of Interiors and shape lines each run. Fixed rolls per family; each miss printed with family, seed, state and room; --replay; tolerance stated per check, not zero. Gets its 31 rows back from CrowdTest | 8 / 4 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 8 known-failure rows (8 outside the root fixes)]** |
+| PoiFamiliesTest | KEEP | Rows name families (old_farm, sewage_works, works_complex) and fail the same way: real | 8 / 0 **[1 Dec status: OPEN · KEEP verdict; 8 known-failure rows remain (8 outside the root fixes)]** |
+| PoiShapesTest | FIX | 0/2, different lines each run (weed on nothing, rails); same treatment as PoiLooksTest | 4 / 2 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 5 known-failure rows (5 outside the root fixes)]** |
+| PoiThousandsTest | FIX | 0/3, "zero failures among those placed" over thousands; print the failing layouts' seeds | 1 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 1 known-failure rows (1 outside the root fixes)]** |
+| PoiArchTest | KEEP | 0/1, validation of named layouts, real | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| PoiCostsTest | FIX | 0/6. The "averages under 250 ms" budget fails on load and runs in every gate; move it to a quiet frame check. The rare out-of-range sketches are real | 3 / 1 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 3 known-failure rows (3 outside the root fixes)]** |
+| PoiInsideTest | KEEP | No gate data. Owns Interiors checks along with PoiLooksTest | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| PoiLootTest | KEEP | No gate data | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| PoiWalksTest | FIX | 2/2, but PoiTest.cs:2180 is a Check(true) per walk; a failed walk must fail | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
 
 ### Other prototypes
 
 | Scene | Verdict | Why | Rows / go |
 |---|---|---|---|
-| building PlayTest | FIX | 0/4, stale large-grid Lancer fixture (nacelle too thin to cut); rebuild it on 1 m cells | 2 / 2 |
-| building BuildTest | KEEP | Pure core and mesher, 177 chk | 0 / 0 |
-| building DamageTest | FIX | 3/3; one Check(true) ("an empty structure takes a crash without complaint") | 0 / 0 |
-| building OcclusionTest | KEEP | 1/1, .quiet | 0 / 0 |
-| building SkySeamTest | DELETE | The building yard's own sky, which no player sees | 0 / 0 |
-| deco ArrangeTest | FIX | 1/5 (one quiet rerun passed), pinned-seed templates expected to arrange a set way since the interiors passes. Check the arrangement rules on fresh seeds instead | 4 / 4 |
-| deco CatalogueTest | KEEP | 6/6, every entry | 0 / 0 |
-| manufacturing WorkshopProbe | DELETE | 1/5, the prototype workshop's screens with stale 1 m-grid ids and redraw budget. The slice's BuildTest, PlayerTest and the new BaseBuildTest drive the real constructor, storage and salvage. Fix it instead if that scene ships | 9 / 9 |
-| manufacturing ItemsTest | KEEP | 5/5, catalogue and recipes | 0 / 0 |
-| manufacturing ProductionTest | KEEP | 164 chk, pure machines | 0 / 0 |
-| physics-sandbox PhysicsTest | KEEP | 94 chk. Its row is a real tick-cost overrun, in quiet | 1 / 0 |
-| physics-sandbox SkySeamTest | DELETE | Sandbox-only sky | 0 / 0 |
-| ship-handling HandlingTest | KEEP | 5/5 | 0 / 0 |
-| saves SaveTest | KEEP | 3/3 recent; delegates to CoreTests. The room-clearance row is about saved places' heights (real) | 2 / 0 |
-| coop NetTest | KEEP | 7/7. Own failure counter (no Check), exits 1 on failure | 0 / 0 |
-| coop SteamSmokeTest | KEEP | .manual; three Check(true) milestones after awaited calls | 0 / 0 |
-| capital-base CapitalTest | KEEP | 52 chk, a declared loop on one world | 0 / 0 |
-| boarding BoardingTest | KEEP | 76 chk, fresh worlds per group | 0 / 0 |
-| boarding SoakTest | FIX | 0 chk: it prints the worst stuck time and fails by exit code only. Name the check | 0 / 0 |
-| diegetic-ui UiTest | KEEP | 5/5 | 0 / 0 |
-| encounters DirectorTest | KEEP | 2/2, pure clock | 0 / 0 |
-| encounters SkySeamTest | DELETE | Prototype space backdrop | 0 / 0 |
-| invasions InvasionTest | KEEP | 87 chk, reduced soak | 0 / 0 |
-| invasions InvasionSoakTest | KEEP | .manual soak | 0 / 0 |
-| survival-vitals VitalsTest | KEEP | 63 chk, model then keys | 0 / 0 |
-| terrain-digging DigTest | KEEP | 68 chk, pure core then scene | 0 / 0 |
-| weather WeatherTest | KEEP | 60 chk | 0 / 0 |
-| weather SkySeamTest | KEEP | The weather sky with clouds | 0 / 0 |
-| wildlife BestiaryTest | SPLIT | 4,147 lines, 291 chk, 0/1. Into BestiaryRulesTest (pure rolls), BodiesTest (bones, masses, limbs through bodies) and a quiet PoseCostTest (the "twenty people pose in N ms" budget fails under load) | 5 / 1 |
-| wildlife CreaturesTest | KEEP | 2/3, a real tall-walker stair bug | 1 / 0 |
-| wildlife WildlifeTest | KEEP | 72 chk, a real planted-feet bug | 3 / 0 |
-| wildlife FlightTest | KEEP | Seeds printed for replay (the model to copy) | 1 / 0 |
-| wildlife GibsTest | KEEP | D, 6 chk, real | 1 / 0 |
-| wildlife LandformFaunaTest | KEEP | 8 chk | 0 / 0 |
-| wildlife QuitProbe | KEEP | Exit code is the check | 0 / 0 |
-| wildlife ShowroomProbe | KEEP | 4 chk | 0 / 0 |
-| wildlife SkySeamTest | DELETE | Prototype space backdrop (the same shader as encounters') | 0 / 0 |
+| building PlayTest | FIX | 0/4, stale large-grid Lancer fixture (nacelle too thin to cut); rebuild it on 1 m cells | 2 / 2 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 2 known-failure rows (2 outside the root fixes)]** |
+| building BuildTest | KEEP | Pure core and mesher, 177 chk | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| building DamageTest | FIX | 3/3; one Check(true) ("an empty structure takes a crash without complaint") | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
+| building OcclusionTest | KEEP | 1/1, .quiet | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| building SkySeamTest | DELETE | The building yard's own sky, which no player sees | 0 / 0 **[1 Dec status: FIXED · Deleted with owner OK (455898ed, 99dd173f)]** |
+| deco ArrangeTest | FIX | 1/5 (one quiet rerun passed), pinned-seed templates expected to arrange a set way since the interiors passes. Check the arrangement rules on fresh seeds instead | 4 / 4 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 4 known-failure rows (4 outside the root fixes)]** |
+| deco CatalogueTest | KEEP | 6/6, every entry | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| manufacturing WorkshopProbe | DELETE | 1/5, the prototype workshop's screens with stale 1 m-grid ids and redraw budget. The slice's BuildTest, PlayerTest and the new BaseBuildTest drive the real constructor, storage and salvage. Fix it instead if that scene ships | 9 / 9 **[1 Dec status: FIXED · Deleted with owner OK (455898ed, 99dd173f)]** |
+| manufacturing ItemsTest | KEEP | 5/5, catalogue and recipes | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| manufacturing ProductionTest | KEEP | 164 chk, pure machines | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| physics-sandbox PhysicsTest | KEEP | 94 chk. Its row is a real tick-cost overrun, in quiet | 1 / 0 **[1 Dec status: OPEN · T2.2 · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| physics-sandbox SkySeamTest | DELETE | Sandbox-only sky | 0 / 0 **[1 Dec status: FIXED · Deleted with owner OK (455898ed, 99dd173f)]** |
+| ship-handling HandlingTest | KEEP | 5/5 | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| saves SaveTest | KEEP | 3/3 recent; delegates to CoreTests. The room-clearance row is about saved places' heights (real) | 2 / 0 **[1 Dec status: OPEN · KEEP verdict; 2 known-failure rows remain (2 outside the root fixes)]** |
+| coop NetTest | KEEP | 7/7. Own failure counter (no Check), exits 1 on failure | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| coop SteamSmokeTest | KEEP | .manual; three Check(true) milestones after awaited calls | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| capital-base CapitalTest | KEEP | 52 chk, a declared loop on one world | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| boarding BoardingTest | KEEP | 76 chk, fresh worlds per group | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| boarding SoakTest | FIX | 0 chk: it prints the worst stuck time and fails by exit code only. Name the check | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
+| diegetic-ui UiTest | KEEP | 5/5 | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| encounters DirectorTest | KEEP | 2/2, pure clock | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| encounters SkySeamTest | DELETE | Prototype space backdrop | 0 / 0 **[1 Dec status: FIXED · Deleted with owner OK (455898ed, 99dd173f)]** |
+| invasions InvasionTest | KEEP | 87 chk, reduced soak | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| invasions InvasionSoakTest | KEEP | .manual soak | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| survival-vitals VitalsTest | KEEP | 63 chk, model then keys | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| terrain-digging DigTest | KEEP | 68 chk, pure core then scene | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| weather WeatherTest | KEEP | 60 chk | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| weather SkySeamTest | KEEP | The weather sky with clouds | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| wildlife BestiaryTest | SPLIT | 4,147 lines, 291 chk, 0/1. Into BestiaryRulesTest (pure rolls), BodiesTest (bones, masses, limbs through bodies) and a quiet PoseCostTest (the "twenty people pose in N ms" budget fails under load) | 5 / 1 **[1 Dec status: OPEN · T0.7 · SPLIT not done; scene unchanged in shape; 20 known-failure rows (20 outside the root fixes)]** |
+| wildlife CreaturesTest | KEEP | 2/3, a real tall-walker stair bug | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| wildlife WildlifeTest | KEEP | 72 chk, a real planted-feet bug | 3 / 0 **[1 Dec status: OPEN · KEEP verdict; 3 known-failure rows remain (3 outside the root fixes)]** |
+| wildlife FlightTest | KEEP | Seeds printed for replay (the model to copy) | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| wildlife GibsTest | KEEP | D, 6 chk, real | 1 / 0 **[1 Dec status: OPEN · KEEP verdict; 1 known-failure rows remain (1 outside the root fixes)]** |
+| wildlife LandformFaunaTest | KEEP | 8 chk | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| wildlife QuitProbe | KEEP | Exit code is the check | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| wildlife ShowroomProbe | KEEP | 4 chk | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
+| wildlife SkySeamTest | DELETE | Prototype space backdrop (the same shader as encounters') | 0 / 0 **[1 Dec status: FIXED · Deleted with owner OK (455898ed, 99dd173f)]** |
 
 ### Tools, not tests (not run by the gate)
 
 | Scene | Verdict | Why |
 |---|---|---|
-| Screenshot (one in each of 20 projects) | KEEP | Proof-shot stagers. The bar's "before shot that shows the bug, framed on it" belongs in their briefs |
-| PaintSheet, CraftSheet, Atlas, LandformAtlas, SirenPreview | KEEP | Contact sheets and renders for the owner's eye |
-| FlightShots, GunFeelShots, JetShots, JumpShots, LightShots, PopShots, WeaponShots | KEEP | Frame grabs |
-| PlacePerf, Pacing, PopRoute | KEEP | Windowed measurement tools. PopRoute has 3 chk and 60 prints: treat as a report |
-| MarkerSweep | KEEP | .manual windowed; 7 chk |
-| DressSweep | FIX | 12 chk but never gated (not *Test); rename DressSweepTest or drop the checks |
-| OwnSweep | DELETE | 75 min of prints with 5 chk, never gated; OccupantTest and LayersTest cover what you meet |
+| Screenshot (one in each of 20 projects) | KEEP | Proof-shot stagers. The bar's "before shot that shows the bug, framed on it" belongs in their briefs **[1 Dec status: FIXED · Tool, KEEP; nothing to do]** |
+| PaintSheet, CraftSheet, Atlas, LandformAtlas, SirenPreview | KEEP | Contact sheets and renders for the owner's eye **[1 Dec status: FIXED · Tool, KEEP; nothing to do]** |
+| FlightShots, GunFeelShots, JetShots, JumpShots, LightShots, PopShots, WeaponShots | KEEP | Frame grabs **[1 Dec status: FIXED · Tool, KEEP; nothing to do]** |
+| PlacePerf, Pacing, PopRoute | KEEP | Windowed measurement tools. PopRoute has 3 chk and 60 prints: treat as a report **[1 Dec status: FIXED · Tool, KEEP; nothing to do]** |
+| MarkerSweep | KEEP | .manual windowed; 7 chk **[1 Dec status: FIXED · Tool, KEEP; nothing to do]** |
+| DressSweep | FIX | 12 chk but never gated (not *Test); rename DressSweepTest or drop the checks **[1 Dec status: OPEN · T0.7 · DressSweep not renamed or trimmed]** |
+| OwnSweep | DELETE | 75 min of prints with 5 chk, never gated; OccupantTest and LayersTest cover what you meet **[1 Dec status: FIXED · OwnSweep.tscn deleted (test-build 455898ed)]** |
 
 Totals over the 141 gated-name scenes (138 *Test, 3 *Probe) plus DressSweep and OwnSweep: **KEEP 90, FIX 38, SPLIT 8, MERGE 1, DELETE 6** (143 scenes; the seven SkySeamTests are counted one by one). The 20 Screenshot scenes and the 16 other tools stay as tools. ZFightTest is not counted.
 
@@ -231,23 +233,23 @@ About 131 rows stay. 25 are owned by root-fix tasks (T1.1, T1.2, T1.4, T2.4, T2.
 
 ## Rewrites in recommended order
 
-1. **Refile the 31 CrowdTest rows** (an hour, no code). Move them to poi-generator PoiLooksTest or PoiInsideTest, whichever prints each text, so the gate stops calling PoiLooksTest's known Interiors failures new. 31 rows leave CrowdTest.
-2. **Split PlaceTest** (the biggest gain). Each new scene seats a random place of a random family near a fresh start and puts the sleeper where its check begins, as InsideTest already does:
+1. **Refile the 31 CrowdTest rows** (an hour, no code). Move them to poi-generator PoiLooksTest or PoiInsideTest, whichever prints each text, so the gate stops calling PoiLooksTest's known Interiors failures new. 31 rows leave CrowdTest. **[1 Dec status: FIXED · Done 30 Nov (test-build 1ee7ac67, 794d16b2): 28 Interiors rows off CrowdTest]**
+2. **Split PlaceTest** (the biggest gain). Each new scene seats a random place of a random family near a fresh start and puts the sleeper where its check begins, as InsideTest already does: **[1 Dec status: OPEN · T0.7 · PlaceTest not split (no PlaceWalkInTest etc.); 21 rows remain]**
    - PlaceWalkInTest: from the way in to a cache, through doors, stairs and ladders, on 5 places;
    - PlaceLootTest: E and TAKE ALL at a cache; the cracked panel and the hidden stash; salvage puts the piece in the bag;
    - PlacePeopleTest: you can't walk through a standing person; two pass in a doorway; a braced guard holds; the unarmed run for cover;
    - CreatureShotTest: a shot at a flyer in clear air lands, and blood shows;
    - PlaceBuildCostTest (quiet): built inside the frame budget; a merged cube splits back.
    The 645 m walk goes, and with it about 17 rows.
-3. **Split PlayerTest**. Keep LoopTest as the one declared chain with milestone checks only; it is allowed to be slow and runs once a batch. GatherTest stands the sleeper beside each deposit kind, a plant and burnstone, and checks the tool's yield. InventoryHandsTest, BaseBuildTest, TabMenuTest and JetpackAlertTest each set up their own bag, core or menu. Fold SliceTest's unique checks (the Creative rebuild is free, Survival warns before harm) into these, then delete SliceTest. About 14 rows go.
-4. **One LandingTest for every flight scene**. A Skiff let go 30 m over a random body (a world, a moon, a high-g world, a new zone) must rest on its gear. It replaces the landing legs in WarpTest, WarpLevelTest, WorldBuildTest, OrbitTest and MoonTest. Those scenes then reach their bodies by Harness.Travel or a direct placement, except MoonTest, whose point is the flight. About 6 rows go.
-5. **Split VehicleGroundTest**: BikeCrashTest (on a pad it levels, fixed ticks), BikeWaterTest (a shore from a whole-map search), VesselOverlapTest. 4 rows go.
-6. **Split StartTest** into WakeTest (timed in ticks) and LoadQuietTest (no player; two real rows stay). Split ClimateTest into SwimTest, ShutRoomTest, StormHarmTest and LavaTest, each making or map-finding its water, room or shore. About 6 rows go.
-7. **Fix the zero-tolerance sweeps** (PoiLooksTest, PoiShapesTest, PoiThousandsTest, OccupantTest, SurfaceTest's random-world checks). Each check runs a fixed number of rolls with a stated tolerance and prints family, seed and spot for every miss, with a --replay that rebuilds just that one. Split SurfaceTest by its partial files so each fits the cap. A failure then reads as "this place on this seed", the same every time. About 15 rows go; the real ones stay, and become replayable.
-8. **Take frame budgets out of the pool**: CombatTest's firefights, PlaceTest's build cost, MoonTest's flight, BestiaryTest's pose cost and PoiCostsTest's average go to .quiet scenes or the frame check. Set CombatTest's shooter in line of sight directly. About 9 rows go.
-9. **Stale fixtures and pins**: rebuild building PlayTest's Lancer on 1 m cells; ArrangeTest checks rules on fresh seeds; delete WorkshopProbe (or refresh its ids); unpin GenTest's seed 7. 16 rows go.
-10. **Prints and vacuous checks**: replace print-and-leave exits with direct set-up or Wanted (FallTest 13, ScavTest 6, CrowdTest 5, VehicleGroundTest 3, WindTest 2, and one each in ClimateTest, CombatTest, LooseTest, MoonTest, OrbitTest, StartleTest and VortexTest). Remove Check(true) in ViewTest (3), PoiTest's walks and building DamageTest, and IncidentalTest's four ORs. Flip SleeperToolTest's coreless-hulk check when B-B8 is fixed. No rows, but green starts to mean the checks ran.
-11. **Skies**: delete the four sandbox SkySeamTests (building, physics-sandbox, encounters, wildlife). Add one in the slice for the sky the player sees from the ground and in orbit; none of the seven checks the slice's own sky today.
+3. **Split PlayerTest**. Keep LoopTest as the one declared chain with milestone checks only; it is allowed to be slow and runs once a batch. GatherTest stands the sleeper beside each deposit kind, a plant and burnstone, and checks the tool's yield. InventoryHandsTest, BaseBuildTest, TabMenuTest and JetpackAlertTest each set up their own bag, core or menu. Fold SliceTest's unique checks (the Creative rebuild is free, Survival warns before harm) into these, then delete SliceTest. About 14 rows go. **[1 Dec status: OPEN · T0.7 · PlayerTest not split; no LoopTest; 12 rows remain]**
+4. **One LandingTest for every flight scene**. A Skiff let go 30 m over a random body (a world, a moon, a high-g world, a new zone) must rest on its gear. It replaces the landing legs in WarpTest, WarpLevelTest, WorldBuildTest, OrbitTest and MoonTest. Those scenes then reach their bodies by Harness.Travel or a direct placement, except MoonTest, whose point is the flight. About 6 rows go. **[1 Dec status: OPEN · T0.7 · No LandingTest scene on test-build]**
+5. **Split VehicleGroundTest**: BikeCrashTest (on a pad it levels, fixed ticks), BikeWaterTest (a shore from a whole-map search), VesselOverlapTest. 4 rows go. **[1 Dec status: OPEN · T0.7 · VehicleGroundTest not split; 6 rows remain]**
+6. **Split StartTest** into WakeTest (timed in ticks) and LoadQuietTest (no player; two real rows stay). Split ClimateTest into SwimTest, ShutRoomTest, StormHarmTest and LavaTest, each making or map-finding its water, room or shore. About 6 rows go. **[1 Dec status: OPEN · T0.7 · StartTest and ClimateTest not split; 3 and 8 rows remain]**
+7. **Fix the zero-tolerance sweeps** (PoiLooksTest, PoiShapesTest, PoiThousandsTest, OccupantTest, SurfaceTest's random-world checks). Each check runs a fixed number of rolls with a stated tolerance and prints family, seed and spot for every miss, with a --replay that rebuilds just that one. Split SurfaceTest by its partial files so each fits the cap. A failure then reads as "this place on this seed", the same every time. About 15 rows go; the real ones stay, and become replayable. **[1 Dec status: PARTLY · T0.7 · OccupantTest crawler check made exact (2ed3454d); Poi sweeps unchanged (PoiLooksTest 8, PoiShapesTest 5 rows)]**
+8. **Take frame budgets out of the pool**: CombatTest's firefights, PlaceTest's build cost, MoonTest's flight, BestiaryTest's pose cost and PoiCostsTest's average go to .quiet scenes or the frame check. Set CombatTest's shooter in line of sight directly. About 9 rows go. **[1 Dec status: OPEN · T0.7 · CombatTest 7, PoiCostsTest 3 rows; budgets still in shared runs]**
+9. **Stale fixtures and pins**: rebuild building PlayTest's Lancer on 1 m cells; ArrangeTest checks rules on fresh seeds; delete WorkshopProbe (or refresh its ids); unpin GenTest's seed 7. 16 rows go. **[1 Dec status: PARTLY · T0.7 · WorkshopProbe deleted (455898ed); PlayTest 2, ArrangeTest 4 rows; GenTest seed 7 row remains]**
+10. **Prints and vacuous checks**: replace print-and-leave exits with direct set-up or Wanted (FallTest 13, ScavTest 6, CrowdTest 5, VehicleGroundTest 3, WindTest 2, and one each in ClimateTest, CombatTest, LooseTest, MoonTest, OrbitTest, StartleTest and VortexTest). Remove Check(true) in ViewTest (3), PoiTest's walks and building DamageTest, and IncidentalTest's four ORs. Flip SleeperToolTest's coreless-hulk check when B-B8 is fixed. No rows, but green starts to mean the checks ran. **[1 Dec status: OPEN · T0.7 · FallTest still has 5 "not tried here" exits]**
+11. **Skies**: delete the four sandbox SkySeamTests (building, physics-sandbox, encounters, wildlife). Add one in the slice for the sky the player sees from the ground and in orbit; none of the seven checks the slice's own sky today. **[1 Dec status: PARTLY · T0.7 · Four sandbox SkySeamTests deleted (99dd173f); no slice sky test added]**
 
 ## Done
 - 30 Nov: rewrite 1 (the 28 dead Interiors rows under CrowdTest, test-build 1ee7ac67). Deleted with the owner's OK: the building, encounters, physics-sandbox and wildlife SkySeamTests, WorkshopProbe and its 9 rows, OwnSweep (test-build 455898ed). SliceTest goes in rewrite 3, once its unique checks have moved.

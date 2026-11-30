@@ -44,7 +44,7 @@
   - it passes on 5 fresh seeds of working code: a check that fails differently from run to run is a broken test, fixed or deleted, never listed as a known failure;
   - it has no check that can't fail and no print standing in for a check.
 - **Size:** an L task is split into slices of one subsystem each, one agent job per slice. One focused job on the shot damage frame cost used 366k tokens, and a second used 440k.
-- **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T2.8b, T2.8c, T3.4, T4.1, T4.5) pass the frame check both quiet and live.
+- **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T2.8b, T2.8c, T3.4, T4.1, T4.5, T4.9, T4.10) pass the frame check both quiet and live.
 - **Every brief carries:**
   - never touch the main checkout;
   - tests quit themselves, at most 4 Godot runs, through the queue;
@@ -55,7 +55,7 @@
 ---
 
 ## Tier 0: the proof first
-Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 first, because every later gate and T0.4's numbers run on them. T0.5 carries the known-failure list, so the gate is green on today's code from the start. Then T0.1a and T0.4 side by side, then T0.3. T0.1b and T0.6 are clean-ups that fit in any gap and hold nothing up.
+Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 first, because every later gate and T0.4's numbers run on them. T0.5 carries the known-failure list, so the gate is green on today's code from the start. Then T0.1a and T0.4 side by side, then T0.3. T0.1b and T0.6 are clean-ups that fit in any gap and hold nothing up. Added 1 Dec: T0.7 after T0.3, its place and landing slices before T2.6 and T2.8a; T0.8 any time before F46; T0.9 is a clean-up for the gaps, on the owner's deletion list.
 
 **T0.2 Tools into the repo** (S, low effort; FIRST) — **DONE 29 Nov** (test-build 2570bebb)
 - **Moves in:**
@@ -140,17 +140,17 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 
 **T0.7 Tests that meet the bar** (M, medium effort, in slices; after T0.3; the place and landing slices before T2.6 and T2.8a, whose proofs use them)
 - **Why:** T0.3 is done, but the 30 Nov test audit (test-audit.md, rewrites 2 to 11) still finds tests that hide bugs: print-and-leave exits (FallTest's "not tried here"), `Check(true)` and vacuous ORs, silent skips, pinned seeds (GenTest seed 7) and counts checked instead of behaviour (test-coverage-audit.md). About 40 known failures on the playtest list have no cause or owner, against T0.3 and T0.5's rule that every known failure has both.
-- **Builds:** split PlaceTest and PlayerTest; one LandingTest; split VehicleGroundTest, StartTest, ClimateTest and SurfaceTest (as T0.3 split WarpTest); replayable sweeps; frame budgets out of shared runs; stale fixtures fixed. Each known failure without an owner gets a traced cause and a task, or is fixed or deleted. Physics that differs run to run on one seed (playtest-list.md 939, 943) is traced first; if it is a seed root, it moves to T1.5.
+- **Builds:** split PlaceTest and PlayerTest; one LandingTest; split VehicleGroundTest, StartTest, ClimateTest and SurfaceTest (as T0.3 split WarpTest); replayable sweeps; frame budgets out of shared runs; stale fixtures fixed. Each known failure without an owner gets a traced cause and a task, or is fixed or deleted. Physics that differs run to run on one seed (playtest-list.md@74c914fb 939, 943) is traced first; if it is a seed root, it gets its own task after T1.5 (done).
 - **Proof:** every rewritten scene meets "A test counts only if" above; no known-failure row lacks a cause and an owning task; the gate passes 5 fresh seeds with the same results.
 
 **T0.8 The world-layer import keeps `off` and `later`** (S, low effort)
 - **Why:** layers_from_doc.py has no handling for the `off` and `later` fields (layer-coverage.md), so rebuilding world-layers.txt would quietly switch about 280 values back on.
 - **Builds:** the tool reads and writes both fields; world-layers.md documents them.
-- **Proof:** a rebuild from the doc gives a byte-identical world-layers.txt.
+- **Proof:** a rebuild from world-layers.md as it stood before F46's edits (`git show 3c9ae9ec:world-layers.md`) gives a byte-identical world-layers.txt; F46 then rebuilds from the current doc.
 
-**T0.9 Dormant prototypes and duplicates out** (M, low effort; in the gaps; the owner confirms each deletion first)
+**T0.9 Dormant prototypes and duplicates out** (M, low effort; a clean-up, not a root fix; in the gaps; the owner confirms each deletion first)
 - **Why:** about 60k lines of dormant prototypes, demo apps and a forked flora system (code-audit.md #1, #2, #8) cost gate time and invite edits to dead copies.
-- **Builds:** a deletion list for the owner; on approval, each removed with the gate green.
+- **Builds:** a deletion list for the owner; on approval, each removed with the gate green. Also the dead blueprint toolbar shortcut (slice/src/Items/PlayerInventory.cs:47-48; decided-vs-built.md 6.13).
 - **Proof:** the gate runs no scene from a deleted project; nothing live references them.
 
 ---
@@ -254,10 +254,15 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **Then cuts,** by the largest holders first, until the host's stated peak (ARCHITECTURE.md 2b: 4 occupied worlds with their cabins and destinations) aims for about **10 GB** for the whole process and never goes over **16 GB**. The recommended machine has 16 GB. One world on the minimum spec fits inside its 8 GB with headroom. Nothing is cut by lowering what a world is (its size, places or life). Undrawn worlds hold no view nodes, which is rule 12 (T2.7). Freed memory goes back to the system.
 - **Proof:** a memory check in the multi-world PopRoute route (T0.4's `--only=worlds`, brought in as a test): private, managed and video memory per world loaded, frozen and freed, with anything over 16 GB failing the check and anything over 10 GB reported against the aim, on fresh seeds.
 
-**T1.9 The walker's own collision** (M, high effort; after T1.8; owner, 10 Nov: the ROOT MOVEMENT BUG, urgent)
-- **The bug:** the walker's stand and push-out against block collision: stuck on hilltops, feet bouncing, falling through the ground, ground rescues on a swamp walk (playtest-list.md 280, 281, 282, 933). Ladders ride along in the same controller code: W follows the camera, Space lets go, the ladder at a pit's foot (279). T4.5 owns gravity, the bike and seats, not the walker.
-- **Builds:** one stand and push-out rule for the walker against every solid, reproduced first from where the owner saw it.
-- **Proof:** over fresh seeds, before and after shots: hilltop, swamp and steep-slope walks with no rescue, no fall-through and no bounce; a ladder climbed and left both ways.
+**T1.9 Ladders and the walker's leftovers** (S, medium effort; after T1.8 and T0.7's PlaceTest split, which holds the pit-foot ladder)
+- **Already fixed, not part of this:** the ROOT MOVEMENT BUG (ramps, angled and half blocks, the Outpost's pad, roof and door) merged 14 Nov in e8a27591, proved by `PhysicsTest.StandOn`; the stuck hopping after a jetpack landing on city ground, by `ClimbTest --landing` (owner, 1 Dec: "long been fixed").
+- **Left:** ladders (owner, 30 Nov; playtest-list.md@74c914fb 279): W moves the way the camera points, S the reverse, Space lets go (`WalkController`, `Legs.Vertical` today: W up, Space up), and city_fire's ladder can be climbed from its foot in the pit. The walker's leftovers from 281, unproved since e8a27591: stuck on hilltops or sliding to death down hills on hilly worlds, the 0.6 m feet bounce near a 7 cm step, and the fall through the ground to y -1040. The swamp walk's ground rescues (280, 933) are likely fixed (22 fresh worlds with no rescue) and get one re-run of the named seeds.
+- **Proof:** over fresh seeds, before and after: a ladder climbed both ways by looking up and down, left with Space, and climbed from the pit's foot; a walk over a 7 cm step with no bounce; hilly-world walks with no hilltop stick, no deadly slide and no fall-through; the named swamp seeds walk with no rescue.
+
+**T1.10 J doesn't say NOT FITTED while a fold spools** (S, low effort; no dependencies)
+- **The bug:** pressing J during a fold's spool shows NOT FITTED (playtest-list.md@74c914fb 771): `FoldTo?.Invoke(Target.Star) ?? "NOT FITTED"` (Spaceflight.Jump.cs:100) reads a missing handler as a missing drive.
+- **Builds:** the jump readout says what is happening (spooling, its time left) from the drive's own state; T2.8a's jumps per vessel keep it.
+- **Proof:** a fitted ship spooling a fold shows the spool, never NOT FITTED; a ship with no fold drive shows NOT FITTED.
 
 ---
 
@@ -308,7 +313,6 @@ In slices, each merged on its own, within the budgets T0.4 set.
 - **One breather model**, not a rule owned by the sleeper's suit (hold, tank, suffocation, from survival-vitals/data/vitals.json). One breather for everyone, built here in that shape: how much air it holds is the worn gear's. A sleeper's suit has a tank to top up; a person's rebreather or suit has an endless supply (owner, 29 Nov). Only sleepers are wired to it here; people and creatures are wired to it in F2, when people get their gear, so no town NPC suffocates before then. It breathes the air of the room it's in, held by that room's structure or place; T4.4 then answers which volume a point is in. Today a closed town room gives people air but not the sleeper: a closed place sets the suit's room to `Closed` with its RoomAir (Suit.cs:290-297), but `InSealedRoom` is set in `Suit.Tick` (Suit.cs:314) only from structure rooms or the bunker.
 - **Closes:** OW#1 (respawn in the wrong world); SA A-R1 (A-1.1 to 1.9), A-R3 (A-3.1 to 3.4), A-6.3; `Harness.AddSleeper` goes live.
 - **Proof:** two sleepers on the start world are both targeted, hurt and credited (on other worlds once T2.4 hooks their wildlife to every sleeper). Each wakes in their own pod. A sleeper who dies on a moon wakes in their own pod on the start world. Two sleepers in one cabin share one room air, and a person in that room reads it too. (Saving both is proven in T3.3b.)
-- **Widened (1 Dec sweep):** delete the dead blueprint toolbar shortcut (slice/src/Items/PlayerInventory.cs:47-48; decided-vs-built.md 6.13).
 
 **T2.4 The world manager, interest points and freezing** (L, high effort, 3 slices: the world manager split out of `Spaceflight` (Spaceflight.cs 775 lines, Worlds 297, plus parking); streaming and collision per point; wildlife, weather and places per point; depends on T2.2, T2.3, and T1.3 for simulation size from the game settings)
 - **Builds:**
@@ -336,9 +340,9 @@ In slices, each merged on its own, within the budgets T0.4 set.
 - **A frozen or freed world's view nodes leave the drawn scene,** its lights included. Which lights cast shadows is T2.7's (engine-wide view state).
 - **Proof:** two sleepers far apart on one world both have ground and life. A ship flown to a stormy moon is struck there, with the moon's hazards simulated round its sleeper, and its storms where seed and clock put them. Two sleepers on a moon are both targeted by its wildlife. A world nobody is on stops costing frame time. A sleeper who logs off aboard a ship holds no world, and their held record follows the ship. (Two sleepers at two stars is proven in T2.8a, which builds jumps per vessel.)
 - **Note:** `ParkHome` and today's freeing of other stars stay until T3.4.
-- **Widened (1 Dec sweep):** slice 2 makes the tile-streaming bookkeeping one piece (written three times today: InfraLayer, PoiLayer.Tiers, TerrainStreamer; code-audit.md #13); slice 3 moves `PersonView.Fader` and `Arrives` off statics, which each WildlifePatch overwrites (WildlifePatch.cs:225; structure-audit.md 1.12).
+- **Widened (1 Dec sweep):** slice 2 makes the tile-streaming bookkeeping one piece (written three times today: InfraLayer, PoiLayer.Tiers, TerrainStreamer; code-audit.md #13); slice 3 moves `PersonView.Fader` and `Arrives` off statics, which each WildlifePatch overwrites (WildlifePatch.cs:225; structure-audit.md 1.12). Proof adds: two loaded worlds' people fade in and arrive by their own world's settings; the three streamers share one bookkeeping type, and the streaming routes still pass.
 
-**T2.6 The places stack per world** (L, high effort, 3 slices: places, ruins and hulks per world; caves and the underworld; sky traffic; depends on T1.1, T2.4)
+**T2.6 The places stack per world** (L, high effort, 3 slices: places, ruins and hulks per world; caves and the underworld; sky traffic; depends on T1.1, T2.4, and T0.7's PlaceTest split, which its proofs use)
 - **Builds:** `PoiPlaces`, `RuinLoot`, `Hulks`, `SkyTraffic`, `Caves` and `Underworld` made with each world, not once on the starter. The bunker gets no special rules.
 - **Closes:**
   - OW#3, #18, #20; SA C-E2, C-E3 (C-E1, the bunker as the suit's only shelter, is T4.4);
@@ -357,7 +361,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
   - InsideTest `--unseen` passes;
   - a moon's undergrounds are served by its own `Underworld`, and its cave mouths are in the first chunk columns read;
   - an airless world's caves take their life from its roster.
-- **Widened (1 Dec sweep):** a read never builds: places are laid out or built only for interest points, never by a read during the load (test-audit.md, StartTest LoadQuiet; playtest-list.md 944).
+- **Widened (1 Dec sweep):** a read never builds: places are laid out or built only for interest points, never by a read during the load (test-audit.md, StartTest LoadQuiet; playtest-list.md@74c914fb 944). Proof adds: a load with no interest point near a place lays out and builds none (StartTest LoadQuiet rows pass).
 
 **T2.5 Player systems read `thing.World`** (L, high effort, 3 slices: arms and the tool; building and doors; the view bits (compass, map, music, markers, effects); depends on T2.3, T2.4, and T2.6, because weapons' fire lines and music read the world's places (SimArms.cs:111, 186; OW#3, #17))
 - **Creatures' weapons fire into their own world,** not `Game.Zone` (SimArms.cs:67).
@@ -402,7 +406,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
   - SA A-R4 and A-R5, including A-5.1 (the same loot in every copy of a layout) and A-4.4 (creature drops rolled again).
 - **Proof:** a reordered generator list doesn't remap anything, and nor does adding a companion star (F1) or a gap site. Two copies of one layout roll different loot. A structure that moves keeps its ID and its cabin's key.
 - **Note:** the ledger's zone names live in Spaceflight.Worlds.cs, which T2.4's first slice moves into the world manager. That part of this task merges after that slice, so the two don't collide.
-- **Widened (1 Dec sweep):** the seed helper becomes the one Rng and Hash; the RNG, Hash and SplitMix copies in 14 files go (code-audit.md #7).
+- **Widened (1 Dec sweep):** the seed helper becomes the one Rng and Hash; the RNG, Hash and SplitMix copies in 14 files go (code-audit.md #7). Proof adds: no other Rng or Hash type is left in the source, and one seed still gives one world across runs.
 
 **T3.3a One ledger for many crossings** (M, high effort; listed before T2.7, whose cabin freeing commits through it; depends on T1.2 (`Move` changes the holder at once), T2.3 (every sleeper is a holder), T2.4 (the world manager) and T3.1a (IDs); needed before T2.8a and T2.8c, whose proofs run two crossings at once)
 - **Today:** the ledger has one commit, one plan and one "before" record (`_commit`, `_plan`, `_before`, ZoneLedger.cs:167, 194-196), so a second `Begin` while a commit is in flight overwrites the first. `Holders()` yields one sleeper record, the constant `ZoneLedger.Sleeper` (Spaceflight.cs:684-687). A second sleeper's crossing would throw or corrupt the first's, and items could be lost.
@@ -452,7 +456,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
 - **Proof:** a sleeper walks off a landed ship, a flying ship and a base, then walks back aboard each without touching a chair: the powered core's gravity returns every time. T0.4's budget holds at the full stated peak (ARCHITECTURE.md 2b's gate): 4 occupied worlds, each at the full rate with all its per-world sims, each sleeper in a three-deep cabin chain, plus every structure's cabin within the per-point sims' range, with their seam mirrors. The four destination slots are added to the gate and measured again in T2.8c, once jumps and climbs per vessel exist. A sleeper on the dirt floor of an enclosed base stands at its 1 g and digs the floor; walking from deck to dirt and back along the seam changes world at most once each way, and hopping on the dirt inside the base changes nothing; a creature at the door pushes a crate on the deck and neither passes through the other. Liftoff: whoever stood on the deck goes, whoever stood on the dirt stays. A rat at the door can't shove a 2 t crate on the deck, and a cross-line push is applied once. A frigate cut in half sends each half's crew to its own cabin in one commit; a carrier with three frigates aboard accelerates as that heavy; a jetpacker high above a base deck reads the world's gravity, and a sleeper walking a powered ship's top in orbit stays at its 1 g. A barrel rolled into an open bay stops against the cargo. A raider chases a sleeper through the base door without letting go; a shot through a blown-out panel or across a roofless deck hits the crew. A pirate frigate's crew fight aboard it in flight with no sleeper aboard. Stepping out of a base and back in makes and frees nothing. After a return from another world, only the drawn world's suns cast shadows (PopRoute.Edges' shadow-casting sun count). The weather shader globals are the drawn world's, whichever zone was entered last. Drop a bag in a cabin, everyone leaves, come back: the bag is there and the counts match. **Mode switches** with sleepers and loose cargo aboard, each landed and in mid-air: base to flight and back, base to hover and back. Nothing aboard moves or changes world, and every count matches. A base switched to flight lifts off with everyone in it; a ship switched to base mode in mid-air falls with its crew still standing at 1 g. A creature walks in through a base door and out again, and a bag is carried out of a base and dropped outside: each changes world once.
 - **Widened (1 Dec sweep):** wreck spawning becomes one path (SpawnDerelict, SpawnGroundWreck and SpawnWreck today; code-audit.md #10), so cabins are made at spawn in one place.
 
-**T2.8a Jumps per vessel** (M, high effort; depends on T3.3a, T2.3, T2.4, T2.9 (fold targets are star indices today, `FoldTo(int)`), T3.1a (targets are anchors), and T2.5, T2.6 and T2.7, so both sleepers can play at their stars)
+**T2.8a Jumps per vessel** (M, high effort; depends on T3.3a, T2.3, T2.4, T2.9 (fold targets are star indices today, `FoldTo(int)`), T3.1a (targets are anchors), and T2.5, T2.6 and T2.7, so both sleepers can play at their stars; and T0.7's LandingTest)
 - **Targets are anchors** (T3.1a's tree, from T2.9's galaxy), not list indices. A fold arrives in orbit of a star, which is an anchor.
 - **Moves:** each vessel's jump, target and fold destination onto the vessel, replacing `Spaceflight.Jumping`, `Target` and `FoldTo` (Jump 282, Warp 308 and Fold 506 lines; WarpTest has about 260 checks).
 - **Rules:** only the command-chair pilot cancels, with J, during the spool only. Everyone aboard gets the spool warning (owner, 25 Nov).
@@ -460,7 +464,6 @@ In slices, each merged on its own, within the budgets T0.4 set.
 - **NPC jumps cross by ARCHITECTURE.md 2c rule 1's one rule** (refining owner decision 2; owner, 29 Nov: accepted): every NPC jump leaves as untracked traffic unless the vessel carries anything of ours, which makes it a tracked jump. An NPC vessel is never itself an interest point. NPC climbs and descents come with T2.8c; both are rules F6 implements, since no core task builds an NPC jumper or climber.
 - **Proof:** two sleepers jump their own ships to different stars at once, and both play there.
 - **Lines up with INTERSTELLAR TRAVEL** (playtest-list.md, "INTERSTELLAR TRAVEL"; rules in solar-systems.md section 8). Before T2.8a to c and T2.9 are briefed, that entry's open jobs are checked against them, so jumps are built once, on this design.
-- **Widened (1 Dec sweep):** J shows NOT FITTED while a fold spools (playtest-list.md 771).
 
 **T2.8b The transit world** (M, high effort; depends on T2.8a, T2.7 (passengers read `Outside`, which becomes the transit world))
 - **Builds:**
@@ -505,7 +508,7 @@ World memory: worlds freed to their records, the start system included (owner, 2
 - **No longer waits on T3.3b** (owner, 26 Nov). A world is freed to its in-memory record (T3.2) and rebuilt from it. Crash points for park and free come with T3.3b, whose proof already crashes at every step of a park and a free. The agent checks, when briefed, that freeing needs nothing else from T3.3b.
 - **Closes:** rule 3, OW risk 7.
 - **Proof:** fold away, come back, and the start world is as you left it. A sleeper who dies at another star after the start world was freed wakes in their pod, with their locker intact. Freeing a world gives its memory back to T0.4's freed figure, with no frame over budget.
-- **Widened (1 Dec sweep):** NEW GAME frees the whole old game through the same free path (playtest-list.md 739: 1 to 6.4 GB held); proof adds an EscapeMenuTest memory check and WarpLevelTest's world state flat across loops with live weather (test-audit.md).
+- **Widened (1 Dec sweep):** NEW GAME frees the whole old game through the same free path (playtest-list.md@74c914fb 739: 1 to 6.4 GB held); proof adds an EscapeMenuTest memory check and WarpLevelTest's world state flat across loops with live weather (test-audit.md).
 
 ---
 
@@ -533,7 +536,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - infrastructure (bridges, pylons, walls, poles) takes shots and blasts (today `HarmWorld` and `BlastWorld` know only places, wrecks, trees and plants, ArmsHost.World.cs:34-43, 53-77), with proto/blacktunnel's 1 m infrastructure (94ec7dac, not merged; playtest-list.md "LEGACY STRUCTURES ONTO THE 1 M BLOCK STANDARD") re-cut from test-build as its first step;
   - every piece left of the old parts, and the far tier's library dressing (`DressFromDecoLibrary`, PoiLayer.cs:198), stands as blocks or Harm-able pieces, or is deleted.
   - every dressing piece, rugs and litter included, which shots miss today (`SceneryLayer`, Place.Deco.cs:381, 541; T4.8 puts them in the shot mask).
-- **Closes:** SA B-B1, B-B2, B-B5, B-B6, and B-B4's two ram copies (the fuel drum that spares townsfolk; fire and wind that never touch them; health in two units). B-B3 is T4.2; the bike half of B-B4 is T4.5.
+- **Closes:** SA B-B1, B-B2, B-B5 (all but the robbery's start-kit slice, which is F22's), B-B6, and B-B4's two ram copies (the fuel drum that spares townsfolk; fire and wind that never touch them; health in two units). B-B3 is T4.2; the bike half of B-B4 is T4.5.
 - **Proof:** every source hurts every target kind by the same rule: a shot and a blast wear and break every block kind, every dressing piece, the ground at a place and away from one, a rock, a crystal, a tree and every infrastructure kind. With friendly fire off, a sleeper's shot and our turret's both spare a teammate, and so does any Sleepers-claimed device; a turret's kill gives no XP; lightning and an unclaimed chain-exploding drum hurt everyone in reach. A 1 m armour skin shields a device 2 m inside it from a blast outside, and rock over a bunker shields the room under it.
 
 **T4.2 The block world** (L, high effort, 3 slices: the shared interface and its surface query; doors and collapse; caches and flavour ruins as Places; depends on T4.1)
@@ -567,7 +570,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - **A DOOR WON'T OPEN AGAIN** (the bunker door), **WINDOWS LET YOU THROUGH**, **CORE STRUCTURE DOOR ANIMATION** (17 Nov);
   - SleeperToolTest "a door on someone else's structure is shot out of it", which fails on plain batch2 (18 Nov).
 - **Proof:** a POI wall cracks like a ship's. One door behaves the same everywhere.
-- **Widened (1 Dec sweep):** one `Int3` type, deleting the other two and the alias headers in 67 files (code-audit.md #4); plating and welding onto places on the 1 m grid through the one interface (playtest-list.md 522); the shared solid query fixes a Skiff in place blocks reading 7 m deep (303).
+- **Widened (1 Dec sweep):** one `Int3` type, deleting the other two and the alias headers in 67 files (code-audit.md #4); the one interface is what F34's welding and plating onto places use; the shared solid query fixes a Skiff in place blocks reading 7 m deep (playtest-list.md@74c914fb 303). Proof adds: a Skiff parked on a place's blocks rests on them (VehicleGroundTest row passes); the source builds with one `Int3`.
 
 **T4.3 Salvage** (M, high effort; depends on T4.1, T4.2)
 - **Builds:** one yield formula, with the claim check inside.
@@ -628,7 +631,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - `Follow` (tilt keeps heading, no self-turn);
   - hover lift only on a powered core.
 - **Proof:** three deep, the innermost working core gives 1 g, and with its core off a ship takes the next one out, then the world. On a low-gravity moon the bike and creatures fall by the moon's gravity. A bag tossed in orbit drifts; tossed in a powered cabin it falls at 1 g, and with the core's gravity off it drifts. Aboard a powered base on a high-g world you're at 1 g, and still are after its roof is blown off, while its air vents. A ship with its core off parked in a powered carrier is at the carrier's 1 g. Aboard a powered ship on a high-g world you and its loose cargo are at 1 g; switch its core gravity off and both take the world's. PhysicsTest's HoverCushion no-roll check and its AcrossWater checks still pass.
-- **Widened (1 Dec sweep):** one set of hover, gear and contact data (ship-handling Tunables and handling.json against PhysicsRules and physics.json today), and the dead flight engine deleted (code-audit.md #6); tornado and gust throws move townsfolk through the same weather-force path as wildlife (structure-audit.md B-B5).
+- **Widened (1 Dec sweep):** one set of hover, gear and contact data (ship-handling Tunables and handling.json against PhysicsRules and physics.json today), and the dead flight engine deleted (code-audit.md #6). Proof adds: the bike and a ship hover, land and handle as before, read from one data file.
 
 **T4.6 Events, sound and markers** (M, medium effort; depends on T2.7, T2.5, which moves markers onto the sleeper's world, and T3.1b, which builds the faction's index of claimed things that markers read)
 - **Builds:**
@@ -639,7 +642,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - one `Markers(world, viewer)` source, built from faction records (marks, discoveries, claimed things, respawn points) plus the viewer's own live scan pings; only transient scan results are filtered per viewer (DESIGN.md 621, 215; ARCHITECTURE.md 6). Places not yet discovered show only through a live scan, within its range and for its time (owner, 8 and 17 Nov). The bunker is a claimed structure, so it needs no marker rule of its own. The playtest marker entries (playtest-list.md's "Markers (places, deposits, the bunker, scanner pings)", "Compass marks discovered POIs", "POIs reveal in proximity", "Compass crowded by ore labels" and "SCANNER: PLACE MARKERS ALWAYS SHOWN": markers on the thing, discovered POIs, scanner pings) are built on this source, not each on their own.
 - **Closes:** SA B-B21 to B-B24; OW#16's bunker marker (`Game.Bunker && Zone == Surface`, Visor.cs:415), on the one marker source.
 - **Proof:** a fuel drum is heard by creatures and towns and shows on the visor. One marker shows the same in all three views. A mark one sleeper places shows for a teammate on another world; one sleeper's scan pings show only on their own visor.
-- **Widened (1 Dec sweep):** one WAV encoder instead of eleven (code-audit.md #9).
+- **Widened (1 Dec sweep):** one WAV encoder instead of eleven (code-audit.md #9). Proof adds: every generated sound plays through the one encoder, and none is silent or clipped.
 
 **T4.7 Shared entry points** (S, low effort; after T2.3, which builds the claims `Spill` takes)
 - **Makes the shared paths the only way in:**
@@ -649,7 +652,6 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 - **First step:** ClimateTest.cs:466, which asserts the tornado felling bypass (B-B25), is rewritten to the right rule. It fails until this task's fix.
 - **Closes:** SA B-B25 (a tornado-felled tree leaves a ship floating), B-B26 (overflow lost; a stranger's cargo becomes your bag).
 - **Proof:** nothing floats after a tornado. A stranger's spill isn't "ours".
-- **Widened (1 Dec sweep):** pickups and use reported in the HUD notifications through `Receive` and one matching consume path (playtest-list.md 332).
 
 **T4.8 Everything solid** (owner, 30 Nov: "We need to make sure all POI's and objects are collideable"; L, high effort; after T4.1, whose one Harm path breaks what this makes hittable (destruction lives there, never here), and T4.2, whose one interface places and structures share)
 - **The bug:** the owner flew a ship straight through a new star port, then crashed the same ship into another POI. Ships and shots test the right layers (`Layers.VesselMask` and `SolidMask` = World|Hull|Flora, shared/Physics/Core/Layers.cs:47, Arms/ArmsHost.cs:108), but whether a place is solid depends on how it is drawn and where the player is:
@@ -663,15 +665,15 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 - **Deletes:** the per-kind reach checks that decide solidity from the player (`BuildRadius`/`MostReach`, `SolidTiles`, `DressRadius` as a solidity gate), and `SceneryLayer` as a way out of the shot mask.
 - **Proof:** over fresh seeds and every place kind, star ports first: an AI ship and the sleeper's ship flown at full speed into each place from far off hit it every time; two NPC ships fighting 3 km from any sleeper, among places, hit those places with their shots and with their hulls when one is downed; a shot at every generated piece, dressing included, hits it; a dormant place stops a ship. The check fails on any piece a hull passes or a shot misses. Owner's shot re-taken at the star port, before and after.
 
-**T4.9 One walking grid from real shapes** (L, high effort; after T2.2, T4.2 and T4.8)
-- **The bug:** creatures' and people's walking grids know only a place's own blocks; furniture, vehicles, trees and other bodies are missing, and fleeing steers with no path. People walk through vehicles, creatures go into walls, cluttered interiors break pathing (playtest-list.md 126, 295, 296, 297, 298, 411, 434, 436). T2.2 only moves the grids per world. The town furnishing flood (5.5 to 12 s, 866) is the same grid.
+**T4.9 One walking grid from real shapes** (L, high effort, 2 slices: the grid from real shapes with vehicles and bodies in it; then the movers and town furnishing on it; after T2.2, T4.2 and T4.8)
+- **The bug:** creatures' and people's walking grids know only a place's own blocks; furniture, vehicles, trees and other bodies are missing, and fleeing steers with no path. People walk through vehicles, creatures go into walls, cluttered interiors break pathing (playtest-list.md@74c914fb 126, 295, 296, 297, 298, 411, 434, 436). Already in: furniture in the grids (9243797c), one mover in every state (4ef872ff, rounds to 16a1b243), nothing burrowing into walls (ecad7a6b); left: no vehicle or vessel footprint in any grid, walkers still ending inside blocks (BestiaryTest rows), 2.00% of bodies stuck indoors against the under-2% limit, and the FlightTest and CreaturesTest rows. T2.2 only moves the grids per world. The town furnishing flood (5.5 to 12 s, 866) is the same grid.
 - **Builds:** one grid per world built from the same solid shapes T4.8 makes, updated as things move or break; flight uses the same solid query.
 - **Proof:** over fresh seeds, a person crosses a cluttered room and a parked vehicle without passing through either; a fleeing creature paths out of a room instead of into a wall; a town furnishes inside the frame budget.
 
-**T4.10 The frame budget** (L, high effort; after T2.7 and T4.8; owner rule: 16.7 ms on walk, bike and flight routes, on the minimum spec)
-- **Why:** T0.5 took today's failing bike and flight frame checks as the baseline, and no task makes them pass (playtest-list.md 500, 867, 869, 870, 872, 876, 877, 879, 889, 892, 894; the FRAME BUDGET PASS). Insects cost 10 ms against the owner's "decoration" rule (868). Pop-in from the streaming budget is the same work (472, marked "TOP, ABOVE EVERYTHING", 485, 702).
-- **Builds:** measure by owner per route, then cut the largest first; streaming budgets that keep pop-in out of view.
-- **Proof:** the bike and flight frame checks pass, quiet and live, on the 4-core stand-in at the lowest preset; before and after shots of the pop-in routes.
+**T4.10 The frame budget** (L, high effort, 3 slices, one per route: walk, bike, flight; after T2.7 and T4.8; owner rule: 16.7 ms on walk, bike and flight routes, on the minimum spec)
+- **Why:** T0.5 took today's failing bike and flight frame checks as the baseline, and no task makes them pass (playtest-list.md@74c914fb 500, 867, 869, 870, 872, 876, 877, 879, 889, 892, 894; the FRAME BUDGET PASS). Insects cost 10 ms against the owner's "decoration" rule (868). The terrain, tree and shadow pop-in (472, 485, 702) is fixed (owner, 1 Dec; shadows to be rechecked by the owner). Partly done and never retested in play: 500, 872, 876, 877 (c82b1853, 88493613, 05c4afbb); the owner's retest of those needs nothing and comes first, whenever the owner plays, so the task cuts only what is still over.
+- **Builds:** measure what costs most on each route, then cut the largest first; streaming budgets that keep pop-in from coming back.
+- **Proof:** the walk, bike and flight frame checks pass, quiet and live, on the 4-core stand-in at the lowest preset; the pop-in routes stay clean in shots.
 
 ---
 
@@ -686,10 +688,10 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 - **Closes:** SA C-D1 to C-D7, G3, G4.
 - **Proof:** a new vehicle, food, site kind or alien weather works from data alone.
 
-**T5.3 Required means required** (S, low effort; after T2.5, when the last stand-ins are gone)
-- **Why:** the diff scan only catches new code (silent-failure-audit.md rule 4).
-- **Builds:** `#nullable enable` with warnings as errors in slice/src.
-- **Proof:** slice/src builds clean with it on.
+**T5.3 Required means required** (S, low effort; a clean-up for the gaps; after T2.5, when the last stand-ins are gone)
+- **Why:** silent-failure-audit.md rule 4, optional must be declared.
+- **Builds:** `#nullable enable` with warnings as errors in slice/src; every `T?` carries a one-line reason; required collaborators become constructor parameters, not settable fields; events with no subscriber are deleted.
+- **Proof:** slice/src builds clean with it on, and a scan finds no `T?` without its reason.
 
 ---
 
@@ -779,7 +781,7 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 **F7 The full breadth of stars and worlds** (after T2.9)
 - **Stars:** subclasses (G2, M4), luminosity classes (V dwarf, III giant) and brightness varied about ×0.6 to ×1.6 within a class, on T2.9's star model. The spread of the stellar classification used for variety (owner, 25 Nov: "using the qualities of classifications to increase the breadth of star types"): every subclass within each class, giants and supergiants, white dwarfs, and rarer kinds placed by region or as a system's notable feature (solar-systems.md step 1 and its special stars, such as red giants with thawing former ice worlds).
 - **Worlds:** the 40 world types, each read from its zones (solar-systems.md, "Each of the 40 world types by position"). Today `StarSystem.TypeOf` gives six types by zone; the class comment (StarSystem.cs:108-111) lists the 40 types as not yet in.
-- **Widened (1 Dec sweep):** the sky layer's values (rings, many moons, double suns and the rest; layer-coverage.md) read as bodies or events in the system model.
+- **Widened (1 Dec sweep):** the sky layer's values (rings, many moons and the rest, double suns being F1's; layer-coverage.md) read as bodies or events in the system model.
 
 **F8 Buildable cryopods and the healing booth** (after T2.3 and T3.3b)
 - **Today:** neither a respawn block nor a healing block exists (owner, 25 Nov: "We never made spawn blocks, or healing bays"). Empyrion uses a cloning bay and a medic station.
@@ -827,7 +829,7 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
   - scree at cliff feet and curvature-led ground cover (bare ridges, planted hollows);
   - wildlife still follows the landform (LandformFauna), so mixed land brings its matching creatures.
 - **Proof:** a sheet of the same seed's land on six world types, with the same shape under six looks; every landform appears on at least three types across 50 fresh rolls; every cell of every roll gets a biome; no water landform holds liquid on a world without it; a lava-sea world's sea is read by hover, heat and the orbit globe through the one record.
-- **Widened (1 Dec sweep):** the `crater_basin` stamp, visible from orbit (world-layers.md 10); polar caps for the north-south horizon repeat, never by bending the ground (playtest-list.md 158, 172).
+- **Widened (1 Dec sweep):** the `crater_basin` stamp, visible from orbit (world-layers.md 10); polar caps for the north-south horizon repeat, never by bending the ground (playtest-list.md@74c914fb 158, 172).
 
 **F12 Fauna variety push** (owner, 26 Nov; after T2.6 and T4.1)
 - A large round of new creatures and more variety within each world's roster, once the roster is read per world (T2.6) and creatures take damage through one path (T4.1).
@@ -836,13 +838,17 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - **Proof:** three fresh worlds of one type share no more than a set share of their rosters (the owner sets the figure); every landform region has a creature fitted to it.
 - **Widened (1 Dec sweep):** dinosaurs, arachnids and mega-animals (DESIGN.md 17; world-layers.md 10); the fauna-id layer values read (layer-coverage.md).
 
+**F32 Shields** (after T4.1; placed before F13, whose faction ships use them)
+- **Today:** one ellipsoid covers the whole structure (`slice/src/Vessels/ShieldShell.cs`), and a broken shield comes back after a 15 s cooldown (`power.json` `shield`).
+- **Builds:** the owner's 12 Nov rule: one bubble per generator, parts outside it unprotected, a generator fried at 0 until repaired, and bubbles that touch, on one structure or two, frying every generator involved (one-metre-grid.md 10; DESIGN.md, shields), for player and faction structures alike.
+- **Proof:** a shield takes hits to 0 and its generator fries until repaired; a block outside every bubble takes damage while one inside doesn't; two touching bubbles both fry.
+
 **F13 Faction ship and station forms** (owner, 26 Nov; after T2.6's hulks per world, with F6)
 - **The spec:** ship-forms.md. Each faction has its own body plans, several per size, shape first, livery last: Freeholder truss spines, Meridian hammerheads, Ledger pod rings, Reaver rams, Kessari lattices, Vharn segments, and Husk-hijacked hulls. Stations follow the same plans, scaled up. Crashes roll pose, breakup and age.
 - **Today:** only the start sky's trader and scout have body plans (nine each, proto/skyship2, merged; owner: happy with them). Capital hulks, derelicts and stations come from one hull builder (`HullVessel`, proto/derelicts) whose faction shows only in livery (playtest-list.md, "FACTION STYLES IN THE SHIP AND STRUCTURE GENERATORS").
 - **Samples (found 26 Nov, owner):** `ship-forms/capital-forms-sheet.jpg` is the forms sheet: five rolls each for Freeholders (raft, spine, pusher), Meridian (cross, hammerhead, twin), Exchange (wheel, seedpod, tandem), Reavers (ramsled, piggyback, welded), Kessari (tube, vanes, wheels), Vharn (wasp, centipede, beetle) and Husk-hijacked hulls of each, as liners, freighters, warships, carriers and miners of 62 to 167 m. `ship-forms/small-craft-sheet.png` is the start sky's craft (merged). Both have greyed twins (`capital-forms-grey.png`, `small-craft-grey.png`). **The code that made the capital sheet** is `prototypes/poi-generator/src/Gen/Arch/ShipForm*.cs` on branch `proto/shipforms`, pushed 26 Nov (35 commits past test-build, its tip a WIP on interiors). The work starts from it, not from the spec alone.
-- **Interiors that work** (owner, 26 Nov): every ship of every size is a working vessel inside: crew and passenger quarters, operational areas, storage and drive spaces, budgeted by role and size and fitted inside the body plan. Spec and reference (Traveller deck plans, ideas only) in ship-forms.md, "Interiors that work". They carry the player's own working devices (weapons, shields spaced not to overlap, generators, thrusters and the rest), so a captured ship works as it is. **Shields first need the 12 Nov rule built** (owner; one-metre-grid.md and DESIGN.md, shields): today one ellipsoid covers the whole structure (`slice/src/Vessels/ShieldShell.cs`) and a broken shield comes back after a 15 s cooldown (`power.json` `shield`). It becomes one bubble per generator, parts outside unprotected, a generator fried at 0 until repaired, and bubbles that touch, on one ship or two, frying every generator involved. Player ships follow the same rule.
+- **Interiors that work** (owner, 26 Nov): every ship of every size is a working vessel inside: crew and passenger quarters, operational areas, storage and drive spaces, budgeted by role and size and fitted inside the body plan. Spec and reference (Traveller deck plans, ideas only) in ship-forms.md, "Interiors that work". They carry the player's own working devices (weapons, shields spaced not to overlap, generators, thrusters and the rest), so a captured ship works as it is. Their shields follow F32, written above.
 - **Gates:** ship-forms.md's four: the forms sheet (six faction forms plus a Husk, five rolls each, greyed), the crash sheet (12 sites), the silhouette check alongside the sheets, and the interiors sheet and check.
-- **Widened (1 Dec sweep):** its shield rule moves to F32, since player ships follow it too.
 
 **F14 Space weather** (after T1.4, T2.4 and T4.1)
 - **Design:** ion storms (static on scanners, draining shields, a light show from orbit) and magnetar storms (shields and scanners out for a few seconds), DESIGN.md 213 and 202.
@@ -895,60 +901,57 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - **Proof:** over fresh seeds, worlds in faction space show aftermath on a first visit; a clearance and a tribute run play out live near a sleeper with nothing scripted; leaving and coming back after a long time finds a relation's events carried forward, and a sleeper's base untouched.
 
 **F26 The gesture rig** (placed before F22, which needs it; after T2.3 and T4.6)
-- **Builds:** body-language-and-sound.md sections 7.4 and 10, the first 12 rules: the pressure and fear ladders, blending, guard and trader lines, witnesses, quiet-sound portals. Fixes the playtest items GESTURES DON'T READ and PEOPLE'S GESTURES.
+- **Builds:** body-language-and-sound.md section 10's first 12 rules and +3 (the witness who runs to a guard and points), with section 7.4's rooms and portals for quiet sounds: the pressure and fear ladders, blending, hands up, guard and trader lines, startle and flee, the raider's taunt, children, grief, voice moods, quiet sounds. Rule 5's greeting wave and trader beckon use one form on every world, never a per-world dialect (owner, 30 Nov). The rig gains nod and head-shake acts for F22's Yes and No. Fixes the playtest items GESTURES DON'T READ and PEOPLE'S GESTURES.
+- **One gesture set on every world** (owner, 30 Nov): deletes the per-world greeting form (`Gestures.FriendlyStyle`, shared/Bestiary/People/Gestures.cs:36, read at Places/Town.cs:1723, Surface/WildlifePatch.cs:279, `WildSim.GreetStyle`); culture keeps only size, tempo and distance.
+- **One form per gesture per body plan, with accent applied at playback** (owner, 30 Nov: universal forms allow savings on procedural animation): the `Style` branches in the rig go (HumanRig.cs:33, 247, 546-547; HumanRig.Arms.cs:473, 547-564), and accent becomes two numbers applied to the one form (size and tempo). Measure the gesture solve's share of a busy town's frame first; if it is worth it, each gesture's form is baked once per body plan into a short pose track and replayed with the accent, instead of being solved every frame, with far people replaying it at a lower rate.
 - **Proof:** over fresh seeds, a person climbs the fear ladder as a sleeper raises, aims and closes; a witness reacts to what it saw; a sound through a portal is heard and one through a wall is muffled.
 
 **F22 Signals and demands** (owner, 30 Nov; after F20, F21 and F26, the gesture rig)
-- **Builds:** the seven-signal wheel (owner, 30 Nov: Wave, Yes, No, Trade, Hands up, Threaten, and Thumbs up, which thanks after a trade or gift and is otherwise answered by temper; `PlayerGesture`, shared/Bestiary/People/Gestures.cs:6, loses Beckon, Point, Stop and Thanks, with their answers folded into Yes, No and Thumbs up by context, and the rig gains nod and head-shake acts for Yes and No, DESIGN.md 59), Trade the open palm read by context as trade, demand or pay (DESIGN.md 17, "Signals"); the prompt naming the signal; pictograms over vessels and vessel behaviour as body language; the pressure rule extended to vessels and bases; demands by the one rule (territory, standing, strength, worth, temper) on sleepers and survivors alike; the base tribute delegation with its flag, crate and patience light; the offer held until contact breaks, the trade is made or violence breaks it; pilot-only signals for a vessel; the giver choosing what and how much to hand over, answered by the demander's temper; a sleeper's surrender; demands on the surrendered counted as robbery; each settlement's own standing; the marker key.
+- **Builds:** the seven-signal wheel (owner, 30 Nov: Wave, Yes, No, Trade, Hands up, Threaten, and Thumbs up, which thanks after a trade or gift and is otherwise answered by temper; `PlayerGesture`, shared/Bestiary/People/Gestures.cs:6, loses Beckon, Point, Stop and Thanks, with their answers folded into Yes, No and Thumbs up by context, with F26's nod and head-shake acts for Yes and No, DESIGN.md 59), Trade the open palm read by context as trade, demand or pay (DESIGN.md 17, "Signals"); the prompt naming the signal; pictograms over vessels and vessel behaviour as body language; the pressure rule extended to vessels and bases; demands by the one rule (territory, standing, strength, worth, temper) on sleepers and survivors alike; the base tribute delegation with its flag, crate and patience light; the offer held until contact breaks, the trade is made or violence breaks it; pilot-only signals for a vessel; the giver choosing what and how much to hand over, answered by the demander's temper; a sleeper's surrender; demands on the surrendered counted as robbery; each settlement's own standing; the marker key.
 - **Today:** the wheel exists and is read by towns and wandering bands (`MakeGesture`, prototypes/slice/src/Game/Game.Gestures.cs:72; `Town.Heard`, Places/Town.Gestures.cs:22; `Brain.Gestured`, shared/Bestiary/Sim/Brain.Folk.cs:757), but NPCs barely react (owner, 30 Nov). First step, before any change: reproduce it from where the owner stands (playtest-list.md, "NPCS BARELY REACT TO GESTURES"). Leads, unconfirmed: most answers are a 2.6 s pose with no lasting effect (`Gestures.Answer`, shared/Bestiary/People/Gestures.cs:39: a wave or thanks changes nothing, a raider only taunts); people more than 6 m off who face away ignore it; only towns and bands hear it, not people in places, crews or ships. The fix makes every answer do something by the one rule here, never a per-gesture patch.
-- **One gesture set on every world** (owner, 30 Nov): deletes the per-world greeting form (`Gestures.FriendlyStyle`, shared/Bestiary/People/Gestures.cs:36, read at Places/Town.cs:1723, Surface/WildlifePatch.cs:279, `WildSim.GreetStyle`); culture keeps only size, tempo and distance.
-- **One form per gesture per body plan, with accent applied at playback** (owner, 30 Nov: universal forms allow savings on procedural animation): the `Style` branches in the rig go (HumanRig.cs:33, 247, 546-547; HumanRig.Arms.cs:473, 547-564), and accent becomes two numbers applied to the one form (size and tempo). Measure the gesture solve's share of a busy town's frame first; if it is worth it, each gesture's form is baked once per body plan into a short pose track and replayed with the accent, instead of being solved every frame, with far people replaying it at a lower rate.
 - **Proof:** over fresh seeds, a Vharn patrol on foot and a Reaver ship in flight each demand from a sleeper carrying goods and let an empty-handed or stronger one pass; paying through the screen moves exactly the demanded value; a sleeper pressures a trader into surrender and demands from them; a base in faction territory gets its delegation, then a raid when the crate stays empty; two sleepers in chairs see one screen, and only the pilot's signal counts.
 - **Widened (1 Dec sweep):** a demand or robbery takes what the giver carries, never a slice of the start kit (Game.Gestures.cs:60; structure-audit.md B-B5).
 
 **F23 Creatures only where they could get** (owner, 30 Nov; no core task waits on it; with F12's new kinds to fill the rooms it frees)
 - **Today:** a room's creature is checked only for turning room and headroom, and shrunk to fit (`PoiFauna.Fits`, shared/Bestiary/Sim/PoiFauna.cs:719; `DeepFauna.Fitted`, Core/DeepFauna.cs:261); place links carry no kind (`PlaceFauna`, Places/PlaceFauna.cs:143, from `Link`, poi-generator Gen/Assembler.cs:37). Long raptor-like hunters end up in cramped rooms and on ladder-only storeys (playtest-list.md, "PLACE CREATURES WHERE THEY COULDN'T GET").
-- **Builds:** the reach rule (DESIGN.md 17, "Creatures are only where they could get"): each kind's way of moving (walks, climbs, clings, flies) as one species field; each link's kind (stair, ramp, ladder, hatch, shaft, drop) recorded where the generator makes it; one reach walk from the ways in per way of moving, as the place stands; placement picks only among kinds that reach the room. Shrinking stays for size variety only. Reproduce first, from where the owner stood.
+- **Builds:** the reach rule (DESIGN.md 17, "Creatures are only where they could get"): each kind's way of moving (walks, climbs, clings, flies) as one species field; each link's kind (stair, ramp, ladder, hatch, shaft, drop) recorded where the generator makes it; the existing reach flood (`PlaceFauna.Reach`, Places/PlaceFauna.cs) extended per way of moving from the ways in, as the place stands, never a second path, and moved onto T4.9's grid when that lands; placement picks only among kinds that reach the room. Shrinking stays for size variety only. Reproduce first, from where the owner stood.
 - **Proof:** over fresh seeds, before and after shots of a ladder-only storey and a cramped room; no walker on any storey its stairs don't reach; a collapsed stair cuts off the floors above for walkers on the next fill.
 
 **F24 Flora variety push** (owner, 1 Dec; after T4.1, through which plants strike and are cut, T4.8, which makes every drawn thing solid, and F11's biome table)
 - **Builds:** many more flora kinds per world from the one flora module; predatory and dangerous flora (snap, grab, sting, burn, spores, swallowing pits), each with its tell and its strike through Harm, avoided by animals, harvestable; mega flora (trees, fungi, stalks, growths hundreds of metres tall, alone or as forests, under the 1,060 m cap), solid, destructible and falling in pieces (DESIGN.md, "More flora, some of it dangerous, some of it huge").
 - **Proof:** three fresh worlds of one type share no more than a set share of their flora; a predatory plant gives its tell, then strikes a sleeper who stays and misses one who steps away; a mega tree reads from orbit, blocks a ship, and falls in pieces when cut.
 
-**F25 Deep space scanner** (owner, 1 Dec; after T3.1a, whose gap sites are anchors, T2.8a, which owns warp targets, and T4.6, the one marker source)
-- **Builds:** a vessel device that scans the system and marks its deep-space sites as warp targets by the scanner marker rule; a visited site stays on the map; warp goes only to bodies and marked sites (DESIGN.md 5, "Flying in a system"; solar-systems.md 8 item 3).
+**F31 Orbit sites** (after T3.1a, T2.6 and F13)
+- **Builds:** orbit sites as records, the first 12 (space-pois.md 10 and 12), the records F25's scanner marks.
+- **Proof:** over fresh seeds, a system's sites appear, are warped to and entered.
+
+**F25 Deep space scanner** (owner, 1 Dec; after F31, whose site records it marks, T3.1a, whose gap sites are anchors, T2.8a, which owns warp targets, and T4.6, the one marker source)
+- **Builds:** a vessel device that scans the system and marks its deep-space sites as warp targets by the scanner marker rule; a visited site stays on the map; warp goes only to bodies and marked sites (DESIGN.md 5, "Flying in a system"; solar-systems.md 8, "Free flight").
 - **Proof:** over fresh seeds, a ship without the scanner can warp only to bodies; with it, a scan marks the system's sites, a warp to one arrives there, and the site stays marked after the scan's markers time out.
 
 **F27 Group combat** (owner: "essential"; after T4.1 and T4.6, whose events are what a group hears)
-- **Builds:** groups go hostile together, take cover, flank, pin, fall back, and react to hits (playtest-list.md 322, 323, 324; DESIGN.md 17).
-- **Proof:** over fresh seeds, a raider group engages as one, one pins while others flank, and the group falls back when its leader drops.
+- **Already in:** proto/combat (320142a2, 13 Nov) and readable hit reactions (6a185d89).
+- **Builds:** what is left of playtest-list.md@74c914fb 322, 323 and 324 (DESIGN.md 17): groups go hostile together, people seek cover, flank, pin and fall back, snipers on top floors, lookouts at windows, raiders lying in ambush in ruins.
+- **Proof:** over fresh seeds, a raider group shouts and aims visibly before anyone fires, calls nearby allies who come, engages as one, one pins while others flank, and the group falls back when its leader drops; raiders lying in ambush in a ruin give their tell (a sound, a shadow, a glimpse) before the first shot.
 
 **F28 World hazards** (after T1.4, T4.1 and T4.4)
-- **Builds:** a reader for the hazard layer (bad_air, heat, cold, unstable_wrecks first, the top of layer-coverage.md 5), as one rule through the air figure, `Exposure` and Harm.
+- **Builds:** a reader for the hazard layer (bad_air, heat and cold first, the top of layer-coverage.md 5), as one rule through the air figure, `Exposure` and Harm; unstable_wrecks collapse through the damage system (T4.2), not this rule.
 - **Proof:** worlds rolled with each hazard show and apply it; none applies where the layer doesn't hold it.
 
 **F29 Carry limits** (after T3.3a, which gives the pack a fixed room)
-- **Builds:** the owner-approved volume and mass limits per container (playtest-list.md 139).
+- **Builds:** the owner-approved volume and mass limits per container (playtest-list.md@74c914fb 139).
 - **Proof:** a full pack refuses more, and its weight slows the sleeper by the rule.
 
 **F30 Fields in space and the high-orbit limit** (after T3.1a and T2.2)
 - **Builds:** rings, belts, trojan fields and the accretion disc as fields flown through and mined (solar-systems.md 5, and 8 item 12); the push back out at a sun, giant or black hole with its visor warning (8 item 15; DESIGN.md 5).
 - **Proof:** a ship flies into a ring and mines a rock; flying at a sun past high orbit pushes it back with the warning.
 
-**F31 Orbit sites** (after T3.1a, T2.6 and F13)
-- **Builds:** orbit sites as records, the first 12 (space-pois.md 10 and 12), found by F25's scanner.
-- **Proof:** over fresh seeds, a system's sites appear, are warped to and entered.
-
-**F32 Shields** (after T4.1; before F13's faction ships use them)
-- **Builds:** one bubble per generator, a generator fried at 0, touching bubbles fry (one-metre-grid.md 10), for every structure.
-- **Proof:** a shield takes hits to 0 and its generator fries; two touching bubbles both fry.
-
 **F33 The device round** (after T3.3a and T4.1)
 - **Builds:** capacitors (leak, volatile), teleporters, grav lifts, comms array, harvester, drills T1 to T3, refrigeration, auto-miner, sensors and turret kinds (one-metre-grid.md 10; decided-vs-built.md 2.10, 2.17); the blueprint gun replacing the blueprint factory (`factory`, blocks.json:92; DESIGN.md).
-- **Proof:** each device placed, powered and doing its job on a built vessel and base.
+- **Proof:** on a built vessel and a base: a capacitor stores power, leaks it over time and blows when shot; a teleporter moves a sleeper between two pads; a grav lift carries one up a shaft; each drill tier mines its ore; the refrigerator slows spoiling; the auto-miner fills its container; a sensor triggers a door; each turret kind tracks and fires; the blueprint gun builds a saved blueprint.
 
-**F34 Welding** (after T2.7)
-- **Builds:** welding a coreless structure onto a ship, and snap-welding a loose piece (one-metre-grid.md 10).
+**F34 Welding** (after T2.7, and T4.2, whose interface it uses)
+- **Builds:** welding a coreless structure onto a ship, snap-welding a loose piece, and plating and welding onto places on the 1 m grid through T4.2's interface (one-metre-grid.md 10; playtest-list.md@74c914fb 522).
 - **Proof:** a welded piece flies with the ship and comes away when cut.
 
 **F35 Devices you haven't unlocked stay dark** (after T2.3)
@@ -957,40 +960,55 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 
 **F36 Survival gear** (after T3.3a)
 - **Builds:** food spoiling, replicators T2 and T3, survival-kit items, armour and boosters you can get (decided-vs-built.md 2.3, 2.6, 3.6).
-- **Proof:** food spoils by its shelf life; each item is made and works.
+- **Proof:** food spoils by its shelf life and lasts longer cold; T2 and T3 replicator food nourishes more and keeps longer; armour lowers damage taken by its figure; a booster's effect shows and wears off.
 
 **F37 Handheld weapons and tools** (after T4.1)
 - **Builds:** the breadth of handheld weapons, the multi-tool, chainsaw, detector, paint sprayer and Hijack Tool (decided-vs-built.md 2.7, 2.8; tech-tree-pacing.md 4).
-- **Proof:** each is made and does its job.
+- **Proof:** each weapon is made and hits by its own figures; the multi-tool switches its modes; the chainsaw fells a tree; the detector finds a buried deposit; the sprayer paints a block; the Hijack Tool takes a device.
 
 **F38 Discovery and scanning** (after T4.6, the one marker source)
-- **Builds:** the discovery card, the scanning ladder (orbital scan, survey probe, system scan, signal leads) and first-visit and loot XP (decided-vs-built.md 2.4, 2.5, 2.20). Any codex is checked against the no-written-text rule first.
+- **Builds:** the discovery card, the scanning ladder (orbital scan, survey probe, signal leads; the system scan is F25's deep space scanner) and first-visit and loot XP (decided-vs-built.md 2.4, 2.5, 2.20). Any codex is checked against the no-written-text rule first.
 - **Proof:** a first meeting shows the card; each scan finds what its rung says.
 
 **F39 Cyber modules and charged armour** (after F31; placed by space-pois.md 9)
-- **Builds:** decided-vs-built.md 2.16.
+- **Builds:** cyber modules and charged combat armour (decided-vs-built.md 2.16; DESIGN.md), found only where space-pois.md 9 places them, never researched.
 - **Proof:** each module is found where the rule places it and works when fitted.
 
 **F40 Crew stations** (after F4)
 - **Builds:** crew roles beyond pilot (decided-vs-built.md 2.12).
-- **Proof:** a second player in a station works its role.
+- **Proof:** a second player in a gunner's station aims and fires the ship's turrets while the pilot flies, and the turrets answer only to that station.
 
 **F41 Build tool breadth** (after T4.2)
 - **Builds:** the full shape set (100+ against 8 today), three mirror axes, container drag and multi-select (decided-vs-built.md 3.3, 3.4, 3.11).
 - **Proof:** each shape is placed and mirrored on all three axes.
 
-**F42 Boarding and hijacking** (after T2.7 and T4.1)
+**F42 Boarding and hijacking** (after T2.7, T4.1 and F37, whose Hijack Tool it uses)
 - **Builds:** boarding, hijacking and the alarm ladder (decided-vs-built.md section 4).
 - **Proof:** a sleeper boards an NPC ship, raises the alarm ladder, and takes the chair.
 
 **F43 Base invasions** (after F21; the owner's build order puts invasions after enemy bases)
-- **Builds:** invasions of bases and their sirens (decided-vs-built.md section 4).
+- **Builds:** invasions of bases and their sirens (decided-vs-built.md section 4), beyond F22's raid on a base that won't pay its tribute: F22 builds the one attack on a sleeper's base, and this adds invasions by the faction's own reasons and the siren. F21's raids are on settlements, rolled as world events, never on a sleeper's base.
 - **Proof:** a base in faction territory is invaded by the rule, and its siren sounds.
 
 **F44 Difficulty and modes** (late)
-- **Builds:** relaxed survival, workshop and difficulty dials (decided-vs-built.md 2.23).
+- **Builds:** relaxed survival, the creative workshop and every difficulty dial on the start screen (decided-vs-built.md 2.23).
+- **Proof:** each dial changes its figure in play (hunger rate, enemy damage, loot), and relaxed survival keeps hunger and air from killing.
 
 **F45 Ammo counts** (owner, 1 Dec; after T2.5's arms slice, which rewrites the arms host)
-- **Today:** only a personal weapon in hand shows its count, in the hand line under the crosshair (loaded/magazine and reserve; slice/src/UI/Visor.cs:550-556).
+- **Today:** only a personal weapon in hand shows its count, in the hand line under the crosshair (loaded/magazine and reserve; prototypes/slice/src/Ui/Visor.cs:550-556).
 - **Builds:** every weapon shows its ammo count, personal and vehicle alike: on its toolbar slot, at the slot's top, and in the HUD while it is equipped or selected from a command chair. One count source per weapon, read by both.
 - **Proof:** a personal gun and a vessel turret each show the count on the slot and when equipped; firing and reloading change both at once.
+
+**F46 Time since the fall** (owner, 1 Dec: "I'm not sure if we can feasibly do a mid-fall world. The question becomes how long ago the fall was"; after T0.8, so world-layers.txt can be rebuilt from the doc safely)
+- **Today:** a few worlds roll `phase.falling` with `age.now` and `moment.still_going` (world-layers.txt), set by `WorldForce.MidCollapse`; a fall forced from the picker is taken as given, so a fall meant to be long past can be rolled as happening now (layer-coverage.md, "Mid-collapse"). Power stays on only on falling worlds (`States.PowerOff`, States.cs:33-46); POIs have four fixed ages (`RuinAge.Of`, Ruin.cs:27). `Falling` is also read by LayersTest, MatrixTest, StartScreen, WorldChoice, PoiTest, Decay.cs:80 (power) and planet-surface's WorldDress.cs:113-114 (wear), and `RuinAge.Falling` itself; each goes or reads the age instead.
+- **Builds:** no mid-collapse (DESIGN.md, "Worlds that fell only lately"; world-layers.md): `phase.falling` and `moment.still_going` go, `age now` becomes `age fresh` (weeks to a few years, a few in every hundred, falls tagged `now` only); `WorldForce.MidCollapse` and its picker toggle go, and the picker forces an age instead. One time since the fall that wear, overgrowth, power and lights, place states, occupants and dressing all read, replacing the four fixed ages. Fresh aftermath (bodies, burnt-out blocks, abandoned luggage and vehicles, barricades) placed by the ordinary dressing rules.
+- **Proof:** over fresh seeds, a fresh world and a long-fallen one of the same type side by side, before and after shots: the fresh one shows near-intact buildings, barricades, bodies and some lights, the old one overgrowth and darkness; over 1,000 rolls of settled worlds, 2 to 6% are fresh.
+
+**F47 Pickups and use in the HUD notifications** (owner, 16 Nov; S, low effort; no dependencies, so it isn't buried behind T4.7)
+- **Today:** the notifications area (`Ui/Alerts.cs`) shows only hazards and attacks; no gain or use of items is reported (playtest-list.md@74c914fb 332; DESIGN.md, "Notifications").
+- **Builds:** every gain (pickup, gathering, the Sleeper tool taking a block back, salvage, loot, crafting output, trades) and every use (eating, drinking, medkits, ammo, fuel and materials spent) reported from the pack's own add and take, one report point each; T4.7's `Receive` later routes through the same point.
+- **Proof:** picking up an item, gathering a block, crafting, eating and firing a gun each show one notification with the item and count; nothing gained or used goes unreported.
+
+**F48 Husk takeover by degree** (owner, 1 Dec; after T2.6, whose people stand per world, and F46, whose rolled world state it sits beside)
+- **Builds:** one takeover degree per world, from 1% to 100%, rolled with the world and leaned higher by galactic depth (DESIGN.md, "Husk worlds"). It sets two shares: how many of the world's POIs are overrun (read by the place's occupant roll; an overrun POI looks ordinary from outside, its Husks inside, deeper in and below, DESIGN.md "Husk signs and carriers") and the survivors met who turn out to be Husks (read by people spawning), plus Husk signs and the wrongness. A state, never a takeover played out live. The fully Husked, meaty world is later, not this task.
+- **Proof:** over 1,000 rolls the degree spreads from 1% to 100% and rises with depth; on fresh worlds, the share of overrun POIs and the share of carriers among the survivors met each match the world's degree within a stated tolerance; an overrun POI's outside shot matches an ordinary one of its kind; and a low-degree world's carriers pass as ordinary people until found out.
