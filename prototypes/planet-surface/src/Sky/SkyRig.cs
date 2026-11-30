@@ -298,14 +298,12 @@ public partial class SkyRig : Node3D
         {
             _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("giant_color"), C(giant.Color));
             _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("giant_band"), C(giant.Band));
-            _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("rings"), giant.Rings);
-            _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("ring_color"), C(giant.RingColor));
         }
+        ShowRing("rings", "ring", giant?.Ring);
         FindLitPlaces(world);
         Surfaces = surfaces ?? new BodySurfaces(world.StarSystem, new D3(0, world.StarSystem.Home.Radius, 0));
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("surfaces"), Surfaces.Texture);
-        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("home_ring"), world.StarSystem.Home.Rings);
-        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("home_ring_color"), C(Planets.Look.ArchetypeLook.For(world.Spec).RingColor));
+        ShowRing("home_ring", "home_ring", world.StarSystem.Home.Ring);
         Sun.LightColor = C(s.StarColor);
         Grade.Apply(Environment);
     }
@@ -735,6 +733,17 @@ public partial class SkyRig : Node3D
     public static float AirMass(float sunY) => 0.45f + 0.55f * Smooth(0.02f, 0.3f, sunY);
 
     static Color C(Rgb c) => new(c.R, c.G, c.B);
+
+    /// <summary>A ring as its body's record has it (none, or its edges, bands and colour), into the sky's uniforms: <paramref name="shown"/> and those named from <paramref name="name"/>.</summary>
+    void ShowRing(string shown, string name, Ring? ring)
+    {
+        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of(shown), ring != null);
+        if (ring is not Ring r) return;
+        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of(name + "_inner"), (float)r.Inner);
+        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of(name + "_outer"), (float)r.Outer);
+        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of(name + "_band"), r.Band);
+        _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of(name + "_color"), C(r.Color));
+    }
 
     /// <summary>How bright the sun's disc is high in a clear sky, times its energy: the same with no air in the way.</summary>
     public const float DiscEnergy = 18f;

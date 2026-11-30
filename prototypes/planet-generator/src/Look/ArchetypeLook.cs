@@ -49,7 +49,6 @@ public sealed record ArchetypeLook
                 // Lava seas are the type's own fire; water is the palette's.
                 DeepSea = look.LiquidGlow > 0f ? look.DeepSea : p.Deep, ShallowSea = look.LiquidGlow > 0f ? look.ShallowSea : p.Shallow,
             };
-        if (spec.Has(Modifier.RingedSky)) look = look with { Ring = true };
         if (spec.Has(Modifier.PerpetualStorm))
         {
             look = look with

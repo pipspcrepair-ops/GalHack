@@ -508,7 +508,7 @@ public partial class WarpTest : Node
         if (!o.HasGlobe && c.IsHome && target.Radius > 0)
         {
             float across = 2f * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off)));
-            Check(across is >= 40f and <= 50f && off > target.Radius * (target.Rings ? SpaceSky.RingOuter : 1f), $"{Charts.Tidy(target.Name)} fills the view on arrival: {across:F0}° across, {off / (float)target.Radius:F2} radii out{(target.Rings ? ", past its rings" : "")}");
+            Check(across is >= 40f and <= 50f && off > target.Radius * (target.Ring?.Outer ?? 1.0), $"{Charts.Tidy(target.Name)} fills the view on arrival: {across:F0}° across, {off / (float)target.Radius:F2} radii out{(target.Ring != null ? ", past its rings" : "")}");
         }
         Check(_ship.Body.Velocity.Length() < 0.5f && j.ArrivedIn == o.Name, $"at rest in its frame ({_ship.Body.Velocity.Length():F2} m/s, in {j.ArrivedIn})");
         float facing = Forward(_ship).Dot(N.Vector3.Normalize(centre - p).ToGodot());
