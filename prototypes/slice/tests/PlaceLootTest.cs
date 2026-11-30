@@ -190,7 +190,7 @@ public partial class PlaceLootTest : PlaceScene
         foreach (int x in seat.Put(at)) yield return x;
         Block was = inst.Blocks.Get(wallCell);
         int had = game.Pack.Storage.Contents.Total;
-        foreach (int x in drive.HoldPrimary(place.WorldOf(wallCell), 480, () => inst.Blocks.Get(wallCell).IsAir)) yield return x;
+        foreach (int x in drive.HoldPrimary(place.WorldOf(wallCell), 1200, () => inst.Blocks.Get(wallCell).IsAir)) yield return x; // (a piece of dressing in front of it comes away first)
         Check(inst.Blocks.Get(wallCell).IsAir && place.Memory.Modified, $"and a {was.Material.ToString().ToLowerInvariant()} block of the wall comes away, finite: {BlockInfo.HitPoints(was)} hit points worked through ({game.Pack.Storage.Contents.Total - had} items, {game.Places.Salvaged} pieces salvaged)");
     }
 

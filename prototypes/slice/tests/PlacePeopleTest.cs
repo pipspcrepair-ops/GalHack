@@ -22,7 +22,7 @@ namespace Slice.Tests;
 /// fought, fled or shut out; a wave on the wheel is answered and the sleeper's arm waves; a threat costs goodwill; a robbery is
 /// remembered and spreads; night sends them in and morning brings them out; wildlife keeps out; a shot turns it hostile, they
 /// take it in each in their own time and the unarmed run for cover; a silent carrier shows nothing in company and rises a Husk
-/// alone with you. Then on a second fresh world (from the run's seed), scavengers camped in a place of a random family: people,
+/// alone with you. Then on a second fresh world (from the run's seed), scavengers camped in a large place of a random family: people,
 /// not enemies, who watch and leave you be, with nothing that hunts on their storeys and wildlife keeping off their ground,
 /// until a shot starts it.
 ///
@@ -36,8 +36,8 @@ public partial class PlacePeopleTest : PlaceScene
     protected override IEnumerable<int> Scenario()
     {
         foreach (int x in Settlement(Pick(Settlements))) yield return x;
-        // A band camped in a place: any family it could make a camp of (a site or a base, as it stands abandoned).
-        var camps = PlaceSeat.Seatable().Where(f => f.Tier is PoiTier.Site or PoiTier.Base && OccupancyLayer.Applies(f, PoiState.Abandoned) && f.StateWeights[(int)PoiState.Abandoned] > 0f).ToList();
+        // A band camped in a large place (a base, as it stands abandoned), whose storeys they don't keep are nobody's.
+        var camps = PlaceSeat.Seatable().Where(f => f.Tier == PoiTier.Base && OccupancyLayer.Applies(f, PoiState.Abandoned) && f.StateWeights[(int)PoiState.Abandoned] > 0f).ToList();
         foreach (int x in Camp(Pick(camps).Id, World with { Seed = World.Seed ^ 0x5CA7E5UL })) yield return x;
     }
 
@@ -148,7 +148,11 @@ public partial class PlacePeopleTest : PlaceScene
         if (pair.Count < 2) Fail($"two of them to meet in the way in ({pair.Count} awake)");
         else
         {
-            GD.Print("  (TEST: two of them set either side of the way in, each sent through it)");
+            // (A wild beast grazing by the town is watched, and turns them from their way: the two are what is under test.)
+            Wildlife.WildSim wild = game.Zone.Wildlife.Sim;
+            var near = wild.Creatures.Where(c => !c.Removed && c.Keeper == null && Wildlife.WildSim.Flat(game.Zone.Wildlife.WorldOf(c) - place.ToWorld(doorAt)).Length() < 80f).ToList();
+            foreach (Wildlife.Creature c in near) wild.Remove(c);
+            GD.Print($"  (TEST: two of them set either side of the way in, each sent through it; {near.Count} wild creatures within 80 m taken away)");
             game.Survivor.PlaceOutside(place.ToWorld(doorAt + outv * 12f + Vector3.Up * 0.3f).ToNumerics());
             pair[0].Pos = doorAt - outv * 3f; pair[1].Pos = doorAt + outv * 3f;
             pair[0].Path = new List<Vector3> { doorAt, doorAt + outv * 3f }; pair[1].Path = new List<Vector3> { doorAt, doorAt - outv * 3f };

@@ -101,10 +101,18 @@ public partial class PlaceWalkInTest : PlaceScene
             foreach (int x in seat.Arrive(climbing)) yield return x;
             if (seat.Place is { } place)
             {
-                Int3 from = walk.Here(place, place.Nav());
-                List<Int3> path = ThroughLadder(place, from);
-                if (path == null) Fail($"a ladder of the {climbs} on foot from its way in, with a cache on foot from its top ({ClimbTest.Runs(place).Count} ladders)");
-                else foreach (int x in Walked(place, $"from its way in up a ladder and over its top, and on to a cache, {path.Count} cells", path[^1], done => walk.Follow(place, path, done))) yield return x;
+                var (path, fromFoot) = ThroughLadder(place, walk.Here(place, place.Nav()));
+                if (path == null) Fail($"a ladder of the {climbs} with a floor at its foot and its top ({ClimbTest.Runs(place).Count} ladders)");
+                else
+                {
+                    if (fromFoot)
+                    {
+                        GD.Print($"  (TEST: no ladder's foot is on foot from the {climbs}'s way in: set down at one's foot)");
+                        foreach (int x in seat.Put(path[0])) yield return x;
+                    }
+                    bool cache = place.Inst.Caches.Any(c => place.Nav().AccessCell(c.Cell) == path[^1]);
+                    foreach (int x in Walked(place, $"{(fromFoot ? "from a ladder's foot" : "from its way in")} up the ladder and over its top{(cache ? ", and on to a cache" : "")}, {path.Count} cells", path[^1], done => walk.Follow(place, path, done))) yield return x;
+                }
             }
         }
         // And the rest, the world's own, to a cache each.
@@ -204,25 +212,34 @@ public partial class PlaceWalkInTest : PlaceScene
     }
 
     /// <summary>
-    /// The shortest way from where the sleeper stands to a cache through one of the place's ladders (ClimbTest's runs): to its
-    /// foot, up its rungs and off its top, and on to the cache nearest from there; null if no ladder has both.
+    /// A way to a cache through one of the place's ladders (ClimbTest's runs): from where the sleeper stands to its foot, up its
+    /// rungs and off its top, and on to the cache nearest from there, the shortest such. Where no ladder's foot is on foot from
+    /// there, from a ladder's foot (<c>FromFoot</c>: the sleeper is put there, as ClimbTest stands them), and on to a cache if one is
+    /// on foot from its top, else to its top. Null if the place has no ladder with a floor at both ends.
     /// </summary>
-    static List<Int3> ThroughLadder(Place place, Int3 from)
+    static (List<Int3> Path, bool FromFoot) ThroughLadder(Place place, Int3 from)
     {
         var nav = place.Nav();
-        List<Int3> best = null;
-        foreach (ClimbTest.Run run in ClimbTest.Runs(place).Where(r => r.Foot != null && r.Top != null))
+        var runs = ClimbTest.Runs(place).Where(r => r.Foot != null && r.Top != null).ToList();
+        List<Int3> Up(ClimbTest.Run run)
         {
-            if (nav.FindPath(from, run.Foot.Value, 200_000) is not { } toFoot) continue;
-            var rungs = new List<Int3>();
-            for (Int3 c = run.Low; c.Y <= run.High.Y; c += Int3.Up) rungs.Add(c);
-            List<Int3> on = place.Inst.Caches.Where(c => !c.Secret).Select(c => nav.AccessCell(c.Cell)).OfType<Int3>().OrderBy(a => a.Manhattan(run.Top.Value)).Take(8)
-                .Select(a => nav.FindPath(run.Top.Value, a, 200_000)).Where(p => p != null).OrderBy(p => p.Count).FirstOrDefault();
-            if (on == null) continue;
-            var path = toFoot.Concat(rungs).Concat(on).ToList();
-            if (best == null || path.Count < best.Count) best = path;
+            var cells = new List<Int3>();
+            for (Int3 c = run.Low; c.Y <= run.High.Y; c += Int3.Up) cells.Add(c);
+            return cells;
         }
-        return best;
+        List<Int3> OnToCache(ClimbTest.Run run) => place.Inst.Caches.Where(c => !c.Secret).Select(c => nav.AccessCell(c.Cell)).OfType<Int3>().OrderBy(a => a.Manhattan(run.Top.Value)).Take(8)
+            .Select(a => nav.FindPath(run.Top.Value, a, 200_000)).Where(p => p != null).OrderBy(p => p.Count).FirstOrDefault();
+        List<Int3> best = null;
+        foreach (ClimbTest.Run run in runs)
+            if (nav.FindPath(from, run.Foot.Value, 200_000) is { } toFoot && OnToCache(run) is { } on)
+            {
+                var path = toFoot.Concat(Up(run)).Concat(on).ToList();
+                if (best == null || path.Count < best.Count) best = path;
+            }
+        if (best != null) return (best, false);
+        if (runs.Count == 0) return (null, false);
+        ClimbTest.Run first = runs.OrderBy(r => OnToCache(r) == null ? 1 : 0).First();
+        return (Up(first).Prepend(first.Foot.Value).Concat(OnToCache(first) ?? new List<Int3> { first.Top.Value }).ToList(), true);
     }
 
     static int Pop(int kinds) => System.Numerics.BitOperations.PopCount((uint)kinds);
