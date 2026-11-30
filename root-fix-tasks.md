@@ -37,6 +37,12 @@
   - is reviewed against ARCHITECTURE.md section 10;
   - gets the full gate, which holds the whole suite and the moving-picture check, only in batches when the owner asks (owner, 29 Nov). No task waits on a long check;
   - leaves the game playable.
+- **A test counts only if** (owner, 30 Nov: "it runs a LOT of tests, but very, very few quality tests"):
+  - it proves one thing a player would see or feel, named in the check's text;
+  - it sets up its own situation directly (the sleeper put beside a lake, a lit place put 800 m off), never by reaching it through a long chain of earlier steps; a chain is only for a test whose point is the chain;
+  - it reproduces the bug as the owner saw it before the fix (a visual proof starts with a before shot that shows it), so it fails for the right reason;
+  - it passes on 5 fresh seeds of working code: a check that fails differently from run to run is a broken test, fixed or deleted, never listed as a known failure;
+  - it has no check that can't fail and no print standing in for a check.
 - **Size:** an L task is split into slices of one subsystem each, one agent job per slice. One focused job on the shot damage frame cost used 366k tokens, and a second used 440k.
 - **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T2.8b, T2.8c, T3.4, T4.1, T4.5) pass the frame check both quiet and live.
 - **Every brief carries:**
