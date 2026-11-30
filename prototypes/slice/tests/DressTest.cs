@@ -72,7 +72,9 @@ public partial class DressTest : Node
             PlanMs.Add((watch.Elapsed.TotalMilliseconds, site.Name));
             if (again)
             {
+                // As the game stands it again: its instance first (its blocks made again), then what it worked out once.
                 site.DropGrid();
+                inst = memory.Inst;
                 PoiPlaces.Prepare(memory, Decor.Shared, null, null);
             }
             made++;
