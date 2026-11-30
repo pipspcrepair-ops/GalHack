@@ -240,7 +240,7 @@ public partial class SpaceSky : Node3D
                 air.TopLevel = true;
                 air.Visible = false;
                 AddChild(air);
-                _air[b] = (air, airMaterial, Globe.AirShare(SkySystem.For(spec).Density), atmosphere);
+                _air[b] = (air, airMaterial, Globe.AirShare(SkySystem.DensityOf(spec.Air)), atmosphere);
             }
             if (!b.Rings) continue;
             var ring = new ShaderMaterial { Shader = RingShader, RenderPriority = 3 };

@@ -87,9 +87,9 @@ public sealed class WorldConditions
             Bloom = bloom,
             TempC = Mathf.Lerp(-45f, 65f, def.BaseTemperature),
             Radiation = RadiationOf(spec.Archetype),
-            // Cratered rock with nothing but the sky above it holds no air.
+            // Its air as its record has it.
             Vacuum = spec.Airless,
-            Thickness = spec.AirThickness,
+            Thickness = spec.Air.Thickness,
         };
         w.Backdrop = w.Climate == ClimateBand.Frozen ? new Color(0.86f, 0.88f, 0.9f) : spec.Archetype switch
         {

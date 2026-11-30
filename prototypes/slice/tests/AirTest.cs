@@ -24,8 +24,8 @@ namespace Slice.Tests;
 /// breathable figure and up, short of breath below it down to the floor, where the helmet seals itself; toxic air never breathed
 /// at all; extreme cold and heat short of breath too, adding up with thin air. Every world's climate is pinned comfortable unless
 /// a check sets the temperature it's about. Worlds of each size roll their own thickness. Every world is fresh and every staged value rolled from the run's seed
-/// (<c>--seed N</c> replays a run): a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air and
-/// thickness staged in turn; a medium world that rolled thin air; a swamp, an ice and a lava world as they roll; and two worlds
+/// (<c>--seed N</c> replays a run): a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air staged
+/// in turn, and made again with its air staged 1.4 and 0.5 thick (thickness is the world's record's); a medium world that rolled thin air; a swamp, an ice and a lava world as they roll; and two worlds
 /// whose air is staged just over and just under the floor before they're made.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/AirTest.tscn
@@ -124,14 +124,6 @@ public partial class AirTest : Node
             $"rising on a normal world: free at 500 m, short of breath at 900 m ({at900:F1}%, shortness {short900:F2}) with the helmet {(open900 ? "open" : "sealed")}, "
             + $"and it seals itself {(float.IsNaN(sealedAt) ? "at no height under the ceiling" : $"at {sealedAt:F0} m")}, inside the last 100 m under the air's {Ceiling:F0} m ceiling");
 
-        // Thick air breathes freely higher up.
-        foreach (int x in Ready()) yield return x;
-        Thick(1.4f);
-        foreach (int x in HeadAt(900f)) yield return x;
-        Check(short900 > 0 && Shortness == 0 && !Sealed,
-            $"at 900 m the sleeper is short of breath in a normal world's air ({at900:F1}%) and breathes freely in thick air, 1.4 ({Reading:F1}%)");
-        Thick(1f);
-
         // Air with less oxygen in it, 18%: free on the ground, short of breath on low hills.
         foreach (int x in Ready()) yield return x;
         Air(18);
@@ -141,22 +133,6 @@ public partial class AirTest : Node
         Check(short200 == 0 && Shortness > 0 && !Sealed,
             $"in 18% air the sleeper breathes freely at 200 m ({at200:F1}%) and is short of breath at 300 m ({Reading:F1}%), the helmet open");
         AirAsIs();
-
-        // Half-thick air: short of breath on the ground; the helmet seals itself about 900 m up.
-        foreach (int x in Ready()) yield return x;
-        Thick(0.5f);
-        foreach (int x in HeadAt(_low.Y + 3f)) yield return x;
-        double low = Reading, shortLow = Shortness;
-        bool openLow = !Sealed;
-        float halfSealed = float.NaN;
-        foreach (int x in Rise(_low.Y + 3f, Ceiling - 1f, 2f, h =>
-        {
-            if (float.IsNaN(halfSealed) && Sealed) halfSealed = h;
-        })) yield return x;
-        Check(openLow && shortLow > 0 && halfSealed is > 870f and < 920f,
-            $"in half-thick air the sleeper is short of breath held 3 m over the low ground ({_low.Y:F0} m: {low:F1}%, shortness {shortLow:F2}) with the helmet {(openLow ? "open" : "sealed")}, "
-            + $"and rising, the helmet seals itself {(float.IsNaN(halfSealed) ? "at no height under the ceiling" : $"at {halfSealed:F0} m")} (about 900 m)");
-        Thick(1f);
 
         // Short of breath: stamina comes back slower and goes faster, in step with how short.
         foreach (int x in Ready()) yield return x;
@@ -236,25 +212,51 @@ public partial class AirTest : Node
             $"the helmet sealed by hand, rising 1 m a tick from 500 m to {Ceiling - 1f:F0} m, the suit's oxygen drain {(none600 ? "is nothing up to 600 m" : "already runs under 600 m")}, "
             + $"then grows to {top:F3} a second ({top / full:P0} of vacuum's) with its biggest step {jump / full:P1} of vacuum's{(fell > 1e-6 ? $", but it falls by {fell:F4} somewhere" : "")} ({drains.Count} ticks)");
 
+        // ---- The same world made again, its air's thickness staged before it's made (thickness is its record's) ----
+        // Thick air breathes freely higher up.
+        Thick(1.4f);
+        foreach (int x in Play(WorldChoice.Fresh("temperate", run.Seed), "the same world, its air's thickness staged at 1.4")) yield return x;
+        foreach (int x in Ready()) yield return x;
+        foreach (int x in HeadAt(900f)) yield return x;
+        Check(short900 > 0 && Shortness == 0 && !Sealed,
+            $"at 900 m the sleeper is short of breath in a normal world's air ({at900:F1}%) and breathes freely in thick air, 1.4 ({Reading:F1}%)");
+
+        // Half-thick air: short of breath on the ground; the helmet seals itself about 900 m up.
+        Thick(0.5f);
+        foreach (int x in Play(WorldChoice.Fresh("temperate", run.Seed), "the same world, its air's thickness staged at 0.5")) yield return x;
+        foreach (int x in Ready()) yield return x;
+        foreach (int x in HeadAt(_low.Y + 3f)) yield return x;
+        double low = Reading, shortLow = Shortness;
+        bool openLow = !Sealed;
+        float halfSealed = float.NaN;
+        foreach (int x in Rise(_low.Y + 3f, Ceiling - 1f, 2f, h =>
+        {
+            if (float.IsNaN(halfSealed) && Sealed) halfSealed = h;
+        })) yield return x;
+        Check(openLow && shortLow > 0 && halfSealed is > 870f and < 920f,
+            $"in half-thick air the sleeper is short of breath held 3 m over the low ground ({_low.Y:F0} m: {low:F1}%, shortness {shortLow:F2}) with the helmet {(openLow ? "open" : "sealed")}, "
+            + $"and rising, the helmet seals itself {(float.IsNaN(halfSealed) ? "at no height under the ceiling" : $"at {halfSealed:F0} m")} (about 900 m)");
+        Thick(1f);
+
         // ---- A medium world that rolled thin air, about 0.8 ----
         ranges[1] = medium;
         WorldChoice thin = null;
         for (int i = 0; i < 512 && thin == null; i++)
         {
             WorldChoice w = WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue));
-            if (w.Spec().AirThickness is >= 0.78f and <= 0.84f) thin = w;
+            if (w.Spec().Air.Thickness is >= 0.78f and <= 0.84f) thin = w;
         }
         if (thin == null)
-            Fail($"no 16 km world of 512 rolls air about 0.8 thick (they roll {string.Join(", ", Enumerable.Range(0, 6).Select(_ => WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)).Spec().AirThickness.ToString("F2")))}...)");
+            Fail($"no 16 km world of 512 rolls air about 0.8 thick (they roll {string.Join(", ", Enumerable.Range(0, 6).Select(_ => WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)).Spec().Air.Thickness.ToString("F2")))}...)");
         else
         {
-            foreach (int x in Play(thin, $"a medium world that rolled thin air ({thin.Spec().AirThickness:F2} thick)")) yield return x;
+            foreach (int x in Play(thin, $"a medium world that rolled thin air ({thin.Spec().Air.Thickness:F2} thick)")) yield return x;
             foreach (int x in StepsOut("a medium world with thin air")) yield return x;
             foreach (int x in Ready()) yield return x;
             double lowThin = Reading, shortThin = Shortness;
             foreach (int x in HeadAt(300f)) yield return x;
             Check(shortThin == 0 && Shortness > 0 && !Sealed,
-                $"in thin air ({thin.Spec().AirThickness:F2}) the sleeper breathes freely 3 m over the low ground ({_low.Y:F0} m: {lowThin:F1}%) and is short of breath held 300 m up ({Reading:F1}%), the helmet open");
+                $"in thin air ({thin.Spec().Air.Thickness:F2}) the sleeper breathes freely 3 m over the low ground ({_low.Y:F0} m: {lowThin:F1}%) and is short of breath held 300 m up ({Reading:F1}%), the helmet open");
         }
 
         // ---- The start screen's other kinds of air, as their worlds roll them: swamp air is toxic, ice air is under the floor, lava's ash air is thin ----
@@ -307,7 +309,7 @@ public partial class AirTest : Node
         for (int c = 0; c < PlanetSpec.Widths.Length; c++)
         {
             var (lo, hi) = PlanetSpec.AirThicknessRanges[c];
-            float[] t = Enumerable.Range(0, 40).Select(_ => PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Temperate, 0, PlanetSpec.Widths[c]).AirThickness).ToArray();
+            float[] t = Enumerable.Range(0, 40).Select(_ => PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Temperate, 0, PlanetSpec.Widths[c]).Air.Thickness).ToArray();
             bool inside = t.All(x => x >= lo && x <= hi), wide = t.Max() - t.Min() >= 0.6f * (hi - lo) && t.Distinct().Count() >= 30;
             spread &= inside && wide;
             lines.Add($"{PlanetSpec.Widths[c]} km {t.Min():F2} to {t.Max():F2} ({t.Distinct().Count()} values) in {lo:F2} to {hi:F2}");
@@ -347,7 +349,7 @@ public partial class AirTest : Node
         foreach (int x in _drive.UntilPlaying(300)) yield return x;
         _low = LowSpot();
         Comfortable();
-        GD.Print($"  (its air: {_game.Zone.Planet.Sky.Air}, {_game.Zone.Spec.AirThickness:F2} thick, {_game.Zone.Oxygen:F1}%; the low spot {_low.Y:F0} m up, {new Vector2(_low.X - _game.Start.X, _low.Z - _game.Start.Z).Length():F0} m from the start)");
+        GD.Print($"  (its air: {_game.Zone.Planet.Sky.Air}, {_game.Zone.Spec.Air.Thickness:F2} thick, {_game.Zone.Oxygen:F1}%; the low spot {_low.Y:F0} m up, {new Vector2(_low.X - _game.Start.X, _low.Z - _game.Start.Z).Length():F0} m from the start)");
     }
 
     /// <summary>The sleeper wakes breathing freely: out of the bunker and stood at its way out, the helmet open.</summary>

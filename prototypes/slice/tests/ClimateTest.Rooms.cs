@@ -103,7 +103,7 @@ public partial class ClimateTest
 
         // Power off on the cold world: it holds, then drifts toward the outside, its oxygen too.
         Pin(climate, -40);
-        Planets.Gen.AirKind air = Zone.Planet.Sky.Air;
+        Planets.Gen.AirKind air = Zone.Planet.Sky.Air.Kind;
         double o2 = climate.OxygenByAir[air];
         climate.OxygenByAir[air] = 4; // STAGING: thin air outside, so the room's own can be seen to run down
         for (int i = 0; i < 600 && Math.Abs(RoomC - climate.SealedRoomC) > 0.5; i++) yield return 0;

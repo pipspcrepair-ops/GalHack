@@ -26,7 +26,7 @@ public enum Modifier
 }
 
 /// <summary>What a world is, for its size roll (<see cref="PlanetSpec.RollWidthKm"/>).</summary>
-public enum WorldKind { Planet, Moon, Start }
+public enum WorldKind { Planet, Moon }
 
 /// <summary>A world's kind of air; <see cref="None"/> for a body with none.</summary>
 public enum AirKind { Thin, Breathable, Humid, Dusty, Ash, Sulfurous, Exotic, None }
@@ -43,14 +43,17 @@ public readonly record struct Air(AirKind Kind, float Thickness)
     public bool Present => Kind != AirKind.None;
 }
 
-/// <summary>Everything needed to regenerate a planet exactly. Sizes are in kilometres.</summary>
+/// <summary>
+/// Everything needed to regenerate a planet exactly: a body's record (T2.9), each fact rolled once by <see cref="Roll"/> and read
+/// from here, never derived again by its readers. Sizes are in kilometres.
+/// </summary>
 public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Modifier Modifiers, int WidthKm = 16)
 {
-    /// <summary>The star whose light it gets (<see cref="GalHack.Stars.StarModel"/>): its system's.</summary>
-    public GalHack.Stars.StarKind Star { get; init; }
+    /// <summary>The star whose light it gets (<see cref="GalHack.Stars.StarModel"/>): its system's. Its palette, its sky and its sun read it.</summary>
+    public required GalHack.Stars.StarKind Star { get; init; }
 
-    /// <summary>Its air (<see cref="Planets.Gen.Air"/>), rolled with it.</summary>
-    public Air Air { get; init; }
+    /// <summary>Its air (<see cref="Planets.Gen.Air"/>): none, or its kind and thickness. Everything that breathes, lights or draws it reads it.</summary>
+    public required Air Air { get; init; }
 
     public const int VariantCount = 2;
     public static readonly int[] Widths = { 8, 16, 32, 64 };
@@ -83,21 +86,6 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// </summary>
     public static readonly (float Low, float High)[] AirThicknessRanges = { (0.4f, 0.7f), (0.75f, 1.2f), (1.1f, 1.7f), (1.6f, 2.4f) };
 
-    /// <summary>
-    /// This world's air thickness at sea level: 0 in vacuum, else rolled from its seed inside its size class's range
-    /// (<see cref="AirThicknessRanges"/>; the same seed, the same air). The one value its sky, its globe's air shell and the air
-    /// a body breathes on it read, beside its air kind (<c>SkySystem.Air</c>, <c>SkySystem.Thickness</c>).
-    /// </summary>
-    public float AirThickness
-    {
-        get
-        {
-            if (Airless) return 0f;
-            var (low, high) = AirThicknessRanges[SizeClass];
-            return low + (high - low) * new Rng(Hash.Of(Seed, 0x41495254)).NextFloat();
-        }
-    }
-
     /// <summary>A width's size class: its place in <see cref="Widths"/> and the tables beside it.</summary>
     public static int ClassOf(int widthKm) => Math.Max(0, Array.FindLastIndex(Widths, w => w <= widthKm));
 
@@ -115,28 +103,43 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     public bool HighGravity => Heavy(WidthKm);
 
     /// <summary>
-    /// Whether natural impact craters stay on a kind of world: one with no air or water to wear them away.
-    /// A barren body always keeps them; an ice or lava world only when it lost its air (a tidally heated moon,
-    /// <see cref="Modifier.Cratered"/>). A desert is never airless (owner, 22 Nov: an airless moon is a grey
-    /// cratered moonscape, never dunes), nor is a living world: air, weather and seas erode and fill old impacts.
-    /// A war's blast craters are something else: they go on the war's targets (the POI generator's strikes).
+    /// Whether natural impact craters stay on a kind of world with no air: nothing wears them away. A barren body always keeps
+    /// them; an ice or lava world when it has no air (a giant's tidally heated moon). A desert is never airless (owner, 22 Nov: an
+    /// airless moon is a grey cratered moonscape, never dunes), nor is a living world. The roll marks them with
+    /// <see cref="Modifier.Cratered"/>, which only the terrain reads. A war's blast craters are something else: they go on the
+    /// war's targets (the POI generator's strikes).
     /// </summary>
     public static bool Craters(Archetype archetype) => archetype is Archetype.Barren or Archetype.Ice or Archetype.Lava;
 
-    /// <summary>
-    /// No air to speak of: a barren body, or an ice or lava world that kept its craters for want of air.
-    /// The one rule the flora, the creatures and the slice all read, so they can't disagree.
-    /// </summary>
-    public bool Airless => Has(Modifier.Cratered) && Craters(Archetype);
+    /// <summary>No air at all: its record's <see cref="Air"/>. The one fact the flora, the creatures, the sky and the slice read.</summary>
+    public bool Airless => !Air.Present;
 
     /// <summary>
-    /// A planet of the given archetype with 1-2 modifiers rolled from the seed (craters only where the archetype keeps them).
-    /// <paramref name="airless"/>: whether it has air, when its place already decided (a system's body); else as rolled.
+    /// A body's record, rolled once from its seed: 1-2 modifiers (craters where it has no air and its kind keeps them), its air
+    /// (none, or its kind's air at a thickness rolled inside its size class's range, <see cref="AirThicknessRanges"/>) and its star.
+    /// <paramref name="airless"/>: whether it has air, when its system rolled that by its size (<see cref="RollsAirless"/>) or a
+    /// requirement fixed it; none given, a world of a chosen kind has its kind's air (a barren body none, every other kind some).
+    /// <paramref name="star"/>: its system's star; none given, the one a world of its type is found under (until T2.9 S3, where every
+    /// world comes from its system).
     /// </summary>
-    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null)
+    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null, GalHack.Stars.StarKind? star = null)
     {
-        var spec = new PlanetSpec(seed, archetype, variant, RollModifiers(seed, 0, archetype, airless), widthKm);
-        return spec with { Star = StarFor(seed, archetype, variant), Air = spec.Airless ? Air.None : new Air(KindOf(archetype, variant), spec.AirThickness) };
+        bool none = airless ?? archetype == Archetype.Barren;
+        return new PlanetSpec(seed, archetype, variant, RollModifiers(seed, 0, archetype, none), widthKm)
+        {
+            Star = star ?? StarFor(seed, archetype, variant),
+            Air = none ? Air.None : new Air(KindOf(archetype, variant), ThicknessOf(seed, widthKm)),
+        };
+    }
+
+    /// <summary>Whether a body of this size has no air, rolled from its seed (owner, 22 Nov: <see cref="VacuumChances"/>, the smallest almost all vacuum, the largest never).</summary>
+    public static bool RollsAirless(ulong seed, int widthKm) => new Rng(Hash.Of(seed, 0x564143)).NextFloat() < VacuumChances[ClassOf(widthKm)];
+
+    /// <summary>Its air's thickness at sea level, rolled from its seed inside its size class's range (owner, 30 Nov): the same seed, the same air.</summary>
+    static float ThicknessOf(ulong seed, int widthKm)
+    {
+        var (low, high) = AirThicknessRanges[ClassOf(widthKm)];
+        return low + (high - low) * new Rng(Hash.Of(seed, 0x41495254)).NextFloat();
     }
 
     /// <summary>A world's kind of air, from its type and variant.</summary>
@@ -170,12 +173,11 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// A world's width in km, rolled from its seed on Empyrion's planet classes 2-5 (5/40/50/5%):
     /// 8x4 km 5%, 16x8 km 40%, 32x16 km 50%, 64x32 km 5%. A moon rolls the same odds among the sizes
     /// smaller than what it orbits (owner, 22 Nov), its parent's width given (a giant's moons, any size):
-    /// a 32 km world's are 8 km 1 in 9 and 16 km 8 in 9, and an 8 km world has none. A start world is
-    /// always 16x8 km. Separate from <see cref="Roll"/>'s width, so a caller that names a size keeps it.
+    /// a 32 km world's are 8 km 1 in 9 and 16 km 8 in 9, and an 8 km world has none. Separate from <see cref="Roll"/>'s width,
+    /// so a caller that names a size keeps it (a start's is the game's choice, 16 km unless asked).
     /// </summary>
     public static int RollWidthKm(ulong seed, WorldKind kind = WorldKind.Planet, int parentWidthKm = int.MaxValue)
     {
-        if (kind == WorldKind.Start) return StartWidthKm;
         int last = kind == WorldKind.Moon ? Array.FindLastIndex(Widths, w => w < parentWidthKm) : Widths.Length - 1;
         if (last < 0) throw new ArgumentException($"no world is small enough to be a moon of a {parentWidthKm} km one");
         float roll = new Rng(Hash.Of(seed, 0x53495A45)).NextFloat() * SizeOdds.Take(last + 1).Sum();
@@ -189,18 +191,13 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// <summary>Whether a world of this width can have moons: something smaller than it must exist.</summary>
     public static bool HoldsMoons(int widthKm) => widthKm > Widths[0];
 
-    /// <summary>A planet with its modifiers and its size both rolled from the seed.</summary>
-    public static PlanetSpec RollSized(ulong seed, Archetype archetype, int variant, WorldKind kind = WorldKind.Planet) =>
-        Roll(seed, archetype, variant, RollWidthKm(seed, kind));
-
     /// <summary>
-    /// 1-2 distinct modifiers. Different rerolls of the same seed give different sets. The one air rule goes through here
-    /// (docs/solar-systems.md 8): where craters stay (<see cref="Craters"/>), <see cref="Modifier.Cratered"/> is the mark of a
-    /// world with no air (<see cref="Airless"/>), on as <paramref name="airless"/> says when that is known, else as rolled; and a
-    /// world with no air has no weather, so no perpetual storm. A barren body is its craters alone. What one of those rules
-    /// takes off is replaced by the next of the rest, so every other world rolls as it always did.
+    /// 1-2 distinct modifiers. Different rerolls of the same seed give different sets. A world with no air (<paramref name="airless"/>,
+    /// its record's) whose kind keeps craters (<see cref="Craters"/>) is <see cref="Modifier.Cratered"/>, and no other is; a world
+    /// with no air has no weather, so no perpetual storm. A barren body is its craters alone. What one of those rules takes off is
+    /// replaced by the next of the rest, so every other world rolls as it always did.
     /// </summary>
-    public static Modifier RollModifiers(ulong seed, int reroll, Archetype? archetype = null, bool? airless = null)
+    public static Modifier RollModifiers(ulong seed, int reroll, Archetype archetype, bool airless)
     {
         // A barren body is its craters: no mesas, canyons or seas (there was never weather or water to make them), no storm in its black sky.
         if (archetype == Archetype.Barren) return Modifier.Cratered;
@@ -217,7 +214,7 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
             result |= pool[pick];
             pool.RemoveAt(pick);
         }
-        bool none = (archetype is not Archetype a || Craters(a)) && (airless ?? (result & Modifier.Cratered) != 0);
+        bool none = Craters(archetype) && airless;
         Modifier off = none ? Modifier.PerpetualStorm : Modifier.Cratered;
         if ((result & off) != 0)
         {

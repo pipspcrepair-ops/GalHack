@@ -72,7 +72,7 @@ public partial class GenTest : Node
 
     void Determinism()
     {
-        var spec = new PlanetSpec(4242, Archetype.Arid, 1, Modifier.Cratered | Modifier.Mesas, 8);
+        var spec = PlanetSpec.Roll(4242, Archetype.Arid, 1, 8) with { Modifiers = Modifier.Cratered | Modifier.Mesas };
         ulong first = PlanetGenerator.Generate(spec).ComputeHash();
         ulong second = PlanetGenerator.Generate(spec).ComputeHash();
         ulong other = PlanetGenerator.Generate(spec with { Seed = 4243 }).ComputeHash();
@@ -113,7 +113,7 @@ public partial class GenTest : Node
         int forced = 0;
         foreach (var (a, v) in Variants().Where(t => !PlanetSpec.Craters(t.a)))
         {
-            var spec = new PlanetSpec((ulong)rng.NextInt64(1, long.MaxValue), a, v, Modifier.Cratered, 8);
+            var spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8) with { Modifiers = Modifier.Cratered };
             if (Archetypes.For(spec).CraterSpacing == 0f && !spec.Airless) forced++;
         }
         Check(forced == Variants().Count(t => !PlanetSpec.Craters(t.a)), $"natural craters: a living world told it's cratered grows none and keeps its air ({forced} types)");

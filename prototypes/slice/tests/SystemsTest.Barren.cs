@@ -38,7 +38,7 @@ public partial class SystemsTest
                 else notBarren++;
 
                 // Its sky as the game makes it, seen from it: the start world's system, with no air to scatter its star.
-                SkySystem sky = SkySystem.Vacuum(SkySystem.For(s.Home.Spec));
+                SkySystem sky = SkySystem.For(b.Spec);
                 if (sky.Density >= SurfaceWeather.NoAir || b.Spec.Has(Modifier.PerpetualStorm)) weather++;
                 if (Bright(sky.Zenith) > 0.01f || Bright(sky.Horizon) > 0.01f || sky.StarsByDay < 1f) lit++;
                 foreach (float sun in new[] { 0.9f, 0.05f, -0.1f }) // noon, dawn (when damp air fogs) and night

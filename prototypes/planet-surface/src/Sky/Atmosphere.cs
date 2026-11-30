@@ -63,13 +63,13 @@ public static class Atmosphere
         float skyAffect = SkyAffectOf(visibility);
 
         // Morning fog: strongest just after sunrise, gone by mid-morning; damp air holds it.
-        float damp = sky.Air switch { Planets.Gen.AirKind.Humid => 1f, Planets.Gen.AirKind.Breathable => 0.75f, Planets.Gen.AirKind.Exotic => 0.6f, Planets.Gen.AirKind.Thin => 0.25f, _ => 0.1f };
+        float damp = sky.Air.Kind switch { Planets.Gen.AirKind.Humid => 1f, Planets.Gen.AirKind.Breathable => 0.75f, Planets.Gen.AirKind.Exotic => 0.6f, Planets.Gen.AirKind.Thin => 0.25f, _ => 0.1f };
         float dawn = Smooth(-0.12f, 0.02f, sunHeight) * Smooth(0.4f, 0.12f, sunHeight);
         float valley = Math.Clamp(Math.Max(c.GroundFog, dawn * damp * (1f - c.Dust)), 0f, 1f);
 
         // Which clouds the air makes: damp, warm air heaps cumulus; cold air lies in grey stratus; dry air
         // and wind comb out high cirrus. (The shader varies them across the map and over time.)
-        float humid = Math.Clamp(sky.Air switch { Planets.Gen.AirKind.Humid => 0.9f, Planets.Gen.AirKind.Breathable => 0.6f, Planets.Gen.AirKind.Exotic => 0.5f, Planets.Gen.AirKind.Sulfurous => 0.4f, Planets.Gen.AirKind.Ash => 0.3f, _ => 0.15f } + 0.5f * c.Rain + 0.3f * c.GroundFog, 0f, 1f);
+        float humid = Math.Clamp(sky.Air.Kind switch { Planets.Gen.AirKind.Humid => 0.9f, Planets.Gen.AirKind.Breathable => 0.6f, Planets.Gen.AirKind.Exotic => 0.5f, Planets.Gen.AirKind.Sulfurous => 0.4f, Planets.Gen.AirKind.Ash => 0.3f, _ => 0.15f } + 0.5f * c.Rain + 0.3f * c.GroundFog, 0f, 1f);
         float cold = Smooth(12f, -2f, c.Temperature);
         float wind = Smooth(3f, 16f, c.WindSpeed);
         float solar = Math.Clamp(c.Solar, 0f, 1f);
@@ -97,7 +97,7 @@ public static class Atmosphere
             Cirrus = (1f - humid) * (1f - humid) * (0.15f + 0.85f * wind) * (1f - Smooth(0.3f, 0.7f, cover)), // mostly none: only dry, windy, fair skies comb it out
         };
         // No air (a vacuum moon): nothing to hold a cloud, a haze or a morning fog, nothing to dim the sun, whatever the sky's defaults say.
-        return sky.Thickness > 0f ? air : air with
+        return sky.Air.Present ? air : air with
         {
             CloudCover = 0f, Overcast = 0f, FogDensity = 0f, ValleyFog = 0f, ValleyFogDepth = ValleyFogDepthOf(0f), SunScale = 1f, AmbientScale = 1f,
             GroundFog = 0f, AirFog = 0f, Stratus = 0f, Cirrus = 0f,

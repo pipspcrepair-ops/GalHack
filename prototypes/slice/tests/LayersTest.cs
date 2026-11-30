@@ -121,7 +121,7 @@ public partial class LayersTest : Node
             {
                 ulong seed = Seed();
                 WorldRoll r = Roll(seed, a.ToString(), null, (float)_rng.NextDouble());
-                values.Add(PlanetFlora.StrangenessOf(new PlanetSpec(seed, a, 0, Modifier.None), WorldReading.Of(r).Alien));
+                values.Add(PlanetFlora.StrangenessOf(PlanetSpec.Roll(seed, a, 0) with { Modifiers = Modifier.None }, WorldReading.Of(r).Alien));
             }
             float spread = values.Max() - values.Min();
             int distinct = values.Select(v => MathF.Round(v, 3)).Distinct().Count();

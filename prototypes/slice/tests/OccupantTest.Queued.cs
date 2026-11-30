@@ -74,7 +74,7 @@ public partial class OccupantTest
         {
             lived = 0;
             var build = new PlanetSurface.World.BuildContext { Force = new WorldForce { Fall = fall } };
-            var spec = new PlanetSpec(Seed(), Archetype.Temperate, 0, Modifier.None);
+            var spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.None };
             WorldMap map = PlanetGenerator.Generate(spec);
             WorldProfile profile = build.Force.Apply(WorldProfile.Roll(spec.Seed, "Temperate", false) with { Inhabited = true });
             LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
@@ -106,7 +106,7 @@ public partial class OccupantTest
             if (!Schools.Clean(Archetype.Temperate, Conditions(roll, seed), roll)) taintOk++;
         }
         bool lava = !Schools.Clean(Archetype.Lava, new WorldConditions(), null);
-        var water = new PlanetTerrainSource(PlanetGenerator.Generate(new PlanetSpec(Seed(), Archetype.Temperate, 0, Modifier.None)));
+        var water = new PlanetTerrainSource(PlanetGenerator.Generate(PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.None }));
         var r = Wildlife.Rng.For(Seed(), "fish-test");
         int placed = 0, inWater = 0;
         for (int i = 0; i < 4000 && placed < 40; i++)

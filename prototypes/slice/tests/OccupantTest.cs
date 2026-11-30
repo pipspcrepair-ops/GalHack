@@ -216,7 +216,7 @@ public partial class OccupantTest : Node
             // A small world can have nothing to hold (every place a survivor hamlet, a faction's farm or infested): another world of that fall.
             for (int tries = 0; tries < 6 && (held == null || held.Count == 0); tries++)
             {
-                var spec = new PlanetSpec(Seed(), Archetype.Temperate, 0, Modifier.None);
+                var spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.None };
                 WorldMap map = PlanetGenerator.Generate(spec);
                 WorldProfile profile = WorldProfile.Roll(spec.Seed, "Temperate", false);
                 if (!profile.Inhabited) profile = profile with { Inhabited = true };

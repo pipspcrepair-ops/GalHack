@@ -188,10 +188,10 @@ public partial class SystemsTest : Node
                     continue;
                 }
                 // The air's thickness is rolled inside the world's size's range, and the same world's grows with its size.
-                SkySystem sky = SkySystem.For(b.Spec), start = SkySystem.For(b.Spec with { WidthKm = PlanetSpec.StartWidthKm });
+                SkySystem sky = SkySystem.For(b.Spec), start = SkySystem.For(PlanetSpec.Roll(b.Spec.Seed, b.Spec.Archetype, b.Spec.Variant, PlanetSpec.StartWidthKm, b.Spec.Airless, b.Spec.Star));
                 var (lo, hi) = thick.GetValueOrDefault(w, (float.MaxValue, 0f));
-                thick[w] = (MathF.Min(lo, sky.Thickness), MathF.Max(hi, sky.Thickness));
-                if (sky.Air != start.Air || (w > PlanetSpec.StartWidthKm ? sky.Density <= start.Density : w < PlanetSpec.StartWidthKm && sky.Density >= start.Density)) kindsThinner++;
+                thick[w] = (MathF.Min(lo, sky.Air.Thickness), MathF.Max(hi, sky.Air.Thickness));
+                if (sky.Air.Kind != start.Air.Kind || (w > PlanetSpec.StartWidthKm ? sky.Density <= start.Density : w < PlanetSpec.StartWidthKm && sky.Density >= start.Density)) kindsThinner++;
             }
         double Rate(int w) => airless.GetValueOrDefault(w) / (double)Math.Max(1, total.GetValueOrDefault(w));
         string rates = string.Join(", ", total.Keys.Select(w => $"{w} km {Rate(w) * 100:F1}% of {total[w]}"));
