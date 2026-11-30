@@ -65,27 +65,12 @@ public partial class PlacePeopleTest : PlaceScene
         place.Memory.Mood = Mood.Peaceful;
         game.Zone.Sky.TimeOfDay = 0.45;
         game.Zone.Wildlife.Frozen = true;
-        // Where the sleeper was set down, and, should they drop through the ground there, what was under them then.
-        Vector3 setDown = game.Survivor.WorldFeet, origin = place.WorldOrigin;
-        int ticks = 0;
-        string fell = null;
-        void Watch()
-        {
-            ticks++;
-            Vector3 f = game.Survivor.WorldFeet;
-            if (fell != null || f.Y > setDown.Y - 2f) return;
-            var under = place.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(setDown + Vector3.Up, setDown + Vector3.Down * 6f, uint.MaxValue));
-            fell = $"dropped through the ground {ticks} ticks after being set down at {place.FromWorld(setDown):F2}: falling at {game.Survivor.Body.Velocity.Y:F1} m/s; under where they stood now "
-                + (under.Count == 0 ? "nothing" : $"{(under["collider"].AsGodotObject() as Node)?.GetPath()} {((Vector3)under["position"]).Y - setDown.Y:+0.00;-0.00} m")
-                + $"; the ground's height there {game.Zone.GroundAt(setDown.X, setDown.Z).Y - setDown.Y:+0.00;-0.00} m, its collision {(game.Zone.Streamer.ReadyAround(setDown, 1, needCollision: true) ? "ready" : "not ready")}; the place {(place.Ready ? "standing" : "not ready")}, moved {place.WorldOrigin.DistanceTo(origin):F2} m";
-            GD.Print($"  (the sleeper {fell})");
-        }
-        foreach (int x in ToolInHand(play)) { Watch(); yield return x; }
-        for (var rolled = System.Diagnostics.Stopwatch.StartNew(); rolled.Elapsed.TotalSeconds < 60 && town.People.Any(p => p.Looks == null);) { Watch(); yield return 0; } // (rolled on a worker: by the clock)
+        foreach (int x in ToolInHand(play)) yield return x;
+        for (var rolled = System.Diagnostics.Stopwatch.StartNew(); rolled.Elapsed.TotalSeconds < 60 && town.People.Any(p => p.Looks == null);) yield return 0; // (rolled on a worker: by the clock)
 
         // Ten seconds among them: they go about their day, and what their bodies say changes cleanly.
         var before = town.People.ToDictionary(q => q, q => q.Pos);
-        foreach (int x in drive.Wait(600)) { Watch(); yield return x; }
+        foreach (int x in drive.Wait(600)) yield return x;
         int moved = town.People.Count(q => q.Pos.DistanceTo(before[q]) > 1f), stayed = town.People.Count(q => q.Role is "vendor" or "worker" && q.Pos.DistanceTo(before[q]) < 1f);
         Check(town.Flickers == 0, $"what their bodies say changes cleanly: {town.People.Sum(q => q.ActChanges)} gestures, none flipped straight back ({town.Flickers})");
         Check(moved >= 2 && town.People.Any(q => q.Role is "rusher" or "wanderer" && q.Pos.DistanceTo(before[q]) > 2f), $"in 10 s {moved} of {town.People.Count} have gone somewhere; {stayed} vendors and workers keep to their places ({string.Join(", ", town.People.GroupBy(q => q.Role).Select(g => $"{g.Count()} {g.Key}"))})");
@@ -105,7 +90,7 @@ public partial class PlacePeopleTest : PlaceScene
             foreach (int x in walk.To(place, far.Cell, _ => { })) { among = MathF.Max(among, game.Survivor.WorldFeet.DistanceTo(start)); yield return x; }
             foreach (int x in walk.To(place, here, _ => { })) yield return x;
         }
-        Check(among >= 8f && place.Memory.Mood == Mood.Peaceful && town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health - 0.3, $"walked among them {among:F0} m out ({far?.Cell.Manhattan(here)} cells to a spot of theirs) and back in peace (health {game.Suit.HealthShare * 100:F0}%): still {place.Memory.Mood}, no guard raised a gun{(walk.Notes.Count > 0 ? $" ({string.Join("; ", walk.Notes.TakeLast(1))})" : "")}{(far == null ? $"; no spot of theirs 10 to 40 cells on foot from {here} ({(nav.Standable(here) ? "a floor" : "not a floor")}, {reach.Count} cells reached, feet {place.FromWorld(start):F2})" : "")}{(fell != null ? $"; the sleeper {fell}" : "")}");
+        Check(among >= 8f && place.Memory.Mood == Mood.Peaceful && town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health - 0.3, $"walked among them {among:F0} m out ({far?.Cell.Manhattan(here)} cells to a spot of theirs) and back in peace (health {game.Suit.HealthShare * 100:F0}%): still {place.Memory.Mood}, no guard raised a gun{(walk.Notes.Count > 0 ? $" ({string.Join("; ", walk.Notes.TakeLast(1))})" : "")}{(far == null ? $"; no spot of theirs 10 to 40 cells on foot from {here} ({(nav.Standable(here) ? "a floor" : "not a floor")}, {reach.Count} cells reached, feet {place.FromWorld(start):F2})" : "")}");
 
         // In the way in: two meeting there get past each other; one standing there can't be walked through, but is pressed aside; a braced guard holds longer.
         foreach (int x in WayIn(game, drive, place, town)) yield return x;
