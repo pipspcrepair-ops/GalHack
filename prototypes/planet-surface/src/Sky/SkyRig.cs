@@ -754,14 +754,24 @@ public partial class SkyRig : Node3D
         sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("sun_heat"), model.SunHeat);
     }
 
-    /// <summary>The colour at a star's limb, round its white-hot core: deep orange-red for a cool star, pale for a hot one.</summary>
-    public static Vector3 RimOf(StarClass star) => star switch
+    /// <summary>
+    /// The colour at a star's limb, round its white-hot core, by its temperature (<see cref="StarModel.Kelvin"/>): deep orange-red
+    /// for a cool star, pale for a hot one, blue past the white stars. Between the five temperatures it is set at, it blends.
+    /// </summary>
+    public static Vector3 RimOf(StarKind star)
     {
-        StarClass.RedDwarf => new Vector3(1f, 0.32f, 0.12f),
-        StarClass.Orange => new Vector3(1f, 0.46f, 0.18f),
-        StarClass.Yellow => new Vector3(1f, 0.6f, 0.28f),
-        StarClass.White => new Vector3(1f, 0.86f, 0.68f),
-        _ => new Vector3(0.78f, 0.88f, 1f),
+        float k = StarModel.Of(star).Kelvin;
+        int i = 1;
+        while (i < RimAt.Length - 1 && k > RimAt[i].Kelvin) i++;
+        var (k0, c0) = RimAt[i - 1];
+        var (k1, c1) = RimAt[i];
+        return c0.Lerp(c1, Math.Clamp((k - k0) / (k1 - k0), 0f, 1f));
+    }
+
+    static readonly (float Kelvin, Vector3 Rim)[] RimAt =
+    {
+        (3300f, new Vector3(1f, 0.32f, 0.12f)), (4400f, new Vector3(1f, 0.46f, 0.18f)), (5800f, new Vector3(1f, 0.6f, 0.28f)),
+        (7000f, new Vector3(1f, 0.86f, 0.68f)), (9000f, new Vector3(0.78f, 0.88f, 1f)),
     };
 
     /// <summary>
@@ -811,26 +821,6 @@ public partial class SkyRig : Node3D
 
     /// <summary>The sun's slow churn, seconds: wrapped so the shader never loses its precision.</summary>
     public static float SunTime => (float)(Time.GetTicksMsec() % 3_600_000UL) / 1000f;
-
-    /// <summary>The catalogue's name for the world's own star class.</summary>
-    public static StarKind KindOf(StarClass c) => c switch
-    {
-        StarClass.RedDwarf => StarKind.RedDwarf,
-        StarClass.Orange => StarKind.OrangeDwarf,
-        StarClass.Yellow => StarKind.YellowDwarf,
-        StarClass.White => StarKind.WhiteStar,
-        _ => StarKind.BlueGiant,
-    };
-
-    /// <summary>The star class the system model builds for a catalogue kind (the model has five; the special kinds take the nearest).</summary>
-    public static StarClass ClassOf(StarKind k) => k switch
-    {
-        StarKind.BrownDwarf or StarKind.RedDwarf or StarKind.Protostar => StarClass.RedDwarf,
-        StarKind.OrangeDwarf or StarKind.RedGiant => StarClass.Orange,
-        StarKind.YellowDwarf => StarClass.Yellow,
-        StarKind.WhiteStar or StarKind.WhiteDwarf => StarClass.White,
-        _ => StarClass.BlueWhite,
-    };
 
     static float Smooth(float e0, float e1, float x)
     {

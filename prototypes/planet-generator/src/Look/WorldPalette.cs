@@ -147,9 +147,6 @@ public sealed record WorldPalette
     /// </summary>
     public static Func<PlanetSpec, WorldPalette> Of = spec => Make(spec, 5800f, spec.Airless ? AirMix.None : new AirMix(1f, Particles.Clean, 0.1f, true));
 
-    /// <summary>Kelvin by star class, coolest first (red dwarf, orange, yellow, white, blue-white): M, K, G, F and A main-sequence stars.</summary>
-    public static readonly float[] Kelvins = { 3300f, 4400f, 5800f, 7000f, 9000f };
-
     /// <summary>How much of a world lives, by type: what its plants, plankton and soils' humus come from.</summary>
     public static float LifeOf(PlanetSpec spec) => spec.Airless ? 0f : spec.Archetype switch
     {

@@ -62,7 +62,7 @@ static class GalaxyGen
         Nebula[] nebulae = MakeNebulae(seed, ref rng, shape);
         var stars = new StarField(seed);
         // The central black hole is the first star of every galaxy.
-        stars.Add(Vector3.Zero, Region.Core, StarKind.BlackHole, 900f, ref rng);
+        stars.Add(Vector3.Zero, Region.Core, StarKind.BlackHole, StarModel.Of(StarKind.BlackHole).Brightness, ref rng);
 
         int total = 21000 + rng.Int(13000);
         var satellites = MakeSatellites(seed, ref rng, stars);
@@ -219,7 +219,7 @@ static class GalaxyGen
             if (n.Kind == NebulaKind.Remnant)
             {
                 StarKind heart = rng.Float() < 0.7f ? StarKind.Pulsar : StarKind.Magnetar;
-                stars.Add(n.Centre, RegionAtFlat(n.Centre), heart, rng.Log(0.05f, 1f), ref rng);
+                stars.Add(n.Centre, RegionAtFlat(n.Centre), heart, LightOf(heart, ref rng), ref rng);
             }
             for (int i = 0, tries = 0; i < want && tries < want * 200; tries++)
             {
@@ -335,22 +335,8 @@ static class GalaxyGen
         return table[0].kind;
     }
 
-    /// <summary>A star's brightness, suns.</summary>
-    static float LightOf(StarKind k, ref GalaxyRng rng) => k switch
-    {
-        StarKind.BrownDwarf => rng.Log(0.0002f, 0.004f),
-        StarKind.RedDwarf => rng.Log(0.003f, 0.08f),
-        StarKind.OrangeDwarf => rng.Log(0.1f, 0.6f),
-        StarKind.YellowDwarf => rng.Log(0.6f, 1.7f),
-        StarKind.WhiteStar => rng.Log(2f, 40f),
-        StarKind.BlueGiant => rng.Log(150f, 6000f),
-        StarKind.Protostar => rng.Log(1f, 90f),
-        StarKind.RedGiant => rng.Log(60f, 1500f),
-        StarKind.WhiteDwarf => rng.Log(0.003f, 0.08f),
-        StarKind.Pulsar => rng.Log(0.02f, 0.7f),
-        StarKind.Magnetar => rng.Log(0.05f, 1.2f),
-        _ => rng.Log(0.4f, 6f),
-    };
+    /// <summary>A star's brightness, suns: its kind's (<see cref="StarModel"/>) times its own scatter.</summary>
+    static float LightOf(StarKind k, ref GalaxyRng rng) => StarModel.Of(k).Brightness * rng.Log(StarModel.Least, StarModel.Most);
 
     /// <summary>The stars as they are placed: no two closer than a set spacing, each given its place's class.</summary>
     sealed class StarField

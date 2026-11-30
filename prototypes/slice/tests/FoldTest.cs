@@ -489,11 +489,13 @@ public partial class FoldTest : Node
             if (angle > worst) (worst, worstBody) = (angle, body.Name);
         }
         Check(here.Space.Drawn.Any() && worst < 0.5, $"every world is drawn where the model has it this moment: {here.Space.Drawn.Count()} bodies, worst {worst:F3}° ({worstBody})");
-        // The star itself: the sky's sun where the star is from the eye, its disc as big as it stands there.
+        // The star itself: the sky's sun where the star is from the eye, its disc as big as it stands there (a compact star's
+        // no smaller than the least size every view draws a body at, StarSystem.LeastAngular).
         Vector3 eye = _game.Camera.GlobalPosition, sun = here.Home.Turn.ToBasis() * here.Space.ToSun;
         double sunOff = Angle(sun.ToNumerics(), (here.Home.Centre - eye).Normalized().ToNumerics());
-        float radius = (float)((ShaderMaterial)here.Space.Environment.Sky.SkyMaterial).GetShaderParameter("sun_radius"), wantRadius = MathF.Asin((float)system.Star.Radius / here.Home.Centre.DistanceTo(eye));
-        Check(sunOff < 0.5 && MathF.Abs(radius / wantRadius - 1f) < 0.01f, $"the sky's sun stands where the star is ({sunOff:F3}° off), its disc {2 * radius * 180 / MathF.PI:F1}° across as the star is from here");
+        float radius = (float)((ShaderMaterial)here.Space.Environment.Sky.SkyMaterial).GetShaderParameter("sun_radius");
+        float wantRadius = MathF.Max(MathF.Asin((float)system.Star.Radius / here.Home.Centre.DistanceTo(eye)), StarSystem.LeastAngular);
+        Check(sunOff < 0.5 && MathF.Abs(radius / wantRadius - 1f) < 0.01f, $"the sky's sun stands where the star is ({sunOff:F3}° off), its disc {2 * radius * 180 / MathF.PI:F2}° across as the {system.Kind} is from here ({2 * wantRadius * 180 / MathF.PI:F2}°)");
 
         // The star left behind, a point in this sky at its true bearing: in the catalogue as baked from here, and as the sky's own uniforms draw it.
         N.Vector3 truth = N.Vector3.Normalize(Catalogue.Stars[from].Position - Catalogue.Stars[star].Position);

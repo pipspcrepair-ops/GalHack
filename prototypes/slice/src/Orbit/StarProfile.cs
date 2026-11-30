@@ -27,7 +27,7 @@ public sealed class StarProfile
     /// and class by the start system's recipe (<see cref="StarSystem.ForStar"/>). The one way every star gets its system:
     /// the map's summaries, a fold's destination and the sky from there all read it.
     /// </summary>
-    public static StarSystem Of(Galaxy galaxy, int id) => StarSystem.ForStar(galaxy.SystemSeed(id), SkyRig.ClassOf(galaxy.Stars[id].Kind));
+    public static StarSystem Of(Galaxy galaxy, int id) => StarSystem.ForStar(galaxy.SystemSeed(id), galaxy.Stars[id].Kind);
 
     /// <summary>The system of a star: the start world's own at the start's star.</summary>
     public StarSystem System(int id)

@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
+using GalHack.Stars;
 using Planets.Gen;
 using Planets.Look;
 
 namespace PlanetSurface.Skies;
-
-public enum StarClass { RedDwarf, Orange, Yellow, White, BlueWhite }
 
 public enum AirKind { Thin, Breathable, Humid, Dusty, Ash, Sulfurous, Exotic }
 
@@ -32,7 +31,7 @@ public sealed record SkyBody
 /// A world's place in its system, as far as the sky is concerned: the star it circles, the air it
 /// breathes, and what else hangs overhead. Derived deterministically from the planet spec, so
 /// every player sees the same sky, and the sky follows the place:
-/// - <b>Star</b>: its class sets the sunlight's colour (Planck's law at its temperature) and how
+/// - <b>Star</b>: its kind's numbers (<see cref="StarModel"/>) set the sunlight's colour (Planck's law at its temperature) and how
 ///   big and bright the sun is. A red dwarf's world has orange light under a grey-gold sky.
 /// - <b>Air</b>: its kind and thickness, through the world's palette (<see cref="WorldPalette"/>):
 ///   Rayleigh scattering of that starlight gives the clear sky (blue under a yellow star), its trace
@@ -42,7 +41,7 @@ public sealed record SkyBody
 /// </summary>
 public sealed record SkySystem
 {
-    public StarClass Star { get; init; }
+    public StarKind Star { get; init; }
     public Rgb StarColor { get; init; }
     public float SunEnergy { get; init; }
     public AirKind Air { get; init; }
@@ -78,19 +77,19 @@ public sealed record SkySystem
     }
 
     /// <summary>Tests and shots: every world rolled from here on circles this star (null: its own).</summary>
-    public static StarClass? ForceStar;
+    public static StarKind? ForceStar;
 
     /// <summary>The real skies: every world's palette in the game is its sky's, made with its own star and air (a generator alone has none).</summary>
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void UseRealSkies() => WorldPalette.Of = spec => For(spec).Palette;
 
     /// <param name="star">the star it really circles, where that isn't the one its own spec would pick (a moon in another world's system)</param>
-    public static SkySystem For(PlanetSpec spec, StarClass? star = null)
+    public static SkySystem For(PlanetSpec spec, StarKind? star = null)
     {
         var rng = new Rng(Hash.Of(spec.Seed, 0x534B59, (long)spec.Archetype, spec.Variant));
         bool today = WorldPalette.IsToday(spec);
-        StarClass picked = PickStar(spec, ref rng);
-        StarClass sun = star ?? ForceStar ?? picked;
+        StarKind picked = PickStar(spec, ref rng);
+        StarKind sun = star ?? ForceStar ?? picked;
         AirKind air = AirOf(spec);
         float density = air switch
         {
@@ -110,7 +109,7 @@ public sealed record SkySystem
             _ => (Particles.Clean, 0.04f),
         };
         AirMix mix = spec.Airless ? AirMix.None : new AirMix(density, particles, aerosol * spec.AirThickness, air is AirKind.Breathable or AirKind.Humid);
-        WorldPalette palette = WorldPalette.Make(spec, WorldPalette.Kelvins[(int)sun], mix);
+        WorldPalette palette = WorldPalette.Make(spec, StarModel.Of(sun).Kelvin, mix);
         float hue = rng.NextFloat(); // a dusty or exotic sky's own shade in today's look
         if (palette.Today) palette = TodaySky(palette, sun, air, hue, spec.Variant);
         Rgb starColor = palette.Star;
@@ -120,10 +119,7 @@ public sealed record SkySystem
         Rgb nebulaA = HueColor(nh, 0.75f), nebulaB = HueColor(Frac(nh + 0.18f + 0.3f * rng.NextFloat()), 0.65f);
 
         var bodies = MakeBodies(spec, ref rng, air, today);
-        float energy = sun switch
-        {
-            StarClass.RedDwarf => 1.1f, StarClass.Orange => 1.25f, StarClass.Yellow => 1.35f, StarClass.White => 1.5f, _ => 1.6f,
-        };
+        float energy = SunEnergyOf(sun);
         if (air == AirKind.Ash) energy *= 0.75f;
 
         string body = bodies.Count == 0 ? "no moons" : string.Join(", ", bodies.ConvertAll(b => b.Name));
@@ -136,9 +132,18 @@ public sealed record SkySystem
             StarsByDay = air == AirKind.Thin ? 0.35f : 0f,
             Nebula = nebula, NebulaA = nebulaA, NebulaB = nebulaB, Bodies = bodies,
             DayMinutes = 18f + rng.NextFloat() * 14f,
-            Summary = $"{StarName(sun)} star · {AirName(air)} air · {body}{(nebula ? " · nebula" : "")}",
+            Summary = $"{StarModel.Name(sun)} · {AirName(air)} air · {body}{(nebula ? " · nebula" : "")}",
         };
     }
+
+    /// <summary>The most a sun's light is ever worth on the ground: a blue-white star's (no world lights brighter than one did before the star model).</summary>
+    public const float MostSunEnergy = 1.6f;
+
+    /// <summary>
+    /// How strong a star's light is on the ground, from its temperature (<see cref="StarModel.Kelvin"/>): 1.35 under the Sun's, the
+    /// fit through what the five classes gave before the star model (1.1 at 3,300 K, 1.6 at 9,000 K), capped at <see cref="MostSunEnergy"/>.
+    /// </summary>
+    public static float SunEnergyOf(StarKind star) => MathF.Min(MostSunEnergy, 1.35f * MathF.Pow(StarModel.Of(star).Kelvin / 5800f, 0.365f));
 
     /// <summary>
     /// A body with no air under a system's star: nothing scatters the light, so the sky is black by
@@ -159,34 +164,34 @@ public sealed record SkySystem
         {
             Air = AirKind.Thin, Thickness = 0f, Density = 0.02f, Zenith = black, Horizon = black, Haze = black, Sunset = black,
             NightZenith = black, StarsByDay = 1f, Nebula = star.Nebula, Shade = Oklab.Lch(0.55f, Math.Clamp(0.06f + 2f * light.Chroma, 0.06f, 0.17f), hue).ToRgb(),
-            Summary = $"{StarName(star.Star)} star · no air",
+            Summary = $"{StarModel.Name(star.Star)} · no air",
         };
     }
 
     /// <summary>The star a world circles: its system's first roll, as it always was, so the palette never changes what a seed makes.</summary>
-    static StarClass PickStar(PlanetSpec spec, ref Rng rng)
+    static StarKind PickStar(PlanetSpec spec, ref Rng rng)
     {
         float r = rng.NextFloat();
         return spec.Archetype switch
         {
-            Archetype.Temperate => r < 0.7f ? StarClass.Yellow : StarClass.Orange,
-            Archetype.Arid => r < 0.55f ? StarClass.Yellow : StarClass.White,
-            Archetype.Ice => r < 0.5f ? StarClass.White : r < 0.75f ? StarClass.BlueWhite : StarClass.Orange,
-            Archetype.Lava => r < 0.5f ? StarClass.Orange : StarClass.RedDwarf,
-            _ => r < 0.3f ? StarClass.BlueWhite : r < 0.55f ? StarClass.RedDwarf : r < 0.8f ? StarClass.White : StarClass.Yellow,
+            Archetype.Temperate => r < 0.7f ? StarKind.YellowDwarf : StarKind.OrangeDwarf,
+            Archetype.Arid => r < 0.55f ? StarKind.YellowDwarf : StarKind.WhiteStar,
+            Archetype.Ice => r < 0.5f ? StarKind.WhiteStar : r < 0.75f ? StarKind.BlueGiant : StarKind.OrangeDwarf,
+            Archetype.Lava => r < 0.5f ? StarKind.OrangeDwarf : StarKind.RedDwarf,
+            _ => r < 0.3f ? StarKind.BlueGiant : r < 0.55f ? StarKind.RedDwarf : r < 0.8f ? StarKind.WhiteStar : StarKind.YellowDwarf,
         };
     }
 
 
     /// <summary>
     /// Today's look (<see cref="WorldPalette.IsToday"/>): the hand-made sky the game had before the palette. The starlight's colour
-    /// by class; the clear sky its Rayleigh scattering (1/lambda^4 at 680, 550 and 440 nm); then each kind of air's own colours:
-    /// thin air's dark zenith, humid air's paler horizon, a dusty world's ochre, ash's brown-grey lid, sulfur's gold, exotic air's
-    /// fluorescing or spore-hazed families.
+    /// is its star's own (<see cref="StarModel.Colour"/>, as its disc is in every look and its point in the far galaxy); the clear sky
+    /// its Rayleigh scattering (1/lambda^4 at 680, 550 and 440 nm); then each kind of air's own colours: thin air's dark zenith,
+    /// humid air's paler horizon, a dusty world's ochre, ash's brown-grey lid, sulfur's gold, exotic air's fluorescing or spore-hazed families.
     /// </summary>
-    static WorldPalette TodaySky(WorldPalette p, StarClass star, AirKind air, float hue, int variant)
+    static WorldPalette TodaySky(WorldPalette p, StarKind star, AirKind air, float hue, int variant)
     {
-        Rgb starColor = Rgb.Hex(star switch { StarClass.RedDwarf => "ff9050", StarClass.Orange => "ffc488", StarClass.Yellow => "fff1dc", StarClass.White => "f4f6ff", _ => "c8dcff" });
+        Rgb starColor = StarModel.Colour(star);
         Rgb rayleigh = starColor * new Rgb(0.21f, 0.5f, 1f);
         rayleigh *= 1f / MathF.Max(rayleigh.R, MathF.Max(rayleigh.G, rayleigh.B));
         Rgb zenith = rayleigh * 0.62f, horizon = Rgb.Lerp(rayleigh, starColor, 0.55f) * 0.95f;
@@ -308,11 +313,6 @@ public sealed record SkySystem
         var c = new Rgb(Math.Clamp(r, 0f, 1f), Math.Clamp(g, 0f, 1f), Math.Clamp(b, 0f, 1f));
         return Rgb.Lerp(new Rgb(0.8f, 0.8f, 0.8f), c, saturation);
     }
-
-    static string StarName(StarClass s) => s switch
-    {
-        StarClass.RedDwarf => "red dwarf", StarClass.Orange => "orange", StarClass.Yellow => "yellow", StarClass.White => "white", _ => "blue-white",
-    };
 
     static string AirName(AirKind a) => a switch
     {

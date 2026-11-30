@@ -127,17 +127,26 @@ public partial class Spaceflight
 
     /// <summary>
     /// The radius of a body's highest orbit, from its centre (m): for a world, just inside the edge of the space where it is
-    /// the frame you fly in (its crossing, the band, and as far again as a moon takes over within); for a giant or the star, as
-    /// far out as it spans <see cref="WarpRules.HighOrbitAcross"/> degrees, past any rings; a belt's frame is a point in it.
+    /// the frame you fly in (its crossing, the band, and as far again as a moon takes over within); for a giant or the star,
+    /// <see cref="HighOrbitOf"/>; a belt's frame is a point in it.
     /// </summary>
     public float HighOrbit(OrbitZone o, Celestial c)
     {
         if (o.HasGlobe || !c.IsHome)
             return c.GlobeRadius + c.Ceiling + Rules.Crossing.Band + Rules.Space.TakesOverWithin - Warping.Inside;
-        if (c.Body.Kind is not (OrbiterKind.GasGiant or OrbiterKind.Star)) return 0f;
-        // As far out as it stands HighOrbitAcross degrees across (it fills the view), and clear of its rings.
-        double r = c.Body.Radius / Math.Sin(Warping.HighOrbitAcross * Math.PI / 360.0);
-        if (c.Body.Rings) r = Math.Max(r, c.Body.Radius * SpaceSky.RingOuter * 1.05);
+        return c.Body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(c.Body, Warping) : 0f;
+    }
+
+    /// <summary>
+    /// A giant's or the star's highest orbit, from its centre (m): as far out as it spans <see cref="WarpRules.HighOrbitAcross"/>
+    /// degrees across (it fills the view), and clear of its rings. No star's is nearer than a yellow dwarf's: round a compact
+    /// star (a white dwarf, a neutron star, a black hole) you arrive and stop where you would round any star, until F1 draws them.
+    /// </summary>
+    public static float HighOrbitOf(Orbiter body, WarpRules rules)
+    {
+        double size = body.Kind == OrbiterKind.Star ? Math.Max(body.Radius, StarSystem.StarRadius(GalHack.Stars.StarKind.YellowDwarf)) : body.Radius;
+        double r = size / Math.Sin(rules.HighOrbitAcross * Math.PI / 360.0);
+        if (body.Rings) r = Math.Max(r, body.Radius * SpaceSky.RingOuter * 1.05);
         return (float)r;
     }
 
