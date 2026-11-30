@@ -55,10 +55,13 @@ public partial class DressPlanTest : Node
         var any = lib.Families.Where(f => f.Variants.Count > 0 && !settled.Contains(f)).ToList();
         var places = settled.Select(f => (Family: f, State: PoiState.Active)).ToList();
         for (int i = 0; i < Others; i++) places.Add((any[rng.Next(any.Count)], (PoiState)rng.Next(4)));
+        // Each place's seeds drawn in turn; the Market dressed last, as one among many the game has dressed (the library loaded, its
+        // code and the looks it shares with the others made), not the first thing it ever dresses.
+        var rolled = places.Select(p => (p.Family, p.State, Layout: (ulong)rng.NextInt64(), Spawn: (ulong)rng.NextInt64())).OrderBy(p => p.Family.Id == "exchange_market").ToList();
+        Decor decor = Decor.Shared;
         var market = new List<(string Name, double Seconds)>();
-        foreach (var (f, state) in places)
+        foreach (var (f, state, layoutSeed, spawnSeed) in rolled)
         {
-            ulong layoutSeed = (ulong)rng.NextInt64(), spawnSeed = (ulong)rng.NextInt64();
             Backstop.Stage($"{f.Id} (layout {layoutSeed}) laid out");
             if (PoiFactory.TryLayout(lib, f, 0, f.Rarity, layoutSeed, null, out string why) is not { } layout)
             {
@@ -69,7 +72,7 @@ public partial class DressPlanTest : Node
             var memory = new PlaceMemory(new PoiSite { Instance = inst, Family = f, Name = f.Id });
             Backstop.Stage($"{layout.Name} spawned {spawnSeed} {state}: dressed");
             var watch = Stopwatch.StartNew();
-            memory.Rooms = Decor.Shared.Plan(memory);
+            memory.Rooms = decor.Plan(memory);
             double seconds = watch.Elapsed.TotalSeconds;
             if (f.Id == "exchange_market") market.Add((layout.Name, seconds));
             GD.Print($"  {layout.Name} ({f.Id}) spawned {spawnSeed} {state}: {memory.Rooms.Values.Sum(r => r.Plan.Placements.Count)} pieces in {memory.Rooms.Count} rooms,"
