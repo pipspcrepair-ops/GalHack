@@ -138,7 +138,7 @@ public static class Derelicts
         var pieces = new List<DerelictPlan>();
         var rng = new Random(unchecked((int)(poi.Seed ^ (poi.Seed >> 17))));
         N.Vector3 first = plan.Pieces[0].Origin;
-        List<Slice.Places.HullVessel.Result> built = Slice.Places.Hulks.Build(plan, catalogue, poi.State, poi.Seed, Slice.Places.Hulks.Deco());
+        List<Slice.Places.HullVessel.Result> built = Slice.Places.Hulks.Build(plan, catalogue, poi.State, poi.Seed, Slice.Places.Decor.Shared.Poi);
         for (int i = 0; i < built.Count; i++)
         {
             Slice.Places.HullVessel.Result hull = built[i];

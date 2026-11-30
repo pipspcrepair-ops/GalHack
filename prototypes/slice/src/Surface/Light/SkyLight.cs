@@ -88,7 +88,7 @@ public partial class SkyLight : Node
             EyeOpen = 1f;
             return;
         }
-        if (!Zone.Arrived) return; // its world still being made
+        if (!Zone.Arrived) return; // its world not yet arrived (its one readiness signal)
         _since += delta;
         _sincePoll += delta;
         Finish();

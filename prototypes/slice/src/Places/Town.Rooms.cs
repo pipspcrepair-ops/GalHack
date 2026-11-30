@@ -60,7 +60,8 @@ public sealed partial class Town
             _lie.Add(null);
             _own.Add(null);
         }
-        if (m.Rooms == null || Decor.Shared is not { } decor) return;
+        if (m.Rooms == null) return;
+        Decor decor = Decor.Shared;
         var tags = m.Inst.Family.Tags;
         bool shop = tags.Contains("shop") || tags.Contains("market") || tags.Contains("trade") || tags.Contains("settlement");
         var reach = Spots.Count > 0 ? _nav.Reachable(Spots[0].Cell) : new HashSet<PInt3>();
@@ -72,9 +73,7 @@ public sealed partial class Town
             {
                 DecoPlacement pl = room.Plan.Placements[i];
                 if (taken != null && taken.Contains(i) || pl.Support >= 0 || pl.Fall != DecoFall.None || pl.State is DecoState.Broken or DecoState.Burnt or DecoState.Buried) continue;
-                DecoPiece piece;
-                try { piece = decor.Forge.Catalogue.Piece(pl.Piece); }
-                catch (KeyNotFoundException) { continue; }
+                DecoPiece piece = decor.Forge.Catalogue.Piece(pl.Piece);
                 string use = UseOf(piece.Roles, shop);
                 if (use == null) continue;
                 float yaw = Mathf.DegToRad(pl.Yaw);

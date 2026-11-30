@@ -51,7 +51,7 @@ public partial class OccupantTest
         try { inst = Place(f, PoiState.Abandoned); }
         catch (InvalidOperationException) { t.Failed++; return; } // the generator gave up on a seed: the game skips such a place
         PlaceMemory m = Memory(inst);
-        m.Rooms = Decor.Shared?.Plan(m);
+        m.Rooms = Decor.Shared.Plan(m);
         PlaceFauna fauna = PlaceFauna.Plan(m, deep);
         PoiPopulation pop = fauna.Population;
         if (pop.Silent) return;

@@ -19,7 +19,12 @@ namespace Slice.Places;
 public partial class RuinLoot : Node
 {
     public SurfaceZone Zone;
-    public Func<Vector3> Focus = () => Vector3.Zero;
+    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
+
+    public override void _Ready()
+    {
+        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
+    }
 
     /// <summary>How near a ruin you come before its caches are opened up.</summary>
     public const float Reach = 70f;
@@ -36,9 +41,10 @@ public partial class RuinLoot : Node
         if (_spawn != null)
         {
             if (!_spawn.IsCompleted) return;
-            var (ruin, inst) = _spawn.Result;
+            Task<(FlavourRuin Ruin, PoiInstance Inst)> done = _spawn;
             _spawn = null;
-            Make(ruin, inst);
+            if (done.IsFaulted) Zone.Fault("opening a ruin's caches", done.Exception); // (the ruin keeps its drawn crates, unopened)
+            else Make(done.Result.Ruin, done.Result.Inst);
             return;
         }
         if ((_scan -= delta) > 0) return;

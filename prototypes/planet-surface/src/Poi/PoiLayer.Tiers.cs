@@ -249,8 +249,8 @@ public partial class PoiLayer
             if (p.Node != null || p.LowMesh is not { IsCompleted: true }) continue;
             if (p.LowMesh.IsFaulted)
             {
-                // Said once, and the place left without a far mesh: rethrown every frame it stopped the whole layer.
-                GD.PushError($"could not make {p.Site.Name}'s far mesh: {p.LowMesh.Exception?.GetBaseException().Message}");
+                // Reported, and the place left without a far mesh: rethrown every frame it stopped the whole layer.
+                Fault($"making {p.Site.Name}'s far mesh at {p.Site.Origin}", p.LowMesh.Exception);
                 p.LowMesh = null;
                 continue;
             }
@@ -266,7 +266,7 @@ public partial class PoiLayer
             if (built || t.Mesh is not { IsCompleted: true }) continue;
             if (t.Mesh.IsFaulted)
             {
-                GD.PushError($"could not make a city tile's far mesh: {t.Mesh.Exception?.GetBaseException().Message}");
+                Fault($"making the far mesh of the city tile at {t.First.Origin}", t.Mesh.Exception);
                 t.Mesh = null;
                 continue;
             }
@@ -470,7 +470,7 @@ public partial class PoiLayer
         if (!p.MidMeshes.IsCompleted || p.MidOccluders is { IsCompleted: false }) return false;
         if (p.MidMeshes.IsFaulted)
         {
-            GD.PushError($"could not draw {p.Site.Name}: {p.MidMeshes.Exception?.GetBaseException()}");
+            Fault($"drawing {p.Site.Name} at {p.Site.Origin}", p.MidMeshes.Exception);
             p.MidMeshes = null;
             return true;
         }

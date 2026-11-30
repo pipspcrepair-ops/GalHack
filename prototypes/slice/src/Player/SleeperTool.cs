@@ -52,15 +52,17 @@ public sealed class SleeperTool
     readonly SliceRules.MaterialRules _yields;
 
     public ToolMode Mode = ToolMode.Gather;
+
+    // What it works with, all passed in when it is made (a tool without one is refused, never a quiet half of a tool).
     /// <summary>The planet's standing places: the tool salvages their blocks and dressing and breaks their hidden walls.</summary>
-    public PoiPlaces Places;
-    public Debris Debris;
-    public Sfx Sfx;
-    public ShotFx Fx;
-    /// <summary>The shot pipeline: its hit test, its sound pool and the hit confirmation (set by the game).</summary>
-    public Slice.Arms.ArmsHost Arms;
+    public readonly PoiPlaces Places;
+    public readonly Debris Debris;
+    public readonly Sfx Sfx;
+    public readonly ShotFx Fx;
+    /// <summary>The shot pipeline: its hit test, its sound pool and the hit confirmation.</summary>
+    public readonly Slice.Arms.ArmsHost Arms;
     /// <summary>The build tool: blocks that come away whole go through its take-down, destroyed ones come back through its restore.</summary>
-    public Slice.Construction.BuildTool Builder;
+    public readonly Slice.Construction.BuildTool Builder;
 
     /// <summary>Every bolt the tool throws, on the tick it is drawn: a sharper jolt on top of the tool's shake (a gathering pulse's lighter, by this share of a blast's).</summary>
     public event Action<float> Shook;
@@ -145,12 +147,20 @@ public sealed class SleeperTool
     float _cooldown;
     double _thunderAt = -10;
 
-    public SleeperTool(SurfaceZone zone, Survivor survivor, Suit suit, PlayerInventory pack)
+    public SleeperTool(SurfaceZone zone, Survivor survivor, Suit suit, PlayerInventory pack,
+        PoiPlaces places, Debris debris, Sfx sfx, ShotFx fx, Slice.Arms.ArmsHost arms, Slice.Construction.BuildTool builder)
     {
-        _zone = zone;
-        _survivor = survivor;
-        _suit = suit;
-        _pack = pack;
+        static T Given<T>(T it, string name) where T : class => it ?? throw new ArgumentNullException(name, $"a sleeper tool is made with its {name}");
+        _zone = Given(zone, nameof(zone));
+        _survivor = Given(survivor, nameof(survivor));
+        _suit = Given(suit, nameof(suit));
+        _pack = Given(pack, nameof(pack));
+        Places = Given(places, nameof(places));
+        Debris = Given(debris, nameof(debris));
+        Sfx = Given(sfx, nameof(sfx));
+        Fx = Given(fx, nameof(fx));
+        Arms = Given(arms, nameof(arms));
+        Builder = Given(builder, nameof(builder));
         _rules = zone.Data.Rules.Tool;
         _yields = zone.Data.Rules.Materials;
     }
@@ -163,7 +173,7 @@ public sealed class SleeperTool
         _cooldown -= dt;
         Aim();
         // On a block of ours: outlined, with what comes back. Someone else's isn't ours to take down.
-        OnStructure = Mode == ToolMode.Gather && Builder != null && Builder.AimTakeDown();
+        OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown();
         if (OnStructure && !Ours(Builder.TargetVessel)) { OnStructure = false; Builder.Hide(); }
         if (OnStructure) TargetLabel = Builder.Verdict;
         BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Bolt.Range);
@@ -181,7 +191,7 @@ public sealed class SleeperTool
         if (!WorldRay.Cast(_zone, _survivor, range, Layers.World | Layers.Hull, out LookHit look)) return PlantOn();
         if (look.Vessel is Slice.Vessels.Vessel v)
             return v.Structure.TryGetBlock(look.Cell, out _, out GalHack.Structures.Block b) ? (b.Hp, v.Structure.StatsOf(b).MaxHp) : null;
-        if (Places != null && Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return Places.Health(h);
+        if (Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return Places.Health(h);
         return PlantOn();
     }
 
@@ -206,7 +216,7 @@ public sealed class SleeperTool
         _placeHit = null;
         _wreck = null;
         _tell = null;
-        if (!OnBlock && Places != null && WorldRay.Cast(_zone, _survivor, _rules.Reach, Layers.World | Layers.Props | Place.SceneryLayer, out LookHit p)
+        if (!OnBlock && WorldRay.Cast(_zone, _survivor, _rules.Reach, Layers.World | Layers.Props | Place.SceneryLayer, out LookHit p)
             && (!HasTarget || p.Distance < ground + 0.05f))
         {
             _placePoint = p.Point;
@@ -298,7 +308,7 @@ public sealed class SleeperTool
             if (verdict == Verdict.Bedrock) { refused.Bedrock = 1; Said?.Invoke("BEDROCK", Tones.Warning); }
             else if (verdict == Verdict.Anchored) refused.Anchored = 1;
             else refused.AlreadyAir = 1;
-            Sfx?.Play(Sfx.Sound.Clank, at);
+            Sfx.Play(Sfx.Sound.Clank, at);
             return refused;
         }
         _suit.Worked();
@@ -331,15 +341,15 @@ public sealed class SleeperTool
         {
             OreCells += ore;
             if (ore > 0) OreDug?.Invoke(ore);
-            Debris?.Burst(edit.Removed, _survivor.WorldEye());
-            Sfx?.Play(Sfx.Sound.Dig, at);
-            if (ore > 0) Sfx?.Play(Sfx.Sound.Ore, at, 1f, -4f);
+            Debris.Burst(edit.Removed, _survivor.WorldEye());
+            Sfx.Play(Sfx.Sound.Dig, at);
+            if (ore > 0) Sfx.Play(Sfx.Sound.Ore, at, 1f, -4f);
         }
         else
         {
             // Still chipping: a puff of grit and a low scrape.
-            Debris?.Puff(at, _zone.Grit(at), 0.35f);
-            Sfx?.Play(Sfx.Sound.Dig, at, 0.8f, -9f);
+            Debris.Puff(at, _zone.Grit(at), 0.35f);
+            Sfx.Play(Sfx.Sound.Dig, at, 0.8f, -9f);
         }
         Announce(got, quietStone: got.Count > 1);
         return edit;
@@ -378,8 +388,8 @@ public sealed class SleeperTool
         int worked = _tellsWorked.GetValueOrDefault((d.X, d.Y)), pulses = Math.Min(TellPulses - worked, (int)MathF.Ceiling(Tier.Rate));
         _tellsWorked[(d.X, d.Y)] = worked + pulses;
         Vector3 at = _placePoint;
-        Sfx?.Play(Sfx.Sound.Clank, at, 1.1f, -8f);
-        Debris?.Puff(at, _zone.Grit(at), 0.5f);
+        Sfx.Play(Sfx.Sound.Clank, at, 1.1f, -8f);
+        Debris.Puff(at, _zone.Grit(at), 0.5f);
         if (OreOf(d.Kind) is ItemDef item)
         {
             Give(item.Id, TellOrePerPulse * pulses);
@@ -397,8 +407,8 @@ public sealed class SleeperTool
         _suit.Worked();
         float damage = Places.Rules.Salvage.ToolDamage * Tier.Rate;
         var (got, message) = _wreck != null ? Places.Work(_wreck, damage) : Places.Work(_placeHit.Value, damage);
-        Sfx?.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
-        Debris?.Puff(_placePoint, new Color(0.55f, 0.52f, 0.48f, 0.6f), 0.5f);
+        Sfx.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
+        Debris.Puff(_placePoint, new Color(0.55f, 0.52f, 0.48f, 0.6f), 0.5f);
         if (got != null && !got.IsEmpty)
         {
             foreach (var (id, n) in got) Give(id, n);
@@ -451,9 +461,9 @@ public sealed class SleeperTool
         }
         Vector3 crown = plant + Vector3.Up * (tree ? Math.Min(6f, species == null ? 2.2f * size + 1f : species.Height * scale * 0.5f) : 0.6f * size);
         struck = boulder ? plant + Vector3.Up * 0.4f : plant.Lerp(crown, 0.5f);
-        if (boulder) Debris?.Puff(plant + Vector3.Up * 0.4f, _zone.Grit(plant), 0.7f);
+        if (boulder) Debris.Puff(plant + Vector3.Up * 0.4f, _zone.Grit(plant), 0.7f);
         else Trees.Leaves(crown, TreeFx.LeafOf(kind, species), tree ? 14 : 8, tree ? 1.2f : 0.4f);
-        Sfx?.Play(Sfx.Sound.Dig, plant, tree ? 0.8f : 1.4f, -9f);
+        Sfx.Play(Sfx.Sound.Dig, plant, tree ? 0.8f : 1.4f, -9f);
         if (_zone.Planet.Felled.Contains(sighting.Id))
         {
             PlantsCut++;
@@ -461,7 +471,7 @@ public sealed class SleeperTool
             if (tree)
             {
                 TreesFelled++;
-                Sfx?.Play(Sfx.Sound.Dig, plant, 0.6f, -2f);
+                Sfx.Play(Sfx.Sound.Dig, plant, 0.6f, -2f);
             }
         }
         Announce(got, quietStone: false);
@@ -469,7 +479,7 @@ public sealed class SleeperTool
     }
 
     /// <summary>The plating gun's beam from the barrel tip to the block it plates (call each frame it works).</summary>
-    public void ShowBeam(Vector3 to) => Fx?.Beam(Muzzle, to);
+    public void ShowBeam(Vector3 to) => Fx.Beam(Muzzle, to);
 
     // ---- Gather: the blast -----------------------------------------------------------------------
 
@@ -511,7 +521,7 @@ public sealed class SleeperTool
             return;
         }
         ShotHit hit = default;
-        bool met = Arms != null && Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out hit);
+        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out hit);
         Vector3 at = met ? hit.Point.ToGodot() : eye + dir * Bolt.Range;
         if (Harvest(eye, dir, met ? hit.Distance : Bolt.Range)) return;
         switch (met ? hit.Kind : HitKind.Ground)
@@ -527,7 +537,7 @@ public sealed class SleeperTool
                 Hurt(c, damage * _zone.Wildlife.HitScale(c, at));
                 CreatureHit?.Invoke(c);
                 CreatureStruck?.Invoke(c, at, dir);
-                Fx?.Impact(at, -dir, ImpactKind.Creature, lit: false);
+                Fx.Impact(at, -dir, ImpactKind.Creature, lit: false);
                 Strike(at, Vector3.One * 0.3f, 3, attack: true);
                 return;
             case HitKind.Field:
@@ -566,7 +576,7 @@ public sealed class SleeperTool
             foreach (var (id, n) in Places.Wear(dressed, BlastWear))
                 if (_zone.Data.Items.Has(id)) Earn(id, n * Bolt.ExtractShare, got);
             Announce(got, quietStone: false);
-            Sfx?.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
+            Sfx.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
             Strike(_placePoint, Vector3.One * 0.35f, 4, attack: true);
         }
         else if (!OnBlock && OnPlace)
@@ -586,9 +596,9 @@ public sealed class SleeperTool
         else
         {
             // Into the air, or ground beyond the tool's reach: lightning and nothing else. In a town that's noticed.
-            if (met) Fx?.Impact(at, hit.Normal.ToGodot(), ImpactKind.Ground, lit: false);
+            if (met) Fx.Impact(at, hit.Normal.ToGodot(), ImpactKind.Ground, lit: false);
             Strike(at, Vector3.One * 0.25f, met ? 2 : 0, attack: true);
-            (Places?.TownAt(eye) ?? Places?.TownAt(at))?.Provoked();
+            (Places.TownAt(eye) ?? Places.TownAt(at))?.Provoked();
         }
     }
 
@@ -605,9 +615,9 @@ public sealed class SleeperTool
         t.Struck(p, Bolt.PersonDamage, GalHack.Arms.DamageClass.Energy, byPlayer: true);
         if (p.Health.Current < was) Bio();
         if (t.Stun(p, Bolt.StunSeconds, Bolt.RestunSeconds)) Stunned++;
-        Arms?.Confirm(p.Dead);
-        Arms?.Sounds?.Play(CombatSound.Flesh, at, 1.1f, -4f);
-        Fx?.Impact(at, -dir, ImpactKind.Creature, lit: false);
+        Arms.Confirm(p.Dead);
+        Arms.Sounds.Play(CombatSound.Flesh, at, 1.1f, -4f);
+        Fx.Impact(at, -dir, ImpactKind.Creature, lit: false);
         Strike(at, new Vector3(0.22f, 0.45f, 0.22f), 4, attack: true);
     }
 
@@ -620,7 +630,7 @@ public sealed class SleeperTool
         if (c.Stun(Bolt.StunSeconds, Bolt.RestunSeconds)) Stunned++;
         CreatureHit?.Invoke(c);
         CreatureStruck?.Invoke(c, at, dir);
-        Fx?.Impact(at, -dir, ImpactKind.Creature, lit: false);
+        Fx.Impact(at, -dir, ImpactKind.Creature, lit: false);
         Strike(at, new Vector3(0.22f, 0.45f, 0.22f), 4, attack: true);
     }
 
@@ -640,7 +650,7 @@ public sealed class SleeperTool
             if (c.Dead && c.Species.Id != CharacterModel.Sleeper.Id) { body = c; reach = from + d; }
             else from += d + 0.5f; // on past the living
         }
-        Town.Person person = Places?.PersonAlong(eye, dir, reach, out _, dead: true);
+        Town.Person person = Places.PersonAlong(eye, dir, reach, out _, dead: true);
         object owner = (object)person ?? body;
         if (owner == null) return false;
         Vector3 at = person != null ? person.Town.World(person.Pos) : _zone.Wildlife.WorldOf(body);
@@ -680,7 +690,7 @@ public sealed class SleeperTool
     float BlastWear => Bolt.BlockPerSecond * _rules.ShotInterval * Tier.Shot;
 
     /// <summary>The hit points of a deco piece (a piece with none stated takes 120).</summary>
-    static float DecoHp(string piece) => Decor.Shared?.Catalogue.Piece(piece).Hp is > 0 and var hp ? hp : 120f;
+    static float DecoHp(string piece) => Decor.Shared.Catalogue.Piece(piece).Hp is > 0 and var hp ? hp : 120f;
 
     /// <summary>A sleeper's structure, or one with no core: its blocks are ours to take back whole.</summary>
     public static bool Ours(Slice.Vessels.Vessel v) => v.Structure.Core == null || v.Structure.Owner == GalHack.Structures.Building.DefaultOwner;
@@ -699,17 +709,14 @@ public sealed class SleeperTool
         if (Ours(v))
         {
             Strike(centre, Vector3.One * size * 0.5f, 3);
-            if (Builder != null)
-            {
-                int before = Builder.TakenDown, decos = v.Decos.Count;
-                Builder.TakeDown(v, cell);
-                if (Builder.TakenDown > before || v.Decos.Count < decos) TakenWhole++;
-            }
+            int before = Builder.TakenDown, decos = v.Decos.Count;
+            Builder.TakeDown(v, cell);
+            if (Builder.TakenDown > before || v.Decos.Count < decos) TakenWhole++;
             return;
         }
         float amount = BlastWear, max = s.StatsOf(b).MaxHp, dealt = MathF.Min(b.Hp, amount);
         var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        if (Builder?.AimedDeco() is { } deco && Builder.TargetVessel == v)
+        if (Builder.AimedDeco() is { } deco && Builder.TargetVessel == v)
         {
             // A piece set on it: worn the same, and it comes away as a piece does (the whole piece's bill is the one deco block).
             float hp = DecoHp(deco.Piece);
@@ -726,7 +733,7 @@ public sealed class SleeperTool
         }
         Extracted++;
         Announce(got, quietStone: false);
-        Fx?.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
+        Fx.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
         Strike(centre, Vector3.One * size * 0.5f, 5, attack: true);
     }
 
@@ -740,16 +747,16 @@ public sealed class SleeperTool
         Color blue = ShotFx.LightningBlue;
         // One event a bolt: drawn, counted and shaken together.
         Shots++;
-        Fx?.Lightning(Muzzle, to, blue, Bolt);
+        Fx.Lightning(Muzzle, to, blue, Bolt);
         Shook?.Invoke(attack ? 1f : Bolt.GatherShakeShare);
-        if (arcs > 0) Fx?.ArcOver(to, half, blue, arcs, Bolt);
+        if (arcs > 0) Fx.ArcOver(to, half, blue, arcs, Bolt);
         float pitch = 0.9f + 0.2f * (float)Random.Shared.NextDouble();
-        Arms?.Sounds?.Play(CombatSound.Crackle, to, pitch, attack ? 0f : -6f);
+        Arms.Sounds.Play(CombatSound.Crackle, to, pitch, attack ? 0f : -6f);
         double now = Time.GetTicksMsec() / 1000.0;
         if (now - _thunderAt >= Bolt.ThunderGap)
         {
             _thunderAt = now;
-            Arms?.Sounds?.Play(CombatSound.Thunder, Muzzle(), pitch, attack ? 0f : -8f, loud: attack);
+            Arms.Sounds.Play(CombatSound.Thunder, Muzzle(), pitch, attack ? 0f : -8f, loud: attack);
         }
         if (!attack) return; // (gathering works the suit itself)
         _suit.Worked();
@@ -767,12 +774,12 @@ public sealed class SleeperTool
     void Mend(float dt)
     {
         SliceRules.RepairRules r = _rules.Repair;
-        Fx?.RepairCone(Muzzle, _survivor.WorldLook, r.Range, r.Angle);
+        Fx.RepairCone(Muzzle, _survivor.WorldLook, r.Range, r.Angle);
         bool pulse = _cooldown <= 0f;
         if (pulse)
         {
             _cooldown = r.Interval;
-            Arms?.Sounds?.Play(CombatSound.Mend, Muzzle(), 0.95f + 0.1f * (float)Random.Shared.NextDouble(), -10f);
+            Arms.Sounds.Play(CombatSound.Mend, Muzzle(), 0.95f + 0.1f * (float)Random.Shared.NextDouble(), -10f);
         }
         Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
         if (WorldRay.Cast(_zone, _survivor, r.Range, Layers.World | Layers.Hull, out LookHit look) && look.OnBlock
@@ -800,7 +807,7 @@ public sealed class SleeperTool
         {
             if (v.Structure.Has(cell)) { v.Hits.Fallen.Remove(cell); continue; }
             if (!Pay(v, cell, fallen, r.RestoreShare, commit: false)) { why = $"REPAIR · {_zone.Data.Items.Describe(BillOf(v, fallen), 3)} NEEDED"; continue; }
-            why = Builder?.Restore(v, cell, fallen, v.Structure.StatsOf(fallen).MaxHp * r.RestoreShare);
+            why = Builder.Restore(v, cell, fallen, v.Structure.StatsOf(fallen).MaxHp * r.RestoreShare);
             if (why != null) continue;
             Pay(v, cell, fallen, r.RestoreShare);
             v.Hits.Fallen.Remove(cell);

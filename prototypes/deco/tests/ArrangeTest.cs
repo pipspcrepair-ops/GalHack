@@ -28,12 +28,16 @@ public partial class ArrangeTest : TestBase
 
     static readonly string[] States = { "active", "abandoned", "infested", "ruined" };
 
+    /// <summary>The run's seed: --seed=N replays its rolls.</summary>
+    static readonly ulong RunSeed = Godot.OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+
     protected override void RunAll()
     {
         Run("Arrangement data loads and resolves", TestData);
         Run("Generic POI props map to pieces", TestProps);
         Run("POI rooms dress", TestPoiRooms);
         Run("Same seed, same placements and disorder", TestDeterminism);
+        Run("Dressed on 8 threads at once, as dressed alone", TestThreads);
         Run("Rooms: no overlaps, nothing in a wall, doorways and paths clear", TestRooms);
         Run("Templates arrange pieces as used", TestTemplates);
         Run("Disorder follows the state and age", TestDisorder);
@@ -90,10 +94,15 @@ public partial class ArrangeTest : TestBase
     {
         var room = new DecoRoom { Width = w, Depth = d, Set = set, RoomId = recipe, State = state, Seed = seed };
         room.Doors.Add(new DecoDoor(DecoWall.South, w * 0.5f, 1.6f));
-        if (doors >= 2) room.Doors.Add(new DecoDoor(DecoWall.North, w * 0.3f, 1.4f));
+        if (doors >= 2 && d >= 4) room.Doors.Add(new DecoDoor(DecoWall.North, w * 0.3f, 1.4f));
         if (doors >= 3) room.Doors.Add(new DecoDoor(DecoWall.East, d * 0.5f, 1.4f));
         return room;
     }
+
+    static readonly (float w, float d)[] Sizes = { (6, 5), (10, 8), (14, 10), (20, 3) };
+
+    /// <summary>Every set's own mix and every recipe, as a room names them.</summary>
+    List<(string set, string recipe)> Mixes() => _arr.Sets.Keys.Select(s => (set: s, recipe: (string)null)).Concat(_arr.Recipes.Select(r => (set: r.Value.Set, recipe: r.Key))).ToList();
 
     void TestDeterminism()
     {
@@ -113,6 +122,95 @@ public partial class ArrangeTest : TestBase
         // A fresh forge (meshes rebuilt from nothing) agrees too.
         var other = new DecoPoi(new DecoForge(DataPaths.Deco), _arr);
         Check(other.Dress(MakeRoom("office", null, 10, 8, 2, "abandoned", 7)).Fingerprint() == _poi.Dress(MakeRoom("office", null, 10, 8, 2, "abandoned", 7)).Fingerprint(), "a second forge and planner agree");
+    }
+
+    const int Threads = 8;
+
+    /// <summary>
+    /// The game dresses places on workers and hulks on tasks, many at once, through its one DecoPoi and one library: a room or
+    /// site dressed while others are is furnished piece for piece as it is alone, and none throws. (One planner shared by every
+    /// dressing mixed their working lists: a hulk's build threw in DecoRules.Unreached.) The library's caches, filled from
+    /// every worker at once on a new game, give each look as they do filled alone.
+    /// </summary>
+    void TestThreads()
+    {
+        Note($"rooms, sites and looks rolled from seed {RunSeed} (--seed={RunSeed} replays them)");
+        Random roll = Rolls.From(RunSeed);
+        var mixes = Mixes();
+        string[] sites = _arr.Sites.Keys.ToArray();
+        var make = new List<Func<DecoRoom>>();
+        for (int i = 0; i < 64; i++)
+        {
+            var (set, recipe) = mixes[roll.Next(mixes.Count)];
+            var (w, d) = Sizes[roll.Next(Sizes.Length)];
+            int doors = 1 + roll.Next(3);
+            string state = States[roll.Next(States.Length)];
+            ulong seed = (ulong)roll.NextInt64();
+            // Most in a world's paint, as a place's rooms are (their pieces' tints made as they are dressed), some open to the weather.
+            DecoRgb? trim = roll.Next(4) > 0 ? DecoRgb.Hex($"{roll.Next(0x1000000):x6}") : null;
+            bool exposed = roll.Next(3) == 0;
+            make.Add(() => { DecoRoom r = MakeRoom(set, recipe, w, d, doors, state, seed); r.KitTrim = trim; r.Exposed = exposed; return r; });
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            string site = sites[roll.Next(sites.Length)], state = States[roll.Next(States.Length)];
+            var tech = (DecoTech)roll.Next(3);
+            ulong seed = (ulong)roll.NextInt64();
+            make.Add(() => _poi.SiteRoom(site, seed, tech, state));
+        }
+        static string Dress(DecoPoi poi, DecoRoom r) => (r.Outdoor ? poi.DressSite(r) : poi.Dress(r)).Fingerprint();
+        // At once on a fresh library, its caches filling from every thread, as a new game's workers find it.
+        var shared = new DecoPoi(new DecoForge(DataPaths.Deco), _arr);
+        Agree(make.Select(m => Dress(_poi, m())).ToArray(), i => Dress(shared, make[i]()), i => make[i]().ToString(),
+            $"{make.Count} rooms and sites dressed on {Threads} threads at once through one DecoPoi: each furnished piece for piece as when dressed alone");
+
+        // Every piece's shape (standing and fallen, fresh and weathered), its paint and a kit's tint of it, asked of a fresh library.
+        var looks = DataPaths.Deco.Pieces.Where(p => DecoForge.HasBuilder(p.Id))
+            .SelectMany(p => p.Falls.Prepend(DecoFall.None).SelectMany(f => new[] { (Piece: p, Fall: f, Old: false), (Piece: p, Fall: f, Old: true) }))
+            .OrderBy(_ => roll.Next()).ToArray();
+        DecoRgb kit = DecoRgb.Hex($"{roll.Next(0x1000000):x6}");
+        string Look(DecoForge f, int i)
+        {
+            var (p, fall, old) = looks[i];
+            DecoForge.Shape s = f.ShapeOf(p.Id, DecoState.Intact, fall, false, old ? DecoAge.OldWorld : DecoAge.Fresh, old);
+            string tint = $"{p.Palette}+kit{kit.ToHex()}";
+            f.AddPalette(f.Palette(p.Palette).Tinted(null, kit, tint));
+            return $"{s.Min} {s.Max} {f.Palette(tint)[DecoSlot.Trim].ToHex()}";
+        }
+        DecoForge one = new(DataPaths.Deco), all = new(DataPaths.Deco);
+        Agree(Enumerable.Range(0, looks.Length).Select(i => Look(one, i)).ToArray(), i => Look(all, i), i => $"{looks[i].Piece.Id}/{looks[i].Fall}",
+            $"{looks.Length} looks a new game's {Threads} workers ask a fresh library for at once (shapes, paints, kit tints): each as asked alone");
+    }
+
+    /// <summary>
+    /// Asks every item of <paramref name="alone"/> again on <see cref="Threads"/> threads started at once: each answer must be its
+    /// twin, and none may throw or hang. Notes the first that differs and the first faults.
+    /// </summary>
+    static void Agree(string[] alone, Func<int, string> together, Func<int, string> name, string what)
+    {
+        var got = new string[alone.Length];
+        var faults = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        int next = -1;
+        var start = new System.Threading.Barrier(Threads);
+        var workers = Enumerable.Range(0, Threads).Select(_ => new System.Threading.Thread(() =>
+        {
+            start.SignalAndWait();
+            for (int i; (i = System.Threading.Interlocked.Increment(ref next)) < alone.Length;)
+                try { got[i] = together(i); }
+                catch (Exception e) { faults.Enqueue($"{name(i)}: {e.GetType().Name} {e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("GalHack.Deco"))?.Trim()}"); }
+        }) { IsBackground = true }).ToList();
+        workers.ForEach(t => t.Start());
+        bool finished = workers.All(t => t.Join(TimeSpan.FromMinutes(2)));
+        var differ = Enumerable.Range(0, alone.Length).Where(i => got[i] != null && got[i] != alone[i]).ToList();
+        if (differ.Count > 0)
+        {
+            string[] a = alone[differ[0]].Split('\n'), b = got[differ[0]].Split('\n');
+            int k = 0;
+            while (k < a.Length && k < b.Length && a[k] == b[k]) k++;
+            Note($"{name(differ[0])}: line {k} alone '{(k < a.Length ? a[k] : "(none)")}', together '{(k < b.Length ? b[k] : "(none)")}'");
+        }
+        foreach (string f in faults.Take(3)) Note(f);
+        Check(finished && got.All(g => g != null) && differ.Count == 0, $"{what}, none threw ({faults.Count} threw, {differ.Count} differ{(finished ? "" : ", some never finished")})");
     }
 
     // ---- independent checks ------------------------------------------------------------------------
@@ -210,17 +308,14 @@ public partial class ArrangeTest : TestBase
 
     void TestRooms()
     {
-        var sizes = new (float w, float d)[] { (6, 5), (10, 8), (14, 10), (20, 3) };
-        var mixes = _arr.Sets.Keys.Select(s => (set: s, recipe: (string)null)).Concat(_arr.Recipes.Select(r => (set: r.Value.Set, recipe: r.Key))).ToList();
         int failures = 0;
-        foreach (var (set, recipe) in mixes)
-            foreach (var (w, d) in sizes)
+        foreach (var (set, recipe) in Mixes())
+            foreach (var (w, d) in Sizes)
                 foreach (int doors in new[] { 1, 2, 3 })
                     foreach (string state in States)
                         for (ulong seed = 1; seed <= 2; seed++)
                         {
                             DecoRoom room = MakeRoom(set, recipe, w, d, doors, state, seed * 1000 + (ulong)(w * 10 + d));
-                            if (d < 4) room.Doors.RemoveAll(x => x.Wall == DecoWall.North);
                             DecoPlan plan = _poi.Dress(room);
                             _print = unchecked(_print * 1099511628211UL ^ GalHack.Deco.DecoHash.Fnv(plan.Fingerprint()));
                             _rooms++;

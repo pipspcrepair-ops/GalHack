@@ -613,7 +613,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_bridge == null || Sim.IsStill) return; // its world still being made, or no air: nothing happens in it
+        if (!Zone.Arrived || Sim.IsStill) return; // its world not yet arrived (its one readiness signal), or no air: nothing happens in it
         if (Sim.Time != _lastStep)
         {
             _lastStep = Sim.Time;
@@ -939,7 +939,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     public override void _Process(double delta)
     {
-        if (_bridge == null || Sim.IsStill || Camera == null) return;
+        if (!Zone.Arrived || Sim.IsStill || Camera == null) return; // its world not yet arrived (its one readiness signal), no air, or nothing draws it
         float dt = (float)delta;
         Vector3 camera = Camera.GlobalPosition;
         Conditions c = Sim.LocalAt(camera); // the camera's region's weather, under its part of the front

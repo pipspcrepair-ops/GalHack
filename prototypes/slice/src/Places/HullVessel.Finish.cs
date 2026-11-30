@@ -138,9 +138,7 @@ public sealed partial class HullVessel
                 for (int u = x0; u <= x1; u++)
                     if (!s.Floor.Contains((u, v)) || s.Taken.Contains((u, v)) || !Has(u, s.Y - 1, v) || Has(u, s.Y, v) || Has(u, s.Y + 1, v))
                         room.Blocked.Add(new DecoRect(new System.Numerics.Vector2(u - x0 + 0.5f, v - z0 + 0.5f), new System.Numerics.Vector2(0.5f, 0), new System.Numerics.Vector2(0, 0.5f)));
-            DecoPlan plan;
-            try { plan = deco.Dress(room); }
-            catch (Exception) { continue; }
+            DecoPlan plan = deco.Dress(room); // a planner fault is the hulk's build's (Hulks reports it)
             var corner = new PoiGenerator.Gen.Int3(x0, s.Y, z0);
             var dropped = new HashSet<int>();
             for (int k = 0; k < plan.Placements.Count; k++)

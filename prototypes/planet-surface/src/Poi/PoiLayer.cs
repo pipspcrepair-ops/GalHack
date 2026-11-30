@@ -73,7 +73,13 @@ public partial class PoiLayer : Node3D
     /// The builder's thread runs only while the layer has a world and is in the scene (or was built out of it): left running,
     /// it held the whole world it builds for, and all its holders reach, after the world was freed (T1.8).
     /// </summary>
-    void StartBuilds() => Builds ??= new PoiBuilds(_world.Pois, _world.Map.WidthMeters, _world.Map.HeightMeters, _focus.X, _focus.Z);
+    void StartBuilds() => Builds ??= new PoiBuilds(_world.Pois, _world.Map.WidthMeters, _world.Map.HeightMeters, _focus.X, _focus.Z, Fault);
+
+    string _worldName = "";
+    ulong _worldSeed;
+
+    /// <summary>A fault in making this world's places (a build, a far mesh, a room's dressing), from any thread: reported once through the one fault path, naming the world (the node the layer hangs in) and its seed.</summary>
+    void Fault(string what, System.Exception e) => GalHack.Testing.Checks.Fault(_worldName, _worldSeed, what, e);
 
     void StopBuilds()
     {
@@ -107,6 +113,7 @@ public partial class PoiLayer : Node3D
         Clear();
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // places stand still; they only move by whole planets at a seam
         _world = world;
+        (_worldName, _worldSeed) = (GetParent()?.Name ?? Name, world.Spec.Seed);
         _focus = new Vector3((float)world.Landing.X, 0f, (float)world.Landing.Y);
         StartBuilds();
         if (Far == null) AddChild(Far = new FarLights { Name = "Far lights" });

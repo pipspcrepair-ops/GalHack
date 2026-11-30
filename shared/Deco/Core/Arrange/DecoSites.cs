@@ -11,12 +11,12 @@ namespace GalHack.Deco;
 /// and airliner wrecks. Each site runs north to south (along z) and keeps a lane clear end to end,
 /// wide enough to drive (or walk, for rail and docks). In an old-world place the vehicles are rusted
 /// hulks, doors flung open, grass through the cracks; the frontier gets carts and diesel, rich
-/// worlds skimmers and maglevs. Deterministic from the site's seed.
+/// worlds skimmers and maglevs. Deterministic from the site's seed. One instance is one site's dressing (<see cref="Plan"/>),
+/// as a planner is one room's.
 /// </summary>
 public sealed class DecoSites
 {
     readonly DecoForge _forge;
-    readonly DecoArrangements _arr;
     DecoCatalogue Cat => _forge.Catalogue;
     DecoRoom _room;
     DecoPlan _plan;
@@ -25,16 +25,12 @@ public sealed class DecoSites
     int _assemblies;
     DecoCover _drift;
 
-    public DecoSites(DecoForge forge, DecoArrangements arr)
-    {
-        _forge = forge;
-        _arr = arr;
-    }
+    DecoSites(DecoForge forge) => _forge = forge;
 
     /// <summary>A site's room: its size, the lane (as a doorway at each end) and the walker or driver that must get through.</summary>
-    public DecoRoom Room(string site, ulong seed, DecoTech tech = DecoTech.Mid, string state = "abandoned")
+    public static DecoRoom Room(DecoArrangements arr, string site, ulong seed, DecoTech tech = DecoTech.Mid, string state = "abandoned")
     {
-        DecoSiteDef def = _arr.Sites[site];
+        DecoSiteDef def = arr.Sites[site];
         float laneX = site switch
         {
             "evacuation-jam" or "roadblock" or "pile-up" => 6f,
@@ -66,7 +62,10 @@ public sealed class DecoSites
         return room;
     }
 
-    public DecoPlan Plan(DecoRoom room)
+    /// <summary>A site dressed, by a dresser of its own.</summary>
+    public static DecoPlan Plan(DecoForge forge, DecoRoom room) => new DecoSites(forge).Dress(room);
+
+    DecoPlan Dress(DecoRoom room)
     {
         _room = room;
         _plan = new DecoPlan { Room = room };
@@ -195,7 +194,7 @@ public sealed class DecoSites
     void StringLine(int from, int to, string anchor)
     {
         DecoPlacement a = _plan.Placements[from], b = _plan.Placements[to];
-        Vector3 pa = AnchorAt(a, anchor), pb = AnchorAt(b, anchor);
+        Vector3 pa = AnchorAt(_forge, a, anchor), pb = AnchorAt(_forge, b, anchor);
         var c = new DecoPlanCable { From = from, To = to, FromAnchor = anchor, ToAnchor = anchor, A = pa, B = pb, Slack = 0.015f, Radius = 0.02f };
         bool aDown = a.Fall != DecoFall.None, bDown = b.Fall != DecoFall.None;
         if (aDown && bDown) return;
@@ -210,9 +209,9 @@ public sealed class DecoSites
     }
 
     /// <summary>A placed piece's named anchor in room coordinates.</summary>
-    public Vector3 AnchorAt(DecoPlacement pl, string name)
+    public static Vector3 AnchorAt(DecoForge forge, DecoPlacement pl, string name)
     {
-        DecoForge.Shape s = _forge.ShapeOf(pl.Piece, pl.State, pl.Fall, pl.Doors, pl.Age, pl.Exposed);
+        DecoForge.Shape s = forge.ShapeOf(pl.Piece, pl.State, pl.Fall, pl.Doors, pl.Age, pl.Exposed);
         return Vector3.Transform(s.Model.Anchors[name], pl.Transform);
     }
 
