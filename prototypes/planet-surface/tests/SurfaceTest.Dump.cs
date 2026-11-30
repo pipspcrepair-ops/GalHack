@@ -46,11 +46,7 @@ public partial class SurfaceTest
                 PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context));
                 double secs = clock.Elapsed.TotalSeconds;
                 var sb = new StringBuilder($"{spec.Seed} {km} km {spec.Archetype} {mode}: {w.Profile} | ");
-                foreach (var (name, part) in WorldPrint.Parts(w))
-                {
-                    var (hash, count) = WorldPrint.Of(part);
-                    sb.Append($"{name}[{count}]={hash} ");
-                }
+                foreach (WorldPrint.Part part in WorldPrint.Of(w)) sb.Append($"{part.Name}[{part.Count}]={part.Hash} ");
                 lines.Add(sb.ToString());
                 GD.Print($"      dumped {lines[^1][..Math.Min(lines[^1].Length, 120)]} ... {secs:F1} s ({PlanetWorld.LastTimes})");
             }

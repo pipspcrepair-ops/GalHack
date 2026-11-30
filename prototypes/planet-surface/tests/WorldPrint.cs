@@ -22,7 +22,7 @@ namespace PlanetSurface;
 public static class WorldPrint
 {
     /// <summary>The parts of a world, by name.</summary>
-    public static (string Name, object Part)[] Parts(PlanetWorld w)
+    static (string Name, object Part)[] Parts(PlanetWorld w)
     {
         var infra = w.Infra;
         WorldMap map = w.Map;
@@ -38,26 +38,30 @@ public static class WorldPrint
         };
     }
 
-    /// <summary>A part's hash (12 hex digits) and how many things it holds.</summary>
-    public static (string Hash, int Count) Of(object part)
+    /// <summary>One part of a world as printed: its hash (12 hex digits), how many things it holds, and each thing's own hash and name.</summary>
+    public sealed record Part(string Name, string Hash, int Count, string[] Items, string[] Names);
+
+    /// <summary>A world printed part by part; nothing of the world is kept.</summary>
+    public static Part[] Of(PlanetWorld w) => Parts(w).Select(p => Of(p.Name, p.Part)).ToArray();
+
+    /// <summary>One part, printed.</summary>
+    public static Part Of(string name, object part)
     {
         var text = new StringBuilder();
         try { Print(text, part, 0, new HashSet<object>(ReferenceEqualityComparer.Instance)); }
         catch (Exception e) { text.Append("ERR " + e.GetType().Name); }
-        return (Hash(text), part is ICollection c ? c.Count : 1);
+        List<object> items = part is IEnumerable seq && part is not string ? seq.Cast<object>().ToList() : new List<object>();
+        return new Part(name, Hash(text), part is ICollection c ? c.Count : 1, items.Select(Item).ToArray(), items.Select(Name).ToArray());
     }
 
     /// <summary>Where two prints of a part first part ways: the first thing of a list that differs, as each print has it; null when alike.</summary>
-    public static string FirstUnlike(object a, object b)
+    public static string FirstUnlike(Part a, Part b)
     {
-        if (a is not IEnumerable ea || b is not IEnumerable eb || a is string) return Of(a).Hash == Of(b).Hash ? null : "it differs";
-        List<object> xs = ea.Cast<object>().ToList(), ys = eb.Cast<object>().ToList();
-        for (int i = 0; i < Math.Max(xs.Count, ys.Count); i++)
-        {
-            object x = i < xs.Count ? xs[i] : null, y = i < ys.Count ? ys[i] : null;
-            if (Item(x) != Item(y)) return $"item {i} of {xs.Count} / {ys.Count}: {Name(x)}; then {Name(y)}";
-        }
-        return null;
+        if (a.Hash == b.Hash) return null;
+        for (int i = 0; i < Math.Max(a.Items.Length, b.Items.Length); i++)
+            if (i >= a.Items.Length || i >= b.Items.Length || a.Items[i] != b.Items[i])
+                return $"item {i} of {a.Items.Length} / {b.Items.Length}: {(i < a.Names.Length ? a.Names[i] : "nothing")}; then {(i < b.Names.Length ? b.Names[i] : "nothing")}";
+        return "it differs";
     }
 
     /// <summary>One thing of a list, printed as the list prints it (a place by its seat: printed whole, its build would be read).</summary>
@@ -72,7 +76,7 @@ public static class WorldPrint
     static string Name(object o) => o switch
     {
         null => "nothing",
-        PoiSite s => $"{s.Name} at {s.Origin} turned {s.Rotation}",
+        PoiSite s => $"{s.Name} at {s.Origin} turned {s.Rotation}{(s.Pending || s.Layout == null ? "" : $", laid out {s.Layout.Occupied.Size}")}{(s.Planned is { } p ? $", planned at {p.X:F2}, {p.Z:F2}" : "")}",
         _ when o.ToString() == o.GetType().FullName => $"{o.GetType().Name} {Clip(string.Join(", ", o.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance).Take(8).Select(f => $"{f.Name} {f.GetValue(o)}")))}",
         _ => Clip(o.ToString()),
     };

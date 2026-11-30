@@ -100,7 +100,7 @@ public partial class WorldBuildTest : Node
         foreach (int x in Wait(Task.WhenAll(a, b))) yield return x;
         string startBoth = Print(a.Result), otherBoth = Print(b.Result);
         Check(startBoth == startAlone, $"the start world built beside another comes out as built alone{(startBoth == startAlone ? "" : $": alone {startAlone}; beside {startBoth}")}");
-        Check(Seats(a.Result) == Seats(first), $"the start world built beside another seats its places where built alone, to the metre{(Seats(a.Result) == Seats(first) ? "" : $": {PlanetSurface.WorldPrint.FirstUnlike(first.Pois, a.Result.Pois)}")}");
+        Check(Seats(a.Result) == Seats(first), $"the start world built beside another seats its places where built alone, to the metre{(Seats(a.Result) == Seats(first) ? "" : $": {PlanetSurface.WorldPrint.FirstUnlike(PlanetSurface.WorldPrint.Of("places", first.Pois), PlanetSurface.WorldPrint.Of("places", a.Result.Pois))}")}");
         Check(otherBoth == otherAlone, $"a plain world built beside the start comes out as built alone{(otherBoth == otherAlone ? "" : $": alone {otherAlone}; beside {otherBoth}")}");
         WorldProfile plain = PlanetWorld.ProfileFor(other);
         Check(Rolled(b.Result.Profile) == Rolled(plain), $"the plain world rolled its own profile ({b.Result.Profile}; its own {plain})");

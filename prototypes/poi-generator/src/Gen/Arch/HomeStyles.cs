@@ -133,6 +133,8 @@ public sealed class HomeBook
 {
     public readonly List<HouseFamily> Families = new();
     public readonly List<FenceKind> Fences = new();
+    /// <summary>The cultures made from this book so far, by what keys them (<see cref="HomeCulture.Of"/>).</summary>
+    internal readonly Dictionary<(int, Climate, TechLevel, int), HomeCulture> Cultures = new();
 
     /// <summary>The book the library last loaded: the house rules read it wherever they are drawn.</summary>
     public static HomeBook Current = new();
@@ -276,17 +278,22 @@ public sealed class HomeCulture
     public readonly List<FenceKind> FenceOdd = new();
     public float Bare = 0.3f;
 
-    static readonly Dictionary<(int, Climate, TechLevel, int), HomeCulture> Cache = new();
-
+    /// <summary>
+    /// A people's culture, made from what keys it alone (its book, culture, climate, tech and an eighth of wealth), so it is the same
+    /// whichever house asks first, on whatever thread (T1.5: made from the first asker's own wealth, a city's homes came out as
+    /// its lots happened to be laid out side by side).
+    /// </summary>
     public static HomeCulture Of(HomeBook book, HomeHints hints, TechLevel tech)
     {
-        var key = (hints.Culture, hints.Climate, tech, (int)(hints.Wealth * 8));
-        lock (Cache)
+        int band = (int)(hints.Wealth * 8);
+        var key = (hints.Culture, hints.Climate, tech, band);
+        var made = book.Cultures;
+        lock (made)
         {
-            if (Cache.TryGetValue(key, out var c)) return c;
-            c = Make(book, hints, tech);
-            if (Cache.Count > 4096) Cache.Clear();
-            Cache[key] = c;
+            if (made.TryGetValue(key, out var c)) return c;
+            c = Make(book, hints with { Wealth = band / 8f }, tech);
+            if (made.Count > 4096) made.Clear();
+            made[key] = c;
             return c;
         }
     }
