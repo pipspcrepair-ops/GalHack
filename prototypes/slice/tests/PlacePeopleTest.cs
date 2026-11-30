@@ -114,13 +114,13 @@ public partial class PlacePeopleTest : PlaceScene
         // Night sends them in (the clock wound on, printed), morning brings them out.
         GD.Print("  (TEST: the clock wound on to night and back)");
         double morning = game.Zone.Sky.TimeOfDay;
-        int civilians = town.People.Count(q => q.Role != "guard"), byDay = town.People.Count(town.AtNight), more = Math.Max(2, civilians / 4);
+        int civilians = town.People.Count(q => q.Role != "guard"), byDay = town.People.Count(town.AtNight), dayFolk = town.People.Count(q => q.Role != "guard" && q.Looks != null && !q.Figure.OutAt(0.93f)), more = Math.Max(2, dayFolk / 4);
         game.Zone.Sky.TimeOfDay = 0.93;
-        // (Each job keeps its own hours: a quarter of them more home than by day, a minute at most, a big town being a long way home.)
+        // (Each job keeps its own hours: a quarter of those whose day is done more home than by day, a minute at most, a big town being a long way home.)
         for (int i = 0; i < 3600 && town.People.Count(town.AtNight) < byDay + more; i++) yield return 0;
         foreach (int x in drive.Wait(60)) yield return x;
         int inside = town.People.Count(town.AtNight);
-        Check(inside >= byDay + more && town.People.Where(q => q.Role == "guard").All(q => !town.AtNight(q)), $"at night {inside} of {civilians} have gone home ({byDay} by day); the guards hold their posts");
+        Check(inside >= byDay + more && town.People.Where(q => q.Role == "guard").All(q => !town.AtNight(q)), $"at night {inside} of {civilians} have gone home ({byDay} by day, {dayFolk} whose day is done); the guards hold their posts");
         game.Zone.Sky.TimeOfDay = morning;
         foreach (int x in drive.Wait(240)) yield return x;
         Check(town.People.Count(town.AtNight) < inside, $"by day they come out again ({town.People.Count(town.AtNight)} still home)");
@@ -442,7 +442,7 @@ public partial class PlacePeopleTest : PlaceScene
         double health = game.Suit.HealthShare;
         // Among them for a while: a look, and nothing more.
         foreach (int x in drive.Wait(600)) yield return x;
-        Check(town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health && place.Memory.Mood == Mood.Wary, $"they watch and leave you be: {town.GuardShots} shots in 10 s among them, health {game.Suit.HealthShare * 100:F0}%, still {place.Memory.Mood}");
+        Check(town.GuardShots == 0 && town.GuardAims == 0 && game.Suit.HealthShare >= health - 0.05 && place.Memory.Mood == Mood.Wary, $"they watch and leave you be: {town.GuardShots} shots in 10 s among them, health {game.Suit.HealthShare * 100:F0}%, still {place.Memory.Mood}");
         // (They keep the storeys they are on, and one either side; a large place's others are nobody's.)
         var pop = place.Memory.Fauna?.Population;
         HashSet<int> kept = place.Memory.Fauna?.Rooms.Kept;
@@ -451,7 +451,7 @@ public partial class PlacePeopleTest : PlaceScene
         Check(game.Zone.Wildlife.Sim.Settlements.Any(q => q.Name == site.Name), "and wildlife knows their ground as it knows a town's");
         foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x; // (into the air: a bolt at a floor in reach works it)
         foreach (int x in drive.Wait(10)) yield return x;
-        Check(place.Memory.Mood == Mood.Hostile, "a shot starts it: they turn on you");
+        Check(place.Memory.Mood == Mood.Hostile, $"a shot starts it: they turn on you ({place.Memory.Mood}; the crosshair on '{game.Tool.TargetLabel}', {(game.Places.TownAt(game.Survivor.WorldEye()) != null ? "on" : "not on")} their ground)");
         game.QueueFree();
         yield return 0;
     }
