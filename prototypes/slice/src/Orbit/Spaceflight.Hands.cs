@@ -138,7 +138,7 @@ public partial class Spaceflight
         {
             _sparkTime = 0.18f;
             Game.Shots?.Impact(look.Point, look.Normal, ImpactKind.Block);
-            Game.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Dig, look.Point, 1.6f, -10f);
+            Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Dig, look.Point, 1.6f, -10f);
         }
         if (_salvageTime < need) return;
 
@@ -156,7 +156,7 @@ public partial class Spaceflight
         if (!left.IsEmpty) Game.SetDown(left, look.Point);
         foreach (var (id, n) in back) SalvageTaken.Add(id, n);
         Salvaged++;
-        Game.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, look.Point, 0.8f, -4f);
+        Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, look.Point, 0.8f, -4f);
         Game.Progress.Earn(3, "salvage");
         if (!back.IsEmpty) Game.Say($"+{items.Describe(back, 3)}", Tones.Good);
         Halt();
@@ -196,7 +196,7 @@ public partial class Spaceflight
         Vector3 end = hit ? look.Point : eye + dir * 120f;
         Vector3 muzzle = eye + dir * 0.6f + s.WorldUp() * -0.25f;
         Game.Shots?.Fire(muzzle, end, new Color("6ff2e0"), () => { if (hit) Game.Shots.Impact(look.Point, look.Normal, ImpactKind.Block); });
-        Game.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, eye, 2.6f, -14f);
+        Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, eye, 2.6f, -14f);
     }
 
     // ---- Claiming ------------------------------------------------------------------------------
@@ -236,7 +236,7 @@ public partial class Spaceflight
         Game.Pack.Grid.Reconcile();
         v.ApplyEdits();
         v.Claimed(inOrbit: true);
-        Game.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
+        Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
         Game.Progress.Earn(40, "wreck claimed");
         Game.Notices.Post(Slice.Ui.NoticeKind.Claimed, "CLAIMED", v.Name);
         Claimed?.Invoke(v);
@@ -254,7 +254,7 @@ public partial class Spaceflight
         Building.Toggle(v.Structure, cell);
         v.ApplyEdits();
         bool open = v.Structure.Get(cell).Open;
-        Game.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(StructureBridge.CellCenter(v.Structure, cell)), open ? 0.6f : 0.5f, -3f);
+        Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(StructureBridge.CellCenter(v.Structure, cell)), open ? 0.6f : 0.5f, -3f);
         DoorCycled?.Invoke(v, cell, open);
         return true;
     }
