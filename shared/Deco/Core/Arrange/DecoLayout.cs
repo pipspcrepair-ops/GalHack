@@ -151,13 +151,16 @@ public static class DecoLayout
         }
     }
 
-    /// <summary>How far a top may stand proud of the surface things are set on and still be it (a hand-made top is no flatter).</summary>
-    const float Lip = 0.01f;
+    /// <summary>
+    /// How far a top may stand proud of the surface things are set on and still be it: a hand-made top is no flatter, and
+    /// the thin flat things lying on one (papers, a napkin: 1.2 cm) are set on like it. What stands taller (a glass, a cup) takes the spot.
+    /// </summary>
+    const float Lip = 0.015f;
 
     /// <summary>
     /// Sets a piece on <paramref name="under"/> (a tray on a counter) at the top that one is drawn with under it, so long as
     /// that top is the surface things are set on, give or take a <see cref="Lip"/>: false where a part of it stands proud there
-    /// (a counter's wells or sneeze guard, a desk's rail), which the piece would stand in.
+    /// (a counter's wells or sneeze guard, a desk's rail, a glass on a table), which the piece would stand in.
     /// </summary>
     public static bool SetOn(DecoForge forge, DecoPlacement top, DecoPlacement under)
     {

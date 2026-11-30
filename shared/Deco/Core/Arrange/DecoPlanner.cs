@@ -370,22 +370,28 @@ public sealed class DecoPlanner
         List<DecoPlacement> added = _added;
         added.Clear();
         _addedBodies.Clear();
+        List<int> of = _addedOf;
+        of.Clear();
         foreach (Member mem in members)
         {
             Vector2 at = new Vector2(x, z) + DecoGeo.Yaw(mem.At, yaw);
+            int under = mem.Support >= 0 ? of[mem.Support] : -1;
             var pl = new DecoPlacement
             {
                 Piece = mem.Piece.Id, State = DecoState.Intact, X = at.X, Z = at.Y, Yaw = Norm(yaw + mem.Yaw),
                 Y = mem.Piece.Mount == DecoMount.Wall ? mem.Piece.MountY : mem.Piece.Mount == DecoMount.Ceiling ? _room.Height - mem.Piece.Height : 0,
-                Group = group, Role = mem.Role, Support = mem.Support >= 0 ? first + mem.Support : -1, Palette = mem.Piece.Palette,
+                Group = group, Role = mem.Role, Support = under >= 0 ? first + under : -1, Palette = mem.Piece.Palette,
                 Age = _room.AgeOrDefault, Exposed = _room.Exposed,
             };
+            // What is set on another lies on its top as drawn there, or isn't set at all where something already stands on that
+            // spot (a glass on a table): the rest of the use stands without it.
+            if (mem.Support >= 0 && (under < 0 || !DecoLayout.SetOn(_forge, pl, added[under]))) { of.Add(-1); continue; }
+            of.Add(added.Count);
             added.Add(pl);
         }
         for (int k = 0; k < added.Count; k++)
         {
             DecoPlacement pl = added[k];
-            if (pl.Support >= 0 && !DecoLayout.SetOn(_forge, pl, added[pl.Support - first])) return false;
             DecoRect r = DecoLayout.Footprint(_forge, pl);
             if (!DecoLayout.Inside(_room, r)) return false;
             if (pl.Support < 0)
@@ -454,6 +460,7 @@ public sealed class DecoPlanner
     readonly List<DecoPiece> _pickAll = new();
     readonly List<float> _pickWeights = new();
     readonly List<DecoPlacement> _added = new(), _all = new();
+    readonly List<int> _addedOf = new();
     readonly List<DecoLayout.Body> _addedBodies = new();
 
     /// <summary>Whether a piece clashes with any set down (those set down without a try, supports and a ceiling's fitting, included).</summary>

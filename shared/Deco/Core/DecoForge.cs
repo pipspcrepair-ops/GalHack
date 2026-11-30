@@ -599,13 +599,15 @@ public sealed class DecoForge
         var boxMin = new Vector3(-piece.Width / 2, 0, -piece.Depth / 2);
         var boxMax = new Vector3(piece.Width / 2, piece.Height, piece.Depth / 2);
         bool upright = look.Fall == DecoFall.None;
+        // Standing on the floor or a top, or lying on the floor: nothing it draws goes under that (a part sagging as it rots, a lean).
+        bool onFloor = piece.Mount is DecoMount.Floor or DecoMount.Top || !upright;
         // Open doors and drifts reach past the footprint; everything else that stands stays inside it.
         bool clampBox = upright && look.State != DecoState.Intact && !look.Doors && look.State is not (DecoState.Open or DecoState.Buried);
         float dent = look.State switch { DecoState.Broken => 0.016f, DecoState.Burnt => 0.01f, DecoState.Rusted => 0.006f, _ => 0f };
         bool crush = shape.CrushAt < float.MaxValue;
         float crushAt = shape.CrushAt, crushBy = shape.CrushBy;
         Func<Vector3, Vector3> warp = null;
-        if (dent > 0 || clampBox || crush || look.State == DecoState.Buried)
+        if (dent > 0 || clampBox || crush || onFloor || look.State == DecoState.Buried)
             warp = v =>
             {
                 if (crush && v.Y > crushAt) v.Y = crushAt + (v.Y - crushAt) * crushBy;
@@ -749,7 +751,6 @@ public sealed class DecoForge
         Vector3 floorMin = upright ? boxMin : new Vector3(shape.Min.X, 0, shape.Min.Z);
         Vector3 floorMax = upright ? boxMax : new Vector3(shape.Max.X, 0, shape.Max.Z);
         if (look.State == DecoState.Buried) { floorMin = shape.Min with { Y = 0 }; floorMax = shape.Max with { Y = 0 }; }
-        bool onFloor = piece.Mount is DecoMount.Floor or DecoMount.Top || !upright;
         var footprints = model.Parts.Select(p => DecoEmit.Vertices(p)).Select(v => (min: v.Aggregate(Vector3.Min), max: v.Aggregate(Vector3.Max))).Where(b => b.min.Y < 0.12f).ToList();
         bool Free(float x, float z, float r) => !footprints.Any(f => x + r > f.min.X && x - r < f.max.X && z + r > f.min.Z && z - r < f.max.Z);
         float scale = Math.Clamp(MathF.Sqrt(piece.Width * piece.Depth) / 1.2f, 1f, 4f);
