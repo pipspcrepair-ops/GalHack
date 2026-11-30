@@ -431,14 +431,16 @@ public partial class LoopTest : FocusScene
     // ==== Died and got the bag back ================================================================
 
     /// <summary>
-    /// The flattest stretch of ground (24 m across) with nothing built on it, along the bunker's walkable ways, 20 to 120 m out,
-    /// or round the places already walked to: a fall that hits a slope only glances.
+    /// The flattest stretch of dry ground (24 m across) with nothing built on it, along the bunker's walkable ways, 20 to 120 m out,
+    /// or round the places already walked to: a fall that hits a slope only glances, and water breaks it.
     /// </summary>
     Vector3 FlattestOut(Bunker b, Vector3 pad)
     {
         Vector3 best = b.Outside;
         float bestSpread = float.MaxValue;
-        bool Clear(Vector3 p) => !b.Over(p, 8f) && _game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(p) > 8f)
+        // Dry for 12 m round (water breaks a fall, and a lake's bed is the flattest ground there is).
+        bool Dry(Vector3 p) => Enumerable.Range(0, 9).All(k => !_game.Zone.Water.LiquidAt(p.X + (k < 8 ? MathF.Cos(k * 0.785f) * 12f : 0f), p.Z + (k < 8 ? MathF.Sin(k * 0.785f) * 12f : 0f), out _));
+        bool Clear(Vector3 p) => Dry(p) && !b.Over(p, 8f) && _game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(p) > 8f)
             && _game.Zone.Vessels.All(v => v == _vessel || v.IsWreck || v.IsRuin || new Vector2(v.Body.Position.X - p.X, v.Body.Position.Z - p.Z).Length() > 24f);
         void Try(Vector3 p)
         {
@@ -529,7 +531,8 @@ public partial class LoopTest : FocusScene
         }
         _game.Controls.ReleaseAll();
         foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 5)) yield return x;
-        GD.Print($"  (landed {new Vector2(over.X - _game.Survivor.WorldFeet.X, over.Z - _game.Survivor.WorldFeet.Z).Length():F1} m from the flat ground picked: health {_game.Suit.Vitals.Health:F0}, dead {_game.Suit.Dead})");
+        Vector3 down = _game.Survivor.WorldFeet;
+        GD.Print($"  (landed {new Vector2(over.X - down.X, over.Z - down.Z).Length():F1} m from the flat ground picked, {down.Y - _game.Zone.GroundAt(down.X, down.Z).Y:+0.0;-0.0} m from the ground, in water {_game.Zone.Water.LiquidAt(down.X, down.Z, out _)}: health {_game.Suit.Vitals.Health:F0}, dead {_game.Suit.Dead})");
         // A suited body falls no faster than about 41 m/s, and boots and armour soften the landing: a hop on the jetpack and the drop after it finish them.
         for (int hop = 0; hop < 3 && !_game.Suit.Dead; hop++)
         {
