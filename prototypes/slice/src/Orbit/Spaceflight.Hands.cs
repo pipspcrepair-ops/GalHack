@@ -158,7 +158,6 @@ public partial class Spaceflight
         Salvaged++;
         Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, look.Point, 0.8f, -4f);
         Game.Progress.Earn(3, "salvage");
-        if (!back.IsEmpty) Game.Say($"+{items.Describe(back, 3)}", Tones.Good);
         Halt();
     }
 

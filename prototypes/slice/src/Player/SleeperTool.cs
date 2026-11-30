@@ -284,12 +284,6 @@ public sealed class SleeperTool
         got[id] = got.GetValueOrDefault(id) + whole;
     }
 
-    void Announce(SortedDictionary<string, int> got, bool quietStone)
-    {
-        foreach (var (id, n) in got)
-            if (!quietStone || id != "stone") Said?.Invoke($"+{n} {_zone.Data.Items.Item(id).Name}", Tones.Good);
-    }
-
     /// <summary>
     /// One pulse of the beam at the target: it wears the cell under the crosshair, and less the
     /// cells about it, and resources trickle in as it does. A cell that has taken all it can is gone
@@ -353,7 +347,6 @@ public sealed class SleeperTool
             Debris.Puff(at, _zone.Grit(at), 0.35f);
             Sfx.Play(Sfx.Sound.Dig, at, 0.8f, -9f);
         }
-        Announce(got, quietStone: got.Count > 1);
         return edit;
     }
 
@@ -396,7 +389,6 @@ public sealed class SleeperTool
         {
             Give(item.Id, TellOrePerPulse * pulses);
             TellOre += TellOrePerPulse * pulses;
-            Said?.Invoke($"+{TellOrePerPulse * pulses} {item.Name}", Tones.Good);
         }
         // Worked through: the rock and its collider go, and the tool digs on into the ground under it.
         if (_tellsWorked[(d.X, d.Y)] >= TellPulses) _zone.Infra.BreakTell(d);
@@ -414,7 +406,6 @@ public sealed class SleeperTool
         if (got != null && !got.IsEmpty)
         {
             foreach (var (id, n) in got) Give(id, n);
-            Said?.Invoke(string.Join(", ", got.Select(kv => $"+{kv.Value} {_zone.Data.Items.Item(kv.Key).Name}")), Tones.Good);
             Salvaged?.Invoke();
         }
         if (!string.IsNullOrEmpty(message)) Said?.Invoke(message, got != null || message.Contains("room") ? Tones.Good : Tones.Caution);
@@ -476,7 +467,6 @@ public sealed class SleeperTool
                 Sfx.Play(Sfx.Sound.Dig, plant, 0.6f, -2f);
             }
         }
-        Announce(got, quietStone: false);
         return true;
     }
 
@@ -577,7 +567,6 @@ public sealed class SleeperTool
             var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
             foreach (var (id, n) in Places.Wear(dressed, BlastWear))
                 if (_zone.Data.Items.Has(id)) Earn(id, n * Bolt.ExtractShare, got);
-            Announce(got, quietStone: false);
             Sfx.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
             Strike(_placePoint, Vector3.One * 0.35f, 4, attack: true);
         }
@@ -662,7 +651,6 @@ public sealed class SleeperTool
             foreach (var (id, n) in loot.Storage.Contents)
                 if (n - _pack.Add(id, n)[id] is int put and > 0) { loot.Storage.Remove(id, put); got[id] = put; }
             loot.Grid.Reconcile();
-            Announce(got, quietStone: false);
         }
         if (person != null) person.Town.Unbody(person);
         else body.Removed = true;
@@ -734,7 +722,6 @@ public sealed class SleeperTool
                     Earn(id, n * Bolt.ExtractShare * dealt / max, got);
         }
         Extracted++;
-        Announce(got, quietStone: false);
         Fx.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
         Strike(centre, Vector3.One * size * 0.5f, 5, attack: true);
     }

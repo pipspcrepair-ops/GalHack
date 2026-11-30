@@ -305,6 +305,7 @@ public partial class Game : Node3D
             Pack.Grid[i].Count = 1;
         }
         Pack.Grid.Reconcile();
+        Pack.Storage.Changed += (id, n) => Notices.Item(id, data.Items.Item(id).Name, n); // every gain and use from here on
         Slice.Items.ItemViews.Reset();
         Icons = new Slice.Ui.ItemIcons { Name = "Icons" };
         AddChild(Icons);

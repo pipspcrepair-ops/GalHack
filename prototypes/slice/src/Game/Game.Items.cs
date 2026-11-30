@@ -262,6 +262,7 @@ public partial class Game
             _wasDead = true;
             if (Survivor.Seated != null) Survivor.StandUp();
             Bill all = Pack.TakeBagForDeath();
+            Notices.ForgetItems(); // the lines are about a pack that's gone, the drop included
             Vector3 feet = Survivor.WorldFeet, ahead = Survivor.WorldLook() with { Y = 0f };
             ahead = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward;
             // At the feet, a little ahead of them: the body goes down the other way.
