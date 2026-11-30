@@ -141,14 +141,9 @@ public sealed class Decor
             foreach (System.Numerics.Vector3 v0 in s.Positions)
             {
                 System.Numerics.Vector3 v = System.Numerics.Vector3.Transform(v0, at);
-                // A hair in toward the piece's middle: a face flush with a wall isn't in it.
-                var flat = new NV2(v.X, v.Z);
-                NV2 inward = centre - flat;
-                flat += new NV2(MathF.Sign(inward.X) * MathF.Min(0.01f, MathF.Abs(inward.X)), MathF.Sign(inward.Y) * MathF.Min(0.01f, MathF.Abs(inward.Y)));
-                float up = MathF.Max(v.Y, 0f);
-                var c = new Int3(room.Corner.X + (int)MathF.Floor(flat.X), room.Corner.Y + (int)MathF.Floor(room.Floor + up + 0.005f), room.Corner.Z + (int)MathF.Floor(flat.Y));
+                Int3 c = CellOf(room, centre, v);
                 cells.Add(c);
-                if (onFloor && up < 0.03f) floors.Add(c with { Y = room.Corner.Y });
+                if (onFloor && v.Y < 0.03f) floors.Add(c with { Y = room.Corner.Y });
             }
         foreach (Int3 c in cells)
         {
@@ -184,6 +179,19 @@ public sealed class Decor
                 if (!nav.Solid(c) || inst.Blocks.Get(c) is var wb && (BlockInfo.IsShaped(wb.Type) || wb.Type == BlockType.Ramp) && !Shapes.FlatToward(wb, face)) return false;
             }
         return true;
+    }
+
+    /// <summary>
+    /// The cell a corner of a piece is drawn in (<paramref name="v"/>: in room metres, as placed), a hair (a centimetre at
+    /// most) in toward the middle of what is drawn (<paramref name="centre"/>): a face flush with a wall isn't in it. The box
+    /// round all of a piece (<see cref="ClearBox"/>) takes in every such cell of its corners.
+    /// </summary>
+    public static Int3 CellOf(PlaceRoom room, NV2 centre, System.Numerics.Vector3 v)
+    {
+        var flat = new NV2(v.X, v.Z);
+        NV2 inward = centre - flat;
+        flat += new NV2(MathF.Sign(inward.X) * MathF.Min(0.01f, MathF.Abs(inward.X)), MathF.Sign(inward.Y) * MathF.Min(0.01f, MathF.Abs(inward.Y)));
+        return new Int3(room.Corner.X + (int)MathF.Floor(flat.X), room.Corner.Y + (int)MathF.Floor(room.Floor + MathF.Max(v.Y, 0f) + 0.005f), room.Corner.Z + (int)MathF.Floor(flat.Y));
     }
 
     /// <summary>Whether every cell of the box round a floor piece's mesh is clear and floored at the room's height (the cells go in <paramref name="cells"/>).</summary>

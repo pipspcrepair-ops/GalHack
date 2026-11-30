@@ -124,8 +124,8 @@ public partial class DressTest : Node
                     DecoMeshData mesh = decor.Forge.Mesh(pl.Look);
                     bool onFloor = pl.Support < 0 && piece.Mount is DecoMount.Floor or DecoMount.Top;
                     float floor = room.Corner.Y + room.Floor;
-                    // The middle of what is drawn (a fallen piece lies off where it stood).
-                    NV3 mid = At(room, pl, (mesh.Min + mesh.Max) / 2);
+                    // The middle of what is drawn (a fallen piece lies off where it stood), in room metres as the game finds a piece's cells.
+                    NV3 mid = NV3.Transform((mesh.Min + mesh.Max) / 2, pl.Transform);
                     string bad = null;
                     for (int si = 0; si < mesh.Surfaces.Length; si++)
                     {
@@ -135,13 +135,11 @@ public partial class DressTest : Node
                             NV3 a = At(room, pl, s.Positions[t]), b = At(room, pl, s.Positions[t + 1]), c = At(room, pl, s.Positions[t + 2]);
                             if (s.Normals[t].Y > 0.999f && (a.Y + b.Y + c.Y) / 3f - floor is > 0.002f and < 0.12f) flats.Add((i, (a.Y + b.Y + c.Y) / 3f, a, b, c, si, s.Colors[t]));
                             if (bad != null) continue;
-                            foreach (NV3 v in new[] { a, b, c })
+                            for (int k = 0; k < 3; k++)
                             {
-                                // A hair in toward the piece's middle: a face flush with a wall isn't in it.
-                                var flat = new NV2(v.X, v.Z);
-                                NV2 inward = new NV2(mid.X, mid.Z) - flat;
-                                flat += new NV2(MathF.Sign(inward.X) * MathF.Min(0.01f, MathF.Abs(inward.X)), MathF.Sign(inward.Y) * MathF.Min(0.01f, MathF.Abs(inward.Y)));
-                                var cell = new PoiGenerator.Gen.Int3((int)MathF.Floor(flat.X), (int)MathF.Floor(MathF.Max(v.Y, floor) + 0.005f), (int)MathF.Floor(flat.Y));
+                                NV3 v = k == 0 ? a : k == 1 ? b : c;
+                                // The cell the game takes it to be drawn in: a hair in toward the middle, a face flush with a wall isn't in it.
+                                var cell = Decor.CellOf(room, new NV2(mid.X, mid.Z), NV3.Transform(s.Positions[t + k], pl.Transform));
                                 Block here = r.Inst.Blocks.Get(cell);
                                 if (!here.IsAir && !(here.Type == BlockType.Plate && cell.Y == room.Corner.Y) && !(here.Type is BlockType.Sign or BlockType.Cable or BlockType.Vine))
                                 {
