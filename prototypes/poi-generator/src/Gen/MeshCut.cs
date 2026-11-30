@@ -44,7 +44,7 @@ public static class MeshCut
                 var col = new NV4(m.Colors[i0 * 4], m.Colors[i0 * 4 + 1], m.Colors[i0 * 4 + 2], m.Colors[i0 * 4 + 3]);
                 faces.Add(new Coplanar.Face(P(m, i0), P(m, i1), P(m, i2), N(m, i0) + N(m, i1) + N(m, i2), Coplanar.Look(surfaceOf[b] * 1000 + (int)m.Codes[i0 * 2], col), surfaceOf[b]));
                 part.Add(parts + partOf[b][i0]);
-                grid.Add(cell[i0]);
+                grid.Add(cell[i0] && OnGrid(faces[^1]));
                 most = Math.Max(most, partOf[b][i0] + 1);
             }
             parts += most;
@@ -77,6 +77,15 @@ public static class MeshCut
                 return k;
             });
         });
+    }
+
+    /// <summary>Whether a face lies square on the grid: one a block's decay leant or moved lies over its neighbours' like any other.</summary>
+    static bool OnGrid(Coplanar.Face f)
+    {
+        NV3 n = Coplanar.Front(f);
+        int axis = MathF.Abs(n.X) > 0.99999f ? 0 : MathF.Abs(n.Y) > 0.99999f ? 1 : MathF.Abs(n.Z) > 0.99999f ? 2 : -1;
+        static bool Whole(float v) => MathF.Abs(v - MathF.Round(v)) < 2e-5f;
+        return axis >= 0 && Whole(f.A[axis]) && Whole(f.B[axis]) && Whole(f.C[axis]);
     }
 
     static NV3 P(MeshBuffer m, int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);

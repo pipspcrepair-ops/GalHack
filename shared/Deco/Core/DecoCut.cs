@@ -12,62 +12,33 @@ namespace GalHack.Deco;
 /// into it (a buried or crushed part), and the room's own floor is drawn there, so it is merged with it (dropped);</item>
 /// <item>whatever lies on a face (a trim, a panel, a label, a leaf, a mark) is cut into it.</item>
 /// </list>
-/// A part is the span of triangles one model part emitted (<see cref="Parts.Next"/>); what is laid on after the
-/// model (<see cref="Parts.Close"/>: marks, growth, drifts) is a part per quad.
+/// A part is a quad (two triangles in a row sharing an edge) or a lone triangle: one model part may draw faces of two
+/// looks over each other (a stripe on a panel), so none is trusted to keep clear of itself; a box is its quads welded
+/// at their corners.
 /// </summary>
 public static class DecoCut
 {
-    /// <summary>Where each part's triangles start on each surface, and where the model's own parts end.</summary>
-    public sealed class Parts
-    {
-        readonly DecoMeshData _mesh;
-        public readonly List<int[]> Starts = new();
-        public int[] Closed;
-
-        public Parts(DecoMeshData mesh) => _mesh = mesh;
-
-        int[] Now()
-        {
-            var at = new int[_mesh.Surfaces.Length];
-            for (int s = 0; s < at.Length; s++) at[s] = _mesh.Surfaces[s].Triangles;
-            return at;
-        }
-
-        /// <summary>What is added from here on belongs to the next part.</summary>
-        public void Next() => Starts.Add(Now());
-
-        /// <summary>The model's parts are done: what comes after is laid on them.</summary>
-        public void Close() => Closed = Now();
-    }
-
-    public static void Apply(DecoMeshData mesh, Parts parts, bool floor = true)
+    public static void Apply(DecoMeshData mesh, bool floor = true)
     {
         const float Flat = 1e-4f;
         var faces = new List<Coplanar.Face>();
         var group = new List<int>();
         var where = new List<(int Surface, int Tri)>();
         var drop = new HashSet<(int, int)>();
-        int marked = parts.Starts.Count, next = marked;
+        int next = 0;
         for (int s = 0; s < mesh.Surfaces.Length; s++)
         {
             DecoSurfaceData d = mesh.Surfaces[s];
-            int part = -1, loose = -1;
+            int loose = -1;
             for (int t = 0; t < d.Triangles; t++)
             {
                 Vector3 a = d.Positions[t * 3], b = d.Positions[t * 3 + 1], c = d.Positions[t * 3 + 2];
                 if (floor && MathF.Abs(a.Y) < Flat && MathF.Abs(b.Y) < Flat && MathF.Abs(c.Y) < Flat) { drop.Add((s, t)); loose = -1; continue; }
                 if ((DecoSurface)s == DecoSurface.Glass) continue; // glass blends: it never fights
-                while (part + 1 < marked && parts.Starts[part + 1][s] <= t) part++;
-                int g;
-                if (part >= 0 && (parts.Closed == null || t < parts.Closed[s])) g = part;
-                else
-                {
-                    // Laid on: a quad is two triangles in a row sharing an edge.
-                    if (loose < 0 || Shared(d, t - 1, t) < 2) loose = next++;
-                    g = loose;
-                }
+                // A quad is two triangles in a row sharing an edge.
+                if (loose < 0 || Shared(d, t - 1, t) < 2) loose = next++;
                 faces.Add(new Coplanar.Face(a, b, c, d.Normals[t * 3], Coplanar.Look(s, d.Colors[t * 3]), s));
-                group.Add(g);
+                group.Add(loose);
                 where.Add((s, t));
             }
         }

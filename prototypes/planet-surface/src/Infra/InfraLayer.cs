@@ -168,7 +168,7 @@ public partial class InfraLayer : Node3D
             var b = new TileBuilder(world, ox, oz);
             foreach (Piece p in list) p.Emit(b);
             // What the tile lays on what (markings on roads, plates on pads) is cut into it: no two faces fight.
-            GalHack.Deco.DecoCut.Apply(b.Mesh, new GalHack.Deco.DecoCut.Parts(b.Mesh), floor: false);
+            GalHack.Deco.DecoCut.Apply(b.Mesh, floor: false);
             return b;
         }));
         return tile;
