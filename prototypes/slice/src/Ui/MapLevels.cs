@@ -982,8 +982,8 @@ public sealed partial class MapLevels
         string state = folding ? j.Holding ? "TUNNEL" : $"SPOOLING {ship?.Power.SpoolLeft ?? 0:F0} S" : fault ?? "IN REACH";
         g.Text(state, at + new Vector2(0, 24), fault == null || folding ? C.Good : C.Warn, 15, UiTheme.Mono);
         if (g.Button("map:fold", new Rect2(at + new Vector2(160, 18), new Vector2(146, 30)), spooling ? $"[{key}] CANCEL" : $"[{key}] FOLD", spooling ? C.Danger : C.Holo,
-                enabled: spooling || fault == null, size: 15) && flight.JumpKey() is { } no)
-            _game.Say(no, Slice.Game.Tones.Warning);
+                enabled: spooling || fault == null, size: 15))
+            _game.SayJump();
     }
 
     Vector2[] _cloudAt;
