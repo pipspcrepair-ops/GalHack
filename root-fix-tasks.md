@@ -961,6 +961,23 @@ What the survive, mine, craft and build loop is thin without.
 - **Builds:** a reader for the hazard layer (bad_air, heat and cold first, the top of layer-coverage.md 5), as one rule through the air figure, `Exposure` and Harm; unstable_wrecks collapse through the damage system (T4.2), not this rule.
 - **Proof:** worlds rolled with each hazard show and apply it; none applies where the layer doesn't hold it.
 
+**F55 Radiation is heard** (owner, 1 Dec: "Radiation should be signalled to the player through geiger counter sounds, that intensify with background radiation"; M, medium effort: one radiation figure for every reader, then the sound; with F28, whose hazard layer adds radiation where it lies)
+- **Today:**
+  - The suit adds up the radiation at a point (Suit.cs:150-151): the world's background from `RadiationByArchetype` in the slice's climate data, plus the ground's own (`planet.RadiationAt`: craters and their rings), plus storm fallout. Space has its own figure (Spaceflight.cs:779).
+  - The world's background has two homes. T1.4's finding: `Conditions.RadiationOf` and slice.json's `radiationByArchetype`, the second overwriting the first.
+  - Wildlife's `World.Radiation` (WildlifePatch.cs:125) reads the archetype alone. So towns' temper (Town.cs:1325) and schools (Schools.cs:56) never see a blast.
+  - A "geiger" sound hook exists in the place generator (Sites.cs:562), but nothing plays it.
+- **Builds:**
+  - **One background figure per world,** in its record, rolled from `Conditions.RadiationOf`. slice.json's `radiationByArchetype` is deleted, along with the suit's and WildlifePatch's reads of it.
+  - **One radiation figure at a point:** that background, plus the ground's, plus fallout, plus F28's layer, plus space's background in orbit. The suit, wildlife, towns and schools all read it.
+  - **A Geiger counter's clicks** for the sleeper, using the existing "geiger" sound kind. They follow the radiation where the sleeper stands, rising from a stray click in a faint background to a roar in a hot zone.
+  - Sound only, no HUD text (owner: no UI summaries). DESIGN's Sound section gains a line for it.
+- **Proof:**
+  - Walking from clean ground into a hot blast, the click rate rises with the figure.
+  - In space it ticks at space's background.
+  - Two worlds with different backgrounds click at different rates.
+  - A planted second home for the background fails the one-figure check.
+
 **F17 Base Mode settles on what holds it** [#51](https://github.com/pipspcrepair-ops/GalHack/issues/51) (owner, 29 Nov; after T2.7, since a base keeps its cabin and its parent)
 - **The rule** (DESIGN.md 12, "Settling"): switched to Base Mode, a structure settles in its parent's frame (T2.7's child test: the world, or the structure it stands in or on). Down is T2.7's gravity lookup read from its parent outward, never from the structure itself, so a ship inside an unpowered carrier takes the next gravity out. It turns about the pilot's command chair so that chair stands upright and keeps its heading (with nobody seated, about its core, by the core's own axes, DESIGN.md 1196: every structure has one). The upright pose starts where it stands, lifted along up only as far as it must to clear what it overlaps, then is swept straight down to the first contact with whatever supports it, terrain or a structure, so it stands clear on stilts over a slope (owner, 29 Nov: "stilts is fine") and settles in a cave or hangar on the floor, never the roof. Terrain is never cut and nothing is left inside anything. Settling is one visible motion to that rest pose, turning and coming down under gravity, as a switch in mid-air falls today. If no upright pose fits (a long hull under a low ceiling), the switch is refused and the console says why, as lift-off is. Landing gear plays no part. With no gravity at its position (space), it holds still where it is, as today. Switching to the mode it is already in does nothing (`SwitchMode`, Vessel.Mode.cs:107).
 - **Today:** a structure in Base Mode falls, comes to rest on its landing legs at whatever tilt they leave it, and is anchored there (`TickMode` and `Anchor`, prototypes/slice/src/Vessels/Vessel.Mode.cs:145-149, 186-199).
@@ -1052,6 +1069,22 @@ Each world fuller and more its own.
 - **Proof:** a sheet of the same seed's land on six world types, with the same shape under six looks; every landform appears on at least three types across 50 fresh rolls; every cell of every roll gets a biome; no water landform holds liquid on a world without it; a lava-sea world's sea is read by hover, heat and the orbit globe through the one record.
 - **Widened (1 Dec sweep):** the `crater_basin` stamp, visible from orbit (world-layers.md 10); polar caps for the north-south horizon repeat, never by bending the ground (playtest-list.md@74c914fb 158, 172).
 
+**F54 Shores, banks and ground cover** (owner, 1 Dec: "with flora, we also need more bushes and shrubs, and more dense grass. In addition to proper texturing of the ground and typing of plants along riparian biomes, where rives and lakes meet ground, as well as beaches of varying qualities for shorelines of oceans", then "Not to mention bluffs along where land meets ocean, too"; after F11, whose biome table, riverbank biome and sea record it reads, and T4.10, whose budget the cover fits; with [#611](https://github.com/pipspcrepair-ops/GalHack/issues/611); [#424](https://github.com/pipspcrepair-ops/GalHack/issues/424)'s swamps, run-off and ponds stay with F11)
+- **Today:**
+  - DESIGN.md asks for "riparian biomes along their banks: reeds, wetlands, denser life and easy water" (Rivers).
+  - Biomes are a code switch, with one `RiverbankBiome` per variant (BiomeRules.cs). F11 makes them data, the riverbank biome included.
+  - Coasts are one kind each: `Biome.Beach`, `Biome.Cliff`, `Landform.CoastalCliffs` and the coast cell flag (BiomeRules.cs around 121 and 166-232), plus salt-flat and obsidian coasts.
+  - Grass, bushes and scrub are thin. Instanced cover exists (`flora_cover`), but its density has never been measured (#611).
+- **Builds:**
+  - **Ground cover:** more bushes and shrubs, and denser grass, by biome, within T4.10's budget on the minimum spec.
+  - **Banks:** where rivers and lakes meet the ground, F11's riverbank biome gets its own ground texture, and its own plants from the world's flora.
+  - **Coasts:** beaches of varying quality along ocean shores, for example sand, shingle, pebble or rock shelf. Bluffs where land meets the ocean. Each has its own ground texture. Which coast stands where is read from the land there by one rule the task proposes for the owner.
+  - **Plant kinds** come from the flora module. New kinds are F24's.
+- **Proof:**
+  - Over 20 fresh worlds with seas, sheets of their coasts show beaches of several qualities and bluffs.
+  - Every river and lake bank shows its ground and plants.
+  - Clips of a walk through grass and scrub show the denser cover, within T4.10's frame budget on the minimum-spec stand-in.
+
 **F24 Flora variety push** [#59](https://github.com/pipspcrepair-ops/GalHack/issues/59) (owner, 1 Dec; after T4.1, through which plants strike and are cut, T4.8, which makes every drawn thing solid, and F11's biome table)
 - **Builds:** many more flora kinds per world from the one flora module; predatory and dangerous flora (snap, grab, sting, burn, spores, swallowing pits), each with its tell and its strike through Harm, avoided by animals, harvestable; mega flora (trees, fungi, stalks, growths hundreds of metres tall, alone or as forests, under the 1,060 m cap), solid, destructible and falling in pieces (DESIGN.md, "More flora, some of it dangerous, some of it huge").
 - **Proof:** three fresh worlds of one type share no more than a set share of their flora; a predatory plant gives its tell, then strikes a sleeper who stays and misses one who steps away; a mega tree reads from orbit, blocks a ship, and falls in pieces when cut.
@@ -1123,6 +1156,7 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 - **The bug:** many emblems don't line up with their flag (owner's screenshot, 30 Nov). Every emblem is a separate 3D piece placed at hand-tuned offsets beside the cloth (`Symbol`, shared/Deco/Core/Models/Dressing.cs:163, used for flags and banners in Dressing.Festival.cs:113, 128, 155-156, 318, 333, 345), so whenever the cloth is torn shorter, sags on its span or is turned, the two drift apart.
 - **The rule:** a flag, pennant or banner is one cloth mesh with its emblem and colour bands painted into its texture by UV, so the emblem can't leave the cloth. The cloth moves in the world's wind (T1.4's one wind, by strength and direction at its position) through its vertex shader, pinned along the edge it hangs from; with no wind it hangs still. Signs, marks and every other symbol are painted into their surface's texture the same way (owner, 30 Nov: "this should be a texture, too"): one way to draw a symbol on a surface, cloth or rigid. A symbol that is an object in its own right, such as an emblem topping a pole, stays a 3D model, placed as an object and never laid against a surface (owner, 30 Nov).
 - **Deletes:** every symbol piece laid on a surface (most of the 45 `Symbol` calls in Dressing.cs, Dressing.Festival.cs and Dressing.Story.cs), so `Symbol` is left only for symbols that stand as objects; the cloth `Panel` hull (Dressing.cs:98-111) becomes the one cloth mesh.
+- **Where signs go** ([#447](https://github.com/pipspcrepair-ops/GalHack/issues/447)) moved to F53 (owner, 1 Dec). F18 is how a symbol is drawn on its surface; F53 is where each sign stands.
 - **Proof:** a contact sheet of every flag, pennant and banner kind, whole, tattered, fallen and on a sagging span, and of every sign kind, from fresh seeds: every symbol on a surface sits inside its cloth or face, no symbol model is laid against a surface, and a pole's emblem stands on its pole; the cloth streams the way the world's wind blows and hangs still in calm; nothing z-fights (T1.7's check).
 
 **F30 Fields in space and the high-orbit limit** [#65](https://github.com/pipspcrepair-ops/GalHack/issues/65) (after T3.1a and T2.2)
@@ -1162,6 +1196,33 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - Wind slant matches the world's wind.
   - In a staged hailstorm, a sleeper, a creature and a parked vessel in the open take harm through T4.1's path. The same under a roof take none.
   - The fall stays within T4.10's budget on the minimum-spec stand-in in the heaviest storm.
+
+**F53 The sign set in the world** (owner, 1 Dec: "Warning signs can be out in the wilderness, but they should appear where they belong, too", then "we have a lot of signs, we put them where they contextually make sense! We have all these official signs and traveller signs, but they aren't used in game!"; L, medium effort, 3 slices: outdoor hazard and route signs with the warning posts; signs on rooms and places; traveller marks; after F18, which paints every symbol into its surface, and T7.6, beside whose generator checks on fresh worlds its checks sit; takes in [#447](https://github.com/pipspcrepair-ops/GalHack/issues/447) from F18)
+- **Today:**
+  - The approved set is in signs/ on the docs branch (draft 3; DESIGN.md "Signs" and "Marks and sigils"): 81 official signs, 39 traveller marks (27, plus 12 Husk and Hollow marks), the faction sigils, and the deck and zone markers. None of it is placed in the world.
+  - Places show a generic box-built plate (#447). Signs from the set are shown only in the HUD: `Alerts.SignFor` gives the Husk, Hollow, hostile and wildlife signs (Alerts.cs:74).
+  - Warning posts (`flavour_warning`) stand only in a ring round a blast whose ground is still hot (FlavourRuins.cs around 402). The ring ignores roads.
+- **The rule:** every official sign and traveller mark is placed where its meaning is true, from real data, "so a warning means what it says", "wherever a warning would really go" (DESIGN.md, "Signs").
+  - **One table** gives each sign or mark the context that puts it there. Each context is read from the system that owns its fact: rooms, air and pressure from the places and T4.4, hazards from the ground and F28's layer, Husks and Hollows from where they are. A context whose system isn't built yet joins the table when it is.
+  - Examples DESIGN already gives:
+    - radiation at a nuclear crater's edge;
+    - a dish link always marked with a warning sign;
+    - the survivors' "something wrong here" marks where Husks have warped a place;
+    - the regional "Husks here" marks.
+  - **Placement is by context, not by distance to a road.** A warning post in the wilderness stays. Where a road or track crosses into a posted hazard, a post also stands beside the way at its edge, facing whoever comes in.
+  - **The level pips** come from the real hazard's strength.
+  - **How a sign is made** varies by culture and tech level (the owner's list entry, #447: "varying by culture and tech level"), on DESIGN's surfaces: stencilled on walls and hulls, or plates on fences. The symbol never changes.
+  - **Kept elsewhere:** faction sigils and the faction's paint-over stay with F21 and [#449](https://github.com/pipspcrepair-ops/GalHack/issues/449). The deck and zone markers stay with the places that are built with decks.
+- **Test:**
+  - SurfaceTest's "every place and ruin is on a road" stops asking it of warning posts (T0.7, with #765).
+  - New checks:
+    - every sign placed has its context there (no false warnings);
+    - every context in the table that a fresh world holds gets its sign;
+    - every road crossing into a posted hazard has its post.
+- **Proof:**
+  - A contact sheet of every sign and mark in place on fresh worlds, each beside what it marks.
+  - Shots of a road post and a wilderness post at one hot blast.
+  - The checks fail on a planted false sign and on a missing one.
 
 ## Band 4: ships and space
 
