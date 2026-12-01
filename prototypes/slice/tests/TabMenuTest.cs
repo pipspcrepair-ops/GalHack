@@ -148,8 +148,10 @@ public partial class TabMenuTest : FocusScene
         foreach (int x in StandAt(_game, pad + new Vector3(7f, 0f, 0f))) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
         foreach (int x in Play.PickCore(v)) yield return x;
-        foreach (int x in Drive.Wait(2)) yield return x;
+        Gui.Measure = true; // (the menu keeps what it wrote only while measured)
+        foreach (int x in Drive.Wait(3)) yield return x;
         var shown = _game.Menu.Root.Gui.Texts.Select(t => t.Text).ToHashSet();
+        Gui.Measure = false;
         string[] rows = { "ACCEL F / B", "ACCEL UP / SIDE", "TURN", "TOP SPEED", "LIFT MARGIN" };
         Check(_game.Menu.Root.Core.Picked == v && rows.All(shown.Contains), $"the CORE tab on the {v.Name} shows its four numbers and its lift margin ({string.Join(", ", rows.Where(shown.Contains))})");
         foreach (int x in Play.CloseMenu()) yield return x;
