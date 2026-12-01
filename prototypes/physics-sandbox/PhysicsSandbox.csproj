@@ -15,6 +15,7 @@
     <!-- The existing pure-C# cores, compiled from where they live. Never copied, never changed here. -->
     <Compile Include="..\ship-handling\src\Handling\**\*.cs" />
     <Compile Include="..\terrain-digging\src\Terrain\**\*.cs" />
+    <Compile Include="..\..\shared\Geometry\**\*.cs" />
     <Compile Include="..\building\src\Structures\**\*.cs" />
     <Compile Include="..\weather\src\Model\**\*.cs" />
     <Compile Include="..\weather\src\Forces\**\*.cs" />
