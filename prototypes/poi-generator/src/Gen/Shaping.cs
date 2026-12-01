@@ -397,7 +397,8 @@ public static class Shaping
                         while (w < 9 && Room(p + d.Vec() * w) && Solid(p + d.Vec() * w + Int3.Down)) w++;
                         if (w < 4 || w > 8 || !Solid(p + d.Vec() * w)) continue;
                         int h = 0;
-                        while (h < 8 && Enumerable.Range(0, w).All(k => Air(p + d.Vec() * k + Int3.Up * h) && !shaped.ContainsKey(p + d.Vec() * k + Int3.Up * h))) h++;
+                        // Up the drift's own air: the rock over its roof is air in the grid too, and a set measured through it stood its posts in the rock.
+                        while (h < 8 && Enumerable.Range(0, w).All(k => Room(p + d.Vec() * k + Int3.Up * h) && !shaped.ContainsKey(p + d.Vec() * k + Int3.Up * h))) h++;
                         if (h < 3 || Enumerable.Range(0, w).Any(k => !Solid(p + d.Vec() * k + Int3.Up * h) || rootColumns.Contains((p.X + d.Vec().X * k, p.Z + d.Vec().Z * k))
                             || k > 0 && k < w - 1 && (walked.Contains(p + d.Vec() * k + Int3.Up * (h - 1)) || walked.Contains(p + d.Vec() * k + Int3.Up * (h - 2))))) continue;
                         var timber = new Block(BlockType.Pillar, Material.Timber, new Rgb(0x6a, 0x4c, 0x30), Role.Decor, Dir.Up);

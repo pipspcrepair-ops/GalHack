@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
+using GalHack.Geometry;
 
 namespace TerrainDigging.Terrain;
 
@@ -84,8 +85,68 @@ public sealed class StructureClipper
             (_tri, _next) = (_next, _tri);
             (_blk, _nextBlk) = (_nextBlk, _blk);
         }
+        changed |= CutLaid(volumes);
         if (!changed) return mesh;
         return Compact(mesh.Chunk, cubes);
+    }
+
+    /// <summary>
+    /// What of the ground is left lying on a structure's face, facing as it faces (ground rising through a floor's top at a
+    /// slope: cut at the face, it runs on a hair over it), through the one rule against z-fighting (<see cref="Coplanar.Cut"/>):
+    /// the face stands there, never drawn here (flush), so the ground on it is cut away and the structure's own face shows.
+    /// </summary>
+    bool CutLaid(StructureVolume[] volumes)
+    {
+        var faces = new List<Coplanar.Face>();
+        var part = new List<int>();
+        var flush = new List<bool>();
+        var of = new List<int>();
+        for (int t = 0; t < _blk.Count; t++)
+        {
+            Vector3 a = _pos[_tri[t * 3]], b = _pos[_tri[t * 3 + 1]], c = _pos[_tri[t * 3 + 2]];
+            if (!Array.Exists(volumes, v => Near(a, b, c, v, Coplanar.Laid))) continue;
+            of.Add(t);
+            part.Add(faces.Count);
+            flush.Add(false);
+            faces.Add(new Coplanar.Face(a, b, c, _nrm[_tri[t * 3]] + _nrm[_tri[t * 3 + 1]] + _nrm[_tri[t * 3 + 2]], 0, 0));
+        }
+        if (faces.Count == 0) return false;
+        int ground = faces.Count;
+        foreach (StructureVolume v in volumes)
+            for (int k = 0; k < 6; k++)
+            {
+                // Each face of the box facing out, as two triangles of one part, the clip's tolerance wider each way (the ground's
+                // floats far out are a millimetre apart: cut to the face's very edge, a sliver of ground was left on the face).
+                float tol = Tolerance(v);
+                Vector3 n = (k >> 1) switch { 0 => v.AxisX, 1 => v.AxisY, _ => v.AxisZ } * ((k & 1) == 0 ? 1f : -1f);
+                float h = (k >> 1) switch { 0 => v.Half.X, 1 => v.Half.Y, _ => v.Half.Z };
+                Vector3 u = (k >> 1) switch { 0 => v.AxisY * (v.Half.Y + tol), 1 => v.AxisZ * (v.Half.Z + tol), _ => v.AxisX * (v.Half.X + tol) };
+                Vector3 w = (k >> 1) switch { 0 => v.AxisZ * (v.Half.Z + tol), 1 => v.AxisX * (v.Half.X + tol), _ => v.AxisY * (v.Half.Y + tol) };
+                Vector3 o = v.Center + n * h;
+                int p = faces.Count;
+                foreach (var (a, b, c) in new[] { (o - u - w, o + u - w, o + u + w), (o - u - w, o + u + w, o - u + w) })
+                {
+                    faces.Add(new Coplanar.Face(a, b, c, n, -1, -1));
+                    part.Add(p);
+                    flush.Add(true);
+                }
+            }
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, flush: flush);
+        if (cuts.Count == 0) return false;
+        var byTriangle = new Dictionary<int, List<Coplanar.Piece>>();
+        foreach (var (f, pieces) in cuts)
+            if (f < ground) byTriangle[of[f]] = pieces;
+        List<byte> blocks = _blk;
+        int[] origin = Coplanar.Rewrite(_tri, byTriangle, (i0, i1, i2, wt) =>
+        {
+            Vector3 nrm = _nrm[i0] * wt.X + _nrm[i1] * wt.Y + _nrm[i2] * wt.Z;
+            int near = wt.X >= wt.Y && wt.X >= wt.Z ? i0 : wt.Y >= wt.Z ? i1 : i2;
+            return AddVertex(_pos[i0] * wt.X + _pos[i1] * wt.Y + _pos[i2] * wt.Z, nrm.LengthSquared() > 1e-12f ? Vector3.Normalize(nrm) : _nrm[near], _mat[near], _cube[near]);
+        });
+        _nextBlk.Clear();
+        foreach (int t in origin) _nextBlk.Add(blocks[t]);
+        (_blk, _nextBlk) = (_nextBlk, _blk);
+        return true;
     }
 
     /// <summary>

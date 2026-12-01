@@ -14,6 +14,8 @@ namespace GalHack.Deco;
 /// facing in: they go to the cut as faces of their own (<see cref="Coplanar.Cut"/>'s flush faces), and what lies on
 /// one (a dented side's inside pressed into the box's side, a leaf squashed flat against it) is cut away, merged with
 /// what stands there;</item>
+/// <item>set on the ground outdoors, the ground as drawn there is its floor (<c>ground</c>, facing as drawn): what
+/// lies on it is cut away, merged with the ground, as what lies on a box's side is;</item>
 /// <item>whatever lies on a face (a trim, a panel, a label, a leaf, a mark) is cut into it.</item>
 /// </list>
 /// A part is a triangle: one model part may draw faces of two looks over each other (a stripe on a panel), and a quad
@@ -23,7 +25,7 @@ namespace GalHack.Deco;
 /// </summary>
 public static class DecoCut
 {
-    public static void Apply(DecoMeshData mesh, bool floor = true, (Vector3 Min, Vector3 Max)? box = null)
+    public static void Apply(DecoMeshData mesh, bool floor = true, (Vector3 Min, Vector3 Max)? box = null, IReadOnlyList<Coplanar.Face> ground = null)
     {
         const float Flat = 1e-4f;
         var faces = new List<Coplanar.Face>();
@@ -70,6 +72,8 @@ public static class DecoCut
             Side(lo + z, x, y, -Vector3.UnitZ);
             Side(lo + y, x, z, -Vector3.UnitY);
         }
+        if (ground != null)
+            foreach (Coplanar.Face g in ground) Add(g with { Look = -1, Source = -1 }, faces.Count, true, (-1, -1));
         Dictionary<int, List<Coplanar.Piece>> cuts = faces.Count > 1 ? Coplanar.Cut(faces, part, drawn: drawn, flush: flush) : new();
         if (cuts.Count == 0 && drop.Count == 0) return;
         var cut = new Dictionary<(int, int), List<Coplanar.Piece>>();

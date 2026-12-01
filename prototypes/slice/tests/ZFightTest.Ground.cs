@@ -83,14 +83,22 @@ public partial class ZFightTest
                 }
     }
 
+    /// <summary>Where a pair lies (the middle of its first face, in the frame its faces were gathered in), how it faces, how far apart and how big.</summary>
+    static string Where(IReadOnlyList<Coplanar.Face> faces, Coplanar.Pair p)
+    {
+        Coplanar.Face f = faces[p.P];
+        NV3 mid = (f.A + f.B + f.C) / 3f, n = Coplanar.Front(f);
+        return System.FormattableString.Invariant($" ({mid.X:F2}, {mid.Y:F3}, {mid.Z:F2}) facing ({n.X:F2}, {n.Y:F2}, {n.Z:F2}), {p.Gap * 1000f:F2} mm apart over {p.Area * 1e4f:F1} cm2");
+    }
+
     /// <summary>Pairs that fight between the ground (the nodes named Ground) and the rest of what a holder draws, gathered round a point.</summary>
-    int GroundPairs(Node3D holder, Vector3 at, float within)
+    List<string> GroundPairs(Node3D holder, Vector3 at, float within)
     {
         AddChild(holder);
         var scene = new CoplanarScene();
         scene.Gather(holder, at, at, within);
         bool G(Coplanar.Face f) => scene.Sources[f.Source] == "Ground/Ground";
-        int pairs = scene.Fighting(Float).Count(p => G(scene.Faces[p.P]) != G(scene.Faces[p.Q]));
+        List<string> pairs = scene.Fighting(Float).Where(p => G(scene.Faces[p.P]) != G(scene.Faces[p.Q])).Select(p => Where(scene.Faces, p)).ToList();
         holder.QueueFree();
         return pairs;
     }
@@ -104,6 +112,7 @@ public partial class ZFightTest
         var pads = world.Pois.Where(p => p.Stamp is { Shape: StampShape.Pad, Apron: >= 4f }).Select(p => p.Stamp).ToList();
         if (pads.Count == 0) { Check(false, "the world has places on levelled pads to lay a slab by"); return; }
         int laid = 0, pairs = 0;
+        string seen = "";
         for (int k = 0; k < 12; k++)
         {
             TerrainStamp s = pads[rng.Next(pads.Count)];
@@ -121,10 +130,12 @@ public partial class ZFightTest
             tile.Position = new Vector3((float)ox, 0f, (float)oz);
             holder.AddChild(tile);
             holder.AddChild(Ground(world.Terrain.Store, new NV3((float)x - 2f, y - 2f, (float)z - 2f), new NV3((float)x + 2f, y + 2f, (float)z + 2f)));
-            pairs += GroundPairs(holder, new Vector3((float)x, y, (float)z), 3f);
+            List<string> fights = GroundPairs(holder, new Vector3((float)x, y, (float)z), 3f);
+            pairs += fights.Count;
             laid++;
+            if (fights.Count > 0 && seen.Length < 200) seen += System.FormattableString.Invariant($" at ({x:F1}, {z:F1}): {fights.Count}, e.g. {fights[0]}");
         }
-        Check(laid > 0 && pairs == 0, $"a yard's slab laid on a place's levelled pad at the ground's height, cut and drawn as a tile is: none of it fights the ground ({pairs} pairs over {laid} slabs)");
+        Check(laid > 0 && pairs == 0, $"a yard's slab laid on a place's levelled pad at the ground's height, cut and drawn as a tile is: none of it fights the ground ({pairs} pairs over {laid} slabs{seen})");
     }
 
     /// <summary>
@@ -172,10 +183,10 @@ public partial class ZFightTest
                     int a = m.Indices[i], b = m.Indices[i + 1], c = m.Indices[i + 2];
                     faces.Add(new Coplanar.Face(m.Positions[a] - mid, m.Positions[b] - mid, m.Positions[c] - mid, m.Normals[a] + m.Normals[b] + m.Normals[c], Coplanar.Look(-7, NV4.One), 1));
                 }
-            int n = Coplanar.Fighting(faces, _ => Coplanar.Reach.Structure, Float).Count(p => faces[p.P].Source != faces[p.Q].Source && (faces[p.P].Source == 1 || faces[p.Q].Source == 1));
-            pairs += n;
+            var fights = Coplanar.Fighting(faces, _ => Coplanar.Reach.Structure, Float).Where(p => faces[p.P].Source != faces[p.Q].Source).ToList();
+            pairs += fights.Count;
             floors++;
-            if (n > 0 && seen.Length < 200) seen += $" ({x:F0}, {z:F0}): {n}";
+            if (fights.Count > 0 && seen.Length < 200) seen += $" ({x:F0}, {z:F0}): {fights.Count}, e.g. {Where(faces, fights[0])}";
         }
         Check(floors > 0 && pairs == 0, $"a base's floor set into a slope to the ground's height, the ground drawn flush against it: the ground rising through its top never fights it ({pairs} pairs over {floors} floors:{seen})");
     }
@@ -247,6 +258,7 @@ public partial class ZFightTest
             }
         var fights = Coplanar.Fighting(faces, _ => Coplanar.Reach.Place, Float).Where(p => faces[p.P].Source != faces[p.Q].Source).ToList();
         int deep = fights.Count(p => faces[p.P].A.Y < -PlanetTerrainSource.BedrockDepth + 4);
-        Check(fights.Count == 0, $"a {id} stamped into the land, its levels down to {occ.Min.Y} m under its pad at the lowest ground round it, drawn against the ground as the streamer draws it: none of its faces fights the ground ({fights.Count} pairs, {deep} of them 26 m down or more; {placeFaces} faces of the place, {faces.Count - placeFaces} of the ground)");
+        string seen = string.Join(";", fights.Take(3).Select(p => Where(faces, p)));
+        Check(fights.Count == 0, $"a {id} stamped into the land, its levels down to {occ.Min.Y} m under its pad at the lowest ground round it, drawn against the ground as the streamer draws it: none of its faces fights the ground ({fights.Count} pairs, {deep} of them 26 m down or more; {placeFaces} faces of the place, {faces.Count - placeFaces} of the ground{(seen.Length > 0 ? $"; e.g. {seen}" : "")})");
     }
 }

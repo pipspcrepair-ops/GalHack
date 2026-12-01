@@ -42,6 +42,10 @@ public sealed class VoxelJob
 public static class VoxelMeshing
 {
     static readonly ThreadLocal<SurfaceNetsMesher> Meshers = new(() => new SurfaceNetsMesher());
+    static readonly ulong[][] NoEdits = new ulong[27][];
+
+    /// <summary>One chunk of the ground as the streamer draws it before anything is dug there (what is set on the ground is cut against it).</summary>
+    public static ChunkMesh Undug(BaseCache ground, Int3 chunk) => Meshers.Value.Build(new ChunkNeighborhood(chunk, ground, NoEdits));
 
     public static void Build(VoxelJob job, PlanetTerrainSource source, GroundPalette palette, double width, double height)
     {
