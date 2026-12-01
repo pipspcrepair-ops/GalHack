@@ -193,7 +193,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 ---
 
 ## Tier 1: small root fixes for live bugs
-Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1. T1.12 depends on none of them.
+Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1. T1.12 and T1.13 depend on none of them.
 
 **T1.1 A per-world build context instead of statics** (M, high effort; after T0.1a, which gives `WorldKey`) — **DONE 30 Nov** (test-build c503bf4e; quiet fly A/B, seed 1640873221: column-wait p95 500.7 ms against 533.9 ms before it, frames alike, so no regression; the fly route fails its limits on both sides)
 - **Replaces:**
@@ -323,6 +323,30 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **Builds:** a frame check that reads the lit picture before glow and fails on any NaN or infinite pixel, run over the loading screen, the sky with far planets, and the NPC ship near and far.
 - **Proof:** a before shot on the owner's seed showing the squares, and the after shot without them. The check fails under a planted NaN and passes on 5 fresh seeds.
 
+**T1.13 The bunker's site search is bounded** (S, medium effort; no dependencies. A regression on test-build e6316a66: the thin-air merge, f435f1bd, made the way out breathe freely. It freezes the start, so the journey can't begin: Tier 1, not Tier 7. T7.3 changes `Bunker.FindSite` too and was already running on 1 Dec. Either may merge first, and the second rebases onto it)
+- **The bug** (T7.3's agent, 1 Dec): on thin-air worlds, starting the game hangs on the main thread.
+  - Seed 3868558042697269723 is temperate with a city start, and free air reaches only about 28 m up. It hung about 65 minutes, then fell back to a site without free air.
+  - Seed 1097714950746032706 hung 93 s.
+- **Cause:** `FindSite` (Bunker.cs:208) decides whether to look for free air from the air at the world's sea level alone.
+  - So a world whose free air ends below all the land in reach still runs the whole free-air pass. It tries every candidate before the any-air pass begins.
+  - Each pass climbs the ladder: strict, then rough, then 38 degrees, then along steep sides (Bunker.cs:226-235). That is four `Search`es out to 130 rings, plus `AroundPlaces` round every place within 12 km.
+  - `Fit` runs on each candidate before its air is checked (`AirDoes`, after `Fit`).
+- **The rule:** the search's work has a fixed bound, the same on every world, and today's choice of site is kept.
+  - **Free air outranks the ladder,** as today and as DESIGN.md asks: "A start site is chosen where the air breathes freely wherever its world's air allows it" (the air bullets). A free-air site on a rough rung beats an any-air site on the strict rung. Each ring keeps its best site by score.
+  - **The free-air ceiling is worked out once,** from the world's air record. Air thins with height by one rule that depends only on height (`AirAt`, SurfaceZone.cs:171; the task confirms `WorldRules.ThicknessAt` only ever falls with height), so the height where free breathing ends is a number, not a search. Toxic air has no ceiling.
+    - The ceiling is compared with the height of a standing eye over the way out: the candidate's ground, plus the stairs' rise, plus eye height, as `AirDoes` reads it. A candidate whose eye height there stands above the ceiling is turned down in the free-air pass before `Fit` runs.
+    - If no land in reach lies below the ceiling, the free-air pass is skipped.
+  - **One candidate budget covers the whole search:** every rung and `AroundPlaces`, in both passes. The task measures today's worst case and sets the budget, then lists it for the owner. When the budget runs out, the best site found so far wins.
+  - The site rules don't change. T7.3's water check is one of them, as is the place in view.
+  - Moving the search onto a worker (T2.4) doesn't fix this. A worker would hide the wait behind the loading banner, not end it.
+- **Proof:**
+  - Before, with the times recorded: seed 1097714950746032706 (about 93 s); seed 3868558042697269723, stopped at a 5-minute cap (about 65 minutes in the report).
+  - After, on the minimum-spec stand-in, over 50 fresh seeds plus staged thin-air worlds (free air only below 10 m, below 30 m, and none; the staged worlds' seeds named in the report):
+    - the whole search finishes within its budget;
+    - every site keeps every site rule;
+    - where land in reach lies below the free-air ceiling, the way out breathes freely;
+    - on the fresh seeds, the chosen site matches today's wherever today's search finishes within 5 minutes.
+
 ---
 
 ## Tier 2: the world model
@@ -389,7 +413,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
   - **One galaxy clock** that every world in play reads, so two sleepers on two worlds see the same sky (structure-audit 6.4: each world advances its own `SkyRig.Days` today). T3.2 adds the catch-up on it.
   - **The multi-world budget T0.4 measured:** every occupied world at the full rate, the budget split by the number of occupied worlds, a lower rate only for a whole outermost world that nobody occupies or a destination being prepared (a cabin has no rate of its own: it steps in lockstep with its outermost world, running or paused), the thread plan, and each world's share of `FramePacer`, `UploadBudgetMs` and `GcPacer`.
   - **Making a world ready never costs one long frame.** Approaching the moon today gives one frame of 18 to 24 ms when its terrain streamer is set up (`TerrainStreamer.SetWorld`, playtest-list.md, "Approaching the moon: one frame of 18-24 ms"). Setting up a world's streaming is split across frames, within the budget T0.4 sets.
-  - **Finding the start runs on a worker.** T2.9 slice 3 finds the start on the main thread in `Game.Begin` (`StartPlace.Of`: the galaxy, the search, the system), which takes 50 to 650 ms behind the loading banner, the high end under load; T2.9 slice 3's brief said a worker above 50 ms. It moves onto a worker with the rest of world making when the world manager is split out of `Spaceflight`. The tests that set `Spaceflight` right after `AddChild` move with it (Director, 1 Dec; left out of T2.9 so a test re-plumb isn't folded into it).
+  - **Finding the start runs on a worker.** T2.9 slice 3 finds the start on the main thread in `Game.Begin` (`StartPlace.Of`: the galaxy, the search, the system), which takes 50 to 650 ms behind the loading banner, the high end under load; T2.9 slice 3's brief said a worker above 50 ms. The bunker's site search (`Bunker.FindSite`, called from Game.Start.cs:33) is bounded first, by T1.13: a worker hides a wait, it doesn't end one. Finding the start moves onto a worker with the rest of world making when the world manager is split out of `Spaceflight`. The tests that set `Spaceflight` right after `AddChild` move with it (Director, 1 Dec; left out of T2.9 so a test re-plumb isn't folded into it).
 - **Replaces:**
   - the one `Focus` and one weather `Observer`;
   - creature contact bodies made only on `Game.Zone` (CreatureBodies.cs:80, 97, 255-271): each world's wildlife has its own;
@@ -406,7 +430,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
 
 **T2.6 The places stack per world** [#10](https://github.com/pipspcrepair-ops/GalHack/issues/10) (L, high effort, 3 slices: places, ruins and hulks per world; caves and the underworld; sky traffic; depends on T1.1, T2.4, and T0.7's PlaceTest split, which its proofs use)
 - **Builds:** `PoiPlaces`, `RuinLoot`, `Hulks`, `SkyTraffic`, `Caves` and `Underworld` made with each world, not once on the starter. The bunker gets no special rules.
-- **Crashed ships carry their drives' materials** [#746](https://github.com/pipspcrepair-ops/GalHack/issues/746) (owner, 1 Dec: "In the instance where there's no vacuum in reach to obtain starsilver, we should have it on the loot table for crashed starships", then "Any crashed ship that would have had a warp engine, and fold crystal if it had a fold engine"): a crashed ship whose kind would have had a warp drive carries starsilver, the warp coils' metal, in its loot, and one whose kind would have had a fold drive carries fold crystal. It is a safety net for a sleeper stranded on a world with no vacuum moon (owner, 1 Dec). The ship's own kind decides, not what lies in reach, so it is one rule at every crash site. The loot table goes in now; the crash sites' forms wait on the NPC ship redesign (F13).
+- **Crashed ships carry their drives' materials** [#746](https://github.com/pipspcrepair-ops/GalHack/issues/746) (owner, 1 Dec: "In the instance where there's no vacuum in reach to obtain starsilver, we should have it on the loot table for crashed starships", then "Any crashed ship that would have had a warp engine, and fold crystal if it had a fold engine"): a crashed ship whose kind would have had a warp drive carries starsilver, the warp coils' metal, in its loot, and one whose kind would have had a fold drive carries fold crystal. It is a safety net for a sleeper stranded on a world with no vacuum moon (owner, 1 Dec). The ship's own kind decides, not what lies in reach, so it is one rule at every crash site. The loot table goes in now; the crash sites' forms wait on the NPC ship redesign (F13). The same rule works in reverse: a kind without that drive carries none of its material. A station's hold has no drive, so it rolls neither. T2.9 slice 3 gave derelict kinds a drive tag for this rule to read. In the Director's report of 1 Dec, an old shipyard in the start orbit rolled 3 fold crystal (seed 4914627600268693956). That goes against the owner's "the player needs to go out and explore to get what they need to leave the system".
 - **Every world's places come from its own layers** (owner, 1 Dec: "the POI's populating ALL worlds are based around their layers"): what a world's layer roll names (its `hub`, `industry`, `farm`, `plant`, `poi`, `region` and `occ` summed by `WorldRoll.Combine`, and its `state`, which takes the last value; world-layers.md 8) decides which places it has and in what state, on the start world, its moon and every other world alike, never the starter's set.
 - **Closes:**
   - OW#3, #18, #20; SA C-E2, C-E3 (C-E1, the bunker as the suit's only shelter, is T4.4);
@@ -699,6 +723,12 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - hover lift only on a powered core.
 - **Proof:** three deep, the innermost working core gives 1 g, and with its core off a ship takes the next one out, then the world. On a low-gravity moon the bike and creatures fall by the moon's gravity. A bag tossed in orbit drifts; tossed in a powered cabin it falls at 1 g, and with the core's gravity off it drifts. Aboard a powered base on a high-g world you're at 1 g, and still are after its roof is blown off, while its air vents. A ship with its core off parked in a powered carrier is at the carrier's 1 g. Aboard a powered ship on a high-g world you and its loose cargo are at 1 g; switch its core gravity off and both take the world's. PhysicsTest's HoverCushion no-roll check and its AcrossWater checks still pass.
 - **Widened (1 Dec sweep):** one set of hover, gear and contact data (ship-handling Tunables and handling.json against PhysicsRules and physics.json today), and the dead flight engine deleted (code-audit.md #6). Proof adds: the bike and a ship hover, land and handle as before, read from one data file.
+- **A landed vessel rests on its gear** (the Director's report of T2.9 slice 3's runs, 1 Dec; with [#624](https://github.com/pipspcrepair-ops/GalHack/issues/624), WARP LANDINGS REST METRES UP):
+  - A Skiff landing on a moon settled 8 m up, on one contact beside its pad (MoonTest, seed 4561025415003382029).
+  - In the report, the pad is checked flat only within 4 m, and the Skiff with drives is longer. The task finds where that check lives first.
+  - It shows more often now that start worlds have rocky moons, and the moon landing is the journey's second step.
+  - **The rule:** a pad or landing site is checked flat over the vessel's whole footprint.
+  - **Proof:** landings on fresh moons and at warp destinations settle on their gear.
 
 **T4.6 Events, sound and markers** [#25](https://github.com/pipspcrepair-ops/GalHack/issues/25) (M, medium effort; depends on T2.7, T2.5, which moves markers onto the sleeper's world, and T3.1b, which builds the faction's index of claimed things that markers read)
 - **Builds:**
@@ -729,6 +759,12 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - infrastructure is solid only within 500 m or 6 s (planet-surface/src/Infra/InfraLayer.cs:66, 193, 262);
   - dressing that doesn't block people sits on `SceneryLayer` (Place.Deco.cs:381, 541), which neither ships nor shots test.
 - **Solid:** anything drawn is solid to whatever can reach it. Collision belongs to the thing, not to its drawing tier or to the player: collision streams around every interest point and around every fight the host simulates, however far from any sleeper (ARCHITECTURE.md 2b: "Collision streams around every interest point, and around any fight the host simulates"; collision is streamed apart from drawing, so a fight nobody can see still collides). Within that, every moving body (sleepers, every vessel and bike, NPC ships in a fight, sky traffic) has a reach by its speed and its shots' range, and a place or piece inside any body's reach stands solid before that body or its shot can arrive; one that can't be made solid in time is built first, ordered by time to contact. A dormant place keeps its collision for as long as it is drawn. Every dressing piece is hit by shots and by ships; flat floor clutter (rugs, litter, flat rubble) stays walked over by people (DESIGN.md 1173) but is never passed by a shot or a hull.
+- **Built vessels and the trees they stand in** (the Director's report of T2.9 slice 3's runs, 1 Dec):
+  - A tree's collider passed through a Skiff built over it, so 300 kN of thrust against 203 kN of weight gave no climb (GalaxyTest, seed 7975907262662262604).
+  - It's on the journey's path: the ship has to leave the start world.
+  - **Cause, to find first:** building already fells the trees under a footprint and its head room (`FellUnder`, BuildTool.Whole.cs:112, 144-172), so this tree should have gone. Candidates: `IntersectShape`'s 64-hit cap, trees streamed in after the build, or a test path that skips `BuildTool`. The fix goes where the cause is.
+  - **This task's part:** a tree's collider is solid against hulls and never passes through.
+  - **T4.1's part:** whether a hull breaks a tree, through its one Harm path and DESIGN's rule that heavy ships break trees by the trunk's strength.
 - **Deletes:** the per-kind reach checks that decide solidity from the player (`BuildRadius`/`MostReach`, `SolidTiles`, `DressRadius` as a solidity gate), and `SceneryLayer` as a way out of the shot mask.
 - **Proof:** over fresh seeds and every place kind, star ports first: an AI ship and the sleeper's ship flown at full speed into each place from far off hit it every time; two NPC ships fighting 3 km from any sleeper, among places, hit those places with their shots and with their hulls when one is downed; a shot at every generated piece, dressing included, hits it; a dormant place stops a ship. The check fails on any piece a hull passes or a shot misses. Owner's shot re-taken at the star port, before and after.
 
