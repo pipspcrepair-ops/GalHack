@@ -198,6 +198,7 @@ public sealed partial class Staging
             "tiershots" => TierShots(),
             "nightlights" => NightLightsView(),
             "farbloom" => FarBloomView(),
+            "flash" => FlashView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;

@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <Compile Include="..\..\shared\Testing\Windowed.cs" />
     <!-- The shared physics module: rules in Core (plain C#), engine adapters in Engine. -->
     <Compile Include="..\..\shared\Physics\**\*.cs" />
     <!-- The existing pure-C# cores, compiled from where they live. Never copied, never changed here. -->
