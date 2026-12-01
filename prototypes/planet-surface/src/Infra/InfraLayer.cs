@@ -942,6 +942,9 @@ public sealed partial class TileBuilder
         var near = new Dictionary<TerrainDigging.Terrain.Int3, List<(NV Lo, NV Hi)>>();
         foreach (var (a, b, c) in faces)
         {
+            // Only what faces up, as the ground does, can lie on it (a deco face winds counter-clockwise seen from outside):
+            // a piece's undersides rest on it, unseen.
+            if (NV.Cross(b - a, c - a).Y <= 0f) continue;
             NV lo = NV.Min(a, NV.Min(b, c)), hi = NV.Max(a, NV.Max(b, c)), mid = (a + b + c) / 3f;
             var cell = ((int)MathF.Floor(mid.X), (int)MathF.Floor(mid.Z));
             if (!heights.TryGetValue(cell, out float g)) heights[cell] = g = Ground(OriginX + cell.Item1 + 0.5, OriginZ + cell.Item2 + 0.5);

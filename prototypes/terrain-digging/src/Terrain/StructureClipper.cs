@@ -97,40 +97,74 @@ public sealed class StructureClipper
     /// </summary>
     bool CutLaid(StructureVolume[] volumes)
     {
+        // Each face of a box facing out that no other box covers (the ground only meets a structure's outside), the clip's
+        // tolerance wider each way (the ground's floats far out are a millimetre apart: cut to the face's very edge, a sliver
+        // of ground was left on the face).
+        var open = new List<(Vector3 O, Vector3 N, Vector3 U, Vector3 W, int Volume)>();
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            StructureVolume v = volumes[i];
+            float tol = Tolerance(v);
+            for (int k = 0; k < 6; k++)
+            {
+                Vector3 n = (k >> 1) switch { 0 => v.AxisX, 1 => v.AxisY, _ => v.AxisZ } * ((k & 1) == 0 ? 1f : -1f);
+                float h = (k >> 1) switch { 0 => v.Half.X, 1 => v.Half.Y, _ => v.Half.Z };
+                Vector3 o = v.Center + n * h, past = o + n * (tol * 2f);
+                if (Array.Exists(volumes, x => x.Contains(past))) continue;
+                Vector3 u = (k >> 1) switch { 0 => v.AxisY * (v.Half.Y + tol), 1 => v.AxisZ * (v.Half.Z + tol), _ => v.AxisX * (v.Half.X + tol) };
+                Vector3 w = (k >> 1) switch { 0 => v.AxisZ * (v.Half.Z + tol), 1 => v.AxisX * (v.Half.X + tol), _ => v.AxisY * (v.Half.Y + tol) };
+                open.Add((o, n, u, w, i));
+            }
+        }
+        // The ground that lies in one of them, facing its way: the cut's candidates (ground meeting a wall square, or under a
+        // floor, never does).
         var faces = new List<Coplanar.Face>();
         var part = new List<int>();
         var flush = new List<bool>();
         var of = new List<int>();
+        var near = new HashSet<int>();
+        Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
+        foreach (StructureVolume v in volumes) { lo = Vector3.Min(lo, v.Min); hi = Vector3.Max(hi, v.Max); }
+        lo -= new Vector3(Coplanar.Laid);
+        hi += new Vector3(Coplanar.Laid);
         for (int t = 0; t < _blk.Count; t++)
         {
             Vector3 a = _pos[_tri[t * 3]], b = _pos[_tri[t * 3 + 1]], c = _pos[_tri[t * 3 + 2]];
-            if (!Array.Exists(volumes, v => Near(a, b, c, v, Coplanar.Laid))) continue;
+            Vector3 tlo = Vector3.Min(a, Vector3.Min(b, c)), thi = Vector3.Max(a, Vector3.Max(b, c));
+            if (tlo.X > hi.X || tlo.Y > hi.Y || tlo.Z > hi.Z || thi.X < lo.X || thi.Y < lo.Y || thi.Z < lo.Z) continue;
+            Vector3 front = _nrm[_tri[t * 3]] + _nrm[_tri[t * 3 + 1]] + _nrm[_tri[t * 3 + 2]];
+            if (front.LengthSquared() < 1e-12f) continue;
+            front = Vector3.Normalize(front);
+            bool lies = false;
+            for (int i = 0; i < open.Count; i++)
+            {
+                var f = open[i];
+                if (Vector3.Dot(front, f.N) < 0.99f) continue;
+                float da = Vector3.Dot(f.N, a - f.O), db = Vector3.Dot(f.N, b - f.O), dc = Vector3.Dot(f.N, c - f.O);
+                if (MathF.Min(da, MathF.Min(db, dc)) > Coplanar.Laid || MathF.Max(da, MathF.Max(db, dc)) < -Coplanar.Laid) continue;
+                if (!Near(a, b, c, volumes[f.Volume], Coplanar.Laid)) continue;
+                lies = true;
+                near.Add(i);
+            }
+            if (!lies) continue;
             of.Add(t);
             part.Add(faces.Count);
             flush.Add(false);
-            faces.Add(new Coplanar.Face(a, b, c, _nrm[_tri[t * 3]] + _nrm[_tri[t * 3 + 1]] + _nrm[_tri[t * 3 + 2]], 0, 0));
+            faces.Add(new Coplanar.Face(a, b, c, front, 0, 0));
         }
         if (faces.Count == 0) return false;
         int ground = faces.Count;
-        foreach (StructureVolume v in volumes)
-            for (int k = 0; k < 6; k++)
+        foreach (int i in near)
+        {
+            var (o, n, u, w, _) = open[i];
+            int p = faces.Count;
+            foreach (var (a, b, c) in new[] { (o - u - w, o + u - w, o + u + w), (o - u - w, o + u + w, o - u + w) })
             {
-                // Each face of the box facing out, as two triangles of one part, the clip's tolerance wider each way (the ground's
-                // floats far out are a millimetre apart: cut to the face's very edge, a sliver of ground was left on the face).
-                float tol = Tolerance(v);
-                Vector3 n = (k >> 1) switch { 0 => v.AxisX, 1 => v.AxisY, _ => v.AxisZ } * ((k & 1) == 0 ? 1f : -1f);
-                float h = (k >> 1) switch { 0 => v.Half.X, 1 => v.Half.Y, _ => v.Half.Z };
-                Vector3 u = (k >> 1) switch { 0 => v.AxisY * (v.Half.Y + tol), 1 => v.AxisZ * (v.Half.Z + tol), _ => v.AxisX * (v.Half.X + tol) };
-                Vector3 w = (k >> 1) switch { 0 => v.AxisZ * (v.Half.Z + tol), 1 => v.AxisX * (v.Half.X + tol), _ => v.AxisY * (v.Half.Y + tol) };
-                Vector3 o = v.Center + n * h;
-                int p = faces.Count;
-                foreach (var (a, b, c) in new[] { (o - u - w, o + u - w, o + u + w), (o - u - w, o + u + w, o - u + w) })
-                {
-                    faces.Add(new Coplanar.Face(a, b, c, n, -1, -1));
-                    part.Add(p);
-                    flush.Add(true);
-                }
+                faces.Add(new Coplanar.Face(a, b, c, n, -1, -1));
+                part.Add(p);
+                flush.Add(true);
             }
+        }
         Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, flush: flush);
         if (cuts.Count == 0) return false;
         var byTriangle = new Dictionary<int, List<Coplanar.Piece>>();
