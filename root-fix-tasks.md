@@ -315,7 +315,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
   - LoopTest's drift rows pass.
   - On the minimum-spec stand-in, the walk, bike and flight routes show no new frame spike from the wait (the frame check).
 
-**T1.12 No NaN pixels** [#655](https://github.com/pipspcrepair-ops/GalHack/issues/655) (S, medium effort; no dependencies; a regression on test-build e469c8a8, and important to the owner, so it stays in Tier 1 while the other bugs of 1 Dec wait in Tier 7)
+**T1.12 No NaN pixels** [#655](https://github.com/pipspcrepair-ops/GalHack/issues/655) (S, medium effort; no dependencies; a regression on test-build e469c8a8, and important to the owner, so it stays in Tier 1 while the other bugs of 1 Dec wait in Tier 7) — **DONE 1 Dec** (test-build 6c468aa7; FlashTest)
 - **The bug** (owner, 1 Dec: "DISTANT FLASHES ARE BACK"): two black squares with white halos on the loading screen (seed 5841694049934971904). They are NaN pixels that the glow spreads, the same look as the far blobs fixed when the move to Forward+ landed (9cdd57cb). Suspects: the distant planets in the sky, or the roaming NPC ship.
 - **The rule:** no shader writes a NaN or an infinity. The cause is fixed in the math that makes it: the input is bounded where that math needs it (a zero length normalised, a divide by a distance or depth that can reach zero, a power of a negative). The output colour is never clamped afterwards.
 - **Builds:** a frame check that reads the lit picture before glow and fails on any NaN or infinite pixel, run over the loading screen, the sky with far planets, and the NPC ship near and far.
