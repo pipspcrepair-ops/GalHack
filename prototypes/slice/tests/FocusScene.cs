@@ -76,11 +76,14 @@ public abstract partial class FocusScene : Node
             pack.Add("sleeper-tool", 1);
             GD.Print("  (set-up: the Sleeper tool given)");
         }
-        pack.Grid.Reconcile();
         int bar = Slice.Items.PlayerInventory.ToolbarSlots;
         if (byDrag) foreach (int x in CoreScanStage.Hold(play, "sleeper-tool", _ => { })) yield return x;
-        else if (!Enumerable.Range(0, bar).Any(i => pack.Grid[i].Item == "sleeper-tool"))
-            Slice.Items.ItemGrid.Move(pack.Grid, play.BagSlotOf("sleeper-tool"), pack.Grid, Enumerable.Range(0, bar).First(i => pack.Grid[i].IsEmpty), 1);
+        else
+        {
+            pack.Grid.Reconcile();
+            if (!Enumerable.Range(0, bar).Any(i => pack.Grid[i].Item == "sleeper-tool"))
+                Slice.Items.ItemGrid.Move(pack.Grid, play.BagSlotOf("sleeper-tool"), pack.Grid, Enumerable.Range(0, bar).First(i => pack.Grid[i].IsEmpty), 1);
+        }
         foreach (int x in play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
     }
 
