@@ -20,7 +20,6 @@ public sealed class CoplanarScene
     public readonly List<float> Reaches = new();
     public readonly List<string> Sources = new();
     readonly Dictionary<string, int> _source = new();
-    public int MaxInstances = 4000;
 
     /// <summary>What a node counts as when the worst sources are listed: its name and its parent's, digits dropped.</summary>
     public Func<Node, string> Label = DefaultLabel;
@@ -74,19 +73,28 @@ public sealed class CoplanarScene
         _reach = root is GeometryInstance3D gi && gi.VisibilityRangeEnd > 0f ? gi.VisibilityRangeEnd + gi.VisibilityRangeEndMargin : float.PositiveInfinity;
         if (root is MeshInstance3D mi && mi.Mesh != null && Near(mi, origin, radius))
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-                Add(mi.Mesh, s, mi.GetActiveMaterial(s), mi.GlobalTransform, origin, Source(mi), null);
+                Add(Opaque(mi.Mesh, s, mi.GetActiveMaterial(s)), mi.GlobalTransform, origin, Source(mi), null);
         else if (root is MultiMeshInstance3D mm && mm.Multimesh?.Mesh != null)
         {
             MultiMesh m = mm.Multimesh;
-            int count = Math.Min(m.VisibleInstanceCount >= 0 ? m.VisibleInstanceCount : m.InstanceCount, MaxInstances);
+            int count = m.VisibleInstanceCount >= 0 ? m.VisibleInstanceCount : m.InstanceCount;
+            if (m.TransformFormat != MultiMesh.TransformFormatEnum.Transform3D) throw new NotSupportedException($"{mm.GetPath()}: a 2D multimesh in the 3D scene");
+            var surfaces = new Surface[m.Mesh.GetSurfaceCount()];
+            for (int s = 0; s < surfaces.Length; s++) surfaces[s] = Opaque(m.Mesh, s, mm.MaterialOverride ?? m.Mesh.SurfaceGetMaterial(s));
+            // Each instance where it is drawn, from the buffer the engine draws them from: read back one at a time, a headless
+            // run's renderer (which keeps no instances) gives every one as the identity, and all of a far chunk's plants and
+            // all the ground cover were piled up at their node's origin, fighting there.
+            float[] b = count > 0 ? m.Buffer : null;
+            int stride = 12 + (m.UseColors ? 4 : 0) + (m.UseCustomData ? 4 : 0);
             int src = Source(mm);
             for (int i = 0; i < count; i++)
             {
-                Transform3D at = mm.GlobalTransform * m.GetInstanceTransform(i);
+                int o = i * stride;
+                var local = new Transform3D(new Basis(new Vector3(b[o], b[o + 4], b[o + 8]), new Vector3(b[o + 1], b[o + 5], b[o + 9]), new Vector3(b[o + 2], b[o + 6], b[o + 10])), new Vector3(b[o + 3], b[o + 7], b[o + 11]));
+                Transform3D at = mm.GlobalTransform * local;
                 if (radius < float.PositiveInfinity && (at.Origin - origin).Length() > radius) continue;
-                Color? tint = m.UseColors ? m.GetInstanceColor(i) : null;
-                for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
-                    Add(m.Mesh, s, mm.MaterialOverride ?? m.Mesh.SurfaceGetMaterial(s), at, origin, src, tint);
+                Color? tint = m.UseColors ? new Color(b[o + 12], b[o + 13], b[o + 14], b[o + 15]) : null;
+                foreach (Surface s in surfaces) Add(s, at, origin, src, tint);
             }
         }
         foreach (Node c in root.GetChildren()) Gather(c, origin, eye, radius);
@@ -119,22 +127,30 @@ public sealed class CoplanarScene
         _ => false,
     };
 
-    void Add(Mesh mesh, int s, Material mat, Transform3D at, Vector3 origin, int src, Color? tint)
+    /// <summary>A surface's arrays as drawn opaque, with its material's look and sides (null: it can't fight).</summary>
+    sealed record Surface(Vector3[] V, Vector3[] Normals, Color[] Colours, int[] Indices, int Material, bool Both);
+
+    static Surface Opaque(Mesh mesh, int s, Material mat)
     {
-        if (mat != null && (SeeThrough(mat) || Sunk(mat))) return;
-        if (mesh is ArrayMesh am && am.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) return;
+        if (mat != null && (SeeThrough(mat) || Sunk(mat))) return null;
+        if (mesh is ArrayMesh am && am.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) return null;
         Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
-        if (arrays == null || arrays.Count <= (int)Mesh.ArrayType.Index) return;
+        if (arrays == null || arrays.Count <= (int)Mesh.ArrayType.Index) return null;
         // A skinned body's arrays hold each piece in its own bone's frame, all laid over each other: BestiaryTest
         // checks bodies piece by piece instead.
-        if (arrays[(int)Mesh.ArrayType.Bones].VariantType != Variant.Type.Nil) return;
+        if (arrays[(int)Mesh.ArrayType.Bones].VariantType != Variant.Type.Nil) return null;
         Vector3[] v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        if (v == null || v.Length < 3) return;
-        Vector3[] nr = arrays[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-        Color[] col = arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Color].AsColorArray();
-        int[] idx = arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-        int matId = mat == null ? 0 : (int)(mat.GetInstanceId() & 0x7fffffff);
-        bool both = mat != null && TwoSided(mat);
+        if (v == null || v.Length < 3) return null;
+        return new Surface(v, arrays[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(),
+            arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Color].AsColorArray(),
+            arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Index].AsInt32Array(),
+            mat == null ? 0 : (int)(mat.GetInstanceId() & 0x7fffffff), mat != null && TwoSided(mat));
+    }
+
+    void Add(Surface surface, Transform3D at, Vector3 origin, int src, Color? tint)
+    {
+        if (surface == null) return;
+        var (v, nr, col, idx, matId, both) = surface;
         Basis nb = at.Basis.Inverse().Transposed();
         // Into the frame centred on the origin before its corners: rounded to the world's floats first (a millimetre's step
         // 6 km out), a piece's corners would each move on their own and lean its thin faces degrees off. The renderer moves a
