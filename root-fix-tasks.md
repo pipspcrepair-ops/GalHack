@@ -805,7 +805,7 @@ These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, a
 ---
 
 ## Tier 7: live bugs off the loop's path
-(owner, 1 Dec: "the most important thing is actually having a completeable game loop"). None of these blocks the journey (T6.1). They wait until it works, unless the owner pulls one forward. Most visible first.
+(owner, 1 Dec: "the most important thing is actually having a completeable game loop"). None of these blocks the journey (T6.1). They wait until it works, unless the owner pulls one forward. Most visible first. T7.1 and T7.3 were already running on 1 Dec, and the owner let them finish ("keep going with the jobs it's on for now"). New jobs start in this list's order.
 
 **T7.1 Shadows hold still** [#360](https://github.com/pipspcrepair-ops/GalHack/issues/360) (M, medium effort; no dependencies)
 - **The bug** (owner, 1 Dec): "We have a problem with shivering shadows, especially around POI's". It is still there after the move to Forward+, and was seen in test windows, so it may be a regression or the tests' settings.
