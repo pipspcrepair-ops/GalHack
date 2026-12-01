@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using PlanetSurface.World;
 using PoiGenerator;
@@ -19,13 +20,14 @@ public partial class InfraLayer
         }
     }
 
-    /// <summary>A ruin's blocks as they are drawn.</summary>
-    public static List<ChunkMesh> RuinMesh(PoiInstance inst)
+    /// <summary>A ruin's blocks as they are drawn, cut against the ground as drawn round them (in the ruin's frame) where it is known.</summary>
+    public static List<ChunkMesh> RuinMesh(PoiInstance inst, IReadOnlyList<GalHack.Geometry.Coplanar.Face> ground = null)
     {
         BlockGrid g = inst.Blocks;
         // No door leaves: a ruin has no doors to open, and a leaf drawn there would be a panel you walk through.
         MeshOptions options = WalkableMesh.On(g.Min);
         options.Mottle = 0.2f;
+        options.Ground = ground;
         return Mesher.Build(g, inst.Layout.Occupied, options);
     }
 
@@ -38,8 +40,11 @@ public partial class InfraLayer
         {
             PoiInstance inst = Ruin.Spawn(b.World.Profile, b.World.Source);
             Growth.Earthen(inst, b.World.RubbleRock, b.World.Weed);
-            List<ChunkMesh> meshes = RuinMesh(inst);
             NV at = b.Local(Ruin.OriginX, Ruin.OriginY, Ruin.OriginZ);
+            // What it spilled round it lies on the ground as drawn: the ground over its whole box, in its frame.
+            NV lo = at + new NV(inst.Blocks.Min.X, inst.Blocks.Min.Y, inst.Blocks.Min.Z), hi = lo + new NV(inst.Blocks.Size.X, inst.Blocks.Size.Y, inst.Blocks.Size.Z);
+            var ground = b.GroundIn(new[] { (lo, hi) }).Select(f => f with { A = f.A - at, B = f.B - at, C = f.C - at }).ToList();
+            List<ChunkMesh> meshes = RuinMesh(inst, ground);
             string name = Ruin.Family.Id;
             b.Blocks(name, new Vector3(at.X, at.Y, at.Z), meshes, () => Materials.BySurface);
             // What its world painted and hung on its front: marks by the door, a shop's awning and sign.
