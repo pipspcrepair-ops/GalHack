@@ -190,6 +190,7 @@ public partial class BaseBuildTest : FocusScene
         // Stood off the core's corner, where nothing is built beside it, to hop and look down on its top.
         foreach (int x in StandAt(_game, _base.ToWorld(StructureBridge.CellCenter(_base.Structure, Int3.Zero) + new N.Vector3(1.6f, 0f, 1.6f)))) yield return x;
         bool placed = false;
+        foreach (int x in Play.Select(7)) yield return x;
         foreach (int x in Play.HopAndPlace(7, _base, Int3.Zero, Dir.PosY, p => placed = p)) yield return x;
         if (!Check(placed && _base.Seat != null, $"a command chair goes on top of the base's core ('{_game.Builder.Verdict}')")) yield break;
         foreach (int x in Drive.Board(_base)) yield return x;
