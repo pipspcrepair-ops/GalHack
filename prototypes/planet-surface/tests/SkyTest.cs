@@ -833,8 +833,9 @@ public partial class SkyTest : Node
     /// <summary>
     /// Every world's sun is the size docs/solar-systems.md section 6 gives ("Stars"): at h = 1 its disc's radius is
     /// 0.0095 rad × R / √L (its star's radius and brightness, suns) times the one sun scale the owner set (orbit.json's
-    /// starSkyScale, 8 Nov: "Simply make it bigger"), falling as 1 / chart distance from there. 24 worlds of each type, under
-    /// the stars they roll, each within 3% of it.
+    /// starSkyScale, 8 Nov: "Simply make it bigger"), falling as 1 / chart distance from there, and never under the least any
+    /// body is drawn (<see cref="StarSystem.LeastAngular"/>: a compact star's point). 8 systems of each kind of star, each
+    /// within 3% of it.
     /// </summary>
     void SunBands()
     {
@@ -848,7 +849,7 @@ public partial class SkyTest : Node
                 StarModel star = StarModel.Of(kind);
                 double atH1 = 0.0095 * StarSystem.StarSkyScale * star.Radius / Math.Sqrt(star.Brightness);
                 double distance = system.See(system.Star, 0.0, new D3(0, system.Home.Radius, 0)).Distance;
-                double want = Math.Asin(Math.Min(1.0, atH1 * system.Spread * StarSystem.AuMetres / distance)), ratio = system.SunAngular / want;
+                double want = Math.Max(Math.Asin(Math.Min(1.0, atH1 * system.Spread * StarSystem.AuMetres / distance)), StarSystem.LeastAngular), ratio = system.SunAngular / want;
                 worlds++;
                 if (Math.Abs(ratio - 1.0) <= 0.03) continue;
                 off++;
