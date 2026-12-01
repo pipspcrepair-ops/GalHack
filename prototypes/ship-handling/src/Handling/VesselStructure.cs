@@ -56,7 +56,7 @@ public interface IVesselStructure
 
 /// <summary>
 /// The prototype's stand-in for a real build: plain lists of components that the debug keys
-/// can change (add or remove thrusters, add cargo, make it lopsided).
+/// can change (add cargo, make it lopsided).
 /// </summary>
 public sealed class VesselLoadout : IVesselStructure
 {
@@ -91,22 +91,6 @@ public sealed class VesselLoadout : IVesselStructure
         Revision++;
     }
 
-    public void AddThruster(ThrusterSpec thruster)
-    {
-        ThrusterList.Add(thruster);
-        Revision++;
-    }
-
-    /// <summary>Removes the last thruster pushing along <paramref name="facing"/>. False if there is none.</summary>
-    public bool RemoveThruster(Vector3 facing)
-    {
-        int index = ThrusterList.FindLastIndex(t => t.Facing.Dot(facing) > 0.9f);
-        if (index < 0) return false;
-        ThrusterList.RemoveAt(index);
-        Revision++;
-        return true;
-    }
-
     /// <summary>
     /// Bolts every thruster onto the left flank, as badly balanced as a build can get. Handling
     /// must not change at all: thruster placement never adds torque.
@@ -121,23 +105,6 @@ public sealed class VesselLoadout : IVesselStructure
             ThrusterList[i] = t with { Position = new Vector3(flank - size, t.Position.Y, t.Position.Z) };
         }
         Lopsided = true;
-        Revision++;
-    }
-
-    /// <summary>Puts every component back the way another loadout has it (the reset key).</summary>
-    public void CopyFrom(VesselLoadout other)
-    {
-        HullMass = other.HullMass;
-        CargoMass = other.CargoMass;
-        Lopsided = other.Lopsided;
-        ThrusterList.Clear();
-        ThrusterList.AddRange(other.ThrusterList);
-        GyroList.Clear();
-        GyroList.AddRange(other.GyroList);
-        HoverList.Clear();
-        HoverList.AddRange(other.HoverList);
-        GearList.Clear();
-        GearList.AddRange(other.GearList);
         Revision++;
     }
 

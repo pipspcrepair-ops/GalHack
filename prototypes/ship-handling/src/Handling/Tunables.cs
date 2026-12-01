@@ -86,10 +86,7 @@ public sealed class Tunables
 
     public sealed class HoverData
     {
-        public float VerticalGain { get; set; }
         public float MaxRise { get; set; }
-        public float MaxGrip { get; set; }
-        public float GripBand { get; set; }
         public float MaxClimbRate { get; set; }
         public float LookAheadTime { get; set; }
         public float LookAheadMin { get; set; }
@@ -115,14 +112,8 @@ public sealed class Tunables
 
     public sealed class ContactData
     {
-        public float SafeSpeed { get; set; }
-        public float DamageScale { get; set; }
-        public float HullPointsPerTonne { get; set; }
         public float Restitution { get; set; }
         public float Scrape { get; set; }
-        public float CraterSpeed { get; set; }
-        public float CraterScale { get; set; }
-        public float CraterMaxRadius { get; set; }
     }
 
     public sealed class PartsData

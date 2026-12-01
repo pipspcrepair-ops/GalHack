@@ -43,10 +43,7 @@
   },
 
   "hover": {
-    "verticalGain": 8,
     "maxRise": 40,
-    "maxGrip": 30,
-    "gripBand": 0.8,
     "maxClimbRate": 14,
     "lookAheadTime": 0.45,
     "lookAheadMin": 2,
@@ -57,7 +54,7 @@
     "jumpSpeed": 7,
     "jumpCooldown": 1.2,
     "probeDepth": 3,
-    "_note": "The ride-height spring: verticalGain (1/s) closes the height error, limited to maxRise up and maxGrip down (m/s²); grip only holds within gripBand metres above ride height, so jumps fly. Look-ahead probes reach speed * lookAheadTime ahead (clamped); terrain ahead that rises more than stepAllowance * ride height lifts the vessel early. levelRate (1/s) settles tilt. Slopes steeper than maxSlope (°) are refused. Probes reach probeDepth * ride height below the engines."
+    "_note": "The ride-height spring's push up is limited to maxRise (m/s²). Look-ahead probes reach speed * lookAheadTime ahead (clamped); terrain ahead that rises more than stepAllowance * ride height lifts the vessel early. levelRate (1/s) settles tilt. Slopes steeper than maxSlope (°) are refused. Probes reach probeDepth * ride height below the engines."
   },
 
   "gear": {
@@ -72,15 +69,9 @@
   },
 
   "contacts": {
-    "safeSpeed": 8,
-    "damageScale": 0.001,
-    "hullPointsPerTonne": 4,
     "restitution": 0.2,
     "scrape": 0.3,
-    "craterSpeed": 25,
-    "craterScale": 2,
-    "craterMaxRadius": 14,
-    "_note": "Damage = mass * (impact speed - safeSpeed)² * damageScale, where mass is the vessel's for ground hits and the reduced mass m1*m2/(m1+m2) for ramming (both sides take it). Hull points = hull mass * hullPointsPerTonne. Contacts bounce off with restitution and lose scrape of their sliding speed only when they do damage. Ground hits faster than craterSpeed blast a crater of craterScale * cbrt(energy in MJ) metres, never wider than craterMaxRadius."
+    "_note": "Contacts bounce off with restitution and lose scrape of their sliding speed only when they do damage."
   },
 
   "parts": {
