@@ -847,7 +847,7 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 
 **T7.6 The world generator's rules hold on fresh worlds** [#760](https://github.com/pipspcrepair-ops/GalHack/issues/760) (M, medium effort; no dependencies; each line traced first)
 - **The bugs** (Director, 1 Dec, from T1.7b slice 4's gate; try fails them too, so none comes from slice 4): SurfaceTest's rules for the generated world break on some fresh worlds (seen in pool runs, whose fresh worlds leave no replay seed).
-  - Two spawns of one family come out as the same building (two airfields alike, two abandoned spaceports alike; any family; F10's variety push builds on this rule) [#753](https://github.com/pipspcrepair-ops/GalHack/issues/753).
+  - Two spawns of one family come out as the same building (of any family: two airfields alike, two abandoned spaceports alike; F10's variety push builds on this rule) [#753](https://github.com/pipspcrepair-ops/GalHack/issues/753).
   - A sewage works serves no town [#756](https://github.com/pipspcrepair-ops/GalHack/issues/756).
   - A powered house has no wall left standing to take its drop [#757](https://github.com/pipspcrepair-ops/GalHack/issues/757).
   - A city street runs along the water's edge [#758](https://github.com/pipspcrepair-ops/GalHack/issues/758).
