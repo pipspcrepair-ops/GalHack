@@ -200,6 +200,62 @@ public partial class StartTest : Node
         return null;
     }
 
+    /// <summary>Whether the finest far chunks (which carry the rivers' sheets) are in over every cell of the bunker's floor.</summary>
+    public static bool FarDrawnOver(Game.Game game)
+    {
+        var finest = game.Zone.Streamer.GetChildren().OfType<Node3D>().Where(n => n.Name.ToString().StartsWith("Far ") && n.Name.ToString().EndsWith("lod0")).ToList();
+        const int size = PlanetSurface.Terrain.FarBuilder.Size;
+        return game.Bunker.Floors().All(f => finest.Any(n => f.X >= n.Position.X && f.X < n.Position.X + size && f.Z >= n.Position.Z && f.Z < n.Position.Z + size));
+    }
+
+    /// <summary>
+    /// Every water surface standing over the bunker's floor (issue 657), each with the floor point under it and how far over it:
+    /// the rivers' sheets as the streamer drew them, the sea's sheet where the map draws it, and the water bodies swim in.
+    /// Each floor cell is asked at its middle and four points round it.
+    /// </summary>
+    public static List<(Vector3 Floor, float Over, string Water)> WaterOver(Game.Game game)
+    {
+        Bunker b = game.Bunker;
+        PlanetSurface.World.PlanetWorld planet = game.Zone.Planet;
+        Vector3 across = b.At(Vector3.Right) - b.At(Vector3.Zero), along = b.At(Vector3.Back) - b.At(Vector3.Zero);
+        var points = new List<Vector3>();
+        foreach (Vector3 f in b.Floors())
+            foreach (var (u, v) in new[] { (0f, 0f), (0.45f, 0.45f), (-0.45f, 0.45f), (0.45f, -0.45f), (-0.45f, -0.45f) })
+                points.Add(f + across * u + along * v);
+        var found = new List<(Vector3, float, string)>();
+        void Note(Vector3 p, float surface, string water)
+        {
+            if (surface > p.Y) found.Add((p, surface - p.Y, water));
+        }
+        float x0 = points.Min(p => p.X), x1 = points.Max(p => p.X), z0 = points.Min(p => p.Z), z1 = points.Max(p => p.Z);
+        foreach (Node n in game.Zone.Streamer.FindChildren("*", nameof(MeshInstance3D), true, false))
+        {
+            if (n is not MeshInstance3D { Mesh: not null } mi || !mi.IsVisibleInTree() || mi.MaterialOverride is not ShaderMaterial { Shader: { } shader } || !shader.ResourcePath.EndsWith("water.gdshader")) continue;
+            var arrays = mi.Mesh.SurfaceGetArrays(0);
+            Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            int[] index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            for (int t = 0; t + 2 < index.Length; t += 3)
+            {
+                Vector3 a = mi.GlobalTransform * verts[index[t]], c = mi.GlobalTransform * verts[index[t + 1]], d = mi.GlobalTransform * verts[index[t + 2]];
+                if (MathF.Max(a.X, MathF.Max(c.X, d.X)) < x0 || MathF.Min(a.X, MathF.Min(c.X, d.X)) > x1 || MathF.Max(a.Z, MathF.Max(c.Z, d.Z)) < z0 || MathF.Min(a.Z, MathF.Min(c.Z, d.Z)) > z1) continue;
+                float den = (c.Z - d.Z) * (a.X - d.X) + (d.X - c.X) * (a.Z - d.Z);
+                if (MathF.Abs(den) < 1e-6f) continue;
+                foreach (Vector3 p in points)
+                {
+                    // The sheet's height over the point, if the triangle covers it.
+                    float wa = ((c.Z - d.Z) * (p.X - d.X) + (d.X - c.X) * (p.Z - d.Z)) / den, wc = ((d.Z - a.Z) * (p.X - d.X) + (a.X - d.X) * (p.Z - d.Z)) / den, wd = 1f - wa - wc;
+                    if (wa >= 0f && wc >= 0f && wd >= 0f) Note(p, wa * a.Y + wc * c.Y + wd * d.Y, "a river's sheet");
+                }
+            }
+        }
+        foreach (Vector3 p in points)
+        {
+            if (planet.Map.IsSea(Planets.Gen.Mathx.WrapX(p.X, planet.Width), Planets.Gen.Mathx.Wrap(p.Z, planet.Height))) Note(p, planet.Source.WaterLevel, "the sea's sheet");
+            if (game.Zone.Water.LiquidAt(p.X, p.Z, out float surface)) Note(p, surface, "the water");
+        }
+        return found;
+    }
+
     WorldChoice _lastWorld;
 
     /// <summary>How long after standing the frames are watched at least, s (the builder's window, either way of loading).</summary>
@@ -340,6 +396,12 @@ public partial class StartTest : Node
         string covered = Covered(game);
         Check(covered == null, $"{world.Name}, seed {world.Seed}: the way out is open to the sky{(covered == null ? "" : $": {covered}")}");
         Check(WellWidth(game.Bunker) == 2, $"{world.Name}, seed {world.Seed}: the stairwell is 2 m clear, two stairs blocks side by side on every step ({WellWidth(game.Bunker)})");
+        // No water stands over the bunker's room or stairwell, as drawn or as bodies swim in it (issue 657): once the finest far chunks, which carry the rivers' sheets, are in over it.
+        int waited = 0;
+        while (waited < 1200 && !FarDrawnOver(game)) { waited++; yield return 0; }
+        var wet = WaterOver(game);
+        var worst = wet.OrderByDescending(w => w.Over).FirstOrDefault();
+        Check(wet.Count == 0 && waited < 1200, $"{world.Name}, seed {world.Seed}: no water over the bunker's room or stairwell{(waited >= 1200 ? " (its far chunks never came in)" : "")}{(wet.Count == 0 ? "" : $": {worst.Water} {worst.Over:F2} m over the floor at {worst.Floor} ({wet.Count} points)")}");
         if (_exitOnly)
         {
             game.QueueFree();
