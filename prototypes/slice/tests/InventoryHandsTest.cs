@@ -20,7 +20,8 @@ namespace Slice.Tests;
 /// few more stacks put in it (printed). E on it opens it beside the bag; the meat is dragged onto a bag slot, the hide sent across
 /// with a double-click, a range picked with Shift+click and dragged across as one, and TAKE ALL takes the rest, the emptied body
 /// going at once with its panel. Then in the bag: a right click splits a stack, a patch kit dragged onto the toolbar stays there,
-/// and an air bottle and an air cell used from the toolbar give the design's air.
+/// and an air bottle and an air cell used from the toolbar give the design's air. A machine's body and people's (set down,
+/// printed) hold salvage and what they carried, never meat or hide.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/InventoryHandsTest.tscn [-Extra '--seed=N']
 /// </summary>
@@ -46,6 +47,7 @@ public partial class InventoryHandsTest : FocusScene
         if (body == null) yield break;
         foreach (int x in Loot(body)) yield return x;
         foreach (int x in Bag()) yield return x;
+        Bodies();
         _game.QueueFree();
         yield return 0;
     }
@@ -141,6 +143,30 @@ public partial class InventoryHandsTest : FocusScene
         }
         Check(Math.Abs(gained[0] - oxygen.SmallBottle) < 1 && Math.Abs(gained[1] - oxygen.LargeBottle) < 1 && Pack["o2-bottle"] + Pack["air-cell"] == 0,
             $"an air bottle used from the toolbar gives the design's +{oxygen.SmallBottle} suit air, an air cell +{oxygen.LargeBottle} (+{gained[0]:F1}, +{gained[1]:F1})");
+    }
+
+    /// <summary>
+    /// What a body holds follows what it was: a machine's (one of this world's era, rolled for the test) holds salvage, a person's
+    /// (one of each role of this world's people) what they carried, never meat or hide. Each body set down beside the sleeper
+    /// (set-up, printed), as a death leaves it.
+    /// </summary>
+    void Bodies()
+    {
+        WorldLife life = _game.Zone.Wildlife.Life;
+        ItemCatalogue items = _game.Zone.Data.Items;
+        Vector3 at = _game.Survivor.WorldFeet + Vector3.Right * 3f;
+        bool Flesh(Bill b) => b["meat"] + b["hide"] > 0;
+        bool Known(Bill b) => b.Ids.All(items.Has);
+        Species machine = Robots.Roll(life.World, 2);
+        Lootable m = _game.Corpse(machine, _game.BodyDrops(machine, Rng.For(machine.Seed, "drop", 0)), at, null, () => false);
+        var people = Enum.GetValues<PersonRole>().Select((r, i) => life.People.Person(Rng.Mix(World.Seed, 0xB0D1 + (ulong)i), r, i % 2 == 0 ? Occupancy.Friendly : Occupancy.Raider)).ToList();
+        var bags = people.Select((p, i) => _game.Corpse(p, _game.BodyDrops(p, Rng.For(p.Seed, "drop", i)), at, null, () => false)).ToList();
+        GD.Print($"  (set-up: a {machine.CommonName}'s body and {bags.Count(b => b != null)} people's set down beside the sleeper)");
+        Bill mb = m?.Storage.Contents ?? new Bill();
+        Check(m != null && mb["iron-bar"] > 0 && !Flesh(mb) && Known(mb), $"a machine's body holds salvage, no meat or hide: {items.Describe(mb)}");
+        var held = bags.Where(b => b != null).Select(b => b.Storage.Contents).ToList();
+        Check(held.Count > 0 && held.All(b => !Flesh(b) && Known(b)),
+            $"a person's body holds what they carried, no meat or hide ({held.Count} of {people.Count} roles carried something: {string.Join(" | ", held.Take(3).Select(b => items.Describe(b)))})");
     }
 
     int FreeBagSlot() => Enumerable.Range(PlayerInventory.ToolbarSlots, Pack.Grid.BagSlots).First(i => Pack.Grid[i].IsEmpty);

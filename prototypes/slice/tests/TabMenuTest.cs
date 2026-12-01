@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DiegeticUi.Screens;
 using GalHack.Items;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
@@ -19,7 +20,8 @@ namespace Slice.Tests;
 /// opens by its own button. With a survival constructor's ore in the bag, the suit fabricator makes one; set down from the
 /// toolbar, E on it opens the CORE tab on it, STORE ALL loads the bag's ore into it, the Big Core is ordered with a click on
 /// its own screen at eye height, and it plans the sub-parts and makes the core. With the level for it, a node is unlocked on
-/// the TECH tab by clicking it. Crafting runs faster (printed); weather calm and creatures held still (printed).
+/// the TECH tab by clicking it. The Skiff set down whole (printed), picked on the CORE tab, shows its four numbers and lift margin.
+/// Crafting runs faster (printed); weather calm and creatures held still (printed).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/TabMenuTest.tscn [-Extra '--seed=N']
 /// </summary>
@@ -42,6 +44,7 @@ public partial class TabMenuTest : FocusScene
         foreach (int x in Fabricator()) yield return x;
         if (_fab != null) foreach (int x in CorePanel()) yield return x;
         foreach (int x in Tech()) yield return x;
+        foreach (int x in VesselNumbers()) yield return x;
         _game.QueueFree();
         yield return 0;
     }
@@ -132,6 +135,24 @@ public partial class TabMenuTest : FocusScene
         int parts = _fab.Constructor.SubParts.Count;
         foreach (int x in Play.WaitFor(() => _fab.Storage.Count("core") > 0, 120)) yield return x;
         Check(parts > 0 && _fab.Storage.Count("core") == 1, $"it plans the Big Core's {parts} lines of sub-parts by itself, and the core comes out");
+    }
+
+    /// <summary>The Skiff set down whole beside the sleeper (set-up, printed): picked on the CORE tab, it shows its four numbers and its lift margin.</summary>
+    IEnumerable<int> VesselNumbers()
+    {
+        Vector3 pad = Play.FlatSpot(_game.Survivor.WorldFeet, 20f, Rolled.Next(6), span: 10f);
+        Playthrough.Clearing(_game.Zone, pad, 12f);
+        GalHack.Structures.Structure plan = _game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint);
+        Vessel v = Vessel.Spawn(_game.Zone, plan, (pad + Vector3.Up * 2.5f).ToNumerics(), 0f, landed: true);
+        GD.Print($"  (set-up: the {v.Name} set down whole at {pad})");
+        foreach (int x in StandAt(_game, pad + new Vector3(7f, 0f, 0f))) yield return x;
+        foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+        foreach (int x in Play.PickCore(v)) yield return x;
+        foreach (int x in Drive.Wait(2)) yield return x;
+        var shown = _game.Menu.Root.Gui.Texts.Select(t => t.Text).ToHashSet();
+        string[] rows = { "ACCEL F / B", "ACCEL UP / SIDE", "TURN", "TOP SPEED", "LIFT MARGIN" };
+        Check(_game.Menu.Root.Core.Picked == v && rows.All(shown.Contains), $"the CORE tab on the {v.Name} shows its four numbers and its lift margin ({string.Join(", ", rows.Where(shown.Contains))})");
+        foreach (int x in Play.CloseMenu()) yield return x;
     }
 
     /// <summary>With the level a node opens at reached (set-up, printed), it is unlocked on the TECH tab by a click on it.</summary>

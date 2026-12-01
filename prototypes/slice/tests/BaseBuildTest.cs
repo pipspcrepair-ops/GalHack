@@ -20,7 +20,8 @@ namespace Slice.Tests;
 /// felled (printed) and the Sleeper tool, a core and the base's block stacks given (printed): the core set down founds a base;
 /// two containers, a generator, a small constructor and two steel go onto it from the toolbar, each using one from its stack;
 /// the generator burns the fuel put in its storage; the tool's blast takes one of its own blocks back to the bag whole and it
-/// goes back on; STORE ORE + MATS fills its storage, and its small constructor makes a steel block from it. Then the Skiff's
+/// goes back on; STORE ORE + MATS fills its storage, and its small constructor makes a steel block from it. A command chair set on
+/// its core (given, printed): sat in, out in the open, it gives no air. Then the Skiff's
 /// blueprint by the projector (set going, printed, with the Skiff's parts given and the tree open): in Survival, holding the
 /// button builds it piece by piece, every block where the blueprint has it and paid for from the pack; in Creative the same
 /// build uses nothing. Crafting runs faster (printed); weather calm and creatures held still (printed).
@@ -53,6 +54,7 @@ public partial class BaseBuildTest : FocusScene
             foreach (int x in Power()) yield return x;
             foreach (int x in TakeBack()) yield return x;
             foreach (int x in Storage()) yield return x;
+            foreach (int x in Chair()) yield return x;
         }
         foreach (int x in Projector(site)) yield return x;
         _game.QueueFree();
@@ -176,6 +178,25 @@ public partial class BaseBuildTest : FocusScene
         foreach (int x in Play.WaitFor(() => _base.Storage.Count(steel) > had, 60)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         Check(_base.Storage.Count(steel) == had + 1, "its small constructor makes a steel block from what is stored, into the base's storage");
+    }
+
+    /// <summary>A command chair (given, printed) set on top of the base's core from a hop: sat in, out in the open, it gives no air (only a sealed room does).</summary>
+    IEnumerable<int> Chair()
+    {
+        Pack.Add(Play.BlockItem("chair"), 1);
+        GD.Print("  (set-up: a command chair given)");
+        foreach (int x in Play.BlockToToolbar("chair", 7)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        // Stood off the core's corner, where nothing is built beside it, to hop and look down on its top.
+        foreach (int x in StandAt(_game, _base.ToWorld(StructureBridge.CellCenter(_base.Structure, Int3.Zero) + new N.Vector3(1.6f, 0f, 1.6f)))) yield return x;
+        bool placed = false;
+        foreach (int x in Play.HopAndPlace(7, _base, Int3.Zero, Dir.PosY, p => placed = p)) yield return x;
+        if (!Check(placed && _base.Seat != null, $"a command chair goes on top of the base's core ('{_game.Builder.Verdict}')")) yield break;
+        foreach (int x in Drive.Board(_base)) yield return x;
+        foreach (int x in Drive.Wait(30)) yield return x;
+        Check(_game.Survivor.Seated == _base && !_game.Suit.InSealedRoom, $"sat in it out in the open, the suit gets no air from it: only a sealed room gives air (seated {_game.Survivor.Seated?.Name}, sealed {_game.Suit.InSealedRoom})");
+        foreach (int x in Drive.Tap(Key.F)) yield return x;
+        foreach (int x in Drive.Wait(10)) yield return x;
     }
 
     /// <summary>The Skiff's blueprint by the projector: built in Survival by holding the button, paid for; again in Creative, free.</summary>

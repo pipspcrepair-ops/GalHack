@@ -167,7 +167,8 @@ public partial class EscapeMenuTest : Node
     /// <summary>
     /// NEW GAME, three times in a row, through the menu's own mouse: it asks first (NO and Esc keep you); YES writes
     /// the settings, tears this world down whole and puts up the start screen as at launch; a preset and WAKE UP land
-    /// in a fresh world that plays. Each time the start screen is reached the same nodes are left, no sound and no
+    /// in a fresh world that plays (L lights the head torch 20 m out and more). The start screen's planet types carry their
+    /// archetype's name. Each time the start screen is reached the same nodes are left, no sound and no
     /// workers run, and nothing holds the last world; from the second on (the engine's own caches warm in the first
     /// two worlds) no memory builds up.
     /// </summary>
@@ -230,6 +231,11 @@ public partial class EscapeMenuTest : Node
             Check(!held.Game.IsAlive && !held.Zone.IsAlive && !held.Planet.IsAlive,
                 $"NEW GAME {k + 1}: nothing holds the last game, its zone or its planet after a collection (game {held.Game.IsAlive}, zone {held.Zone.IsAlive}, planet {held.Planet.IsAlive}; {watch.Elapsed.TotalSeconds:F1} s)");
             Check(next.Settings.Fov == 90f, $"NEW GAME {k + 1}: the settings were written first and read again (field of view {next.Settings.Fov:F0})");
+            if (k == 0)
+            {
+                var named = WorldChoice.Types.Where(t => !t.Name.StartsWith(t.Archetype.ToString(), StringComparison.Ordinal) && !(t.Archetype == Planets.Gen.Archetype.Alien && t.Key == "swamp")).Select(t => t.Name).ToList();
+                Check(named.Count == 0, $"the start screen's planet types carry their archetype's name{(named.Count > 0 ? $": not {string.Join(", ", named)}" : "")}");
+            }
             // A few seconds on the start screen, as a player takes to choose: the last world's work still on worker threads ends.
             while (watch.Elapsed.TotalSeconds < 4) yield return 0;
             GC.Collect(); // what was dropped is finalized on its own thread, then collected again as it is counted
@@ -258,12 +264,14 @@ public partial class EscapeMenuTest : Node
             _game.Press(Key.L);
             foreach (int x in Wait(30)) yield return x;
             bool torch = _game.Torch.Visible != lit;
+            float reach = _game.Torch.SpotRange;
             _game.Press(Key.L);
             foreach (int x in Tap(Key.Escape)) yield return x;
             bool opens = Esc.IsOpen;
             foreach (int x in Tap(Key.Escape)) yield return x;
             Check(_game.Stats.Seconds > clock + 0.4 && torch && opens && !Esc.IsOpen && _game.Camera.Fov == 90f && SliceMusic.Workers + ThrusterPlayer.Workers > 0,
                 $"NEW GAME {k + 1}: it plays: the clock runs, the torch key works, Esc opens and closes the menu, the view keeps the setting ({_game.Camera.Fov:F0}), {SliceMusic.Workers + ThrusterPlayer.Workers} sound workers running");
+            if (k == 0) Check(torch && reach > 20f, $"L lights the head torch {reach:F0} m out");
         }
         if (screens.Count >= 2)
         {

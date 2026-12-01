@@ -12,12 +12,14 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// What the Sleeper tool gives, each check set up where it begins. On a fresh world, the Sleeper tool given (printed):
+/// What the Sleeper tool gives, each check set up where it begins. On a fresh world, the Sleeper tool given (printed): on the
+/// toolbar it is in hand and shows in the first-person hands;
 /// in the bunker the sleeper wakes in, a blast at its wall takes the block it meets back to the bag whole, and on its floor the
 /// tool is on the floor's block, not the ground under it. Then the sleeper stood on the ground beside a deposit of each ore every
 /// planet holds (of the twelve nearest the tool can dig, anywhere on the world, the shallowest on gentle ground): the tool digs it,
-/// and the bag gains that kind's own ore, every cell taken paying its whole share (then taken out of the bag again, printed). Then beside a plant: cut down, it gives
-/// biomass and organics. Weather calm and creatures held still (printed).
+/// and the bag gains that kind's own ore, every cell taken paying its whole share (then taken out of the bag again, printed). The
+/// nearest iron deposit on the compass, dug out at once (printed), leaves it. Then beside a plant: cut down, it gives biomass and
+/// organics. Weather calm, creatures held still and the sleeper's health kept full (printed).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/GatherTest.tscn [-Extra '--seed=N']
 /// </summary>
@@ -41,9 +43,12 @@ public partial class GatherTest : FocusScene
         Quiet(_game);
         GD.Print("  (set-up: the sleeper's health kept full)");
         foreach (int x in ToolInHand(Play)) yield return x;
+        foreach (int x in Play.Drive.Wait(10)) yield return x;
+        Check(_game.Pack.Hand == Slice.Items.HandKind.Tool && _game.Hands.Visible, "its toolbar key puts the Sleeper tool in hand, and it shows in the first-person hands");
         foreach (int x in Bunker()) yield return x;
         foreach (DepositKind kind in DepositFinder.Kinds)
             foreach (int x in DigDeposit(kind)) yield return x;
+        foreach (int x in Compass()) yield return x;
         foreach (int x in Plant()) yield return x;
         _game.QueueFree();
         yield return 0;
@@ -117,6 +122,34 @@ public partial class GatherTest : FocusScene
         // Set-up: the dug ore and stone out of the bag again, so it never fills over the eleven kinds.
         foreach (string id in ores.Append("stone")) if (_game.Pack[id] > 0) _game.Pack.Remove(id, _game.Pack[id]);
         GD.Print("  (set-up: the ore and stone dug taken out of the bag)");
+    }
+
+    /// <summary>
+    /// The suit's ore scanner on the compass: the nearest iron deposit's label, and that deposit dug out (set-up, printed: every
+    /// iron cell of its body taken at once): its label leaves the compass, the next nearest in its place if there is one in reach.
+    /// </summary>
+    IEnumerable<int> Compass()
+    {
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        Vector3 feet = _game.Survivor.WorldFeet;
+        var shown = _game.Visor.Deposits.Near(_game.Zone, feet).Where(d => d.kind == "iron").Select(d => d.at).ToList();
+        if (shown.Count == 0) { new Wanted("iron label on the compass").Lacked(World.ToString()); yield break; }
+        Vector3 at = shown[0];
+        var store = _game.Zone.Planet.Terrain.Store;
+        var cells = new List<TerrainDigging.Terrain.Int3>();
+        for (int y = -6; y <= 6; y++)
+        for (int z = -6; z <= 6; z++)
+        for (int x = -6; x <= 6; x++)
+        {
+            var cell = new TerrainDigging.Terrain.Int3((int)MathF.Floor(at.X) + x, (int)MathF.Floor(at.Y) + y, (int)MathF.Floor(at.Z) + z);
+            if (store.MaterialAt(cell) == TerrainDigging.Terrain.CellMaterial.Ore && _game.Zone.Planet.Source.OreKindAt(cell) == DepositKind.Iron) cells.Add(cell);
+        }
+        _game.Zone.Edits.DigCells(cells);
+        GD.Print($"  (set-up: the iron deposit on the compass dug out: {cells.Count} cells taken)");
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        var after = _game.Visor.Deposits.Near(_game.Zone, _game.Survivor.WorldFeet).Where(d => d.kind == "iron").Select(d => d.at).ToList();
+        Check(cells.Count > 0 && after.All(a => a.DistanceTo(at) > 1f),
+            $"a deposit dug out drops off the compass: the iron label at {feet.DistanceTo(at):F0} m gone{(after.Count > 0 ? $", the next at {feet.DistanceTo(after[0]):F0} m" : ", none other in reach")}");
     }
 
     /// <summary>Beside a plant that isn't a boulder (the sleeper stood on the ground 1.5 m from it): cut down with the tool, it gives biomass and organics.</summary>
