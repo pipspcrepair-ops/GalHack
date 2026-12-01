@@ -143,7 +143,11 @@ public sealed class DepositField
         Count = _cells.Sum(c => c.Count);
     }
 
-    /// <summary>One ore over the whole planet: its own grid of cells, a deposit in each with land for it.</summary>
+    /// <summary>
+    /// One ore over the whole planet: its own grid of cells, a deposit in each with land for it. Each lay (its kind and its
+    /// <paramref name="salt"/>) picks its spots from its own hash: a salt above the kinds, so no two lays on one grid share
+    /// spots (a signature and a drive kind one apart did: a rainforest's fold crystal lay under its resin, dug as resin).
+    /// </summary>
     void Lay(DepositKind kind, float every, float size, bool rich, int salt = 0)
     {
         double side = BaseCell * Math.Sqrt(Math.Max(0.25f, every));
@@ -153,7 +157,7 @@ public sealed class DepositField
         for (int ci = 0; ci < nx; ci++)
         {
             bool more = rich && (int)kind < CommonKinds && Hash.Unit(Hash.Of(_map.Spec.Seed, ci, cj, 0x51C + salt), 0) < 0.25f;
-            if (Place(ci * cw, cj * ch, cw, ch, Hash.Of(_map.Spec.Seed, ci, cj, 0xDE90 + (int)kind + salt), kind, out Deposit d, more ? size * RichCommon : size)) Add(d);
+            if (Place(ci * cw, cj * ch, cw, ch, Hash.Of(_map.Spec.Seed, ci, cj, 0xDE90 + (int)kind + ((long)salt << 8)), kind, out Deposit d, more ? size * RichCommon : size)) Add(d);
         }
     }
 
