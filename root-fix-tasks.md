@@ -20,7 +20,7 @@
 
 **Reordered 26 Nov (owner): core before saving.**
 - World memory (T3.1b, T3.2, T3.4) and the transit world (T2.8a, T2.8b) are core and stay in place.
-- The climb and descent (T2.8c) and the saved game (T3.3b) move after Tier 5, under "After the core", because nothing in the core needs them.
+- The climb and descent (T2.8c) and the saved game (T3.3b) move after Tier 5 (the saved game's move replaced 1 Dec, below), under "After the core", because nothing in the core needs them.
 - T3.4 and T4.4 no longer wait on T3.3b. T4.4's save proof moves to T3.3b.
 - **1 Dec (owner):** the saved game (T3.3b) moves back onto the loop's path, before Tier 6, since a journey of hours can't be finished without saving; with it come the world memory it records (T3.1b, T3.2). A new T6.2 gives a new player the tutorial chapters along the journey.
 - Tier 4 can now run beside Tier 3, since it needs only Tier 2.
@@ -548,7 +548,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
 ---
 
 ## Tier 3: identity, records and the safe ledger
-World memory: worlds freed to their records, the start system included (owner, 26 Nov: core). T3.1a and T3.3a are listed in Tier 2, before the jumps: T3.1a can start as soon as T2.9 is in, and T3.3a needs it, because the jumps' proofs cross two sleepers at once. T3.1b follows T2.4. T3.2 onward follow T2.4. Freed worlds live in memory as records until T3.3b saves them, which comes after the core.
+World memory: worlds freed to their records, the start system included (owner, 26 Nov: core). T3.1a and T3.3a are listed in Tier 2, before the jumps: T3.1a can start as soon as T2.9 is in, and T3.3a needs it, because the jumps' proofs cross two sleepers at once. T3.1b follows T2.4. T3.2 onward follow T2.4. Freed worlds live in memory as records until T3.3b saves them, which comes before Tier 6.
 
 **T3.1b References across worlds as IDs** [#17](https://github.com/pipspcrepair-ops/GalHack/issues/17) (M, high effort; depends on T3.1a, T2.3 and T2.4, because references are resolved through the world manager)
 - **Builds:** the Sleepers faction's index of claimed things (structures, vessels, bags) by ID.
@@ -799,7 +799,8 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 **T6.2 A new player finds the way** [#744](https://github.com/pipspcrepair-ops/GalHack/issues/744) (M, medium effort; after T6.1, whose route the chapters follow; owner, 1 Dec: on the loop's path, so a new player can finish it)
 - **Builds:** the PDA tutorial chapters DESIGN.md "PDA tutorials" names, along the journey: out of the cryo bunker, a base, a vessel, the climb to orbit and the moon, the first warp, and on to fold crystal, the fold drive and the first fold. The PDA shows a hint the first time the player does each thing. Hints are short labels, never summaries or written logs (the owner's UI and no-dialogue rules). Each chapter gives its small reward. Skipping a chapter grants its key reward, and starts on harsher worlds skip the gentle chapters.
 - **Not this task:** the discovery card, codex and hold-Q scan stay F38's.
-- **Proof:** on 5 fresh seeds, JourneyTest's run raises each chapter at its step and in order, each reward lands, a skipped chapter grants its key reward, and a harsh start skips the gentle chapters.
+- **Hint form:** an icon and a short label, by DESIGN.md's alert rule ("Alerts use symbols, not sentences"); no on-screen instructions.
+- **Proof:** on 5 fresh seeds, each chapter is raised at its own trigger, the first time the player does its thing, in whatever order the player does them. Each chapter's reward lands, a skipped chapter grants its key reward, and a start on a harsher world kind (one of the start choices, DESIGN.md "PDA tutorials") skips the gentle chapters.
 
 ## After the core: climb and descent
 This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and no reported bug waits on it. The saved game (T3.3b) was here too until 1 Dec; it now sits before Tier 6.
@@ -995,7 +996,7 @@ Each world fuller and more its own.
 - **Wider base pool** (owner, 30 Nov: "the pool is actually quite small"): the bestiary has 20 surface forms and 4 place crawlers (shared/Bestiary/data/wildlife.json); places' lurkers and prowlers are mostly two of them (`stalker`, `strider`). Widen forms, parts and behaviours for all wildlife, and add the three kinds made for places (DESIGN.md 17, "Kinds made for places"): upright hunters (on the humanoid rig with animal parts, so walking, climbing and door opening come from the people's animation), person-sized clinging ambushers (the existing Crawler rig, sized up and given the place ambusher's job), and tentacled horrors (radial, headless, built on the Chain rig's tentacles), each with wide variety of its own.
 - **Starting lists:** flocks and space creatures (decided-vs-built 2.22 and 3.13: schools and flyers are in, flocks and space life are not), vacuum fauna (F2), the aggressive enemies varied across body plans (playtest-list.md: "Same bugs everywhere"), and each landform's own creatures (DESIGN.md 312) as F11 mixes the land.
 - **Proof:** three fresh worlds of one type share no more than a set share of their rosters (the owner sets the figure); every landform region has a creature fitted to it.
-- **Domestic animals and mounts** [#535](https://github.com/pipspcrepair-ops/GalHack/issues/535) (DESIGN.md, "Domestic animals and mounts", owner, 13 Nov): stock, working beasts and pets exist but are rarely met; they are found wherever the rule puts them (farms and low-tech settlements, pets in homes, pack beasts with travellers and traders, those last with F20 and F6), counted on fresh worlds, and people get on and off mounts.
+- **Domestic animals and mounts** [#535](https://github.com/pipspcrepair-ops/GalHack/issues/535) (DESIGN.md, "Domestic animals and mounts", owner, 13 Nov): stock, working beasts and pets exist but are rarely met; they are found wherever the rule puts them (farms and low-tech settlements, pets in homes, pack beasts with travellers and traders are left to F6, whose traffic they travel with), counted on fresh worlds, and people get on and off mounts.
 - **Widened (1 Dec sweep):** dinosaurs, arachnids and mega-animals (DESIGN.md 17; world-layers.md 10); the fauna-id layer values read (layer-coverage.md).
 
 **F23 Creatures only where they could get** [#58](https://github.com/pipspcrepair-ops/GalHack/issues/58) (owner, 30 Nov; no core task waits on it; with F12's new kinds to fill the rooms it frees)

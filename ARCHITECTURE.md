@@ -430,6 +430,8 @@ Each step is a root fix, merged green with its checks. A replacement merges only
 3. **References and records (Tier 3):** references across worlds as IDs and the change record per world with the clock catch-up. Then `ParkHome` goes and the start system is freed like any other, to its record in memory.
 4. **One path per job (Tier 4, beside Tier 3):** harm, then the block world and salvage, then shelter and air (air volumes and the one "what am I inside" lookup), then ground, gravity and vehicles (which reads that lookup), then events, sound and markers, then shared entry points.
 5. **Facts, not names (Tier 5).**
-6. **After the core (owner, 26 Nov):** the climb and descent between surface and orbit, then crash safety and the saved game (the game, faction and sleeper records, and loading).
+6. **Saving (owner, 1 Dec, on the loop's path):** crash safety and the saved game (the game, faction and sleeper records, and loading).
+7. **The journey and the tutorial (Tier 6).**
+8. **After the core (owner, 26 Nov):** the climb and descent between surface and orbit.
 
-New behaviour found in the reviews is listed apart in root-fix-tasks.md as features (F1 to F14), built on the core once the owner picks them.
+New behaviour found in the reviews is listed apart in root-fix-tasks.md as features (F1 to F49), built on the core in five bands by what each adds to the game loop (owner, 1 Dec).
