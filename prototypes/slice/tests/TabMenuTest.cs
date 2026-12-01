@@ -20,7 +20,7 @@ namespace Slice.Tests;
 /// opens by its own button. With a survival constructor's ore in the bag, the suit fabricator makes one; set down from the
 /// toolbar, E on it opens the CORE tab on it, STORE ALL loads the bag's ore into it, the Big Core is ordered with a click on
 /// its own screen at eye height, and it plans the sub-parts and makes the core. With the level for it, a node is unlocked on
-/// the TECH tab by clicking it. The Skiff set down whole (printed), picked on the CORE tab, shows its four numbers and lift margin.
+/// the TECH tab by clicking it. The Skiff set down whole (printed), picked on the CORE tab: its NUMBERS page shows its four numbers and lift margin.
 /// Crafting runs faster (printed); weather calm and creatures held still (printed).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/TabMenuTest.tscn [-Extra '--seed=N']
@@ -137,7 +137,7 @@ public partial class TabMenuTest : FocusScene
         Check(parts > 0 && _fab.Storage.Count("core") == 1, $"it plans the Big Core's {parts} lines of sub-parts by itself, and the core comes out");
     }
 
-    /// <summary>The Skiff set down whole beside the sleeper (set-up, printed): picked on the CORE tab, it shows its four numbers and its lift margin.</summary>
+    /// <summary>The Skiff set down whole beside the sleeper (set-up, printed): picked on the CORE tab, its NUMBERS page shows its four numbers and its lift margin.</summary>
     IEnumerable<int> VesselNumbers()
     {
         Vector3 pad = Play.FlatSpot(_game.Survivor.WorldFeet, 20f, Rolled.Next(6), span: 10f);
@@ -148,12 +148,13 @@ public partial class TabMenuTest : FocusScene
         foreach (int x in StandAt(_game, pad + new Vector3(7f, 0f, 0f))) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
         foreach (int x in Play.PickCore(v)) yield return x;
+        foreach (int x in Drive.ClickWidget("core:page:numbers")) yield return x;
         Gui.Measure = true; // (the menu keeps what it wrote only while measured)
         foreach (int x in Drive.Wait(3)) yield return x;
         var shown = _game.Menu.Root.Gui.Texts.Select(t => t.Text).ToHashSet();
         Gui.Measure = false;
         string[] rows = { "ACCEL F / B", "ACCEL UP / SIDE", "TURN", "TOP SPEED", "LIFT MARGIN" };
-        Check(_game.Menu.Root.Core.Picked == v && rows.All(shown.Contains), $"the CORE tab on the {v.Name} shows its four numbers and its lift margin ({string.Join(", ", rows.Where(shown.Contains))})");
+        Check(_game.Menu.Root.Core.Picked == v && rows.All(shown.Contains), $"the CORE tab's NUMBERS page on the {v.Name} shows its four numbers and its lift margin ({string.Join(", ", rows.Where(shown.Contains))})");
         foreach (int x in Play.CloseMenu()) yield return x;
     }
 
