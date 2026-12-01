@@ -22,7 +22,7 @@
 - World memory (T3.1b, T3.2, T3.4) and the transit world (T2.8a, T2.8b) are core and stay in place.
 - The climb and descent (T2.8c) and the saved game (T3.3b) move after Tier 5 (the saved game's move replaced 1 Dec, below), under "After the core", because nothing in the core needs them.
 - T3.4 and T4.4 no longer wait on T3.3b. T4.4's save proof moves to T3.3b.
-- **1 Dec (owner):** the saved game (T3.3b) moves back onto the loop's path, before Tier 6, since a journey of hours can't be finished without saving; with it come the world memory it records (T3.1b, T3.2). A new T6.2 gives a new player the tutorial chapters along the journey.
+- **1 Dec (owner):** the saved game (T3.3b) moves back onto the loop's path, before Tier 6, since a journey of hours can't be finished without saving; with it come the world memory it records (T3.1b, T3.2).
 - Tier 4 can now run beside Tier 3, since it needs only Tier 2.
 
 **How to read it:**
@@ -63,7 +63,7 @@
 
 Which core work the solo journey needs, and which only several sleepers at once need (1 Dec; the owner decides what, if anything, waits). Of the open core tasks, none is multiplayer only. The multiplayer work sits inside 8 shared core tasks and T3.3b, and in T2.8c after the core.
 
-- **The journey's path:** T2.9 slice 3 beside T2.2, then T2.3, T2.4, T2.6, T2.5, T3.1a, T3.3a, T2.7, T2.8a and T2.8b; then T4.1, T4.2, T4.3, T4.4 and T4.5, with T4.8, T4.9 and T4.10; then T3.1b, T3.2 and T3.3b, the saved game and the world memory it writes (owner, 1 Dec); then T6.1 and T6.2. T3.4 is core but not on this path. The hard needs are T2.6 (places on other worlds) and T2.5 (the tool, building and weapons everywhere).
+- **The journey's path:** T2.9 slice 3 beside T2.2, then T2.3, T2.4, T2.6, T2.5, T3.1a, T3.3a, T2.7, T2.8a and T2.8b; then T4.1, T4.2, T4.3, T4.4 and T4.5, with T4.8, T4.9 and T4.10; then T3.1b, T3.2 and T3.3b, the saved game and the world memory it writes (owner, 1 Dec); then T6.1. T3.4 is core but not on this path. The hard needs are T2.6 (places on other worlds) and T2.5 (the tool, building and weapons everywhere).
 - **Journey, but a one-way trip runs without them:** T1.7b and T1.11 (looks and repeatable runs), and T3.4 (the start system freed like any other: without it the start system stays parked, and memory grows with every star visited).
 - **Multiplayer parts that could wait, at low cost:**
   - T2.3: offline sleepers and the two-sleeper proofs; all four pods live is owner decision 4, so only the owner can move it;
@@ -404,6 +404,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
 
 **T2.6 The places stack per world** [#10](https://github.com/pipspcrepair-ops/GalHack/issues/10) (L, high effort, 3 slices: places, ruins and hulks per world; caves and the underworld; sky traffic; depends on T1.1, T2.4, and T0.7's PlaceTest split, which its proofs use)
 - **Builds:** `PoiPlaces`, `RuinLoot`, `Hulks`, `SkyTraffic`, `Caves` and `Underworld` made with each world, not once on the starter. The bunker gets no special rules.
+- **Crashed starships carry starsilver** [#746](https://github.com/pipspcrepair-ops/GalHack/issues/746) (owner, 1 Dec: "In the instance where there's no vacuum in reach to obtain starsilver, we should have it on the loot table for crashed starships"): starsilver, the warp coils' metal, is on the loot table of every crashed starship, so a world with no vacuum world in reach still offers it. One rule for every crash site, not only where vacuum is out of reach. The loot table goes in now; the crash sites' forms wait on the NPC ship redesign (F13).
 - **Every world's places come from its own layers** (owner, 1 Dec: "the POI's populating ALL worlds are based around their layers"): what a world's layer roll names (its `hub`, `industry`, `farm`, `plant`, `poi`, `region` and `occ` summed by `WorldRoll.Combine`, and its `state`, which takes the last value; world-layers.md 8) decides which places it has and in what state, on the start world, its moon and every other world alike, never the starter's set.
 - **Closes:**
   - OW#3, #18, #20; SA C-E2, C-E3 (C-E1, the bunker as the suit's only shelter, is T4.4);
@@ -795,12 +796,6 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - on every world it lands on, finds that world's own places (the ones its layer roll names), weather, flora, wildlife and NPCs where its record has them, the flora and wildlife steered by that world's own layers (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
   - partway along (after the warp), it saves, quits and loads, and carries on from where it was, with its vessel, pack, vitals and the worlds as they were.
   A failure names the step and the world. The test joins the full gate (T0.5).
-
-**T6.2 A new player finds the way** [#744](https://github.com/pipspcrepair-ops/GalHack/issues/744) (M, medium effort; after T6.1, whose route the chapters follow; owner, 1 Dec: on the loop's path, so a new player can finish it)
-- **Builds:** the PDA tutorial chapters DESIGN.md "PDA tutorials" names, along the journey: out of the cryo bunker, a base, a vessel, the climb to orbit and the moon, the first warp, and on to fold crystal, the fold drive and the first fold. The PDA shows a hint the first time the player does each thing. Hints are short labels, never summaries or written logs (the owner's UI and no-dialogue rules). Each chapter gives its small reward. Skipping a chapter grants its key reward, and starts on harsher worlds skip the gentle chapters.
-- **Not this task:** the discovery card, codex and hold-Q scan stay F38's.
-- **Hint form:** an icon and a short label, by DESIGN.md's alert rule ("Alerts use symbols, not sentences"); no on-screen instructions.
-- **Proof:** on 5 fresh seeds, each chapter is raised at its own trigger, the first time the player does its thing, in whatever order the player does them. Each chapter's reward lands, a skipped chapter grants its key reward, and a start on a harsher world kind (one of the start choices, DESIGN.md "PDA tutorials") skips the gentle chapters.
 
 ## After the core: climb and descent
 This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and no reported bug waits on it. The saved game (T3.3b) was here too until 1 Dec; it now sits before Tier 6.

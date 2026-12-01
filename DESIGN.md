@@ -808,7 +808,7 @@ The generator checks every seed against these rules. If a guarantee fails, it ad
 | --- | --- | --- |
 | Wake to Wings (everything up to and including small vessels) | Iron, copper, silicon, stone, burnstone, cobalt, magnesium, neodymium | Every planet has deposits of all of them. Uncommon ores are smaller and fewer there, but never absent |
 | Capital (first capital vessel and first fold drive jump) | The above, plus gravium, gold and fold crystal | All of them can be gathered inside the start system by small vessel, and the start system's trading station stocks fold crystal |
-| Warp (first warp drive) | Pentaxite, starsilver | Every vacuum world has both, the start's moon included (solar-systems.md 8 item 7) |
+| Warp (first warp drive) | Pentaxite, starsilver | Every vacuum world has both, the start's moon included (solar-systems.md 8 item 7). Every crashed starship carries starsilver in its loot, so it can be had where no vacuum world is in reach (owner, 1 Dec) |
 | Frontier | Emberite | At least one system rich in it lies within one T1 jump (about 30 LY) of every start system |
 | Unique items | Precursor alloy, echo shards, lattice cores and arrays | Many rare POIs hold them, none of which regenerate, and rare traders sell them at a premium, so a looted site never blocks anyone's progress on a shared server |
 | Exotic upgrades | Voidglass, stormcore, rimefire | Optional upgrades only, never needed to advance; each lives on its themed planet type (section 4) |
@@ -1610,10 +1610,10 @@ GalHack plays the same alone, or in co-op over Steam, and every player belongs t
 
 ## 20. Diegetic UI and onboarding
 
-**PDA tutorials**
+**PDA tutorials** (not at this stage: owner, 1 Dec, "A tutorial is not on the to do list. I never asked for them and don't intend to put them in at this stage.")
 
 - The PDA watches the player's actions and shows a hint the first time they do something (first ore, first base, first vessel), with no fixed order.
-- Short tutorial chapters cover each milestone: climb out of the cryo bunker, build a base, build a hover vessel (offered at level 1), reach orbit, first warp, then fold crystal, the fold drive and the first fold. Each chapter gives a small reward.
+- Short tutorial chapters cover each milestone: climb out of the cryo bunker, build a base, build a hover vessel (offered at level 1), reach orbit, first warp. Each chapter gives a small reward.
 - Tutorials can be skipped; skipping grants the chapter's key reward (for example a portable constructor, a hoverbike or a detector) so experienced players lose nothing.
 - Starts on harsher planet types skip the gentle chapters by default.
 
