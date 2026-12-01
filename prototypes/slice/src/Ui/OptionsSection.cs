@@ -277,7 +277,7 @@ public sealed class OptionsSection : IMenuSection
         g.Fill(fixedKeys, new Color(C.Panel, 0.6f));
         g.Text("FIXED     ESC  MENU     LMB  USE · ZAP · GATHER · BUILD     RMB  TAKE DOWN     WHEEL  SLOT · SHAPE",
             fixedKeys.Position + new Vector2(14, 7), C.Dim, 15);
-        g.Text("IN MENUS     /  SEARCH     CTRL+A  SELECT ALL     SHIFT-CLICK  MOVE STACK     + AND -  ZOOM MAP",
+        g.Text("IN MENUS     /  SEARCH     CTRL+A  SELECT ALL     SHIFT-CLICK  SELECT RANGE     DOUBLE-CLICK  MOVE STACK     + AND -  ZOOM MAP",
             fixedKeys.Position + new Vector2(14, 31), C.Dim, 15);
     }
 
