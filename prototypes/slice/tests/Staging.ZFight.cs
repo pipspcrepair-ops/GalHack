@@ -221,7 +221,9 @@ public sealed partial class Staging
         Vector3 corner = site - new Vector3(size.X * 0.5f + min.X * cell, 0f, size.Z * 0.5f + min.Z * cell);
         var at = (corner + Vector3.Up * (cell * (0.5f - min.Y) + 0.05f)).ToNumerics();
         Vessel v = ship ? Vessel.Spawn(_game.Zone, s, at, 0f, landed: true) : Vessel.SpawnBase(_game.Zone, s, at, 0f);
-        foreach (var (c, _) in s.Blocks().ToList()) v.ClearGround(c);
+        // The ground cleared as the game clears it for a structure set down: every cell a block fills, not only its anchor (a
+        // big device's other cells left the ground standing in it, in the plane of its top).
+        v.ClearGround();
         foreach (int x in _drive.Wait(60)) yield return x;
         var mid = new System.Numerics.Vector3(min.X + max.X, min.Y + max.Y, min.Z + max.Z) * 0.5f * cell;
         foreach (int x in UntilQuiet(_args.ContainsKey("check"), v.ToWorld(mid), size.Length() * 0.5f + 1f)) yield return x;

@@ -13,10 +13,12 @@ namespace PoiGenerator.Gen;
 /// A part is a triangle: a lump's folds and a decayed block's leant faces lay one triangle of a piece on another, so
 /// none is trusted to keep clear of another (a body is its triangles welded at their corners); a grid's cell face (a
 /// cube's, the ground's, a merged run of them) never lies on another. Glass blends, so it never fights. Only the drawing changes: collision is built on its own.
+/// Built on a planet's ground, the ground as drawn there (<c>ground</c>, in the build's frame) stands flush with it: what lies on
+/// it (rubble spilled on a slope) is cut away, merged with the ground.
 /// </summary>
 public static class MeshCut
 {
-    public static void Apply(IReadOnlyList<ChunkMesh> chunks)
+    public static void Apply(IReadOnlyList<ChunkMesh> chunks, IReadOnlyList<Coplanar.Face>? ground = null)
     {
         // All of a build at once: a lump that bulges over a chunk's edge lies on faces in the next one.
         var buffers = new List<MeshBuffer>();
@@ -45,7 +47,19 @@ public static class MeshCut
                 grid.Add(cell[i0] && OnGrid(faces[^1]));
             }
         }
-        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, grid: grid);
+        List<bool>? flush = null;
+        if (ground is { Count: > 0 })
+        {
+            flush = new List<bool>(new bool[faces.Count]);
+            foreach (Coplanar.Face g in ground)
+            {
+                faces.Add(g with { Look = -1, Source = -1 });
+                part.Add(part.Count);
+                grid.Add(false);
+                flush.Add(true);
+            }
+        }
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, grid: grid, flush: flush);
         if (cuts.Count == 0) return;
         // Each cut back to its own buffer, by its triangle there (every buffer holds triangles, so the starts rise).
         var mine = new Dictionary<int, List<Coplanar.Piece>>[buffers.Count];

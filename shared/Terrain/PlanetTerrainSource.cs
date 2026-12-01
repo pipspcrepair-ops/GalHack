@@ -735,7 +735,8 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
                 }
                 if (y + 0.5f < bedrockTop)
                 {
-                    density[i] = Limit;
+                    // Held back inside a place's wall as any ground is: left whole, its face toward a room lay in the wall's.
+                    density[i] = wall ? TerrainStamp.InWall(Limit) : Limit;
                     material[i] = CellMaterial.Bedrock;
                     continue;
                 }
