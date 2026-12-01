@@ -522,11 +522,15 @@ public partial class LoopTest : FocusScene
             {
                 Drive.Face(new Vector3(off.X, _game.Survivor.WorldEye().Y, off.Z));
                 _game.Controls.Hold(Key.W);
+                // Held up at the edge (a rail, a block on top): a hop over it, as a player would.
+                _game.Controls.Hold(Key.Space, t is > 60 and < 75);
                 yield return 0;
             }
             _game.Controls.ReleaseAll();
             if (!OnBoard()) break;
         }
+        if (OnBoard())
+            GD.Print($"  (still on the {v.Name} after every side: aboard {_game.Survivor.Aboard == v}, frame {_game.Survivor.Body.Frame?.Label}, on floor {_game.Survivor.Body.OnFloor}, at {v.Body.ToLocal(_game.Survivor.Body.WorldPosition)} in its frame)");
         _game.Controls.ReleaseAll();
         // On the way down, steered back over the flat ground (the step off carries the body on; a landing on a slope only glances).
         for (int t = 0; t < 60 * 30 && !_game.Suit.Dead && !_game.Survivor.Body.OnFloor; t++)
