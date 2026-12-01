@@ -542,11 +542,11 @@ public partial class Place
     }
 
     /// <summary>
-    /// The faces facing up of a place's dressing as its rooms draw it (every planned piece not taken, set down as
-    /// <see cref="DressRoom"/> sets it), in the place's frame: what stands in its water (<see cref="StandingWater"/>), read
-    /// only where it holds water, on the place's worker.
+    /// The faces of a place's dressing as its rooms draw it (every planned piece not taken, set down as <see cref="DressRoom"/>
+    /// sets it), in the place's frame: what stands in its water (<see cref="StandingWater"/>), read only where it holds water, on
+    /// the place's worker.
     /// </summary>
-    internal static IEnumerable<GalHack.Geometry.Coplanar.Face> DressingTops(IEnumerable<PlaceRoom> rooms, IReadOnlyDictionary<int, HashSet<int>> taken, DecoForge forge)
+    internal static IEnumerable<GalHack.Geometry.Coplanar.Face> DressingFaces(IEnumerable<PlaceRoom> rooms, IReadOnlyDictionary<int, HashSet<int>> taken, DecoForge forge)
     {
         foreach (PlaceRoom room in rooms)
         {
@@ -564,10 +564,8 @@ public partial class Place
                     DecoSurfaceData d = mesh.Surfaces[s];
                     for (int t = 0; t + 2 < d.Positions.Count; t += 3)
                     {
-                        System.Numerics.Vector3 up = System.Numerics.Vector3.TransformNormal(d.Normals[t] + d.Normals[t + 1] + d.Normals[t + 2], at);
-                        if (up.Y > 0f)
-                            yield return new GalHack.Geometry.Coplanar.Face(System.Numerics.Vector3.Transform(d.Positions[t], at), System.Numerics.Vector3.Transform(d.Positions[t + 1], at),
-                                System.Numerics.Vector3.Transform(d.Positions[t + 2], at), up, 0, 0);
+                        yield return new GalHack.Geometry.Coplanar.Face(System.Numerics.Vector3.Transform(d.Positions[t], at), System.Numerics.Vector3.Transform(d.Positions[t + 1], at),
+                            System.Numerics.Vector3.Transform(d.Positions[t + 2], at), System.Numerics.Vector3.TransformNormal(d.Normals[t] + d.Normals[t + 1] + d.Normals[t + 2], at), 0, 0);
                     }
                 }
             }

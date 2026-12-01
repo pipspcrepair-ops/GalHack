@@ -246,7 +246,7 @@ public partial class PoiPlaces : Node3D
             Prepare(memory, decor, deep, planet);
             BlockGrid g = memory.Inst.Blocks;
             return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
-                GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingTops(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
+                GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingFaces(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
         }));
     }
 

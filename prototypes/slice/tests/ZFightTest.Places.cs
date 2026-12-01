@@ -154,16 +154,18 @@ public partial class ZFightTest
 
     /// <summary>
     /// A piece of a room's dressing standing in a water works' water, a face of it at the water's level as a room sets it down
-    /// (on the floor, the room lifted its hair off it): the water is drawn round it and nothing fights, seen as the place draws
-    /// its cube, its water and its dressing (a sewage works' pieces in its channels fought, 52 pairs).
+    /// (on the floor, the room lifted its hair off it), facing up or down (the water is seen from both sides): the water is drawn
+    /// round it and nothing fights, seen as the place draws its cube, its water and its dressing (a sewage works' rusted barrels'
+    /// feet in its channels fought its water's underside, 52 pairs).
     /// </summary>
     void DressingInWater(Random rng)
     {
         Decor decor = Decor.Shared;
         float level = StandingWater.Depth - DecoPlanView.Lift;
         bool AtWater(DecoMeshData m) => m.Surfaces.Where((_, s) => (DecoSurface)s != DecoSurface.Glass).Any(d =>
-            Enumerable.Range(0, d.Positions.Count / 3).Any(t => d.Normals[t * 3].Y > 0.99f && Enumerable.Range(0, 3).All(k => MathF.Abs(d.Positions[t * 3 + k].Y - level) < 2e-4f)
-            && System.Numerics.Vector3.Cross(d.Positions[t * 3 + 1] - d.Positions[t * 3], d.Positions[t * 3 + 2] - d.Positions[t * 3]).Length() > 8e-4f)); // (a face of 4 cm2 or more)
+            Enumerable.Range(0, d.Positions.Count / 3).Any(t => MathF.Abs(d.Normals[t * 3].Y) > 0.999f && Enumerable.Range(0, 3).Min(k => d.Positions[t * 3 + k].Y) <= level + 2e-4f
+            && Enumerable.Range(0, 3).Max(k => d.Positions[t * 3 + k].Y) >= level - 2e-4f
+            && System.Numerics.Vector3.Cross(d.Positions[t * 3 + 1] - d.Positions[t * 3], d.Positions[t * 3 + 2] - d.Positions[t * 3]).Length() > 8e-4f)); // (a face of 4 cm2 or more, either way, crossing the level or on it)
         // Every look a room stands on its floor, in every state, fall, cover and age it may be in: those with such a face.
         var looks = new List<DecoPlacement>();
         foreach (DecoPiece p in decor.Forge.Catalogue.Pieces.Where(p => p.Mount == DecoMount.Floor))
@@ -183,7 +185,7 @@ public partial class ZFightTest
         room.Plan.Placements.Add(pl);
         // Drawn as the place draws its water (laid among its blocks and its dressing on its worker) and a room's dressing.
         var more = new Node3D();
-        more.AddChild(MeshBuild.Water(StandingWater.Of(inst, Place.DressingTops(new[] { room }, new Dictionary<int, HashSet<int>>(), decor.Forge)), MeshBuild.StillWater()));
+        more.AddChild(MeshBuild.Water(StandingWater.Of(inst, Place.DressingFaces(new[] { room }, new Dictionary<int, HashSet<int>>(), decor.Forge)), MeshBuild.StillWater()));
         var dressed = new Node3D { Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + DecoPlanView.Lift, room.Corner.Z) };
         dressed.AddChild(DecoNode.Create(decor.Meshes, pl.Look, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, pl.Y, pl.Z)), collide: false, lights: false));
         more.AddChild(dressed);

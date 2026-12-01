@@ -9,10 +9,10 @@ namespace PoiGenerator.Gen;
 
 /// <summary>
 /// The water a place or a run underground holds by design (a settling channel, a filter bed, a puddle): a surface a hand
-/// deep over each wet cell's floor, never a block, so nothing collides with it and it hides no face. It lies at its level,
-/// and through the one rule against z-fighting (<see cref="Coplanar.Cut"/>) it draws nothing where a face of what stands in it
-/// lies in its plane (a block, a piece of a room's dressing): that stands up out of it there (a scrap whose top is as high as
-/// the water, a rug lying in it).
+/// deep over each wet cell's floor, never a block, so nothing collides with it and it hides no face; it is seen from under it
+/// too. It lies at its level, and through the one rule against z-fighting (<see cref="Coplanar.Cut"/>) it draws nothing where a
+/// face of what stands in it lies in its plane, either way (a block, a piece of a room's dressing): that stands up out of it
+/// there (a scrap whose top is as high as the water, a rug lying in it, a rusted barrel's buckled foot).
 /// </summary>
 public static class StandingWater
 {
@@ -44,7 +44,11 @@ public static class StandingWater
         var tris = new List<(V3, V3, V3)>();
         if (wet.Count == 0) return tris;
         var faces = new List<Coplanar.Face>();
+        var part = new List<int>();
+        var drawn = new List<int>();
         var flush = new List<bool>();
+        // The water's triangles, each drawn from both sides (it is seen from under it too): what lies on either side is cut out of it.
+        var water = new List<int>();
         foreach (Int3 c in wet)
         {
             // A whole cell where it joins another (a channel, a basin), a puddle's patch where it lies alone.
@@ -56,14 +60,30 @@ public static class StandingWater
                 x1 -= 0.05f + h / 8633 % 83 / 83f * 0.2f; z1 -= 0.05f + h / 688_939 % 79 / 79f * 0.2f;
             }
             NV3 a = new(x0, y, z0), b = new(x1, y, z0), d = new(x1, y, z1), e = new(x0, y, z1);
-            faces.Add(new Coplanar.Face(a, b, d, NV3.UnitY, 0, 0));
-            faces.Add(new Coplanar.Face(a, d, e, NV3.UnitY, 0, 0));
-            flush.Add(false);
-            flush.Add(false);
+            foreach (var (p, q, r) in new[] { (a, b, d), (a, d, e) })
+            {
+                int at = faces.Count;
+                water.Add(at);
+                foreach (NV3 side in new[] { NV3.UnitY, -NV3.UnitY })
+                {
+                    faces.Add(new Coplanar.Face(p, q, r, side, 0, 0));
+                    part.Add(at);
+                    drawn.Add(at);
+                    flush.Add(false);
+                }
+            }
         }
-        int water = faces.Count;
-        // What stands in it, as it is drawn: the blocks in the wet cells and round them, each face facing up one it may lie
-        // flush on. (A full cube's faces lie in its cell's planes, never at a hand over a floor.)
+        // What stands in it, as it is drawn, where a face of it comes to a wet cell's water: each such face one the water may lie
+        // flush on. First the blocks in the wet cells and round them (a full cube's faces lie in its cell's planes, never at a
+        // hand over a floor), then whatever else stands there.
+        void Stand(Coplanar.Face f)
+        {
+            if (!AtWater(f)) return;
+            part.Add(faces.Count);
+            drawn.Add(faces.Count);
+            flush.Add(true);
+            faces.Add(f with { Look = 1, Source = 1 });
+        }
         Int3 lo = wet.Aggregate(Int3.Min) - new Int3(1, 0, 1), hi = wet.Aggregate(Int3.Max) + new Int3(1, 0, 1);
         var round = new HashSet<Int3>(wet);
         foreach (Int3 c in wet)
@@ -83,23 +103,14 @@ public static class StandingWater
                 for (int t = 0; t + 2 < buf.Indices.Count; t += 3)
                 {
                     int i0 = buf.Indices[t], i1 = buf.Indices[t + 1], i2 = buf.Indices[t + 2];
-                    NV3 up = F(i0) + F(i1) + F(i2);
-                    if (up.Y <= 0f) continue;
-                    faces.Add(new Coplanar.Face(P(i0), P(i1), P(i2), up, 1, 1));
-                    flush.Add(true);
+                    Stand(new Coplanar.Face(P(i0), P(i1), P(i2), F(i0) + F(i1) + F(i2), 1, 1));
                 }
             }
         ChunkMesh.Return(standing);
-        // What else stands in it, where a face of it comes to a wet cell's water.
         if (also != null)
-            foreach (Coplanar.Face f in also)
-                if (f.Front.Y > 0f && AtWater(f))
-                {
-                    faces.Add(f with { Look = 1, Source = 1 });
-                    flush.Add(true);
-                }
-        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, Enumerable.Range(0, faces.Count).ToList(), flush: flush);
-        for (int i = 0; i < water; i++)
+            foreach (Coplanar.Face f in also) Stand(f);
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, drawn: drawn, flush: flush);
+        foreach (int i in water)
         {
             Coplanar.Face f = faces[i];
             V3 A = new(f.A.X, f.A.Y, f.A.Z), B = new(f.B.X, f.B.Y, f.B.Z), C = new(f.C.X, f.C.Y, f.C.Z);
