@@ -505,7 +505,22 @@ public sealed class Bunker
         return null;
     }
 
-    /// <summary>No bedrock, anchor or world's edge anywhere the bunker is dug.</summary>
+    /// <summary>The middle of each of its floor's cells (the room's, the stairwell's: a step's lower tread), in the world.</summary>
+    public IEnumerable<Vector3> Floors() => FloorsOf(Origin, Heading, Steps).Select(f => f.ToGodot());
+
+    static IEnumerable<N.Vector3> FloorsOf(N.Vector3 origin, float heading, int steps)
+    {
+        N.Quaternion turn = MathX.Yaw(heading);
+        N.Vector3 At(float x, float y, float z) => origin + MathX.Rotate(turn, new N.Vector3(x, y, z));
+        for (int x = 1 - RoomX; x < RoomX; x++)
+        for (int z = 1 - RoomZ; z < RoomZ; z++)
+            yield return At(x * Cell, Floor, z * Cell);
+        for (int k = 0; k <= steps; k++)
+        for (int x = WellLo; x <= WellHi; x++)
+            yield return At(x * Cell, MathF.Max(Floor, k * Cell), StepZ(k));
+    }
+
+    /// <summary>No bedrock, anchor or world's edge anywhere the bunker is dug, no town's underground in the way, and no water standing over it (the one site check for rooms below ground).</summary>
     static bool Diggable(SurfaceZone zone, Site site)
     {
         GalHack.Terrain.PlanetTerrain terrain = zone.Planet.Terrain;
@@ -514,7 +529,7 @@ public sealed class Bunker
             Verdict v = terrain.Check(c, TerrainDigging.Terrain.EditKind.Tool);
             if (v is Verdict.Bedrock or Verdict.OutsideWorld) return false;
         }
-        return !MeetsUnderTown(zone, site);
+        return !MeetsUnderTown(zone, site) && !zone.Planet.Source.Floods(FloorsOf(site.Origin, site.Heading, site.Steps));
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PoiGenerator.Gen.UnderBuilt, HashSet<PoiGenerator.Gen.Int3>> _underCells = new();

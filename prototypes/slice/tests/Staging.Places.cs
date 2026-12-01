@@ -269,4 +269,41 @@ public sealed partial class Staging
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(30)) yield return x;
     }
+
+    /// <summary>
+    /// Issue 657: a standing eye inside the bunker, on its floor 3 to 6 m off the worst water standing in the open room or stairwell
+    /// (StartTest.WaterOver) and looking at it; with water only over the roof (in its earth), from the top step looking at that; with
+    /// none, from the room's back corner out of the door. --eye=x,y,z and --look=x,y,z (the bunker's own frame, as printed) pin the
+    /// framing, so a fix's after shot on the same seed is framed the same.
+    /// </summary>
+    IEnumerable<int> BunkerWaterView()
+    {
+        _game.Zone.Sky.TimeOfDay = Num("time", 0.35);
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        Slice.Start.Bunker b = _game.Bunker;
+        for (int i = 0; i < 1800 && !StartTest.FarDrawnOver(_game); i++) yield return 0;
+        foreach (int x in _drive.Wait(120)) yield return x;
+        if (!StartTest.FarDrawnOver(_game)) GD.Print("(bunkerwater: the finest far chunks never came in over the bunker)");
+        var wet = StartTest.WaterOver(_game);
+        Vector3 Local(Vector3 w) => GalHack.Physics.MathX.Unrotate(GalHack.Physics.MathX.Yaw(b.Heading), w.ToNumerics() - b.Origin).ToGodot();
+        Vector3? Pinned(string key) => _args.TryGetValue(key, out string s) && s.Split(',') is { Length: 3 } v
+            ? b.At(new Vector3(float.Parse(v[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[2], System.Globalization.CultureInfo.InvariantCulture))) : null;
+        Vector3 eye = b.At(new Vector3(-2.6f, 2.1f, 1.6f)), look = b.At(new Vector3(-0.5f, 2.5f, -6f));
+        if (wet.Count > 0)
+        {
+            // What stands in the open room or stairwell (under 3 m over its floor) first: higher is over the roof, in the earth.
+            var worst = wet.OrderBy(w => w.Over > 3f).ThenByDescending(w => w.Over).First();
+            look = worst.Floor + Vector3.Up * worst.Over;
+            Vector3 stand = worst.Over > 3f ? b.StairTop : b.Floors().Where(f => new Vector2(f.X - worst.Floor.X, f.Z - worst.Floor.Z).Length() is >= 3f and <= 6f).OrderBy(f => f.Y).FirstOrDefault(worst.Floor);
+            eye = stand + Vector3.Up * Slice.Player.Survivor.EyeHeight;
+            GD.Print($"(bunkerwater: {wet.Count} points wet; the worst {worst.Water} {worst.Over:F2} m over the floor at {worst.Floor})");
+        }
+        else GD.Print("(bunkerwater: no water over the bunker's floor)");
+        eye = Pinned("eye") ?? eye;
+        look = Pinned("look") ?? look;
+        Vector3 le = Local(eye), ll = Local(look);
+        GD.Print(FormattableString.Invariant($"(bunkerwater framing: --eye={le.X:F2},{le.Y:F2},{le.Z:F2} --look={ll.X:F2},{ll.Y:F2},{ll.Z:F2}; bunker at {b.Origin}, {b.Steps} steps)"));
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
 }

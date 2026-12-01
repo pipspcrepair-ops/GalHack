@@ -463,6 +463,38 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     /// <summary>Ground too wet to set anything on: a river's channel, or under <paramref name="clear"/> metres over its sea.</summary>
     public bool Wet(GroundSample g, float clear) => g.InRiver || g.Height < WaterLevel + clear;
 
+    /// <summary>
+    /// How far from a floor water may lie and still be drawn over it, m. A river's sheet runs on in under its banks so the
+    /// ground makes its edge (FarBuilder.BuildRiverWater): over every 2 m square within two squares, either way, of a sample in
+    /// its channel (5.7 m on the diagonal), and those samples reach 1.5 m past the water; a cell's half and the 2 m spacing
+    /// water is looked for at add the rest. A room dug out there has the sheet standing in it (issue 657: a river 7.3 m off drew
+    /// its sheet over the start bunker's room).
+    /// </summary>
+    public const float FloodReach = 10f;
+
+    /// <summary>
+    /// The one site check for everything with rooms below ground, the start bunker included (T7.3): whether any water (a
+    /// river's, the sea's, as <see cref="WaterSurfaceAt"/> decides it) within <see cref="FloodReach"/> of a floor stands over
+    /// that floor, so would stand in the room, or over it in its earth. Floors in world metres (cell middles at the floor's
+    /// height); x and z wrap.
+    /// </summary>
+    public bool Floods(IEnumerable<System.Numerics.Vector3> floors)
+    {
+        var list = floors as IReadOnlyList<System.Numerics.Vector3> ?? new List<System.Numerics.Vector3>(floors);
+        if (list.Count == 0) return false;
+        float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+        foreach (var f in list) (x0, x1, z0, z1) = (Math.Min(x0, f.X), Math.Max(x1, f.X), Math.Min(z0, f.Z), Math.Max(z1, f.Z));
+        // Every 2 m: a river's water is wider than that (RiverWidth: 4 m at the least).
+        for (float x = x0 - FloodReach; x <= x1 + FloodReach; x += 2f)
+        for (float z = z0 - FloodReach; z <= z1 + FloodReach; z += 2f)
+        {
+            if (!WaterSurfaceAt(Mathx.WrapX(x, Map.WidthMeters), Mathx.Wrap(z, Map.HeightMeters), out float surface)) continue;
+            foreach (var f in list)
+                if (surface > f.Y && (f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z) <= FloodReach * FloodReach) return true;
+        }
+        return false;
+    }
+
     /// <summary>The stamp whose footprint or apron covers a point, if any.</summary>
     public TerrainStamp StampAt(double x, double z)
     {

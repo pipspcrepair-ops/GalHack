@@ -689,9 +689,19 @@ public static partial class PoiSiting
         int bestPad = 0;
         float bestCut = 0;
         string bestKind = "";
-        // The first best in the old order (row by row), so the same spot wins however the work was split.
-        foreach (var f in found)
-            if (f.Score < bestScore) (bestScore, bestX, bestZ, bestPad, bestCut, bestKind) = f;
+        // The first best in the old order (row by row), so the same spot wins however the work was split; and none where water
+        // stands over a floor of its rooms below ground (the one site check for rooms below ground, T7.3), carved as its stamp will be.
+        int below = Math.Max(0, -PoiGenerator.Gen.Structure.OpensFrom(occupied));
+        var dug = new bool[below * occupied.Size.Z * occupied.Size.X];
+        for (int i = 0; i < dug.Length; i++)
+            dug[i] = PoiGenerator.Gen.Structure.Opens(layout.Blocks, occupied, new PInt3(occupied.Min.X + i % occupied.Size.X, i / (occupied.Size.X * occupied.Size.Z) - below, occupied.Min.Z + i / occupied.Size.X % occupied.Size.Z));
+        foreach (var f in found.Where(f => f.Score < double.MaxValue).OrderBy(f => f.Score))
+        {
+            int fx = (int)Math.Floor(f.X - (lx0 + halfX)) + lx0, fz = (int)Math.Floor(f.Z - (lz0 + halfZ)) + lz0;
+            if (bare.Floods(TerrainStamp.DugFloors(dug, fx, f.Pad - below, fz, occupied.Size.X, below, occupied.Size.Z, f.Pad))) continue;
+            (bestScore, bestX, bestZ, bestPad, bestCut, bestKind) = f;
+            break;
+        }
         if (bestScore == double.MaxValue) return null;
 
         // Origin so the occupied box is centred on the chosen spot; local y 0 is the pad surface.
