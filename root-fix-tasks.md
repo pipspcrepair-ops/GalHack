@@ -8,7 +8,7 @@
 
 **Priority (owner, 25 Nov): "FIX CORE ISSUES FIRST".** These root fixes outrank all other work, the playtest list included. Owner bugs that come from these causes (weapons, tool and building off-world, door glitches, the compass) are fixed here, not patched sooner.
 
-**Everything in this list's order, by importance, not by date** (owner, 1 Dec: "We should be ordering shit by importance, not just whatever I brought up today raised to the top"; "everything should be in the fix list order"). Anything with no place here (an owner report, or what a merge or an agent turns up) comes to the planner, who places it inside a task or as its own task, by what it breaks, for the owner's go. When it came in, and who raised it, never move it up. A report that blocks a task, or the journey, goes with that task. The board's Order follows this list.
+**Everything in this list's order, by importance, not by date** (owner, 1 Dec: "We should be ordering shit by importance, not just whatever I brought up today raised to the top"; "everything should be in the fix list order"; "the most important thing is actually having a completeable game loop. You continue to forget this"). The most important thing is a game loop that can be completed: the journey T6.1 proves. Work that doesn't block it waits behind it, unless the owner pulls it forward (as with the distant flashes, T1.12). Anything with no place here comes to the planner, who places it, inside a task or as a task of its own, by what it breaks, for the owner's go. That includes an owner report, or what a merge or an agent turns up. Neither when it came in nor who raised it moves it up. A remark the owner makes while watching tests is a report, not an order to start a job: it is placed first, and a job starts when its task comes up or the owner says so. A report that blocks a task, or the journey, goes with that task. The Order field on the GitHub board (GalHack Tracker) follows this list.
 
 **Core first, clean-ups around it (owner, 25 Nov).** Only fixes to broken or structurally wrong code are core tasks (T-numbers). New features found during the reviews are listed apart at the end (F-numbers). The point of this list is fixing the core issues: Tiers 1 to 4. Tier 0 exists only to prove them (T0.1a, T0.2, T0.3, T0.4, T0.5). Clean-ups (T0.1b, T0.6, F5, stale worktrees, the history clean) fit into the gaps around the core work and never hold it up.
 
@@ -169,11 +169,11 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Why:** T0.3 is done, but the 30 Nov test audit (test-audit.md, rewrites 2 to 11) still finds tests that hide bugs: print-and-leave exits (FallTest's "not tried here"), `Check(true)` and vacuous ORs, silent skips, pinned seeds (GenTest seed 7) and counts checked instead of behaviour (test-coverage-audit.md). About 40 known failures on the playtest list have no cause or owner, against T0.3 and T0.5's rule that every known failure has both.
 - **Builds:** split PlaceTest and PlayerTest; one LandingTest; split VehicleGroundTest, StartTest, ClimateTest and SurfaceTest (as T0.3 split WarpTest); replayable sweeps; frame budgets out of shared runs; stale fixtures fixed. Each known failure without an owner gets a traced cause and a task, or is fixed or deleted. Physics that differs run to run on one seed (playtest-list.md@74c914fb 939, 943) is traced first; if it is a seed root, it gets its own task after T1.5 (done).
 - **Known failures still to trace** (Director, 1 Dec, from the PlayerTest split at eca286a7). Each gets a traced cause and a task, or is fixed:
-  - E on a box opens a menu with no TAKE ALL (LoopTest; OrbitTest's cargo box on test-build).
-  - Starts with a big city still generating after 120 s (TabMenuTest, JetpackAlertTest; PowerTest's row for the same names T1.1, which is done).
-  - LoopTest's walk on steep starts: a mountain start falls into a valley and the sleeper starves.
-  - No bag where the sleeper fell (LoopTest).
-  - PlacePeopleTest's shot aimed at no one, and its push check, which swings from 0.84 to over 1.2 m with a few ticks of set-up.
+  - E on a box opens a menu with no TAKE ALL (LoopTest; OrbitTest's cargo box on test-build). [#737](https://github.com/pipspcrepair-ops/GalHack/issues/737)
+  - Starts with a big city still generating after 120 s (TabMenuTest, JetpackAlertTest; PowerTest's row for the same names T1.1, which is done). [#738](https://github.com/pipspcrepair-ops/GalHack/issues/738)
+  - LoopTest's walk on steep starts: a mountain start falls into a valley and the sleeper starves. [#739](https://github.com/pipspcrepair-ops/GalHack/issues/739)
+  - No bag where the sleeper fell (LoopTest) [#740](https://github.com/pipspcrepair-ops/GalHack/issues/740); if it is the death bag itself, it goes to T2.3, which owns it.
+  - PlacePeopleTest's shot aimed at no one, and its push check, which swings from 0.84 to over 1.2 m with a few ticks of set-up. [#741](https://github.com/pipspcrepair-ops/GalHack/issues/741)
 - **Proof:** every rewritten scene meets "A test counts only if" above; no known-failure row lacks a cause and an owning task; the gate passes 5 fresh seeds with the same results.
 
 **T0.8 World-layers.md carries `off` and `later`** (S, low effort) · **part 1 merged 1 Dec** (test-build 3d0d6a4e: the tool writes the off and later legend lines and can rebuild to another path; open: the rebuild check against the doc below) — **DONE 1 Dec** (rebuilt from docs 028ddf8b to another path: 1,165 records against the data file's 1,145, and every difference is on the proof's list: the header's first line; 248 records whose later words now name their field and weight or count; the 23 values added since, all off; 3 removed (phase falling, age now, moment still_going); req phase!=falling gone from 5; theme and old eye_bloom rewritten for age fresh, eye_bloom off; second_wind's lean in later; graveyard_hills in place, off. Two notes for the proof's wording: the sweep's places and dressings go in later on 11 records that are on (meteor_impact and slave_uprising, both off, hold mass_grave in place); and 127 parts of old combos name off values, the same 127 as today's data file, which nothing in the game reads (only the parser). The data file is regenerated in F46's merge)
@@ -190,7 +190,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 ---
 
 ## Tier 1: small root fixes for live bugs
-Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1.
+Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1. T1.12 depends on none of them.
 
 **T1.1 A per-world build context instead of statics** (M, high effort; after T0.1a, which gives `WorldKey`) — **DONE 30 Nov** (test-build c503bf4e; quiet fly A/B, seed 1640873221: column-wait p95 500.7 ms against 533.9 ms before it, frames alike, so no regression; the fly route fails its limits on both sides)
 - **Replaces:**
@@ -314,28 +314,11 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
   - LoopTest's drift rows pass.
   - On the minimum-spec stand-in, the walk, bike and flight routes show no new frame spike from the wait (the frame check).
 
-**T1.12 No NaN pixels** [#655](https://github.com/pipspcrepair-ops/GalHack/issues/655) (S, medium effort; no dependencies; a regression on test-build e469c8a8, so first in the new Tier 1 tasks)
+**T1.12 No NaN pixels** [#655](https://github.com/pipspcrepair-ops/GalHack/issues/655) (S, medium effort; no dependencies; a regression on test-build e469c8a8, and important to the owner, so it stays in Tier 1 while the other bugs of 1 Dec wait in Tier 7)
 - **The bug** (owner, 1 Dec: "DISTANT FLASHES ARE BACK"): two black squares with white halos on the loading screen (seed 5841694049934971904). They are NaN pixels that the glow spreads, the same look as the far blobs fixed when the move to Forward+ landed (9cdd57cb). Suspects: the distant planets in the sky, or the roaming NPC ship.
-- **The rule:** no shader writes a NaN or an infinity. The cause is fixed in the math that makes it (a zero length normalised, a divide by a distance or depth that can reach zero, a power of a negative), not by clamping the picture afterwards.
+- **The rule:** no shader writes a NaN or an infinity. The cause is fixed in the math that makes it: the input is bounded where that math needs it (a zero length normalised, a divide by a distance or depth that can reach zero, a power of a negative). The output colour is never clamped afterwards.
 - **Builds:** a frame check that reads the lit picture before glow and fails on any NaN or infinite pixel, run over the loading screen, the sky with far planets, and the NPC ship near and far.
 - **Proof:** a before shot on the owner's seed showing the squares, and the after shot without them. The check fails under a planted NaN and passes on 5 fresh seeds.
-
-**T1.13 Shadows hold still** [#360](https://github.com/pipspcrepair-ops/GalHack/issues/360) (M, medium effort; no dependencies; which lights cast shadows stays T2.7's)
-- **The bug** (owner, 1 Dec): "shivering shadows, especially around POI's", still there after the move to Forward+, seen in test windows, so it may be a regression or the tests' settings.
-- **Trace first:** reproduce it from where the owner saw it, near places, in test windows and in the game with the owner's settings. Bisect the suspects the Director listed: 9cdd57cb, 68071819, 3a9a5704, and SkyRig's sun skew from frame to frame.
-- **The rule:** a shadow moves only when its caster, the sun or the view moves, and the sun moves smoothly. With the view and the casters still, shadow pixels don't change from frame to frame beyond the sun's own motion.
-- **Proof:** a moving-picture proof near places on several worlds with the owner's settings: before and after clips, and a frame-difference check on a still view over 10 s.
-
-**T1.14 No water inside places** [#657](https://github.com/pipspcrepair-ops/GalHack/issues/657) (S, medium effort; no dependencies; T2.6, which makes the bunker an ordinary place, keeps the rule)
-- **The bug** (owner, 1 Dec, rare): "the bunker is so close to water that there is water inside the bunker".
-- **Cause, to confirm first:** `Bunker.FindSite` never checks the room against a lake's or river's surface above sea level. The Director also suspects the air job and T2.9's sea.
-- **The rule:** one site check for every place with rooms below ground, the bunker included. No water surface (sea, lake or river) stands above the floor within the place's footprint and margin. Water is never drawn inside a closed room.
-- **Proof:** a before shot from a seed where it happens, then over many fresh seeds no water surface stands above any dug-out place's floor, with shots inside the bunker on seeds where water lies near.
-
-**T1.15 One body for the sleeper** [#638](https://github.com/pipspcrepair-ops/GalHack/issues/638) (S, medium effort; no dependencies; T2.3's corpse uses it)
-- **The bug** (owner, 1 Dec): "if a player is killed by a husk, the players husk body is actually an NPC body". The live sleeper is drawn by `CharacterModel` (slice/src/Player/CharacterModel.cs) from suit pieces of its own on the people's `HumanRig`. Its corpse and the Husk it becomes (`CharacterModel.Sleeper` and `Corpse`) are a `Figure` drawn by the people's figure builder in `Dress = "suit"`.
-- **Builds:** the sleeper is drawn by the people's figure builder, the suit being what it wears, in every view: third person, the paperdoll, the corpse and the Husk. `CharacterModel`'s own suit pieces are deleted.
-- **Proof:** a sleeper killed by a Husk. Side-by-side shots of the live sleeper in third person, its corpse, the Husk it becomes and the paperdoll match in proportions and suit.
 
 ---
 
@@ -599,7 +582,6 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 - **A blast is stopped by what stands between** (owner's Empyrion review, 29 Nov; DESIGN.md 886, toughness comes from what shields the core). Today `Damage.BlastInto` (prototypes/building/src/Structures/Damage.cs:153-178) hits every block in its radius whatever lies between, so a 1 m skin can't shield a device 2 m inside, and it leaves 25% at the edge (`1 - d/r*0.75`) where its comment says nothing. The blast is one field on one world-aligned 1 m lattice, each cell sampling whatever fills it (a block of any structure at any rotation, terrain, or nothing), filled outward from its centre in one pass: each cell receives the largest amount any face-neighbour nearer the centre passes it, a block takes what it receives up to what its hit points and resistance absorb and passes on the rest, an empty cell passes on all of it, and no cell holds more than the falloff allows at its distance (amount × (1 − d/r)), so it reaches zero at the radius. Every Harm adapter (blocks, people, creatures, loose things) reads the field at its target's cell.
 - **The shield step is part of the one path and knows what hit it.** Today `VesselDamage.Shielded(point, amount)` (prototypes/slice/src/Vessels/VesselDamage.cs:76) takes no damage type, so every weapon drains a shield alike, and `Blast` (:93) runs the whole blast through it. Harm passes the damage type and the weapon's shield factor and penetration (weapon-ideas.md 1294, 1316) through the shield step, so a second shield path never appears.
 - **Replaces:** the three blast copies, the two ram copies, both people sims' damage, and the per-target copies (`ArmsHost.World`, `PoiPlaces.Damage`, `WearPlant`).
-- **The fall alert reads harm's own threshold** [#731](https://github.com/pipspcrepair-ops/GalHack/issues/731). Today it shows from 8 m/s while harm starts at 15.5 m/s: two numbers for one fact.
 - **Weather hits are Harm sources on every target kind.**
   - Today `Game.OnWeather` hurts the player from lightning and debris.
   - `VesselDamage.OnWeather` hurts blocks from lightning only.
@@ -821,6 +803,32 @@ These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, a
   - **ships nested three deep** (a shuttle in a frigate in a carrier, with loose cargo in each) come back nested with every count matching, after a save and reload and after their cabins are freed and made again.
 
 ---
+
+## Tier 7: live bugs off the loop's path
+(owner, 1 Dec: "the most important thing is actually having a completeable game loop"). None of these blocks the journey (T6.1). They wait until it works, unless the owner pulls one forward. Most visible first.
+
+**T7.1 Shadows hold still** [#360](https://github.com/pipspcrepair-ops/GalHack/issues/360) (M, medium effort; no dependencies)
+- **The bug** (owner, 1 Dec): "We have a problem with shivering shadows, especially around POI's". It is still there after the move to Forward+, and was seen in test windows, so it may be a regression or the tests' settings.
+- **Trace first:** reproduce it from where the owner saw it, near places, in test windows and in the game with the owner's settings. Bisect the Director's suspects: 9cdd57cb, 68071819, 3a9a5704, and SkyRig's sun skew from frame to frame.
+- **The rule:** a shadow moves only when its caster, the sun or the view moves.
+- **If the cause is SkyRig's writes,** the one owner of render state (T2.7) is pulled forward for that write rather than patched here. If it turns out to be only the tests' settings, the tests take the game's settings, and the task closes when the game shows no shiver.
+- **Proof:** a moving-picture proof near places on several worlds with the owner's settings, with before and after clips. With the sun frozen (time scale 0) and the view and casters still, no shadow pixel changes over 10 s. T4.10's frame check inherits the clip.
+
+**T7.2 One body for the sleeper** [#638](https://github.com/pipspcrepair-ops/GalHack/issues/638) (S, medium effort; no dependencies; T2.3's corpse uses it)
+- **The bug** (owner, 1 Dec): "if a player is killed by a husk, the players husk body is actually an NPC body". The live sleeper is drawn by `CharacterModel` (prototypes/slice/src/Player/CharacterModel.cs), with suit pieces of its own, on the people's `HumanRig`. Its corpse and the Husk it becomes (`CharacterModel.Sleeper` and `Corpse`) are a `Figure` drawn by the people's figure builder in `Dress = "suit"`.
+- **Builds:** the sleeper is drawn by the people's figure builder, wearing the suit, in every view: first person, third person, the paperdoll, the corpse and the Husk. `CharacterModel`'s own suit pieces are deleted.
+- **Proof:** a sleeper killed by a Husk. Side-by-side shots of the live sleeper in first and third person, its corpse, the Husk it becomes and the paperdoll match in proportions and suit.
+
+**T7.3 No water inside places** [#657](https://github.com/pipspcrepair-ops/GalHack/issues/657) (S, medium effort; no dependencies; T2.6, which makes the bunker an ordinary place, keeps the rule)
+- **The bug** (owner, 1 Dec; rare): "the bunker is so close to water that there is water inside the bunker".
+- **Cause, to confirm first:** `Bunker.FindSite` never checks the room against a lake's or river's surface above sea level. The Director also suspects the air job and T2.9's sea.
+- **The rule:** one site check for every place with rooms below ground, the bunker included. No water surface (sea, lake or river) stands above the floor within the place's footprint and margin.
+- **Proof:** a before shot from a seed where it happens. Over 50 fresh seeds, the site check finds no water surface above any dug-out place's floor, and there are shots inside the bunker on seeds where water lies near.
+
+**T7.4 The fall alert reads harm's threshold** [#731](https://github.com/pipspcrepair-ops/GalHack/issues/731) (S, low effort; no dependencies; T4.1's one Harm path keeps it)
+- **The bug:** the fall alert shows from 8 m/s, but harm starts at 15.5 m/s. That is two numbers for one fact.
+- **Builds:** the alert reads harm's own threshold. The second number is deleted.
+- **Proof:** a fall at 15 m/s gives no alert and no harm. A fall at 16 m/s gives both.
 
 # Built on the core: features, not fixes
 
