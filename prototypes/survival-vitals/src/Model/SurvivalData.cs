@@ -212,8 +212,6 @@ public sealed class MovementRules
     public double JumpSpeed { get; set; }
     public double Gravity { get; set; }
     public double JetpackThrust { get; set; }
-    public double MiningSecondsPerOre { get; set; }
-    public double MiningReach { get; set; }
 }
 
 // ---- armor.json ---------------------------------------------------------------------------
@@ -407,7 +405,6 @@ public sealed class StartingInventory
 public sealed class StartData
 {
     public Pos Position { get; set; }
-    public double YawDegrees { get; set; }
     public double Food { get; set; } = 1;
     public string Suit { get; set; }
     public StartingInventory Inventory { get; set; } = new();
@@ -432,7 +429,6 @@ public sealed class PlanetData
     public PodData EscapePod { get; set; } = new();
     public Band FreshStartRing { get; set; } = new();
     public List<Pos> Bushes { get; set; } = new();
-    public List<double[]> Rocks { get; set; } = new();
     public StartData Start { get; set; } = new();
 
     public Zone Zone(string id) => Zones.First(z => z.Id == id);

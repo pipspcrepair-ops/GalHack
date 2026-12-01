@@ -26,7 +26,7 @@ Every number lives in `data/`. The model never hard-codes a rate, and unknown fi
 | `vitals.json` | Maxima, drain and restore rates, warning and harm lines for health, food, stamina, oxygen, body temperature and radiation; falls, lava, medkits, death drop rule and durability loss, movement speeds and mining |
 | `armor.json` | Light, medium, heavy and epic heavy suits (2, 3, 4 and 0 booster slots) and the eight boosters, as modifier sets |
 | `food.json` | Food items with nourishment and shelf life, the three replicator tiers with their efficiency, and foraging |
-| `planet.json` | Climate, day and night swing, seeded weather, hazard zones, breathable rooms and cockpits, faction land, respawn points, structures, bushes, rocks and the starting kit |
+| `planet.json` | Climate, day and night swing, seeded weather, hazard zones, breathable rooms and cockpits, faction land, respawn points, structures, bushes and the starting kit |
 
 ## Test it
 
