@@ -32,7 +32,7 @@ The playable part is the slice (`prototypes/slice`): one player, on a fresh rand
 - **Building.** Every block is a crafted item. Set down a Big Core to found a Large structure, such as a base. A Small Core founds a small craft that switches between hover and flight on the CORE tab. *Partial:* a Large structure can switch to flight, but capital ships only fly on a basic model so far, with no fuel burn or clean lift-off.
 - **Everything generated.** Every model, texture, sound and piece of music is made in code. Apart from the engine and a few libraries, the only outside files are three open-licence fonts, credited in [CREDITS.md](CREDITS.md).
 
-Not in the slice yet: co-op (it works in its own prototype), saving and loading, live factions, and trading.
+Not in the slice yet: co-op, saving and loading, live factions, and trading.
 
 ## Gallery
 
@@ -83,7 +83,6 @@ Shared code lives in [`shared/`](shared/): modules that prototypes compile in ra
 | `prototypes/ship-handling/` | Ships that handle like their build: four readable numbers, hover, gear, bumps and crashes |
 | `prototypes/diegetic-ui/` | Screens on things in the world: consoles, a holo-table, a wrist computer and a helmet visor |
 | `prototypes/weather/` | Forecast weather, wind that pushes by mass, lightning and burning debris that hit with no warning, tornadoes that are never silent |
-| `prototypes/coop/` | Steam co-op: friends walking around the same flying ship, zones, a dedicated server |
 | `prototypes/saves/` | Crash-proof saves (shadow-paged plain files, audits, backups, migrations) and zone transitions; its `src/Persistence` is the core other prototypes adopt |
 | `prototypes/wildlife/` | Procedural fauna for every planet: herds, hunting packs, telegraphed signature attacks, a discovery card on first sighting, day and night, cave crawlers, the fauna of places with food chains and fair tells, mutagenic worlds, settlements' animals, rare space creatures, no spawning near bases; a harvester hovercraft |
 | `prototypes/poi-generator/` | Seeded points of interest from faction kits: four states, dressing, placement and validation |
@@ -115,8 +114,6 @@ Each folder under `prototypes/` is its own Godot project.
 - the .NET 10 SDK in `.tools/dotnet/`
 
 Then run `.\tools\godot.ps1 -Project prototypes/<name> -Play`.
-
-Steam co-op also needs Valve's `steam_api64.dll`, which isn't stored in the repo. Run `.\tools\steam-coop-test.ps1 -FetchSteamApi` to fetch and verify it.
 
 ## Testing
 
