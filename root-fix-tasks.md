@@ -2,6 +2,8 @@
 
 **25 Nov 2026.** This is the work that makes every system work on any world, at any star, for any of four sleepers. It turns [ARCHITECTURE.md](ARCHITECTURE.md) section 12 into jobs that can be briefed. **Approved 26 Nov 2026**, with ARCHITECTURE.md, after seven independent reviews (the owner left the approval to Claude). Nothing starts until the owner says go, because of usage quota. Each task's agent re-checks its task against the code as it stands when it's briefed.
 
+**The goal (owner, 1 Dec): the journey.** "The point of the fix list was to address the issue around starting planets." A player goes from the start planet to its moon and gets warp material there, warps to other planets with a warp drive and fuel, gets fold material, and folds to other stars with a fold drive and fold fuel. Every planet they reach has its own everything: places, weather, wildlife and NPCs, and the tool, building and weapons work there. T6.1 proves it end to end. "The journey and the split", below, marks which core work the solo journey needs and which only several sleepers at once need.
+
 **Priority (owner, 25 Nov): "FIX CORE ISSUES FIRST".** These root fixes outrank all other work, the playtest list included. Owner bugs that come from these causes (weapons, tool and building off-world, door glitches, the compass) are fixed here, not patched sooner.
 
 **Core first, clean-ups around it (owner, 25 Nov).** Only fixes to broken or structurally wrong code are core tasks (T-numbers). New features found during the reviews are listed apart at the end (F-numbers). The point of this list is fixing the core issues: Tiers 1 to 4. Tier 0 exists only to prove them (T0.1a, T0.2, T0.3, T0.4, T0.5). Clean-ups (T0.1b, T0.6, F5, stale worktrees, the history clean) fit into the gaps around the core work and never hold it up.
@@ -51,6 +53,27 @@
   - random seeds;
   - tight code;
   - no external assets.
+
+## The journey and the split
+
+Which core work the solo journey needs, and which only several sleepers at once need (1 Dec; the owner decides what, if anything, waits). Of the 32 open core tasks, none is multiplayer only. The multiplayer work sits inside 10 shared tasks.
+
+- **The journey's path:** T2.9 slice 3 beside T2.2, then T2.3, T2.4, T2.6, T2.5, T3.1a, T3.3a, T2.7, T2.8a and T2.8b; then T4.1, T4.2, T4.3, T4.4 and T4.5, with T4.8, T4.9 and T4.10; then T6.1. The hard needs are T2.6 (places on other worlds) and T2.5 (the tool, building and weapons everywhere).
+- **Journey, but a one-way trip runs without them:** T1.7b and T1.11 (looks and repeatable runs), and T3.1b, T3.2 and T3.4 (world memory: without them another star is made afresh on return, and memory grows with every world visited).
+- **Multiplayer parts that could wait, at low cost:**
+  - T2.3: all four pods live, offline sleepers, the two-sleeper proofs;
+  - T2.4: several points on one world, and the four-world budget split and thread plan;
+  - T2.7: running undrawn worlds at the full rate, and the full-peak gate;
+  - T2.8a: the destination pool under load, and two ships jumping at once;
+  - T2.8b: arrival waiting for every client;
+  - T2.8c and T3.3b, already after the core: two climbs at once; offline sleepers and logging in.
+- **Multiplayer parts that should not wait,** because the solo journey would be built on a shortcut that is thrown away later:
+  - T2.2's per-world spaces and fixed frame (high cost: cabins, `WorldQuery` and every stored position assume them);
+  - T2.3's `Sleeper` object (high: everything would be written against `Game.Survivor` and rewritten);
+  - T3.3a's commit queue (medium to high: a single-commit ledger would be rewritten into it);
+  - T2.4's interest points as a list (medium; cheap now);
+  - T4.6's per-viewer markers (no saving: the same source).
+- **Proof and clean-ups:** T0.7 proves landings and places on every world; T0.9, T5.1 and T5.3 are clean-ups the journey doesn't need.
 
 ---
 
@@ -711,6 +734,19 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 - **Proof:** slice/src builds clean with it on, and a scan finds no `T?` without its reason.
 
 ---
+
+## Tier 6: the journey, end to end
+
+**T6.1 The journey works** (M, medium effort; the core's own proof; after T2.5, T2.6, T2.8a, T2.8b, T2.9, T3.4 and T4.1, the last tasks the journey crosses)
+- **The point** (owner, 1 Dec): the goal at the top of this list. No other task proves the whole of it; each proves its own piece.
+- **Builds:** JourneyTest, a test whose point is the chain, so it plays the whole route with one sleeper. Flying and waiting may be scripted; no step may be skipped or teleported past, and nothing is placed for it that the world didn't make.
+- **Proof:** over 5 fresh seeds, the sleeper:
+  - climbs from the start world to its moon, lands, and mines warp material there;
+  - fits or fuels the warp drive and warps to another planet in the system;
+  - finds fold material where the system puts it (its high-gravity world), and mines it;
+  - folds to another star and lands on a world there;
+  - at every world it lands on, finds that world's own places, weather, wildlife and NPCs, never the starter's, and the tool mines, a block can be built, and a weapon fires and hurts something.
+  A failure names the step and the world. The test joins the full gate (T0.5).
 
 ## After the core: climb and descent, and saving
 These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, and no reported bug waits on them. Until T3.3b, a crash or a quit loses the session, as today.
