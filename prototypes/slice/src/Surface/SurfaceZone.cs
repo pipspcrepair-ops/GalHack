@@ -46,12 +46,6 @@ public partial class SurfaceZone : Node3D
         if (what == NotificationPredelete) Generation.Next();
     }
 
-    /// <summary>
-    /// Another body of a world's system (its moon), made from <see cref="Body"/>'s own spec: it shares
-    /// that world's galaxy, star and system (its sky is the system seen from here), and its places
-    /// come later. Null: the start world, which owns the system.
-    /// </summary>
-    public SystemShare ShareFrom;
 
     /// <summary>Another body's: the far looks its sky shares, the start world's sky's (painted once for every sky of the system), or null.</summary>
     public PlanetSurface.Skies.BodySurfaces SkySurfaces;
@@ -61,8 +55,8 @@ public partial class SurfaceZone : Node3D
     /// <summary>Another body's world is made once <see cref="Make"/> is called (as you come near it), not as it enters the scene.</summary>
     public bool MakeLater;
 
-    /// <summary>A moon or another body of the start world's system, not the start world itself.</summary>
-    public bool IsOtherBody => ShareFrom != null;
+    /// <summary>A body other than the start world (a moon, another star's world): made from <see cref="Body"/>'s own record, its share in its <see cref="Context"/>.</summary>
+    public bool IsOtherBody => Body != null;
 
     /// <summary>Its world is being made, or is made.</summary>
     public bool Making => _building != null || Planet != null;
@@ -233,8 +227,12 @@ public partial class SurfaceZone : Node3D
         Data ??= GameData.Shared;
         if (Settings == null) throw new InvalidOperationException($"{Name} was made without the game's settings");
         SliceRules.PlanetRules p = Data.Rules.Planet;
-        // A zone made without a world (a tool, a probe): the world the slice's tests are tuned on.
-        Spec ??= Slice.Game.WorldChoice.Tested.Spec();
+        // A zone made without a world (a tool, a probe): the start of the world the slice's tests are tuned on.
+        if (Spec == null)
+        {
+            PlanetSurface.World.StartPlace place = Slice.Game.WorldChoice.Tested.Place();
+            (Spec, Context) = (place.Body.Spec, new PlanetSurface.World.BuildContext { Share = place.Share(place.Body) });
+        }
         PlanetTerrain.ConfigureWorldBounds();
         // Trunks and boulders are solid (planet-surface's rules): colliders in the near rings.
         PlanetSurface.Terrain.FarBuilder.Solids ??= PlanetSurface.Terrain.FloraSolidRules.Load(GameData.Proto("planet-surface", "data", "flora-solids.json"));
@@ -285,7 +283,7 @@ public partial class SurfaceZone : Node3D
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
         PlanetSpec spec = Spec;
-        if (ShareFrom != null)
+        if (IsOtherBody)
         {
             if (!MakeLater) Make();
             return;
@@ -302,16 +300,13 @@ public partial class SurfaceZone : Node3D
     /// </summary>
     public void Make()
     {
-        if (Making || ShareFrom == null) return;
-        SystemShare of = ShareFrom;
-        Orbiter body = Body;
+        if (Making || !IsOtherBody) return;
         PlanetSpec spec = Spec;
         PlanetSurface.World.BuildContext context = Context;
         _buildingOf = Generation.Now;
         _building = Task.Run(() =>
         {
             PlanetWorld w = PlanetWorld.Build(spec, null, context);
-            w.ShareSystem(of, body);
             PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
             return w;
         });

@@ -120,7 +120,7 @@ public partial class Spaceflight
         float ceiling = Rules.OrbitAltitude("default");
         var zone = new SurfaceZone
         {
-            Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Data = home.Data, Spec = body.Spec, ShareFrom = ShareHere, SkySurfaces = SurfacesHere, Body = body,
+            Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Data = home.Data, Spec = body.Spec, Context = new BuildContext { Share = ShareFor(body) }, SkySurfaces = SurfacesHere, Body = body,
             MakeLater = !now, ProcessMode = ProcessModeEnum.Disabled, Visible = false,
         };
         Game.AddChild(zone);
@@ -162,7 +162,7 @@ public partial class Spaceflight
             PlanetWorld w = home.Made;
             home.Wildlife.RollAhead(w); // its life rolled on a worker while its orbit is made
             bool clear = w.Sky.Density < SurfaceWeather.NoAir;
-            orbit = new OrbitZone(w, start.Data, Rules, PoiGenerator.Gen.Hash.Combine(model.StarKey, root.Seed), ceiling, clear ? (_, _) => 0f : null)
+            orbit = new OrbitZone(w, start.Data, Rules, ceiling, clear ? (_, _) => 0f : null)
             {
                 Name = "Orbit" + home.Name, Settings = Game.Settings, ProcessMode = ProcessModeEnum.Disabled, Visible = false, Surfaces = SurfacesHere, DrawLater = true,
             };

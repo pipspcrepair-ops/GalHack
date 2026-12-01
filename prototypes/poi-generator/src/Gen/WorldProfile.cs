@@ -55,6 +55,8 @@ public sealed record WorldProfile
     public TechLevel Now { get; init; } = TechLevel.Low;
     /// <summary>The words of a family's <c>is</c> line this world's facts rule out, from its roll: no open streets or farms where the air was never fit to build under.</summary>
     public IReadOnlySet<string> Barred { get; init; } = Nothing;
+    /// <summary>Families that never stand here, whatever the world (its set's ground: a start world's crashed ships).</summary>
+    public IReadOnlySet<string> Without { get; init; } = Nothing;
     /// <summary>How long ago and how hard the world fell, for its places' decay (from its roll; null: a century of neglect).</summary>
     public RuinAge? Ruin { get; init; }
     /// <summary>The colours its made things take, faded by its years and its fall (from its roll; null: as built).</summary>
@@ -125,6 +127,7 @@ public sealed record WorldProfile
     /// </summary>
     public bool Fits(FamilyDef f, PoiState state)
     {
+        if (Without.Contains(f.Id)) return false;
         if (Unbuilt(f)) return true;
         if (f.Is.Any(Barred.Contains)) return false;
         bool living = Living(f, state);

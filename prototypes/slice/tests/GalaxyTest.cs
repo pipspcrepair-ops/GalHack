@@ -38,8 +38,10 @@ public partial class GalaxyTest : Node
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         try
         {
-            ulong seed = (ulong)_rng.NextInt64();
-            GD.Print($"galaxy seed {seed}");
+            // The catalogue's own galaxy, apart from the game's: -- --galaxy-seed=N replays it.
+            string asked = Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--galaxy-seed="))?["--galaxy-seed=".Length..];
+            ulong seed = asked != null && ulong.TryParse(asked, out ulong given) ? given : (ulong)_rng.NextInt64();
+            GD.Print($"galaxy seed {seed}; -- --galaxy-seed={seed} replays it");
             var made = Stopwatch.StartNew();
             long before = GC.GetTotalMemory(true);
             Galaxy g = Galaxy.Make(seed);
@@ -50,9 +52,9 @@ public partial class GalaxyTest : Node
             Regions(g);
             Nebulae(g);
             Names(g);
-            Homes(g);
+            Starts();
             OneStarModel(g);
-            int home = g.Home(StarKind.YellowDwarf, seed, false);
+            int home = g.Find(new[] { StarKind.YellowDwarf }, 0f, seed);
             made.Restart();
             before = GC.GetTotalMemory(true);
             SkyView view = SkyView.From(g, home);
@@ -142,32 +144,118 @@ public partial class GalaxyTest : Node
         Check(!g.Nebulae.Any(n => GalaxyNames.IsForbidden(n.Name)), $"nor any nebula: {g.Nebulae[0].Name}, {g.Nebulae[1].Name}");
     }
 
-    void Homes(Galaxy g)
+    // ---- The start (T2.9 slice 3) ----------------------------------------------------------------------
+
+    /// <summary>A start as the game makes it from a world choice (<see cref="WorldChoice.Place"/>): its galaxy, its star, its system and the body it starts on.</summary>
+    static (Galaxy Galaxy, int Star, StarSystem System, Orbiter Body) StartOf(WorldChoice w)
     {
-        int was = Checks.Failures;
-        for (int i = 0; i < 40; i++)
+        StartPlace place = w.Place();
+        return (place.Galaxy, place.Star, place.System, place.Body);
+    }
+
+    /// <summary>Why a system falls short of a start of this choice, or null.</summary>
+    static string StartFault(StarSystem system, WorldChoice w) => system.Meets(w.Set);
+
+    /// <summary>Why a start body isn't the world a choice asked for (its kind, its air, its size), or null.</summary>
+    static string NotAsChosen(Orbiter body, WorldChoice w, bool vacuum)
+    {
+        PlanetSpec spec = body.Spec;
+        if (vacuum) return spec.Airless ? null : $"a vacuum start with air ({spec})";
+        if (spec.Archetype != w.Archetype || spec.Variant != w.Variant) return $"{spec.Archetype} {spec.Variant}, not {w.Archetype} {w.Variant}";
+        if (spec.Airless != (w.Archetype == Archetype.Barren)) return spec.Airless ? "airless" : "with air";
+        return spec.WidthKm != w.WidthKm ? $"{spec.WidthKm} km, not {w.WidthKm}" : null;
+    }
+
+    static bool GOrK(StarKind k) => k is StarKind.YellowDwarf or StarKind.OrangeDwarf;
+
+    /// <summary>
+    /// The start (T2.9, docs/solar-systems.md): for every kind of world a player can choose (each world-layer type the
+    /// generator makes) and a vacuum start, each on its own fresh seed, the game's start is a rim star of G or K, out at
+    /// an arm's tip, its system carrying the start's set and meeting it: its world the kind, air and size chosen, a vacuum
+    /// moon in thruster reach with the warp drive's materials, the fold drive's and the capital ship's a warp away. That
+    /// system is the one the galaxy gives that star (built again from the galaxy alone), and another rim G or K star's
+    /// system, carrying the same set, meets it too. No start world's layer roll takes a value that brings a crashed ship,
+    /// and every derelict in its orbit is of a kind that never had a warp or fold drive (owner, 1 Dec: the drive materials
+    /// are found by exploring). And a world's orbit outside the start's system gets no start salvage.
+    /// </summary>
+    void Starts()
+    {
+        var choices = WorldChoice.LayerTypes.Select(t => (Id: t.Id, Choice: WorldChoice.Fresh(t.Id)))
+            .Append((Id: "vacuum", Choice: WorldChoice.Fresh().StartingFrom(new[] { "--start", "vacuum" }))).ToList();
+        int wrong = 0, crashing = 0, drives = 0, derelicts = 0;
+        string first = null, firstCrash = null, firstDrive = null;
+        foreach (var (id, choice) in choices)
         {
-            var archetype = (Archetype)_rng.Next(Enum.GetValues<Archetype>().Length);
-            PlanetSpec spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, _rng.Next(PlanetSpec.VariantCount));
-            SkySystem sky = SkySystem.For(spec);
-            StarKind want = sky.Star;
-            int home = g.Home(want, spec.Seed, sky.Nebula);
-            Star s = g.Stars[home];
-            bool rim = new Vector2(s.Position.X, s.Position.Z).Length() >= Galaxy.RimFrom;
-            // At the outer tip of an arm: on the rim and well inside the arm, not in the gap beside it (a nebula
-            // world may take its nebula on the rim instead, where no arm's tip holds one).
-            bool tip = g.ArmShare(s.Position) <= Galaxy.TipShare || sky.Nebula && s.Nebula >= 0;
-            if (s.Kind != want || !rim || !tip || g.Neighbours(home).Count == 0)
+            StartPlace place = choice.Place();
+            var (g, star, system, body) = (place.Galaxy, place.Star, place.System, place.Body);
+            // Its world's layer roll as the game rolls it (a coarse map is the same planet to the roll), and its orbit's places.
+            BuildContext context = place.Context();
+            PoiGenerator.Gen.WorldRoll roll = PlanetSurface.Poi.PoiSiting.RollOf(WorldChoice.Library, BodySurfaces.Coarse(body.Spec), PlanetWorld.ProfileOf(body.Spec, context), context, context.Share.Depth);
+            if (roll?.Rolled.FirstOrDefault(l => l.Poi.ContainsKey("crashed_freighter") || l.Regions.ContainsKey("wreck_field")) is { } crash)
             {
-                Check(false, $"a home for {spec}: {s.Kind} wanted {want}, {g.Neighbours(home).Count} neighbours, rim {rim}, {g.ArmShare(s.Position):F2} of an arm's width off its line");
-                return;
+                crashing++;
+                firstCrash ??= $"{id} (seed {choice.Seed}): {crash.Kind.ToString().ToLowerInvariant()}.{crash.Id}";
             }
-            if (sky.Nebula && (s.Nebula < 0 || g.Nebulae[s.Nebula].Kind == NebulaKind.Dark) && g.Stars.Any(c => c.Kind == want && c.Nebula >= 0 && new Vector2(c.Position.X, c.Position.Z).Length() >= Galaxy.RimFrom && g.Neighbours(c.Id).Count >= 4 && g.Nebulae[c.Nebula].Kind != NebulaKind.Dark))
-                Check(false, $"a nebula world's home is in a nebula ({spec})");
+            foreach (var p in PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, OrbitZone.OrbitSeed(system, body), place.Set.SalvageTheme).Where(p => p.Site.IsWreck))
+            {
+                derelicts++;
+                if (!p.Site.Tags.Contains("drive")) continue;
+                drives++;
+                firstDrive ??= $"{id} (seed {choice.Seed}): {p.Site.Id}";
+            }
+            Star s = g.Stars[star];
+            float r = new Vector2(s.Position.X, s.Position.Z).Length();
+            string why = !GOrK(s.Kind) ? $"under a {s.Kind}" : g.DepthOf(star) >= 0.25f || r < Galaxy.RimFrom ? $"{r:F0} ly out, depth {g.DepthOf(star):F2}"
+                : star != g.Find(choice.Set.Stars, choice.Set.Depth, choice.Seed) ? $"star {star}, not the one its set's search finds"
+                : NotAsChosen(body, choice, id == "vacuum") ?? StartFault(system, choice);
+            GD.Print($"  (start {id}, seed {choice.Seed}: star {star}, a {s.Kind} {r:F0} ly out; {body.Spec}{(why != null ? $"; {why}" : "")})");
+            if (why == null) continue;
+            wrong++;
+            first ??= $"{id} (seed {choice.Seed}): {why}";
         }
-        Check(Checks.Failures == was, "40 random worlds: each home is a real star of the world's own class, at the outer tip of a spiral arm, with neighbours");
-        foreach (StarKind k in new[] { StarKind.RedDwarf, StarKind.OrangeDwarf, StarKind.YellowDwarf, StarKind.WhiteStar, StarKind.BlueGiant })
-            Check(g.Stars[g.Home(k, 77, false)].Kind == k, $"a {k} home exists");
+        Check(wrong == 0, $"starts: all {choices.Count} kinds of start, each on a fresh seed, stand on a rim G or K star, their world as chosen and their set met ({wrong} not{(first != null ? ": " + first : "")})");
+        Check(crashing == 0, $"starts: no start world's layer roll takes a value that brings a crashed ship (crashed_freighter, a wreck_field region): {crashing} of {choices.Count} did{(firstCrash != null ? ", first " + firstCrash : "")}");
+        Check(derelicts > 0 && drives == 0, $"starts: every derelict in a start world's orbit is of a kind that never had a warp or fold drive: {drives} of {derelicts} had one{(firstDrive != null ? ", first " + firstDrive : "")}");
+
+        // The start system is the one the galaxy gives its star, and another rim G or K star carrying the same set meets it.
+        var (sg, sstar, ssystem, _) = StartOf(choices[0].Choice);
+        StarSystem again = StarSystem.Of(sg, sstar, choices[0].Choice.Set);
+        string differs = Differs(ssystem, again);
+        Check(differs == null, $"starts: the start system ({choices[0].Id}, seed {choices[0].Choice.Seed}) is the one its galaxy gives its star, built again from the galaxy alone{(differs != null ? $" (not: {differs})" : "")}");
+        var others = Enumerable.Range(0, sg.Stars.Length).Where(id => id != sstar && GOrK(sg.Stars[id].Kind) && sg.DepthOf(id) < 0.25f && sg.Stars[id].Region != Region.Satellite).ToList();
+        int other = others[(int)(choices[0].Choice.Seed % (ulong)others.Count)];
+        StarSystem carried = StarSystem.Of(sg, other, choices[0].Choice.Set);
+        string fault = NotAsChosen(carried.Home, choices[0].Choice, false) ?? StartFault(carried, choices[0].Choice);
+        Check(fault == null, $"starts: another rim {sg.Stars[other].Kind} (star {other}) carrying the start's set meets it ({fault ?? "met"})");
+
+        // A world's orbit in a system that carries no start: its salvage is the default theme's, not the start's (on an orbit
+        // seed where the two differ, the first of up to 32).
+        var rng = new Random();
+        List<string> Picks(ulong at, string theme) => PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, at, theme).Where(p => p.Zone is "near" or "orbit").Select(p => p.Site.Id).Distinct().ToList();
+        string startTheme = Requirements.Start(null, null, false, 16, 0f).SalvageTheme;
+        ulong seed = (ulong)rng.NextInt64();
+        for (int i = 0; i < 32 && Picks(seed, null).SequenceEqual(Picks(seed, startTheme)); i++) seed = (ulong)rng.NextInt64();
+        List<string> plain = Picks(seed, null), start = Picks(seed, startTheme);
+        var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
+        GameData data = GameData.Shared;
+        var planned = Derelicts.Plan(WorldChoice.Library, seed, Requirements.None.SalvageTheme, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).Select(p => p.Site.Id).Distinct().ToList();
+        Check(planned.SequenceEqual(plain) && !plain.SequenceEqual(start),
+            $"starts: an orbit outside the start's system (seed {seed}) gets the default salvage ({string.Join(", ", planned)}), not the start's ({string.Join(", ", start)})");
+    }
+
+    /// <summary>How two builds of a system differ, or null: their bodies, kind, parent, orbit and world, one for one.</summary>
+    static string Differs(StarSystem a, StarSystem b)
+    {
+        if (a.Bodies.Count != b.Bodies.Count) return $"{a.Bodies.Count} bodies against {b.Bodies.Count}";
+        for (int i = 0; i < a.Bodies.Count; i++)
+        {
+            Orbiter x = a.Bodies[i], y = b.Bodies[i];
+            int px = x.Parent == null ? -1 : a.Bodies.ToList().IndexOf(x.Parent), py = y.Parent == null ? -1 : b.Bodies.ToList().IndexOf(y.Parent);
+            string wx = x.Spec == null ? "-" : $"{x.Spec.Archetype} {x.Spec.Variant} {x.Spec.WidthKm} {x.Spec.Airless}", wy = y.Spec == null ? "-" : $"{y.Spec.Archetype} {y.Spec.Variant} {y.Spec.WidthKm} {y.Spec.Airless}";
+            if (x.Kind != y.Kind || px != py || Math.Abs(x.Orbit - y.Orbit) > 1e-6 * Math.Max(1.0, x.Orbit) || wx != wy)
+                return $"body {i}: {x.Kind} round {px} at {x.Orbit:F0} m, {wx}, against {y.Kind} round {py} at {y.Orbit:F0} m, {wy}";
+        }
+        return null;
     }
 
     // ---- One star model (T2.9) ---------------------------------------------------------------------
@@ -198,7 +286,7 @@ public partial class GalaxyTest : Node
         {
             int id = Array.FindIndex(g.Stars, s => s.Kind == k);
             if (!Check(id >= 0, $"galaxy {g.Seed} has a {k} to look at")) continue;
-            StarSystem system = StarProfile.Of(g, id);
+            StarSystem system = StarSystem.Of(g, id, Requirements.None);
             SkySystem sky = SkyOf(g, id, system);
             StarModel model = StarModel.Of(k);
             Check(system.Kind == k && sky.Star == k && sky.Palette.Kelvin == model.Kelvin && system.Luminosity == model.Brightness,
@@ -214,7 +302,7 @@ public partial class GalaxyTest : Node
             if (id < 0) continue;
             kinds++;
             N.Vector3 far = SkyView.Colour(g.Stars[id].Kind);
-            Planets.Look.Rgb disc = SkyOf(g, id, StarProfile.Of(g, id)).Palette.Disc;
+            Planets.Look.Rgb disc = SkyOf(g, id, StarSystem.Of(g, id, Requirements.None)).Palette.Disc;
             float off = MathF.Max(MathF.Abs(far.X - disc.R), MathF.Max(MathF.Abs(far.Y - disc.G), MathF.Abs(far.Z - disc.B)));
             if (off <= 0.01f) continue;
             unlike++;
@@ -227,7 +315,7 @@ public partial class GalaxyTest : Node
         int yellow = Array.FindIndex(g.Stars, s => s.Kind == StarKind.YellowDwarf);
         if (!Check(yellow >= 0, $"galaxy {g.Seed} has a yellow dwarf to measure against")) return;
         WarpRules warp = WarpRules.Shared;
-        float least = Spaceflight.HighOrbitOf(StarProfile.Of(g, yellow).Star, warp);
+        float least = Spaceflight.HighOrbitOf(StarSystem.Of(g, yellow, Requirements.None).Star, warp);
         var nearer = new List<string>();
         int measured = 0;
         foreach (StarKind k in Enum.GetValues<StarKind>())
@@ -235,7 +323,7 @@ public partial class GalaxyTest : Node
             int id = Array.FindIndex(g.Stars, s => s.Kind == k);
             if (id < 0) continue;
             measured++;
-            float high = Spaceflight.HighOrbitOf(StarProfile.Of(g, id).Star, warp);
+            float high = Spaceflight.HighOrbitOf(StarSystem.Of(g, id, Requirements.None).Star, warp);
             if (high < least * 0.999f) nearer.Add($"a {k}'s {high / 1000f:F1} km");
         }
         Check(measured >= 10 && nearer.Count == 0, $"no star's high orbit is nearer than a yellow dwarf's ({least / 1000f:F0} km): {measured} kinds measured{(nearer.Count == 0 ? "" : $"; nearer: {string.Join(", ", nearer)}")}");
@@ -251,13 +339,17 @@ public partial class GalaxyTest : Node
         Check(stars.Select(s => s.Name).SequenceEqual(Charts.Stars(g, view, home).Select(s => s.Name)), "the same every time");
         double worst = 0;
         int missing = 0;
+        string first = null;
         foreach (StarEntry s in stars.Where(s => !s.Home))
         {
             N.Vector3 truth = N.Vector3.Normalize(g.Stars[s.Id].Position - g.Stars[home].Position);
             worst = Math.Max(worst, Angle(truth, s.Direction));
-            if (!view.Resolved[s.Id] || !view.Listed(SkyView.CellOf(s.Direction)).Contains(s.Id) || view.Shown[s.Id] < SkyView.ChartFloor) missing++;
+            bool listed = view.Listed(SkyView.CellOf(s.Direction)).Contains(s.Id);
+            if (view.Resolved[s.Id] && listed && view.Shown[s.Id] >= SkyView.ChartFloor) continue;
+            missing++;
+            first ??= $"star {s.Id}, a {g.Stars[s.Id].Kind} {s.Light:F1} LY off: resolved {view.Resolved[s.Id]}, listed {listed}, shown {view.Shown[s.Id]:F3} against {SkyView.ChartFloor}";
         }
-        Check(worst < 1e-3 && missing == 0, $"every star on the map is in the sky, in the right direction (worst {worst:E1} degrees, {missing} missing)");
+        Check(worst < 1e-3 && missing == 0, $"every star on the map is in the sky, in the right direction (worst {worst:E1} degrees{(first != null ? $"; galaxy {g.Seed}, home {home}, first {first}" : "")}, {missing} missing)");
         Check(view.Shown[home] == 0f && !view.Resolved[home], "your own star isn't among the night's stars");
     }
 
@@ -520,7 +612,9 @@ public partial class GalaxyTest : Node
         Check(s.Galaxy.Stars[s.Home].Kind == _game.Surface.Planet.Sky.Star, $"this world's home star is a {s.Galaxy.Stars[s.Home].Kind}, the class of its own sun; id {s.Home}, {s.Galaxy.Name(s.Home)}");
         StarSystem system = _game.Surface.Planet.StarSystem;
         Check(system.StarKey == s.Galaxy.SystemSeed(s.Home), "and the system model is built from that star's own catalogue seed");
-        Check(system.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8 && system.StartFault() == null, "with all a start system promises");
+        var crashed = _game.Surface.Planet.Pois.Where(p => p.Family.Id == "crashed_freighter").ToList();
+        Check(crashed.Count == 0, $"no crashed ship on this start world: {crashed.Count} crashed-freighter sites{(crashed.Count > 0 ? $", the nearest {crashed.Min(p => _game.Places.DistanceTo(p, _game.Survivor.WorldFeet)):F0} m off" : "")}");
+        Check(system.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8 && system.Meets(_game.Place.Set) == null, "with all a start system promises");
         GD.Print($"timings: galaxy made in {s.MakeMs:F0} ms and sky baked in {s.BakeMs:F0} ms on workers; {s.UploadMs:F1} ms on the main thread to upload {s.TextureBytes / 1024} KB");
         Check(s.UploadMs < 12.0, "the upload is no visible hitch: one texture a frame");
         Report();

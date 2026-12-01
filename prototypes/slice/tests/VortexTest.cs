@@ -47,10 +47,8 @@ public partial class VortexTest : Node
 
     IEnumerable<int> Scenarios()
     {
-        // A fresh canyon world with air: an airless one (cratered barren rock) has no weather, so no vortex to follow.
-        WorldChoice canyon;
-        do canyon = WorldChoice.Fresh("arid") with { Variant = 1 };
-        while (canyon.Spec().Airless);
+        // A fresh canyon world: a chosen kind keeps its air, so it has weather and a vortex to follow.
+        WorldChoice canyon = WorldChoice.Fresh("arid") with { Variant = 1 };
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), canyon) };
         AddChild(_game);
         _drive = new Driver(_game);

@@ -6,23 +6,6 @@ using Planets.Look;
 
 namespace PlanetSurface.Skies;
 
-public enum BodyKind { Moon, GasGiant }
-
-/// <summary>Something in the sky besides the sun: a moon or a neighbouring giant, with or without rings.</summary>
-public sealed record SkyBody
-{
-    public BodyKind Kind { get; init; }
-    public string Name { get; init; } = "";
-    public Rgb Color { get; init; }
-    public Rgb Band { get; init; }               // giants: the colour of their cloud bands
-    public float Radius { get; init; }           // angular radius, radians
-    public float Azimuth { get; init; }          // where it rises, radians from north
-    public float Inclination { get; init; }      // how high its path climbs
-    public float Period { get; init; }           // days per orbit across the sky
-    public float Phase0 { get; init; }           // where it starts on that orbit
-    public bool Rings { get; init; }
-}
-
 /// <summary>
 /// A world's place in its system, as far as the sky is concerned: the star it circles, the air it
 /// breathes, and what else hangs overhead. Derived deterministically from the planet spec, so
@@ -32,8 +15,7 @@ public sealed record SkyBody
 /// - <b>Air</b>: its kind and thickness, through the world's palette (<see cref="WorldPalette"/>):
 ///   Rayleigh scattering of that starlight gives the clear sky (blue under a yellow star), its trace
 ///   gas, dust, ash and sulfur colour and thicken it, and the art direction makes it bold.
-/// - <b>Bodies</b>: moons, a neighbouring gas giant (ringed if the planet's RingedSky modifier
-///   says the system has one), and sometimes a nebula backdrop, sized and placed to make sense.
+/// Everything round it (its moons, a neighbouring giant) is its system's (<see cref="StarSystem"/>), and so is its clock.
 /// </summary>
 public sealed record SkySystem
 {
@@ -53,23 +35,11 @@ public sealed record SkySystem
     /// <summary>What lights the ground in shadow: the sky's own colour, or with no air a deep colour opposite its star's.</summary>
     public Rgb Shade { get; init; }
     public float StarsByDay { get; init; }       // thin air shows stars even in daylight
-    public bool Nebula { get; init; }
-    public Rgb NebulaA { get; init; }
-    public Rgb NebulaB { get; init; }
-    public IReadOnlyList<SkyBody> Bodies { get; init; } = Array.Empty<SkyBody>();
     /// <summary>The world's natural colours: this sky's are read from it, and so are the ground's, the water's, the plants' and the globe's.</summary>
     public WorldPalette Palette { get; init; }
-    public float DayMinutes { get; init; } = 24f; // a full day-night cycle, real minutes
+    /// <summary>A full day-night cycle, real minutes: its system's (<see cref="StarSystem.DayMinutes"/>) where it has one.</summary>
+    public float DayMinutes { get; init; } = 24f;
     public string Summary { get; init; } = "";
-
-    public bool HasRingedBody
-    {
-        get
-        {
-            foreach (SkyBody b in Bodies) if (b.Rings) return true;
-            return false;
-        }
-    }
 
     /// <summary>The real skies: every world's palette in the game is its sky's, made with its own star and air (a generator alone has none).</summary>
     [System.Runtime.CompilerServices.ModuleInitializer]
@@ -79,10 +49,6 @@ public sealed record SkySystem
     public static SkySystem For(PlanetSpec spec)
     {
         var rng = new Rng(Hash.Of(spec.Seed, 0x534B59, (long)spec.Archetype, spec.Variant));
-        // The star's old draw: the star is the record's now. Taken so the sky's later rolls stand where they did until T2.9 S3
-        // lays a world's sky bodies out from its system.
-        rng.NextFloat();
-        bool today = WorldPalette.IsToday(spec);
         StarKind sun = spec.Star;
         AirKind air = spec.Air.Kind;
         float density = DensityOf(spec.Air);
@@ -104,15 +70,9 @@ public sealed record SkySystem
         if (palette.Today) palette = TodaySky(palette, sun, air, hue, spec.Variant);
         Rgb starColor = palette.Star;
         Rgb zenith = palette.Zenith, horizon = palette.Horizon, haze = palette.Haze, sunset = palette.Sunset, cloudTint = palette.CloudTint;
-        bool nebula = rng.NextFloat() < (spec.Archetype == Archetype.Alien ? 0.75f : 0.18f) || spec.Has(Modifier.GlowingNights);
-        float nh = rng.NextFloat();
-        Rgb nebulaA = HueColor(nh, 0.75f), nebulaB = HueColor(Frac(nh + 0.18f + 0.3f * rng.NextFloat()), 0.65f);
-
-        var bodies = MakeBodies(spec, ref rng, air, today);
         float energy = SunEnergyOf(sun);
         if (air == AirKind.Ash) energy *= 0.75f;
 
-        string body = bodies.Count == 0 ? "no moons" : string.Join(", ", bodies.ConvertAll(b => b.Name));
         var sky = new SkySystem
         {
             Star = sun, StarColor = starColor, SunEnergy = energy, Palette = palette, // its disc's size is the system's (StarSystem.SunAngular)
@@ -120,9 +80,7 @@ public sealed record SkySystem
             NightZenith = Rgb.Lerp(new Rgb(0.01f, 0.012f, 0.025f), zenith * 0.05f, 0.5f),
             CloudTint = cloudTint, Shade = palette.Shade,
             StarsByDay = air == AirKind.Thin ? 0.35f : 0f,
-            Nebula = nebula, NebulaA = nebulaA, NebulaB = nebulaB, Bodies = bodies,
-            DayMinutes = 18f + rng.NextFloat() * 14f,
-            Summary = $"{StarModel.Name(sun)} · {AirName(air)} air · {body}{(nebula ? " · nebula" : "")}",
+            Summary = $"{StarModel.Name(sun)} · {AirName(air)} air",
         };
         return spec.Airless ? Vacuum(sky) : sky;
     }
@@ -161,7 +119,7 @@ public sealed record SkySystem
         return star with
         {
             Air = Air.None, Density = 0.02f, Zenith = black, Horizon = black, Haze = black, Sunset = black,
-            NightZenith = black, StarsByDay = 1f, Nebula = star.Nebula, Shade = Oklab.Lch(0.55f, Math.Clamp(0.06f + 2f * light.Chroma, 0.06f, 0.17f), hue).ToRgb(),
+            NightZenith = black, StarsByDay = 1f, Shade = Oklab.Lch(0.55f, Math.Clamp(0.06f + 2f * light.Chroma, 0.06f, 0.17f), hue).ToRgb(),
             Summary = $"{StarModel.Name(star.Star)} · no air",
         };
     }
@@ -222,50 +180,6 @@ public sealed record SkySystem
         return p with { Star = starColor, Disc = starColor, Zenith = zenith, Horizon = horizon, Band = horizon, Haze = haze, Sunset = sunset, CloudTint = cloud, Shade = zenith };
     }
 
-    static List<SkyBody> MakeBodies(PlanetSpec spec, ref Rng rng, AirKind air, bool today)
-    {
-        var list = new List<SkyBody>();
-        // A neighbouring giant: certain when the planet's modifiers say the sky has rings, likely on
-        // alien worlds (they orbit giants), occasional elsewhere.
-        float giantChance = spec.Has(Modifier.RingedSky) ? 1f : spec.Archetype == Archetype.Alien ? 0.6f : 0.22f;
-        if (rng.NextFloat() < giantChance)
-        {
-            bool rings = spec.Has(Modifier.RingedSky) || rng.NextFloat() < 0.35f;
-            float h = rng.NextFloat();
-            // Today's look keeps its old giants: any hue in exotic systems, elsewhere one of five familiar looks shaded a little.
-            var (color, band) = !today ? Giant(h, h < 0.4f)
-                : air == AirKind.Exotic ? Old(HueColor(h, 0.45f))
-                : Old(Rgb.Lerp(Rgb.Hex(new[] { "d6ab78", "e3cd96", "8fb4d8", "86c4b4", "c98f6a" }[(int)(h * 5f) % 5]), Rgb.Hex("b0a898"), Frac(h * 7f) * 0.25f));
-            static (Rgb, Rgb) Old(Rgb c) => (c, Rgb.Lerp(c, Rgb.Hex("5a4a3a"), 0.45f));
-            list.Add(new SkyBody
-            {
-                Kind = BodyKind.GasGiant, Name = rings ? "a ringed giant" : "a gas giant",
-                Color = color, Band = band,
-                Radius = 0.09f + rng.NextFloat() * 0.1f,
-                Azimuth = rng.NextFloat() * MathF.Tau, Inclination = 0.25f + rng.NextFloat() * 0.4f,
-                Period = 3f + rng.NextFloat() * 4f, Phase0 = 0.15f + rng.NextFloat() * 0.25f,
-                Rings = rings,
-            });
-            rng.NextFloat(); // its ring's old tilt, drawn still so the rest of the sky rolls as before (its ring is its record's; S3 drops these bodies)
-        }
-        int moons = rng.Next(4); // 0-3
-        for (int m = 0; m < moons; m++)
-        {
-            float tone = rng.NextFloat();
-            list.Add(new SkyBody
-            {
-                Kind = BodyKind.Moon, Name = moons == 1 ? "a moon" : $"moon {m + 1} of {moons}",
-                Color = Rgb.Lerp(Rgb.Hex("d8d2c8"), Rgb.Hex("b89a80"), tone),
-                Radius = 0.012f + rng.NextFloat() * 0.03f,
-                Azimuth = rng.NextFloat() * MathF.Tau, Inclination = 0.3f + rng.NextFloat() * 0.6f,
-                Period = 0.6f + rng.NextFloat() * 2.5f, Phase0 = rng.NextFloat(),
-            });
-        }
-        return list;
-    }
-
-    static float Frac(float v) => v - MathF.Floor(v);
-
     /// <summary>
     /// A giant's cloud tops and its darker belts, by what colours them (<paramref name="tone"/> 0..1 picks): ammonia ice
     /// (cream), tholins (orange), the red chromophores of Jupiter's Great Red Spot (crimson), sulfur (gold), ammonium
@@ -277,13 +191,6 @@ public sealed record SkySystem
         string[] tops = ice ? new[] { "3a9ae8", "2ab8b0", "2a50d0", "60d0c0", "6a60e0" } : new[] { "f2dca0", "e07a3a", "c83a3a", "e8b83a", "a8683a" };
         int i = Math.Clamp((int)(tone * tops.Length), 0, tops.Length - 1);
         return (Rgb.Hex(tops[i]), Oklab.Vivid(Rgb.Hex(tops[(i + 2) % tops.Length]), 1f, 0f, 0.72f));
-    }
-
-    static Rgb HueColor(float h, float saturation)
-    {
-        float r = MathF.Abs(h * 6f - 3f) - 1f, g = 2f - MathF.Abs(h * 6f - 2f), b = 2f - MathF.Abs(h * 6f - 4f);
-        var c = new Rgb(Math.Clamp(r, 0f, 1f), Math.Clamp(g, 0f, 1f), Math.Clamp(b, 0f, 1f));
-        return Rgb.Lerp(new Rgb(0.8f, 0.8f, 0.8f), c, saturation);
     }
 
     static string AirName(AirKind a) => a switch

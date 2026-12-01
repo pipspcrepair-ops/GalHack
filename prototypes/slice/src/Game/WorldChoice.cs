@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Planets.Gen;
+using PlanetSurface.Skies;
+using PlanetSurface.World;
 using PoiGenerator.Gen;
 
 namespace Slice.Game;
@@ -58,15 +60,34 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>The world a test run plays: rolled fresh once per run, like a new game, so no two runs prove the same world. The run prints it; <c>--seed N</c> replays it.</summary>
     public static readonly WorldChoice Tested = Fresh();
 
-    /// <summary>Where the run starts, as a test asked (<c>--start</c>); null when nothing asked (a played game, a test as it always ran).</summary>
-    public StartAt? Start { get; init; }
+    /// <summary>The world the run starts in, as a test asked (<c>--start</c>, <see cref="KeyOf"/>); null when nothing asked (a played game, a test as it always ran).</summary>
+    public WorldKey? Start { get; init; }
 
-    /// <summary>Tests and shots: the star the start world's record names (<c>--force-star</c>); null: the one a world of its type is found under.</summary>
+    /// <summary>Tests and shots: the kind of star the start is searched for (<c>--force-star</c>); null: a G or K, as every start's.</summary>
     public GalHack.Stars.StarKind? Star { get; init; }
 
+    /// <summary>A vacuum start (<c>--start vacuum</c>): its world has no air, its kind left to its star (so barren, unless a warm giant's heated moon).</summary>
+    public bool Vacuum { get; init; }
+
+    /// <summary>What this choice's start requires (<see cref="Requirements.Start"/>): its kind, air and size, the depth a new game asked for.</summary>
+    public Requirements Set
+    {
+        get
+        {
+            Requirements set = Requirements.Start(Vacuum ? null : Archetype, Variant, Vacuum, WidthKm, Force?.Depth ?? 0f);
+            return Star is GalHack.Stars.StarKind k ? set with { Stars = new[] { k } } : set;
+        }
+    }
+
     /// <summary>
-    /// This choice, started where the command line's <c>--start</c> says, or as it is. A vacuum start is a world of the kind with no
-    /// air, a barren body, on the same seed.
+    /// The start this choice makes (T2.9): the galaxy from its seed, the star its set's search finds there, that star's system
+    /// carrying the set, the world it starts on. Made anew each call (a galaxy and a search, about a quarter of a second).
+    /// </summary>
+    public StartPlace Place() => StartPlace.Of(Seed, Set);
+
+    /// <summary>
+    /// This choice, started where the command line's <c>--start</c> says (its world's key, from its start: <see cref="KeyOf"/>), or
+    /// as it is. A vacuum start is the same choice with no air, its kind left to its star, on the same seed.
     /// </summary>
     public WorldChoice StartingFrom(IReadOnlyList<string> args)
     {
@@ -76,7 +97,32 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
             Godot.GD.PrintErr($"--start {name}: one of {string.Join(", ", Enum.GetNames<StartAt>()).ToLowerInvariant()}");
             return this;
         }
-        return (at == StartAt.Vacuum ? this with { Archetype = Archetype.Barren, Variant = Archetypes.Regolith } : this) with { Start = at };
+        WorldChoice choice = at == StartAt.Vacuum ? this with { Vacuum = true } : this;
+        return choice with { Start = KeyOf(at, choice.Place(), Seed) };
+    }
+
+    /// <summary>
+    /// The world a word of <c>--start</c> names, from a start (T2.9): the one place the words become a key. The start world's
+    /// ground (starter, vacuum) or its orbit; its vacuum moon's ground; or, for star, a neighbour in the fold drive's first reach
+    /// picked from the seed, on its lightest landable world nearest its star (a planet, else a moon).
+    /// </summary>
+    public static WorldKey KeyOf(StartAt at, StartPlace start, ulong seed)
+    {
+        StarSystem s = start.System;
+        int Index(StarSystem system, Orbiter b) => system.Bodies.ToList().IndexOf(b);
+        if (at == StartAt.Moon) return WorldKey.At(seed, start.Star, Index(s, s.FuelMoon), Layer.Surface);
+        if (at == StartAt.Orbit) return WorldKey.At(seed, start.Star, Index(s, s.Home), Layer.Orbit);
+        if (at != StartAt.Star) return WorldKey.At(seed, start.Star, Index(s, s.Home), Layer.Surface);
+        GalHack.Stars.Galaxy galaxy = start.Galaxy;
+        List<int> near = galaxy.Neighbours(start.Star, GalHack.Stars.Galaxy.JumpT1);
+        if (near.Count == 0) throw new InvalidOperationException($"star {start.Star} has no neighbour in the fold drive's first reach");
+        int star = near[GalHack.Testing.Rolls.From(seed).Next(near.Count)];
+        StarSystem there = StarSystem.Of(galaxy, star, Requirements.None);
+        bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= start.Body.Spec.GravityScale * 1.05f;
+        Orbiter world = there.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).MinBy(o => o.Orbit)
+            ?? there.Bodies.Where(o => o.Kind == OrbiterKind.Moon && Light(o)).MinBy(o => o.Orbit)
+            ?? throw new InvalidOperationException($"{galaxy.Name(star)} has no world a ship can come down on");
+        return WorldKey.At(seed, star, Index(there, world), Layer.Surface);
     }
 
     /// <summary>A fresh seed: one of about 9 quintillion, different for every new game (stays positive as a long, so saves can hold it).</summary>
@@ -124,9 +170,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>The world-layer type this planet is, as its roll takes it.</summary>
     public string TypeId => LayerTypes.FirstOrDefault(t => t.Archetype == Archetype && t.Variant == Variant).Id;
 
-    public PlanetSpec Spec() => PlanetSpec.Roll(Seed, Archetype, Variant, WidthKm, star: Star);
-
-    public override string ToString() => $"seed {Seed}, {Name}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Start is StartAt s ? $", start {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}";
+    public override string ToString() => $"seed {Seed}, {Name}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Vacuum ? ", vacuum" : "")}{(Start is WorldKey s ? $", start at {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}";
 
     /// <summary>
     /// What the command line pins, rolling everything it leaves out: <c>--seed N</c>, <c>--planet</c>

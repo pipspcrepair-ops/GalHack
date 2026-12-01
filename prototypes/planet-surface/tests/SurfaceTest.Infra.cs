@@ -1149,7 +1149,7 @@ public partial class SurfaceTest
             foreach (var (a, seed) in new[] { (0, 31UL), (1, 32UL), (2, 33UL), (0, 34UL) })
             {
                 var spec = PlanetSpec.Roll(seed, (Archetype)a, 0);
-                PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, new BuildContext { Start = true });
+                PlanetWorld w = Main.StartOf(spec, Main.Catalog);
                 worlds++;
                 StartTown town = w.StartTown;
                 if (town == null) { notes.Add($"no town on {spec.Archetype} {seed}"); continue; }
@@ -1392,7 +1392,7 @@ public partial class SurfaceTest
         }
         foreach (var (a, seed, start) in new[] { (0, 61UL, false), (0, 900UL, false), (1, 62UL, false), (2, 63UL, false), (0, 31UL, true), (0, 34UL, true) })
         {
-            PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(seed, (Archetype)a, 0), Main.Catalog, new BuildContext { Start = start });
+            PlanetWorld w = start ? Main.StartOf(PlanetSpec.Roll(seed, (Archetype)a, 0), Main.Catalog) : PlanetWorld.Build(PlanetSpec.Roll(seed, (Archetype)a, 0), Main.Catalog);
             PlanetTerrainSource source = w.Source;
             worlds++;
 
@@ -1499,7 +1499,7 @@ public partial class SurfaceTest
             foreach (var (a, seed) in new[] { (0, 31UL), (1, 32UL), (2, 33UL), (0, 34UL) })
             {
                 var spec = PlanetSpec.Roll(seed, (Archetype)a, 0);
-                PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, new BuildContext { Start = true });
+                PlanetWorld w = Main.StartOf(spec, Main.Catalog);
                 UnderTown under = w.StartTown?.Under;
                 if (under == null) { notes.Add($"no underground on {spec.Archetype} {seed}"); continue; }
                 worlds++;

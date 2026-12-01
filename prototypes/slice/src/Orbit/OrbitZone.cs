@@ -117,8 +117,11 @@ public partial class OrbitZone : SurfaceZone
     readonly PlanetSurface.World.Generation.Stamp _preparedOf;
     IEnumerator<int> _building;
 
-    /// <summary>Starts making the orbit round a world, on worker threads. It enters the scene when that's done.</summary>
-    public OrbitZone(PlanetWorld below, GameData data, OrbitRules rules, ulong systemSeed, float ceiling, Func<float, float, float> cloudCoverage = null)
+    /// <summary>The seed a world's orbit is made from, its wrecks among it: its system's and its body's, one rule for every orbit (A-5.3).</summary>
+    public static ulong OrbitSeed(PlanetSurface.Skies.StarSystem system, PlanetSurface.Skies.Orbiter body) => PoiGenerator.Gen.Hash.Combine(system.StarKey, body.Seed);
+
+    /// <summary>Starts making the orbit round a world of a system (its share's), on worker threads. It enters the scene when that's done.</summary>
+    public OrbitZone(PlanetWorld below, GameData data, OrbitRules rules, float ceiling, Func<float, float, float> cloudCoverage = null)
     {
         Name = "Orbit";
         Data = data;
@@ -136,12 +139,15 @@ public partial class OrbitZone : SurfaceZone
         GlobeMap map = Map;
         float shell = ShellRadius;
         var library = PoiCatalog.Library;
+        SystemShare share = below.Context.Share;
+        ulong systemSeed = OrbitSeed(share.System, share.Body);
+        string salvage = share.Set.SalvageTheme;
         _preparedOf = Generation.Now;
         _preparing = Task.Run(() =>
         {
             var watch = Stopwatch.StartNew();
             GlobePaint paint = GlobePaint.Make(below.Spec, below.Map, rules.Globe, cloudCoverage, (x, z) => below.Palette.FarGround(x, z, 64f), below.Pois);
-            List<DerelictPlan> wrecks = Derelicts.Plan(library, systemSeed, map, shell, rules, data.Catalogue, data.Items);
+            List<DerelictPlan> wrecks = Derelicts.Plan(library, systemSeed, salvage, map, shell, rules, data.Catalogue, data.Items);
             foreach (DerelictPlan p in wrecks) p.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(p.Structure);
             PrepareMs = watch.Elapsed.TotalMilliseconds;
             return (paint, wrecks);

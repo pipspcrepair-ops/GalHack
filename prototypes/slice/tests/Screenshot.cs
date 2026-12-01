@@ -88,11 +88,11 @@ public partial class Screenshot : Node
         if (_args.TryGetValue("force-state", out string fs) && Enum.TryParse(fs, true, out PoiGenerator.Gen.PoiState forcedState)) PlanetSurface.Poi.PoiSiting.ForceState = forcedState;
         string[] cmd = OS.GetCmdlineUserArgs();
         WorldChoice world = WorldChoice.FromArgs(cmd, WorldChoice.Tested);
-        if (Array.IndexOf(cmd, "--ringed=1") >= 0) world = Rolled(cmd, w => w.Spec().Has(Planets.Gen.Modifier.RingedSky), "rings");
+        if (Array.IndexOf(cmd, "--ringed=1") >= 0) world = Rolled(cmd, w => w.Place().System.Neighbour?.Ring != null, "rings");
         // The same world under another star (--force-star=Orange), as planet-surface's shots take it.
         if (_args.TryGetValue("force-star", out string forced)) world = world with { Star = Enum.Parse<GalHack.Stars.StarKind>(forced, true) };
         if (_args.TryGetValue("star", out string star))
-            world = Rolled(cmd, w => w.Spec().Star.ToString().Equals(star, StringComparison.OrdinalIgnoreCase), $"a {star} star");
+            world = world with { Star = Enum.Parse<GalHack.Stars.StarKind>(star, true) };
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
         AddChild(_game);
         // --nan=DIR: any view's frames probed for NaN and Inf pixels (NANPIXEL lines), the first frames with any saved there.

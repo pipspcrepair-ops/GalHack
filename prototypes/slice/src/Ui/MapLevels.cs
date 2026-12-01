@@ -48,9 +48,6 @@ public sealed partial class MapLevels
 
     GalaxySky Stars => _game.Spaceflight.Stars;
 
-    StarProfile _profile;
-    Galaxy _profileOf;
-
     /// <summary>What each star holds, built on demand and kept (null until the catalogue is there).</summary>
     StarProfile Profile
     {
@@ -58,8 +55,7 @@ public sealed partial class MapLevels
         {
             Galaxy g = Catalogue;
             if (g == null) return null;
-            if (_profileOf != g) (_profile, _profileOf) = (new StarProfile(g, _game.Spaceflight.HomeStar, _game.Spaceflight.HomeSystem), g);
-            return _profile;
+            return _game.Spaceflight.Profile;
         }
     }
     Galaxy Catalogue => Stars?.Galaxy;

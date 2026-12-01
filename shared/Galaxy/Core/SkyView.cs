@@ -89,6 +89,9 @@ public sealed class SkyView
     /// <summary>Whether a star has its own point in the sky, not only a share of the soft light.</summary>
     public readonly bool[] Resolved;
 
+    /// <summary>The stars a jump reaches from here: drawn at least at <see cref="ChartFloor"/>, and listed first.</summary>
+    readonly bool[] _inReach;
+
     /// <summary>Four floats a star: its direction, and its colour and brightness packed in an integer.</summary>
     public float[] StarTexels { get; private set; }
     public int StarRows { get; private set; }
@@ -107,6 +110,7 @@ public sealed class SkyView
         Direction = new Vector3[n];
         Shown = new float[n];
         Resolved = new bool[n];
+        _inReach = new bool[n];
     }
 
     /// <summary>The sky from a star's place (its own light left out: there it is the sun).</summary>
@@ -152,7 +156,11 @@ public sealed class SkyView
             if (stars[i].Region == Region.Core) clear = MathF.Max(clear, 0.5f); // their massed glow reads through any cloud
             float flux = stars[i].Light / (d * d) * clear;
             float shown = Tone(flux);
-            if (d <= Galaxy.JumpT2) shown = MathF.Max(shown, ChartFloor);
+            if (d <= Galaxy.JumpT2)
+            {
+                shown = MathF.Max(shown, ChartFloor);
+                _inReach[i] = true;
+            }
             Shown[i] = shown;
         });
     }
@@ -195,18 +203,16 @@ public sealed class SkyView
 
     int[] _order;
 
-    /// <summary>Lists each star in every cell its point reaches, brightest first. A cell that fills leaves its faintest to the soft light.</summary>
+    /// <summary>
+    /// Lists each star in every cell its point reaches: the stars a jump reaches first (the map charts them, so a full cell never
+    /// leaves one out), then the rest, each brightest first. A cell that fills leaves its faintest to the soft light.
+    /// </summary>
     void ListStars(Galaxy g)
     {
         int n = g.Stars.Length;
         var byBright = new int[n];
-        var keys = new float[n];
-        for (int i = 0; i < n; i++)
-        {
-            byBright[i] = i;
-            keys[i] = -Shown[i];
-        }
-        Array.Sort(keys, byBright);
+        for (int i = 0; i < n; i++) byBright[i] = i;
+        Array.Sort(byBright, (a, b) => _inReach[a] != _inReach[b] ? (_inReach[a] ? -1 : 1) : Shown[a] != Shown[b] ? Shown[b].CompareTo(Shown[a]) : a.CompareTo(b));
         var counts = new int[Grid * Grid * 6];
         var touched = new List<(int star, int cell)>(n * 2);
         var mine = new List<int>(12);

@@ -176,17 +176,16 @@ public partial class ChartTest : Node
 
     void Listings()
     {
-        PlanetSpec spec = WorldChoice.Tested.Spec();
-        SkySystem sky = SkySystem.For(spec);
-        StarSystem system = StarSystem.For(spec, sky, 16000);
+        PlanetSurface.World.StartPlace start = WorldChoice.Tested.Place();
+        StarSystem system = start.System;
         var bodies = Charts.Bodies(system, "Your world", 3.25);
         Check(bodies[0].Kind == "star" && bodies.Count(b => b.Kind == "world") == 1 && bodies.Count(b => b.Kind is "planet" or "giant" or "world" or "moon") >= 8 && bodies.Any(b => b.Kind == "belt"),
             $"the system map lists the star, the world and the rest of its system: {string.Join(", ", bodies.Select(b => b.Label))}");
         var later = Charts.Bodies(system, "Your world", 13.25);
         Check(bodies.Zip(later).Any(p => p.First.Bearing != p.Second.Bearing), "the system map reads the moment: its worlds move on along their orbits");
         // The stars are the galaxy's own: GalaxyTest holds the map to the sky.
-        Galaxy galaxy = Galaxy.Make(spec.Seed);
-        int home = galaxy.Home(sky.Star, spec.Seed, false);
+        Galaxy galaxy = start.Galaxy;
+        int home = start.Star;
         SkyView view = SkyView.From(galaxy, home);
         var one = Charts.Stars(galaxy, view, home);
         Check(one.Select(s => s.Id).SequenceEqual(Charts.Stars(galaxy, view, home).Select(s => s.Id)), "the star map is the same every time for a world");

@@ -78,7 +78,7 @@ public partial class RulesTest : Node
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying(600)) yield return x;
         GD.Print($"world: {_game.World}");
-        if (_game.World.Start == StartAt.Star)
+        if (_game.World.Start is WorldKey start && start.Star != _game.Place.Star)
         {
             AtAnotherStar();
             yield break;
@@ -192,7 +192,7 @@ public partial class RulesTest : Node
         GD.Print("-- a frozen moon's own rules --");
         var found = new Wanted("frozen moon in the start system or its four nearest stars' systems");
         Galaxy galaxy = Flight.Stars.Galaxy;
-        IEnumerable<StarSystem> systems = new[] { Flight.HomeSystem }.Concat(galaxy.Neighbours(Flight.HomeStar, 60f).Take(4).Select(s => StarProfile.Of(galaxy, s)));
+        IEnumerable<StarSystem> systems = new[] { Flight.HomeSystem }.Concat(galaxy.Neighbours(Flight.HomeStar, 60f).Take(4).Select(s => Flight.Profile.System(s)));
         Orbiter moon = systems.SelectMany(s => s.Bodies).FirstOrDefault(b => b.Kind == OrbiterKind.Moon && b.Spec != null && Frozen(b.Spec));
         if (moon == null) { found.Lacked(_game.World.ToString()); return; }
         found.Have();

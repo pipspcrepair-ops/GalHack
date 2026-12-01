@@ -855,12 +855,20 @@ public static class Views
         return (new Vector3((float)cx, Math.Max(floor, 0f) + (float)bestDepth * 0.55f, (float)cz), heading, -9);
     }
 
+    /// <summary>The system's giant where the sky draws it now (its direction in the sky's frame), or null.</summary>
+    static Vector3? GiantDir(Main m)
+    {
+        PlanetSurface.Skies.Orbiter giant = m.World.StarSystem.Neighbour;
+        foreach (var (body, direction, _) in m.Sky.Drawn) if (body == giant) return direction;
+        return null;
+    }
+
     /// <summary>From high ground near the landing site toward the system's giant, with mountains under it.</summary>
     static (Vector3, float, float) TowardGiant(Main m)
     {
         var w = m.World;
-        PlanetSurface.Skies.SkyBody giant = w.Sky.Bodies.FirstOrDefault(b => b.Kind == PlanetSurface.Skies.BodyKind.GasGiant);
-        float azimuth = giant?.Azimuth ?? 0f;
+        Vector3? giant = GiantDir(m);
+        float azimuth = giant is Vector3 g ? MathF.Atan2(g.X, -g.Z) : 0f;
         var toward = new Vector2(MathF.Sin(azimuth), -MathF.Cos(azimuth));
         // Stand on the ground that gives the deepest view toward the giant: high here, mountains ahead.
         double best = double.MinValue, bx = w.Landing.X, bz = w.Landing.Y;
@@ -877,7 +885,7 @@ public static class Views
             if (score > best) { best = score; bx = x; bz = z; }
         }
         float ground = w.GroundHeight(bx, bz);
-        float elevation = Mathf.RadToDeg(giant?.Inclination ?? 0.3f);
+        float elevation = Mathf.RadToDeg(giant is Vector3 up ? MathF.Asin(Math.Clamp(up.Y, -1f, 1f)) : 0.3f);
         return (new Vector3((float)bx, ground + 30f, (float)bz), Mathf.RadToDeg(azimuth), Math.Clamp(elevation * 0.55f, 0f, 22f));
     }
 
@@ -888,10 +896,7 @@ public static class Views
     /// </summary>
     static double SunBehindGiantView(Main m)
     {
-        PlanetSurface.Skies.SkyBody giant = m.World.Sky.Bodies.FirstOrDefault(b => b.Kind == PlanetSurface.Skies.BodyKind.GasGiant);
-        if (giant == null) return 0.36;
-        var toGiant = new Vector3(MathF.Sin(giant.Azimuth) * MathF.Cos(giant.Inclination), MathF.Sin(giant.Inclination),
-            -MathF.Cos(giant.Azimuth) * MathF.Cos(giant.Inclination));
+        if (GiantDir(m) is not Vector3 toGiant) return 0.36;
         double best = 0.36, bestScore = double.MaxValue;
         for (double t = 0.27; t <= 0.73; t += 0.01)
         {

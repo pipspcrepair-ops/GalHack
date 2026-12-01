@@ -81,8 +81,8 @@ public partial class SameWorldTest : Node
         GD.Print($"-- {worlds} fresh start world(s) at {km} km, each with its thruster moon and a world of another star: each built twice side by side, then again after the rest --");
 
         // The start world as a new game makes it (Game: its spec, the start, nothing forced unless asked).
-        PlanetSpec StartSpec(ulong seed) => (WorldChoice.Fresh("random", seed) with { WidthKm = km }).Spec();
-        PlanetWorld Start(PlanetSpec spec) => PlanetWorld.Build(spec, catalog, new BuildContext { Start = true });
+        StartPlace StartOf(ulong seed) => (WorldChoice.Fresh("random", seed) with { WidthKm = km }).Place();
+        PlanetWorld Start(StartPlace place) => PlanetWorld.Build(place.Body.Spec, catalog, place.Context());
         // Another body's world as the game makes it (SurfaceZone.Make: no places yet, a plain context).
         static PlanetWorld Body(PlanetSpec spec) => PlanetWorld.Build(spec, null, new BuildContext());
 
@@ -90,11 +90,12 @@ public partial class SameWorldTest : Node
         for (int i = 0; i < worlds; i++)
         {
             ulong seed = i == 0 && ulong.TryParse(Arg("--seed"), out ulong s) ? s : WorldChoice.FreshSeed();
-            PlanetSpec spec = StartSpec(seed);
+            StartPlace place = StartOf(seed);
+            PlanetSpec spec = place.Body.Spec;
             string replay = $"--seed={seed} --km={km} --worlds=1";
             GD.Print($"world: seed {seed}, {spec.Archetype} {spec.Variant}, {km} km");
             PlanetWorld start = null;
-            foreach (int x in Twice(new Built($"the start world {spec}", replay, () => Start(spec), null), built, w => start = w)) yield return x;
+            foreach (int x in Twice(new Built($"the start world {spec}", replay, () => Start(place), null), built, w => start = w)) yield return x;
             if (start == null) continue;
 
             // Its thruster moon.
@@ -107,7 +108,7 @@ public partial class SameWorldTest : Node
             int star;
             do star = rng.Next(galaxy.Stars.Length); while (star == start.HomeStar);
             start = null;
-            PlanetSpec[] grounds = StarProfile.Of(galaxy, star).Bodies.Where(o => o.Spec != null && o.Kind is OrbiterKind.Planet or OrbiterKind.Moon).Select(o => o.Spec).ToArray();
+            PlanetSpec[] grounds = StarSystem.Of(galaxy, star, Requirements.None).Bodies.Where(o => o.Spec != null && o.Kind is OrbiterKind.Planet or OrbiterKind.Moon).Select(o => o.Spec).ToArray();
             if (!Check(grounds.Length > 0, $"{galaxy.Name(star)} has a world with ground ({grounds.Length}; replay: {replay})")) continue;
             int nearest = grounds.Min(g => Math.Abs(g.WidthKm - km));
             PlanetSpec[] fits = grounds.Where(g => Math.Abs(g.WidthKm - km) == nearest).ToArray();

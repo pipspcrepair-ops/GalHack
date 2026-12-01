@@ -162,7 +162,7 @@ public partial class HulkTest
         var data = _game.Zone.Data;
         DerelictPlan ship = null;
         var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
-        DerelictPlan Of(ulong system) => Derelicts.Plan(WorldChoice.Library, system, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).FirstOrDefault(p => p.Hull != null);
+        DerelictPlan Of(ulong system) => Derelicts.Plan(WorldChoice.Library, system, "start", map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).FirstOrDefault(p => p.Hull != null);
         ulong seed = 0;
         for (int i = 0; i < 12 && ship == null; i++)
         {
