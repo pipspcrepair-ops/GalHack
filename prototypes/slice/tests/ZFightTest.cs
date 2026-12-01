@@ -87,6 +87,11 @@ public partial class ZFightTest : Node
         var drive = new Driver(_game);
         foreach (int x in drive.UntilPlaying()) yield return x;
 
+        // The ground against what is set on it and into it, set up directly on the world's land, on rolls of their own.
+        Section = "ground";
+        GroundCases(Rolls.From(world.Seed ^ 0x6A0D));
+        if (args.Contains("--ground")) { Section = ""; yield break; }
+
         Section = "pieces";
         Blocks();
         ShipForms();
