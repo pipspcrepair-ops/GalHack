@@ -533,11 +533,15 @@ public partial class LoopTest : FocusScene
             GD.Print($"  (still on the {v.Name} after every side: aboard {_game.Survivor.Aboard == v}, frame {_game.Survivor.Body.Frame?.Label}, on floor {_game.Survivor.Body.OnFloor}, at {v.Body.ToLocal(_game.Survivor.Body.WorldPosition)} in its frame)");
         _game.Controls.ReleaseAll();
         // On the way down, steered back over the flat ground (the step off carries the body on; a landing on a slope only glances).
-        for (int t = 0; t < 60 * 30 && !_game.Suit.Dead && !_game.Survivor.Body.OnFloor; t++)
+        // Down onto the craft's own underside (a leg, a lift jet): off it again, away from its middle, and on down.
+        bool Down() => _game.Survivor.Body.OnFloor && _game.Survivor.WorldFeet.Y - _game.Zone.GroundAt(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z).Y < 3f;
+        for (int t = 0; t < 60 * 40 && !_game.Suit.Dead && !Down(); t++)
         {
-            Vector3 feet = _game.Survivor.WorldFeet;
-            Drive.Face(new Vector3(over.X, _game.Survivor.WorldEye().Y, over.Z));
-            _game.Controls.Hold(Key.W, new Vector2(over.X - feet.X, over.Z - feet.Z).Length() > 1.5f);
+            Vector3 feet = _game.Survivor.WorldFeet, away = feet - (v.Body.Position.ToGodot() with { Y = feet.Y });
+            away = away.LengthSquared() < 0.01f ? Vector3.Right : away.Normalized();
+            Vector3 aim = _game.Survivor.Body.OnFloor ? feet + away * 6f : over;
+            Drive.Face(new Vector3(aim.X, _game.Survivor.WorldEye().Y, aim.Z));
+            _game.Controls.Hold(Key.W, new Vector2(aim.X - feet.X, aim.Z - feet.Z).Length() > 1.5f);
             yield return 0;
         }
         _game.Controls.ReleaseAll();
