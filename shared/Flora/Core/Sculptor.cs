@@ -65,10 +65,19 @@ internal sealed class Sculptor
     /// overlapping (a fork's tube backs into the branch it grows from, as wide and as many-sided where they meet, and runs on
     /// along it when it forks nearly straight on), so whatever of one part lies on another's face is cut into it. A plant is
     /// drawn from both sides, so both sides go to the cut, each face its colours as the engine keeps them (a byte a channel).
+    /// It is cut again until nothing more is: one pass left two of the pieces it made over each other (an Antler's trunk and
+    /// fork, 0 mm, 240 and 430 cm2, seed 5092810149398628782), which the next pass cut.
     /// </summary>
     public PlantMesh Finish()
     {
         PlantMesh m = Laid();
+        for (int pass = 0; pass < 8 && Cut(m) is PlantMesh cut; pass++) m = cut;
+        return m;
+    }
+
+    /// <summary>One pass of the cut over a mesh: the mesh with what lay on another part's faces cut away, or null if nothing did.</summary>
+    static PlantMesh Cut(PlantMesh m)
+    {
         int n = m.Triangles;
         var faces = new List<Coplanar.Face>(n * 2);
         var part = new List<int>(n * 2);
@@ -87,7 +96,7 @@ internal sealed class Sculptor
             }
         }
         Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, drawn: drawn);
-        if (cuts.Count == 0) return m;
+        if (cuts.Count == 0) return null;
         var p = new List<Vector3>(m.Positions.Length);
         var nr = new List<Vector3>(m.Positions.Length);
         var c = new List<Vector4>(m.Positions.Length);
