@@ -22,7 +22,6 @@ public sealed class FactoryQuote
     public double Seconds { get; init; }
     /// <summary>Blocks it has no bill for.</summary>
     public IReadOnlyList<string> Problems { get; init; }
-    public bool CanBuild => Problems.Count == 0 && Missing.IsEmpty;
 }
 
 public enum FactoryStartStatus { Started, Busy, Missing, UnknownBlocks, Empty }

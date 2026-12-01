@@ -107,9 +107,6 @@ public partial class ProceduralAudio : Node3D
         _ui.Play();
     }
 
-    /// <summary>The UI player, for the tests: is the chime playing?</summary>
-    public AudioStreamPlayer UiPlayer => _ui;
-
     /// <summary>A small bell: a soft strike, a fast-fading inharmonic overtone, a ringing fundamental.</summary>
     static float Bell(float t, float freq)
     {

@@ -48,9 +48,6 @@ public sealed class HoverController
     /// <summary>The attitude the vessel tilts to: the plane through what the engines and the look-ahead probes see.</summary>
     public Vector3 Attitude { get; private set; } = Vector3.UnitY;
 
-    /// <summary>How far the look-ahead has raised the vessel above ride height, m.</summary>
-    public float LookAheadLift => _lift;
-
     /// <summary>True while a slope ahead or underneath is steeper than the limit.</summary>
     public bool SlopeRefused { get; private set; }
 
