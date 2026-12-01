@@ -884,10 +884,13 @@ public sealed class Playthrough
                 if (face == Dir.PosY) foreach (int x in HopAndPlace(slots[block], v, on, face, p => done = p)) yield return x;
                 else
                 {
+                    // Under the deck, crouched: on ground rising toward the craft the eye stands level with its underside.
+                    Controls.Hold(Key.Ctrl, face == Dir.NegY);
                     N.Vector3 aim = cell + face.Vec().ToVector3() * (v.Structure.Grid.CellSize * 0.49f);
                     foreach (int x in Drive.LookAt(v.ToWorld(aim), 6)) yield return x;
-                    if (Game.Builder.TargetVessel != v || Game.Builder.PlaceCell != target) continue;
-                    foreach (int x in PlaceBlock(slots[block], v, on, face, p => done = p)) yield return x;
+                    if (Game.Builder.TargetVessel == v && Game.Builder.PlaceCell == target)
+                        foreach (int x in PlaceBlock(slots[block], v, on, face, p => done = p)) yield return x;
+                    Controls.Hold(Key.Ctrl, false);
                 }
             }
             if (done) ok++;
