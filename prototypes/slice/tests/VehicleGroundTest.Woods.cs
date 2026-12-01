@@ -50,7 +50,7 @@ public partial class VehicleGroundTest
             foreach (int x in RideAt(bike, mode, "crown's low edge", CrownRuns(tree, at, low, stem), r => (seen, clear, rode) = r)) yield return x;
             if (!rode) Fail($"{mode}: ridden at the stood tree's low crown, the bike never came up to it ({seen} runs, {clear} of them clear)");
         }
-        foreach (int x in BikeTo(bike, _openGround)) yield return x; // back for the cases after
+        foreach (int x in BikeTo(bike, _openGround)) yield return x; // back where the bike's cases began
     }
 
     /// <summary>The ridden bike set on a spot, the ground and its flora's collision streamed in round it.</summary>

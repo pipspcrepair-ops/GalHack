@@ -22,9 +22,9 @@ namespace Slice.Tests;
 /// deepest overlap with anything solid stays under a stated tolerance, and with the rider kept in the seat it
 /// takes input and moves away under its own control. The hover bike also hops, standing and at full boost, and
 /// stays level in the air and lands rideable; thrown onto its roof it rights itself and drives on without a
-/// remount; ridden at a trunk and a crown it stops short of each. In Survival, before the cases, it comes from the pack and goes
-/// back by the game's own keys (VehicleGroundTest.Controls). Heavy ships break trees, light ones land on or clear a crown (VehicleGroundTest.Woods;
-/// --woods-only for those alone). Run with:
+/// remount. After those (as test-build ran them): ridden at a trunk and a crown it stops short of each, and in Survival it comes
+/// from the pack and goes back by the game's own keys (VehicleGroundTest.Controls). Heavy ships break trees, light ones land on or
+/// clear a crown (VehicleGroundTest.Woods; --woods-only for those alone). Run with:
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/VehicleGroundTest.tscn
 /// </summary>
 public partial class VehicleGroundTest : Node
@@ -255,21 +255,9 @@ public partial class VehicleGroundTest : Node
     {
         GD.Print($"-- {mode}: the hover bike --");
         Vector3 spot = _openGround = FlatSpot(out _);
-        _game.Survivor.Dismount();
-        _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.2f).ToNumerics());
-        foreach (int x in _drive.UntilSettled()) yield return x;
-        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in Afoot(spot)) yield return x;
         Vector3 way = ClearWay(spot);
         bool survival = mode == nameof(GameMode.Survival);
-        if (survival)
-        {
-            // By the game's own keys first (VehicleGroundTest.Controls); then the sleeper back on the open ground, and the cases
-            // start as in Creative, on a bike placed for them.
-            foreach (int x in ByTheKeys(way)) yield return x;
-            _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.2f).ToNumerics());
-            foreach (int x in _drive.UntilSettled()) yield return x;
-            foreach (int x in _drive.Wait(30)) yield return x;
-        }
         HoverBike bike = _game.Bikes.Place(spot + way * 3f, YawOf(way));
         Check(_game.Survivor.Mount(bike), $"{mode}: on the hover bike");
         _game.Survivor.Yaw = bike.Yaw;
@@ -284,7 +272,6 @@ public partial class VehicleGroundTest : Node
         _face = new Facing();
         foreach (int x in Turns(bike, mode)) yield return x;
         ReportFacing(mode, "through steady turns under throttle (A, D and the mouse, both ways, at low and full speed and on boost) and as each straightens out");
-        foreach (int x in IntoTrees(bike, mode)) yield return x;
         _face = new Facing();
 
         // Back on the open ground it started on for the rest (the turns roam).
@@ -438,6 +425,27 @@ public partial class VehicleGroundTest : Node
         _game.Survivor.Dismount();
         _game.Bikes.Remove(bike);
         if (survival) foreach (int x in AcrossWater()) yield return x;
+
+        // Added since test-build, so after every case that was there, which each start as they did: ridden at a trunk and a crown,
+        // on a bike placed as before; in Survival, the bike by the game's own keys (VehicleGroundTest.Controls).
+        foreach (int x in Afoot(spot)) yield return x;
+        bike = _game.Bikes.Place(spot + way * 3f, YawOf(way));
+        Check(_game.Survivor.Mount(bike), $"{mode}: on a hover bike again, for the trees");
+        foreach (int x in IntoTrees(bike, mode)) yield return x;
+        _game.Survivor.Dismount();
+        _game.Bikes.Remove(bike);
+        if (!survival) yield break;
+        foreach (int x in Afoot(spot)) yield return x;
+        foreach (int x in ByTheKeys(way)) yield return x;
+    }
+
+    /// <summary>The sleeper off any bike and on their feet on a spot, settled.</summary>
+    IEnumerable<int> Afoot(Vector3 spot)
+    {
+        _game.Survivor.Dismount();
+        _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.2f).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        foreach (int x in _drive.Wait(30)) yield return x;
     }
 
     /// <summary>

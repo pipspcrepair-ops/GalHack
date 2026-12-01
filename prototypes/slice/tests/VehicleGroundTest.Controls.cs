@@ -8,7 +8,7 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// The hover bike by the game's own keys, in Survival, before the cases (which then place their own bike, as in Creative): given
+/// The hover bike by the game's own keys, in Survival, after every other bike case (on the open ground they started on): given
 /// into the bag (set-up, printed) and dragged onto the toolbar it is in hand as a vehicle; a click on the open ground sets it down
 /// there and takes it from the pack; F gets on; it is fast; Alt held looks round without steering, and let go the view eases back
 /// onto its heading; after a short ride F gets off beside it, the empty bike stops where it is left, and E at it picks it up again.
@@ -82,5 +82,6 @@ public partial class VehicleGroundTest
         Check(!_game.Bikes.All.Contains(bike) && _game.Pack["hover-bike"] == 1, $"Survival: E at the hover bike picks it up again (bikes {_game.Bikes.All.Count}, in the pack {_game.Pack["hover-bike"]})");
         _game.Survivor.Dismount();
         if (_game.Bikes.All.Contains(bike)) _game.Bikes.Remove(bike);
+        _game.Pack.Remove("hover-bike", _game.Pack["hover-bike"]); // the set-up's bike taken back: the pack as the cases after had it
     }
 }
