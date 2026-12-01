@@ -56,14 +56,14 @@
 
 ## The journey and the split
 
-Which core work the solo journey needs, and which only several sleepers at once need (1 Dec; the owner decides what, if anything, waits). Of the 32 open core tasks, none is multiplayer only. The multiplayer work sits inside 10 shared tasks.
+Which core work the solo journey needs, and which only several sleepers at once need (1 Dec; the owner decides what, if anything, waits). Of the open core tasks, none is multiplayer only. The multiplayer work sits inside 8 shared core tasks, and in T2.8c and T3.3b after the core.
 
-- **The journey's path:** T2.9 slice 3 beside T2.2, then T2.3, T2.4, T2.6, T2.5, T3.1a, T3.3a, T2.7, T2.8a and T2.8b; then T4.1, T4.2, T4.3, T4.4 and T4.5, with T4.8, T4.9 and T4.10; then T6.1. The hard needs are T2.6 (places on other worlds) and T2.5 (the tool, building and weapons everywhere).
+- **The journey's path:** T2.9 slice 3 beside T2.2, then T2.3, T2.4, T2.6, T2.5, T3.1a, T3.3a, T2.7, T2.8a and T2.8b; then T4.1, T4.2, T4.3, T4.4 and T4.5, with T4.8, T4.9 and T4.10; then T6.1. World memory (T3.1b, T3.2, T3.4) is core but not on this path. The hard needs are T2.6 (places on other worlds) and T2.5 (the tool, building and weapons everywhere).
 - **Journey, but a one-way trip runs without them:** T1.7b and T1.11 (looks and repeatable runs), and T3.1b, T3.2 and T3.4 (world memory: without them another star is made afresh on return, and memory grows with every world visited).
 - **Multiplayer parts that could wait, at low cost:**
-  - T2.3: all four pods live, offline sleepers, the two-sleeper proofs;
+  - T2.3: offline sleepers and the two-sleeper proofs; all four pods live is owner decision 4, so only the owner can move it;
   - T2.4: several points on one world, and the four-world budget split and thread plan;
-  - T2.7: running undrawn worlds at the full rate, and the full-peak gate;
+  - T2.7: the full-peak gate (running undrawn worlds as simulation only is medium cost, since T2.7's own text builds on it);
   - T2.8a: the destination pool under load, and two ships jumping at once;
   - T2.8b: arrival waiting for every client;
   - T2.8c and T3.3b, already after the core: two climbs at once; offline sleepers and logging in.
@@ -737,15 +737,15 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 
 ## Tier 6: the journey, end to end
 
-**T6.1 The journey works** (M, medium effort; the core's own proof; after T2.5, T2.6, T2.8a, T2.8b, T2.9, T3.4 and T4.1, the last tasks the journey crosses)
+**T6.1 The journey works** (M, medium effort; the core's own proof; after T2.5, T2.6, T2.8a, T2.8b, T2.9, T4.1, T4.2, T4.4, T4.5, T4.8, T4.9 and T4.10, the tasks the journey crosses)
 - **The point** (owner, 1 Dec): the goal at the top of this list. No other task proves the whole of it; each proves its own piece.
-- **Builds:** JourneyTest, a test whose point is the chain, so it plays the whole route with one sleeper. Flying and waiting may be scripted; no step may be skipped or teleported past, and nothing is placed for it that the world didn't make.
-- **Proof:** over 5 fresh seeds, the sleeper:
-  - climbs from the start world to its moon, lands, and mines warp material there;
-  - fits or fuels the warp drive and warps to another planet in the system;
-  - finds fold material where the system puts it (its high-gravity world), and mines it;
-  - folds to another star and lands on a world there;
-  - at every world it lands on, finds that world's own places, weather, wildlife and NPCs, never the starter's, and the tool mines, a block can be built, and a weapon fires and hurts something.
+- **Builds:** JourneyTest, a test whose point is the chain, so it plays the whole route with one sleeper. Flying and waiting may be scripted; no step may be skipped or teleported past, and nothing on the route is placed for it that the world didn't make. It climbs and descends through the seam as it stands today and is re-run when T2.8c lands. It is one-way: coming back to a world as it was left is T3.4's proof.
+- **Proof:** over 5 fresh seeds, the sleeper, following DESIGN.md "The first step off the start world":
+  - climbs from the start world past the 1,060 m crossing and crosses to its moon under thrusters, lands, finds warp fuel there without a map marker, and gathers the materials;
+  - builds a warp drive, fuels it, and warps to another planet in the system, its fuel spent;
+  - mines fold crystal on the system's high-gravity world (trading comes last, so the start system's trader isn't used);
+  - builds a fold drive, refines fold fuel, folds to another star, its fuel spent by distance, and lands on a world there;
+  - on every world it lands on, finds that world's own places, weather, wildlife and NPCs where its record has them (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
   A failure names the step and the world. The test joins the full gate (T0.5).
 
 ## After the core: climb and descent, and saving
