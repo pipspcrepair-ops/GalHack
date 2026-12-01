@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// <summary>
 /// The ground against what is set on it and into it (T1.7b slice 4), on cases set up directly on the world's own land and drawn
 /// as the game draws them, the ground as the streamer meshes it: a yard's slab laid on a place's levelled pad at the ground's
-/// height, a base's floor set into a slope to the ground's height, and a missile silo's and an old mine's levels sunk below the
+/// height, flavour ruins with what they spilled round them, a base's floor set into a slope to the ground's height, and a missile silo's and an old mine's levels sunk below the
 /// bedrock. None of them fights the ground.
 /// </summary>
 public partial class ZFightTest
@@ -34,6 +34,7 @@ public partial class ZFightTest
     {
         PlanetWorld world = _game.Zone.Planet;
         Slab(world, rng);
+        Ruins(world, rng);
         Floor(world, rng);
         Sunk(world, rng, "missile_silo");
         Sunk(world, rng, "old_mine");
@@ -64,7 +65,7 @@ public partial class ZFightTest
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            node.AddChild(new MeshInstance3D { Name = "Ground", Mesh = mesh });
+            node.AddChild(new MeshInstance3D { Mesh = mesh });
         }
         return node;
     }
@@ -91,13 +92,14 @@ public partial class ZFightTest
         return System.FormattableString.Invariant($" ({mid.X:F2}, {mid.Y:F3}, {mid.Z:F2}) facing ({n.X:F2}, {n.Y:F2}, {n.Z:F2}), {p.Gap * 1000f:F2} mm apart over {p.Area * 1e4f:F1} cm2");
     }
 
-    /// <summary>Pairs that fight between the ground (the nodes named Ground) and the rest of what a holder draws, gathered round a point.</summary>
+    /// <summary>Pairs that fight between the ground (what the node named Ground holds) and the rest of what a holder draws, gathered round a point.</summary>
     List<string> GroundPairs(Node3D holder, Vector3 at, float within)
     {
         AddChild(holder);
-        var scene = new CoplanarScene();
+        // Every chunk of the ground is one source, whatever its own node is called.
+        var scene = new CoplanarScene { Label = n => n.GetParent()?.Name == "Ground" ? "Ground" : CoplanarScene.DefaultLabel(n) };
         scene.Gather(holder, at, at, within);
-        bool G(Coplanar.Face f) => scene.Sources[f.Source] == "Ground/Ground";
+        bool G(Coplanar.Face f) => scene.Sources[f.Source] == "Ground";
         List<string> pairs = scene.Fighting(Float).Where(p => G(scene.Faces[p.P]) != G(scene.Faces[p.Q])).Select(p => Where(scene.Faces, p)).ToList();
         holder.QueueFree();
         return pairs;
@@ -138,6 +140,32 @@ public partial class ZFightTest
         Check(laid > 0 && pairs == 0, $"a yard's slab laid on a place's levelled pad at the ground's height, cut and drawn as a tile is: none of it fights the ground ({pairs} pairs over {laid} slabs{seen})");
     }
 
+    /// <summary>The world's flavour ruins, each spawned, meshed and set on its ground as its tile does: what decay spilled round them lies on the ground.</summary>
+    void Ruins(PlanetWorld world, Random rng)
+    {
+        var all = InfraLayer.RuinPieces(world).ToList();
+        if (all.Count == 0) { Check(false, "the world has flavour ruins to stand"); return; }
+        int pairs = 0;
+        string seen = "";
+        foreach (InfraLayer.Piece piece in all)
+        {
+            double ox = Math.Floor(piece.X / InfraLayer.TileSize) * InfraLayer.TileSize, oz = Math.Floor(piece.Z / InfraLayer.TileSize) * InfraLayer.TileSize;
+            var b = new TileBuilder(world, ox, oz);
+            piece.Emit(b);
+            b.Cut();
+            var holder = new Node3D();
+            Node3D tile = b.ToNode("Infra");
+            tile.Position = new Vector3((float)ox, 0f, (float)oz);
+            holder.AddChild(tile);
+            // A ruin and its yard: 40 m round its middle takes in the biggest.
+            var mid = new NV3((float)piece.X, b.Ground(piece.X, piece.Z), (float)piece.Z);
+            holder.AddChild(Ground(world.Terrain.Store, mid - new NV3(40f, 16f, 40f), mid + new NV3(40f, 16f, 40f)));
+            List<string> fights = GroundPairs(holder, new Vector3(mid.X, mid.Y, mid.Z), 40f);
+            pairs += fights.Count;
+            if (fights.Count > 0 && seen.Length < 200) seen += System.FormattableString.Invariant($" at ({piece.X:F0}, {piece.Z:F0}): {fights.Count}, e.g. {fights[0]}");
+        }
+        Check(pairs == 0, $"the world's flavour ruins stood on their ground as their tiles stand them, cut and drawn: none of what they hold or spilled fights the ground ({pairs} pairs over {all.Count} ruins{seen})");
+    }
     /// <summary>
     /// A base's floor (a slab of steel blocks) set into a slope to the ground's height at its middle, the ground cleared and drawn
     /// flush against its blocks (terrain-digging's rule 4), and its blocks meshed as a base's are: the ground rising through the
