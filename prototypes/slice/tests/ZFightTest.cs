@@ -73,9 +73,14 @@ public partial class ZFightTest : Node
         Random own = Rolls.From(world.Seed ^ 0x5D2E55);
         foreach (var (name, ok) in DressingCases.Run(own)) Check(ok, name);
         Drawn(own);
+        // A place's own meshes against each other, set up directly, on rolls of their own.
+        Section = "places";
+        PlaceCases(Rolls.From(world.Seed ^ 0x9A7E5));
         // A city and a capital hulk among the stops, as the zfight view asks (the hulk's pose is the seed's: it seats every place round it).
         PlanetSurface.Infra.CityPlan.Force = true;
-        HulkTest.Force(_rng.Next(4));
+        int hulk = _rng.Next(4);
+        HulkTest.Force(hulk);
+        GD.Print($"-- the stops drawn again: Screenshot --view=zfight (or zshots) --seed={world.Seed} --hulk={hulk} --");
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         GD.Print($"-- z-fighting, {_game.World} --");

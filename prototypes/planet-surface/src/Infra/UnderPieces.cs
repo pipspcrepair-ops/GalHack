@@ -91,14 +91,18 @@ public partial class InfraLayer
                 (Outdoors(cell) ? wetLit : wetDark).Add(cell);
             }
             foreach (var (wet, down) in new[] { (wetDark, true), (wetLit, false) })
-                if (wet.Count > 0)
+            {
+                // Laid among the blocks here, on the tile's worker: only its mesh is made where it goes in.
+                List<(V3 A, V3 B, V3 C)> tris = StandingWater.Triangles(grid, mask, wet);
+                if (tris.Count > 0)
                     b.Extra.Add(() =>
                     {
-                        MeshInstance3D water = MeshBuild.Water(wet, down ? DarkMaterials[3] : MeshBuild.StillWater());
+                        MeshInstance3D water = MeshBuild.Water(tris, down ? DarkMaterials[3] : MeshBuild.StillWater());
                         water.Name = $"{name} water{(down ? "" : " lit")}";
                         water.Position = place;
                         return water;
                     });
+            }
         }
     }
 

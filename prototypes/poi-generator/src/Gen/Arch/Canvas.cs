@@ -119,6 +119,12 @@ public sealed class Canvas
     public Int3 EntranceCell;
     public Dir EntranceFacing = Dir.West;
     public List<Int3> ExitCells = new();
+    /// <summary>
+    /// The box of cells a place owns across the ground, where it ends at lines it shares (a city lot, lot line to lot line:
+    /// past them the next lot's place or the street draws its own); null where the ground round a place is its own to build,
+    /// drop and grow on.
+    /// </summary>
+    public (Int3 Min, Int3 Max)? Lot;
     public int EntranceModule = -1, VaultModule = -1, CoreModule = -1;
     public readonly Kit Kit;
     public readonly Style Style;
@@ -361,6 +367,8 @@ public sealed class Canvas
         foreach (Int3 p in Occ) { min = Int3.Min(min, p); max = Int3.Max(max, p); }
         min -= new Int3(4, 2, 4);
         max += new Int3(4, 8, 4);
+        // A lot's place ends at its lines: nothing it builds, drops or grows stands past them.
+        if (Lot is (var lo, var hi)) (min, max) = (new Int3(lo.X, min.Y, lo.Z), new Int3(hi.X, max.Y, hi.Z));
         if (!X.InSpace) max = Int3.Max(max, new Int3(max.X, 2, max.Z));
         var size = max - min + new Int3(1, 1, 1);
 

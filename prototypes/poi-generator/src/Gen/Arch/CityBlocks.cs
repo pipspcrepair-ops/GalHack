@@ -43,6 +43,12 @@ public static class CityBlocks
     {
         CityLot lot = hints?.Lot ?? new CityLot(part.Arg("kind", "tower"), part.Int("w", 18), part.Int("d", 17), part.Int("storeys", 12), (int)(rng.NextU64() % 64), 0f);
         var p = new Plot(c, rng, tech, hints?.Front ?? Dir.North);
+        // A city's lot is the whole place (a works shed on an airfield is a piece of a bigger one).
+        if (hints?.Lot != null)
+        {
+            Int3 near = p.Cell(0, 0, 0), far = p.Cell(2 * lot.W - 1, 0, 2 * lot.D - 1);
+            c.Lot = (Int3.Min(near, far), Int3.Max(near, far));
+        }
         Civic.Wear(p);
         switch (lot.Kind)
         {

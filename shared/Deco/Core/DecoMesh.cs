@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using GalHack.Geometry;
 using GalHack.Items;
 
 namespace GalHack.Deco;
@@ -76,7 +77,8 @@ public sealed class DecoMeshData
         if (len < 1e-10f) return;
         n /= len;
         DecoSurfaceData s = Surfaces[(int)surface];
-        var color = new Vector4(Byte(col.R), Byte(col.G), Byte(col.B), Byte(alpha));
+        // Its colour as the engine keeps it (Coplanar.Drawn): the cut, the drawn mesh and the check read one look.
+        var color = new Vector4(Coplanar.Drawn(col.R), Coplanar.Drawn(col.G), Coplanar.Drawn(col.B), Coplanar.Drawn(alpha));
         // Faces stay in step with the positions even after triangles merged in without them.
         while (s.Faces.Count < s.Positions.Count) s.Faces.Add(default);
         s.Positions.Add(a); s.Positions.Add(b); s.Positions.Add(c);
@@ -86,14 +88,6 @@ public sealed class DecoMeshData
         Min = Vector3.Min(Min, Vector3.Min(a, Vector3.Min(b, c)));
         Max = Vector3.Max(Max, Vector3.Max(a, Vector3.Max(b, c)));
     }
-
-    /// <summary>
-    /// A colour channel as it is drawn: the engine keeps a vertex colour in eight bits a channel, cut off (74.97 is drawn as
-    /// 74), so a face's colour is its byte, set a quarter into it. A look (<see cref="GalHack.Geometry.Coplanar.Look(int, Vector4)"/>,
-    /// which rounds), the engine, and a cut piece's corners blended from one colour all read that one byte: rounded, 74.97 and
-    /// 75.06 were one look to the cut and two drawn, two faces folded over each other never cut.
-    /// </summary>
-    static float Byte(float c) => (MathF.Floor(Math.Clamp(c, 0f, 1f) * 255f) + 0.25f) / 255f;
 
     /// <summary>Every triangle on every surface, for ray casts (vines feel their way over the piece).</summary>
     public IEnumerable<(Vector3 A, Vector3 B, Vector3 C)> AllTriangles()

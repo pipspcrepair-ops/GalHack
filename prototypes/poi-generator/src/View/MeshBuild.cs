@@ -83,55 +83,27 @@ public static class MeshBuild
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
-    /// <summary>How far over a wet cell's floor its water stands: just over a floor's finish.</summary>
-    public const float WaterDepth = BlockInfo.FinishTop + 0.03f;
-
-    /// <summary>
-    /// The water a place holds by design (<see cref="LayoutExtras.Water"/>), over the floors still under it; null
-    /// where it holds none.
-    /// </summary>
+    /// <summary>The water a place holds by design, laid among its blocks (<see cref="StandingWater.Of"/>); null where it holds none.</summary>
     public static MeshInstance3D Water(PoiInstance inst)
     {
-        if (inst.Layout.Extras.Water.Count == 0) return null;
-        return Water(DrawnWater(inst), StillWater());
+        List<(V3 A, V3 B, V3 C)> tris = StandingWater.Of(inst);
+        return tris.Count == 0 ? null : Water(tris, StillWater());
     }
 
     /// <summary>
-    /// The wet cells whose water is drawn: only over a whole block of floor or the ground (never over a
-    /// stair, a ramp, a drop or an opening, where the sheet would hang in the air), and not in a block.
+    /// Standing water's triangles (<see cref="StandingWater"/>, worked out on a worker) as a mesh: a surface only, never a
+    /// block, so nothing collides with it and it hides no face. Null where there is none.
     /// </summary>
-    public static IEnumerable<Int3> DrawnWater(PoiInstance inst)
+    public static MeshInstance3D Water(List<(V3 A, V3 B, V3 C)> tris, Material material)
     {
-        var nav = inst.Nav();
-        return inst.Layout.Extras.Water.Where(c => nav.Solid(c + Int3.Down) && inst.Blocks.Get(c + Int3.Down).Type is var under && (under == BlockType.Air || BlockInfo.IsFullCube(under))
-                                                  && !BlockInfo.IsFullCube(inst.Blocks.Get(c).Type));
-    }
-
-    /// <summary>
-    /// Standing water as a surface a hand deep over each wet cell's floor: a whole cell where it joins another (a
-    /// channel, a basin), a puddle's patch where it lies alone. A surface only, never a block: nothing collides with
-    /// it and it hides no face, so whatever stands in it stands up out of it. Null where there is none.
-    /// </summary>
-    public static MeshInstance3D Water(IEnumerable<Int3> cells, Material material)
-    {
-        var wet = new HashSet<Int3>(cells);
-        if (wet.Count == 0) return null;
+        if (tris.Count == 0) return null;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetNormal(Vector3.Up);
         st.SetColor(new Color(1, 1, 1, 1)); // the water shader reads its alpha as the shore: all of it is water
-        foreach (Int3 c in wet)
+        foreach (var (a, b, c) in tris)
         {
-            float x0 = c.X, z0 = c.Z, x1 = c.X + 1, z1 = c.Z + 1, y = c.Y + WaterDepth;
-            if (!Dirs.Horizontal.Any(d => wet.Contains(c + d.Vec())))
-            {
-                uint h = Hash.Cell(c, 57);
-                x0 += 0.05f + h % 97 / 97f * 0.2f; z0 += 0.05f + h / 97 % 89 / 89f * 0.2f;
-                x1 -= 0.05f + h / 8633 % 83 / 83f * 0.2f; z1 -= 0.05f + h / 688_939 % 79 / 79f * 0.2f;
-            }
-            Vector3 a = new(x0, y, z0), b = new(x1, y, z0), d = new(x1, y, z1), e = new(x0, y, z1);
-            st.AddVertex(a); st.AddVertex(b); st.AddVertex(d);
-            st.AddVertex(a); st.AddVertex(d); st.AddVertex(e);
+            st.AddVertex(new Vector3(a.X, a.Y, a.Z)); st.AddVertex(new Vector3(b.X, b.Y, b.Z)); st.AddVertex(new Vector3(c.X, c.Y, c.Z));
         }
         st.Index();
         return new MeshInstance3D { Name = "Water", Mesh = st.Commit(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
