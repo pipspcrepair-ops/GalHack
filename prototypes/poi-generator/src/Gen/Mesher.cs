@@ -130,6 +130,8 @@ public sealed class MeshOptions
     public bool Detail = true;
     /// <summary>Cut whatever lies on a face into it, so nothing z-fights (<see cref="MeshCut"/>); off where only collision is wanted.</summary>
     public bool Cut = true;
+    /// <summary>The ground as drawn round the build, in its frame (null: none known): the cut takes what lies on it away (<see cref="MeshCut"/>).</summary>
+    public IReadOnlyList<GalHack.Geometry.Coplanar.Face>? Ground;
     /// <summary>
     /// How many cells of buried ground below ground level hide no faces. On a planet nothing keeps the
     /// ground where it was generated: it dips round a room carved under the pad, a cut or a bank leaves it
@@ -229,7 +231,7 @@ public static class Mesher
         ctx.Flush();
         ctx.MergeFaces();
         var list = new List<ChunkMesh>(chunks.Values);
-        if (opt.Cut) MeshCut.Apply(context == null ? list : list.Concat(context.Values).ToList());
+        if (opt.Cut) MeshCut.Apply(context == null ? list : list.Concat(context.Values).ToList(), opt.Ground);
         if (context != null) ChunkMesh.Return(context.Values);
         list.Sort((a, b) => (a.Chunk.Y, a.Chunk.Z, a.Chunk.X).CompareTo((b.Chunk.Y, b.Chunk.Z, b.Chunk.X)));
         return list;

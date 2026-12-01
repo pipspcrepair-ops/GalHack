@@ -917,13 +917,78 @@ public sealed partial class TileBuilder
     public TileBuilder Tells;
     public bool HasContent => Mesh.Triangles > 0 || Collision.Count > 0;
 
-    /// <summary>What the tile lays on what (markings on roads, plates on pads, a tell's rocks on each other) cut into it, its tells' too: no two faces fight.</summary>
+    /// <summary>
+    /// What the tile lays on what (markings on roads, plates on pads, a tell's rocks on each other) cut into it, its tells' too, and
+    /// what of it lies on the ground as drawn cut away, merged with the ground: no two faces fight.
+    /// </summary>
     public TileBuilder Cut()
     {
-        GalHack.Deco.DecoCut.Apply(Mesh, floor: false);
+        DecoCut.Apply(Mesh, floor: false, ground: GroundUnder(Mesh.AllTriangles()));
         Tells?.Cut();
         return this;
     }
+
+    /// <summary>How far off the ground's height a face may lie and still be looked for on the ground as drawn (m): the drawn ground strays from the height's rule a little between its cells.</summary>
+    const float NearGround = 0.5f;
+
+    /// <summary>The ground as drawn (<see cref="GroundIn"/>) under those of the faces given (the tile's frame) that come near it.</summary>
+    public List<GalHack.Geometry.Coplanar.Face> GroundUnder(IEnumerable<(NV A, NV B, NV C)> faces)
+    {
+        var heights = new Dictionary<(int, int), float>();
+        var boxes = new List<(NV Lo, NV Hi)>();
+        foreach (var (a, b, c) in faces)
+        {
+            // Only what faces up, as the ground does, can lie on it (a deco face winds counter-clockwise seen from outside):
+            // a piece's undersides rest on it, unseen.
+            if (NV.Cross(b - a, c - a).Y <= 0f) continue;
+            NV lo = NV.Min(a, NV.Min(b, c)), hi = NV.Max(a, NV.Max(b, c)), mid = (a + b + c) / 3f;
+            var cell = ((int)MathF.Floor(mid.X), (int)MathF.Floor(mid.Z));
+            if (!heights.TryGetValue(cell, out float g)) heights[cell] = g = Ground(OriginX + cell.Item1 + 0.5, OriginZ + cell.Item2 + 0.5);
+            if (lo.Y <= g + NearGround && hi.Y >= g - NearGround) boxes.Add((lo, hi));
+        }
+        return GroundIn(boxes);
+    }
+
+    /// <summary>
+    /// The ground as the streamer draws it (<see cref="Terrain.VoxelMeshing.Undug"/>) within the cut's reach of any of these boxes
+    /// (the tile's frame), in the tile's frame and facing as drawn: what is set on the ground is cut against its floor.
+    /// </summary>
+    public List<GalHack.Geometry.Coplanar.Face> GroundIn(IEnumerable<(NV Lo, NV Hi)> boxes)
+    {
+        const int S = TerrainDigging.Terrain.ChunkStore.Size;
+        var near = new Dictionary<TerrainDigging.Terrain.Int3, List<(NV Lo, NV Hi)>>();
+        foreach (var (lo, hi) in boxes)
+            // A chunk draws the ground half a cell past its own cells (its corners are the cells' middles): a cell further, to be sure.
+            for (int cy = FloorDiv((int)MathF.Floor(lo.Y) - 1, S); cy <= FloorDiv((int)MathF.Floor(hi.Y) + 1, S); cy++)
+                for (int cz = FloorDiv((int)Math.Floor(OriginZ + lo.Z) - 1, S); cz <= FloorDiv((int)Math.Floor(OriginZ + hi.Z) + 1, S); cz++)
+                    for (int cx = FloorDiv((int)Math.Floor(OriginX + lo.X) - 1, S); cx <= FloorDiv((int)Math.Floor(OriginX + hi.X) + 1, S); cx++)
+                    {
+                        var key = new TerrainDigging.Terrain.Int3(cx, cy, cz);
+                        if (!near.TryGetValue(key, out var inChunk)) near[key] = inChunk = new();
+                        inChunk.Add((lo, hi));
+                    }
+        var ground = new List<GalHack.Geometry.Coplanar.Face>();
+        const float M = GalHack.Geometry.Coplanar.Laid;
+        var from = new NV((float)OriginX, 0f, (float)OriginZ);
+        foreach (var (chunk, inChunk) in near)
+        {
+            TerrainDigging.Terrain.ChunkMesh m = Terrain.VoxelMeshing.Undug(World.Terrain.Store.Base, chunk);
+            for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+            {
+                NV a = m.Positions[m.Indices[i]] - from, b = m.Positions[m.Indices[i + 1]] - from, c = m.Positions[m.Indices[i + 2]] - from;
+                NV lo = NV.Min(a, NV.Min(b, c)), hi = NV.Max(a, NV.Max(b, c));
+                foreach (var (blo, bhi) in inChunk)
+                {
+                    if (lo.X > bhi.X + M || hi.X < blo.X - M || lo.Y > bhi.Y + M || hi.Y < blo.Y - M || lo.Z > bhi.Z + M || hi.Z < blo.Z - M) continue;
+                    ground.Add(new(a, b, c, m.Normals[m.Indices[i]] + m.Normals[m.Indices[i + 1]] + m.Normals[m.Indices[i + 2]], -1, -1));
+                    break;
+                }
+            }
+        }
+        return ground;
+    }
+
+    static int FloorDiv(int a, int b) => a >= 0 ? a / b : (a - b + 1) / b;
 
     public TileBuilder(PlanetWorld world, double ox, double oz)
     {

@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <!-- The one rule against z-fighting: the ground left lying on a structure's face is cut (StructureClipper). -->
+    <Compile Include="..\..\shared\Geometry\**\*.cs" />
   </ItemGroup>
 </Project>
