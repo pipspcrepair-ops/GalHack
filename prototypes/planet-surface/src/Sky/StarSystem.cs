@@ -588,21 +588,18 @@ public sealed class StarSystem
         for (int i = 0; i < inner.Count; i++)
             if (i != nearest && inner[i] >= 0.2 && inner[i] <= 3.0 && inner[i] * LeastOrbitStep <= outer[0] && !inBelt(inner[i])) rocks.Add(inner[i]);
 
-        // A cold neighbour in reach, always: it takes its slot first, and the belt and the outer worlds stand past it.
+        // A cold neighbour in reach, always: it takes its slot first, and the belt and the outer worlds stand past it. Its slot
+        // is the lowest in the cold band a step clear of the home and every world inside it (pushed past those alone, it stays
+        // under 1.7 × the step, inside the band); a world just past the band that crowds it is the neighbour, moved in. Pushed
+        // past that world too, it once left the band (zone 7), and the system had no cold neighbour.
         if (!rocks.Exists(h => ZoneAt(h) is 5 or 6))
         {
             double coldH = Math.Max(homeH * 1.5, 1.8);
-            for (bool moved = true; moved;)
-            {
-                moved = false;
-                foreach (double h in rocks.Append(homeH))
-                    if (coldH < h * LeastOrbitStep && h < coldH * LeastOrbitStep)
-                    {
-                        coldH = h * LeastOrbitStep * 1.01;
-                        moved = true;
-                    }
-            }
-            rocks.Add(coldH);
+            foreach (double h in rocks.Append(homeH).OrderBy(h => h))
+                if (h < coldH && coldH < h * LeastOrbitStep) coldH = h * LeastOrbitStep * 1.01;
+            int crowding = rocks.FindIndex(h => h > coldH && h < coldH * LeastOrbitStep);
+            if (crowding >= 0) rocks[crowding] = coldH;
+            else rocks.Add(coldH);
             if (coldH * 2.2 > outer[0])
             {
                 double push = coldH * 2.2 / outer[0];
