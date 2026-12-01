@@ -376,6 +376,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
   - `Streamer.CollisionRadius` set from one sleeper (Game.cs:925);
   - what triggers parking and freeing: one player's place today, interest points after (the pause itself is T2.2's);
   - the one `Away` and one `Orbit`.
+- **Every world's flora and fauna come from its own layers too** (owner, 1 Dec), as its places do (T2.6): the world's `flora` and `fauna` values and its summed `bias` (world-layers.md, "Flora" and "Fauna") steer what the flora module and the bestiary roll for that world, on the start world, its moon and every other world alike. Today creatures read only the bias, and no code reads the flora or fauna ids (layer-coverage.md); reading the ids is F12 and F24. This task makes each world's roll the one its own wildlife and plants read, never the starter's.
 - **Closes:** SA A-R2 (A-2.1, A-2.3 to 2.9; A-2.2, the frame shift, is T2.2), A-3.5 (world manager split out of `Spaceflight`), OW#6, OW#9's weather observer, OW#10's streaming and streamer settings (its shadow settings are T2.7).
 - **A frozen or freed world's view nodes leave the drawn scene,** its lights included. Which lights cast shadows is T2.7's (engine-wide view state).
 - **Proof:** two sleepers far apart on one world both have ground and life. A ship flown to a stormy moon is struck there, with the moon's hazards simulated round its sleeper, and its storms where seed and clock put them. Two sleepers on a moon are both targeted by its wildlife. A world nobody is on stops costing frame time. A sleeper who logs off aboard a ship holds no world, and their held record follows the ship. (Two sleepers at two stars is proven in T2.8a, which builds jumps per vessel.)
@@ -747,7 +748,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - builds a warp drive, fuels it, and warps to another planet in the system, its fuel spent;
   - mines fold crystal on the system's high-gravity world (trading comes last, so the start system's trader isn't used);
   - builds a fold drive, refines fold fuel, folds to another star, its fuel spent by distance, and lands on a world there;
-  - on every world it lands on, finds that world's own places (the ones its layer roll names), weather, wildlife and NPCs where its record has them (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
+  - on every world it lands on, finds that world's own places (the ones its layer roll names), weather, flora, wildlife and NPCs where its record has them, the flora and wildlife steered by that world's own layers (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
   A failure names the step and the world. The test joins the full gate (T0.5).
 
 ## After the core: climb and descent, and saving
