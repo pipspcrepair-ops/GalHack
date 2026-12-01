@@ -101,6 +101,7 @@ public partial class ZFightTest : Node
         Decos();
         Places();
         Bodies();
+        Herbarium();
 
         if (args.Contains("--pieces")) { Section = ""; yield break; }
         Section = "scenes";

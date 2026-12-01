@@ -6,6 +6,7 @@ using GalHack.Testing;
 using Godot;
 using PlanetSurface.Terrain;
 using static GalHack.Testing.Checks;
+using NV4 = System.Numerics.Vector4;
 
 namespace Slice.Tests;
 
@@ -29,6 +30,35 @@ public partial class ZFightTest
         foreach (int x in Redrawn(st, feet, rng)) yield return x;
     }
 
+    /// <summary>
+    /// Every plant of the world's herbarium, each of its meshes as the engine keeps it (its colours a byte a channel) and draws
+    /// it, from both sides: none of its own faces fight (a fork's tube backing into the branch it grows from, as wide and as
+    /// many-sided where they meet, lay over it).
+    /// </summary>
+    void Herbarium()
+    {
+        TerrainStreamer st = _game.Zone.Streamer;
+        var tally = new Tally("every plant", Depth);
+        foreach (GalHack.Plants.Plant p in _game.Zone.Planet.Flora.Book.Plants)
+            for (int v = 0; v < p.Near.Length; v++)
+            {
+                Godot.Collections.Array arrays = st.PlantMesh(p.Index, v).SurfaceGetArrays(0);
+                Vector3[] at = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                Color[] colours = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+                var faces = new List<Coplanar.Face>();
+                for (int t = 0; t + 2 < at.Length; t += 3)
+                {
+                    Vector3 front = normals[t] + normals[t + 1] + normals[t + 2];
+                    Color k = colours[t];
+                    var f = new Coplanar.Face(N(at[t]), N(at[t + 1]), N(at[t + 2]), N(front), Coplanar.Look(0, new NV4(k.R, k.G, k.B, k.A)), t / 3);
+                    faces.Add(f);
+                    faces.Add(f with { Front = -f.Front });
+                }
+                tally.Add($"{p.Family}/{p.Form} v{v}", faces, TerrainStreamer.FloraLayerReach(p.Large ? TerrainStreamer.LargeLayer : TerrainStreamer.SmallLayer));
+            }
+        tally.Report();
+    }
+
     /// <summary>How many faces of one mesh's instances (a plant's or a tuft's own, not the ground's) the check gathers round a point.</summary>
     static int FacesOf(TerrainStreamer st, Mesh mesh, Vector3 at, float within)
     {
@@ -37,21 +67,27 @@ public partial class ZFightTest
         return scene.Faces.Count(f => scene.Sources[f.Source] == "it");
     }
 
-    /// <summary>The fighting pairs round each point (the terrain's drawing gathered there as the drawn scene's check gathers it), and the first few by their sources.</summary>
+    /// <summary>
+    /// The fighting pairs round the points (the terrain's drawing gathered round each as the drawn scene's check gathers it), each
+    /// pair once however many points see it, and the first few points by their sources.
+    /// </summary>
     (int Pairs, string Seen) Fights(TerrainStreamer st, IEnumerable<Vector3> points)
     {
-        int pairs = 0;
+        var pairs = new HashSet<(Vector3I, Vector3I, Vector3I)>();
         string seen = "";
         foreach (Vector3 p in points)
         {
             var scene = new CoplanarScene();
             scene.Gather(st, p, p, 30f);
             List<Coplanar.Pair> fights = scene.Fighting(Depth);
-            pairs += fights.Count;
+            // Where each face of a pair lies in the world, to the millimetre, and the side it is seen from.
+            Vector3I Mm(System.Numerics.Vector3 v) => new((int)MathF.Round(v.X * 1000f), (int)MathF.Round(v.Y * 1000f), (int)MathF.Round(v.Z * 1000f));
+            Vector3I At(Coplanar.Face x) => Mm(new System.Numerics.Vector3(p.X, p.Y, p.Z) + (x.A + x.B + x.C) / 3f);
+            foreach (Coplanar.Pair f in fights) pairs.Add((At(scene.Faces[f.P]), At(scene.Faces[f.Q]), Mm(Coplanar.Front(scene.Faces[f.P]))));
             if (fights.Count > 0 && seen.Length < 200)
                 seen += System.FormattableString.Invariant($" round ({p.X:F0}, {p.Y:F1}, {p.Z:F0}): {fights.Count}, the most between {Coplanar.BySource(scene.Faces, fights, s => scene.Sources[s])[0].Sources};");
         }
-        return (pairs, seen);
+        return (pairs.Count, seen);
     }
 
     /// <summary>The corners of the far chunks round a point, where their drawings stand (at sea level).</summary>

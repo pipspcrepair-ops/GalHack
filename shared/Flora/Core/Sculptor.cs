@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using GalHack.Geometry;
 
 namespace GalHack.Plants;
 
@@ -56,7 +57,56 @@ internal sealed class Sculptor
 
     void End() => _depth--;
 
-    public PlantMesh Finish() => new() { Positions = _p.ToArray(), Normals = _n.ToArray(), Colors = _c.ToArray(), PartOf = _owner.ToArray(), PartKind = _kinds.ToArray() };
+    /// <summary>What has been laid down so far, as it was laid.</summary>
+    PlantMesh Laid() => new() { Positions = _p.ToArray(), Normals = _n.ToArray(), Colors = _c.ToArray(), PartOf = _owner.ToArray(), PartKind = _kinds.ToArray() };
+
+    /// <summary>
+    /// The finished mesh, through the one rule against z-fighting (<see cref="Coplanar.Cut"/>): a plant's parts meet by
+    /// overlapping (a fork's tube backs into the branch it grows from, as wide and as many-sided where they meet, and runs on
+    /// along it when it forks nearly straight on), so whatever of one part lies on another's face is cut into it. A plant is
+    /// drawn from both sides, so both sides go to the cut, each face its colours as the engine keeps them (a byte a channel).
+    /// </summary>
+    public PlantMesh Finish()
+    {
+        PlantMesh m = Laid();
+        int n = m.Triangles;
+        var faces = new List<Coplanar.Face>(n * 2);
+        var part = new List<int>(n * 2);
+        var drawn = new List<int>(n * 2);
+        static Vector4 Kept(Vector4 c) => new(Coplanar.Drawn(c.X), Coplanar.Drawn(c.Y), Coplanar.Drawn(c.Z), Coplanar.Drawn(c.W));
+        for (int t = 0; t < n; t++)
+        {
+            int i = t * 3;
+            Vector3 front = m.Normals[i] + m.Normals[i + 1] + m.Normals[i + 2];
+            var f = new Coplanar.Face(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2], front, Coplanar.Look(0, Kept(m.Colors[i]), Kept(m.Colors[i + 1]), Kept(m.Colors[i + 2])), m.PartOf[t]);
+            foreach (Coplanar.Face side in new[] { f, f with { Front = -front } })
+            {
+                faces.Add(side);
+                part.Add(m.PartOf[t]);
+                drawn.Add(2 * t);
+            }
+        }
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, drawn: drawn);
+        if (cuts.Count == 0) return m;
+        var p = new List<Vector3>(m.Positions.Length);
+        var nr = new List<Vector3>(m.Positions.Length);
+        var c = new List<Vector4>(m.Positions.Length);
+        var owner = new List<int>(n);
+        var whole = new List<Coplanar.Piece> { new(Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ) };
+        for (int t = 0; t < n; t++)
+            foreach (Coplanar.Piece piece in cuts.TryGetValue(2 * t, out List<Coplanar.Piece> kept) ? kept : whole)
+            {
+                foreach (Vector3 w in new[] { piece.A, piece.B, piece.C })
+                {
+                    int i = t * 3;
+                    p.Add(m.Positions[i] * w.X + m.Positions[i + 1] * w.Y + m.Positions[i + 2] * w.Z);
+                    nr.Add(m.Normals[i]);
+                    c.Add(m.Colors[i] * w.X + m.Colors[i + 1] * w.Y + m.Colors[i + 2] * w.Z);
+                }
+                owner.Add(m.PartOf[t]);
+            }
+        return new PlantMesh { Positions = p.ToArray(), Normals = nr.ToArray(), Colors = c.ToArray(), PartOf = owner.ToArray(), PartKind = m.PartKind };
+    }
 
     /// <summary>
     /// Nothing floats: whatever the body plan left adrift gets a branch. A group of parts that no part
@@ -68,7 +118,7 @@ internal sealed class Sculptor
     {
         for (int pass = 0; pass < 40; pass++)
         {
-            PlantMesh m = Finish();
+            PlantMesh m = Laid();
             PlantAudit.Report r = PlantAudit.Analyse(m);
             var adrift = new List<int>(r.Adrift());
             bool lobe = false;
