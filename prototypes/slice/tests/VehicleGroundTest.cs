@@ -22,8 +22,8 @@ namespace Slice.Tests;
 /// deepest overlap with anything solid stays under a stated tolerance, and with the rider kept in the seat it
 /// takes input and moves away under its own control. The hover bike also hops, standing and at full boost, and
 /// stays level in the air and lands rideable; thrown onto its roof it rights itself and drives on without a
-/// remount; ridden at a trunk and a crown it stops short of each. In Survival it comes from the pack and goes back by the game's
-/// own keys (VehicleGroundTest.Controls). Heavy ships break trees, light ones land on or clear a crown (VehicleGroundTest.Woods;
+/// remount; ridden at a trunk and a crown it stops short of each. In Survival, before the cases, it comes from the pack and goes
+/// back by the game's own keys (VehicleGroundTest.Controls). Heavy ships break trees, light ones land on or clear a crown (VehicleGroundTest.Woods;
 /// --woods-only for those alone). Run with:
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/VehicleGroundTest.tscn
 /// </summary>
@@ -260,22 +260,18 @@ public partial class VehicleGroundTest : Node
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
         Vector3 way = ClearWay(spot);
-        HoverBike bike = null;
         bool survival = mode == nameof(GameMode.Survival);
         if (survival)
         {
-            // By the game's own keys (VehicleGroundTest.Controls), then back where the cases start.
-            foreach (int x in FromThePack(way, b => bike = b)) yield return x;
-            if (bike == null) yield break;
-            bike.Position = _game.Zone.GroundAt(spot.X + way.X * 3f, spot.Z + way.Z * 3f) + Vector3.Up * HoverBike.Hover;
-            bike.Yaw = YawOf(way);
-            bike.Settle();
+            // By the game's own keys first (VehicleGroundTest.Controls); then the sleeper back on the open ground, and the cases
+            // start as in Creative, on a bike placed for them.
+            foreach (int x in ByTheKeys(way)) yield return x;
+            _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.2f).ToNumerics());
+            foreach (int x in _drive.UntilSettled()) yield return x;
+            foreach (int x in _drive.Wait(30)) yield return x;
         }
-        else
-        {
-            bike = _game.Bikes.Place(spot + way * 3f, YawOf(way));
-            Check(_game.Survivor.Mount(bike), $"{mode}: on the hover bike");
-        }
+        HoverBike bike = _game.Bikes.Place(spot + way * 3f, YawOf(way));
+        Check(_game.Survivor.Mount(bike), $"{mode}: on the hover bike");
         _game.Survivor.Yaw = bike.Yaw;
         _game.ThirdPerson = true; // the rider's figure is drawn and posed on the bike
         foreach (int x in _drive.Wait(20)) yield return x;
@@ -439,9 +435,8 @@ public partial class VehicleGroundTest : Node
         foreach (int x in Tornado(bike, mode)) yield return x;
         ReportFacing(mode, "through the hops, the flip and its recovery, the drops and crashes, a crosswind with gusts and a tornado");
 
-        if (survival) foreach (int x in OffAndUp(bike)) yield return x;
         _game.Survivor.Dismount();
-        if (_game.Bikes.All.Contains(bike)) _game.Bikes.Remove(bike);
+        _game.Bikes.Remove(bike);
         if (survival) foreach (int x in AcrossWater()) yield return x;
     }
 
