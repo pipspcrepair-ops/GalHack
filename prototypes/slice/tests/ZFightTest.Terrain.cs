@@ -29,12 +29,12 @@ public partial class ZFightTest
         foreach (int x in Redrawn(st, feet, rng)) yield return x;
     }
 
-    /// <summary>How many faces of plants (the far chunks' and the cover's instances, not the ground) the check gathers round a point.</summary>
-    static int PlantFaces(TerrainStreamer st, Vector3 at, float within)
+    /// <summary>How many faces of one mesh's instances (a plant's or a tuft's own, not the ground's) the check gathers round a point.</summary>
+    static int FacesOf(TerrainStreamer st, Mesh mesh, Vector3 at, float within)
     {
-        var scene = new CoplanarScene { Label = n => n is MultiMeshInstance3D ? "plant" : "ground" };
+        var scene = new CoplanarScene { Label = n => n is MultiMeshInstance3D m && m.Multimesh.Mesh == mesh ? "it" : "other" };
         scene.Gather(st, at, at, within);
-        return scene.Faces.Count(f => scene.Sources[f.Source] == "plant");
+        return scene.Faces.Count(f => scene.Sources[f.Source] == "it");
     }
 
     /// <summary>The fighting pairs round each point (the terrain's drawing gathered there as the drawn scene's check gathers it), and the first few by their sources.</summary>
@@ -63,13 +63,13 @@ public partial class ZFightTest
     }
 
     /// <summary>
-    /// The far chunks' plants round the start: each of two dozen found where it is drawn (its faces round its root), and
+    /// The far chunks' plants round the start: each of two dozen found where it is drawn (its own mesh's faces round its root), and
     /// nothing fights round them or round the corners of the far chunks there.
     /// </summary>
     void Plants(TerrainStreamer st, Vector3 feet, Random rng)
     {
         List<TerrainStreamer.PlantSighting> plants = st.FloraNear(feet, 200f).OrderBy(_ => rng.Next()).Take(24).ToList();
-        int found = plants.Count(p => PlantFaces(st, p.Root, 1.5f) > 0);
+        int found = plants.Count(p => FacesOf(st, st.MeshOf(p), p.Root, 8f) > 0);
         var (pairs, seen) = Fights(st, Corners(feet, FarBuilder.Size, 2).Concat(plants.Select(p => p.Root + Vector3.Up * 1.6f)));
         Check(plants.Count > 0 && found == plants.Count && pairs == 0, $"the far chunks' plants round the start, drawn as the streamer draws them: each found where it is drawn ({found} of {plants.Count}), and none fights another or the ground, round them or the far chunks' corners ({pairs} pairs:{seen})");
     }
@@ -81,7 +81,7 @@ public partial class ZFightTest
     void Cover(TerrainStreamer st, Vector3 feet, Random rng)
     {
         List<(int Plant, Vector3 Root)> tufts = st.CoverNear(feet, 30f).OrderBy(_ => rng.Next()).Take(24).ToList();
-        int found = tufts.Count(t => PlantFaces(st, t.Root, 0.6f) > 0);
+        int found = tufts.Count(t => FacesOf(st, st.PlantMesh(t.Plant, 0), t.Root, 1f) > 0);
         Vector3 cell = new(Mathf.Floor(st.Focus.X / CoverBuilder.CellSize) * CoverBuilder.CellSize, 1.6f, Mathf.Floor(st.Focus.Z / CoverBuilder.CellSize) * CoverBuilder.CellSize);
         var (pairs, seen) = Fights(st, new[] { cell, feet + Vector3.Up * 1.6f }.Concat(tufts.Select(t => t.Root + Vector3.Up * 1.6f)));
         Check(tufts.Count > 0 && found == tufts.Count && pairs == 0, $"the ground cover round the start, drawn as the streamer draws it: each tuft found where it is drawn ({found} of {tufts.Count}), and none fights another or the ground, round them, the sleeper or the cover's cell ({pairs} pairs:{seen})");

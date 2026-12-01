@@ -20,6 +20,11 @@ public sealed class CoplanarScene
     public readonly List<float> Reaches = new();
     public readonly List<string> Sources = new();
     readonly Dictionary<string, int> _source = new();
+    /// <summary>
+    /// Opaque multimeshes whose instances the renderer can't give back, by source, not gathered: a headless run's renderer keeps
+    /// only a buffer handed to it whole, so one written instance by instance (a swarm's, a school of fish's) has none to read.
+    /// </summary>
+    public readonly HashSet<string> Unread = new();
 
     /// <summary>What a node counts as when the worst sources are listed: its name and its parent's, digits dropped.</summary>
     public Func<Node, string> Label = DefaultLabel;
@@ -82,10 +87,16 @@ public sealed class CoplanarScene
             var surfaces = new Surface[m.Mesh.GetSurfaceCount()];
             for (int s = 0; s < surfaces.Length; s++) surfaces[s] = Opaque(m.Mesh, s, mm.MaterialOverride ?? m.Mesh.SurfaceGetMaterial(s));
             // Each instance where it is drawn, from the buffer the engine draws them from: read back one at a time, a headless
-            // run's renderer (which keeps no instances) gives every one as the identity, and all of a far chunk's plants and
-            // all the ground cover were piled up at their node's origin, fighting there.
-            float[] b = count > 0 ? m.Buffer : null;
+            // run's renderer gives every one as the identity, and all of a far chunk's plants and all the ground cover were
+            // piled up at their node's origin, fighting there. With no buffer to read (see Unread), none is placed anywhere.
             int stride = 12 + (m.UseColors ? 4 : 0) + (m.UseCustomData ? 4 : 0);
+            bool opaque = Array.Exists(surfaces, s => s != null);
+            float[] b = count > 0 && opaque ? m.Buffer : Array.Empty<float>();
+            if (b.Length < count * stride)
+            {
+                if (opaque) Unread.Add(Label(mm));
+                count = 0;
+            }
             int src = Source(mm);
             for (int i = 0; i < count; i++)
             {
