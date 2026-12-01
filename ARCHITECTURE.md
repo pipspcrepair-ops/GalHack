@@ -361,7 +361,7 @@ From [test-coverage-audit.md](test-coverage-audit.md).
 - **Seeds stay random every run.** At most 4 Godot runs machine-wide, through the queue scripts. Each multi-world test counts as one run.
 
 ## 9b. Host and clients
-Co-op is host-authoritative (DESIGN.md 1532, 1550, 1581). To be confirmed against `prototypes/coop` before step 2b.
+Co-op is host-authoritative (DESIGN.md 1532, 1550, 1581). `prototypes/coop` is deleted (owner, 2 Dec: "Delete coop too"). It can still be read in the archive tag archive/prototypes-2026-11 if needed.
 
 | What | Simulated where | Sent how |
 |---|---|---|
