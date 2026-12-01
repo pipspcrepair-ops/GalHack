@@ -237,8 +237,7 @@ public sealed partial class PlanetWorld
     {
         context ??= new BuildContext();
         var watch = Stopwatch.StartNew();
-        PoiGenerator.Gen.WorldForce force = context.Force;
-        WorldProfile profile = force.Apply(ProfileFor(spec, context.Set.NoFactionGround, force));
+        WorldProfile profile = ProfileOf(spec, context);
         // Where its star lies in the galaxy is part of what the world rolls from; a lone world's zone is rolled by the odds.
         float depth = context.Share?.Depth ?? -1f, rollDepth = depth;
         double Lap() { double t = watch.Elapsed.TotalMilliseconds; return t; }
@@ -314,6 +313,10 @@ public sealed partial class PlanetWorld
 
     /// <summary>Where the last world's infrastructure time went, s (tests print it; empty where the infrastructure isn't compiled in).</summary>
     public static string LastAroundTimes = "";
+
+    /// <summary>A world's profile as it is built: its roll, as its set and what a new game forced have it.</summary>
+    public static WorldProfile ProfileOf(PlanetSpec spec, BuildContext context) =>
+        context.Force.Apply(ProfileFor(spec, context.Set.NoFactionGround, context.Force));
 
     public static WorldProfile ProfileFor(PlanetSpec spec, bool startWorld = false, PoiGenerator.Gen.WorldForce force = null) =>
         WorldProfile.Roll(Planets.Gen.Hash.Of(spec.Seed, 0x50F1), spec.Archetype.ToString(), startWorld, force?.Population, force?.PopulationNow);

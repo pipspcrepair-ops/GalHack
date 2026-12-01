@@ -9,6 +9,7 @@
 #     hull <site>     a capital ship: the capital-hull site (data/sites.txt) its hull is composed from
 #     faction / held  who holds it while it's live (its core and defenders)
 #     zones           near (close to the start world), orbit, moon, belt, deep
+#     tags            words; "drive" marks a kind that had a warp or fold drive (a ship, or a ship's wreckage)
 #
 #   orbit <id>        how a system's space is filled
 #     match           default, or start (a start system)
@@ -48,7 +49,7 @@ space derelict_freighter
   salvage salvage
   hull hulk_nose_down
   zones near orbit belt
-  tags wreck ship salvage
+  tags wreck ship salvage drive
   pitch A bulk hauler dead in its orbit, cargo doors open, lights out since the collapse.
 
 space wreck_field
@@ -58,7 +59,7 @@ space wreck_field
   danger 1
   salvage scrap
   zones near orbit belt
-  tags wreck field salvage
+  tags wreck field salvage drive
   pitch Hull plates, containers and a broken drive section, tumbling slowly apart.
 
 space escape_pods
@@ -79,7 +80,7 @@ space drifting_hulk
   salvage salvage
   hull hulk_liner
   zones near orbit moon belt
-  tags wreck ship hulk
+  tags wreck ship hulk drive
   pitch A gutted liner on a slow spin, its spine broken, something still running inside.
 
 space broken_station
@@ -100,7 +101,7 @@ space military_wreck
   salvage military
   hull hulk_warship
   zones orbit belt deep
-  tags wreck military ship
+  tags wreck military ship drive
   pitch A frigate cut in two, its point-defence still tracking anything that moves.
 
 space generation_hulk
@@ -111,7 +112,7 @@ space generation_hulk
   salvage rare
   hull hulk_liner
   zones belt deep
-  tags wreck ship colony cryo
+  tags wreck ship colony cryo drive
   pitch Kilometres of decks, gardens gone to dust, and cryo vaults still drawing power.
 
 space old_shipyard
