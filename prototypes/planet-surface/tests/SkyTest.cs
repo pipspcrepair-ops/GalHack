@@ -187,6 +187,9 @@ public partial class SkyTest : Node
         PlanetWorld world = Main.StartOf(PlanetSpec.Roll(seed, Archetype.Temperate, 0), Main.Catalog);
         rig.SetWorld(world);
         rig.Stars.Finish();
+        // Midnight where the pictures are taken (on the equator, as Advance stands an eye with no place of its own): searched
+        // before the rig stood, from the pole, near a solstice it fell at any hour, the sun up.
+        rig.Stand(StarSystem.NoonLongitude, Math.PI / 2, 0.0);
         double midnight = 0.0;
         for (double t = 0.0; t < 1.0; t += 0.004) if (rig.SunAt(t).Y < rig.SunAt(midnight).Y) midnight = t;
         var sky = (ShaderMaterial)rig.Environment.Sky.SkyMaterial;
