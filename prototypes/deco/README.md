@@ -2,33 +2,6 @@
 
 The deco pieces that dress GalHack's points of interest and that players unlock and build with: 226 chunky, flat-shaded procedural pieces in 22 theme sets, each in every state the collapse could leave it in. On top of the pieces sit arrangement templates that furnish a room as it was used, and a seeded disorder pass that leaves it as it was found: knocked over, broken, burnt, overgrown, rusted, a chair still pushed back from the table. Outdoor sites (an evacuation jam, a crashed airliner, a derailed train...) are dressed the same way, and ore deposits get rock formations as surface tells. Everything is plain C# data and code in `shared/`, with a thin Godot adapter, so the POI generator, the slice and the building code can all use it. Nothing here is an imported asset: every mesh is built from boxes, wedges, cylinders and domes in code.
 
-![Vehicles: intact at the front, old-world hulks behind, then preserved, knocked, broken, burnt, overgrown, rusted, doors open, buried](screenshots/vehicles.png)
-![A saloon car in every state](screenshots/piece_sedan.png)
-![A crashed airliner along its scar, a century on](screenshots/airliner_crash.png)
-![An evacuation jam: one lane left clear, poles down, wires on the ground](screenshots/evacuation_jam.png)
-![A canteen as used and as found](screenshots/canteen.png)
-![Ore surface tells: outcrops, fractures and scree for each ore](screenshots/ores.png)
-
-## Run it
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/deco -Play
-```
-
-| Key | |
-| --- | --- |
-| WASD, mouse | fly, look (click to capture the mouse, Esc frees it) |
-| Space / Ctrl (or E / Q) | up / down |
-| Shift | fast |
-| [ / ] | previous / next set |
-| T | the rooms and sites: each as used (left) and as found (right) |
-| 1 to 4 | room state: active, abandoned, infested, ruined |
-| R | reseed the rooms and sites |
-| O | the ore surface tells |
-| F1 | hide the help |
-
-Each set is a strip: one column per piece, one row per state (intact, old world, preserved, knocked over, broken, burnt, overgrown, rusted, doors open, half-buried), labelled. Lights and animations (flicker, blink, pulse, sparks) run on the intact row.
-
 ## The catalogue
 
 `shared/Items/data/deco.json`, loaded by `shared/Items/Core/DecoCatalogue.cs`. Each piece has an id, name, set (and `also` sets it furnishes), roles (desk, chair, bed... what templates and POI props ask for), a footprint in small-grid cells (0.5 m, front facing -z; on the large grid it rounds up to whole 2 m cells), the grids it goes on, its mount (floor, wall, ceiling, or on top of a desk or counter at that piece's `surface` height), a bill of items from `items.json` (validated against the item catalogue), a tech-tree node per grid in the same shape as the slice's block unlocks (level, cost, parent, tab `deco`; a set's first piece is its root and the rest hang under it), the states it has, the ways it can fall, an optional light (range, energy) and animation, a tech level (low, mid, high), a salvage class for wrecks, and an optional own palette. `uniqueOnly` marks the pieces whose bill needs precursor alloy, a unique find, so they come from salvage only.
@@ -136,35 +109,6 @@ Only formations 0.8 m or bigger are solid; scree never is.
 
 `.\tools\test-all.ps1` runs both with every other prototype; all 28 test scenes pass.
 
-## Screenshots
-
-`tests/Screenshot.tscn` renders one view to a PNG off-screen:
-
-```powershell
-godot --path prototypes/deco res://tests/Screenshot.tscn -- --view=<view> --out=shots/x.png
-```
-
-| View | Shows |
-| --- | --- |
-| `set:<id>[:<part>/<parts>]` | a set's whole strip |
-| `front:<id>:<part>/<parts>` | the intact row at eye level |
-| `piece:<id>` | one piece in every state |
-| `room:<demo>` | a demo room or site as used and as found |
-| `close:<demo>:before\|after` | one copy of a room or site up close |
-| `ores` | the ore surface tells |
-
-Add `--state=ruined` (or `active`, `infested`) for rooms. The renders go to `shots/`, which git ignores. The chosen ones are in `screenshots/`:
-
-| Shot | Shows |
-| --- | --- |
-| [vehicles](screenshots/vehicles.png) | mid-tech vehicles, intact at the front and every state behind |
-| [piece_sedan](screenshots/piece_sedan.png), [piece_sofa](screenshots/piece_sofa.png) | one piece in every state: a car outdoors, a sofa indoors (old world keeps its cushions) |
-| [alien](screenshots/alien.png), [rail](screenshots/rail.png) | the alien set's three looks; rolling stock |
-| [canteen](screenshots/canteen.png), [ward](screenshots/ward.png), [assembly_hall](screenshots/assembly_hall.png), [barn](screenshots/barn.png), [greenhouse](screenshots/greenhouse.png), [vault](screenshots/vault.png) | rooms as used (left) and as found, abandoned a century on (right) |
-| [evacuation_jam](screenshots/evacuation_jam.png), [pile_up](screenshots/pile_up.png), [airliner_crash](screenshots/airliner_crash.png), [derailed_train](screenshots/derailed_train.png) | sites from their near end: in use (left), abandoned (right) |
-| [airliner_gate](screenshots/airliner_gate.png) | an airliner left at the gate, airbridge at the nose door and stairs at the rear |
-| [ores](screenshots/ores.png) | the ore surface tells: rows of outcrop slabs, bedrock and boulders, fractures and scree for each ore |
-
 ## Layout
 
 | Path | What's in it |
@@ -179,7 +123,7 @@ Add `--state=ruined` (or `active`, `infested`) for rooms. The renders go to `sho
 | `shared/Deco/Core/DecoOreTells.cs` | Ore surface tells |
 | `shared/Deco/Core/Arrange/` | Rooms, layout checks, planner, disorder, sites, and `DecoPoi`, the one call POI dressing makes |
 | `shared/Deco/Engine/` | Godot adapter: materials, mesh cache, `DecoNode` (one piece with collision, light and animation), `DecoPlanView` (a whole dressed room) |
-| `prototypes/deco/` | This showroom and its tests |
+| `prototypes/deco/` | The library's tests |
 
 ## Integration
 
@@ -264,5 +208,5 @@ The later infrastructure agent can string its power and rail networks with the s
 - Some items are only in the catalogue, not yet in the game:
   - Deco blocks are not registered with building or the slice's tech tree. The steps are above.
   - The deconstructor hook is described above; the salvage tables are data only.
-- The showroom shows exposure only for pieces in outdoor sets. Fences, scarecrows and wells in the farm strip age as if sheltered; in a POI, `Exposed` decides.
+- Exposure shows only for pieces in outdoor sets. Fences, scarecrows and wells in the farm strip age as if sheltered; in a POI, `Exposed` decides.
 - No sounds.

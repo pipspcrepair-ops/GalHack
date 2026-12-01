@@ -4,22 +4,15 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Manufacturing</RootNamespace>
     <Nullable>disable</Nullable>
-    <!-- Building's chunk mesher runs on every edit; let the JIT optimise, as building does. -->
+    <!-- The tests time the catalogue and the machines; let the JIT optimise, as building does. -->
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\Testing\Checks.cs" />
     <!-- The item catalogue, production machines, deposit shapes and the adapter to building. -->
     <Compile Include="..\..\shared\Items\**\*.cs" />
-    <!-- Building's structure core and its view, compiled from where they live. Never copied, never changed here. -->
+    <!-- Building's structure core, compiled from where it lives. Never copied, never changed here. -->
     <Compile Include="..\building\src\Structures\**\*.cs" />
-    <Compile Include="..\building\src\Presentation\**\*.cs" />
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
-    <!-- diegetic-ui's in-world screen (the glass, look-and-click cursor, hot spots, redraw manager)
-         and the theme it builds on, compiled from where they live, as the slice does. -->
-    <Compile Include="..\diegetic-ui\src\Screens\**\*.cs" />
-    <Compile Include="..\diegetic-ui\src\Theme\**\*.cs" />
-    <Compile Include="..\diegetic-ui\src\Logic\FocusMachine.cs" />
-    <Compile Include="..\diegetic-ui\src\Logic\Items.cs" />
   </ItemGroup>
 </Project>

@@ -4,13 +4,6 @@ Proves that GalHack's interface can live on things in the world, stay quick to u
 
 In the game, the primary interface is a full-screen Tab menu. In-world screens are usable flavour that show the same panels, so this prototype's screen component hosts any panel built for that menu (see [the panel contract](#the-panel-contract)).
 
-![Ship systems console, a role mid-drag](screenshots/console.png)
-![The holo-table star map](screenshots/holo.png)
-![The wrist computer](screenshots/wrist.png)
-![The temperature vital flashing in the cold store](screenshots/cold.png)
-![The invasion countdown on the visor and the console](screenshots/invasion.png)
-![Just looking at the constructor: the cursor on an order button, lit](screenshots/look.png)
-
 ## What it proves
 
 - **A reusable in-world screen** (`src/Screens`, see [Using the screen component](#using-the-screen-component)). Any UI panel (a Godot `Control`) is drawn into a `SubViewport` and shown on a panel in the world through a scanline-and-glow surface shader. Look at it from within reach and a cursor sits on the glass where you aim: what's under it lights up, and the mouse clicks, drags and scrolls there. Press E to ease the view in and frame it for close work. Either way every mouse event becomes a ray from the camera; the ray is intersected with the panel's plane, converted to UV and then to viewport pixels, and pushed into the SubViewport as an ordinary mouse event, so stock Controls, our widgets and panels built for the full-screen Tab menu all work unchanged. The world keeps running throughout.
@@ -52,31 +45,6 @@ In the game, the primary interface is a full-screen Tab menu. In-world screens a
 | Visor | Vitals along the bottom curve of the glass, a compass arc with contacts, and a mini-map with unsurveyed space left dark. It fades out when all is well. A vital flashes while it is still only a warning, before it costs health. The readouts lag slightly behind fast head turns. The glass frosts in the cold, pulses red when you're hurt, and flashes on the side a warning shot came from |
 | Sirens | Rotating red beacons that wake with the invasion warning and spin faster as it gets closer |
 
-## Play it
-
-From the repo root, in PowerShell:
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/diegetic-ui -Play
-```
-
-| Key | Action |
-| --- | --- |
-| WASD, mouse | Walk and look |
-| Shift | Sprint |
-| Space | Jump |
-| Ctrl (hold) | Crouch |
-| Look at a screen | A cursor appears on it where you aim, within reach. Click, Shift-click, drag (hold and turn) and scroll there |
-| E | Step in: frame the screen or holo-table you're looking at, with a free cursor (easier for dragging roles) |
-| Mouse, left button | Use the cursor on the screen; drag roles and the lever |
-| Esc | Step back from a screen (or free the mouse when walking) |
-| Tab | Raise or lower the wrist computer |
-| C | Debug: shove into the cold store (-60 °C); the temperature vital flashes, then hurts |
-| I | Debug: invasion warning in fast time (a minute a second): 10, 5 and 1 minute calls, sirens, console countdowns |
-| F | Debug: a hostile's warning shot misses the ship; the visor flashes toward it and the cockpit chirps |
-
-The siren whoop and the warning chirp are synthesised in code (`src/World/Sfx.cs`). No audio files are used.
-
 ## Test it
 
 ```powershell
@@ -117,11 +85,9 @@ The siren whoop and the warning chirp are synthesised in code (`src/World/Sfx.cs
 
 Run it windowed (`$GodotConsole --path prototypes/diegetic-ui res://tests/UiTest.tscn`) and it also prints what each SubViewport costs per redraw on your machine.
 
-`tests/Screenshot.tscn -- --view=console|holo|wrist|cold|invasion|invasion-late|fire|constructor|trader|look|overview --out=file.png` renders a view to a PNG. Run it windowed, not headless.
-
 ## Using the screen component
 
-Everything below lives in `src/Screens` (plus the theme in `src/Theme`) and depends only on Godot, so another prototype compiles it in from here, as the slice and manufacturing do:
+Everything below lives in `src/Screens` (plus the theme in `src/Theme`) and depends only on Godot, so another prototype compiles it in from here, as the slice does:
 
 ```xml
 <Compile Include="..\diegetic-ui\src\Screens\**\*.cs" />

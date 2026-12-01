@@ -9,7 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\Testing\Checks.cs" />
-    <Compile Include="..\..\shared\Testing\Backstop.cs" />
     <Compile Include="..\..\shared\Testing\Rolls.cs" />
     <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->
     <Compile Include="..\..\shared\Geometry\**\*.cs" />

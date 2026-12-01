@@ -17,6 +17,7 @@ namespace Wildlife;
 /// </summary>
 public partial class GibsTest : Node3D
 {
+    const uint Floor = 1u << 0; // the floor and the crate's collision layer
     Gibs _gibs;
     int _frame;
     double _worstMs;
@@ -24,7 +25,7 @@ public partial class GibsTest : Node3D
 
     public override void _Ready()
     {
-        var floor = new StaticBody3D { CollisionLayer = Layers.World };
+        var floor = new StaticBody3D { CollisionLayer = Floor };
         floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(60f, 1f, 60f) }, Position = Vector3.Down * 0.5f });
         floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1f, 0.8f, 1f) }, Position = new Vector3(1.2f, 0.4f, 0f) }); // a crate
         AddChild(floor);
@@ -64,7 +65,7 @@ public partial class GibsTest : Node3D
             Aabb box = b.GlobalTransform * new Aabb(shape.Position - half, half * 2f);
             if (box.Position.Y < -0.03f) sunk++;
             // Resting on something: a ray from its middle straight down meets a floor, a crate or another piece just under it.
-            var q = PhysicsRayQueryParameters3D.Create(box.GetCenter(), box.GetCenter() + Vector3.Down * (box.Size.Y * 0.5f + 0.08f), Layers.World | _gibs.Layer);
+            var q = PhysicsRayQueryParameters3D.Create(box.GetCenter(), box.GetCenter() + Vector3.Down * (box.Size.Y * 0.5f + 0.08f), Floor | _gibs.Layer);
             q.Exclude = new Godot.Collections.Array<Rid> { b.GetRid() };
             if (space.IntersectRay(q).Count == 0 && box.Position.Y > 0.05f) floating++;
         }

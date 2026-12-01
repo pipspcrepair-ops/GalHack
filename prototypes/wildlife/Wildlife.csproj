@@ -12,19 +12,16 @@
   <ItemGroup>
     <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
-    <!-- The bestiary: everything that moves, generated, built and run. This prototype is its showroom. -->
+    <!-- The bestiary: everything that moves, generated, built and run. This prototype holds its tests. -->
     <Compile Include="..\..\shared\Bestiary\**\*.cs" />
     <Compile Include="..\..\shared\Testing\**\*.cs" />
-    <!-- The sky seam check every prototype with a sky of its own runs (tests/SkySeamTest). -->
-    <Compile Include="..\..\shared\Sky\**\*.cs" />
     <!-- The one crater shape: the generator's impact craters and the strike stamps' bowls. -->
     <Compile Include="..\..\shared\Terrain\CraterShape.cs" />
     <!-- Terrain-digging's engine-free voxel store and mesher, used in place: cave crawlers live
-         in real dug tunnels and generator caves (src/Bridges/VoxelSpace.cs, the showroom, tests). -->
+         in real dug tunnels and generator caves (src/Bridges/VoxelSpace.cs, the tests). -->
     <Compile Include="..\terrain-digging\src\Terrain\**\*.cs" />
     <!-- The planet generator's pure core (and its colour tables), used in place: species are built
-         for their home landforms (src/Core/LandformFauna.cs), and the tests and the home-landform
-         screenshots stand creatures on real generated planets. -->
+         for their home landforms, and the tests stand creatures on real generated planets. -->
     <Compile Include="..\planet-generator\src\Gen\**\*.cs" />
     <Compile Include="..\planet-generator\src\Look\**\*.cs" />
     <!-- The one star model a planet's record names its star by (GalHack.Stars). -->

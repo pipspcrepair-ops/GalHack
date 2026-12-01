@@ -12,7 +12,7 @@ namespace Manufacturing.Game;
 /// Where the shared data lives, seen from this prototype when it runs from source. Nothing is
 /// copied: the item data is read from shared/Items/data, building's catalogue from
 /// prototypes/building/data (with the production machines, guns and precursor armour appended),
-/// the vessel parts from the physics sandbox, and the screen look from diegetic-ui.
+/// and the vessel parts from the physics sandbox.
 /// </summary>
 public static class DataPaths
 {
@@ -21,7 +21,6 @@ public static class DataPaths
     public static string Items => Path.Combine(Repo, "shared", "Items", "data");
     public static string BuildingData => Path.Combine(Repo, "prototypes", "building", "data");
     public static string VesselParts => Path.Combine(Repo, "prototypes", "physics-sandbox", "data", "vessel-parts.json");
-    public static string DiegeticUi => Path.Combine(Repo, "prototypes", "diegetic-ui");
     public static string Blueprints => Path.Combine(Project, "data", "blueprints");
 
     /// <summary>A blueprint of the slice's starter set (the starter vessel is starter.gbp), for <see cref="LoadBlueprint"/>.</summary>

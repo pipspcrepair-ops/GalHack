@@ -2,19 +2,6 @@
 
 Proves that GalHack's deliberately limited digging is rock-solid, fast on modest PCs and fun. The genre's usual voxel troubles are terrain growing into things, holes that differ between players, saves that lose edits, and cracks at chunk seams. Here each one is ruled out by design and checked by a headless test.
 
-![A fresh landscape](screenshots/landscape.png)
-![A dug pit exposing an ore vein](screenshots/pit.png)
-![A test crater, mid-blast](screenshots/crater.png)
-![Two blocks set into a slope, meeting the ground flush](screenshots/block.png)
-
-Blocks set into the ground, before (the old clearing: the block plus a margin, cell by cell, smoothed into a moat) and after (flush):
-
-| Before | After |
-| --- | --- |
-| ![Blocks of every size and angle on a slope, each in a trench](screenshots/row-before.png) | ![The same blocks meeting the ground flush](screenshots/row-after.png) |
-| ![A base corner in a moat, with a gap under its floor](screenshots/corner-before.png) | ![The same corner meeting the ground flush](screenshots/corner-after.png) |
-| ![Two blocks in the notches they cleared](screenshots/block-before.png) | ![The same blocks, flush](screenshots/block.png) |
-
 ## The rules, and how they hold
 
 | Rule | How |
@@ -48,95 +35,45 @@ Blocks set into the ground, before (the old clearing: the block plus a margin, c
 
 I chose this over the two other options. Clearing only cells inside plus a "hard boundary" density still smooths the corner where ground meets face (a chamfer up to half a cell). Leaving the terrain untouched and masking it in the shader leaves collision inside the block, puts terrain back if the block is removed, and needs every block's box in the shader. Cutting the mesh gives exact contact for drawing and collision at once, costs about 0.6 ms per chunk remesh with a 30-block base cut in (0.2 ms without), and only chunks near blocks pay it.
 
-**Presentation** (`src`):
-- `TerrainView` snapshots each dirty chunk's neighbourhood (just references), meshes it on a worker, and swaps finished meshes in under a 2 ms frame budget. Collision is split into eight hashed 8³ blocks per chunk, each on its own body, so a dig only makes Jolt rebuild the blocks it changed. That was the one expensive main-thread step.
-- `GatherTool` aims by walking the cell grid, not the collision mesh, so it always targets the real terrain even mid-rebuild.
-- The look is a 1970s paperback after Chris Foss: toon light, lavender shadows, orange soil, banded rust rock, ore in a glowing aqua nothing else uses, bedrock with a faint cell grid, and a ringed giant over the rim mountains.
-- Sound is synthesised in code at startup (`Sfx.cs`): filtered noise and decaying sines. There are no audio files, so nothing to license.
-
-## Play it
-
-From the repo root, in PowerShell:
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/terrain-digging -Play
-```
-
-| Key | Action |
-| --- | --- |
-| WASD, mouse | Walk and look |
-| Shift | Sprint |
-| Space | Jump; hold in the air for the jetpack (climb out of pits) |
-| Ctrl | Crouch: smaller capsule, lower eye, slower. You stay down until there is room to stand. |
-| Left mouse (hold) | Dig the cells under the crosshair, anywhere but bedrock (under blocks and the POI too). Ore goes to the counter. |
-| Right mouse | Place a 2 m block: clears the cells inside it, the ground around meets it flush |
-| C | Test crater (crash or liftoff) at the crosshair |
-| Q | Ore detector ping: marks nearby deposits through the ground |
-| F5 / F9 | Save / load (atomic, audited). Saves go to `saves/`, which is git-ignored. |
-| F8 | Wipe every chunk mesh and collider, regenerate from seed + edits, and confirm every mesh hash is identical |
-| B | Chunk borders; chunks flash yellow as they're remeshed |
-| H | Hide the controls |
-| Esc | Free the mouse |
-
-The crosshair turns red on bedrock, and orange on a block.
-
 ## Test it
 
 ```powershell
 .\tools\test.ps1 -Project prototypes/terrain-digging -Scene res://tests/DigTest.tscn
 ```
 
-`tests/DigTest.tscn` runs 69 checks headless in about 23 s and exits 0 or 1 (`-- --flush` runs only the flush-contact ones, in 2 s):
-- **Rules 1–6, 9 and 10:** remove-only under 1000 random edits of every kind (with exact accounting); bedrock depth and refusals; dig anywhere (the tool under, beside and 6 m below a block, a tunnel right under it, a crater cutting up to and under it, the POI's ground dug, cratered and built into, bedrock under a block still refused, and the block never moves); blocks clearing their volume; capped craters; dry pits beside the lake; generator caves; a floating island.
+`tests/DigTest.tscn` runs headless and exits 0 or 1 (`-- --flush` runs only the flush-contact ones, in 2 s):
+- **Rules 1–6, 9 and 10:** remove-only under 1000 random edits of every kind (with exact accounting); bedrock depth and refusals; dig anywhere (the tool under, beside and 6 m below a block, a tunnel right under it, a crater cutting up to and under it, the POI's ground dug, cratered and built into, bedrock under a block still refused, and the block never moves); blocks clearing their volume; capped craters; dry pits beside the lake; generator caves.
 - **Rule 4, blocks meet the ground flush** (`tests/DigTest.Contact.cs`): 28 blocks on flat ground and a 30° slope (2 m and 0.5 m; square, turned 17° to 90°, tilted, off the cell grid, barely in the ground and buried nine tenths; slabs; rows of touching blocks). For each:
   1. no solid cell is left whose centre is inside, and exactly those cells were cleared
   2. no cell outside changed, density or material (tolerance: none)
   3. every vertex of the new surface is an old one to the bit, or a cut point on a block face that lies on the old surface (within 2 mm), and nothing is drawn inside a block
   4. rays straight down within 1.5 m find the ground where it was (143,000 rays, worst 0.003 mm, which is float rounding), and 3 cm outside every bottom edge the ground is untouched, so the face runs down into it with no gap
 
-  Also: three blocks across an 8-chunk corner leave open edges only along block faces (no cracks or T-junctions across seams), with the winding kept; no cut needs a fallback; taking blocks down leaves exactly the mesh of the same cells dug with no block, closed, nothing floating; the same blocks in either order on two separate worlds give bit-identical meshes; a save and load bring the meshes back identical; the same holds 20 km from the origin; and in the running scene, a block turned 28° into the slope leaves the ground's collision exactly where it was outside it and none inside it, then a tunnel is dug under it with the player standing on it, and neither moves. For comparison, the old clearing (the slice's `BuildTool.ClearGround`) on the same blocks cut 317 cells outside them and dropped the ground nearby by up to 2.8 m.
+  Also: three blocks across an 8-chunk corner leave open edges only along block faces (no cracks or T-junctions across seams), with the winding kept; no cut needs a fallback; taking blocks down leaves exactly the mesh of the same cells dug with no block, closed, nothing floating; the same blocks in either order on two separate worlds give bit-identical meshes; a save and load bring the meshes back identical; the same holds 20 km from the origin. For comparison, the old clearing (the slice's `BuildTool.ClearGround`) on the same blocks cut 317 cells outside them and dropped the ground nearby by up to 2.8 m.
 - **Rules 8 and 11:**
   - 400 edits replicated to two separate instances, one serialised and one shuffled with duplicates, give identical cell and mesh hashes.
   - Logs and saves round-trip byte for byte.
   - A simulated crash after the temp write but before the swap leaves the old save intact, and it loads.
   - The audit refuses a flipped bit, a truncated file, a save that silently lost a chunk of edits, an edit on bedrock, and a buried structure. With a corrupt save and a good backup, loading falls back to the backup and says so.
 - **Mesher:** shared seam vertices around an 8-chunk corner match bit for bit; no open edges across seams; winding agrees with normals.
-- **Scene:**
-  - Stuck rescue for a player and a crate (2 physics frames), and no false rescue while standing.
-  - Crouch: the capsule shrinks, you can't stand under a 1 m overhang, a crouched player in a crawlspace is left alone, and a buried crouched player is rescued to standing room.
-  - The keys end to end: dig, place, F5, dig into a fresh hole, F9, rescued. Then crater and detector.
-  - F8: all 2048 chunks identical, and nobody falls while the colliders are rebuilt.
-  - Procedural sound levels.
-- **Performance:** 1000 random digs through the real pipeline, 10 per frame.
 
 Typical numbers on a Ryzen 7 5800X3D:
 
 | | |
 | --- | --- |
 | Surface Nets remesh, one thread | avg 0.22 ms, max 0.4–0.6 ms per chunk (~550 triangles) |
-| Remesh job on the workers | avg 0.75 ms. A handful of 1000s go over 5 ms when the OS descheduled a worker or the GC paused it. |
-| Mesh swap-in on the main thread | avg 0.5 ms (render 0.08, collision 0.45) |
-| Worst frame of terrain work | 3.4–5.4 ms at 10 digs per frame, which is far more than a player can do |
-| Startup | 462 chunk meshes, 246k triangles in ~2 s headless, ~4.5 s windowed (behind a loading message) |
 | Remesh with a 30-block base cut in, one thread | avg 0.6 ms, max about 4 ms per chunk (0.2 ms for the same holes without it) |
-
-`tests/Screenshot.tscn -- --view=landscape|pit|crater|block|row|corner --out=file.png` renders a view (windowed). `--legacy` clears `row` and `corner` the old way, for before-and-after pictures. `--view=map` writes a top-down layout map headless; `--debug=1|2` shows normals or unlit albedo.
 
 ## Known limits
 
 - The world is a fixed 256 × 256 × 128 m box with rim mountains; streaming chunks in and out is future work.
-- Collision rebuilds still cost about 0.45 ms per chunk on the main thread. Fine for a player digging; a heavy multiplayer dig-fest would want collision near bodies prioritised, or Jolt shapes built off-thread.
-- Occasional worker and frame spikes are GC pauses from per-job array allocation; pooling those arrays would remove most of them.
-- The prototype's own blocks can't be removed or stacked, and placement checks the player's body but not crates or creatures. (`ChunkStore.RemoveVolume` is there for games that take blocks down; the tests use it.)
 - A block is cut as its whole cell: a slope or wedge shaped block buried in the ground clips the ground over its full box, so its open side would show the hollow under the ground. A window block likewise. Shaped volumes would fix it; nothing needs them yet.
 - The ground inside a base's rooms is natural ground: a floor laid level on a slope has ground above it on the uphill side, as in Empyrion, until it is dug out. A game that wants rooms cleared can pass their air cells to `ClearForStructure` as volumes too.
 - Where a block was built into ground that was already dug, a cleared cell next to the dug ground outside is drawn open, so the old hole's rim shows against the block's face (a dug look, never ground growing).
 - `SampleDensity` and the stuck guard read cells, so within half a cell of a block face they see the cleared cells as air even where the ground is drawn up to the face. That errs on the side of open space.
 - Structure volumes registered by callers aren't saved by `TerrainSave` (the store's own blocks are): the game re-registers them when it rebuilds its structures, and `ReplaceStateWith` keeps them across a terrain load.
 - A verified `.tmp` left by a crash is ignored on load rather than recovered. Recovering it is a safe follow-up.
-- Water is visual and static: you walk on the lake bed, and there's no swimming.
 - The generator's ore and caves are tuned for this map; the planet-generator replaces `SimpleTerrainSource` wholesale.
-- The HUD is a debug overlay, not the diegetic UI. Single player only, though edits are already diffs, ready for networking.
 
 ## Integration
 
@@ -216,7 +153,7 @@ and in `Remove(Vessel v, Int3 cell)`, let go of every block that leaves the base
                 if (!s.Has(p)) _zone.Edits.ReleaseStructure(BlockKey(v, p));
 ```
 
-The two existing `ClearGround` calls (a new base's core in `StartStructure`, each block in `TryPlace`) stay as they are. Checked on a scratch copy of the slice branch (9d6f974) with this terrain core: it builds, its `PlayerTest` passes all 76 checks (a base founded, five blocks built onto it, one taken down), and its `base` view goes from a sag ring round the base ([before](screenshots/slice-base-before.png)) to grass meeting the blocks ([after](screenshots/slice-base-after.png)). If vessels are ever saved and loaded, call `ClearGround` for each block of a restored base: its cells are already cleared, so that only re-registers the volumes.
+The two existing `ClearGround` calls (a new base's core in `StartStructure`, each block in `TryPlace`) stay as they are. Checked on a scratch copy of the slice branch (9d6f974) with this terrain core: it builds, its `PlayerTest` passes all 76 checks (a base founded, five blocks built onto it, one taken down), and its `base` view goes from a sag ring round the base to grass meeting the blocks. If vessels are ever saved and loaded, call `ClearGround` for each block of a restored base: its cells are already cleared, so that only re-registers the volumes.
 
 Optional tidying in the slice: `Player/SurvivalTool.cs` (the "ANCHORED" message) and `Start/Bunker.cs` (`Diggable`) test `Verdict.Anchored`, which compiles with an obsolete warning and is never true; drop those branches. `Bunker.Dig` digs the bunker's whole volume plus a margin on purpose (rooms underground); registering its blocks with `ClearForStructure` as well would make its stairwell meet the ground flush.
 

@@ -45,9 +45,6 @@ public partial class TerrainPatch : Node3D
     public int ChunkCount => _pieces.Count;
     public int Rebuilt { get; private set; }
 
-    /// <summary>The far rings and water are built (screenshots wait for them).</summary>
-    public bool FarReady => _farTask == null || _farTask.IsCompleted && _farApplied && _clip.Complete;
-
     sealed class Piece
     {
         public TInt3 Key;

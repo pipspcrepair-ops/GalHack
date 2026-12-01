@@ -468,10 +468,24 @@ public partial class ArrangeTest : TestBase
                 }
     }
 
+    /// <summary>The planet generator's ore colours and glows (DepositLook), as the game will pass them in.</summary>
+    static readonly (string Name, string Hex, float Glow, bool Glints)[] Ores =
+    {
+        ("Iron", "d0582c", 0.25f, true), ("Copper", "2cc8a0", 0.25f, true), ("Silicon", "f4f2ff", 0.25f, true), ("Carbon", "34303c", 0.05f, false),
+        ("Water ice", "7cd4ff", 0.25f, false), ("Titanium", "c8ccdc", 0.4f, true), ("Cobalt", "2a58f0", 0.4f, true), ("Sulfur", "f4d81c", 0.4f, false),
+        ("Thorium", "6aff5a", 0.6f, false), ("Crystal", "e070ff", 0.6f, true), ("Resin", "ffa020", 0.4f, false),
+    };
+
+    static readonly (string Label, DecoTellKind Kind, int Shape, float Radius)[] TellRows =
+    {
+        ("OUTCROP: SLABS", DecoTellKind.Outcrop, 0, 1.6f), ("OUTCROP: BEDROCK", DecoTellKind.Outcrop, 1, 1.6f), ("OUTCROP: BOULDERS", DecoTellKind.Outcrop, 2, 1.8f),
+        ("FRACTURE", DecoTellKind.Fracture, 0, 1.4f), ("SCREE", DecoTellKind.Scree, 0, 1.4f),
+    };
+
     void TestOreTells()
     {
-        foreach (var (name, hex, glow, glints) in Showroom.Ores)
-            foreach (var (label, kind, shape, radius) in Showroom.TellRows)
+        foreach (var (name, hex, glow, glints) in Ores)
+            foreach (var (label, kind, shape, radius) in TellRows)
             {
                 DecoMeshData a = DecoOreTells.Build(kind, DecoRgb.Hex(hex), glow, glints, 11, radius, null, shape);
                 DecoMeshData b = DecoOreTells.Build(kind, DecoRgb.Hex(hex), glow, glints, 11, radius, null, shape);
