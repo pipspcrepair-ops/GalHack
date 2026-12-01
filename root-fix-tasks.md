@@ -384,6 +384,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
 
 **T2.6 The places stack per world** (L, high effort, 3 slices: places, ruins and hulks per world; caves and the underworld; sky traffic; depends on T1.1, T2.4, and T0.7's PlaceTest split, which its proofs use)
 - **Builds:** `PoiPlaces`, `RuinLoot`, `Hulks`, `SkyTraffic`, `Caves` and `Underworld` made with each world, not once on the starter. The bunker gets no special rules.
+- **Every world's places come from its own layers** (owner, 1 Dec: "the POI's populating ALL worlds are based around their layers"): what a world's layer roll names (its `hub`, `industry`, `farm`, `plant`, `poi`, `region` and `state`, summed by `WorldRoll.Combine`; world-layers.md 8) decides which places it has and in what state, on the start world, its moon and every other world alike, never the starter's set.
 - **Closes:**
   - OW#3, #18, #20; SA C-E2, C-E3 (C-E1, the bunker as the suit's only shelter, is T4.4);
   - InsideTest `--unseen` "nothing of a cave's sim in a place's dug rooms", which fails on plain batch2 (18 Nov): caves and the underworld bleed into places;
@@ -397,6 +398,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
   - **Stamps are planned before a world's first chunk column is read.** Otherwise the `_columns` cache (`PlanetTerrainSource.cs:61`) bakes in no cave mouths, because `CaveMouths` returns null while `Stamps.Count == 0` (`CaveMouths.cs:45`, :54).
 - **Proof:**
   - a moon and another star's world have their own towns, ruins, people and caves, rolled with their own profile;
+  - on fresh seeds, every world's places are the ones its own layer roll names, and two worlds with different rolls get different places;
   - the world probe's places rows pass on every body;
   - InsideTest `--unseen` passes;
   - a moon's undergrounds are served by its own `Underworld`, and its cave mouths are in the first chunk columns read;
@@ -745,7 +747,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - builds a warp drive, fuels it, and warps to another planet in the system, its fuel spent;
   - mines fold crystal on the system's high-gravity world (trading comes last, so the start system's trader isn't used);
   - builds a fold drive, refines fold fuel, folds to another star, its fuel spent by distance, and lands on a world there;
-  - on every world it lands on, finds that world's own places, weather, wildlife and NPCs where its record has them (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
+  - on every world it lands on, finds that world's own places (the ones its layer roll names), weather, wildlife and NPCs where its record has them (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
   A failure names the step and the world. The test joins the full gate (T0.5).
 
 ## After the core: climb and descent, and saving
