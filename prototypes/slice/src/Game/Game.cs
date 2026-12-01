@@ -222,12 +222,21 @@ public partial class Game : Node3D
         if (scene) tree.CurrentScene = Next;
     }
 
-    /// <summary>The world chosen: generate it, and everything that lives in it.</summary>
+    /// <summary>
+    /// The game's start (T2.9): the galaxy made from the world's seed, its star found, its system generated carrying the start's
+    /// set and the world it starts on; made at <see cref="Begin"/>. Null till then.
+    /// </summary>
+    public PlanetSurface.World.StartPlace Place { get; private set; }
+
+    /// <summary>The world chosen: its start found (<see cref="Place"/>), then its world generated there, and everything that lives in it.</summary>
     void Begin()
     {
         GD.Print($"world: {World}");
+        var finding = System.Diagnostics.Stopwatch.StartNew();
+        Place = World.Place();
+        GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {finding.Elapsed.TotalMilliseconds:F0} ms");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
-        Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = World.Spec(), Context = new PlanetSurface.World.BuildContext { Start = true, Force = World.Force }, PickStart = PickStart };
+        Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
         AddChild(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         // Placed every frame from interpolated transforms, so it is not interpolated itself.

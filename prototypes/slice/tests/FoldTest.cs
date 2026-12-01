@@ -467,7 +467,7 @@ public partial class FoldTest : Node
         // The right star, and its own system.
         Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && Flight.Charts.Visited.Contains(star),
             $"arrived round {Catalogue.Name(star)}: the space round its star, its sky and the charts agree");
-        StarSystem catalogue = star == Flight.HomeStar ? Flight.HomeSystem : StarProfile.Of(Catalogue, star);
+        StarSystem catalogue = StarSystem.Of(Catalogue, star, Flight.Profile.Carried(star));
         Check(system.StarKey == Catalogue.SystemSeed(star) && Same(system, catalogue), $"its system is the catalogue star's own, built again from its seed the same: {Describe(system)}");
         Check(system.Bodies.Count(o => o.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8
               && system.Bodies.Any(o => o.Spec is { HighGravity: true } && Planets.Gen.DepositField.DriveKinds(o.Spec).Contains(Planets.Gen.DepositKind.Crystal)),

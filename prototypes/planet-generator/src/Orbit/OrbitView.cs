@@ -97,7 +97,7 @@ public partial class OrbitView : Node3D
         _clouds.SetShaderParameter("cloud_map", clouds);
         _atmosphere.SetShaderParameter("color", C(look.Atmosphere));
         // The planet viewer's sky is drawn from the seed's galaxy too.
-        _galaxy = new GalaxySky(spec.Seed, StarKind.YellowDwarf, false);
+        _galaxy = new GalaxySky(spec.Seed);
         _galaxy.Bind(_space);
         _space.SetShaderParameter("star_turn", GalaxySky.Basis(_galaxy.Tilt));
         _ring.Visible = look.Ring;

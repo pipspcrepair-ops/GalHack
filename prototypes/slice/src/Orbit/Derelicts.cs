@@ -52,12 +52,13 @@ public sealed class DerelictPlan
 /// </summary>
 public static class Derelicts
 {
-    public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, GlobeMap globe, double atmosphereRadius,
+    /// <param name="theme">the salvage theme its system's set names (data/orbit.txt), or null for the default</param>
+    public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, string theme, GlobeMap globe, double atmosphereRadius,
         OrbitRules rules, Catalogue catalogue, ItemCatalogue items)
     {
         var plans = new List<DerelictPlan>();
         int site = 0;
-        foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed, start: true))
+        foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed, theme))
         {
             if (poi.Zone is not ("near" or "orbit")) continue; // moons, belts and deep space are other zones
             site++;

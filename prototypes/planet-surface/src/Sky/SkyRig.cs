@@ -285,9 +285,8 @@ public partial class SkyRig : Node3D
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("sun_energy"), s.SunEnergy);
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("density"), s.Density);
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("stars_by_day"), s.StarsByDay);
-        // The game's seed is the galaxy's; the world found its home star in it when it was built.
-        world.ChartStars();
-        Stars = new GalaxySky(world.Catalogue, world.HomeStar, world.Spec.Seed);
+        // The galaxy is the world's system's, its star the system's, and it stands by the system's seed: one frame for every world of it.
+        Stars = new GalaxySky(world.Catalogue, world.HomeStar, world.StarSystem.StarKey);
         Stars.Bind(_sky);
         // The noise tile must divide the planet both ways, so clouds join across the seams.
         float W = (float)world.Width, H = (float)world.Height;

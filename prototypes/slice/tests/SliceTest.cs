@@ -156,7 +156,7 @@ public partial class SliceTest : Node
     {
         GameData data = GameData.Shared;
         WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested);
-        var spec = world.Spec();
+        var spec = world.Place().Body.Spec;
         WorldChoice f1 = WorldChoice.Fresh(), f2 = WorldChoice.Fresh();
         Check(f1.Seed != f2.Seed && WorldChoice.FromArgs(new[] { "--seed", "42", "--planet", "ice" }) == new WorldChoice(42, Planets.Gen.Archetype.Ice, 0)
               && WorldChoice.FromArgs(new[] { "--seed=42" }).Seed == 42 && WorldChoice.FromArgs(System.Array.Empty<string>()) == null,

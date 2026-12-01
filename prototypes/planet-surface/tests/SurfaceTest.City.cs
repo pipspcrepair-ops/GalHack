@@ -185,7 +185,7 @@ public partial class SurfaceTest
             for (int k = 0; k < 4; k++)
             {
                 var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Temperate, 0);
-                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, new BuildContext { Start = true }));
+                PlanetWorld w = await Task.Run(() => Main.StartOf(spec, Main.Catalog));
                 worlds++;
                 double d = ToDungeon(w, out int count);
                 total += count;

@@ -38,8 +38,10 @@ public partial class GalaxyTest : Node
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         try
         {
-            ulong seed = (ulong)_rng.NextInt64();
-            GD.Print($"galaxy seed {seed}");
+            // The catalogue's own galaxy, apart from the game's: -- --galaxy-seed=N replays it.
+            string asked = Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--galaxy-seed="))?["--galaxy-seed=".Length..];
+            ulong seed = asked != null && ulong.TryParse(asked, out ulong given) ? given : (ulong)_rng.NextInt64();
+            GD.Print($"galaxy seed {seed}; -- --galaxy-seed={seed} replays it");
             var made = Stopwatch.StartNew();
             long before = GC.GetTotalMemory(true);
             Galaxy g = Galaxy.Make(seed);
@@ -50,10 +52,9 @@ public partial class GalaxyTest : Node
             Regions(g);
             Nebulae(g);
             Names(g);
-            Homes(g);
             Starts();
             OneStarModel(g);
-            int home = g.Home(StarKind.YellowDwarf, seed, false);
+            int home = g.Find(new[] { StarKind.YellowDwarf }, 0f, seed);
             made.Restart();
             before = GC.GetTotalMemory(true);
             SkyView view = SkyView.From(g, home);
@@ -143,49 +144,17 @@ public partial class GalaxyTest : Node
         Check(!g.Nebulae.Any(n => GalaxyNames.IsForbidden(n.Name)), $"nor any nebula: {g.Nebulae[0].Name}, {g.Nebulae[1].Name}");
     }
 
-    void Homes(Galaxy g)
-    {
-        int was = Checks.Failures;
-        for (int i = 0; i < 40; i++)
-        {
-            var archetype = (Archetype)_rng.Next(Enum.GetValues<Archetype>().Length);
-            PlanetSpec spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, _rng.Next(PlanetSpec.VariantCount));
-            SkySystem sky = SkySystem.For(spec);
-            StarKind want = sky.Star;
-            int home = g.Home(want, spec.Seed, sky.Nebula);
-            Star s = g.Stars[home];
-            bool rim = new Vector2(s.Position.X, s.Position.Z).Length() >= Galaxy.RimFrom;
-            // At the outer tip of an arm: on the rim and well inside the arm, not in the gap beside it (a nebula
-            // world may take its nebula on the rim instead, where no arm's tip holds one).
-            bool tip = g.ArmShare(s.Position) <= Galaxy.TipShare || sky.Nebula && s.Nebula >= 0;
-            if (s.Kind != want || !rim || !tip || g.Neighbours(home).Count == 0)
-            {
-                Check(false, $"a home for {spec}: {s.Kind} wanted {want}, {g.Neighbours(home).Count} neighbours, rim {rim}, {g.ArmShare(s.Position):F2} of an arm's width off its line");
-                return;
-            }
-            if (sky.Nebula && (s.Nebula < 0 || g.Nebulae[s.Nebula].Kind == NebulaKind.Dark) && g.Stars.Any(c => c.Kind == want && c.Nebula >= 0 && new Vector2(c.Position.X, c.Position.Z).Length() >= Galaxy.RimFrom && g.Neighbours(c.Id).Count >= 4 && g.Nebulae[c.Nebula].Kind != NebulaKind.Dark))
-                Check(false, $"a nebula world's home is in a nebula ({spec})");
-        }
-        Check(Checks.Failures == was, "40 random worlds: each home is a real star of the world's own class, at the outer tip of a spiral arm, with neighbours");
-        foreach (StarKind k in new[] { StarKind.RedDwarf, StarKind.OrangeDwarf, StarKind.YellowDwarf, StarKind.WhiteStar, StarKind.BlueGiant })
-            Check(g.Stars[g.Home(k, 77, false)].Kind == k, $"a {k} home exists");
-    }
-
     // ---- The start (T2.9 slice 3) ----------------------------------------------------------------------
 
-    /// <summary>A start as the game makes it from a world choice: its galaxy, its star, its system and the body it starts on.</summary>
+    /// <summary>A start as the game makes it from a world choice (<see cref="WorldChoice.Place"/>): its galaxy, its star, its system and the body it starts on.</summary>
     static (Galaxy Galaxy, int Star, StarSystem System, Orbiter Body) StartOf(WorldChoice w)
     {
-        PlanetSpec spec = w.Spec();
-        SkySystem sky = SkySystem.For(spec);
-        Galaxy g = Galaxy.Make(spec.Seed);
-        int star = g.Home(spec.Star, Galaxy.HomeKey(spec.Seed, spec.Star, sky.Nebula), sky.Nebula);
-        StarSystem system = StarSystem.For(spec, sky, spec.WidthMeters, g.SystemSeed(star));
-        return (g, star, system, system.Home);
+        StartPlace place = w.Place();
+        return (place.Galaxy, place.Star, place.System, place.Body);
     }
 
     /// <summary>Why a system falls short of a start of this choice, or null.</summary>
-    static string StartFault(StarSystem system, WorldChoice w) => system.StartFault();
+    static string StartFault(StarSystem system, WorldChoice w) => system.Meets(w.Set);
 
     /// <summary>Why a start body isn't the world a choice asked for (its kind, its air, its size), or null.</summary>
     static string NotAsChosen(Orbiter body, WorldChoice w, bool vacuum)
@@ -218,7 +187,9 @@ public partial class GalaxyTest : Node
             var (g, star, system, body) = StartOf(choice);
             Star s = g.Stars[star];
             float r = new Vector2(s.Position.X, s.Position.Z).Length();
-            string why = !GOrK(s.Kind) ? $"under a {s.Kind}" : g.DepthOf(star) >= 0.25f || r < Galaxy.RimFrom ? $"{r:F0} ly out, depth {g.DepthOf(star):F2}" : NotAsChosen(body, choice, id == "vacuum") ?? StartFault(system, choice);
+            string why = !GOrK(s.Kind) ? $"under a {s.Kind}" : g.DepthOf(star) >= 0.25f || r < Galaxy.RimFrom ? $"{r:F0} ly out, depth {g.DepthOf(star):F2}"
+                : star != g.Find(choice.Set.Stars, choice.Set.Depth, choice.Seed) ? $"star {star}, not the one its set's search finds"
+                : NotAsChosen(body, choice, id == "vacuum") ?? StartFault(system, choice);
             GD.Print($"  (start {id}, seed {choice.Seed}: star {star}, a {s.Kind} {r:F0} ly out; {body.Spec}{(why != null ? $"; {why}" : "")})");
             if (why == null) continue;
             wrong++;
@@ -228,23 +199,28 @@ public partial class GalaxyTest : Node
 
         // The start system is the one the galaxy gives its star, and another rim G or K star carrying the same set meets it.
         var (sg, sstar, ssystem, _) = StartOf(choices[0].Choice);
-        StarSystem again = StarProfile.Of(sg, sstar);
+        StarSystem again = StarSystem.Of(sg, sstar, choices[0].Choice.Set);
         string differs = Differs(ssystem, again);
         Check(differs == null, $"starts: the start system ({choices[0].Id}, seed {choices[0].Choice.Seed}) is the one its galaxy gives its star, built again from the galaxy alone{(differs != null ? $" (not: {differs})" : "")}");
         var others = Enumerable.Range(0, sg.Stars.Length).Where(id => id != sstar && GOrK(sg.Stars[id].Kind) && sg.DepthOf(id) < 0.25f && sg.Stars[id].Region != Region.Satellite).ToList();
         int other = others[(int)(choices[0].Choice.Seed % (ulong)others.Count)];
-        StarSystem carried = StarProfile.Of(sg, other);
+        StarSystem carried = StarSystem.Of(sg, other, choices[0].Choice.Set);
         string fault = NotAsChosen(carried.Home, choices[0].Choice, false) ?? StartFault(carried, choices[0].Choice);
         Check(fault == null, $"starts: another rim {sg.Stars[other].Kind} (star {other}) carrying the start's set meets it ({fault ?? "met"})");
 
-        // A world's orbit in a system that carries no start: its salvage is the default theme's, not the start's.
+        // A world's orbit in a system that carries no start: its salvage is the default theme's, not the start's (on an orbit
+        // seed where the two differ, the first of up to 32).
         var rng = new Random();
+        List<string> Picks(ulong at, string theme) => PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, at, theme).Where(p => p.Zone is "near" or "orbit").Select(p => p.Site.Id).Distinct().ToList();
+        string startTheme = Requirements.Start(null, null, false, 16, 0f).SalvageTheme;
         ulong seed = (ulong)rng.NextInt64();
+        for (int i = 0; i < 32 && Picks(seed, null).SequenceEqual(Picks(seed, startTheme)); i++) seed = (ulong)rng.NextInt64();
+        List<string> plain = Picks(seed, null), start = Picks(seed, startTheme);
         var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
         GameData data = GameData.Shared;
-        var planned = Derelicts.Plan(WorldChoice.Library, seed, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).Select(p => p.Site.Id).Distinct().ToList();
-        var plain = PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, seed, start: false).Where(p => p.Zone is "near" or "orbit").Select(p => p.Site.Id).Distinct().ToList();
-        Check(planned.SequenceEqual(plain), $"starts: an orbit outside the start's system (seed {seed}) gets the default salvage ({string.Join(", ", plain)}), not the start's ({string.Join(", ", planned)})");
+        var planned = Derelicts.Plan(WorldChoice.Library, seed, Requirements.None.SalvageTheme, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).Select(p => p.Site.Id).Distinct().ToList();
+        Check(planned.SequenceEqual(plain) && !plain.SequenceEqual(start),
+            $"starts: an orbit outside the start's system (seed {seed}) gets the default salvage ({string.Join(", ", planned)}), not the start's ({string.Join(", ", start)})");
     }
 
     /// <summary>How two builds of a system differ, or null: their bodies, kind, parent, orbit and world, one for one.</summary>
@@ -290,7 +266,7 @@ public partial class GalaxyTest : Node
         {
             int id = Array.FindIndex(g.Stars, s => s.Kind == k);
             if (!Check(id >= 0, $"galaxy {g.Seed} has a {k} to look at")) continue;
-            StarSystem system = StarProfile.Of(g, id);
+            StarSystem system = StarSystem.Of(g, id, Requirements.None);
             SkySystem sky = SkyOf(g, id, system);
             StarModel model = StarModel.Of(k);
             Check(system.Kind == k && sky.Star == k && sky.Palette.Kelvin == model.Kelvin && system.Luminosity == model.Brightness,
@@ -306,7 +282,7 @@ public partial class GalaxyTest : Node
             if (id < 0) continue;
             kinds++;
             N.Vector3 far = SkyView.Colour(g.Stars[id].Kind);
-            Planets.Look.Rgb disc = SkyOf(g, id, StarProfile.Of(g, id)).Palette.Disc;
+            Planets.Look.Rgb disc = SkyOf(g, id, StarSystem.Of(g, id, Requirements.None)).Palette.Disc;
             float off = MathF.Max(MathF.Abs(far.X - disc.R), MathF.Max(MathF.Abs(far.Y - disc.G), MathF.Abs(far.Z - disc.B)));
             if (off <= 0.01f) continue;
             unlike++;
@@ -319,7 +295,7 @@ public partial class GalaxyTest : Node
         int yellow = Array.FindIndex(g.Stars, s => s.Kind == StarKind.YellowDwarf);
         if (!Check(yellow >= 0, $"galaxy {g.Seed} has a yellow dwarf to measure against")) return;
         WarpRules warp = WarpRules.Shared;
-        float least = Spaceflight.HighOrbitOf(StarProfile.Of(g, yellow).Star, warp);
+        float least = Spaceflight.HighOrbitOf(StarSystem.Of(g, yellow, Requirements.None).Star, warp);
         var nearer = new List<string>();
         int measured = 0;
         foreach (StarKind k in Enum.GetValues<StarKind>())
@@ -327,7 +303,7 @@ public partial class GalaxyTest : Node
             int id = Array.FindIndex(g.Stars, s => s.Kind == k);
             if (id < 0) continue;
             measured++;
-            float high = Spaceflight.HighOrbitOf(StarProfile.Of(g, id).Star, warp);
+            float high = Spaceflight.HighOrbitOf(StarSystem.Of(g, id, Requirements.None).Star, warp);
             if (high < least * 0.999f) nearer.Add($"a {k}'s {high / 1000f:F1} km");
         }
         Check(measured >= 10 && nearer.Count == 0, $"no star's high orbit is nearer than a yellow dwarf's ({least / 1000f:F0} km): {measured} kinds measured{(nearer.Count == 0 ? "" : $"; nearer: {string.Join(", ", nearer)}")}");
@@ -343,13 +319,17 @@ public partial class GalaxyTest : Node
         Check(stars.Select(s => s.Name).SequenceEqual(Charts.Stars(g, view, home).Select(s => s.Name)), "the same every time");
         double worst = 0;
         int missing = 0;
+        string first = null;
         foreach (StarEntry s in stars.Where(s => !s.Home))
         {
             N.Vector3 truth = N.Vector3.Normalize(g.Stars[s.Id].Position - g.Stars[home].Position);
             worst = Math.Max(worst, Angle(truth, s.Direction));
-            if (!view.Resolved[s.Id] || !view.Listed(SkyView.CellOf(s.Direction)).Contains(s.Id) || view.Shown[s.Id] < SkyView.ChartFloor) missing++;
+            bool listed = view.Listed(SkyView.CellOf(s.Direction)).Contains(s.Id);
+            if (view.Resolved[s.Id] && listed && view.Shown[s.Id] >= SkyView.ChartFloor) continue;
+            missing++;
+            first ??= $"star {s.Id}, a {g.Stars[s.Id].Kind} {s.Light:F1} LY off: resolved {view.Resolved[s.Id]}, listed {listed}, shown {view.Shown[s.Id]:F3} against {SkyView.ChartFloor}";
         }
-        Check(worst < 1e-3 && missing == 0, $"every star on the map is in the sky, in the right direction (worst {worst:E1} degrees, {missing} missing)");
+        Check(worst < 1e-3 && missing == 0, $"every star on the map is in the sky, in the right direction (worst {worst:E1} degrees, {missing} missing{(first != null ? ": " + first : "")}; galaxy {g.Seed}, home {home})");
         Check(view.Shown[home] == 0f && !view.Resolved[home], "your own star isn't among the night's stars");
     }
 
@@ -612,7 +592,7 @@ public partial class GalaxyTest : Node
         Check(s.Galaxy.Stars[s.Home].Kind == _game.Surface.Planet.Sky.Star, $"this world's home star is a {s.Galaxy.Stars[s.Home].Kind}, the class of its own sun; id {s.Home}, {s.Galaxy.Name(s.Home)}");
         StarSystem system = _game.Surface.Planet.StarSystem;
         Check(system.StarKey == s.Galaxy.SystemSeed(s.Home), "and the system model is built from that star's own catalogue seed");
-        Check(system.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8 && system.StartFault() == null, "with all a start system promises");
+        Check(system.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8 && system.Meets(_game.Place.Set) == null, "with all a start system promises");
         GD.Print($"timings: galaxy made in {s.MakeMs:F0} ms and sky baked in {s.BakeMs:F0} ms on workers; {s.UploadMs:F1} ms on the main thread to upload {s.TextureBytes / 1024} KB");
         Check(s.UploadMs < 12.0, "the upload is no visible hitch: one texture a frame");
         Report();

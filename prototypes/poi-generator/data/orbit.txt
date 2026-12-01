@@ -209,4 +209,5 @@ orbit start
   wrecks 0.75 min 8
   danger 2
   nofactions
+  near 0.5
   set derelict_freighter 5 wreck_field 4 escape_pods 3 drifting_hulk 3 broken_station 2 old_shipyard 1 mining_outpost 2 meridian_relay 1 ledger_waystation 1

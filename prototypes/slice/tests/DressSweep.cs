@@ -165,7 +165,8 @@ public partial class DressSweep : Node
     PlanetWorld Build(WorldForce force, string type = "random")
     {
         WorldChoice choice = WorldChoice.Fresh(type);
-        PlanetWorld w = PlanetWorld.Build(choice.Spec(), Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Start = true, Force = force });
+        PlanetSurface.World.StartPlace start = choice.Place();
+        PlanetWorld w = PlanetWorld.Build(start.Body.Spec, Slice.Surface.SurfaceZone.PoiCatalog, start.Context(force));
         GD.Print($"  world {choice}: {w.Layers}");
         return w;
     }

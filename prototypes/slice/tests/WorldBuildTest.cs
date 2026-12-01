@@ -64,7 +64,11 @@ public partial class WorldBuildTest : Node
 
     static PoiCatalog Catalog => Slice.Surface.SurfaceZone.PoiCatalog;
 
-    static PlanetSpec Fresh() => WorldChoice.Fresh("temperate").Spec();
+    /// <summary>A plain world: a temperate world of a fresh seed, built alone, with no system.</summary>
+    static PlanetSpec Fresh() => PlanetSpec.Roll(WorldChoice.FreshSeed(), Planets.Gen.Archetype.Temperate, 0);
+
+    /// <summary>A fresh temperate start, as a new game finds it.</summary>
+    static StartPlace FreshStart() => WorldChoice.Fresh("temperate").Place();
 
     /// <summary>
     /// What a world's context decides: its profile, layers, depth, start town, and the places set down with their states (where
@@ -88,14 +92,15 @@ public partial class WorldBuildTest : Node
 
     IEnumerable<int> Built()
     {
-        PlanetSpec start = Fresh(), other = Fresh();
+        StartPlace place = FreshStart();
+        PlanetSpec start = place.Body.Spec, other = Fresh();
         GD.Print($"-- start world {start} (forced: {Forced}), plain world {other} --");
         // One at a time.
-        PlanetWorld first = PlanetWorld.Build(start, Catalog, new BuildContext { Start = true, Force = Forced });
+        PlanetWorld first = PlanetWorld.Build(start, Catalog, place.Context(Forced));
         string startAlone = Print(first);
         string otherAlone = Print(PlanetWorld.Build(other, Catalog, new BuildContext()));
         // Both at once.
-        Task<PlanetWorld> a = Task.Run(() => PlanetWorld.Build(start, Catalog, new BuildContext { Start = true, Force = Forced }));
+        Task<PlanetWorld> a = Task.Run(() => PlanetWorld.Build(start, Catalog, place.Context(Forced)));
         Task<PlanetWorld> b = Task.Run(() => PlanetWorld.Build(other, Catalog, new BuildContext()));
         foreach (int x in Wait(Task.WhenAll(a, b))) yield return x;
         string startBoth = Print(a.Result), otherBoth = Print(b.Result);
@@ -104,8 +109,8 @@ public partial class WorldBuildTest : Node
         Check(otherBoth == otherAlone, $"a plain world built beside the start comes out as built alone{(otherBoth == otherAlone ? "" : $": alone {otherAlone}; beside {otherBoth}")}");
         WorldProfile plain = PlanetWorld.ProfileFor(other);
         Check(Rolled(b.Result.Profile) == Rolled(plain), $"the plain world rolled its own profile ({b.Result.Profile}; its own {plain})");
-        Check(!b.Result.Context.Start && b.Result.Context.Force.Empty && b.Result.StartTown == null,
-            $"the plain world is no start world and has nothing forced (start {b.Result.Context.Start}, forced {b.Result.Context.Force}, start town {b.Result.StartTown != null})");
+        Check(!b.Result.Context.Set.StartTown && b.Result.Context.Force.Empty && b.Result.StartTown == null,
+            $"the plain world is no start world and has nothing forced (a start town required {b.Result.Context.Set.StartTown}, forced {b.Result.Context.Force}, start town {b.Result.StartTown != null})");
         Check(a.Result.Profile.Population == 10 && a.Result.Profile.Before == TechLevel.High, $"the start world took its forced roll ({a.Result.Profile})");
 
         // The load counters: each world's own.
@@ -114,8 +119,8 @@ public partial class WorldBuildTest : Node
         while (w.Pois.Count(p => p.Built == null) < 2 && wanted.Again)
         {
             wanted.Lacked(w.Spec.ToString());
-            PlanetSpec s = Fresh();
-            Task<PlanetWorld> next = Task.Run(() => PlanetWorld.Build(s, Catalog, new BuildContext { Start = true, Force = Forced }));
+            StartPlace s = FreshStart();
+            Task<PlanetWorld> next = Task.Run(() => PlanetWorld.Build(s.Body.Spec, Catalog, s.Context(Forced)));
             foreach (int x in Wait(next)) yield return x;
             w = next.Result;
         }
@@ -181,8 +186,8 @@ public partial class WorldBuildTest : Node
         string where = $"the {to} ({_game.Zone.Name}, {w.Spec})";
         WorldProfile own = PlanetWorld.ProfileFor(w.Spec);
         Check(Rolled(w.Profile) == Rolled(own), $"{where} rolled its own profile ({w.Profile}; its own {own})");
-        Check(!w.Context.Start && w.Context.Force.Empty, $"{where} is no start world and has nothing of the start's forced roll (start {w.Context.Start}, forced {w.Context.Force})");
+        Check(!w.Context.Set.StartTown && w.Context.Force.Empty, $"{where} is no start world and has nothing of the start's forced roll (a start town required {w.Context.Set.StartTown}, forced {w.Context.Force})");
         Check(w.StartTown == null, $"{where} has no start town");
-        Check(start.Context.Start && start.Context.Force == Forced, $"the start world was built as the start, with its forced roll ({start.Context.Force})");
+        Check(start.Context.Set.StartTown && start.Context.Force == Forced, $"the start world was built as the start, with its forced roll ({start.Context.Force})");
     }
 }

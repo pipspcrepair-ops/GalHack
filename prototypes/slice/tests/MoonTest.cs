@@ -122,7 +122,7 @@ public partial class MoonTest : Node
         double centre = (model.Position(moon, 0) - model.Position(model.Home, 0)).Length;
         double home = model.Home.Radius;
         double gap = centre - home - (_game.Surface.Physics.Zone.Ceiling + OrbitRules.Shared.Crossing.Band) - moon.Radius;
-        Check(model.StartFault() == null, $"a start system: {model.StartFault() ?? "everything it promises"}");
+        Check(model.Meets(_game.Place.Set) == null, $"a start system: {model.Meets(_game.Place.Set) ?? "everything it promises"}");
         Check(centre <= home * PlanetSurface.Skies.StarSystem.ThrusterMoonTo * 1.01 && gap is > 6000 and < 14000,
             $"the thruster moon is {moon.Name}, {centre / 1000:F1} km from the world's centre ({centre / home:F1} radii): {gap / 1000:F1} km of open space from the top of the climb to its ground, Empyrion's 8.3 to 12.3 km");
         Check(moon.Spec != null && moon.Spec.Airless, $"it is a vacuum world you can land on: {moon.Spec}");
@@ -534,8 +534,8 @@ public partial class MoonTest : Node
                  })) yield return x;
         Check(v.Controller?.Frozen == true && v.Body.Damage == hurtBefore && !_game.Suit.Dead, $"landed on {moon.Name} on its gear, undamaged, the sleeper alive at the controls (settled {v.Controller?.Frozen}, {v.AboveGround:F1} m up, damage {v.Body.Damage - hurtBefore:F2}, the suit's air at {_game.Suit.OxygenShare:P0})");
         var tilt = surface.Sky.Stars.Tilt;
-        float apart = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(System.Numerics.Quaternion.Dot(tilt, _game.Surface.Sky.Stars.Tilt)))) * 180f / MathF.PI;
-        float fromOrbit = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(System.Numerics.Quaternion.Dot(tilt, GalHack.Stars.SkyFrame.Tilt(_game.Spaceflight.FrameSeed(_game.Spaceflight.HomeStar)))))) * 180f / MathF.PI;
+        double apart = GlobeChecks.AngleBetween(tilt, _game.Surface.Sky.Stars.Tilt);
+        double fromOrbit = GlobeChecks.AngleBetween(tilt, GalHack.Stars.SkyFrame.Tilt(_game.Spaceflight.FrameSeed(_game.Spaceflight.HomeStar)));
         Check(apart < 0.01f && fromOrbit < 0.01f, $"on {moon.Name} the galaxy stands as it does from the start world and its orbit: {apart:F2} and {fromOrbit:F2} degrees off");
         float g = surface.Physics.Zone.Strength, home = _game.Surface.Physics.Zone.Strength;
         float sized = home * surface.Spec.GravityScale / _game.Surface.Spec.GravityScale; // the owner's ladder by size (22 Nov): 0.2 g at 8 km

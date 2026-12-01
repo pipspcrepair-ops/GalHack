@@ -222,6 +222,9 @@ public sealed class StarSystem
     public double Spread { get; private set; }
     public double Tilt { get; private set; }
 
+    /// <summary>A full day-night cycle on its anchor, real minutes: the clock every world of it keeps (its moons' months are capped by it).</summary>
+    public float DayMinutes { get; private set; } = 24f;
+
     /// <summary>The globe's spin axis in the system's frame.</summary>
     public D3 Axis { get; private set; } = new(0, 1, 0);
 
@@ -475,7 +478,7 @@ public sealed class StarSystem
     /// <summary>A world's temperature with no air, K.</summary>
     public static double TemperatureAt(double h) => 278.0 / Math.Sqrt(h);
 
-    /// <summary>Where a world of this type belongs: position decides type, so the given type picks the slot it can only have come from.</summary>
+    /// <summary>Where a world of this type belongs: position decides type, so its anchor's kind picks the slot it can only have come from.</summary>
     static double HomeHabitable(Archetype type, float roll) => type switch
     {
         Archetype.Temperate => 0.97 + 0.36 * roll,
@@ -485,24 +488,33 @@ public sealed class StarSystem
         _ => 0.8 + 0.85 * roll,
     };
 
-    /// <summary>The system of a world: the same for everyone, from its spec.</summary>
-    /// <param name="width">The map's width, m: its equator's length, so the home globe's size.</param>
-    /// <param name="seed">The galaxy catalogue's seed for this star; 0: the world's own, where there is no galaxy.</param>
-    /// <param name="homeName">What its anchor world is called: a start world is "this world"; any other star's anchor is its first world.</param>
-    public static StarSystem For(PlanetSpec spec, SkySystem sky, double width, ulong seed = 0, string homeName = "this world")
+    /// <summary>The system of a catalogue star, carrying <paramref name="set"/>: the one way every star gets its system.</summary>
+    public static StarSystem Of(Galaxy galaxy, int star, Requirements set) => Generate(galaxy.Stars[star].Kind, galaxy.SystemSeed(star), set);
+
+    /// <summary>
+    /// The one generator (T2.9; docs/solar-systems.md sections 4 and 6): a star's system from its kind and seed, carrying a
+    /// set's fixed facts (<see cref="Requirements"/>; <see cref="Requirements.None"/>: a system as its star makes it), every
+    /// other fact rolled. The same star, seed and set always give the same system. Its anchor, the world its frames hang on, is
+    /// the set's kind or one its star suits (<see cref="AnchorTypes"/>), placed where a world of that kind can only have come
+    /// from, the set's size or a rolled one.
+    /// </summary>
+    public static StarSystem Generate(StarKind kind, ulong seed, Requirements set)
     {
-        if (seed == 0) seed = spec.Seed;
-        var rng = new Rng(Hash.Of(seed, 0x535953, (long)spec.Archetype, spec.Variant));
+        var rng = new Rng(Hash.Of(seed, 0x535953));
         float next() => rng.NextFloat();
-        StarModel model = StarModel.Of(spec.Star);
-        double L = model.Brightness, homeRadius = RadiusOf(width), spread = SpreadOf(L);
-        var s = new StarSystem { Kind = spec.Star, Luminosity = L, StarKey = seed, Spread = spread };
+        StarModel model = StarModel.Of(kind);
+        Archetype[] suits = AnchorTypes(kind);
+        (Archetype Type, int Variant) anchorKind = set.Archetype is Archetype fixedType
+            ? (fixedType, set.Variant ?? rng.Next(PlanetSpec.VariantCount)) : (suits[rng.Next(suits.Length)], rng.Next(PlanetSpec.VariantCount));
+        int anchorWidth = set.WidthKm ?? PlanetSpec.RollWidthKm(Hash.Of(seed, 0x414E43));
+        double L = model.Brightness, homeRadius = RadiusOf(anchorWidth * 1000.0), spread = SpreadOf(L);
+        var s = new StarSystem { Kind = kind, Luminosity = L, StarKey = seed, Spread = spread, DayMinutes = 18f + 14f * next() };
         double chart(double h) => spread * Math.Pow(h, 0.7) * AuMetres;
         double year(double h) => TemperateYearDays * Math.Pow(h, 1.5);
         double rockMonth(double radii) => 3.8 * Math.Pow(radii / 16.0, 1.5);
         double giantMonth(double radii) => 7.6 * Math.Pow(radii / 16.0, 1.5);
         // A moon's month, no shorter than going round its orbit at the cap takes (days are the sky's, real minutes).
-        double capped(double orbit, double month) => Math.Max(month, Math.Tau * orbit / (MoonSpeedCap * sky.DayMinutes * 60.0));
+        double capped(double orbit, double month) => Math.Max(month, Math.Tau * orbit / (MoonSpeedCap * s.DayMinutes * 60.0));
         double phase() => next();
         double node() => next() * Math.Tau;
         double degrees(double d) => d * Math.PI / 180.0;
@@ -524,8 +536,11 @@ public sealed class StarSystem
         // Every body's seed is its place in the list, given as it is added; every world with ground has its size from
         // the start, so its moons are sized smaller and spaced round its true radius (owner, 22 Nov).
         var widths = new Dictionary<Orbiter, int>(ReferenceEqualityComparer.Instance); // by the body itself: a record's value changes as it is dressed
-        // Bodies a requirement made airless before their roll (the start's thruster moon): the size rule rolls the air of the rest (Dress).
-        var airless = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
+        // Facts fixed before the roll (Dress): air a requirement fixed (the anchor's, the vacuum moon's), the anchor's kind, and
+        // which kinds the set fixed (the rest of an airless body turns barren); the size rule and the zone roll the rest.
+        var airFixed = new Dictionary<Orbiter, bool>(ReferenceEqualityComparer.Instance);
+        var kinds = new Dictionary<Orbiter, (Archetype, int)>(ReferenceEqualityComparer.Instance);
+        var kindFixed = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
         // The giants that rolled a ring as they were placed: what it is is decided once every moon is (Dress).
         var ringed = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
         ulong upcoming() => Hash.Of(seed, 0x424F4459, s._bodies.Count);
@@ -546,12 +561,12 @@ public sealed class StarSystem
         int moonWidth(Orbiter parent) => PlanetSpec.RollWidthKm(upcoming(), WorldKind.Moon, parent.Kind == OrbiterKind.GasGiant ? int.MaxValue : widths[parent]);
 
         // Its size: the rule's for its kind (StarRadius), a yellow star at a temperate world about 3 degrees across, closer worlds' suns bigger as their distances say.
-        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = StarRadius(spec.Star), Color = sky.StarColor };
+        var star = new Orbiter { Name = "the star", Kind = OrbiterKind.Star, Radius = StarRadius(kind), Color = StarModel.Colour(kind) };
         s.Star = star;
         add(star);
 
         // The chains, in h. Starting from the home world's slot keeps the whole chain's spacing.
-        double homeH = HomeHabitable(spec.Archetype, next());
+        double homeH = HomeHabitable(anchorKind.Type, next());
         var inner = new List<double>();
         double ratio = 1.45 + 0.5 * next();
         for (double h = 0.28 + 0.14 * next(); h < 2.4; h *= ratio) inner.Add(h);
@@ -598,33 +613,44 @@ public sealed class StarSystem
             rocks.RemoveAll(inBelt);
         }
 
-        Orbiter host = null;
-        SkyBody big = null;
-        foreach (SkyBody b in sky.Bodies)
-            if (b.Kind == BodyKind.GasGiant) big = b;
-        if (big != null)
+        // A rocky world's plain look until its own surface is painted (BodySurfaces): scorched, temperate or frozen.
+        (Rgb, Rgb) plain(double t, float tone)
         {
-            // A warm giant, whose moon this world is.
+            Rgb c = t > 330 ? Rgb.Lerp(Rgb.Hex("a07058"), Rgb.Hex("d8c8a8"), tone) : t > 210 ? Rgb.Lerp(Rgb.Hex("b89a80"), Rgb.Hex("7898b8"), tone) : Rgb.Lerp(Rgb.Hex("c8d8e8"), Rgb.Hex("9098a8"), tone);
+            return (c, Rgb.Lerp(c, Rgb.Hex("5a4a3a"), 0.45f));
+        }
+
+        // A warm giant (step 5), whose moon the anchor is: now and then under a G, K or F star, its slot in the giant's band.
+        Orbiter host = null;
+        if (kind is StarKind.YellowDwarf or StarKind.OrangeDwarf or StarKind.WhiteStar && homeH >= 1.0 && homeH <= 1.6 && next() < WarmGiantChance)
+        {
             double r = GiantRadius(homeRadius, next());
             var hostPlane = planetPlane(homeH);
+            var (color, band) = SkySystem.Giant(next(), false);
             host = add(new Orbiter
             {
-                Name = big.Name, Kind = OrbiterKind.GasGiant, Parent = star, Radius = r, Habitable = homeH, Orbit = chart(homeH), Period = year(homeH),
+                Name = "the warm giant", Kind = OrbiterKind.GasGiant, Parent = star, Radius = r, Habitable = homeH, Orbit = chart(homeH), Period = year(homeH),
                 DayLength = 0.4 + 0.3 * next(), Phase0 = phase(), Inclination = hostPlane.I, Node = hostPlane.Node, Temperature = TemperatureAt(homeH), Zone = ZoneAt(homeH),
-                Color = big.Color, Band = big.Band,
+                Color = color, Band = band,
             });
+            if (next() < GiantRingChance) ringed.Add(host);
             s.Neighbour = host;
         }
-        double monthRadii = big != null ? 1.0 / Math.Tan(big.Radius) : 0.0;
+        // On a warm giant the anchor circles it 6 to 10 of its radii out (step 6).
+        double monthRadii = host != null ? 6.0 + 4.0 * next() : 0.0;
+        var (homeColor, homeBand) = plain(TemperatureAt(homeH), next());
         Orbiter home = new()
         {
-            Name = homeName, Kind = host == null ? OrbiterKind.Planet : OrbiterKind.Moon, Parent = host ?? star, Radius = homeRadius, Habitable = homeH,
+            Name = "world 1", Kind = host == null ? OrbiterKind.Planet : OrbiterKind.Moon, Parent = host ?? star, Radius = homeRadius, Habitable = homeH,
             Orbit = host == null ? chart(homeH) : host.Radius * monthRadii, Period = host == null ? year(homeH) : capped(host.Radius * monthRadii, giantMonth(monthRadii)), Phase0 = phase(),
             Inclination = host == null ? 0.0 : equator(), Node = host == null ? 0.0 : equatorNode(), Temperature = TemperatureAt(homeH), Zone = ZoneAt(homeH),
-            Color = sky.Horizon, Axis = s.Axis,
+            Color = homeColor, Band = homeBand, Axis = s.Axis,
         };
         s.Home = home;
-        widths[home] = spec.WidthKm;
+        widths[home] = anchorWidth;
+        kinds[home] = anchorKind;
+        if (set.Archetype != null) kindFixed.Add(home);
+        if (set.Airless is bool anchorAirless) airFixed[home] = anchorAirless;
         add(home);
 
         // A parent's equator as an orbit's tilt and node: the plane its ring lies in.
@@ -664,38 +690,16 @@ public sealed class StarSystem
             return orbit;
         }
 
-        // Its moons, smaller than it. The first stands within reach of thrusters. On a giant's moon these
-        // are its siblings, round the giant, of any size.
-        Orbiter holder = host ?? home;
-        bool first = true;
-        foreach (SkyBody b in sky.Bodies)
-        {
-            if (b.Kind != BodyKind.Moon || !PlanetSpec.HoldsMoons(widths.GetValueOrDefault(holder, int.MaxValue))) continue; // a smallest world chosen to start on has none
-            int size = moonWidth(holder);
-            double r = RadiusOf(size * 1000.0);
-            double wanted = host != null ? host.Radius * (3.0 + 27.0 * next())
-                : first ? homeRadius * (ThrusterMoonFrom + (ThrusterMoonTo - ThrusterMoonFrom) * next()) : Math.Clamp(r / Math.Tan(b.Radius), homeRadius * 14.0, homeRadius * 40.0);
-            double orbit = clearOrbit(holder, wanted), month = capped(orbit, host != null ? giantMonth(orbit / host.Radius) : rockMonth(orbit / homeRadius));
-            first = false;
-            var plane = moonPlane(holder, orbit / holder.Radius);
-            ground(new Orbiter
-            {
-                Name = b.Name, Kind = OrbiterKind.Moon, Parent = holder, Orbit = orbit, Period = month, DayLength = month,
-                Phase0 = b.Phase0, Inclination = plane.I, Node = plane.Node, Color = b.Color, Band = b.Color, Habitable = homeH, Temperature = home.Temperature, Zone = home.Zone,
-            }, size);
-        }
-        if (big?.Rings == true) ringed.Add(host);
+        // The anchor's own moons (step 6), or on a warm giant's moon its siblings round the giant, by every giant's rule.
+        if (host != null) giantMoons(host);
+        else rockMoons(home);
 
         int number = 1;
         Orbiter world(double h, bool giant, bool ice)
         {
             float tone = next();
             double t = TemperatureAt(h);
-            // A rocky world's plain look until its own surface is painted (BodySurfaces): scorched, temperate or frozen.
-            (Rgb color, Rgb band) = giant ? SkySystem.Giant(tone, ice) : Plain(t > 330 ? Rgb.Lerp(Rgb.Hex("a07058"), Rgb.Hex("d8c8a8"), tone)
-                : t > 210 ? Rgb.Lerp(Rgb.Hex("b89a80"), Rgb.Hex("7898b8"), tone)
-                : Rgb.Lerp(Rgb.Hex("c8d8e8"), Rgb.Hex("9098a8"), tone));
-            static (Rgb, Rgb) Plain(Rgb c) => (c, Rgb.Lerp(c, Rgb.Hex("5a4a3a"), 0.45f));
+            (Rgb color, Rgb band) = giant ? SkySystem.Giant(tone, ice) : plain(t, tone);
             var plane = planetPlane(h);
             var w = new Orbiter
             {
@@ -716,6 +720,13 @@ public sealed class StarSystem
                 Phase0 = phase(), Inclination = plane.I, Node = plane.Node, Habitable = parent.Habitable, Temperature = parent.Temperature, Zone = parent.Zone,
                 Color = Rgb.Hex("b8b0a8"), Band = Rgb.Hex("b8b0a8"),
             }, moonWidth(parent));
+        }
+        // A giant's moons: two to five, from 3 of its radii out, each a step past the last.
+        void giantMoons(Orbiter giant)
+        {
+            double radii = 3.0 + next();
+            for (int m = 0, n = 2 + rng.Next(4); m < n && radii <= 30.0; m++, radii *= 1.4 + 0.5 * next())
+                moonsOfMoon(moonOf(giant, radii, giantMonth(radii)));
         }
         void rockMoons(Orbiter parent)
         {
@@ -753,15 +764,13 @@ public sealed class StarSystem
             bool giant = !hasGiant || next() < 0.55f;
             hasGiant |= giant;
             Orbiter w = world(h, giant, h > 6.0 && next() < 0.6f);
-            if (giant && next() < 0.45f) ringed.Add(w);
+            if (giant && next() < GiantRingChance) ringed.Add(w);
             if (!giant)
             {
                 rockWorlds.Add(w);
                 continue;
             }
-            double radii = 3.0 + next();
-            for (int m = 0, n = 2 + rng.Next(4); m < n && radii <= 30.0; m++, radii *= 1.4 + 0.5 * next())
-                moonsOfMoon(moonOf(w, radii, giantMonth(radii)));
+            giantMoons(w);
         }
         // A heavy world every system (owner, 13 Nov): if no roll gave one, a rock round the star grows to 32 km, now and
         // then 64. Before the rocks' moons are rolled, so theirs are sized and spaced round it.
@@ -796,12 +805,12 @@ public sealed class StarSystem
             moonOf(hosts[rng.Next(hosts.Count)], radii, rockMonth(radii));
         }
 
-        // A moon in reach of thrusters alone. On a world that is itself a moon, a sibling sharing its orbit a little ahead.
+        // The set's vacuum moon: in reach of thrusters alone; on an anchor that is itself a moon, a sibling sharing its orbit a little ahead.
         Orbiter near = null;
-        if (host == null)
+        if (set.VacuumMoon && host == null)
             foreach (Orbiter b in s._bodies)
                 if (b.Parent == home && b.Orbit <= homeRadius * ThrusterReachRadii && (near == null || b.Orbit < near.Orbit)) near = b;
-        if (near == null)
+        if (set.VacuumMoon && near == null)
         {
             double radii = ThrusterMoonFrom + (ThrusterMoonTo - ThrusterMoonFrom) * next(), chord = homeRadius * radii;
             var nearPlane = moonPlane(home, radii);
@@ -823,10 +832,13 @@ public sealed class StarSystem
             // The start's promise outranks "smaller than what it orbits" only on a smallest world chosen to start on.
             ground(near, PlanetSpec.Widths[0]);
         }
-        s.FuelMoon = near;
-        airless.Add(near); // a vacuum moon, fixed before its roll: warp fuel lies on vacuum worlds
-        near.Deposits.Add(Deposit.WarpDrive);
-        s.Dress(spec, widths, airless, ringed);
+        if (near != null)
+        {
+            s.FuelMoon = near;
+            airFixed[near] = true; // a vacuum moon, fixed before its roll: warp fuel lies on vacuum worlds
+            near.Deposits.Add(Deposit.WarpDrive);
+        }
+        s.Dress(widths, airFixed, kinds, kindFixed, ringed);
 
         // The way on out of the system, a warp away (owner, 22 Nov): fold drive materials on a dangerous high-gravity
         // world (every system has one: above), capital ship materials in the rock belt. The jump fuels are no marker:
@@ -837,21 +849,8 @@ public sealed class StarSystem
     }
 
     /// <summary>
-    /// The system of any star of the galaxy's catalogue but a start's, from its catalogue seed and kind: the same
-    /// recipe as a start system's (<see cref="For"/>), round an anchor world rolled from the seed (the body its frames
-    /// hang on, as a start world anchors its own) of a type its star suits. The same star always gives the same system.
-    /// </summary>
-    public static StarSystem ForStar(ulong seed, StarKind star)
-    {
-        var rng = new Rng(Hash.Of(seed, 0x414E43));
-        Archetype[] suits = AnchorTypes(star);
-        PlanetSpec anchor = PlanetSpec.Roll(seed, suits[rng.Next(suits.Length)], rng.Next(PlanetSpec.VariantCount), star: star);
-        return For(anchor, SkySystem.For(anchor), anchor.WidthMeters, seed, "world 1");
-    }
-
-    /// <summary>
-    /// The world types a star's light suits, by its temperature (<see cref="StarModel.Kelvin"/>): the other way round from the
-    /// sky's own pick of a star for a type. The bands fall between the M, K, G, F and blue stars' temperatures.
+    /// The world types a star's light suits, by its temperature (<see cref="StarModel.Kelvin"/>), for an anchor no set fixed.
+    /// The bands fall between the M, K, G, F and blue stars' temperatures.
     /// </summary>
     static Archetype[] AnchorTypes(StarKind star) => StarModel.Of(star).Kelvin switch
     {
@@ -861,6 +860,9 @@ public sealed class StarSystem
         < 8000f => new[] { Archetype.Arid, Archetype.Ice, Archetype.Alien },
         _ => new[] { Archetype.Ice, Archetype.Alien },
     };
+
+    /// <summary>The chance of a warm giant round a G, K or F star whose anchor's slot is in its band (step 5), and of a giant's ring.</summary>
+    public const float WarmGiantChance = 0.2f, GiantRingChance = 0.45f;
 
     /// <summary>The chance a giant's moon, with room for one, has a moon of its own.</summary>
     public const double MoonOfMoonChance = 0.35;
@@ -900,32 +902,30 @@ public sealed class StarSystem
     public const int CrowdingMoons = 3;
 
     /// <summary>
-    /// Every body with ground becomes the world its zone makes it: one zone table, for what you see from afar and what
-    /// you land on. Its size (rolled where it was placed, <paramref name="widths"/>) sets its gravity
+    /// Every body with ground becomes the world its zone makes it, the anchor too: one zone table, for what you see from afar and
+    /// what you land on. Its size (rolled where it was placed, <paramref name="widths"/>) sets its gravity
     /// (<see cref="PlanetSpec.Gravities"/>), whether it has air (<see cref="PlanetSpec.RollsAirless"/>, unless a requirement fixed it:
-    /// <paramref name="airless"/>) and how thick. Every body is lit by the system's star. The star and the giants get their geography instead,
-    /// and a giant that rolled one (<paramref name="ringed"/>) its ring. Every ring is decided here, once every moon is placed (<see cref="RingOf"/>).
+    /// <paramref name="airFixed"/>) and how thick. Its kind is its zone's, or the anchor's (<paramref name="kinds"/>); an airless body
+    /// whose kind no set fixed (<paramref name="kindFixed"/>) is barren. Every body is lit by the system's star. The star and the giants
+    /// get their geography instead, and a giant that rolled one (<paramref name="ringed"/>) its ring. Every ring is decided here, once
+    /// every moon is placed (<see cref="RingOf"/>).
     /// </summary>
-    void Dress(PlanetSpec home, Dictionary<Orbiter, int> widths, HashSet<Orbiter> airless, HashSet<Orbiter> ringed)
+    void Dress(Dictionary<Orbiter, int> widths, Dictionary<Orbiter, bool> airFixed, Dictionary<Orbiter, (Archetype, int)> kinds, HashSet<Orbiter> kindFixed, HashSet<Orbiter> ringed)
     {
         foreach (Orbiter b in _bodies)
         {
             b.Geography = Geography.Of(b);
             if (b.Kind == OrbiterKind.GasGiant) b.Ring = RingOf(b, ringed.Contains(b), b.Color, widths);
             if (!widths.TryGetValue(b, out int width)) continue;
-            if (b == Home) b.Spec = home;
-            else
-            {
-                var (type, variant) = TypeOf(b);
-                // Vacuum or not: small bodies can't hold air. A body with none is barren (owner, 22 Nov: grey cratered
-                // moonscapes, never dunes), icy out in the cold and metal on a heavy world; only a giant's tidally
-                // heated moon keeps its own kind without air, its heat a reason for its lava or its warmed ice.
-                bool vacuum = airless.Contains(b) || PlanetSpec.RollsAirless(b.Seed, width);
-                if (vacuum && !TidallyHeated(b)) (type, variant) = (Archetype.Barren, Archetypes.BarrenVariant(b.Zone >= 5, PlanetSpec.Heavy(width)));
-                PlanetSpec spec = PlanetSpec.Roll(b.Seed, type, variant, width, vacuum, Kind);
-                // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
-                b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
-            }
+            var (type, variant) = kinds.TryGetValue(b, out var placed) ? placed : TypeOf(b);
+            // Vacuum or not: small bodies can't hold air. A body with none is barren (owner, 22 Nov: grey cratered
+            // moonscapes, never dunes), icy out in the cold and metal on a heavy world; only a giant's tidally
+            // heated moon, or a kind a set fixed, keeps its own kind without air.
+            bool vacuum = airFixed.TryGetValue(b, out bool fixedAir) ? fixedAir : PlanetSpec.RollsAirless(b.Seed, width);
+            if (vacuum && !kindFixed.Contains(b) && !TidallyHeated(b)) (type, variant) = (Archetype.Barren, Archetypes.BarrenVariant(b.Zone >= 5, PlanetSpec.Heavy(width)));
+            PlanetSpec spec = PlanetSpec.Roll(b.Seed, type, variant, width, vacuum, Kind);
+            // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
+            b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
             // A rocky world's ring, the start world's too: rare (only the ringed kinds, start-sized or bigger); a moon never has one (owner, 17 Nov).
             ArchetypeLook look = ArchetypeLook.For(b.Spec);
             b.Ring = RingOf(b, b.Kind == OrbiterKind.Planet && width >= PlanetSpec.StartWidthKm && look.Ring, look.RingColor, widths);
@@ -958,14 +958,31 @@ public sealed class StarSystem
     /// <summary>A giant's close moon (within 12 of its radii), kneaded warm by its tides: lava close in, warmed ice past that.</summary>
     public static bool TidallyHeated(Orbiter b) => b.Kind == OrbiterKind.Moon && b.Parent.Kind == OrbiterKind.GasGiant && b.Orbit / b.Parent.Radius < 12.0;
 
-    /// <summary>Why this can't be a start system, or null: what the design promises every start.</summary>
-    public string StartFault()
+    /// <summary>
+    /// The first of a set's requirements this system doesn't hold, or null: its star's kind; its anchor's kind, air and size;
+    /// its vacuum moon in thruster reach holding the warp drive's materials and warp fuel; and what every system holds (the
+    /// recipe's guarantees: the fold drive's and the capital ship's materials a warp away, at least eight worlds, a giant out
+    /// past the frost line, a belt, a cold neighbour). A start that doesn't meet its own set is a generator fault.
+    /// </summary>
+    public string Meets(Requirements set)
     {
-        if (FuelMoon == null || !FuelMoon.Deposits.Contains(Deposit.WarpDrive) || !Holds(FuelMoon, DepositField.WarpKinds)) return "no vacuum moon holds warp fuel and the drive's materials";
-        double reach = (Position(FuelMoon, 0.0) - Position(Home, 0.0)).Length;
-        if (reach > Home.Radius * (ThrusterReachRadii + 1.0)) return $"the fuel moon stands {reach / 1000.0:F0} km off, past thrusters";
+        if (set.Stars.Length > 0 && Array.IndexOf(set.Stars, Kind) < 0) return $"its star a {Kind}, not one of {string.Join(", ", set.Stars)}";
+        PlanetSpec a = Home.Spec;
+        if (set.Archetype is Archetype t && (a.Archetype != t || set.Variant is int v && a.Variant != v)) return $"its world {a.Archetype} {a.Variant}, not {t} {set.Variant}";
+        if (set.Airless is bool none && a.Airless != none) return none ? "its world has air" : "its world has no air";
+        if (set.WidthKm is int w && a.WidthKm != w) return $"its world {a.WidthKm} km, not {w}";
+        if (set.VacuumMoon)
+        {
+            if (FuelMoon is not { Spec.Airless: true } || !FuelMoon.Deposits.Contains(Deposit.WarpDrive) || !Holds(FuelMoon, DepositField.WarpKinds)) return "no vacuum moon holds warp fuel and the drive's materials";
+            double reach = (Position(FuelMoon, 0.0) - Position(Home, 0.0)).Length;
+            if (reach > Home.Radius * (ThrusterReachRadii + 1.0)) return $"its vacuum moon stands {reach / 1000.0:F0} km off, past thrusters";
+        }
         if (!_bodies.Exists(b => b != Home && b != FuelMoon && b.Deposits.Contains(Deposit.FoldDriveMaterials) && Holds(b, DepositField.FoldKinds))) return $"no {Deposit.FoldDriveMaterials} anywhere a warp away";
         if (!_bodies.Exists(b => b != Home && b != FuelMoon && b.Deposits.Contains(Deposit.CapitalMaterials))) return $"no {Deposit.CapitalMaterials} anywhere a warp away";
+        if (_bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) < 8) return "fewer than eight worlds";
+        if (!_bodies.Exists(b => b.Parent == Star && b.Kind == OrbiterKind.GasGiant && b.Habitable > FrostLine)) return "no giant out past the frost line";
+        if (!_bodies.Exists(b => b.Kind == OrbiterKind.Belt)) return "no belt";
+        if (!_bodies.Exists(b => b.Zone is 5 or 6 && b.Kind != OrbiterKind.Belt && b.Kind != OrbiterKind.GasGiant)) return "no cold neighbour";
         return null;
     }
 

@@ -46,6 +46,8 @@ public sealed class OrbitTheme
     public int DangerMax = 4;
     /// <summary>No live faction anywhere in the system (a start system): faction places only as dead wrecks.</summary>
     public bool NoFactions;
+    /// <summary>The share of its wrecks that can stand near (close to its world) brought in near: salvage close to home.</summary>
+    public float NearWrecks;
     public List<(string Site, float Weight)> Set = new();
 }
 
@@ -109,6 +111,7 @@ public static class OrbitParser
                             case "wrecks": t.WreckShare = F(1); t.WrecksMin = p.Length > 3 && p[2] == "min" ? I(3) : 0; break;
                             case "danger": t.DangerMax = I(1); break;
                             case "nofactions": t.NoFactions = true; break;
+                            case "near": t.NearWrecks = F(1); break;
                             case "set":
                                 for (int i = 1; i + 1 < p.Length; i += 2) t.Set.Add((p[i], F(i + 1)));
                                 break;
@@ -124,20 +127,21 @@ public static class OrbitParser
 /// <summary>
 /// Sites a system's space: a count of places from its orbit theme, a share of them (and at least
 /// a floor of) wrecks, the rest stations and outposts, each in a zone at a distance and bearing.
-/// A start system (<c>start</c>) gets plenty of salvage close by (derelicts, wreck fields, broken
-/// stations, drifting hulks; mostly salvage-grade and lower danger) and no live faction.
+/// Its theme is the one a system's set names (data/orbit.txt): the start's gets plenty of salvage close by (derelicts, wreck
+/// fields, broken stations, drifting hulks; mostly salvage-grade and lower danger) and no live faction.
 /// </summary>
 public static class OrbitPlacement
 {
-    public static OrbitTheme Theme(PoiLibrary lib, bool start) =>
-        lib.OrbitThemes.FirstOrDefault(t => t.Match.Contains(start ? "start" : "default"))
+    public static OrbitTheme Theme(PoiLibrary lib, string theme) =>
+        lib.OrbitThemes.FirstOrDefault(t => t.Match.Contains(theme ?? "default"))
         ?? lib.OrbitThemes.FirstOrDefault()
         ?? new OrbitTheme { Id = "default", Set = lib.SpaceSites.Select(s => (s.Id, 1f)).ToList() };
 
     /// <param name="port">The class of the main starport below, if known: its orbital works hang over it.</param>
-    public static List<OrbitPoi> Place(PoiLibrary lib, ulong systemSeed, bool start, Starport port = Starport.None)
+    /// <param name="themeName">the orbit theme its system's set names (data/orbit.txt), or null for the default</param>
+    public static List<OrbitPoi> Place(PoiLibrary lib, ulong systemSeed, string themeName, Starport port = Starport.None)
     {
-        var theme = Theme(lib, start);
+        var theme = Theme(lib, themeName);
         var rng = new Rng(Hash.Combine(systemSeed, 0x0B17UL));
         var set = theme.Set.Select(s => (Site: lib.SpaceSites.FirstOrDefault(d => d.Id == s.Site), s.Weight))
             .Where(s => s.Site != null && s.Site.Danger <= theme.DangerMax && s.Site.Port == Starport.None).Select(s => (Site: s.Site!, s.Weight)).ToList();
@@ -155,7 +159,7 @@ public static class OrbitPlacement
                 : rng.Chance(0.5f) ? PoiState.Abandoned : PoiState.Ruined;
             if (theme.NoFactions && site.Held && state == PoiState.Active) state = PoiState.Ruined;
             string zone = site.Zones.Count == 0 ? "orbit" : site.Zones[rng.Range(0, site.Zones.Count)];
-            if (start && site.IsWreck && rng.Chance(0.5f) && site.Zones.Contains("near")) zone = "near"; // salvage close to home
+            if (site.IsWreck && theme.NearWrecks > 0f && rng.Chance(theme.NearWrecks) && site.Zones.Contains("near")) zone = "near"; // salvage close to home
             float radius = zone switch
             {
                 "near" => rng.Float(200f, 2000f),
@@ -167,7 +171,7 @@ public static class OrbitPlacement
             result.Add(new OrbitPoi { Site = site, Zone = zone, RadiusKm = radius, Bearing = rng.Float(0f, 360f), State = state, Seed = rng.NextU64() });
         }
         var wreckSet = set.Where(s => s.Site.IsWreck).ToList();
-        // In a start system nothing live is held: held places may still turn up, only as dead wrecks of themselves.
+        // Under a theme with no factions nothing live is held: held places may still turn up, only as dead wrecks of themselves.
         var otherSet = set.Where(s => !s.Site.IsWreck).ToList();
         for (int i = 0; i < wrecks && wreckSet.Count > 0; i++) Add(wreckSet);
         for (int i = wrecks; i < n && otherSet.Count > 0; i++) Add(otherSet);

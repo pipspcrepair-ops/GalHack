@@ -56,7 +56,7 @@ public static class InfraViews
     }
 
     /// <summary>A start world's build (a ruined town by its landing site), for the views that want one.</summary>
-    static Func<World.PlanetWorld> Start(PlanetSpec spec) => () => World.PlanetWorld.Build(spec, Main.Catalog, new World.BuildContext { Start = true });
+    static Func<World.PlanetWorld> Start(PlanetSpec spec) => () => Main.StartOf(spec, Main.Catalog);
 
     /// <summary>What you'd have with you down there: a soft light at the eye (it's black underground without one).</summary>
     static void Torch(Main m) => m.GetViewport().GetCamera3D()?.AddChild(new OmniLight3D

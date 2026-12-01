@@ -241,22 +241,22 @@ public partial class AirTest : Node
         // ---- A medium world that rolled thin air, about 0.8 ----
         ranges[1] = medium;
         WorldChoice thin = null;
-        for (int i = 0; i < 512 && thin == null; i++)
+        for (int i = 0; i < 64 && thin == null; i++)
         {
             WorldChoice w = WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue));
-            if (w.Spec().Air.Thickness is >= 0.78f and <= 0.84f) thin = w;
+            if (w.Place().Body.Spec.Air.Thickness is >= 0.78f and <= 0.84f) thin = w;
         }
         if (thin == null)
-            Fail($"no 16 km world of 512 rolls air about 0.8 thick (they roll {string.Join(", ", Enumerable.Range(0, 6).Select(_ => WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)).Spec().Air.Thickness.ToString("F2")))}...)");
+            Fail($"no 16 km start of 64 rolls air about 0.8 thick (they roll {string.Join(", ", Enumerable.Range(0, 6).Select(_ => WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)).Place().Body.Spec.Air.Thickness.ToString("F2")))}...)");
         else
         {
-            foreach (int x in Play(thin, $"a medium world that rolled thin air ({thin.Spec().Air.Thickness:F2} thick)")) yield return x;
+            foreach (int x in Play(thin, $"a medium world that rolled thin air ({thin.Place().Body.Spec.Air.Thickness:F2} thick)")) yield return x;
             foreach (int x in StepsOut("a medium world with thin air")) yield return x;
             foreach (int x in Ready()) yield return x;
             double lowThin = Reading, shortThin = Shortness;
             foreach (int x in HeadAt(300f)) yield return x;
             Check(shortThin == 0 && Shortness > 0 && !Sealed,
-                $"in thin air ({thin.Spec().Air.Thickness:F2}) the sleeper breathes freely 3 m over the low ground ({_low.Y:F0} m: {lowThin:F1}%) and is short of breath held 300 m up ({Reading:F1}%), the helmet open");
+                $"in thin air ({thin.Place().Body.Spec.Air.Thickness:F2}) the sleeper breathes freely 3 m over the low ground ({_low.Y:F0} m: {lowThin:F1}%) and is short of breath held 300 m up ({Reading:F1}%), the helmet open");
         }
 
         // ---- The start screen's other kinds of air, as their worlds roll them: swamp air is toxic, ice air is under the floor, lava's ash air is thin ----
@@ -383,7 +383,7 @@ public partial class AirTest : Node
         WorldChoice w;
         int tries = 0;
         do w = WorldChoice.Fresh(type, (ulong)rng.NextInt64(1, long.MaxValue));
-        while (w.Spec().Airless && ++tries < 64);
+        while (w.Place().Body.Spec.Airless && ++tries < 64);
         return w;
     }
 

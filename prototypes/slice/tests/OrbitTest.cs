@@ -143,7 +143,7 @@ public partial class OrbitTest : Node
         string[] args = OS.GetCmdlineUserArgs();
         WorldChoice world = WorldChoice.FromArgs(args, WorldChoice.Tested);
         if (WorldChoice.FromArgs(args) != null) return world;
-        static bool HasAShip(WorldChoice w) => PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, Spaceflight.SystemSeed(w.Spec()), start: true)
+        static bool HasAShip(WorldChoice w) => w.Place() is var start && PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, OrbitZone.OrbitSeed(start.System, start.Body), start.Set.SalvageTheme)
             .Any(p => p.Zone is "near" or "orbit" && p.Site.Kind == "wreck");
         for (int i = 0; i < 64 && !HasAShip(world); i++)
         {
@@ -371,8 +371,8 @@ public partial class OrbitTest : Node
         Check(orbit.Wrecks.Count() >= 8, $"the start system has wrecks round the world: {orbit.Wrecks.Count()} pieces from {orbit.Plans.Select(p => p.Site.Id).Distinct().Count()} kinds of place ({string.Join(", ", orbit.Plans.Select(p => p.Site.Id).Distinct())})");
         Check(orbit.Wrecks.All(w => w.IsDerelict && w.Structure.Core == null && w.Body.Core == null), "none of them has a core or any gravity");
         PlanetSurface.Skies.StarSystem system = _game.Spaceflight.HomeSystem;
-        ulong own = PoiGenerator.Gen.Hash.Combine(system.StarKey, system.Home.Seed);
-        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
+        ulong own = OrbitZone.OrbitSeed(system, system.Home);
+        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, _game.Place.Set.SalvageTheme, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
         Check(planned.Select(p => p.Id).SequenceEqual(orbit.Plans.Select(p => p.Id)), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
         Vector3 from = v.Body.Position.ToGodot();
         _wreck = orbit.Wrecks.Where(w => w.Derelict.Site.Kind == "wreck" && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
