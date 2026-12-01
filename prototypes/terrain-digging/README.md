@@ -42,7 +42,7 @@ I chose this over the two other options. Clearing only cells inside plus a "hard
 ```
 
 `tests/DigTest.tscn` runs headless and exits 0 or 1 (`-- --flush` runs only the flush-contact ones, in 2 s):
-- **Rules 1–6, 9 and 10:** remove-only under 1000 random edits of every kind (with exact accounting); bedrock depth and refusals; dig anywhere (the tool under, beside and 6 m below a block, a tunnel right under it, a crater cutting up to and under it, the POI's ground dug, cratered and built into, bedrock under a block still refused, and the block never moves); blocks clearing their volume; capped craters; dry pits beside the lake; generator caves.
+- **Rules 1–6, 9 and 10:** remove-only under 1000 random edits of every kind (with exact accounting); bedrock depth and refusals; dig anywhere (the tool under, beside and 6 m below a block, a tunnel right under it, a crater cutting up to and under it, the POI's ground dug, cratered and built into, bedrock under a block still refused, and the block never moves); blocks clearing their volume; capped craters; dry pits beside the lake; generator caves; an island carved free of the ground keeping every cell.
 - **Rule 4, blocks meet the ground flush** (`tests/DigTest.Contact.cs`): 28 blocks on flat ground and a 30° slope (2 m and 0.5 m; square, turned 17° to 90°, tilted, off the cell grid, barely in the ground and buried nine tenths; slabs; rows of touching blocks). For each:
   1. no solid cell is left whose centre is inside, and exactly those cells were cleared
   2. no cell outside changed, density or material (tolerance: none)

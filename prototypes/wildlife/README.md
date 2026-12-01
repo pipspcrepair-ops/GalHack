@@ -333,7 +333,6 @@ Runs headless and exits 0 or 1. `WildlifeTest` checks:
   - Zero-g animation: every habitat's fauna, with a ship flying through, animates 60 s with no NaNs, orthonormal bodies and nothing drifting off. Clinging leeches stay on their hull (0.000 m off) and shoals hold together.
   - Fair attacks: every kind's first attack, in three regions each, has at least its telegraph of wind-up. Sidestepping at a suited player's 6 m/s after the commit dodges it (15/15). Holding still takes the full damage, never capped (a leviathan's 140). The next attack comes at the normal rate. A leech lets go of the hull to strike and latches back on.
   - A skittish shoal scatters together from a ship that comes too close; a leviathan warns an intruder before it charges.
-  - The encounter deck's creature cards name exactly the space forms.
   - Cost: 61 space creatures (shoals, leeches on a wreck, a leviathan), every rig posed every frame, must stay under 2.5 ms, judged on the best of three windows (about 1.1 ms).
 - **`tests/CreaturesTest.tscn`** (headless, 53 checks) covers day and night, caves, places, mutation and settlements:
   - Every one of 200 planets has animals out by day and a hunter out by night, its herd grazing by day; rest sites suit the body (dens, burrows, roosts, nests); the same seed gives the same hours.

@@ -80,6 +80,7 @@ public partial class DigTest : Node
         TestCraterCap();
         TestWaterStaysPut();
         TestGeneratorCaves();
+        TestFloatingIsland();
         Section("Edit log, replication and saves");
         TestReplication();
         TestRoundTrip();
@@ -303,6 +304,23 @@ public partial class DigTest : Node
         var lakeCell = new Int3(lake.X, (int)level - 1, lake.Z);
         Check(dug.Removed.Count > 0 && wet == 0 && (store.IsWater(lakeCell) || store.IsSolid(lakeCell)),
             $"a pit dug 4 m below the water line beside the lake stays dry ({dug.Removed.Count} cells, {wet} wet)");
+    }
+
+    /// <summary>
+    /// Rule 5: no terrain physics. An island carved free of the ground keeps every cell: carving
+    /// takes exactly the cells dug, and nothing falls or caves in after.
+    /// </summary>
+    void TestFloatingIsland()
+    {
+        var store = NewStore();
+        Int3 top = SurfaceCell(store, 26, 12);
+        var island = new CellBox(new Int3(top.X, top.Y - 3, top.Z), new Int3(top.X + 3, top.Y - 1, top.Z + 3));
+        var shell = island.Grow(2, 2, 6);
+        int removed = store.RemovedCount;
+        EditResult carved = store.DigCells(ChunkStore.BoxCells(shell).Where(c => !island.Contains(c)));
+        int solid = store.CountSolid(island);
+        Check(solid == island.Volume && store.CountSolid(shell) == solid && store.RemovedCount == removed + carved.Removed.Count,
+            $"a {solid}-cell island carved free of the ground keeps every cell, alone in its {shell.Volume}-cell shell: nothing falls or caves in ({carved.Removed.Count} cells carved round it, every one counted)");
     }
 
     /// <summary>Rule 9: caves come from the generator (and only player tools change terrain).</summary>

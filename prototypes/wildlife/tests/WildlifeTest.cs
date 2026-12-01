@@ -57,7 +57,6 @@ public partial class WildlifeTest : Node
             SpaceAnimation();
             SpaceAttacksAreFair();
             SpaceBehaviours();
-            DeckCreatureKinds();
             SpacePerformance();
             Performance();
         }

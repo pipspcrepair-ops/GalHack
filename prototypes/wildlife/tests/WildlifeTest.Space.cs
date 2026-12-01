@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using Godot;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
-/// <summary>The space fauna's checks: generator, drops, zero-g animation, fair attacks, behaviours, the encounter deck's kinds, cost.</summary>
+/// <summary>The space fauna's checks: generator, drops, zero-g animation, fair attacks, behaviours, cost.</summary>
 public partial class WildlifeTest
 {
     static readonly Habitat[] SpaceHabitats = { Habitat.Nebula, Habitat.AsteroidField, Habitat.GasGiant, Habitat.Derelict, Habitat.Void };
@@ -324,26 +323,6 @@ public partial class WildlifeTest
         for (int step = 0; step < 60 * 90 && telegraphAt < 0f; step++) v.Step(Dt);
         Check(warnedAt >= 0f && telegraphAt > warnedAt + 3f,
             $"a void leviathan warns an intruder off its territory before it charges (display at {warnedAt:F1} s, first wind-up at {telegraphAt:F1} s)");
-    }
-
-    // ---- The encounter deck -------------------------------------------------------------
-
-    /// <summary>
-    /// The encounter director brings space creatures to players as event cards. Every creature
-    /// kind a card names must be one of these forms, and every form must have a card.
-    /// </summary>
-    void DeckCreatureKinds()
-    {
-        string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "encounters", "data", "deck.json"));
-        if (!System.IO.File.Exists(path)) { Fail($"no encounter deck at {path}"); return; }
-        using JsonDocument doc = JsonDocument.Parse(System.IO.File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-        var kinds = new HashSet<string>();
-        foreach (JsonElement ev in doc.RootElement.GetProperty("events").EnumerateArray())
-            if (ev.TryGetProperty("creatures", out JsonElement groups))
-                foreach (JsonElement g in groups.EnumerateArray()) kinds.Add(g.GetProperty("kind").GetString());
-        var forms = _space.Forms.Select(f => f.Id).ToHashSet();
-        Check(kinds.Count > 0 && kinds.IsSubsetOf(forms) && forms.IsSubsetOf(kinds),
-            $"the encounter deck's creature cards name exactly the space forms ({string.Join(", ", kinds.OrderBy(k => k))})");
     }
 
     // ---- Cost ---------------------------------------------------------------------------

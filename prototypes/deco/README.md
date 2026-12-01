@@ -95,7 +95,7 @@ Only formations 0.8 m or bigger are solid; scree never is.
 - Templates are used as meant: chairs face their tables, ward bays have curtains, an assembly line has robot arms, a low-tech barn has hay and nothing beyond its tech level, and pews face the altar.
 - Disorder: ruined rooms have knocked and burnt pieces, abandoned ones have frozen moments, rooms in use have nothing knocked over, and still-powered pieces are rare. Old-world hay is mostly gone, while a sheltered sofa keeps its cushions. An outdoor car is a hulk on its hubs.
 - Sites: 108 dressings (every site in three tech levels and three states) are audited the same way, with the lane clear end to end. 210 wires are checked: each hangs from a standing pole's anchor and reaches the next pole's anchor, or lies on the ground. Low- and high-tech jams are mostly vehicles of their own tech level. In 36 dressings of each (three tech levels, three states, four seeds), the airliner at the gate is whole with its airbridge and stairs, the crash lies in sections along its scar, and every train site has a train of three or more.
-- Ore tells are deterministic, sit on the ground, stay within their size, and are solid only when big.
+- Ore tells, for every ore in `DepositLook`'s colour and glow, with and without glints, are deterministic, sit on the ground, stay within their size, and are solid only when big.
 - Frame cost, best of three, for a 12 x 9 m canteen of 64 pieces:
 
   | Step | Time |

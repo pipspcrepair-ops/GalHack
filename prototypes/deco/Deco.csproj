@@ -16,5 +16,11 @@
     <Compile Include="..\..\shared\Items\Core\**\*.cs" />
     <!-- The decorations library: plain C# models, variants and room dressing, plus its Godot adapter. -->
     <Compile Include="..\..\shared\Deco\**\*.cs" />
+    <!-- The ore colours and glows every deposit is drawn in (planet-generator's DepositLook), for the ore tells: the
+         generator's engine-free core, with the star model and crater shape it builds on. -->
+    <Compile Include="..\planet-generator\src\Gen\**\*.cs" />
+    <Compile Include="..\planet-generator\src\Look\**\*.cs" />
+    <Compile Include="..\..\shared\Galaxy\Core\**\*.cs" />
+    <Compile Include="..\..\shared\Terrain\CraterShape.cs" />
   </ItemGroup>
 </Project>
