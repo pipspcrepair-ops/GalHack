@@ -24,6 +24,7 @@ public partial class FlashTest : Node
     {
         if (Windowed.Relaunch(this, 780) is int code)
         {
+            SetPhysicsProcess(false); // the windowed run did the work: nothing is left to step here
             Wildlife.Shutdown.Quit(this, code);
             return;
         }
