@@ -39,7 +39,7 @@ public partial class InventoryHandsTest : FocusScene
         _game = Play.Game;
         Quiet(_game);
         foreach (int x in StandAt(_game, WildSpot(120f))) yield return x;
-        foreach (int x in ToolInHand(Play)) yield return x;
+        foreach (int x in ToolInHand(Play, byDrag: false)) yield return x; // (the drag is under test here: the set-up doesn't lean on it)
         foreach (var (item, n) in new[] { ("biomass", 12), ("patch-kit", 2), ("o2-bottle", 1), ("air-cell", 1) }) Pack.Add(item, n);
         GD.Print("  (set-up: 12 biomass, 2 patch kits, an air bottle and an air cell in the bag)");
         Lootable body = null;

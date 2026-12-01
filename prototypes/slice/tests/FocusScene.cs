@@ -64,8 +64,11 @@ public abstract partial class FocusScene : Node
     /// <summary>The world's seated places in an order rolled from the run's seed (each test takes those it can use).</summary>
     protected List<PoiSite> Shuffled(Game.Game game) => game.Zone.Planet.Pois.Where(p => p.Layout != null && p.Whole == null).OrderBy(_ => Rolled.Next()).ToList();
 
-    /// <summary>The Sleeper tool given and put on the toolbar (set-up, printed), and in hand.</summary>
-    protected static IEnumerable<int> ToolInHand(Playthrough play)
+    /// <summary>
+    /// The Sleeper tool given (set-up, printed), dragged onto the toolbar and in hand; or, for a scene that tests the drag itself
+    /// (<paramref name="byDrag"/> false), put on the toolbar directly.
+    /// </summary>
+    protected static IEnumerable<int> ToolInHand(Playthrough play, bool byDrag = true)
     {
         var pack = play.Game.Pack;
         if (pack["sleeper-tool"] == 0)
@@ -75,7 +78,8 @@ public abstract partial class FocusScene : Node
         }
         pack.Grid.Reconcile();
         int bar = Slice.Items.PlayerInventory.ToolbarSlots;
-        if (!Enumerable.Range(0, bar).Any(i => pack.Grid[i].Item == "sleeper-tool"))
+        if (byDrag) foreach (int x in CoreScanStage.Hold(play, "sleeper-tool", _ => { })) yield return x;
+        else if (!Enumerable.Range(0, bar).Any(i => pack.Grid[i].Item == "sleeper-tool"))
             Slice.Items.ItemGrid.Move(pack.Grid, play.BagSlotOf("sleeper-tool"), pack.Grid, Enumerable.Range(0, bar).First(i => pack.Grid[i].IsEmpty), 1);
         foreach (int x in play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
     }
