@@ -43,26 +43,31 @@ public sealed class Harness
     /// <summary>Once the start world is up: to the start the world choice names, if any, and the probe of the world arrived on.</summary>
     public IEnumerable<int> Start()
     {
-        if (Game.World.Start is not StartAt start || Game.Zone != Game.Surface) yield break;
+        if (Game.World.Start is not WorldKey start || Game.Zone != Game.Surface) yield break;
         foreach (int x in Travel(start)) yield return x;
+        if (Here() != start) throw new InvalidOperationException($"harness: the start asked for is {start}, but the sleeper is at {Here()}");
         GD.Print($"(harness: started at {Here()}, in {Game.Zone.Name})");
         Probe(Game.Zone);
     }
 
-    /// <summary>From the start world to a start the harness travels to (the thruster moon, orbit, another star's world) by the game's own travel; nothing for one it starts on.</summary>
-    public IEnumerable<int> Travel(StartAt start)
+    /// <summary>To the world a word of <c>--start</c> names from this game's start (<see cref="WorldChoice.KeyOf"/>).</summary>
+    public IEnumerable<int> Travel(StartAt at) => Travel(WorldChoice.KeyOf(at, Game.Place, Game.World.Seed));
+
+    /// <summary>
+    /// To a world by its key, by the game's own travel (the thruster moon, the start world's orbit, another star's world): a fold
+    /// to its star when it isn't this one, then down onto its body, or up into the start world's orbit. Nothing when already there.
+    /// </summary>
+    public IEnumerable<int> Travel(WorldKey key)
     {
-        if (start is not (StartAt.Moon or StartAt.Orbit or StartAt.Star)) yield break;
-        GD.Print($"-- harness: to the {start} start, by the game's own travel --");
+        if (key == Here()) yield break;
+        GD.Print($"-- harness: to {key}, by the game's own travel --");
         Game.FreePower = true;
         AirCells.Give(Game);
         GD.Print("  (setup: free power for the ship's generators, as in Creative)");
-        IEnumerable<int> trip = start switch
-        {
-            StartAt.Moon => Arrive(Flight.HomeSystem.FuelMoon),
-            StartAt.Orbit => ToOrbit(),
-            _ => ToStar(),
-        };
+        if (key.Star != Flight.StarHere) foreach (int x in FoldTo(key.Star)) yield return x;
+        Orbiter body = Flight.SystemHere.Bodies[key.Body];
+        if (key.Layer == Layer.Orbit && body != Flight.SystemHere.Home) throw new InvalidOperationException($"harness: no travel to another body's orbit ({key})");
+        IEnumerable<int> trip = key.Layer == Layer.Orbit ? ToOrbit() : Arrive(body);
         foreach (int x in trip) yield return x;
     }
 
@@ -131,26 +136,16 @@ public sealed class Harness
         if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN)");
     }
 
-    /// <summary>A fold to a star in the drive's reach, picked at random from the world's seed, then down onto the nearest of its worlds the ship can land on.</summary>
-    public IEnumerable<int> ToStar()
+    /// <summary>Up into orbit and a fold to a star in the drive's reach.</summary>
+    public IEnumerable<int> FoldTo(int star)
     {
         foreach (int x in ToOrbit()) yield return x;
         var galaxy = Flight.Stars.Galaxy;
-        List<int> near = galaxy.Neighbours(Flight.StarHere, (float)_ship.Power.JumpReach(Spaceflight.FoldDrive));
-        if (near.Count == 0) throw new InvalidOperationException("harness: no star in the fold drive's reach");
-        int star = near[Rolls.From(Game.World.Seed).Next(near.Count)];
         _ship.Power.ShieldsOn = false;
         Flight.Target = JumpTarget.ToStar(star);
         // The fold drive's own entry: null once it spools, else what stops it.
         foreach (int x in Through(Flight.FoldTo(star), $"the fold to {galaxy.Name(star)}")) yield return x;
         if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
-        // Light enough to come down on with the ship's jets, and near: a rocky world first, a moon if there is none.
-        bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= Game.Surface.Spec.GravityScale * 1.05f;
-        StarSystem system = Flight.SystemHere;
-        Orbiter world = system.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).OrderBy(o => Flight.Route(o).Au).FirstOrDefault()
-            ?? system.Bodies.Where(o => o.Kind == OrbiterKind.Moon && Light(o)).OrderBy(o => Flight.Route(o).Au).FirstOrDefault()
-            ?? throw new InvalidOperationException($"harness: {galaxy.Name(star)} has no world the ship can come down on");
-        foreach (int x in Arrive(world)) yield return x;
     }
 
     /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, landed, and out onto its ground beside the ship.</summary>

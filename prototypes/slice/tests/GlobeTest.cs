@@ -106,7 +106,7 @@ public partial class GlobeTest : Node
         var worlds = new Slice.Game.WorldChoice[20];
         for (int i = 0; i < worlds.Length; i++) worlds[i] = Slice.Game.WorldChoice.Fresh(Slice.Game.WorldChoice.Types[i % Slice.Game.WorldChoice.Types.Count].Key);
         var highest = new float[worlds.Length];
-        System.Threading.Tasks.Parallel.For(0, worlds.Length, i => highest[i] = Planets.Gen.PlanetGenerator.Generate(worlds[i].Spec()).Elevation.Max());
+        System.Threading.Tasks.Parallel.For(0, worlds.Length, i => highest[i] = Planets.Gen.PlanetGenerator.Generate(Starts.SystemOf(worlds[i]).Home.Spec).Elevation.Max());
         int tallest = Array.IndexOf(highest, highest.Max());
         Check(highest.Max() < 1060f - 60f, $"globe: the land on {worlds.Length} fresh worlds stands well under the cap: the tallest peak {highest[tallest]:F0} m ({worlds[tallest]}), the average {highest.Average():F0} m");
     }
@@ -153,14 +153,13 @@ public partial class GlobeTest : Node
         for (int w = 0; w < 25; w++)
         {
             var world = Slice.Game.WorldChoice.Fresh(Slice.Game.WorldChoice.Types[w % Slice.Game.WorldChoice.Types.Count].Key);
-            Planets.Gen.PlanetSpec spec = world.Spec();
-            var sky = PlanetSurface.Skies.SkySystem.For(spec);
-            var s = PlanetSurface.Skies.StarSystem.For(spec, sky, width);
+            var s = Starts.SystemOf(world);
+            Planets.Gen.PlanetSpec spec = s.Home.Spec;
             fewest = Math.Min(fewest, s.Bodies.Count(b => b.Kind is not (PlanetSurface.Skies.OrbiterKind.Belt or PlanetSurface.Skies.OrbiterKind.Star)));
             giants += s.Neighbour != null ? 1 : 0;
             ringed += s.Neighbour?.Ring != null ? 1 : 0;
             moons += s.Bodies.Count(b => b.Parent == s.Home);
-            string fault = s.StartFault();
+            string fault = s.Meets(world.Set);
             if (fault != null) { unfit++; unfitWorld = $"{world}: {fault}"; }
             bool wrong = spec.Archetype switch
             {
@@ -226,8 +225,7 @@ public partial class GlobeTest : Node
             for (int i = 0; i < 40; i++)
             {
                 var world = Slice.Game.WorldChoice.Fresh(key);
-                Planets.Gen.PlanetSpec spec = world.Spec();
-                var s = PlanetSurface.Skies.StarSystem.For(spec, PlanetSurface.Skies.SkySystem.For(spec), width);
+                var s = Starts.SystemOf(world);
                 most = Math.Max(most, s.Bodies.Count(b => b != s.Home && (b.Spec != null || b.Kind == PlanetSurface.Skies.OrbiterKind.GasGiant)));
                 foreach (var b in s.Bodies)
                 {
@@ -304,8 +302,8 @@ public partial class GlobeTest : Node
     }
 
     /// <summary>
-    /// Every ring is its body's record's (T2.9), the same from the ground and from orbit. On a fresh crystal world (a kind whose
-    /// look is ringed) that is a ringed giant's moon, rolled until one is (up to 64): the ground sky's giant ring and space's
+    /// Every ring is its body's record's (T2.9), the same from the ground and from orbit. On a fresh crystal start (a kind whose
+    /// look is ringed) that is a ringed giant's moon, the first among a fresh galaxy's rim stars: the ground sky's giant ring and space's
     /// (edges, bands' seed, colour, plane) are the giant's <see cref="PlanetSurface.Skies.Ring"/> in its equator
     /// (<see cref="PlanetSurface.Skies.Orbiter.Axis"/>), and the orbit's globe draws the start world no ring, for its record has
     /// none (no moon has). On one with no giant, its own ring in the ground sky and on the orbit's globe is its record's, in the
@@ -315,21 +313,25 @@ public partial class GlobeTest : Node
     {
         Slice.Boot.ResourceMount.Mount();
         var rng = new Random();
-        PlanetSurface.World.PlanetWorld Rolled(string what, Func<PlanetSurface.Skies.SkySystem, bool> wanted)
+        // Crystal starts on the rim G and K stars of a fresh galaxy, as a new game would find them, the first that fits each case.
+        var galaxy = GalHack.Stars.Galaxy.Make((ulong)rng.NextInt64(1, long.MaxValue));
+        var crystal = PlanetSurface.Skies.Requirements.Start(Planets.Gen.Archetype.Alien, 0, false, Planets.Gen.PlanetSpec.StartWidthKm, 0f);
+        var rim = Enumerable.Range(0, galaxy.Stars.Length).Where(id => galaxy.Stars[id].Kind is GalHack.Stars.StarKind.YellowDwarf or GalHack.Stars.StarKind.OrangeDwarf && galaxy.DepthOf(id) < 0.25f)
+            .OrderBy(_ => rng.Next()).Take(256).ToList();
+        PlanetSurface.World.PlanetWorld Rolled(string what, Func<PlanetSurface.Skies.StarSystem, bool> wanted)
         {
-            for (int roll = 1; roll <= 64; roll++)
+            foreach (int star in rim)
             {
-                var spec = Planets.Gen.PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Planets.Gen.Archetype.Alien, 0);
-                if (!wanted(PlanetSurface.Skies.SkySystem.For(spec))) continue;
-                GD.Print($"  (rings: a crystal world {what}: seed {spec.Seed}, roll {roll})");
-                return PlanetSurface.World.PlanetWorld.Build(spec, null);
+                var system = PlanetSurface.Skies.StarSystem.Of(galaxy, star, crystal);
+                if (!wanted(system)) continue;
+                GD.Print($"  (rings: a crystal world {what}: galaxy {galaxy.Seed}, star {star}, {system.Home.Spec})");
+                return PlanetSurface.World.PlanetWorld.Build(system.Home.Spec, null, new PlanetSurface.World.BuildContext { Share = new PlanetSurface.World.SystemShare(galaxy, star, system, system.Home, crystal) });
             }
-            Check(false, $"rings: nothing to test: no crystal world {what} in 64 fresh rolls");
+            Check(false, $"rings: nothing to test: no crystal start {what} round {rim.Count} rim stars of galaxy {galaxy.Seed}");
             return null;
         }
-        bool Giant(PlanetSurface.Skies.SkyBody b) => b.Kind == PlanetSurface.Skies.BodyKind.GasGiant;
-        var moon = Rolled("that is a ringed giant's moon", s => s.Bodies.Any(b => Giant(b) && b.Rings));
-        var planet = Rolled("with no giant", s => !s.Bodies.Any(Giant));
+        var moon = Rolled("that is a ringed giant's moon", s => s.Neighbour?.Ring != null);
+        var planet = Rolled("with no giant", s => s.Neighbour == null && s.Home.Ring != null);
         if (moon == null || planet == null) return;
 
         float F(ShaderMaterial m, string name) => m == null || m.GetShaderParameter(name).VariantType == Variant.Type.Nil ? float.NaN : (float)m.GetShaderParameter(name);
@@ -420,8 +422,7 @@ public partial class GlobeTest : Node
             {
                 cases++;
                 var world = Slice.Game.WorldChoice.Fresh(key);
-                Planets.Gen.PlanetSpec spec = world.Spec();
-                var s = PlanetSurface.Skies.StarSystem.For(spec, PlanetSurface.Skies.SkySystem.For(spec), width);
+                var s = Starts.SystemOf(world);
                 asMoons += s.Home.Parent != s.Star ? 1 : 0;
                 var round = s.Bodies.Where(b => b.Parent == s.Star && b.Kind != PlanetSurface.Skies.OrbiterKind.Belt).OrderBy(b => b.Habitable).ToList();
                 for (int k = 1; k < round.Count; k++)
@@ -487,7 +488,11 @@ public partial class GlobeTest : Node
         var rng = new Random();
         var data = Weather.Model.WeatherData.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath("res://") + "../weather/data/weather.json"));
         var kinds = new[] { Planets.Gen.Archetype.Temperate, Planets.Gen.Archetype.Alien, Planets.Gen.Archetype.Arid };
-        var spec = Planets.Gen.PlanetSpec.Roll((ulong)rng.NextInt64(), kinds[rng.Next(kinds.Length)], rng.Next(Planets.Gen.PlanetSpec.VariantCount), 16);
+        // Its world from one seed, kind and variant too, so -- --weather-seed=N replays it.
+        string asked = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--weather-seed=", StringComparison.Ordinal));
+        ulong worldSeed = asked != null && ulong.TryParse(asked["--weather-seed=".Length..], out ulong given) ? given : (ulong)rng.NextInt64(1, long.MaxValue);
+        var spec = Planets.Gen.PlanetSpec.Roll(worldSeed, kinds[worldSeed % (ulong)kinds.Length], (int)(worldSeed / (ulong)kinds.Length % (ulong)Planets.Gen.PlanetSpec.VariantCount), 16);
+        GD.Print($"  (globe weather: {spec}; -- --weather-seed={worldSeed} replays it)");
         Planets.Gen.WorldMap map = Planets.Gen.PlanetGenerator.Generate(spec);
         var size = new Vector2((float)map.WidthMeters, (float)map.HeightMeters);
         var sim = new Weather.Model.WeatherSim(data, Slice.Surface.SurfaceWeather.ArchetypeFor(spec), (ulong)rng.NextInt64(), Weather.Model.WeatherKind.Thunderstorm)
@@ -640,7 +645,7 @@ public partial class GlobeTest : Node
             double rowStep = Step(true, h / 2 - 1, h / 2), colStep = Step(false, w - 1, 0);
             double rowUsual = rowSteps[(int)(rowSteps.Count * 0.9)], colUsual = colSteps[(int)(colSteps.Count * 0.9)];
             Check(equator <= Math.Max(rowMost, 1.0) && round <= Math.Max(colMost * 1.25, 1.0) && rowStep <= Math.Max(rowUsual * 1.5, 1.0) && colStep <= Math.Max(colUsual * 1.5, 1.0),
-                $"globe weather: the {what} ({w} x {h}) is the same either side of the equator (bands {bh} rows deep differ by {equator:F1} there, up to {rowMost:F1} between neighbours elsewhere; a step of {rowStep:F2} between its rows, {rowUsual:F2} usual) and either side of its edge round the globe ({round:F1} against up to {colMost:F1}; a step of {colStep:F2}, {colUsual:F2} usual)");
+                $"globe weather: the {what} ({w} x {h}) of world {spec.Seed} is the same either side of the equator (bands {bh} rows deep differ by {equator:F1} there, up to {rowMost:F1} between neighbours elsewhere; a step of {rowStep:F2} between its rows, {rowUsual:F2} usual) and either side of its edge round the globe ({round:F1} against up to {colMost:F1}; a step of {colStep:F2}, {colUsual:F2} usual)");
         }
     }
 

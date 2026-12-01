@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Stars;
 using PlanetSurface.Skies;
+using PlanetSurface.World;
 using Planets.Gen;
 
 namespace Slice.Orbit;
@@ -14,27 +15,34 @@ namespace Slice.Orbit;
 public sealed class StarProfile
 {
     readonly Galaxy _galaxy;
-    readonly int _home;
-    readonly StarSystem _atHome;
+    readonly Dictionary<int, Requirements> _carried = new();
     readonly Dictionary<int, StarSystem> _systems = new();
     readonly Dictionary<int, string[]> _lines = new();
 
-    /// <param name="home">The start's star, whose system is the start world's own (<paramref name="atHome"/>), or -1.</param>
-    public StarProfile(Galaxy galaxy, int home = -1, StarSystem atHome = null) => (_galaxy, _home, _atHome) = (galaxy, home, atHome);
+    /// <summary>A galaxy whose stars carry nothing: every system as its star makes it (a tool's, a test's).</summary>
+    public StarProfile(Galaxy galaxy) => _galaxy = galaxy;
+
+    /// <summary>The galaxy of a game's start: its star carries the start's set, and its system is the one the start made.</summary>
+    public StarProfile(StartPlace start) : this(start.Galaxy)
+    {
+        _carried[start.Star] = start.Set;
+        _systems[start.Star] = start.System;
+    }
+
+    /// <summary>What a star's system carries: the start's set at the start's star, nothing anywhere else (the game's record, as a save would hold it).</summary>
+    public Requirements Carried(int id) => _carried.GetValueOrDefault(id, Requirements.None);
 
     /// <summary>
-    /// The system of a catalogue star that isn't the start's: built from its own seed (<see cref="Galaxy.SystemSeed"/>)
-    /// and class by the start system's recipe (<see cref="StarSystem.ForStar"/>). The one way every star gets its system:
-    /// the map's summaries, a fold's destination and the sky from there all read it.
+    /// The system of a star: its kind and catalogue seed, carrying what it carries (<see cref="StarSystem.Of"/>), made once and kept.
+    /// The one way every star gets its system: the start, the map's summaries, a fold's destination and the sky from there all read it.
     /// </summary>
-    public static StarSystem Of(Galaxy galaxy, int id) => StarSystem.ForStar(galaxy.SystemSeed(id), galaxy.Stars[id].Kind);
-
-    /// <summary>The system of a star: the start world's own at the start's star.</summary>
     public StarSystem System(int id)
     {
-        if (id == _home && _atHome != null) return _atHome;
-        if (_systems.TryGetValue(id, out StarSystem known)) return known;
-        return _systems[id] = Of(_galaxy, id);
+        lock (_systems)
+        {
+            if (_systems.TryGetValue(id, out StarSystem known)) return known;
+            return _systems[id] = StarSystem.Of(_galaxy, id, Carried(id));
+        }
     }
 
     /// <summary>Words for a body's temperature.</summary>

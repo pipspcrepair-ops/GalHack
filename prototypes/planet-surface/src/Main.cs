@@ -145,7 +145,17 @@ public partial class Main : Node3D
 
     // ---- Planets --------------------------------------------------------------------------
 
-    /// <summary>Leaves the current planet (saving its edits) and starts building the next one (<paramref name="build"/> makes it, when it isn't the spec's own world: another body of a system).</summary>
+    /// <summary>
+    /// The world a choice of kind and seed starts on, as a new game's start is found (T2.9): the galaxy from the seed, a rim star its
+    /// set allows, its system carrying the set, the world the set fixed, built with its share.
+    /// </summary>
+    public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog)
+    {
+        StartPlace place = StartPlace.Of(choice.Seed, PlanetSurface.Skies.Requirements.Start(choice.Archetype, choice.Variant, false, choice.WidthKm, 0f));
+        return PlanetWorld.Build(place.Body.Spec, catalog, place.Context());
+    }
+
+    /// <summary>Leaves the current planet (saving its edits) and starts building the next one: the start a choice of kind and seed makes (<see cref="StartOf"/>), or what <paramref name="build"/> makes (another body of a system).</summary>
     public void Arrive(PlanetSpec spec, Func<PlanetWorld> build = null)
     {
         if (World != null) SaveQuietly();
@@ -163,7 +173,7 @@ public partial class Main : Node3D
         _arriving = Stopwatch.StartNew();
         _settledHeap = false;
         PoiCatalog catalog = Catalog;
-        _building = Task.Run(build ?? (() => PlanetWorld.Build(spec, catalog)));
+        _building = Task.Run(build ?? (() => StartOf(spec, catalog)));
     }
 
     void Arrived(PlanetWorld world)

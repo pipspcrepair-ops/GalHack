@@ -124,10 +124,10 @@ public partial class MatrixTest : Node
         foreach (StarKind kind in kinds)
         {
             ulong key = (ulong)_rng.NextInt64();
-            worstRim = MathF.Max(worstRim, g.DepthOf(g.Home(kind, key, false)));
+            worstRim = MathF.Max(worstRim, g.DepthOf(g.Find(new[] { kind }, 0f, key)));
             foreach (float want in new[] { 0.35f, 0.65f, 0.9f })
             {
-                float got = g.DepthOf(g.Home(kind, key, _rng.Next(3) == 0, want));
+                float got = g.DepthOf(g.Find(new[] { kind }, want, key));
                 if (MathF.Abs(got - want) > worstNear) (worstNear, worst) = (MathF.Abs(got - want), $"{kind} at {want:0.00}: {got:0.00}");
             }
         }

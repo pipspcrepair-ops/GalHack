@@ -133,25 +133,28 @@ public partial class OrbitTest : Node
     }
 
     /// <summary>
-    /// This scenario boards a derelict ship (door, rooms, hold), and a start system may hold no
-    /// ship among its fields, pods, hulks and stations (a pick of its weighted sites, none promised).
-    /// So a run takes the next fresh world that has one; never a kept list. A seed given on the
-    /// command line stays, and fails below if it has no ship.
+    /// This scenario boards a derelict hull with a door (rooms, hold): a ship's, or a station's (a start world's orbit holds
+    /// only kinds that never had a drive, owner, 1 Dec), and a start system may hold none among its fields and pods (a pick
+    /// of its weighted sites, none promised). So a run takes the next fresh world that has one; never a kept list. A seed
+    /// given on the command line stays, and fails below if it has none.
     /// </summary>
     static WorldChoice WorldWithAShip()
     {
         string[] args = OS.GetCmdlineUserArgs();
         WorldChoice world = WorldChoice.FromArgs(args, WorldChoice.Tested);
         if (WorldChoice.FromArgs(args) != null) return world;
-        static bool HasAShip(WorldChoice w) => PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, Spaceflight.SystemSeed(w.Spec()), start: true)
-            .Any(p => p.Zone is "near" or "orbit" && p.Site.Kind == "wreck");
+        static bool HasAShip(WorldChoice w) => w.Place() is var start && PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, OrbitZone.OrbitSeed(start.System, start.Body), start.Set.SalvageTheme)
+            .Any(p => p.Zone is "near" or "orbit" && Boardable(p.Site));
         for (int i = 0; i < 64 && !HasAShip(world); i++)
         {
-            GD.Print($"  (no derelict ship in the system of {world}: on to a fresh world)");
+            GD.Print($"  (no derelict hull to board in the system of {world}: on to a fresh world)");
             world = WorldChoice.Fresh();
         }
         return world;
     }
+
+    /// <summary>A derelict hull with a door to float in by: a ship's or a station's (a field's fragments and pods are pieces).</summary>
+    internal static bool Boardable(PoiGenerator.Gen.SpaceSiteDef site) => site.Kind is "wreck" or "broken";
 
     IEnumerable<int> Scenario()
     {
@@ -370,18 +373,29 @@ public partial class OrbitTest : Node
         Vessel v = _skiff;
         Check(orbit.Wrecks.Count() >= 8, $"the start system has wrecks round the world: {orbit.Wrecks.Count()} pieces from {orbit.Plans.Select(p => p.Site.Id).Distinct().Count()} kinds of place ({string.Join(", ", orbit.Plans.Select(p => p.Site.Id).Distinct())})");
         Check(orbit.Wrecks.All(w => w.IsDerelict && w.Structure.Core == null && w.Body.Core == null), "none of them has a core or any gravity");
+        PlanetSurface.Skies.StarSystem system = _game.Spaceflight.HomeSystem;
+        ulong own = OrbitZone.OrbitSeed(system, system.Home);
+        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, _game.Place.Set.SalvageTheme, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
+        Check(planned.Select(p => p.Id).SequenceEqual(orbit.Plans.Select(p => p.Id)), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
         Vector3 from = v.Body.Position.ToGodot();
-        _wreck = orbit.Wrecks.Where(w => w.Derelict.Site.Kind == "wreck" && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
+        _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
         if (_wreck == null)
         {
-            Fail("no derelict ship with a hull door in this system");
+            Fail("no derelict hull with a door in this system");
             yield break;
         }
         _door = _wreck.Derelict.Door.Value;
-        GD.Print($"  flying to {_wreck.Name} ({_wreck.Derelict.Id}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.Position.ToGodot()):F0} m off)");
+        GD.Print($"  flying to {_wreck.Name} ({_wreck.Derelict.Id}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.Position.ToGodot()):F0} m off; its door faces {Mathf.RadToDeg(Outward.AngleTo(from - Door)):F0} degrees from the Skiff's side)");
         double oxygen = _game.Suit.Vitals.Oxygen;
         foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.Position.ToGodot(), Door + Outward * 11f))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;
+        // Round the hull to its door's side: a door facing away from the way in is behind the hull, and the straight line
+        // ran into it (a station's at 150 degrees: the Skiff pushed the hull off and never stopped).
+        Vector3 hull = _wreck.Body.Position.ToGodot();
+        var (lo, hi) = _wreck.Structure.Bounds();
+        float reach = new[] { lo, hi }.Max(c => _wreck.ToWorld(StructureBridge.CellCenter(_wreck.Structure, c)).DistanceTo(hull)) + 6f;
+        foreach (Vector3 way in RoundAbout(hull, reach, reach + 20f, v.Body.Position.ToGodot(), Door + Outward * 11f))
+            foreach (int x in _pilot.FlyTo(v, () => way, 10f, 60f, through: true)) yield return x;
         foreach (int x in _pilot.FlyTo(v, () => Door + Outward * 11f, 4f, 150f)) yield return x;
         float off = v.Body.Position.ToGodot().DistanceTo(Door + Outward * 11f);
         Check(off < 8f && v.Body.Velocity.Length() < 1.5f, $"the Skiff flew there and stopped {Door.DistanceTo(v.Body.Position.ToGodot()):F0} m off its door, {v.Body.Velocity.Length():F1} m/s");
@@ -391,20 +405,27 @@ public partial class OrbitTest : Node
     }
 
     /// <summary>Points to fly by when a straight line would go through a body's globe (the far side of it): an arc over the limb at the height of the higher end. None if the line is clear.</summary>
-    internal static List<Vector3> RoundTheGlobe(Celestial orbit, Vector3 from, Vector3 to)
+    internal static List<Vector3> RoundTheGlobe(Celestial orbit, Vector3 from, Vector3 to) =>
+        RoundAbout(orbit.ToWorld(N.Vector3.Zero).ToGodot(), orbit.ShellRadius + 100f, orbit.ShellRadius + 400f, from, to);
+
+    /// <summary>
+    /// Points to fly by when a straight line would pass within <paramref name="clear"/> of a centre (a globe, a hull): an arc
+    /// round it at the higher end's distance, and at least <paramref name="least"/>. None if the line is clear.
+    /// </summary>
+    internal static List<Vector3> RoundAbout(Vector3 centre, float clear, float least, Vector3 from, Vector3 to)
     {
-        N.Vector3 a = orbit.ToGlobe(from.ToNumerics()), b = orbit.ToGlobe(to.ToNumerics());
+        N.Vector3 a = (from - centre).ToNumerics(), b = (to - centre).ToNumerics();
         float along = Math.Clamp(N.Vector3.Dot(-a, b - a) / (b - a).LengthSquared(), 0f, 1f);
         var ways = new List<Vector3>();
-        if ((a + (b - a) * along).Length() > orbit.ShellRadius + 100f) return ways;
+        if ((a + (b - a) * along).Length() > clear) return ways;
         float angle = MathF.Acos(Math.Clamp(N.Vector3.Dot(N.Vector3.Normalize(a), N.Vector3.Normalize(b)), -1f, 1f));
-        float height = MathF.Max(MathF.Max(a.Length(), b.Length()), orbit.ShellRadius + 400f);
+        float height = MathF.Max(MathF.Max(a.Length(), b.Length()), least);
         int legs = (int)MathF.Ceiling(angle / (20f * MathF.PI / 180f)) + 1;
         N.Vector3 side = N.Vector3.Normalize(N.Vector3.Normalize(b) - N.Vector3.Normalize(a) * MathF.Cos(angle)), start = N.Vector3.Normalize(a);
         for (int k = 1; k < legs; k++)
         {
             float t = angle * k / legs;
-            ways.Add(orbit.ToWorld((start * MathF.Cos(t) + side * MathF.Sin(t)) * height).ToGodot());
+            ways.Add(centre + ((start * MathF.Cos(t) + side * MathF.Sin(t)) * height).ToGodot());
         }
         return ways;
     }

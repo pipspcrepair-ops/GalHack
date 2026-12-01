@@ -105,10 +105,12 @@ public sealed class RegionPlan
         return 1 + (uprooted ? 2 : 0) + (poor ? 1 : 0);
     }
 
-    public static RegionPlan Make(PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, ulong seed, (double X, double Z) landing, bool start)
+    /// <param name="startTown">a ruined town stands by the landing site, its country the first sight (a start world's)</param>
+    /// <param name="noFactionGround">no faction holds ground: their places only as ruins</param>
+    public static RegionPlan Make(PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, ulong seed, (double X, double Z) landing, bool startTown, bool noFactionGround)
     {
         var plan = new RegionPlan { Roll = roll, _w = land.Width, _h = land.Depth };
-        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Combine(seed, 0x4E610AUL)), landing, start).Run();
+        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Combine(seed, 0x4E610AUL)), landing, startTown, noFactionGround).Run();
         return plan;
     }
 
@@ -121,7 +123,7 @@ public sealed class RegionPlan
         readonly WorldProfile _profile;
         readonly Rng _r;
         readonly (double X, double Z) _landing;
-        readonly bool _start;
+        readonly bool _startTown, _noFactionGround;
         readonly List<(double X, double Z)> _open = new();
         /// <summary>
         /// How many places a world of this size and these people wants, against a 16 x 8 km world of
@@ -148,9 +150,9 @@ public sealed class RegionPlan
             return rolled >= 0.5f ? Math.Max(1, n) : n;
         }
 
-        public Planner(RegionPlan p, PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, Rng r, (double, double) landing, bool start)
+        public Planner(RegionPlan p, PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, Rng r, (double, double) landing, bool startTown, bool noFactionGround)
         {
-            (_p, _lib, _land, _roll, _profile, _r, _landing, _start) = (p, lib, land, roll, profile, r, landing, start);
+            (_p, _lib, _land, _roll, _profile, _r, _landing, _startTown, _noFactionGround) = (p, lib, land, roll, profile, r, landing, startTown, noFactionGround);
         }
 
         double Wrap(double v, double size) => (v % size + size) % size;
@@ -188,7 +190,7 @@ public sealed class RegionPlan
                 if (open[i]) _open.Add((Margin + i % cols * 240, Margin + i / cols * 240));
             if (_open.Count == 0) return;
             var towns = Hubs();
-            if (_start) StartCountry();
+            if (_startTown) StartCountry();
             foreach (var t in towns) Serve(t);
             Shanties(towns);
             Ports();
@@ -333,7 +335,7 @@ public sealed class RegionPlan
             var made = new List<(Region, PlannedPlace)>();
             int towns = Count("town"), hamlets = Count("hamlet");
             var spots = new List<(double X, double Z)>();
-            bool Far(double x, double z, double d) => spots.All(s => _p.Dist(s.X, s.Z, x, z) >= d) && _p.Dist(_landing.X, _landing.Z, x, z) >= (_start ? 1700 : 500);
+            bool Far(double x, double z, double d) => spots.All(s => _p.Dist(s.X, s.Z, x, z) >= d) && _p.Dist(_landing.X, _landing.Z, x, z) >= (_startTown ? 1700 : 500);
             var order = _open.OrderBy(o => _r.Float()).ToList();
             // A big town wants big flat ground: the middle of the open land first (counted by 720 m buckets: a big world has tens of thousands of open spots).
             var buckets = new Dictionary<(int, int), List<(double X, double Z)>>();
@@ -582,7 +584,7 @@ public sealed class RegionPlan
             // The small places of the world's other kinds, for wild country the theme has nothing for.
             var small = _lib.Families.Where(f => !f.Space && f.Tier <= PoiTier.Outpost && !f.Tags.Contains("grand") && !f.Tags.Contains("flavour") && !f.Tags.Contains("city")
                                                  && !f.Tags.Contains("scrappy") && !f.Tags.Contains("evacuation") && !Blast(f.Id) && Stands(f.Id)
-                                                 && (!_start || !ThemeDef.FactionOwned(f) || f.StateWeights[(int)PoiState.Ruined] > 0f)).Select(f => f.Id).ToList();
+                                                 && (!_noFactionGround || !ThemeDef.FactionOwned(f) || f.StateWeights[(int)PoiState.Ruined] > 0f)).Select(f => f.Id).ToList();
             for (int guard = 0; guard < land.Count; guard++)
             {
                 int worst = -1;
@@ -629,7 +631,7 @@ public sealed class RegionPlan
             // On a world a war struck, its blasts came down on what they aimed at: never one out in the empty land.
             bool war = _roll.All(LayerKind.Fall).Any(f => _lib.Strikes.For(f.Id) != null);
             var strangers = _lib.Families.Where(f => !f.Space && !f.Tags.Contains("flavour") && !f.Tags.Contains("scrappy") && !f.Tags.Contains("evacuation") && f.Tier != PoiTier.Spaceport
-                                                     && !known.Contains(f.Id) && !f.Tags.Contains("grand") && Stands(f.Id) && (!_start || !ThemeDef.FactionOwned(f) || f.StateWeights[(int)PoiState.Ruined] > 0f)
+                                                     && !known.Contains(f.Id) && !f.Tags.Contains("grand") && Stands(f.Id) && (!_noFactionGround || !ThemeDef.FactionOwned(f) || f.StateWeights[(int)PoiState.Ruined] > 0f)
                                                      && !(war && Blast(f.Id))).ToList();
             if (strangers.Count == 0) return;
             for (int k = 0; k < count; k++)

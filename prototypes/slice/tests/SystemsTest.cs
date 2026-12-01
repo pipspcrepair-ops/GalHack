@@ -55,6 +55,9 @@ public partial class SystemsTest : Node
     }
 
 
+    /// <summary>The set each start system was generated carrying.</summary>
+    static readonly Dictionary<StarSystem, Requirements> Sets = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>The worlds you can land on: planets and moons with ground.</summary>
     static IEnumerable<Orbiter> Landable(StarSystem s) => s.Bodies.Where(b => b.Spec != null);
 
@@ -65,10 +68,10 @@ public partial class SystemsTest : Node
         for (int i = 0; i < Systems; i++)
         {
             WorldChoice world = WorldChoice.Fresh(WorldChoice.Types[i % WorldChoice.Types.Count].Key);
-            PlanetSpec spec = world.Spec();
-            SkySystem sky = SkySystem.For(spec);
-            systems.Add(StarSystem.For(spec, sky, spec.WidthMeters));
-            daySeconds.Add(sky.DayMinutes * 60.0);
+            StarSystem system = Starts.SystemOf(world);
+            systems.Add(system);
+            Sets[system] = world.Set;
+            daySeconds.Add(system.DayMinutes * 60.0);
         }
         GD.Print($"({systems.Count} fresh systems, {systems.Sum(s => Landable(s).Count())} worlds with ground; maps for the first {Mapped})");
         MoonSpeeds(systems, daySeconds);
@@ -359,7 +362,7 @@ public partial class SystemsTest : Node
         int faults = 0, warpWrong = 0, foldWrong = 0;
         foreach (StarSystem s in systems)
         {
-            if (s.StartFault() is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
+            if (s.Meets(Sets[s]) is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
             foreach (Orbiter b in s.Bodies)
             {
                 if (b.Deposits.Contains(PlanetSurface.Skies.Deposit.WarpDrive) && b.Spec is not { Airless: true }) warpWrong++;
@@ -430,7 +433,7 @@ public partial class SystemsTest : Node
             double cells = g.Ore.GetValueOrDefault(DepositKind.WarpFuel);
             least = Math.Min(least, (long)cells);
             if (cells < FirstJumpCells || g.BiggestWarp < FirstJumpCells) thin++;
-            if (s.StartFault() is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
+            if (s.Meets(Sets[s]) is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
             if ((s.Position(moon, 0) - s.Position(s.Home, 0)).Length > s.Home.Radius * (StarSystem.ThrusterReachRadii + 1.0) && moon.Parent == s.Home) unreachable++;
         }
         noMoon += Mapped - moons;
@@ -448,7 +451,8 @@ public partial class SystemsTest : Node
 
     /// <summary>
     /// What one landable world's coarse map holds, kept in place of the map: a large world's map and deposit index run
-    /// to megabytes, and thousands are walked.
+    /// to megabytes, and thousands are walked. Its ore is what digs as itself: deposits on one spot are one ore body, the
+    /// first laid there (the terrain's), so only that one counts.
     /// </summary>
     sealed record Ground(StarSystem System, Orbiter Body, Dictionary<DepositKind, double> Ore, double BiggestWarp, bool Dry, BarrenRead? Barren);
 
@@ -460,8 +464,10 @@ public partial class SystemsTest : Node
         System.Threading.Tasks.Parallel.For(0, worlds.Count, i =>
         {
             WorldMap map = BodySurfaces.Coarse(worlds[i].Body.Spec);
-            var ore = map.Deposits.All().GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Sum(Units));
-            double biggest = map.Deposits.All().Where(d => d.Kind == DepositKind.WarpFuel).Select(Units).DefaultIfEmpty(0).Max();
+            var spots = new HashSet<(double, double)>();
+            var dug = map.Deposits.All().Where(d => spots.Add((d.X, d.Y))).ToList();
+            var ore = dug.GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Sum(Units));
+            double biggest = dug.Where(d => d.Kind == DepositKind.WarpFuel).Select(Units).DefaultIfEmpty(0).Max();
             ground[i] = new Ground(worlds[i].System, worlds[i].Body, ore, biggest, Dry(map), ReadBarren(map));
         });
         return ground.ToList();
@@ -562,7 +568,7 @@ public partial class SystemsTest : Node
         for (int i = 0; i < 30; i++)
         {
             var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
-            foreach (DerelictPlan p in Derelicts.Plan(library, (ulong)rng.NextInt64(), map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items))
+            foreach (DerelictPlan p in Derelicts.Plan(library, (ulong)rng.NextInt64(), "start", map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items))
             {
                 sites++;
                 if (p.Loot["warp-cell"] > 0) spaceWarp++;

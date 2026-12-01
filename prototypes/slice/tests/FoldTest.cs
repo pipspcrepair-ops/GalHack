@@ -142,6 +142,7 @@ public partial class FoldTest : Node
         Flight.Charts.ChosenStar = -1;
         var homeLeft = Left();
         int home = Flight.HomeStar;
+        Check(Flight.FrameSeed(home) == Catalogue.SystemSeed(home), $"the start star's galaxy frame is its system's seed, as every star's is ({Flight.FrameSeed(home)}, its system's {Catalogue.SystemSeed(home)})");
         StartTiming(); // its markers in the scene before the counts are first taken
         foreach (int x in Settle()) yield return x;
         Levels baseline = Measure("in the start world's orbit, before any fold");
@@ -466,7 +467,7 @@ public partial class FoldTest : Node
         // The right star, and its own system.
         Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && Flight.Charts.Visited.Contains(star),
             $"arrived round {Catalogue.Name(star)}: the space round its star, its sky and the charts agree");
-        StarSystem catalogue = star == Flight.HomeStar ? Flight.HomeSystem : StarProfile.Of(Catalogue, star);
+        StarSystem catalogue = StarSystem.Of(Catalogue, star, Flight.Profile.Carried(star));
         Check(system.StarKey == Catalogue.SystemSeed(star) && Same(system, catalogue), $"its system is the catalogue star's own, built again from its seed the same: {Describe(system)}");
         Check(system.Bodies.Count(o => o.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8
               && system.Bodies.Any(o => o.Spec is { HighGravity: true } && Planets.Gen.DepositField.DriveKinds(o.Spec).Contains(Planets.Gen.DepositKind.Crystal)),

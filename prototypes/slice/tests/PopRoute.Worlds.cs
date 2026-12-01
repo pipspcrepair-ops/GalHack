@@ -139,7 +139,8 @@ public partial class PopRoute
             _game.AddChild(w.Holder);
             w.Holder.AddChild(new Camera3D { Name = "Eye", Current = true, Near = 0.05f, Far = 4000f });
             var choice = Game.WorldChoice.Fresh("random");
-            zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Data = _game.Zone.Data, Spec = choice.Spec(), ProcessMode = ProcessModeEnum.Disabled, Visible = false };
+            var place = choice.Place();
+            zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Data = _game.Zone.Data, Spec = place.Body.Spec, Context = place.Context(), ProcessMode = ProcessModeEnum.Disabled, Visible = false };
             w.Holder.AddChild(zone); // its _Ready starts the generator on a worker
             zone.Camera = w.Holder.GetCamera3D();
             GD.Print($"WORLDS {key}: a planet, {choice}");
@@ -157,7 +158,7 @@ public partial class PopRoute
             .Cast<Vector3?>().FirstOrDefault() ?? zone.Start;
         zone.Focus = () => StandIn(w);
         zone.Wildlife.SetPlayer(w.Target);
-        if (zone.ShareFrom == null && zone.HasAir) StandPlaces(w);
+        if (!zone.IsOtherBody && zone.HasAir) StandPlaces(w);
         foreach (WorldEnvironment e in zone.Sky.GetChildren().OfType<WorldEnvironment>()) e.Environment = null; // as a parked body's: it draws and lights nothing
         zone.Light.Active = false;
         _game.Spaceflight.Prepare(zone);

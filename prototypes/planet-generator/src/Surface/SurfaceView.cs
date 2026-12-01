@@ -116,7 +116,7 @@ public partial class SurfaceView : Node3D
         sky.SetShaderParameter("ring", Look.Ring ? 1f : 0f);
         sky.SetShaderParameter("ring_color", C(Look.RingColor));
         sky.SetShaderParameter("stars", Look.Stars);
-        _galaxy = new GalaxySky(Map.Spec.Seed, StarKind.YellowDwarf, false);
+        _galaxy = new GalaxySky(Map.Spec.Seed);
         _galaxy.Bind(sky);
         sky.SetShaderParameter("star_turn", GalaxySky.Basis(_galaxy.Tilt));
         sky.SetShaderParameter("cloud_color", C(Look.CloudColor));

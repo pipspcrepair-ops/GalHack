@@ -456,8 +456,8 @@ public partial class PoiTest : Node
             if (!profile.Inhabited) continue;
             WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile, false)!;
             var land = new TestLand(seed);
-            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false);
-            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false);
+            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false, false);
+            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false, false);
             plans++;
             if (plan.Places.Select(p => (p.Family, p.X, p.Z)).SequenceEqual(again.Places.Select(p => (p.Family, p.X, p.Z)))) same++;
             foreach (PlannedPlace p in plan.Places)
@@ -954,8 +954,8 @@ public partial class PoiTest : Node
         Check(exodusWorlds > 5 && thin == 0 && far == 0 && camps >= exodusWorlds, $"exodus worlds crowd round their main port: {exodusWorlds} worlds, {scrappy} scrappy ports and {camps} evacuation camps ({thin} worlds thin, {far} not gathered round the port)");
         Check(overCap == 0 && livingTooBig == 0 && emptyLiving == 0 && emptyWorlds > 0,
             $"living places follow who lives here now: none on {emptyWorlds} empty worlds ({emptyLiving} found), {overCap} worlds over their cap, {livingTooBig} too big for their people");
-        var plain = OrbitPlacement.Place(_lib, 77, false, Starport.B);
-        var great = OrbitPlacement.Place(_lib, 77, false, Starport.A);
+        var plain = OrbitPlacement.Place(_lib, 77, null, Starport.B);
+        var great = OrbitPlacement.Place(_lib, 77, null, Starport.A);
         Check(!plain.Any(o => o.Site.Port != Starport.None) && great.Count(o => o.Site.Port == Starport.A) >= 2, $"a class A port's orbital works hang over its world ({great.Count(o => o.Site.Port == Starport.A)}), and over no lesser port's");
     }
 
@@ -1805,8 +1805,8 @@ public partial class PoiTest : Node
         int normalWrecks = 0, normalHeld = 0;
         for (int s = 0; s < 60; s++)
         {
-            var start = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, start: true);
-            var normal = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, start: false);
+            var start = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, "start");
+            var normal = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, null);
             systems++;
             int w = start.Count(p => p.Site.IsWreck);
             fewest = Math.Min(fewest, w);

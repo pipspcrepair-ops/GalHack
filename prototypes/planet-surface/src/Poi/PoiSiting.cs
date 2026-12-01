@@ -315,8 +315,11 @@ public static partial class PoiSiting
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
-    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its record has.</summary>
-    static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, WorldForce force)
+    /// <summary>
+    /// What the planet already is, for its world roll: the type its terrain was made as, and the air its record has; and
+    /// what its set says its ground never holds, barred before the roll (every value that brings one).
+    /// </summary>
+    static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
         string arch = $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}";
@@ -330,8 +333,11 @@ public static partial class PoiSiting
             _ => "open",
         };
         if (air != null) given.Set(LayerKind.Air, air);
+        string[] without = build.Set.GroundWithout;
+        foreach (WorldLayer l in lib.Layers)
+            if (new[] { l.Poi, l.Regions, l.Hub, l.Industry, l.Plant, l.Farm }.Any(d => without.Any(d.ContainsKey))) given.Without(l.Kind, l.Id);
         // What a new game or a test forces (the theme, the fall, mid-collapse or not).
-        force.Into(given);
+        build.Force.Into(given);
         return given;
     }
 
@@ -350,7 +356,7 @@ public static partial class PoiSiting
     {
         if (lib == null || profile == null) return null;
         PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, build.Start, Given(lib, spec, map.Def.VariantName, build.Force), depth);
+        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, build.Set.NoFactionGround, Given(lib, spec, map.Def.VariantName, build), depth);
     }
 
     /// <summary>
@@ -365,7 +371,7 @@ public static partial class PoiSiting
 
     public static List<PoiSite> Place(PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, LandingSite landing, BuildContext build, WorldProfile profile = null, float depth = -1f)
     {
-        bool start = build.Start;
+        PlanetSurface.Skies.Requirements set = build.Set;
         LastPlanned = LastSkipped = LastUnseated = LastTyped = 0;
         LastTypedMs = 0;
         LastLayoutMs = LastSeatMs = 0;
@@ -374,13 +380,13 @@ public static partial class PoiSiting
         // The whole planet as the placement engine sees it, and the theme its kind of world has.
         int cellsX = Math.Max(8, (int)(map.WidthMeters / WorldCell)), cellsZ = Math.Max(4, (int)(map.HeightMeters / WorldCell));
         PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, GHash.Of(spec.Seed, 0x504F49));
-        ThemeDef theme = ThemeParser.For(lib, spec.Archetype.ToString(), map.Def.VariantName.Replace(' ', '_'), start);
+        ThemeDef theme = ThemeParser.For(lib, spec.Archetype.ToString(), map.Def.VariantName.Replace(' ', '_'), set.NoFactionGround);
         // A world that was ever lived in is laid out by its plan; only the wild is scattered.
         WorldRoll roll = RollOf(lib, map, profile, build, depth);
         if (roll != null) profile = profile with { Barred = roll.Barred, Ruin = RuinAge.Of(roll), Paint = WorldReading.Of(roll).Paint };
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();
-        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y), start);
+        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y), set.StartTown, set.NoFactionGround);
         LastPlanMs = planClock.Elapsed.TotalMilliseconds;
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();
@@ -388,7 +394,7 @@ public static partial class PoiSiting
         if (ForceFamily != null && profile is { Inhabited: true } && lib.Families.FirstOrDefault(f => f.Id == ForceFamily) is { Types.Count: > 0 } forcedType)
         {
             // A typed screenshot's subject: sited by its own rule, from a kilometre or two out round the landing site.
-            PoiState state = ForceState ?? (start ? PoiState.Ruined : PoiState.Abandoned);
+            PoiState state = ForceState ?? (set.StartTown ? PoiState.Ruined : PoiState.Abandoned);
             for (int k = 0; k < 8 && sites.Count == 0; k++)
             {
                 double a = k * Math.PI / 4;
@@ -399,14 +405,14 @@ public static partial class PoiSiting
         else if (ForceFamily != null && lib.Families.FirstOrDefault(f => f.Id == ForceFamily) is { Types.Count: 0 } forced)
         {
             // A screenshot's subject: the first spot round the landing site, from 700 m out, where it can be seated.
-            PoiState state = start && ThemeDef.FactionOwned(forced) ? PoiState.Ruined : forced.Core == CoreRule.Owned || forced.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned;
+            PoiState state = set.NoFactionGround && ThemeDef.FactionOwned(forced) ? PoiState.Ruined : forced.Core == CoreRule.Owned || forced.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned;
             state = ForceState ?? state;
             int forcedVariant = ForceVariant ?? (profile != null && forced.Variants.Count > 1 ? profile.Variant(forced, state, new PRng(7)) : 0);
             TechLevel? forcedAge = profile == null || WorldProfile.Unbuilt(forced) ? null : profile.LevelFor(forced, state);
             Layout forcedLayout = PoiFactory.SpawnLayout(lib, forced, forcedVariant, forced.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE), new LayoutHints(Dir.North, forcedAge, Ruin: profile?.Ruin), out string why);
             if (forcedLayout == null) Godot.GD.PushWarning($"forced place skipped: {why}");
             // A start world's settlements near the landing site are never hostile (as Make has it below): the forced one too.
-            ulong forcedSpawn = start && forced.Tags.Contains("settlement") ? NeverHostile(7) : 7;
+            ulong forcedSpawn = set.StartTown && forced.Tags.Contains("settlement") ? NeverHostile(7) : 7;
             for (int k = 0; forcedLayout != null && k < 60 && sites.Count == 0; k++)
             {
                 double a = k * Math.PI / 6, r = 700 + k / 12 * 240;
@@ -427,7 +433,7 @@ public static partial class PoiSiting
         if (plan is { Places.Count: >= 4 })
         {
             var setDown = System.Diagnostics.Stopwatch.StartNew();
-            SetDown(lib, plan, roll, map, bare, landing, profile, start, sites);
+            SetDown(lib, plan, roll, map, bare, landing, profile, set, sites);
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
             if (sites.Count > 0) return sites;
         }
@@ -456,7 +462,7 @@ public static partial class PoiSiting
             if (p.Family.Types.Count > 0) return null; // (sited from its sketch, below)
             int variant = p.Family.Variants.IndexOf(p.Variant);
             ulong spawnSeed = p.SpawnSeed;
-            if (start)
+            if (set.StartTown)
             {
                 // A start world: any blast site lies far from the bunker, and the settlements near it are never hostile.
                 if (p.Family.Tags.Contains("radiation") && Away(p) < 3000) return null;

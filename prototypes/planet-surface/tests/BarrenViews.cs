@@ -11,7 +11,7 @@ namespace PlanetSurface;
 
 /// <summary>
 /// barren:regolith, barren:icy, barren:metal: a barren body of a fresh start world's system (owner, 22 Nov: an airless
-/// moon is a grey cratered moonscape), its world made as the game makes a moon's (<see cref="PlanetWorld.ShareSystem"/>:
+/// moon is a grey cratered moonscape), its world made as the game makes a moon's (its system's share in its build:
 /// the start world's galaxy, star and system, seen from the body), in daylight with the sun low enough to model the
 /// ground. Frames: "field", across a crater field from a person's height, the sun to the side; "up", at the body it
 /// circles, when it is a moon and that stands in its sky; "rim", across its biggest fresh crater from the rim, the sun
@@ -22,43 +22,31 @@ public static class BarrenViews
     public static Screenshot.ViewSpec Get(string name)
     {
         int variant = name.Split(':')[1] switch { "icy" => Archetypes.Icy, "metal" => Archetypes.Metal, _ => Archetypes.Regolith };
-        var (home, body) = Find(variant);
-        GD.Print($"barren view: {body.Name} of a fresh start world (seed {home.Seed}): {body.Spec}, a {body.Kind} of {body.Parent?.Name}, zone {body.Zone}");
+        var (start, body) = Find(variant);
+        GD.Print($"barren view: {body.Name} of a fresh start (galaxy seed {start.Galaxy.Seed}): {body.Spec}, a {body.Kind} of {body.Parent?.Name}, zone {body.Zone}");
         double time = 0.4;
         return new Screenshot.ViewSpec(body.Spec, _ => default, time, TimeFor: _ => time,
-            World: () =>
-            {
-                PlanetWorld of = PlanetWorld.Build(home, Main.Catalog);
-                Orbiter mine = of.StarSystem.Bodies.First(b => b.Seed == body.Seed);
-                PlanetWorld w = PlanetWorld.Build(mine.Spec, null);
-                w.ShareSystem(of.Share(), mine);
-                return w;
-            },
+            World: () => PlanetWorld.Build(body.Spec, null, new BuildContext { Share = start.Share(body) }),
             Series: m => Shots(m, body, out time));
     }
 
     /// <summary>A fresh start world whose system holds a barren body of the variant: a small moon of the start world for regolith, else any, a moon first.</summary>
-    static (PlanetSpec Home, Orbiter Body) Find(int variant)
+    static (StartPlace Start, Orbiter Body) Find(int variant)
     {
         var rng = new Random();
-        for (int tries = 0; tries < 400; tries++)
+        for (int tries = 0; tries < 40; tries++)
         {
-            PlanetSpec home = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Temperate, 0, PlanetSpec.StartWidthKm);
-            // The system the start world's own world will build: its star found in the galaxy as it finds it.
-            SkySystem sky = SkySystem.For(home);
+            StartPlace start = StartPlace.Of((ulong)rng.NextInt64(1, long.MaxValue), Requirements.Start(Archetype.Temperate, 0, false, PlanetSpec.StartWidthKm, 0f));
             // Out of the nebulae: inside one its glow washes even a vacuum's black sky (the system's truth, not this rule's).
-            if (sky.Nebula) continue;
-            StarKind kind = sky.Star;
-            Galaxy galaxy = Galaxy.Make(home.Seed);
-            ulong seed = galaxy.SystemSeed(galaxy.Home(kind, Galaxy.HomeKey(home.Seed, kind, sky.Nebula), sky.Nebula));
-            StarSystem system = StarSystem.For(home, sky, home.WidthMeters, seed);
+            if (start.Galaxy.Stars[start.Star].Nebula >= 0) continue;
+            StarSystem system = start.System;
             var barren = system.Bodies.Where(b => b != system.Home && b.Spec is { Archetype: Archetype.Barren } s && s.Variant == variant).ToList();
             Orbiter pick = variant == Archetypes.Regolith
                 ? barren.Where(b => b.Parent == system.Home).OrderBy(b => b.Spec.WidthKm).FirstOrDefault()
                 : barren.OrderBy(b => b.Kind == OrbiterKind.Moon ? 0 : 1).FirstOrDefault();
-            if (pick != null) return (home, pick);
+            if (pick != null) return (start, pick);
         }
-        throw new InvalidOperationException($"no barren body of variant {variant} in 400 fresh systems");
+        throw new InvalidOperationException($"no barren body of variant {variant} in 40 fresh starts");
     }
 
     static List<Screenshot.Shot> Shots(Main m, Orbiter body, out double time)

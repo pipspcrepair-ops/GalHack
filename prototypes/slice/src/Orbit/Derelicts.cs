@@ -52,12 +52,13 @@ public sealed class DerelictPlan
 /// </summary>
 public static class Derelicts
 {
-    public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, GlobeMap globe, double atmosphereRadius,
+    /// <param name="theme">the salvage theme its system's set names (data/orbit.txt), or null for the default</param>
+    public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, string theme, GlobeMap globe, double atmosphereRadius,
         OrbitRules rules, Catalogue catalogue, ItemCatalogue items)
     {
         var plans = new List<DerelictPlan>();
         int site = 0;
-        foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed, start: true))
+        foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed, theme))
         {
             if (poi.Zone is not ("near" or "orbit")) continue; // moons, belts and deep space are other zones
             site++;
@@ -168,7 +169,7 @@ public static class Derelicts
         hub.Box(-3, 0, -3, 3, 4, 3, "hull", hollow: true);
         hub.Box(-2, 2, -2, 2, 2, 2, "deck");
         hub.Clear(-1, 2, -1, 0, 2, 0);
-        hub.HullDoor(3, 1);
+        hub.HullDoor(-3, 1); // in the wall no tube meets (the +x tube's wall stood across a door at x 3)
         foreach (var (x, z) in new[] { (-2, -2), (2, -2), (-2, 2) }) hub.Set(x, 1, z, "container", paint: "cargo");
         // Truss tubes out along -z and +x, a module on the -z one.
         hub.Tube(0, 2, -4, 0, 0, -1, 5);

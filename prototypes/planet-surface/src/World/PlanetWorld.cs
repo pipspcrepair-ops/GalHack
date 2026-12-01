@@ -42,8 +42,12 @@ public sealed partial class PlanetWorld
     /// </summary>
     public readonly WorldProfile Profile;
 
-    /// <summary>How deep in the galaxy this world lies, 0 on the rim to 1 at the core, from its star's real place (-1 where the galaxy isn't compiled in).</summary>
+    /// <summary>How deep in the galaxy this world lies, 0 on the rim to 1 at the core, from its star's real place (-1 for a lone world).</summary>
     public float Depth { get; private set; } = -1f;
+
+    /// <summary>The galaxy this world is in, and its star there (null and -1 for a lone world).</summary>
+    public GalHack.Stars.Galaxy Catalogue => Context?.Share?.Catalogue;
+    public int HomeStar => Context?.Share?.Star ?? -1;
 
     /// <summary>What this world rolled, layer by layer (null for a world nobody ever lived on): its places are laid out from it.</summary>
     public PoiGenerator.Gen.WorldRoll Roll { get; private set; }
@@ -51,7 +55,7 @@ public sealed partial class PlanetWorld
     /// <summary>What this world rolled, lived on or not (null only where no layers are compiled in): the same roll as <see cref="Roll"/> where there is one.</summary>
     public PoiGenerator.Gen.WorldRoll Layers { get; private set; }
 
-    /// <summary>How it was built: the start world or not, what the new game forced onto its roll, and its load's counts.</summary>
+    /// <summary>How it was built: its place in its system, what the new game forced onto its roll, and its load's counts.</summary>
     public BuildContext Context { get; private set; }
 
     /// <summary>The POI library the world was built from (its dressing table among it); null where none was given.</summary>
@@ -95,21 +99,10 @@ public sealed partial class PlanetWorld
 
     public double Width => Map.WidthMeters;
 
-    /// <summary>This world's star and everything round it: the one source of truth for the sky, in every view.</summary>
-    public StarSystem StarSystem
-    {
-        get
-        {
-            if (_system != null) return _system;
-            ulong seed = 0;
-            SystemSeedOf(ref seed);
-            return _system = StarSystem.For(Spec, Sky, Width, seed);
-        }
-    }
+    /// <summary>This world's star and everything round it, seen from here: the one source of truth for the sky, in every view. A lone world has none.</summary>
+    public StarSystem StarSystem => _system ??= Context?.Share is { } share ? share.System.SeenFrom(share.Body)
+        : throw new InvalidOperationException($"{Spec} is a lone world, built with no system");
     StarSystem _system;
-
-    /// <summary>The seed the galaxy's catalogue has for this world's star, when that code is compiled in (see PlanetWorld.Galaxy.cs).</summary>
-    partial void SystemSeedOf(ref ulong seed);
     public double Height => Map.HeightMeters;
 
     /// <summary>
@@ -204,7 +197,7 @@ public sealed partial class PlanetWorld
         Blasts = blasts ?? Array.Empty<PoiGenerator.Gen.Strike>();
         Source = source;
         Terrain = new PlanetTerrain(source);
-        // Its sky from its record: its star's light through its air, black space where it has none (its moons' too: ShareSystem).
+        // Its sky from its record: its star's light through its air, black space where it has none.
         Sky = SkySystem.For(spec);
         // What grows here: the type's, as its layers have shaped it (overgrown, dead, swollen, fungal, burned, sparse, stranger).
         var r = Reading;
@@ -237,22 +230,16 @@ public sealed partial class PlanetWorld
 
     /// <summary>
     /// Generates the planet, finds where to land, places and seats its POIs. Runs on a worker. Everything about this one world
-    /// (the start or not, what was forced onto its roll, its load's counts) comes from <paramref name="context"/>, its own; none
-    /// given: a plain world, not the start, nothing forced.
+    /// (its place in its system and what its set requires, what was forced onto its roll, its load's counts) comes from
+    /// <paramref name="context"/>, its own; none given: a lone world, nothing forced.
     /// </summary>
     public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog, BuildContext context = null)
     {
         context ??= new BuildContext();
         var watch = Stopwatch.StartNew();
-        PoiGenerator.Gen.WorldForce force = context.Force;
-        WorldProfile profile = force.Apply(ProfileFor(spec, context.Start, force));
-        // Its star first: where it lies in the galaxy is part of what the world rolls from.
-        object chart = null;
-        float depth = -1f;
-        Chart(spec, force.Depth, ref chart, ref depth);
-        // Only a start world (or one a depth was asked for) has its real place yet: any other is found
-        // a rim star for its sky, so its zone is still rolled by the odds rather than read off that star.
-        float rollDepth = context.Start || force.Depth != null ? depth : -1f;
+        WorldProfile profile = ProfileOf(spec, context);
+        // Where its star lies in the galaxy is part of what the world rolls from; a lone world's zone is rolled by the odds.
+        float depth = context.Share?.Depth ?? -1f, rollDepth = depth;
         double Lap() { double t = watch.Elapsed.TotalMilliseconds; return t; }
         WorldMap map = PlanetGenerator.Generate(spec);
         double tMap = Lap();
@@ -303,19 +290,10 @@ public sealed partial class PlanetWorld
         var world = new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(layers), blasts) { Depth = depth, Roll = roll, Layers = layers, Library = catalog?.Library, Context = context };
         // Tests: build every place while the world loads, as a world did before places were built when wanted (to time one against the other).
         if (BuildPlacesAtLoad) System.Threading.Tasks.Parallel.ForEach(pois, p => p.Build());
-        world.TakeChart(chart);
-        world.ChartStars();
+        // Its clock is its system's, whichever world of it this is.
+        if (context.Share != null) world.Sky = world.Sky with { DayMinutes = context.Share.System.DayMinutes };
         return world;
     }
-
-    /// <summary>Finds this world in the galaxy, off the main thread with the rest of the world (nothing when that isn't compiled in).</summary>
-    public void ChartStars() => FindHomeStar();
-
-    partial void FindHomeStar();
-
-    /// <summary>This world's star in the galaxy, found before anything is placed (near a depth asked for, or out at an arm's tip), and how deep it lies; nothing when that isn't compiled in.</summary>
-    static partial void Chart(PlanetSpec spec, float? wanted, ref object chart, ref float depth);
-    partial void TakeChart(object chart);
 
     /// <param name="blasts">the world's blasts so far (its blast sites'); a war's strikes are added to it</param>
     static partial void PlanAround(PlanetSpec spec, PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile, LandingSite landing, List<TerrainStamp> stamps,
@@ -335,6 +313,10 @@ public sealed partial class PlanetWorld
 
     /// <summary>Where the last world's infrastructure time went, s (tests print it; empty where the infrastructure isn't compiled in).</summary>
     public static string LastAroundTimes = "";
+
+    /// <summary>A world's profile as it is built: its roll, as its set and what a new game forced have it.</summary>
+    public static WorldProfile ProfileOf(PlanetSpec spec, BuildContext context) =>
+        context.Force.Apply(ProfileFor(spec, context.Set.NoFactionGround, context.Force)) with { Without = new HashSet<string>(context.Set.GroundWithout) };
 
     public static WorldProfile ProfileFor(PlanetSpec spec, bool startWorld = false, PoiGenerator.Gen.WorldForce force = null) =>
         WorldProfile.Roll(Planets.Gen.Hash.Of(spec.Seed, 0x50F1), spec.Archetype.ToString(), startWorld, force?.Population, force?.PopulationNow);

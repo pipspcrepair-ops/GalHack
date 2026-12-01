@@ -66,10 +66,14 @@ public partial class Spaceflight
     public GalaxySky Stars => Away?.Stars ?? Game.Surface?.Sky?.Stars;
 
     /// <summary>The start's star in the catalogue.</summary>
-    public int HomeStar => Game.Surface.Sky.Stars.Home;
+    public int HomeStar => Game.Place.Star;
 
-    /// <summary>The start system: the start world's own.</summary>
-    public StarSystem HomeSystem => Game.Surface.Planet.StarSystem;
+    /// <summary>The start system: the one its star's search found, carrying the start's set.</summary>
+    public StarSystem HomeSystem => Game.Place.System;
+
+    /// <summary>What every star of the galaxy holds, the start's system among them: the one way any star's system is had.</summary>
+    public StarProfile Profile => _profile ??= new StarProfile(Game.Place);
+    StarProfile _profile;
 
     /// <summary>The star whose system you are in.</summary>
     public int StarHere => Away?.Star ?? HomeStar;
@@ -77,8 +81,8 @@ public partial class Spaceflight
     /// <summary>The system you are in.</summary>
     public StarSystem SystemHere => Away?.System ?? HomeSystem;
 
-    /// <summary>What the system you are in gives each body made in it, and the far looks its skies share.</summary>
-    SystemShare ShareHere => Away?.Share ?? Game.Surface.Planet.Share();
+    /// <summary>What the system you are in gives a body of it made as a world, and the far looks its skies share.</summary>
+    SystemShare ShareFor(Orbiter body) => Away != null ? Away.Share with { Body = body } : Game.Place.Share(body);
     BodySurfaces SurfacesHere => Away != null ? Away.Surfaces : Game.Surface.Sky.Surfaces;
 
     /// <summary>The start system's zones wait parked while you are out among the stars.</summary>
@@ -86,8 +90,6 @@ public partial class Spaceflight
 
     /// <summary>Whether a zone is one of a system out among the stars (freed when that system is left).</summary>
     public bool IsAbroad(SurfaceZone z) => Away != null && Away.Zones.Contains(z);
-
-    readonly Dictionary<int, StarSystem> _systems = new();
 
 
     /// <summary>A star's distance from where you are, LY.</summary>
@@ -160,10 +162,9 @@ public partial class Spaceflight
 
         public void Begin(Spaceflight flight)
         {
-            Galaxy galaxy = flight.Stars.Galaxy;
+            StarProfile profile = flight.Profile;
             int star = _star;
-            _system = star == flight.HomeStar ? Task.FromResult(flight.HomeSystem)
-                : flight._systems.TryGetValue(star, out StarSystem known) ? Task.FromResult(known) : Task.Run(() => StarProfile.Of(galaxy, star));
+            _system = Task.Run(() => profile.System(star));
         }
 
         /// <summary>The longest one tick of making it took on the main thread, ms, and what it was doing then (tests print it).</summary>
@@ -230,7 +231,6 @@ public partial class Spaceflight
         /// <summary>The space round the star: at home the start system's own (a warp's to the star), out there a new system's.</summary>
         void MakeSpace(Spaceflight flight, StarSystem system)
         {
-            flight._systems[_star] = system;
             if (_star == flight.HomeStar)
             {
                 _zone = flight.OrbitOf(system.Star);
@@ -247,7 +247,7 @@ public partial class Spaceflight
                 SkySystem light = SkySystem.For(system.Home.Spec);
                 _away = new Abroad
                 {
-                    Star = _star, System = system, Light = light, Share = new SystemShare(galaxy, _star, galaxy.DepthOf(_star), system, light),
+                    Star = _star, System = system, Light = light, Share = new SystemShare(galaxy, _star, system, system.Home, flight.Profile.Carried(_star)),
                     Stars = new GalaxySky(galaxy, _star, galaxy.SystemSeed(_star)), // baked on a worker from now
                 };
                 flight._coming = _away;
@@ -307,7 +307,7 @@ public partial class Spaceflight
     }
 
     /// <summary>The seed the system's frame stands against the galaxy by (<see cref="SkyFrame.Tilt"/>): the start world's at home, the star's own elsewhere.</summary>
-    public ulong FrameSeed(int star) => star == HomeStar ? Game.Surface.Spec.Seed : Stars.Galaxy.SystemSeed(star);
+    public ulong FrameSeed(int star) => Stars.Galaxy.SystemSeed(star);
 
     /// <summary>
     /// The space round a body with no ground (a giant, the star, a belt) of the start system, or of a system out among the

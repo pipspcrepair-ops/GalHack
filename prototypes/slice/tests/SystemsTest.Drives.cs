@@ -38,6 +38,13 @@ public partial class SystemsTest
         return Bill.Of((block, 1), (fab.BlockId, 1), (data.Power.Drives[drive].Item, fuel));
     }
 
+    /// <summary>What a high-gravity world gives for the fold drive, as raw ore: the drive less its warp coils (the vacuum worlds'), and fold crystal for a first fold.</summary>
+    static Bill FoldOre(ItemCatalogue items)
+    {
+        Bill drive = items.Blocks.For("fold-drive-t1");
+        return items.Graph.Expand(drive.Minus(Bill.Of(("warp-coil", drive["warp-coil"]))).Add("fold-crystal", FirstFoldCrystal)).Leaves;
+    }
+
     /// <summary>The deposit kinds a bill's ore comes from (dug stone is in any rock); a raw no deposit gives goes in <paramref name="none"/>.</summary>
     static HashSet<DepositKind> KindsOf(ItemCatalogue items, Bill bill, List<string> none)
     {
@@ -116,6 +123,14 @@ public partial class SystemsTest
                 if (Enum.TryParse(items.Item(id).DepositKind, out DepositKind k) && have.GetValueOrDefault(k) < n) thin.Add($"{worlds[i].Body.Spec} {have.GetValueOrDefault(k):F0} of {n} {id}");
         }
         Check(moons > 0 && thin.Count == 0, $"warp drive: all {moons} fuel moons hold the ore for it, its advanced constructor and {FirstJumpCells} warp cells ({need}) ({thin.Count} short{(thin.Count > 0 ? ": " + thin[0] : "")})");
+
+        // And every high-gravity world, where its ore digs as itself, the fold drive's and a first fold's.
+        Bill fold = FoldOre(items);
+        var thinFold = new List<string>();
+        foreach (Ground g in worlds.Where(w => w.Body.Spec.HighGravity))
+            foreach (var (id, n) in fold)
+                if (Enum.TryParse(items.Item(id).DepositKind, out DepositKind k) && g.Ore.GetValueOrDefault(k) < n) thinFold.Add($"{g.Body.Spec} {g.Ore.GetValueOrDefault(k):F0} of {n} {id}");
+        Check(heavy > 0 && thinFold.Count == 0, $"fold drive: all {heavy} high-gravity worlds hold, where it digs as itself, the ore for it (its coils from the vacuum worlds) and {FirstFoldCrystal} fold crystal ({fold}) ({thinFold.Count} short{(thinFold.Count > 0 ? ": " + thinFold[0] : "")})");
     }
 
     // ---- 12. Proof: dig the drives' ore where it lies and make them ------------------------------------------------------
@@ -142,8 +157,7 @@ public partial class SystemsTest
 
             var there = new SharedStorage(items, "heavy", 1e9);
             there.TryAdd(Bill.Of(("warp-coil", coils)));
-            want = items.Graph.Expand(items.Blocks.For("fold-drive-t1").Minus(Bill.Of(("warp-coil", coils))).Add("fold-crystal", FirstFoldCrystal)).Leaves;
-            lacked = Mine(heavy.Spec, want, there, out dug);
+            lacked = Mine(heavy.Spec, FoldOre(items), there, out dug);
             made = lacked == null && Make(items, there, "advanced", ("fold-drive-t1", 1), ("fold-crystal", FirstFoldCrystal));
             Check(made, $"proof: dug out of {heavy.Name} ({heavy.Spec}, {heavy.Spec.GravityScale} g): {dug}; made from it, with the coils from the moon, a fold drive and {FirstFoldCrystal} fold crystal{(lacked != null ? $" (short of {lacked})" : "")}");
         }

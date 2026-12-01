@@ -1,18 +1,23 @@
+using GalHack.Stars;
 using PlanetSurface.Poi;
+using PlanetSurface.Skies;
 using PoiGenerator.Gen;
 
 namespace PlanetSurface.World;
 
 /// <summary>
-/// How one world is built (structure audit root A): whether it is the game's start world, what the new game forced onto its
-/// roll, and its load's counters. Whoever makes a world passes its own into <see cref="PlanetWorld.Build"/>, and the world keeps
-/// it (<see cref="PlanetWorld.Context"/>): nothing about one world is held in a static, so worlds built side by side on workers
-/// never read each other's. A new one is a plain world: not the start, nothing forced.
+/// How one world is built (structure audit root A): its place in its system and what that system's set requires of it, what
+/// the new game forced onto its roll, and its load's counters. Whoever makes a world passes its own into
+/// <see cref="PlanetWorld.Build"/>, and the world keeps it (<see cref="PlanetWorld.Context"/>): nothing about one world is held in
+/// a static, so worlds built side by side on workers never read each other's. A new one is a lone world: no system, nothing forced.
 /// </summary>
 public sealed class BuildContext
 {
-    /// <summary>The game's start world: no faction holds ground there, and a start town is planned by its landing site (the POI siting's rule).</summary>
-    public bool Start { get; init; }
+    /// <summary>Its place in a system (the galaxy, its star, the system, the body it is), or null for a lone world (a tool's), which has none.</summary>
+    public SystemShare Share { get; init; }
+
+    /// <summary>What its system's set requires of its ground (a start town, no faction ground): its anchor's; none on any other world, or a lone one.</summary>
+    public Requirements Set => Share?.Ground ?? Requirements.None;
 
     /// <summary>What the new game (or a test) forced onto this world's roll (depth, theme, fall, mid-collapse, eras, population); null sets nothing.</summary>
     public WorldForce Force { get => _force; init => _force = value ?? new WorldForce(); }
@@ -23,4 +28,18 @@ public sealed class BuildContext
 
     /// <summary>The flavour ruins' layouts drawn for this world, by family, variant, facing, tech, salt and home (a street's houses share them).</summary>
     public readonly System.Collections.Concurrent.ConcurrentDictionary<(string, int, Dir, TechLevel?, int, HomeHints), Layout> FlavourLayouts = new();
+}
+
+/// <summary>
+/// What a system gives each body of it made as a world: the galaxy's catalogue, its star there, the system's model
+/// (<see cref="StarSystem"/>), the body, and the set the system carries (<see cref="Requirements"/>), whose ground rules hold on
+/// its anchor.
+/// </summary>
+public sealed record SystemShare(Galaxy Catalogue, int Star, StarSystem System, Orbiter Body, Requirements Set)
+{
+    /// <summary>How deep in the galaxy its star lies, 0 on the rim to 1 at the core.</summary>
+    public float Depth => Catalogue.DepthOf(Star);
+
+    /// <summary>What the set requires of this body's ground: the set's own on its anchor, nothing on any other.</summary>
+    public Requirements Ground => Body == System.Home ? Set : Requirements.None;
 }

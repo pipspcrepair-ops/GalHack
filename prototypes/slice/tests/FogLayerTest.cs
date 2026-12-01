@@ -75,7 +75,7 @@ public partial class FogLayerTest : Node
     IEnumerable<int> World(Wanted fog)
     {
         WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh("random"));
-        for (int i = 0; i < 4096 && world.Spec().Airless; i++) world = WorldChoice.Fresh("random"); // fog needs air
+        // Fog needs air: every kind a new game offers has it (only a vacuum start or a barren one goes without).
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);
         var drive = new Driver(_game);

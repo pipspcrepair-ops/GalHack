@@ -44,7 +44,7 @@ public sealed partial class PlanetWorld
         Lap("roads");
         // A start world begins at the edge of a ruined town by the landing site.
         var ruins = new List<FlavourRuin>();
-        if (context.Start)
+        if (context.Set.StartTown)
             infra.Town = StartTown.Plan(context, infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0x57A2), ruins);
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
         Lap("town");
@@ -62,7 +62,7 @@ public sealed partial class PlanetWorld
         // pads and the roads, which keep off it), the bridges they hit dropped. The world's blasts are one list.
         Lap("city");
         List<PoiGenerator.Gen.Strike> strikes = StrikeSites.Plan(catalog?.Library.Strikes, roll, infra, map, bare, pois, profile, landing, ruins,
-            context.Start, Hash.Of(spec.Seed, 0x57B1), stamps);
+            context.Set.StartTown, Hash.Of(spec.Seed, 0x57B1), stamps);
         blasts.AddRange(strikes);
         infra.Blasts.AddRange(blasts);
         stamps.AddRange(infra.Craters.Where(c => !stamps.Contains(c)));

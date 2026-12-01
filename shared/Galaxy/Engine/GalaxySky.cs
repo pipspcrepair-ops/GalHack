@@ -64,16 +64,15 @@ public sealed class GalaxySky
         MoveTo(home);
     }
 
-    /// <summary>A sky with no world of its own: the catalogue is made here, on a worker thread.</summary>
-    public GalaxySky(ulong seed, StarKind kind, bool inNebula)
+    /// <summary>A sky with no world of its own (a viewer's): the catalogue is made here, on a worker thread, seen from a rim yellow star.</summary>
+    public GalaxySky(ulong seed)
     {
         Tilt = SkyFrame.Tilt(seed);
-        ulong key = Galaxy.HomeKey(seed, kind, inNebula);
         _making = Task.Run(() =>
         {
             var watch = Stopwatch.StartNew();
             Galaxy g = Galaxy.Make(seed);
-            int home = g.Home(kind, key, inNebula);
+            int home = g.Find(new[] { StarKind.YellowDwarf }, 0f, seed);
             MakeMs = watch.Elapsed.TotalMilliseconds;
             return (g, home);
         });
