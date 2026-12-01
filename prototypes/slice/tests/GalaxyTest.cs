@@ -329,7 +329,7 @@ public partial class GalaxyTest : Node
             missing++;
             first ??= $"star {s.Id}, a {g.Stars[s.Id].Kind} {s.Light:F1} LY off: resolved {view.Resolved[s.Id]}, listed {listed}, shown {view.Shown[s.Id]:F3} against {SkyView.ChartFloor}";
         }
-        Check(worst < 1e-3 && missing == 0, $"every star on the map is in the sky, in the right direction (worst {worst:E1} degrees, {missing} missing{(first != null ? ": " + first : "")}; galaxy {g.Seed}, home {home})");
+        Check(worst < 1e-3 && missing == 0, $"every star on the map is in the sky, in the right direction (worst {worst:E1} degrees{(first != null ? $"; galaxy {g.Seed}, home {home}, first {first}" : "")}, {missing} missing)");
         Check(view.Shown[home] == 0f && !view.Resolved[home], "your own star isn't among the night's stars");
     }
 
