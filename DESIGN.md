@@ -777,7 +777,7 @@ Resources climb a five-step rarity ladder (common, uncommon, rare, exotic, uniqu
 | Uncommon | Pentaxite | Vacuum worlds only, always including the start world's fuel moon, with the warp drive's materials; plus loot in some space places and wrecks (owner, 13 and 22 Nov) | Warp fuel (warp cells) |
 | Rare | Fold crystal | High-gravity worlds (32 km and up), with the fold drive's materials (owner, 13 and 22 Nov) | Fold fuel, shields |
 | Rare | Emberite | Lava worlds around young and dying stars | Fusion cells, plasma weapons, high-output generators |
-| Rare | Starsilver | Barren metal worlds and dense asteroids near giant stars | Top-tier devices, fold drive T2, advanced constructor |
+| Rare | Starsilver | Every vacuum world, as the warp drive's metal (owner, 22 Nov: solar-systems.md 8 item 7); richest on barren metal worlds and dense asteroids near giant stars | Warp coils, top-tier devices, fold drive T2, advanced constructor |
 | Exotic | Voidglass | Glass-desert worlds | Long-range scanners, sensor arrays, holographic displays |
 | Exotic | Stormcore | Storm worlds | Capacitors, high-output shields |
 | Exotic | Rimefire | Cryo-fire worlds | Fold drive range boosters |
@@ -808,7 +808,7 @@ The generator checks every seed against these rules. If a guarantee fails, it ad
 | --- | --- | --- |
 | Wake to Wings (everything up to and including small vessels) | Iron, copper, silicon, stone, burnstone, cobalt, magnesium, neodymium | Every planet has deposits of all of them. Uncommon ores are smaller and fewer there, but never absent |
 | Capital (first capital vessel and first fold drive jump) | The above, plus gravium, gold and fold crystal | All of them can be gathered inside the start system by small vessel, and the start system's trading station stocks fold crystal |
-| Frontier | Emberite, starsilver | At least one system rich in each lies within one T1 jump (about 30 LY) of every start system |
+| Frontier | Emberite | At least one system rich in it lies within one T1 jump (about 30 LY) of every start system. Starsilver isn't frontier: every vacuum world has it, the start's moon included |
 | Unique items | Precursor alloy, echo shards, lattice cores and arrays | Many rare POIs hold them, none of which regenerate, and rare traders sell them at a premium, so a looted site never blocks anyone's progress on a shared server |
 | Exotic upgrades | Voidglass, stormcore, rimefire | Optional upgrades only, never needed to advance; each lives on its themed planet type (section 4) |
 | Getting home, from any system | Fold crystal and the small-vessel kit | Every system holds a fold crystal source (a deposit or a trader that stocks it), so no stranding is permanent (section 14) |
@@ -1557,7 +1557,7 @@ Builders control devices with simple toggles, not circuits: there are no logic g
 - **Switches and buttons** toggle a group on or off. Groups also appear on the ship's systems console and can be bound to hotkeys.
 - **Sensors:** a motion or proximity sensor can toggle one group when something enters its area, which covers automatic hangar doors or an alarm light. One sensor drives one group, with no chaining.
 - **Built in:** doors open for the player faction on their own and their force fields hold the air, so the common cases need no setup.
-- NPC points of interest use designer-authored scripting for traps and puzzle doors; players never need to learn it.
+- Traps in NPC points of interest come from the place generator's rules, never from per-place scripts (nothing bespoke), and every door opens by hand (no locks or key cards).
 
 ## 19. Multiplayer, game modes and difficulty
 
@@ -1631,7 +1631,7 @@ GalHack's interface **looks like part of the world** without being built into it
 | Tech tree, codex, tutorials | Tab menu | Locked nodes show what they need; codex entries fill in on discovery |
 | Map | Tab menu: Map, plus a visor mini-map | Discovered places marked; unknown space stays dark |
 | Trade | Tab menu: Trade, when at a trader | Buy and sell lists beside your and nearby ship storage; sell-all buttons |
-| Invasion and storm warnings | Visor HUD and sirens | Countdowns at 10, 5 and 1 minutes |
+| Invasion warnings | Visor HUD and sirens | Countdowns at 10, 5 and 1 minutes. Storms and other weather hits give no warning (owner, 24 Nov) |
 
 **Visor HUD layout** (owner, 15 Nov)
 
@@ -1903,6 +1903,6 @@ The world save is the most important system in the game. Structures, items and p
 | Signal lead | A beacon or signal that points toward content by direction and distance |
 | Small vessel (SV) | Ship for atmosphere and in-system space |
 | Standing | The player faction's shared reputation with an NPC faction, from hostile to honored |
-| Starsilver | Rare metal from worlds near giant stars, for top-tier devices |
+| Starsilver | The warp drive's metal, on every vacuum world and richest near giant stars; also for top-tier devices |
 | Storage unit (SU) | The volume measure for items and containers |
 | Survey data | Scan results that traders buy; the explorer's income |
