@@ -367,7 +367,7 @@ public sealed partial class Staging
         double days = sky.Days;
         PlanetSurface.Skies.StarSystem.Orientation turned = model.Orient(days);
         Basis turn = o.Turn.ToBasis();
-        PlanetSurface.Skies.Orbiter giant = model.Bodies.FirstOrDefault(b => b.Rings && b != model.Home) ?? model.Bodies.FirstOrDefault(b => b.Kind == PlanetSurface.Skies.OrbiterKind.GasGiant);
+        PlanetSurface.Skies.Orbiter giant = model.Bodies.FirstOrDefault(b => b.Ring != null && b != model.Home) ?? model.Bodies.FirstOrDefault(b => b.Kind == PlanetSurface.Skies.OrbiterKind.GasGiant);
         if (giant == null)
         {
             GD.Print("(ringed: no giant in this system)");
@@ -404,7 +404,7 @@ public sealed partial class Staging
             for (int i = 0; i < 10; i++) yield return 0;
             string tag = r == 0.0 ? "a-from-orbit" : r > 0.0 ? $"b-{r:00}r" : $"c-night-{-r:00}r";
             Snap(tag);
-            GD.Print($"(ringed: {tag}: {giant.Name}{(giant.Rings ? ", ringed" : ", no rings")} from {s.Distance / 1000:F0} km, {Mathf.RadToDeg(s.Angular):F3} degrees radius, the view {fov:F2} degrees)");
+            GD.Print($"(ringed: {tag}: {giant.Name}{(giant.Ring != null ? ", ringed" : ", no rings")} from {s.Distance / 1000:F0} km, {Mathf.RadToDeg(s.Angular):F3} degrees radius, the view {fov:F2} degrees)");
         }
         _game.Spaceflight.ViewFrom = null;
         o.Globe.Hidden = false;

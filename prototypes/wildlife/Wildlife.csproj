@@ -27,5 +27,7 @@
          screenshots stand creatures on real generated planets. -->
     <Compile Include="..\planet-generator\src\Gen\**\*.cs" />
     <Compile Include="..\planet-generator\src\Look\**\*.cs" />
+    <!-- The one star model a planet's record names its star by (GalHack.Stars). -->
+    <Compile Include="..\..\shared\Galaxy\Core\**\*.cs" />
   </ItemGroup>
 </Project>

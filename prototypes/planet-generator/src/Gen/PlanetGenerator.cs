@@ -40,10 +40,11 @@ public static class PlanetGenerator
             }
         });
 
-        // Sea level: the quantile that leaves the target fraction of the planet above water. A world with no air
-        // has no liquid water at all (no seas, lakes or rivers; its ice stays as ore), so all of it is land.
-        bool bare = spec.Airless;
-        map.LandTarget = bare ? 1f : RollLandTarget(spec, def);
+        // Sea level: the quantile that leaves its record's share of the planet above water. A world with no liquid (no air:
+        // no seas, lakes or rivers; its ice stays as ore) is all land. Everything here works round its own waterline, 0;
+        // its heights stand at its record's sea level once made (below).
+        bool bare = !spec.Sea.Present;
+        map.LandTarget = bare ? 1f : spec.Sea.LandShare;
         var sorted = (float[])raw.Clone();
         Array.Sort(sorted);
         model.SeaOffset = Quantile(sorted, 1f - map.LandTarget);
@@ -88,22 +89,20 @@ public static class PlanetGenerator
         Hydrology.Run(map, rain, riverArea);
         Climate.Run(map, dry);
         BiomeRules.Run(map);
-        map.Deposits = new DepositField(map);
 
+        // Its heights in the world's frame: its waterline at its record's sea level (the sampler stands its fine ground there too).
+        float level = spec.Sea.Level;
         int land = 0;
         for (int k = 0; k < n; k++)
+        {
+            map.Elevation[k] += level;
+            map.RiverLevel[k] += level;
             if (!map.Has(k, CellFlags.Water)) land++;
+        }
         map.LandFraction = land / (float)n;
+        map.Deposits = new DepositField(map);
         map.GenerationMs = watch.Elapsed.TotalMilliseconds;
         return map;
-    }
-
-    /// <summary>A land target inside the archetype's band. Archipelagos sit low in it: many small islands.</summary>
-    internal static float RollLandTarget(PlanetSpec spec, ArchetypeDef def)
-    {
-        var rng = new Rng(Hash.Of(spec.Seed, 0x4C414E44));
-        float t = spec.Has(Modifier.Archipelago) ? rng.Range(0.1f, 0.4f) : rng.Range(0.15f, 0.85f);
-        return Mathx.Lerp(def.LandMin, def.LandMax, t);
     }
 
     /// <summary>The q-quantile of values already sorted ascending.</summary>

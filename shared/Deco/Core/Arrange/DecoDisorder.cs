@@ -45,13 +45,11 @@ public sealed class DecoDisorder
         _raster = new DecoRaster(_room.Width, _room.Depth, DecoPlanner.Cell);
         foreach (DecoPlacement pl in _plan.Placements.Where(p => DecoLayout.Blocks(_forge, p))) _raster.Add(DecoLayout.Footprint(_forge, pl), 1);
 
-        // Power, age and weather first: they don't move anything.
+        // Power first: it moves nothing. (Each piece was planned as old as its room, and as exposed: those shape it.)
         bool stillRunning = false;
         foreach (DecoPlacement pl in _plan.Placements)
         {
             DecoPiece p = _forge.Catalogue.Piece(pl.Piece);
-            pl.Age = age;
-            pl.Exposed = _room.Exposed;
             pl.Powered = _rng.Chance(rules.Powered);
             if (!pl.Powered && !stillRunning && (p.Light != null || p.Anim != null) && _rng.Chance(rules.StillPowered))
             {

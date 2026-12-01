@@ -36,6 +36,17 @@ public static class Coplanar
     public const float MinArea = 1e-4f;
     /// <summary>The farthest a face laid on another lies off it (m): a stand-off a mesher once gave it, give or take. Faces further apart are two things, and the depth buffer's step is theirs to clear.</summary>
     public const float Laid = 0.005f;
+    /// <summary>How near two faces' facings come and fight (the dot of their facings): 1.8 degrees apart.</summary>
+    public const float SameWay = 0.9995f;
+
+    /// <summary>
+    /// The cut takes more than the check finds fighting, so nothing it leaves fights however it is drawn: the same faces set
+    /// down in another frame (turned, moved out into a place), or cut into pieces whose facings come from their own corners,
+    /// are rounded afresh, and a pair a hair short of fighting in its own frame (leant 1.81 degrees, a dot of 0.99948) fights
+    /// there (0.99959). It takes facings to 2.6 degrees apart, overlaps from half the least area, and lays on what lies within
+    /// a tenth of a millimetre past the gap.
+    /// </summary>
+    const float CutFacing = 0.999f, CutArea = MinArea / 2f, CutGap = Gap + 1e-4f;
 
     /// <summary>
     /// The depth buffer a world is drawn with, as the renderer in use and the camera give it (the check reads both off the
@@ -108,13 +119,13 @@ public static class Coplanar
     /// <summary>
     /// The classes of facing a face is tried in (bits: the axis it faces most along, with its sign, 0 to 5): its own, and
     /// any other axis within the lean two faces facing the same way may have between them (near a diagonal), so that two
-    /// such faces always share one. Two facings 1.8 degrees apart (the widest <see cref="Find"/> takes) differ by 0.032 in
-    /// any component, so the axes they face most along differ in share by at most twice that.
+    /// such faces always share one. Two facings 2.6 degrees apart (the widest <see cref="Find"/> is asked for: the cut's)
+    /// differ by 0.045 in any component, so the axes they face most along differ in share by at most twice that.
     /// </summary>
     static byte Classes(Vector3 n)
     {
         float ax = MathF.Abs(n.X), ay = MathF.Abs(n.Y), az = MathF.Abs(n.Z), most = MathF.Max(ax, MathF.Max(ay, az));
-        const float Lean = 0.064f;
+        const float Lean = 0.09f;
         byte mask = 0;
         if (ax >= most - Lean) mask |= (byte)(1 << (n.X > 0 ? 0 : 1));
         if (ay >= most - Lean) mask |= (byte)(1 << (n.Y > 0 ? 2 : 3));
@@ -123,13 +134,13 @@ public static class Coplanar
     }
 
     /// <summary>
-    /// Every pair of faces of different looks, facing the same way, whose planes lie within <paramref name="gap"/> and which
-    /// share at least <paramref name="minArea"/> (indices into the list), in order of their indices. Pairs a caller knows
+    /// Every pair of faces of different looks, facing the same way (within <paramref name="facing"/>), whose planes lie within
+    /// <paramref name="gap"/> and which share at least <paramref name="minArea"/> (indices into the list), in order of their indices. Pairs a caller knows
     /// can't fight are never tried: two faces of one <paramref name="group"/> (a part never lies on itself), and two faces
     /// both marked <paramref name="apart"/> (a block grid's cell faces: each is its own cell's, none lies over another).
     /// Where the faces lie and how they are turned changes nothing: every pair that comes within the gap is tried.
     /// </summary>
-    public static List<Pair> Find(IReadOnlyList<Face> faces, float gap = Gap, float minArea = MinArea, IReadOnlyList<int>? group = null, IReadOnlyList<bool>? apart = null)
+    public static List<Pair> Find(IReadOnlyList<Face> faces, float gap = Gap, float minArea = MinArea, IReadOnlyList<int>? group = null, IReadOnlyList<bool>? apart = null, float facing = SameWay)
     {
         int n = faces.Count;
         Face[]? copy = faces is List<Face> || faces is Face[] ? null : new List<Face>(faces).ToArray();
@@ -245,7 +256,7 @@ public static class Coplanar
             // Only in the first cell the two share, and the first class.
             if (Math.Max(a.Cx, b.Cx) != k.X || Math.Max(a.Cy, b.Cy) != k.Y || Math.Max(a.Cz, b.Cz) != k.Z) return;
             if (System.Numerics.BitOperations.TrailingZeroCount(a.Classes & b.Classes) != k.Class) return;
-            if (Vector3.Dot(a.Normal, b.Normal) < 0.9995f) return;
+            if (Vector3.Dot(a.Normal, b.Normal) < facing) return;
             // Both facing along one axis: their boxes overlap across the plane both ways, or they share no area (with a
             // micrometre's overlap or less, the most they could share is far under any least area).
             int ax = a.Axis;
@@ -301,13 +312,15 @@ public static class Coplanar
     /// else, lying in one plane, the smaller part's; else the one in front, when its part comes down to the face behind,
     /// so nothing shows through the gap) and the other loses the area it covers. A face drawn from both sides (a leaf's
     /// card) is in the list twice, its back a second entry facing the other way, of its part, that <paramref name="drawn"/>
-    /// names the front of: what lies on either side is cut out of the one face. Returns each cut face's kept pieces (none:
-    /// it is covered whole); faces not in it are drawn as they are.
+    /// names the front of: what lies on either side is cut out of the one face. Faces marked <paramref name="flush"/> stand
+    /// for what may stand flush against the mesh, never drawn (a wall at a piece's side): what lies on one is cut away, merged
+    /// with what stands there. Returns each cut face's kept pieces (none: it is covered whole); faces not in it are drawn as
+    /// they are.
     /// </summary>
-    public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, IReadOnlyList<bool>? grid = null, IReadOnlyList<int>? drawn = null)
+    public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, IReadOnlyList<bool>? grid = null, IReadOnlyList<int>? drawn = null, IReadOnlyList<bool>? flush = null)
     {
         var cuts = new Dictionary<int, List<Piece>>();
-        List<Pair> pairs = Find(faces, Laid, group: part, apart: grid);
+        List<Pair> pairs = Find(faces, Laid, CutArea, part, grid, CutFacing);
         if (pairs.Count == 0) return cuts;
         int parts = 0;
         for (int i = 0; i < faces.Count; i++) parts = Math.Max(parts, part[i] + 1);
@@ -320,7 +333,13 @@ public static class Coplanar
         foreach (Pair p in pairs)
         {
             int back;
-            if (p.Gap <= Gap)
+            bool fp = flush != null && flush[p.P], fq = flush != null && flush[p.Q];
+            if (fp || fq)
+            {
+                if (fp && fq || p.Gap > CutGap) continue;
+                back = fp ? p.Q : p.P;
+            }
+            else if (p.Gap <= CutGap)
             {
                 bool gp = grid != null && grid[p.P], gq = grid != null && grid[p.Q];
                 float sp = size[part[p.P]], sq = size[part[p.Q]];

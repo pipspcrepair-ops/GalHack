@@ -75,6 +75,7 @@ public partial class SystemsTest : Node
         Gravity(systems);
         Vacuum(systems);
         Barren(systems);
+        OneRecord(systems);
         Moons(systems);
         Planes(systems);
         Rings(systems);
@@ -187,10 +188,10 @@ public partial class SystemsTest : Node
                     continue;
                 }
                 // The air's thickness is rolled inside the world's size's range, and the same world's grows with its size.
-                SkySystem sky = SkySystem.For(b.Spec), start = SkySystem.For(b.Spec with { WidthKm = PlanetSpec.StartWidthKm });
+                SkySystem sky = SkySystem.For(b.Spec), start = SkySystem.For(PlanetSpec.Roll(b.Spec.Seed, b.Spec.Archetype, b.Spec.Variant, PlanetSpec.StartWidthKm, b.Spec.Airless, b.Spec.Star));
                 var (lo, hi) = thick.GetValueOrDefault(w, (float.MaxValue, 0f));
-                thick[w] = (MathF.Min(lo, sky.Thickness), MathF.Max(hi, sky.Thickness));
-                if (sky.Air != start.Air || (w > PlanetSpec.StartWidthKm ? sky.Density <= start.Density : w < PlanetSpec.StartWidthKm && sky.Density >= start.Density)) kindsThinner++;
+                thick[w] = (MathF.Min(lo, sky.Air.Thickness), MathF.Max(hi, sky.Air.Thickness));
+                if (sky.Air.Kind != start.Air.Kind || (w > PlanetSpec.StartWidthKm ? sky.Density <= start.Density : w < PlanetSpec.StartWidthKm && sky.Density >= start.Density)) kindsThinner++;
             }
         double Rate(int w) => airless.GetValueOrDefault(w) / (double)Math.Max(1, total.GetValueOrDefault(w));
         string rates = string.Join(", ", total.Keys.Select(w => $"{w} km {Rate(w) * 100:F1}% of {total[w]}"));
@@ -292,7 +293,7 @@ public partial class SystemsTest : Node
                 if (b.Orbit / b.Parent.Radius < p.LockedRadii)
                 {
                     near++;
-                    D3 equator = b.Parent == s.Home ? s.Axis : b.Parent.RingNormal;
+                    D3 equator = b.Parent.Axis;
                     double off = Deg(Math.Acos(Math.Clamp(Normal(b.Inclination, b.Node).Dot(equator), -1.0, 1.0)));
                     worstNear = Math.Max(worstNear, off);
                     if (off > p.NearMoons * 1.5) nearOff++;
@@ -323,26 +324,26 @@ public partial class SystemsTest : Node
             {
                 if (b.Kind == OrbiterKind.Moon)
                 {
-                    if (b.Rings) moonRings++;
+                    if (b.Ring != null) moonRings++;
                     if (b != s.Home && b.Spec != null && (ArchetypeLook.For(b.Spec).Ring || b.Spec.Has(Modifier.RingedSky))) moonLooks++;
                     continue;
                 }
-                if (b.Kind == OrbiterKind.Planet && b.Rings)
+                if (b.Kind == OrbiterKind.Planet && b.Ring is { } own)
                 {
                     rockRings++;
-                    if (b.Spec.WidthKm < PlanetSpec.StartWidthKm || b.RingOuter >= 2.42) rockWrong++;
+                    if (b.Spec.WidthKm < PlanetSpec.StartWidthKm || own.Outer != StarSystem.SmallRing) rockWrong++;
                 }
                 if (b.Kind != OrbiterKind.GasGiant) continue;
                 // The odds leave out the start's own giant, whose rings come from its sky's roll; the look is every giant's.
-                if (b != s.Neighbour) { giants++; ringed += b.Rings ? 1 : 0; }
-                if (!b.Rings) continue;
+                if (b != s.Neighbour) { giants++; ringed += b.Ring != null ? 1 : 0; }
+                if (b.Ring is not { } ring) continue;
                 if (b.Habitable > StarSystem.FrostLine) iceRings++;
                 else rockRingsIn++;
                 bool crowded = s.Under(b).Count(m => m.Spec.HighGravity) >= StarSystem.CrowdingMoons;
-                if (b.Habitable > StarSystem.FrostLine && !crowded) iceBright = MathF.Min(iceBright, Bright(b.RingColor));
-                if (b.Habitable <= StarSystem.FrostLine && !crowded) rockBright = MathF.Max(rockBright, Bright(b.RingColor));
-                if (crowded) crowdedOuter = MathF.Max(crowdedOuter, (float)b.RingOuter);
-                else openOuter = MathF.Min(openOuter, (float)b.RingOuter);
+                if (b.Habitable > StarSystem.FrostLine && !crowded) iceBright = MathF.Min(iceBright, Bright(ring.Color));
+                if (b.Habitable <= StarSystem.FrostLine && !crowded) rockBright = MathF.Max(rockBright, Bright(ring.Color));
+                if (crowded) crowdedOuter = MathF.Max(crowdedOuter, (float)ring.Outer);
+                else openOuter = MathF.Min(openOuter, (float)ring.Outer);
             }
         Check(moonRings == 0 && moonLooks == 0, $"rings: no moon has rings, in the model or in its own look ({moonRings} did, {moonLooks} looked it)");
         Check(giants > 0 && Math.Abs(ringed / (double)giants - 0.45) < 0.04, $"rings: {ringed} of {giants} giants are ringed (45% wanted)");

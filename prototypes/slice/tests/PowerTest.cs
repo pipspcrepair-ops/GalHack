@@ -221,7 +221,7 @@ public partial class PowerTest : Node
             $"warp fuel is gathered: {ore.Name} is mined from its deposits and refined into warp cells ({cell.Recipe.Count} a {ore.Name.ToLowerInvariant()})");
         Check(raw.Source == ItemSource.Mined && raw.DepositKind == nameof(DepositKind.Crystal) && fold.Recipe.Inputs.All(i => i.Item == raw),
             "fold fuel is gathered: raw fold crystal is mined from its deposits and refined into fold crystal");
-        PlanetSpec Spec(Archetype a, Modifier m, int km = 16) => new((ulong)Random.Shared.NextInt64(), a, 0, m, km);
+        PlanetSpec Spec(Archetype a, Modifier m, int km = 16) => PlanetSpec.Roll((ulong)Random.Shared.NextInt64(), a, 0, km, m.HasFlag(Modifier.Cratered) && PlanetSpec.Craters(a)) with { Modifiers = m };
         Check(DepositField.DriveKinds(Spec(Archetype.Barren, Modifier.Cratered, 8)).Contains(DepositKind.WarpFuel) && DepositField.DriveKinds(Spec(Archetype.Ice, Modifier.Cratered)).Contains(DepositKind.WarpFuel)
               && !DepositField.DriveKinds(Spec(Archetype.Temperate, Modifier.None)).Contains(DepositKind.WarpFuel) && !DepositField.DriveKinds(Spec(Archetype.Ice, Modifier.None)).Contains(DepositKind.WarpFuel),
             "pentaxite lies on airless bodies only (the start's fuel moon is always one), not on a world with air, icy or living");

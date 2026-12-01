@@ -18,11 +18,11 @@ namespace Slice.Game;
 /// </summary>
 public static class MusicScenes
 {
-    /// <summary>A world's mood. Airless and Bloom-taken worlds aren't in the data yet, so the caller says.</summary>
-    public static DroneMood MoodOf(PlanetSpec spec, bool airless = false, bool bloom = false)
+    /// <summary>A world's mood: a world with no air (its record's) plays the airless drone; a Bloom-taken world isn't in the data yet, so the caller says.</summary>
+    public static DroneMood MoodOf(PlanetSpec spec, bool bloom = false)
     {
         if (bloom) return DroneMood.Hollow;
-        if (airless) return DroneMood.Airless;
+        if (spec.Airless) return DroneMood.Airless;
         return spec.Archetype switch
         {
             Archetype.Arid => DroneMood.Arid,
@@ -119,7 +119,7 @@ public static class MusicScenes
         Vessel aboard = s.Aboard;
         if (g.Bunker != null && g.Bunker.Inside(eye, g.Surface)) place = MusicPlace.Bunker;
         else if (aboard != null && !s.OnOuterHull) place = aboard.IsBase ? MusicPlace.Base : MusicPlace.Ship;
-        else if (s.Legs.Swimming && eye.Y < 0f) place = MusicPlace.Underwater;
+        else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;
         else if (g.Places.TownAt(eye) != null) place = MusicPlace.Town;
         else if (eye.Y < planet.GroundHeight(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;

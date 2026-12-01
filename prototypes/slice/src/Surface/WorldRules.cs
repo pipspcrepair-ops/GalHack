@@ -24,7 +24,7 @@ public sealed class WorldRules
     readonly SliceRules.ClimateRules _scale;
     readonly PlanetSpec _spec;
 
-    /// <summary>Its kind of air, or none (<see cref="PlanetSpec.Airless"/>).</summary>
+    /// <summary>Its kind of air, or none: its record's (<see cref="PlanetSpec.Air"/>).</summary>
     readonly AirKind? _air;
 
     public WorldRules(PlanetSpec spec, SliceRules.ClimateRules scale)
@@ -35,7 +35,7 @@ public sealed class WorldRules
         var (coldest, warmest) = Archetypes.For(spec).SeaLevelTemperature;
         ColdestC = Celsius(coldest);
         HottestC = Celsius(warmest);
-        _air = spec.Airless ? null : SkySystem.AirOf(spec);
+        _air = spec.Air.Present ? spec.Air.Kind : null;
     }
 
     /// <summary>A reading of its temperature field (0 to 1) in °C.</summary>
@@ -51,13 +51,14 @@ public sealed class WorldRules
     public bool Toxic => _air is AirKind air && _scale.ToxicByAir[air];
 
     /// <summary>
-    /// How thick its air is at a height over sea level, m, against a normal world's at sea level (owner, 30 Nov): its own thickness
-    /// (<see cref="PlanetSpec.AirThickness"/>) at sea level and below, thinning steadily with height (by e every climate.airScaleHeight
-    /// metres) and fading smoothly to none over the last climate.airFadeMetres under the air's ceiling.
+    /// How thick its air is at a height, m, against a normal world's at sea level (owner, 30 Nov): its own thickness
+    /// (<see cref="PlanetSpec.Air"/>) at its sea level (its record's, <see cref="PlanetSpec.Sea"/>) and below, thinning steadily with
+    /// height over it (by e every climate.airScaleHeight metres) and fading smoothly to none over the last climate.airFadeMetres
+    /// under the air's ceiling.
     /// </summary>
     public double ThicknessAt(double height, double ceiling)
     {
-        double h = Math.Max(0, height), fade = Math.Clamp((ceiling - h) / _scale.AirFadeMetres, 0, 1);
-        return _spec.AirThickness * Math.Exp(-h / _scale.AirScaleHeight) * fade * fade * (3 - 2 * fade);
+        double sea = _spec.Sea.Level, h = Math.Max(sea, height), fade = Math.Clamp((ceiling - h) / _scale.AirFadeMetres, 0, 1);
+        return _spec.Air.Thickness * Math.Exp(-(h - sea) / _scale.AirScaleHeight) * fade * fade * (3 - 2 * fade);
     }
 }

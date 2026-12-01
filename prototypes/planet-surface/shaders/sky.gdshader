@@ -59,6 +59,10 @@ uniform int giant_at = 0;              // how many of the moon slots, farthest f
 uniform vec3 giant_light = vec3(0.0, 1.0, 0.0);
 uniform bool home_ring = false;
 uniform vec3 home_ring_color : source_color = vec3(0.8);
+// This world's ring, its record's: its edges in its radii, its bands' seed.
+uniform float home_ring_inner;
+uniform float home_ring_outer;
+uniform float home_ring_band;
 uniform mat3 sky_to_globe = mat3(1.0);
 uniform vec3 home_ring_eye = vec3(0.0, 1.0, 0.0); // the eye in the globe's frame, in globe radii
 uniform vec3 giant_color : source_color = vec3(0.8, 0.7, 0.5);
@@ -66,6 +70,10 @@ uniform vec3 giant_band : source_color = vec3(0.5, 0.4, 0.3);
 uniform bool rings = false;
 uniform vec3 ring_color : source_color = vec3(0.9, 0.85, 0.7);
 uniform vec3 ring_normal = vec3(0.0, 1.0, 0.0);
+// The giant's ring, its record's: its edges in its radii, its bands' seed.
+uniform float ring_inner;
+uniform float ring_outer;
+uniform float ring_band;
 
 uniform sampler2D cloud_noise : filter_linear_mipmap, repeat_enable;
 uniform float cloud_cover = 0.4;
@@ -137,6 +145,7 @@ vec3 sky_color(vec3 dir, vec3 sun) {
 }
 
 #include "res://galaxy_sky.gdshaderinc"
+#include "res://shaders/ring.gdshaderinc"
 
 // The night backdrop: the galaxy, in true directions. Looked up along the direction itself, so it
 // has no seams, poles or corners. The stars themselves need the full picture, not a reflection.
@@ -200,8 +209,8 @@ vec4 lit_disc(vec3 dir, vec3 centre, float radius, vec3 sun, out vec3 normal) {
 	return vec4(vec3(clamp(dot(normal, sun), 0.0, 1.0)), edge);
 }
 
-// This world's own ring, a real thing in its equator's plane, 1.45 to 2.3 globe radii from its centre:
-// the same bands the ring shows from space.
+// This world's own ring, a real thing in its equator's plane, as far from its centre as its record has it:
+// the same bands the ring shows from orbit.
 vec4 own_ring(vec3 dir, vec3 sun) {
 	if (!home_ring) return vec4(0.0);
 	vec3 d = sky_to_globe * dir;
@@ -210,13 +219,10 @@ vec4 own_ring(vec3 dir, vec3 sun) {
 	if (t <= 0.0) return vec4(0.0);
 	float b = dot(home_ring_eye, d), past = b * b - dot(home_ring_eye, home_ring_eye) + 1.0;
 	if (past > 0.0 && -b - sqrt(past) > 0.0 && -b - sqrt(past) < t) return vec4(0.0); // the globe is in the way
-	float r = (length(home_ring_eye.xz + d.xz * t) - 1.45) / 0.85;
-	if (r <= 0.0 || r >= 1.0) return vec4(0.0);
-	float bands = 0.55 + 0.25 * sin(r * 61.0) + 0.2 * sin(r * 23.0 + 1.0);
-	float gap = smoothstep(0.0, 0.02, abs(r - 0.62)) * smoothstep(0.0, 0.05, r) * smoothstep(1.0, 0.94, r);
-	float a = gap * mix(0.95, 1.0, clamp(bands, 0.0, 1.0));
-	vec3 lit = home_ring_color * (0.45 + 0.55 * clamp(bands, 0.0, 1.0)) * (0.8 + 0.3 * bands) * (0.35 + 0.65 * clamp(abs((sky_to_globe * sun).y) * 1.5, 0.0, 1.0));
-	return vec4(lit * a, a);
+	vec2 look = ring_look((length(home_ring_eye.xz + d.xz * t) - home_ring_inner) / (home_ring_outer - home_ring_inner), home_ring_band);
+	if (look.x <= 0.0) return vec4(0.0);
+	vec3 lit = home_ring_color * look.y * (0.35 + 0.65 * clamp(abs((sky_to_globe * sun).y) * 1.5, 0.0, 1.0));
+	return vec4(lit * look.x, look.x);
 }
 
 vec4 bodies(vec3 dir, vec3 sun) {
@@ -230,10 +236,9 @@ vec4 bodies(vec3 dir, vec3 sun) {
 			float t = dot(giant_dir, axis) / (abs(denom) > 1e-4 ? denom : 1e-4);
 			if (t > 0.0) {
 				float rr = length(dir * t - giant_dir) / sin(giant_radius);
-				// The bands are rock in lighter and darker tones: only the gap lets through what is behind.
-				float ring = smoothstep(1.45, 1.5, rr) * (1.0 - smoothstep(2.35, 2.42, rr));
-				ring *= 1.0 - (smoothstep(1.93, 1.97, rr) - smoothstep(2.03, 2.07, rr)) * 0.85;
-				float tone = 0.6 + 0.4 * sin(rr * 41.0) * sin(rr * 13.0);
+				// The bands are rock or ice in lighter and darker tones: only the gaps let through what is behind.
+				vec2 look = ring_look((rr - ring_inner) / (ring_outer - ring_inner), ring_band);
+				float ring = look.x, tone = look.y;
 				float lit = 0.6 + 0.4 * clamp(abs(dot(axis, giant_light)) * 1.5, 0.0, 1.0);
 				// The giant's own shadow across its ring, soft at the edge.
 				vec3 p = (dir * t - giant_dir) / sin(giant_radius);

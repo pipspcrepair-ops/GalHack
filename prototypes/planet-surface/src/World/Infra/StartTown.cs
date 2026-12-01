@@ -80,7 +80,7 @@ public sealed class StartTown
             for (double dx = -reach; dx <= reach + 0.1; dx += step)
             {
                 GroundSample g = bare.Sampler.Sample(cx + dx, cz + dz, 8);
-                if (g.InRiver || g.Height < 2f) wet = true;
+                if (bare.Wet(g, 2f)) wet = true;
                 lo = Math.Min(lo, g.Height);
                 hi = Math.Max(hi, g.Height);
             }

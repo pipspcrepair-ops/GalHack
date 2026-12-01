@@ -25,7 +25,7 @@ public partial class GenTest
         const int Rolls = 200000;
         var planets = new Dictionary<int, int>();
         var moons = new Dictionary<int, int>();
-        bool startsAll16 = true, repeatable = true, moonsOf16 = true, giantsLikePlanets = true;
+        bool repeatable = true, moonsOf16 = true, giantsLikePlanets = true;
         for (ulong seed = 0; seed < Rolls; seed++)
         {
             int w = PlanetSpec.RollWidthKm(seed), m = PlanetSpec.RollWidthKm(seed, WorldKind.Moon, 32);
@@ -33,7 +33,6 @@ public partial class GenTest
             giantsLikePlanets &= PlanetSpec.RollWidthKm(seed, WorldKind.Moon) == w;
             planets[w] = planets.GetValueOrDefault(w) + 1;
             moons[m] = moons.GetValueOrDefault(m) + 1;
-            startsAll16 &= PlanetSpec.RollWidthKm(seed, WorldKind.Start) == 16;
             repeatable &= PlanetSpec.RollWidthKm(seed) == w && PlanetSpec.RollWidthKm(seed, WorldKind.Moon, 32) == m;
         }
         float Share(Dictionary<int, int> counts, int w) => counts.GetValueOrDefault(w) / (float)Rolls;
@@ -43,12 +42,7 @@ public partial class GenTest
         Check(moons.Keys.All(w => w is 8 or 16) && MathF.Abs(Share(moons, 8) - 5f / 45f) < 0.004f,
             $"a 32 km world's moons roll the two classes under it at the planet odds: 8x4 km {Share(moons, 8):P1}, 16x8 km {Share(moons, 16):P1}");
         Check(moonsOf16 && giantsLikePlanets, $"a 16 km world's moons are all 8 km ({moonsOf16}), and a giant's roll the planet odds ({giantsLikePlanets})");
-        Check(startsAll16 && repeatable, $"start worlds are always 16x8 km ({startsAll16}), and the same seed rolls the same size ({repeatable})");
-
-        PlanetSpec named = PlanetSpec.Roll(4242, Archetype.Temperate, 0), sized = PlanetSpec.RollSized(4242, Archetype.Temperate, 0);
-        Check(named.WidthKm == 16 && sized.WidthKm == PlanetSpec.RollWidthKm(4242) && sized.Modifiers == named.Modifiers
-              && PlanetSpec.RollSized(4242, Archetype.Temperate, 0, WorldKind.Start).WidthKm == 16,
-            $"the size roll stands apart: Roll without a width is still 16 km, RollSized on seed 4242 gives {sized.WidthKm} km with the same modifiers");
+        Check(repeatable, $"the same seed rolls the same size ({repeatable})");
     }
 
     void SizedWorlds()

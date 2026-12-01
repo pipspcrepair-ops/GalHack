@@ -61,18 +61,13 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>Where the run starts, as a test asked (<c>--start</c>); null when nothing asked (a played game, a test as it always ran).</summary>
     public StartAt? Start { get; init; }
 
-    /// <summary>A fresh world of any type that rolled airless (a cratered barren body).</summary>
-    public static WorldChoice Airless()
-    {
-        for (int i = 0; i < 4096; i++)
-        {
-            WorldChoice w = Fresh("random");
-            if (w.Spec().Airless) return w;
-        }
-        throw new InvalidOperationException("no airless world in 4,096 rolls");
-    }
+    /// <summary>Tests and shots: the star the start world's record names (<c>--force-star</c>); null: the one a world of its type is found under.</summary>
+    public GalHack.Stars.StarKind? Star { get; init; }
 
-    /// <summary>This choice, started where the command line's <c>--start</c> says (a vacuum start rolls an airless world in its place), or as it is.</summary>
+    /// <summary>
+    /// This choice, started where the command line's <c>--start</c> says, or as it is. A vacuum start is a world of the kind with no
+    /// air, a barren body, on the same seed.
+    /// </summary>
     public WorldChoice StartingFrom(IReadOnlyList<string> args)
     {
         if (Value(args, "--start") is not string name) return this;
@@ -81,7 +76,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
             Godot.GD.PrintErr($"--start {name}: one of {string.Join(", ", Enum.GetNames<StartAt>()).ToLowerInvariant()}");
             return this;
         }
-        return (at == StartAt.Vacuum && !Spec().Airless ? Airless() with { Force = Force } : this) with { Start = at };
+        return (at == StartAt.Vacuum ? this with { Archetype = Archetype.Barren, Variant = Archetypes.Regolith } : this) with { Start = at };
     }
 
     /// <summary>A fresh seed: one of about 9 quintillion, different for every new game (stays positive as a long, so saves can hold it).</summary>
@@ -129,9 +124,9 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>The world-layer type this planet is, as its roll takes it.</summary>
     public string TypeId => LayerTypes.FirstOrDefault(t => t.Archetype == Archetype && t.Variant == Variant).Id;
 
-    public PlanetSpec Spec() => PlanetSpec.Roll(Seed, Archetype, Variant, WidthKm);
+    public PlanetSpec Spec() => PlanetSpec.Roll(Seed, Archetype, Variant, WidthKm, star: Star);
 
-    public override string ToString() => $"seed {Seed}, {Name}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Start is StartAt s ? $", start {s}" : "")}";
+    public override string ToString() => $"seed {Seed}, {Name}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Start is StartAt s ? $", start {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}";
 
     /// <summary>
     /// What the command line pins, rolling everything it leaves out: <c>--seed N</c>, <c>--planet</c>

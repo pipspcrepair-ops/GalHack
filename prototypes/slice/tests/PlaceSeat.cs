@@ -51,9 +51,9 @@ public sealed class PlaceSeat
     Vector3 Local(PoiSite site, Int3 c) => Game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c.X + 0.5f, site.Origin.Y + c.Y, site.Origin.Z + c.Z + 0.5f), Game.Survivor.WorldFeet);
 
     /// <summary>
-    /// The sleeper put at a place's way in, and it standing round them (and the ground's collision round their feet). Waited
-    /// for by the clock, two minutes at most, not by frames: a place is built on a worker, which a loaded machine slows while the
-    /// fixed-rate frames run on (a city's lots stand one after another).
+    /// The sleeper set down at a place's way in (the game holds them there till the ground's collision is built), and it standing
+    /// round them and that collision round their feet. Waited for by the clock, two minutes at most, not by frames: a place is
+    /// built on a worker, which a loaded machine slows while the fixed-rate frames run on (a city's lots stand one after another).
     /// </summary>
     public IEnumerable<int> Arrive(PoiSite site)
     {
@@ -62,16 +62,7 @@ public sealed class PlaceSeat
         Vector3 at = Local(site, site.Layout.EntranceCell) + Vector3.Up * 0.2f;
         Game.Survivor.PlaceOutside(at.ToNumerics());
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        int caught = 0;
-        while (clock.Elapsed.TotalSeconds < 120 && (Game.Places.PlaceOf(site) is not { Ready: true } || !Game.Zone.Streamer.ReadyAround(at, 1, needCollision: true)))
-        {
-            // Set down before the ground's collision there is built, the sleeper falls through the world and on for good (nothing
-            // brings a body back up from under the ground): caught a metre down and put back until it is. (Put back every tick,
-            // its collision was not built in two minutes.)
-            if (Game.Survivor.WorldFeet.Y < at.Y - 1f) { Game.Survivor.PlaceOutside(at.ToNumerics()); caught++; }
-            yield return 0;
-        }
-        if (caught > 0) GD.Print($"  (set-up: caught falling through the ground at the {site.Family.Id}'s way in and put back, {caught} times, until its collision was built)");
+        while (clock.Elapsed.TotalSeconds < 120 && (Game.Places.PlaceOf(site) is not { Ready: true } || !Game.Zone.Streamer.ReadyAround(at, 1, needCollision: true))) yield return 0;
         Place place = Game.Places.PlaceOf(site);
         Check(place is { Ready: true }, $"the {site.Family.Id} stands as a structure round the sleeper at its way in");
         if (place is { Ready: true }) Place = place;

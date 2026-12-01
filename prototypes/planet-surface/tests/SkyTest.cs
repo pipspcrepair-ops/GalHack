@@ -122,7 +122,7 @@ public partial class SkyTest : Node
             {
                 const float View = 0.4f; // half a probe picture's diagonal, radians
                 foreach (var (body, direction, angular) in rig.Drawn)
-                    if (direction.AngleTo(p.Direction) < View + angular * (body.Rings ? 2.5f : 1f))
+                    if (direction.AngleTo(p.Direction) < View + angular * (body.Ring != null ? 2.5f : 1f))
                     {
                         GD.Print($"({what}: {p.Name} left out, {body.Name} is in view there)");
                         return false;
@@ -182,7 +182,9 @@ public partial class SkyTest : Node
         AddChild(stage);
         var rig = new SkyRig { Name = "Sky" };
         stage.AddChild(rig);
-        PlanetWorld world = PlanetWorld.Build(PlanetSpec.Roll((ulong)System.Random.Shared.NextInt64(), Archetype.Temperate, 0), Main.Catalog);
+        ulong seed = ulong.TryParse(Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--night-seed="))?["--night-seed=".Length..], out ulong s) ? s : (ulong)System.Random.Shared.NextInt64();
+        GD.Print($"(nightclouds: seed {seed}; -- --only=nightclouds --night-seed={seed} replays it)");
+        PlanetWorld world = PlanetWorld.Build(PlanetSpec.Roll(seed, Archetype.Temperate, 0), Main.Catalog);
         rig.SetWorld(world);
         rig.Stars.Finish();
         double midnight = 0.0;
@@ -750,6 +752,9 @@ public partial class SkyTest : Node
         sky.SetShaderParameter("giant_color", new Color(0.78f, 0.6f, 0.42f));
         sky.SetShaderParameter("giant_band", new Color(0.6f, 0.42f, 0.3f));
         sky.SetShaderParameter("ring_color", new Color(0.82f, 0.76f, 0.66f));
+        sky.SetShaderParameter("ring_inner", (float)StarSystem.RingInner);
+        sky.SetShaderParameter("ring_outer", (float)StarSystem.IceRing);
+        sky.SetShaderParameter("ring_band", 0.5f);
         sky.SetShaderParameter("ring_normal", ringAxis);
         sky.SetShaderParameter("giant_dir", at);
         const int Size = 192;
@@ -788,7 +793,7 @@ public partial class SkyTest : Node
             Vector3 light = night ? (at * 0.9f + side * 0.3f).Normalized() : (-at * 0.6f + side * 0.8f).Normalized();
             sky.SetShaderParameter("giant_radius", radius);
             sky.SetShaderParameter("giant_light", light);
-            float fov = 2f * MathF.Atan(MathF.Tan(radius * 2.42f) / 0.7f);
+            float fov = 2f * MathF.Atan(MathF.Tan(radius * (float)StarSystem.IceRing) / 0.7f);
             float discPx = MathF.Tan(radius) / MathF.Tan(fov * 0.5f) * Size * 0.5f;
             sky.SetShaderParameter("giant", false);
             float[] none = await Picture(fov);

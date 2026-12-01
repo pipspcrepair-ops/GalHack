@@ -8,7 +8,8 @@ namespace GalHack.Physics.Engine;
 /// terrain, cabin floors and outer hulls, and any game's own walker. Blocked by a wall while
 /// walking, the move is tried again lifted by the step height (or what headroom there is), on by
 /// this tick's walk, and back down; if all three are clear and it comes down on a floor, the
-/// character is up the step, still walking at the same speed. Anything taller stays a wall.
+/// character is up the step, still walking at the same speed. Anything taller stays a wall. And
+/// the other way: walked off a ledge up to a step deep, it is down on the floor under it (<see cref="Down"/>).
 /// </summary>
 public static class Steps
 {
@@ -48,6 +49,36 @@ public static class Steps
         if ((landed - from.Origin).Dot(up) < 0.02f) return false; // nothing to climb
         character.GlobalPosition = landed;
         character.Velocity = along; // on at the walking speed, nothing into the step
+        return true;
+    }
+
+    /// <summary>
+    /// Call right after <see cref="CharacterBody3D.MoveAndSlide"/> when the move took a walking character off its floor, not
+    /// rising. Over a ledge no deeper than <paramref name="height"/> (a stair's tread, a kerb) it keeps its footing: down onto
+    /// the floor under it. The controller's own floor snap meets the edge just walked off under the capsule's round foot, too
+    /// steep for a floor, and lets go: then it is on just past that edge first, and down from there. Over anything deeper it
+    /// falls. Returns true if it stepped down.
+    /// </summary>
+    public static bool Down(CharacterBody3D character, Vector3 up, Vector3 wanted, float height, float radius)
+    {
+        Vector3 along = wanted - up * wanted.Dot(up);
+        float speed = along.Length();
+        if (speed < 0.3f || height <= 0f || wanted.Dot(up) > 0f) return false;
+        float floor = Mathf.Cos(character.FloorMaxAngle);
+        Transform3D at = character.GlobalTransform;
+        Vector3 down = -up * (height + 0.05f);
+        var hit = new KinematicCollision3D();
+        if (!character.TestMove(at, down, hit)) return false; // nothing within a step under it: a drop
+        if (hit.GetNormal().Dot(up) < floor)
+        {
+            Vector3 dir = along / speed, edge = hit.GetPosition() - at.Origin;
+            float on = radius + 0.02f + (edge - up * edge.Dot(up)).Dot(dir);
+            if (on <= 0f || character.TestMove(at, dir * on)) return false;
+            at.Origin += dir * on;
+            if (!character.TestMove(at, down, hit) || hit.GetNormal().Dot(up) < floor) return false;
+        }
+        character.GlobalPosition = at.Origin + hit.GetTravel();
+        character.Velocity = along;
         return true;
     }
 

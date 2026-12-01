@@ -259,9 +259,14 @@ public partial class PoiPlaces : Node3D
     }
 
     /// <summary>What a place needs worked out once, off the main thread: its rooms' dressing (clearing the generic props there) and its creatures.</summary>
-    static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlanetSurface.World.PlanetWorld planet)
+    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlanetSurface.World.PlanetWorld planet)
     {
-        if (memory.Prepared) return;
+        if (memory.Prepared)
+        {
+            // Its blocks may have been let go and made again from its plan, as generated: what its dressing cleared is cleared again.
+            foreach (PoiGenerator.Gen.Int3 c in memory.Cleared) memory.Inst.Blocks.Set(c, PoiGenerator.Gen.Block.Air);
+            return;
+        }
         memory.Rooms = GalHack.Testing.AllocMeter.Measure("  its rooms' plans", () => decor.Plan(memory));
         // Every look its rooms are dressed with, as far as a worker can take it: on the main thread a piece is only handed over.
         foreach (PlaceRoom room in memory.Rooms.Values)
@@ -560,13 +565,10 @@ public partial class PoiPlaces : Node3D
     // ---- Climbing ---------------------------------------------------------------------------------
 
     /// <summary>
-    /// What holds the survivor up at their feet: a ladder in the cell at their feet or just below
-    /// (so the top rung carries them over), or a lift shaft; and the place and lift.
+    /// What holds a body up, by its feet and its height: a ladder it reaches in its column (<see cref="LadderHold.Reach"/>), or a
+    /// lift shaft; the place and lift, and on a ladder, the ladder as the climber holds it (in the world).
     /// </summary>
-    public ClimbMode ClimbAt(Vector3 feet, out Place place, out int lift) => ClimbAt(feet, out place, out lift, out _);
-
-    /// <summary>As <see cref="ClimbAt(Vector3, out Place, out int)"/>, and on a ladder, the ladder as the climber holds it (in the world).</summary>
-    public ClimbMode ClimbAt(Vector3 feet, out Place place, out int lift, out LadderHold ladder)
+    public ClimbMode ClimbAt(Vector3 feet, float height, out Place place, out int lift, out LadderHold ladder)
     {
         place = null;
         lift = -1;
@@ -575,9 +577,8 @@ public partial class PoiPlaces : Node3D
         {
             if (p.Dormant) continue;
             Vector3 local = p.FromWorld(feet);
-            Int3 up = new(Mathf.FloorToInt(local.X), Mathf.FloorToInt(local.Y + 0.1f), Mathf.FloorToInt(local.Z));
-            Int3 below = up with { Y = Mathf.FloorToInt(local.Y - 0.45f) };
-            if (!p.Inst.Blocks.InBounds(up) && !p.Inst.Blocks.InBounds(below)) continue;
+            Int3 column = new(Mathf.FloorToInt(local.X), 0, Mathf.FloorToInt(local.Z));
+            if (!p.Inst.Blocks.InBounds(column with { Y = Mathf.FloorToInt(local.Y - 0.45f) }) && !p.Inst.Blocks.InBounds(column with { Y = Mathf.FloorToInt(local.Y + height) })) continue;
             int shaft = p.ShaftAt(local);
             if (shaft >= 0)
             {
@@ -585,24 +586,22 @@ public partial class PoiPlaces : Node3D
                 lift = shaft;
                 return ClimbMode.Shaft;
             }
-            Block at = p.Inst.Blocks.Get(up), under = p.Inst.Blocks.Get(below);
-            if (at.Type == BlockType.Ladder || under.Type == BlockType.Ladder)
+            if (!LadderHold.Reach(local.Y, height, Mathf.FloorToInt, y => p.Inst.Blocks.Get(column with { Y = y }).Type == BlockType.Ladder, out int held, out bool below, out bool top))
+                continue;
+            place = p;
+            Int3 cell = column with { Y = held };
+            Int3 o = p.Inst.Blocks.Get(cell).Facing.Vec();
+            Block back = p.Inst.Blocks.Get(cell - o);
+            Vector3 mid = p.WorldOf(cell, 0f);
+            ladder = new LadderHold
             {
-                place = p;
-                Int3 cell = at.Type == BlockType.Ladder ? up : below;
-                Int3 o = p.Inst.Blocks.Get(cell).Facing.Vec();
-                Block back = p.Inst.Blocks.Get(cell - o);
-                Vector3 mid = p.WorldOf(cell, 0f);
-                ladder = new LadderHold
-                {
-                    Out = new System.Numerics.Vector3(o.X, 0f, o.Z),
-                    Centre = new System.Numerics.Vector3(mid.X, mid.Y, mid.Z),
-                    Backed = back.IsAir ? !p.Inst.Extras.InSpace && (cell - o).Y <= Assembler.GroundY && !p.Inst.Layout.Occupied[cell - o] : BlockInfo.Collides(back.Type) && back.Type != BlockType.Door,
-                    Below = p.Inst.Blocks.Get(up with { Y = Mathf.FloorToInt(local.Y - 0.1f) }).Type == BlockType.Ladder,
-                    Top = at.Type != BlockType.Ladder,
-                };
-                return ClimbMode.Ladder;
-            }
+                Out = new System.Numerics.Vector3(o.X, 0f, o.Z),
+                Centre = new System.Numerics.Vector3(mid.X, mid.Y, mid.Z),
+                Backed = back.IsAir ? !p.Inst.Extras.InSpace && (cell - o).Y <= Assembler.GroundY && !p.Inst.Layout.Occupied[cell - o] : BlockInfo.Collides(back.Type) && back.Type != BlockType.Door,
+                Below = below,
+                Top = top,
+            };
+            return ClimbMode.Ladder;
         }
         return ClimbMode.None;
     }

@@ -25,11 +25,12 @@ namespace Slice.Tests;
 /// what it ran into. Every ladder in a mine, a sewage works, a grain elevator, a refinery and a fire
 /// station lies flat against its wall, and is climbed from the floor at its foot to the floor at its
 /// top and back down: W up it and over the top, S down it without letting go, and off at the foot.
-/// A ladder built on a base's wall is climbed the same way.
+/// A ladder built on a base's wall is climbed the same way, and by the look (W up looking up, down looking
+/// well down, S the reverse), Space lets go of it, and one hanging over the floor is reached from under it.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ClimbTest.tscn
 /// (-- --stairs a,b / --ladders a,b: only those families, none of the other kind; --built: only the
-/// built ladder; --minutes N: the watchdog)
+/// built ladder; --minutes N: the watchdog; --seed N: every world that seed's, to replay a failure)
 /// </summary>
 public partial class ClimbTest : Node
 {
@@ -65,6 +66,9 @@ public partial class ClimbTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
+
+    /// <summary>A fresh world each time, or with --seed N that seed's (a failure's world again; never pinned in a run).</summary>
+    static WorldChoice Replay() => WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh());
 
     IEnumerable<int> Scenario()
     {
@@ -103,7 +107,7 @@ public partial class ClimbTest : Node
         PoiSiting.ForceFamily = family;
         PoiSiting.ForceState = P.PoiState.Abandoned;
         // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
-        var game = new Game.Game { FreePower = true, Interactive = false, World = WorldChoice.Fresh(), SkipIntro = true };
+        var game = new Game.Game { FreePower = true, Interactive = false, World = Replay(), SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
@@ -427,11 +431,12 @@ public partial class ClimbTest : Node
     /// <summary>
     /// A base on open ground: a floor, a wall two blocks tall with a deck on it, and a ladder on the
     /// wall's face, its back to the wall. It climbs as a place's ladder does, up and over onto the
-    /// deck and back down to the floor.
+    /// deck and back down to the floor. Then the way the look points (owner, 30 Nov): halfway up, W
+    /// climbs up looking up and down looking well down, S the reverse; and Space lets go.
     /// </summary>
     IEnumerable<int> Built()
     {
-        var game = new Game.Game { FreePower = true, Interactive = false, World = WorldChoice.Fresh(), SkipIntro = true };
+        var game = new Game.Game { FreePower = true, Interactive = false, World = Replay(), SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
@@ -443,12 +448,15 @@ public partial class ClimbTest : Node
         S.BlockType steel = cat.Type("steel"), ladderType = cat.Type("ladder");
         for (int x = -2; x <= 2; x++)
             for (int z = -3; z <= 3; z++) s.Set(new S.Int3(x, 0, z), S.Building.Make(s, steel));
+        const int Tall = 2;
         for (int x = -1; x <= 1; x++)
-            for (int y = 1; y <= 2; y++)
+            for (int y = 1; y <= Tall; y++)
                 for (int z = 1; z <= 2; z++) s.Set(new S.Int3(x, y, z), S.Building.Make(s, steel));
         // Mounted by its +z face on the wall at +z: rails up, rungs flat on the wall.
         int rot = S.Orientations.Identity;
-        for (int y = 1; y <= 2; y++) s.Set(new S.Int3(0, y, 0), S.Building.Make(s, ladderType, null, rot));
+        for (int y = 1; y <= Tall; y++) s.Set(new S.Int3(0, y, 0), S.Building.Make(s, ladderType, null, rot));
+        // Beside it one hanging a metre over the floor (its rungs within reach of a sleeper standing under it).
+        for (int y = 2; y <= Tall; y++) s.Set(new S.Int3(1, y, 0), S.Building.Make(s, ladderType, null, rot));
         s.DirtyChunks.Clear();
         float cell = s.Grid.CellSize;
         var play = new Playthrough(game);
@@ -458,13 +466,20 @@ public partial class ClimbTest : Node
         for (int i = -8; i <= 8; i += 2)
             for (int k = -8; k <= 8; k += 2) highest = MathF.Max(highest, game.Zone.GroundAt(site.X + i, site.Z + k).Y);
         site.Y = highest + 2f;
+        // Cleared of plants, as a builder clears a site: a tree there grows up through the base and stands in the climb.
+        foreach (var plant in game.Zone.Streamer.FloraNear(site, 10f).ToList())
+            if (!game.Zone.Planet.Felled.Contains(plant.Id))
+            {
+                game.Zone.Planet.Felled.Add(plant.Id);
+                game.Zone.Streamer.Fell(plant.Id);
+            }
         game.Survivor.PlaceOutside((site + new Vector3(0f, 1f, -12f)).ToNumerics());
         foreach (int x in drive.Wait(30)) yield return x;
         Vessel v = Vessel.SpawnBase(game.Zone, s, (site + Vector3.Up * (cell * 0.5f + 0.05f)).ToNumerics(), 0f);
         foreach (int x in drive.Wait(60)) yield return x;
         Vector3 W(float x, float y, float z) => v.Body.ToParent(new System.Numerics.Vector3(x, y, z) * cell).ToGodot();
         Where = w => $"{(v.Body.ToLocal(w.ToNumerics()) / cell).ToGodot():F2} in the base's cells (riding it {game.Survivor.Body.Frame == v.Body})";
-        Vector3 floor = W(0f, 0.5f, -2f), deck = W(0f, 2.5f, 1.5f);
+        Vector3 floor = W(0f, 0.5f, -2f), deck = W(0f, Tall + 0.5f, 1.5f);
         Vector3 into = W(0f, 0.5f, 0.5f) - W(0f, 0.5f, 0f);
         // Up: from the floor in front, W into it and up, and over the top onto the deck.
         foreach (int x in Stand(game, drive, floor)) yield return x;
@@ -479,7 +494,7 @@ public partial class ClimbTest : Node
         Check(up, $"up the built ladder holding W and over its top onto the deck ({note ?? "made it"}; climbing {game.Survivor.Legs.Climb})");
         if (!up) foreach (int x in Stand(game, drive, deck)) yield return x;
         // Down: out over it from the deck, turn to the wall, S down to the floor, and off.
-        Vector3 column = W(0f, 2.5f, 0f);
+        Vector3 column = W(0f, Tall + 0.5f, 0f);
         note = null;
         foreach (int x in Hold(game, drive, () => column + Vector3.Up * 1.6f, Key.W, () => game.Survivor.Legs.Climb == ClimbMode.Ladder && Flat(game, column) < 0.4f, () => -Flat(game, column), 6f, r => note = r))
             yield return x;
@@ -491,6 +506,62 @@ public partial class ClimbTest : Node
             foreach (int x in Hold(game, drive, () => floor + Vector3.Up * 1.6f, Key.W, () => Near(game, floor), () => -Flat(game, floor), 6f, r => note = r))
                 yield return x;
         Check(note == null, $"down the built ladder: onto it from the deck, S down without letting go, and off at its foot ({note ?? "made it"})");
+
+        // Part way up it, looking level from the floor; then each key for a quarter of a second, looking up or well down at the wall.
+        IEnumerable<int> PartWay()
+        {
+            foreach (int x in Stand(game, drive, floor)) yield return x;
+            foreach (int x in Hold(game, drive, () => game.Survivor.WorldEye() + into * 4f, Key.W, () => game.Survivor.WorldFeet.Y > floor.Y + 0.6f * cell,
+                         () => game.Survivor.WorldFeet.Y, 10f, _ => { }))
+                yield return x;
+        }
+        Vector3 Look(float rise) => game.Survivor.WorldEye() + into * 4f + Vector3.Up * rise * 4f * into.Length(); // 45°
+        var ways = new List<string>();
+        bool both = true;
+        foreach (int x in PartWay()) yield return x;
+        foreach (var (key, rise, wanted) in new[] { (Key.W, 1f, 1), (Key.W, -1f, -1), (Key.S, -1f, 1), (Key.S, 1f, -1) })
+        {
+            float y0 = game.Survivor.WorldFeet.Y;
+            bool held = true;
+            for (int t = 0; t < 15; t++)
+            {
+                drive.Face(Look(rise));
+                game.Controls.Hold(key, true);
+                yield return 0;
+                held &= game.Survivor.Legs.Climb == ClimbMode.Ladder;
+            }
+            game.Controls.Hold(key, false);
+            float moved = game.Survivor.WorldFeet.Y - y0;
+            both &= held && moved * wanted > 0.2f;
+            ways.Add($"{key} looking {(rise > 0f ? "up" : "down")} {moved:+0.00;-0.00} m{(held ? "" : " (let go)")}");
+        }
+        Check(both, $"on the built ladder, climbed both ways by the look: W up looking up and down looking well down, S the reverse ({string.Join(", ", ways)})");
+
+        // Space lets go: back off its face while it is held (never taken by the ladder again meanwhile), and down to the floor.
+        foreach (int x in PartWay()) yield return x;
+        float off = 0f, landed = float.NaN;
+        for (int t = 0; t < 15; t++)
+        {
+            drive.Face(Look(0f));
+            game.Controls.Hold(Key.Space, true);
+            yield return 0;
+            off = MathF.Max(off, Flat(game, column));
+        }
+        game.Controls.Hold(Key.Space, false);
+        for (int t = 0; t < 180 && float.IsNaN(landed); t++)
+        {
+            yield return 0;
+            if (game.Survivor.Body.OnFloor) landed = game.Survivor.WorldFeet.Y - floor.Y;
+        }
+        Check(off > 0.4f && landed < 0.3f, $"on the built ladder, Space lets go: {off:F2} m back off its face while held, then down on the floor ({landed:+0.00;-0.00} m over it; climbing {game.Survivor.Legs.Climb})");
+
+        // Reached from under it: the hanging one is taken by a sleeper standing on the floor below its lowest rung, and climbed.
+        foreach (int x in Stand(game, drive, W(1f, 0.5f, -1.5f))) yield return x;
+        note = null;
+        foreach (int x in Hold(game, drive, () => game.Survivor.WorldEye() + into * 4f, Key.W, () => game.Survivor.WorldFeet.Y > W(1f, 2f, 0f).Y,
+                     () => game.Survivor.WorldFeet.Y, 8f, r => note = r))
+            yield return x;
+        Check(note == null, $"a built ladder hanging a metre over the floor is taken from under it, by reach, and climbed ({note ?? "made it"})");
         game.QueueFree();
         for (int i = 0; i < 5; i++) yield return 0;
     }

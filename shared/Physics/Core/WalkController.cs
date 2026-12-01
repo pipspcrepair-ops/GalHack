@@ -45,23 +45,37 @@ public sealed class WalkController : IBodyController, IForceReactor
     public float Pitch;
 
     /// <summary>
-    /// Held by something other than the feet: a ladder (forward climbs, back goes down, as does
-    /// <see cref="Vertical"/>) or a lift shaft (only <see cref="Vertical"/> rides it, the walk
+    /// Held by something other than the feet: a ladder (climbed the way the look points, see
+    /// <see cref="Ladder"/>) or a lift shaft (only <see cref="Vertical"/> rides it, the walk
     /// carries on across). No falling either way: the climb holds against gravity and wind as far as
-    /// grip allows. The game sets it every tick from what is at the body's feet.
+    /// grip allows. The game sets it every tick from what the body reaches (<see cref="LadderHold.Reach"/>).
     /// </summary>
     public ClimbMode Climb;
 
     /// <summary>
-    /// The ladder being climbed, as the game sees it, set each tick with <see cref="Climb"/>. Left
-    /// unknown (default), forward is up and the walk carries on across. Known, it is climbed as a
-    /// person climbs one: forward or up climbs, back or down goes down, and on it the climber keeps
-    /// to its line (a free-standing one is never walked through); over its top any way steps off;
-    /// at its foot, back, aside, or away from its wall walks off it.
+    /// The ladder being climbed, as the game sees it, set each tick with <see cref="Climb"/>. On it
+    /// forward climbs up, unless the look is more than <see cref="DownLook"/> below level: then it
+    /// climbs down; back the reverse, and down (<see cref="Vertical"/> below zero) goes down. Walking
+    /// into one looking level climbs it. A fresh <see cref="Jump"/> lets go (<see cref="LetGo"/>).
+    /// Left unknown (default), the walk carries on across. Known, it is climbed as a person climbs
+    /// one: the climber keeps to its line (a free-standing one is never walked through); over its top
+    /// any way steps off; at its foot, a climb down, nothing, or a walk away from its wall walks off it.
     /// </summary>
     public LadderHold Ladder;
 
     public float ClimbSpeed = 2.6f, ShaftSpeed = 3.5f;
+
+    /// <summary>How far below level the look turns forward on a ladder into a climb down, radians (30°).</summary>
+    public float DownLook = 0.52f;
+
+    /// <summary>Letting go of a ladder: the hop back off its face and up, m/s.</summary>
+    public float LetGoBack = 2.5f, LetGoUp = 1f;
+
+    /// <summary>
+    /// Let go of a ladder with a fresh <see cref="Jump"/>: no ladder holds the body again until Jump is
+    /// up and it is clear of the ladder's reach or on its feet.
+    /// </summary>
+    public bool LetGo { get; private set; }
 
     public float CrouchSpeed = 2.4f, CrouchJumpShare = 0.7f;
     public float WalkSpeed = 5.5f, SprintSpeed = 9f, GroundAccel = 45f, AirAccel = 10f, JumpSpeed = 4.8f;
@@ -140,7 +154,8 @@ public sealed class WalkController : IBodyController, IForceReactor
         bool fired = JetpackFiring;
         JetpackFiring = false;
         Slipping = false;
-        _jumpWaiting = Jump && !_jumpWas ? JumpBuffer : MathF.Max(0f, _jumpWaiting - dt);
+        bool pressed = Jump && !_jumpWas;
+        _jumpWaiting = pressed ? JumpBuffer : MathF.Max(0f, _jumpWaiting - dt);
         _jumpWas = Jump;
         if (body.Asleep) return;
         Vector3 v = body.Velocity, up = Vector3.Normalize(body.Up);
@@ -166,23 +181,34 @@ public sealed class WalkController : IBodyController, IForceReactor
         }
 
         Vector2 cm = Move.LengthSquared() > 1f ? Vector2.Normalize(Move) : Move;
+        // Let go of a ladder: not held by one again till Jump is up and it is out of the ladder's reach or standing.
+        if (LetGo && !Jump && (Climb != ClimbMode.Ladder || body.OnFloor)) LetGo = false;
+        ClimbMode climb = LetGo && Climb == ClimbMode.Ladder ? ClimbMode.None : Climb;
         LadderHold hold = Ladder;
-        bool known = Climb == ClimbMode.Ladder && hold.Known;
+        bool ladder = climb == ClimbMode.Ladder, known = ladder && hold.Known;
         Vector3 outward = known ? Vector3.Normalize(hold.Out - up * Vector3.Dot(hold.Out, up)) : Vector3.Zero;
-        Vector3 wishAcross = MathX.Rotate(heading, new Vector3(cm.X, 0f, cm.Y));
-        // At a ladder's foot (the feet down at the floor it stands on): back, aside, nothing, or forward
-        // away from its wall is the ordinary walk. That is how you step off it at the bottom.
-        bool offAtFoot = known && !hold.Below && Vertical <= 0f
-                         && (cm.Y >= 0f || hold.Backed && Vector3.Dot(wishAcross, outward) > 0.5f);
-        if (Climb != ClimbMode.None && !offAtFoot)
+        if (ladder && pressed)
         {
-            // On a ladder forward or up climbs (walking into it climbs it, and over its top), back or
-            // down goes down; in a shaft only up and down ride it. Across, a climber moves at a climb on
-            // a ladder and at a walk in a shaft, so stepping off at the top or out of a shaft door is the
-            // ordinary walk. On a known ladder below its top, and on the way down from it, the climber
-            // keeps hold: drawn to its line, moving only along its face.
-            bool ladder = Climb == ClimbMode.Ladder;
-            float rise = ladder ? Math.Clamp(-cm.Y + Vertical, -1f, 1f) * ClimbSpeed : Math.Clamp(Vertical, -1f, 1f) * ShaftSpeed;
+            // Jump lets go: a small hop back off its face (off the way the look faces, on one unknown), then the fall.
+            Vector3 back = known ? outward : -MathX.Forward(heading);
+            world.AddImpulse(body, m * (back * LetGoBack + up * LetGoUp - v), ForceKind.Walk);
+            LetGo = Jumped = true;
+            _jumpWaiting = 0f;
+            return;
+        }
+        Vector3 wishAcross = MathX.Rotate(heading, new Vector3(cm.X, 0f, cm.Y));
+        // On a ladder forward climbs the way the look points: up, or down when it looks well down; back the reverse; down goes down.
+        float climbs = ladder ? Math.Clamp(-cm.Y * (Pitch < -DownLook ? -1f : 1f) + MathF.Min(Vertical, 0f), -1f, 1f) : 0f;
+        // At a ladder's foot (the feet down at the floor it stands on): a climb down, nothing, or a walk away from its wall is the
+        // ordinary walk. That is how you step off it at the bottom.
+        bool offAtFoot = known && !hold.Below && (climbs <= 0f || hold.Backed && Vector3.Dot(wishAcross, outward) > 0.5f);
+        if (climb != ClimbMode.None && !offAtFoot)
+        {
+            // On a ladder it climbs as wished (walking into it climbs it, and over its top); in a shaft only up and down ride it. Across, a
+            // climber moves at a climb on a ladder and at a walk in a shaft, so stepping off at the top or out of a shaft door is the
+            // ordinary walk. On a known ladder below its top, and on the way down from it, the climber keeps hold: drawn to its line,
+            // moving only along its face.
+            float rise = ladder ? climbs * ClimbSpeed : Math.Clamp(Vertical, -1f, 1f) * ShaftSpeed;
             Vector3 across = wishAcross * (ladder ? ClimbSpeed : Sprint ? SprintSpeed : WalkSpeed);
             if (known && !(hold.Top && rise > 0f))
             {
@@ -298,4 +324,20 @@ public struct LadderHold
     public bool Top;
 
     public readonly bool Known => Out.LengthSquared() > 0.25f;
+
+    /// <summary>
+    /// Whether a body holds a ladder in the column its feet are in, and by which cell: a ladder cell from its feet up to its height
+    /// (so one is held from a pit at its foot, or hanging over the head), or else the cell just under its feet (the top rung
+    /// carries it over: <paramref name="top"/>). <paramref name="cellOf"/> is the column's cell at a height (the body's frame),
+    /// <paramref name="ladderAt"/> whether that cell is ladder; <paramref name="below"/>: the ladder goes on under the feet.
+    /// </summary>
+    public static bool Reach(float feet, float height, Func<float, int> cellOf, Func<int, bool> ladderAt, out int cell, out bool below, out bool top)
+    {
+        below = ladderAt(cellOf(feet - 0.1f));
+        top = false;
+        for (cell = cellOf(feet + 0.1f); cell <= cellOf(feet + height); cell++)
+            if (ladderAt(cell)) return true;
+        cell = cellOf(feet - 0.45f);
+        return top = ladderAt(cell);
+    }
 }

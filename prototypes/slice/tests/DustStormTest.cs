@@ -174,7 +174,7 @@ public partial class DustStormTest : Node
                 var spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), (Archetype)_rng.Next(Enum.GetValues<Archetype>().Length), 0, PlanetSpec.Widths[_rng.Next(PlanetSpec.Widths.Length)]);
                 if (!spec.Airless) continue;
                 airless++;
-                if (PlanetSurface.Skies.SkySystem.Vacuum(PlanetSurface.Skies.SkySystem.For(spec)).Density >= SurfaceWeather.NoAir) aired++;
+                if (PlanetSurface.Skies.SkySystem.For(spec).Density >= SurfaceWeather.NoAir) aired++;
             }
             Check(airless > 0 && aired == 0, $"worlds with no air have too little for any weather, so no dust storm ({airless} rolled, {aired} with air enough)");
         }

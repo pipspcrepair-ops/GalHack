@@ -71,7 +71,7 @@ public sealed class RockLook
         for (int i = 0; i < map.Width; i += 4)
         {
             int k = j * map.Width + i;
-            if (map.Elevation[k] <= 0f) continue;
+            if (map.AboveSea(k) <= 0f) continue;
             soil += pal.SoilAt(map.CellX(i), map.CellY(j), out _);
             humid += map.Humidity[k];
             land++;

@@ -1194,7 +1194,7 @@ public partial class TerrainStreamer : Node3D
             float hgt = height[k];
             verts[k] = new Vector3((float)(x - cx), hgt - 2f, (float)(z - cz));
             normals[k] = normal;
-            smooth[k] = new Vector2(Smoothed(height, n, i, j) - 2f, 0f);
+            smooth[k] = new Vector2(Smoothed(height, n, i, j, map.Spec.Sea.Level) - 2f, 0f);
             Rgb c = pal.FarGround(Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters), hgt, normal.Y, out float bare);
             colors[k] = new Color(c.R, c.G, c.B, bare);
         }
@@ -1227,7 +1227,7 @@ public partial class TerrainStreamer : Node3D
     /// so where it thins away the sheet behind is the same land at the same height: no peak goes to
     /// a ghost of itself with the sky through it.
     /// </summary>
-    static float Smoothed(float[] height, int n, int i, int j)
+    static float Smoothed(float[] height, int n, int i, int j, float sea)
     {
         float sum = 0f;
         int count = 0;
@@ -1235,7 +1235,7 @@ public partial class TerrainStreamer : Node3D
         for (int di = -SmoothSteps; di <= SmoothSteps; di++)
         {
             int a = Math.Clamp(i + di, 0, n - 1), b = Math.Clamp(j + dj, 0, n - 1);
-            sum += MathF.Max(height[b * n + a], 0f);
+            sum += MathF.Max(height[b * n + a], sea);
             count++;
         }
         return sum / count;

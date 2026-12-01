@@ -10,9 +10,10 @@ namespace GalHack.Deco;
 /// <list type="bullet">
 /// <item>nothing lies flat in the floor plane: a face there either rests on the floor (never seen) or was squashed
 /// into it (a buried or crushed part), and the room's own floor is drawn there, so it is merged with it (dropped);</item>
-/// <item>nothing lies flat in the other planes of the box a piece is squashed into (its clamp) facing in, nor a
-/// card (a leaf, seen from both sides) flat in them: a wall or the next piece may stand flush there, facing that way, and
-/// what is squashed against it is merged with it (dropped) as on the floor;</item>
+/// <item>a wall or the next piece may stand flush with the other planes of the box a piece is squashed into (its clamp),
+/// facing in: they go to the cut as faces of their own (<see cref="Coplanar.Cut"/>'s flush faces), and what lies on
+/// one (a dented side's inside pressed into the box's side, a leaf squashed flat against it) is cut away, merged with
+/// what stands there;</item>
 /// <item>whatever lies on a face (a trim, a panel, a label, a leaf, a mark) is cut into it.</item>
 /// </list>
 /// A part is a triangle: one model part may draw faces of two looks over each other (a stripe on a panel), and a quad
@@ -25,25 +26,20 @@ public static class DecoCut
     public static void Apply(DecoMeshData mesh, bool floor = true, (Vector3 Min, Vector3 Max)? box = null)
     {
         const float Flat = 1e-4f;
-        // Whether a face lies flat in one of the box's planes, facing in (a card faces in on one side).
-        bool Squashed(Vector3 a, Vector3 b, Vector3 c, Vector3 front, bool card)
-        {
-            if (box is not var (lo, hi)) return false;
-            for (int axis = 0; axis < 3; axis++)
-                for (int side = 0; side < 2; side++)
-                {
-                    if (axis == 1 && side == 0) continue; // the floor: above
-                    float plane = side == 0 ? lo[axis] : hi[axis];
-                    if (MathF.Abs(a[axis] - plane) >= Flat || MathF.Abs(b[axis] - plane) >= Flat || MathF.Abs(c[axis] - plane) >= Flat) continue;
-                    if (card || front[axis] * (side == 0 ? -1f : 1f) < 0f) return true;
-                }
-            return false;
-        }
         var faces = new List<Coplanar.Face>();
         var part = new List<int>();
         var drawn = new List<int>();
+        var flush = new List<bool>();
         var where = new List<(int Surface, int Tri)>();
         var drop = new HashSet<(int, int)>();
+        void Add(Coplanar.Face f, int of, bool stands, (int, int) at)
+        {
+            faces.Add(f);
+            part.Add(of);
+            drawn.Add(of);
+            flush.Add(stands);
+            where.Add(at);
+        }
         for (int s = 0; s < mesh.Surfaces.Length; s++)
         {
             DecoSurfaceData d = mesh.Surfaces[s];
@@ -53,20 +49,28 @@ public static class DecoCut
                 if (floor && MathF.Abs(a.Y) < Flat && MathF.Abs(b.Y) < Flat && MathF.Abs(c.Y) < Flat) { drop.Add((s, t)); continue; }
                 if ((DecoSurface)s == DecoSurface.Glass) continue; // glass blends: it never fights
                 Vector3 front = d.Normals[t * 3] + d.Normals[t * 3 + 1] + d.Normals[t * 3 + 2];
-                if (Squashed(a, b, c, front, (DecoSurface)s == DecoSurface.Leaf)) { drop.Add((s, t)); continue; }
                 int look = Coplanar.Look(s, d.Colors[t * 3], d.Colors[t * 3 + 1], d.Colors[t * 3 + 2]), at = faces.Count;
-                faces.Add(new Coplanar.Face(a, b, c, front, look, s));
-                part.Add(at);
-                drawn.Add(at);
-                where.Add((s, t));
-                if ((DecoSurface)s != DecoSurface.Leaf) continue;
-                faces.Add(new Coplanar.Face(a, b, c, -front, look, s));
-                part.Add(at);
-                drawn.Add(at);
-                where.Add((s, t));
+                Add(new Coplanar.Face(a, b, c, front, look, s), at, false, (s, t));
+                if ((DecoSurface)s == DecoSurface.Leaf) Add(new Coplanar.Face(a, b, c, -front, look, s), at, false, (s, t));
             }
         }
-        Dictionary<int, List<Coplanar.Piece>> cuts = faces.Count > 1 ? Coplanar.Cut(faces, part, drawn: drawn) : new();
+        if (box is var (lo, hi))
+        {
+            // Its sides and top, each facing in, as what may stand flush there.
+            void Side(Vector3 p, Vector3 u, Vector3 v, Vector3 inward)
+            {
+                int at = faces.Count;
+                Add(new Coplanar.Face(p, p + u, p + u + v, inward, -1, -1), at, true, (-1, -1));
+                Add(new Coplanar.Face(p, p + u + v, p + v, inward, -1, -1), at, true, (-1, -1));
+            }
+            Vector3 size = hi - lo, x = new(size.X, 0, 0), y = new(0, size.Y, 0), z = new(0, 0, size.Z);
+            Side(lo, y, z, Vector3.UnitX);
+            Side(lo + x, y, z, -Vector3.UnitX);
+            Side(lo, x, y, Vector3.UnitZ);
+            Side(lo + z, x, y, -Vector3.UnitZ);
+            Side(lo + y, x, z, -Vector3.UnitY);
+        }
+        Dictionary<int, List<Coplanar.Piece>> cuts = faces.Count > 1 ? Coplanar.Cut(faces, part, drawn: drawn, flush: flush) : new();
         if (cuts.Count == 0 && drop.Count == 0) return;
         var cut = new Dictionary<(int, int), List<Coplanar.Piece>>();
         foreach (var (f, pieces) in cuts) cut[where[f]] = pieces;

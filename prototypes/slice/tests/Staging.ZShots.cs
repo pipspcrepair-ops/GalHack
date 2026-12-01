@@ -15,8 +15,8 @@ namespace Slice.Tests;
 /// <summary>
 /// Proof sequences of z-fighting as the owner saw it (--view=zshots, windowed). Without --at: the start's place, a city
 /// lot, the nearest places of other families and a flavour ruin are visited, and at each the drawn faces within 30 m go
-/// through <see cref="Coplanar.Find"/>; each fighting pair is sorted into a kind (a floor's finish, a door's inside, deco
-/// or a plate on a wall, a floor at ground level on the terrain, rubble in a ruin) and the biggest of each kind is picked,
+/// through <see cref="Coplanar.Find"/>; each fighting pair is sorted into a kind (a floor's finish, a door's inside, a
+/// room's dressing, a plate on a wall, a floor at ground level on the terrain, rubble in a ruin) and the biggest of each kind is picked,
 /// with an eye 3 to 30 m off it at 10 to 20 degrees to its face with nothing between ("ZSHOT kind|at|normal|eye" lines).
 /// With --at=those lines joined by ';' (the same seed): those spots from those eyes. Each is filmed for two seconds (60
 /// frames) as the camera strafes half a metre, by day: a sheet of six of its frames goes to --dir as TAG-KIND.png, and
@@ -54,6 +54,7 @@ public sealed partial class Staging
                     var n = new Vector3(nn.X, nn.Y, nn.Z);
                     string kind = a.Contains("Door/Leaf") || b.Contains("Door/Leaf") ? "door"
                         : a.Contains("Terrain") != b.Contains("Terrain") ? "ground"
+                        : Dressing(a) || Dressing(b) ? "deco"
                         : ruin ? "rubble"
                         : n.Y > 0.9f && a.Contains("/Cube") && b.Contains("/Cube") ? "finish"
                         : MathF.Abs(n.Y) < 0.3f ? "wall"
@@ -97,6 +98,9 @@ public sealed partial class Staging
         foreach (var (kind, at, normal, eye) in shots)
             foreach (int x in Film(kind, at, normal, eye, System.IO.Path.Combine(dir, $"{tag}-{kind}.png"))) yield return x;
     }
+
+    /// <summary>A room's dressing: a deco piece's mesh (an infrastructure mesh is the roads' and pylons').</summary>
+    static bool Dressing(string source) => source.EndsWith("/Mesh") && !source.StartsWith("Infra/");
 
     static string W(Vector3 v) => string.Format(CultureInfo.InvariantCulture, "{0:F3},{1:F3},{2:F3}", v.X, v.Y, v.Z);
 

@@ -551,7 +551,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
             double px = Mathx.WrapX(x, map.WidthMeters), pz = Mathx.Wrap(z, map.HeightMeters);
             int cell = map.CellAt(px, pz);
             byte biome = map.Biome[cell], land = map.Landform[cell];
-            return new Ground(map.Sample(map.Elevation, px, pz), map.Sample(map.Slope, px, pz), forest[biome],
+            return new Ground(map.AboveSea(px, pz), map.Sample(map.Slope, px, pz), forest[biome],
                 map.Sample(map.Humidity, px, pz), map.Sample(map.Temperature, px, pz), map.Has(cell, CellFlags.Water), loose[biome],
                 mountain[land], rugged[land]);
         };

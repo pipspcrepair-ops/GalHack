@@ -74,11 +74,10 @@ public partial class PaletteTest : Node
 
     Looks Measure(ulong seed, Archetype a, int v, bool airless)
     {
-        PlanetSpec spec = PlanetSpec.Roll(seed, a, v, PlanetSpec.RollWidthKm(seed));
-        spec = spec with { Modifiers = airless ? Modifier.Cratered : spec.Modifiers & ~Modifier.Cratered };
+        PlanetSpec spec = PlanetSpec.Roll(seed, a, v, PlanetSpec.RollWidthKm(seed), airless);
         // The map's climate is the same at any size: an 8 km map keeps the run short, the sky keeps the world's own size.
         WorldMap map = PlanetGenerator.Generate(spec with { WidthKm = 8 });
-        SkySystem sky = spec.Airless ? SkySystem.Vacuum(SkySystem.For(spec)) : SkySystem.For(spec);
+        SkySystem sky = SkySystem.For(spec);
         PlanetFlora flora = PlanetFlora.For(map, sky);
         var ground = new GroundPalette(map, sky.Palette, flora);
         WorldLook look = WorldLook.For(map, sky);
@@ -94,7 +93,7 @@ public partial class PaletteTest : Node
         }
         Lab? bare = n > 0 ? Lab.Of(soil * (1f / n)) : null;
         Lab? plants = flora.Book.Verdure is GalHack.Plants.Tone t ? Lab.Of(new Rgb(t.R, t.G, t.B)) : null;
-        string name = $"seed {seed}, {a} {v}{(spec.Airless ? " airless" : "")} {spec.WidthKm} km, {sky.Star} star, {sky.Air} air";
+        string name = $"seed {seed}, {a} {v}{(spec.Airless ? " airless" : "")} {spec.WidthKm} km, {sky.Star} star, {sky.Air.Kind} air";
         GD.Print($"world: {name}");
         Lab? Water(Godot.Color c) => look.Lava || spec.Airless ? null : Lab.Of(new Rgb(c.R, c.G, c.B));
         // The sea as the water shader shows it 40 m deep, off a coast (its own shallow-to-deep blend over 120 m).
@@ -202,7 +201,7 @@ public partial class PaletteTest : Node
             if (i % 4 == 0)
             {
                 // A barren body's rock is proto/vacuum's deep grey, whatever its star: the light and shade colour it, not the palette.
-                WorldPalette moon = SkySystem.For(spec with { Archetype = Archetype.Barren, Modifiers = Modifier.Cratered }).Palette;
+                WorldPalette moon = SkySystem.For(PlanetSpec.Roll(spec.Seed, Archetype.Barren, 0, spec.WidthKm, star: spec.Star)).Palette;
                 greyest = MathF.Max(greyest, Oklab.Of(moon.Bedrock).Chroma);
                 continue;
             }

@@ -132,10 +132,10 @@ public partial class Spaceflight : Node
     {
         SurfaceZone s = Game.Surface;
         _highest[s] = s.Planet.Map.Elevation.Max();
-        float altitude = Rules.OrbitAltitude(s.Planet.Sky.Air.ToString());
+        float altitude = Rules.OrbitAltitude(s.Planet.Sky.Air.Kind.ToString());
         s.Physics.Zone.Ceiling = altitude;
         s.Ground.Ceiling = altitude;
-        GD.Print($"orbit starts at {altitude:F0} m on this world ({s.Planet.Sky.Air} air, highest ground {Highest:F0} m)");
+        GD.Print($"orbit starts at {altitude:F0} m on this world ({s.Planet.Sky.Air.Kind} air, highest ground {Highest:F0} m)");
     }
 
     /// <summary>What crosses with you: the vessel you sit in or ride in its cabin (null: you alone).</summary>

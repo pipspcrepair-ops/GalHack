@@ -700,7 +700,7 @@ public static class FarBuilder
             if (Dug(dug, cx, cz)) continue;
             GroundSample under = source.Ground(x, z, 1);
             float h = under.Height;
-            if (under.InRiver || h < 0.6f) continue;
+            if (under.InRiver || h < source.WaterLevel + 0.6f) continue;
             if (source.CellDensity(cx, (int)Math.Floor(h - 0.6f), cz) <= 0f) continue; // a cave mouth or overhang: nothing to root in
 
             float scale = plant != null ? Mathx.Lerp(0.78f, 1.24f, size) : Mathx.Lerp(0.7f, 1.35f, size) * FloraMeshes.BaseScale(rule.Kind);

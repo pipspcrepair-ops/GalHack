@@ -72,13 +72,28 @@ public partial class DressTest
 
     static float Turn(float deg) => ((deg % 360) + 540) % 360 - 180;
 
-    /// <summary>
-    /// Every look the rolled rooms use, meshed as the forge makes it: each separate bit of it near the floor
-    /// (a chunk of debris, a shard, a fragment, a foot) lies on the floor or touches the rest of the piece.
-    /// </summary>
-    void Hovering(Decor decor, List<Rolled> rolled)
+    /// <summary>Every look the rolled rooms use: <see cref="Hovering(Decor, List{DecoLook}, string)"/>.</summary>
+    void Hovering(Decor decor, List<Rolled> rolled) =>
+        Hovering(decor, rolled.SelectMany(r => r.Memory.Rooms.Values).SelectMany(room => room.Plan.Placements).Select(p => p.Look).Distinct().ToList(), "the rolled rooms'");
+
+    /// <summary>Every piece grown over, vines and the Bloom's, new, old and kept, out and in: <see cref="Hovering(Decor, List{DecoLook}, string)"/>.</summary>
+    void Overgrown(Decor decor)
     {
-        var looks = rolled.SelectMany(r => r.Memory.Rooms.Values).SelectMany(room => room.Plan.Placements).Select(p => p.Look).Distinct().ToList();
+        var looks = new List<DecoLook>();
+        foreach (DecoPiece p in decor.Catalogue.Pieces.Where(p => p.Has(DecoState.Overgrown)))
+            foreach (DecoCover cover in new[] { DecoCover.Vines, DecoCover.Bloom })
+                foreach (DecoAge age in new[] { DecoAge.Fresh, DecoAge.OldWorld, DecoAge.Preserved })
+                    foreach (bool exposed in age == DecoAge.OldWorld ? new[] { false, true } : new[] { false })
+                        looks.Add(new DecoLook(p.Id, DecoState.Overgrown, DecoFall.None, false, cover, p.Palette, false, age, exposed));
+        Hovering(decor, looks, "every piece grown over:");
+    }
+
+    /// <summary>
+    /// Looks meshed as the forge makes them: each separate bit of one near the floor (a chunk of debris, a shard, a fragment,
+    /// a foot, a stem a vine laid) lies on the floor or touches the rest of the piece (<paramref name="of"/>: whose looks).
+    /// </summary>
+    void Hovering(Decor decor, List<DecoLook> looks, string of)
+    {
         var hovering = new List<string>();
         int bits = 0;
         foreach (DecoLook look in looks)
@@ -106,7 +121,7 @@ public partial class DressTest
             }
         }
         foreach (string s in hovering.Take(8)) GD.Print("  e.g. " + s);
-        Check(hovering.Count == 0, $"every small bit a piece lays near the floor rests on it or on the piece ({looks.Count} looks, {bits} bits, {hovering.Count} hovering)");
+        Check(hovering.Count == 0, $"every small bit a piece lays near the floor rests on it or on the piece ({of} {looks.Count} looks, {bits} bits, {hovering.Count} hovering)");
     }
 
     /// <summary>The mesh's separate bits: triangles joined through shared corners, each with its box.</summary>

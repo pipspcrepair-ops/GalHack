@@ -60,7 +60,6 @@ public partial class Screenshot : Node
     void NextInBatch()
     {
         foreach (string key in new[] { "star", "tonemap", "airless", "body", "out", "pitch", "inland", "ore" }) _args.Remove(key);
-        PlanetSurface.Skies.SkySystem.ForceStar = null;
         Grade.Force = null;
         Read(_batch.Dequeue().Split(' ', StringSplitOptions.RemoveEmptyEntries));
         _out = _args.GetValueOrDefault("out", _out);
@@ -94,11 +93,11 @@ public partial class Screenshot : Node
     ViewSpec Look()
     {
         int a = Int("archetype", 0), variant = Int("variant", 0);
-        if (_args.TryGetValue("star", out string star)) PlanetSurface.Skies.SkySystem.ForceStar = Enum.Parse<GalHack.Stars.StarKind>(star); // --star=RedDwarf..BlackHole: the same world under another star
+        GalHack.Stars.StarKind? star = _args.TryGetValue("star", out string named) ? Enum.Parse<GalHack.Stars.StarKind>(named) : null; // --star=RedDwarf..BlackHole: the same world under another star
         ulong seed = (ulong)Int("seed", 1);
-        var planet = PlanetSpec.Roll(seed, (Archetype)a, variant);
+        var planet = PlanetSpec.Roll(seed, (Archetype)a, variant, star: star);
         if (_args.TryGetValue("tonemap", out string tone)) Grade.Force = Enum.Parse<Grade.Curve>(tone); // --tonemap=Filmic|Agx|Aces|Linear: to compare them
-        if (_args.ContainsKey("airless")) planet = planet with { Modifiers = planet.Modifiers | Modifier.Cratered }; // the same world as a barren body (arid, ice or lava)
+        if (_args.ContainsKey("airless")) planet = PlanetSpec.Roll(seed, (Archetype)a, variant, airless: true, star: planet.Star); // the same world with no air (an ice or lava one cratered)
         WeatherKind? weather = _args.TryGetValue("weather", out string w) ? Enum.Parse<WeatherKind>(w) : null;
         _args.TryGetValue("force", out string force);
         if (_args.TryGetValue("type", out string type)) (PlanetSurface.Poi.PoiSiting.ForceType, force) = (type, Main.Catalog.Library.Families.First(f => f.Types.Contains(type)).Id);
@@ -785,13 +784,13 @@ public static class Views
     public static Screenshot.ViewSpec Get(string name) => name switch
     {
         // A temperate world whose system has a ringed giant: a mountain range under it.
-        "mountains" => new(new PlanetSpec(21, Archetype.Temperate, 0, Modifier.RingedSky | Modifier.Highlands),
+        "mountains" => new(PlanetSpec.Roll(21, Archetype.Temperate, 0) with { Modifiers = Modifier.RingedSky | Modifier.Highlands },
             TowardGiant, 0.36, TimeFor: SunBehindGiantView,
             Prepare: m => m.Weather.SnapPartway(WeatherKind.Clear, WeatherKind.Clouds, 0.4f)),
         "canyon" => new(PlanetSpec.Roll(7, Archetype.Arid, 1), CanyonView, 0.33, WeatherKind.Clear),
         // A humid rainforest world just after sunrise: fog has pooled in the valleys.
         "foggy_valley" => new(PlanetSpec.Roll(12, Archetype.Temperate, 1), RidgeOverValley, 0.262, WeatherKind.Clear),
-        "thunderstorm" => new(new PlanetSpec(33, Archetype.Temperate, 0, Modifier.Mesas), m => LookAtPeak(m, 900, 25, 2), 0.47,
+        "thunderstorm" => new(PlanetSpec.Roll(33, Archetype.Temperate, 0) with { Modifiers = Modifier.Mesas }, m => LookAtPeak(m, 900, 25, 2), 0.47,
             WeatherKind.Thunderstorm, new GroundCover { Wetness = 0.8f }, BeforeCapture: Strike),
         // Caught as the blizzard closes in: the wall of snow is still a few hundred metres off.
         "blizzard" => new(PlanetSpec.Roll(5, Archetype.Ice, 0), m => LookAtPeak(m, 140, 3, 6), 0.45,

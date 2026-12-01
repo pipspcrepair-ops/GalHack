@@ -41,8 +41,11 @@ public sealed class Celestial
     /// <summary>Crossing under this radius is the descent onto it.</summary>
     public float ShellRadius { get; internal set; }
 
-    /// <summary>Its surface's crossing height, m over its sea level.</summary>
+    /// <summary>Its surface's crossing height, m in its surface's frame.</summary>
     public float Ceiling { get; internal set; }
+
+    /// <summary>Its sea's level in its surface's frame, m (its record's, <see cref="Planets.Gen.PlanetSpec.Sea"/>): where its globe's ground stands.</summary>
+    public float Sea { get; internal set; }
 
     /// <summary>Within this distance of its centre it takes over as the frame you fly in, m.</summary>
     public float Reach { get; internal set; }
@@ -84,14 +87,14 @@ public sealed class Celestial
     /// <summary>Its centre in the world.</summary>
     public Vector3 Centre => Shift.ToGodot();
 
-    /// <summary>Height over its sea level (its globe's ground), m.</summary>
-    public float Height(Vector3 world) => ToGlobe(world.ToNumerics()).Length() - GlobeRadius;
+    /// <summary>Its surface's height at a point, m in its surface's frame (its globe's ground is its sea level).</summary>
+    public float Height(Vector3 world) => SurfaceHeight(ToGlobe(world.ToNumerics()).Length());
 
     /// <summary>Height above its shell, m.</summary>
     public float AboveShell(Vector3 world) => ToGlobe(world.ToNumerics()).Length() - ShellRadius;
 
-    public float SurfaceHeight(float radius) => radius - GlobeRadius;
-    public float RadiusFor(float height) => GlobeRadius + height;
+    public float SurfaceHeight(float radius) => radius - GlobeRadius + Sea;
+    public float RadiusFor(float height) => GlobeRadius + height - Sea;
 
     /// <summary>The map place under a world point (map metres, east and south).</summary>
     public (double x, double z) Under(Vector3 world) => Map.MapPoint(ToGlobe(world.ToNumerics()));

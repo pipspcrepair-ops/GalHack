@@ -244,7 +244,7 @@ public partial class Spaceflight
             Galaxy galaxy = flight.Stars.Galaxy;
             if (_away == null)
             {
-                SkySystem light = SkySystem.For(system.Home.Spec, galaxy.Stars[_star].Kind);
+                SkySystem light = SkySystem.For(system.Home.Spec);
                 _away = new Abroad
                 {
                     Star = _star, System = system, Light = light, Share = new SystemShare(galaxy, _star, galaxy.DepthOf(_star), system, light),

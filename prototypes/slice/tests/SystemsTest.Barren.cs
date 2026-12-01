@@ -10,8 +10,8 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// Barren bodies (owner, 22 Nov: "Wouldn't the airless vacuum moons be grey cratered moonscapes?"): every airless body
-/// but the start world (the type the player chose) is barren, icy past the cold line and metal on a heavy world,
+/// Barren bodies (owner, 22 Nov: "Wouldn't the airless vacuum moons be grey cratered moonscapes?"): every airless body, the start
+/// world among them, is barren, icy past the cold line and metal on a heavy world,
 /// unless it is a giant's tidally heated moon keeping its lava or warmed ice; never a desert. Each has the one vacuum
 /// rule: a black sky at noon with the stars out, no weather (its air under <see cref="SurfaceWeather.NoAir"/>), no
 /// cloud, haze or fog at any hour. On the mapped ones: no dunes or other weathered ground, only barren ground, and
@@ -26,7 +26,7 @@ public partial class SystemsTest
         foreach (StarSystem s in systems)
             foreach (Orbiter b in Landable(s))
             {
-                if (b == s.Home || !b.Spec.Airless) continue;
+                if (!b.Spec.Airless) continue;
                 airless++;
                 if (b.Spec.Archetype == Archetype.Arid) deserts++;
                 if (b.Spec.Archetype == Archetype.Barren)
@@ -38,7 +38,7 @@ public partial class SystemsTest
                 else notBarren++;
 
                 // Its sky as the game makes it, seen from it: the start world's system, with no air to scatter its star.
-                SkySystem sky = SkySystem.Vacuum(SkySystem.For(s.Home.Spec));
+                SkySystem sky = SkySystem.For(b.Spec);
                 if (sky.Density >= SurfaceWeather.NoAir || b.Spec.Has(Modifier.PerpetualStorm)) weather++;
                 if (Bright(sky.Zenith) > 0.01f || Bright(sky.Horizon) > 0.01f || sky.StarsByDay < 1f) lit++;
                 foreach (float sun in new[] { 0.9f, 0.05f, -0.1f }) // noon, dawn (when damp air fogs) and night
@@ -51,6 +51,37 @@ public partial class SystemsTest
             $"barren: all {airless} airless bodies are barren ({string.Join(", ", variants.Select((n, v) => $"{n} {Archetypes.Get(Archetype.Barren, v).VariantName}"))}) or a giant's tidally heated moon ({tidal}); {deserts} deserts, {notBarren} other kinds, {wrongVariant} of the wrong variant for what they are");
         Check(variants.All(n => n > 0), "barren: every variant turns up: regolith, icy past the cold line, metal on a heavy world");
         Check(lit == 0 && weather == 0, $"barren: every one has the vacuum sky, black at noon with the stars out ({lit} lit), and no weather, storm, cloud, haze or fog at any hour ({weather} had some)");
+    }
+
+    /// <summary>
+    /// Each body's facts are its record's (T2.9): its ground is lit by its system's star (its palette made under that star's
+    /// light, as its sky is), and only a body with air casts a shadow reddened by it.
+    /// </summary>
+    void OneRecord(List<StarSystem> systems)
+    {
+        int bodies = 0, otherLight = 0, airless = 0, red = 0;
+        string firstLight = null, firstRed = null;
+        foreach (StarSystem s in systems)
+        {
+            float kelvin = GalHack.Stars.StarModel.Of(s.Kind).Kelvin;
+            foreach (Orbiter b in Landable(s))
+            {
+                bodies++;
+                float lit = Planets.Look.WorldPalette.Of(b.Spec).Kelvin;
+                if (lit != kelvin)
+                {
+                    otherLight++;
+                    firstLight ??= $"{b.Name} ({b.Spec}) lit at {lit:F0} K round a {s.Kind} of {kelvin:F0} K";
+                }
+                if (!b.Spec.Airless) continue;
+                airless++;
+                if (!StarSystem.HasAir(b)) continue;
+                red++;
+                firstRed ??= $"{b.Name} ({b.Spec})";
+            }
+        }
+        Check(bodies > 1000 && otherLight == 0, $"record: every body's ground is lit by its system's star: {otherLight} of {bodies} lit by another{(firstLight == null ? "" : $", the first {firstLight}")}");
+        Check(airless > 1000 && red == 0, $"record: no airless body casts a shadow reddened by air: {red} of {airless} do{(firstRed == null ? "" : $", the first {firstRed}")}");
     }
 
     /// <summary>What a barren body's coarse map shows, read in the survey (the map is dropped after): weathered ground, ground that isn't barren, craters at every size.</summary>

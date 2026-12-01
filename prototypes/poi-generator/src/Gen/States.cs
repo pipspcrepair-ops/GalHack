@@ -770,27 +770,28 @@ public static class Structure
     /// </summary>
     public static bool Carved(BlockGrid g, CellMask occupied, Int3 c) => occupied[c] && !OuterWall(g, occupied, c);
 
-    /// <summary>
-    /// Whether a ground-level cell lies under a floor the place draws at the ground's height (a cube of the floor layer, a finish
-    /// painted on the ground or on it) with nothing solid over it, inside the place (its neighbours round it the place's too: at
-    /// its edge, open ground would slump into the cell, see <see cref="Carved"/>): the ground must be opened there too, or the
-    /// voxel terrain's face lies in the floor's, and the two fight. The place's floor is the ground there.
-    /// </summary>
     /// <summary>Whether a place opens the ground at a cell: where it is carved, or under a floor drawn at the ground's height.</summary>
     public static bool Opens(BlockGrid g, CellMask occupied, Int3 c) => Carved(g, occupied, c) || Floored(g, occupied, c);
 
     /// <summary>The lowest cell a place may open the ground at: its own lowest, and never above the ground layer (<see cref="Floored"/>).</summary>
     public static int OpensFrom(CellMask occupied) => Math.Min(occupied.Min.Y, Assembler.GroundY);
 
+    /// <summary>
+    /// Whether a ground-level cell is a floor the place draws at the ground's height (a cube of the floor layer) with nothing solid
+    /// over it, inside the place (its neighbours round it the place's too: at its edge, open ground would slump into the cell, see
+    /// <see cref="Carved"/>): the ground must be opened there too, or the voxel terrain's face lies in the floor's, and the two
+    /// fight. A finish painted on the ground is no floor the place draws (the ground's own top is the floor there): opened under
+    /// it, the ground left a pit a cell deep.
+    /// </summary>
     public static bool Floored(BlockGrid g, CellMask occupied, Int3 c)
     {
-        if (c.Y != Assembler.GroundY) return false;
+        if (c.Y != Assembler.GroundY || !BlockInfo.IsFullCube(g.Get(c).Type)) return false;
         Int3 up = c + Int3.Up;
         if (BlockInfo.IsFullCube(g.Get(up).Type)) return false;
         for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
                 if (!occupied[up + new Int3(dx, 0, dz)]) return false;
-        return BlockInfo.IsFullCube(g.Get(c).Type) || BlockInfo.IsFinish(g.Get(up).Type) || BlockInfo.IsFinish(g.Under(up).Type);
+        return true;
     }
 
     /// <summary>

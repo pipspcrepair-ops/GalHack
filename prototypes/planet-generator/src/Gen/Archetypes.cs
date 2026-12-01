@@ -2,8 +2,8 @@ using System;
 
 namespace Planets.Gen;
 
-/// <summary>What fills the oceans and rivers.</summary>
-public enum Liquid { Water, Lava, Exotic }
+/// <summary>What fills the oceans and rivers; <see cref="None"/> on a body with none (its basins are dry).</summary>
+public enum Liquid { Water, Lava, Exotic, None }
 
 /// <summary>
 /// Tuning for one archetype variant. Heights are metres, wavelengths metres unless noted,

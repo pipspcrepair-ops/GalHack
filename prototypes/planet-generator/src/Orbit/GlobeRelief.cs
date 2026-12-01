@@ -43,7 +43,7 @@ public static class GlobeRelief
         public float[] Rise;
     }
 
-    /// <summary>How far land of this height rises, as a fraction of the radius.</summary>
+    /// <summary>How far land this high over its sea rises, as a fraction of the radius.</summary>
     public static float Rise(float height) => height <= 0f ? 0f : MaxRise * height / (height + HalfRise);
 
     public static Data Build(WorldMap map, int segments = Segments)
@@ -53,11 +53,12 @@ public static class GlobeRelief
         var rise = new float[stride * (rows + 1)];
 
         var cell = new float[map.Count];
-        for (int k = 0; k < cell.Length; k++) cell[k] = Rise(map.Elevation[k]);
+        float level = map.Spec.Sea.Level;
+        for (int k = 0; k < cell.Length; k++) cell[k] = Rise(map.Elevation[k] - level);
         cell = Look.ColorMap.Soften(map, cell, SmoothPasses);
 
         // Heights, relaxed to each pole's average near it. Oceans stay flat, whatever the coast next to them.
-        float Height(double x, double y) => map.Sample(map.Elevation, x, y) <= 0f ? 0f : map.Sample(cell, x, y);
+        float Height(double x, double y) => map.Sample(map.Elevation, x, y) <= level ? 0f : map.Sample(cell, x, y);
         float north = 0f, south = 0f;
         for (int i = 0; i < cols; i++)
         {

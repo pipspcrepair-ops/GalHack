@@ -144,17 +144,19 @@ public partial class SpaceSky : Node3D
         }
         """;
 
-    /// <summary>A giant's rings, as the sky's shader draws them.</summary>
-    const string GiantRingSource = """
+    /// <summary>A body's ring (a giant's, or a rocky world's own), with the bands every view draws a ring with.</summary>
+    const string RingSource = """
         shader_type spatial;
         render_mode world_vertex_coords, unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
         uniform vec3 color : source_color;
+        uniform float band; // its record's bands' seed (its mesh is its edges)
         uniform vec3 to_light = vec3(0.0, 1.0, 0.0);
         uniform vec3 axis = vec3(0.0, 1.0, 0.0);
         uniform float behind = 0.0;
         uniform vec3 centre = vec3(0.0);   // its giant's, as drawn
         uniform float radius = 1.0;
-        varying vec3 from_giant;           // where on the ring, from the giant's centre in its radii
+        varying vec3 from_giant;           // where on the ring, from its body's centre in its radii
+        #include "res://shaders/ring.gdshaderinc"
         void vertex() {
             from_giant = (VERTEX - centre) / radius;
             if (behind > 0.0) {
@@ -167,12 +169,9 @@ public partial class SpaceSky : Node3D
             // The giant's own shadow across its ring, soft at the edge (the sky's ring has the same).
             float along = dot(from_giant, to_light);
             float shadow = along < 0.0 ? mix(0.06, 1.0, smoothstep(0.96, 1.04, length(from_giant - to_light * along))) : 1.0;
-            float rr = mix(1.45, 2.42, UV.x);
-            float ring = smoothstep(1.45, 1.5, rr) * (1.0 - smoothstep(2.35, 2.42, rr));
-            ring *= 1.0 - (smoothstep(1.93, 1.97, rr) - smoothstep(2.03, 2.07, rr)) * 0.85;
-            float tone = 0.6 + 0.4 * sin(rr * 41.0) * sin(rr * 13.0);
-            ALBEDO = color * tone * (0.6 + 0.4 * clamp(abs(dot(axis, to_light)) * 1.5, 0.0, 1.0)) * shadow;
-            ALPHA = ring;
+            vec2 look = ring_look(UV.x, band); // the mesh runs from its inner edge (0) to its outer (1)
+            ALBEDO = color * look.y * (0.6 + 0.4 * clamp(abs(dot(axis, to_light)) * 1.5, 0.0, 1.0)) * shadow;
+            ALPHA = look.x;
         }
         """;
 
@@ -240,14 +239,15 @@ public partial class SpaceSky : Node3D
                 air.TopLevel = true;
                 air.Visible = false;
                 AddChild(air);
-                _air[b] = (air, airMaterial, Globe.AirShare(SkySystem.For(spec).Density), atmosphere);
+                _air[b] = (air, airMaterial, Globe.AirShare(SkySystem.DensityOf(spec.Air)), atmosphere);
             }
-            if (!b.Rings) continue;
+            if (b.Ring is not Ring r) continue;
             var ring = new ShaderMaterial { Shader = RingShader, RenderPriority = 3 };
-            ring.SetShaderParameter(PlanetSurface.Fx.Names.Of("color"), C(b.RingColor));
+            ring.SetShaderParameter(PlanetSurface.Fx.Names.Of("color"), C(r.Color));
+            ring.SetShaderParameter(PlanetSurface.Fx.Names.Of("band"), r.Band);
             node.AddChild(new MeshInstance3D
             {
-                Name = "Rings", Mesh = Globe.RingMesh(RingInner, RingOuter, 160), MaterialOverride = ring,
+                Name = "Rings", Mesh = Globe.RingMesh((float)r.Inner, (float)r.Outer, 160), MaterialOverride = ring,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
         }
@@ -300,7 +300,7 @@ public partial class SpaceSky : Node3D
         double ringsFrom = double.MaxValue;
         foreach (var (_, body, _) in _bodies)
         {
-            if (!body.Rings) continue;
+            if (body.Ring == null) continue;
             Sighting ringed = model.See(body, days, eyeGlobe, o);
             ringsFrom = Math.Min(ringsFrom, ringed.Distance * (1.0 - WidestPart * Math.Sin(ringed.Angular)));
         }
@@ -345,8 +345,7 @@ public partial class SpaceSky : Node3D
                 material.SetShaderParameter(PlanetSurface.Fx.Names.Of("umbra_sun"), sun);
                 material.SetShaderParameter(PlanetSurface.Fx.Names.Of("red"), casters > 0 && StarSystem.HasAir(_casters[0]) ? 1f : 0f);
             }
-            if (body.Kind != OrbiterKind.GasGiant) continue;
-            if (body.Rings && node.GetChild(0) is MeshInstance3D ring)
+            if (body.Ring != null && node.GetChild(0) is MeshInstance3D ring)
             {
                 ring.Basis = new Basis(new Quaternion(Vector3.Up, axis));
                 var m = (ShaderMaterial)ring.MaterialOverride;
@@ -445,7 +444,7 @@ public partial class SpaceSky : Node3D
     /// what is already compiled, so its first frame doesn't stall on a shader.
     /// </summary>
     static Shader BodyShader => _bodyShader ??= new Shader { Code = BodySource };
-    static Shader RingShader => _ringShader ??= new Shader { Code = GiantRingSource };
+    static Shader RingShader => _ringShader ??= new Shader { Code = RingSource };
     static SphereMesh Sphere => _sphere ??= new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 48, Rings = 24 };
     static SphereMesh _sphere;
     static Shader _bodyShader, _ringShader;
@@ -468,15 +467,12 @@ public partial class SpaceSky : Node3D
         _surfaces = null;
     }
 
-    /// <summary>A giant's rings, in its radii: the sky's shader draws the same ones.</summary>
-    public const float RingInner = 1.45f, RingOuter = 2.42f;
-
     /// <summary>How each ring drawn here stands on its body: the distance between their centres, m, and its inner edge in radii of the body as drawn.</summary>
     public IEnumerable<(Orbiter Body, float Off, float Inner)> RingFit()
     {
         foreach (var (node, body, _) in _bodies)
-            if (body.Rings && node.GetChild(0) is MeshInstance3D ring)
-                yield return (body, ring.GlobalPosition.DistanceTo(node.GlobalPosition), RingInner * ring.GlobalBasis.Scale.X / node.GlobalBasis.Scale.X);
+            if (body.Ring is Ring r && node.GetChild(0) is MeshInstance3D ring)
+                yield return (body, ring.GlobalPosition.DistanceTo(node.GlobalPosition), (float)r.Inner * ring.GlobalBasis.Scale.X / node.GlobalBasis.Scale.X);
     }
 
     /// <summary>The bodies drawn here or not: under the top of the band the surface's sky is drawing them, at the same places.</summary>

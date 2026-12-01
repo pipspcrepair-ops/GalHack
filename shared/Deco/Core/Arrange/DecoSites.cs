@@ -435,7 +435,7 @@ public sealed class DecoSites
                 // Off a guideway that stands proud of the ground, a car lies clear of it; on rails it may lie across them.
                 if (car > 0 && !track.WalkOver)
                 {
-                    var (lo, hi) = DecoLayout.LocalBounds(_forge, p, DecoState.Intact, fall, false);
+                    var (lo, hi) = DecoLayout.LocalBounds(_forge, new DecoLook(p.Id, DecoState.Intact, fall, false, DecoCover.Vines, p.Palette, false, Age, true));
                     var (near, _) = DecoLayout.RectOf(lo, hi, 0, 0, yaw).Bounds();
                     off = MathF.Max(off, track.Width / 2 - near.X + 0.5f);
                 }

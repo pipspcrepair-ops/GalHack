@@ -53,7 +53,7 @@ public partial class SurfaceView : Node3D
         double back = 70;
         double x = Landing.X - Math.Sin(Landing.Heading) * back, z = Landing.Y + Math.Cos(Landing.Heading) * back;
         float ground = _palette.Sampler.HeightAt(x, z);
-        Camera.Position = new Vector3((float)Mathx.WrapX(x, _width), Math.Max(ground, 0f) + 16f, (float)Mathx.Wrap(z, Map.HeightMeters));
+        Camera.Position = new Vector3((float)Mathx.WrapX(x, _width), Math.Max(ground, Map.Spec.Sea.Level) + 16f, (float)Mathx.Wrap(z, Map.HeightMeters));
         Camera.SetLook(Landing.Heading, -0.16f);
 
         BuildHud();
@@ -67,7 +67,7 @@ public partial class SurfaceView : Node3D
         KeepInBounds();
         Vector3 p = Camera.Position;
         Streamer.Stream(p.X, p.Z);
-        _sea.Position = new Vector3(p.X, 0f, p.Z);
+        _sea.Position = new Vector3(p.X, Map.Spec.Sea.Level, p.Z);
         UpdateHud();
     }
 
@@ -172,8 +172,9 @@ public partial class SurfaceView : Node3D
         material.SetShaderParameter("deep", C(Look.DeepSea));
         material.SetShaderParameter("ice", C(Look.FrozenSea));
         material.SetShaderParameter("sky", C(Look.SkyHorizon));
-        material.SetShaderParameter("lava", Map.Def.Liquid == Liquid.Lava ? 1f : 0f);
-        material.SetShaderParameter("glow", Map.Def.Liquid == Liquid.Lava ? 2.2f : Map.Def.Liquid == Liquid.Exotic ? 0.25f : 0f);
+        Liquid liquid = Map.Spec.Sea.Liquid;
+        material.SetShaderParameter("lava", liquid == Liquid.Lava ? 1f : 0f);
+        material.SetShaderParameter("glow", liquid == Liquid.Lava ? 2.2f : liquid == Liquid.Exotic ? 0.25f : 0f);
         return material;
     }
 
@@ -183,7 +184,7 @@ public partial class SurfaceView : Node3D
         var bytes = new byte[Map.Count * 2];
         for (int k = 0; k < Map.Count; k++)
         {
-            bytes[k * 2] = Rgb.Byte(Math.Clamp(-Map.Elevation[k] / 120f, 0f, 1f));
+            bytes[k * 2] = Rgb.Byte(Math.Clamp(-Map.AboveSea(k) / 120f, 0f, 1f));
             bytes[k * 2 + 1] = Map.Biome[k] == (byte)Biome.FrozenSea ? (byte)255 : (byte)0;
         }
         return ImageTexture.CreateFromImage(Image.CreateFromData(Map.Width, Map.Height, false, Image.Format.Rg8, bytes));

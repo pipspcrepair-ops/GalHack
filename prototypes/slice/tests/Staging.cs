@@ -88,6 +88,7 @@ public sealed partial class Staging
             "ruin" => RuinView(),
             "place" => PlaceApproach(),
             "interior" => PlaceInterior(),
+            "ladderfoot" => LadderFoot(),
             "furnished" => FurnishedView(),
             "tell" => PlaceTell(),
             "cache" => PlaceCache(),

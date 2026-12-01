@@ -20,7 +20,7 @@ public static class Landing
             bool river = map.Has(k, CellFlags.Riparian), coast = map.Has(k, CellFlags.Coast);
             if (!river && !coast) continue;
             if (!DepositField.Usable(map, k)) continue; // somewhere you can stand and gather
-            float e = map.Elevation[k];
+            float e = map.AboveSea(k);
             if (e < 1.5f || e > 150f || map.Slope[k] > 0.18f) continue;
             int i = k % map.Width, j = k / map.Width;
             double y = map.CellY(j);

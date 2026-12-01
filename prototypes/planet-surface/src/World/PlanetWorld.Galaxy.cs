@@ -64,9 +64,8 @@ public sealed partial class PlanetWorld
         HomeStar = of.Star;
         Depth = of.Depth;
         _system = of.System.SeenFrom(body);
-        // Its sky's star is the system's, and its air scatters that star's light; with no air, the sky is black space by day too.
-        SkySystem own = SkySystem.For(Spec, of.Light.Star) with { Bodies = of.Light.Bodies, DayMinutes = of.Light.DayMinutes, Nebula = of.Light.Nebula, NebulaA = of.Light.NebulaA, NebulaB = of.Light.NebulaB };
-        Sky = Spec.Airless ? SkySystem.Vacuum(own) : own;
+        // Its sky from its record (its star the system's, its air its own), on the system's clock and with its system's far looks.
+        Sky = SkySystem.For(Spec) with { Bodies = of.Light.Bodies, DayMinutes = of.Light.DayMinutes, Nebula = of.Light.Nebula, NebulaA = of.Light.NebulaA, NebulaB = of.Light.NebulaB };
     }
 
     partial void SystemSeedOf(ref ulong seed)

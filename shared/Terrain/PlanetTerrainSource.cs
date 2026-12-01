@@ -50,7 +50,8 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
 
     public int Seed { get; }
     public string GeneratorId { get; }
-    public float WaterLevel => 0f;
+    /// <summary>Its sea's surface in the world's frame: its record's level (<see cref="PlanetSpec.Sea"/>).</summary>
+    public float WaterLevel => Map.Spec.Sea.Level;
     public IReadOnlyList<PoiSite> PointsOfInterest { get; }
 
     /// <summary>The made ground the terrain shader paints round the places (yards, aprons, car parks, paths), planned with the world; empty without it.</summary>
@@ -459,6 +460,9 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
         return g.Height < WaterLevel && Map.IsSea(x, z);
     }
 
+    /// <summary>Ground too wet to set anything on: a river's channel, or under <paramref name="clear"/> metres over its sea.</summary>
+    public bool Wet(GroundSample g, float clear) => g.InRiver || g.Height < WaterLevel + clear;
+
     /// <summary>The stamp whose footprint or apron covers a point, if any.</summary>
     public TerrainStamp StampAt(double x, double z)
     {
@@ -765,7 +769,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     /// </summary>
     float CaveStrength(double x, double z, float surface)
     {
-        if (surface < 3f) return 0f;
+        if (surface < WaterLevel + 3f) return 0f;
         float region = _caveRegion.Sample(x, 0, z);
         return Smooth(0.0f, 0.25f, region);
     }

@@ -133,7 +133,7 @@ public partial class Spaceflight
     public float HighOrbit(OrbitZone o, Celestial c)
     {
         if (o.HasGlobe || !c.IsHome)
-            return c.GlobeRadius + c.Ceiling + Rules.Crossing.Band + Rules.Space.TakesOverWithin - Warping.Inside;
+            return c.RadiusFor(c.Ceiling + Rules.Crossing.Band) + Rules.Space.TakesOverWithin - Warping.Inside;
         return c.Body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(c.Body, Warping) : 0f;
     }
 
@@ -146,7 +146,7 @@ public partial class Spaceflight
     {
         double size = body.Kind == OrbiterKind.Star ? Math.Max(body.Radius, StarSystem.StarRadius(GalHack.Stars.StarKind.YellowDwarf)) : body.Radius;
         double r = size / Math.Sin(rules.HighOrbitAcross * Math.PI / 360.0);
-        if (body.Rings) r = Math.Max(r, body.Radius * SpaceSky.RingOuter * 1.05);
+        if (body.Ring is { } ring) r = Math.Max(r, body.Radius * ring.Outer * 1.05);
         return (float)r;
     }
 
