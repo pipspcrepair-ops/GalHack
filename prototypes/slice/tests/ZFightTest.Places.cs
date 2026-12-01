@@ -181,9 +181,9 @@ public partial class ZFightTest
         DecoPlacement pl = looks[rng.Next(looks.Count)];
         pl.Yaw = 90 * rng.Next(4);
         room.Plan.Placements.Add(pl);
-        // Drawn as the place draws a room's dressing and its water.
+        // Drawn as the place draws its water (laid among its blocks and its dressing on its worker) and a room's dressing.
         var more = new Node3D();
-        more.AddChild(MeshBuild.Water(inst));
+        more.AddChild(MeshBuild.Water(StandingWater.Of(inst, Place.DressingTops(new[] { room }, new Dictionary<int, HashSet<int>>(), decor.Forge)), MeshBuild.StillWater()));
         var dressed = new Node3D { Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + DecoPlanView.Lift, room.Corner.Z) };
         dressed.AddChild(DecoNode.Create(decor.Meshes, pl.Look, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, pl.Y, pl.Z)), collide: false, lights: false));
         more.AddChild(dressed);

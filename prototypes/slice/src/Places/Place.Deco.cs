@@ -541,6 +541,39 @@ public partial class Place
         _dressed.Remove(module);
     }
 
+    /// <summary>
+    /// The faces facing up of a place's dressing as its rooms draw it (every planned piece not taken, set down as
+    /// <see cref="DressRoom"/> sets it), in the place's frame: what stands in its water (<see cref="StandingWater"/>), read
+    /// only where it holds water, on the place's worker.
+    /// </summary>
+    internal static IEnumerable<GalHack.Geometry.Coplanar.Face> DressingTops(IEnumerable<PlaceRoom> rooms, IReadOnlyDictionary<int, HashSet<int>> taken, DecoForge forge)
+    {
+        foreach (PlaceRoom room in rooms)
+        {
+            HashSet<int> gone = taken.GetValueOrDefault(room.Module);
+            var floor = System.Numerics.Matrix4x4.CreateTranslation(room.Corner.X, room.Corner.Y + room.Floor + DecoPlanView.Lift, room.Corner.Z);
+            for (int i = 0; i < room.Plan.Placements.Count; i++)
+            {
+                if (gone != null && gone.Contains(i)) continue;
+                DecoPlacement pl = room.Plan.Placements[i];
+                System.Numerics.Matrix4x4 at = pl.Transform * floor;
+                DecoMeshData mesh = forge.Mesh(pl.Look);
+                for (int s = 0; s < mesh.Surfaces.Length; s++)
+                {
+                    if ((DecoSurface)s == DecoSurface.Glass) continue; // glass blends: it never fights
+                    DecoSurfaceData d = mesh.Surfaces[s];
+                    for (int t = 0; t + 2 < d.Positions.Count; t += 3)
+                    {
+                        System.Numerics.Vector3 up = System.Numerics.Vector3.TransformNormal(d.Normals[t] + d.Normals[t + 1] + d.Normals[t + 2], at);
+                        if (up.Y > 0f)
+                            yield return new GalHack.Geometry.Coplanar.Face(System.Numerics.Vector3.Transform(d.Positions[t], at), System.Numerics.Vector3.Transform(d.Positions[t + 1], at),
+                                System.Numerics.Vector3.Transform(d.Positions[t + 2], at), up, 0, 0);
+                    }
+                }
+            }
+        }
+    }
+
     IEnumerable<int> DressRoom(PlaceRoom room)
     {
         Decor decor = Decor.Shared;

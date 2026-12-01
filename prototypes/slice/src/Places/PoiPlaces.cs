@@ -89,7 +89,7 @@ public partial class PoiPlaces : Node3D
 
     // ---- Standing places up, and taking them down -----------------------------------------------
 
-    /// <summary>What a place's stand-up works out on a worker: its collision mesh, and its water laid among its blocks.</summary>
+    /// <summary>What a place's stand-up works out on a worker: its collision mesh, and its water laid among its blocks and its dressing.</summary>
     readonly record struct Worked(List<ChunkMesh> Solid, List<(V3 A, V3 B, V3 C)> Water);
 
     sealed class Job
@@ -246,7 +246,7 @@ public partial class PoiPlaces : Node3D
             Prepare(memory, decor, deep, planet);
             BlockGrid g = memory.Inst.Blocks;
             return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
-                GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst)));
+                GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingTops(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
         }));
     }
 
