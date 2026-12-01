@@ -127,8 +127,7 @@ public static class Slots
         Color tone = C.Rule;
         string label = "", count = "";
         ItemDef shown = null;
-        if (s.Block == PlayerInventory.BlueprintBlock) { tone = C.Holo; label = "SKIFF BP"; }
-        else if (s.Block != null && items.TryGet(s.Block, out ItemDef shortcut)) { tone = C.Accent2; label = shortcut.ShortName; count = "FREE"; shown = shortcut; }
+        if (s.Block != null && items.TryGet(s.Block, out ItemDef shortcut)) { tone = C.Accent2; label = shortcut.ShortName; count = "FREE"; shown = shortcut; }
         else if (s.Item != null)
         {
             shown = items.Item(s.Item);

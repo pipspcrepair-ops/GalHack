@@ -56,7 +56,7 @@ public sealed class Pilot
         foreach (var (item, n) in _game.Builder.TotalCost(_game.StarterPlan)) _game.Pack.Add(item, n);
         _game.Progress.AllOpen = true;
         GD.Print("  (setup: handed over the Skiff's parts and opened the tech tree)");
-        _game.Pack.Grid.SetBlock(3, Slice.Items.PlayerInventory.BlueprintBlock);
+        _game.Builder.Project(); // the projector, started as the BLUEPRINTS tab's PLACE does
         Vector3 pad = default;
         Vessel skiff = null;
         // A walk the ground blocks (a wall, a gully) leaves you too far off, so a few pads farther out are tried.
@@ -65,7 +65,6 @@ public sealed class Pilot
             pad = new Playthrough(_game).FlatSpot(_game.Start, 18f + attempt * 14f, span: 10f); // room for you to stand off it and see it
             Vector3 stand = pad + (pad - _game.Start).Normalized() * 7f;
             foreach (int x in _drive.WalkTo(new Vector3(stand.X, 0, stand.Z), 1.5f)) yield return x;
-            if (_game.Pack.Selected != 3) foreach (int x in _drive.Tap(Key.Key4)) yield return x;
             foreach (int x in _drive.LookAt(pad, 6)) yield return x;
             // The ground's collision may still be coming in where you look: the ghost shows once it can go down.
             for (int i = 0; i < 300 && !_game.Builder.PlanShown; i++)
