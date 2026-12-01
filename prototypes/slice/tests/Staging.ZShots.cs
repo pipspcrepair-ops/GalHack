@@ -70,7 +70,7 @@ public sealed partial class Staging
             }
             PoiSite home = Named();
             foreach (int x in GoTo(home, Gate(home) + Vector3.Up * 0.1f)) yield return x;
-            foreach (int x in Inside(home)) yield return x;
+            foreach (int x in Stood(home)) yield return x;
             Look(home.Family.Id, false);
             var planet = _game.Zone.Planet;
             Vector3 from = _game.Survivor.WorldFeet;
@@ -82,7 +82,7 @@ public sealed partial class Staging
             foreach (PoiSite site in stops)
             {
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                foreach (int x in Inside(site)) yield return x;
+                foreach (int x in Stood(site)) yield return x;
                 Look(site.Family.Id, false);
             }
             var ruin = planet.Infra?.Ruins.OrderBy(r => planet.NearestCopy(new Vector3((float)r.Center.X, from.Y, (float)r.Center.Z), from).DistanceTo(from)).FirstOrDefault();
@@ -92,6 +92,7 @@ public sealed partial class Staging
                 _game.Survivor.PlaceOutside(c.ToNumerics());
                 foreach (int x in _drive.UntilSettled()) yield return x;
                 foreach (int x in _drive.Wait(240)) yield return x;
+                foreach (int x in UntilQuiet(false, c, 30f)) yield return x;
                 Look("a ruin", true);
             }
             foreach (var (kind, s) in best) shots.Add((kind, s.At, s.Normal, s.Eye));
@@ -112,14 +113,11 @@ public sealed partial class Staging
         return new Vector3(p[0], p[1], p[2]);
     }
 
-    /// <summary>Into a place's fullest room, looking along it (nothing if it has no rooms).</summary>
-    IEnumerable<int> Inside(PoiSite site)
+    /// <summary>Into a place's fullest room once it stands, looking along it, and on until all that is drawn round it has stood up and dressed (the zfight view's stop).</summary>
+    IEnumerable<int> Stood(PoiSite site)
     {
-        if (_game.Places.PlaceOf(site) is not Place p || !(p.Memory.Rooms?.Count > 0)) yield break;
-        var (_, eye, look) = RoomView(p);
-        _game.Survivor.PlaceOutside((eye + Vector3.Down * 1.55f).ToNumerics());
-        foreach (int x in _drive.Wait(60)) yield return x;
-        foreach (int x in _drive.LookAt(look, 10)) yield return x;
+        foreach (int x in IntoRoom(site)) yield return x;
+        foreach (int x in UntilQuiet(false, Spot(site), 30f)) yield return x;
     }
 
     /// <summary>An eye 3 to 30 m off a spot at 10 to 20 degrees to its face, with nothing between it and the spot; null if none.</summary>
