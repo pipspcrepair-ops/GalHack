@@ -10,7 +10,7 @@ param(
     [string]$Scene = "res://tests/NetTest.tscn",
     [int]$Runs = 10,
     # Each entry is "prototype folder:scene"; every entry gets -LoadCopies loops of its own.
-    [string[]]$Load = @("prototypes/wildlife:res://tests/WildlifeTest.tscn", "prototypes/invasions:res://tests/InvasionTest.tscn"),
+    [string[]]$Load = @("prototypes/wildlife:res://tests/WildlifeTest.tscn", "prototypes/slice:res://tests/CrowdTest.tscn"),
     [int]$LoadCopies = 2
 )
 

@@ -167,7 +167,7 @@ public sealed partial class BuildTool
     public void Tick(float dt, HandKind hand, Slot slot, int slotIndex, bool held, bool pressed, bool removePressed)
     {
         if (Projecting) hand = HandKind.Blueprint;
-        string item = slot.Block != null && slot.Block != PlayerInventory.BlueprintBlock ? slot.Block : slot.Item;
+        string item = slot.Block ?? slot.Item;
         switch (hand)
         {
             case HandKind.Block: TickBlock(item, slotIndex, pressed, removePressed); break;

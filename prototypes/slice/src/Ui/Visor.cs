@@ -523,7 +523,6 @@ public partial class Visor : CanvasLayer
             return (items.Item(id).ShortName, $"{n}", n == 0 || !pack.RemoteReady(i));
         }
         Slice.Items.Slot slot = pack.Grid[i];
-        if (slot.Block == Slice.Items.PlayerInventory.BlueprintBlock) return ("SKIFF", "", false);
         if (slot.Block != null) return (items.TryGet(slot.Block, out var d) ? d.ShortName : slot.Block, "FREE", false);
         if (slot.Item == null) return ("", "", true);
         return (items.Item(slot.Item).ShortName, slot.Count > 1 ? $"{slot.Count}" : "", false);
@@ -590,7 +589,7 @@ public partial class Visor : CanvasLayer
             bool out_ = rs != null && !pack.RemoteReady(i);
             _hud.Block(box, new Color(on ? (remote ? C.Holo : C.Accent) : remote ? C.Holo.Darkened(0.55f) : C.Glass, on ? 0.9f : 0.55f));
             if (remote && !on) _hud.Frame(box, new Color(C.Holo, 0.6f), 1.5f * s);
-            string iconId = remote ? rs?.ItemId : pack.Grid[i].Block is string blk && blk != PlayerInventory.BlueprintBlock ? blk : pack.Grid[i].Item;
+            string iconId = remote ? rs?.ItemId : pack.Grid[i].Block ?? pack.Grid[i].Item;
             Texture2D icon = iconId == null ? null : ItemIcons.Shared?.Get(iconId);
             Color ink = on ? C.Glass : empty || out_ ? C.Dim : C.Text;
             if (icon != null)
