@@ -20,7 +20,11 @@ public sealed class CoplanarScene
     public readonly List<float> Reaches = new();
     public readonly List<string> Sources = new();
     readonly Dictionary<string, int> _source = new();
-    public int MaxInstances = 4000;
+    /// <summary>
+    /// Opaque multimeshes whose instances the renderer can't give back, by source, not gathered: a headless run's renderer keeps
+    /// only a buffer handed to it whole, so one written instance by instance (a swarm's, a school of fish's) has none to read.
+    /// </summary>
+    public readonly HashSet<string> Unread = new();
 
     /// <summary>What a node counts as when the worst sources are listed: its name and its parent's, digits dropped.</summary>
     public Func<Node, string> Label = DefaultLabel;
@@ -65,31 +69,61 @@ public sealed class CoplanarScene
     {
         _radius = radius;
         if (root is Node3D n3 && !n3.Visible) return;
-        if (root is GeometryInstance3D g && eye is Vector3 e)
-        {
-            float far = (g.GlobalPosition - e).Length();
-            if (g.VisibilityRangeEnd > 0f && far > g.VisibilityRangeEnd + g.VisibilityRangeEndMargin) return;
-            if (g.VisibilityRangeBegin > 0f && far < g.VisibilityRangeBegin) return;
-        }
+        if (root is GeometryInstance3D g and not MultiMeshInstance3D && !InRange(g, g.GlobalTransform * g.GetAabb(), eye)) return;
         _reach = root is GeometryInstance3D gi && gi.VisibilityRangeEnd > 0f ? gi.VisibilityRangeEnd + gi.VisibilityRangeEndMargin : float.PositiveInfinity;
         if (root is MeshInstance3D mi && mi.Mesh != null && Near(mi, origin, radius))
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-                Add(mi.Mesh, s, mi.GetActiveMaterial(s), mi.GlobalTransform, origin, Source(mi), null);
+                Add(Opaque(mi.Mesh, s, mi.GetActiveMaterial(s)), mi.GlobalTransform, origin, Source(mi), null);
         else if (root is MultiMeshInstance3D mm && mm.Multimesh?.Mesh != null)
         {
             MultiMesh m = mm.Multimesh;
-            int count = Math.Min(m.VisibleInstanceCount >= 0 ? m.VisibleInstanceCount : m.InstanceCount, MaxInstances);
+            int count = m.VisibleInstanceCount >= 0 ? m.VisibleInstanceCount : m.InstanceCount;
+            if (m.TransformFormat != MultiMesh.TransformFormatEnum.Transform3D) throw new NotSupportedException($"{mm.GetPath()}: a 2D multimesh in the 3D scene");
+            var surfaces = new Surface[m.Mesh.GetSurfaceCount()];
+            for (int s = 0; s < surfaces.Length; s++) surfaces[s] = Opaque(m.Mesh, s, mm.MaterialOverride ?? m.Mesh.SurfaceGetMaterial(s));
+            // Each instance where it is drawn, from the buffer the engine draws them from: read back one at a time, a headless
+            // run's renderer gives every one as the identity, and all of a far chunk's plants and all the ground cover were
+            // piled up at their node's origin, fighting there. With no buffer to read (see Unread), none is placed anywhere.
+            int stride = 12 + (m.UseColors ? 4 : 0) + (m.UseCustomData ? 4 : 0);
+            bool opaque = Array.Exists(surfaces, s => s != null);
+            float[] b = count > 0 && opaque ? m.Buffer : Array.Empty<float>();
+            if (b.Length < count * stride)
+            {
+                if (opaque) Unread.Add(Label(mm));
+                count = 0;
+            }
+            var at = new Transform3D[count];
+            bool ranged = mm.VisibilityRangeEnd > 0f || mm.VisibilityRangeBegin > 0f;
+            Aabb box = default, part = m.Mesh.GetAabb();
+            for (int i = 0; i < count; i++)
+            {
+                int o = i * stride;
+                var local = new Transform3D(new Basis(new Vector3(b[o], b[o + 4], b[o + 8]), new Vector3(b[o + 1], b[o + 5], b[o + 9]), new Vector3(b[o + 2], b[o + 6], b[o + 10])), new Vector3(b[o + 3], b[o + 7], b[o + 11]));
+                if (ranged) box = i == 0 ? local * part : box.Merge(local * part);
+                at[i] = mm.GlobalTransform * local;
+            }
+            if (!InRange(mm, mm.GlobalTransform * box, eye)) return;
             int src = Source(mm);
             for (int i = 0; i < count; i++)
             {
-                Transform3D at = mm.GlobalTransform * m.GetInstanceTransform(i);
-                if (radius < float.PositiveInfinity && (at.Origin - origin).Length() > radius) continue;
-                Color? tint = m.UseColors ? m.GetInstanceColor(i) : null;
-                for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
-                    Add(m.Mesh, s, mm.MaterialOverride ?? m.Mesh.SurfaceGetMaterial(s), at, origin, src, tint);
+                if (radius < float.PositiveInfinity && (at[i].Origin - origin).Length() > radius) continue;
+                int o = i * stride;
+                Color? tint = m.UseColors ? new Color(b[o + 12], b[o + 13], b[o + 14], b[o + 15]) : null;
+                foreach (Surface s in surfaces) Add(s, at[i], origin, src, tint);
             }
         }
         foreach (Node c in root.GetChildren()) Gather(c, origin, eye, radius);
+    }
+
+    /// <summary>
+    /// Whether a node is drawn from the eye by its visibility range, measured as the renderer measures it: to the middle of the
+    /// box it draws (a far chunk's plants stand far over its corner at sea level, where its node is).
+    /// </summary>
+    static bool InRange(GeometryInstance3D g, Aabb drawn, Vector3? eye)
+    {
+        if (eye is not Vector3 e || g.VisibilityRangeEnd <= 0f && g.VisibilityRangeBegin <= 0f) return true;
+        float far = (drawn.GetCenter() - e).Length();
+        return !(g.VisibilityRangeEnd > 0f && far > g.VisibilityRangeEnd + g.VisibilityRangeEndMargin) && !(g.VisibilityRangeBegin > 0f && far < g.VisibilityRangeBegin);
     }
 
     static bool Near(MeshInstance3D mi, Vector3 origin, float radius)
@@ -119,22 +153,30 @@ public sealed class CoplanarScene
         _ => false,
     };
 
-    void Add(Mesh mesh, int s, Material mat, Transform3D at, Vector3 origin, int src, Color? tint)
+    /// <summary>A surface's arrays as drawn opaque, with its material's look and sides (null: it can't fight).</summary>
+    sealed record Surface(Vector3[] V, Vector3[] Normals, Color[] Colours, int[] Indices, int Material, bool Both);
+
+    static Surface Opaque(Mesh mesh, int s, Material mat)
     {
-        if (mat != null && (SeeThrough(mat) || Sunk(mat))) return;
-        if (mesh is ArrayMesh am && am.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) return;
+        if (mat != null && (SeeThrough(mat) || Sunk(mat))) return null;
+        if (mesh is ArrayMesh am && am.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) return null;
         Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
-        if (arrays == null || arrays.Count <= (int)Mesh.ArrayType.Index) return;
+        if (arrays == null || arrays.Count <= (int)Mesh.ArrayType.Index) return null;
         // A skinned body's arrays hold each piece in its own bone's frame, all laid over each other: BestiaryTest
         // checks bodies piece by piece instead.
-        if (arrays[(int)Mesh.ArrayType.Bones].VariantType != Variant.Type.Nil) return;
+        if (arrays[(int)Mesh.ArrayType.Bones].VariantType != Variant.Type.Nil) return null;
         Vector3[] v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        if (v == null || v.Length < 3) return;
-        Vector3[] nr = arrays[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-        Color[] col = arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Color].AsColorArray();
-        int[] idx = arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-        int matId = mat == null ? 0 : (int)(mat.GetInstanceId() & 0x7fffffff);
-        bool both = mat != null && TwoSided(mat);
+        if (v == null || v.Length < 3) return null;
+        return new Surface(v, arrays[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(),
+            arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Color].AsColorArray(),
+            arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Index].AsInt32Array(),
+            mat == null ? 0 : (int)(mat.GetInstanceId() & 0x7fffffff), mat != null && TwoSided(mat));
+    }
+
+    void Add(Surface surface, Transform3D at, Vector3 origin, int src, Color? tint)
+    {
+        if (surface == null) return;
+        var (v, nr, col, idx, matId, both) = surface;
         Basis nb = at.Basis.Inverse().Transposed();
         // Into the frame centred on the origin before its corners: rounded to the world's floats first (a millimetre's step
         // 6 km out), a piece's corners would each move on their own and lean its thin faces degrees off. The renderer moves a

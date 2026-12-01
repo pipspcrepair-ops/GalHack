@@ -53,7 +53,7 @@ public sealed partial class Staging
             List<Coplanar.Pair> pairs = scene.Fighting(CoplanarScene.Live(_game.Camera));
             var by = Coplanar.BySource(scene.Faces, pairs, s => scene.Sources[s]);
             all += pairs.Count;
-            GD.Print($"ZFIGHT {stop}: {scene.Faces.Count} faces, {pairs.Count} pairs");
+            GD.Print($"ZFIGHT {stop}: {scene.Faces.Count} faces, {pairs.Count} pairs{(scene.Unread.Count > 0 ? $"; unread (no buffer this renderer keeps): {string.Join(", ", scene.Unread)}" : "")}");
             foreach (var (src, n) in by.Take(8))
             {
                 GD.Print($"ZFIGHT   {n,6}  {src}");

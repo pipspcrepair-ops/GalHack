@@ -90,6 +90,9 @@ public partial class ZFightTest : Node
         // The ground against what is set on it and into it, set up directly on the world's land, on rolls of their own.
         Section = "ground";
         GroundCases(Rolls.From(world.Seed ^ 0x6A0D));
+        // The ground's own meshes over each other (far chunks' plants, the ground cover), as the streamer draws them round the start.
+        Section = "terrain";
+        foreach (int x in TerrainCases(Rolls.From(world.Seed ^ 0x7E44A))) yield return x;
         if (args.Contains("--ground")) { Section = ""; yield break; }
 
         Section = "pieces";
@@ -98,6 +101,7 @@ public partial class ZFightTest : Node
         Decos();
         Places();
         Bodies();
+        Herbarium();
 
         if (args.Contains("--pieces")) { Section = ""; yield break; }
         Section = "scenes";
