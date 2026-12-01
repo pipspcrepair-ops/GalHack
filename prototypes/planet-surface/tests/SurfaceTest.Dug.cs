@@ -14,11 +14,12 @@ namespace PlanetSurface;
 public partial class SurfaceTest
 {
     /// <summary>
-    /// T7.3, issue 657: on fresh worlds of every kind, no place with rooms below ground stands where water (a river's, the sea's)
-    /// within reach stands over a floor of them (<see cref="PlanetTerrainSource.Floods"/>, the one site check): every stamp that
-    /// digs rooms under its pad, each world's seed printed. The town's underground runs (buried stamps) are a network under its
-    /// streets, out to their outfalls by design, not a place set down: they are left out. Counted, so it never passes on none.
-    /// --dug-worlds=N worlds (3 by default); --dug-seeds=seed:kind,... (kind temperate, swamp, ice, arid or lava) replays those.
+    /// T7.3, issue 657: on fresh start worlds of every kind (a start set's anchor, its town and all, as a new game makes one), no
+    /// place with rooms below ground stands where water (a river's, the sea's) within reach stands over a floor of them
+    /// (<see cref="PlanetTerrainSource.Floods"/>, the one site check): every stamp that digs rooms under its pad, each start's
+    /// seed printed. The town's underground runs (buried stamps) are a network under its streets, out to their outfalls by design,
+    /// not a place set down: they are left out. Counted, so it never passes on none.
+    /// --dug-worlds=N worlds (3 by default); --dug-seeds=seed:kind,... (kind temperate, swamp, ice, arid or lava) replays those starts.
     /// </summary>
     async Task DugChecks()
     {
@@ -38,8 +39,10 @@ public partial class SurfaceTest
         for (int k = 0; k < worlds; k++)
         {
             var (a, v) = replay != null ? kinds[Array.IndexOf(names, replay[k].Split(':')[1])] : kinds[k % kinds.Length];
-            var spec = PlanetSpec.Roll(replay != null ? ulong.Parse(replay[k].Split(':')[0]) : (ulong)rand.NextInt64(1, long.MaxValue), a, v);
-            PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, new BuildContext { Start = true }));
+            ulong seed = replay != null ? ulong.Parse(replay[k].Split(':')[0]) : (ulong)rand.NextInt64(1, long.MaxValue);
+            StartPlace start = StartPlace.Of(seed, PlanetSurface.Skies.Requirements.Start(a, v, false, PlanetSpec.StartWidthKm, 0f));
+            PlanetSpec spec = start.Body.Spec;
+            PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, start.Context()));
             // The water as the places were sited by it: the land's own, no place's pad raised over a channel (a river's sheet is drawn there still).
             var bare = new PlanetTerrainSource(w.Map);
             int here = 0;
@@ -48,10 +51,10 @@ public partial class SurfaceTest
                 var floors = st.DugFloors().ToList();
                 if (floors.Count == 0) continue;
                 here++;
-                if (bare.Floods(floors)) wet.Add($"{st.Name} at ({st.CenterX:F0}, {st.PadY}, {st.CenterZ:F0}), {floors.Count} floor cells, {Over(bare, floors, st.PadY)}, on {spec}");
+                if (bare.Floods(floors)) wet.Add($"{st.Name} at ({st.CenterX:F0}, {st.PadY}, {st.CenterZ:F0}), {floors.Count} floor cells, {Over(bare, floors, st.PadY)}, on start {seed}:{names[Array.IndexOf(kinds, (a, v))]} ({spec})");
             }
             dug += here;
-            GD.Print($"      {spec}: {here} places with rooms below ground checked");
+            GD.Print($"      start {seed}:{names[Array.IndexOf(kinds, (a, v))]} ({spec}): {here} places with rooms below ground checked");
         }
         foreach (string s in wet) GD.Print($"      flooded: {s}");
         Check(dug > 0 && wet.Count == 0, $"no water stands over a floor below ground: {dug} places with rooms below ground on {worlds} worlds, {wet.Count} flooded{(wet.Count > 0 ? $" (the first: {wet[0]})" : "")}");
