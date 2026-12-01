@@ -88,11 +88,17 @@ public partial class GatherTest : FocusScene
         for (int tried = 0; tried < Math.Min(3, near.Count) && _game.Tool.OreCells - cells < 2; tried++)
         {
             at = near[tried];
-            if (tried > 0) GD.Print($"  (the dig at the {kind} deposit stalled after {_game.Tool.OreCells - cells} cells: the next one)");
+            if (tried > 0)
+            {
+                Vector3 feet = _game.Survivor.WorldFeet, ore0 = Play.NearestOre(at, _game.Survivor.WorldEye(), kind) ?? at;
+                GD.Print($"  (the dig at the {kind} deposit stalled after {_game.Tool.OreCells - cells} cells, the feet at {feet}, {feet.DistanceTo(ore0):F1} m from its nearest ore at {ore0}, {_game.Zone.GroundAt(feet.X, feet.Z).Y - feet.Y:F1} m under the ground, on floor {_game.Survivor.Body.OnFloor}: the next one)");
+            }
             // On solid ground beside it (a cave's mouth or a pit there drops the sleeper out of reach).
             Vector3 stand = new[] { 2.5f, 3.5f }.SelectMany(r => Enumerable.Range(0, 8).Select(k => at + new Vector3(MathF.Cos(k * 0.785f), 0f, MathF.Sin(k * 0.785f)) * r))
                 .FirstOrDefault(p => !Play.Hollowed(_game.Zone.GroundAt(p.X, p.Z), 1.5f), at + new Vector3(2.5f, 0f, 0f));
             foreach (int x in StandAt(_game, stand)) yield return x;
+            // Put down past the world's seam, the sleeper is wrapped round to its own side: the deposit's copy on that side.
+            at = _game.Zone.Planet.NearestCopy(at, _game.Survivor.WorldFeet);
             foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
             // Ten cells' worth: the cells only partly worn round those taken pay their share too, and over ten cells they are too few
             // to make up for a cell paying less than its whole yield.
