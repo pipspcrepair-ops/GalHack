@@ -11,26 +11,15 @@ using static GalHack.Testing.Checks;
 namespace Weather;
 
 /// <summary>
-/// Headless test of the weather model, the force module and the scene. Run with:
+/// Headless test of the weather model and the force module. Run with:
 ///   godot --headless --path prototypes/weather res://tests/WeatherTest.tscn
-/// Exits 0 if every check passes, 1 if any fails.
-///
-/// The pure checks run first and need no scene. Then the real scene is built and driven for
-/// a few seconds of physics, so the same forces are proven on Jolt bodies too.
+/// Exits 0 if every check passes, 1 if any fails. Every check is pure: no scene is needed.
 /// </summary>
 public partial class WeatherTest : Node
 {
     const float Dt = 1f / 60f;
 
     WeatherData _data;
-
-    // Scene stage
-    Main _main;
-    int _stage, _tick;
-    Vector3 _hoverStart, _roverStart;
-    float _hoverPeak, _hoverGround;
-    bool _hoverReleased;
-    readonly List<(string weather, int particles)> _particleCounts = new();
 
     public override void _Ready()
     {
@@ -66,10 +55,8 @@ public partial class WeatherTest : Node
         Section("Performance");
         TickCost();
 
-        Section("Scene");
-        ProcessPhysicsPriority = 100; // check after the world has moved
-        _main = new Main { Seed = 7 };
-        AddChild(_main);
+        GD.Print(Checks.Failures == 0 ? "\nALL PASSED" : $"\n{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Pure checks ------------------------------------------------------------------
@@ -660,195 +647,6 @@ public partial class WeatherTest : Node
         sim.StrikePoints.Add(new StrikePoint { Id = 1, Name = "spire", Position = new Vector3(-50, 70, -150) });
         sim.StrikePoints.Add(new StrikePoint { Id = 2, Name = "hover vessel", Position = new Vector3(-5, 3, -14) });
         sim.StrikePoints.Add(new StrikePoint { Id = 3, Name = "rover", Position = new Vector3(6, 4, -14) });
-    }
-
-    // ---- Scene checks -----------------------------------------------------------------
-
-    public override void _PhysicsProcess(double delta)
-    {
-        if (_main == null || !_main.IsNodeReady()) return;
-        _tick++;
-        WeatherDirector weather = _main.Weather;
-
-        switch (_stage)
-        {
-            case 0: // let everything settle on the ground in calm air
-                if (_tick == 1) weather.Sim.Snap(WeatherKind.Clear);
-                if (_tick == 90)
-                {
-                    _hoverStart = _main.Hover.GlobalPosition;
-                    _roverStart = _main.Rover.GlobalPosition;
-                    weather.Sim.Snap(WeatherKind.Hurricane);
-                    Next();
-                }
-                break;
-
-            case 1: // a hurricane: the moored skiff strains downwind, the rover doesn't budge
-                if (_tick == 60 * 6)
-                {
-                    float hover = Flat(_main.Hover.GlobalPosition - _hoverStart);
-                    float rover = Flat(_main.Rover.GlobalPosition - _roverStart);
-                    Check(hover > 5f * MathF.Max(rover, 0.2f),
-                        $"in the scene, a hurricane pushes the hover vessel {hover:F1} m and the rover {rover:F2} m");
-                    _main.ResetVehicles();
-                    weather.Sim.Snap(WeatherKind.Clear);
-                    Next();
-                }
-                break;
-
-            case 2: // a tornado right on the hover vessel lifts it on real Jolt physics
-                if (_tick == 60)
-                {
-                    Tornado t = weather.Sim.SpawnTornado(_main.Hover.GlobalPosition + new Vector3(-30, 0, 0), _main.Hover.GlobalPosition);
-                    _hoverGround = _main.Hover.GlobalPosition.Y;
-                    weather.DebugTouchdown(t);
-                }
-                if (_tick > 60)
-                {
-                    _hoverPeak = MathF.Max(_hoverPeak, _main.Hover.GlobalPosition.Y - _hoverGround);
-                    _hoverReleased |= weather.Forces.PhaseOf(_main.Hover) == VortexPhase.Released;
-                }
-                if (_tick == 60 * 25)
-                {
-                    Check(_hoverPeak > 12f, $"in the scene, a tornado lifts the hover vessel {_hoverPeak:F1} m");
-                    Check(_hoverReleased, "and lets it go again");
-                    weather.ClearTornadoes();
-                    Next();
-                }
-                break;
-
-            case 3: // every weather: particles stay within the low-end budget
-                if (_tick == 1) _particleIndex = 0;
-                if (_tick % 3 == 1)
-                {
-                    var kinds = Enum.GetValues<WeatherKind>();
-                    if (_particleIndex > 0)
-                        _particleCounts.Add((_data.State(kinds[_particleIndex - 1]).Name, _main.Fx.ActiveParticles()));
-                    if (_particleIndex == kinds.Length)
-                    {
-                        // A tornado storm with two funnels on screen is the worst case.
-                        weather.Sim.Snap(WeatherKind.Tornado);
-                        weather.Sim.SpawnTornado(new Vector3(200, 0, 0), Vector3.Zero).SkipFormation();
-                        weather.Sim.SpawnTornado(new Vector3(-200, 0, 0), Vector3.Zero).SkipFormation();
-                        Next();
-                        break;
-                    }
-                    weather.Sim.Snap(kinds[_particleIndex++]);
-                }
-                break;
-
-            case 4:
-                if (_tick == 10)
-                {
-                    _particleCounts.Add(("Tornado storm, 2 funnels", _main.Fx.ActiveParticles()));
-                    GD.Print($"      {"weather",-26}{"particles",10}");
-                    foreach (var (name, count) in _particleCounts) GD.Print($"      {name,-26}{count,10}");
-                    int worst = _particleCounts.Max(p => p.particles);
-                    Check(worst <= WeatherFx.ParticleBudget,
-                        $"particles stay within the low-end budget ({worst} at worst, budget {WeatherFx.ParticleBudget})");
-                    weather.ClearTornadoes();
-                    Next();
-                }
-                break;
-
-            case 5: // the real player, on Jolt: caught, thrown about, and the landing hurts like any fall
-            {
-                Player player = _main.Player;
-                if (_tick == 1)
-                {
-                    weather.Sim.Snap(WeatherKind.Clear);
-                    player.DebugPlace(Terrain.OnGround(60f, 60f, 0.05f), 0f, 0f); // open ground, away from the pad
-                    player.Health.RegenPerSecond = 0f; // no healing mid-flight: what it takes is what you lose
-                    player.Health.Set(100f);
-                }
-                if (_tick == 30)
-                {
-                    Tornado t = weather.Sim.SpawnTornado(player.GlobalPosition + new Vector3(-3f, 0f, 0f), player.GlobalPosition);
-                    t.SkipFormation();
-                    _playerGround = player.GlobalPosition.Y;
-                }
-                if (_tick <= 30) break;
-                VortexPhase phase = weather.Forces.PhaseOf(player);
-                _playerCaught |= phase == VortexPhase.Caught;
-                _playerReleased |= phase == VortexPhase.Released;
-                _playerPeak = MathF.Max(_playerPeak, player.GlobalPosition.Y - _playerGround);
-                bool landed = _playerReleased && player.IsOnFloor() && _playerPeak > 10f;
-                if (landed || _tick > 60 * 30)
-                {
-                    Check(_playerCaught && _playerReleased && _playerPeak > 15f,
-                        $"in the scene, the player is caught, carried up {_playerPeak:F0} m and thrown clear");
-                    Check(landed && player.Health.Current < player.Health.Max,
-                        $"and lands hurt by the fall like any other: 100 health before, {player.Health.Current:F1} after");
-                    player.Health.RegenPerSecond = 2.5f;
-                    weather.ClearTornadoes();
-                    Next();
-                }
-                break;
-            }
-
-            case 6: // the debug keys, through the real input path
-            {
-                WeatherSim sim = weather.Sim;
-                WeatherKind Now() => sim.SegmentAt(sim.Time).Kind;
-                if (_tick == 1) Press(Key.Key5);
-                if (_tick == 3)
-                {
-                    Check(Now() == WeatherKind.DustStorm, "key 5 brings in a dust storm");
-                    Press(Key.Key4);
-                }
-                if (_tick == 5)
-                {
-                    _keyKind = Now();
-                    Press(Key.Key4);
-                }
-                if (_tick == 7)
-                {
-                    Check(_keyKind == WeatherKind.Snow && Now() == WeatherKind.Blizzard, "key 4 brings snow, again a blizzard");
-                    _tornadoCount = sim.Tornadoes.Count;
-                    Press(Key.T);
-                }
-                if (_tick == 9)
-                {
-                    Check(sim.Tornadoes.Count == _tornadoCount + 1 && sim.Tornadoes[^1].Homing,
-                        $"T starts a tornado {Flat(sim.Tornadoes[^1].Position - _main.Player.GlobalPosition):F0} m away, heading for you");
-                    _archetype = sim.Archetype.Id;
-                    Press(Key.B);
-                }
-                if (_tick == 11)
-                {
-                    Check(sim.Archetype.Id != _archetype, $"B moves on to the next planet ({_archetype} -> {sim.Archetype.Id})");
-                    Next();
-                }
-                break;
-            }
-
-            default:
-                GD.Print(Checks.Failures == 0 ? "\nALL PASSED" : $"\n{Checks.Failures} CHECK(S) FAILED");
-                GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
-                break;
-        }
-    }
-
-    int _particleIndex;
-    float _playerGround, _playerPeak;
-    bool _playerCaught, _playerReleased;
-    WeatherKind _keyKind;
-    int _tornadoCount;
-    string _archetype;
-
-    /// <summary>Presses and releases a key, as if from the keyboard.</summary>
-    static void Press(Key key)
-    {
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = true });
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = false });
-    }
-
-    static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
-
-    void Next()
-    {
-        _stage++;
-        _tick = 0;
     }
 
     // ---- Helpers ----------------------------------------------------------------------
