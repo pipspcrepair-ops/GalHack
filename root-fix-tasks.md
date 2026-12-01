@@ -841,6 +841,11 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Builds:** the alert reads harm's own threshold. The second number is deleted.
 - **Proof:** a fall at 15 m/s gives no alert and no harm. A fall at 16 m/s gives both.
 
+**T7.5 Burning debris is drawn** [#745](https://github.com/pipspcrepair-ops/GalHack/issues/745) (S, low effort; no dependencies)
+- **The bug** (1 Dec weather trace): a `DebrisImpact` hurts within 8 m (Game.cs:846), but nothing in the slice draws the debris or its impact, and nothing ever did.
+- **Builds:** `SurfaceWeather.Raise` draws a falling, burning chunk and an impact puff, beside the lightning case, so every weather hit is shown from one place. There is no lead-up before the hit (owner, 24 Nov).
+- **Proof:** on a lava world in a fire storm, every `DebrisImpact` has a drawn impact at its point, with shots or a clip.
+
 # Built on the core: features, not fixes
 
 These came up during the reviews. They are **new behaviour or design work, not fixes to broken code**, so they are not part of the core work above. Each waits for the core tasks it names, then is briefed as its own feature, in this order (owner, 1 Dec: "that feature order sounds good"): five bands by what each adds to the game loop, and within a band by dependency, so nothing waits on a task written below it. DONE ones sit at the end.
