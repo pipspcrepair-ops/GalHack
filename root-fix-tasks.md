@@ -266,13 +266,18 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **Builds:** the jump readout says what is happening (spooling, its time left) from the drive's own state; T2.8a's jumps per vessel keep it.
 - **Proof:** a fitted ship spooling a fold shows the spool, never NOT FITTED; a ship with no fold drive shows NOT FITTED.
 
-**T1.11 Collision arrives on the seed's ticks, not the clock's** (M, high effort; after T0.7's PlayerTest split, whose LoopTest holds the drift rows; with T4.10, which keeps the drawing budget)
+**T1.11 Collision arrives on the seed's ticks, not the clock's** (M, high effort; after T0.7's PlayerTest split, whose LoopTest holds the drift rows, and T1.1's per-world context, which holds each world's streamer; T2.4's world ticks and T4.10's frame budget inherit it)
 - **The bug** (Director's trace, 1 Dec): one seed's two runs match to the tick until the sleeper crosses a streaming boundary (tick 1096 on seed 1298375719623781346). In that tick, the feet differ by 0.1 mm, the collision bodies by 89 against 75 and the tree colliders by 30 against 32. From there the streamer's pending work differs (60 against 20), and the runs part into different ore pits, base sites and death landings. This explains PlayerTest's 6 drift rows (now LoopTest's) and the run-to-run parts of playtest-list.md 939 and 943.
-- **Cause:** TerrainStreamer builds terrain collision and tree colliders on worker threads (`Task.Run`) and applies them on the main thread within a wall-clock budget (`UploadBudgetMs`, 3 ms by Stopwatch; TerrainStreamer.cs around 617-644, TerrainStreamer.Solids.cs:80). So the tick a chunk turns solid depends on thread timing and machine load, not on the seed.
-- **The rule:** what the simulation touches comes in on ticks; only what is drawn comes in on the clock. A chunk's collision, and its trees', goes live a fixed number of ticks after the chunk is asked for, in the order it was asked for. If a build isn't finished by then, that tick waits for it. Meshes and their upload stay on the wall-clock budget, since drawing never changes what happens. One rule for every streamed solid (terrain, trees, places' collision when T4.8 streams it), on every world, with each world's own tick (T2.4).
+- **Cause:** TerrainStreamer builds a chunk's mesh and collision faces in one voxel job on a worker thread (`Task.Run`, `NeedFaces`) and applies both on the main thread within a wall-clock budget (`UploadBudgetMs`, 3 ms by Stopwatch; TerrainStreamer.cs around 617-644). Tree columns are built on the main thread under `UploadBudgetMs * 1.5` (TerrainStreamer.Solids.cs:80). The requests themselves come from `_Process`, around `Focus` (TerrainStreamer.cs:485, 538, 600-607), so they follow the frame rate. So the tick a chunk turns solid depends on frame rate, thread timing and machine load, not on the seed.
+- **The rule:** what the simulation touches comes in on ticks; only what is drawn comes in on the clock.
+  - Requests are made on the tick, from the interest points' simulation positions, never from the frame.
+  - A chunk's collision, and its trees', goes live a fixed number of ticks after it was asked for, in request order, at most a fixed number per tick, so a boundary crossing can't pile onto one tick. Collision is applied apart from the mesh.
+  - If a build isn't finished by its tick, that world's tick waits for it; other worlds' ticks don't.
+  - Meshes and their upload stay on the wall-clock budget, since drawing never changes what happens.
+  - One rule for every streamed solid (terrain, trees, places' collision when T4.8 streams it), on every world.
 - **Not this task:** making the wait rare is T4.10's frame work. The lead in ticks is set so the minimum spec almost never waits.
 - **Proof:**
-  - Over random seeds, two runs, one with the machine loaded (the 4-core stand-in plus a busy process), match tick for tick through a walk, a bike ride and a flight that cross many streaming boundaries. A fingerprint of every body's position each tick is compared.
+  - Over random seeds, two runs, one at 60 Hz and one at 240 Hz with the machine loaded (the 4-core stand-in plus a busy process), match tick for tick through a walk, a bike ride and a flight that cross many streaming boundaries. A fingerprint of every body's position each tick is compared.
   - LoopTest's drift rows pass.
   - On the minimum-spec stand-in, the walk, bike and flight routes show no new frame spike from the wait (the frame check).
 
@@ -545,9 +550,8 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 - **Every world thing is a target** (owner, 30 Nov: "EVERYTHING should be destructible, all blocks, all decos, all ground, trees, etc"; DESIGN.md "Shots damage everything", 17 Nov). Each gets its adapter on the one path, never a rule of its own:
   - the ground takes damage from shots as well as blasts, at places too (today bullets only mark it and craters never form at a place, ArmsHost.World.cs:30, 75-77);
   - rocks and crystals take shots (today `TreeAt` returns false, "never gives way", Surface/SurfaceZone.Felling.cs:203);
-  - infrastructure (bridges, pylons, walls, poles) takes shots and blasts (today `HarmWorld` and `BlastWorld` know only places, wrecks, trees and plants, ArmsHost.World.cs:34-43, 53-77), with proto/blacktunnel's 1 m infrastructure (94ec7dac, not merged; playtest-list.md "LEGACY STRUCTURES ONTO THE 1 M BLOCK STANDARD") re-cut from test-build as its first step;
+  - infrastructure (bridges, pylons, walls, poles) takes shots and blasts (today `HarmWorld` and `BlastWorld` know only places, wrecks, trees and plants, ArmsHost.World.cs:34-43, 53-77), with proto/blacktunnel's work re-cut from test-build as its first step (not merged; last commit 23 Nov; playtest-list.md "LEGACY STRUCTURES ONTO THE 1 M BLOCK STANDARD"): bridges, tunnel mouths, seawalls and railways as 1 m blocks (0d8a2323, 97aa813e), under-town drains breaking block by block (31c74506), poles and pylons felled as trees (588273b3, 19c663a3), and the black tunnel faces (df4b83e7);
   - every piece left of the old parts, and the far tier's library dressing (`DressFromDecoLibrary`, PoiLayer.cs:198), stands as blocks or Harm-able pieces, or is deleted.
-  - **Half done, never merged:** proto/blacktunnel (19 commits, last 23 Nov, now 566 behind test-build) already rebuilt bridges, tunnel mouths, seawalls, railways and under-town drains as breakable 1 m blocks, felled poles and pylons as trees, made roadside ruins places with health per block, and fixed the black tunnel faces (playtest-list.md, "LEGACY STRUCTURES ONTO THE 1 M BLOCK STANDARD"). Its commits are the starting point, carried onto this task's one interface, not merged as they stand.
   - every dressing piece, rugs and litter included, which shots miss today (`SceneryLayer`, Place.Deco.cs:381, 541; T4.8 puts them in the shot mask).
 - **Closes:** SA B-B1, B-B2, B-B5 (all but the robbery's start-kit slice, which is F22's), B-B6, and B-B4's two ram copies (the fuel drum that spares townsfolk; fire and wind that never touch them; health in two units). B-B3 is T4.2; the bike half of B-B4 is T4.5.
 - **Proof:** every source hurts every target kind by the same rule: a shot and a blast wear and break every block kind, every dressing piece, the ground at a place and away from one, a rock, a crystal, a tree and every infrastructure kind. With friendly fire off, a sleeper's shot and our turret's both spare a teammate, and so does any Sleepers-claimed device; a turret's kill gives no XP; lightning and an unclaimed chain-exploding drum hurt everyone in reach. A 1 m armour skin shields a device 2 m inside it from a blast outside, and rock over a bunker shields the room under it.
@@ -789,7 +793,7 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 **F6 Traffic that fits the world** (after T2.6, T2.8a, T2.8b and T2.8c; with the faction ships in ship-forms.md and NPC pilots; it builds NPC jumps, climbs and descents under ARCHITECTURE.md 2c rule 1, which T2.8a to T2.8c state but have no NPC to prove on)
 - How much traffic a world has, and what kind, varies a lot by world (owner, 25 Nov): some worlds are busy, some have none, and some have hostile ships.
 - It comes from the world: its place on the journey to the core, the factions present, its towns and starport, and its occupancy.
-- It builds on the lone trader's open phases (playtest-list.md, "A LONE TRADER OR SCOUT IN THE START WORLD'S SKY": crews, reactions, rim pirates and small traders) and each faction's own ships.
+- Pilots and crews are F49's, alongside this task. It builds on the lone trader's other open phases (playtest-list.md, "A LONE TRADER OR SCOUT IN THE START WORLD'S SKY": reactions, rim pirates and small traders), and each faction's own ships.
 
 **F7 The full breadth of stars and worlds** (after T2.9)
 - **Stars:** subclasses (G2, M4), luminosity classes (V dwarf, III giant) and brightness varied about ×0.6 to ×1.6 within a class, on T2.9's star model. The spread of the stellar classification used for variety (owner, 25 Nov: "using the qualities of classifications to increase the breadth of star types"): every subclass within each class, giants and supergiants, white dwarfs, and rarer kinds placed by region or as a system's notable feature (solar-systems.md step 1 and its special stars, such as red giants with thawing former ice worlds).
@@ -862,22 +866,6 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - **Samples (found 26 Nov, owner):** `ship-forms/capital-forms-sheet.jpg` is the forms sheet: five rolls each for Freeholders (raft, spine, pusher), Meridian (cross, hammerhead, twin), Exchange (wheel, seedpod, tandem), Reavers (ramsled, piggyback, welded), Kessari (tube, vanes, wheels), Vharn (wasp, centipede, beetle) and Husk-hijacked hulls of each, as liners, freighters, warships, carriers and miners of 62 to 167 m. `ship-forms/small-craft-sheet.png` is the start sky's craft (merged). Both have greyed twins (`capital-forms-grey.png`, `small-craft-grey.png`). **The code that made the capital sheet** is `prototypes/poi-generator/src/Gen/Arch/ShipForm*.cs` on branch `proto/shipforms`, pushed 26 Nov (35 commits past test-build, its tip a WIP on interiors). The work starts from it, not from the spec alone.
 - **Interiors that work** (owner, 26 Nov): every ship of every size is a working vessel inside: crew and passenger quarters, operational areas, storage and drive spaces, budgeted by role and size and fitted inside the body plan. Spec and reference (Traveller deck plans, ideas only) in ship-forms.md, "Interiors that work". They carry the player's own working devices (weapons, shields spaced not to overlap, generators, thrusters and the rest), so a captured ship works as it is. Their shields follow F32, written above.
 - **Gates:** ship-forms.md's four: the forms sheet (six faction forms plus a Husk, five rolls each, greyed), the crash sheet (12 sites), the silhouette check alongside the sheets, and the interiors sheet and check.
-
-**F49 NPC ships that work** (owner, 1 Dec: not urgent, but essential once NPC ships are built properly; after F13, whose forms and interiors these are, T2.6's sky traffic per world, and F19's chair and pilot rule; with F6 and F42)
-- **Today:** the start sky's trader or scout is decoration. It's flown by stick, burns fuel and is the old box on stilts (ship-forms.md; playtest-list.md, "A LONE TRADER OR SCOUT IN THE START WORLD'S SKY"). The owner's 16 Nov acceptance of its look is superseded: that set is redesigned too.
-- **Builds:** DESIGN.md, "NPC ships work":
-  - every component a ship needs to operate, and working rooms (control room, crew quarters, galley, engine room, cargo hold), in its faction's style;
-  - a command chair a person gets into and out of, and a cabin door to leave by;
-  - a real NPC pilot who walks aboard, flies, lands and gets out at stops, with crew by role on bigger ships;
-  - cargo rolled from a loot table by faction and role, and some fuel in storage;
-  - fuel that doesn't deplete while an NPC flies, while ammo, shields and power do; fuel burns as normal once a player takes the chair or the core.
-- **Then the AI rules,** expanded and written into DESIGN.md before they're built: purpose, flight, landing and getting out, reactions, combat.
-- **Proof:**
-  - Over fresh seeds and every faction and role, a check finds every component the ship needs to operate and every room its role needs, all reachable from the door.
-  - An NPC walks from a place through the door, takes the chair, flies, lands and gets out again.
-  - Cargo differs by seed and role, and storage holds fuel.
-  - After an hour of NPC flight the fuel is unchanged, while a fight spends ammo and shield charge.
-  - A sleeper who takes the chair burns fuel.
 
 **F14 Space weather** (after T1.4, T2.4 and T4.1)
 - **Design:** ion storms (static on scanners, draining shields, a light show from orbit) and magnetar storms (shields and scanners out for a few seconds), DESIGN.md 213 and 202.
@@ -1014,6 +1002,24 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 **F42 Boarding and hijacking** (after T2.7, T4.1 and F37, whose Hijack Tool it uses)
 - **Builds:** boarding, hijacking and the alarm ladder (decided-vs-built.md section 4).
 - **Proof:** a sleeper boards an NPC ship, raises the alarm ladder, and takes the chair.
+
+**F49 NPC ships that work** (owner, 1 Dec: not urgent, but essential once NPC ships are built properly; after F13, whose forms and interiors these are, T2.6's sky traffic per world, F19's chair and pilot rule, and F42's boarding and alarm ladder; alongside F6, whose traffic these ships are)
+- **Today:** the start sky's trader or scout is decoration. It's flown by stick, burns fuel and is the old box on stilts (ship-forms.md; playtest-list.md, "A LONE TRADER OR SCOUT IN THE START WORLD'S SKY"). The owner's 16 Nov acceptance of its look is superseded: that set is redesigned too.
+- **Builds:** DESIGN.md, "NPC ships work":
+  - every component a ship needs to operate, and working rooms (crew quarters, galleys, engine rooms, control rooms and the rest; ship-forms.md), in its faction's style;
+  - a command chair a person gets into and out of, and a cabin door to leave by;
+  - a real NPC pilot who walks aboard, flies, lands and gets out at stops, with crew by role on bigger ships;
+  - cargo rolled from a loot table, and some fuel in storage;
+  - fuel that doesn't deplete while an NPC flies (owner: "specifically to simplify AI routines, one less thing to track too"), while everything else does; air from life support, not cargo; fuel burns as normal once a player takes the chair or the core.
+- **Then the AI rules,** expanded and written into DESIGN.md before they're built: purpose, flight, landing and getting out, reactions, combat.
+- **Proof:**
+  - Over fresh seeds and every faction and role, a check finds every component the ship needs to operate and every room its role needs, all reachable from the door.
+  - An NPC walks from a place through the door, takes the chair, flies, lands and gets out again.
+  - Cargo differs by seed, and storage holds fuel.
+  - After an hour of game time in NPC flight the fuel is unchanged, while a fight spends ammo and shield charge.
+  - With nothing in the hold, the crew breathe from life support.
+  - A sleeper opens the door by hand, and boarding raises the crew's alarm ladder.
+  - A sleeper who takes the chair burns fuel.
 
 **F43 Base invasions** (after F21; the owner's build order puts invasions after enemy bases)
 - **Builds:** invasions of bases and their sirens (decided-vs-built.md section 4), beyond F22's raid on a base that won't pay its tribute: F22 builds the one attack on a sleeper's base, and this adds invasions by the faction's own reasons and the siren. F21's raids are on settlements, rolled as world events, never on a sleeper's base.
