@@ -90,21 +90,27 @@ public static class GalaxyShader
 
         // The disc's light at a point of it (from the hole, ly) seen along `ray`, and how much it hides.
         // `px` is a pixel's width there, ly; `detail` how much of its fine pattern a pixel can show.
+        // Total for any pixel's width: a pixel wider than the inner edge softens that edge in to the hole itself, and the gas
+        // there is the inner edge's (u was s.y / rho, past 5.7 at the middle, so its speed passed light's and the boost's
+        // square root went negative: NaN, a flash once glow spread it, 1 Dec); the middle has no way round it or angle.
         vec4 galaxy_disc(vec3 x, vec3 ray, float px, float detail) {
             vec4 s = galaxy_hole_size;
             float rho = length(x);
             float soft = max(px, s.y * 0.04);
             float body = smoothstep(s.y - soft, s.y + soft, rho) * (1.0 - smoothstep(s.z * 0.72, s.z + soft, rho));
             if (body <= 0.0) return vec4(0.0);
-            float u = s.y / rho;   // 1 at the inner edge
+            float orbit = max(rho, s.y);
+            float u = s.y / orbit;   // 1 at the inner edge and within it
             // Its orbits: fastest within, and the side coming toward you brighter and bluer.
-            vec3 along = normalize(cross(galaxy_hole_axis, x));
+            vec3 round_it = cross(galaxy_hole_axis, x);
+            vec3 along = round_it / max(length(round_it), 1e-6 * s.y);
             float beta = 0.42 * sqrt(u);
             float boost = sqrt(1.0 - beta * beta) / (1.0 - beta * dot(along, -ray));
             float heat = pow(u, 0.75) * boost;
             // Streaks wound round with the orbits, clumps and lanes across them.
-            float turn = atan(dot(x, cross(galaxy_hole_axis, galaxy_hole_zero)), dot(x, galaxy_hole_zero)) / 6.2831853 + 0.5;
-            float lr = log(rho / s.y);
+            vec2 at = vec2(dot(x, cross(galaxy_hole_axis, galaxy_hole_zero)), dot(x, galaxy_hole_zero));
+            float turn = (dot(at, at) > 0.0 ? atan(at.x, at.y) : 0.0) / 6.2831853 + 0.5;
+            float lr = log(orbit / s.y);
             float streak = galaxy_wrap_noise(vec2(turn * 48.0 + lr * 9.0, lr * 22.0), 48.0);
             float clump = galaxy_wrap_noise(vec2(turn * 12.0 - lr * 4.0, lr * 6.0 + 7.0), 12.0);
             float pattern = mix(1.0, (0.45 + 1.1 * streak) * (0.6 + 0.8 * clump), detail);
@@ -171,7 +177,8 @@ public static class GalaxyShader
                     }
                 }
                 // The thin ring of light that has circled the hole, at the shadow's edge.
-                float photon_ring = exp(-pow((b - s.x * 1.04) / max(px * 0.8, s.x * 0.035), 2.0));
+                float ring_off = (b - s.x * 1.04) / max(px * 0.8, s.x * 0.035);   // negative inside it: squared, never pow()
+                float photon_ring = exp(-ring_off * ring_off);
                 light += galaxy_heat(0.9) * photon_ring * 1.6 * (1.0 - hidden);
                 hidden += shadow * (1.0 - hidden);
                 light *= 1.0 - tiny;

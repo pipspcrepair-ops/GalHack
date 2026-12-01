@@ -55,7 +55,7 @@ public partial class SkyTest : Node
 
     public override async void _Ready()
     {
-        if (SkySeams.RelaunchWindowed(this, 600) is int code)
+        if (Windowed.Relaunch(this, 600) is int code)
         {
             GalHack.Testing.Backstop.Quit(this, code);
             return;
