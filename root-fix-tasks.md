@@ -961,10 +961,10 @@ Early, by the owner's "we need to build trading first" (30 Nov).
 - **Proof:** over fresh seeds, worlds in faction space show aftermath on a first visit; a clearance and a tribute run play out live near a sleeper with nothing scripted; leaving and coming back after a long time finds a relation's events carried forward, and a sleeper's base untouched.
 
 **F51 The bunker's keepers** [#750](https://github.com/pipspcrepair-ops/GalHack/issues/750) (owner, 1 Dec: flavour, later; after T2.9, whose start requirements it joins, T2.6, whose places it dresses, and F21, whose standing it sets)
-- **The idea** (owner): "a little shrine at the top of the bunker stairs, and incense around the corners of the bunker chamber, and the locals on the starter world are a friendly disposition to the sleeper facton. It's a little flavor thing, that tells us why the chamber is so clean, and why the cryo pods weren't damaged. Culture would reflect a religions predisposition".
+- **The idea** (owner): "putting a little shrine at the top of the bunker stairs, and incense around the corners of the bunker chamber, and the locals on the starter world are a friendly disposition to the sleeper facton. It's a little flavor thing, that tells us why the chamber is so clean, and why the cryo pods weren't damaged. Culture would reflect a religions predisposition".
 - **Builds, as rules:**
   - A creed value in world-layers.md's creed family (for example `sleeper_keepers`, "tending the sleepers' vault"). Its tags dress what it reveres: a small shrine where the way in meets the open, and incense at a room's corners.
-  - The start world's layer roll requires it, as it requires no crashed ships. Other worlds may roll it wherever a vault of sleepers lies.
+  - The start world's layer roll requires it, as it requires no crashed ships.
   - It starts its people friendly to the Sleepers faction (F21's standing).
   - The bunker stays an ordinary place (T2.6); its dressing comes from the creed.
 - **Proof:** on fresh seeds, the start world rolls the creed; the shrine stands at the top of the bunker's stairs and incense at the chamber's corners; and its people start friendly to the Sleepers.
