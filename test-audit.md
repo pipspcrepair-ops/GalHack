@@ -119,7 +119,7 @@ Key: D = sets up its own situation directly; C = reaches it through a chain (sta
 | ScavTest | FIX | 6 print-and-leave exits ("no scavenger went"); seat a settlement with runners directly | 0 / 0 **[1 Dec status: OPEN · T0.7 · FIX not done; scene unchanged in shape; 0 known-failure rows (0 outside the root fixes)]** |
 | WoodsTest | KEEP | D (thickest wood near the start) | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
 | PopTest | KEEP | .manual, windowed pop-in | 0 / 0 **[1 Dec status: FIXED · KEEP verdict; no known-failure rows]** |
-| ZFightTest | n/a | Not on test-build (branch only); failed 1/1 on its branch | - **[1 Dec status: FIXED · T1.7, T1.7b · ZFightTest merged with T1.7 (faf5aaa9); 5 rows owned by T1.7b slices]** |
+| ZFightTest | n/a | Not on test-build (branch only); failed 1/1 on its branch | - **[1 Dec status: FIXED · T1.7, T1.7b · ZFightTest merged with T1.7 (faf5aaa9); T1.7b slices 1-3 done (e0772b72); 7 rows owned by T1.7b slices 4-6]** |
 
 ### planet-surface, planet-generator, poi-generator
 
