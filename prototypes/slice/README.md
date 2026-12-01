@@ -264,7 +264,6 @@ A place is part of the surface world, Empyrion-style: there is no scene of its o
 
 ```powershell
 .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/PlayerTest.tscn
-.\tools\test.ps1 -Project prototypes/slice -Scene res://tests/SliceTest.tscn
 .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/EscapeMenuTest.tscn
 ```
 
@@ -286,12 +285,6 @@ Latest run (branch `proto/block-items`): **ALL PASSED, 83 checks** in 129 s of w
 10. **The rest.** Every tab opens by its own button; L toggles the head torch (60 m, 32°). A running jump off the hovering vessel from 115 m kills the sleeper: everything carried is in a backpack where they fell; R wakes them in the bunker; they walk to the marker, E, take all, everything back. The sleeper is never rescued from the ground all run.
 
 Game time at each step (min): out 0.8, gathered 2.2, hunted 2.3, looted 2.3, Big Core 3.3, base 4.0, level 5 4.4, Small Core 4.7, vessel built 5.8, flown 7.6, recovered 8.9. Level 5 came at 720 XP after 4.6 minutes of play; the vessel flew 560 m and landed undamaged. Dying takes more than it did: a suited body falls no faster than about 41 m/s and players land at 15.5 m/s unhurt, and a landing on a slope glances, so the vessel hovers 220 m over the flattest ground along a walkable way out of the bunker, the sleeper steps slowly off it, lands on a sliver of health and a hop on the jetpack finishes them; R wakes them in the bunker and they climb out to their backpack.
-
-### The systems test (`tests/SliceTest.tscn`)
-
-Fresh seeds, determinism, the bunker, gathering, cutting a tree (its collider gone the frame it falls), the Skiff blueprint projected from the menu and built block by block, one item each, the same in Creative for nothing, a 2 km flight and landing, a hop flown twice to the tick, creatures warned before they bite, and nothing stuck in the ground. It starts with the cryopod already open (the real-player test wakes in it shut) and, as a systems test, hands over the Skiff's block items and opens the tech tree: printed when it does.
-
-Latest run: **ALL PASSED, 44 checks** in 54 s. Two fresh games roll different seeds, and `--seed`/`--planet` pin both; the planet, its fauna and the starter blueprint generate identically twice; the weather opens calm for 12 minutes. The cryo bunker is dug in at the start site, 6.5 m under the ground and above the sea, 91 m from the generator's landing site, 19 steps up; the sleeper wakes in their cryopod with 3 dead sleepers beside it; the start site is survivable with the planet's own wildlife around it. The locker emptied by TAKE ALL and up the stairwell on foot, never rescued. Ore dug as real terrain from the nearest shallow deposits the bunker wasn't dug through; a tree cut (its collider gone the frame it falls). The Skiff blueprint built block by block (174 of 174, each one item, never pushed out of the ground), the same in Creative for nothing; flown over 2 km and landed on its gear undamaged; a short hop flown twice identically to the tick; a creature's attack warned (THREAT) before it bites; nothing stuck in the ground.
 
 ### The build test (`tests/BuildTest.tscn`)
 

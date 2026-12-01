@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using PhysicsSandbox.Bridges;
+using ShipHandling.Handling;
 using Slice.Game;
 using Slice.Ui;
 using Slice.Vessels;
@@ -23,8 +25,9 @@ namespace Slice.Tests;
 /// goes back on; STORE ORE + MATS fills its storage, and its small constructor makes a steel block from it. A command chair set on
 /// its core (given, printed): sat in, out in the open, it gives no air. Then the Skiff's
 /// blueprint by the projector (set going, printed, with the Skiff's parts given and the tree open): in Survival, holding the
-/// button builds it piece by piece, every block where the blueprint has it and paid for from the pack; in Creative the same
-/// build uses nothing. Crafting runs faster (printed); weather calm and creatures held still (printed).
+/// button builds it piece by piece, every block where the blueprint has it and paid for from the pack, its body weighing what its
+/// blocks do, flying on the blueprint's numbers and never pushed out of the ground; in Creative the same build uses nothing.
+/// Crafting runs faster (printed); weather calm and creatures held still (printed).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/BaseBuildTest.tscn [-Extra '--seed=N']
 /// </summary>
@@ -212,12 +215,27 @@ public partial class BaseBuildTest : FocusScene
         Bill bag = Pack.Storage.Contents;
         var spent = new Dictionary<string, int>(_game.Builder.Spent);
         bool half = false;
+        var pushed = new List<Body>();
+        void Pushed(RescueInfo r) => pushed.Add(r.Body);
+        _game.Zone.Physics.Rescued += Pushed;
         foreach (int x in Build(site, 30f, (v, h) => (skiff, half) = (v, h))) yield return x;
+        _game.Zone.Physics.Rescued -= Pushed;
         bool same = skiff != null && plan.Blocks().All(b => skiff.Structure.TryGet(b.pos, out Block got) && got.Type == b.block.Type && got.Shape == b.block.Shape && got.Rot == b.block.Rot);
         Check(skiff != null && skiff.Structure.Count == plan.Count && half && same,
             $"in Survival, holding the button builds the Skiff piece by piece: {skiff?.Structure.Count} of {plan.Count} blocks, every one where the blueprint has it");
         Check(cost.All(kv => bag[kv.Key] - Pack[kv.Key] == kv.Value && _game.Builder.Spent.GetValueOrDefault(kv.Key) - spent.GetValueOrDefault(kv.Key) == kv.Value),
             $"every block paid for from the pack: {string.Join(", ", cost.Select(kv => $"{bag[kv.Key] - Pack[kv.Key]}/{kv.Value} {kv.Key}"))}");
+        // Built, it is the blueprint's craft: its body weighs what its blocks do, it flies on the numbers the blueprint gives on this
+        // world (its pull, its air), and building it never pushed it out of the ground.
+        var tunables = _game.Zone.Data.Handling;
+        HandlingStats live = skiff?.Stats, planned = skiff == null ? null : HandlingModel.Compute(new StructureVessel(plan, tunables), HandlingFlight.Conditions(skiff.Controller.Zone), tunables);
+        float weighs = StructureBridge.Mass(plan).Mass;
+        bool numbers = live != null && MathF.Abs(live.Mass - planned.Mass) < 1e-3f && MathF.Abs(live.LiftMargin - planned.LiftMargin) < 1e-2f
+                       && MathF.Abs(live.Accel(Direction.Forward) - planned.Accel(Direction.Forward)) < 1e-3f && live.TurnRate == planned.TurnRate && live.TopSpeed == planned.TopSpeed;
+        Check(skiff != null && MathF.Abs(skiff.Body.Mass - weighs) < 0.5f && numbers && !pushed.Contains(skiff.Body),
+            $"the Skiff's body weighs what its blocks do ({skiff?.Body.Mass:F0} of {weighs:F0} kg), it flies on the blueprint's four numbers "
+            + (live == null ? "(it has none)" : $"({live.Accel(Direction.Forward):F1} of {planned.Accel(Direction.Forward):F1} m/s² forward, {live.TurnRate:F0} of {planned.TurnRate:F0}°/s, {live.TopSpeed:F0} of {planned.TopSpeed:F0} m/s, lift margin {live.LiftMargin:+0} of {planned.LiftMargin:+0} kN)")
+            + $", and building never pushed it out of the ground ({pushed.Count(b => b == skiff?.Body)} rescues)");
 
         _game.Mode = GameMode.Creative;
         bag = Pack.Storage.Contents;

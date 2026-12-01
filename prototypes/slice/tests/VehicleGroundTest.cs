@@ -22,7 +22,9 @@ namespace Slice.Tests;
 /// deepest overlap with anything solid stays under a stated tolerance, and with the rider kept in the seat it
 /// takes input and moves away under its own control. The hover bike also hops, standing and at full boost, and
 /// stays level in the air and lands rideable; thrown onto its roof it rights itself and drives on without a
-/// remount. Heavy ships break trees, light ones land on or clear a crown (VehicleGroundTest.Woods; --woods-only for those alone). Run with:
+/// remount. After those (as test-build ran them): ridden at a trunk and a crown it stops short of each, and in Survival it comes
+/// from the pack and goes back by the game's own keys (VehicleGroundTest.Controls). Heavy ships break trees, light ones land on or
+/// clear a crown (VehicleGroundTest.Woods; --woods-only for those alone). Run with:
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/VehicleGroundTest.tscn
 /// </summary>
 public partial class VehicleGroundTest : Node
@@ -107,47 +109,49 @@ public partial class VehicleGroundTest : Node
     /// <summary>A heading with nothing in the way for a good run.</summary>
     Vector3 ClearWay(Vector3 at)
     {
-        Vector3 chest = at + Vector3.Up * 1.4f;
         for (int k = 0; k < 16; k++)
         {
             Vector3 way = new Vector3(0f, 0f, -1f).Rotated(Vector3.Up, k * Mathf.Tau / 16f);
-            // Clear for its whole width, low and high, as its own rays see it (a trunk beside its line stops it).
-            Vector3 side = Vector3.Up.Cross(way).Normalized() * 0.7f;
-            bool blocked = _game.Bikes.Blocked(chest, way, 60f);
-            foreach (float s in new[] { -1f, 0f, 1f })
-                blocked = blocked || _game.Bikes.Blocked(at + Vector3.Up * 0.3f + side * s, way, 60f) || _game.Bikes.Blocked(at + Vector3.Up * 0.8f + side * s, way, 60f);
-            if (blocked) continue;
-            // And ground a rider would take: no bank steeper than one in two along it, no water.
-            bool ridable = true;
-            float last = _game.Bikes.SolidAt(at.X, at.Z, at.Y + 1.5f);
-            for (float d = 1.5f; d <= 45f && ridable; d += 1.5f)
-            {
-                Vector3 p = at + way * d;
-                float h = _game.Bikes.SurfaceAt(p.X, p.Z, last + 2f, out bool wet);
-                ridable = h - last < 0.7f && !wet; // a step down (a roof's edge) is ridden off
-                last = h;
-            }
-            if (ridable) return way;
+            if (Open(at, way, 60f, 45f)) return way;
         }
         return new Vector3(0f, 0f, -1f);
+    }
+
+    /// <summary>
+    /// Nothing in the way along a heading for this far, for the bike's whole width, low and high, as its own rays see it (a trunk
+    /// beside its line stops it), over ground a rider would take this far: no bank steeper than one in two, no water.
+    /// </summary>
+    bool Open(Vector3 at, Vector3 way, float clear, float ridden)
+    {
+        Vector3 side = Vector3.Up.Cross(way).Normalized() * 0.7f;
+        bool blocked = _game.Bikes.Blocked(at + Vector3.Up * 1.4f, way, clear);
+        foreach (float s in new[] { -1f, 0f, 1f })
+            blocked = blocked || _game.Bikes.Blocked(at + Vector3.Up * 0.3f + side * s, way, clear) || _game.Bikes.Blocked(at + Vector3.Up * 0.8f + side * s, way, clear);
+        if (blocked) return false;
+        float last = _game.Bikes.SolidAt(at.X, at.Z, at.Y + 1.5f);
+        for (float d = 1.5f; d <= ridden; d += 1.5f)
+        {
+            Vector3 p = at + way * d;
+            float h = _game.Bikes.SurfaceAt(p.X, p.Z, last + 2f, out bool wet);
+            if (h - last >= 0.7f || wet) return false; // a step down (a roof's edge) is ridden off
+            last = h;
+        }
+        return true;
     }
 
     static float YawOf(Vector3 way) => MathF.Atan2(-way.X, -way.Z);
 
     // ---- The hover bike -------------------------------------------------------------------------
-    /// <summary>How far any part of the bike's hull is into anything solid, m, measured apart from the bike's own rule.</summary>
-    /// <summary>How far any part of the bike's hull is into anything solid, m, measured apart from the bike's own rule: the density field at each corner and along the hull's floor, and a ray down onto the collision shapes.</summary>
-    float Sunk(HoverBike bike)
+    /// <summary>
+    /// How far any part of the bike's hull is into anything solid, m, measured apart from the bike's own rule: the engine's own
+    /// contact query with the hull's box against the collision shapes of the layers asked for (the ground's, a place's blocks and
+    /// hulls; or the flora's).
+    /// </summary>
+    float Sunk(HoverBike bike, uint mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull)
     {
-        // The engine's own contact query with the hull's box against every collision shape: the ground's, a place's blocks, hulls.
         Basis b = bike.Attitude;
-        Vector3 size = HoverBike.HullMax - HoverBike.HullMin;
-        var q = new PhysicsShapeQueryParameters3D
-        {
-            Shape = new BoxShape3D { Size = size }, CollisionMask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull, Margin = 0f,
-            Transform = new Transform3D(b, bike.Position + b * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f)),
-        };
-        return Separation(new[] { ((Shape3D)q.Shape, q.Transform) }, null);
+        var hull = new BoxShape3D { Size = HoverBike.HullMax - HoverBike.HullMin };
+        return Separation(new[] { ((Shape3D)hull, new Transform3D(b, bike.Position + b * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f))) }, null, mask);
     }
 
     /// <summary>A ridden bike's case: the rider stays seated throughout; afterwards it takes the throttle and rides off.</summary>
@@ -251,11 +255,9 @@ public partial class VehicleGroundTest : Node
     {
         GD.Print($"-- {mode}: the hover bike --");
         Vector3 spot = _openGround = FlatSpot(out _);
-        _game.Survivor.Dismount();
-        _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.2f).ToNumerics());
-        foreach (int x in _drive.UntilSettled()) yield return x;
-        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in Afoot(spot)) yield return x;
         Vector3 way = ClearWay(spot);
+        bool survival = mode == nameof(GameMode.Survival);
         HoverBike bike = _game.Bikes.Place(spot + way * 3f, YawOf(way));
         Check(_game.Survivor.Mount(bike), $"{mode}: on the hover bike");
         _game.Survivor.Yaw = bike.Yaw;
@@ -422,7 +424,28 @@ public partial class VehicleGroundTest : Node
 
         _game.Survivor.Dismount();
         _game.Bikes.Remove(bike);
-        if (mode == nameof(GameMode.Survival)) foreach (int x in AcrossWater()) yield return x;
+        if (survival) foreach (int x in AcrossWater()) yield return x;
+
+        // Added since test-build, so after every case that was there, which each start as they did: ridden at a trunk and a crown,
+        // on a bike placed as before; in Survival, the bike by the game's own keys (VehicleGroundTest.Controls).
+        foreach (int x in Afoot(spot)) yield return x;
+        bike = _game.Bikes.Place(spot + way * 3f, YawOf(way));
+        Check(_game.Survivor.Mount(bike), $"{mode}: on a hover bike again, for the trees");
+        foreach (int x in IntoTrees(bike, mode)) yield return x;
+        _game.Survivor.Dismount();
+        _game.Bikes.Remove(bike);
+        if (!survival) yield break;
+        foreach (int x in Afoot(spot)) yield return x;
+        foreach (int x in ByTheKeys(way)) yield return x;
+    }
+
+    /// <summary>The sleeper off any bike and on their feet on a spot, settled.</summary>
+    IEnumerable<int> Afoot(Vector3 spot)
+    {
+        _game.Survivor.Dismount();
+        _game.Survivor.PlaceOutside((spot + Vector3.Up * 0.2f).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        foreach (int x in _drive.Wait(30)) yield return x;
     }
 
     /// <summary>

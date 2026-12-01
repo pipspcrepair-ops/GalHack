@@ -24,8 +24,9 @@ namespace Slice.Tests;
 /// The loop, the one chain played the way a person plays it, headless: the pod comes down for real with the sleeper strapped
 /// in, and from then on only the game's own inputs are used (look, walk, keys, the mouse on the Tab menu). No teleports, no
 /// grants: every part is crafted from ore dug, every block paid for, every unlock earned. The one help is the marked TEST
-/// TIME-SCALE on crafting, so an hour of fabricating fits in a run; weather is calm and creatures still (printed). Its point is
-/// the chain, so it checks only the milestones: woke, out, a core, a base, a vessel, flew, landed, died and got the bag back.
+/// TIME-SCALE on crafting, so an hour of fabricating fits in a run; weather is calm and creatures still (printed), once the
+/// opening's weather is seen calm as a new game has it. Its point is the chain, so it checks only the milestones: woke (on a
+/// survivable start), out, a core, a base, a vessel, flew, landed (the pilot unhurt, the sleeper healthy), died and got the bag back.
 /// Every step on the way prints what it did; a milestone fails with the steps it missed, and the rest isn't played. The detail
 /// of each step is its own scene's (GatherTest, InventoryHandsTest, BaseBuildTest, TabMenuTest, JetpackAlertTest). Slow: once
 /// a batch.
@@ -72,6 +73,10 @@ public partial class LoopTest : FocusScene
     {
         foreach (int x in Begin(CraftScale, skipIntro: false)) yield return x;
         _game = Play.Game;
+        // The weather as a new game opens it, before the set-up calms it: nothing severe forecast for its first minutes.
+        var opening = _game.Zone.Weather.Sim.Timeline.Where(s => s.Start < Slice.Surface.SurfaceWeather.CalmOpening).ToList();
+        Step(opening.Count > 0 && !opening.Any(s => _game.Zone.Data.Weather.State(s.Kind).Severe),
+            $"the weather opens calm: {string.Join(", ", opening.Select(s => s.Kind))} for the first {Slice.Surface.SurfaceWeather.CalmOpening / 60:F0} minutes");
         Quiet(_game);
         // The steps are tested at full experience; the pace of levelling (the gain) is BuildTest's.
         _game.Zone.Data.Progress.Xp.Gain = 1;
@@ -115,8 +120,16 @@ public partial class LoopTest : FocusScene
     IEnumerable<int> Woke()
     {
         GD.Print("-- woke --");
+        // Survivable: full health, and wherever the world's air is breathed freely at sea level, it is at the way out too.
+        Bunker b = _game.Bunker;
+        var o2 = _game.Zone.Data.Breathing.Oxygen;
+        var (sea, seaToxic) = _game.Zone.AirAt(new Vector3(0f, _game.Zone.Spec.Sea.Level, 0f));
+        var (exit, exitToxic) = _game.Zone.AirAt(b.Outside + Vector3.Up * Slice.Player.Survivor.EyeHeight);
+        bool free = o2.FreelyBreathable(sea, seaToxic, hardAir: 0);
+        Step(_game.Suit.Vitals.Health == _game.Suit.Sim.Data.Vitals.Health.Max && (!free || o2.FreelyBreathable(exit, exitToxic, hardAir: 0)),
+            $"the start is survivable: {_game.Suit.Vitals.Health:F0} health, and {(free ? "the world's air breathes freely, as it does" : "the world's air can't be breathed freely, nor")} at the way out ({exit:F1}% oxygen{(exitToxic ? ", toxic" : "")}, {b.Outside.Y:F0} m up)");
         foreach (int x in Play.Wake(Step)) yield return x;
-        Milestone("woke: in the cryopod, the Sleeper tool made, out of the pod and the locker's kit taken");
+        Milestone("woke: the weather calm and the start survivable, in the cryopod, the Sleeper tool made, out of the pod and the locker's kit taken");
     }
 
     IEnumerable<int> Out()
@@ -387,6 +400,7 @@ public partial class LoopTest : FocusScene
         Vector3 start = v.Body.Position.ToGodot();
         _pad = start;
         float built = v.Body.Damage;
+        double harm = BodyHarm();
         Vector3 target = Play.FlatSpot(start, 560f, 0.5f, 0.3f);
         _game.Controls.Hold(Key.Space);
         for (int i = 0; i < 120; i++) yield return 0;
@@ -425,8 +439,15 @@ public partial class LoopTest : FocusScene
         foreach (int x in Drive.Wait(60)) yield return x;
         Step(v.Controller.Frozen && v.Body.Damage == built, $"landed on its gear, undamaged ({v.AboveGround:F1} m up, damage {v.Body.Damage:F3}, {built:F3} before take-off)");
         Step(v.Power.FuelUnits < fuelled, $"the flight burned fuel: {fuelled:F1} fuel units to {v.Power.FuelUnits:F1}");
-        Milestone("landed: on its gear, undamaged, 500 m from where it took off");
+        Step(BodyHarm() <= harm, $"the pilot came through the flight unhurt ({BodyHarm() - harm:F1} health to blows and falls)");
+        var suit = _game.Suit;
+        Step(suit.Vitals.Health > suit.Sim.Data.Vitals.Health.Max * 0.5 && suit.Vitals.Food > 0,
+            $"the sleeper comes through the loop healthy: {suit.Vitals.Health:F0} health, food {suit.FoodShare * 100:F0}%, after {_game.Stats.Seconds / 60:F0} min of play");
+        Milestone("landed: on its gear, undamaged, 500 m from where it took off, the pilot unhurt and the sleeper healthy");
     }
+
+    /// <summary>What blows and falls have cost, apart from what the climate wears away.</summary>
+    double BodyHarm() => _game.Suit.Lost.GetValueOrDefault(SurvivalVitals.Model.DamageKind.Hit) + _game.Suit.Lost.GetValueOrDefault(SurvivalVitals.Model.DamageKind.Fall);
 
     // ==== Died and got the bag back ================================================================
 

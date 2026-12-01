@@ -24,7 +24,8 @@ namespace Slice.Tests;
 /// vessel without steering and it eases back behind on letting go; the wheel zooms it between just
 /// outside the hull and several hull sizes; it is never inside the hull's bounds or the ground. The
 /// same free look and zoom on foot (the sleeper keeps facing its way) and on the hover bike (the bike
-/// keeps its heading).
+/// keeps its heading). On foot in third person, the sleeper's own figure turns with the view, its legs
+/// walk while it walks and are still when it stands.
 ///
 /// Run (no --fixed-fps: drawn frames must fall between physics ticks):
 ///   Godot --headless --path prototypes/slice res://tests/PilotCamTest.tscn
@@ -271,6 +272,7 @@ public partial class PilotCamTest : Node
         S.PlaceOutside((site + Vector3.Up * 0.5f).ToNumerics());
         foreach (int x in _drive.Wait(40)) yield return x;
         _game.ThirdPerson = true;
+        foreach (int x in OwnFigure()) yield return x;
         foreach (int x in FreeLookAndZoom("on foot", () => S.Eye().Origin, () => S.Yaw, "the sleeper's heading")) yield return x;
 
         // ---- On the hover bike, riding ------------------------------------------------------------------
@@ -375,6 +377,41 @@ public partial class PilotCamTest : Node
         }
         c.ReleaseAll();
         c.Look = Vector2.Zero;
+    }
+
+    /// <summary>The sleeper's own figure, as third person shows it on foot: it faces the way you look, and walks when you walk.</summary>
+    IEnumerable<int> OwnFigure()
+    {
+        static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
+        float worst = 0f;
+        foreach (float turn in new[] { 1.1f + (float)_rng.NextDouble(), -2.3f })
+        {
+            S.Yaw += turn;
+            foreach (int x in _drive.Wait(20)) yield return x;
+            worst = MathF.Max(worst, Mathf.RadToDeg(Flat(-_game.Figure.GlobalTransform.Basis.Z).AngleTo(Flat(S.WorldLook()))));
+        }
+        Check(worst < 10f, $"on foot, third person, the figure turns with the view: its forward within {worst:F1}° of the view's after two turns");
+        static float Spread(List<Vector3> feet) => feet.Count == 0 ? 0f : feet.Max(f => f.Z) - feet.Min(f => f.Z) + feet.Max(f => f.Y) - feet.Min(f => f.Y);
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, S.WorldFeet, 12f)} trees and boulders felled round the sleeper, for a clear walk)");
+        var walking = new List<Vector3>();
+        Vector3 from = S.WorldFeet;
+        _game.Controls.Hold(Key.W);
+        for (int i = 0; i < 70; i++)
+        {
+            yield return 0;
+            if (i > 20) walking.Add(CharacterModel.Feet(_game.Figure).left);
+        }
+        _game.Controls.ReleaseAll();
+        float walked = new Vector2(S.WorldFeet.X - from.X, S.WorldFeet.Z - from.Z).Length();
+        foreach (int x in _drive.Wait(60)) yield return x;
+        var standing = new List<Vector3>();
+        for (int i = 0; i < 40; i++)
+        {
+            yield return 0;
+            standing.Add(CharacterModel.Feet(_game.Figure).left);
+        }
+        Check(walked > 3f && Spread(walking) > 0.25f && Spread(standing) < 0.02f,
+            $"on foot, third person, its legs walk while it walks and are still when it stands (walked {walked:F1} m in 70 ticks; a foot moves {Spread(walking):F2} m walking, {Spread(standing):F3} m standing)");
     }
 
     /// <summary>

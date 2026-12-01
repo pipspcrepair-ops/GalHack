@@ -44,12 +44,12 @@ public partial class VehicleGroundTest
     }
 
     /// <summary>
-    /// How far a set of shapes must move to be clear of every collision shape it overlaps (the ground's, a place's blocks,
-    /// hulls), m, by the engine's own contact query: the deepest contact's way out, out the top first where it is in a floor,
-    /// a pass at a time until nothing overlaps by more than 5 mm. (A single contact's depth overstates it: a mesh of blocks
-    /// offers a long way out sideways at every seam.)
+    /// How far a set of shapes must move to be clear of every collision shape it overlaps on the layers asked for (the ground's,
+    /// a place's blocks, hulls; or the flora's), m, by the engine's own contact query: the deepest contact's way out, out the top
+    /// first where it is in a floor, a pass at a time until nothing overlaps by more than 5 mm. (A single contact's depth
+    /// overstates it: a mesh of blocks offers a long way out sideways at every seam.)
     /// </summary>
-    float Separation(IReadOnlyList<(Shape3D shape, Transform3D at)> shapes, Rid? self)
+    float Separation(IReadOnlyList<(Shape3D shape, Transform3D at)> shapes, Rid? self, uint mask = Layers.World | Layers.Hull)
     {
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
         Vector3 moved = Vector3.Zero;
@@ -61,7 +61,7 @@ public partial class VehicleGroundTest
             {
                 var q = new PhysicsShapeQueryParameters3D
                 {
-                    Shape = shape, Transform = new Transform3D(at.Basis, at.Origin + moved), CollisionMask = Layers.World | Layers.Hull, Margin = 0f,
+                    Shape = shape, Transform = new Transform3D(at.Basis, at.Origin + moved), CollisionMask = mask, Margin = 0f,
                 };
                 if (self is Rid rid) q.Exclude = new Godot.Collections.Array<Rid> { rid };
                 var points = space.CollideShape(q, 16);

@@ -8,6 +8,7 @@ using Godot;
 using PlanetSurface.Terrain;
 using Slice.Construction;
 using Slice.Ui;
+using Slice.Vehicles;
 using Slice.Vessels;
 using N = System.Numerics;
 using GalHack.Testing;
@@ -19,9 +20,240 @@ namespace Slice.Tests;
 /// Heavy ships break trees (the owner's ruling): the biggest flyer let down by its pilot onto a wood ends on its gear on the
 /// ground, the trees under it felled and none left in its hull, and the frames while they break keep the 16.7 ms budget; the
 /// smallest flyer let down onto the nearest tree's crown ends landed there or clear of it, never held up, neither flying nor landed.
+/// And the hover bike ridden flat out at a trunk and at a crown's low edge (a tree stood for it) stops short of each, never into it.
 /// </summary>
 public partial class VehicleGroundTest
 {
+    /// <summary>
+    /// The ridden bike set 14 m out from a trunk, and from the edge of a crown at its body's height (<see cref="Low"/> to
+    /// <see cref="High"/> over the ground), with nothing else in the way, and ridden at it for four seconds: it comes up to it
+    /// (within 3 m, or the ride said nothing and the next is tried), stops short and never goes into it. The trunk is one of the
+    /// world's, looked for round the open ground, then round flat spots further out (the bike and rider set there, the trees
+    /// streamed in), five places in all; the crown is a tree stood for the case (<see cref="LowCrown"/>).
+    /// </summary>
+    IEnumerable<int> IntoTrees(HoverBike bike, string mode)
+    {
+        var wanted = new Wanted("trunk within 120 m with a clear 14 m run at it", 5);
+        for (int roll = 0; wanted.Again; roll++)
+        {
+            Vector3 around = roll == 0 ? _openGround : new Playthrough(_game).FlatSpot(_openGround, 150f * roll, roll * 2.1f, span: 12f);
+            foreach (int x in BikeTo(bike, around)) yield return x;
+            var (seen, clear, rode) = (0, 0, false);
+            foreach (int x in RideAt(bike, mode, "trunk", Runs(around).Take(16), r => (seen, clear, rode) = r)) yield return x;
+            if (rode) wanted.Have();
+            else wanted.Lacked($"{_game.World}, round {around}: {seen} runs, {clear} of them clear");
+        }
+        foreach (int x in LowCrown(bike)) yield return x;
+        if (_lowCrown is var (tree, at, low, stem))
+        {
+            var (seen, clear, rode) = (0, 0, false);
+            foreach (int x in RideAt(bike, mode, "crown's low edge", CrownRuns(tree, at, low, stem), r => (seen, clear, rode) = r)) yield return x;
+            if (!rode) Fail($"{mode}: ridden at the stood tree's low crown, the bike never came up to it ({seen} runs, {clear} of them clear)");
+        }
+        foreach (int x in BikeTo(bike, _openGround)) yield return x; // back where the bike's cases began
+    }
+
+    /// <summary>The ridden bike set on a spot, the ground and its flora's collision streamed in round it.</summary>
+    IEnumerable<int> BikeTo(HoverBike bike, Vector3 at)
+    {
+        TerrainStreamer streamer = _game.Zone.Streamer;
+        bike.Position = at + Vector3.Up * HoverBike.Hover;
+        bike.Settle();
+        for (int i = 0; i < 900 && !(streamer.SolidsReady && streamer.CollidesAt(at)); i++) yield return 0;
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>
+    /// Rides the bike at each run in turn till one comes up to its target: that one is checked (it stops short of it and never goes
+    /// into the flora). A run-up is clear of anything solid and over ground a rider takes. Reports how many runs there were, how many
+    /// had a clear run-up, and whether one was ridden.
+    /// </summary>
+    IEnumerable<int> RideAt(HoverBike bike, string mode, string name, IEnumerable<(Vector3 target, Vector3 away, float stop, long id)> runs, Action<(int, int, bool)> report)
+    {
+        int seen = 0, clear = 0;
+        foreach (var (target, away, stop, _) in runs)
+        {
+            seen++;
+            Vector3 start = _game.Zone.GroundAt(target.X + away.X * 14f, target.Z + away.Z * 14f);
+            if (!Open(start, -away, 14f - stop - 2f, 12f)) continue;
+            clear++;
+            bike.Position = start + Vector3.Up * HoverBike.Hover;
+            bike.Yaw = _game.Survivor.Yaw = YawOf(-away);
+            bike.Velocity = Vector3.Zero;
+            bike.SetUpright();
+            float nearest = float.MaxValue, deepest = 0f;
+            _game.Controls.Hold(Key.W);
+            for (int i = 0; i < 240; i++)
+            {
+                yield return 0;
+                nearest = MathF.Min(nearest, new Vector2(bike.Position.X - target.X, bike.Position.Z - target.Z).Length());
+                deepest = MathF.Max(deepest, Sunk(bike, Layers.Flora));
+            }
+            _game.Controls.Hold(Key.W, false);
+            foreach (int x in Stop(bike)) yield return x;
+            if (nearest > stop + 3f)
+            {
+                GD.Print($"  ({mode}: ridden at a {name} at {target}, it came no nearer than {nearest:F1} m: the next)");
+                continue;
+            }
+            report((seen, clear, true));
+            Check(nearest > stop, $"{mode}, a hover bike ridden at a {name} stops short of it: closest {nearest:F2} m to its {(name == "trunk" ? "axis" : "edge")} (solid within {stop:F2} m)");
+            Check(deepest < BikeTolerance, $"{mode}, a hover bike ridden at a {name} never goes into it: deepest {deepest * 100f:F1} cm into the flora (tolerance {BikeTolerance * 100f:F0} cm)");
+            yield break;
+        }
+        report((seen, clear, false));
+    }
+
+    /// <summary>
+    /// The tree stood for the crown case (its scatter id), where it stands, the point of its crown in the band, and how far out from
+    /// its axis its crown begins (its stem's radius and half a metre); stood once, ridden at in each mode.
+    /// </summary>
+    (long id, Vector3 at, Vector3 low, float stem)? _lowCrown;
+
+    /// <summary>
+    /// Set-up (printed): one of this world's own trees, of a species and a size in its kind's range on this world that hang a point of
+    /// its crown, half a metre or more out from its stem, at the ridden bike's body height (its lowest that can), stood on dry, flat
+    /// ground a rider can come at from three sides or more (so the crown hangs that high over the ground ridden), about 1.8 km from
+    /// the start (toward the world's middle first, then round; beyond the ground streamed in at full detail so far) the way the world
+    /// stands a ruin's trees: in the ground palette's planted set, which the streamer builds, trunk and crown colliders and all, as it
+    /// brings that ground in. Anything else solid within 20 m felled for a clear run. The bike and rider are taken there and the tree
+    /// waited for (a minute at most).
+    /// </summary>
+    IEnumerable<int> LowCrown(HoverBike bike)
+    {
+        var zone = _game.Zone;
+        var planet = zone.Planet;
+        TerrainStreamer streamer = zone.Streamer;
+        if (_lowCrown == null)
+        {
+            // 1.8 km out, toward the world's middle first, then round: inside the frame (a spot past its edge would shift it).
+            Vector3 middle = new Vector3((float)planet.Width * 0.5f, 0f, (float)planet.Height * 0.5f), from = planet.Canonical(_game.Start);
+            Vector3 toward = (middle - from) with { Y = 0f };
+            toward = toward.LengthSquared() < 1f ? Vector3.Right : toward.Normalized();
+            Vector3? found = null;
+            for (int k = 0; k < 8 && found == null; k++)
+            {
+                Vector3 there = _game.Start + toward.Rotated(Vector3.Up, k * Mathf.Tau / 8f) * 1800f;
+                if (there.X > 400f && there.X < planet.Width - 400f && there.Z > 400f && there.Z < planet.Height - 400f) found = RideableSpot(there);
+            }
+            if (found is not Vector3 spot)
+            {
+                Fail($"ground to stand a tree on for the bike's crown case: no dry, flat spot with rideable ground round it 1.8 km from the start, eight ways ({_game.World})");
+                yield break;
+            }
+            Vector3 c = planet.Canonical(spot);
+            GroundPalette pal = planet.Palette;
+            PlanetFlora book = pal.Flora;
+            // Of every tree species in the world's own book, at a size in its kind's range on this world, the one that hangs a point of
+            // its crown, half a metre or more out from its stem, in the band: its lowest point if it can (nothing of the crown under the
+            // bike), else as low a point as can, at a size nearest the middle of that range.
+            (Planets.Look.Flora kind, GalHack.Plants.Plant plant, float scale, N.Vector3 point)? best = null;
+            (int rank, float off) bestFit = (int.MaxValue, float.MaxValue);
+            foreach (GalHack.Plants.Plant plant in book.Book.Plants)
+            {
+                if (!plant.Tree || plant.Canopy is not { Length: > 0 } hulls || hulls[0].Length == 0 || book.ScaleRange(plant.Family) is not var (lo, hi)) continue;
+                if (Enum.GetValues<Planets.Look.Flora>().Where(k => Planets.Surface.FloraMeshes.IsTree(k) && PlanetFlora.FamilyOf(k) == plant.Family).Select(k => (Planets.Look.Flora?)k).FirstOrDefault() is not Planets.Look.Flora treeKind) continue;
+                N.Vector3[] points = hulls[0].SelectMany(h => h).Where(v => v.Y > 0.05f).OrderBy(v => v.Y).ToArray();
+                for (int rank = 0; rank < points.Length && rank <= bestFit.rank; rank++)
+                {
+                    // That point over the ground at a size: on the plant, scaled, over its foot sunk into the ground.
+                    N.Vector3 v = points[rank];
+                    float least = MathF.Max(lo, (Low + FloraSolidRules.Sink) / v.Y), most = MathF.Min(hi, (High + FloraSolidRules.Sink) / v.Y);
+                    float scale = (least + most) * 0.5f, off = MathF.Abs(scale - (lo + hi) * 0.5f), outward = MathF.Sqrt(v.X * v.X + v.Z * v.Z);
+                    if (least > most || (outward - plant.TrunkRadius) * scale < 0.5f) continue;
+                    if (rank < bestFit.rank || off < bestFit.off) (bestFit, best) = ((rank, off), (treeKind, plant, scale, v));
+                    break;
+                }
+            }
+            if (best is not var (kind, species, size, point))
+            {
+                Fail($"a tree to stand for the bike's crown case: no species of this world's hangs its crown, half a metre or more out from its stem, {Low:F2} to {High:F2} m over the ground at a size it grows to ({_game.World})");
+                yield break;
+            }
+            long id = FarBuilder.ScatterIdAt(c.X, c.Z);
+            pal.Planted[id] = new PlantedFlora(kind, c.X, c.Z, planet.Source.SurfaceHeight(c.X, c.Z), size, 0f, book.Tint(species, 0.5f, c.X, c.Z), species);
+            GD.Print($"  (set-up: a {kind} of this world's, scale {size:F2}, its crown {species.Canopy[0].SelectMany(h => h).Min(v => v.Y) * size - FloraSolidRules.Sink:F2} to {species.Canopy[0].SelectMany(h => h).Max(v => v.Y) * size - FloraSolidRules.Sink:F2} m over the ground, stood at {spot}, {spot.DistanceTo(_game.Start):F0} m from the start)");
+            _lowCrown = (id, spot, spot + new Vector3(point.X, point.Y, point.Z) * size + Vector3.Down * FloraSolidRules.Sink, species.TrunkRadius * size + 0.5f);
+        }
+        var (tree, at, _, _) = _lowCrown.Value;
+        foreach (int x in BikeTo(bike, at)) yield return x;
+        bool Stands() => streamer.SolidsNear(at, 3f, canopies: true).Any(s => s.solid.Id == tree);
+        for (int i = 0; i < 3600 && !Stands(); i++) yield return 0;
+        if (!Stands())
+        {
+            Fail($"the tree stood for the bike's crown case at {at} comes in with the ground round it (it never did in a minute)");
+            yield break;
+        }
+        int felled = 0;
+        foreach (var (s, off) in streamer.SolidsNear(at, 20f, canopies: true).ToList())
+            if (s.Id != tree && zone.Fell(s.Id, s.Center + off)) felled++;
+        GD.Print($"  (set-up: {felled} other trees and boulders felled round it)");
+        // Felling sends the ground's flora back to be built again: the tree is waited for once more.
+        for (int i = 0; i < 3600 && !(streamer.SolidsReady && Stands()); i++) yield return 0;
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>
+    /// A dry, flat spot near a point (a ring search outward, 400 m at most): the ground 5 and 10 m out on all eight sides within half a
+    /// metre of it, and a rider's way in from 20 m out on three of the sides or more; or null.
+    /// </summary>
+    Vector3? RideableSpot(Vector3 near)
+    {
+        var zone = _game.Zone;
+        for (int i = 0; i < 160; i++)
+        {
+            float a = i * 0.7f, r = i * 2.5f;
+            Vector3 p = zone.GroundAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+            if (p.Y < zone.Planet.Source.WaterLevel + 1f) continue;
+            var sides = Enumerable.Range(0, 8).Select(k => Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 8f)).ToList();
+            if (sides.Any(d => new[] { 5f, 10f }.Any(r => MathF.Abs(zone.GroundAt(p.X + d.X * r, p.Z + d.Z * r).Y - p.Y) > 0.5f))) continue;
+            if (sides.Count(d => Open(zone.GroundAt(p.X + d.X * 20f, p.Z + d.Z * 20f), -d, 0f, 18f)) >= 3) return p;
+        }
+        return null;
+    }
+
+    /// <summary>The band over the ground a stood crown's point is hung in, m: inside the ridden bike's body, so it meets it.</summary>
+    const float Low = HoverBike.Hover + 0.05f, High = HoverBike.Hover + 0.9f;
+
+    /// <summary>
+    /// The runs at the world's trunks within 120 m of a point (wider than half a metre), the nearest four, each from 8 sides: the
+    /// trunk's axis, the way back out from it, its radius, and its tree.
+    /// </summary>
+    IEnumerable<(Vector3 target, Vector3 away, float stop, long id)> Runs(Vector3 around) =>
+        _game.Zone.Streamer.SolidsNear(around, 120f).Where(n => n.solid.IsTrunk && n.solid.Fellable && n.solid.Extents.X > 0.25f).GroupBy(n => n.solid.Id).Select(g => g.First())
+            .OrderBy(n => (n.solid.Center + n.offset).DistanceTo(around)).Take(4)
+            .SelectMany(n => Enumerable.Range(0, 8).Select(k => (n.solid.Center + n.offset, Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 8f), n.solid.Extents.X, n.solid.Id)));
+
+    /// <summary>
+    /// The runs at the stood tree's crown, from 8 sides out of the cleared ground round it, the side its point in the band is on first:
+    /// each at the point where the tree first meets level rays from 20 m out at that point's height and every 10 cm through the bike's
+    /// box over the tree's foot, bottom to top and a bob above (where the bike will meet it), and the way back out from it. A hit
+    /// counts as crown by where it is, <paramref name="stem"/> or more out from the axis (the streamer gives a crown's hit as its
+    /// tree's trunk); a side with none has no run.
+    /// </summary>
+    IEnumerable<(Vector3 target, Vector3 away, float stop, long id)> CrownRuns(long tree, Vector3 at, Vector3 low, float stem)
+    {
+        var space = _game.Zone.GetWorld3D().DirectSpaceState;
+        Vector3 side = ((low - at) with { Y = 0f }).Normalized();
+        float[] heights = Enumerable.Range(0, 13).Select(i => HoverBike.Hover + HoverBike.HullMin.Y + 0.1f * i).Prepend(low.Y - at.Y + 0.02f).ToArray();
+        for (int k = 0; k < 8; k++)
+        {
+            Vector3 away = side.Rotated(Vector3.Up, k * Mathf.Tau / 8f), from = _game.Zone.GroundAt(at.X + away.X * 20f, at.Z + away.Z * 20f);
+            Vector3? first = null;
+            float Out(Vector3 q) => new Vector2(q.X - from.X, q.Z - from.Z).Length();
+            foreach (float up in heights)
+            {
+                Vector3 o = new Vector3(from.X, at.Y + up, from.Z);
+                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(o, new Vector3(at.X, o.Y, at.Z), Layers.Flora));
+                if (hit.Count == 0) continue;
+                _game.Zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out FloraSolid met);
+                Vector3 p = (Vector3)hit["position"];
+                if (met.Id == tree && new Vector2(p.X - at.X, p.Z - at.Z).Length() >= stem && (first is not Vector3 f || Out(p) < Out(f))) first = p;
+            }
+            if (first is Vector3 t) yield return (t, away, 0.3f, tree);
+        }
+    }
+
     IEnumerable<int> Woods()
     {
         GD.Print("== woods ==");
