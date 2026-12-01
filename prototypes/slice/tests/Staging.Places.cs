@@ -271,9 +271,10 @@ public sealed partial class Staging
     }
 
     /// <summary>
-    /// Issue 657: a standing eye inside the bunker, on its floor 3 to 6 m off the worst water over it (StartTest.WaterOver; what stands
-    /// in the open room or stairwell first) and looking at it; with none, from the room's back corner out of the door. --eye=x,y,z and
-    /// --look=x,y,z (the bunker's own frame, as printed) pin the framing, so a fix's after shot on the same seed is framed the same.
+    /// Issue 657: a standing eye inside the bunker, on its floor 3 to 6 m off the worst water standing in the open room or stairwell
+    /// (StartTest.WaterOver) and looking at it; with water only over the roof (in its earth), from the top step looking at that; with
+    /// none, from the room's back corner out of the door. --eye=x,y,z and --look=x,y,z (the bunker's own frame, as printed) pin the
+    /// framing, so a fix's after shot on the same seed is framed the same.
     /// </summary>
     IEnumerable<int> BunkerWaterView()
     {
@@ -293,7 +294,7 @@ public sealed partial class Staging
             // What stands in the open room or stairwell (under 3 m over its floor) first: higher is over the roof, in the earth.
             var worst = wet.OrderBy(w => w.Over > 3f).ThenByDescending(w => w.Over).First();
             look = worst.Floor + Vector3.Up * worst.Over;
-            Vector3 stand = b.Floors().Where(f => new Vector2(f.X - worst.Floor.X, f.Z - worst.Floor.Z).Length() is >= 3f and <= 6f).OrderBy(f => f.Y).FirstOrDefault(worst.Floor);
+            Vector3 stand = worst.Over > 3f ? b.StairTop : b.Floors().Where(f => new Vector2(f.X - worst.Floor.X, f.Z - worst.Floor.Z).Length() is >= 3f and <= 6f).OrderBy(f => f.Y).FirstOrDefault(worst.Floor);
             eye = stand + Vector3.Up * Slice.Player.Survivor.EyeHeight;
             GD.Print($"(bunkerwater: {wet.Count} points wet; the worst {worst.Water} {worst.Over:F2} m over the floor at {worst.Floor})");
         }
