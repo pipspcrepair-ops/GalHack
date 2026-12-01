@@ -1134,6 +1134,30 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 - **Builds:** one cloud-shadow term from the same cloud field the sky draws, read by every sun-lit material, never a copy per shader. The job first checks what Godot already offers.
 - **Proof:** under drifting cloud, one shadow edge crosses the ground, a building, a vessel and the sleeper together, lined up with its cloud overhead, on 2 worlds, in clips.
 
+**F52 Better falling weather** (owner, 1 Dec: "improved weather particles, for ash, rain, snow, hail, you name it"; after T2.7, whose drawn-world offset particles read through, T4.4, whose one shelter lookup keeps them out of rooms ([#273](https://github.com/pipspcrepair-ops/GalHack/issues/273) stays there), and T4.10, whose budget they fit)
+- **Takes in** [#596](https://github.com/pipspcrepair-ops/GalHack/issues/596) (falling rain) and the falling half of [#607](https://github.com/pipspcrepair-ops/GalHack/issues/607) (snowflakes in calm and in wind). Settling snow stays with #607. The eruption, its column and where ash comes from stay with [#606](https://github.com/pipspcrepair-ops/GalHack/issues/606); how ash falls is drawn here.
+- **Today:**
+  - `WeatherRig` (planet-surface/src/WeatherView/WeatherRig.cs) draws five emitters round the camera: rain, snow, grit, dust puffs and embers.
+  - It reads the one `Sim.Current` and the wind at the camera (`Forces.AirAt`).
+  - Ash is the snow emitter tinted grey by a share of the embers.
+  - The weather prototype's `WeatherFx` (weather/src/Fx/WeatherFx.cs) is a second rig with its own emitters.
+  - There is no hail in the weather model or in DESIGN.md.
+- **Builds:**
+  - **One rig and one conditions source,** with the wind from the shared lookup. If nothing still uses `WeatherFx`, it is deleted.
+  - **Its own look and fall for each kind:**
+    - rain: fine, faint and layered, slanted by the world's wind, as #596 asks;
+    - snow: soft flakes in calm, fine driven snow in wind;
+    - ash: its own grey flakes, not tinted snow;
+    - hail: hard pellets that bounce;
+    - dust and embers, also redone ("you name it").
+  - **Hail adds no new weather state.** It is a thunderstorm's fall below a temperature threshold, one smooth step like the snow rule (`SnowBelow`, WeatherSim.cs around 524).
+  - **Ash falls from the sources it has today** (a fire storm's embers, so nothing is lost), and from #606's vents once they exist.
+  - **Look and sound only.** No warning or build-up before a hit (owner, 24 Nov).
+- **Proof:**
+  - Clips of each kind, from the ground and under a roof edge, on fresh worlds where it falls.
+  - Wind slant matches the world's wind.
+  - The fall stays within T4.10's budget on the minimum-spec stand-in in the heaviest storm.
+
 ## Band 4: ships and space
 
 **F32 Shields** [#46](https://github.com/pipspcrepair-ops/GalHack/issues/46) (after T4.1; placed before F13, whose faction ships use them)
