@@ -163,6 +163,27 @@ public sealed class TerrainStamp
         return wall;
     }
 
+    /// <summary>The floor of every room it digs below ground, for <see cref="PlanetTerrainSource.Floods"/> (<see cref="DugFloors(bool[], int, int, int, int, int, int, int)"/>).</summary>
+    public System.Collections.Generic.IEnumerable<System.Numerics.Vector3> DugFloors() => DugFloors(_carve, _carveX, _carveY, _carveZ, _carveW, _carveH, _carveD, PadY);
+
+    /// <summary>
+    /// The floor of every room a carve digs below a pad, world metres: the bottom of each carved cell under the layer a ground
+    /// floor sits in (the pad's top cell, poi-generator's Assembler.GroundY) that has no carved cell beneath it, at the cell's
+    /// middle. A place standing on its pad digs only that layer, and has none. The carve as a stamp holds it (layers of rows from
+    /// the box's corner).
+    /// </summary>
+    public static System.Collections.Generic.IEnumerable<System.Numerics.Vector3> DugFloors(bool[] carve, int x0, int y0, int z0, int w, int h, int d, int padY)
+    {
+        if (carve == null) yield break;
+        for (int y = 0; y < h && y0 + y < padY - 1; y++)
+        for (int z = 0; z < d; z++)
+        for (int x = 0; x < w; x++)
+        {
+            int i = (y * d + z) * w + x;
+            if (carve[i] && (y == 0 || !carve[i - w * d])) yield return new System.Numerics.Vector3(x0 + x + 0.5f, y0 + y, z0 + z + 0.5f);
+        }
+    }
+
     /// <summary>Lowest world y any carved cell reaches, or <see cref="PadY"/> when nothing is carved.</summary>
     public int CarveBottom => Shape == StampShape.Road ? (_boreBottom == float.MaxValue ? PadY : (int)MathF.Floor(_boreBottom) - 1)
         : _carve != null ? _carveY : PadY - (Shape is StampShape.Bowl or StampShape.Furrow or StampShape.Pit ? (int)Math.Ceiling(Depth) + 1 : 0);

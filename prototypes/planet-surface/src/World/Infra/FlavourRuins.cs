@@ -651,6 +651,8 @@ public static class FlavourRuins
         {
             Walls = walls, Surface = f.Tags.Contains("wayside") ? (layout.Variant?.Tech switch { "low" => StampSurface.Dirt, "unique" => StampSurface.Natural, _ => StampSurface.Concrete }) : f.Tags.Contains("shop") ? StampSurface.Concrete : f.Tags.Contains("farmstead") || f.Tags.Contains("shed") ? StampSurface.Dirt : StampSurface.Natural, Wear = 0.9f,
         };
+        // Nothing it digs below ground where water stands over the floor (the one site check for rooms below ground, T7.3).
+        if (bare.Floods(stamp.DugFloors())) return null;
         return new FlavourRuin
         {
             Family = f, Layout = layout, Library = lib, OriginX = ox, OriginY = pad, OriginZ = oz, SpawnSeed = rng.NextU64(), Stamp = stamp,

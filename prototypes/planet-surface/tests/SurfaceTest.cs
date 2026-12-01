@@ -80,6 +80,7 @@ public partial class SurfaceTest : Node
             await Run("Eras", EraChecks);
             await Run("Ground", GroundChecks);
             await Run("Dungeons", DungeonChecks);
+            await Run("Dug", DugChecks);
             await Run("Under", UnderChecks);
             await Run("Water", WaterChecks);
             await Run("Shores", ShoreChecks);

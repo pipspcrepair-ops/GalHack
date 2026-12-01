@@ -508,7 +508,10 @@ public sealed class CityPlan
         {
             if (made[i] is not { } m) continue;
             CityLotPlan lot = city.Lots[i];
-            lot.Site = Set(m.Layout, m.State, fams[i], lot, w, h);
+            PoiSite site = Set(m.Layout, m.State, fams[i], lot, w, h);
+            // Nothing it digs below ground where water stands over the floor (the one site check for rooms below ground, T7.3): the lot stays empty.
+            if (bare.Floods(site.Stamp.DugFloors())) continue;
+            lot.Site = site;
             lot.Site.Occupancy = m.Occ;
             lot.Site.Make = () => PoiFactory.Spawn(lib, m.Layout, m.State, m.Seed, profile, m.Occ);
             city.Sites.Add(lot.Site);

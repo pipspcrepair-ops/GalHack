@@ -505,43 +505,13 @@ public sealed class Bunker
         return null;
     }
 
-    /// <summary>
-    /// How far from a floor cell's middle water may lie and still be drawn over the cell, m. A river's sheet runs on in under its
-    /// banks so the ground makes its edge (FarBuilder.BuildRiverWater): over every 2 m square within two squares, either way, of a
-    /// sample in its channel (5.7 m on the diagonal), and those samples reach 1.5 m past the water; a cell's half and the 2 m
-    /// spacing water is looked for at add the rest. Dug out there, a room or stairwell has the sheet standing in it (issue 657: a
-    /// swamp's river 7.3 m off drew its sheet over the room).
-    /// </summary>
-    const float WaterReach = 10f;
-
-    /// <summary>
-    /// Whether any water (a river's, the sea's: <see cref="GalHack.Terrain.PlanetTerrainSource.WaterSurfaceAt"/>) within reach of the room's or
-    /// the stairwell's floor stands over that floor: it would stand in the bunker, or over its roof (issue 657).
-    /// </summary>
-    static bool Flooded(SurfaceZone zone, Site site)
-    {
-        GalHack.Terrain.PlanetTerrainSource src = zone.Planet.Source;
-        List<Vector3> floors = FloorsOf(site.Origin, site.Heading, site.Steps).ToList();
-        float x0 = floors.Min(f => f.X) - WaterReach, x1 = floors.Max(f => f.X) + WaterReach;
-        float z0 = floors.Min(f => f.Z) - WaterReach, z1 = floors.Max(f => f.Z) + WaterReach;
-        // Every 2 m: a river's water is wider than that (RiverWidth: 4 m at the least).
-        for (float x = x0; x <= x1; x += 2f)
-        for (float z = z0; z <= z1; z += 2f)
-        {
-            if (!src.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(x, zone.Planet.Width), Planets.Gen.Mathx.Wrap(z, zone.Planet.Height), out float surface)) continue;
-            foreach (Vector3 f in floors)
-                if (surface > f.Y && new Vector2(f.X - x, f.Z - z).Length() <= WaterReach) return true;
-        }
-        return false;
-    }
-
     /// <summary>The middle of each of its floor's cells (the room's, the stairwell's: a step's lower tread), in the world.</summary>
-    public IEnumerable<Vector3> Floors() => FloorsOf(Origin, Heading, Steps);
+    public IEnumerable<Vector3> Floors() => FloorsOf(Origin, Heading, Steps).Select(f => f.ToGodot());
 
-    static IEnumerable<Vector3> FloorsOf(N.Vector3 origin, float heading, int steps)
+    static IEnumerable<N.Vector3> FloorsOf(N.Vector3 origin, float heading, int steps)
     {
         N.Quaternion turn = MathX.Yaw(heading);
-        Vector3 At(float x, float y, float z) => (origin + MathX.Rotate(turn, new N.Vector3(x, y, z))).ToGodot();
+        N.Vector3 At(float x, float y, float z) => origin + MathX.Rotate(turn, new N.Vector3(x, y, z));
         for (int x = 1 - RoomX; x < RoomX; x++)
         for (int z = 1 - RoomZ; z < RoomZ; z++)
             yield return At(x * Cell, Floor, z * Cell);
@@ -550,7 +520,7 @@ public sealed class Bunker
             yield return At(x * Cell, MathF.Max(Floor, k * Cell), StepZ(k));
     }
 
-    /// <summary>No bedrock, anchor or world's edge anywhere the bunker is dug, no town's underground in the way, and no water standing over it.</summary>
+    /// <summary>No bedrock, anchor or world's edge anywhere the bunker is dug, no town's underground in the way, and no water standing over it (the one site check for rooms below ground).</summary>
     static bool Diggable(SurfaceZone zone, Site site)
     {
         GalHack.Terrain.PlanetTerrain terrain = zone.Planet.Terrain;
@@ -559,7 +529,7 @@ public sealed class Bunker
             Verdict v = terrain.Check(c, TerrainDigging.Terrain.EditKind.Tool);
             if (v is Verdict.Bedrock or Verdict.OutsideWorld) return false;
         }
-        return !MeetsUnderTown(zone, site) && !Flooded(zone, site);
+        return !MeetsUnderTown(zone, site) && !zone.Planet.Source.Floods(FloorsOf(site.Origin, site.Heading, site.Steps));
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PoiGenerator.Gen.UnderBuilt, HashSet<PoiGenerator.Gen.Int3>> _underCells = new();
