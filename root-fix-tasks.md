@@ -22,6 +22,7 @@
 - World memory (T3.1b, T3.2, T3.4) and the transit world (T2.8a, T2.8b) are core and stay in place.
 - The climb and descent (T2.8c) and the saved game (T3.3b) move after Tier 5, under "After the core", because nothing in the core needs them.
 - T3.4 and T4.4 no longer wait on T3.3b. T4.4's save proof moves to T3.3b.
+- **1 Dec (owner):** the saved game (T3.3b) moves back onto the loop's path, before Tier 6, since a journey of hours can't be finished without saving; with it come the world memory it records (T3.1b, T3.2). A new T6.2 gives a new player the tutorial chapters along the journey.
 - Tier 4 can now run beside Tier 3, since it needs only Tier 2.
 
 **How to read it:**
@@ -60,17 +61,17 @@
 
 ## The journey and the split
 
-Which core work the solo journey needs, and which only several sleepers at once need (1 Dec; the owner decides what, if anything, waits). Of the open core tasks, none is multiplayer only. The multiplayer work sits inside 8 shared core tasks, and in T2.8c and T3.3b after the core.
+Which core work the solo journey needs, and which only several sleepers at once need (1 Dec; the owner decides what, if anything, waits). Of the open core tasks, none is multiplayer only. The multiplayer work sits inside 8 shared core tasks and T3.3b, and in T2.8c after the core.
 
-- **The journey's path:** T2.9 slice 3 beside T2.2, then T2.3, T2.4, T2.6, T2.5, T3.1a, T3.3a, T2.7, T2.8a and T2.8b; then T4.1, T4.2, T4.3, T4.4 and T4.5, with T4.8, T4.9 and T4.10; then T6.1. World memory (T3.1b, T3.2, T3.4) is core but not on this path. The hard needs are T2.6 (places on other worlds) and T2.5 (the tool, building and weapons everywhere).
-- **Journey, but a one-way trip runs without them:** T1.7b and T1.11 (looks and repeatable runs), and T3.1b, T3.2 and T3.4 (world memory: without them another star is made afresh on return, and memory grows with every world visited).
+- **The journey's path:** T2.9 slice 3 beside T2.2, then T2.3, T2.4, T2.6, T2.5, T3.1a, T3.3a, T2.7, T2.8a and T2.8b; then T4.1, T4.2, T4.3, T4.4 and T4.5, with T4.8, T4.9 and T4.10; then T3.1b, T3.2 and T3.3b, the saved game and the world memory it writes (owner, 1 Dec); then T6.1 and T6.2. T3.4 is core but not on this path. The hard needs are T2.6 (places on other worlds) and T2.5 (the tool, building and weapons everywhere).
+- **Journey, but a one-way trip runs without them:** T1.7b and T1.11 (looks and repeatable runs), and T3.4 (the start system freed like any other: without it the start system stays parked, and memory grows with every star visited).
 - **Multiplayer parts that could wait, at low cost:**
   - T2.3: offline sleepers and the two-sleeper proofs; all four pods live is owner decision 4, so only the owner can move it;
   - T2.4: several points on one world, and the four-world budget split and thread plan;
   - T2.7: the full-peak gate (running undrawn worlds as simulation only is medium cost, since T2.7's own text builds on it);
   - T2.8a: the destination pool under load, and two ships jumping at once;
   - T2.8b: arrival waiting for every client;
-  - T2.8c and T3.3b, already after the core: two climbs at once; offline sleepers and logging in.
+  - T2.8c, already after the core: two climbs at once. T3.3b's offline sleepers and logging in come with it onto the path (owner, 1 Dec).
 - **Multiplayer parts that should not wait,** because the solo journey would be built on a shortcut that is thrown away later:
   - T2.2's per-world spaces and fixed frame (high cost: cabins, `WorldQuery` and every stored position assume them);
   - T2.3's `Sleeper` object (high: everything would be written against `Game.Survivor` and rewritten);
@@ -756,29 +757,8 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
 
 ---
 
-## Tier 6: the journey, end to end
-
-**T6.1 The journey works** [#736](https://github.com/pipspcrepair-ops/GalHack/issues/736) (M, medium effort; the core's own proof; after T2.5, T2.6, T2.8a, T2.8b, T2.9, T4.1, T4.2, T4.4, T4.5, T4.8, T4.9 and T4.10, the tasks the journey crosses)
-- **The point** (owner, 1 Dec): the goal at the top of this list. No other task proves the whole of it; each proves its own piece.
-- **Builds:** JourneyTest, a test whose point is the chain, so it plays the whole route with one sleeper. Flying and waiting may be scripted; no step may be skipped or teleported past, and nothing on the route is placed for it that the world didn't make. It climbs and descends through the seam as it stands today and is re-run when T2.8c lands. It is one-way: coming back to a world as it was left is T3.4's proof.
-- **Proof:** over 5 fresh seeds, the sleeper, following DESIGN.md "The first step off the start world":
-  - builds a vessel, then climbs from the start world past the 1,060 m crossing and crosses to its moon under thrusters, lands, finds warp fuel there without a map marker, and gathers the materials;
-  - builds a warp drive, fuels it, and warps to another planet in the system, its fuel spent;
-  - mines fold crystal on the system's high-gravity world (DESIGN.md, "The first step off the start world"), not buying it from the start system's trader;
-  - builds a fold drive, refines fold fuel, folds to another star, its fuel spent by distance, and lands on a world there;
-  - on every world it lands on, finds that world's own places (the ones its layer roll names), weather, flora, wildlife and NPCs where its record has them, the flora and wildlife steered by that world's own layers (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
-  A failure names the step and the world. The test joins the full gate (T0.5).
-
-## After the core: climb and descent, and saving
-These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, and no reported bug waits on them. Until T3.3b, a crash or a quit loses the session, as today.
-
-**T2.8c The climb and descent between surface and orbit** [#32](https://github.com/pipspcrepair-ops/GalHack/issues/32) (M, high effort; depends on T2.8a, T2.8b, T2.7, T3.3a)
-- **What:** the seam (Spaceflight.Seam.cs, 621 lines) becomes a vessel `Move`, like warp and fold. That covers both crossings it carries: surface and orbit, and (from T2.2) a planet's orbit and a far moon's orbit world.
-- **Its view half goes under rule 12:** the sky fade, the environment swap, the wreck fade through `GeometryInstance.Transparency`, the sky's `eye_lift` and `HoldSurfaceBehind`.
-- **NPC climbs and descents** follow ARCHITECTURE.md 2c rule 1: between two running worlds an ordinary `Move`, otherwise untracked unless they carry anything of ours.
-- **Climbs and descents take destination slots** from T2.8a's pool: each asks at "transition likely" and holds short of the crossing while none is free (ARCHITECTURE.md 2c rule 1).
-- **Replaces:** the one pending crossing (`Pending _pending`, Spaceflight.cs:82-83) with one per vessel.
-- **Proof:** two sleepers climb and descend at once on one world without either's view affecting the other's, and every count matches afterwards for both (through T3.3a's queue). With jumps and climbs in place, T0.4's gate is measured at the full peak, the four destination slots and their transit worlds included (ARCHITECTURE.md 2b).
+## Saving, on the loop's path
+(owner, 1 Dec): a journey of hours can't be finished without saving, so the saved game moves back before Tier 6. Its multiplayer parts (offline sleepers, logging in, two sleepers saved) come with it, since they share its records.
 
 **T3.3b Crash safety and the saved game** [#33](https://github.com/pipspcrepair-ops/GalHack/issues/33) (L, high effort, 3 slices: crash points and reload; the game, faction and sleeper records with loading a game; the remaining structure records; depends on T3.2 (the per-world records), T2.4 (the galaxy clock), T3.3a, T3.1a, T3.1b (the faction's index of claimed things by ID), T2.4 (parking and freeing) and T2.8b (its proof crashes mid-tunnel))
 - **Builds:**
@@ -801,6 +781,36 @@ These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, a
   - two sleepers are both saved and both come back;
   - a room's air, pressure included, is the same after a save and reload (moved from T4.4, 26 Nov);
   - **ships nested three deep** (a shuttle in a frigate in a carrier, with loose cargo in each) come back nested with every count matching, after a save and reload and after their cabins are freed and made again.
+
+## Tier 6: the journey, end to end
+
+**T6.1 The journey works** [#736](https://github.com/pipspcrepair-ops/GalHack/issues/736) (M, medium effort; the core's own proof; after T2.5, T2.6, T2.8a, T2.8b, T2.9, T4.1, T4.2, T4.4, T4.5, T4.8, T4.9, T4.10 and T3.3b, the tasks the journey crosses)
+- **The point** (owner, 1 Dec): the goal at the top of this list. No other task proves the whole of it; each proves its own piece.
+- **Builds:** JourneyTest, a test whose point is the chain, so it plays the whole route with one sleeper. Flying and waiting may be scripted; no step may be skipped or teleported past, and nothing on the route is placed for it that the world didn't make. It climbs and descends through the seam as it stands today and is re-run when T2.8c lands. It is one-way: coming back to a world as it was left is T3.4's proof.
+- **Proof:** over 5 fresh seeds, the sleeper, following DESIGN.md "The first step off the start world":
+  - builds a vessel, then climbs from the start world past the 1,060 m crossing and crosses to its moon under thrusters, lands, finds warp fuel there without a map marker, and gathers the materials;
+  - builds a warp drive, fuels it, and warps to another planet in the system, its fuel spent;
+  - mines fold crystal on the system's high-gravity world (DESIGN.md, "The first step off the start world"), not buying it from the start system's trader;
+  - builds a fold drive, refines fold fuel, folds to another star, its fuel spent by distance, and lands on a world there;
+  - on every world it lands on, finds that world's own places (the ones its layer roll names), weather, flora, wildlife and NPCs where its record has them, the flora and wildlife steered by that world's own layers (a vacuum moon has no weather or wildlife), never the starter's. The tool mines, a block can be built, and a weapon fires and hurts a target: that world's wildlife where it has some, otherwise one placed directly, as the test bar allows.
+  - partway along (after the warp), it saves, quits and loads, and carries on from where it was, with its vessel, pack, vitals and the worlds as they were.
+  A failure names the step and the world. The test joins the full gate (T0.5).
+
+**T6.2 A new player finds the way** [#744](https://github.com/pipspcrepair-ops/GalHack/issues/744) (M, medium effort; after T6.1, whose route the chapters follow; owner, 1 Dec: on the loop's path, so a new player can finish it)
+- **Builds:** the PDA tutorial chapters DESIGN.md "PDA tutorials" names, along the journey: out of the cryo bunker, a base, a vessel, the climb to orbit and the moon, the first warp, and on to fold crystal, the fold drive and the first fold. The PDA shows a hint the first time the player does each thing. Hints are short labels, never summaries or written logs (the owner's UI and no-dialogue rules). Each chapter gives its small reward. Skipping a chapter grants its key reward, and starts on harsher worlds skip the gentle chapters.
+- **Not this task:** the discovery card, codex and hold-Q scan stay F38's.
+- **Proof:** on 5 fresh seeds, JourneyTest's run raises each chapter at its step and in order, each reward lands, a skipped chapter grants its key reward, and a harsh start skips the gentle chapters.
+
+## After the core: climb and descent
+This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and no reported bug waits on it. The saved game (T3.3b) was here too until 1 Dec; it now sits before Tier 6.
+
+**T2.8c The climb and descent between surface and orbit** [#32](https://github.com/pipspcrepair-ops/GalHack/issues/32) (M, high effort; depends on T2.8a, T2.8b, T2.7, T3.3a)
+- **What:** the seam (Spaceflight.Seam.cs, 621 lines) becomes a vessel `Move`, like warp and fold. That covers both crossings it carries: surface and orbit, and (from T2.2) a planet's orbit and a far moon's orbit world.
+- **Its view half goes under rule 12:** the sky fade, the environment swap, the wreck fade through `GeometryInstance.Transparency`, the sky's `eye_lift` and `HoldSurfaceBehind`.
+- **NPC climbs and descents** follow ARCHITECTURE.md 2c rule 1: between two running worlds an ordinary `Move`, otherwise untracked unless they carry anything of ours.
+- **Climbs and descents take destination slots** from T2.8a's pool: each asks at "transition likely" and holds short of the crossing while none is free (ARCHITECTURE.md 2c rule 1).
+- **Replaces:** the one pending crossing (`Pending _pending`, Spaceflight.cs:82-83) with one per vessel.
+- **Proof:** two sleepers climb and descend at once on one world without either's view affecting the other's, and every count matches afterwards for both (through T3.3a's queue). With jumps and climbs in place, T0.4's gate is measured at the full peak, the four destination slots and their transit worlds included (ARCHITECTURE.md 2b).
 
 ---
 
@@ -832,56 +842,10 @@ These come after Tiers 1 to 5 (owner, 26 Nov): nothing in the core needs them, a
 
 # Built on the core: features, not fixes
 
-These came up during the reviews. They are **new behaviour or design work, not fixes to broken code**, so they are not part of the core work above. Each waits for the core tasks it names, then is briefed as its own feature, in whatever order the owner picks.
+These came up during the reviews. They are **new behaviour or design work, not fixes to broken code**, so they are not part of the core work above. Each waits for the core tasks it names, then is briefed as its own feature, in this order (owner, 1 Dec: "that feature order sounds good"): five bands by what each adds to the game loop, and within a band by dependency, so nothing waits on a task written below it. DONE ones sit at the end.
 
-**F1 Many suns: binaries, trinaries and black holes** [#34](https://github.com/pipspcrepair-ops/GalHack/issues/34) (after T2.7, T2.9). Was T2.10.
-- **Today:** the galaxy knows a star's companions (`Star.Companions` and `Star.Companion`, shared/Galaxy/Core/Galaxy.cs:20; the map shows "double" or "triple"). A system's model has one `Star` (planet-surface/src/Sky/StarSystem.cs:203), so every sky, sun direction, light and shadow comes from one star. There is no light model for a black hole.
-- **Design:** DESIGN.md 181 and 196 ("double shadows and sunsets, shifting temperatures"); solar-systems.md 112 and 148 (close pairs circled by planets, wide pairs with planets round one star, combined brightness sets the zones) and 144 and 660 (black holes and neutron stars).
-- **Builds:**
-  - Every star is a body in the system model, orbiting the pair's centre of mass, drawn from the one source of truth (celestial bodies are real). Keys don't change: every star and barycentre is already an anchor in T3.1a's tree.
-  - One light per star you can see, from its direction, with its colour and its brightness by distance. It drops out below the horizon or behind an eclipsing body. A wide companion is a bright point with negligible light.
-  - The shadow budget is shared by brightness. The brightest sun gets most of the atlas, a second close sun casts a softer shadow of its own (double shadows), and a third lights without shadow unless the budget allows. Each preset sets how many suns cast shadows. At the lowest preset a second sun casts its shadow only if it fits the frame budget, measured in T0.4 (owner, 25 Nov).
-  - **Black holes:** the accretion disc is the light source (a large, soft, warm light from the disc, mostly ambient, weak shadows), plus the lensing look.
-  - **Neutron stars and pulsars:** dim point lights. A pulsar's sweep is a radiation event on its beat, not a light.
-  - Heat and climate come from the same suns: zones from the combined brightness for a close pair, and temperature shifting as each sun rises, sets or is eclipsed.
-- **Proof:** on a circumbinary world, two suns cross the sky on their own paths with two shadows. The same scene has one shadow at the lowest preset if T0.4 says so. A black-hole system is lit by its disc.
-
-**F2 Places that fit their world** [#35](https://github.com/pipspcrepair-ops/GalHack/issues/35) (after T2.6, T1.4, T4.4)
-- **Towns fit their world's air** (DESIGN.md 362): sealed habitats on vacuum and unbreathable-air worlds, with suits worn outside. On an airless test world only 67 of 150 town spots stood in closed rooms. NPC air comes back as part of this (owner, 24 Nov), not before.
-- **Caves by world type:** `CaveStrength` (`PlanetTerrainSource.cs:766`) limits caves by region, not by archetype, and DESIGN.md doesn't say which archetypes have cave networks. Which do is the owner's call.
-- **Vacuum fauna** (owner, 25 Nov: later): airless caves and undergrounds get their own life, through the roster T2.6 reads.
-- **NPC air:** people wear rebreathers or suits where the air isn't breathable, and a worn one never runs out (owner, 29 Nov); the endless supply is the gear's, through the one breather (T2.3), so a person caught without one in a breach suffocates by the same rule (owner, 29 Nov); people don't suit up when a room breaches. Creatures are wired to the same breather here: a breathing animal in a breached room or on an airless world suffocates by the same rule (DESIGN.md, "People never run out"). Proof addition: a breached town room kills its unsuited people and animals and spares the suited. proto/npcair (a0a0da94, shelved) is a starting point, not a merge.
-- **Proof:** a quiet town on a fresh vacuum world runs 15 minutes with no air deaths.
-
-**F3 Fire** [#36](https://github.com/pipspcrepair-ops/GalHack/issues/36) (planned, not started).
-Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes. It is briefed only once these are in: T1.4 (wind and rain on every world), T2.7 (fire effects in the view only), T4.1 (burn damage through Harm), T4.2 (blocks and plants as burnable material), T4.4 (rain, wet and shelter put fire out), and T4.6 (crackle, smoke, AI hearing). Fire hits are never telegraphed.
-
-**F4 Host and clients: real co-op** [#37](https://github.com/pipspcrepair-ops/GalHack/issues/37) (after T1.5, Tiers 2 and 3, T2.8c and T3.3b). Was T6.
-- Confirm ARCHITECTURE.md section 9b against `prototypes/coop`.
-- A client gets and loads everything under its sleeper's outermost world (every cabin in it, its own and others'), plus every destination that world holds as an interest point. Every networked object carries its `WorldKey`, and the per-key send filter checks it against that set, not against one world.
-- The one-per-game UI statics (`Selection` and `GridView`'s drag and click state, Ui/GridView.cs:20-106) become per client.
-
-This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
-- **Widened (1 Dec sweep):** torches seen by other players (`Torch` is local only; structure-audit.md 1.10); blueprint sharing (decided-vs-built.md section 4).
-
-**F5 Placeholder decisions** [#38](https://github.com/pipspcrepair-ops/GalHack/issues/38) (owner; then S each). Was T5.2.
-- **Decides:**
-  - warship turrets that never fire;
-  - raw parts with no use;
-  - the placeholder numbers in places.json;
-  - orbit fauna and Husks in derelicts, once orbit has a wildlife roster (vacuum fauna, later).
-- **Closes:** SA C-H.
-- **Widened (1 Dec sweep):** item names that don't match DESIGN (Mining and Plasma drill, Trail ration, Patch kit, Air cell; decided-vs-built.md 1.11); the owner decides which name wins.
-
-**F6 Traffic that fits the world** [#39](https://github.com/pipspcrepair-ops/GalHack/issues/39) (after T2.6, T2.8a, T2.8b and T2.8c; with the faction ships in ship-forms.md and NPC pilots; it builds NPC jumps, climbs and descents under ARCHITECTURE.md 2c rule 1, which T2.8a to T2.8c state but have no NPC to prove on)
-- How much traffic a world has, and what kind, varies a lot by world (owner, 25 Nov): some worlds are busy, some have none, and some have hostile ships.
-- It comes from the world: its place on the journey to the core, the factions present, its towns and starport, and its occupancy.
-- Pilots and crews are F49's, alongside this task. It builds on the lone trader's other open phases (playtest-list.md, "A LONE TRADER OR SCOUT IN THE START WORLD'S SKY": reactions, rim pirates and small traders), and each faction's own ships.
-
-**F7 The full breadth of stars and worlds** [#40](https://github.com/pipspcrepair-ops/GalHack/issues/40) (after T2.9)
-- **Stars:** subclasses (G2, M4), luminosity classes (V dwarf, III giant) and brightness varied about ×0.6 to ×1.6 within a class, on T2.9's star model. The spread of the stellar classification used for variety (owner, 25 Nov: "using the qualities of classifications to increase the breadth of star types"): every subclass within each class, giants and supergiants, white dwarfs, and rarer kinds placed by region or as a system's notable feature (solar-systems.md step 1 and its special stars, such as red giants with thawing former ice worlds).
-- **Worlds:** the 40 world types, each read from its zones (solar-systems.md, "Each of the 40 world types by position"). Today `StarSystem.TypeOf` gives six types by zone; the class comment (StarSystem.cs:108-111) lists the 40 types as not yet in.
-- **Widened (1 Dec sweep):** the sky layer's values (rings, many moons and the rest, double suns being F1's; layer-coverage.md) read as bodies or events in the system model.
+## Band 1: rounding out the loop
+What the survive, mine, craft and build loop is thin without.
 
 **F8 Buildable cryopods and the healing booth** [#41](https://github.com/pipspcrepair-ops/GalHack/issues/41) (after T2.3 and T3.3b)
 - **Today:** neither a respawn block nor a healing block exists (owner, 25 Nov: "We never made spawn blocks, or healing bays"). Empyrion uses a cloning bay and a medic station.
@@ -898,10 +862,82 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
   - a pod takes one waking sleeper at a time.
 - **Proof:** die on a moon with a cryopod built on your base there, choose it, and wake in it, the lid opening as in the bunker. Two sleepers flag different pods as home, and each wakes in their own. Two sleepers dying at once near one pod wake one at a time. The bunker's pods are the same block. A healing booth restores full health.
 
-**F9 Regrowth, decay and resource meteorites** [#42](https://github.com/pipspcrepair-ops/GalHack/issues/42) (after T3.2)
-- Designed (DESIGN.md 706, 725) but not built: no meteorite code exists, and nothing regrows but force fields.
-- Built on T3.2's one catch-up path, so a world you come back to has regrown and decayed by the time away, touching only unclaimed records.
-- **Widened (1 Dec sweep):** places never restock, except a maintenance sweep of a long-unvisited world (space-pois.md decision 4).
+**F36 Survival gear** [#69](https://github.com/pipspcrepair-ops/GalHack/issues/69) (after T3.3a)
+- **Builds:** food spoiling, replicators T2 and T3, survival-kit items, armour and boosters you can get (decided-vs-built.md 2.3, 2.6, 3.6).
+- **Proof:** food spoils by its shelf life and lasts longer cold; T2 and T3 replicator food nourishes more and keeps longer; armour lowers damage taken by its figure; a booster's effect shows and wears off.
+
+**F29 Carry limits** [#64](https://github.com/pipspcrepair-ops/GalHack/issues/64) (after T3.3a, which gives the pack a fixed room)
+- **Builds:** the owner-approved volume and mass limits per container (playtest-list.md@74c914fb 139).
+- **Proof:** a full pack refuses more, and its weight slows the sleeper by the rule.
+
+**F33 The device round** [#66](https://github.com/pipspcrepair-ops/GalHack/issues/66) (after T3.3a and T4.1)
+- **Builds:** capacitors (leak, volatile), teleporters, grav lifts, comms array, harvester, drills T1 to T3, refrigeration, auto-miner, sensors and turret kinds (one-metre-grid.md 10; decided-vs-built.md 2.10, 2.17); the blueprint gun replacing the blueprint factory (`factory`, blocks.json:92; DESIGN.md).
+- **Proof:** on a built vessel and a base: a capacitor stores power, leaks it over time and blows when shot; a teleporter moves a sleeper between two pads; a grav lift carries one up a shaft; each drill tier mines its ore; the refrigerator slows spoiling; the auto-miner fills its container; a sensor triggers a door; each turret kind tracks and fires; the blueprint gun builds a saved blueprint.
+
+**F35 Devices you haven't unlocked stay dark** [#68](https://github.com/pipspcrepair-ops/GalHack/issues/68) (after T2.3)
+- **Builds:** an unlocked device works only for whoever unlocked it, even on a claimed wreck (one-metre-grid.md 10).
+- **Proof:** a sleeper without the unlock can't use a device another has unlocked.
+
+**F41 Build tool breadth** [#74](https://github.com/pipspcrepair-ops/GalHack/issues/74) (after T4.2)
+- **Builds:** the full shape set (100+ against 8 today), three mirror axes, container drag and multi-select (decided-vs-built.md 3.3, 3.4, 3.11).
+- **Proof:** each shape is placed and mirrored on all three axes.
+
+**F37 Handheld weapons and tools** [#70](https://github.com/pipspcrepair-ops/GalHack/issues/70) (after T4.1)
+- **Builds:** the breadth of handheld weapons, the multi-tool, chainsaw, detector, paint sprayer and Hijack Tool (decided-vs-built.md 2.7, 2.8; tech-tree-pacing.md 4).
+- **Proof:** each weapon is made and hits by its own figures; the multi-tool switches its modes; the chainsaw fells a tree; the detector finds a buried deposit; the sprayer paints a block; the Hijack Tool takes a device.
+
+**F45 Ammo counts** [#79](https://github.com/pipspcrepair-ops/GalHack/issues/79) (owner, 1 Dec; after T2.5's arms slice, which rewrites the arms host)
+- **Today:** only a personal weapon in hand shows its count, in the hand line under the crosshair (loaded/magazine and reserve; prototypes/slice/src/Ui/Visor.cs:550-556).
+- **Builds:** every weapon shows its ammo count, personal and vehicle alike: on its toolbar slot, at the slot's top, and in the HUD while it is equipped or selected from a command chair. One count source per weapon, read by both.
+- **Proof:** a personal gun and a vessel turret each show the count on the slot and when equipped; firing and reloading change both at once.
+
+**F38 Discovery and scanning** [#71](https://github.com/pipspcrepair-ops/GalHack/issues/71) (after T4.6, the one marker source)
+- **Builds:** the discovery card, the scanning ladder (orbital scan, survey probe, signal leads; the system scan is F25's deep space scanner) and first-visit and loot XP (decided-vs-built.md 2.4, 2.5, 2.20). Any codex is checked against the no-written-text rule first.
+- **Proof:** a first meeting shows the card; each scan finds what its rung says.
+
+**F27 Group combat** [#62](https://github.com/pipspcrepair-ops/GalHack/issues/62) (owner: "essential"; after T4.1 and T4.6, whose events are what a group hears)
+- **Already in:** proto/combat (320142a2, 13 Nov) and readable hit reactions (6a185d89).
+- **Builds:** what is left of playtest-list.md@74c914fb 322, 323 and 324 (DESIGN.md 17): groups go hostile together, people seek cover, flank, pin and fall back, snipers on top floors, lookouts at windows, raiders lying in ambush in ruins.
+- **Proof:** over fresh seeds, a raider group shouts and aims visibly before anyone fires, calls nearby allies who come, engages as one, one pins while others flank, and the group falls back when its leader drops; raiders lying in ambush in a ruin give their tell (a sound, a shadow, a glimpse) before the first shot.
+
+**F28 World hazards** [#63](https://github.com/pipspcrepair-ops/GalHack/issues/63) (after T1.4, T4.1 and T4.4)
+- **Builds:** a reader for the hazard layer (bad_air, heat and cold first, the top of layer-coverage.md 5), as one rule through the air figure, `Exposure` and Harm; unstable_wrecks collapse through the damage system (T4.2), not this rule.
+- **Proof:** worlds rolled with each hazard show and apply it; none applies where the layer doesn't hold it.
+
+**F17 Base Mode settles on what holds it** [#51](https://github.com/pipspcrepair-ops/GalHack/issues/51) (owner, 29 Nov; after T2.7, since a base keeps its cabin and its parent)
+- **The rule** (DESIGN.md 12, "Settling"): switched to Base Mode, a structure settles in its parent's frame (T2.7's child test: the world, or the structure it stands in or on). Down is T2.7's gravity lookup read from its parent outward, never from the structure itself, so a ship inside an unpowered carrier takes the next gravity out. It turns about the pilot's command chair so that chair stands upright and keeps its heading (with nobody seated, about its core, by the core's own axes, DESIGN.md 1196: every structure has one). The upright pose starts where it stands, lifted along up only as far as it must to clear what it overlaps, then is swept straight down to the first contact with whatever supports it, terrain or a structure, so it stands clear on stilts over a slope (owner, 29 Nov: "stilts is fine") and settles in a cave or hangar on the floor, never the roof. Terrain is never cut and nothing is left inside anything. Settling is one visible motion to that rest pose, turning and coming down under gravity, as a switch in mid-air falls today. If no upright pose fits (a long hull under a low ceiling), the switch is refused and the console says why, as lift-off is. Landing gear plays no part. With no gravity at its position (space), it holds still where it is, as today. Switching to the mode it is already in does nothing (`SwitchMode`, Vessel.Mode.cs:107).
+- **Today:** a structure in Base Mode falls, comes to rest on its landing legs at whatever tilt they leave it, and is anchored there (`TickMode` and `Anchor`, prototypes/slice/src/Vessels/Vessel.Mode.cs:145-149, 186-199).
+- **Proof:** over fresh seeds, a ship landed tilted on a slope and switched to Base Mode ends with its chair upright and heading kept, touching the ground at its highest point beneath and with no block inside terrain; a ship on a carrier's deck settles upright on the deck by the carrier's gravity, and by the world's when the carrier's core is off; switched with nobody seated, it settles by its core; switched in a hangar, it settles on the floor; switched where no upright pose fits, it is refused with the reason shown; switched in space, it doesn't turn.
+
+**F19 Losing the pilot's chair powers the core off** [#53](https://github.com/pipspcrepair-ops/GalHack/issues/53) (owner, 30 Nov; after T2.7, whose cabin chain says who is aboard which piece, and T4.1, whose Harm destroys the chair)
+- **The rule:** when the command chair holding a structure's pilot is destroyed or severed from it (shot off, blown out, cut away with its piece), and no one else is left seated in a command chair of that structure, its core turns its power off (`PowerOn = false`, as the console's switch does), so the ship goes dead: it falls under gravity, drifts in space, its rooms hold and drift by the climate rules. Another seated pilot keeps it powered, with the pilot role passing to them as today (`VesselRoles`, prototypes/slice/src/Vessels/VesselRoles.cs:43). Power is switched back on by hand at the core's console, like any switched-off core.
+- **Today:** losing the chair moves its pilot into any other chair left on the structure, however far away, and only if none is left stands them up (`Vessel.cs:670-683`, `SeatLost`, Survivor.cs:341); the power stays on. That jump to another chair goes: the pilot stays where the chair was, standing, or falls with a severed piece.
+- **Proof:** over fresh seeds, a ship flown by its only pilot has the chair shot out, and separately severed: the core reads off, the ship falls on a planet and drifts in space, and the pilot stands where the chair was or rides the severed piece. With a second pilot seated, the same loss leaves it powered and the role with them.
+
+**F16 Turning by weight spread** [#50](https://github.com/pipspcrepair-ops/GalHack/issues/50) (owner, 29 Nov; after T2.7, whose cabin chain holds what is docked, and T3.3a, whose containers hold their own contents)
+- **The rule:** a ship turns at its gyro torque against its moment of inertia, not its mass, so a long spine turns slower than a compact ship of the same mass. The floor stays, so the heaviest capital ship still turns at a usable rate, and thrust still acts through the centre of mass, so neither thruster placement nor where cargo sits adds torque.
+- **Inertia from every mass where it sits:** each block, each container with its own contents (T3.3a), and everything docked in its cabin chain at its offset.
+- **Today:** turn rate is gyro torque / mass (HandlingModel.cs:149), though the physics body already has its mass properties (StructureBridge.cs:79), and cargo mass is spread evenly over the containers (StructureBridge.cs:77-78).
+- **Proof:** two ships of equal mass and gyros, one long and one compact: the long one turns slower about its long axis's normal, and both show it in the console's turn rate.
+
+## Band 2: trading and people
+Early, by the owner's "we need to build trading first" (30 Nov).
+
+**F20 Trading** [#54](https://github.com/pipspcrepair-ops/GalHack/issues/54) (owner, 30 Nov: "we need to build trading first"; after T3.3a, whose containers the screen trades from, and T2.3, whose claims say whose goods they are)
+- **Builds:** the one trade screen (DESIGN.md 17, "Traders"): a group's leader or a trader on one side, the sleeper's pack and any docked or landed vessel's storage on the other; fragments as items; the galactic exchange's values; a trader's purse and stock that top up by the galaxy clock. A trade with nothing on one side is a gift or a demand, through the same screen.
+- **Slice 1, fragments, needs nothing above and can land on its own** (owner, 30 Nov: "We'll need to add precursor fragments as an inventory item and added to loot tables too"). Today no fragment item exists. It adds:
+  - one item, `precursor-fragment` (shared/Items/data/items.json): small, stacking, rare, with a value in the galactic exchange;
+  - no recipe, constructor, deconstructor or salvage path that makes it (DESIGN.md 17, "The trade token": nobody alive can make or replicate it), checked by a test over every recipe and yield;
+  - loot: entries in the cache pool (prototypes/poi-generator/data/loot.txt) tagged so ruins, vaults, wrecks and Precursor sites roll it and a hospital or farm rarely does; derelicts' cargo; and the purses that leaders and traders carry, dropped with their bodies (`BodyDrops`, prototypes/slice/src/Game/Game.Items.cs:364), sized by the group's rolled wealth.
+  Proof for the slice: over fresh seeds, fragments turn up in vaults and wrecks more than in homes, a dead leader drops their purse, and nothing in any recipe or yield produces one.
+- **Proof:** over fresh seeds, a sleeper trades with a town's leader and a station trader from the pack and from a landed ship's storage; totals before and after match to the fragment; a purse runs dry and tops up.
+
+**F2 Places that fit their world** [#35](https://github.com/pipspcrepair-ops/GalHack/issues/35) (after T2.6, T1.4, T4.4)
+- **Towns fit their world's air** (DESIGN.md 362): sealed habitats on vacuum and unbreathable-air worlds, with suits worn outside. On an airless test world only 67 of 150 town spots stood in closed rooms. NPC air comes back as part of this (owner, 24 Nov), not before.
+- **Caves by world type:** `CaveStrength` (`PlanetTerrainSource.cs:766`) limits caves by region, not by archetype, and DESIGN.md doesn't say which archetypes have cave networks. Which do is the owner's call.
+- **Vacuum fauna** (owner, 25 Nov: later): airless caves and undergrounds get their own life, through the roster T2.6 reads.
+- **NPC air:** people wear rebreathers or suits where the air isn't breathable, and a worn one never runs out (owner, 29 Nov); the endless supply is the gear's, through the one breather (T2.3), so a person caught without one in a breach suffocates by the same rule (owner, 29 Nov); people don't suit up when a room breaches. Creatures are wired to the same breather here: a breathing animal in a breached room or on an airless world suffocates by the same rule (DESIGN.md, "People never run out"). Proof addition: a breached town room kills its unsuited people and animals and spares the suited. proto/npcair (a0a0da94, shelved) is a starting point, not a merge.
+- **Proof:** a quiet town on a fresh vacuum world runs 15 minutes with no air deaths.
 
 **F10 POI variety push** [#43](https://github.com/pipspcrepair-ops/GalHack/issues/43) (owner, 26 Nov; after T2.6, with F2)
 - A large round of new place kinds and more variety within each, once places stand up on every world (T2.6) and fit their world's air (F2).
@@ -910,6 +946,25 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - Each new kind is built by rule from parts that exist (families, kits, room recipes), not by hand, and switches its world-layer values back on (layer-coverage.md: about 300 values are off because what they name isn't built).
 - **Proof:** a contact sheet of the new kinds from fresh seeds on three world types; no two of a kind alike; LayersTest's "values not built yet" check shrinks by the values the round turns on.
 - **Widened (1 Dec sweep):** the owner's 13 Nov layer values missing from world-layers.txt (trash_world, occupier, bonded, caste, slave_uprising, meteor_impact, weather_event; cemetery, mass_grave and toilet_block families; world-layers.md 10); the `kit` value picks the house kit; redoing existing place types, airport first (place-patterns.md 7, playtest "MANY POIs REDONE").
+
+**F26 The gesture rig** [#56](https://github.com/pipspcrepair-ops/GalHack/issues/56) (placed before F22, which needs it; after T2.3 and T4.6)
+- **Builds:** body-language-and-sound.md section 10's first 12 rules and +3 (the witness who runs to a guard and points), with section 7.4's rooms and portals for quiet sounds: the pressure and fear ladders, blending, hands up, guard and trader lines, startle and flee, the raider's taunt, children, grief, voice moods, quiet sounds. Rule 5's greeting wave and trader beckon use one form on every world, never a per-world dialect (owner, 30 Nov). The rig gains nod and head-shake acts for F22's Yes and No. Fixes the playtest items GESTURES DON'T READ and PEOPLE'S GESTURES.
+- **One gesture set on every world** (owner, 30 Nov): deletes the per-world greeting form (`Gestures.FriendlyStyle`, shared/Bestiary/People/Gestures.cs:36, read at Places/Town.cs:1723, Surface/WildlifePatch.cs:279, `WildSim.GreetStyle`); culture keeps only size, tempo and distance.
+- **One form per gesture per body plan, with accent applied at playback** (owner, 30 Nov: universal forms allow savings on procedural animation): the `Style` branches in the rig go (HumanRig.cs:33, 247, 546-547; HumanRig.Arms.cs:473, 547-564), and accent becomes two numbers applied to the one form (size and tempo). Measure the gesture solve's share of a busy town's frame first; if it is worth it, each gesture's form is baked once per body plan into a short pose track and replayed with the accent, instead of being solved every frame, with far people replaying it at a lower rate.
+- **Proof:** over fresh seeds, a person climbs the fear ladder as a sleeper raises, aims and closes; a witness reacts to what it saw; a sound through a portal is heard and one through a wall is muffled.
+
+**F21 The faction layer** [#55](https://github.com/pipspcrepair-ops/GalHack/issues/55) (owner, 30 Nov; after T2.6, whose places stand per world, T3.2, whose catch-up rolls what happened while a world was frozen, and F10's place kinds, checkpoints and toll gates among them)
+- **Builds:** factions as a world layer (DESIGN.md 17, "Factions and the people on the ground"): territory on planets and in space, faction sites, one relation per faction and settlement rolled by rule, and the events relations make (tribute runs, clearances, raids, extermination), rolled into a world's past when it is made, run live while a sleeper is there, and rolled forward by the catch-up for unclaimed things only. Aftermath is placed through the ordinary dressing and place rules, never one-off scenes.
+- **Proof:** over fresh seeds, worlds in faction space show aftermath on a first visit; a clearance and a tribute run play out live near a sleeper with nothing scripted; leaving and coming back after a long time finds a relation's events carried forward, and a sleeper's base untouched.
+
+**F22 Signals and demands** [#57](https://github.com/pipspcrepair-ops/GalHack/issues/57) (owner, 30 Nov; after F20, F21 and F26, the gesture rig)
+- **Builds:** the seven-signal wheel (owner, 30 Nov: Wave, Yes, No, Trade, Hands up, Threaten, and Thumbs up, which thanks after a trade or gift and is otherwise answered by temper; `PlayerGesture`, shared/Bestiary/People/Gestures.cs:6, loses Beckon, Point, Stop and Thanks, with their answers folded into Yes, No and Thumbs up by context, with F26's nod and head-shake acts for Yes and No, DESIGN.md 59), Trade the open palm read by context as trade, demand or pay (DESIGN.md 17, "Signals"); the prompt naming the signal; pictograms over vessels and vessel behaviour as body language; the pressure rule extended to vessels and bases; demands by the one rule (territory, standing, strength, worth, temper) on sleepers and survivors alike; the base tribute delegation with its flag, crate and patience light; the offer held until contact breaks, the trade is made or violence breaks it; pilot-only signals for a vessel; the giver choosing what and how much to hand over, answered by the demander's temper; a sleeper's surrender; demands on the surrendered counted as robbery; each settlement's own standing; the marker key.
+- **Today:** the wheel exists and is read by towns and wandering bands (`MakeGesture`, prototypes/slice/src/Game/Game.Gestures.cs:72; `Town.Heard`, Places/Town.Gestures.cs:22; `Brain.Gestured`, shared/Bestiary/Sim/Brain.Folk.cs:757), but NPCs barely react (owner, 30 Nov). First step, before any change: reproduce it from where the owner stands (playtest-list.md, "NPCS BARELY REACT TO GESTURES"). Leads, unconfirmed: most answers are a 2.6 s pose with no lasting effect (`Gestures.Answer`, shared/Bestiary/People/Gestures.cs:39: a wave or thanks changes nothing, a raider only taunts); people more than 6 m off who face away ignore it; only towns and bands hear it, not people in places, crews or ships. The fix makes every answer do something by the one rule here, never a per-gesture patch.
+- **Proof:** over fresh seeds, a Vharn patrol on foot and a Reaver ship in flight each demand from a sleeper carrying goods and let an empty-handed or stronger one pass; paying through the screen moves exactly the demanded value; a sleeper pressures a trader into surrender and demands from them; a base in faction territory gets its delegation, then a raid when the crate stays empty; two sleepers in chairs see one screen, and only the pilot's signal counts.
+- **Widened (1 Dec sweep):** a demand or robbery takes what the giver carries, never a slice of the start kit (Game.Gestures.cs:60; structure-audit.md B-B5).
+
+## Band 3: world variety
+Each world fuller and more its own.
 
 **F11 Landscape mixing** [#44](https://github.com/pipspcrepair-ops/GalHack/issues/44) (owner, 26 Nov, widened 29 Nov from the Empyrion review; after T2.9, whose body record holds the sea it reads)
 - **The idea:** the shape of the land and the look of the world are separate choices, so any landform can stand on any world type: canyons and mesas on an ice world, rolling temperate hills on a fungal one. A type reads by its look (DESIGN.md 4, "What Empyrion's worlds teach").
@@ -931,12 +986,84 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - **Proof:** a sheet of the same seed's land on six world types, with the same shape under six looks; every landform appears on at least three types across 50 fresh rolls; every cell of every roll gets a biome; no water landform holds liquid on a world without it; a lava-sea world's sea is read by hover, heat and the orbit globe through the one record.
 - **Widened (1 Dec sweep):** the `crater_basin` stamp, visible from orbit (world-layers.md 10); polar caps for the north-south horizon repeat, never by bending the ground (playtest-list.md@74c914fb 158, 172).
 
+**F24 Flora variety push** [#59](https://github.com/pipspcrepair-ops/GalHack/issues/59) (owner, 1 Dec; after T4.1, through which plants strike and are cut, T4.8, which makes every drawn thing solid, and F11's biome table)
+- **Builds:** many more flora kinds per world from the one flora module; predatory and dangerous flora (snap, grab, sting, burn, spores, swallowing pits), each with its tell and its strike through Harm, avoided by animals, harvestable; mega flora (trees, fungi, stalks, growths hundreds of metres tall, alone or as forests, under the 1,060 m cap), solid, destructible and falling in pieces (DESIGN.md, "More flora, some of it dangerous, some of it huge").
+- **Proof:** three fresh worlds of one type share no more than a set share of their flora; a predatory plant gives its tell, then strikes a sleeper who stays and misses one who steps away; a mega tree reads from orbit, blocks a ship, and falls in pieces when cut.
+
 **F12 Fauna variety push** [#45](https://github.com/pipspcrepair-ops/GalHack/issues/45) (owner, 26 Nov; after T2.6 and T4.1)
 - A large round of new creatures and more variety within each world's roster, once the roster is read per world (T2.6) and creatures take damage through one path (T4.1).
 - **Wider base pool** (owner, 30 Nov: "the pool is actually quite small"): the bestiary has 20 surface forms and 4 place crawlers (shared/Bestiary/data/wildlife.json); places' lurkers and prowlers are mostly two of them (`stalker`, `strider`). Widen forms, parts and behaviours for all wildlife, and add the three kinds made for places (DESIGN.md 17, "Kinds made for places"): upright hunters (on the humanoid rig with animal parts, so walking, climbing and door opening come from the people's animation), person-sized clinging ambushers (the existing Crawler rig, sized up and given the place ambusher's job), and tentacled horrors (radial, headless, built on the Chain rig's tentacles), each with wide variety of its own.
 - **Starting lists:** flocks and space creatures (decided-vs-built 2.22 and 3.13: schools and flyers are in, flocks and space life are not), vacuum fauna (F2), the aggressive enemies varied across body plans (playtest-list.md: "Same bugs everywhere"), and each landform's own creatures (DESIGN.md 312) as F11 mixes the land.
 - **Proof:** three fresh worlds of one type share no more than a set share of their rosters (the owner sets the figure); every landform region has a creature fitted to it.
+- **Domestic animals and mounts** [#535](https://github.com/pipspcrepair-ops/GalHack/issues/535) (DESIGN.md, "Domestic animals and mounts", owner, 13 Nov): stock, working beasts and pets exist but are rarely met; they are found wherever the rule puts them (farms and low-tech settlements, pets in homes, pack beasts with travellers and traders, those last with F20 and F6), counted on fresh worlds, and people get on and off mounts.
 - **Widened (1 Dec sweep):** dinosaurs, arachnids and mega-animals (DESIGN.md 17; world-layers.md 10); the fauna-id layer values read (layer-coverage.md).
+
+**F23 Creatures only where they could get** [#58](https://github.com/pipspcrepair-ops/GalHack/issues/58) (owner, 30 Nov; no core task waits on it; with F12's new kinds to fill the rooms it frees)
+- **Today:** a room's creature is checked only for turning room and headroom, and shrunk to fit (`PoiFauna.Fits`, shared/Bestiary/Sim/PoiFauna.cs:719; `DeepFauna.Fitted`, Core/DeepFauna.cs:261); place links carry no kind (`PlaceFauna`, Places/PlaceFauna.cs:143, from `Link`, poi-generator Gen/Assembler.cs:37). Long raptor-like hunters end up in cramped rooms and on ladder-only storeys (playtest-list.md, "PLACE CREATURES WHERE THEY COULDN'T GET").
+- **Builds:** the reach rule (DESIGN.md 17, "Creatures are only where they could get"): each kind's way of moving (walks, climbs, clings, flies) as one species field; each link's kind (stair, ramp, ladder, hatch, shaft, drop) recorded where the generator makes it; the existing reach flood (`PlaceFauna.Reach`, Places/PlaceFauna.cs) extended per way of moving from the ways in, as the place stands, never a second path, and moved onto T4.9's grid when that lands; placement picks only among kinds that reach the room. Shrinking stays for size variety only. Reproduce first, from where the owner stood.
+- **Proof:** over fresh seeds, before and after shots of a ladder-only storey and a cramped room; no walker on any storey its stairs don't reach; a collapsed stair cuts off the floors above for walkers on the next fill.
+
+**F15 Hollow blooms** [#49](https://github.com/pipspcrepair-ops/GalHack/issues/49) (owner, 29 Nov; after F11's biome table, T2.6 and T5.1)
+- **The design** (DESIGN.md 4, "Hollow blooms"): a Hollow bloom is a small biome on planets with a hard edge. Every creature and place that spawns inside it is Hollowed, and the Hollow is a coat of paint over everything in the patch: near-black with fluoro pink glow, the day-1 infested world's look (prototypes/wildlife/src/Game/WorldStyle.cs:40-50, Forest.cs:236-255 and 300-303, shaders/grass.gdshader's tip glow). A rare Hollow world is the same biome at its widest.
+- **Today:** the Hollow is a whole-world flag (`World.Bloom = layers.HollowWorld`, WildlifePatch.cs:125-130), Hollowed creatures use a pale-green look (wildlife.json:435-449 `corruption`), and the POI generator builds its own Hollow blocks. The world layers already name a `hollow_region` stamp (world-layers.txt:539) that nothing reads.
+- **Builds:**
+  - the bloom biome, placed through the one `hollow_region` stamp in F11's biome table by every `hollow`-tagged world-layer value (today only `feature.hollow_basin` carries it; `feature.hollow_patch`, `fall.hollow_front`, `presence.hollow_shore` and `flora.hollow_overrun` get it too), sized by the value, with overrun the widest; zone gating stays (world-layers.md 72);
+  - "in a bloom" is read once, when a thing spawns, at its anchor cell: a place straddling the edge is in or out as a whole, and a Hollowed creature that wanders out stays Hollowed; the bloom kinds (`bloom_scar`, `bloom_garden`) are placed only by `hollow`-tagged values, inside the bloom they place (today a lab leak and a dimensional tear place them too, world-layers.txt 269, 314), while `hollow_shrine`, a cult's shrine to the Hollow, stays wherever cults and creeds put it (304, 401, 414, 426, 541) and is Hollowed only if it stands in a bloom; every place in a bloom is Hollowed, and the "ring of Hollow animals" round an infested place (DESIGN.md 4, POI creatures) is the bloom itself;
+  - one Hollow paint, applied by position to ground, flora, rock, creatures and places' surfaces, with a local pink fog and sky tint inside the patch; creature spawns and places read "in a bloom" from the biome, never from a world flag;
+  - the orbit globe shows the patches.
+- **Deletes:** the whole-world `HollowWorld`/`Bloom` flag as a separate path (a Hollow world is bloom coverage); the Hollow blocks: `BlockType.Growth`, `Material.Bloom` and `Flesh`, `Role.Growth` (poi-generator Gen/Blocks.cs), the growth, tendril, pod and GrowthSpot placement (Gen/States.cs:189-330, 514-532), their shapes and `Surface.Flesh` (Gen/Mesher.cs) and `FleshShader` (View/MeshBuild.cs:177-241); the pale-green corruption colours.
+- **Proof:** over fresh seeds, blooms appear as hard-edged patches on several world types; every creature and place inside one is Hollowed and none outside is; no Hollow block type exists; a contact sheet from the ground and from orbit shows the pink and black look.
+
+**F46 Time since the fall** [#80](https://github.com/pipspcrepair-ops/GalHack/issues/80) (owner, 1 Dec: "I'm not sure if we can feasibly do a mid-fall world. The question becomes how long ago the fall was"; after T0.8, so world-layers.txt can be rebuilt from the doc safely)
+- **Today:** a few worlds roll `phase.falling` with `age.now` and `moment.still_going` (world-layers.txt), set by `WorldForce.MidCollapse`; a fall forced from the picker is taken as given, so a fall meant to be long past can be rolled as happening now (layer-coverage.md, "Mid-collapse"). Power stays on only on falling worlds (`States.PowerOff`, States.cs:33-46); POIs have four fixed ages (`RuinAge.Of`, Ruin.cs:27). `Falling` is also read by LayersTest, MatrixTest, StartScreen, WorldChoice, PoiTest, Decay.cs:80 (power) and planet-surface's WorldDress.cs:113-114 (wear), and `RuinAge.Falling` itself; each goes or reads the age instead.
+- **Builds:** no mid-collapse (DESIGN.md, "Worlds that fell only lately"; world-layers.md): `phase.falling` and `moment.still_going` go, `age now` becomes `age fresh` (weeks to a few years, a few in every hundred, falls tagged `now` only); `WorldForce.MidCollapse` and its picker toggle go, and the picker forces an age instead. One time since the fall that wear, overgrowth, power and lights, place states, occupants and dressing all read, replacing the four fixed ages. Fresh aftermath (bodies, burnt-out blocks, abandoned luggage and vehicles, barricades) placed by the ordinary dressing rules.
+- **Layers:** regenerate world-layers.txt from the doc (T0.8) in this merge; take `off` from `age fresh` and `theme eye_bloom`, and move `second_wind`'s `like:age.fresh*2` back out of `later`.
+- **Proof:** over fresh seeds, a fresh world and a long-fallen one of the same type side by side, before and after shots: the fresh one shows near-intact buildings, barricades, bodies and some lights, the old one overgrowth and darkness; over 1,000 rolls of settled worlds, 2 to 6% are fresh.
+
+**F48 Husk takeover by degree** [#81](https://github.com/pipspcrepair-ops/GalHack/issues/81) (owner, 1 Dec; after T2.6, whose people stand per world, and F46, whose rolled world state it sits beside)
+- **Builds:** one takeover degree per world, from 1% to 100%, rolled with the world and leaned higher by galactic depth (DESIGN.md, "Husk worlds"). It sets two shares: how many of the world's POIs are overrun (read by the place's occupant roll; an overrun POI looks ordinary from outside, its Husks inside, deeper in and below, DESIGN.md "Husk signs and carriers") and the survivors met who turn out to be Husks (read by people spawning), plus Husk signs and the wrongness. A state, never a takeover played out live. The fully Husked, meaty world is later, not this task.
+- **Proof:** over 1,000 rolls the degree spreads from 1% to 100% and rises with depth; on fresh worlds, the share of overrun POIs and the share of carriers among the survivors met each match the world's degree within a stated tolerance; an overrun POI's outside shot matches an ordinary one of its kind; and a low-degree world's carriers pass as ordinary people until found out.
+
+**F7 The full breadth of stars and worlds** [#40](https://github.com/pipspcrepair-ops/GalHack/issues/40) (after T2.9)
+- **Stars:** subclasses (G2, M4), luminosity classes (V dwarf, III giant) and brightness varied about ×0.6 to ×1.6 within a class, on T2.9's star model. The spread of the stellar classification used for variety (owner, 25 Nov: "using the qualities of classifications to increase the breadth of star types"): every subclass within each class, giants and supergiants, white dwarfs, and rarer kinds placed by region or as a system's notable feature (solar-systems.md step 1 and its special stars, such as red giants with thawing former ice worlds).
+- **Worlds:** the 40 world types, each read from its zones (solar-systems.md, "Each of the 40 world types by position"). Today `StarSystem.TypeOf` gives six types by zone; the class comment (StarSystem.cs:108-111) lists the 40 types as not yet in.
+- **Widened (1 Dec sweep):** the sky layer's values (rings, many moons and the rest, double suns being F1's; layer-coverage.md) read as bodies or events in the system model.
+
+**F1 Many suns: binaries, trinaries and black holes** [#34](https://github.com/pipspcrepair-ops/GalHack/issues/34) (after T2.7, T2.9). Was T2.10.
+- **Today:** the galaxy knows a star's companions (`Star.Companions` and `Star.Companion`, shared/Galaxy/Core/Galaxy.cs:20; the map shows "double" or "triple"). A system's model has one `Star` (planet-surface/src/Sky/StarSystem.cs:203), so every sky, sun direction, light and shadow comes from one star. There is no light model for a black hole.
+- **Design:** DESIGN.md 181 and 196 ("double shadows and sunsets, shifting temperatures"); solar-systems.md 112 and 148 (close pairs circled by planets, wide pairs with planets round one star, combined brightness sets the zones) and 144 and 660 (black holes and neutron stars).
+- **Builds:**
+  - Every star is a body in the system model, orbiting the pair's centre of mass, drawn from the one source of truth (celestial bodies are real). Keys don't change: every star and barycentre is already an anchor in T3.1a's tree.
+  - One light per star you can see, from its direction, with its colour and its brightness by distance. It drops out below the horizon or behind an eclipsing body. A wide companion is a bright point with negligible light.
+  - The shadow budget is shared by brightness. The brightest sun gets most of the atlas, a second close sun casts a softer shadow of its own (double shadows), and a third lights without shadow unless the budget allows. Each preset sets how many suns cast shadows. At the lowest preset a second sun casts its shadow only if it fits the frame budget, measured in T0.4 (owner, 25 Nov).
+  - **Black holes:** the accretion disc is the light source (a large, soft, warm light from the disc, mostly ambient, weak shadows), plus the lensing look.
+  - **Neutron stars and pulsars:** dim point lights. A pulsar's sweep is a radiation event on its beat, not a light.
+  - Heat and climate come from the same suns: zones from the combined brightness for a close pair, and temperature shifting as each sun rises, sets or is eclipsed.
+- **Proof:** on a circumbinary world, two suns cross the sky on their own paths with two shadows. The same scene has one shadow at the lowest preset if T0.4 says so. A black-hole system is lit by its disc.
+
+**F9 Regrowth, decay and resource meteorites** [#42](https://github.com/pipspcrepair-ops/GalHack/issues/42) (after T3.2)
+- Designed (DESIGN.md 706, 725) but not built: no meteorite code exists, and nothing regrows but force fields.
+- Built on T3.2's one catch-up path, so a world you come back to has regrown and decayed by the time away, touching only unclaimed records.
+- **Widened (1 Dec sweep):** places never restock, except a maintenance sweep of a long-unvisited world (space-pois.md decision 4).
+
+**F14 Space weather** [#48](https://github.com/pipspcrepair-ops/GalHack/issues/48) (after T1.4, T2.4 and T4.1)
+- **Design:** ion storms (static on scanners, draining shields, a light show from orbit) and magnetar storms (shields and scanners out for a few seconds), DESIGN.md 213 and 202.
+- **Builds:** space weather as facts of the world (star activity, fields), never of its layer (ARCHITECTURE.md 8), so an orbit's weather holds what those facts give. Large-scale storms are a pure function of seed and galaxy clock, like fronts on a surface; only their hazards near an interest point are simulated, as Harm sources (T4.1), never telegraphed.
+
+**F3 Fire** [#36](https://github.com/pipspcrepair-ops/GalHack/issues/36) (planned, not started).
+Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes. It is briefed only once these are in: T1.4 (wind and rain on every world), T2.7 (fire effects in the view only), T4.1 (burn damage through Harm), T4.2 (blocks and plants as burnable material), T4.4 (rain, wet and shelter put fire out), and T4.6 (crackle, smoke, AI hearing). Fire hits are never telegraphed.
+
+**F18 Cloth flags, and every symbol a texture** [#52](https://github.com/pipspcrepair-ops/GalHack/issues/52) (owner, 30 Nov; after T1.4, which gives every world its wind, and T1.7, whose stand-off rule the cloth follows)
+- **The bug:** many emblems don't line up with their flag (owner's screenshot, 30 Nov). Every emblem is a separate 3D piece placed at hand-tuned offsets beside the cloth (`Symbol`, shared/Deco/Core/Models/Dressing.cs:163, used for flags and banners in Dressing.Festival.cs:113, 128, 155-156, 318, 333, 345), so whenever the cloth is torn shorter, sags on its span or is turned, the two drift apart.
+- **The rule:** a flag, pennant or banner is one cloth mesh with its emblem and colour bands painted into its texture by UV, so the emblem can't leave the cloth. The cloth moves in the world's wind (T1.4's one wind, by strength and direction at its position) through its vertex shader, pinned along the edge it hangs from; with no wind it hangs still. Signs, marks and every other symbol are painted into their surface's texture the same way (owner, 30 Nov: "this should be a texture, too"): one way to draw a symbol on a surface, cloth or rigid. A symbol that is an object in its own right, such as an emblem topping a pole, stays a 3D model, placed as an object and never laid against a surface (owner, 30 Nov).
+- **Deletes:** every symbol piece laid on a surface (most of the 45 `Symbol` calls in Dressing.cs, Dressing.Festival.cs and Dressing.Story.cs), so `Symbol` is left only for symbols that stand as objects; the cloth `Panel` hull (Dressing.cs:98-111) becomes the one cloth mesh.
+- **Proof:** a contact sheet of every flag, pennant and banner kind, whole, tattered, fallen and on a sagging span, and of every sign kind, from fresh seeds: every symbol on a surface sits inside its cloth or face, no symbol model is laid against a surface, and a pole's emblem stands on its pole; the cloth streams the way the world's wind blows and hangs still in calm; nothing z-fights (T1.7's check).
+
+**F30 Fields in space and the high-orbit limit** [#65](https://github.com/pipspcrepair-ops/GalHack/issues/65) (after T3.1a and T2.2)
+- **Builds:** rings, belts, trojan fields and the accretion disc as fields flown through and mined (solar-systems.md 5, and 8 item 12); the push back out at a sun, giant or black hole with its visor warning (8 item 15; DESIGN.md 5).
+- **Proof:** a ship flies into a ring and mines a rock; flying at a sun past high orbit pushes it back with the warning.
+
+## Band 4: ships and space
 
 **F32 Shields** [#46](https://github.com/pipspcrepair-ops/GalHack/issues/46) (after T4.1; placed before F13, whose faction ships use them)
 - **Today:** one ellipsoid covers the whole structure (`slice/src/Vessels/ShieldShell.cs`), and a broken shield comes back after a 15 s cooldown (`power.json` `shield`).
@@ -950,77 +1077,6 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - **Interiors that work** (owner, 26 Nov): every ship of every size is a working vessel inside: crew and passenger quarters, operational areas, storage and drive spaces, budgeted by role and size and fitted inside the body plan. Spec and reference (Traveller deck plans, ideas only) in ship-forms.md, "Interiors that work". They carry the player's own working devices (weapons, shields spaced not to overlap, generators, thrusters and the rest), so a captured ship works as it is. Their shields follow F32, written above.
 - **Gates:** ship-forms.md's four: the forms sheet (six faction forms plus a Husk, five rolls each, greyed), the crash sheet (12 sites), the silhouette check alongside the sheets, and the interiors sheet and check.
 
-**F14 Space weather** [#48](https://github.com/pipspcrepair-ops/GalHack/issues/48) (after T1.4, T2.4 and T4.1)
-- **Design:** ion storms (static on scanners, draining shields, a light show from orbit) and magnetar storms (shields and scanners out for a few seconds), DESIGN.md 213 and 202.
-- **Builds:** space weather as facts of the world (star activity, fields), never of its layer (ARCHITECTURE.md 8), so an orbit's weather holds what those facts give. Large-scale storms are a pure function of seed and galaxy clock, like fronts on a surface; only their hazards near an interest point are simulated, as Harm sources (T4.1), never telegraphed.
-
-**F15 Hollow blooms** [#49](https://github.com/pipspcrepair-ops/GalHack/issues/49) (owner, 29 Nov; after F11's biome table, T2.6 and T5.1)
-- **The design** (DESIGN.md 4, "Hollow blooms"): a Hollow bloom is a small biome on planets with a hard edge. Every creature and place that spawns inside it is Hollowed, and the Hollow is a coat of paint over everything in the patch: near-black with fluoro pink glow, the day-1 infested world's look (prototypes/wildlife/src/Game/WorldStyle.cs:40-50, Forest.cs:236-255 and 300-303, shaders/grass.gdshader's tip glow). A rare Hollow world is the same biome at its widest.
-- **Today:** the Hollow is a whole-world flag (`World.Bloom = layers.HollowWorld`, WildlifePatch.cs:125-130), Hollowed creatures use a pale-green look (wildlife.json:435-449 `corruption`), and the POI generator builds its own Hollow blocks. The world layers already name a `hollow_region` stamp (world-layers.txt:539) that nothing reads.
-- **Builds:**
-  - the bloom biome, placed through the one `hollow_region` stamp in F11's biome table by every `hollow`-tagged world-layer value (today only `feature.hollow_basin` carries it; `feature.hollow_patch`, `fall.hollow_front`, `presence.hollow_shore` and `flora.hollow_overrun` get it too), sized by the value, with overrun the widest; zone gating stays (world-layers.md 72);
-  - "in a bloom" is read once, when a thing spawns, at its anchor cell: a place straddling the edge is in or out as a whole, and a Hollowed creature that wanders out stays Hollowed; the bloom kinds (`bloom_scar`, `bloom_garden`) are placed only by `hollow`-tagged values, inside the bloom they place (today a lab leak and a dimensional tear place them too, world-layers.txt 269, 314), while `hollow_shrine`, a cult's shrine to the Hollow, stays wherever cults and creeds put it (304, 401, 414, 426, 541) and is Hollowed only if it stands in a bloom; every place in a bloom is Hollowed, and the "ring of Hollow animals" round an infested place (DESIGN.md 4, POI creatures) is the bloom itself;
-  - one Hollow paint, applied by position to ground, flora, rock, creatures and places' surfaces, with a local pink fog and sky tint inside the patch; creature spawns and places read "in a bloom" from the biome, never from a world flag;
-  - the orbit globe shows the patches.
-- **Deletes:** the whole-world `HollowWorld`/`Bloom` flag as a separate path (a Hollow world is bloom coverage); the Hollow blocks: `BlockType.Growth`, `Material.Bloom` and `Flesh`, `Role.Growth` (poi-generator Gen/Blocks.cs), the growth, tendril, pod and GrowthSpot placement (Gen/States.cs:189-330, 514-532), their shapes and `Surface.Flesh` (Gen/Mesher.cs) and `FleshShader` (View/MeshBuild.cs:177-241); the pale-green corruption colours.
-- **Proof:** over fresh seeds, blooms appear as hard-edged patches on several world types; every creature and place inside one is Hollowed and none outside is; no Hollow block type exists; a contact sheet from the ground and from orbit shows the pink and black look.
-
-**F16 Turning by weight spread** [#50](https://github.com/pipspcrepair-ops/GalHack/issues/50) (owner, 29 Nov; after T2.7, whose cabin chain holds what is docked, and T3.3a, whose containers hold their own contents)
-- **The rule:** a ship turns at its gyro torque against its moment of inertia, not its mass, so a long spine turns slower than a compact ship of the same mass. The floor stays, so the heaviest capital ship still turns at a usable rate, and thrust still acts through the centre of mass, so neither thruster placement nor where cargo sits adds torque.
-- **Inertia from every mass where it sits:** each block, each container with its own contents (T3.3a), and everything docked in its cabin chain at its offset.
-- **Today:** turn rate is gyro torque / mass (HandlingModel.cs:149), though the physics body already has its mass properties (StructureBridge.cs:79), and cargo mass is spread evenly over the containers (StructureBridge.cs:77-78).
-- **Proof:** two ships of equal mass and gyros, one long and one compact: the long one turns slower about its long axis's normal, and both show it in the console's turn rate.
-
-**F17 Base Mode settles on what holds it** [#51](https://github.com/pipspcrepair-ops/GalHack/issues/51) (owner, 29 Nov; after T2.7, since a base keeps its cabin and its parent)
-- **The rule** (DESIGN.md 12, "Settling"): switched to Base Mode, a structure settles in its parent's frame (T2.7's child test: the world, or the structure it stands in or on). Down is T2.7's gravity lookup read from its parent outward, never from the structure itself, so a ship inside an unpowered carrier takes the next gravity out. It turns about the pilot's command chair so that chair stands upright and keeps its heading (with nobody seated, about its core, by the core's own axes, DESIGN.md 1196: every structure has one). The upright pose starts where it stands, lifted along up only as far as it must to clear what it overlaps, then is swept straight down to the first contact with whatever supports it, terrain or a structure, so it stands clear on stilts over a slope (owner, 29 Nov: "stilts is fine") and settles in a cave or hangar on the floor, never the roof. Terrain is never cut and nothing is left inside anything. Settling is one visible motion to that rest pose, turning and coming down under gravity, as a switch in mid-air falls today. If no upright pose fits (a long hull under a low ceiling), the switch is refused and the console says why, as lift-off is. Landing gear plays no part. With no gravity at its position (space), it holds still where it is, as today. Switching to the mode it is already in does nothing (`SwitchMode`, Vessel.Mode.cs:107).
-- **Today:** a structure in Base Mode falls, comes to rest on its landing legs at whatever tilt they leave it, and is anchored there (`TickMode` and `Anchor`, prototypes/slice/src/Vessels/Vessel.Mode.cs:145-149, 186-199).
-- **Proof:** over fresh seeds, a ship landed tilted on a slope and switched to Base Mode ends with its chair upright and heading kept, touching the ground at its highest point beneath and with no block inside terrain; a ship on a carrier's deck settles upright on the deck by the carrier's gravity, and by the world's when the carrier's core is off; switched with nobody seated, it settles by its core; switched in a hangar, it settles on the floor; switched where no upright pose fits, it is refused with the reason shown; switched in space, it doesn't turn.
-
-**F18 Cloth flags, and every symbol a texture** [#52](https://github.com/pipspcrepair-ops/GalHack/issues/52) (owner, 30 Nov; after T1.4, which gives every world its wind, and T1.7, whose stand-off rule the cloth follows)
-- **The bug:** many emblems don't line up with their flag (owner's screenshot, 30 Nov). Every emblem is a separate 3D piece placed at hand-tuned offsets beside the cloth (`Symbol`, shared/Deco/Core/Models/Dressing.cs:163, used for flags and banners in Dressing.Festival.cs:113, 128, 155-156, 318, 333, 345), so whenever the cloth is torn shorter, sags on its span or is turned, the two drift apart.
-- **The rule:** a flag, pennant or banner is one cloth mesh with its emblem and colour bands painted into its texture by UV, so the emblem can't leave the cloth. The cloth moves in the world's wind (T1.4's one wind, by strength and direction at its position) through its vertex shader, pinned along the edge it hangs from; with no wind it hangs still. Signs, marks and every other symbol are painted into their surface's texture the same way (owner, 30 Nov: "this should be a texture, too"): one way to draw a symbol on a surface, cloth or rigid. A symbol that is an object in its own right, such as an emblem topping a pole, stays a 3D model, placed as an object and never laid against a surface (owner, 30 Nov).
-- **Deletes:** every symbol piece laid on a surface (most of the 45 `Symbol` calls in Dressing.cs, Dressing.Festival.cs and Dressing.Story.cs), so `Symbol` is left only for symbols that stand as objects; the cloth `Panel` hull (Dressing.cs:98-111) becomes the one cloth mesh.
-- **Proof:** a contact sheet of every flag, pennant and banner kind, whole, tattered, fallen and on a sagging span, and of every sign kind, from fresh seeds: every symbol on a surface sits inside its cloth or face, no symbol model is laid against a surface, and a pole's emblem stands on its pole; the cloth streams the way the world's wind blows and hangs still in calm; nothing z-fights (T1.7's check).
-
-**F19 Losing the pilot's chair powers the core off** [#53](https://github.com/pipspcrepair-ops/GalHack/issues/53) (owner, 30 Nov; after T2.7, whose cabin chain says who is aboard which piece, and T4.1, whose Harm destroys the chair)
-- **The rule:** when the command chair holding a structure's pilot is destroyed or severed from it (shot off, blown out, cut away with its piece), and no one else is left seated in a command chair of that structure, its core turns its power off (`PowerOn = false`, as the console's switch does), so the ship goes dead: it falls under gravity, drifts in space, its rooms hold and drift by the climate rules. Another seated pilot keeps it powered, with the pilot role passing to them as today (`VesselRoles`, prototypes/slice/src/Vessels/VesselRoles.cs:43). Power is switched back on by hand at the core's console, like any switched-off core.
-- **Today:** losing the chair moves its pilot into any other chair left on the structure, however far away, and only if none is left stands them up (`Vessel.cs:670-683`, `SeatLost`, Survivor.cs:341); the power stays on. That jump to another chair goes: the pilot stays where the chair was, standing, or falls with a severed piece.
-- **Proof:** over fresh seeds, a ship flown by its only pilot has the chair shot out, and separately severed: the core reads off, the ship falls on a planet and drifts in space, and the pilot stands where the chair was or rides the severed piece. With a second pilot seated, the same loss leaves it powered and the role with them.
-
-**F20 Trading** [#54](https://github.com/pipspcrepair-ops/GalHack/issues/54) (owner, 30 Nov: "we need to build trading first"; after T3.3a, whose containers the screen trades from, and T2.3, whose claims say whose goods they are)
-- **Builds:** the one trade screen (DESIGN.md 17, "Traders"): a group's leader or a trader on one side, the sleeper's pack and any docked or landed vessel's storage on the other; fragments as items; the galactic exchange's values; a trader's purse and stock that top up by the galaxy clock. A trade with nothing on one side is a gift or a demand, through the same screen.
-- **Slice 1, fragments, needs nothing above and can land on its own** (owner, 30 Nov: "We'll need to add precursor fragments as an inventory item and added to loot tables too"). Today no fragment item exists. It adds:
-  - one item, `precursor-fragment` (shared/Items/data/items.json): small, stacking, rare, with a value in the galactic exchange;
-  - no recipe, constructor, deconstructor or salvage path that makes it (DESIGN.md 17, "The trade token": nobody alive can make or replicate it), checked by a test over every recipe and yield;
-  - loot: entries in the cache pool (prototypes/poi-generator/data/loot.txt) tagged so ruins, vaults, wrecks and Precursor sites roll it and a hospital or farm rarely does; derelicts' cargo; and the purses that leaders and traders carry, dropped with their bodies (`BodyDrops`, prototypes/slice/src/Game/Game.Items.cs:364), sized by the group's rolled wealth.
-  Proof for the slice: over fresh seeds, fragments turn up in vaults and wrecks more than in homes, a dead leader drops their purse, and nothing in any recipe or yield produces one.
-- **Proof:** over fresh seeds, a sleeper trades with a town's leader and a station trader from the pack and from a landed ship's storage; totals before and after match to the fragment; a purse runs dry and tops up.
-
-**F21 The faction layer** [#55](https://github.com/pipspcrepair-ops/GalHack/issues/55) (owner, 30 Nov; after T2.6, whose places stand per world, T3.2, whose catch-up rolls what happened while a world was frozen, and F10's place kinds, checkpoints and toll gates among them)
-- **Builds:** factions as a world layer (DESIGN.md 17, "Factions and the people on the ground"): territory on planets and in space, faction sites, one relation per faction and settlement rolled by rule, and the events relations make (tribute runs, clearances, raids, extermination), rolled into a world's past when it is made, run live while a sleeper is there, and rolled forward by the catch-up for unclaimed things only. Aftermath is placed through the ordinary dressing and place rules, never one-off scenes.
-- **Proof:** over fresh seeds, worlds in faction space show aftermath on a first visit; a clearance and a tribute run play out live near a sleeper with nothing scripted; leaving and coming back after a long time finds a relation's events carried forward, and a sleeper's base untouched.
-
-**F26 The gesture rig** [#56](https://github.com/pipspcrepair-ops/GalHack/issues/56) (placed before F22, which needs it; after T2.3 and T4.6)
-- **Builds:** body-language-and-sound.md section 10's first 12 rules and +3 (the witness who runs to a guard and points), with section 7.4's rooms and portals for quiet sounds: the pressure and fear ladders, blending, hands up, guard and trader lines, startle and flee, the raider's taunt, children, grief, voice moods, quiet sounds. Rule 5's greeting wave and trader beckon use one form on every world, never a per-world dialect (owner, 30 Nov). The rig gains nod and head-shake acts for F22's Yes and No. Fixes the playtest items GESTURES DON'T READ and PEOPLE'S GESTURES.
-- **One gesture set on every world** (owner, 30 Nov): deletes the per-world greeting form (`Gestures.FriendlyStyle`, shared/Bestiary/People/Gestures.cs:36, read at Places/Town.cs:1723, Surface/WildlifePatch.cs:279, `WildSim.GreetStyle`); culture keeps only size, tempo and distance.
-- **One form per gesture per body plan, with accent applied at playback** (owner, 30 Nov: universal forms allow savings on procedural animation): the `Style` branches in the rig go (HumanRig.cs:33, 247, 546-547; HumanRig.Arms.cs:473, 547-564), and accent becomes two numbers applied to the one form (size and tempo). Measure the gesture solve's share of a busy town's frame first; if it is worth it, each gesture's form is baked once per body plan into a short pose track and replayed with the accent, instead of being solved every frame, with far people replaying it at a lower rate.
-- **Proof:** over fresh seeds, a person climbs the fear ladder as a sleeper raises, aims and closes; a witness reacts to what it saw; a sound through a portal is heard and one through a wall is muffled.
-
-**F22 Signals and demands** [#57](https://github.com/pipspcrepair-ops/GalHack/issues/57) (owner, 30 Nov; after F20, F21 and F26, the gesture rig)
-- **Builds:** the seven-signal wheel (owner, 30 Nov: Wave, Yes, No, Trade, Hands up, Threaten, and Thumbs up, which thanks after a trade or gift and is otherwise answered by temper; `PlayerGesture`, shared/Bestiary/People/Gestures.cs:6, loses Beckon, Point, Stop and Thanks, with their answers folded into Yes, No and Thumbs up by context, with F26's nod and head-shake acts for Yes and No, DESIGN.md 59), Trade the open palm read by context as trade, demand or pay (DESIGN.md 17, "Signals"); the prompt naming the signal; pictograms over vessels and vessel behaviour as body language; the pressure rule extended to vessels and bases; demands by the one rule (territory, standing, strength, worth, temper) on sleepers and survivors alike; the base tribute delegation with its flag, crate and patience light; the offer held until contact breaks, the trade is made or violence breaks it; pilot-only signals for a vessel; the giver choosing what and how much to hand over, answered by the demander's temper; a sleeper's surrender; demands on the surrendered counted as robbery; each settlement's own standing; the marker key.
-- **Today:** the wheel exists and is read by towns and wandering bands (`MakeGesture`, prototypes/slice/src/Game/Game.Gestures.cs:72; `Town.Heard`, Places/Town.Gestures.cs:22; `Brain.Gestured`, shared/Bestiary/Sim/Brain.Folk.cs:757), but NPCs barely react (owner, 30 Nov). First step, before any change: reproduce it from where the owner stands (playtest-list.md, "NPCS BARELY REACT TO GESTURES"). Leads, unconfirmed: most answers are a 2.6 s pose with no lasting effect (`Gestures.Answer`, shared/Bestiary/People/Gestures.cs:39: a wave or thanks changes nothing, a raider only taunts); people more than 6 m off who face away ignore it; only towns and bands hear it, not people in places, crews or ships. The fix makes every answer do something by the one rule here, never a per-gesture patch.
-- **Proof:** over fresh seeds, a Vharn patrol on foot and a Reaver ship in flight each demand from a sleeper carrying goods and let an empty-handed or stronger one pass; paying through the screen moves exactly the demanded value; a sleeper pressures a trader into surrender and demands from them; a base in faction territory gets its delegation, then a raid when the crate stays empty; two sleepers in chairs see one screen, and only the pilot's signal counts.
-- **Widened (1 Dec sweep):** a demand or robbery takes what the giver carries, never a slice of the start kit (Game.Gestures.cs:60; structure-audit.md B-B5).
-
-**F23 Creatures only where they could get** [#58](https://github.com/pipspcrepair-ops/GalHack/issues/58) (owner, 30 Nov; no core task waits on it; with F12's new kinds to fill the rooms it frees)
-- **Today:** a room's creature is checked only for turning room and headroom, and shrunk to fit (`PoiFauna.Fits`, shared/Bestiary/Sim/PoiFauna.cs:719; `DeepFauna.Fitted`, Core/DeepFauna.cs:261); place links carry no kind (`PlaceFauna`, Places/PlaceFauna.cs:143, from `Link`, poi-generator Gen/Assembler.cs:37). Long raptor-like hunters end up in cramped rooms and on ladder-only storeys (playtest-list.md, "PLACE CREATURES WHERE THEY COULDN'T GET").
-- **Builds:** the reach rule (DESIGN.md 17, "Creatures are only where they could get"): each kind's way of moving (walks, climbs, clings, flies) as one species field; each link's kind (stair, ramp, ladder, hatch, shaft, drop) recorded where the generator makes it; the existing reach flood (`PlaceFauna.Reach`, Places/PlaceFauna.cs) extended per way of moving from the ways in, as the place stands, never a second path, and moved onto T4.9's grid when that lands; placement picks only among kinds that reach the room. Shrinking stays for size variety only. Reproduce first, from where the owner stood.
-- **Proof:** over fresh seeds, before and after shots of a ladder-only storey and a cramped room; no walker on any storey its stairs don't reach; a collapsed stair cuts off the floors above for walkers on the next fill.
-
-**F24 Flora variety push** [#59](https://github.com/pipspcrepair-ops/GalHack/issues/59) (owner, 1 Dec; after T4.1, through which plants strike and are cut, T4.8, which makes every drawn thing solid, and F11's biome table)
-- **Builds:** many more flora kinds per world from the one flora module; predatory and dangerous flora (snap, grab, sting, burn, spores, swallowing pits), each with its tell and its strike through Harm, avoided by animals, harvestable; mega flora (trees, fungi, stalks, growths hundreds of metres tall, alone or as forests, under the 1,060 m cap), solid, destructible and falling in pieces (DESIGN.md, "More flora, some of it dangerous, some of it huge").
-- **Proof:** three fresh worlds of one type share no more than a set share of their flora; a predatory plant gives its tell, then strikes a sleeper who stays and misses one who steps away; a mega tree reads from orbit, blocks a ship, and falls in pieces when cut.
-
 **F31 Orbit sites** [#60](https://github.com/pipspcrepair-ops/GalHack/issues/60) (after T3.1a, T2.6 and F13)
 - **Builds:** orbit sites as records, the first 12 (space-pois.md 10 and 12), the records F25's scanner marks.
 - **Proof:** over fresh seeds, a system's sites appear, are warped to and entered.
@@ -1029,58 +1085,9 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
 - **Builds:** a vessel device that scans the system and marks its deep-space sites as warp targets by the scanner marker rule; a visited site stays on the map; warp goes only to bodies and marked sites (DESIGN.md 5, "Flying in a system"; solar-systems.md 8, "Free flight").
 - **Proof:** over fresh seeds, a ship without the scanner can warp only to bodies; with it, a scan marks the system's sites, a warp to one arrives there, and the site stays marked after the scan's markers time out.
 
-**F27 Group combat** [#62](https://github.com/pipspcrepair-ops/GalHack/issues/62) (owner: "essential"; after T4.1 and T4.6, whose events are what a group hears)
-- **Already in:** proto/combat (320142a2, 13 Nov) and readable hit reactions (6a185d89).
-- **Builds:** what is left of playtest-list.md@74c914fb 322, 323 and 324 (DESIGN.md 17): groups go hostile together, people seek cover, flank, pin and fall back, snipers on top floors, lookouts at windows, raiders lying in ambush in ruins.
-- **Proof:** over fresh seeds, a raider group shouts and aims visibly before anyone fires, calls nearby allies who come, engages as one, one pins while others flank, and the group falls back when its leader drops; raiders lying in ambush in a ruin give their tell (a sound, a shadow, a glimpse) before the first shot.
-
-**F28 World hazards** [#63](https://github.com/pipspcrepair-ops/GalHack/issues/63) (after T1.4, T4.1 and T4.4)
-- **Builds:** a reader for the hazard layer (bad_air, heat and cold first, the top of layer-coverage.md 5), as one rule through the air figure, `Exposure` and Harm; unstable_wrecks collapse through the damage system (T4.2), not this rule.
-- **Proof:** worlds rolled with each hazard show and apply it; none applies where the layer doesn't hold it.
-
-**F29 Carry limits** [#64](https://github.com/pipspcrepair-ops/GalHack/issues/64) (after T3.3a, which gives the pack a fixed room)
-- **Builds:** the owner-approved volume and mass limits per container (playtest-list.md@74c914fb 139).
-- **Proof:** a full pack refuses more, and its weight slows the sleeper by the rule.
-
-**F30 Fields in space and the high-orbit limit** [#65](https://github.com/pipspcrepair-ops/GalHack/issues/65) (after T3.1a and T2.2)
-- **Builds:** rings, belts, trojan fields and the accretion disc as fields flown through and mined (solar-systems.md 5, and 8 item 12); the push back out at a sun, giant or black hole with its visor warning (8 item 15; DESIGN.md 5).
-- **Proof:** a ship flies into a ring and mines a rock; flying at a sun past high orbit pushes it back with the warning.
-
-**F33 The device round** [#66](https://github.com/pipspcrepair-ops/GalHack/issues/66) (after T3.3a and T4.1)
-- **Builds:** capacitors (leak, volatile), teleporters, grav lifts, comms array, harvester, drills T1 to T3, refrigeration, auto-miner, sensors and turret kinds (one-metre-grid.md 10; decided-vs-built.md 2.10, 2.17); the blueprint gun replacing the blueprint factory (`factory`, blocks.json:92; DESIGN.md).
-- **Proof:** on a built vessel and a base: a capacitor stores power, leaks it over time and blows when shot; a teleporter moves a sleeper between two pads; a grav lift carries one up a shaft; each drill tier mines its ore; the refrigerator slows spoiling; the auto-miner fills its container; a sensor triggers a door; each turret kind tracks and fires; the blueprint gun builds a saved blueprint.
-
-**F34 Welding** [#67](https://github.com/pipspcrepair-ops/GalHack/issues/67) (after T2.7, and T4.2, whose interface it uses)
-- **Builds:** welding a coreless structure onto a ship, snap-welding a loose piece, and plating and welding onto places on the 1 m grid through T4.2's interface (one-metre-grid.md 10; playtest-list.md@74c914fb 522).
-- **Proof:** a welded piece flies with the ship and comes away when cut.
-
-**F35 Devices you haven't unlocked stay dark** [#68](https://github.com/pipspcrepair-ops/GalHack/issues/68) (after T2.3)
-- **Builds:** an unlocked device works only for whoever unlocked it, even on a claimed wreck (one-metre-grid.md 10).
-- **Proof:** a sleeper without the unlock can't use a device another has unlocked.
-
-**F36 Survival gear** [#69](https://github.com/pipspcrepair-ops/GalHack/issues/69) (after T3.3a)
-- **Builds:** food spoiling, replicators T2 and T3, survival-kit items, armour and boosters you can get (decided-vs-built.md 2.3, 2.6, 3.6).
-- **Proof:** food spoils by its shelf life and lasts longer cold; T2 and T3 replicator food nourishes more and keeps longer; armour lowers damage taken by its figure; a booster's effect shows and wears off.
-
-**F37 Handheld weapons and tools** [#70](https://github.com/pipspcrepair-ops/GalHack/issues/70) (after T4.1)
-- **Builds:** the breadth of handheld weapons, the multi-tool, chainsaw, detector, paint sprayer and Hijack Tool (decided-vs-built.md 2.7, 2.8; tech-tree-pacing.md 4).
-- **Proof:** each weapon is made and hits by its own figures; the multi-tool switches its modes; the chainsaw fells a tree; the detector finds a buried deposit; the sprayer paints a block; the Hijack Tool takes a device.
-
-**F38 Discovery and scanning** [#71](https://github.com/pipspcrepair-ops/GalHack/issues/71) (after T4.6, the one marker source)
-- **Builds:** the discovery card, the scanning ladder (orbital scan, survey probe, signal leads; the system scan is F25's deep space scanner) and first-visit and loot XP (decided-vs-built.md 2.4, 2.5, 2.20). Any codex is checked against the no-written-text rule first.
-- **Proof:** a first meeting shows the card; each scan finds what its rung says.
-
 **F39 Cyber modules and charged armour** [#72](https://github.com/pipspcrepair-ops/GalHack/issues/72) (after F31; placed by space-pois.md 9)
 - **Builds:** cyber modules and charged combat armour (decided-vs-built.md 2.16; DESIGN.md), found only where space-pois.md 9 places them, never researched.
 - **Proof:** each module is found where the rule places it and works when fitted.
-
-**F40 Crew stations** [#73](https://github.com/pipspcrepair-ops/GalHack/issues/73) (after F4)
-- **Builds:** crew roles beyond pilot (decided-vs-built.md 2.12).
-- **Proof:** a second player in a gunner's station aims and fires the ship's turrets while the pilot flies, and the turrets answer only to that station.
-
-**F41 Build tool breadth** [#74](https://github.com/pipspcrepair-ops/GalHack/issues/74) (after T4.2)
-- **Builds:** the full shape set (100+ against 8 today), three mirror axes, container drag and multi-select (decided-vs-built.md 3.3, 3.4, 3.11).
-- **Proof:** each shape is placed and mirrored on all three axes.
 
 **F42 Boarding and hijacking** [#75](https://github.com/pipspcrepair-ops/GalHack/issues/75) (after T2.7, T4.1 and F37, whose Hijack Tool it uses)
 - **Builds:** boarding, hijacking and the alarm ladder (decided-vs-built.md section 4).
@@ -1104,30 +1111,47 @@ This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
   - A sleeper opens the door by hand, and boarding raises the crew's alarm ladder.
   - A sleeper who takes the chair burns fuel.
 
+**F6 Traffic that fits the world** [#39](https://github.com/pipspcrepair-ops/GalHack/issues/39) (after T2.6, T2.8a, T2.8b and T2.8c; with the faction ships in ship-forms.md and NPC pilots; it builds NPC jumps, climbs and descents under ARCHITECTURE.md 2c rule 1, which T2.8a to T2.8c state but have no NPC to prove on)
+- How much traffic a world has, and what kind, varies a lot by world (owner, 25 Nov): some worlds are busy, some have none, and some have hostile ships.
+- It comes from the world: its place on the journey to the core, the factions present, its towns and starport, and its occupancy.
+- Pilots and crews are F49's, alongside this task. It builds on the lone trader's other open phases (playtest-list.md, "A LONE TRADER OR SCOUT IN THE START WORLD'S SKY": reactions, rim pirates and small traders), and each faction's own ships.
+
+**F34 Welding** [#67](https://github.com/pipspcrepair-ops/GalHack/issues/67) (after T2.7, and T4.2, whose interface it uses)
+- **Builds:** welding a coreless structure onto a ship, snap-welding a loose piece, and plating and welding onto places on the 1 m grid through T4.2's interface (one-metre-grid.md 10; playtest-list.md@74c914fb 522).
+- **Proof:** a welded piece flies with the ship and comes away when cut.
+
 **F43 Base invasions** [#77](https://github.com/pipspcrepair-ops/GalHack/issues/77) (after F21; the owner's build order puts invasions after enemy bases)
 - **Builds:** invasions of bases and their sirens (decided-vs-built.md section 4), beyond F22's raid on a base that won't pay its tribute: F22 builds the one attack on a sleeper's base, and this adds invasions by the faction's own reasons and the siren. F21's raids are on settlements, rolled as world events, never on a sleeper's base.
 - **Proof:** a base in faction territory is invaded by the rule, and its siren sounds.
+
+## Band 5: multiplayer and modes
+
+**F4 Host and clients: real co-op** [#37](https://github.com/pipspcrepair-ops/GalHack/issues/37) (after T1.5, Tiers 2 and 3, T2.8c and T3.3b). Was T6.
+- Confirm ARCHITECTURE.md section 9b against `prototypes/coop`.
+- A client gets and loads everything under its sleeper's outermost world (every cabin in it, its own and others'), plus every destination that world holds as an interest point. Every networked object carries its `WorldKey`, and the per-key send filter checks it against that set, not against one world.
+- The one-per-game UI statics (`Selection` and `GridView`'s drag and click state, Ui/GridView.cs:20-106) become per client.
+
+This is the start of real co-op. It depends on Tiers 2 and 3, T2.8c and T3.3b.
+- **Widened (1 Dec sweep):** torches seen by other players (`Torch` is local only; structure-audit.md 1.10); blueprint sharing (decided-vs-built.md section 4).
+
+**F40 Crew stations** [#73](https://github.com/pipspcrepair-ops/GalHack/issues/73) (after F4)
+- **Builds:** crew roles beyond pilot (decided-vs-built.md 2.12).
+- **Proof:** a second player in a gunner's station aims and fires the ship's turrets while the pilot flies, and the turrets answer only to that station.
 
 **F44 Difficulty and modes** [#78](https://github.com/pipspcrepair-ops/GalHack/issues/78) (late)
 - **Builds:** relaxed survival, the creative workshop and every difficulty dial on the start screen (decided-vs-built.md 2.23).
 - **Proof:** each dial changes its figure in play (hunger rate, enemy damage, loot), and relaxed survival keeps hunger and air from killing.
 
-**F45 Ammo counts** [#79](https://github.com/pipspcrepair-ops/GalHack/issues/79) (owner, 1 Dec; after T2.5's arms slice, which rewrites the arms host)
-- **Today:** only a personal weapon in hand shows its count, in the hand line under the crosshair (loaded/magazine and reserve; prototypes/slice/src/Ui/Visor.cs:550-556).
-- **Builds:** every weapon shows its ammo count, personal and vehicle alike: on its toolbar slot, at the slot's top, and in the HUD while it is equipped or selected from a command chair. One count source per weapon, read by both.
-- **Proof:** a personal gun and a vessel turret each show the count on the slot and when equipped; firing and reloading change both at once.
-
-**F46 Time since the fall** [#80](https://github.com/pipspcrepair-ops/GalHack/issues/80) (owner, 1 Dec: "I'm not sure if we can feasibly do a mid-fall world. The question becomes how long ago the fall was"; after T0.8, so world-layers.txt can be rebuilt from the doc safely)
-- **Today:** a few worlds roll `phase.falling` with `age.now` and `moment.still_going` (world-layers.txt), set by `WorldForce.MidCollapse`; a fall forced from the picker is taken as given, so a fall meant to be long past can be rolled as happening now (layer-coverage.md, "Mid-collapse"). Power stays on only on falling worlds (`States.PowerOff`, States.cs:33-46); POIs have four fixed ages (`RuinAge.Of`, Ruin.cs:27). `Falling` is also read by LayersTest, MatrixTest, StartScreen, WorldChoice, PoiTest, Decay.cs:80 (power) and planet-surface's WorldDress.cs:113-114 (wear), and `RuinAge.Falling` itself; each goes or reads the age instead.
-- **Builds:** no mid-collapse (DESIGN.md, "Worlds that fell only lately"; world-layers.md): `phase.falling` and `moment.still_going` go, `age now` becomes `age fresh` (weeks to a few years, a few in every hundred, falls tagged `now` only); `WorldForce.MidCollapse` and its picker toggle go, and the picker forces an age instead. One time since the fall that wear, overgrowth, power and lights, place states, occupants and dressing all read, replacing the four fixed ages. Fresh aftermath (bodies, burnt-out blocks, abandoned luggage and vehicles, barricades) placed by the ordinary dressing rules.
-- **Layers:** regenerate world-layers.txt from the doc (T0.8) in this merge; take `off` from `age fresh` and `theme eye_bloom`, and move `second_wind`'s `like:age.fresh*2` back out of `later`.
-- **Proof:** over fresh seeds, a fresh world and a long-fallen one of the same type side by side, before and after shots: the fresh one shows near-intact buildings, barricades, bodies and some lights, the old one overgrowth and darkness; over 1,000 rolls of settled worlds, 2 to 6% are fresh.
+**F5 Placeholder decisions** [#38](https://github.com/pipspcrepair-ops/GalHack/issues/38) (owner; then S each). Was T5.2.
+- **Decides:**
+  - warship turrets that never fire;
+  - raw parts with no use;
+  - the placeholder numbers in places.json;
+  - orbit fauna and Husks in derelicts, once orbit has a wildlife roster (vacuum fauna, later).
+- **Closes:** SA C-H.
+- **Widened (1 Dec sweep):** item names that don't match DESIGN (Mining and Plasma drill, Trail ration, Patch kit, Air cell; decided-vs-built.md 1.11); the owner decides which name wins.
 
 **F47 Pickups and use in the HUD notifications** (owner, 16 Nov; S, low effort; no dependencies, so it isn't buried behind T4.7) — **DONE 1 Dec** (test-build b2f84698: one report point, SharedStorage.Changed from its single Change, so every add and take of the pack posts the item's icon, name and +/- count to the notices; the same item the same way sums into one line; the Sleeper tool's and salvage's own '+N' lines gone; a death drops the item lines. PackNotesTest: craft, gather, TAKE ALL, eat, fire and death, red on 3b46dbd2, green on 5 fresh seeds. Not reported: what's taken from a container or a remote toolbar slot without touching the pack; ammo shows once per reload)
 - **Today:** the notifications area (`Ui/Alerts.cs`) shows only hazards and attacks; no gain or use of items is reported (playtest-list.md@74c914fb 332; DESIGN.md, "Notifications").
 - **Builds:** every gain (pickup, gathering, the Sleeper tool taking a block back, salvage, loot, crafting output, trades) and every use (eating, drinking, medkits, ammo, fuel and materials spent) reported from the pack's own add and take, one report point each; T4.7's `Receive` later routes through the same point.
 - **Proof:** picking up an item, gathering a block, crafting, eating and firing a gun each show one notification with the item and count; nothing gained or used goes unreported.
-
-**F48 Husk takeover by degree** [#81](https://github.com/pipspcrepair-ops/GalHack/issues/81) (owner, 1 Dec; after T2.6, whose people stand per world, and F46, whose rolled world state it sits beside)
-- **Builds:** one takeover degree per world, from 1% to 100%, rolled with the world and leaned higher by galactic depth (DESIGN.md, "Husk worlds"). It sets two shares: how many of the world's POIs are overrun (read by the place's occupant roll; an overrun POI looks ordinary from outside, its Husks inside, deeper in and below, DESIGN.md "Husk signs and carriers") and the survivors met who turn out to be Husks (read by people spawning), plus Husk signs and the wrongness. A state, never a takeover played out live. The fully Husked, meaty world is later, not this task.
-- **Proof:** over 1,000 rolls the degree spreads from 1% to 100% and rises with depth; on fresh worlds, the share of overrun POIs and the share of carriers among the survivors met each match the world's degree within a stated tolerance; an overrun POI's outside shot matches an ordinary one of its kind; and a low-degree world's carriers pass as ordinary people until found out.
