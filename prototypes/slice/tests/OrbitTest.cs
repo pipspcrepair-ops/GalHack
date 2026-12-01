@@ -133,10 +133,10 @@ public partial class OrbitTest : Node
     }
 
     /// <summary>
-    /// This scenario boards a derelict ship (door, rooms, hold), and a start system may hold no
-    /// ship among its fields, pods, hulks and stations (a pick of its weighted sites, none promised).
-    /// So a run takes the next fresh world that has one; never a kept list. A seed given on the
-    /// command line stays, and fails below if it has no ship.
+    /// This scenario boards a derelict hull with a door (rooms, hold): a ship's, or a station's (a start world's orbit holds
+    /// only kinds that never had a drive, owner, 1 Dec), and a start system may hold none among its fields and pods (a pick
+    /// of its weighted sites, none promised). So a run takes the next fresh world that has one; never a kept list. A seed
+    /// given on the command line stays, and fails below if it has none.
     /// </summary>
     static WorldChoice WorldWithAShip()
     {
@@ -144,14 +144,17 @@ public partial class OrbitTest : Node
         WorldChoice world = WorldChoice.FromArgs(args, WorldChoice.Tested);
         if (WorldChoice.FromArgs(args) != null) return world;
         static bool HasAShip(WorldChoice w) => w.Place() is var start && PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, OrbitZone.OrbitSeed(start.System, start.Body), start.Set.SalvageTheme)
-            .Any(p => p.Zone is "near" or "orbit" && p.Site.Kind == "wreck");
+            .Any(p => p.Zone is "near" or "orbit" && Boardable(p.Site));
         for (int i = 0; i < 64 && !HasAShip(world); i++)
         {
-            GD.Print($"  (no derelict ship in the system of {world}: on to a fresh world)");
+            GD.Print($"  (no derelict hull to board in the system of {world}: on to a fresh world)");
             world = WorldChoice.Fresh();
         }
         return world;
     }
+
+    /// <summary>A derelict hull with a door to float in by: a ship's or a station's (a field's fragments and pods are pieces).</summary>
+    internal static bool Boardable(PoiGenerator.Gen.SpaceSiteDef site) => site.Kind is "wreck" or "broken";
 
     IEnumerable<int> Scenario()
     {
@@ -375,10 +378,10 @@ public partial class OrbitTest : Node
         var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, _game.Place.Set.SalvageTheme, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
         Check(planned.Select(p => p.Id).SequenceEqual(orbit.Plans.Select(p => p.Id)), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
         Vector3 from = v.Body.Position.ToGodot();
-        _wreck = orbit.Wrecks.Where(w => w.Derelict.Site.Kind == "wreck" && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
+        _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
         if (_wreck == null)
         {
-            Fail("no derelict ship with a hull door in this system");
+            Fail("no derelict hull with a door in this system");
             yield break;
         }
         _door = _wreck.Derelict.Door.Value;

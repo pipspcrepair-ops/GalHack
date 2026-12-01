@@ -315,8 +315,11 @@ public static partial class PoiSiting
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
-    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its record has.</summary>
-    static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, WorldForce force)
+    /// <summary>
+    /// What the planet already is, for its world roll: the type its terrain was made as, and the air its record has; and
+    /// what its set says its ground never holds, barred before the roll (every value that brings one).
+    /// </summary>
+    static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
         string arch = $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}";
@@ -330,8 +333,11 @@ public static partial class PoiSiting
             _ => "open",
         };
         if (air != null) given.Set(LayerKind.Air, air);
+        string[] without = build.Set.GroundWithout;
+        foreach (WorldLayer l in lib.Layers)
+            if (new[] { l.Poi, l.Regions, l.Hub, l.Industry, l.Plant, l.Farm }.Any(d => without.Any(d.ContainsKey))) given.Without(l.Kind, l.Id);
         // What a new game or a test forces (the theme, the fall, mid-collapse or not).
-        force.Into(given);
+        build.Force.Into(given);
         return given;
     }
 
@@ -350,7 +356,7 @@ public static partial class PoiSiting
     {
         if (lib == null || profile == null) return null;
         PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, build.Set.NoFactionGround, Given(lib, spec, map.Def.VariantName, build.Force), depth);
+        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, build.Set.NoFactionGround, Given(lib, spec, map.Def.VariantName, build), depth);
     }
 
     /// <summary>

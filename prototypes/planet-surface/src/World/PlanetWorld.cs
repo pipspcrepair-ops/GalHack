@@ -316,7 +316,7 @@ public sealed partial class PlanetWorld
 
     /// <summary>A world's profile as it is built: its roll, as its set and what a new game forced have it.</summary>
     public static WorldProfile ProfileOf(PlanetSpec spec, BuildContext context) =>
-        context.Force.Apply(ProfileFor(spec, context.Set.NoFactionGround, context.Force));
+        context.Force.Apply(ProfileFor(spec, context.Set.NoFactionGround, context.Force)) with { Without = new HashSet<string>(context.Set.GroundWithout) };
 
     public static WorldProfile ProfileFor(PlanetSpec spec, bool startWorld = false, PoiGenerator.Gen.WorldForce force = null) =>
         WorldProfile.Roll(Planets.Gen.Hash.Of(spec.Seed, 0x50F1), spec.Archetype.ToString(), startWorld, force?.Population, force?.PopulationNow);

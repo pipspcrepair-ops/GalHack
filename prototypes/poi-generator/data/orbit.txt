@@ -203,7 +203,8 @@ orbit default
   set derelict_freighter 3 wreck_field 2 escape_pods 1 drifting_hulk 2 broken_station 1 military_wreck 1 generation_hulk 0.5 old_shipyard 0.6 mining_outpost 2 pirate_hideout 2 vharn_picket 2 meridian_relay 2 ledger_waystation 2 kessari_foundry 1
 
 # A start system: plenty of salvage in orbit and nearby, mostly salvage-grade and lower danger,
-# and no live faction.
+# and no live faction. Only kinds that never had a warp or fold drive (no "drive" tag): their loot
+# carries no drive materials, so those are found by exploring (owner, 1 Dec: "Yes, orbit too").
 orbit start
   match start
   sites 10 16
@@ -211,4 +212,4 @@ orbit start
   danger 2
   nofactions
   near 0.5
-  set derelict_freighter 5 wreck_field 4 escape_pods 3 drifting_hulk 3 broken_station 2 old_shipyard 1 mining_outpost 2 meridian_relay 1 ledger_waystation 1
+  set escape_pods 3 broken_station 3 old_shipyard 2 mining_outpost 2 meridian_relay 1 ledger_waystation 1

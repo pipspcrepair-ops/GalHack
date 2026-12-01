@@ -169,7 +169,7 @@ public static class Derelicts
         hub.Box(-3, 0, -3, 3, 4, 3, "hull", hollow: true);
         hub.Box(-2, 2, -2, 2, 2, 2, "deck");
         hub.Clear(-1, 2, -1, 0, 2, 0);
-        hub.HullDoor(3, 1);
+        hub.HullDoor(-3, 1); // in the wall no tube meets (the +x tube's wall stood across a door at x 3)
         foreach (var (x, z) in new[] { (-2, -2), (2, -2), (-2, 2) }) hub.Set(x, 1, z, "container", paint: "cargo");
         // Truss tubes out along -z and +x, a module on the -z one.
         hub.Tube(0, 2, -4, 0, 0, -1, 5);

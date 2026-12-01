@@ -504,10 +504,10 @@ public sealed partial class Staging
         foreach (int x in _pilot.FlyTo(v, Along, within, seconds)) yield return x;
     }
 
-    /// <summary>The derelict ship nearest, and its hull door in the world.</summary>
+    /// <summary>The derelict hull with a door nearest (a ship's or a station's), and its door in the world.</summary>
     (Vessel ship, Vector3 door, Vector3 outward) Derelict()
     {
-        Vessel ship = NearestWreck(w => w.Derelict.Site.Kind == "wreck" && w.Derelict.Door != null);
+        Vessel ship = NearestWreck(w => OrbitTest.Boardable(w.Derelict.Site) && w.Derelict.Door != null);
         if (ship == null) return default;
         Int3 cell = ship.Derelict.Door.Value;
         Vector3 door = ship.ToWorld(StructureBridge.CellCenter(ship.Structure, cell));
