@@ -75,19 +75,6 @@ public sealed class Player
     /// <summary>What other people (and third-person cameras) see, always drawn in the main world.</summary>
     public Node3D View { get; private set; }
 
-    /// <summary>
-    /// The body's pose in the world, from interpolated transforms: the cabin's frame times the
-    /// cabin pose while aboard, standing along the (eased) view up.
-    /// </summary>
-    public Transform3D WorldTransformInterpolated()
-    {
-        if (Seated != null)
-            return Seated.Node.GetGlobalTransformInterpolated() * new Transform3D(new Basis(Vector3.Up, Yaw), Seated.Seat.ToGodot());
-        var pose = new Transform3D(MathX.ThenLocal(ViewFrame, MathX.Yaw(Yaw)).ToBasis(), Node.GetGlobalTransformInterpolated().Origin);
-        Ship aboard = Aboard;
-        return aboard == null ? pose : aboard.Node.GetGlobalTransformInterpolated() * pose;
-    }
-
     void BuildView()
     {
         View = new Node3D { Name = "PlayerView", PhysicsInterpolationMode = Godot.Node.PhysicsInterpolationModeEnum.Off };

@@ -27,7 +27,6 @@ public static class Palette
     public static readonly Color Haze = new("f2b88a");
     public static readonly Color Shadow = new("6b5a8e");
     public static readonly Color Planet = new("c9a46e");
-    public static readonly Color PlanetBand = new("8a5a3c");
 
     // Hulls and markings (ship-handling).
     public static readonly Color Hull = new("e9dfc4");

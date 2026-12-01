@@ -32,7 +32,7 @@ The playable part is the slice (`prototypes/slice`): one player, on a fresh rand
 - **Building.** Every block is a crafted item. Set down a Big Core to found a Large structure, such as a base. A Small Core founds a small craft that switches between hover and flight on the CORE tab. *Partial:* a Large structure can switch to flight, but capital ships only fly on a basic model so far, with no fuel burn or clean lift-off.
 - **Everything generated.** Every model, texture, sound and piece of music is made in code. Apart from the engine and a few libraries, the only outside files are three open-licence fonts, credited in [CREDITS.md](CREDITS.md).
 
-Not in the slice yet: co-op (it works in its own prototype), saving and loading, live factions, and trading.
+Not in the slice yet: co-op, saving and loading, live factions, and trading.
 
 ## Gallery
 
@@ -80,19 +80,18 @@ Shared code lives in [`shared/`](shared/): modules that prototypes compile in ra
 | `prototypes/terrain-digging/` | Remove-only grid digging: smooth Surface Nets terrain, dig anywhere but bedrock, blocks set flush into the ground, atomic audited saves |
 | `prototypes/building/` | Block building: the structure model every ship, base, POI and wreck is made of |
 | `prototypes/survival-vitals/` | Survival vitals: warned hazards, armor, replicators, healing and gentle respawns |
-| `prototypes/ship-handling/` | Ships that handle like their build: four readable numbers, hover, gear, bumps and crashes |
+| `prototypes/ship-handling/` | Ships that handle like their build: four readable numbers and the flight rules |
 | `prototypes/diegetic-ui/` | Screens on things in the world: consoles, a holo-table, a wrist computer and a helmet visor |
 | `prototypes/weather/` | Forecast weather, wind that pushes by mass, lightning and burning debris that hit with no warning, tornadoes that are never silent |
-| `prototypes/coop/` | Steam co-op: friends walking around the same flying ship, zones, a dedicated server |
-| `prototypes/saves/` | Crash-proof saves (shadow-paged plain files, audits, backups, migrations) and zone transitions; its `src/Persistence` is the core other prototypes adopt |
-| `prototypes/wildlife/` | Procedural fauna for every planet: herds, hunting packs, telegraphed signature attacks, a discovery card on first sighting, day and night, cave crawlers, the fauna of places with food chains and fair tells, mutagenic worlds, settlements' animals, rare space creatures, no spawning near bases; a harvester hovercraft |
+| `prototypes/saves/` | Crash-proof saves (shadow-paged plain files, audits, backups, migrations); its `src/Persistence` is the core other prototypes adopt |
+| `prototypes/wildlife/` | Procedural fauna for every planet: herds, hunting packs, telegraphed signature attacks, a codex of first finders, day and night, cave crawlers, the fauna of places with food chains and fair tells, mutagenic worlds, settlements' animals, rare space creatures, no spawning near bases, harvesting |
 | `prototypes/poi-generator/` | Seeded points of interest from faction kits: four states, dressing, placement and validation |
 | `prototypes/physics-sandbox/` | The shared physics module proven together: a blueprint ship flown over dug terrain in wind, real craters, severed wrecks, riding hulls and cabins, tornado flings |
 | `prototypes/manufacturing/` | Materials and manufacturing: constructor tiers with self-planning queues and ammo restock, the deconstructor, the blueprint factory, survival and creative building from one shared storage, spill crates |
 | `prototypes/capital-base/` | A capital ship lands on a real planet, becomes a base at its core console, is built onto and into the ground, parks a vessel, and lifts off clean, cut free; auto-transmit to Home |
 | `prototypes/planet-surface/` | A whole planet to stand on: diggable streamed terrain on a torus, skies from each system, weather, seated POIs |
 | `prototypes/slice/` | **The playable slice:** wake empty-handed in a cryo bunker on a fresh random world, climb out with a place in view, gather, and craft from the free survival tool and the suit fabricator; every block is a crafted item with Empyrion-style toolbars and sources, building is core-first and class-checked, with filters and tooltips; set up a base, unlock tech, then build and fly a vessel from a blueprint at a command chair (a sealed room gives air); the Tab menu (You, Tech, Stats, Core, Map, Blueprints), the fabricator panel on E and in-world screens; landforms in size classes and gentler climates; enterable places with doors, keycards, caches, salvage and decorations, survivor towns and starport classes; block damage; orbit, wrecks, boarding and maps; random-world tests |
-| `prototypes/deco/` | The decorations library showroom: 226 procedural deco pieces in 22 theme sets with their damaged and aged variants, rooms and outdoor sites arranged then left as the collapse left them, ore surface tells; the library itself is `shared/Deco` and `shared/Items/data/deco*.json` |
+| `prototypes/deco/` | The decorations library's tests: 226 procedural deco pieces in 22 theme sets with their damaged and aged variants, rooms and outdoor sites arranged then left as the collapse left them, ore surface tells; the library itself is `shared/Deco` and `shared/Items/data/deco*.json` |
 | `shared/Terrain/` | The planet generator's worlds as diggable voxel terrain (caves, ore, bedrock, POI pads), wrapping both ways; compiled into prototypes that need it |
 | `shared/Sky/` | The sky seam check: renders a sky looking straight at a cube's corners and edges, the poles, the axes and the azimuth's wrap, and fails on a line, a pinch or stars thinning at the axes; every prototype with a sky of its own runs it as `tests/SkySeamTest.tscn` |
 | `shared/Items/` | The item catalogue as data on the five-step rarity ladder, the recipe tree from ore to every block, the production machines, mode-aware block placement, and ore deposit shapes ([README](shared/Items/README.md), [ore notes](shared/Items/ORE-NOTES.md)) |
@@ -115,8 +114,6 @@ Each folder under `prototypes/` is its own Godot project.
 - the .NET 10 SDK in `.tools/dotnet/`
 
 Then run `.\tools\godot.ps1 -Project prototypes/<name> -Play`.
-
-Steam co-op also needs Valve's `steam_api64.dll`, which isn't stored in the repo. Run `.\tools\steam-coop-test.ps1 -FetchSteamApi` to fetch and verify it.
 
 ## Testing
 

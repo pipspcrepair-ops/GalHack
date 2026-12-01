@@ -291,9 +291,6 @@ public partial class HoloTable : Node3D, IFocusTarget
         return best;
     }
 
-    /// <summary>A world's position in the hologram. For tests.</summary>
-    public Vector3 BodyPosition(Body body) => _bodies[body].Node.GlobalPosition;
-
     // ---- Helpers ---------------------------------------------------------------------
 
     void Add(Mesh mesh, Material material, Vector3 position) =>

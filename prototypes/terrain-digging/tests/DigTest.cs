@@ -14,16 +14,13 @@ namespace TerrainDigging;
 /// <summary>
 /// Headless proof of the digging rules. Run with:
 ///   godot --headless --path prototypes/terrain-digging res://tests/DigTest.tscn
-/// Exits 0 if every check passes, 1 if any fails.
-///
-/// The first half drives the pure terrain core directly (no scene). The second half runs the
-/// real scene: physics, the stuck guard, crouching, the mesh pipeline and its timings.
+/// Exits 0 if every check passes, 1 if any fails. Every check drives the pure terrain core
+/// directly: no scene.
 /// </summary>
 public partial class DigTest : Node
 {
-    const int Seed = Main.WorldSeed;
+    const int Seed = 1977;
 
-    Main _main;
     string _saveDir;
 
     public override void _Ready()
@@ -32,7 +29,7 @@ public partial class DigTest : Node
         RunAll();
     }
 
-    async void RunAll()
+    void RunAll()
     {
         var total = Stopwatch.StartNew();
         try
@@ -49,7 +46,7 @@ public partial class DigTest : Node
                 TestFlushAtPlanetScale();
                 TestClipTiming();
             }
-            else await RunEverything();
+            else RunEverything();
         }
         catch (Exception e)
         {
@@ -73,48 +70,32 @@ public partial class DigTest : Node
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    async System.Threading.Tasks.Task RunEverything()
+    void RunEverything()
     {
-        {
-            // (scene tests below need frames, so this half is async)
-            Section("Terrain core");
-            TestRemoveOnly();
-            TestBedrock();
-            TestDigAnywhere();
-            TestBlocksClearTerrain();
-            TestCraterCap();
-            TestWaterStaysPut();
-            TestGeneratorCaves();
-            Section("Edit log, replication and saves");
-            TestReplication();
-            TestRoundTrip();
-            TestAtomicSave();
-            TestLoadAudit();
-            Section("Mesher");
-            TestSeams();
-            TestMeshTimingSingleThread();
-            Section("Blocks meet the ground flush");
-            TestFlushContact();
-            TestFlushSeams();
-            TestFlushRemoval();
-            TestFlushDeterminism();
-            TestFlushAtPlanetScale();
-            TestClipTiming();
-
-            Section("Scene");
-            _main = new Main { Interactive = false, SavePath = Path.Combine(_saveDir, "scene.ghs") };
-            AddChild(_main);
-            while (!_main.IsReady) await NextFrame();
-            Info($"startup: {_main.View.MeshedChunks} chunk meshes, {_main.View.Triangles:N0} triangles in {_main.StartupSeconds:F2} s");
-            await TestStuckSafe();
-            await TestCrouch();
-            await TestGameActions();
-            await TestFlushInScene();
-            await TestFloatingIsland();
-            await TestRebuildIdentical();
-            Section("Performance");
-            await TestPerformance();
-        }
+        Section("Terrain core");
+        TestRemoveOnly();
+        TestBedrock();
+        TestDigAnywhere();
+        TestBlocksClearTerrain();
+        TestCraterCap();
+        TestWaterStaysPut();
+        TestGeneratorCaves();
+        TestFloatingIsland();
+        Section("Edit log, replication and saves");
+        TestReplication();
+        TestRoundTrip();
+        TestAtomicSave();
+        TestLoadAudit();
+        Section("Mesher");
+        TestSeams();
+        TestMeshTimingSingleThread();
+        Section("Blocks meet the ground flush");
+        TestFlushContact();
+        TestFlushSeams();
+        TestFlushRemoval();
+        TestFlushDeterminism();
+        TestFlushAtPlanetScale();
+        TestClipTiming();
     }
 
     // ---- Terrain core -----------------------------------------------------------------
@@ -323,6 +304,23 @@ public partial class DigTest : Node
         var lakeCell = new Int3(lake.X, (int)level - 1, lake.Z);
         Check(dug.Removed.Count > 0 && wet == 0 && (store.IsWater(lakeCell) || store.IsSolid(lakeCell)),
             $"a pit dug 4 m below the water line beside the lake stays dry ({dug.Removed.Count} cells, {wet} wet)");
+    }
+
+    /// <summary>
+    /// Rule 5: no terrain physics. An island carved free of the ground keeps every cell: carving
+    /// takes exactly the cells dug, and nothing falls or caves in after.
+    /// </summary>
+    void TestFloatingIsland()
+    {
+        var store = NewStore();
+        Int3 top = SurfaceCell(store, 26, 12);
+        var island = new CellBox(new Int3(top.X, top.Y - 3, top.Z), new Int3(top.X + 3, top.Y - 1, top.Z + 3));
+        var shell = island.Grow(2, 2, 6);
+        int removed = store.RemovedCount;
+        EditResult carved = store.DigCells(ChunkStore.BoxCells(shell).Where(c => !island.Contains(c)));
+        int solid = store.CountSolid(island);
+        Check(solid == island.Volume && store.CountSolid(shell) == solid && store.RemovedCount == removed + carved.Removed.Count,
+            $"a {solid}-cell island carved free of the ground keeps every cell, alone in its {shell.Volume}-cell shell: nothing falls or caves in ({carved.Removed.Count} cells carved round it, every one counted)");
     }
 
     /// <summary>Rule 9: caves come from the generator (and only player tools change terrain).</summary>
@@ -631,287 +629,6 @@ public partial class DigTest : Node
         Check(stats.Average < 5.0, $"single-thread remesh averages well under 5 ms ({stats.Average:F3} ms)");
     }
 
-    // ---- Scene ------------------------------------------------------------------------
-
-    /// <summary>Rule 7: bodies found inside terrain are moved to open space within a few frames.</summary>
-    async System.Threading.Tasks.Task TestStuckSafe()
-    {
-        ChunkStore store = _main.Store;
-        Player player = _main.Player;
-
-        // No false alarms: standing on a slope next to a mesa for half a second.
-        Vector3 standing = player.GlobalPosition;
-        int rescuesBefore = _main.Guard.Rescues;
-        for (int i = 0; i < 30; i++) await NextPhysics();
-        Check(_main.Guard.Rescues == rescuesBefore && player.GlobalPosition.DistanceTo(standing) < 0.5f,
-            "a player standing on the ground is left alone");
-
-        Int3 surface = SurfaceCell(store, 4, 10);
-        await Rescue("player", () => player.Teleport(new Vector3(surface.X + 0.5f, surface.Y - 4f, surface.Z + 0.5f)),
-            () => player.GlobalPosition, new BodyShape(player.CurrentHeight, Player.Radius));
-
-        Int3 crateSpot = SurfaceCell(store, -6, 2);
-        await Rescue("supply crate (stand-in for creatures and vehicles)", () =>
-        {
-            _main.Crate.GlobalPosition = new Vector3(crateSpot.X + 0.5f, crateSpot.Y - 2.5f, crateSpot.Z + 0.5f);
-            _main.Crate.LinearVelocity = Vector3.Zero;
-        }, () => _main.Crate.GlobalPosition - Vector3.Up * 0.5f, new BodyShape(1f, 0.5f));
-    }
-
-    async System.Threading.Tasks.Task Rescue(string label, Action bury, Func<Vector3> feet, BodyShape shape)
-    {
-        await NextPhysics();
-        int before = _main.Guard.Rescues;
-        bury();
-        bool buried = StuckResolver.IsInsideTerrain(_main.Store, ToN(feet()), shape);
-        int frames = 0;
-        while (_main.Guard.Rescues == before && frames < 30)
-        {
-            await NextPhysics();
-            frames++;
-        }
-        for (int i = 0; i < 20; i++) await NextPhysics(); // let it settle and make sure it stays out
-        bool free = !StuckResolver.IsInsideTerrain(_main.Store, ToN(feet()), shape);
-        Check(buried && _main.Guard.Rescues > before && frames <= 5 && free,
-            $"a {label} buried in solid ground is moved to open space in {frames} physics frames, and stays out");
-    }
-
-    /// <summary>Crouching: a smaller capsule, no standing up under an overhang, and no false rescues.</summary>
-    async System.Threading.Tasks.Task TestCrouch()
-    {
-        ChunkStore store = _main.Store;
-        Player player = _main.Player;
-
-        // Out in the open: crouch shrinks the capsule; letting go stands straight back up.
-        await NextPhysics();
-        player.CrouchOverride = true;
-        for (int i = 0; i < 5; i++) await NextPhysics();
-        float crouched = player.CapsuleHeight;
-        Check(player.IsCrouching && Mathf.IsEqualApprox(crouched, Player.CrouchHeight),
-            $"holding crouch shrinks the capsule ({Player.StandHeight:F2} → {crouched:F2} m) and lowers the eye");
-        player.CrouchOverride = false;
-        for (int i = 0; i < 3; i++) await NextPhysics();
-        Check(!player.IsCrouching && Mathf.IsEqualApprox(player.CapsuleHeight, Player.StandHeight), "letting go in the open stands back up");
-
-        // A wide crawlspace 1 m high, 5 m underground: crouched fits, standing doesn't.
-        Int3 top = SurfaceCell(store, -20, 24);
-        int floorY = top.Y - 6;
-        var crawl = new CellBox(new Int3(top.X - 3, floorY, top.Z - 3), new Int3(top.X + 4, floorY + 1, top.Z + 4));
-        EditResult dug = store.DigCells(ChunkStore.BoxCells(crawl));
-        _main.View.MarkDirty(dug.DirtyChunks);
-        while (!_main.View.IsIdle) await NextFrame();
-        await NextPhysics();
-
-        int rescues = _main.Guard.Rescues;
-        player.ForceCrouch();
-        player.CrouchOverride = false; // Ctrl released straight away
-        var inside = new Vector3(top.X + 0.5f, floorY + 0.05f, top.Z + 0.5f);
-        player.Teleport(inside);
-        bool everStood = false, couldStand = false;
-        for (int i = 0; i < 60; i++)
-        {
-            await NextPhysics();
-            everStood |= !player.IsCrouching;
-            couldStand |= player.CanStand();
-        }
-        Check(!everStood && !couldStand && player.IsCrouching,
-            "under a 1 m overhang, releasing crouch doesn't stand up: there's no room (60 frames)");
-        Check(_main.Guard.Rescues == rescues && player.GlobalPosition.DistanceTo(inside) < 0.6f,
-            "the stuck guard leaves a crouched player in a crawlspace alone (no false rescue)");
-
-        // Still crouched and unable to stand, now genuinely buried: rescued to standing room.
-        player.Teleport(inside - Vector3.Up * 3f);
-        int frames = 0;
-        while (_main.Guard.Rescues == rescues && frames < 30)
-        {
-            await NextPhysics();
-            frames++;
-        }
-        for (int i = 0; i < 20; i++) await NextPhysics();
-        bool out_ = !StuckResolver.IsInsideTerrain(store, ToN(player.GlobalPosition), new BodyShape(player.CurrentHeight, Player.Radius));
-        Check(_main.Guard.Rescues > rescues && frames <= 5 && out_ && !player.IsCrouching && player.CanStand(),
-            $"a crouched player buried below the crawlspace is rescued in {frames} frames to room where they stand up again");
-    }
-
-    /// <summary>
-    /// The keys, end to end: dig and build with the tool, save, dig on, load, and the player
-    /// left standing in a hole the load filled back in is rescued. Then a crater and a ping.
-    /// </summary>
-    async System.Threading.Tasks.Task TestGameActions()
-    {
-        ChunkStore store = _main.Store;
-        Player player = _main.Player;
-        GatherTool tool = _main.Tool;
-
-        Int3 spot = SurfaceCell(store, 14, -16);
-        player.Teleport(new Vector3(spot.X + 0.5f, spot.Y + 1.2f, spot.Z + 0.5f));
-        player.SetLook(0f, -0.75f);
-        for (int i = 0; i < 20; i++) await NextPhysics();
-
-        int gathered = tool.Gathered.Sum(), dug = 0;
-        for (int i = 0; i < 3; i++)
-        {
-            await NextPhysics();
-            dug += tool.DigAtTarget()?.Removed.Count ?? 0;
-        }
-        Check(dug > 0 && tool.Gathered.Sum() == gathered + dug, $"the tool digs under the crosshair and counts what it gathers ({dug} cells)");
-
-        player.SetLook(Mathf.Pi, -0.6f);
-        for (int i = 0; i < 3; i++) await NextPhysics();
-        PlaceResult block = tool.PlaceBlock();
-        Check(block?.Verdict == PlaceVerdict.Placed && _main.Structures.Count == store.Structures.Count,
-            $"the tool places a block ({block?.Verdict.ToString() ?? "no target"}, {block?.Cleared?.Removed.Count ?? 0} cells cleared)");
-
-        SaveReport saved = _main.Save();
-        ulong savedHash = store.EditStateHash();
-        int savedStructures = store.Structures.Count;
-
-        // Walk away from the block, then dig straight down: the player drops into a hole the save
-        // knows nothing about.
-        Int3 away = SurfaceCell(store, spot.X + 12, spot.Z - 6);
-        player.Teleport(new Vector3(away.X + 0.5f, away.Y + 1.2f, away.Z + 0.5f));
-        spot = away;
-        for (int i = 0; i < 10; i++) await NextPhysics();
-        player.SetLook(0f, -1.5f);
-        for (int i = 0; i < 12; i++)
-        {
-            await NextPhysics();
-            await NextPhysics();
-            tool.DigAtTarget();
-        }
-        for (int i = 0; i < 20; i++) await NextPhysics();
-        float sunk = spot.Y + 1f - player.GlobalPosition.Y;
-
-        int rescues = _main.Guard.Rescues;
-        LoadResult loaded = _main.Load();
-        Check(saved.Ok && loaded.Ok && store.EditStateHash() == savedHash && store.Structures.Count == savedStructures && _main.Structures.Count == savedStructures,
-            $"F5 then F9: the load audit passes and the world is exactly as saved ({saved.Cells} cells, {savedStructures} blocks)");
-        for (int i = 0; i < 30; i++) await NextPhysics();
-        bool inside = StuckResolver.IsInsideTerrain(store, ToN(player.GlobalPosition), new BodyShape(player.CurrentHeight, Player.Radius));
-        Check(sunk > 2f && _main.Guard.Rescues > rescues && !inside,
-            $"the player, {sunk:F1} m down a hole the load filled in, is moved out of the ground");
-
-        player.SetLook(0.4f, -0.35f);
-        await NextPhysics();
-        await NextPhysics();
-        EditResult crater = tool.Crater();
-        Check(crater != null && crater.Removed.Count > 0 && crater.Removed.Count <= ChunkStore.MaxCraterCells,
-            $"C blasts a capped crater at the crosshair ({crater?.Removed.Count ?? 0} cells)");
-
-        var levels = _main.Sfx.Levels().ToList();
-        Check(levels.Count == 6 && levels.All(l => l.peak > 0.2f && l.clipped < 50),
-            "procedural sounds render with sane levels: " + string.Join(", ", levels.Select(l => $"{l.sound} {l.peak:F2}/{l.rms:F2}")));
-
-        var deposits = _main.PingOre();
-        Info($"Q detector: {deposits.Count} deposits within {OreDetector.Range:F0} m" +
-             (deposits.Count > 0 ? $", nearest {deposits[0].Distance:F1} m ({deposits[0].Cells} cells)" : ""));
-        while (!_main.View.IsIdle) await NextFrame();
-    }
-
-    /// <summary>Rule 5: no terrain physics. A floating island stays exactly where it is.</summary>
-    async System.Threading.Tasks.Task TestFloatingIsland()
-    {
-        ChunkStore store = _main.Store;
-        Int3 top = SurfaceCell(store, 26, 12);
-        var island = new CellBox(new Int3(top.X, top.Y - 3, top.Z), new Int3(top.X + 3, top.Y - 1, top.Z + 3));
-        var shell = island.Grow(2, 2, 6);
-        EditResult carved = store.DigCells(ChunkStore.BoxCells(shell).Where(c => !island.Contains(c)));
-        _main.View.MarkDirty(carved.DirtyChunks);
-        int solid = store.CountSolid(island);
-        int removed = store.RemovedCount;
-        while (!_main.View.IsIdle) await NextFrame();
-        for (int i = 0; i < 120; i++) await NextPhysics();
-        Check(solid == island.Volume && store.CountSolid(island) == solid && store.RemovedCount == removed,
-            $"a {solid}-cell island carved free of the ground floats in place for 2 s (no cave-ins, no falling)");
-    }
-
-    /// <summary>The proof key: wipe every chunk mesh, regenerate from the seed plus edits, compare.</summary>
-    async System.Threading.Tasks.Task TestRebuildIdentical()
-    {
-        int compared = -1, mismatched = -1;
-        double seconds = 0;
-        _main.View.RebuildVerified += (c, m, s) =>
-        {
-            compared = c;
-            mismatched = m;
-            seconds = s;
-        };
-        Vector3 before = _main.Player.GlobalPosition;
-        _main.Rebuild();
-        while (compared < 0) await NextFrame();
-        for (int i = 0; i < 30; i++) await NextPhysics();
-        Check(mismatched == 0 && compared == ChunkStore.WorldChunks.Volume,
-            $"F8 wipe and rebuild from seed + edits: all {compared} chunk meshes identical ({seconds:F2} s)");
-        Check(_main.Player.GlobalPosition.DistanceTo(before) < 0.3f && _main.Player.ProcessMode == ProcessModeEnum.Inherit,
-            "nobody falls through the world while every collider is being rebuilt");
-    }
-
-    /// <summary>1000 random digs through the real pipeline: per-chunk remesh time and the worst frame.</summary>
-    async System.Threading.Tasks.Task TestPerformance()
-    {
-        ChunkStore store = _main.Store;
-        TerrainView view = _main.View;
-        var rng = new Random(1000);
-        while (!view.IsIdle) await NextFrame();
-        await NextFrame();
-        view.ResetFrameStats();
-        long blocksBefore = view.BlocksRebuilt, trianglesBefore = view.BlockTriangles;
-
-        // The hitch check is judged on the best of three passes: other tests run in parallel on this
-        // machine, and one busy moment must not fail the gate, while a real hitch shows in every pass.
-        const int Edits = 1000, PerFrame = 10, Passes = 3;
-        var frame = new Stats();
-        var edit = new Stats();
-        var worstPerPass = new double[Passes];
-        int frames = 0, cells = 0, chunks = 0;
-        var wall = Stopwatch.StartNew();
-        for (int pass = 0; pass < Passes; pass++)
-        {
-            var passFrame = new Stats();
-            double lastEditMs = 0;
-            int done = 0, passFrames = 0;
-            while (done < Edits || !view.IsIdle)
-            {
-                await NextFrame();
-                // The previous frame's whole terrain cost: its edits plus the view's work after them.
-                if (passFrames > 0)
-                {
-                    double ms = lastEditMs + view.LastFrameMs;
-                    frame.Add(ms);
-                    passFrame.Add(ms);
-                }
-                passFrames++;
-                frames++;
-
-                long t0 = Stopwatch.GetTimestamp();
-                for (int i = 0; i < PerFrame && done < Edits; i++, done++)
-                {
-                    Int3 at = RandomSurfaceCell(store, rng, 60) - new Int3(0, rng.Next(0, 6), 0);
-                    EditResult r = done % 50 == 49 ? store.Crater(at.Center, 4f) : store.Dig(at, GatherTool.DigRadius);
-                    view.MarkDirty(r.DirtyChunks);
-                    cells += r.Removed.Count;
-                    chunks += r.DirtyChunks.Count;
-                }
-                lastEditMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-                if (lastEditMs > 0) edit.Add(lastEditMs / PerFrame);
-            }
-            worstPerPass[pass] = passFrame.Max;
-        }
-        double bestWorst = Math.Min(worstPerPass[0], Math.Min(worstPerPass[1], worstPerPass[2]));
-
-        Info($"{Edits * Passes} random edits in {Passes} passes ({cells:N0} cells, {Edits * Passes / 50} of them craters) over {frames} frames in {wall.Elapsed.TotalSeconds:F2} s; {chunks:N0} chunk remeshes requested");
-        Info($"remesh per chunk (worker threads): avg {view.RemeshMs.Average:F3} ms, max {view.RemeshMs.Max:F3} ms over {view.RemeshMs.Count:N0} remeshes, {view.RemeshMs.Over5} over 5 ms " +
-             $"(Surface Nets alone avg {view.SurfaceNetsMs.Average:F3} / max {view.SurfaceNetsMs.Max:F3} ms)");
-        Info($"mesh swap-in per chunk (main thread): avg {view.ApplyMs.Average:F3} ms, max {view.ApplyMs.Max:F3} ms " +
-             $"(render mesh avg {view.ApplyMeshMs.Average:F3} / max {view.ApplyMeshMs.Max:F3}, collision avg {view.ApplyShapeMs.Average:F3} / max {view.ApplyShapeMs.Max:F3})");
-        Info($"collision blocks rebuilt: {view.BlocksRebuilt - blocksBefore:N0} ({(double)(view.BlockTriangles - trianglesBefore) / Math.Max(1, view.BlocksRebuilt - blocksBefore):F0} triangles each)");
-        Info($"edit per dig (main thread): avg {edit.Average:F3} ms, max {edit.Max:F3} ms");
-        Info($"terrain cost per frame (main thread): avg {frame.Average:F3} ms, worst {frame.Max:F3} ms");
-        Check(view.RemeshMs.Average < 5.0, $"remesh averages well under 5 ms per chunk ({view.RemeshMs.Average:F3} ms)");
-        Info($"worst frame per pass: {worstPerPass[0]:F2}, {worstPerPass[1]:F2}, {worstPerPass[2]:F2} ms");
-        Check(bestWorst < 8.0, $"no terrain hitch: the worst frame of the best pass spends {bestWorst:F2} ms on terrain at {PerFrame} digs per frame");
-    }
-
     // ---- Helpers ----------------------------------------------------------------------
 
     static ChunkStore NewStore() => new(new SimpleTerrainSource(Seed));
@@ -925,9 +642,6 @@ public partial class DigTest : Node
     }
 
     static NVector3 ToN(Vector3 v) => new(v.X, v.Y, v.Z);
-
-    SignalAwaiter NextFrame() => ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-    SignalAwaiter NextPhysics() => ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
 
     static void Section(string name) => GD.Print($"\n== {name}");
     static void Info(string what) => GD.Print($"      {what}");

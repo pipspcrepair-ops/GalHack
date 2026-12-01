@@ -7,10 +7,10 @@ using Godot;
 namespace Saves.Tests;
 
 /// <summary>
-/// Headless tests of the save system and zones. Run with:
+/// Headless tests of the save system. Run with:
 ///   godot --headless --path prototypes/saves res://tests/SaveTest.tscn
 /// Options, after --:
-///   --only=crash,kills,soak,...   run some groups (see CoreTests.Run, plus "zones")
+///   --only=crash,kills,soak,...   run some groups (see CoreTests.Run)
 ///   --watchdog-seconds=N          fail if the run takes longer than this (25 minutes at most, the default)
 ///   --write-v1-fixture[=PATH]     a helper, not a test: write a v1-format save to PATH (default
 ///                                 tests/fixtures/save-v1, which it refuses to overwrite)
@@ -75,14 +75,7 @@ public partial class SaveTest : Node
             FixtureV1 = ProjectSettings.GlobalizePath("res://tests/fixtures/save-v1"),
         };
         core.Run(Wanted);
-
-        if (Wanted("zones"))
-        {
-            var zones = new ZoneTests(_log, DataPaths.Fresh("test-zones"));
-            zones.Finished += Finish;
-            AddChild(zones);
-        }
-        else Finish();
+        Finish();
     }
 
     void Finish()

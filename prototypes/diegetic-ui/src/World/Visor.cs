@@ -91,9 +91,6 @@ public partial class Visor : CanvasLayer
     /// <summary>While a warning shot's cue is showing: the screen direction it points (y down). Tests read it.</summary>
     public Vector2? IncomingFire => _time < _fireUntil ? FireDirection() : null;
 
-    /// <summary>True on the "on" beat of a warning blink. Screenshots wait for it.</summary>
-    public bool FlashLit => !State.Vitals.AllWell && Mathf.PosMod((float)_time * 2.2f, 1f) is > 0.1f and < 0.5f;
-
     // ---- Per frame ------------------------------------------------------------------------
 
     public override void _Process(double delta)

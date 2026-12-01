@@ -2,15 +2,6 @@
 
 Proves the shared physics module (`shared/Physics`) in one place: a small vessel built from a blueprint and flown by the handling model over diggable terrain in weather wind, landing gear on dug ground, a crash that cuts a real crater, a section shot off into a tumbling wreck, a player walking in the cabin while it flies, riding its roof, and standing on it in orbit in its core gravity, a tornado flinging a crate and the player (who survives at 15%), a hover rover crossing a dug trench and driving into and out of a dug pit and a crater, a hurricane that never moves a base or the vessels parked on it while it pushes a capital ship and carries what is landed on its deck, and a lake you can swim across, dive into and sink a ship in. It uses only `shared/Physics` and the other prototypes' pure-C# cores, compiled from where they live.
 
-![The Corsair low over the rover lane in a dust storm, the hover rover crossing it](screenshots/flight.png)
-![A wreck lying in the crater its crash cut](screenshots/crash.png)
-![An engine pod shot off the Corsair, tumbling away](screenshots/sever.png)
-![The player riding the Corsair's roof in flight](screenshots/hull.png)
-![In orbit, the player held to the roof of the rolled-over Corsair by its core gravity](screenshots/spacewalk.png)
-![The hover rover nosing up out of a crater](screenshots/crater_climb.png)
-![A tornado lifting crates and the player](screenshots/tornado.png)
-![Diving in the lake: the Corsair flown under by its pilot, a crate floating on the surface above](screenshots/underwater.png)
-
 ## How it fits together
 
 | Piece | Where | What |
@@ -21,7 +12,7 @@ Proves the shared physics module (`shared/Physics`) in one place: a small vessel
 | Structure core | `prototypes/building/src/Structures` (compiled in) | Blocks, blueprints, stats, damage and severing, unchanged |
 | Weather | `prototypes/weather/src/Model`, `src/Forces`, `src/Glue.cs` (compiled in) | The weather model and its wind and tornado forces, unchanged |
 | Bridges | `src/Bridges` | The only code that knows both sides: a structure as an `IVesselStructure`, the handling model as `IFlightRules`, craters through `ChunkStore.Crater` into a session `EditLog`, terrain and structure stuck fields, weather forces onto the force path, a health sink that asks weather for the fling floor, the sandbox's landscape behind terrain-digging's `ITerrainSource`, and its lake as the module's `IWaterField` |
-| World | `src/World` | Ships, crates, creatures and the player as registered bodies; the terrain view (8 collision blocks per chunk, as terrain-digging); a structure mesher with paint patterns; sky, flames, funnel, camera, HUD, keys |
+| World | `src/World` | Ships, crates, creatures and the player as registered bodies; the terrain view (8 collision blocks per chunk, as terrain-digging); a structure mesher with paint patterns; flames and the funnel. `tests/PhysicsTest` runs in it |
 
 Data is read where each prototype keeps it: `shared/Physics/physics.json`, `ship-handling/data/handling.json` (flight numbers and the parts table), `building/data` (the catalogue, with `data/vessel-parts.json` appended: gyros, hover pads and landing legs, which the catalogue doesn't have yet) and `weather/data/weather.json`; the crates (a light supply crate that floats and a dense ore crate that sinks) are `data/crates.json`. The two vessels are hand-written small-grid blueprints in `data/blueprints`:
 
@@ -39,37 +30,6 @@ A third blueprint, the Deck Barge (`barge.gbp`), is a flat test hull for the hul
 Two large-grid blueprints (2 m cells) prove the wind and parking rules: the Field Pad (`pad.gbp`), a 16 m square landing pad in base mode, fixed to the ground, and the Deck Tender (`tender.gbp`), a 200 t capital ship with a flat 14 × 24 m deck, four lift jets, main engines, retros, side jets and four large legs (lift margin about +2800 kN).
 
 The landscape (`SandboxTerrain`) has real relief: rolling hills, a rocky ridge to the north, a 13 m bank dropping into a basin to the east, with a lake in it (32 by 36 m, a level bed 12 m down, steep sides under water and a beach round it), a level landing field in the middle and a gentle lane to the south where the trench is dug.
-
-## Play it
-
-From the repo root, in PowerShell:
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/physics-sandbox -Play
-```
-
-You start beside the Corsair, landed on the field with its doorway open behind it. The rover waits on the lane to the south, short of a 2 m trench.
-
-| Key | Action |
-| --- | --- |
-| WASD, mouse | Walk and look; thrust and steer when seated |
-| Space | Jump, hold in the air for the jetpack; up when flying |
-| Shift / Ctrl | Sprint; boost / down when flying |
-| F | Sit in the pilot seat (front of the cabin) or leave it |
-| Q / E | Roll |
-| C | Cruise |
-| 1 / 2 / 3 | Into the Corsair's cabin / the rover's seat / onto the Corsair's roof |
-| 4 | Spacewalk: the Corsair parked in orbit, you on its roof, held there by its core gravity |
-| 5 | A swim: onto the lake's southern beach. In deep water Space swims up and Ctrl down |
-| Y | The ship's core gravity on or off: float in the cabin |
-| K | Shoot an engine pod off the Corsair (port, then starboard) |
-| B / N | Blast a crater / dig at the crosshair |
-| T | A tornado forms 120 m ahead and comes for you |
-| V | First person or chase camera |
-| R | Start again |
-| F1, Esc | Hide the help, free the mouse |
-
-Things to try: walk up the doorway step into the Corsair (jetpack up if it's landed high), take the seat and fly it while the dust blows; stand on its roof (3) and have it flown; go into orbit (4) and walk off the roof's edge, or turn the core gravity off (Y) and float away; dive it into the field at full boost and walk to the hole; press K in flight; drive the rover over the trench, into the crater you just cut and out again, then across the lake; call a tornado and stand your ground; go for a swim (5), dive to the bed and look up; fly the Corsair down into the lake.
 
 ## Test it
 
@@ -102,8 +62,6 @@ runs `tests/PhysicsTest.tscn` with `--fixed-fps 60` (from `tests/PhysicsTest.arg
 - **Stuck-safety:** 1000 random digs, craters, teleports into the ground, blocks built onto bodies, hard landings and zone loads: about 1260 rescues, every one within 2 frames, nothing ends inside terrain or a structure, nothing falls out of the world.
 - **Performance:** 20 vessels (all moving) + 50 crates in a dust storm: a whole physics tick (shared module, Jolt step, scripts and an empty headless frame) about 1.75 ms on average against a 2 ms budget, timed in three separate 100-tick windows and judged on the best, so a machine busy with other work doesn't fail it but a real slowdown (which slows every window) does; the module's own step about 1.2 ms, and the main thread's CPU time per tick is printed too.
 
-`tests/Screenshot.tscn -- --view=flight|crash|sever|hull|spacewalk|cabin|tornado|underwater|crater_climb --out=file.png` renders a scripted moment to a PNG (windowed, not headless).
-
 ## Decisions to review
 
 - **Riding (reworked after review):** one mechanism, the cabin world, for inside and out on the hull alike; you join a ship by landing on it and let go by jumping or losing contact (0.4 s grace, 1.5 m). The earlier explicit carry on the outer hull is gone. See `shared/Physics/README.md`.
@@ -131,6 +89,4 @@ runs `tests/PhysicsTest.tscn` with `--fixed-fps 60` (from `tests/PhysicsTest.arg
 - A destroyed vessel keeps its 20% glance bounce when it becomes a wreck, so a crash on a slope can skid the wreck out of its crater.
 - Hulls don't spin from hits; a ship flown into a player pushes them aside without hurting either.
 - A rider out on a hull collides only with that ship (its cabin world), not with terrain, other ships or crates; the stuck guard keeps them out of the terrain.
-- Above the atmosphere the sky turns to space, but there is no planet below: the terrain is a 256 m square far underneath.
 - The tornado funnel and flames are simple shaders; there's no audio and no particles.
-- Debug HUD, keyboard and mouse only, single player.

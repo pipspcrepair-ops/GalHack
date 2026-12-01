@@ -6,6 +6,8 @@ using System.Linq;
 using GalHack.Deco;
 using GalHack.Deco.Engine;
 using GalHack.Items;
+using Planets.Gen;
+using Planets.Look;
 using Vector2 = System.Numerics.Vector2;
 using Vector3 = System.Numerics.Vector3;
 
@@ -468,13 +470,23 @@ public partial class ArrangeTest : TestBase
                 }
     }
 
+    static readonly (string Label, DecoTellKind Kind, int Shape, float Radius)[] TellRows =
+    {
+        ("OUTCROP: SLABS", DecoTellKind.Outcrop, 0, 1.6f), ("OUTCROP: BEDROCK", DecoTellKind.Outcrop, 1, 1.6f), ("OUTCROP: BOULDERS", DecoTellKind.Outcrop, 2, 1.8f),
+        ("FRACTURE", DecoTellKind.Fracture, 0, 1.4f), ("SCREE", DecoTellKind.Scree, 0, 1.4f),
+    };
+
+    /// <summary>Every ore in its own colour and glow (planet-generator's DepositLook), with and without glints.</summary>
     void TestOreTells()
     {
-        foreach (var (name, hex, glow, glints) in Showroom.Ores)
-            foreach (var (label, kind, shape, radius) in Showroom.TellRows)
+        foreach (DepositKind ore in Enum.GetValues<DepositKind>())
+        foreach (bool glints in new[] { false, true })
+            foreach (var (label, kind, shape, radius) in TellRows)
             {
-                DecoMeshData a = DecoOreTells.Build(kind, DecoRgb.Hex(hex), glow, glints, 11, radius, null, shape);
-                DecoMeshData b = DecoOreTells.Build(kind, DecoRgb.Hex(hex), glow, glints, 11, radius, null, shape);
+                Rgb c = DepositLook.Color(ore);
+                string name = glints ? $"{ore} (glints)" : ore.ToString();
+                DecoMeshData a = DecoOreTells.Build(kind, new DecoRgb(c.R, c.G, c.B), DepositLook.Glow(ore), glints, 11, radius, null, shape);
+                DecoMeshData b = DecoOreTells.Build(kind, new DecoRgb(c.R, c.G, c.B), DepositLook.Glow(ore), glints, 11, radius, null, shape);
                 Check(a.Triangles > 0 && a.Triangles == b.Triangles && a.Min == b.Min, $"{name} {label}: built, and the same from the same seed");
                 Check(a.Min.Y > (kind == DecoTellKind.Scree ? -0.05f : -0.001f) && a.Min.Y < 0.01f, $"{name} {label}: sits on the ground, pebbles bedded in no deeper than 5 cm (lowest {a.Min.Y:0.000})");
                 Check(MathF.Max(MathF.Max(-a.Min.X, a.Max.X), MathF.Max(-a.Min.Z, a.Max.Z)) <= radius * 1.6f + 0.2f, $"{name} {label}: within its size");

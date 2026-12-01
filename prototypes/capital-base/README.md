@@ -4,20 +4,6 @@ GalHack's core building loop, proven end to end: a capital ship flies down onto 
 
 One core, two modes. No block, material or recipe cares which mode the core is in, so a switch never rebuilds, removes or converts anything: it changes one field.
 
-![Bastion 7 coming down on its lift jets, gear out](screenshots/descent.png)
-![Settled on its six legs on uneven dunes, each foot reaching its own ground](screenshots/landed.png)
-![As a base: the player has built a stair down into the ground, a foundation pylon, two containers and a beacon onto it, block by block; Prospector 3 is parked on the pad](screenshots/anchored.png)
-![Prospector 3 drilling beside the base, its haul going straight into Home's storage](screenshots/farm.png)
-![Lift-off: the player-built stair and pylon lift off with the ship, and the ground they reached into is cut free and crumbles](screenshots/liftoff.png)
-
-The screenshots, in order:
-
-1. **descent**: Bastion 7 coming down on its lift jets, gear out.
-2. **landed**: settled on its six legs on uneven ground; the legs telescope onto the ground under each foot.
-3. **anchored**: base mode, with the core console. The stair from the door down into the ground, the foundation pylon under the keel, the two roof containers and the beacon are **ordinary blocks the player built onto the base**, one at a time, as anyone would with the build tool. Nothing deploys by itself; there is no ramp feature.
-4. **farm**: Prospector 3 drilling beside the base, auto-transmit on, Home in range.
-5. **liftoff**: back in capital mode, lifting off. The stair and pylon are part of the structure, so they lift off with it; the ground they reached into is cut free through the terrain's edit API and crumbles away. (A player who doesn't want a stair hanging under the hull takes it off first: its materials go back to them.)
-
 ## What it proves
 
 - **Land on real terrain.** A planet from the planet generator, as `shared/Terrain`'s diggable voxels, meshed and drawn by planet-surface's own mesher, palette and terrain shader, with far rings out to the horizon. Bastion 7 (584 blocks, 653 t, a blueprint in building's format) is flown down by ship-handling's handling model through `shared/Physics`, and settles on its gear on dunes whose ground under the six feet differs by 0.6 to 0.8 m, tilted 4 to 5° (the gear allows 12°).
@@ -71,35 +57,6 @@ Items are a stand-in until `shared/Items` lands: whole units of `soil`, `rock`, 
 
 Building onto the base goes through building's own `Building.Place` with the player's `Inventory`: in creative it is free, in survival each block costs building's recipe from the player's materials and is refused if they can't pay. Taking a block off pays its materials back (building's rule). The mode is the inventory's `Creative` switch (`M` in play), so `shared/Items` can plug in behind it. A block placed where there is ground goes through terrain-digging's `ClearForStructure` (via `Ground.SetInto`): the cells whose centres lie inside it are cleared, and the ground round it meets its faces flush, with nothing cut round it. That is how blocks reach into the ground. The block's volume is let go when it is taken off, when the hull lifts off or is released, and when a load replaces the crafts; a load sets the blocks of anchored hulls back into the ground. Where that space holds bedrock the block is refused, as terrain-digging's own placement rule says (not covered by a test: bedrock lies 30 m under the valley floors); a POI's ground gives way like any other.
 
-## Play it
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/capital-base -Play
-```
-
-The world is saved in `prototypes/capital-base/.saves/play` (git-ignored) and continued next time; `-- --new` starts again, keeping the old save beside it.
-
-| Key | Action |
-| --- | --- |
-| Tab | Select Bastion 7, Prospector 3 or Outpost 2 |
-| WASD, Space, Ctrl | Fly the selected craft (strafe, up, down) |
-| Arrows, Q, E | Pitch and yaw, roll |
-| Shift | Boost |
-| G | Land here (autopilot) |
-| B | Core console: switch base / capital mode |
-| L | Lift off |
-| H | Flag the selected structure as Home |
-| X | Prospector 3: drill the ground under it |
-| T | Prospector 3: auto-transmit on or off |
-| K | Weather: calm or hurricane |
-| Left click | Build a block where you point (1 to 5: steel, concrete, container, glass, light) |
-| Shift + left click | Take a block off (its materials to you) |
-| Middle click | Dig the ground where you point |
-| M | Game mode: creative or survival |
-| F5, F9 | Save, load |
-| Right drag, wheel | Orbit and zoom the camera |
-| F1 | Help |
-
 ## Test it
 
 ```powershell
@@ -114,16 +71,6 @@ The world is saved in `prototypes/capital-base/.saves/play` (git-ignored) and co
 - **Wind on a capital ship** in flight (blown off its line) with its parked vessel sheltered.
 - **Auto-transmit**: in range, out of range (1200 m: 26 units held), back in range (sent within 0.5 s), the Home flag moved to Outpost 2, Home part-full (10 of 26 sent, 16 held), Home freeing room (the 16 sent), a moving Home (above). Saved and loaded in the middle.
 - **Timing**, judged on the best of three windows so a busy machine can't fail it: planning a lift-off cut for 913 blocks about 4 to 6 ms (budget 25 ms); the shared physics step with all three crafts about 0.1 ms a tick (budget 2 ms).
-
-## Screenshots
-
-```powershell
-. .\tools\env.ps1
-dotnet build prototypes/capital-base/CapitalBase.csproj
-& $GodotEditor --fixed-fps 60 --path prototypes/capital-base res://tests/Screenshot.tscn -- --view=landed --out="$PWD/shot.png"
-```
-
-Views: `descent`, `landed`, `anchored`, `farm`, `liftoff`. Each runs the real scene and scripts the moment through the same console commands and building calls a player uses.
 
 ## How it fits together
 
@@ -140,7 +87,7 @@ Views: `descent`, `landed`, `anchored`, `farm`, `liftoff`. Each runs the real sc
 
 Bastion 7: large grid, 26 × 42 m, a sealed bridge with a door, an engineering hall (four containers, three generators under containers for their fuel, four gyros), a landing pad on the roof, six legs and six lift jets under the keel, engine nacelles with retros and side jets. Prospector 3: small grid, a glazed cab, a cargo body of sixteen containers (2000 SU), three legs, a drill column. Outpost 2: a concrete blockhouse base with a footing a block into the ground. Liveries after Chris Foss: cream and saffron, red rakes, teal chevrons, hazard stripes, big stencilled numbers.
 
-Everything is generated in code or read from the other prototypes. No sound, font, model or texture assets are added (the HUD uses the system's Bahnschrift, falling back to Segoe UI or Arial).
+Everything is generated in code or read from the other prototypes. No sound, font, model or texture assets are added.
 
 ## References
 
@@ -160,9 +107,7 @@ Empyrion: Galactic Survival's community pages were read for how its players hand
 ## Known limits
 
 - **One fixed square of ground.** The voxel patch is 14 × 14 chunk columns (224 m) around the site, with far rings beyond it; there is no streaming, so a ship flying far away has no ground to land on (the tests fly Home 1.3 km away at altitude). planet-surface's streamer is player-centred and builds colliders only near the player, which doesn't suit a ship.
-- **No walking player.** The console is the HUD and the camera orbits the selected craft; walking round the base is physics-sandbox's and walkable-ship's work, not repeated here.
 - **Items are a stand-in** until `shared/Items`: four ground materials, one per dug cell.
 - **The legs telescope to their ground for the look.** Physically the ship settles on a plane fitted through its feet; on rough ground a foot can be up to about 0.7 m above its ground, and the drawn leg reaches down to it.
 - **The lift-off climb drifts a little sideways** (up to 0.23 m) while the handling model's axes come up to speed at different rates; the 0.75 m margin covers it.
 - **Ore outcrops** show as flat coloured patches on the dunes (planet-surface's known limit).
-- **Debug HUD, keyboard and mouse only, single player.**

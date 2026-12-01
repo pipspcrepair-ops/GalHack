@@ -1,38 +1,20 @@
-# Prototype: procedural wildlife and the harvester hovercraft
+# Prototype: procedural wildlife
 
-**The code now lives in `shared/Bestiary`**, the one module everything that moves comes from: wildlife, people and machines (`Bestiary.Roll(data, WorldConditions)` gives a world's `WorldLife`). Folder paths below that say `src/Core`, `Rigs`, `Sim`, `Space`, `View`, `Game/ProceduralAudio.cs` or `data/` mean the same folders under `shared/Bestiary`. This prototype is its showroom and runs its tests, including `tests/BestiaryTest.tscn` (bodies fit the world, people, mutation, spit, senses, voices, young, block-breakers, reactions, tempers). The slice stages proof with `--view=folk`, `--view=crowd`, `--view=farfolk` (a square of 48 people from 50 to 300 m: what they cost, and how they look) and `--view=fauna`.
+**The code now lives in `shared/Bestiary`**, the one module everything that moves comes from: wildlife, people and machines (`Bestiary.Roll(data, WorldConditions)` gives a world's `WorldLife`). Folder paths below that say `src/Core`, `Rigs`, `Sim`, `Space`, `View`, `Game/ProceduralAudio.cs` or `data/` mean the same folders under `shared/Bestiary`. This prototype runs its tests, including `tests/BestiaryTest.tscn` (bodies fit the world, people, mutation, spit, senses, voices, young, block-breakers, reactions, tempers). The slice stages proof with `--view=folk`, `--view=crowd`, `--view=farfolk` (a square of 48 people from 50 to 300 m: what they cost, and how they look) and `--view=fauna`.
 
 Proves that every planet can roll its own fauna on a handful of reliable procedural rigs, from near-familiar grazers to properly weird things, and that they come out looking like animals rather than accidents. It also covers:
 - herds and hunting packs
 - telegraphed, dodgeable attacks
-- a brief discovery card the first time a species is met
+- a codex that records who first met each species
 - no wildlife spawning near bases, and fauna that respawns
 - rare space fauna: drifting grazers in nebulae, rays in asteroid fields, mantas in gas giants' skies, leeches on derelicts and, very rarely, a void leviathan
-- the harvester hovercraft: mow through a forest or run down wildlife and watch the hold fill
+- harvesting: a harvester mowing through a forest or running down wildlife fills its hold
 - day and night: every species keeps its hours (by day, by night, at dawn and dusk) and rests in dens, burrows, roosts and nests the rest of the time
 - caves, tunnels and places (POIs): crawlers that hold walls and ceilings and drop onto prey, lurkers, prowlers, ambushers in vents, on ceilings and behind doors, nests that get worse with depth, subsisters grazing moss and scraps, and the food chain between them; derelict ships' nesters; every ambush gives itself away first
 - mutagenic worlds: growths, asymmetry and the odd extra part, at a strength from 0 to 1
 - settlements: wildlife keeps out of towns, preys on townsfolk outside them, and towns keep their own stock, working beasts and pets
-- an underground showroom to walk through all of it
 
 All of it runs cheaply enough for a world full of creatures on a low-end PC.
-
-![Creatures of three planets, with their giants behind, for scale](screenshots/lineup.png)
-![A pack closing in from every side](screenshots/pack.png)
-![A temperate herd below the hills](screenshots/herd.png)
-![A colossus dropping its head for a charge](screenshots/giant.png)
-![A Bloom-corrupted hunter rearing into its first lunge](screenshots/bloom.png)
-![The harvester chewing into a grove](screenshots/harvester.png)
-![A shoal of veil drifters in a nebula, a void leviathan passing behind](screenshots/space-nebula.png)
-![Rock rays grazing between the rocks of an asteroid field](screenshots/space-asteroids.png)
-![Hull leeches on a derelict freighter, the nearest rearing at an intruder](screenshots/space-derelict.png)
-![A cave crawler on the ceiling of a generator cave, seen from the floor under it](screenshots/deep-ceiling.png)
-![An ambush's tell: grit trickling from a corridor ceiling, a vent grille beside it](screenshots/deep-tell.png)
-![The food chain: a lurker taking a grazing scrap grub in a dark room](screenshots/deep-food.png)
-![The deep nest: pale, blind guards round their clutch](screenshots/deep-nest.png)
-![Wreck nesters on their scrap nest in a derelict freighter's hold](screenshots/deep-hold.png)
-![One species at mutation 0, 0.5 and 1](screenshots/mutation.png)
-![A settlement's animals: stock in a pen, a draught beast in its cart's shafts, pets at a townsperson's heel](screenshots/domestic.png)
 
 ## How it works
 
@@ -141,20 +123,11 @@ The rules that keep it fair:
   - so several lunges never land on you at once without warning
 - **Damage** is never capped or reduced. There is no last stand. No creature is ranged yet.
 
-**Discovery card.** The first time anyone gets a good look at a species (close by, or near the middle of the view), a brief card names it: its name, what it looks like, its form, behaviour and size, the planet, and who found it first. A short synthesised chime, two soft rising bell notes, plays with it. The codex records the first finder; later sightings, by anyone, bring up nothing. The card is built never to get in the way:
-- It slides in at the top of the screen, holds for 3.6 s and fades: about 4.4 s in all. Several new species queue up and show one at a time.
-- Nothing on the HUD takes the mouse or keyboard focus, so clicks and keys go straight to the game while it is up.
-- It never shows while a creature is winding up or lunging at you, or while you are down. A card already up vanishes the moment an attack starts and slides back in a second after it is over, for the rest of its time.
-
-Holding Q on a creature still scans it at any time: name, form, behaviour, temperament, size, distance, signature attack and damage, and who found it first.
-
-![The discovery card for a pack hunter met for the first time](screenshots/discovery.png)
-
 **Harvesting** (`src/Core/Harvest.cs`):
 - The blades are a box on the front of the vessel. Plants in it pay out wood and plant matter as they are chipped, and creatures in it are chewed and their meat (and the odd rare part) goes straight into storage.
 - Storage is one shared inventory with a capacity, and nothing harvested is ever thrown away. The blades only bite into a plant or creature whose whole remaining yield fits in the hold; otherwise they idle and the vessel shoves it aside.
 - Felled plants regrow on a timer, but only while no player is within 70 m.
-- Every tree has a trunk: a cylinder collider from the ground to where its crown starts, which the player and the gun's rays hit, and a nav-grid obstacle the same size, which creatures and the hovercraft keep off. The hovercraft is held off any tree it isn't cutting. Felling a tree drops both at once; a regrown tree gets them back.
+- Every tree has a trunk: a nav-grid obstacle the size of its trunk, which creatures keep off. Felling a tree drops it at once; a regrown tree gets it back.
 - Killing something on foot leaves a corpse: E butchers it into your pack, which empties into the hold when you board. Scavengers eat whatever you leave.
 
 **Spawning, respawning and bases** (`src/Sim/Spawner.cs`, `src/Core/Structures.cs`). The spawner puts each species where its behaviour belongs at the start: herds on the plain, giants far off, ambushers by the groves, hunters out in the hills. Every 5 s it counts heads. A species that has fallen short through kills, harvests or scavenged corpses gets a group back 90 s later.
@@ -163,9 +136,6 @@ Holding Q on a creature still scans it at any time: name, form, behaviour, tempe
 - **Only spawning is blocked.** Creatures already outside may wander in, and a creature with a reason to come (you shot at it from the base) comes all the way. Nothing in the zone pushes wildlife out, and the zone doesn't touch anything else that attacks bases: invasions are their own system.
 - **Respawns stay out of sight.** They also land at least 90 m from every player and outside the view cone of anyone within 220 m. Nothing comes back round someone who has stayed within 30 m of one spot for a minute, and a colony's cracks stay shut while a player is within 25 m or can see them.
 - **Thinned by the world.** `spawning.density` keeps half of a species' natural groups at most, and the slice scales that by how livable the world is (`wildlife.livable` in its data: temperate 1, alien 0.6, arid 0.35, ice 0.3, lava 0.08).
-- **The playable outpost.** The planet has a small outpost of placeholder blocks with a cyan core in base mode, about 90 m behind you and to the right at the start. The status line says when you are inside its zone.
-
-![The players' outpost: no wildlife spawns within 80 m of its deck](screenshots/outpost.png)
 
 Empyrion was a reference here. Its forums have players finding creatures spawning inside and under their bases ([Fixed Bugs: spawning inside of bases](https://empyriononline.com/goto/post?id=292759)), which is exactly what this rule rules out. Creature spawns there are capped per type and come back on a respawn delay after a kill ([Mob spawning issue](https://empyriononline.com/posts/153842/)), which the respawn timer follows. Nothing was copied; the radius and its rules are GalHack's own.
 
@@ -189,7 +159,6 @@ How they work:
 - **Zero-g rigs.** The two rigs pose from the creature's full orientation, not a yaw over ground. Swimmers (`SwimRig`) pulse, flap or undulate; clingers (`ClingRig`) lie on the hull face they hold.
 - **The space simulation.** `SpaceSim` runs shoals, leeches on a wreck's hull and the leviathan's loop round its home. Creatures slide off rocks and hulls.
 - **Fair attacks.** Attacks follow the planet rules exactly: the first is the full telegraph, the creature commits part way and lunges at where you were, sidestepping dodges it, and damage is never capped. A leviathan's 140 can kill outright.
-- **Space screenshots.** The `space-*` views build a patch of space (`src/Game/SpaceScene.cs`): a procedural nebula sky (`shaders/space_sky.gdshader`), lumpy noise-displaced asteroids and a block-built derelict.
 
 **Day and night** (`src/Core/Activity.cs`, `src/Sim/Rests.cs`, `"activity"` in `data/wildlife.json`). Every species has an activity cycle, rolled from its behaviour's weights on a stream of its own (so nothing else about a planet's fauna changes): **diurnal**, **nocturnal**, **crepuscular** (dawn and dusk) or **cathemeral** (any hour; underground there is no day). Glowing species lean nocturnal. A planet's herd always grazes by day and at least one of its hunters always hunts by night. Outside its hours a creature walks to its rest site and rests there:
 - **Dens** (walking hunters) on a slope or against a rock; **burrows** (crawlers, burrowers, small leapers) in flat ground near cover, half dug in; **roosts** (fliers, drifters) on high ground, landed and folded; **nests** (herds bed down together, swarms settle into a hive) on flat ground at a grove's edge. Never in rock, a tree, the sea (where the nav grid marks it) or a base's zone. A herd or a pack shares one site and lies spread round it.
@@ -234,19 +203,11 @@ Empyrion was a reference: there, a POI's creatures come from spawner blocks its 
 
 **Settlements** (`src/Core/Domestic.cs`, `src/Sim/Brain.Town.cs`). A settlement registers its area with the sim (`WildSim.AddSettlement(name, centre, radius)`), and wildlife treats it like a base: nothing wild spawns in it or within the base clearance of its edge, roaming creatures steer round it (a herd stampeded straight at one veers round, closest 9 m), and nobody inside it is hunted. Townsfolk are targets like players (`WildSim.Targets`): out on the road a predator takes them with its usual telegraphed attack; once they are home it stops at the edge. A wild creature that gets in raises `StrayEntered`, and the town's guards call `CullStray` (the guard AI comes later). Towns keep their own animals (`FaunaGenerator.RollDomestic(planetSeed, kind, alienness)`, `WildSim.SpawnDomestic`): **stock** grazing a pen, **working** beasts by their carts (blanket, girth strap and packs), and **pets** that follow their owner at heel and lie down when they stop (a collar). They are calm, plainly coloured, smooth-backed, unarmed, with no signature attack; they keep to their pens and run from anything wild rather than fight. Each has a `DomesticKind`, so callers can place them by the rule: working animals only in low-tech places, stock in low-tech places and on farms of any tech level, pets anywhere.
 
-**The underground showroom** (`Showroom.tscn`, key 4 on the planet): stations, one at a time, keys 1 to 6:
-1. a chamber of terrain-digging's first generator cave (real voxel terrain): cave crawlers on the ceiling, moss grubs at the moss, cracks in the walls;
-2. a tunnel dug with the survival tool into the same rock, a creeper on its ceiling;
-3. an abandoned outpost built of blocks, three levels deep: an entrance hall with a lamp still burning, a corridor with a creeper on its ceiling and a vent, a store behind a door, a dark room with a lurker and grazing grubs (its food chain), an emergency lamp blinking, stairs down to a lower hall and a deep, fungus-choked room with a nest;
-4. a derelict freighter's hold, where wreck nesters have built in the hold and the engine room;
-5. the mutation row; 6. a settlement's animals. 7 goes back to the planet.
-Your shoulder lamp (L) is the light; listen for scratching, rattling vents, grit falling, breathing. The discovery card is the planet's, unchanged.
-
 **Terrain.** A gentle plain in the middle rises into rolling hills. The height function is baked into a 2 m grid at the ground mesh's own spacing and read back bilinearly, which is cheaper for creature legs and matches the drawn ground.
 
 All sounds are synthesised at start-up (`src/Game/ProceduralAudio.cs`), the discovery chime included. Everything is made in code: the prototype uses no third-party assets at all (no Kenney or other packs, no sound, model, texture or font files).
 
-**Quitting** goes through `src/Game/Shutdown.cs` in a fixed order, from the test, the screenshot harness and the game window alike:
+**Quitting** goes through `src/Game/Shutdown.cs` in a fixed order, from the tests:
 1. Stop every sound.
 2. Wait a quarter of a second of real time for the engine's audio mixing thread to retire the playbacks. The hovercraft's hum is a looping stream; quitting straight after freeing the scene used to leave it live on the mixer thread during engine teardown, an intermittent crash on exit.
 3. Dispose the shared meshes and materials on the main thread.
@@ -283,11 +244,6 @@ A hold that ends leaves its victim **spared** for `HuskRules.SeizeCooldown` (4 s
 
 Design doc rev 423, end of "Landforms": "each region's creatures are adapted to its ground ... so crossing into new country means meeting new creatures."
 
-| | |
-| --- | --- |
-| ![A herd of long-legged runners on open plains, the plains' giant behind](screenshots/home-plains.png) | ![Splay-legged climbers on a mountain shoulder](screenshots/home-mountains.png) |
-| ![Sand-swimmers surfacing between dunes](screenshots/home-dunes.png) | ![Stilt-legged waders at a delta channel](screenshots/home-delta.png) |
-
 **Species per landform.** `FaunaGenerator.Generate(seed, alienness, bloom, landforms, ground)` rolls a planet's wildlife for its landform mix (planet-generator's [LANDFORMS.md](../planet-generator/LANDFORMS.md)). Each landform gets two or three species of its own, filling the niches its ground offers (`src/Core/LandformFauna.cs`):
 
 | Ground | Landforms | Niches, and how the bodies are built |
@@ -308,35 +264,7 @@ How the species are built:
 **Homes and spawning.** Each species knows its home landforms (`Species.Homes`) and how its body is adapted (`Species.Adaptation`):
 - `LandformFauna.PickFor(fauna, blend, rng)` picks a species for a spot from the landforms there. Deep in a region it is always one of the region's own; near a border, either side's, as much as each holds there.
 - `Spawner.LandformAt` keeps the prototype's spawner to home ground.
-- The old `Generate(seed, alienness, bloom)` is unchanged, and so is everything else: the discovery card, no spawns near bases or towns, day and night, cave and POI fauna, domestic animals.
-
-`tests/Screenshot.tscn -- --view=home --landform=Plains [--archetype --variant --seed]` stands the prototype on a patch of a real generated planet, in its biome colours, with that landform's signature creature in front of the camera.
-
-## Play it
-
-From the repo root, in PowerShell:
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/wildlife -Play
-```
-
-| Key | Action |
-| --- | --- |
-| WASD, mouse | Walk and look; drive and orbit the camera in the hovercraft |
-| Shift | Sprint, or boost the hovercraft |
-| Space | Jump |
-| Ctrl (hold) | Crouch: creatures find you less alarming |
-| Left mouse | Fire the blaster |
-| Q (hold) | Scan the creature under the crosshair: name, form, behaviour, size, signature attack, first finder |
-| E | Butcher a kill into your pack |
-| F | Board or leave the harvester hovercraft (parked to your right at the start) |
-| 1 / 2 / 3 | Switch the planet: temperate, alien, Bloom-infested (new fauna and forest) |
-| N | Skip a quarter day (ambushers strike at night, walking plants wander) |
-| T | Noon or midnight: the same valley with different animals out |
-| 4 | The underground showroom (1 to 6 its stations, L lamp, 7 back to the planet) |
-| Esc | Free the mouse |
-
-You start on the alien world with a herd on the plain ahead and a grove to the left to drive the harvester into. Packs roam 50 to 120 m out.
+- The old `Generate(seed, alienness, bloom)` is unchanged, and so is everything else: the codex, no spawns near bases or towns, day and night, cave and POI fauna, domestic animals.
 
 ## Test it
 
@@ -345,7 +273,6 @@ You start on the alien world with a herd on the plain ahead and a grove to the l
 ```powershell
 .\tools\test.ps1 -Project prototypes/wildlife -Scene res://tests/WildlifeTest.tscn
 .\tools\test.ps1 -Project prototypes/wildlife -Scene res://tests/CreaturesTest.tscn
-.\tools\test.ps1 -Project prototypes/wildlife -Scene res://tests/ShowroomProbe.tscn
 .\tools\test.ps1 -Project prototypes/wildlife -Scene res://tests/LandformFaunaTest.tscn
 ```
 
@@ -364,7 +291,7 @@ You start on the alien world with a herd on the plain ahead and a grove to the l
 - **The spawner keeps to home ground.** 33 creatures on a patch across a border, none off home ground.
 - **Old fauna unchanged.** Fauna rolled without landforms has no homes and no adaptations.
 
-Runs headless and exits 0 or 1. `tests/QuitProbe.tscn` checks the game's own way out: it drives the hovercraft with its sounds playing, closes the window, and must exit 0 with nothing leaked. `WildlifeTest` checks:
+Runs headless and exits 0 or 1. `WildlifeTest` checks:
 - **Generator:**
   - The same seed gives the same species, and a different one doesn't.
   - Every planet rolls 6 to 10 species, with at least 4 body plans in 8 and no two identical part sets (120 planets).
@@ -391,21 +318,14 @@ Runs headless and exits 0 or 1. `tests/QuitProbe.tscn` checks the game's own way
   - A harvested tree adds its wood, is removed, frees the nav grid, and regrows only when no player is near.
   - Running a creature down puts its meat in the hold.
   - The storage cap is enforced, and the blades leave alone anything the hold can't take in full.
-  - Trunks are solid: a creature pushed straight at one slides round it, and a hunter goes round one to reach its prey. In the real scene every tree has its collider, the player walking into a trunk stops against it, and the hovercraft with a full hold is held off a tree. Felling a tree drops its collider at once, and the player then walks over the stump.
+  - Trunks are solid: a creature pushed straight at one slides round it, and a hunter goes round one to reach its prey.
 - **Bases:**
   - An hour of a planet's fauna being killed every 4 s and respawned, with a small base where the herd would start, a large one in the hills, a capital ship parked between and a player strolling through: of about 930 spawns, none lands inside a base's zone (nearest 89 m from an edge), and no respawn comes nearer the player than 90 m.
   - A large base gets a larger zone: the zone runs 80 m from the footprint's edge, 83 m out from a 6 m hut's centre and 120 m from an 80 x 56 m fortress's.
   - Capital-mode structures don't block spawns: a capital core parked where the herd starts gets creatures right round it; switched to base mode, none come within 80 m.
   - Creatures already outside may wander in: a herd spawned just outside a zone grazes into it within 10 minutes. A hunter shot at from a base runs 90 m in and attacks.
   - The clearance is past the longest perception any creature rolls.
-  - The playable planet's outpost is a base, and nothing spawns within 80 m of it.
-- **Discovery card**, in the real scene through its input path:
-  - The codex records the first finder once and raises one discovery per species.
-  - A never-seen species in front of the camera brings up its card (name, form, behaviour, size, planet, finder) with the chime, for about 4.4 s.
-  - A second one of the same species brings up nothing: one card per species.
-  - While a card is up, every HUD control ignores the mouse and focus, nothing is under the cursor at the card, a key still reaches the game and the player walks under it.
-  - A never-seen hunter lunges at the player: no card shows on any frame of its wind-up or lunge, sidestepping still dodges it, and its card comes once the attack is over.
-  - No card shows while the player is down; it comes once they are back up.
+- **Codex:** it records the first finder once and raises one discovery per species.
 - **Space fauna:**
   - Seeded: the same region rolls the same creatures, another region others.
   - Every habitat has its fauna. Across 300 regions, all 1,800 space creatures pass the part, form and behaviour rules: no eyeless grazer heads on hunters, no stingers on grazers, and every leech has a mouth to bite with. Each kind comes in 145 to 577 distinct builds.
@@ -413,7 +333,6 @@ Runs headless and exits 0 or 1. `tests/QuitProbe.tscn` checks the game's own way
   - Zero-g animation: every habitat's fauna, with a ship flying through, animates 60 s with no NaNs, orthonormal bodies and nothing drifting off. Clinging leeches stay on their hull (0.000 m off) and shoals hold together.
   - Fair attacks: every kind's first attack, in three regions each, has at least its telegraph of wind-up. Sidestepping at a suited player's 6 m/s after the commit dodges it (15/15). Holding still takes the full damage, never capped (a leviathan's 140). The next attack comes at the normal rate. A leech lets go of the hull to strike and latches back on.
   - A skittish shoal scatters together from a ship that comes too close; a leviathan warns an intruder before it charges.
-  - The encounter deck's creature cards name exactly the space forms.
   - Cost: 61 space creatures (shoals, leeches on a wreck, a leviathan), every rig posed every frame, must stay under 2.5 ms, judged on the best of three windows (about 1.1 ms).
 - **`tests/CreaturesTest.tscn`** (headless, 53 checks) covers day and night, caves, places, mutation and settlements:
   - Every one of 200 planets has animals out by day and a hunter out by night, its herd grazing by day; rest sites suit the body (dens, burrows, roosts, nests); the same seed gives the same hours.
@@ -429,26 +348,9 @@ Runs headless and exits 0 or 1. `tests/QuitProbe.tscn` checks the game's own way
   - Mutation: the same seed gives the same mutation and strength 0 changes nothing (46 of 46 species); it grows with strength (46, 105 and 181 growths at 0.25, 0.5 and 1); at full strength every species has an extra part and a patch, passes every body rule, stays within bounds (heavier side at most 1.31 times, growths at most 23% of the body) and animates 20 s cleanly.
   - Settlements: no wild spawn within 80 m of a town over 15 minutes of respawns (closest 89 m); a stampeding herd veers round one; a predator takes a townsperson on the road (telegraphed) but stops at the town's edge once they are home; a stray inside is reported and killed through the guards' hook. Domestic animals of each kind (120) are calm, plain, unarmed and have no signature attack; working beasts are the biggest, pets the smallest; they keep to their pens for 2 minutes, a pet keeps up with its owner, and stock scatter from a wild hunter inside the pen without fighting.
   - Cost: 29 cave and place creatures, every one posed every frame, about 1 ms per frame (budget 2 ms, best of three windows).
-- **`tests/ShowroomProbe.tscn`** drives the real scenes: on the planet T flips between midnight and noon; the showroom builds every station, each has its creatures drawn, none inside the rock or a block, and the settlement's animals are all inside the town.
 - **Performance:** 200 creatures plus a swarm must cost under 4 ms per frame as the game runs them: sim, rigs on their distance schedule, and syncing every mesh. The worst case, every rig posed every frame, must stay under 6 ms. Each is judged on the best of three 300-frame windows, all printed, so another program busy on the machine can't fail it.
-- **Playable scene:** the real scene, through its input path. Keys 1 to 3 switch worlds, and F, W, F board, drive and leave the hovercraft.
 
 On a Ryzen 7 5800X3D with nothing else running, 200 creatures plus a 51-insect swarm cost about 1.7 ms per frame as the game runs them, including syncing about 5,500 mesh nodes. Posing every rig every frame costs about 3.2 ms, almost all of it rigs. A real planet has 60 to 80 creatures about.
-
-Screenshots run windowed, from the prototype folder:
-
-```
-godot --path prototypes/wildlife res://tests/Screenshot.tscn -- --view=<view> --out=file.png
-```
-
-- **Views:** `lineup`, `herd`, `pack`, `giant`, `bloom`, `predator`, `harvester`, `outpost`, `discovery` (the only one that shows a discovery card).
-- **Space views:** `space-nebula`, `space-asteroids`, `space-derelict`.
-- **Showroom views:** `deep-ceiling` (a crawler on a cave ceiling), `deep-tell` (grit falling from a corridor ceiling as someone walks under), `deep-food` (a lurker taking a grub), `deep-nest`, `deep-hold`, `mutation`, `domestic`.
-- **For checking the generator by eye:**
-  - `sheet` renders a contact sheet with one camera per species. `--pick=0,3` narrows it to chosen species.
-  - `--worlds=temperate,alien,bloom` or `seed123:0.6[:bloom]` picks the planets for `lineup` and `sheet`.
-  - `survey` (headless) lists seeds that would make good demo worlds.
-- `--hud` keeps the debug HUD.
 
 ## Integration
 
@@ -531,7 +433,7 @@ PoiPopulation pop = Wildlife.PoiFauna.Populate(plan, deepFauna, wildlifeData.Dee
 - **Caves and places:**
   - Floor walkers stay on their own storey: they step up 0.4 m at most, so 1 m block stairs are climbers' only (the outpost's prowlers, lurkers and guards each keep to one level; crawlers go anywhere). Ramp blocks would fix it once places have them.
   - Paths are a bounded A* on 1 m cells, replanned now and then; a crawler can be slow to find its way round a large, convoluted cave.
-  - The block places here are the showroom's own, small and hand-built; the POI generator's places plug in through the population function (see Integration).
+  - The block places here are the tests' own, small and hand-built; the POI generator's places plug in through the population function (see Integration).
   - Hidden creatures travel through the rock in a straight line between cracks; nothing models the passages.
   - Drifting derelicts in space would use the same crawlers with gravity off; only crashed ones (with gravity) are built here.
 - **Mutation** decorates bodies only: no behaviour or stats change, and no player ailments (the doc has none; mutagen exposure is a later environmental hazard).
@@ -545,14 +447,14 @@ PoiPopulation pop = Wildlife.PoiFauna.Populate(plan, deepFauna, wildlifeData.Dee
   - Leapers' spring legs are posed, not planted.
   - Crawler legs row on a sine wave, without ground contact.
   - Tendrils, tails and necks are procedural sway, not physics.
-- **Few collisions.** Creatures don't collide with each other (herd and pack members keep apart) or with the player on foot. The hovercraft shoves them aside.
+- **Few collisions.** Creatures don't collide with each other (herd and pack members keep apart) or with the player on foot.
 - **Behaviour scope.**
   - Day and night change who is out and where the rest sleep, but not how far anything sees; the planet's light changes, the caves' doesn't.
   - No creature is ranged.
   - On the open surface nothing fights anything else; there predators and packs only hunt players (and townsfolk). In caves and places the hunters eat the subsisters.
   - A pack's feinter never bites while it has flankers left.
 - **Single player.** The codex finder is always "Player 1"; nothing is networked or saved.
-- **Space fauna are not playable here.** They run in the tests and the screenshot views. Nothing yet lets a player fight one in space, harvest its drops or meet one in a gas giant's skies, which has no scene. Space creatures don't fight each other, and only rocks and hulls block them.
+- **Space fauna are not playable here.** They run in the tests. Nothing yet lets a player fight one in space, harvest its drops or meet one in a gas giant's skies, which has no scene. Space creatures don't fight each other, and only rocks and hulls block them.
 - **Bases are placeholders.** The wildlife only reads a footprint rectangle and a core mode. Real structures, and switching a core between modes, belong to the building prototype; this one has its own small `CoreMode` until both use a shared one.
 - **Placeholder world.**
   - The terrain is a height function with hills, not the planet generator's.

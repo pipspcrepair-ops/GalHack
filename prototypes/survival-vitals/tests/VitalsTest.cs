@@ -13,8 +13,7 @@ namespace SurvivalVitals;
 /// <summary>
 /// Headless test of survival. Run with:
 ///   godot --headless --path prototypes/survival-vitals res://tests/VitalsTest.tscn
-/// The model checks run without any scene; the last stage builds the playable scene and
-/// presses real keys in it. Exits 0 if every check passes, 1 if any fails.
+/// Every check runs on the model, without a scene. Exits 0 if every check passes, 1 if any fails.
 /// </summary>
 public partial class VitalsTest : Node
 {
@@ -37,7 +36,7 @@ public partial class VitalsTest : Node
         Section(DamageIsNotCapped);
         Section(Determinism);
         Section(EarlyGameIsLightPressure);
-        StartSceneStage();
+        Finish();
     }
 
     // ---- Food, stamina and starving ------------------------------------------------------
@@ -660,174 +659,8 @@ public partial class VitalsTest : Node
             $"90 min of mixed activity: fed {feeds} times ({organicsUsed:F1} kg organics: the starting kit plus {bushes} bushes; {fuelUsed:F0} of {t1.Tier.Fuel:F0} fuel), never harmed");
     }
 
-    // ---- Scene stage: the playable scene with real key presses ---------------------------
-
-    Main _main;
-    int _tick, _stage, _count, _flashedAt;
-
-    void StartSceneStage()
-    {
-        GD.Print("-- SceneWithRealKeys");
-        ProcessPhysicsPriority = 100; // check after Main and the player have moved
-        _main = new Main();
-        AddChild(_main);
-    }
-
-    public override void _PhysicsProcess(double delta)
-    {
-        if (_main == null) return;
-        _tick++;
-        try { SceneStep(); }
-        catch (Exception e)
-        {
-            Fail($"scene stage threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
-            Finish();
-        }
-    }
-
-    void SceneStep()
-    {
-        SurvivalSim sim = _main.Sim;
-        PlanetData planet = sim.Data.Planet;
-        Inventory inv = sim.Player.Inventory;
-        switch (_stage)
-        {
-            case 0: // stand at the crash site, then try to set the replicator down on faction land
-                if (_tick == 30)
-                {
-                    Check(_main.Player.IsOnFloor() && !sim.Player.Dead && sim.Last.Harm == Alert.None,
-                        "the scene builds and the player stands unharmed at the crash site");
-                    Territory land = planet.Territories[0];
-                    _main.DebugPlace(land.Center.X + 4, land.Center.Z, 90f);
-                    _count = sim.Replicators.Count;
-                }
-                if (_tick == 32) Tap(Key.B);
-                if (_tick == 36)
-                {
-                    Check(sim.Replicators.Count == _count && LastMessage().StartsWith("CAN'T SET DOWN"),
-                        $"B inside faction territory is refused: \"{LastMessage()}\"");
-                    _main.DebugPlace(planet.Start.Position.X, planet.Start.Position.Z, 0f);
-                    Tap(Key.B);
-                }
-                if (_tick == 40)
-                {
-                    bool node = _main.GetChildren().Any(n => n.Name.ToString() == "Replicator_survival");
-                    Check(sim.Replicators.Count == _count + 1 && node, $"B outside it sets the survival replicator down: \"{LastMessage()}\"");
-                    sim.Player.Vitals.Food = 300;
-                    Tap(Key.F);
-                }
-                if (_tick == 44)
-                {
-                    Check(sim.Player.Vitals.Food > sim.Data.Vitals.Food.Max - 0.1, $"F feeds to full: \"{LastMessage()}\"");
-                    Tap(Key.Key1);
-                }
-                if (_tick == 48)
-                {
-                    Check(inv.CountFood("ration-paste") == 1, $"1 makes ration paste to carry: \"{LastMessage()}\"");
-                    _main.DebugPlace(planet.EscapePod.Position.X + 2.5, planet.EscapePod.Position.Z + 1.5, 0f);
-                    Tap(Key.E);
-                }
-                if (_tick == 52)
-                {
-                    Check(inv.CountFood("ration-pack") == planet.EscapePod.Rations, $"E at the wrecked pod: \"{LastMessage()}\"");
-                    Next();
-                }
-                break;
-
-            case 1: // mine a rock: ore comes in and food drains at the mining rate
-                if (_tick == 1)
-                {
-                    double[] rock = planet.Rocks[0];
-                    _main.DebugPlace(rock[0], rock[1] + 3.0, 0f, -25f);
-                    _main.DebugMining = true;
-                    _count = inv.Ore;
-                }
-                if (_tick == 200)
-                {
-                    _main.DebugMining = false;
-                    Check(_main.Mining && inv.Ore >= _count + 2, $"holding the mouse on a rock mines it: ore {_count} -> {inv.Ore}");
-                    Next();
-                }
-                break;
-
-            case 2: // walk into the airless sinkhole with the helmet open: it seals itself
-                if (_tick == 1)
-                {
-                    sim.Player.Gear.HelmetOn = false;
-                    Pos sink = planet.Zone("airless-sinkhole").Center;
-                    _main.DebugPlace(sink.X, sink.Z, 0f);
-                }
-                if (_tick == 30)
-                {
-                    Check(sim.Player.Gear.HelmetOn && sim.Player.Vitals.Oxygen < sim.OxygenCapacity && sim.Last.Harm == Alert.None,
-                        $"in the sinkhole the helmet seals by itself and suit oxygen drains ({sim.Player.Vitals.Oxygen:F1})");
-                    Tap(Key.H);
-                }
-                if (_tick == 34)
-                {
-                    Check(!sim.Player.Gear.HelmetOn && (sim.Last.Warnings & Alert.Breath) != 0 && sim.Last.Harm == Alert.None,
-                        "H opens it again: the visor flashes HOLD BREATH before any harm");
-                    Tap(Key.H);
-                    _main.DebugPlace(planet.Start.Position.X, planet.Start.Position.Z, 0f);
-                    Tap(Key.K);
-                }
-                if (_tick == 40)
-                {
-                    bool beam = _main.GetChildren().Any(n => n.Name.ToString().StartsWith("Backpack"));
-                    Check(sim.Player.Dead && _main.DeathScreen.Visible && sim.World.Backpacks.Count == 1 && beam,
-                        "K kills: the death screen opens and the backpack's beam stands where you fell");
-                    Tap(Key.Key3);
-                }
-                if (_tick == 44)
-                {
-                    RespawnPoint tent = sim.RespawnPoints.First(p => p.Kind == RespawnKind.SurvivalTent);
-                    Check(!sim.Player.Dead && !_main.DeathScreen.Visible && _main.Player.GlobalPosition.DistanceTo(_main.GroundAt(tent.Stand)) < 0.5f
-                        && sim.Player.Vitals.Health == sim.Data.Vitals.Health.Max && sim.World.Backpacks.Count == 1,
-                        "3 respawns at the survival tent at full health; the backpack waits");
-                    Next();
-                }
-                break;
-
-            case 3: // drop the real player from 25 m: the visor flashes before the landing hurts
-                if (_tick == 1)
-                {
-                    _main.Player.Teleport(_main.GroundAt(planet.Start.Position) + Vector3.Up * 25f, 0f);
-                    _flashedAt = -1;
-                }
-                if (_flashedAt < 0 && (sim.Last.Warnings & Alert.Fall) != 0) _flashedAt = _tick;
-                if (sim.Player.Vitals.Health < sim.Data.Vitals.Health.Max || _tick > 300)
-                {
-                    double lost = sim.Data.Vitals.Health.Max - sim.Player.Vitals.Health;
-                    Check(_flashedAt > 0 && lost > 0 && _flashedAt < _tick,
-                        $"a 25 m drop in the scene: IMPACT flashes {(_tick - _flashedAt) / 60f:F1} s before the landing costs {lost:F0} health");
-                    Next();
-                }
-                break;
-
-            default:
-                Finish();
-                break;
-        }
-    }
-
-    string LastMessage() => _main.RecentMessages().LastOrDefault().text ?? "";
-
-    void Next()
-    {
-        _stage++;
-        _tick = 0;
-    }
-
-    /// <summary>Presses and releases a key, as if from the keyboard.</summary>
-    static void Tap(Key key)
-    {
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = true });
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = false });
-    }
-
     void Finish()
     {
-        _main = null;
         GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }

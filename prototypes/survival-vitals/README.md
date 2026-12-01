@@ -2,11 +2,6 @@
 
 Proves that GalHack's survival can be light pressure, never chores: six vitals, food replicators, healing, death and respawn, all driven by data, with every hazard flashing on the visor before it costs health.
 
-![Frozen valley](screenshots/frozen.png)
-![Survival replicator](screenshots/replicator.png)
-![Shelter](screenshots/shelter.png)
-![Backpack beam](screenshots/backpack.png)
-
 ## What it proves
 
 - **Warned, never silent.** Exposure vitals (body temperature, radiation, breath) lag behind the environment on purpose, and the lag is the warning: a vital crosses its warning line and flashes amber, and only seconds later crosses the line where health drains (cold and heat give 10 s, radiation 5 s, holding your breath 12 s). Falls flash IMPACT once you're falling faster than a safe landing, and only a fall the visor flashed for can hurt. Lava flashes 12 m from the pool's edge. The visor's edges also frost over, shimmer with heat, tint green or darken, so you feel a hazard before you read a number.
@@ -20,41 +15,7 @@ Proves that GalHack's survival can be light pressure, never chores: six vitals, 
 
 ## How it's built
 
-`src/Model/` is plain C# with no engine types: vitals, exposure, armor, replicators, inventory, healing, death and respawn. `SurvivalSim` is its single entry point. The scene sets the player's position and activity each physics tick and calls actions on key presses; the tests drive exactly the same calls without a scene.
-
-The scene (`src/Main.cs` and friends) is built in code from `Main.tscn`: a 280 m heightfield shaped from `planet.json`, props from primitive meshes in the 1970s paperback palette of the walkable-ship prototype, a day and night sky, and a visor HUD drawn in code.
-
-## Play it
-
-From the repo root, in PowerShell:
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/survival-vitals -Play
-```
-
-| Key | Action |
-| --- | --- |
-| WASD, mouse | Walk and look |
-| R | Toggle a running pace (1.5x food) |
-| Shift | Sprint (3x food, spends stamina) |
-| Space | Jump; hold in the air for the suit jetpack |
-| Ctrl (hold) | Crouch |
-| Left mouse (hold on a rock) | Mine ore (2x food while mining) |
-| E | Use: loot the pod, pick fruit, healing booth, flag a clone chamber as home, take organics from storage, recover a backpack |
-| B | Set the survival replicator down (refused on faction land) or pack it up. With no kit, builds one from 6 ore |
-| F | Feed to full at a replicator |
-| 1 / 2 / 3 | Make ration paste / a meal / a long-haul ration (up to the replicator's tier) |
-| H | Helmet (it also seals by itself when you walk into bad air) |
-| I | Inventory: wear suits, fit boosters, eat, use bottles and medkits, pick what drops on death |
-| Q | Use a medkit |
-| K | Die, to try death and respawn |
-| 1 to 4 (dead) | Choose where to respawn |
-| T | Skip two hours, to see the night |
-| Esc | Free the mouse |
-
-You start at a crashed escape pod with a light suit, a survival replicator kit, 10 kg of organics and every suit and booster to try on. From the crash site: the shelter (healing booth, clone chamber, galley and advanced replicators, organics storage) is to the north-east, the frozen valley to the north-west, the radiation crater to the north, the volcanic vent to the north-east beyond the shelter, the airless sinkhole to the east and Vharn Dominion land, ringed in red, to the west. Signs mark every hazard's edge.
-
-Try the valley in a light suit, then with the insulation booster, by day and by night (T). Try the sinkhole with the helmet open (H) to see the breath warning. Set the replicator down inside the red ring to see it refused.
+`src/Model/` is plain C# with no engine types: vitals, exposure, armor, replicators, inventory, healing, death and respawn. `SurvivalSim` is its single entry point. The slice compiles it in; the tests drive it without a scene.
 
 ## Data files
 
@@ -89,9 +50,6 @@ Every number lives in `data/`. The model never hard-codes a rate, and unknown fi
 - vitals don't cap a hit, and armor softens it
 - the same seed and inputs give a bit-identical 25-minute trace; another seed gives other weather
 - 90 minutes of condensed early game costs two feeds and no health
-- in the real scene, with real key presses: B is refused on faction land and works outside it, F feeds, 1 makes ration paste, E loots the pod, holding the mouse on a rock mines it, the helmet seals in the sinkhole, H opens it and the breath warning flashes, K shows the death screen and the backpack beam, 3 respawns at the tent, and a 25 m drop flashes IMPACT before it hurts
-
-`tests/Screenshot.tscn -- --view=frozen|replicator|shelter|backpack|death --out=file.png` renders a view to a PNG (run it windowed, not headless).
 
 ## Known limits
 
@@ -99,7 +57,5 @@ Every number lives in `data/`. The model never hard-codes a rate, and unknown fi
 - Days are 12 minutes long so the cycle shows in a short session; a real day length is a data change.
 - The inventory has no weight or capacity limit, so recovering a backpack always takes everything.
 - There is no map yet: backpacks are marked by a beam and a visor beacon.
-- The HUD is a simple visor overlay; the full diegetic UI comes from another prototype.
-- The Mobile renderer lights each mesh with at most eight omni lights, so the big terrain mesh ignores some prop lights.
 - Exports need `data/*.json` added to the export filter.
 - Single player only. The model is deterministic and has no engine state, ready for a server to own it.

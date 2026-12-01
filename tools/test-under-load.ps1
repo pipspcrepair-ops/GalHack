@@ -1,13 +1,13 @@
 # Runs one headless test scene again and again while other prototypes' headless tests keep the
 # CPU busy in parallel loops, the way a merge gate does with other agents building beside it.
 # A test that passes here doesn't depend on timing. Exits non-zero if any run fails.
-#   .\tools\test-under-load.ps1                                  # coop NetTest x10 under 4 load loops
+#   .\tools\test-under-load.ps1                                  # slice StartTest x10 under 4 load loops
 #   .\tools\test-under-load.ps1 -Runs 3 -LoadCopies 1
 #   .\tools\test-under-load.ps1 -Project prototypes/other -Scene res://tests/OtherTest.tscn
 
 param(
-    [string]$Project = "prototypes/coop",
-    [string]$Scene = "res://tests/NetTest.tscn",
+    [string]$Project = "prototypes/slice",
+    [string]$Scene = "res://tests/StartTest.tscn",
     [int]$Runs = 10,
     # Each entry is "prototype folder:scene"; every entry gets -LoadCopies loops of its own.
     [string[]]$Load = @("prototypes/wildlife:res://tests/WildlifeTest.tscn", "prototypes/slice:res://tests/CrowdTest.tscn"),
