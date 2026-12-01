@@ -1402,7 +1402,7 @@ Any enemy structure with a core (an outpost, a fortress, a small vessel or a cap
 **Kept simple**
 
 - NPC capital ships carry no small craft. Players can still dock their own small and hover vessels on a captured ship.
-- There is no crew system. Player ships never carry NPC crew, defenders never surrender or join, and a captured ship is flown by players.
+- There is no crew system for now. Player ships don't carry NPC crew, defenders never surrender or join, and a captured ship is flown by players. NPC crew on player ships is not ruled out: its feasibility is reviewed later, as the systems it would need mature (owner, 1 Dec). NPC ships already have working crews ("NPC ships work", section 17).
 
 ## 17. NPCs, factions and threats
 
@@ -1414,7 +1414,7 @@ A hostile group fights together (owner, 9 Nov): when one member is attacked or k
 
 **Pursuit, paths and who fights whom** (owner, 16 and 17 Nov). Every NPC moves on a path in every state, indoors and out. A chaser that can't reach its target waits at the nearest spot it can reach (a ranged one shoots if the line is clear), while climbers and leapers try their own way; after about 10 to 20 seconds, by temper, it gives up and goes back to its territory, home or routine, and comes back if the target is in reach again within about a minute. Only wall climbers go up and down cliffs and sharp slopes: people and ordinary animals keep to the slopes and drops they could walk. NPCs path round each other and never push through or overlap, and they treat other bodies as obstacles when they attack: a shot only with the line clear, and no blow or charge through an ally. Aggressive animals go for every person anywhere, people everywhere treat aggressive beasts and Husks as dangers, and predators hunt other animals. Some groups keep collared beasts that stay on their side, and hurting one turns its group on you. Every shot, blow and blast is heard by its loudness, structure turrets and mounted guns included, and everyone in range flinches and looks, then flees, takes cover or comes at the shooter by temper and nerve. People keep clear of dangers they've seen, armed adults stand and shoot by their own nerve, each person decides for themselves, and the badly hurt run.
 
-**Aboard a ship** (owner, 1 Dec). An NPC can end up aboard a sleeper's ship, if only by following the sleeper in. It is a passenger, not crew: player ships still never carry NPC crew (section 16, "Kept simple"). It generally stays aboard and rides with the ship through take-offs, warps, folds and landings like anything else aboard, and it doesn't walk out of a ship in flight or into vacuum unless it's panicked. The owner assumes a panicked one can get out somehow. It is then where the ship's rules put a body that leaves: drifting in open space, or, like a sleeper stepping out mid-jump, floating beside the ship at the destination.
+**Aboard a ship** (owner, 1 Dec). An NPC can end up aboard a sleeper's ship, if only by following the sleeper in. It is a passenger, not crew; NPC crew on player ships waits on a later review (section 16, "Kept simple"). It generally stays aboard and rides with the ship through take-offs, warps, folds and landings like anything else aboard, and it doesn't walk out of a ship in flight or into vacuum unless it's panicked. The owner assumes a panicked one can get out somehow. It is then where the ship's rules put a body that leaves: drifting in open space, or, like a sleeper stepping out mid-jump, floating beside the ship at the destination.
 
 **Factions**
 
