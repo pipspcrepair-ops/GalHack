@@ -152,6 +152,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 - **Why:** about 60k lines of dormant prototypes, demo apps and a forked flora system (code-audit.md #1, #2, #8) cost gate time and invite edits to dead copies.
 - **Builds:** a deletion list for the owner; on approval, each removed with the gate green. Also the dead blueprint toolbar shortcut (slice/src/Items/PlayerInventory.cs:47-48; decided-vs-built.md 6.13).
 - **Proof:** the gate runs no scene from a deleted project; nothing live references them.
+- **Owner's decision (1 Dec):** delete prototypes/invasions, boarding and encounters and the blueprint toolbar shortcut now (archived as tag archive/prototypes-2026-11, at test-build f9d3a9d9). prototypes/coop stays until ARCHITECTURE.md 9b is confirmed against it. prototypes/saves, the flora fork and the demo apps are later merges, each rehoming its tests first. [1 Dec status: RUNNING · T0.9 · proto/t09-delete]
 
 ---
 
