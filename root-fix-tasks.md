@@ -1065,6 +1065,11 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 - **Builds:** rings, belts, trojan fields and the accretion disc as fields flown through and mined (solar-systems.md 5, and 8 item 12); the push back out at a sun, giant or black hole with its visor warning (8 item 15; DESIGN.md 5).
 - **Proof:** a ship flies into a ring and mines a rock; flying at a sun past high orbit pushes it back with the warning.
 
+**F50 Cloud shadows on everything** [#749](https://github.com/pipspcrepair-ops/GalHack/issues/749) (owner, 1 Dec: "Clouds should be able to cast shadows, too", then "Yes, on everything"; after T2.7, whose drawn-world offset world-space effects read through, and T1.4, which gives every world its weather)
+- **Today:** only the terrain shader draws drifting cloud shadows (weather/shaders/terrain.gdshader). Buildings, places, vessels, plants, creatures and the sleeper get none.
+- **Builds:** one cloud-shadow term from the same cloud field the sky draws, read by every sun-lit material, never a copy per shader. The job first checks what Godot already offers.
+- **Proof:** under drifting cloud, one shadow edge crosses the ground, a building, a vessel and the sleeper together, lined up with its cloud overhead, on 2 worlds, in clips.
+
 ## Band 4: ships and space
 
 **F32 Shields** [#46](https://github.com/pipspcrepair-ops/GalHack/issues/46) (after T4.1; placed before F13, whose faction ships use them)
