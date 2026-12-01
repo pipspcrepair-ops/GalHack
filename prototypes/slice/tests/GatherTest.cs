@@ -15,7 +15,9 @@ namespace Slice.Tests;
 /// What the Sleeper tool gives, each check set up where it begins. On a fresh world, the Sleeper tool given (printed): on the
 /// toolbar it is in hand and shows in the first-person hands;
 /// in the bunker the sleeper wakes in, a blast at its wall takes the block it meets back to the bag whole, and on its floor the
-/// tool is on the floor's block, not the ground under it. Then the sleeper stood on the ground beside a deposit of each ore every
+/// tool is on the floor's block, not the ground under it. On bare flat ground, a pulse wears the ground without taking a cell, held
+/// it sinks a cell at a time, and the plasma drill (given, printed) takes more in the same time. Beside an ore rock, the tool takes
+/// its few pulses of ore, then it breaks and the tool digs on through. Then the sleeper stood on the ground beside a deposit of each ore every
 /// planet holds (of the twelve nearest the tool can dig, anywhere on the world, the shallowest on gentle ground): the tool digs it,
 /// and the bag gains that kind's own ore, every cell taken paying its whole share (then taken out of the bag again, printed). The
 /// nearest iron deposit on the compass, dug out at once (printed), leaves it. Then beside a plant: cut down, it gives biomass and
@@ -46,6 +48,8 @@ public partial class GatherTest : FocusScene
         foreach (int x in Play.Drive.Wait(10)) yield return x;
         Check(_game.Pack.Hand == Slice.Items.HandKind.Tool && _game.Hands.Visible, "its toolbar key puts the Sleeper tool in hand, and it shows in the first-person hands");
         foreach (int x in Bunker()) yield return x;
+        foreach (int x in Ground()) yield return x;
+        foreach (int x in OreRock()) yield return x;
         foreach (DepositKind kind in DepositFinder.Kinds)
             foreach (int x in DigDeposit(kind)) yield return x;
         foreach (int x in Compass()) yield return x;
@@ -150,6 +154,106 @@ public partial class GatherTest : FocusScene
         var after = _game.Visor.Deposits.Near(_game.Zone, _game.Survivor.WorldFeet).Where(d => d.kind == "iron").Select(d => d.at).ToList();
         Check(cells.Count > 0 && after.All(a => a.DistanceTo(at) > 1f),
             $"a deposit dug out drops off the compass: the iron label at {feet.DistanceTo(at):F0} m gone{(after.Count > 0 ? $", the next at {feet.DistanceTo(after[0]):F0} m" : ", none other in reach")}");
+    }
+
+    /// <summary>
+    /// On bare flat ground (the sleeper stood there, every plant within 4 m of the two spots worked felled, printed): a pulse of the
+    /// beam wears the ground without taking a cell; held, it sinks the ground a cell at a time; and the plasma drill (given, printed)
+    /// takes more of the same ground in the same time.
+    /// </summary>
+    IEnumerable<int> Ground()
+    {
+        foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 12f))) yield return x;
+        Vector3 feet = _game.Survivor.WorldFeet, fwd = new Vector3(0f, 0f, -1f).Rotated(Vector3.Up, _game.Survivor.Yaw), side = fwd.Cross(Vector3.Up);
+        Vector3 a = _game.Zone.GroundAt(feet.X + fwd.X * 2.6f - side.X * 3f, feet.Z + fwd.Z * 2.6f - side.Z * 3f);
+        Vector3 b = _game.Zone.GroundAt(feet.X + fwd.X * 2.6f + side.X * 3f, feet.Z + fwd.Z * 2.6f + side.Z * 3f);
+        int felled = 0;
+        foreach (Vector3 spot in new[] { a, b })
+            foreach (var plant in _game.Zone.Streamer.FloraNear(spot, 4f).ToList())
+                if (_game.Zone.Fell(plant.Id, plant.Root)) felled++;
+        GD.Print($"  (set-up: {felled} plants felled round the ground to work)");
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        var store = _game.Zone.Planet.Terrain.Store;
+        int before = store.RemovedCount, worn = _game.Tool.ChippedCells;
+        foreach (int x in Play.Drive.HoldPrimary(a, 2)) yield return x;
+        Check(store.RemovedCount == before && _game.Tool.ChippedCells > worn, $"one pulse of the beam wears the ground without taking a cell ({store.RemovedCount - before} cells gone, {_game.Tool.ChippedCells - worn} worn)");
+        // Soil goes in a second, bare rock takes a few: how long depends on what this world has underfoot.
+        int held = 0;
+        for (; held < 6 && store.RemovedCount == before; held++)
+            foreach (int x in Play.Drive.HoldPrimary(a, 60)) yield return x;
+        int mid = store.RemovedCount - before;
+        foreach (int x in Play.Drive.HoldPrimary(a, 200)) yield return x;
+        int late = store.RemovedCount - before;
+        Check(mid > 0 && late > mid, $"held, the beam sinks the ground a cell at a time: {mid} cells after {held} s, {late} after 3.3 s more");
+
+        _game.Pack.Add("plasma-drill", 1);
+        GD.Print("  (set-up: a plasma drill given)");
+        int slot = Enumerable.Range(0, Slice.Items.PlayerInventory.ToolbarSlots).First(i => _game.Pack.Grid[i].IsEmpty);
+        foreach (int x in Play.ToToolbar("plasma-drill", slot)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        foreach (int x in Play.Select(slot)) yield return x;
+        bool inHand = _game.Pack.Hand == Slice.Items.HandKind.Tool;
+        int plain = store.RemovedCount;
+        foreach (int x in Play.Drive.HoldPrimary(b, 60 * held)) yield return x;
+        int fast = store.RemovedCount - plain;
+        Check(inHand && fast > mid * 1.4f, $"the plasma drill, in hand as a tool, gathers faster: {fast} cells of the same ground in {held} s against {mid} for the Sleeper tool");
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+    }
+
+    /// <summary>
+    /// Beside an ore rock (the sleeper stood 2.5 m from the nearest of the six nearest deposits anywhere with an outcrop whose
+    /// boulders the tool can be put on): held on it, the tool takes its ore, <see cref="Slice.Player.SleeperTool.TellOrePerPulse"/> a pulse for the
+    /// pulses it has left (at most <see cref="Slice.Player.SleeperTool.TellPulses"/>), into the bag; then the rock breaks and the
+    /// tool digs on through.
+    /// </summary>
+    IEnumerable<int> OreRock()
+    {
+        var planet = _game.Zone.Planet;
+        var source = planet.Source;
+        Vector3 from = _game.Start;
+        // An outcrop: its boulders are solid (scree is pebbles, a fracture a crack in the ground).
+        float reach = (float)Math.Max(planet.Width, planet.Height);
+        var rocks = planet.Map.Deposits.InRect(from.X - reach, from.Z - reach, from.X + reach, from.Z + reach)
+            .Where(d => PlanetSurface.Infra.InfraLayer.TellOf(d) == GalHack.Deco.DecoTellKind.Outcrop && _game.Tool.OreOf(d.Kind) != null && PlanetSurface.Infra.InfraLayer.HasTell(planet, d)
+                && source.StampWeight(Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Y, planet.Height)) <= 0f
+                && !source.WaterSurfaceAt(Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Y, planet.Height), out _))
+            .DistinctBy(d => (d.X, d.Y)) // (a search the world over meets each deposit once a wrap)
+            .Select(d => (d, at: planet.NearestCopy(new Vector3((float)d.X, from.Y, (float)d.Y), from)))
+            .OrderBy(r => r.at.DistanceTo(from)).Take(6).ToList();
+        var wanted = new Wanted("outcrop the tool can be put on, of the six nearest on the world", Math.Max(1, rocks.Count));
+        for (int i = 0; wanted.Again; i++)
+        {
+            if (i >= rocks.Count) { wanted.Lacked(World.ToString()); continue; }
+            var (d, at) = rocks[i];
+            Vector3 toward = new Vector3(from.X - at.X, 0f, from.Z - at.Z);
+            foreach (int x in StandAt(_game, at + (toward.LengthSquared() < 0.01f ? Vector3.Right : toward.Normalized()) * 2.5f)) yield return x;
+            foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+            // Its solid boulders lie round the deposit's middle: looked over till the tool is on one.
+            float radius = GalHack.Terrain.PlanetTerrainSource.OreRadius(d);
+            Vector3? aim = null;
+            foreach (Vector2 spot in new[] { Vector2.Zero }.Concat(Enumerable.Range(0, 16).Select(k => Vector2.FromAngle(k / 2 * MathF.PI / 4f) * radius * (k % 2 == 0 ? 0.5f : 1f))))
+            {
+                Vector3 look = _game.Zone.GroundAt(at.X + spot.X, at.Z + spot.Y) + Vector3.Up * 0.35f;
+                foreach (int x in Play.Drive.LookAt(look, 3)) yield return x;
+                foreach (int x in Play.Drive.Wait(1)) yield return x;
+                if (_game.Tool.OnTell) { aim = look; break; }
+            }
+            if (aim == null) { wanted.Lacked($"{World}, the rock at {at}"); continue; }
+            wanted.Have();
+            Deposit rock = _game.Tool.Tell.Value; // deposits overlap: the one the tool is really on
+            string ore = _game.Tool.OreOf(rock.Kind).Id;
+            int left = _game.Tool.TellLeft(rock), before = _game.Tool.TellOre, pack = _game.Pack[ore], all = left * Slice.Player.SleeperTool.TellOrePerPulse;
+            foreach (int x in Play.Drive.HoldPrimary(aim, 600, () => _game.Tool.TellOre - before >= all)) yield return x;
+            // Broken, its boulders go from where the tool was on them (their tile is rebuilt without them, within a few seconds); the ore
+            // body under an outcrop is dug on into, so the bag can take more than the rock's own.
+            Vector3 eye = _game.Survivor.WorldEye();
+            bool Stands() => _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, eye + (aim.Value - eye) * 1.3f, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Props)) is { Count: > 0 } hit
+                && hit["collider"].AsGodotObject() is Node solid && _game.Zone.Infra.IsAncestorOf(solid);
+            int ticks = 0;
+            for (; ticks < 180 && Stands(); ticks++) yield return 0;
+            Check(_game.Tool.TellOre - before == all && _game.Pack[ore] - pack >= all && ticks < 180,
+                $"an ore rock breaks down under the tool: its own {_game.Tool.TellOre - before} of {all} {ore} over the {left} of {Slice.Player.SleeperTool.TellPulses} pulses it had left (+{_game.Pack[ore] - pack} in the bag), then it is gone ({(ticks < 180 ? $"{ticks / 60f:F2} s on" : "still standing 3 s on")}) and the tool digs on through");
+        }
     }
 
     /// <summary>Beside a plant that isn't a boulder (the sleeper stood on the ground 1.5 m from it): cut down with the tool, it gives biomass and organics.</summary>

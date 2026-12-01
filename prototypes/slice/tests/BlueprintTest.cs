@@ -29,9 +29,11 @@ namespace Slice.Tests;
 /// floor on both sides, people doors 1x2 or 2x2; a chair or cockpit is reachable on foot from the ground outside (on the
 /// structure's walk grid: half-metre steps and stairs, 1.8 m of headroom); power covers full load, its storage room for an hour's fuel;
 /// a craft lifts 1.3 times its weight on its thrusters or plates, pushes and brakes, turns, every exhaust is clear and
-/// its lift is balanced round its centre of mass. Then on a fresh random world, each one set down whole by Creative's
-/// PLACE: the sleeper sits in its chair (drawn, the camera at the chair's eye), and a craft, unpowered until fuel goes in its
-/// storage, takes off, hovers, flies, brakes and lands under the game's own keys on that fuel (a hover craft runs and stops).
+/// its lift is balanced round its centre of mass, and loaded again it gives the same numbers. Then on a fresh random world, each
+/// one set down whole by Creative's PLACE: the sleeper sits in its chair (drawn, the camera at the chair's eye), and a craft,
+/// unpowered until fuel goes in its storage, takes off, hovers, flies, brakes and lands under the game's own keys on that fuel
+/// (a hover craft runs and stops); the starter then flies the same hop twice on the same inputs, tick for tick (a heavy hull is
+/// dented by touching the ground below an impact's speed, which a test can't mend, so no two of its hops start alike).
 ///
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/BlueprintTest.tscn [-Extra --write | --pure]
 /// </summary>
@@ -78,7 +80,7 @@ public partial class BlueprintTest : Node
     {
         GameData data = GameData.Shared;
         bool write = OS.GetCmdlineUserArgs().Contains("--write");
-        var plans = new List<(string File, Structure Plan)>();
+        var plans = new List<(string File, Structure Plan, Structure Again)>();
         foreach (BlueprintSet.Design d in BlueprintSet.All)
         {
             string path = Path.Combine(Repo, d.File), text = d.Make(data.Catalogue);
@@ -87,9 +89,9 @@ public partial class BlueprintTest : Node
             Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
             if (!Check(s != null, $"{d.File} loads, every block joined to the core{(errors.Count > 0 ? ": " + string.Join("; ", errors.Take(4)) : "")}")) continue;
             s.DirtyChunks.Clear();
-            if (!d.Fixture) plans.Add((d.File, s));
+            if (!d.Fixture) plans.Add((d.File, s, Blueprint.Load(text, data.Catalogue, out _)));
         }
-        foreach (var (file, plan) in plans) Standards(data, file, plan);
+        foreach (var (file, plan, again) in plans) Standards(data, file, plan, again);
         if (OS.GetCmdlineUserArgs().Contains("--pure")) yield break; // the files and standards alone, quickly
 
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
@@ -99,13 +101,13 @@ public partial class BlueprintTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         _game.Mode = GameMode.Creative;
-        foreach (var (_, plan) in plans)
-            foreach (int x in InWorld(plan)) yield return x;
+        foreach (var (file, plan, _) in plans)
+            foreach (int x in InWorld(plan, file.EndsWith("starter.gbp"))) yield return x;
     }
 
     // ---- The standards, on the plan ------------------------------------------------------------------
 
-    void Standards(GameData data, string file, Structure s)
+    void Standards(GameData data, string file, Structure s, Structure again)
     {
         string name = s.Name;
         StructureStats st = StructureStats.Compute(s);
@@ -171,6 +173,9 @@ public partial class BlueprintTest : Node
         float g = GalHack.Physics.Units.StandardGravity;
         bool hover = s.Mode == CoreMode.Hover;
         HandlingStats h = HandlingModel.Compute(new StructureVessel(s, data.Handling), new FlightConditions(g, true), data.Handling);
+        HandlingStats h2 = HandlingModel.Compute(new StructureVessel(again, data.Handling), new FlightConditions(g, true), data.Handling);
+        Check(h2.Accel(Direction.Forward) == h.Accel(Direction.Forward) && h2.TurnRate == h.TurnRate && h2.TopSpeed == h.TopSpeed && h2.LiftMargin == h.LiftMargin && h2.Mass == h.Mass,
+            $"{name}: loaded again, it comes out with the same four numbers ({h2.Accel(Direction.Forward):G9} m/s² forward, {h2.TurnRate:G9}°/s, {h2.TopSpeed:G9} m/s, lift margin {h2.LiftMargin:G9} kN; first {h.Accel(Direction.Forward):G9}, {h.TurnRate:G9}, {h.TopSpeed:G9}, {h.LiftMargin:G9})");
         float lift = h.UpwardThrust / MathF.Max(1e-3f, h.Weight);
         Check(lift >= 1.3f, $"{name}: {(hover ? "hover plates" : "lift thrusters")} hold {lift:F2} times its {h.Mass:F1} t on {g} m/s² ({h.LiftMargin:+0;-0} kN spare)");
         float side = MathF.Min(h.Accel(Direction.Left), h.Accel(Direction.Right));
@@ -209,7 +214,7 @@ public partial class BlueprintTest : Node
 
     // ---- In the world ------------------------------------------------------------------------------------
 
-    IEnumerable<int> InWorld(Structure plan)
+    IEnumerable<int> InWorld(Structure plan, bool starter)
     {
         string name = plan.Name;
         Vessel v = null;
@@ -253,7 +258,11 @@ public partial class BlueprintTest : Node
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(fuel == FuelCells && v.Powered && v.Power.ChargeMJ > 0, $"{name}: {fuel} energy cells in its storage, its generator charges the capacitor ({v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F0} MJ)");
         double fuelled = v.Power.FuelUnits;
-        if (plan.Mode == CoreMode.Flight) foreach (int x in Fly(v)) yield return x;
+        if (plan.Mode == CoreMode.Flight)
+        {
+            foreach (int x in Fly(v)) yield return x;
+            if (starter) foreach (int x in Replay(v)) yield return x;
+        }
         else if (plan.Mode == CoreMode.Hover) foreach (int x in Drive(v)) yield return x;
         if (craft) Check(v.Power.FuelUnits < fuelled, $"{name}: the trip burned fuel from its storage ({fuelled:F1} fuel units to {v.Power.FuelUnits:F1}, {v.Storage.Count("energy-cell")} cells left)");
         _game.Mode = GameMode.Creative;
@@ -338,6 +347,64 @@ public partial class BlueprintTest : Node
         bool padless = !v.Structure.Blocks().Any(b => v.Structure.TypeOf(b.block).Function == "gear");
         bool landed = v.Controller.Frozen || padless && keel;
         Check(landed && up > 0.97f, $"{name}: lands and settles upright (up {up:F3}, {Height(v):F1} m over the ground, {new Vector2(v.Body.Position.X - start.X, v.Body.Position.Z - start.Z).Length():F0} m from the spot)");
+    }
+
+    /// <summary>
+    /// From where it landed (the trees within 40 m felled first, printed: a hop that breaks one would meet another world the second
+    /// time), its capacitor full each time, in still air: the same inputs fly the same 4 s hop twice, tick for tick (up, a little way
+    /// forward with a turn, then hands off, hovering: a powered touchdown can dent a heavy hull, and a test can't mend it, so the
+    /// second hop would start from another state). The hop is flown once first, not compared (set-up): a craft in flight has the
+    /// ground's collision streamed in further round it, which the first hop brings in as it goes.
+    /// </summary>
+    IEnumerable<int> Replay(Vessel v)
+    {
+        string name = v.Structure.Name;
+        Controls c = _game.Controls;
+        N.Vector3 at = v.Body.Position;
+        N.Quaternion rot = v.Body.Rotation;
+        GD.Print($"    ({name}: {Playthrough.Clearing(_game.Zone, at.ToGodot(), 40f)} trees and boulders felled round it for the hops)");
+        var weather = _game.Zone.Physics.ForceProviders.ToList();
+        _game.Zone.Physics.ForceProviders.Clear();
+        var runs = new List<List<N.Vector3>>();
+        // What each hop met (the ground, a block, a creature) and the hull it flew with: the reason, if the two part.
+        var met = new List<string>[] { new(), new(), new() };
+        int tick = 0, hop = 0;
+        void Met(ImpactInfo i) { if (i.Body == v.Body) met[hop].Add($"{i.Other?.Label ?? i.Surface.ToString()} at tick {tick}, {i.Speed:F1} m/s"); }
+        _game.Zone.Physics.Impact += Met;
+        var hull = new string[3];
+        for (int run = 0; run < 3; run++)
+        {
+            hop = run;
+            v.Controller.PlaceLanded(v.Body, at, MathX.Heading(rot));
+            v.Body.Rotation = rot;
+            v.Flight.State = FlightState.At(rot.ToBasis());
+            v.Power.ChargeMJ = v.Power.CapacityMJ; // the same state each time: its capacitor full (a short one browns the thrust out as it drains)
+            v.Binding.Teleport();
+            for (int i = 0; i < 3; i++) yield return 0;
+            hull[run] = $"{v.Structure.Count} blocks, {v.Body.Mass:F0} kg, damage {v.Body.Damage:F2}";
+            var track = new List<N.Vector3>();
+            for (tick = 0; tick < 240; tick++)
+            {
+                c.Hold(Key.Space, tick < 70);
+                c.Hold(Key.W, tick is > 40 and < 90);
+                c.Look = new Vector2(tick is > 50 and < 80 ? 3f : 0f, 0f);
+                yield return 0;
+                track.Add(v.Body.Position);
+            }
+            c.ReleaseAll();
+            runs.Add(track);
+        }
+        _game.Zone.Physics.Impact -= Met;
+        _game.Zone.Physics.ForceProviders.AddRange(weather);
+        float diff = runs[1].Zip(runs[2], N.Vector3.Distance).Max();
+        int apart = runs[1].Zip(runs[2], (a, b) => a == b).TakeWhile(same => same).Count();
+        string Hop(int r) => $"hop {r}: {hull[r]}, met {(met[r].Count == 0 ? "nothing" : string.Join("; ", met[r].Take(4)))}";
+        Check(diff == 0f && N.Vector3.Distance(runs[1][^1], at) > 3f,
+            $"{name}: the same inputs fly the same 4 s hop twice from where it landed, in still air (max difference {diff} m over {runs[1].Count} ticks{(diff > 0f ? $", apart from tick {apart}; {Hop(1)}; {Hop(2)}" : "")}; it ended {N.Vector3.Distance(runs[1][^1], at):F1} m off)");
+        v.Controller.PlaceLanded(v.Body, at, MathX.Heading(rot));
+        v.Body.Rotation = rot;
+        v.Binding.Teleport();
+        foreach (int x in _drive.Wait(10)) yield return x;
     }
 
     /// <summary>A hover craft runs forward on its plates and stops when let go.</summary>

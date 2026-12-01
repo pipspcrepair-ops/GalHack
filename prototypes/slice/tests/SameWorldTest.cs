@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// a world of another star, those two as the game makes a body's world. Every world is built twice side by side, and once more
 /// alone after all the others in the opposite order (so what was built before, in a run, can't change it either), and printed
 /// part by part (<see cref="WorldPrint"/>: its ground, where it lands, where each place is seated to the metre, the city, its lots
-/// and grounds, the rest of the infrastructure).
+/// and grounds, the rest of the infrastructure; and its wild fauna as its seed rolls it).
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/SameWorldTest.tscn [-Extra '--km=64','--worlds=2','--seed=N']
 /// (<c>--seed</c> replays the first start world).
@@ -63,6 +63,15 @@ public partial class SameWorldTest : Node
 
     /// <summary>A world to build again: what it is, how to build it, and its first build's print.</summary>
     sealed record Built(string What, string Replay, Func<PlanetWorld> Build, WorldPrint.Part[] Print);
+
+    /// <summary>A world printed part by part, and the wild fauna its seed rolls (each species: its name, kind, behaviour, body and group).</summary>
+    static WorldPrint.Part[] Print(PlanetWorld w)
+    {
+        GameData data = GameData.Shared;
+        var fauna = Wildlife.Bestiary.Roll(data.Wildlife, Wildlife.WorldConditions.Of(w.Spec, data.Rules.Wildlife.Alienness)).Fauna.Species
+            .Select(s => $"{s.Name} {s.CommonName} {s.Behaviour} {s.Plan} {s.GroupMin}-{s.GroupMax}").ToList();
+        return WorldPrint.Of(w).Append(WorldPrint.Of("fauna", fauna)).ToArray();
+    }
 
     /// <summary>Two prints of one world agree part by part; where they don't, the first thing of each unlike part, as each build has it.</summary>
     static void Same(string what, string how, string replay, WorldPrint.Part[] a, WorldPrint.Part[] b)
@@ -124,7 +133,7 @@ public partial class SameWorldTest : Node
             Task<PlanetWorld> again = Task.Run(b.Build);
             foreach (int x in Wait(again)) yield return x;
             if (again.IsFaulted) { Check(false, $"{b.What} threw as it was built again: {again.Exception?.GetBaseException()}"); continue; }
-            Same(b.What, "again alone after the others", b.Replay, b.Print, WorldPrint.Of(again.Result));
+            Same(b.What, "again alone after the others", b.Replay, b.Print, Print(again.Result));
         }
     }
 
@@ -136,8 +145,8 @@ public partial class SameWorldTest : Node
         foreach (int x in Wait(Task.WhenAll(a, b).ContinueWith(_ => { }))) yield return x;
         if (a.IsFaulted || b.IsFaulted) { Check(false, $"{world.What} threw as it was built: {(a.Exception ?? b.Exception)?.GetBaseException()}"); yield break; }
         GD.Print($"  ({world.What}: built twice in {watch.Elapsed.TotalSeconds:F1} s)");
-        WorldPrint.Part[] print = WorldPrint.Of(a.Result);
-        Same(world.What, "twice side by side", world.Replay, print, WorldPrint.Of(b.Result));
+        WorldPrint.Part[] print = Print(a.Result);
+        Same(world.What, "twice side by side", world.Replay, print, Print(b.Result));
         built.Add(world with { Print = print });
         then?.Invoke(a.Result);
     }

@@ -8,6 +8,7 @@ using Godot;
 using PlanetSurface.Terrain;
 using Slice.Construction;
 using Slice.Ui;
+using Slice.Vehicles;
 using Slice.Vessels;
 using N = System.Numerics;
 using GalHack.Testing;
@@ -19,9 +20,105 @@ namespace Slice.Tests;
 /// Heavy ships break trees (the owner's ruling): the biggest flyer let down by its pilot onto a wood ends on its gear on the
 /// ground, the trees under it felled and none left in its hull, and the frames while they break keep the 16.7 ms budget; the
 /// smallest flyer let down onto the nearest tree's crown ends landed there or clear of it, never held up, neither flying nor landed.
+/// And the hover bike ridden flat out at a trunk and at a crown's low edge stops short of each, never into it.
 /// </summary>
 public partial class VehicleGroundTest
 {
+    /// <summary>
+    /// The ridden bike set 14 m out from a trunk, and from the lowest edge of a crown its body reaches (<see cref="Low"/> to
+    /// <see cref="High"/> over the ground) on the side away from its tree's middle, with nothing else in the way, and ridden at it
+    /// for four seconds: it comes up to it (within 3 m, or the ride said nothing and the next is tried), stops short and never goes
+    /// into it. Looked for round the open ground, then round flat spots further out (the bike and rider set there, the trees
+    /// streamed in), five places in all.
+    /// </summary>
+    IEnumerable<int> IntoTrees(HoverBike bike, string mode)
+    {
+        TerrainStreamer streamer = _game.Zone.Streamer;
+        foreach (bool trunks in new[] { true, false })
+        {
+            string name = trunks ? "trunk" : "crown's low edge";
+            var wanted = new Wanted($"{name} within 120 m with a clear 14 m run at it", 5);
+            for (int roll = 0; wanted.Again; roll++)
+            {
+                Vector3 around = roll == 0 ? _openGround : new Playthrough(_game).FlatSpot(_openGround, 150f * roll, roll * 2.1f, span: 12f);
+                bike.Position = around + Vector3.Up * HoverBike.Hover;
+                bike.Settle();
+                for (int i = 0; i < 900 && !(streamer.SolidsReady && streamer.CollidesAt(around)); i++) yield return 0;
+                foreach (int x in _drive.Wait(30)) yield return x;
+                bool rode = false;
+                int seen = 0, clear = 0;
+                foreach (var (target, away, stop) in Runs(around, trunks).Take(16))
+                {
+                    if (rode) break;
+                    seen++;
+                    Vector3 start = _game.Zone.GroundAt(target.X + away.X * 14f, target.Z + away.Z * 14f);
+                    if (!Open(start, -away, 14f - stop - 2f, 12f)) continue;
+                    clear++;
+                    bike.Position = start + Vector3.Up * HoverBike.Hover;
+                    bike.Yaw = _game.Survivor.Yaw = YawOf(-away);
+                    bike.Velocity = Vector3.Zero;
+                    bike.SetUpright();
+                    float nearest = float.MaxValue, deepest = 0f;
+                    _game.Controls.Hold(Key.W);
+                    for (int i = 0; i < 240; i++)
+                    {
+                        yield return 0;
+                        nearest = MathF.Min(nearest, new Vector2(bike.Position.X - target.X, bike.Position.Z - target.Z).Length());
+                        deepest = MathF.Max(deepest, Sunk(bike, Layers.Flora));
+                    }
+                    _game.Controls.Hold(Key.W, false);
+                    foreach (int x in Stop(bike)) yield return x;
+                    if (nearest > stop + 3f)
+                    {
+                        GD.Print($"  ({mode}: ridden at a {name} at {target}, it came no nearer than {nearest:F1} m: the next)");
+                        continue;
+                    }
+                    rode = true;
+                    wanted.Have();
+                    Check(nearest > stop, $"{mode}, a hover bike ridden at a {name} stops short of it: closest {nearest:F2} m to its {(trunks ? "axis" : "edge")} (solid within {stop:F2} m)");
+                    Check(deepest < BikeTolerance, $"{mode}, a hover bike ridden at a {name} never goes into it: deepest {deepest * 100f:F1} cm into the flora (tolerance {BikeTolerance * 100f:F0} cm)");
+                }
+                if (!rode) wanted.Lacked($"{_game.World}, round {around}: {seen} runs, {clear} of them clear");
+            }
+        }
+        // Back on the open ground, streamed in, for the cases after.
+        bike.Position = _openGround + Vector3.Up * HoverBike.Hover;
+        bike.Settle();
+        for (int i = 0; i < 900 && !(streamer.SolidsReady && streamer.CollidesAt(_openGround)); i++) yield return 0;
+    }
+
+    /// <summary>The heights over the ground the ridden bike's body spans, m: the lowest edge of a crown in this band is met by it.</summary>
+    const float Low = HoverBike.Hover + 0.05f, High = HoverBike.Hover + 0.9f;
+
+    /// <summary>
+    /// The runs at the trees within 120 m of a point, nearest first: at a trunk (wider than half a metre) from any of 8 sides, or at
+    /// the lowest edge of a crown the bike's body reaches from outside it; each the point ridden at, the way back out from it, and
+    /// how near its solid stands.
+    /// </summary>
+    IEnumerable<(Vector3 target, Vector3 away, float stop)> Runs(Vector3 around, bool trunks)
+    {
+        var near = _game.Zone.Streamer.SolidsNear(around, 120f, canopies: !trunks).ToList();
+        if (trunks)
+            return near.Where(n => n.solid.IsTrunk && n.solid.Fellable && n.solid.Extents.X > 0.25f).GroupBy(n => n.solid.Id).Select(g => g.First())
+                .OrderBy(n => (n.solid.Center + n.offset).DistanceTo(around)).Take(4)
+                .SelectMany(n => Enumerable.Range(0, 8).Select(k => (n.solid.Center + n.offset, Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 8f), n.solid.Extents.X)));
+        var edges = new List<(Vector3 target, Vector3 away, float stop)>();
+        foreach (var (s, off) in near.Where(n => n.solid.IsCanopy))
+        {
+            Vector3 middle = s.Center + off;
+            Vector3? lowest = null;
+            foreach (N.Vector3 p in _game.Zone.SpeciesOf(s.Plant).Canopy[s.Variant][s.Part])
+            {
+                Vector3 w = middle + s.Basis * new Vector3(p.X, p.Y, p.Z) * s.Scale;
+                float up = w.Y - _game.Zone.GroundAt(w.X, w.Z).Y;
+                if (up >= Low && up <= High && (lowest is not Vector3 l || w.Y < l.Y)) lowest = w;
+            }
+            Vector3 out_ = lowest is Vector3 e ? new Vector3(e.X - middle.X, 0f, e.Z - middle.Z) : Vector3.Zero;
+            if (out_.LengthSquared() > 0.01f) edges.Add((lowest.Value, out_.Normalized(), 0.3f));
+        }
+        return edges.OrderBy(e => e.target.DistanceTo(around));
+    }
+
     IEnumerable<int> Woods()
     {
         GD.Print("== woods ==");
