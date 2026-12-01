@@ -1728,8 +1728,8 @@ GalHack is built in Godot 4 with C#, by a team of AI agents directed by a human 
 | Engine | Godot 4, .NET build, pinned to one version; C# for all game code | Scenes and resources are short text files that diff and merge cleanly; everything runs from the command line; open source; no licence activation; light on low-end PCs |
 | Rendering | Forward+ renderer by default (since 30 Nov; 32-bit depth), Compatibility renderer as the fallback for very old GPUs; mostly baked or simple lighting; no heavy post-processing | The Foss style (bold flat colour, decals, chunky silhouettes) is cheap to draw |
 | Multiplayer | Host co-op over Steam for one group of friends, plus an optional always-on server the group runs itself. No matchmaking, anti-cheat or public server browser. The host owns the world; each player's own movement and shots are trusted | It's a game for friends, not a public service, so trust keeps play smooth and the code simple |
-| Large worlds | Floating origin per playfield, plus ship-local frames for interiors | Keeps standard-precision maths accurate across a 64 km planet without a custom engine build |
-| Engine changes | A custom engine build where it is the root fix (owner, 1 Dec: the shadow stabilisation, T7.1), built from source by the repo's tools at a pinned version with our patches in the repo | Root fixes over band-aids |
+| Large worlds | A pinned origin per zone for the simulation (ARCHITECTURE.md 2), the drawn world centred on the viewer (T2.7), and ship-local frames for interiors | Keeps standard-precision maths accurate across a 64 km planet, and shadows still, without a custom engine build |
+| Engine changes | None so far. A custom engine build is allowed where it is the root fix (owner, 1 Dec), built from source by the repo's tools at a pinned version with our patches in the repo | Root fixes over band-aids, and no engine to maintain until one is needed |
 
 **Performance targets** (suggested)
 
