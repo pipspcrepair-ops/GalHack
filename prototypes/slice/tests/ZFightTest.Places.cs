@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Deco;
+using GalHack.Deco.Engine;
 using GalHack.Geometry;
+using GalHack.Items;
 using GalHack.Testing;
 using Godot;
 using PoiGenerator;
@@ -20,7 +23,7 @@ namespace Slice.Tests;
 /// A place's own meshes against each other, on cases set up directly and drawn as the game draws a place (a cube of it a
 /// mesh, its water a mesh of its own) and the engine keeps them (T1.7b slice 3): two faces in two chunks of one cube shaded a
 /// hair apart, a floor whose top is a cube's edge with tiles fallen on it in the cube over it, city lots where they meet,
-/// and a place's standing water with a scrap's top at its level.
+/// and a place's standing water with a scrap's top, and a piece of its dressing, at its level.
 /// </summary>
 public partial class ZFightTest
 {
@@ -32,6 +35,7 @@ public partial class ZFightTest
         Seam(rng);
         Lots(rng);
         WaterOver(rng);
+        DressingInWater(rng);
     }
 
     /// <summary>
@@ -142,24 +146,74 @@ public partial class ZFightTest
     /// </summary>
     void WaterOver(Random rng)
     {
+        if (Works(rng, out Int3 wet) is not { } inst) return;
+        inst.Blocks.Set(wet, new Block(BlockType.Scatter, Material.Cloth, new Rgb(0x8a, 0x80, 0x70), Role.Debris));
+        int pairs = DrawnPlace(new[] { CubeOf(inst, wet) }, MeshBuild.Water(inst), new Vector3(wet.X + 0.5f, wet.Y + 0.5f, wet.Z + 0.5f), 2f);
+        Check(pairs == 0, $"a scrap of litter set in a water works' standing water, its sheet's top at the water's level: the water is drawn round it, nothing fights ({pairs} pairs at {wet} in {inst.Layout.Name})");
+    }
+
+    /// <summary>
+    /// A piece of a room's dressing standing in a water works' water, a face of it at the water's level as a room sets it down
+    /// (on the floor, the room lifted its hair off it): the water is drawn round it and nothing fights, seen as the place draws
+    /// its cube, its water and its dressing (a sewage works' pieces in its channels fought, 52 pairs).
+    /// </summary>
+    void DressingInWater(Random rng)
+    {
+        Decor decor = Decor.Shared;
+        float level = StandingWater.Depth - DecoPlanView.Lift;
+        bool AtWater(DecoMeshData m) => m.Surfaces.Where((_, s) => (DecoSurface)s != DecoSurface.Glass).Any(d =>
+            Enumerable.Range(0, d.Positions.Count / 3).Any(t => d.Normals[t * 3].Y > 0.99f && Enumerable.Range(0, 3).All(k => MathF.Abs(d.Positions[t * 3 + k].Y - level) < 2e-4f)
+            && System.Numerics.Vector3.Cross(d.Positions[t * 3 + 1] - d.Positions[t * 3], d.Positions[t * 3 + 2] - d.Positions[t * 3]).Length() > 8e-4f)); // (a face of 4 cm2 or more)
+        // Every look a room stands on its floor, in every state, fall, cover and age it may be in: those with such a face.
+        var looks = new List<DecoPlacement>();
+        foreach (DecoPiece p in decor.Forge.Catalogue.Pieces.Where(p => p.Mount == DecoMount.Floor))
+            foreach (DecoState st in p.States)
+                foreach (DecoFall fall in st == DecoState.Knocked ? p.Falls : new[] { DecoFall.None })
+                    foreach (DecoCover cover in st == DecoState.Overgrown ? new[] { DecoCover.Vines, DecoCover.Bloom } : st == DecoState.Buried ? new[] { DecoCover.Snow } : new[] { DecoCover.Vines })
+                        foreach (DecoAge age in Enum.GetValues<DecoAge>())
+                        {
+                            var look = new DecoPlacement { Piece = p.Id, State = st, Fall = fall, Cover = cover, Palette = p.Palette, Age = age, X = 0.5f, Z = 0.5f };
+                            if (AtWater(decor.Forge.Mesh(look.Look))) looks.Add(look);
+                        }
+        if (looks.Count == 0) { Check(false, "a look a room stands on its floor has a face at the water's level, to set in the water"); return; }
+        if (Works(rng, out Int3 wet) is not { } inst) return;
+        var room = new PlaceRoom { Module = 0, Corner = wet, Plan = new DecoPlan() };
+        DecoPlacement pl = looks[rng.Next(looks.Count)];
+        pl.Yaw = 90 * rng.Next(4);
+        room.Plan.Placements.Add(pl);
+        // Drawn as the place draws a room's dressing and its water.
+        var more = new Node3D();
+        more.AddChild(MeshBuild.Water(inst));
+        var dressed = new Node3D { Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + DecoPlanView.Lift, room.Corner.Z) };
+        dressed.AddChild(DecoNode.Create(decor.Meshes, pl.Look, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, pl.Y, pl.Z)), collide: false, lights: false));
+        more.AddChild(dressed);
+        int pairs = DrawnPlace(new[] { CubeOf(inst, wet) }, more, new Vector3(wet.X + 0.5f, wet.Y + 0.5f, wet.Z + 0.5f), 2f);
+        Check(pairs == 0, $"a piece of a room's dressing standing in a water works' water, a face of it at the water's level: the water is drawn round it, nothing fights ({pairs} pairs: {pl} at {wet} in {inst.Layout.Name})");
+    }
+
+    /// <summary>A fresh water works with standing water, and one of its wet cells (eight tries; none fails).</summary>
+    PoiInstance Works(Random rng, out Int3 wet)
+    {
         PoiLibrary lib = WorldChoice.Library;
         FamilyDef works = lib.Family("water_works");
-        PoiInstance inst = null;
-        Int3 wet = default;
-        for (int k = 0; k < 8 && inst == null; k++)
+        wet = default;
+        for (int k = 0; k < 8; k++)
         {
             PoiInstance p = PoiFactory.Generate(lib, works, rng.Next(works.Variants.Count), works.Rarity, PoiState.Abandoned, (ulong)rng.NextInt64());
             var cells = StandingWater.Cells(p).ToList();
             if (cells.Count == 0) continue;
-            inst = p;
             wet = cells[rng.Next(cells.Count)];
+            return p;
         }
-        if (inst == null) { Check(false, "a water works holds standing water to set litter in (8 tries)"); return; }
-        inst.Blocks.Set(wet, new Block(BlockType.Scatter, Material.Cloth, new Rgb(0x8a, 0x80, 0x70), Role.Debris));
-        Int3 min = new Int3(Down(wet.X, Place.GroupSize), Down(wet.Y, Place.GroupSize), Down(wet.Z, Place.GroupSize)) * Place.GroupSize;
-        List<ChunkMesh> cube = Mesher.Build(new ChunkWindow(inst.Blocks, min, Place.GroupSize), inst.Layout.Occupied, Place.Options(min, collision: false));
-        int pairs = DrawnPlace(new[] { cube }, MeshBuild.Water(inst), new Vector3(wet.X + 0.5f, wet.Y + 0.5f, wet.Z + 0.5f), 2f);
-        Check(pairs == 0, $"a scrap of litter set in a water works' standing water, its sheet's top at the water's level: the water is drawn round it, nothing fights ({pairs} pairs at {wet} in {inst.Layout.Name})");
+        Check(false, "a water works holds standing water (8 tries)");
+        return null;
+    }
+
+    /// <summary>The cube of a place a cell is in, meshed as the place meshes it.</summary>
+    static List<ChunkMesh> CubeOf(PoiInstance inst, Int3 cell)
+    {
+        Int3 min = new Int3(Down(cell.X, Place.GroupSize), Down(cell.Y, Place.GroupSize), Down(cell.Z, Place.GroupSize)) * Place.GroupSize;
+        return Mesher.Build(new ChunkWindow(inst.Blocks, min, Place.GroupSize), inst.Layout.Occupied, Place.Options(min, collision: false));
     }
 
     static int Down(int a, int b) => a >= 0 ? a / b : (a - b + 1) / b;
