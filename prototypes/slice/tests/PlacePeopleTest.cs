@@ -28,7 +28,7 @@ namespace Slice.Tests;
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacePeopleTest.tscn [-Extra '--seed=N']
 /// </summary>
-public partial class PlacePeopleTest : PlaceScene
+public partial class PlacePeopleTest : FocusScene
 {
     static readonly string[] Settlements = { "survivor_hamlet", "survivor_town", "frontier_base" };
     protected override double WatchdogMinutes => 12;

@@ -18,7 +18,7 @@ namespace Slice.Tests;
 /// <summary>
 /// Creatures as bodies you meet and shoot, each set down by hand where its check begins (printed), the wild held still and
 /// emptied round the sleeper on open ground by the bunker. A flyer of the world's fauna, picked from the run's seed, 10 m off in
-/// clear air: a shot lands, its blood shows, the sound direction marker (off by default) marks the shot, and shot down it lies
+/// clear air: a shot lands, its ring flashes at the reticle, its blood shows, the sound direction marker (off by default) marks the shot, and shot down it lies
 /// where it fell as a container with nothing drawn round it. A head takes a hit harder than a body. The biggest walker stands in
 /// capsules from its own body and is solid across its torso; a walker you can't walk under blocks you; a vessel
 /// knocks a small one aside; the surface's creatures keep day and night. In a place of the
@@ -27,7 +27,7 @@ namespace Slice.Tests;
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CreatureShotTest.tscn [-Extra '--seed=N']
 /// </summary>
-public partial class CreatureShotTest : PlaceScene
+public partial class CreatureShotTest : FocusScene
 {
     protected override double WatchdogMinutes => 10;
 
@@ -141,15 +141,17 @@ public partial class CreatureShotTest : PlaceScene
             if (shot % 2 == 0) for (int i = 0; i < flyer.Rig.HitCount; i++) if (flyer.Rig.Hits[i].W > b.W) b = flyer.Rig.Hits[i];
             return W.FromPatch(new Vector3(b.X, b.Y, b.Z));
         }
-        int shots = 0;
+        int shots = 0, confirms = _game.Arms.Confirms;
+        bool ring = false;
         for (; shots < 3 && flyer.Health >= hp && !flyer.Dead; shots++)
         {
             if (shots > 0) for (int i = 0; i < 45; i++) { Pin(); yield return 0; } // (the rifle worked again)
             int n = shots;
-            foreach (int x in WeaponTest.Shoot(_drive, rifle, () => Aim(n))) { Pin(); yield return x; }
-            for (int i = 0; i < 30; i++) { if (!flyer.Dead) Pin(); yield return 0; }
+            foreach (int x in WeaponTest.Shoot(_drive, rifle, () => Aim(n))) { Pin(); ring |= _game.Visor.RingShowing; yield return x; }
+            for (int i = 0; i < 30; i++) { if (!flyer.Dead) Pin(); ring |= _game.Visor.RingShowing; yield return 0; }
         }
         Check(flyer.Health < hp || flyer.Dead, $"a {wing.CommonName} 10 m off in clear air: a shot lands ({shots} fired; {hp:F0} to {flyer.Health:F0} health; its rig {flyer.Rig?.BoundsCenter.DistanceTo(flyer.Position):F1} m from it, {flyer.Rig?.BoundsRadius:F1} m round, {W.FromPatch(flyer.Position).DistanceTo(_game.Survivor.WorldEye()):F1} m from the eye)");
+        Check(ring && _game.Arms.Confirms > confirms, $"and the hit shows at the reticle: its ring flashes ({_game.Arms.Confirms - confirms} hits confirmed)");
         Check(_game.Zone.Blood.Bursts > bursts, $"and its blood shows: {_game.Zone.Blood.Bursts - bursts} spurts where it landed, {_game.Zone.Blood.Splats} splats on the ground under it");
         Check(offByDefault && _game.Visor.CuesMarked > marked, $"the sound direction marker is off by default, and once on it marks the shot ({_game.Visor.CuesMarked - marked} marked{(_game.Audio == null ? "; no audio in this game" : "")})");
         _game.Audio?.SetDirection(false);

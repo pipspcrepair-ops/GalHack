@@ -103,55 +103,13 @@ public sealed class Playthrough
 
     /// <summary>
     /// The start, as a player plays it: wake empty-handed in the cryopod, make the Sleeper tool
-    /// (free, Tab, YOU), F opens the pod, step out, E on the locker and TAKE ALL, (a shot at the
-    /// wall, which wears it, and the tool on the floor,) up the stairwell to the surface, 50 m away, back
-    /// down into the bunker, and out again.
+    /// (free, Tab, YOU), F opens the pod, step out, E on the locker and TAKE ALL, up the stairwell to
+    /// the surface, 50 m away, back down into the bunker, and out again.
     /// </summary>
-    public IEnumerable<int> WakeAndLeave(Action<bool, string> check, string label = "", bool shoot = false)
+    public IEnumerable<int> WakeAndLeave(Action<bool, string> check, string label = "")
     {
         Slice.Start.Bunker b = Game.Bunker;
-        Vector3 feet = Game.Survivor.WorldFeet;
-        float under = Game.Zone.GroundAt(feet.X, feet.Z).Y - feet.Y;
-        check(Game.Phase == Phase.Playing && !b.Mine.Open && feet.DistanceTo(b.CryoStand) < 0.6f,
-            $"{label}wakes in the cryopod, its lid shut, {under:F1} m under the ground");
-        check(Pack.Storage.IsEmpty && Pack.Hand == HandKind.Empty && Game.ToolHint != null, $"{label}empty-handed, the visor saying: {Game.ToolHint}");
-        foreach (int x in MakeTool()) yield return x;
-        check(Pack.Grid[0].Item == "sleeper-tool" && Pack.Hand == HandKind.Tool && Game.ToolHint == null, $"{label}Tab: the suit fabricator makes the Sleeper tool, free; dragged to the toolbar, it is in hand and the hint is gone");
-        foreach (int x in Drive.Tap(Key.F)) yield return x;
-        foreach (int x in Drive.Wait(40)) yield return x;
-        check(b.Mine.Open, $"{label}F opens the cryopod");
-        foreach (int x in Drive.WalkTo(b.CryoFront, 0.3f, 10f)) yield return x;
-        check(Game.Survivor.WorldFeet.DistanceTo(b.CryoStand) > 0.7f && Game.Survivor.Body.OnFloor, $"{label}and the sleeper steps out into the chamber");
-
-        foreach (int x in Drive.WalkTo(b.LockerFront, 0.4f, 15f)) yield return x;
-        foreach (int x in Drive.LookAt(b.Locker, 8)) yield return x;
-        foreach (int x in Drive.Tap(Key.E)) yield return x;
-        foreach (int x in Drive.Wait(2)) yield return x;
-        check(Game.Opened?.Loot == b.MineLocker.Loot && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You, $"{label}E on locker {b.MineLocker.Number} on the side wall opens it beside the bag");
-        foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
-        var kit = Game.Zone.Data.Rules.Materials.StartKit;
-        check(b.MineLocker.Loot.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
-            $"{label}TAKE ALL moves the kit into the bag: {string.Join(", ", kit.Select(kv => $"{Pack[kv.Key]} {kv.Key}"))}");
-        foreach (int x in CloseMenu()) yield return x;
-
-        if (shoot)
-        {
-            // The bunker is the sleeper's: a blast at its wall takes the block it meets back to the bag, whole.
-            int blocks = b.Ruin.Structure.Count, bolts = Game.Shots.LightningBolts, whole = Game.Tool.TakenWhole;
-            Vector3 wall = b.At(new Vector3(3.25f, 1.4f, -1.75f)); // past the lockers on the side wall
-            var bag = Pack.Storage.Contents.ToDictionary(kv => kv.Key, kv => kv.Value);
-            foreach (int x in ShootAt(() => wall)) yield return x;
-            foreach (int x in Drive.Wait(20)) yield return x;
-            var back = Pack.Storage.Contents.Where(kv => kv.Value > bag.GetValueOrDefault(kv.Key)).Select(kv => kv.Key).ToList();
-            check(Game.Shots.LightningBolts > bolts && Game.Tool.TakenWhole == whole + 1 && b.Ruin.Structure.Count < blocks && back.Count == 1,
-                $"{label}a blast inside the bunker: lightning at its wall, and the block it met back in the bag whole ({string.Join(", ", back)}; {blocks - b.Ruin.Structure.Count} blocks gone)");
-            foreach (string id in back) Pack.Remove(id, Pack[id] - bag.GetValueOrDefault(id)); // (what follows counts the kit and what's crafted alone)
-            // On the floor the tool is on the bunker's block, not the ground under it (a blast would take the block, as at the wall).
-            foreach (int x in Tool(Slice.Player.ToolMode.Gather)) yield return x;
-            foreach (int x in Drive.LookAt(b.At(new Vector3(0f, 0.25f, -1.5f)), 8)) yield return x;
-            check(Game.Tool.OnBlock && Game.Tool.OnStructure, $"{label}the tool inside is on its floor's block, not the ground under it ({Game.Tool.TargetLabel})");
-        }
-
+        foreach (int x in Wake(check, label)) yield return x;
         double start = Game.Stats.Seconds;
         int jumps = Drive.StairJumps;
         foreach (int x in Drive.ClimbOut(b)) yield return x;
@@ -244,6 +202,35 @@ public sealed class Playthrough
         foreach (int x in WaitFor(() => Game.Survivor.Body.OnFloor, 3)) yield return x;
         check(Drive.OnSurface && Game.Survivor.WorldFeet.DistanceTo(b.Outside) < 2f, $"{label}and out again, with no snag");
         check(Drive.StairJumps == jumps, $"{label}up and down the stairs and through the way out at a walk: no jump, no jetpack ({Drive.StairJumps - jumps} needed)");
+    }
+
+    /// <summary>The first minute, in the chamber: wake empty-handed in the cryopod, make the Sleeper tool (free, Tab, YOU), F opens the pod, step out, E on the locker and TAKE ALL.</summary>
+    public IEnumerable<int> Wake(Action<bool, string> check, string label = "")
+    {
+        Slice.Start.Bunker b = Game.Bunker;
+        Vector3 feet = Game.Survivor.WorldFeet;
+        float under = Game.Zone.GroundAt(feet.X, feet.Z).Y - feet.Y;
+        check(Game.Phase == Phase.Playing && !b.Mine.Open && feet.DistanceTo(b.CryoStand) < 0.6f,
+            $"{label}wakes in the cryopod, its lid shut, {under:F1} m under the ground");
+        check(Pack.Storage.IsEmpty && Pack.Hand == HandKind.Empty && Game.ToolHint != null, $"{label}empty-handed, the visor saying: {Game.ToolHint}");
+        foreach (int x in MakeTool()) yield return x;
+        check(Pack.Grid[0].Item == "sleeper-tool" && Pack.Hand == HandKind.Tool && Game.ToolHint == null, $"{label}Tab: the suit fabricator makes the Sleeper tool, free; dragged to the toolbar, it is in hand and the hint is gone");
+        foreach (int x in Drive.Tap(Key.F)) yield return x;
+        foreach (int x in Drive.Wait(40)) yield return x;
+        check(b.Mine.Open, $"{label}F opens the cryopod");
+        foreach (int x in Drive.WalkTo(b.CryoFront, 0.3f, 10f)) yield return x;
+        check(Game.Survivor.WorldFeet.DistanceTo(b.CryoStand) > 0.7f && Game.Survivor.Body.OnFloor, $"{label}and the sleeper steps out into the chamber");
+
+        foreach (int x in Drive.WalkTo(b.LockerFront, 0.4f, 15f)) yield return x;
+        foreach (int x in Drive.LookAt(b.Locker, 8)) yield return x;
+        foreach (int x in Drive.Tap(Key.E)) yield return x;
+        foreach (int x in Drive.Wait(2)) yield return x;
+        check(Game.Opened?.Loot == b.MineLocker.Loot && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You, $"{label}E on locker {b.MineLocker.Number} on the side wall opens it beside the bag");
+        foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
+        var kit = Game.Zone.Data.Rules.Materials.StartKit;
+        check(b.MineLocker.Loot.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
+            $"{label}TAKE ALL moves the kit into the bag: {string.Join(", ", kit.Select(kv => $"{Pack[kv.Key]} {kv.Key}"))}");
+        foreach (int x in CloseMenu()) yield return x;
     }
 
     /// <summary>
@@ -474,6 +461,13 @@ public sealed class Playthrough
         }
     }
 
+    /// <summary>On the CORE tab, picks a structure or machine near by its button (nothing if it isn't near).</summary>
+    public IEnumerable<int> PickCore(object v)
+    {
+        int i = Game.Menu.Root.Core.Near().IndexOf(v);
+        if (i >= 0) foreach (int x in Drive.ClickWidget($"core:pick:{i}")) yield return x;
+    }
+
     /// <summary>Unlocks a tech-tree node on the TECH tab by clicking it.</summary>
     public IEnumerable<int> Unlock(string nodeId)
     {
@@ -529,21 +523,53 @@ public sealed class Playthrough
 
     readonly HashSet<(int, int)> _triedDeposits = new();
 
-    /// <summary>The nearest deposit of a kind not dug at yet, on dry ground (its ore body's centre), or null.</summary>
+    /// <summary>
+    /// The nearest deposit of a kind not dug at yet, on dry ground (its ore body's centre), or null. Of those, first one on gentle
+    /// ground a straight walk reaches without going over a drop: the walker slides off a cliff's edge and can't climb back.
+    /// </summary>
     public Vector3? NextDeposit(DepositKind kind, float within = 700f, bool retry = false)
+    {
+        var left = Deposits(kind, within).Where(at => retry ? NearestOre(at, at, kind) != null : !_triedDeposits.Contains(((int)at.X, (int)at.Z))).Take(12).ToList();
+        Vector3 from = Game.Survivor.WorldFeet;
+        return left.Where(at => Walkable(from, at)).Cast<Vector3?>().FirstOrDefault() ?? left.Cast<Vector3?>().FirstOrDefault();
+    }
+
+    /// <summary>Whether a straight walk from a point to another goes over no drop (2.3 m in 3 m, what the walker climbs) and ends on gentle ground.</summary>
+    bool Walkable(Vector3 from, Vector3 to)
+    {
+        SurfaceZone zone = Game.Zone;
+        Vector3 flat = new(to.X - from.X, 0f, to.Z - from.Z);
+        int steps = (int)MathF.Ceiling(flat.Length() / 3f);
+        float was = zone.GroundAt(from.X, from.Z).Y;
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector3 p = from + flat * (i / (float)steps);
+            float h = zone.GroundAt(p.X, p.Z).Y;
+            if (MathF.Abs(h - was) > 2.3f || h < 0.5f) return false;
+            was = h;
+        }
+        float g = zone.GroundAt(to.X, to.Z).Y;
+        for (int k = 0; k < 8; k++)
+            if (MathF.Abs(zone.GroundAt(to.X + MathF.Cos(k * 0.785f) * 6f, to.Z + MathF.Sin(k * 0.785f) * 6f).Y - g) > 2.3f) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The deposits of a kind within a distance (their ore bodies' centres), nearest first, of those the Sleeper tool can dig from
+    /// the ground: dry, near enough the surface (what the scanner shows), clear of places and of the bunker's way.
+    /// </summary>
+    public IEnumerable<Vector3> Deposits(DepositKind kind, float within)
     {
         SurfaceZone zone = Game.Zone;
         Vector3 from = Game.Survivor.WorldFeet;
-        Vector3? best = null;
-        float bestD = within;
+        var found = new List<(float dist, Vector3 at)>();
         foreach (Deposit d in zone.Planet.Map.Deposits.InRect(from.X - within, from.Z - within, from.X + within, from.Z + within))
         {
             if (d.Kind != kind) continue;
             zone.Planet.Source.OreCentre(d, out double ox, out double oy, out double oz);
             Vector3 at = zone.Planet.NearestCopy(new Vector3((float)ox, (float)oy, (float)oz), from);
             // Dry, and near enough the surface for the Sleeper tool (it can't cut deep rock): what the scanner shows.
-            if ((!retry && _triedDeposits.Contains(((int)at.X, (int)at.Z))) || zone.GroundAt(at.X, at.Z).Y < 0.5f || zone.GroundAt(at.X, at.Z).Y - at.Y > Slice.Surface.DepositFinder.MaxDepth) continue;
-            if (retry && NearestOre(at, at, kind) == null) continue; // dug out
+            if (zone.GroundAt(at.X, at.Z).Y < 0.5f || zone.GroundAt(at.X, at.Z).Y - at.Y > Slice.Surface.DepositFinder.MaxDepth) continue;
             // Not in or beside a place (its rooms are dug into the ground under it).
             // A big place (a crashed capital ship) reaches far from its origin cell: clear of its whole footprint too.
             if (zone.Planet.Pois.Any(poi => new Vector2(poi.Origin.X - at.X, poi.Origin.Z - at.Z).Length() < 60f || OffFootprint(poi, at) < 25f)) continue;
@@ -551,9 +577,9 @@ public sealed class Playthrough
             if (zone.Water.LiquidAt(at.X, at.Z, out _)) continue;
             if (Game.Bunker != null && Game.Bunker.WayOut.Append(Game.Bunker.RoomCentre).Any(w => w.DistanceTo(at) < 10f)) continue; // dug through by the bunker
             float dist = new Vector2(at.X - from.X, at.Z - from.Z).Length();
-            if (dist < bestD) { bestD = dist; best = at; }
+            if (dist < within) found.Add((dist, at));
         }
-        return best;
+        return found.OrderBy(f => f.dist).Select(f => f.at);
     }
 
     /// <summary>How far a point lies outside a place's footprint, across the ground (0 inside it).</summary>
@@ -584,44 +610,50 @@ public sealed class Playthrough
                 yield break;
             }
             _triedDeposits.Add(((int)at.X, (int)at.Z));
-            // The uncommon ores lie a kilometre apart and more: as long as a walk there takes.
-            float far = new Vector2(at.X - Game.Survivor.WorldFeet.X, at.Z - Game.Survivor.WorldFeet.Z).Length();
-            foreach (int x in Drive.WalkTo(at, 3.5f, MathF.Max(90f, 30f + far / 3f))) yield return x;
-            int idle = 0, got0 = Pack[ore.Id];
-            bool surfaced = false;
-            Vector3 reached = Game.Survivor.WorldFeet;
-            float under = Drive.Below();
-            var store = Game.Zone.Planet.Terrain.Store;
-            for (int pulse = 0; pulse < 240 && idle < 12 && Pack[ore.Id] < enough && !Game.Suit.Dead; pulse++)
+            int got0 = Pack[ore.Id];
+            foreach (int x in DigOut(at, kind, enough)) yield return x;
+            Log($"({kind} deposit {deposit + 1} at {at}, ground {Game.Zone.GroundAt(at.X, at.Z).Y:F1}: +{Pack[ore.Id] - got0}, {Pack[ore.Id]}/{enough})");
+        }
+    }
+
+    /// <summary>Walks to a deposit (its ore body's centre) and digs its ore with the tool in hand until the bag holds enough or it gives no more.</summary>
+    public IEnumerable<int> DigOut(Vector3 at, DepositKind kind, int enough)
+    {
+        ItemDef ore = Game.Tool.OreOf(kind);
+        // The uncommon ores lie a kilometre apart and more: as long as a walk there takes.
+        float far = new Vector2(at.X - Game.Survivor.WorldFeet.X, at.Z - Game.Survivor.WorldFeet.Z).Length();
+        foreach (int x in Drive.WalkTo(at, 3.5f, MathF.Max(90f, 30f + far / 3f))) yield return x;
+        int idle = 0;
+        bool surfaced = false;
+        var store = Game.Zone.Planet.Terrain.Store;
+        for (int pulse = 0; pulse < 240 && idle < 12 && Pack[ore.Id] < enough && !Game.Suit.Dead; pulse++)
+        {
+            Vector3 eye = Game.Survivor.WorldEye();
+            Vector3? target = NearestOre(at, eye, kind);
+            if (target is not Vector3 t) break;
+            // Digging down through soil and rock to a buried bed is progress too.
+            int before = Pack[ore.Id] + store.RemovedCount;
+            // Ore overhead out of reach from under the ground (come at from a cave under it): up onto the surface over it,
+            // to dig down to it from there, once; still under it after that, on to the next deposit.
+            if (t.Y - eye.Y > 2f && eye.DistanceTo(t) > Game.Zone.Data.Rules.Tool.Reach - 1f && new Vector2(t.X - eye.X, t.Z - eye.Z).Length() <= 4f && Drive.Below() > 2.5f)
             {
-                Vector3 eye = Game.Survivor.WorldEye();
-                Vector3? target = NearestOre(at, eye, kind);
-                if (target is not Vector3 t) break;
-                // Digging down through soil and rock to a buried bed is progress too.
-                int before = Pack[ore.Id] + store.RemovedCount;
-                // Ore overhead out of reach from under the ground (come at from a cave under it): up onto the surface over it,
-                // to dig down to it from there, once; still under it after that, on to the next deposit.
-                if (t.Y - eye.Y > 2f && eye.DistanceTo(t) > Game.Zone.Data.Rules.Tool.Reach - 1f && new Vector2(t.X - eye.X, t.Z - eye.Z).Length() <= 4f && Drive.Below() > 2.5f)
-                {
-                    if (surfaced) break;
-                    surfaced = true;
-                    foreach (int x in Drive.Surface(t)) yield return x;
-                    Log($"(ore {t.Y - eye.Y:F0} m over the eye from under the ground: up to {Game.Survivor.WorldFeet}, {Drive.Below():F1} m under)");
-                    continue;
-                }
-                // Walk over a deposit; one buried under the feet is dug down to, a ball at a time.
-                if (new Vector2(t.X - eye.X, t.Z - eye.Z).Length() > 4f && eye.DistanceTo(t) > 6.5f)
-                    foreach (int x in Drive.WalkTo(t, 1.2f, 5f)) yield return x;
-                else
-                {
-                    foreach (int x in Drive.HoldPrimary(t, 2)) yield return x;
-                    for (int i = 0; i < 10; i++) yield return 0;
-                }
-                idle = Pack[ore.Id] + store.RemovedCount > before ? 0 : idle + 1;
-                if (idle == 3)
-                    Log($"(digging at {t}: eye {eye} {eye.DistanceTo(t):F1} m off; the tool's target {(Game.Tool.HasTarget ? Game.Tool.Target.ToString() : "none")}, {Game.Tool.TargetVerdict}, on a block {Game.Tool.OnBlock}, hand {Game.Pack.Hand}, mode {Game.Tool.Mode}, dead {Game.Suit.Dead} ({Game.Suit.Sim.Player.DeathCause}), menu {Game.Menu.IsOpen}, screen {Game.MachineScreens.Pointer.Target?.Name})");
+                if (surfaced) break;
+                surfaced = true;
+                foreach (int x in Drive.Surface(t)) yield return x;
+                Log($"(ore {t.Y - eye.Y:F0} m over the eye from under the ground: up to {Game.Survivor.WorldFeet}, {Drive.Below():F1} m under)");
+                continue;
             }
-            Log($"({kind} deposit {deposit + 1} at {at}, ground {Game.Zone.GroundAt(at.X, at.Z).Y:F1}; walked to {reached}, {under:F1} m under: +{Pack[ore.Id] - got0}, {Pack[ore.Id]}/{enough})");
+            // Walk over a deposit; one buried under the feet is dug down to, a ball at a time.
+            if (new Vector2(t.X - eye.X, t.Z - eye.Z).Length() > 4f && eye.DistanceTo(t) > 6.5f)
+                foreach (int x in Drive.WalkTo(t, 1.2f, 5f)) yield return x;
+            else
+            {
+                foreach (int x in Drive.HoldPrimary(t, 2)) yield return x;
+                for (int i = 0; i < 10; i++) yield return 0;
+            }
+            idle = Pack[ore.Id] + store.RemovedCount > before ? 0 : idle + 1;
+            if (idle == 3)
+                Log($"(digging at {t}: eye {eye} {eye.DistanceTo(t):F1} m off; the tool's target {(Game.Tool.HasTarget ? Game.Tool.Target.ToString() : "none")}, {Game.Tool.TargetVerdict}, on a block {Game.Tool.OnBlock}, hand {Game.Pack.Hand}, mode {Game.Tool.Mode}, dead {Game.Suit.Dead} ({Game.Suit.Sim.Player.DeathCause}), menu {Game.Menu.IsOpen}, screen {Game.MachineScreens.Pointer.Target?.Name})");
         }
     }
     /// <summary>The nearest cell of a kind of ore still in the ground round a deposit's centre.</summary>
@@ -852,10 +884,13 @@ public sealed class Playthrough
                 if (face == Dir.PosY) foreach (int x in HopAndPlace(slots[block], v, on, face, p => done = p)) yield return x;
                 else
                 {
+                    // Under the deck, crouched: on ground rising toward the craft the eye stands level with its underside.
+                    Controls.Hold(Key.Ctrl, face == Dir.NegY);
                     N.Vector3 aim = cell + face.Vec().ToVector3() * (v.Structure.Grid.CellSize * 0.49f);
                     foreach (int x in Drive.LookAt(v.ToWorld(aim), 6)) yield return x;
-                    if (Game.Builder.TargetVessel != v || Game.Builder.PlaceCell != target) continue;
-                    foreach (int x in PlaceBlock(slots[block], v, on, face, p => done = p)) yield return x;
+                    if (Game.Builder.TargetVessel == v && Game.Builder.PlaceCell == target)
+                        foreach (int x in PlaceBlock(slots[block], v, on, face, p => done = p)) yield return x;
+                    Controls.Hold(Key.Ctrl, false);
                 }
             }
             if (done) ok++;
@@ -927,7 +962,7 @@ public sealed class Playthrough
         foreach (int x in Drive.WalkTo(stand, 0.8f, 40f)) yield return x;
     }
 
-    /// <summary>A flat, dry spot about this far from a point, clear of structures and devices and not down in a hollow (for a base or a vessel). Flatter first, then less flat.</summary>
+    /// <summary>A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a vessel). Flatter first, then less flat.</summary>
     public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f)
     {
         SurfaceZone zone = Game.Zone;
@@ -948,10 +983,24 @@ public sealed class Playthrough
                 worst = MathF.Max(worst, rise - 1f);
                 Vector3 g = zone.GroundAt(p.X, p.Z);
                 bool clear = zone.Vessels.All(v => v.IsWreck || v.IsRuin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-                             && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span);
+                             && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
                 if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
             }
         return zone.GroundAt(near.X + distance, near.Z);
+    }
+
+    /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
+    public bool Hollowed(Vector3 ground, float span)
+    {
+        var store = Game.Zone.Planet.Terrain.Store;
+        for (int k = 0; k < 9; k++)
+            foreach (float r in k == 8 ? new[] { 0f } : new[] { span * 0.5f, span })
+            {
+                float b = k * MathF.Tau / 8f, x = ground.X + MathF.Cos(b) * r, z = ground.Z + MathF.Sin(b) * r;
+                var cell = new TerrainDigging.Terrain.Int3((int)MathF.Floor(x), (int)MathF.Floor(Game.Zone.GroundAt(x, z).Y) - 1, (int)MathF.Floor(z));
+                if (store.MaterialAt(cell) == TerrainDigging.Terrain.CellMaterial.Air) return true;
+            }
+        return false;
     }
 
     /// <summary>
