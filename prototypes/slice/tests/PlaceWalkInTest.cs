@@ -26,7 +26,7 @@ namespace Slice.Tests;
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceWalkInTest.tscn [-Extra '--seed=N']
 /// </summary>
-public partial class PlaceWalkInTest : PlaceScene
+public partial class PlaceWalkInTest : FocusScene
 {
     /// <summary>Places walked (the ladders' place and four more); the most cells a way in may be; places looked at for them.</summary>
     const int Places = 5, MaxSteps = 90, Scanned = 60;

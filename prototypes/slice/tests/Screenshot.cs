@@ -95,6 +95,19 @@ public partial class Screenshot : Node
             world = world with { Star = Enum.Parse<GalHack.Stars.StarKind>(star, true) };
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
         AddChild(_game);
+        // --nan=DIR: any view's frames probed for NaN and Inf pixels (NANPIXEL lines), the first frames with any saved there.
+        if (_args.TryGetValue("nan", out string nanDir))
+        {
+            System.IO.Directory.CreateDirectory(nanDir);
+            NanWatch watch = NanProbe.Watch(_game);
+            watch.OnBad = b =>
+            {
+                if (watch.Seen.Count > 12 && watch.Seen.Count % 200 != 0) return;
+                string file = System.IO.Path.Combine(nanDir, $"nan-f{b.Frame}.png");
+                GetViewport().GetTexture().GetImage().SavePng(file);
+                GD.Print($"NANPIXEL saved {file}");
+            };
+        }
         _staging = new Staging(_game, _args) { TakeShot = file => _pending = file };
         _script = _staging.Run(_view).GetEnumerator();
     }
