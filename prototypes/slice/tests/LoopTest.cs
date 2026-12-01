@@ -440,7 +440,9 @@ public partial class LoopTest : FocusScene
         float bestSpread = float.MaxValue;
         // Dry for 12 m round (water breaks a fall, and a lake's bed is the flattest ground there is).
         bool Dry(Vector3 p) => Enumerable.Range(0, 9).All(k => !_game.Zone.Water.LiquidAt(p.X + (k < 8 ? MathF.Cos(k * 0.785f) * 12f : 0f), p.Z + (k < 8 ? MathF.Sin(k * 0.785f) * 12f : 0f), out _));
-        bool Clear(Vector3 p) => Dry(p) && !b.Over(p, 8f) && _game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(p) > 8f)
+        // And clear of trees (a fall into a crown hangs the bag up in it).
+        bool Treeless(Vector3 p) => !_game.Zone.Streamer.FloraNear(p, 12f).Any(f => Slice.Player.TreeFx.IsTree(f.Kind));
+        bool Clear(Vector3 p) => Dry(p) && Treeless(p) && !b.Over(p, 8f) && _game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(p) > 8f)
             && _game.Zone.Vessels.All(v => v == _vessel || v.IsWreck || v.IsRuin || new Vector2(v.Body.Position.X - p.X, v.Body.Position.Z - p.Z).Length() > 24f);
         void Try(Vector3 p)
         {
