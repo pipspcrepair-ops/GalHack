@@ -1,12 +1,12 @@
 using System.IO;
 using Godot;
 
-namespace Saves;
+namespace Saves.Tests;
 
 /// <summary>
-/// Where the prototype and its tests keep saves: prototypes/saves/.saves, inside the project
-/// (git-ignored, and hidden from Godot's importer by a .gdignore). Never user://, which would
-/// land on the nearly-full C: drive.
+/// Where the tests keep saves: prototypes/saves/.saves, inside the project (git-ignored, and
+/// hidden from Godot's importer by a .gdignore). Never user://, which would land on the
+/// nearly-full C: drive.
 /// </summary>
 public static class DataPaths
 {
@@ -21,9 +21,6 @@ public static class DataPaths
             return root;
         }
     }
-
-    /// <summary>The prototype's own world, unless --save-dir says otherwise.</summary>
-    public static string World => Path.Combine(Root, "world");
 
     /// <summary>An empty folder under the data root. Anything already in it is deleted.</summary>
     public static string Fresh(string name)
