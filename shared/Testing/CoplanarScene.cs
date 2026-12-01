@@ -69,12 +69,7 @@ public sealed class CoplanarScene
     {
         _radius = radius;
         if (root is Node3D n3 && !n3.Visible) return;
-        if (root is GeometryInstance3D g && eye is Vector3 e)
-        {
-            float far = (g.GlobalPosition - e).Length();
-            if (g.VisibilityRangeEnd > 0f && far > g.VisibilityRangeEnd + g.VisibilityRangeEndMargin) return;
-            if (g.VisibilityRangeBegin > 0f && far < g.VisibilityRangeBegin) return;
-        }
+        if (root is GeometryInstance3D g and not MultiMeshInstance3D && !InRange(g, g.GlobalTransform * g.GetAabb(), eye)) return;
         _reach = root is GeometryInstance3D gi && gi.VisibilityRangeEnd > 0f ? gi.VisibilityRangeEnd + gi.VisibilityRangeEndMargin : float.PositiveInfinity;
         if (root is MeshInstance3D mi && mi.Mesh != null && Near(mi, origin, radius))
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
@@ -97,18 +92,38 @@ public sealed class CoplanarScene
                 if (opaque) Unread.Add(Label(mm));
                 count = 0;
             }
-            int src = Source(mm);
+            var at = new Transform3D[count];
+            bool ranged = mm.VisibilityRangeEnd > 0f || mm.VisibilityRangeBegin > 0f;
+            Aabb box = default, part = m.Mesh.GetAabb();
             for (int i = 0; i < count; i++)
             {
                 int o = i * stride;
                 var local = new Transform3D(new Basis(new Vector3(b[o], b[o + 4], b[o + 8]), new Vector3(b[o + 1], b[o + 5], b[o + 9]), new Vector3(b[o + 2], b[o + 6], b[o + 10])), new Vector3(b[o + 3], b[o + 7], b[o + 11]));
-                Transform3D at = mm.GlobalTransform * local;
-                if (radius < float.PositiveInfinity && (at.Origin - origin).Length() > radius) continue;
+                if (ranged) box = i == 0 ? local * part : box.Merge(local * part);
+                at[i] = mm.GlobalTransform * local;
+            }
+            if (!InRange(mm, mm.GlobalTransform * box, eye)) return;
+            int src = Source(mm);
+            for (int i = 0; i < count; i++)
+            {
+                if (radius < float.PositiveInfinity && (at[i].Origin - origin).Length() > radius) continue;
+                int o = i * stride;
                 Color? tint = m.UseColors ? new Color(b[o + 12], b[o + 13], b[o + 14], b[o + 15]) : null;
-                foreach (Surface s in surfaces) Add(s, at, origin, src, tint);
+                foreach (Surface s in surfaces) Add(s, at[i], origin, src, tint);
             }
         }
         foreach (Node c in root.GetChildren()) Gather(c, origin, eye, radius);
+    }
+
+    /// <summary>
+    /// Whether a node is drawn from the eye by its visibility range, measured as the renderer measures it: to the middle of the
+    /// box it draws (a far chunk's plants stand far over its corner at sea level, where its node is).
+    /// </summary>
+    static bool InRange(GeometryInstance3D g, Aabb drawn, Vector3? eye)
+    {
+        if (eye is not Vector3 e || g.VisibilityRangeEnd <= 0f && g.VisibilityRangeBegin <= 0f) return true;
+        float far = (drawn.GetCenter() - e).Length();
+        return !(g.VisibilityRangeEnd > 0f && far > g.VisibilityRangeEnd + g.VisibilityRangeEndMargin) && !(g.VisibilityRangeBegin > 0f && far < g.VisibilityRangeBegin);
     }
 
     static bool Near(MeshInstance3D mi, Vector3 origin, float radius)
