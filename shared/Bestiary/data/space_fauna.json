@@ -3,9 +3,6 @@
   // wrecks and the void between. Shape: src/Space/SpaceFaunaData.cs. Built the way planet
   // wildlife is: a form gives the body plan, rig and job; swappable parts go on by the same
   // combination rules ("roles", "forms", "excludes"); then palette, stats, attack and drops.
-  //
-  // The encounter director (prototypes/encounters, data/deck.json) brings them to players as
-  // event cards whose creature "kind" is a form id here.
 
   // The design's rarity ladder (section 10). Space creatures drop only rare and better: always
   // something rare or exotic, unique only sometimes (never above maxUniqueChance).

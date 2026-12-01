@@ -16,7 +16,7 @@ namespace Slice.Tests;
 /// Proof sequences of z-fighting as the owner saw it (--view=zshots, windowed). Without --at: the start's place, a city
 /// lot, the nearest places of other families and a flavour ruin are visited, and at each the drawn faces within 30 m go
 /// through <see cref="Coplanar.Find"/>; each fighting pair is sorted into a kind (a floor's finish, a door's inside, a
-/// room's dressing, a plate on a wall, a floor at ground level on the terrain, rubble in a ruin) and the biggest of each kind is picked,
+/// room's dressing, a plate on a wall, a floor at ground level on the terrain, a place's water, its own blocks, rubble in a ruin) and the biggest of each kind is picked,
 /// with an eye 3 to 30 m off it at 10 to 20 degrees to its face with nothing between ("ZSHOT kind|at|normal|eye" lines).
 /// With --at=those lines joined by ';' (the same seed): those spots from those eyes. Each is filmed for two seconds (60
 /// frames) as the camera strafes half a metre, by day: a sheet of six of its frames goes to --dir as TAG-KIND.png, and
@@ -54,10 +54,12 @@ public sealed partial class Staging
                     var n = new Vector3(nn.X, nn.Y, nn.Z);
                     string kind = a.Contains("Door/Leaf") || b.Contains("Door/Leaf") ? "door"
                         : a.Contains("Terrain") != b.Contains("Terrain") ? "ground"
+                        : a.EndsWith("/Water") || b.EndsWith("/Water") ? "water"
                         : Dressing(a) || Dressing(b) ? "deco"
                         : ruin ? "rubble"
                         : n.Y > 0.9f && a.Contains("/Cube") && b.Contains("/Cube") ? "finish"
                         : MathF.Abs(n.Y) < 0.3f ? "wall"
+                        : n.Y > -0.5f && a.Contains("/Cube") && b.Contains("/Cube") ? "blocks"
                         : null;
                     if (kind == null || best.TryGetValue(kind, out var had) && had.Area >= pr.Area) continue;
                     System.Numerics.Vector3 m = (f.A + f.B + f.C) / 3f;
@@ -68,7 +70,7 @@ public sealed partial class Staging
             }
             PoiSite home = Named();
             foreach (int x in GoTo(home, Gate(home) + Vector3.Up * 0.1f)) yield return x;
-            foreach (int x in Inside(home)) yield return x;
+            foreach (int x in Stood(home)) yield return x;
             Look(home.Family.Id, false);
             var planet = _game.Zone.Planet;
             Vector3 from = _game.Survivor.WorldFeet;
@@ -80,7 +82,7 @@ public sealed partial class Staging
             foreach (PoiSite site in stops)
             {
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                foreach (int x in Inside(site)) yield return x;
+                foreach (int x in Stood(site)) yield return x;
                 Look(site.Family.Id, false);
             }
             var ruin = planet.Infra?.Ruins.OrderBy(r => planet.NearestCopy(new Vector3((float)r.Center.X, from.Y, (float)r.Center.Z), from).DistanceTo(from)).FirstOrDefault();
@@ -90,6 +92,7 @@ public sealed partial class Staging
                 _game.Survivor.PlaceOutside(c.ToNumerics());
                 foreach (int x in _drive.UntilSettled()) yield return x;
                 foreach (int x in _drive.Wait(240)) yield return x;
+                foreach (int x in UntilQuiet(false, c, 30f)) yield return x;
                 Look("a ruin", true);
             }
             foreach (var (kind, s) in best) shots.Add((kind, s.At, s.Normal, s.Eye));
@@ -110,14 +113,11 @@ public sealed partial class Staging
         return new Vector3(p[0], p[1], p[2]);
     }
 
-    /// <summary>Into a place's fullest room, looking along it (nothing if it has no rooms).</summary>
-    IEnumerable<int> Inside(PoiSite site)
+    /// <summary>Into a place's fullest room once it stands, looking along it, and on until all that is drawn round it has stood up and dressed (the zfight view's stop).</summary>
+    IEnumerable<int> Stood(PoiSite site)
     {
-        if (_game.Places.PlaceOf(site) is not Place p || !(p.Memory.Rooms?.Count > 0)) yield break;
-        var (_, eye, look) = RoomView(p);
-        _game.Survivor.PlaceOutside((eye + Vector3.Down * 1.55f).ToNumerics());
-        foreach (int x in _drive.Wait(60)) yield return x;
-        foreach (int x in _drive.LookAt(look, 10)) yield return x;
+        foreach (int x in IntoRoom(site)) yield return x;
+        foreach (int x in UntilQuiet(false, Spot(site), 30f)) yield return x;
     }
 
     /// <summary>An eye 3 to 30 m off a spot at 10 to 20 degrees to its face, with nothing between it and the spot; null if none.</summary>
@@ -145,6 +145,8 @@ public sealed partial class Staging
     {
         _game.Survivor.PlaceOutside((eye + Vector3.Down * 1.6f + (eye - at).Normalized() * 1.5f).ToNumerics());
         foreach (int x in _drive.Wait(360)) yield return x;
+        // What is drawn there stood up and dressed first (a place's blocks, its water and its rooms stream in): never a shot before it.
+        foreach (int x in UntilQuiet(false, at, 30f)) yield return x;
         Vector3 view = (at - eye).Normalized();
         Vector3 strafe = view.Cross(Vector3.Up).Normalized();
         if (strafe == Vector3.Zero) strafe = Vector3.Right;

@@ -724,10 +724,10 @@ public partial class Place : Node3D
 
     // ---- The rest of the place, once the blocks are in ----------------------------------------
 
-    internal IEnumerable<int> BuildFixtures()
+    internal IEnumerable<int> BuildFixtures(List<(V3 A, V3 B, V3 C)> water)
     {
-        // The water it holds by design (a channel, a basin): a surface over the floor, never a block.
-        if (PoiGenerator.MeshBuild.Water(Inst) is { } water) AddChild(water);
+        // The water it holds by design (a channel, a basin): a surface over the floor, never a block, laid among its blocks on the worker.
+        if (water.Count > 0) AddChild(PoiGenerator.MeshBuild.Water(water, PoiGenerator.MeshBuild.StillWater()));
         yield return 0;
         foreach (int x in BuildDoors()) yield return x;
         BuildLifts();

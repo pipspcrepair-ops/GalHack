@@ -44,9 +44,6 @@ public sealed class PlayerInventory
     /// <summary>The bag's room, storage units (a big suit pack: the grid's slots are usually the limit).</summary>
     public const double Capacity = 1500;
 
-    /// <summary>Toolbar shortcut for the starter vessel's blueprint (the blueprint projector).</summary>
-    public const string BlueprintBlock = "@blueprint";
-
     /// <summary>The hand tools, plainest first: each is the Sleeper tool's gather and repair, faster.</summary>
     public static readonly string[] ToolItems = { "sleeper-tool", "mining-drill", "plasma-drill" };
 
@@ -223,7 +220,7 @@ public sealed class PlayerInventory
         get
         {
             Slot s = InHand;
-            return s.Block != null && s.Block != BlueprintBlock ? s.Block : s.Item;
+            return s.Block ?? s.Item;
         }
     }
 
@@ -255,7 +252,6 @@ public sealed class PlayerInventory
         {
             Grid.Reconcile();
             Slot s = InHand;
-            if (s.Block == BlueprintBlock) return HandKind.Blueprint;
             string id = HandItem;
             if (id == null || !_items.TryGet(id, out ItemDef item)) return HandKind.Empty;
             if (ToolItems.Contains(id)) return HandKind.Tool;

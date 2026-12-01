@@ -189,7 +189,6 @@ How they work:
 - **Zero-g rigs.** The two rigs pose from the creature's full orientation, not a yaw over ground. Swimmers (`SwimRig`) pulse, flap or undulate; clingers (`ClingRig`) lie on the hull face they hold.
 - **The space simulation.** `SpaceSim` runs shoals, leeches on a wreck's hull and the leviathan's loop round its home. Creatures slide off rocks and hulls.
 - **Fair attacks.** Attacks follow the planet rules exactly: the first is the full telegraph, the creature commits part way and lunges at where you were, sidestepping dodges it, and damage is never capped. A leviathan's 140 can kill outright.
-- **How players meet them.** In the game the encounter director brings them: its deck (`prototypes/encounters/data/deck.json`) has a card for each kind, gated by where it lives, with life-sign leads.
 - **Space screenshots.** The `space-*` views build a patch of space (`src/Game/SpaceScene.cs`): a procedural nebula sky (`shaders/space_sky.gdshader`), lumpy noise-displaced asteroids and a block-built derelict.
 
 **Day and night** (`src/Core/Activity.cs`, `src/Sim/Rests.cs`, `"activity"` in `data/wildlife.json`). Every species has an activity cycle, rolled from its behaviour's weights on a stream of its own (so nothing else about a planet's fauna changes): **diurnal**, **nocturnal**, **crepuscular** (dawn and dusk) or **cathemeral** (any hour; underground there is no day). Glowing species lean nocturnal. A planet's herd always grazes by day and at least one of its hunters always hunts by night. Outside its hours a creature walks to its rest site and rests there:
@@ -553,7 +552,7 @@ PoiPopulation pop = Wildlife.PoiFauna.Populate(plan, deepFauna, wildlifeData.Dee
   - On the open surface nothing fights anything else; there predators and packs only hunt players (and townsfolk). In caves and places the hunters eat the subsisters.
   - A pack's feinter never bites while it has flankers left.
 - **Single player.** The codex finder is always "Player 1"; nothing is networked or saved.
-- **Space fauna are not playable here.** They run in the tests and the screenshot views. In the encounters prototype the director spawns and moves them as cards, drawn as simple stand-ins. Nothing yet lets a player fight one in space, harvest its drops or meet one in a gas giant's skies, which has no scene. Space creatures don't fight each other, and only rocks and hulls block them.
+- **Space fauna are not playable here.** They run in the tests and the screenshot views. Nothing yet lets a player fight one in space, harvest its drops or meet one in a gas giant's skies, which has no scene. Space creatures don't fight each other, and only rocks and hulls block them.
 - **Bases are placeholders.** The wildlife only reads a footprint rectangle and a core mode. Real structures, and switching a core between modes, belong to the building prototype; this one has its own small `CoreMode` until both use a shared one.
 - **Placeholder world.**
   - The terrain is a height function with hills, not the planet generator's.

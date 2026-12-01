@@ -653,10 +653,6 @@ public partial class Game : Node3D
         if (slot == Pack.Selected) return;
         Pack.Selected = slot;
         Builder.Hide();
-        Slot s = Pack.InHand;
-        string id = Pack.HandItem;
-        string what = s.Block == PlayerInventory.BlueprintBlock ? "BLUEPRINT · SKIFF" : id != null && Zone.Data.Items.TryGet(id, out var item) ? item.Name : "EMPTY";
-        string origin = Pack.OnRemoteBar && Pack.HandRemote is RemoteSlot rs ? $" ({rs.Origin})" : "";
     }
 
     /// <summary>Switches between your own toolbar and the remote one (an empty remote bar can't be opened).</summary>
