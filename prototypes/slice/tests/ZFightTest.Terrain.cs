@@ -39,6 +39,8 @@ public partial class ZFightTest
     {
         TerrainStreamer st = _game.Zone.Streamer;
         var tally = new Tally("every plant", Depth);
+        var clock = new System.Diagnostics.Stopwatch();
+        int all = 0;
         foreach (GalHack.Plants.Plant p in _game.Zone.Planet.Flora.Book.Plants)
             for (int v = 0; v < p.Near.Length; v++)
             {
@@ -55,7 +57,13 @@ public partial class ZFightTest
                     faces.Add(f with { Front = -f.Front });
                 }
                 tally.Add($"{p.Family}/{p.Form} v{v}", faces, TerrainStreamer.FloraLayerReach(p.Large ? TerrainStreamer.LargeLayer : TerrainStreamer.SmallLayer));
+                // What the sculptor's cut costs a world as it rolls its plants: the same search, over the mesh as drawn.
+                clock.Start();
+                Coplanar.Cut(faces, faces.Select(f => f.Source).ToList(), drawn: Enumerable.Range(0, faces.Count).Select(i => i & ~1).ToList());
+                clock.Stop();
+                all += faces.Count / 2;
             }
+        GD.Print($"    the plants' cut, searched again over every plant as drawn: {clock.Elapsed.TotalMilliseconds:F0} ms for {tally.Pieces} meshes, {all} triangles");
         tally.Report();
     }
 
