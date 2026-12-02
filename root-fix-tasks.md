@@ -1243,7 +1243,7 @@ Each world fuller and more its own.
   - Every star is a body in the system model, orbiting the pair's centre of mass, drawn from the one source of truth (celestial bodies are real). Keys don't change: every star and barycentre is already an anchor in T3.1a's tree.
   - One light per star you can see, from its direction, with its colour and its brightness by distance. It drops out below the horizon or behind an eclipsing body. A wide companion is a bright point with negligible light.
   - The shadow budget is shared by brightness. The brightest sun gets most of the atlas, a second close sun casts a softer shadow of its own (double shadows), and a third lights without shadow unless the budget allows. Each preset sets how many suns cast shadows. At the lowest preset a second sun casts its shadow only if it fits the frame budget, measured in T0.4 (owner, 25 Nov).
-  - **Black holes:** the accretion disc is the light source (a large, soft, warm light from the disc, mostly ambient, weak shadows), plus the lensing look.
+  - **Black holes:** the accretion disc is the light source (a large, soft, warm light from the disc, mostly ambient, weak shadows), with the thick cloud look of DESIGN.md "Black holes vary", never the lensed thin disc. The rest of a black hole is F62's.
   - **Neutron stars and pulsars:** dim point lights. A pulsar's sweep is a radiation event on its beat, not a light.
   - Heat and climate come from the same suns: zones from the combined brightness for a close pair, and temperature shifting as each sun rises, sets or is eclipsed.
 - **Proof:** on a circumbinary world, two suns cross the sky on their own paths with two shadows. The same scene has one shadow at the lowest preset if T0.4 says so. A black-hole system is lit by its disc.
@@ -1268,7 +1268,7 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 - **Proof:** a contact sheet of every flag, pennant and banner kind, whole, tattered, fallen and on a sagging span, and of every sign kind, from fresh seeds: every symbol on a surface sits inside its cloth or face, no symbol model is laid against a surface, and a pole's emblem stands on its pole; the cloth streams the way the world's wind blows and hangs still in calm; nothing z-fights (T1.7's check).
 
 **F30 Fields in space and the high-orbit limit** [#65](https://github.com/pipspcrepair-ops/GalHack/issues/65) (after T3.1a and T2.2)
-- **Builds:** rings, belts, trojan fields and the accretion disc as fields flown through and mined (solar-systems.md 5, and 8 item 12); the push back out at a sun, giant or black hole with its visor warning (8 item 15; DESIGN.md 5).
+- **Builds:** rings, belts, trojan fields and the accretion disc as fields flown through and mined (solar-systems.md 5, and 8 item 12); the push back out at a sun or giant with its visor warning (8 item 15; DESIGN.md 5). A black hole has no push back: its pull, tide and jets are F62's (owner, 2 Dec).
 - **Proof:** a ship flies into a ring and mines a rock; flying at a sun past high orbit pushes it back with the warning.
 
 **F50 Cloud shadows on everything** [#749](https://github.com/pipspcrepair-ops/GalHack/issues/749) (owner, 1 Dec: "Clouds should be able to cast shadows, too", then "Yes, on everything"; after T2.7, whose drawn-world offset world-space effects read through, and T1.4, which gives every world its weather)
@@ -1466,6 +1466,32 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - Flying a ship into a structure: each struck block sounds and shows its impact, and a broken block bursts into chips and dust that the camera sees. Red first on today's build.
   - A shot, a blast and a crash on the same block kind sound and look alike in kind, scaled by force.
   - Frame time holds within budget with a large crash on the minimum spec.
+
+**F62 Black hole systems** [#808](https://github.com/pipspcrepair-ops/GalHack/issues/808) (owner, 2 Dec: "We should add black holes systems to the list")
+- **After:** F1 makes a black hole a system's star and lights it from its disc. F30's field system is what the disc flies on. F25's scanner reveals the cloud's places. T4.1's one damage path (Harm) carries the tide and the jets. T2.7's cabins are what the shield module protects.
+- **Today:**
+  - The galaxy rolls black holes: one at the centre, `HoleId` 0 (shared/Galaxy/Core/GalaxyGen.cs:65), and others by region (:298-322).
+  - The core's hole is drawn in every sky from the `Heart` record (shared/Galaxy/Core/Galaxy.cs:268): a shadow and a disc in light years, for the sky only.
+  - A black hole's system is built like any star's: one `Star` body and its planets (planet-surface/src/Sky/StarSystem.cs:203). It has no disc, no pull, no damage and no jets. Its light is a stand-in until F1 (shared/Galaxy/Core/StarModel.cs:37).
+- **The size** (owner, 2 Dec: scaled to our setting, by the same factor as the stars): every black hole is its real size shrunk by the stars' factor. A sun like ours is about 38 km in radius in the game against 696,000 km (solar-systems.md 6: 0.0095 rad at one chart AU of 4,000 km), so about 1:18,000. The core's hole is Sagittarius A*: an event horizon radius of about 12 million km, so about 670 km in the game. It is the largest black hole in the game. A star-mass hole of 5 to 20 suns has a horizon radius of 15 to 60 km, so about 1 to 3 m.
+- **The accretion disc is a thick cloud, much bigger than the hole** (owner, 2 Dec; DESIGN.md "Black holes vary"). It swirls round the hole, and a ship matches its speed to work inside it (solar-systems.md 8 item 15). It is flown through and explored (owner, 2 Dec). Planning's reading: so there's no high-orbit push back at a black hole, as there is at a sun or giant.
+- **Relativistic jets** shoot from the hole's poles, along its spin axis. A jet is very hazardous and radioactive (owner, 2 Dec). Planning's proposal: flying into one is heavy radiation and heavy damage through Harm.
+- **A slight pull toward the centre** across the disc. It grows dangerous for a vessel that isn't anchored (owner, 2 Dec). Planning's reading, for the owner to confirm: "anchored" means docked or landed on something in the cloud, or holding station under thrust. A ship with no power or thrust drifts inward.
+- **Damage toward the inner radius:** past an inner radius, everything takes small ticking damage, faster the closer it is to the hole, until it is simply deadly (owner, 2 Dec). It is a Harm source of its own (T4.1). Planning's proposals: it is called the tide, and radiation gear doesn't stop it.
+  - **Without the shield module,** every block of a vessel and everything in it takes the ticking damage: people, items and devices.
+  - **The precursor shield module** is a vessel device. With it fitted and powered, the vessel and everything inside its cabin world is shielded (owner, 2 Dec). How it is found or made is for later (owner, 2 Dec: "That's something that would be expanded on later"). Planning's proposal: until then it exists for the proof and for Creative.
+  - Planning's proposal: a sleeper outside a cabin takes the full rate, module or not.
+- **The scanner inside the cloud** (owner, 2 Dec: "Yes, exactly"): the cloud cuts F25's deep space scanner to a short reach, so a scan inside it reveals only the nearby places in the cloud (derelicts, debris, precursor sites). Places are found by pushing further in. The reach outside and inside are the task's to propose.
+- **The galaxy's central black hole is a map of its own** (owner, 2 Dec: "it could be interesting if our galaxy black hole was its own sort of map that appears when we get there. We'd fold to large objects in the accretion disk"). Arriving there opens the disc's map, and you fold between the large objects in its disc. The pull, the tide and the scanner's short reach hold across it by distance from the hole. Planning's proposals: the large objects are the core stars inside its cloud, the biggest derelicts and the largest rocks; what counts as large is the task's to propose. The `Heart` record stays the one source of truth for where the core's hole and disc are, from the sky and from its map alike (celestial bodies are real).
+- **Every other black hole is a system** like any other star's (owner, 2 Dec): its disc, planets and sites are reached by warp, as in any system.
+- **Black holes vary:** each one's disc, jets and feeding roll from the 8 Nov parts (DESIGN.md "Black holes vary"; [#354](https://github.com/pipspcrepair-ops/GalHack/issues/354), [#355](https://github.com/pipspcrepair-ops/GalHack/issues/355)).
+- **Proof:**
+  - Over fresh seeds, folds to a star-mass black hole and to the core's: each has its disc cloud, its jets and its size by the stars' factor, and the core's is the largest. The star-mass one is a system; the core's opens its own disc map.
+  - An unanchored ship with its engines off drifts inward. Docked to a derelict, or holding under thrust, it doesn't.
+  - Without the module, a ship flown inward takes ticking damage on every block and on everyone aboard, rising as it nears the hole, until it is destroyed. With the module fitted and powered, the same flight leaves the ship and its cabin untouched past the same point.
+  - A ship flown into a jet takes heavy damage and radiation.
+  - A scan inside the cloud marks only nearby places; flying on and scanning again marks more.
+  - On the core's map, a fold to a large object in the disc arrives at it, and the hole and its cloud stand where the `Heart` says, from there and from a world near the core alike.
 
 ## Band 5: multiplayer and modes
 

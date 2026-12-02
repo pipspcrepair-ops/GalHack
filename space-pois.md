@@ -2590,7 +2590,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Families: top: drifting_hulk. NEW: precursor_shell.
 - Inside: Stretched decks, hull strain.
 - Occ: EMP 85, HOL 15.
-- Hazards/rewards: Warned tide and radiation; unique materials. Design: The Heart.
+- Hazards/rewards: tide and radiation, deadly toward the hole with no warning (owner, 2 Dec: "Simple deadly"; F62); unique materials. Design: The Heart.
 - Fit: Precursor | near black hole | core | X | no | design: The Heart
 
 **D114. The Pulse Clock** (`pulsar_clock`) - It keeps time by a dead star.
