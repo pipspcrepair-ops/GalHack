@@ -503,7 +503,7 @@ The worlds stay flat. The ground never curves. Only the sky reads the globe's pl
 | Hop | How long | Notes |
 | --- | --- | --- |
 | Moon to neighbouring moon, rock world | 5 to 10 minutes at 130 m/s, or a free short warp | Close enough to fly |
-| Between a giant's moons | Short warp | 60 to 840 km; a long flight, not impossible |
+| Between a giant's moons | Short warp | 60 to 840 km; past about 120 km from the giant, short warp only (owner, 2 Dec: orbit worlds 64 km in radius, "warp beyond") |
 | Planet to planet | Warp: 6 s spool plus about 6 s per chart AU | So about 670 km/s |
 | Whole system, worst case | About 80 seconds | Against a typical 20 |
 
