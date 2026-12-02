@@ -75,9 +75,9 @@ public partial class Game
     }
 
     /// <summary>
-    /// The world this machine draws (ARCHITECTURE.md rule 12): the sleeper's, except the seam's one exception (the last 80 m
-    /// of a descent, Spaceflight.Seam). The view takes its World3D: nothing in any world moves. The camera, the figure, the
-    /// hands and torch, the jump's tunnel and the globes are the view's, outside every world, so they are drawn in whichever is.
+    /// The world this machine draws (ARCHITECTURE.md rule 12): the sleeper's, from the moment they enter it. The view takes its
+    /// World3D: nothing in any world moves. The camera, the figure, the hands and torch, the jump's tunnel and the globes are the
+    /// view's, outside every world, so they are drawn in whichever is.
     /// </summary>
     public SurfaceZone Drawn { get; private set; }
 

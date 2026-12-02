@@ -13,7 +13,7 @@ namespace Slice.Orbit;
 /// The space round a body with no ground (a gas giant, the star, a belt): the same zone as any world's orbit, its axes the
 /// body's own, the body drawn by space's sky and solid at its true radius where that comes within the zone, with no globe,
 /// no crossing and no surface. Its high orbit is far out (40 km round the smallest giant, 300 km round any star), so its
-/// fixed centre is the point of it the zone was made to arrive at (<see cref="OrbitZone(Orbiter, StarSystem, SkySystem, GameData, OrbitRules, N.Vector3)"/>).
+/// fixed centre is the point of it the zone was made to arrive at (<see cref="Centre"/>).
 /// </summary>
 public partial class OrbitZone
 {
@@ -44,11 +44,11 @@ public partial class OrbitZone
     /// <summary>Set up and complete (<see cref="Ready"/>): space arrives whole.</summary>
     public override bool Arrived => Ready;
 
-    /// <summary>
-    /// The space round <paramref name="frame"/>, a body of <paramref name="system"/>, lit as <paramref name="light"/> (its anchor
-    /// world's sky) has it, its fixed centre at <paramref name="centre"/> from the body's (in the body's frame).
-    /// </summary>
-    public OrbitZone(Orbiter frame, StarSystem system, SkySystem light, GameData data, OrbitRules rules, N.Vector3 centre)
+    /// <summary>Where its fixed centre stands from its body's, in the body's frame, m: given as it is made, never moved.</summary>
+    public N.Vector3 Centre { init => Home.Shift = -value; }
+
+    /// <summary>The space round <paramref name="frame"/>, a body of <paramref name="system"/>, lit as <paramref name="light"/> (its anchor world's sky) has it.</summary>
+    public OrbitZone(Orbiter frame, StarSystem system, SkySystem light, GameData data, OrbitRules rules)
     {
         Name = "Orbit";
         Data = data;
@@ -61,7 +61,7 @@ public partial class OrbitZone
         Home = new Celestial(frame, home: true)
         {
             Seen = model, GlobeRadius = r, AtmosphereRadius = r, ShellRadius = r, Ceiling = 0f, Reach = float.PositiveInfinity,
-            Map = new GlobeMap(Math.Tau * r, Math.PI * r, r), Shift = -centre,
+            Map = new GlobeMap(Math.Tau * r, Math.PI * r, r),
         };
         Bodies.Add(Home);
         _preparedOf = Generation.Now;

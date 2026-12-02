@@ -320,13 +320,13 @@ public partial class Spaceflight
     /// </summary>
     internal OrbitZone StarSpace(Orbiter body, Abroad away, D3 from)
     {
-        StarSystem system = away?.System ?? HomeSystem, seen = system.SeenFrom(body);
+        StarSystem seen = (away?.System ?? HomeSystem).SeenFrom(body);
         double days = Below.Sky.Days;
         D3 toward = (from - seen.Position(body, days)).Normalized, inGlobe = seen.Orient(days).ToGlobe(toward);
         float high = body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(body, Warping) : 0f;
-        var centre = new N.Vector3((float)inGlobe.X, (float)inGlobe.Y, (float)inGlobe.Z) * high;
-        var orbit = new OrbitZone(body, system, away?.Light ?? Game.Surface.Planet.Sky, Game.Surface.Data, Rules, centre)
+        var orbit = new OrbitZone(body, away?.System ?? HomeSystem, away?.Light ?? Game.Surface.Planet.Sky, Game.Surface.Data, Rules)
         {
+            Centre = new N.Vector3((float)inGlobe.X, (float)inGlobe.Y, (float)inGlobe.Z) * high,
             Name = "Orbit" + (away == null ? "" : $"Star{away.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
             View = Game, Visible = false, Surfaces = away?.Surfaces ?? Game.Surface.Sky.Surfaces,
         };

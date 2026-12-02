@@ -325,16 +325,28 @@ public partial class Spaceflight : Node
         else TicksHeldAtCap++;
     }
 
-    /// <summary>What you are in stands at the cap, moving on: it keeps its speed for the crossing, which carries it on over.</summary>
+    /// <summary>
+    /// What you are in stands at the cap, moving on: it keeps its speed for the crossing, which carries it on over. Coming down in
+    /// orbit, it waits a metre under the cap instead (<see cref="HeldUnderCap"/>).
+    /// </summary>
     void HoldAtCap(Vessel carrier)
     {
         Body b = carrier?.Body ?? Game.Survivor.Body;
-        if (b.Position.Y > Ceiling)
+        if (Game.InOrbit ? HeldUnderCap(b) : b.Position.Y > Ceiling)
         {
-            b.Position = b.Position with { Y = Ceiling };
+            if (!Game.InOrbit) b.Position = b.Position with { Y = Ceiling };
             (carrier?.Binding as BodyBinding ?? Game.Survivor.Binding).Teleport();
         }
-        HighestInAir = MathF.Max(HighestInAir, b.Position.Y);
+        if (!Game.InOrbit) HighestInAir = MathF.Max(HighestInAir, b.Position.Y);
+    }
+
+    /// <summary>Coming down, waiting for its record: a metre under the cap, put back there if it came lower, still coming down, so it goes on down once it crosses. Whether it was moved.</summary>
+    bool HeldUnderCap(Body b)
+    {
+        Vector3 at = b.Position.ToGodot();
+        if (Height(at) >= Ceiling - 1f) return false;
+        b.Position = (Here.Centre + (at - Here.Centre).Normalized() * Here.RadiusFor(Ceiling - 1f)).ToNumerics();
+        return true;
     }
 
     /// <summary>
@@ -512,22 +524,12 @@ public partial class Spaceflight : Node
     }
 
     /// <summary>
-    /// While a crossing's record lands: a climb waits at the cap, keeping its speed for the crossing (<see cref="HoldAtCap"/>);
-    /// a descent a metre under it, still coming down, so it goes on down once it crosses; between two orbit worlds it flies on.
+    /// While a crossing's record lands: a climb or a descent waits at the cap (<see cref="HoldAtCap"/>); between two orbit worlds it
+    /// flies on.
     /// </summary>
     void HoldAtSeam(Pending p)
     {
-        if (!Game.InOrbit)
-        {
-            HoldAtCap(p.Carrier);
-            return;
-        }
-        if (p.To is OrbitZone) return;
-        Body b = p.Carrier?.Body ?? Game.Survivor.Body;
-        Vector3 at = b.Position.ToGodot();
-        if (Height(at) >= Ceiling - 1f) return;
-        b.Position = (Here.Centre + (at - Here.Centre).Normalized() * Here.RadiusFor(Ceiling - 1f)).ToNumerics();
-        (p.Carrier?.Binding as BodyBinding ?? Game.Survivor.Binding).Teleport();
+        if (p.To is not OrbitZone || !Game.InOrbit) HoldAtCap(p.Carrier);
     }
 
     void Refused()

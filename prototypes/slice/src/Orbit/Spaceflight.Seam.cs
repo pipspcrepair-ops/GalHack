@@ -164,8 +164,7 @@ public partial class Spaceflight
     /// </summary>
     void View()
     {
-        SurfaceZone drawn = Game.Zone;
-        Game.Draw(drawn);
+        SurfaceZone drawn = Game.Drawn; // the sleeper's, drawn from the moment they entered it (Game.EnterZone)
         SurfaceZone s = Below;
         Node sky = s != drawn && s.Sky != null && SurfaceShown ? s.Sky : null;
         foreach (var (n, _) in Lent.Nodes.ToList())
