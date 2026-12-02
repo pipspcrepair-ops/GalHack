@@ -20,8 +20,9 @@ namespace Slice.Tests;
 /// The one landing every flight scene shares (T0.7, #97): the Skiff let go 30 m over flat ground on four bodies of a fresh
 /// galaxy, its pilot brings it down as every flight scene did (<see cref="Pilot.Land"/>, once: no second try), and it must come
 /// to rest on its gear: settled with its gear out and on a surface, upright, undamaged, down on the ground on its gear and not
-/// resting over it, and none of it, feet or belly, in the ground. The bodies, each its kind's pick from the run's seed: the start world; a moon of its system; another star's
-/// world (a zone made new); a high-gravity world (the lightest kind there is, in that star's system or else the start's). Each is
+/// resting over it, every foot on the ground under it, and none of it, feet or belly, in the ground. The bodies, each its
+/// kind's pick from the run's seed: the start world; a moon of its system; another star's world (a zone made new); a
+/// high-gravity world (the lightest kind there is, in that star's system or else the start's). Each is
 /// reached by the harness's travel (<see cref="Harness.Travel"/>), the start world where the Skiff is set down; it is put 30 m
 /// up there directly (printed). The other flight scenes reach their bodies the same way and land by no flight of their own
 /// (<see cref="Harness.SetDown"/>); MoonTest, whose point is the flight, still flies and lands.
@@ -121,7 +122,7 @@ public partial class LandingTest : FocusScene
 
     /// <summary>
     /// At rest: on its gear, upright, undamaged, and against the ground's own collision under them, down on the ground on its gear
-    /// (its lowest foot on it, not hanging over it) and nothing of it, feet or belly, in it.
+    /// (its lowest foot on it, not hanging over it), every foot on it, and nothing of it, feet or belly, in it.
     /// </summary>
     static void Judge(string where, Vessel v, SurfaceZone zone, float hurt, int blocks, int ticks)
     {
@@ -147,5 +148,8 @@ public partial class LandingTest : FocusScene
         Check(feet.Count > 0 && feet.Min() >= -InGround && belly >= -InGround,
             $"{where}: none of it in the ground: its feet {Feet()} m and its belly {belly:+0.00;-0.00} m over the ground's top under them");
         Check(feet.Count > 0 && feet.Min() <= OverGround, $"{where}: down on the ground on its gear, not resting over it: its feet {Feet()} m over the ground's top under them (the surface its gear found under each: {under})");
+        // Each leg reaches its own ground (the gear's rule), so every foot stands on it: within the gear's own touch, the distance
+        // at which it counts a foot on its surface (a foot farther off is one it calls in the air).
+        Check(feet.Count > 0 && feet.Max() <= LandingGear.Touch, $"{where}: every foot rests on the ground under it, within {LandingGear.Touch:F1} m: its feet {Feet()} m over the ground's top under them (the surface its gear found under each: {under})");
     }
 }
