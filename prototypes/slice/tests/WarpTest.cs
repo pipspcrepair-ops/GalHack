@@ -21,9 +21,10 @@ namespace Slice.Tests;
 /// <summary>
 /// In-system warp, round trips, headless, by the game's own controls: the Skiff is built, a warp drive fitted (and lift
 /// for its weight), flown up to orbit and given warp cells; then, on a fresh system: warp to another
-/// world, down through its crossing and landed on it (a world no zone was made for before), back up, warp to a moon (a
-/// short-range warp if it is that world's own), landed, up, a warp to a gas giant stopping at its high orbit, one to the
-/// star stopping at its high orbit, and a warp home, landed. Every arrival is checked at the right body and orbit edge, clear of every body and wreck, facing it, at
+/// world, down through its crossing and set down on it (a world no zone was made for before), back up, warp to a moon (a
+/// short-range warp if it is that world's own), down and set down, up, a warp to a gas giant stopping at its high orbit, one to
+/// the star stopping at its high orbit, and a warp home, down and set down. Each set-down is the harness's (<see
+/// cref="Harness.SetDown"/>): the landing itself is LandingTest's. Every arrival is checked at the right body and orbit edge, clear of every body and wreck, facing it, at
 /// rest, fuel spent as routed, the sleeper aboard; nothing of the zone left (its light, sky, sound, gravity, globes, input)
 /// shows after; nothing lost in the ledger. Frame times through every warp are printed and held to the budget. That is one
 /// round trip, WarpTest.tscn. The level scenes fly several round trips of some of the legs (<see cref="Legs"/>): after the last
@@ -264,30 +265,8 @@ public partial class WarpTest : Node
                 }
         v.ApplyEdits();
         Check(at != null && v.Power.Range(Spaceflight.WarpDrive) != null, $"setup: a warp drive fitted on the Skiff's back at {at}");
-        float up = v.Stats.Thrust[(int)Direction.Up];
-        int added = 0;
-        BlockType jet = cat.Type("thruster-t2");
-        int[] rots = Enumerable.Range(0, 24).Where(r => Vessel.PushOf(Building.Make(s, jet, null, r)) == Direction.Up).ToArray();
-        var errors = new Dictionary<PlaceError, int>();
-        // Lift jets down both sides of the drive, pair by pair, till it climbs off the heaviest world of the trip.
-        if (at is Int3 d)
-            foreach (int z in Enumerable.Range(d.Z - 1, 7))
-                foreach (int side in new[] { d.X - 1, d.X + 3, d.X - 2, d.X + 4 })
-                    foreach (int y in new[] { d.Y, d.Y + 1, d.Y - 1 })
-                    {
-                        if (v.Stats.Thrust[(int)Direction.Up] >= v.Stats.Mass * g * 1.6f || added >= 14) break;
-                        var p = new Int3(side, y, z);
-                        if (s.Has(p)) continue;
-                        foreach (int r in rots)
-                        {
-                            PlaceError e = Building.Place(s, p, Building.Make(s, jet, null, r));
-                            if (e != PlaceError.None) { errors[e] = errors.GetValueOrDefault(e) + 1; continue; }
-                            added++;
-                            v.ApplyEdits();
-                            break;
-                        }
-                    }
-        GD.Print($"  (setup: {added} lift jets added beside the drive ({rots.Length} turns push up; refused: {string.Join(", ", errors.Select(e => $"{e.Key} {e.Value}"))}): up thrust {up:F0} -> {v.Stats.Thrust[(int)Direction.Up]:F0} for a mass of {v.Stats.Mass:F1} at {g:F1} m/s²)");
+        // Lift jets down both sides of the drive till it climbs off the heaviest world of the trip.
+        if (at is Int3 d) Harness.Lift(v, d, g);
         Check(v.Stats.Thrust[(int)Direction.Up] > v.Stats.Mass * g * 1.25f, $"the Skiff with its drive can lift off the trip's heaviest world ({v.Stats.Thrust[(int)Direction.Up] / (v.Stats.Mass * g):F2} times its weight there)");
     }
 
@@ -373,9 +352,9 @@ public partial class WarpTest : Node
                 $"no glare follows from the star: home's sky facing away from the sun is back at its fresh level (its floor of brightness {v:F3}, {_freshSky:F3} before the star)"))) yield return x;
         if (!_ok || !land || _args.ContainsKey("noland")) yield break; // --noland=1: warps alone (shots of the trip)
         foreach (int x in StaticAt($"warp to {Charts.Tidy(target.Name)}")) yield return x;
-        foreach (int x in Land(target)) yield return x;
+        foreach (int x in Down(target)) yield return x;
         if (!_ok) yield break;
-        foreach (int x in StaticAt($"landing on {Charts.Tidy(target.Name)}")) yield return x;
+        foreach (int x in StaticAt($"set-down on {Charts.Tidy(target.Name)}")) yield return x;
         if (target != Model.Home) foreach (int x in TakeOff(Charts.Tidy(target.Name))) yield return x;
         if (target != Model.Home) foreach (int x in StaticAt($"take-off from {Charts.Tidy(target.Name)}")) yield return x;
     }
@@ -595,7 +574,8 @@ public partial class WarpTest : Node
 
     // ---- Down onto a world, and back up -----------------------------------------------------------------------------
 
-    IEnumerable<int> Land(Orbiter target)
+    /// <summary>Down through its crossing onto a world, and set down on its ground there (the landing is LandingTest's: <see cref="Harness.SetDown"/>).</summary>
+    IEnumerable<int> Down(Orbiter target)
     {
         OrbitZone o = _game.Orbit;
         Celestial c = Spaceflight.CelestialOf(o, target);
@@ -616,26 +596,14 @@ public partial class WarpTest : Node
         if (_game.Zone != surface) { _ok = false; yield break; }
         Vector3 at = _ship.Body.Position.ToGodot();
         Check(at.Y > surface.GroundAt(at.X, at.Z).Y + 1f, $"it came in over the ground, not under it ({at.Y - surface.GroundAt(at.X, at.Z).Y:F0} m up)");
-        // The same site on each world every loop: what streams round where you land is then the same, so the levels
-        // compare loop to loop. The first loop picks it; later loops fly there level from wherever they came down.
+        // The same site on each world every loop: what streams round where it is set down is then the same, so the levels
+        // compare loop to loop. The first loop picks it; later loops are set down there again from wherever they came down.
         float width = (float)surface.Planet.Width, height = (float)surface.Planet.Height;
         static float Near(float v, float to, float period) => to + Mathf.PosMod(v - to + period / 2f, period) - period / 2f;
-        Vector3 pad;
-        if (_sites.TryGetValue(target, out Vector2 site))
-        {
-            float px = Near(site.X, at.X, width), pz = Near(site.Y, at.Z, height);
-            pad = surface.GroundAt(px, pz);
-            float cruise = at.Y;
-            foreach (int x in _pilot.FlyTo(_ship, () => new Vector3(pad.X, cruise, pad.Z), 20f, 300f)) yield return x;
-            GD.Print($"  (to {name}'s site from the first loop: {new Vector2(px - at.X, pz - at.Z).Length():F0} m, now {new Vector2(_ship.Body.Position.X - pad.X, _ship.Body.Position.Z - pad.Z).Length():F0} m off it)");
-        }
-        else
-        {
-            pad = OrbitTest.FlatSpot(surface, at, 40f);
-            _sites[target] = new Vector2(Mathf.PosMod(pad.X, width), Mathf.PosMod(pad.Z, height));
-        }
-        foreach (int x in _drive.Harness.Land(_ship, pad)) yield return x;
-        Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, the suit's air {_game.Suit.OxygenShare:P0})");
+        Vector3 pad = _sites.TryGetValue(target, out Vector2 site) ? surface.GroundAt(Near(site.X, at.X, width), Near(site.Y, at.Z, height)) : _drive.Harness.Pad(at, 40f);
+        _sites[target] = new Vector2(Mathf.PosMod(pad.X, width), Mathf.PosMod(pad.Z, height));
+        foreach (int x in _drive.Harness.SetDown(_ship, pad)) yield return x;
+        Check(!_game.Suit.Dead, $"down on {name}, the sleeper alive (the suit's air {_game.Suit.OxygenShare:P0})");
         float g = surface.Physics.Zone.Strength;
         Check(MathF.Abs(g - 9.81f * (float)surface.Spec.GravityScale / (float)_game.Surface.Spec.GravityScale * _game.Surface.Physics.Zone.Strength / 9.81f) < 0.02f,
             $"its gravity from its size: {g:F1} m/s² on a {surface.Planet.Width / 1000:F0} km world");
