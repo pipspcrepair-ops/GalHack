@@ -328,17 +328,35 @@ public partial class QueryTest : Node
         Check(meets && !behind.raiderSees && !behind.townSees && !behind.raiderFires && !behind.townFires,
             $"behind a trunk both lose sight and both hold fire (the line meets the trunk: {meets}): {Said(behind)}");
 
-        // Into the crown: the target in its leaves, a third of a metre in from where the line from the muzzle toward the hull's
-        // middle meets them; nothing else between (no trunk, no ground: the test's own probe on every layer but the crowns').
-        var probe = PhysicsRayQueryParameters3D.Create(muzzle, leaves, Layers.Flora | (1u << 7));
-        var met = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(probe);
-        Vector3 entry = met.Count > 0 ? (Vector3)met["position"] : leaves;
-        Vector3 inLeaf = entry + (leaves - muzzle).Normalized() * 0.33f;
-        bool inLeaves = met.Count > 0 && entry.DistanceTo(leaves) > 0.4f && !near.Any(t => t.solid.IsTrunk && t.solid.Id == trunk.Id && t.solid.Contains(inLeaf - t.offset));
+        // Into a crown: the target in its leaves, a third of a metre in from where the line from the muzzle meets them, and nothing
+        // else between (no trunk or limb, no ground: the test's own probes). Each crown within 20 m and the points of its hull are
+        // tried, outermost from its tree's trunk first, till a line meets leaves first and only leaves.
+        PhysicsDirectSpaceState3D space = _game.Zone.GetWorld3D().DirectSpaceState;
+        var book = _game.Zone.Streamer.World.Flora.Book.Plants;
+        Vector3 entry = default, inLeaf = default;
+        bool staged = false;
+        foreach (var (cr, co) in near.Where(t => t.solid.IsCanopy && (t.solid.Center + t.offset).DistanceTo(muzzle) < 20f).OrderBy(t => (t.solid.Center + t.offset).DistanceTo(muzzle)))
+        {
+            Vector3 root = cr.Center + co;
+            foreach (N.Vector3 q in book[cr.Plant].Canopy[cr.Variant][cr.Part].OrderByDescending(q => new Vector2(q.X, q.Z).LengthSquared()).Take(12))
+            {
+                Vector3 edge = cr.ShapeTransform * new Vector3(q.X, q.Y, q.Z) + co, toward = (edge - muzzle).Normalized();
+                var leafHit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, edge + toward * 2f, Layers.Canopy));
+                if (leafHit.Count == 0) continue;
+                entry = (Vector3)leafHit["position"];
+                inLeaf = entry + toward * 0.33f;
+                bool onlyLeaves = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, inLeaf, Layers.World | Layers.Hull | Layers.Flora)).Count == 0;
+                if (!onlyLeaves || near.Any(t => t.solid.IsTrunk && t.solid.Contains(inLeaf - t.offset))) continue;
+                staged = true;
+                GD.Print($"  (staged: into the crown of tree {cr.Id} rooted at {root}, its leaves met at {entry})");
+                break;
+            }
+            if (staged) break;
+        }
+        if (!Check(staged, "a line from the raider's muzzle meets a crown's leaves first, and nothing else, within 20 m")) yield break;
         var crowned = Judge(inLeaf);
-        bool only = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(crowned.from, crowned.to, Layers.World | Layers.Hull | Layers.Flora)).Count == 0;
-        Check(inLeaves && only && crowned.raiderSees && crowned.townSees && !crowned.raiderFires && !crowned.townFires,
-            $"with leaves in between both see and both hold fire (the crown met at {entry}, {muzzle.DistanceTo(entry):F1} m out; in its leaves, not its trunk: {inLeaves}; nothing else between: {only}): {Said(crowned)}");
+        Check(crowned.raiderSees && crowned.townSees && !crowned.raiderFires && !crowned.townFires,
+            $"with leaves in between both see and both hold fire (the crown met {muzzle.DistanceTo(entry):F1} m out): {Said(crowned)}");
 
         // A round fired into the crown stops at it.
         _game.Arms.Sweep(crowned.from.ToNumerics(), (crowned.from + (crowned.to - crowned.from) * 2f).ToNumerics(), c, 1, 1f, out ShotHit shot);
