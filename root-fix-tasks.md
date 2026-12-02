@@ -1042,9 +1042,9 @@ What the survive, mine, craft and build loop is thin without.
   - **WORLD is the globe,** with places, deposits, marks and you on it, and nothing in orbit. The flat world map and `WorldMapView` go.
   - **HIGH ORBIT is its own map:** what circles the world (moons, wrecks, stations), round a small world disc, with no surface detail.
   - **The globe turns smoothly** under the mouse, with no steps or lag.
-- **For the owner:** is HERE, the close map round you, a flat map that goes too, or does it stay as the globe's closest zoom?
+- **HERE is the globe's closest zoom** (owner, 2 Dec): the flat HERE map goes, and zooming in on the globe reaches the close view round you, with the same marks.
 - **Also:** DESIGN.md's map lines (the Tab menu's maps, and "One hierarchy, both ways") are updated to a globe world map with high orbit its own level.
-- **Proof:** WORLD shows a globe with the start place and a found place on it and no moon or wreck; HIGH ORBIT shows the moons and a found wreck; dragging turns the globe at the frame rate with no step (frame-to-frame turn even). Red first on today's build.
+- **Proof:** HERE and WORLD are one globe, zoomed; WORLD shows the start place and a found place on it and no moon or wreck; HIGH ORBIT shows the moons and a found wreck; dragging turns the globe at the frame rate with no step (frame-to-frame turn even). Red first on today's build.
 
 **F27 Group combat** [#62](https://github.com/pipspcrepair-ops/GalHack/issues/62) (owner: "essential"; after T4.1 and T4.6, whose events are what a group hears)
 - **Already in:** proto/combat (320142a2, 13 Nov) and readable hit reactions (6a185d89).
