@@ -152,8 +152,11 @@ public partial class Spaceflight
                     if (j.To.Zone != Game.Zone)
                     {
                         j.To.Zone.Camera = Game.Camera; // what it draws for itself (its weather's looks) faces the one camera from its first tick
+                        var woke = Stopwatch.StartNew();
                         OwnWorld.Of(j.To.Zone).Run(); // under the tunnel
+                        double run = woke.Elapsed.TotalMilliseconds;
                         j.To.Zone.Visible = true;
+                        GD.Print($"[jump: {j.To.Zone.Name} woken under the tunnel, {run:F1} ms, shown {woke.Elapsed.TotalMilliseconds - run:F1} ms]");
                     }
                     j.Woken = true;
                 }
