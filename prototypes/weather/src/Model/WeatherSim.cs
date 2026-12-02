@@ -354,14 +354,6 @@ public sealed class WeatherSim
         StepDust(0f, _observer);
     }
 
-    /// <summary>Moves to another kind of planet. The weather turns toward that planet's typical skies.</summary>
-    public void SetArchetype(string id)
-    {
-        if (IsStill) return;
-        Archetype = Data.Archetype(id);
-        Replace(PickNext(null), snap: false);
-    }
-
     void Replace(WeatherKind kind, bool snap)
     {
         if (IsStill) return; // no air to change

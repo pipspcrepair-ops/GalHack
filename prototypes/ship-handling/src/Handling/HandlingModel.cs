@@ -1,22 +1,9 @@
-using System.Collections.Generic;
 using Godot;
 
 namespace ShipHandling.Handling;
 
 /// <summary>The six ship-local directions a vessel can thrust in.</summary>
 public enum Direction { Forward, Back, Up, Down, Left, Right }
-
-/// <summary>The planet a vessel flies on. Pure data from the tunables file.</summary>
-public sealed record Planet(string Name, float Gravity, float AtmosphereCeiling)
-{
-    public static Planet From(Tunables t) => new(t.Planet.Name, t.Planet.Gravity, t.Planet.AtmosphereCeiling);
-
-    /// <summary>
-    /// Inside the atmosphere a vessel has weight and the lower air top speed; above the ceiling
-    /// it flies on space handling. One altitude switch keeps it simple and readable.
-    /// </summary>
-    public FlightConditions At(float altitude) => new(Gravity, altitude < AtmosphereCeiling);
-}
 
 /// <summary>
 /// Where a vessel is flying. <see cref="PlanetGravity"/> is always the planet's, because the
@@ -56,7 +43,6 @@ public sealed class HandlingStats
     public float TopSpeed { get; init; }
     public float TopSpeedAir { get; init; }
     public float TopSpeedSpace { get; init; }
-    public bool InAtmosphere { get; init; }
 
     /// <summary>How hard speed over the cap is taken off, m/s², and how the cap over a crossing rises from the air's to space's with height.</summary>
     public float Brake { get; init; }
@@ -92,21 +78,6 @@ public sealed class HandlingStats
     public string LiftWarning => CanLiftOff ? null : IsHover
         ? UpwardThrust <= 0f ? "NO HOVER LIFT · HOVER PLATES · 0" : $"TOO HEAVY TO HOVER · {LiftMargin:+0;-0} kN · -{-SpareLift:F1} t"
         : $"TOO HEAVY TO TAKE OFF · {LiftMargin:+0;-0} kN · -{-SpareLift:F1} t";
-
-    /// <summary>The four numbers as console lines, the same wherever they are shown.</summary>
-    public IEnumerable<string> ConsoleLines()
-    {
-        yield return $"ACCEL  fwd {Accel(Direction.Forward):F1}  back {Accel(Direction.Back):F1}  " +
-                     $"up {Accel(Direction.Up):F1}  down {Accel(Direction.Down):F1}  " +
-                     $"left {Accel(Direction.Left):F1}  right {Accel(Direction.Right):F1} m/s²";
-        yield return $"TURN   {TurnRate:F0}°/s" + (TurnAtFloor ? $"  (floor; gyros alone give {RawTurnRate:F1})" : TurnCapped ? $"  (capped; gyros give {RawTurnRate:F0})" : "");
-        yield return IsHover
-            ? $"TOP    {TopSpeed:F0} m/s"
-            : $"TOP    {TopSpeed:F0} m/s {(InAtmosphere ? "in air" : "in space")}  ({TopSpeedAir:F0} air, {TopSpeedSpace:F0} space)";
-        string spare = float.IsInfinity(SpareLift) ? "" : CanLiftOff ? $"  carries {SpareLift:F0} t more" : "";
-        string climb = IsHover ? $"  ride {RideHeight:F1} m" : $"  climbs {Mathf.Max(0f, LiftMargin / Mass):F1} m/s²";
-        yield return $"LIFT   {LiftMargin:+0;-0} kN{climb}{spare}";
-    }
 }
 
 /// <summary>
@@ -172,7 +143,6 @@ public static class HandlingModel
             TopSpeedSpace = speeds.TopSpeedSpace,
             TopSpeed = where.InAtmosphere ? speeds.TopSpeedAir : speeds.TopSpeedSpace,
             Brake = t.Speeds.Brake,
-            InAtmosphere = where.InAtmosphere,
             // One mode lifts on plates, the other on thrusters: in Hover Mode thrusters only push the craft along.
             UpwardThrust = s.HoverMode ? hoverLift : thrust[(int)Direction.Up],
             Weight = mass * where.PlanetGravity,

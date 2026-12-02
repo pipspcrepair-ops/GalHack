@@ -56,15 +56,12 @@ public interface IVesselStructure
 
 /// <summary>
 /// The prototype's stand-in for a real build: plain lists of components that the debug keys
-/// can change (add or remove thrusters, add cargo, make it lopsided).
+/// can change (add cargo, make it lopsided).
 /// </summary>
 public sealed class VesselLoadout : IVesselStructure
 {
     public string Name { get; init; } = "Vessel";
     public bool HoverMode { get; init; }
-
-    /// <summary>The thruster size the ] key adds: big engines are worth building.</summary>
-    public string MainEngine { get; init; } = "large";
     public float HullMass { get; set; }
     public float CargoMass { get; private set; }
     public Vector3 Cockpit { get; init; }
@@ -82,29 +79,10 @@ public sealed class VesselLoadout : IVesselStructure
     public IReadOnlyList<GearSpec> LandingGear => GearList;
     public IReadOnlyList<HullBlock> Blocks => BlockList;
 
-    /// <summary>True once <see cref="MakeLopsided"/> has piled every thruster onto one side.</summary>
-    public bool Lopsided { get; private set; }
-
     public void AddCargo(float tonnes)
     {
         CargoMass = Mathf.Max(0f, CargoMass + tonnes);
         Revision++;
-    }
-
-    public void AddThruster(ThrusterSpec thruster)
-    {
-        ThrusterList.Add(thruster);
-        Revision++;
-    }
-
-    /// <summary>Removes the last thruster pushing along <paramref name="facing"/>. False if there is none.</summary>
-    public bool RemoveThruster(Vector3 facing)
-    {
-        int index = ThrusterList.FindLastIndex(t => t.Facing.Dot(facing) > 0.9f);
-        if (index < 0) return false;
-        ThrusterList.RemoveAt(index);
-        Revision++;
-        return true;
     }
 
     /// <summary>
@@ -120,32 +98,13 @@ public sealed class VesselLoadout : IVesselStructure
             float size = t.Size == "capital" ? 3f : t.Size == "large" ? 1.2f : 0.5f;
             ThrusterList[i] = t with { Position = new Vector3(flank - size, t.Position.Y, t.Position.Z) };
         }
-        Lopsided = true;
-        Revision++;
-    }
-
-    /// <summary>Puts every component back the way another loadout has it (the reset key).</summary>
-    public void CopyFrom(VesselLoadout other)
-    {
-        HullMass = other.HullMass;
-        CargoMass = other.CargoMass;
-        Lopsided = other.Lopsided;
-        ThrusterList.Clear();
-        ThrusterList.AddRange(other.ThrusterList);
-        GyroList.Clear();
-        GyroList.AddRange(other.GyroList);
-        HoverList.Clear();
-        HoverList.AddRange(other.HoverList);
-        GearList.Clear();
-        GearList.AddRange(other.GearList);
         Revision++;
     }
 
     public VesselLoadout Clone()
     {
-        var copy = new VesselLoadout { Name = Name, HoverMode = HoverMode, MainEngine = MainEngine, HullMass = HullMass, Cockpit = Cockpit };
+        var copy = new VesselLoadout { Name = Name, HoverMode = HoverMode, HullMass = HullMass, Cockpit = Cockpit };
         copy.CargoMass = CargoMass;
-        copy.Lopsided = Lopsided;
         copy.ThrusterList.AddRange(ThrusterList);
         copy.GyroList.AddRange(GyroList);
         copy.HoverList.AddRange(HoverList);

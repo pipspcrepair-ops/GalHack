@@ -301,43 +301,6 @@ public sealed class SurvivalSim
         return Outcome.Done(Player.Gear.HelmetOn ? "HELMET SEALED" : "HELMET OPEN");
     }
 
-    public Outcome EquipSuit(string kind)
-    {
-        Inventory inv = Player.Inventory;
-        Loadout gear = Player.Gear;
-        SuitItem suit = inv.Suits.FirstOrDefault(s => s.Kind == kind);
-        if (suit == null) return Outcome.No("SUIT · NONE");
-        inv.Suits.Remove(suit);
-        if (gear.Suit != null) inv.Suits.Add(gear.Suit);
-        gear.Suit = suit;
-        int slots = gear.Slots(Data.Armor);
-        int removed = 0;
-        while (gear.Boosters.Count > slots)
-        {
-            inv.Boosters.Add(gear.Boosters[^1]);
-            gear.Boosters.RemoveAt(gear.Boosters.Count - 1);
-            removed++;
-        }
-        Player.Vitals.Oxygen = Math.Min(Player.Vitals.Oxygen, OxygenCapacity);
-        string name = Data.Armor.Suit(kind).Name;
-        return Outcome.Done(removed > 0
-            ? $"Wearing the {name.ToLowerInvariant()}: {removed} booster(s) back in your pack."
-            : $"Wearing the {name.ToLowerInvariant()} ({slots} booster slots).");
-    }
-
-    public Outcome RemoveSuit()
-    {
-        Loadout gear = Player.Gear;
-        if (gear.Suit == null) return Outcome.No("NO SUIT");
-        Player.Inventory.Suits.Add(gear.Suit);
-        Player.Inventory.Boosters.AddRange(gear.Boosters);
-        gear.Suit = null;
-        gear.Boosters.Clear();
-        gear.HelmetOn = false;
-        Player.Vitals.Oxygen = 0;
-        return Outcome.Done("Suit off: no helmet, no suit oxygen, no jetpack.");
-    }
-
     public Outcome EquipBooster(string id)
     {
         Loadout gear = Player.Gear;
@@ -349,14 +312,6 @@ public sealed class SurvivalSim
         if (!Player.Inventory.Boosters.Remove(id)) return Outcome.No("BOOSTER · NONE");
         gear.Boosters.Add(id);
         return Outcome.Done($"{Data.Armor.Booster(id).Name} fitted.");
-    }
-
-    public Outcome RemoveBooster(string id)
-    {
-        if (!Player.Gear.Boosters.Remove(id)) return Outcome.No("NOT FITTED");
-        Player.Inventory.Boosters.Add(id);
-        Player.Vitals.Oxygen = Math.Min(Player.Vitals.Oxygen, OxygenCapacity);
-        return Outcome.Done($"{Data.Armor.Booster(id).Name} removed.");
     }
 
     // ---- Consumables ---------------------------------------------------------------------
@@ -467,15 +422,6 @@ public sealed class SurvivalSim
     }
 
     public Outcome Recover(Backpack pack) => World.Recover(pack, Player.Inventory);
-
-    public Outcome TakeFromStorage(double kg)
-    {
-        double amount = Math.Min(kg, BaseStorage.Organics);
-        if (amount <= 0) return Outcome.No("ORGANICS · 0");
-        BaseStorage.Organics -= amount;
-        Player.Inventory.Organics += amount;
-        return Outcome.Done($"+{amount:F0} kg ORGANICS");
-    }
 
     public void AddOre(int count) => Player.Inventory.Ore += count;
 

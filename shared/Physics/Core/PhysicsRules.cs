@@ -117,7 +117,7 @@ public sealed class PhysicsRules
         };
     }
 
-    /// <summary>Hover engines: see <see cref="HoverController"/>. Same meaning as in ship-handling's handling.json.</summary>
+    /// <summary>Hover engines: see <see cref="HoverController"/>.</summary>
     public sealed class HoverData
     {
         /// <summary>The cushion's bob, Hz, and its damping as a share of critical: one spring for every hover vessel and the bike (stiffness and damping scale with mass).</summary>

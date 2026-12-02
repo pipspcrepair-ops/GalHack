@@ -17,8 +17,6 @@ public sealed class BaseChunk
     public readonly CellMaterial UniformMaterial;
     public readonly int SolidCount;
 
-    public bool IsUniform => Density == null;
-
     BaseChunk(float[] density, CellMaterial[] material, float uniformDensity, CellMaterial uniformMaterial, int solidCount)
     {
         Density = density;

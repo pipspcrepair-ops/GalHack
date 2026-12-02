@@ -656,32 +656,6 @@ public sealed class ChunkStore
         }
     }
 
-    /// <summary>Remaining (undug) cells of one material within a radius, nearest first.</summary>
-    public List<Int3> FindCells(CellMaterial material, Vector3 center, float radius, int max)
-    {
-        var found = new List<(float d2, Int3 cell)>();
-        Int3 lo = ChunkOf(Int3.Floor(center - new Vector3(radius))), hi = ChunkOf(Int3.Floor(center + new Vector3(radius)));
-        float r2 = radius * radius;
-        for (int cy = lo.Y; cy <= hi.Y; cy++)
-            for (int cz = lo.Z; cz <= hi.Z; cz++)
-                for (int cx = lo.X; cx <= hi.X; cx++)
-                {
-                    var chunk = new Int3(cx, cy, cz);
-                    BaseChunk b = Base.Get(chunk);
-                    if (b.IsUniform && b.UniformMaterial != material) continue;
-                    _removed.TryGetValue(chunk, out ulong[] mask);
-                    for (int i = 0; i < Volume; i++)
-                    {
-                        if (b.MaterialAt(i) != material || (mask != null && Bit(mask, i))) continue;
-                        Int3 cell = CellAt(chunk, i);
-                        float d2 = Vector3.DistanceSquared(cell.Center, center);
-                        if (d2 <= r2) found.Add((d2, cell));
-                    }
-                }
-        found.Sort((a, b) => a.d2 != b.d2 ? a.d2.CompareTo(b.d2) : a.cell.CompareTo(b.cell));
-        return found.Take(max).Select(f => f.cell).ToList();
-    }
-
     /// <summary>The highest solid cell in a column, or WorldCells.Min.Y - 1 if there is none.</summary>
     public int TopSolid(int x, int z)
     {

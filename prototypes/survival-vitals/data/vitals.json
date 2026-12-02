@@ -95,9 +95,7 @@
     "crouchSpeed": 2.2,
     "jumpSpeed": 4.8,
     "gravity": 9.8,
-    "jetpackThrust": 17.0,
-    "miningSecondsPerOre": 1.5,
-    "miningReach": 3.5
+    "jetpackThrust": 17.0
   },
 
   // Tests check that every timed hazard flashes at least this long before it costs health.

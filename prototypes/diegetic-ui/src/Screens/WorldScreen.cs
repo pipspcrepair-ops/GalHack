@@ -21,8 +21,7 @@ public partial class ScreenViewport : SubViewport
 /// - press E to ease the view in and drive a free cursor with the mouse (<see cref="Interactor"/>).
 /// Either way, mouse events arrive as world-space rays; they are intersected with the panel's
 /// plane, turned into UV and then viewport pixels, and pushed into the SubViewport as ordinary
-/// mouse events, so stock Controls, our own widgets and self-painted pages (<see cref="HotSpots"/>)
-/// all work unchanged.
+/// mouse events, so stock Controls, our own widgets and self-painted pages all work unchanged.
 ///
 /// Drawing is the expensive part on a low-end PC, so the SubViewport is normally switched off
 /// (UpdateMode.Disabled). It redraws once when its content changes and it can be seen
