@@ -759,7 +759,7 @@ In the long run weapons come from a generator that builds them from parts, the w
 
 - **Boosters:** armor (damage reduction), jetpack (thrust), oxygen tank (capacity), insulation (temperature), radiation shielding, mobility (speed and stamina), transport (carry volume), EVA (vacuum work) and multi (several small bonuses, less hunger). Some boosters only fit some suits.
 - **Loadout per planet:** an ice world calls for insulation, a dead moon for oxygen and EVA, an irradiated world for radiation shielding. Booster choice is how planet variety reaches the player's body.
-- **Jetpack:** toggled on and off; short bursts with fast recharge; the player can't sprint while it's active.
+- **Jetpack:** toggled on and off; short bursts with fast recharge; the player can't sprint while it's active. It refills in the air too, after a short pause since it last fired, slower than it burns (owner, 2 Dec).
 - Armor has durability. There's no armour locker: spare gear goes in regular storage (owner, 12 Nov).
 
 ## 10. Resources, mining and crafting
