@@ -340,6 +340,24 @@ public partial class AirTest : Node
         double atSea = highRules.ThicknessAt(50, 1060);
         Check(Math.Abs(atSea - high.Air.Thickness) < 1e-4,
             $"a world whose record stands its sea 50 m up has its full air there: {atSea:F4} thick at 50 m against its {high.Air.Thickness:F4}");
+
+        // The air only ever thins with height, so where it stops breathing freely is one height (the bunker's site search reads it, T1.13).
+        string rises = null;
+        for (int c = 0; c < PlanetSpec.Widths.Length && rises == null; c++)
+            for (int i = 0; i < 40 && rises == null; i++)
+            {
+                PlanetSpec rolledAny = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Temperate, 0, PlanetSpec.Widths[c]);
+                PlanetSpec any = rolledAny with { Sea = rolledAny.Sea with { Level = (float)(rng.NextDouble() * 50) } };
+                var anyRules = new Slice.Surface.WorldRules(any, GameData.Shared.Rules.Climate);
+                double last = double.MaxValue;
+                for (double h = any.Sea.Level - 100; h <= 1060 && rises == null; h += 0.25)
+                {
+                    double t = anyRules.ThicknessAt(h, 1060);
+                    if (t > last) rises = $"a {any.WidthKm} km world {any.Air.Thickness:F2} thick, its sea {any.Sea.Level:F1} m up, is {t:F6} thick at {h:F2} m, over {last:F6} just under";
+                    last = t;
+                }
+            }
+        Check(rises == null, $"on forty fresh worlds of each size, their sea anywhere 0 to 50 m up, the air never thickens with height from 100 m under the sea to the ceiling{(rises == null ? "" : $": {rises}")}");
     }
 
     /// <summary>A fresh game on a world, played (the last one let go first), and the low spot near its start.</summary>
