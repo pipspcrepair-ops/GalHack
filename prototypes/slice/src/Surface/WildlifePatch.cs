@@ -23,7 +23,7 @@ namespace Slice.Surface;
 /// and swapped in with every creature that stands inside it carried across. Meeting one puts
 /// nothing on screen in the slice (wildlife's discovery card is not wired in).
 /// </summary>
-public partial class WildlifePatch : Node3D
+public partial class WildlifePatch : Node3D, ILookTargets
 {
     const float Snap = 100f;
 
@@ -628,12 +628,11 @@ public partial class WildlifePatch : Node3D
     /// <summary>Lines of sight cast through the world's collision so far, by every sim (measurements).</summary>
     public int SightRays { get; private set; }
 
-    /// <summary>A line through what stands in the world: ground, walls, closed doors, hulls. For creatures' eyes; only from a physics step.</summary>
+    /// <summary>A line through what stands in the world, as everyone's eyes see it (<see cref="Mask.Sight"/>). For creatures' eyes; only from a physics step.</summary>
     public bool SightClear(Vector3 from, Vector3 to)
     {
         SightRays++;
-        var ray = PhysicsRayQueryParameters3D.Create(from, to, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull);
-        return GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
+        return Zone.Query.Clear(from, to, Mask.Sight);
     }
 
     /// <summary>
@@ -732,22 +731,26 @@ public partial class WildlifePatch : Node3D
 
     }
 
-    /// <summary>The first creature along a ray (zone frame), within reach: the patch's, or one living in a place or a cave.</summary>
-    public Creature Raycast(Vector3 from, Vector3 dir, float reach, out float distance, out Vector3 point)
+    public override void _EnterTree() => WorldQuery.Of(this).Add(this);
+    public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
+
+    /// <summary>The first creature a look meets (zone frame), within reach, by its hit spheres: the patch's, or one living in a place or a cave.</summary>
+    bool ILookTargets.Along(uint layers, Vector3 from, Vector3 dir, float reach, out LookTarget hit)
     {
-        point = default;
-        distance = 0f;
-        Creature c = Sim.Raycast(PatchLocal(from), dir, reach, out distance, out Vector3 local);
-        if (c != null) { reach = distance; point = FromPatch(local); }
+        hit = default;
+        if ((layers & GalHack.Physics.Layers.Creatures) == 0 || Sim == null) return false;
+        Creature c = Sim.Raycast(PatchLocal(from), dir, reach, out float distance, out _);
+        if (c != null) reach = distance;
         foreach (DeepSite s in Sites)
         {
-            Creature d = s.Sim.Raycast(s.Local(from), dir, reach, out float dd, out Vector3 dl);
+            Creature d = s.Sim.Raycast(s.Local(from), dir, reach, out float dd, out _);
             if (d == null) continue;
             c = d;
             reach = distance = dd;
-            point = s.World(dl);
         }
-        return c;
+        if (c == null) return false;
+        hit = new LookTarget(distance, -dir, c);
+        return true;
     }
 
     /// <summary>The sim a creature lives in (the patch's or a place's or cave's), and its frame's origin.</summary>

@@ -23,6 +23,9 @@ public sealed record FieldHit(Vessel Vessel, ForceField Field);
 /// blasts meet a placed field (<see cref="Along"/>, <see cref="Blast"/>). Each is drawn as one sheet
 /// with a generated shimmer, blue; shields, a different tech, are purple.
 /// </summary>
+/// <summary>A field emitter's block a look met: its structure and its cell.</summary>
+public sealed record FieldPart(Vessel Vessel, Int3 Cell);
+
 public partial class ForceFields : Node3D
 {
     /// <summary>The zone you are in (the planet's surface or its orbit), and your feet: door fields are drawn near you.</summary>
@@ -281,9 +284,9 @@ public partial class ForceFields : Node3D
     /// <summary>
     /// The nearest field emitter along a ray (zone frame, unit direction) within reach: its structure,
     /// cell, distance and face normal. Emitters have no collider (people, creatures and vessels pass
-    /// through them, owner 16 Nov), so shots and the build tool's aim meet their parts here.
+    /// through them, owner 16 Nov), so a look meets their parts here (the zone's: <see cref="FieldPart"/>).
     /// </summary>
-    public static bool EmitterAlong(SurfaceZone zone, Vector3 from, Vector3 dir, float reach, out Vessel vessel, out Int3 cell, out float distance, out Vector3 normal)
+    internal static bool EmitterAlong(SurfaceZone zone, Vector3 from, Vector3 dir, float reach, out Vessel vessel, out Int3 cell, out float distance, out Vector3 normal)
     {
         (vessel, cell, distance, normal) = (null, default, reach, -dir);
         foreach (Vessel v in zone.Vessels)

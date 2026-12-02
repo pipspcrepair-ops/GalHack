@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GalHack.Arms;
+using GalHack.Physics.Engine;
 using PoiGenerator.Gen;
 using Godot;
 using Slice.Arms;
@@ -38,7 +39,8 @@ public sealed partial class Town
         /// <summary>Where they're making for (a spot), how long until they think it over again, and how long since they could see you.</summary>
         public int Post = -1;
         public float Rethink, Unseen, LookIn;
-        public bool Sees;
+        /// <summary>They see what they fight, and their fire would reach it (as of their last look): everyone's eyes and every firing line alike.</summary>
+        public bool Sees, Line;
         /// <summary>Rounds still to go in a burst, time to the next, a breath between bursts, a reload under way.</summary>
         public int Pending;
         public float NextRound, Pause, Reloading;
@@ -176,7 +178,8 @@ public sealed partial class Town
         if ((p.LookIn -= dt) <= 0f)
         {
             p.LookIn = 0.3f;
-            p.Sees = (at - p.Pos).Length() < NoticeRange * 1.4f && Clear(Eye(p), at + Vector3.Up * chest);
+            p.Sees = (at - p.Pos).Length() < NoticeRange * 1.4f && Seen(Eye(p), at + Vector3.Up * chest);
+            p.Line = p.Sees && Open(Eye(p), at + Vector3.Up * chest);
             if (p.Sees && foe == null) { _seenAt = player; _seenClock = _clock; }
         }
         p.Unseen = p.Sees ? 0f : p.Unseen + dt;
@@ -201,7 +204,7 @@ public sealed partial class Town
         if (d > NoticeRange) return false;
         // In front of them, or close enough to hear: and nothing in the way.
         if (d > 7f && p.Forward.Dot(to / d) < -0.1f) return false;
-        if (!Clear(Eye(p), player + Vector3.Up * 1.3f)) return false;
+        if (!Seen(Eye(p), player + Vector3.Up * 1.3f)) return false;
         Alert(player);
         _leader ??= p;
         return true;
@@ -305,8 +308,8 @@ public sealed partial class Town
             if (Taken(p, i)) continue;
             looked++;
             // (Their line, once someone stood in it: clear of bodies too, theirs and anyone's.)
-            bool line = Clear(at + Vector3.Up * 1.5f, you + Vector3.Up * 1.2f) && (p.Masked <= 0f || !Slice.Arms.FireLine.Masked(_places.Zone.Wildlife, _places, World(at + Vector3.Up * 1.5f), World(you + Vector3.Up * 1.2f), p, p.Threat ?? Slice.Arms.ArmsHost.You, p.Threat == null));
-            bool cover = !Clear(at + Vector3.Up * 0.8f, you + Vector3.Up * 1.0f);
+            bool line = Open(at + Vector3.Up * 1.5f, you + Vector3.Up * 1.2f) && (p.Masked <= 0f || !Slice.Arms.FireLine.Masked(_places.Zone.Wildlife, _places, World(at + Vector3.Up * 1.5f), World(you + Vector3.Up * 1.2f), p, p.Threat ?? Slice.Arms.ArmsHost.You, p.Threat == null));
+            bool cover = !Open(at + Vector3.Up * 0.8f, you + Vector3.Up * 1.0f);
             float score = -fromMe * 0.15f;
             switch (p.Part)
             {
@@ -353,7 +356,7 @@ public sealed partial class Town
             return;
         }
         p.Crouched = Mathf.MoveToward(p.Crouched, 0f, dt * 3f);
-        if (!p.Sees || dist > p.Kit.Range) { p.Aim = -1f; p.Pending = 0; return; }
+        if (!p.Sees || !p.Line || dist > p.Kit.Range) { p.Aim = -1f; p.Pending = 0; return; }
         // Going wide or falling back: they get there first (unless you're on top of them).
         if (p.Part is FightPart.Flank or FightPart.FallBack && !there && p.Pending == 0 && dist > 8f) { p.Aim = -1f; return; }
         // Facing you to shoot: they stop where they are to take it.
@@ -476,7 +479,7 @@ public sealed partial class Town
         // On their way in: at a run, straight once there's a clear line and the walking grid has floor all the way, else to the spot nearest you.
         p.Speed = 3.6f;
         Vector3 stop = foe - new Vector3(to.X, 0f, to.Z) / MathF.Max(flat, 0.01f) * reach * 0.8f;
-        if (p.Sees && flat < 8f && Clear(p.Pos + Vector3.Up * 0.5f, foe + Vector3.Up * 0.5f) && Straight(p, stop))
+        if (p.Sees && flat < 8f && Seen(p.Pos + Vector3.Up * 0.5f, foe + Vector3.Up * 0.5f) && Straight(p, stop))
         {
             if (p.Path == null || p.Path.Count != 1 || (p.Path[0] - stop).LengthSquared() > 0.25f) { p.Path = new List<Vector3> { stop with { Y = p.Pos.Y } }; p.Step = 0; }
         }
@@ -504,13 +507,11 @@ public sealed partial class Town
     /// <summary>Where they look from (local).</summary>
     Vector3 Eye(Person p) => p.Pos + Vector3.Up * Height(p) * 0.9f;
 
-    /// <summary>Nothing solid between two local points.</summary>
-    bool Clear(Vector3 a, Vector3 b)
-    {
-        var space = _view.GetWorld3D().DirectSpaceState;
-        var q = PhysicsRayQueryParameters3D.Create(World(a), World(b), GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull);
-        return space.IntersectRay(q).Count == 0;
-    }
+    /// <summary>One local point seen from another (<see cref="Mask.Sight"/>: a crown's leaves are seen through, a trunk is not).</summary>
+    bool Seen(Vector3 a, Vector3 b) => _places.Zone.Query.Clear(World(a), World(b), Mask.Sight);
+
+    /// <summary>A shot from one local point would reach the other (<see cref="Mask.ShotStop"/>: leaves stop it too): a firing line, or cover from one.</summary>
+    bool Open(Vector3 a, Vector3 b) => _places.Zone.Query.Clear(World(a), World(b), Mask.ShotStop);
 
     /// <summary>Where their shots leave (world): the muzzle of the gun in their hands as drawn (undrawn: about where it would be).</summary>
     public Vector3 Muzzle(Person p)

@@ -724,7 +724,7 @@ public sealed class Playthrough
         if (Game.Survivor.WorldEye().DistanceTo(at) > 7f) foreach (int x in Drive.WalkTo(at, 4.5f, 30f)) yield return x;
         foreach (int x in Select(slot)) yield return x;
         foreach (int x in Drive.LookAt(at, 8)) yield return x;
-        bool seen = WorldRay.Cast(Game.Zone, Game.Survivor, 20f, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull, out LookHit look);
+        bool seen = Game.Zone.Look(Game.Survivor, 20f, GalHack.Physics.Engine.Mask.Solid, out LookHit look);
         if (!seen || look.Point.DistanceTo(at) > 1.5f)
             Log($"(placing on the ground at {at}: the look from {Game.Survivor.WorldEye()} {(seen ? $"meets {look.Collider} on {look.Vessel?.Name} at {look.Point}, {look.Distance:F1} m" : "meets nothing")}; aboard {Game.Survivor.Aboard?.Name}, menu {Game.Menu.IsOpen})");
         string verdict = Game.Builder.Verdict;

@@ -93,7 +93,6 @@ public partial class PhysicsHost : Node
     public T Rebind<T>(Body body, T binding) where T : BodyBinding
     {
         Unbind(body);
-        Query.Forget(body);
         return Bind(body, binding);
     }
 
@@ -119,9 +118,8 @@ public partial class PhysicsHost : Node
     {
         _watch.Restart();
         if (_orderDirty) SortMoveOrder();
-        // The world this host's bodies live in: a SubViewport with its own world (a test world, a
-        // cabin) reports it through FindWorld3D; its World3D property is only an explicitly set one.
-        Query.Space = GetViewport()?.FindWorld3D()?.DirectSpaceState;
+        // The world this host's bodies live in, asked through its own queries.
+        Query.World = IsInsideTree() ? WorldQuery.Of(this) : null;
 
         World.BeginTick();
         for (int i = 0; i < _bindings.Count; i++) _bindings[i].Sync(this, dt);

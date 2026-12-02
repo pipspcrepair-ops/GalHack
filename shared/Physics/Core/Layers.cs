@@ -34,8 +34,38 @@ public static class Layers
     /// <summary>Crates, creatures and loose cargo.</summary>
     public const uint Props = 1u << 5;
 
-    /// <summary>Trunks, canopies and boulders of a planet's flora: fixed to the planet like the World layer, but apart from it so ground probes (heights, digging, hover) see only the ground.</summary>
+    /// <summary>Trunks and boulders of a planet's flora: fixed to the planet like the World layer, but apart from it so ground probes (heights, digging, hover) see only the ground.</summary>
     public const uint Flora = 1u << 6;
+
+    /// <summary>
+    /// Tree crowns: the leaves and the mass of a canopy, a body apart from the trunks (owner, 2 Dec). They collide with whatever
+    /// meets flora, and stop shots, but eyes see through them (<see cref="Engine.Mask.Sight"/>).
+    /// </summary>
+    public const uint Canopy = 1u << 7;
+
+    /// <summary>In-world screens' glass: what the aim picks a screen by.</summary>
+    public const uint Screens = 1u << 9;
+
+    /// <summary>A place's aim-only pieces: looked at, salvaged and walked through (litter, things on tables, ceiling lamps); bags rest on them.</summary>
+    public const uint Scenery = 1u << 10;
+
+    // ---- Look targets: no body is ever on these. They are things met along a look that have no collider (the creatures' hit
+    // spheres, a bag's ball, a door's box), each answered by the world's own (Engine.ILookTargets), only through its WorldQuery.
+
+    /// <summary>What E opens, takes or works that has no collider of its own to aim at: bags, bodies, caches, doors, a bike's seat, a sealed locker.</summary>
+    public const uint Usable = 1u << 24;
+
+    /// <summary>Creatures' hit spheres, living or dead.</summary>
+    public const uint Creatures = 1u << 25;
+
+    /// <summary>People's bodies, living or dead.</summary>
+    public const uint People = 1u << 26;
+
+    /// <summary>Plants the tool can cut: the scatter, by its columns.</summary>
+    public const uint Plants = 1u << 27;
+
+    /// <summary>Every look-target layer.</summary>
+    public const uint Targets = Usable | Creatures | People | Plants;
 
     // ---- Masks: what each kind of body collides with ------------------------------------
 
@@ -44,23 +74,23 @@ public static class Layers
     /// hull's way by themselves (their own move depenetrates them, or the engine pushes them),
     /// so a crate on the deck can never stop a ship lifting off.
     /// </summary>
-    public const uint VesselMask = World | Hull | Flora;
+    public const uint VesselMask = World | Hull | Flora | Canopy;
 
     /// <summary>Wrecks are free rigid bodies: they land on the world, hulls and props.</summary>
-    public const uint WreckMask = World | Hull | Props | Flora;
+    public const uint WreckMask = World | Hull | Props | Flora | Canopy;
 
-    public const uint PlayerMask = World | Hull | Props | Flora;
-    public const uint PropMask = World | Hull | Player | Props | Flora;
+    public const uint PlayerMask = World | Hull | Props | Flora | Canopy;
+    public const uint PropMask = World | Hull | Player | Props | Flora | Canopy;
 
     /// <summary>Hover engines see ground, hulls and water: they ride on a water surface.</summary>
     public const uint ProbeMask = World | Hull | Water;
 
     /// <summary>
     /// Landing legs stand on solid things only. Water is a volume, not a floor: a vessel let down
-    /// onto a lake goes under, and its feet find the bed. Flora too: a craft rests on a tree that takes
+    /// onto a lake goes under, and its feet find the bed. Flora and crowns too: a craft rests on a tree that takes
     /// its weight, so its feet do (<see cref="PhysicsWorld.Footing"/> looks through the rest).
     /// </summary>
-    public const uint GearMask = World | Hull | Flora;
+    public const uint GearMask = World | Hull | Flora | Canopy;
 
     /// <summary>Everything solid in the main world.</summary>
     public const uint Solid = World | Hull;

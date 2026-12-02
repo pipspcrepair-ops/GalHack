@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Places;
@@ -167,14 +168,12 @@ public partial class Game
 
     /// <summary>
     /// Out of a storm's reach: in shelter, inside a vessel, or under something solid (a base's roof, an
-    /// overhang). Only from a physics step.
+    /// overhang; aboard, the structure's own, through its cabin). Only from a physics step.
     /// </summary>
     public bool UnderCover()
     {
         if (Sheltered() || Survivor.Seated != null || (Survivor.Aboard != null && !Survivor.OnOuterHull)) return true;
-        Vector3 eye = Survivor.WorldEye();
-        var ray = PhysicsRayQueryParameters3D.Create(eye, eye + Vector3.Up * 20f, Layers.World | Layers.Hull);
-        return Zone.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count > 0;
+        return Zone.Look(Survivor.WorldEye(), Vector3.Up, 20f, Mask.Cover, out _, Survivor.Aboard);
     }
 
     // ---- Climbing ---------------------------------------------------------------------------------
@@ -244,37 +243,17 @@ public partial class Game
 
     // ---- E ------------------------------------------------------------------------------------------
 
-    /// <summary>E on a built door (a base's or a vessel's): it opens or shuts.</summary>
-    bool UseBuiltDoor(Vector3 eye, Vector3 dir) =>
-        Places != null && Doors.Along(eye, dir, UseReach) is var (vessel, cell, _) && Doors.Use(vessel, cell);
-
-    /// <summary>E on a place: a door opens or shuts, a shaft door calls its car.</summary>
-    bool UsePlace(LookHit look)
+    /// <summary>E on a place: a door opens or shuts (a shaft door calls its car), a cache opens.</summary>
+    void UsePlace(PoiPlaces.Hit h)
     {
-        if (Places == null || !Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return false;
-        if (h.Door != null)
-        {
-            var (ok, message) = h.Place.UseDoor(h.Door);
-            if (!ok && message != "") Say(message, Tones.Caution); // only what stops you
-            h.Place.Memory.Entered = true;
-            return true;
-        }
-        Block b = h.Place.Inst.Blocks.Get(h.Cell);
+        h.Place.Memory.Entered = true;
         if (CacheAt(h) is Slice.Items.Lootable loot)
         {
             Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
-            h.Place.Memory.Entered = true;
-            return true;
+            return;
         }
-        if (b.Type == BlockType.Core)
-        {
-            return true;
-        }
-        if (b.Type == BlockType.Terminal)
-        {
-            return true;
-        }
-        return false;
+        var (ok, message) = h.Place.UseDoor(h.Door);
+        if (!ok && message != "") Say(message, Tones.Caution); // only what stops you
     }
 
     /// <summary>The cache a hit is on, if it was one.</summary>
@@ -285,14 +264,10 @@ public partial class Game
         return null;
     }
 
-    /// <summary>What E would do on a place under the crosshair, for the prompt.</summary>
-    string PlacePrompt(Vector3 eye, Vector3 dir, bool hit, LookHit look)
+    /// <summary>What E would do on a place's door or cache, for the prompt.</summary>
+    string PlacePrompt(PoiPlaces.Hit h)
     {
-        if (Places == null) return "";
-        if (Doors.Along(eye, dir, UseReach) is var (_, _, open)) return open ? "E  Shut the door" : "E  Open the door";
-        if (!hit || !Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return "";
         if (CacheAt(h) is Slice.Items.Lootable cache) return $"E  Open {cache.Name.ToLowerInvariant()}";
-        if (h.Door == null) return "";
         Place.Door d = h.Door;
         if (d.Jammed) return "JAMMED";
         if (d.Lift >= 0) return "E  Lift door";

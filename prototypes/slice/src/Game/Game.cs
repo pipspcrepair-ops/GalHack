@@ -557,7 +557,7 @@ public partial class Game : Node3D
     /// <summary>Sets the hover bike in hand down on the ground in front of you.</summary>
     void PlaceBike()
     {
-        if (!WorldRay.Cast(Zone, Survivor, 9f, Layers.World | Layers.Hull, out LookHit look) || look.Normal.Y < 0.5f)
+        if (!Zone.Look(Survivor, 9f, Mask.Solid, out LookHit look) || look.Normal.Y < 0.5f)
         {
             Say("NEEDS OPEN GROUND", Tones.Caution);
             return;
@@ -568,13 +568,11 @@ public partial class Game : Node3D
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
-    bool PickUpBike(Vector3 eye, Vector3 dir)
+    void PickUp(HoverBike bike)
     {
-        if (Bikes.Aimed(eye, dir, UseReach) is not HoverBike bike) return false;
         Bill left = Pack.Add("hover-bike", 1);
         if (!left.IsEmpty) SetDown(left, bike.Position);
         Bikes.Remove(bike);
-        return true;
     }
 
     void Walk(Controls c)

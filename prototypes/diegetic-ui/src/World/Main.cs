@@ -68,11 +68,11 @@ public partial class Main : Node3D
         AddChild(Player);
         Player.Place(Bridge.Spawn, 0);
 
-        Interactor = new Interactor { Name = "Interactor", Camera = Camera, HeadView = Player.HeadView, PickMask = Layers.Pick, BlockMask = Layers.World };
+        Interactor = new Interactor { Name = "Interactor", Camera = Camera, HeadView = Player.HeadView };
         AddChild(Interactor);
         // Look at a screen within reach and a cursor sits where you aim; click there. E still
         // steps in to frame it for close work (dragging roles).
-        Pointer = new ScreenPointer { Name = "Pointer", Camera = Camera, Reach = Interactor.Reach, PickMask = Layers.Pick, BlockMask = Layers.World };
+        Pointer = new ScreenPointer { Name = "Pointer", Camera = Camera, Reach = Interactor.Reach };
         AddChild(Pointer);
         Screens = new ScreenManager { Name = "ScreenManager", Camera = Camera };
         AddChild(Screens);

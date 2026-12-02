@@ -78,7 +78,7 @@ public partial class StructureMesh : Node3D
         _chunks.Clear();
         if (Fx == null)
         {
-            Fx = new DamageFx { Name = "DamageFx", GroundMask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull };
+            Fx = new DamageFx { Name = "DamageFx" };
             AddChild(Fx);
         }
         Fx.Setup(structure);

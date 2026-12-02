@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Terrain;
 using Godot;
 using PlanetSurface.Terrain;
@@ -421,7 +422,7 @@ public sealed class HoverBike
 }
 
 /// <summary>The hover bikes standing in the zone, and the ground they ride on.</summary>
-public sealed partial class HoverBikes : Node3D
+public sealed partial class HoverBikes : Node3D, ILookTargets
 {
     readonly SurfaceZone _zone;
     readonly List<HoverBike> _bikes = new();
@@ -490,9 +491,14 @@ public sealed partial class HoverBikes : Node3D
         return best;
     }
 
-    /// <summary>The bike the look ray points at (a sphere about its body), within reach.</summary>
-    public HoverBike Aimed(Vector3 eye, Vector3 dir, float reach)
+    public override void _EnterTree() => WorldQuery.Of(this).Add(this);
+    public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
+
+    /// <summary>A standing bike a look meets within reach: a ball round its seat.</summary>
+    bool ILookTargets.Along(uint layers, Vector3 eye, Vector3 dir, float reach, out LookTarget hit)
     {
+        hit = default;
+        if ((layers & Layers.Usable) == 0) return false;
         HoverBike best = null;
         float bestAlong = reach;
         foreach (HoverBike b in _bikes)
@@ -505,7 +511,9 @@ public sealed partial class HoverBikes : Node3D
             best = b;
             bestAlong = along;
         }
-        return best;
+        if (best == null) return false;
+        hit = new LookTarget(bestAlong, -dir, best);
+        return true;
     }
 
     // ---- The ground ------------------------------------------------------------------------------
@@ -554,14 +562,12 @@ public sealed partial class HoverBikes : Node3D
         if (float.IsNegativeInfinity(ground)) ground = from - 40f;
         // A base's hull, a place's floor or roof, or the ground's own collision under it (the hull layer alone let it ride through a place's blocks).
         // Faces seen from behind (the underside of a bridge or a roof over it, a block it is already in) are not ground under it.
-        var query = PhysicsRayQueryParameters3D.Create(new Vector3(x, MathF.Max(from, ground) + 0.5f, z), new Vector3(x, ground - 0.5f, z), Layers.Hull | Layers.World);
-        query.HitBackFaces = false;
-        var hit = _zone.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count > 0) ground = MathF.Max(ground, ((Vector3)hit["position"]).Y);
+        if (_zone.Query.Ray(new Vector3(x, MathF.Max(from, ground) + 0.5f, z), new Vector3(x, ground - 0.5f, z), Mask.Solid, out QueryHit hit, backFaces: false))
+            ground = MathF.Max(ground, hit.Point.Y);
         return ground;
     }
 
-    PhysicsShapeQueryParameters3D _hullQuery;
+    BoxShape3D _hull;
 
     /// <summary>
     /// The way out of whatever a bike's hull box overlaps (the ground's collision, a place's blocks, a hull), by the engine's
@@ -570,12 +576,9 @@ public sealed partial class HoverBikes : Node3D
     /// </summary>
     public Vector3 PushOut(Basis attitude, Vector3 position)
     {
-        _hullQuery ??= new PhysicsShapeQueryParameters3D
-        {
-            Shape = new BoxShape3D { Size = HoverBike.HullMax - HoverBike.HullMin }, CollisionMask = Layers.World | Layers.Hull | Layers.Flora, Margin = 0f,
-        };
-        _hullQuery.Transform = new Transform3D(attitude, position + attitude * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f));
-        Godot.Collections.Array<Vector3> points = _zone.GetWorld3D().DirectSpaceState.CollideShape(_hullQuery, 16);
+        _hull ??= new BoxShape3D { Size = HoverBike.HullMax - HoverBike.HullMin };
+        var at = new Transform3D(attitude, position + attitude * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f));
+        Godot.Collections.Array<Vector3> points = _zone.Query.Collide(_hull, at, Mask.Rules(Layers.VesselMask), 16);
         // Out the top first: sunk into a floor or a roof (set down in it, dropped on it) it comes up onto it, not out
         // through the side of the block it is in (a mesh of blocks offers a short way out sideways at every seam).
         Vector3 push = Vector3.Zero, up = Vector3.Zero;
@@ -598,11 +601,9 @@ public sealed partial class HoverBikes : Node3D
     /// <summary>Is something solid in the way along a direction (a trunk, a rock, a wall)?</summary>
     public bool Blocked(Vector3 from, Vector3 dir, float length)
     {
-        var query = PhysicsRayQueryParameters3D.Create(from, from + dir * length, Layers.World | Layers.Hull | Layers.Props | Layers.Flora);
-        var hit = _zone.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count == 0) return false;
+        if (!_zone.Query.Ray(from, from + dir * length, Mask.Rules(Layers.PlayerMask), out QueryHit hit)) return false;
         // A gentle slope is ridden up, not a wall.
-        return ((Vector3)hit["normal"]).Y < 0.55f;
+        return hit.Normal.Y < 0.55f;
     }
 }
 

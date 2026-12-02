@@ -26,9 +26,6 @@ public partial class MachineScreens : Node3D
 {
     public Game.Game Game;
 
-    /// <summary>The physics layer the screens' pick slabs are on: one of its own (the diegetic default is the slice's hull layer).</summary>
-    public const uint PickLayer = 1u << 9;
-
     public ScreenPointer Pointer { get; private set; }
 
     /// <summary>The screens up now, by what they belong to.</summary>
@@ -52,7 +49,7 @@ public partial class MachineScreens : Node3D
 
     public override void _Ready()
     {
-        Pointer = new ScreenPointer { Name = "Pointer", Camera = Game.Camera, Reach = 3f, PickMask = PickLayer, BlockMask = Layers.World | Layers.Hull };
+        Pointer = new ScreenPointer { Name = "Pointer", Camera = Game.Camera, Reach = 3f, QueryOf = () => Game.Drawn?.Query };
         AddChild(Pointer);
     }
 
@@ -223,7 +220,7 @@ public partial class MachineScreens : Node3D
 
     Mounted Hang(Node3D holder, IMenuSection section, System.Func<string> state)
     {
-        var screen = new WorldScreen { Name = "Glass", Pixels = Pixels, SizeMeters = Size, PickLayer = PickLayer, MovesCamera = false, Bezel = 0.025f, Prompt = "LOOK TO USE" };
+        var screen = new WorldScreen { Name = "Glass", Pixels = Pixels, SizeMeters = Size, MovesCamera = false, Bezel = 0.025f, Prompt = "LOOK TO USE" };
         holder.AddChild(screen);
         var panel = new SectionPanel { Section = section, State = state };
         screen.SetContent(panel);

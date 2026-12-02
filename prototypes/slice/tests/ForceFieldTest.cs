@@ -178,7 +178,7 @@ public partial class ForceFieldTest : Node
 
         // ---- People and vessels pass through --------------------------------------------------
         Vector3 eye = _game.Survivor.WorldEye(), through = rig.World(3.5f, 2f, 0f), dir = (through - eye).Normalized();
-        bool hitAny = WorldRay.Cast(_game.Zone, null, eye, dir, 30f, Layers.World | Layers.Hull | Layers.Props | Layers.Flora | Layers.Player, out LookHit look);
+        bool hitAny = _game.Zone.Look(eye, dir, 30f, GalHack.Physics.Engine.Mask.Rules(Layers.PropMask), out LookHit look);
         Check(hitAny && look.Distance > eye.DistanceTo(through) + 2f && look.Cell.Z == 5,
             $"nothing in it collides: a ray on every body's layers goes through it to the back wall ({look.Distance:F1} m, block {look.Cell}, the field at {eye.DistanceTo(through):F1} m)");
         foreach (int x in play.Select(slot)) yield return x;

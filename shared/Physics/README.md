@@ -9,7 +9,7 @@
 | Folder | What | Depends on |
 | --- | --- | --- |
 | `Core/` | The rules: bodies, forces, contacts, damage, craters, severing, riding, stuck-safety, hover engines and landing gear | Plain C# and `System.Numerics` only. No Godot types. |
-| `Engine/` | Thin Godot adapters: the node that steps the world, bindings from bodies to nodes, ray queries, per-chunk structure shapes, cabin worlds | Godot 4.7 |
+| `Engine/` | Thin Godot adapters: the node that steps the world, bindings from bodies to nodes, each world's queries (`WorldQuery`), per-chunk structure shapes, worlds of their own and cabin worlds | Godot 4.7 |
 | `physics.json` | Every number the module uses, with a comment per section | |
 
 Core never calls into a game system. What a game knows (its flight model, its terrain, its weather, its health) reaches the module through small interfaces; the integration prototype's `src/Bridges` shows one of each.
@@ -56,9 +56,14 @@ Core never calls into a game system. What a game knows (its flight model, its te
   | 8 | `Water`: water surfaces, seen only by hover probes (the water itself is a volume, below) | ship-handling's Water was 4 |
   | 16 | `Player` | terrain-digging's Player was 4 |
   | 32 | `Props`: crates, creatures, loose cargo | terrain-digging's Props was 8 |
-  | 64 | `Flora`: a planet's trunks, crowns and boulders (apart from `World`, so ground probes see only the ground) | new |
+  | 64 | `Flora`: a planet's trunks and boulders (apart from `World`, so ground probes see only the ground) | new |
+  | 128 | `Canopy`: tree crowns, a body of their own (owner, 2 Dec): met by whatever meets flora, stopping shots, seen through | new |
+  | 512, 1024 | `Screens` (in-world screens' glass), `Scenery` (a place's aim-only pieces) | the diegetic UI's and the slice's own |
 
-  Masks: `VesselMask` (World, Hull: players and props get out of a hull's way, so a crate on the deck never stops a lift-off), `WreckMask`, `PlayerMask`, `PropMask`, `ProbeMask` (World, Hull, Water: hover engines ride water), `GearMask` (World, Hull, Flora: legs stand on solid things only, and on a tree only if it takes the craft's weight), `CabinMask`.
+  Look-target layers (bits 24 to 27: `Usable`, `Creatures`, `People`, `Plants`) are no body's: things met along a look with no collider, answered by each world's own systems through its `WorldQuery`.
+
+  Masks: `VesselMask` (World, Hull, Flora, Canopy: players and props get out of a hull's way, so a crate on the deck never stops a lift-off), `WreckMask`, `PlayerMask`, `PropMask`, `ProbeMask` (World, Hull, Water: hover engines ride water), `GearMask` (World, Hull, Flora, Canopy: legs stand on solid things only, and on a tree only if it takes the craft's weight), `CabinMask`.
+- **Queries** (`Engine/WorldQuery.cs`): every ray and shape query of a world goes through its one `WorldQuery`, held by its `OwnWorld` (`WorldQuery.Of(node)`), on a named `Mask` (Sight, ShotStop, Cover, Use, Solid, Work, Hulls, Bodies, Plants, Screens, Cabin, Ground, Rest, Trees, Site, or a body's own); no caller builds a bitmask. Its look takes the nearest thing along a line, a collider or a look target; from aboard, the structure's cabin answers for it; an aimed mask passes the world's ignore list. The core's `IWorldQuery` is answered through it (`GodotQuery`).
 - **Gravity:** one `ZoneGravity` per zone (uniform, nothing above the atmosphere ceiling) and one `CoreGravity` per structure core: on by default, toggleable, costs no power, and pulls toward the structure's own floor on bodies in its cabin world. With the core off, the zone's gravity reaches into the cabin, turned into the structure's frame (none in space). Riders out on the hull feel exactly the same gravity as inside (see riding).
 
 ## One tick

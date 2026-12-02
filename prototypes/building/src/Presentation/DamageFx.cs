@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 
 namespace GalHack.Structures.Presentation;
@@ -26,8 +27,8 @@ public partial class DamageFx : Node3D
     const int MaxChips = 64, MaxMarks = 32, MaxSmokes = 8, MaxPerChunk = 3, MaxBurstsPerFrame = 4, MaxBurstsLive = 12;
     const float Settled = 3f, Fade = 1.2f, MarkLife = 40f, MarkFade = 6f;
 
-    /// <summary>What chips land on: every layer unless a game narrows it.</summary>
-    public uint GroundMask = uint.MaxValue;
+    /// <summary>What chips land on.</summary>
+    public Mask Ground = Mask.Solid;
 
     public Structure Structure { get; private set; }
 
@@ -211,12 +212,8 @@ public partial class DamageFx : Node3D
             Rest = -1f,
         };
         // One ray when it's thrown, no physics after that: it settles where the ground is.
-        if (IsInsideTree() && GetWorld3D()?.DirectSpaceState is PhysicsDirectSpaceState3D space)
-        {
-            var query = PhysicsRayQueryParameters3D.Create(chip.Position, chip.Position + Vector3.Down * 40f, GroundMask);
-            Godot.Collections.Dictionary hit = space.IntersectRay(query);
-            if (hit.Count > 0) chip.Floor = ((Vector3)hit["position"]).Y + chip.Size * 0.5f;
-        }
+        if (IsInsideTree() && WorldQuery.Of(this).Ray(chip.Position, chip.Position + Vector3.Down * 40f, Ground, out QueryHit hit))
+            chip.Floor = hit.Point.Y + chip.Size * 0.5f;
         _chips.Add(chip);
     }
 

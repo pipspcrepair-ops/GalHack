@@ -22,6 +22,9 @@
          numbers. And the one engine helper the walker uses as it is: the step-up. -->
     <Compile Include="..\..\shared\Physics\Core\**\*.cs" />
     <Compile Include="..\..\shared\Physics\Engine\Steps.cs" />
+    <!-- Every ray and shape query goes through its world's WorldQuery (ARCHITECTURE.md section 6). -->
+    <Compile Include="..\..\shared\Physics\Engine\WorldQuery.cs" />
+    <Compile Include="..\..\shared\Physics\Engine\OwnWorld.cs" />
     <!-- The sky seam check every prototype with a sky of its own runs (tests/SkyTest). -->
     <Compile Include="..\..\shared\Sky\**\*.cs" />
     <!-- The pure cores this prototype builds on, used in place. Only engine-free code (and plain

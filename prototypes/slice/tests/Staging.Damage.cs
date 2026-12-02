@@ -80,7 +80,7 @@ public sealed partial class Staging
             {
                 Vector3 aim = at + new Vector3((float)rng.NextDouble() * 1.8f - 0.9f, (float)rng.NextDouble() * 0.9f - 0.45f, (float)rng.NextDouble() * 1.8f - 0.9f);
                 Vector3 dir = (aim - from).Normalized();
-                if (Slice.Game.WorldRay.Cast(_game.Zone, null, from, dir, 20f, GalHack.Physics.Layers.Hull, out Slice.Game.LookHit hit) && hit.OnBlock)
+                if (_game.Zone.Look(from, dir, 20f, GalHack.Physics.Engine.Mask.Hulls, out Slice.Game.LookHit hit) && hit.OnBlock)
                     hit.Vessel.Hits.Shot(hit.Cell, hit.Point.ToNumerics(), hit.Normal.ToNumerics(), 18f, DamageType.Energy);
             }
             yield return 0;

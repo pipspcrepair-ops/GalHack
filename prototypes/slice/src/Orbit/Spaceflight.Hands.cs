@@ -70,9 +70,11 @@ public partial class Spaceflight
         }
     }
 
+    /// <summary>The sleeper's look in their world.</summary>
+    bool Look(float reach, Mask mask, out LookHit look) => Game.Zone.Look(Game.Survivor, reach, mask, out look);
+
     /// <summary>The look is on a block of a vessel within salvage reach.</summary>
-    bool OnWreckBlock() => WorldRay.Cast(Game.Zone, Game.Survivor, Rules.Wrecks.SalvageReach, Layers.Hull, out LookHit look)
-                           && look.Vessel != null && look.Vessel.Structure.Has(look.Cell);
+    bool OnWreckBlock() => Look(Rules.Wrecks.SalvageReach, Mask.Hulls, out LookHit look) && look.Vessel != null && look.Vessel.Structure.Has(look.Cell);
 
     void Halt()
     {
@@ -102,7 +104,7 @@ public partial class Spaceflight
             _lastRefusal = null;
             return;
         }
-        if (!WorldRay.Cast(Game.Zone, Game.Survivor, Rules.Wrecks.SalvageReach, Layers.Hull, out LookHit look) || look.Vessel == null
+        if (!Look(Rules.Wrecks.SalvageReach, Mask.Hulls, out LookHit look) || look.Vessel == null
             || !look.Vessel.Structure.TryGet(look.Cell, out Block block))
         {
             Halt();
@@ -191,7 +193,7 @@ public partial class Spaceflight
         _shotCooldown = 0.35f;
         Survivor s = Game.Survivor;
         Vector3 eye = s.WorldEye(), dir = s.WorldLook();
-        bool hit = WorldRay.Cast(Game.Zone, s, 120f, Layers.Hull | Layers.Props, out LookHit look);
+        bool hit = Look(120f, Mask.ShotStop, out LookHit look);
         Vector3 end = hit ? look.Point : eye + dir * 120f;
         Vector3 muzzle = eye + dir * 0.6f + s.WorldUp() * -0.25f;
         Game.Shots?.Fire(muzzle, end, new Color("6ff2e0"), () => { if (hit) Game.Shots.Impact(look.Point, look.Normal, ImpactKind.Block); });
@@ -208,7 +210,7 @@ public partial class Spaceflight
     void Claim()
     {
         string item = Game.Pack.InHand.Item;
-        if (!WorldRay.Cast(Game.Zone, Game.Survivor, Slice.Game.Game.UseReach + 1f, Layers.Hull, out LookHit look) || look.Vessel == null)
+        if (!Look(Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel == null)
         {
             Game.Say("NO WRECK BLOCK", Tones.Caution);
             return;
@@ -243,32 +245,13 @@ public partial class Spaceflight
 
     // ---- E: doors ------------------------------------------------------------------------------
 
-    /// <summary>
-    /// E in space on a wreck's door: with no power it is forced open (or shut) by hand.
-    /// The game asks this before its own E. False if there is no door under the crosshair.
-    /// </summary>
-    public bool Use()
+    /// <summary>E in space on a door (the game's aim found it): with no power it is forced open (or shut) by hand.</summary>
+    public void ForceDoor(Vessel v, Int3 cell)
     {
-        if (!Game.InOrbit || !DoorInReach(out Vessel v, out Int3 cell)) return false;
         Building.Toggle(v.Structure, cell);
         v.ApplyEdits();
         bool open = v.Structure.Get(cell).Open;
         Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(StructureBridge.CellCenter(v.Structure, cell)), open ? 0.6f : 0.5f, -3f);
         DoorCycled?.Invoke(v, cell, open);
-        return true;
-    }
-
-    /// <summary>The prompt by the crosshair for a door in reach, or null.</summary>
-    public string UsePrompt() => Game.InOrbit && DoorInReach(out _, out _) ? "E  Force the door" : null;
-
-    bool DoorInReach(out Vessel v, out Int3 cell)
-    {
-        v = null;
-        cell = default;
-        if (!WorldRay.Cast(Game.Zone, Game.Survivor, Slice.Game.Game.UseReach, Layers.World | Layers.Hull | Layers.Props, out LookHit look) || look.Vessel == null) return false;
-        if (!look.Vessel.Structure.TryGet(look.Cell, out Block b) || !look.Vessel.Structure.TypeOf(b).IsDoor) return false;
-        v = look.Vessel;
-        cell = look.Cell;
-        return true;
     }
 }

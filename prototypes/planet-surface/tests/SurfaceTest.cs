@@ -1149,7 +1149,7 @@ public partial class SurfaceTest : Node
         bool aimed = _main.Tool.AimingAtTree && _main.Tool.TargetTree.Id == tree.solid.Id;
         bool felled = _main.Tool.FellAtTarget();
         Vector3 eye = player.EyePosition;
-        var ray = PhysicsRayQueryParameters3D.Create(eye, eye + player.LookDirection * 4f, Layers.Flora);
+        var ray = PhysicsRayQueryParameters3D.Create(eye, eye + player.LookDirection * 4f, Layers.Flora | Layers.Canopy);
         bool goneAtOnce = player.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
         (progress, _) = await WalkForward(1.5f);
         bool walkThrough = progress > 3.2f;

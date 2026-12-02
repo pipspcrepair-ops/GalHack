@@ -112,7 +112,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     {
         Vector3 from = zone.Wildlife.FromPatch(c.Position) + Vector3.Up * 0.8f, to = target - from;
         float reach = to.Length();
-        if (reach < 0.1f || !WorldRay.Cast(zone, null, from, to / reach, reach, GalHack.Physics.Layers.Hull, out LookHit hit) || !hit.OnBlock) return false;
+        if (reach < 0.1f || !zone.Look(from, to / reach, reach, Mask.Hulls, out LookHit hit) || !hit.OnBlock) return false;
         hit.Vessel.Hits.Shot(hit.Cell, hit.Point.ToNumerics(), hit.Normal.ToNumerics(), c.Stats.Damage, DamageType.Kinetic);
         return true;
     }

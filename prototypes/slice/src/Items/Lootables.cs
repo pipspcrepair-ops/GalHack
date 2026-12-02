@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Physics.Engine;
 using Godot;
 using Wildlife;
 using Layers = GalHack.Physics.Layers;
@@ -72,7 +73,7 @@ public sealed class Lootable
 /// colour), with a collision shape of the same hull. It comes down on a real arc and rests on the first
 /// face it meets under it, its bottom flat on that face: never in the air, never in the ground.
 /// </summary>
-public partial class Lootables : Node3D
+public partial class Lootables : Node3D, ILookTargets
 {
     public ItemCatalogue Items;
     public readonly List<Lootable> All = new();
@@ -93,8 +94,6 @@ public partial class Lootables : Node3D
     /// <summary>A bag of hide: what's left of an animal once its body is gone.</summary>
     public static readonly Color HideColour = new("7f5539");
 
-    /// <summary>What a bag lands and rests on: the ground and rock, hulls, a place's floors and furniture (its scenery layer), boulders and logs.</summary>
-    public const uint RestOn = Layers.World | Layers.Hull | Layers.Flora | (1u << 10);
 
     /// <summary>How fast things fall here, m/s²: the zone's own gravity (none in orbit; a bag made outside any zone, a test's, a start world's).</summary>
     float Fall => GetParent() is Slice.Surface.SurfaceZone zone ? zone.Physics.Zone.Strength : GalHack.Physics.Units.StandardGravity;
@@ -161,18 +160,22 @@ public partial class Lootables : Node3D
         return bag;
     }
 
+    public override void _EnterTree() => WorldQuery.Of(this).Add(this);
+    public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
+
     /// <summary>
-    /// The container whose body a ray meets first within reach, or null. Each is a ball round its middle a
-    /// little bigger than what's drawn (a cache with its lid, a bag, a body's bulk): wherever the look lands on it,
-    /// from any side or from above, it's that container, as long as nothing solid stands nearer. The ball is
-    /// met where the ray enters it, not at its middle: a look that stops on a cache's own lid (a fifth of a
-    /// metre short of its middle and more) is a look at the cache. <paramref name="reach"/> is how far the
-    /// look goes before something solid stops it; distance is where it meets the container.
+    /// The container a look meets first within reach (its world's look asks: <see cref="Layers.Usable"/>). Each is a ball round
+    /// its middle a little bigger than what's drawn (a cache with its lid, a bag, a body's bulk): wherever the look lands on it,
+    /// from any side or from above, it's that container, as long as nothing nearer stands in the way. The ball is met where the
+    /// look enters it, not at its middle: a look that stops on a cache's own lid (a fifth of a metre short of its middle and
+    /// more) is a look at the cache.
     /// </summary>
-    public Lootable Pick(Vector3 eye, Vector3 dir, float reach, out float distance)
+    bool ILookTargets.Along(uint layers, Vector3 eye, Vector3 dir, float reach, out LookTarget hit)
     {
+        hit = default;
+        if ((layers & Layers.Usable) == 0) return false;
         Lootable best = null;
-        distance = reach;
+        float distance = reach;
         foreach (Lootable l in All)
         {
             // A body is searched wherever the look lands on it as it lies (fallen, tumbled): its drawn parts.
@@ -190,7 +193,9 @@ public partial class Lootables : Node3D
             distance = MathF.Max(0f, enter);
             best = l;
         }
-        return best;
+        if (best == null) return false;
+        hit = new LookTarget(distance, -dir, best);
+        return true;
     }
 
     /// <summary>A creature's drawn body (its view), while the wildlife still draws it (set by the game): what a look at its body meets.</summary>
@@ -277,10 +282,9 @@ public partial class Lootables : Node3D
     void Fly(Lootable l, Vector3 v, float dt)
     {
         Vector3 from = l.Position, to = from + v * dt;
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from + Vector3.Up * 0.05f, to, RestOn));
-        if (hit.Count > 0)
+        if (WorldQuery.Of(this).Ray(from + Vector3.Up * 0.05f, to, Mask.Rest, out QueryHit hit))
         {
-            Vector3 p = (Vector3)hit["position"], n = (Vector3)hit["normal"];
+            Vector3 p = hit.Point, n = hit.Normal;
             if (n.Y > 0.5f) { Rest(l, p); return; }
             // (A wall or a trunk: off it. A ceiling: back down.)
             Vector3 side = new(n.X, 0f, n.Z);
@@ -326,11 +330,7 @@ public partial class Lootables : Node3D
     }
 
     /// <summary>The first face a bag would rest on straight under a point (from a little above it), or null.</summary>
-    Vector3? Under(Vector3 at)
-    {
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.35f, at + Vector3.Down * 60f, RestOn));
-        return hit.Count > 0 ? (Vector3)hit["position"] : null;
-    }
+    Vector3? Under(Vector3 at) => WorldQuery.Of(this).Ray(at + Vector3.Up * 0.35f, at + Vector3.Down * 60f, Mask.Rest, out QueryHit hit) ? hit.Point : null;
 
     // ---- Looks ----------------------------------------------------------------------------------
 

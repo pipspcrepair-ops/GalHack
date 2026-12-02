@@ -27,7 +27,6 @@ public partial class Game
 
     void StepGestures(Controls c)
     {
-        StepRobbing(c);
         bool held = c.IsHeld(Key.Z) && !Suit.Dead;
         if (held)
         {
@@ -50,11 +49,9 @@ public partial class Game
     /// <summary>Robbed someone (tests).</summary>
     public int Robbed { get; private set; }
 
-    /// <summary>E on someone holding their hands up to you, close by: you take what they carry. Possible, and costly (<see cref="Town"/>).</summary>
-    void StepRobbing(Controls c)
+    /// <summary>E on someone holding their hands up to you, close by (<see cref="Aim"/>): you take what they carry. Possible, and costly (<see cref="Town"/>).</summary>
+    void Rob(Town.Person p)
     {
-        if (!c.WasPressed(Key.E) || Places?.Robbable(Survivor.WorldFeet) is not Town.Person p) return;
-        c.Pressed.Remove(Key.E);
         p.Town.Rob(p);
         Robbed++;
         var kit = Zone.Data.Rules.Materials.StartKit;

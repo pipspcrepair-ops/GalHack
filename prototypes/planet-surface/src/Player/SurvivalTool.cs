@@ -6,6 +6,7 @@ using PlanetSurface.Fx;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
 using TerrainDigging.Terrain;
+using GalHack.Physics.Engine;
 using Layers = GalHack.Physics.Layers;
 
 namespace PlanetSurface.Player;
@@ -86,19 +87,16 @@ public partial class SurvivalTool : Node
         Vector3 eye = Player.EyePosition, dir = Player.LookDirection;
         HasTarget = Terrain.Store.Raycast(ToN(eye), ToN(dir), Reach, out Int3 cell, out Int3 face, out float distance);
         AimingAtStructure = false;
-        var query = PhysicsRayQueryParameters3D.Create(eye, eye + dir * Reach, Layers.Hull);
-        var hit = Player.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count > 0 && (!HasTarget || eye.DistanceTo((Vector3)hit["position"]) < distance))
+        WorldQuery world = WorldQuery.Of(Player);
+        if (world.Ray(eye, eye + dir * Reach, Mask.Hulls, out QueryHit hit) && (!HasTarget || hit.Distance < distance))
         {
             HasTarget = false;
             AimingAtStructure = true;
         }
         // A trunk or a boulder in front of the ground: a tree can be felled, a boulder only blocks the tool.
         AimingAtTree = false;
-        var flora = PhysicsRayQueryParameters3D.Create(eye, eye + dir * Reach, Layers.Flora);
-        var floraHit = Player.GetWorld3D().DirectSpaceState.IntersectRay(flora);
-        if (!AimingAtStructure && floraHit.Count > 0 && (!HasTarget || eye.DistanceTo((Vector3)floraHit["position"]) < distance)
-            && Main.Streamer.SolidHit((Rid)floraHit["rid"], (int)floraHit["shape"], out FloraSolid solid))
+        if (!AimingAtStructure && world.Ray(eye, eye + dir * Reach, Mask.Trees, out QueryHit floraHit) && (!HasTarget || floraHit.Distance < distance)
+            && Main.Streamer.SolidHit(floraHit.Rid, floraHit.Shape, out FloraSolid solid))
         {
             HasTarget = false;
             AimingAtTree = solid.Fellable;

@@ -425,13 +425,13 @@ public partial class AftermathTest : Node
         foreach (Vector3 p in new[] { Vector3.Zero, new(0.15f, 0f, 0f), new(-0.15f, 0f, 0f), new(0f, 0f, 0.12f), new(0f, 0f, -0.12f) })
         {
             Vector3 at = t * p;
-            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.4f, at + Vector3.Down * 2f, Lootables.RestOn));
+            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.4f, at + Vector3.Down * 2f, GalHack.Physics.Engine.Mask.Rest.Physics));
             if (hit.Count == 0) continue;
             float d = at.Y - ((Vector3)hit["position"]).Y;
             gap = MathF.Min(gap, MathF.Max(0f, d));
             sink = MathF.Max(sink, -d);
         }
-        var q = new PhysicsShapeQueryParameters3D { Shape = Shrunk(), CollisionMask = Lootables.RestOn, Transform = t };
+        var q = new PhysicsShapeQueryParameters3D { Shape = Shrunk(), CollisionMask = GalHack.Physics.Engine.Mask.Rest.Physics, Transform = t };
         bool overlap = space.IntersectShape(q, 4).Count > 0;
         return (gap == float.MaxValue ? 0f : gap, sink, overlap);
     }
@@ -514,7 +514,7 @@ public partial class AftermathTest : Node
 
     Vector3 Slope(Vector3 at)
     {
-        var hit = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 1f, at + Vector3.Down * 3f, Lootables.RestOn));
+        var hit = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 1f, at + Vector3.Down * 3f, GalHack.Physics.Engine.Mask.Rest.Physics));
         return hit.Count > 0 ? (Vector3)hit["normal"] : Vector3.Up;
     }
 

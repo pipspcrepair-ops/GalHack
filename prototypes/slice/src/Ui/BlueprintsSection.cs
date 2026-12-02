@@ -5,6 +5,7 @@ using DiegeticUi.Theme;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
 using ShipHandling.Handling;
@@ -91,7 +92,7 @@ public sealed class BlueprintsSection : IMenuSection
     {
         Survivor s = _game.Survivor;
         if (Owned(s.Seated)) return s.Seated;
-        if (WorldRay.Cast(_game.Zone, s, 40f, Layers.World | Layers.Hull, out LookHit hit) && Owned(hit.Vessel)) return hit.Vessel;
+        if (s.Zone.Look(s, 40f, Mask.Solid, out LookHit hit) && Owned(hit.Vessel)) return hit.Vessel;
         return Owned(s.Aboard) ? s.Aboard : null;
     }
 

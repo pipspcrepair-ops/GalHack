@@ -33,7 +33,6 @@ public static class Handover
         vessel?.Attached.Detach();
         if (sleeper) survivor.Attached.Detach();
         List<Body> moving = from.Physics.Release(carried);
-        foreach (Body b in moving) from.Host.Query.Forget(b);
 
         // The new place. Riders keep their place aboard (their positions are the cabin's).
         N.Quaternion turn = N.Quaternion.Normalize(rotation * N.Quaternion.Conjugate(carried.Rotation));

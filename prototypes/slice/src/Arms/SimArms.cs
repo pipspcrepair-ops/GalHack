@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using GalHack.Arms;
+using GalHack.Physics.Engine;
 using Godot;
 using Slice.Surface;
 using Wildlife;
@@ -105,8 +106,7 @@ public sealed class SimArms
         {
             k.LookedAt = Now;
             Vector3 from = Muzzle(c, k, origin);
-            var q = PhysicsRayQueryParameters3D.Create(from, aim, Layers.World | Layers.Hull | Layers.Flora); // (what stops a shot: a trunk it took cover by too)
-            k.Clear = _host.GetWorld3D().DirectSpaceState.IntersectRay(q).Count == 0;
+            k.Clear = Patch.Zone.Query.Clear(from, aim, Mask.ShotStop); // (what stops a shot: a trunk it took cover by, a crown's leaves)
             // And no body in it but its target's: it never fires through a friend (FireLine).
             k.Masked = k.Clear && FireLine.Masked(Patch, _host.Game.Places, from, aim, c, MeantOf(t), AtYou(t));
             k.Clear &= !k.Masked;

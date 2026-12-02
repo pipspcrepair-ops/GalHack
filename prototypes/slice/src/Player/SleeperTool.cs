@@ -36,8 +36,8 @@ public enum ToolMode { Gather, Repair }
 /// ground, plants and places are gathered as before (terrain-digging's rules: bedrock and anchored
 /// ground refuse), with the lightning arcing to what is worked. Repair is a luminous green cone,
 /// harmless to anyone and anything: it mends a damaged block, or restores a destroyed one, when the
-/// bag or the core's storage holds what it takes. Every ray asks the world the sleeper is in
-/// (<see cref="WorldRay"/>), so inside a vessel the tool meets the vessel's own walls.
+/// bag or the core's storage holds what it takes. Every ray is the zone's look (<see cref="SurfaceZone.Look(Slice.Player.Survivor, float, Mask, out LookHit)"/>)
+/// on the beam's mask, so inside a vessel the tool meets the vessel's own walls, and the nearest thing along it is what it works.
 /// </summary>
 public sealed class SleeperTool
 {
@@ -188,7 +188,7 @@ public sealed class SleeperTool
 
     (float, float)? HealthOn(float range)
     {
-        if (!WorldRay.Cast(_zone, _survivor, range, Layers.World | Layers.Hull, out LookHit look)) return PlantOn();
+        if (!_zone.Look(_survivor, range, Mask.Work, out LookHit look)) return PlantOn();
         if (look.Vessel is Slice.Vessels.Vessel v)
             return v.Structure.TryGetBlock(look.Cell, out _, out GalHack.Structures.Block b) ? (b.Hp, v.Structure.StatsOf(b).MaxHp) : null;
         if (Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return Places.Health(h);
@@ -197,8 +197,16 @@ public sealed class SleeperTool
 
     /// <summary>The plant the gather blast would wear (<see cref="CutPlant"/>'s), as its hit points.</summary>
     (float, float)? PlantOn() =>
-        Mode == ToolMode.Gather && FloraFinder.Nearest(_zone.Streamer, _survivor.WorldEye(), _survivor.WorldLook(), _rules.CutReach, out TerrainStreamer.PlantSighting s)
-        && !_zone.Planet.Felled.Contains(s.Id) ? _zone.PlantHealth(s) : null;
+        Mode == ToolMode.Gather && PlantAimed(out TerrainStreamer.PlantSighting s) && !_zone.Planet.Felled.Contains(s.Id) ? _zone.PlantHealth(s) : null;
+
+    /// <summary>The plant the look meets within the cut's reach (a plant reaches half a metre past it).</summary>
+    bool PlantAimed(out TerrainStreamer.PlantSighting plant)
+    {
+        plant = default;
+        if (!_zone.Look(_survivor, _rules.CutReach + 0.5f, Mask.Plants, out LookHit look) || look.Thing is not TerrainStreamer.PlantSighting s) return false;
+        plant = s;
+        return true;
+    }
 
     // ---- Aim -----------------------------------------------------------------------------------
 
@@ -207,17 +215,15 @@ public sealed class SleeperTool
         Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
         PlanetTerrain terrain = _zone.Planet.Terrain;
         HasTarget = terrain.Store.Raycast(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out Int3 cell, out _, out float ground);
-        // A structure's block (the one you are in, from inside) nearer than the ground blocks the dig.
-        // (Trunks share the props layer with devices: only a structure's block or a device counts.)
-        OnBlock = WorldRay.Cast(_zone, _survivor, _rules.Reach, Layers.Hull | Layers.Props, out LookHit block)
-                  && (block.OnBlock || _zone.Devices.Exists(d => d.Collider == block.Collider))
-                  && (!HasTarget || block.Distance < ground);
+        // The nearest thing the beam meets: a structure's block (the one you are in, from inside) or a device nearer than the
+        // ground blocks the dig; a place's block or piece, a wreck or an ore rock is worked instead.
+        bool seen = _zone.Look(_survivor, _rules.Reach, Mask.Work, out LookHit p);
+        OnBlock = seen && (p.OnBlock || _zone.Devices.Exists(d => d.Collider == p.Collider)) && (!HasTarget || p.Distance < ground);
         TargetLabel = "";
         _placeHit = null;
         _wreck = null;
         _tell = null;
-        if (!OnBlock && WorldRay.Cast(_zone, _survivor, _rules.Reach, Layers.World | Layers.Props | Place.SceneryLayer, out LookHit p)
-            && (!HasTarget || p.Distance < ground + 0.05f))
+        if (seen && !OnBlock && (!HasTarget || p.Distance < ground + 0.05f))
         {
             _placePoint = p.Point;
             if (Places.Resolve(p.Collider, p.Point, p.Normal, out PoiPlaces.Hit h, p.Shape)) _placeHit = h;
@@ -433,8 +439,7 @@ public sealed class SleeperTool
     public bool CutPlant(out Vector3 struck)
     {
         struck = default;
-        if (!FloraFinder.Nearest(_zone.Streamer, _survivor.WorldEye(), _survivor.WorldLook(), _rules.CutReach, out TerrainStreamer.PlantSighting sighting)
-            || _zone.Planet.Felled.Contains(sighting.Id))
+        if (!PlantAimed(out TerrainStreamer.PlantSighting sighting) || _zone.Planet.Felled.Contains(sighting.Id))
             return false;
         Vector3 plant = sighting.Root;
         float scale = sighting.Scale, size = Math.Clamp(scale, 0.5f, 3f);
@@ -632,18 +637,18 @@ public sealed class SleeperTool
     /// </summary>
     bool Harvest(Vector3 eye, Vector3 dir, float reach)
     {
-        Creature body = null;
+        // The first body along it, a creature's or a person's (anyone's but a sleeper's), on past the living.
+        object owner = null;
         float from = 0f;
-        for (int k = 0; k < 4 && body == null && from < reach; k++)
+        for (int k = 0; k < 4 && owner == null && from < reach; k++)
         {
-            Creature c = _zone.Wildlife.Raycast(eye + dir * from, dir, reach - from, out float d, out _);
-            if (c == null) break;
-            if (c.Dead && c.Species.Id != CharacterModel.Sleeper.Id) { body = c; reach = from + d; }
-            else from += d + 0.5f; // on past the living
+            if (!_zone.Look(eye + dir * from, dir, reach - from, Mask.Bodies, out LookHit b)) break;
+            if (b.Thing is Creature { Dead: true } c && c.Species.Id != CharacterModel.Sleeper.Id || b.Thing is Town.Person { Dead: true }) owner = b.Thing;
+            else from += b.Distance + 0.5f;
         }
-        Town.Person person = Places.PersonAlong(eye, dir, reach, out _, dead: true);
-        object owner = (object)person ?? body;
         if (owner == null) return false;
+        Town.Person person = owner as Town.Person;
+        Creature body = owner as Creature;
         Vector3 at = person != null ? person.Town.World(person.Pos) : _zone.Wildlife.WorldOf(body);
         if (_zone.Loot.All.FirstOrDefault(l => l.Kind == LootKind.Corpse && l.Owner == owner) is Lootable loot)
         {
@@ -771,7 +776,7 @@ public sealed class SleeperTool
             Arms.Sounds.Play(CombatSound.Mend, Muzzle(), 0.95f + 0.1f * (float)Random.Shared.NextDouble(), -10f);
         }
         Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
-        if (WorldRay.Cast(_zone, _survivor, r.Range, Layers.World | Layers.Hull, out LookHit look) && look.OnBlock
+        if (_zone.Look(_survivor, r.Range, Mask.Work, out LookHit look) && look.OnBlock
             && look.Vessel.Structure.TryGetBlock(look.Cell, out SInt3 anchor, out GalHack.Structures.Block b) && b.Hp < look.Vessel.Structure.StatsOf(b).MaxHp - 0.01f)
         {
             Slice.Vessels.Vessel v = look.Vessel;
@@ -862,31 +867,4 @@ public sealed class SleeperTool
     }
 }
 
-/// <summary>Finds the plant nearest a look ray, from the planet streamer's own flora scatter.</summary>
-public static class FloraFinder
-{
-    public static bool Nearest(TerrainStreamer streamer, Vector3 eye, Vector3 dir, float reach, out TerrainStreamer.PlantSighting found)
-    {
-        found = default;
-        float best = float.MaxValue;
-        foreach (TerrainStreamer.PlantSighting seen in streamer.FloraNear(eye, reach + 2f))
-        {
-            Vector3 root = seen.Root;
-            float s = seen.Scale;
-            // A plant is a column from its root up to about twice its scale, as wide as it really is:
-            // a plant you aren't pointing at never takes the pulse from the ground you are.
-            Vector3 mid = root + Vector3.Up * Mathf.Min(1.2f, s);
-            float along = (mid - eye).Dot(dir);
-            if (along < 0f || along > reach + 0.5f) continue;
-            var book = streamer.World.Flora.Book.Plants;
-            float trunk = seen.Plant >= 0 && seen.Plant < book.Count ? book[seen.Plant].TrunkRadius * s : 0f;
-            if ((eye + dir * along - mid).Length() > Mathf.Max(0.35f + 0.3f * s, trunk + 0.3f)) continue;
-            if (along < best)
-            {
-                best = along;
-                found = seen;
-            }
-        }
-        return best < float.MaxValue;
-    }
-}
+

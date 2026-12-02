@@ -249,7 +249,8 @@ public partial class SleeperToolTest : Node
     {
         Vector3 eye = _game.Survivor.WorldEye(), dir = _game.Survivor.WorldLook();
         bool met = _game.Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out ShotHit hit);
-        return $"the blast meets {(met ? hit.Kind.ToString() : "nothing")}{(met && hit.Thing == v ? " on it" : "")} at {hit.Distance:F1} m; the take-down on it {Tool.OnStructure && _game.Builder.TargetVessel == v} ({_game.Builder.Verdict})";
+        string what = hit.Thing switch { Node n => $" ({n.Name}, layer {(n as CollisionObject3D)?.CollisionLayer})", Rid r => $" (a server body on layer {PhysicsServer3D.BodyGetCollisionLayer(r)})", null => "", var t => $" ({t.GetType().Name})" };
+        return $"the blast meets {(met ? hit.Kind.ToString() : "nothing")}{(met && hit.Thing == v ? " on it" : met ? what : "")} at {hit.Distance:F1} m; the take-down on it {Tool.OnStructure && _game.Builder.TargetVessel == v} ({_game.Builder.Verdict})";
     }
 
     /// <summary>The cell of a structure the blast along the look meets first, if it meets that structure.</summary>
@@ -305,7 +306,7 @@ public partial class SleeperToolTest : Node
         var before = bill.ToDictionary(kv => kv.Key, kv => bag0.GetValueOrDefault(kv.Key));
         int whole0 = bag0.GetValueOrDefault(blockItem);
         Check(!SleeperTool.Ours(theirs) && hurt.Count == 1 && Tool.Extracted == extracted + 1 && Fx.LightningArcs >= arcs + 3,
-            $"a raider core's block takes damage instead ({max:F0} to {hp:F0} hit points), the lightning arcing over it ({Fx.LightningArcs - arcs} arcs)");
+            $"a raider core's block takes damage instead ({max:F0} to {hp:F0} hit points), the lightning arcing over it ({Fx.LightningArcs - arcs} arcs; {Aimed(theirs)}; on a block {Tool.OnBlock}, on a place {Tool.OnPlace}; the tool's look {(_game.Zone.Look(_game.Survivor, 10f, GalHack.Physics.Engine.Mask.Work, out LookHit lk) ? $"{lk.Vessel?.Name ?? (lk.Collider as Node)?.Name ?? "?"} at {lk.Distance:F2} m" : "nothing")}, hand {_game.Pack.Hand}, mode {Tool.Mode}, menu {_game.Menu.IsOpen}, screen {_game.MachineScreens?.Pointer?.Target != null})");
         foreach (int x in _drive.LookAt(FaceOf(theirs, cell), 6)) yield return x;
         foreach (int x in _drive.HoldPrimary(FaceOf(theirs, cell), 3000, () => !ts.Has(cell))) yield return x;
         var got = bill.ToDictionary(kv => kv.Key, kv => _game.Pack[kv.Key] - before[kv.Key]);
@@ -523,7 +524,7 @@ public partial class SleeperToolTest : Node
         S.Structure s = v.Structure;
         // The block the look lands on when aimed at the row's first (from where you stand that may be the core).
         foreach (int x in _drive.LookAt(FaceOf(v, cells[0]), 6)) yield return x;
-        S.Int3 hurt = WorldRay.Cast(_game.Zone, _game.Survivor, _game.Zone.Data.Rules.Tool.Repair.Range, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull, out LookHit on) && on.Vessel == v ? on.Cell : cells[0], gone = cells[3];
+        S.Int3 hurt = _game.Zone.Look(_game.Survivor, _game.Zone.Data.Rules.Tool.Repair.Range, GalHack.Physics.Engine.Mask.Work, out LookHit on) && on.Vessel == v ? on.Cell : cells[0], gone = cells[3];
         float max = s.StatsOf(s.Get(hurt)).MaxHp;
         s.SetHp(hurt, max * 0.3f);
         v.ApplyEdits();

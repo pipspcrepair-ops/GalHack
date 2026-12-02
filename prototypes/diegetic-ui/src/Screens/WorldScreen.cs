@@ -33,7 +33,7 @@ public partial class ScreenViewport : SubViewport
 public partial class WorldScreen : Node3D, IFocusTarget
 {
     /// <summary>The physics layer screens are picked on unless a project gives its own (<see cref="PickLayer"/>).</summary>
-    public const uint DefaultPickLayer = 1u << 1;
+    public const uint DefaultPickLayer = GalHack.Physics.Layers.Screens;
 
     /// <summary>The cursor arrow's height on the page, in page pixels, unless something sets <see cref="CursorSize"/>.</summary>
     public const float DefaultCursorSize = 30;

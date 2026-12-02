@@ -73,6 +73,14 @@ public partial class PlaceLootTest : FocusScene
     {
         foreach (int x in drive.LookAt(at, 8)) yield return x;
         string prompt = drive.Game.UsePrompt();
+        if (prompt == "")
+        {
+            // (For a failure's line: what the look met instead.)
+            Game.Game g = drive.Game;
+            prompt = g.Zone.Look(g.Survivor, Game.Game.UseReach, GalHack.Physics.Engine.Mask.Use, out Slice.Game.LookHit met)
+                ? $"(no prompt: the look met {(met.Thing is Wildlife.Creature c ? $"{c.Species.CommonName} ({(c.Dead ? "dead" : "alive")}, {g.Zone.Wildlife.WorldOf(c)})" : met.Thing?.GetType().Name ?? (met.Collider as Node)?.Name ?? "a body")} at {met.Distance:F2} m, {at.DistanceTo(g.Survivor.WorldEye()):F2} m to the aim; the eye at {g.Survivor.WorldEye()})"
+                : $"(no prompt: the look met nothing, {at.DistanceTo(g.Survivor.WorldEye()):F2} m to the aim)";
+        }
         int had = loot.Storage.Contents.Total;
         foreach (int x in drive.Tap(Key.E)) yield return x;
         foreach (int x in drive.Wait(2)) yield return x;
@@ -142,9 +150,9 @@ public partial class PlaceLootTest : FocusScene
         Slice.Items.Lootable loot = place.Memory.Caches[stash];
         bool there = place.Nav().AccessCell(stash.Cell) is Int3;
         if (there) foreach (int x in walk.CutWay(place, place.Nav().AccessCell(stash.Cell).Value, v => there = v)) yield return x;
-        (bool opened, int had) = (false, 0);
-        if (there) foreach (int x in Take(drive, play, place.WorldOf(stash.Cell, 0.4f), loot, (o, h, _) => (opened, had) = (o, h))) yield return x;
-        Check(there && opened && had > 0 && loot.Storage.IsEmpty, $"into the hidden room, and its stash looted ({had} items{(there ? "" : $"; the way in stopped: {string.Join("; ", walk.Notes.TakeLast(2))}")})");
+        (bool opened, int had, string said) = (false, 0, "");
+        if (there) foreach (int x in Take(drive, play, place.WorldOf(stash.Cell, 0.4f), loot, (o, h, p) => (opened, had, said) = (o, h, p))) yield return x;
+        Check(there && opened && had > 0 && loot.Storage.IsEmpty, $"into the hidden room, and its stash looted ({had} items{(there ? $"; '{said}', opened {opened}, {loot.Storage.Contents.Total} left" : $"; the way in stopped: {string.Join("; ", walk.Notes.TakeLast(2))}")})");
     }
 
     /// <summary>

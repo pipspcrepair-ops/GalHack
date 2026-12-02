@@ -57,7 +57,7 @@ public sealed partial class Staging
                 {
                     if ((w - feet).Length() > 60f) return; // colliders stream in near the survivor only
                     var q = PhysicsRayQueryParameters3D.Create(w + Vector3.Up * 1.0f, w + Vector3.Down * 3f, Layers.World);
-                    q.Exclude = WorldRay.Ignored;
+
                     var r = space.IntersectRay(q);
                     // (No collider under them yet, at the edge of the streamed ground: the land itself.)
                     float gap = r.Count > 0 ? w.Y - ((Vector3)r["position"]).Y : w.Y - world.GroundHeight(Mathx.WrapX(w.X, world.Width), Mathx.Wrap(w.Z, world.Height));
