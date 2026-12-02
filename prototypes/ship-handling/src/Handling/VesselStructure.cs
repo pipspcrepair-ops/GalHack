@@ -62,9 +62,6 @@ public sealed class VesselLoadout : IVesselStructure
 {
     public string Name { get; init; } = "Vessel";
     public bool HoverMode { get; init; }
-
-    /// <summary>The thruster size the ] key adds: big engines are worth building.</summary>
-    public string MainEngine { get; init; } = "large";
     public float HullMass { get; set; }
     public float CargoMass { get; private set; }
     public Vector3 Cockpit { get; init; }
@@ -81,9 +78,6 @@ public sealed class VesselLoadout : IVesselStructure
     public IReadOnlyList<HoverEngineSpec> HoverEngines => HoverList;
     public IReadOnlyList<GearSpec> LandingGear => GearList;
     public IReadOnlyList<HullBlock> Blocks => BlockList;
-
-    /// <summary>True once <see cref="MakeLopsided"/> has piled every thruster onto one side.</summary>
-    public bool Lopsided { get; private set; }
 
     public void AddCargo(float tonnes)
     {
@@ -104,15 +98,13 @@ public sealed class VesselLoadout : IVesselStructure
             float size = t.Size == "capital" ? 3f : t.Size == "large" ? 1.2f : 0.5f;
             ThrusterList[i] = t with { Position = new Vector3(flank - size, t.Position.Y, t.Position.Z) };
         }
-        Lopsided = true;
         Revision++;
     }
 
     public VesselLoadout Clone()
     {
-        var copy = new VesselLoadout { Name = Name, HoverMode = HoverMode, MainEngine = MainEngine, HullMass = HullMass, Cockpit = Cockpit };
+        var copy = new VesselLoadout { Name = Name, HoverMode = HoverMode, HullMass = HullMass, Cockpit = Cockpit };
         copy.CargoMass = CargoMass;
-        copy.Lopsided = Lopsided;
         copy.ThrusterList.AddRange(ThrusterList);
         copy.GyroList.AddRange(GyroList);
         copy.HoverList.AddRange(HoverList);

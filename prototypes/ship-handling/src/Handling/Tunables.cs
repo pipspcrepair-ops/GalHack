@@ -15,9 +15,6 @@ public sealed class Tunables
     public TurningData Turning { get; set; } = new();
     public AssistData Assist { get; set; } = new();
     public BoostData Boost { get; set; } = new();
-    public HoverData Hover { get; set; } = new();
-    public GearData Gear { get; set; } = new();
-    public ContactData Contacts { get; set; } = new();
     public PartsData Parts { get; set; } = new();
 
     static readonly JsonSerializerOptions Options = new()
@@ -36,7 +33,6 @@ public sealed class Tunables
 
     public sealed class PlanetData
     {
-        public string Name { get; set; } = "Planet";
         public float Gravity { get; set; } = 9.8f;
         public float AtmosphereCeiling { get; set; } = 600f;
     }
@@ -82,38 +78,6 @@ public sealed class Tunables
         public float Multiplier { get; set; }
         public float Duration { get; set; }
         public float Cooldown { get; set; }
-    }
-
-    public sealed class HoverData
-    {
-        public float MaxRise { get; set; }
-        public float MaxClimbRate { get; set; }
-        public float LookAheadTime { get; set; }
-        public float LookAheadMin { get; set; }
-        public float LookAheadMax { get; set; }
-        public float StepAllowance { get; set; }
-        public float LevelRate { get; set; }
-        public float MaxSlope { get; set; }
-        public float JumpSpeed { get; set; }
-        public float JumpCooldown { get; set; }
-        public float ProbeDepth { get; set; }
-    }
-
-    public sealed class GearData
-    {
-        public float DeployAltitude { get; set; }
-        public float DeploySpeed { get; set; }
-        public float Hysteresis { get; set; }
-        public float ExtendTime { get; set; }
-        public float LandSpeed { get; set; }
-        public float IdleBeforeLanding { get; set; }
-        public float SettleTime { get; set; }
-    }
-
-    public sealed class ContactData
-    {
-        public float Restitution { get; set; }
-        public float Scrape { get; set; }
     }
 
     public sealed class PartsData

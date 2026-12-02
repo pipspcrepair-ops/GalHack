@@ -47,7 +47,7 @@ The Kestrel is the first ship a player flies, so it's forgiving: two chin retros
 
 ## Tunables
 
-Every number lives in [`data/handling.json`](data/handling.json), with a note per section saying what each one means: the planet (gravity, atmosphere ceiling), top speeds and turn caps by mass band, turning (floor, roll factor, spin-up), assist (brake floor, ease rate, cruise), boost, hover (rise limit, look-ahead, step allowance, levelling, slope limit, jump), gear (deploy altitude and speed, landing speed, settle time), contacts (restitution, scrape) and the parts catalogue (thrust and mass per thruster size, gyro torque, hover lift and ride height, gear length).
+Every number lives in [`data/handling.json`](data/handling.json), with a note per section saying what each one means: the planet (gravity, atmosphere ceiling), top speeds and turn caps by mass band, turning (floor, roll factor, spin-up), assist (brake floor, ease rate, cruise), boost and the parts catalogue (thrust and mass per thruster size, gyro torque, hover lift and ride height, gear length).
 
 ## Test it
 

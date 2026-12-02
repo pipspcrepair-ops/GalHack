@@ -5,18 +5,6 @@ namespace ShipHandling.Handling;
 /// <summary>The six ship-local directions a vessel can thrust in.</summary>
 public enum Direction { Forward, Back, Up, Down, Left, Right }
 
-/// <summary>The planet a vessel flies on. Pure data from the tunables file.</summary>
-public sealed record Planet(string Name, float Gravity, float AtmosphereCeiling)
-{
-    public static Planet From(Tunables t) => new(t.Planet.Name, t.Planet.Gravity, t.Planet.AtmosphereCeiling);
-
-    /// <summary>
-    /// Inside the atmosphere a vessel has weight and the lower air top speed; above the ceiling
-    /// it flies on space handling. One altitude switch keeps it simple and readable.
-    /// </summary>
-    public FlightConditions At(float altitude) => new(Gravity, altitude < AtmosphereCeiling);
-}
-
 /// <summary>
 /// Where a vessel is flying. <see cref="PlanetGravity"/> is always the planet's, because the
 /// lift margin is about taking off from it; <see cref="Gravity"/> is what actually pulls.

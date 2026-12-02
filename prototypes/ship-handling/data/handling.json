@@ -2,7 +2,6 @@
   "_note": "Every handling number in one place. Mass is in tonnes and thrust in kN, so thrust / mass is m/s². Speeds are m/s, angles degrees, times seconds.",
 
   "planet": {
-    "name": "Ochre IV",
     "gravity": 9.8,
     "atmosphereCeiling": 600,
     "_note": "Above the ceiling (metres of altitude) the ship flies on space handling: no weight and the space top speed."
@@ -40,38 +39,6 @@
     "multiplier": 1.5,
     "duration": 1.5,
     "cooldown": 4
-  },
-
-  "hover": {
-    "maxRise": 40,
-    "maxClimbRate": 14,
-    "lookAheadTime": 0.45,
-    "lookAheadMin": 2,
-    "lookAheadMax": 14,
-    "stepAllowance": 0.5,
-    "levelRate": 6,
-    "maxSlope": 30,
-    "jumpSpeed": 7,
-    "jumpCooldown": 1.2,
-    "probeDepth": 3,
-    "_note": "The ride-height spring's push up is limited to maxRise (m/s²). Look-ahead probes reach speed * lookAheadTime ahead (clamped); terrain ahead that rises more than stepAllowance * ride height lifts the vessel early. levelRate (1/s) settles tilt. Slopes steeper than maxSlope (°) are refused. Probes reach probeDepth * ride height below the engines."
-  },
-
-  "gear": {
-    "deployAltitude": 15,
-    "deploySpeed": 20,
-    "hysteresis": 5,
-    "extendTime": 0.8,
-    "landSpeed": 3,
-    "idleBeforeLanding": 0.3,
-    "settleTime": 0.5,
-    "_note": "Gear drops by itself below deployAltitude (m above ground) when slower than deploySpeed, and comes up again past them plus hysteresis. A ship on its gear, slower than landSpeed, with nobody touching the controls for idleBeforeLanding, settles over settleTime and stops simulating."
-  },
-
-  "contacts": {
-    "restitution": 0.2,
-    "scrape": 0.3,
-    "_note": "Contacts bounce off with restitution and lose scrape of their sliding speed only when they do damage."
   },
 
   "parts": {
