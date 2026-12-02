@@ -412,15 +412,16 @@ public partial class MoonTest : Node
         PaintedAlike(moon, farLook.Result);
     }
 
-    /// <summary>Every moon you can fly to is a body of the orbit zone with a surface of its own, from its own spec.</summary>
+    /// <summary>Every moon that stays in its world's zone is a body of the orbit zone with a surface of its own, from its own spec (one farther out has its own world: FarMoonTest).</summary>
     void EveryMoon()
     {
         StarSystem model = _game.Surface.Planet.StarSystem;
-        int inReach = model.Bodies.Count(b => b.Kind == OrbiterKind.Moon && b != model.Home && (b.Parent == model.Home || b.Parent == model.Neighbour));
+        int inReach = model.Bodies.Count(b => b.Kind == OrbiterKind.Moon && b != model.Home && (b.Parent == model.Home || b.Parent == model.Neighbour)
+                                              && Spaceflight.Stays(OrbitRules.Shared, model.Home, b));
         List<Celestial> moons = _game.Orbit.Moons.ToList();
         string Of(Celestial c) => $"{c.Name}: {c.Body.Spec.Archetype}{(c.Body.Spec.Airless ? ", cratered, no air" : ", air")}, {c.Body.Spec.WidthKm} km, {c.Surface.Physics.Zone.Strength:F1} m/s²{(c.Surface.Making ? "" : ", not made yet")}";
         Check(moons.Count == inReach && moons[0] == _game.Orbit.Moon && moons.All(c => c.Surface is { IsOtherBody: true } s && s.Spec == c.Body.Spec && s.MakeLater == (c != moons[0])),
-            $"every moon you can fly to is a body here with a surface of its own from its own spec, the thruster moon's made from the start, every other one's as you come near ({moons.Count} of {inReach}: {string.Join("; ", moons.Select(Of))})");
+            $"every moon that stays in this world is a body here with a surface of its own from its own spec, the thruster moon's made from the start, every other one's as you come near ({moons.Count} of {inReach}: {string.Join("; ", moons.Select(Of))})");
     }
 
     /// <summary>

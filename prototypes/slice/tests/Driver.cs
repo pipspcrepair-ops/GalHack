@@ -78,19 +78,10 @@ public sealed class Driver
     public void Face(Vector3 point)
     {
         var s = Game.Survivor;
-        // Level is square to the local up: the map's up on a surface, away from the body below in orbit (the orbit's frame is fixed).
-        Quaternion level = Game.InOrbit ? new Quaternion((s.WorldEye() - Game.Spaceflight.Here.Centre).Normalized(), Vector3.Up) : Quaternion.Identity;
-        Vector3 d = level * (point - s.WorldEye()).Normalized();
-        float frameHeading = MathX.Heading(level.ToNumerics() * s.WorldViewFrame);
-        float yaw = MathF.Atan2(-d.X, -d.Z) - frameHeading;
-        float pitch = MathF.Asin(Math.Clamp(d.Y, -1f, 1f));
-        if (s.Legs.Floating)
-        {
-            // Afloat in space your up can be any way at all: the look is in the view's own frame.
-            Vector3 local = MathX.Unrotate(s.WorldViewFrame, d.ToNumerics()).ToGodot();
-            yaw = MathF.Atan2(-local.X, -local.Z);
-            pitch = MathF.Asin(Math.Clamp(local.Y, -1f, 1f));
-        }
+        // The look turns in the view's own frame (the eased walk frame, the ship's turn aboard or in its seat): that is where its
+        // yaw and pitch are, whichever way up it stands in the zone's axes.
+        Vector3 local = MathX.Unrotate(s.WorldViewFrame, (point - s.WorldEye()).Normalized().ToNumerics()).ToGodot();
+        float yaw = MathF.Atan2(-local.X, -local.Z), pitch = MathF.Asin(Math.Clamp(local.Y, -1f, 1f));
         float dy = Mathf.Wrap(yaw - s.Yaw, -MathF.PI, MathF.PI);
         Controls.Look = new Vector2(-dy / Sensitivity, -(pitch - s.Pitch) / Sensitivity);
     }
