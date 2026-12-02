@@ -1409,9 +1409,8 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - **Hover mode:** the recoil pushes it straight back, flat along the ground, with no turn.
   - **Base mode:** nothing moves.
   - **Camera shake** for whoever is aboard, by the weapon (owner; DESIGN: "heavy guns shake the command chair"): more for heavier guns.
-- **Slice 3, turrets** (later, after slices 1 and 2): a turret aims itself at the closest hostile target, or is aimed and fired by a sleeper who takes the gunner role from a command chair (F40's gunner station). The pilot doesn't aim them. Their recoil is the same push at the turret, along its barrel (Planning's proposal).
+- **Slice 3, turrets** (later, after slices 1 and 2): a turret aims itself at the closest hostile target, or is aimed and fired by a sleeper who takes the gunner role from a command chair (F40's gunner station). The pilot doesn't aim them. Their recoil is the same push at the turret, along its barrel, pushing and turning the ship by the same rule (owner, 2 Dec: "Yes, absolutely").
 - **For the owner:**
-  - Does a turret's recoil push and turn the ship too? Planning's proposal: yes, by the same rule, at the turret along its barrel.
   - Hover's push: straight back flat along the ground, whichever way the gun faces (a gun firing sideways pushes it sideways)?
   - Should hits and blasts turn a flown ship too, by the same push at a point? Today they only push it.
 - **Proof:**
