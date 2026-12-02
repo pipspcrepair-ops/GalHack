@@ -101,6 +101,7 @@ public partial class WorldsTest : Node
             foreach (int x in TwoWorlds(surface, orbit)) yield return x;
             foreach (int x in TwoWorlds(surface, moon)) yield return x;
             PathsApart(surface, moon);
+            EdgeHolds(orbit);
             foreach (int x in Parking(surface)) yield return x;
         }
         _frames = new FrameWindow(this);
@@ -367,6 +368,28 @@ public partial class WorldsTest : Node
         foreach (long found in RenderingServer.InstancesCullAabb(box, scenario))
             if ((ulong)found == id) return true;
         return false;
+    }
+
+    // ---- The orbit's edge -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Nothing in an orbit world goes past its edge, the rules' one radius round its fixed centre (owner, 2 Dec): a wreck put past
+    /// it, drifting on out, is held at it with its way out taken off, as the cap holds a climb.
+    /// </summary>
+    void EdgeHolds(OrbitZone orbit)
+    {
+        Vessel w = orbit.Wrecks.FirstOrDefault();
+        if (!Check(w != null, "the start orbit has a wreck to put past its edge")) return;
+        float edge = orbit.Rules.Space.ZoneRadius;
+        System.Numerics.Vector3 was = w.Body.Position, outward = System.Numerics.Vector3.Normalize(was);
+        w.Body.Position = outward * (edge + 5000f);
+        w.Body.Velocity = outward * 50f;
+        orbit.HoldAtEdge();
+        float at = w.Body.Position.Length(), leaving = System.Numerics.Vector3.Dot(w.Body.Velocity, outward);
+        Check(MathF.Abs(at - edge) < 0.5f && leaving <= 0.001f, $"a wreck put {(edge + 5000f) / 1000:F0} km out, drifting on out at 50 m/s, is held at the orbit's edge: {at / 1000:F3} km from its centre, {leaving:F2} m/s outward");
+        w.Body.Position = was;
+        w.Body.Velocity = System.Numerics.Vector3.Zero;
+        w.Binding.Teleport();
     }
 
     // ---- Path grids ----------------------------------------------------------------------------

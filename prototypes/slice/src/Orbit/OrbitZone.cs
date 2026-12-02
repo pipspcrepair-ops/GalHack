@@ -286,7 +286,7 @@ public partial class OrbitZone : SurfaceZone
     /// body that would is held there with its way out taken off, as the cap holds a climb. A flight to a world this one touches
     /// crosses into it well inside the edge; a farther one is a short warp.
     /// </summary>
-    void HoldAtEdge()
+    public void HoldAtEdge()
     {
         if (!IsNodeReady()) return;
         float edge = Rules.Space.ZoneRadius;

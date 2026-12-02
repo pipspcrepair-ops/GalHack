@@ -319,8 +319,14 @@ public partial class FarMoonTest : Node
             foreach (int x in _drive.Harness.Climb()) yield return x;
             if (!Check(_game.InOrbit, "back up off the moon into its orbit")) yield break;
         }
-        Orbiter to = _model.Bodies.Where(b => b.Kind == OrbiterKind.Planet && b != _model.Home && b.Spec is { HighGravity: false }).OrderBy(b => Math.Abs(b.Orbit - _model.Home.Orbit)).FirstOrDefault();
-        if (!Check(to != null, "a world to warp to")) yield break;
+        // Another world with ground out of the start world's family (a planet, or a moon of another): a warp's arrival in a world made for it.
+        static Orbiter Top(Orbiter b) => b.Parent is { Kind: not OrbiterKind.Star } p ? Top(p) : b;
+        Orbiter to = _model.Bodies.Where(b => b.Spec is { HighGravity: false } && Top(b) != Top(_model.Home)).OrderBy(b => b.Kind != OrbiterKind.Planet).ThenBy(b => Math.Abs(Top(b).Orbit - _model.Home.Orbit)).FirstOrDefault();
+        if (to == null)
+        {
+            GD.Print("  (no other world with ground the Skiff can lift off in this system: no warp to time)");
+            yield break;
+        }
         foreach (int x in _drive.Harness.WarpSpeed(_skiff, to)) yield return x;
         string no = Flight.Warp(to);
         if (!Check(no == null, $"the warp to {Charts.Tidy(to.Name)} spools ({no})")) yield break;
@@ -338,7 +344,7 @@ public partial class FarMoonTest : Node
         if (_game.Zone != was) _frames.Mark("the warp's arrival");
         _game.Controls.ReleaseAll();
         for (int i = 0; i < 60 * 3; i++) { Zones("after the warp"); yield return 0; }
-        Check(j.Now == Slice.Orbit.Jump.Stage.Done && _game.Orbit?.Home.Body == to, $"the warp arrived in {Charts.Tidy(to.Name)}'s orbit ({j.Now}, in {_game.Zone.Name}; the arrival's own ticks at most {Flight.WorstArrivalMs:F1} ms)");
+        Check(j.Now == Slice.Orbit.Jump.Stage.Done && Spaceflight.CelestialOf(_game.Orbit, to) != null, $"the warp arrived in the orbit world {Charts.Tidy(to.Name)} is in ({j.Now}, in {_game.Zone.Name}; the arrival's own ticks at most {Flight.WorstArrivalMs:F1} ms)");
     }
 
     // ---- 32 km -----------------------------------------------------------------------------------------------------------------
