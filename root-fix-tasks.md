@@ -1025,24 +1025,25 @@ What the survive, mine, craft and build loop is thin without.
 - **Builds:** the discovery card, the scanning ladder (orbital scan, survey probe, signal leads; the system scan is F25's deep space scanner) and first-visit and loot XP (decided-vs-built.md 2.4, 2.5, 2.20). Any codex is checked against the no-written-text rule first.
 - **Proof:** a first meeting shows the card; each scan finds what its rung says.
 
-**F60 Scans mark places with a ?, named once you've been near** (owner, 2 Dec: "The scanner, use we want it to show the ore types, but the labels for POI's are missing. We want the labels to appear, but as a ? at first, until we're in close proximity, in which case any further scans would show the label of the POI. Also, any POI we're in close proximity to should then appear on the world map, and stay there"; S, low effort; no dependencies. T4.6 later carries it onto the one marker source)
+**F60 Scans mark places with a ?, named once you've been near** (owner, 2 Dec: "The scanner, use we want it to show the ore types, but the labels for POI's are missing. We want the labels to appear, but as a ? at first, until we're in close proximity, in which case any further scans would show the label of the POI. Also, any POI we're in close proximity to should then appear on the world map, and stay there"; S, low effort; built on today's charts now, as its own small job; T4.6, the one marker source, and F38's scanning ladder carry it over later, and T3.3b's saved game keeps the charts)
 - **Today:**
-  - A scan marks each place in range for thirty seconds with an icon (place, ruin or wreck) and no label: `PlacesInScan` makes every `Ping` with a null label (Game/Game.Scanner.cs:22, 86-106). Ores are named.
-  - Coming within 500 m of a place charts it with its name (`Charts.LookAround`, Orbit/Charts.cs:37, 88; Spaceflight.cs:241), and the scanner's own note says a charted place stays on the map. Whether it does, from where the owner saw it, is checked first.
+  - A scan marks each place in range for thirty seconds (`PlacesInScan`, Game/Game.Scanner.cs:22, 86-106). The HERE map already draws such a mark as "?" (Ui/InfoSections.cs:177), but the visor draws it with an empty label (Ui/Visor.cs:425) and the WORLD map doesn't draw scan marks at all (MapLevels.cs:323 draws only charted places). Ores are named.
+  - Coming within 500 m of a place charts it with its name (`Charts.LookAround`, Orbit/Charts.cs:37, 88; Orbit/Spaceflight.cs:241), and a charted place stays on the HERE and WORLD maps for the rest of the game (InfoSections.cs:188, MapLevels.cs:323). Nothing saves the charts yet. Whether a charted place shows where the owner looked is checked first.
 - **Builds:**
-  - **A scanned place shows "?"** until the sleeper has been near it. After that, every scan shows its name.
+  - **A scanned place shows "?"** on the visor and on every map level until the sleeper has been near it. After that, every scan shows its name.
   - **"Near" is the one charting range** (`PlaceRange`, 500 m; Planning's proposal, the owner may set another). A place come near goes on the world map and stays there.
-- **Proof:** a scan from 2 km shows a place as "?"; after walking within range and scanning again from 2 km, it shows the place's name; the world map shows it from then on, after a save and load too. Red first on today's build (no label).
+- **Proof:** a scan from 2 km shows a place as "?"; after walking within range and scanning again from 2 km, it shows the place's name; the world map shows it from then on (and after a save and load once T3.3b saves the charts). Red first on today's build (no label on the visor or the world map).
 
 **F61 The world map is a globe; high orbit is its own map** (owner, 2 Dec: "We should ever have a flat map, only ever the globe. The globe doesn't have to show objects in orbit, that makes no sense. High orbit should be it's own map. Also, the globe map doesn't rotate smoothly at present"; M, medium effort; no dependencies)
 - **Today:**
   - The map's levels are HERE, WORLD, HIGH ORBIT, SYSTEM and GALAXY (`MapLevel`, Ui/MapTrail.cs:6). WORLD is a flat map, poles at top and bottom (`WorldMapView`, Orbit/Charts.cs:259; MapLevels.cs:255). HIGH ORBIT is the globe, painted from the world's map, with the moons on their orbits and the wrecks found round it (MapLevels.cs:556-567).
-  - The globe turns by dragging; the owner finds it doesn't turn smoothly. The cause is found first: input steps, a redraw rate, or the paint.
+  - The globe turns by dragging; the owner finds it doesn't turn smoothly. First suspects, checked before the fix: the drag ignores moves under 3 px and only then resets its start point, so it turns in steps (MapLevels.cs, about 607-612); the globe's paint, 26 × 72 quads, is rebuilt whenever its signature changes (MapLevels.cs:47).
 - **Builds:**
   - **WORLD is the globe,** with places, deposits, marks and you on it, and nothing in orbit. The flat world map and `WorldMapView` go.
   - **HIGH ORBIT is its own map:** what circles the world (moons, wrecks, stations), round a small world disc, with no surface detail.
   - **The globe turns smoothly** under the mouse, with no steps or lag.
 - **For the owner:** is HERE, the close map round you, a flat map that goes too, or does it stay as the globe's closest zoom?
+- **Also:** DESIGN.md's map lines (the Tab menu's maps, and "One hierarchy, both ways") are updated to a globe world map with high orbit its own level.
 - **Proof:** WORLD shows a globe with the start place and a found place on it and no moon or wreck; HIGH ORBIT shows the moons and a found wreck; dragging turns the globe at the frame rate with no step (frame-to-frame turn even). Red first on today's build.
 
 **F27 Group combat** [#62](https://github.com/pipspcrepair-ops/GalHack/issues/62) (owner: "essential"; after T4.1 and T4.6, whose events are what a group hears)
