@@ -1645,6 +1645,7 @@ GalHack's interface **looks like part of the world** without being built into it
 
 - **Bottom left: the sleeper's gauges.** Bars with values for Health, Stamina, Food, Air (the suit's oxygen, labelled Air, not O2) and Rads, in place of bars along the bottom of the screen.
 - **Above the gauges: a row of icons.** Helmet open or closed, in vacuum, and near one of the player's core structures.
+- **Upper right: the radar** (owner, 2 Dec), with the clock, and the notifications below it. There is no compass.
 - **Upper left: the surroundings.** The current temperature. Radiation shows only in the sleeper's Rads gauge (owner, 15 Nov: "We can remove rads from the top left corner").
 - **Bottom middle: the toolbar.** The personal toolbar is called **Bag** (it was "Yours").
 - **Notifications** (owner, 16 Nov): every gain of items or blocks (picking up, gathering, the Sleeper tool taking a block back, salvage, loot, crafting output and trades) and every use (eating, drinking, medkits, ammo, fuel and materials spent) shows in the HUD's notification area, with icon, name and count (+ for gains, - for use), merged when the same item repeats quickly.
