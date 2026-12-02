@@ -327,7 +327,7 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **The bug** (T7.3's agent, 1 Dec): on thin-air worlds, starting the game hangs on the main thread.
   - Seed 3868558042697269723 is temperate with a city start, and free air reaches only about 28 m up. It hung about 65 minutes, then fell back to a site without free air.
   - Seed 1097714950746032706 hung 93 s.
-  - Big-city starts still generating after 120 s ([#738](https://github.com/pipspcrepair-ops/GalHack/issues/738); TabMenuTest, JetpackAlertTest). Traced here first: if the start is in `Bunker.FindSite`, it is this bug; if not, it gets its own task beside this one, on the journey's path.
+  - Big-city starts still generating after 120 s ([#738](https://github.com/pipspcrepair-ops/GalHack/issues/738); TabMenuTest, JetpackAlertTest). Traced here first: if the start is in `Bunker.FindSite`, it is this bug; if not, it gets its own task beside this one, on the journey's path. — **Closed 2 Dec, not reproduced:** both seeds predate T2.9 slice 3 and now make other worlds; on test-build ba1e9a92 the start site came 2.6 s and 2.7 s after the city, and both tests passed.
   - Seed 5903156049866327638 (Director, 2 Dec: an orange dwarf, temperate meadow, highlands and a perpetual storm, a city of 147 lots) never reached play in BaseBuildTest. It stalled after the city was laid out and before "start site:", until the 12-minute watchdog, on test-build 1079b6bf too.
 - **Cause:** `FindSite` (Bunker.cs:208) decides whether to look for free air from the air at the world's sea level alone.
   - So a world whose free air ends below all the land in reach still runs the whole free-air pass. It tries every candidate before the any-air pass begins.
