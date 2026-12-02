@@ -943,7 +943,7 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
   - Stars show by day by a three-step table on the kind of air: none fully, thin at 0.35, any other none (`StarsByDay`, SkySystem.cs:82, 122). At night they show fully but for cloud (`max(1 - day, stars_by_day) * (1 - overcast)`, sky.gdshader:753). The air's thickness, already in `Density` (`DensityOf`), and the sun's brightness are not read.
 - **Builds:**
   - **One star sky per system,** made once and shared by space and every world of it. A world's sky binds the system's, never bakes its own. A fold's new system makes its one sky, as today.
-  - **How much of the star sky shows** is one figure from the air's thickness and how brightly the local sun lights that air (owner), replacing the `StarsByDay` table and the night term. No air shows the sky as space does, day or night. Planning's proposal for the rest: the thickness at the sleeper's height; by day thin air shows the brightest stars and thick air none; at night every air shows them, dimmed by its thickness.
+  - **How much of the star sky shows** is one figure from the air's thickness and how brightly the local sun lights that air (owner), replacing the `StarsByDay` table and the night term. No air shows the sky as space does, day or night. Confirmed by the owner (2 Dec, "Yes, that's correct"): the thickness at the sleeper's height; by day thin air shows the brightest stars and thick air none; at night every air shows them, dimmed by its thickness.
   - First, before the change: the space sky and an airless moon's sky shot from the same spot and direction, to see whether they match today.
 - **For the owner:** at night under thick or hazy air (ash, smog), do the stars fade entirely, or only dim?
 - **Proof:**
@@ -1384,8 +1384,8 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 **F57 A living galaxy sky** (owner, 2 Dec: "We'll need to improve the galaxy sky, too. Stars should twinkle, distant pulsars would pulse, and overall higher resolution and vivid"; M, medium effort; after T7.11, whose one sky per system pays for the larger bake, and T4.10, whose frame budget it fits)
 - **Today:** the star sky is baked per star into cube faces gridded 192 cells a side, up to 15 stars each, a 1024-wide star texture and 384-pixel glow faces (shared/Galaxy/Core/SkyView.cs:66-72). It holds still: nothing twinkles or pulses. The galaxy already rolls pulsars and magnetars (shared/Galaxy/Core/Galaxy.cs:8, GalaxyGen.cs:221, 261), but in the sky they are drawn as any other point.
 - **Builds:**
-  - **Stars twinkle** (Planning's proposal: each on its own beat from its id).
-  - **Pulsars pulse** on a steady beat (DESIGN.md's pulsar row; Planning's proposal: each its own rate, rolled from its id).
+  - **Stars twinkle,** each on its own beat from its id (owner confirmed, 2 Dec).
+  - **Pulsars pulse** on a steady beat (DESIGN.md's pulsar row), each at its own rate rolled from its id (owner confirmed, 2 Dec).
   - **Higher resolution and more vivid:** sharper star points and glow, and stronger star and nebula colours, within the frame budget on the minimum spec.
 - **For the owner:**
   - Do stars twinkle in space and on airless worlds too, or only seen through air (as real stars do)?
