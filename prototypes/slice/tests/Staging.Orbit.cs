@@ -196,7 +196,7 @@ public sealed partial class Staging
     /// The whole climb and back, frames at fixed heights from a real flight: --cam=cabin (the seat's
     /// own view) or --cam=out (over the hull, --pitch degrees below level, one frame for each of
     /// --yaws, degrees from north, and with --straight=1 one more straight down, from under the
-    /// hull). --body=1 stops the clock at a moment with the biggest body well up, and every frame
+    /// hull) or --cam=vessel (from outside, 18 m off the hull at each yaw, framed on it). --body=1 stops the clock at a moment with the biggest body well up, and every frame
     /// looks one way, at it; --side=1 or -1 picks a moment with the eye on that side of its ring plane,
     /// 0 one nearly in the plane. --down=1 flies back down through them, and --across=1 forward too while in the band (a way across
     /// it, as a descent comes in from far round the globe). Prints what each frame cost to draw.
@@ -254,6 +254,13 @@ public sealed partial class Staging
             if (float.IsNaN(yaw))
             {
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(Vector3.Down, Vector3.Forward), at + new Vector3(0f, -3f, 12f));
+                return;
+            }
+            if (_args.GetValueOrDefault("cam") == "vessel")
+            {
+                // From outside, framed on the hull: 18 m off it at the yaw, a little over it.
+                Vector3 from = at + new Vector3(MathF.Sin(yaw) * 18f, 4f, -MathF.Cos(yaw) * 18f);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(at - from, Vector3.Up), from);
                 return;
             }
             Vector3 eye = at + Vector3.Up * 5f;

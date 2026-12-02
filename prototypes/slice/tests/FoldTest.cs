@@ -317,7 +317,7 @@ public partial class FoldTest : Node
         bool barren = here.Flora?.Book?.Barren ?? true;
         Check(here.Flora != start.Flora && (!airless || barren && creatures == 0),
             $"{(barren ? "barren" : "alive")} by its own rules: {creatures} creatures{(airless ? ", none on a world with no air" : "")}");
-        Check(!_game.Surface.Visible && _game.Surface.ProcessMode == ProcessModeEnum.Disabled && Flight.HomeParked, "the start world waits parked: out of processing, hidden");
+        Check(!_game.Surface.Visible && Driver.Parked(_game.Surface) && Flight.HomeParked, "the start world waits parked: out of processing, hidden");
         OnlyHere(surface, $"on {name}");
         if (Shooting) Shot("fold-5-foreign-landed");
 
@@ -519,7 +519,7 @@ public partial class FoldTest : Node
 
         // Nothing of the old system carries over.
         if (leftAbroad) Check(leftZones.All(z => !IsInstanceValid(z) || !z.IsInsideTree()), $"the system left is freed: its {leftZones.Count} zones out of the scene");
-        else Check(left.ProcessMode == ProcessModeEnum.Disabled && !left.Visible && Flight.HomeParked == (star != Flight.HomeStar), "the start system waits parked: out of processing, hidden");
+        else Check(Driver.Parked(left) && !left.Visible && Flight.HomeParked == (star != Flight.HomeStar), "the start system waits parked: out of processing, hidden");
         OnlyHere(here, $"round {Catalogue.Name(star)}");
         Check(here.Physics.Zone.Strength == 0f && (Vector4)RenderingServer.GlobalShaderParameterGet("weather_wind") == Vector4.Zero, "no gravity and no wind out here");
         string readout = Flight.FlightLine(_ship);
@@ -630,12 +630,12 @@ public partial class FoldTest : Node
             $"{swap}: level after the swap: {nodes:+0;-0;0} nodes outside the star's zone, bodies {was.Bodies} → {now.Bodies}, managed {managed / 1048576.0:+0.0;-0.0} MB, static {statics / 1048576.0:+0.0;-0.0} MB, textures {textures / 1048576.0:+0.0;-0.0} MB");
     }
 
-    IEnumerable<SurfaceZone> Zones() => _game.GetChildren().OfType<SurfaceZone>().Where(z => IsInstanceValid(z) && z.IsInsideTree());
+    IEnumerable<SurfaceZone> Zones() => _drive.Zones.Where(z => IsInstanceValid(z) && z.IsInsideTree());
 
     /// <summary>One environment is shown, and it is this zone's own.</summary>
     bool OnlySky(Node zone)
     {
-        var shown = _game.FindChildren("*", "WorldEnvironment", true, false).OfType<WorldEnvironment>().Where(w => w.GetViewport() == GetViewport() && w.Environment != null).ToList();
+        var shown = _game.FindChildren("*", "WorldEnvironment", true, false).OfType<WorldEnvironment>().Where(w => Driver.InDrawnWorld(w) && w.Environment != null).ToList();
         return shown.Count == 1 && zone.IsAncestorOf(shown[0]);
     }
 
@@ -651,7 +651,7 @@ public partial class FoldTest : Node
     }
 
     IEnumerable<DirectionalLight3D> Lit() => _game.FindChildren("*", "DirectionalLight3D", true, false).OfType<DirectionalLight3D>()
-        .Where(l => l.GetViewport() == GetViewport() && l.IsVisibleInTree() && l.LightEnergy > 0f && l.SkyMode != DirectionalLight3D.SkyModeEnum.SkyOnly);
+        .Where(l => Driver.InDrawnWorld(l) && l.IsVisibleInTree() && l.LightEnergy > 0f && l.SkyMode != DirectionalLight3D.SkyModeEnum.SkyOnly);
 
     IEnumerable<Node> Playing() => _game.FindChildren("*", "", true, false).Where(n => n is AudioStreamPlayer { Playing: true } or AudioStreamPlayer2D { Playing: true } or AudioStreamPlayer3D { Playing: true });
 

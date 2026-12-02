@@ -411,7 +411,7 @@ public partial class SpaceSky : Node3D
         if (!_galaxyBound) stars.Bind(_sky);
         _galaxyBound = true;
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("star_turn"), stars.Field); // this sky's eye directions are the star field's already
-        GalaxySky.SetPixel(_sky, GetViewport());
+        GalaxySky.SetPixel(_sky, this);
     }
 
     bool _galaxyBound;

@@ -71,7 +71,7 @@ public partial class DecoShadows : Node
     public override void _Process(double delta)
     {
         int count = Casters.Count;
-        if (count == 0 || GetViewport()?.GetCamera3D() is not Camera3D camera) return;
+        if (count == 0 || GalHack.View.Viewer.Of(this) is not Camera3D camera) return;
         Vector3 eye = camera.GlobalPosition;
         int slice = (count + Sweep - 1) / Sweep;
         int from = _frame++ % Sweep * slice;

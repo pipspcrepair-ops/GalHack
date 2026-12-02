@@ -207,14 +207,14 @@ public partial class Spaceflight
             {
                 if (!_zone.Prepared) return false;
                 stage = "into the scene";
-                flight.Game.AddChild(_zone);
+                flight.Game.AddWorld(_zone);
+                flight._laidOut.Add(_zone); // arrived in over the band: its wrecks as they are
                 return false;
             }
             if (!_zone.Ready)
             {
                 stage = "setting up";
                 _zone.BuildStep();
-                if (_zone.Ready) flight.Prepare(_zone); // made parked: its hulls into the physics shelved, its branches held, once
                 return false;
             }
             if (!_warmed && flight.Jumping is { Holding: true, InTunnel: >= CoverFrom })
@@ -318,7 +318,7 @@ public partial class Spaceflight
         var orbit = new OrbitZone(body, away?.System ?? HomeSystem, away?.Light ?? Game.Surface.Planet.Sky, Game.Surface.Data, Rules)
         {
             Name = "Orbit" + (away == null ? "" : $"Star{away.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
-            ProcessMode = ProcessModeEnum.Disabled, Visible = false, Surfaces = away?.Surfaces ?? Game.Surface.Sky.Surfaces,
+            View = Game, Visible = false, Surfaces = away?.Surfaces ?? Game.Surface.Sky.Surfaces,
         };
         orbit.Days = () => Below.Sky.Days;
         if (_orbits.Count == 0) _orbits.Add(Orbit); // the start world's first, before the orbit you fly in is ever another
@@ -332,17 +332,10 @@ public partial class Spaceflight
     /// <summary>Into the tunnel this long, s, its cover is all but whole: what is drawn from then on goes unseen.</summary>
     const double CoverFrom = 0.75;
 
-    /// <summary>
-    /// A zone out of play by the flight's own parking (<see cref="Park"/>, a piece a frame from here) and hidden; any parking
-    /// or waking of it under way finished first. A zone not in the scene yet runs nothing: only hidden.
-    /// </summary>
+    /// <summary>A zone out of play, its world parked, and hidden. A zone not in the scene yet runs nothing: only hidden.</summary>
     void PutAway(SurfaceZone z)
     {
-        if (z.IsInsideTree() && z.IsNodeReady())
-        {
-            WorkOf(z);
-            if (z.ProcessMode != ProcessModeEnum.Disabled) Park(z);
-        }
+        if (z.IsInsideTree()) OwnWorld.Of(z).Park();
         z.Visible = false;
     }
     /// <summary>Every zone of the start system out of play: as a world's surface waits under its orbit, its orbits and moons too.</summary>

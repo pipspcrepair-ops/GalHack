@@ -234,11 +234,11 @@ public sealed class GalaxySky
     public static Basis Basis(N.Quaternion q) => new(new Quaternion(q.X, q.Y, q.Z, q.W));
 
     /// <summary>Tells a sky how wide a pixel is, so a star stays a point at any window size or field of view.</summary>
-    public static void SetPixel(ShaderMaterial sky, Viewport viewport)
+    public static void SetPixel(ShaderMaterial sky, Node seen)
     {
-        Camera3D camera = viewport?.GetCamera3D();
-        if (camera == null) return;
-        float height = viewport.GetVisibleRect().Size.Y;
+        Camera3D camera = GalHack.View.Viewer.Of(seen);
+        if (camera == null) return; // no viewer
+        float height = camera.GetViewport().GetVisibleRect().Size.Y;
         if (height > 0f) sky.SetShaderParameter("galaxy_pixel", 2f * MathF.Tan(Mathf.DegToRad(camera.Fov) * 0.5f) / height);
     }
 }

@@ -232,7 +232,7 @@ public partial class StructureMesh : Node3D
         var spots = Powered ? _spots.Take(MaxSpots).ToList() : new List<(Int3 pos, Block block)>();
         if (lights.Count > MaxLights)
         {
-            Vector3 eye = IsInsideTree() && GetViewport()?.GetCamera3D() is { } camera ? ToLocal(camera.GlobalPosition) / Structure.Grid.CellSize : Vector3.Zero;
+            Vector3 eye = GalHack.View.Viewer.Of(this) is { } camera ? ToLocal(camera.GlobalPosition) / Structure.Grid.CellSize : Vector3.Zero; // no viewer: from its middle
             lights = lights.OrderBy(l => new Vector3(l.pos.X, l.pos.Y, l.pos.Z).DistanceSquaredTo(eye)).Take(MaxLights).ToList();
         }
         string key = string.Join(";", lights.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{Structure.LightAt(l.pos).ToText()}")) + "|" + string.Join(";", spots.ConvertAll(l => $"{l.pos}/{l.block.Rot}"));

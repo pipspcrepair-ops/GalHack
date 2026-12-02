@@ -67,7 +67,7 @@ public partial class DecoAnimator : Node
             NearCount = MidCount = 0;
             return;
         }
-        Camera3D camera = GetViewport()?.GetCamera3D();
+        Camera3D camera = GalHack.View.Viewer.Of(this);
         bool known = camera != null;
         Vector3 eye = known ? camera.GlobalPosition : Vector3.Zero;
 

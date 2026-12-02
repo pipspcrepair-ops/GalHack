@@ -1,0 +1,87 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace GalHack.Physics.Engine;
+
+/// <summary>
+/// A Godot world of its own (ARCHITECTURE.md rule 2): a SubViewport that is never drawn, holding its own World3D, so its own
+/// physics space and render scenario. Each world in play holds its scene root in one, and each structure's cabin is one
+/// (<see cref="CabinWorld"/>). The view draws a world by taking its World3D, never by moving a node.
+///
+/// <para><b>Parked</b>, a world is paused whole, and nothing in it is touched: its space stops stepping
+/// (<see cref="PhysicsServer3D.SpaceSetActive"/>), so every body keeps its place, velocity and sleep, its layers, masks and
+/// disable mode; and nothing in it is processed. That pause is <see cref="Node.ProcessModeEnum.WhenPaused"/>: the only process
+/// mode that stops a node's callbacks, timers, tweens, sound and particles without disabling it, which would take every body
+/// out of its space (a hull of thousands of shapes cost 10 to 15 ms to take out or put back). Its one premise: the scene tree
+/// is paused only to quit (Wildlife.Shutdown, which disables parked worlds first so they don't run then; WorldsTest holds it).</para>
+///
+/// <para>A world inside another (a cabin in a hull, to any depth) steps only while every world out from it runs: it takes its
+/// outer world's pause as it enters the tree, and its nodes pause with it by inheritance.</para>
+/// </summary>
+public partial class OwnWorld : SubViewport
+{
+    public OwnWorld()
+    {
+        OwnWorld3D = true;
+        RenderTargetUpdateMode = UpdateMode.Disabled;
+        Size = new Vector2I(2, 2);
+    }
+
+    /// <summary>Its physics space.</summary>
+    public Rid Space => FindWorld3D().Space;
+
+    /// <summary>Paused, by <see cref="Park"/>.</summary>
+    public bool Parked { get; private set; }
+
+    /// <summary>Its space steps: neither it nor any world out from it is parked.</summary>
+    public bool Stepping => !Parked && (_outer == null || _outer.Stepping);
+
+    OwnWorld _outer;
+    readonly List<OwnWorld> _inner = new();
+
+    /// <summary>Pauses it whole: its space and every inner world's stop stepping, and nothing in it is processed.</summary>
+    public void Park()
+    {
+        if (Parked) return;
+        Parked = true;
+        ProcessMode = ProcessModeEnum.WhenPaused;
+        Step();
+    }
+
+    /// <summary>Runs it again, exactly as it was parked.</summary>
+    public void Run()
+    {
+        if (!Parked) return;
+        Parked = false;
+        ProcessMode = ProcessModeEnum.Inherit;
+        Step();
+    }
+
+    void Step()
+    {
+        if (!IsInsideTree()) return;
+        PhysicsServer3D.SpaceSetActive(Space, Stepping);
+        foreach (OwnWorld w in _inner) w.Step();
+    }
+
+    public override void _EnterTree()
+    {
+        _outer = Of(GetParent());
+        _outer?._inner.Add(this);
+        Step();
+    }
+
+    public override void _ExitTree()
+    {
+        _outer?._inner.Remove(this);
+        _outer = null;
+    }
+
+    /// <summary>The world a node is held in: the nearest one it is in, or null outside every world (the view).</summary>
+    public static OwnWorld Of(Node n)
+    {
+        for (; n != null; n = n.GetParent())
+            if (n is OwnWorld w) return w;
+        return null;
+    }
+}

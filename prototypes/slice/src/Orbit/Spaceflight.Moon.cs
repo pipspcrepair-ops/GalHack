@@ -80,7 +80,6 @@ public partial class Spaceflight
         if (Here.IsHome || m.Arrived) return;
         if (!m.TryArrive()) return;
         GD.Print($"[{Here.Name}'s surface arrived, a piece a frame: {m.ArriveSteps}]");
-        Prepare(m);
     }
 
     /// <summary>

@@ -181,7 +181,8 @@ public partial class InfraLayer : Node3D
             if (_planning == null || !_planning.IsCompleted) return;
             _pieces = _planning.Result;
         }
-        Vector3 camera = GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero;
+        if (GalHack.View.Viewer.Of(this) is not { } eye) return; // no viewer: nothing to stand round
+        Vector3 camera = eye.GlobalPosition;
         double cx = Mathx.WrapX(camera.X, _world.Width), cz = Mathx.Wrap(camera.Z, _world.Height);
         // Where the camera is heading: what stands there is in before it arrives.
         Vector3 lead = new Vector3(Heading.X, 0f, Heading.Z) * LeadSeconds;

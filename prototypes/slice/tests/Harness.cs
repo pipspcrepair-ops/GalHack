@@ -296,10 +296,10 @@ public sealed class Harness
 
     /// <summary>
     /// Down onto a body from over it: turned upright over the point under it, nose north (again, twice at most, while more than
-    /// 20° off), then sinking at a pace it can stop from till the crossing hands it to the ground (150 s at most).
-    /// <paramref name="each"/> runs once a tick on the way down.
+    /// 20° off), then sinking at a pace it can stop from till the crossing hands it to the ground (150 s at most), or till
+    /// <paramref name="until"/> holds. <paramref name="each"/> runs once a tick on the way down.
     /// </summary>
-    public IEnumerable<int> Descend(Celestial c, Vessel v, Action each = null)
+    public IEnumerable<int> Descend(Celestial c, Vessel v, Action each = null, Func<bool> until = null)
     {
         float Off() => Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation).ToGodot().AngleTo((v.Body.Position.ToGodot() - c.Centre).Normalized()));
         for (int turns = 0; turns < 3 && (turns == 0 || Off() > 20f); turns++)
@@ -309,7 +309,7 @@ public sealed class Harness
             foreach (int x in _pilot.TurnTo(v, N.Vector3.Transform(-N.Vector3.UnitZ, toWorld).ToGodot(), N.Vector3.Transform(N.Vector3.UnitY, toWorld).ToGodot())) yield return x;
         }
         int crossings = Flight.Crossings.Count;
-        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings; i++)
+        for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings && until?.Invoke() != true; i++)
         {
             Game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
             each?.Invoke();

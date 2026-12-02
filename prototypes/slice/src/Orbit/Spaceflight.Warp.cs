@@ -160,7 +160,7 @@ public partial class Spaceflight
             foreach (Celestial c in o.Bodies)
                 if (c.Globe != null) c.Globe.Visible = false; // its globes hang outside the zone (the far land from its surfaces): none stays in another orbit's view
         }
-        Park(from); // a piece a frame
+        OwnWorld.Of(from).Park();
         from.Visible = false;
     }
 

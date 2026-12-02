@@ -136,12 +136,12 @@ public sealed class StructureShapes
 }
 
 /// <summary>
-/// A structure's cabin world (walkable-ship's proven approach): a never-drawn SubViewport with
-/// its own World3D, holding a motionless copy of the structure's colliders at structure-local
+/// A structure's cabin world (walkable-ship's proven approach): a world of its own (<see cref="OwnWorld"/>,
+/// paused with the world it is in), holding a motionless copy of the structure's colliders at structure-local
 /// coordinates. Anyone aboard walks here, so however the ship flies, the character controller
 /// only ever sees a still room with the core's gravity pointing at the floor.
 /// </summary>
-public partial class CabinWorld : SubViewport
+public partial class CabinWorld : OwnWorld
 {
     public StaticBody3D Cabin { get; private set; }
     public StructureShapes Shapes { get; private set; }
@@ -150,13 +150,7 @@ public partial class CabinWorld : SubViewport
 
     public static CabinWorld Create(string name)
     {
-        var world = new CabinWorld
-        {
-            Name = name,
-            OwnWorld3D = true,
-            RenderTargetUpdateMode = UpdateMode.Disabled,
-            Size = new Vector2I(2, 2),
-        };
+        var world = new CabinWorld { Name = name };
         world.Cabin = new StaticBody3D { Name = "Cabin", CollisionLayer = Layers.Interior, CollisionMask = 0 };
         world.AddChild(world.Cabin);
         world.Shapes = new StructureShapes(world.Cabin);

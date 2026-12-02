@@ -310,7 +310,7 @@ public partial class WarpTest : Node
         var taken = trip.Where(b => b != null).Select(Root).Append(Model.Home).ToHashSet();
         Orbiter fresh = Model.Bodies.FirstOrDefault(b => b.Parent == Model.Star && b.Spec != null && !taken.Contains(b) && Flight.OrbitOf(b) == null);
         if (fresh == null) { new Wanted("world left out of the trip to call a warp off on").Lacked(_game.World.ToString()); yield break; }
-        List<ulong> before = _game.GetChildren().OfType<SurfaceZone>().Select(z => z.GetInstanceId()).ToList();
+        List<ulong> before = _drive.Zones.Select(z => z.GetInstanceId()).ToList();
         int cells = _ship.Storage.Count("warp-cell");
         Flight.Target = JumpTarget.To(fresh);
         foreach (int x in _drive.Tap(Key.J)) yield return x;
@@ -334,7 +334,7 @@ public partial class WarpTest : Node
     /// <summary>The zones made since (weakly held: an iterator's locals would hold them).</summary>
     List<WeakReference> MadeSince(List<ulong> before, Jump j)
     {
-        var made = _game.GetChildren().OfType<SurfaceZone>().Where(z => !before.Contains(z.GetInstanceId())).Select(z => new WeakReference(z)).ToList();
+        var made = _drive.Zones.Where(z => !before.Contains(z.GetInstanceId())).Select(z => new WeakReference(z)).ToList();
         if (j?.To.Zone is { } orbit && !before.Contains(orbit.GetInstanceId()) && !made.Exists(w => w.Target == orbit)) made.Add(new WeakReference(orbit));
         return made;
     }
@@ -509,10 +509,10 @@ public partial class WarpTest : Node
         Leftovers($"after the warp to {route.Name}");
     }
 
-    /// <summary>The zone left parks a piece a frame, the zone itself last: parked once its mode reads Disabled.</summary>
+    /// <summary>The zone left parks (its world paused whole by one call: OwnWorld.Park).</summary>
     IEnumerable<int> UntilParked()
     {
-        for (int i = 0; i < 600 && Flight.AllZones().Any(z => z != _game.Zone && z.ProcessMode != ProcessModeEnum.Disabled); i++) yield return 0;
+        for (int i = 0; i < 600 && Flight.AllZones().Any(z => z != _game.Zone && z.IsInsideTree() && !Driver.Parked(z)); i++) yield return 0;
     }
 
     /// <summary>Nothing of a zone you are not in shows: its sky, its light, its sound, its globes; gravity and the camera are the zone's own.</summary>
@@ -532,11 +532,11 @@ public partial class WarpTest : Node
             SurfaceZone z = ZoneOf(n);
             switch (n)
             {
-                case WorldEnvironment w when w.Environment != null && w.GetViewport() is not SubViewport: // an icon's or preview's own little world isn't the sky
+                case WorldEnvironment w when w.Environment != null && Driver.InDrawnWorld(w): // an icon's or preview's own little world isn't the sky, nor a world not drawn
                     skies.Add($"{z?.Name}/{w.Name}");
                     if (z != here) problems.Add($"{z?.Name}'s sky ({w.Name}) is still the environment");
                     break;
-                case DirectionalLight3D l when l.IsVisibleInTree() && l.LightEnergy > 0.01f && z != null && z != here:
+                case DirectionalLight3D l when Driver.InDrawnWorld(l) && l.IsVisibleInTree() && l.LightEnergy > 0.01f && z != null && z != here:
                     problems.Add($"{z.Name}'s light {l.Name} still shines ({l.LightEnergy:F2})");
                     break;
                 case AudioStreamPlayer a when a.Playing && a.CanProcess() && z != null && z != here:
@@ -545,17 +545,20 @@ public partial class WarpTest : Node
                 case AudioStreamPlayer3D a when a.Playing && a.CanProcess() && z != null && z != here:
                     problems.Add($"{z.Name}'s sound {a.Name} still plays");
                     break;
-                case Globe g when g.IsVisibleInTree() && z is OrbitZone oz && (here is OrbitZone ? oz != here : oz.Bodies.All(c => c.Surface != here)):
-                    problems.Add($"{oz.Name}'s globe {g.Name} still shows");
-                    break;
             }
         }
+        // Each orbit's globes hang in the view, outside every world: drawn in whichever is.
+        foreach (OrbitZone oz in Flight.Orbits.Concat(Flight.Away?.Orbits ?? new List<OrbitZone>()))
+            foreach (Celestial c in oz.Bodies)
+                if (c.Globe is { } g && IsInstanceValid(g) && g.IsVisibleInTree() && (here is OrbitZone ? oz != here : oz.Bodies.All(b => b.Surface != here)))
+                    problems.Add($"{oz.Name}'s globe {g.Name} still shows");
         if (skies.Count != 1) problems.Add($"{skies.Count} skies set: {string.Join(", ", skies)}");
         foreach (SurfaceZone z in Flight.AllZones())
-            if (z != here && (z.ProcessMode != ProcessModeEnum.Disabled)) problems.Add($"{z.Name} still runs");
+            if (z != here && z.IsInsideTree() && !Driver.Parked(z)) problems.Add($"{z.Name} still runs");
         float g0 = here is OrbitZone ? 0f : here.Spec.GravityScale * _game.Surface.Physics.Zone.Strength / _game.Surface.Spec.GravityScale;
         if (MathF.Abs(here.Physics.Zone.Strength - g0) > 0.01f) problems.Add($"gravity {here.Physics.Zone.Strength:F2} m/s² where it should be {g0:F2}");
-        if (ZoneOf(_game.Camera) is { } cz && cz != here) problems.Add($"the camera is still in {cz.Name}");
+        if (_game.Camera.GetParent() != _game) problems.Add($"the camera is in {_game.Camera.GetParent()?.Name}, not the view");
+        if (_game.Drawn != here) problems.Add($"{_game.Drawn?.Name} is drawn");
         if (here.Camera != _game.Camera) problems.Add("the zone doesn't draw with the game's camera");
         Check(problems.Count == 0, $"nothing of another zone carried over {when}: one sky ({string.Join(", ", skies)}), its light, sound, globes, gravity {here.Physics.Zone.Strength:F2} m/s² and camera ({string.Join("; ", problems)})");
     }

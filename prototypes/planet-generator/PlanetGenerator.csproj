@@ -14,6 +14,7 @@
     <Compile Include="..\..\shared\Sky\**\*.cs" />
     <!-- The galaxy: the catalogue its skies are drawn from. -->
     <Compile Include="..\..\shared\Galaxy\**\*.cs" />
+    <Compile Include="..\..\shared\View\**\*.cs" />
     <!-- The one crater shape: the generator's impact craters and the strike stamps' bowls. -->
     <Compile Include="..\..\shared\Terrain\CraterShape.cs" />
   </ItemGroup>

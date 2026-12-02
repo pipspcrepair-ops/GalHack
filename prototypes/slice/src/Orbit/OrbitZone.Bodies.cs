@@ -48,7 +48,7 @@ public partial class OrbitZone
         return c;
     }
 
-    /// <summary>Its nodes in the zone: the globe under the plain node, so a parked zone doesn't hide it.</summary>
+    /// <summary>Its nodes: its solid sphere in the zone, its globe in the view (<see cref="View"/>).</summary>
     void Hang(Celestial c)
     {
         if (c.Sphere != null) return;

@@ -21,7 +21,7 @@ public partial class Spaceflight
     {
         SurfaceZone s = Below; // the world the orbit you are in is round
         // While the surface runs it steps its own weather (its physics' force provider): never both.
-        if (Orbit == null || !Game.InOrbit || !Here.IsHome || !Orbit.HasGlobe || s.ProcessMode != ProcessModeEnum.Disabled) return;
+        if (Orbit == null || !Game.InOrbit || !Here.IsHome || !Orbit.HasGlobe || !OwnWorld.Of(s).Parked) return;
         WeatherSim sim = s.Weather.Sim;
         Vessel carrier = Carrier();
         Vector3 at = carrier != null ? carrier.Body.Position.ToGodot() : Game.Survivor.WorldFeet;

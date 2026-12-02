@@ -380,7 +380,7 @@ public partial class PoiLayer
     /// <summary>A place's far mesh starts dissolving into its merged blocks (+1), or back (-1).</summary>
     void Blend(Place p, int way)
     {
-        Vector3 eye = GetViewport()?.GetCamera3D()?.GlobalPosition ?? Vector3.Zero;
+        Vector3 eye = GalHack.View.Viewer.Of(this)?.GlobalPosition ?? Vector3.Zero; // (for the log: no viewer, from the origin)
         Fx.PopLog.Note("place", way > 0 ? "far to merged blocks" : "merged blocks to far", Away(p, eye), p.Size, BlendStep);
         p.Way = way;
         if (p.Low != null) p.Low.Visible = true;

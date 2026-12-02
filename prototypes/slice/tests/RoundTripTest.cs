@@ -177,7 +177,7 @@ public partial class RoundTripTest : Node
         foreach (var (n, c) in _crossingWorst)
             GD.Print($"  timing crossing {n} ({(c.Up ? "up" : "down")}): worst frame {c.Cpu:F1} ms of main thread CPU, {c.At} frames after");
         Spaceflight sf = _game.Spaceflight;
-        GD.Print($"  (pieces of a turn (parking, waking, the land shown or hidden) over 4 ms: {(sf.SlowTurns.Count == 0 ? "none" : string.Join("; ", sf.SlowTurns))})");
+        GD.Print($"  (pieces of a turn (the land shown or hidden) over 4 ms: {(sf.SlowTurns.Count == 0 ? "none" : string.Join("; ", sf.SlowTurns))})");
         GD.Print($"  (in orbit the seam's parts took, ms a drawn frame: {string.Join(", ", sf.SpentInOrbit.OrderByDescending(p => p.Value).Take(8).Select(p => $"{p.Key} {p.Value / Math.Max(sf.OrbitFrames, 1):F2}"))}; the most in one frame: {string.Join(", ", sf.WorstInOrbit.OrderByDescending(p => p.Value).Take(8).Select(p => $"{p.Key} {p.Value:F1}"))})");
         GD.Print($"  (the seam and skies took at most {sf.WorstSeamMs:F1} ms of a frame: {sf.WorstSeamParts}; moons arrived a piece a frame: {string.Join("; ", _game.Orbit.Moons.Where(c => c.Surface.Arrived).Select(c => $"{c.Name}: {c.Surface.ArriveSteps}"))})");
         var process = Process.GetCurrentProcess();
@@ -447,7 +447,7 @@ public partial class RoundTripTest : Node
         _unmeasured = 0;
     }
 
-    IEnumerable<SurfaceZone> Zones() => _game.GetChildren().OfType<SurfaceZone>();
+    IEnumerable<SurfaceZone> Zones() => _drive.Zones;
 
     /// <summary>--census=1: the branches a zone's process mode has to reach, by how many nodes inherit it, and what turning each off and back on costs, ms.</summary>
     static void Census(SurfaceZone zone)
@@ -471,15 +471,15 @@ public partial class RoundTripTest : Node
         OrbitZone orbit = _game.Orbit;
         bool space = here is OrbitZone;
         // Every other zone parked by design (out of the physics and hidden): the start world's, the moons' and the orbit.
-        var awake = Zones().Where(z => z != here && (z.ProcessMode != ProcessModeEnum.Disabled || z.Visible)).Select(z => z.Name.ToString()).ToList();
-        Check(awake.Count == 0 && here.ProcessMode != ProcessModeEnum.Disabled, $"{step}: in {here.Name}, every other zone parked and hidden ({string.Join(", ", Zones().Where(z => z != here).Select(z => z.Name.ToString()))}){(awake.Count > 0 ? "; awake: " + string.Join(", ", awake) : "")}");
+        var awake = Zones().Where(z => z != here && (!Driver.Parked(z) || z.Visible)).Select(z => z.Name.ToString()).ToList();
+        Check(awake.Count == 0 && !Driver.Parked(here) && _game.Drawn == here, $"{step}: in {here.Name}, every other zone parked and hidden ({string.Join(", ", Zones().Where(z => z != here).Select(z => z.Name.ToString()))}){(awake.Count > 0 ? "; awake: " + string.Join(", ", awake) : "")}");
         // One sky lit, and it is this zone's.
-        var skies = _game.FindChildren("*", "WorldEnvironment", true, false).OfType<WorldEnvironment>().Where(w => w.Environment != null && w.GetViewport() == GetViewport()).ToList();
+        var skies = _game.FindChildren("*", "WorldEnvironment", true, false).OfType<WorldEnvironment>().Where(w => w.Environment != null && Driver.InDrawnWorld(w)).ToList();
         Godot.Environment want = space ? orbit.Space.Environment : here.Sky.Environment;
         Check(skies.Count == 1 && skies[0].Environment == want, $"{step}: one sky drawn, this zone's ({skies.Count} environments set: {string.Join(", ", skies.Select(w => w.GetPath().ToString()))})");
         // Every sun or night light that lights anything is this zone's.
         var lights = _game.FindChildren("*", "DirectionalLight3D", true, false).OfType<DirectionalLight3D>()
-            .Where(l => l.GetViewport() == GetViewport() && l.IsVisibleInTree() && l.LightEnergy > 0f && l.SkyMode != DirectionalLight3D.SkyModeEnum.SkyOnly).ToList();
+            .Where(l => Driver.InDrawnWorld(l) && l.IsVisibleInTree() && l.LightEnergy > 0f && l.SkyMode != DirectionalLight3D.SkyModeEnum.SkyOnly).ToList();
         bool eclipsed = space && orbit.Space.SunLit < 0.01f;
         Check((lights.Count > 0 || eclipsed) && lights.All(l => here.IsAncestorOf(l)), $"{step}: the lights that light the scene are this zone's ({string.Join(", ", lights.Select(l => $"{l.GetPath()} {l.LightEnergy:F2}"))}{(eclipsed ? "; the sun eclipsed from here" : "")})");
         // No sound plays from a zone you left.

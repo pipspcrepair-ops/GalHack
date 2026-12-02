@@ -32,6 +32,15 @@ public sealed class Driver
 
     const float Sensitivity = 0.0025f;
 
+    /// <summary>Every zone in play, each in its own Godot world under the game (T2.2).</summary>
+    public IEnumerable<Slice.Surface.SurfaceZone> Zones => Game.GetChildren().OfType<OwnWorld>().SelectMany(w => w.GetChildren().OfType<Slice.Surface.SurfaceZone>());
+
+    /// <summary>Whether a zone's world is parked (<see cref="OwnWorld.Park"/>).</summary>
+    public static bool Parked(Slice.Surface.SurfaceZone z) => OwnWorld.Of(z).Parked;
+
+    /// <summary>Whether a node is in the picture drawn now: its world is the drawn one (the view's World3D).</summary>
+    public static bool InDrawnWorld(Node n) => n.GetViewport().FindWorld3D() == n.GetTree().Root.World3D;
+
     /// <summary>Waits for the planet, the pod's landing and the ground under the survivor; then on to the start the world choice names (<see cref="Harness.Start"/>).</summary>
     public IEnumerable<int> UntilPlaying(double timeout = 120)
     {

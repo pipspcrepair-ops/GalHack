@@ -14,7 +14,7 @@ namespace Slice.Tests;
 /// --only=worlds: the memory check (T1.8, from T0.4's multi-world route). Several real worlds at once, made by the game's own
 /// generator: the start world with its sleeper walking, then a second planet with its places, the start system's moon and a third
 /// planet (--worlds=N, 1 to 4), each in its own never-drawn World3D, each round a stand-in sleeper walking a slow circle with its
-/// life live. Memory is read loaded, frozen (Spaceflight.Park) and freed, everything unreachable collected first: private, managed
+/// life live. Memory is read loaded, frozen (OwnWorld.Park) and freed, everything unreachable collected first: private, managed
 /// and video. Over 16 GB private at the peak fails; over 10 GB is reported against the aim (ARCHITECTURE.md 2b).
 /// --census=1: by holder too (the managed bytes each keeps reachable, its engine things), and what still holds a freed world.
 /// </summary>
@@ -24,7 +24,8 @@ public partial class PopRoute
     {
         public string Key;
         public SurfaceZone Zone;
-        public SubViewport Holder;
+        /// <summary>The planet's own world, made by the route (the moon's is the game's).</summary>
+        public OwnWorld Holder;
         public PoiPlaces Places;
         public Hulks Hulks;
         public Vector3 Home;
@@ -85,7 +86,7 @@ public partial class PopRoute
         var extra = _worlds.Skip(1).ToList();
         foreach (World w in extra)
         {
-            _game.Spaceflight.Park(w.Zone);
+            OwnWorld.Of(w.Zone).Park();
             w.Running = false;
         }
         foreach (int x in Walking(180, start, way)) yield return x;
@@ -95,8 +96,7 @@ public partial class PopRoute
         foreach (World w in extra.Where(w => w.Holder != null))
         {
             gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Places)));
-            _game.Spaceflight.Free(w.Zone);
-            w.Holder.QueueFree();
+            _game.Spaceflight.Free(w.Zone); // its world with it
             _worlds.Remove(w);
         }
         extra.Clear();
@@ -135,13 +135,13 @@ public partial class PopRoute
         if (kind == "moon") zone.Make();
         else
         {
-            w.Holder = new SubViewport { Name = "World " + key, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, Size = new Vector2I(2, 2) };
-            _game.AddChild(w.Holder);
-            w.Holder.AddChild(new Camera3D { Name = "Eye", Current = true, Near = 0.05f, Far = 4000f });
             var choice = Game.WorldChoice.Fresh("random");
             var place = choice.Place();
-            zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Data = _game.Zone.Data, Spec = place.Body.Spec, Context = place.Context(), ProcessMode = ProcessModeEnum.Disabled, Visible = false };
-            w.Holder.AddChild(zone); // its _Ready starts the generator on a worker
+            zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Data = _game.Zone.Data, Spec = place.Body.Spec, Context = place.Context(), Visible = false };
+            _game.AddWorld(zone); // its _Ready starts the generator on a worker
+            w.Holder = OwnWorld.Of(zone);
+            // The stand-in sleeper's eye: what its world draws for itself faces it (GalHack.View.Viewer).
+            w.Holder.AddChild(new Camera3D { Name = "Eye", Current = true, Near = 0.05f, Far = 4000f });
             zone.Camera = w.Holder.GetCamera3D();
             GD.Print($"WORLDS {key}: a planet, {choice}");
         }
@@ -161,8 +161,7 @@ public partial class PopRoute
         if (!zone.IsOtherBody && zone.HasAir) StandPlaces(w);
         foreach (WorldEnvironment e in zone.Sky.GetChildren().OfType<WorldEnvironment>()) e.Environment = null; // as a parked body's: it draws and lights nothing
         zone.Light.Active = false;
-        _game.Spaceflight.Prepare(zone);
-        _game.Spaceflight.Run(zone);
+        OwnWorld.Of(zone).Run();
         w.Running = true;
         _worlds.Add(w);
         for (int i = 0; i < 1200 && !zone.Streamer.Settled || i < 600; i++) { Walk(start, way); yield return 0; }
@@ -260,7 +259,7 @@ public partial class PopRoute
         Bodies(label);
         if (by == null || !_args.ContainsKey("census")) yield break;
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        int spaces = 1 + GetTree().Root.FindChildren("*", "SubViewport", true, false).OfType<SubViewport>().Count(v => v.OwnWorld3D);
+        int spaces = GetTree().Root.FindChildren("*", "SubViewport", true, false).OfType<SubViewport>().Count(v => v.OwnWorld3D); // the view's is the drawn world's
         GD.Print($"WORLDS {label}: {spaces} physics spaces (World3Ds); the Windows heaps: {MemoryCensus.HeapBlocks()}");
         foreach (MemoryCensus.Share s in MemoryCensus.Shares(Holders(by))) GD.Print($"WORLDS {by.Key} holds: {s}");
         GD.Print($"WORLDS {by.Key}'s census took {watch.Elapsed.TotalSeconds:F1} s");

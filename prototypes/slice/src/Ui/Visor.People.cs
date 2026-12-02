@@ -159,7 +159,7 @@ public partial class Visor
     void DrawSoundMarkers()
     {
         if (_cues.Count == 0) return;
-        Camera3D cam = _hud.GetViewport().GetCamera3D();
+        Camera3D cam = GalHack.View.Viewer.Of(_hud);
         if (cam == null) return;
         float s = S;
         Vector2 c = _hud.Size * 0.5f;

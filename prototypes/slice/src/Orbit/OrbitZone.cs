@@ -26,7 +26,7 @@ namespace Slice.Orbit;
 /// It is a zone like the surface (the same game layer plays in both: the sleeper, vessels,
 /// containers, the menu and the visor), with none of the surface's ground: no terrain, sea, weather
 /// or wildlife. Its data is made on worker threads as soon as a climb looks likely; it then enters
-/// the scene parked (disabled and hidden) and is set up a piece a frame, so it is complete before
+/// the scene parked (its own Godot world, paused) and is set up a piece a frame, so it is complete before
 /// anyone crosses. It stays in the scene, parked, as it was left while you are on the surface:
 /// wrecks stay salvaged, claimed and emptied.
 ///
@@ -51,6 +51,12 @@ public partial class OrbitZone : SurfaceZone
 
     /// <summary>What every other body looks like from afar: the surface's sky paints them, and both skies show them.</summary>
     public PlanetSurface.Skies.BodySurfaces Surfaces { get; init; }
+
+    /// <summary>
+    /// The view its globes hang in, outside every world (ARCHITECTURE.md rule 12): a globe is the far land every surface under
+    /// this orbit shows as well as the body seen from it, so it is drawn in whichever world is drawn.
+    /// </summary>
+    public Node View { get; init; }
 
     /// <summary>The start world as a body of this zone: its globe, its frame, its surface.</summary>
     public Celestial Home { get; }
@@ -199,9 +205,10 @@ public partial class OrbitZone : SurfaceZone
         Solids();
         Space = new SpaceSky { Name = "Sky" };
         AddChild(Space);
-        // Under a plain node, so a parked orbit's hidden zone doesn't hide it: it is the far land from the surface too.
-        _apart = new Node { Name = "Apart" };
-        AddChild(_apart);
+        // In the view, outside every world, under a plain node so this zone's own hiding doesn't hide them: the far land from its surfaces too.
+        if (View == null) throw new InvalidOperationException($"{Name} was made without the view its globes hang in");
+        _apart = new Node { Name = Name + "Globes" };
+        View.AddChild(_apart);
         Home.Globe = new Globe { Name = "Globe" };
         _apart.AddChild(Home.Globe);
         foreach (Celestial c in Moons) Hang(c); // solid from the first moment, their globes set up once painted
@@ -254,7 +261,13 @@ public partial class OrbitZone : SurfaceZone
         }
     }
 
+    /// <summary>Its globes, in the view (<see cref="View"/>): they go with it.</summary>
     Node _apart;
+
+    public override void _ExitTree()
+    {
+        if (IsInstanceValid(_apart)) _apart.QueueFree();
+    }
 
     readonly Queue<BodyBinding> _catchUp = new();
     readonly HashSet<BodyBinding> _catchingUp = new();

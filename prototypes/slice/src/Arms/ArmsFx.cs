@@ -157,10 +157,10 @@ public partial class ArmsFx : Node3D
         if (Pool == null) return;
         float dt = (float)delta;
         GunModel.Settle(dt);
-        if (GetViewport().GetCamera3D() is Camera3D cam)
+        if (GalHack.View.Viewer.Of(this) is Camera3D cam)
         {
             _eye = cam.GlobalPosition;
-            _pixel = 2f * MathF.Tan(Mathf.DegToRad(cam.Fov) * 0.5f) / MathF.Max(1f, GetViewport().GetVisibleRect().Size.Y);
+            _pixel = 2f * MathF.Tan(Mathf.DegToRad(cam.Fov) * 0.5f) / MathF.Max(1f, cam.GetViewport().GetVisibleRect().Size.Y);
         }
         int drawn = 0;
         Shot[] shots = Pool.Shots;

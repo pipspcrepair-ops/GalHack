@@ -352,7 +352,7 @@ public partial class SkyRig : Node3D
     /// <summary>The nearest lit places to the eye light the cloud over them, by night: their reach and their lamps' light.</summary>
     void GlowUnder(float night)
     {
-        Camera3D camera = IsInsideTree() ? GetViewport()?.GetCamera3D() : null;
+        Camera3D camera = GalHack.View.Viewer.Of(this);
         if (camera == null || _world == null || _litPlaces.Count == 0 || night <= 0.01f)
         {
             if (_glowCount != 0) _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("glow_count"), 0);
@@ -622,7 +622,7 @@ public partial class SkyRig : Node3D
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("night_color"), NightLight.LightColor);
         GlowUnder(1f - day);
         Stars.Poll();
-        GalaxySky.SetPixel(_sky, IsInsideTree() ? GetViewport() : null);
+        GalaxySky.SetPixel(_sky, this);
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("sun_time"), SunTime);
 
         // Clouds and overcast from the weather.
@@ -711,7 +711,7 @@ public partial class SkyRig : Node3D
         float valley = TimeOfDay < 0.5 ? air.ValleyFog : MathF.Min(air.ValleyFog, air.GroundFog);
         float depth = Atmosphere.ValleyFogDepthOf(valley);
         float top = floor + depth;
-        Camera3D camera = IsInsideTree() ? GetViewport()?.GetCamera3D() : null;
+        Camera3D camera = GalHack.View.Viewer.Of(this);
         float inside = camera == null ? 0f : Math.Clamp((top - camera.GlobalPosition.Y) / depth, 0f, 1f);
         float layer = 1f - Smooth(0f, 0.3f, inside);
         Environment.FogHeight = top;
