@@ -921,7 +921,7 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Builds:** each batch carries its layer as data, never in its node name, and `ApplyReach` reads that.
 - **Proof:** with the detail distance changed in play, every batch of every layer, first, later and redrawn, shows its new range. A planted `@`-named batch fails the old reading.
 
-**T7.8 The night under thin cloud shows what the cloud lets through** (S, medium effort; no dependencies; with [#730](https://github.com/pipspcrepair-ops/GalHack/issues/730) and [#748](https://github.com/pipspcrepair-ops/GalHack/issues/748))
+**T7.8 The night under thin cloud shows what the cloud lets through** [#795](https://github.com/pipspcrepair-ops/GalHack/issues/795) (S, medium effort; no dependencies; with [#730](https://github.com/pipspcrepair-ops/GalHack/issues/730) and [#748](https://github.com/pipspcrepair-ops/GalHack/issues/748))
 - **The bug** (SkyTest, from T2.9's gates, 1 Dec): straight up under a thin night cloud layer, the night is not shown by what the cloud lets through.
   - Under broken cloud it's too dark: at cover 0.07 the night shows 72.1% of a clear sky's, at 0.16 it shows 89.3% (night seed 4003069793089481572).
   - Under a very thin layer it's too bright: at cover 0.01 it shows 124.7% of a clear sky's (night seed 6468962967813850858).
@@ -930,7 +930,7 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Builds:** the night sky under cloud is the clear night times what the cloud lets through at that point, by one rule. It is never darker than that, and never brighter than a clear sky.
 - **Proof:** SkyTest's night check passes on both seeds above and on fresh night seeds, red first on both.
 
-**T7.9 Far ground follows steep land** (S, medium effort; no dependencies)
+**T7.9 Far ground follows steep land** [#796](https://github.com/pipspcrepair-ops/GalHack/issues/796) (S, medium effort; no dependencies)
 - **The bug** (SteepGroundTest, Director, 2 Dec): on the arid canyon world 204876334 (variant 1), ring 2's drawn ground is 7.5 to 7.9 m off the true ground at the 95th percentile, against the check's 4.5 m (half the ring's spacing plus half a metre). Same on test-build. It showed in a pinned comparison run; the gate's fresh worlds passed.
 - **Builds:** the cause found first, either the ring's sampling on steep land or the check's bound. The fix goes there.
 - **Proof:** that world and fresh canyon worlds keep every ring within its stated error, red first on that world.
