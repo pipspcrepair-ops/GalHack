@@ -1419,18 +1419,16 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 
 **F59 Blocks are heard and seen when they take damage** (owner, 2 Dec: "We'll also need a sound effect for block damage, like for impacts. Like, right now I can fly a ship directly into a structure, but there's no sound effect, or any visual effect other than the blocks being damaged or breaking entirely (disappearing)"; M, medium effort; after T4.1, whose one Harm path every hit comes through, and T4.10, whose budget the effects fit)
 - **Today:**
-  - A shot that hits a block makes a weapon's impact sound and a drawn impact (`ArmsHost`, Arms/ArmsHost.cs:883, 911; `Game.Shots.Impact`).
-  - A crash, a blast and wear damage blocks through `VesselDamage` (Vessels/VesselDamage.cs:38, 149) with no sound and nothing drawn. A block that breaks just goes (`Lost`, VesselDamage.cs:179): no sound, no pieces, no dust.
-  - The zone's sound kit has seven sounds (Dig, Ore, Clank, Place, Boom, Ping, Thunder; planet-surface/src/Fx/Sfx.cs:15). Digging already throws chunks and dust from one pooled `Debris` (planet-surface/src/Fx/Debris.cs).
+  - **Effects exist but weren't seen.** Every hit on a structure, crashes included, is noted (`s.NoteHit` in `Damage.Apply`, Structures/Damage.cs:67), and `DamageFx` (building/src/Presentation/DamageFx.cs, made per hull at slice/src/Vessels/StructureMesh.cs:81) draws sparks, 4 to 7 chips in the block's colour for a big hit or a broken block, and a scorch mark. The owner saw none of it when flying a ship into a structure. Why is the first step: too small to see, capped (at most 4 bursts a frame), not on that structure's kind of mesh, or not reached by that crash.
+  - **Silent.** A crash, a blast and wear damage blocks through `VesselDamage` (prototypes/slice/src/Vessels/VesselDamage.cs:38, 149) with no sound, and a block that breaks (`Lost`, :179) makes none. Only a shot's hit has a sound (prototypes/slice/src/Arms/ArmsHost.cs:911). Elsewhere, a bike bump plays a clank (Game.cs:339) and creatures battering walls play `Audio.Batter` (WildlifePatch.cs:290).
+  - Sparks are one orange for every block. Blocks carry no material: `BlockType` has its kind, colour, metal, resistance and texture.
 - **Builds:**
-  - **One feedback step on the damage report:** every hit a block takes, whatever its source (a crash, a shot, a blast), plays from the one place the damage lands, so no hit kind can be left silent.
-  - **An impact sound** at the point struck, louder and lower for a harder hit. Planning's proposal: it sounds like what was struck (metal hull, armour, glass, stone, wood), from the block's own kind.
-  - **A drawn impact:** sparks for metal, dust and chips for stone or concrete, splinters for wood, shards for glass, more for a harder hit.
-  - **A block that breaks** gives a breaking sound and throws pieces in its own material and colour, from the pooled `Debris`, plus dust; the pieces fall and settle.
-  - A ship scraping along a structure gives a steady scrape while it touches, not a string of separate hits.
-  - Everything drawn and heard is made by code (no external assets), pooled and capped.
+  - **First, a shot from where the owner saw it:** a ship flown into a structure, before the change, showing what `DamageFx` draws or fails to draw. The cause found is fixed at its root, in `DamageFx`, not with a second effects system.
+  - **Sound on the one damage path:** every hit a block takes, whatever its source (a crash, a shot, a blast), plays an impact sound at the point struck, louder and lower for a harder hit, and a block that breaks plays a breaking sound. It plays from where the damage lands (`Damage.Apply`'s note), so no hit kind is left silent. Made by code (no external assets).
+  - **Impacts that match the surface hit** (DESIGN.md's "Heavy feedback": "impact sparks and debris that match the surface hit"): sparks for metal, dust and chips for stone, splinters for wood, shards for glass, read from the block's kind, metal and texture.
+  - Planning's proposals: the sound also follows the surface hit; a ship scraping along a structure gives a steady scrape while it touches, not a string of separate hits.
 - **Proof:**
-  - Flying a ship into a structure: each struck block sounds and shows its impact, a broken block bursts into pieces and dust, and a scrape is heard while the hulls rub. Red first on today's build: silent, nothing drawn.
+  - Flying a ship into a structure: each struck block sounds and shows its impact, and a broken block bursts into chips and dust that the camera sees. Red first on today's build.
   - A shot, a blast and a crash on the same block kind sound and look alike in kind, scaled by force.
   - Frame time holds within budget with a large crash on the minimum spec.
 
