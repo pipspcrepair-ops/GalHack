@@ -63,8 +63,7 @@ public partial class CombatTest
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
         ArmsHost arms = game.Arms;
         WeaponDef rifle = game.Zone.Data.Arms.OfItem(Weapons.ItemOf("rifle")), rocket = WorldFire.Rocket(game);
-        Vector3 shift = Vector3.Zero;
-        game.Zone.FrameShifted += by => shift += by;
+        Vector3 shift = Vector3.Zero; // positions are the map's own: nothing moves them when anything goes round it
         IEnumerable<int> Tree(PlanetSurface.Terrain.TerrainStreamer.PlantSighting tree)
         {
             Vector3 trunk = tree.Root + Vector3.Up * 1.2f, side = (game.Survivor.WorldFeet - tree.Root) with { Y = 0f };

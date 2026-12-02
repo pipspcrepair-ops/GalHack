@@ -13,14 +13,17 @@ namespace Slice.Orbit;
 
 /// <summary>
 /// Every world of the system as zones (the design's planet, moon and gas giant orbits): the start world's orbit, and one
-/// more for each other world gone to, made from its seed and the system's rules the first time a warp spools for it.
+/// more for each other world gone to, made from its seed and the system's rules the first time a warp spools for it or a
+/// flight comes near it.
 /// <list type="bullet">
-/// <item>A world with ground circling the star: its orbit round its own globe, its surface, and a surface for each moon of
-/// it (and their moons), all made the way the start world's are and landed on through the same crossing.</item>
-/// <item>A gas giant, the star or a belt has no ground: its orbit is space in its own frame, its giant or star drawn by
-/// space's sky and solid at its true radius, and a giant's moons in it with surfaces of their own.</item>
+/// <item>A world with ground: its orbit round its own globe, its surface, and a surface for each moon near enough to be in
+/// its orbit world (<see cref="Stays"/>), all made the way the start world's are and landed on through the same crossing. A
+/// moon farther out has an orbit world of its own; where two worlds touch (<see cref="Touches"/>) a flight crosses from one
+/// into the other, and past that a short warp takes you.</item>
+/// <item>A gas giant, the star or a belt has no ground: its orbit is space in its own frame, centred on the high orbit it
+/// was made to arrive at, its giant or star drawn by space's sky and solid at its true radius where that comes into the zone.</item>
 /// </list>
-/// Each zone keeps its world's own rest frame, so nothing is matched on arrival. Each is a Godot world of its own
+/// Each zone keeps its own fixed frame, so nothing is matched on arrival or moved to suit one. Each is a Godot world of its own
 /// (<see cref="Game.Game.AddWorld"/>). A zone left waits parked as it was, with everything in it, its records the ledger's like
 /// every other zone's; nothing is kept in any other store.
 /// </summary>
@@ -104,11 +107,88 @@ public partial class Spaceflight
 
     // ---- Making a world's zones ------------------------------------------------------------------------------------
 
-    /// <summary>The world a body's orbit is round: the body itself if it circles the star, else the world (or giant) over it.</summary>
-    static Orbiter RootOf(Orbiter b)
+    /// <summary>The body whose orbit world a body is in: the body itself if it circles the star or stands far from what it circles, else what it circles, up the chain.</summary>
+    Orbiter RootOf(Orbiter b)
     {
-        while (b.Parent != null && b.Parent.Kind != OrbiterKind.Star) b = b.Parent;
+        while (b.Parent is { Kind: not OrbiterKind.Star } parent && Stays(Rules, parent, b)) b = parent;
         return b;
+    }
+
+    /// <summary>The body circling the star whose family a body is of (itself, or the world or giant its moons go round): a warp within it is a short one.</summary>
+    static Orbiter Circling(Orbiter b)
+    {
+        while (b.Parent is { Kind: not OrbiterKind.Star } parent) b = parent;
+        return b;
+    }
+
+    /// <summary>
+    /// How far from its centre a body's space reaches, m: the top of its crossing band and as far again as it carries what is
+    /// near it along (<see cref="OrbitRules.SpaceRules.ReachPast"/>), as its zone sizes it. A body with no ground has none to
+    /// stand in another's world by, or to be flown to.
+    /// </summary>
+    public static float ReachOf(OrbitRules rules, Orbiter b) => b.Spec == null ? float.PositiveInfinity
+        : OrbitZone.GlobeRadiusOf(b.Spec.WidthMeters, rules) + rules.OrbitAltitude("default") + rules.Crossing.Band - b.Spec.Sea.Level + rules.Space.ReachPast;
+
+    /// <summary>A body stays in the orbit world of another while it, and its reach, never stand farther from it than the zone's radius.</summary>
+    public static bool Stays(OrbitRules rules, Orbiter world, Orbiter b) => Apart(world, b) + ReachOf(rules, b) <= rules.Space.ZoneRadius;
+
+    /// <summary>Two bodies' orbit worlds touch, and a flight crosses from one into the other, while the two never stand farther apart than both zones, less both reaches.</summary>
+    public static bool Touches(OrbitRules rules, Orbiter a, Orbiter b) => Apart(a, b) <= 2.0 * rules.Space.ZoneRadius - ReachOf(rules, a) - ReachOf(rules, b);
+
+    /// <summary>
+    /// The farthest two bodies of a system ever stand apart, m, from their orbits: a moon from what it circles (its orbit,
+    /// summed down a chain of moons), two sharing one orbit (the chord between them), and any other two without bound (their
+    /// distance comes and goes too far: infinity).
+    /// </summary>
+    public static double Apart(Orbiter a, Orbiter b)
+    {
+        if (a == b) return 0.0;
+        if (b.Parent == a) return b.Orbit;
+        if (a.Parent == b) return a.Orbit;
+        if (a.Parent == b.Parent && a.Orbit == b.Orbit && a.Period == b.Period && a.Inclination == b.Inclination && a.Node == b.Node)
+            return 2.0 * a.Orbit * Math.Abs(Math.Sin(Math.PI * (b.Phase0 - a.Phase0)));
+        if (b.Parent is { Kind: not OrbiterKind.Star } p) return Apart(a, p) + b.Orbit;
+        if (a.Parent is { Kind: not OrbiterKind.Star } q) return Apart(q, b) + a.Orbit;
+        return double.PositiveInfinity;
+    }
+
+    /// <summary>The worlds being made ahead of a flight that may cross into them, each a piece a tick.</summary>
+    readonly Dictionary<Orbiter, IEnumerator<bool>> _makingAhead = new();
+
+    /// <summary>
+    /// In orbit: the orbit world of each body whose own world touches the one you are in starts being made as you come within
+    /// <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/> of its ground, a piece a tick, so it is there before the seam.
+    /// </summary>
+    void WorldsComing(Vector3 eye)
+    {
+        OrbitZone o = Orbit;
+        StarSystem model = o.Home.Seen;
+        foreach (Orbiter b in model.Bodies)
+        {
+            if (b.Spec == null || b == o.Home.Body || _makingAhead.ContainsKey(b) || OrbitOf(b) != null) continue;
+            if (Stays(Rules, o.Home.Body, b) || !Touches(Rules, o.Home.Body, b)) continue;
+            double apart = Apart(o.Home.Body, b);
+            if (FromSystem(o, model.Position(b, o.Days())).ToGodot().DistanceTo(eye) - b.Radius > Rules.Space.MakeMoonWithin) continue;
+            GD.Print($"[{Charts.Tidy(b.Name)}'s orbit world is being made: {apart / 1000:F1} km from {o.Home.Name}]");
+            _makingAhead[b] = MakeOrbit(b, b, default, (_, _) => { }).GetEnumerator();
+        }
+        foreach (var (b, making) in _makingAhead)
+        {
+            if (making.MoveNext() && !making.Current) continue;
+            _makingAhead.Remove(b);
+            return; // one finished a tick
+        }
+    }
+
+    /// <summary>Every orbit world of the system this one touches sees its body, and is seen by it: drawn whole either side of the seam between them.</summary>
+    void Touch(OrbitZone orbit)
+    {
+        foreach (OrbitZone other in Orbits.Concat(Away?.Orbits ?? Enumerable.Empty<OrbitZone>()))
+            if (other != orbit && other.IsNodeReady() && Touches(Rules, other.Home.Body, orbit.Home.Body))
+            {
+                other.See(orbit.Home);
+                orbit.See(other.Home);
+            }
     }
 
     /// <summary>
@@ -143,10 +223,11 @@ public partial class Spaceflight
     /// <summary>
     /// Makes the orbit a body is in, a piece a call (false until it is ready to enter): for a world with ground its surface
     /// first (worker threads), then its orbit painted from it (worker threads), entering the scene parked and set up a piece
-    /// a tick, then its surface arrived a piece a tick; for a giant, the star or a belt the space round it. Its moons get
-    /// surfaces of their own, made as you come near (<paramref name="target"/>'s at once).
+    /// a tick, then its surface arrived a piece a tick; for a giant, the star or a belt the space round it, centred on its
+    /// high orbit on the side toward <paramref name="from"/> (a point of the system's frame). Its near moons get surfaces of
+    /// their own, made as you come near (<paramref name="target"/>'s at once). Once made it touches its neighbours (<see cref="Touch"/>).
     /// </summary>
-    internal IEnumerable<bool> MakeOrbit(Orbiter root, Orbiter target, Action<OrbitZone, SurfaceZone> made)
+    internal IEnumerable<bool> MakeOrbit(Orbiter root, Orbiter target, D3 from, Action<OrbitZone, SurfaceZone> made)
     {
         SurfaceZone start = Game.Surface;
         StarSystem model = SystemHere;
@@ -174,11 +255,11 @@ public partial class Spaceflight
             if (Away != null) Away.Orbits.Add(orbit);
             else _orbits.Add(orbit);
         }
-        else orbit = StarSpace(root, Away);
+        else orbit = StarSpace(root, Away, from);
         made(orbit, orbit.Home.Surface);
-        // A world's or a giant's moons (and theirs); the star's planets and a belt's rocks are orbits of their own.
+        // A world's or a giant's near moons (and theirs); the star's planets, a belt's rocks and far moons are orbits of their own.
         foreach (Orbiter m in root.Kind is OrbiterKind.Star or OrbiterKind.Belt ? Enumerable.Empty<Orbiter>() : Under(model, root).ToList())
-            if (m.Spec != null && OrbitOf(m) == null)
+            if (m.Spec != null && OrbitOf(m) == null && Stays(Rules, root, m))
             {
                 Doing = "a moon's surface zone";
                 orbit.AddMoon(m, BodyZone(m, now: m == target), ceiling);
@@ -207,6 +288,7 @@ public partial class Spaceflight
         while (orbit.Home.Surface is { } rolling && !rolling.Wildlife.LifeReady) yield return false;
         if (orbit.Home.Surface is { } surface)
             for (Doing = "its surface arriving"; !surface.TryArrive(); Doing = "its surface arriving: " + surface.ArriveSteps.Split(", ").Where(s => s != "").LastOrDefault()) yield return false;
+        Touch(orbit);
         GD.Print($"[{orbit.Name} made: {orbit.Bodies.Count} bodies with ground or frame, {orbit.Wrecks.Count()} wrecks, setting up {orbit.LongestBuildMs:F1} ms at most; its surface arrived {orbit.Home.Surface?.ArriveSteps}]");
         yield return true;
     }
@@ -266,10 +348,10 @@ public partial class Spaceflight
 
     // ---- The system's frame and a zone's -------------------------------------------------------------------------
 
-    /// <summary>A point of a zone's world in the system's frame (m), on the one clock: from the frame body it flies in.</summary>
+    /// <summary>A point of a zone's world in the system's frame (m), on the one clock: from its own body, its frame.</summary>
     public static D3 ToSystem(OrbitZone o, N.Vector3 world)
     {
-        Celestial a = o.Anchor;
+        Celestial a = o.Home;
         double days = o.Days();
         N.Vector3 g = a.ToGlobe(world);
         return o.Home.Seen.Position(a.Body, days) + a.Orient(days).ToSystem(new D3(g.X, g.Y, g.Z));
@@ -278,7 +360,7 @@ public partial class Spaceflight
     /// <summary>A point of the system's frame in a zone's world.</summary>
     public static N.Vector3 FromSystem(OrbitZone o, D3 p)
     {
-        Celestial a = o.Anchor;
+        Celestial a = o.Home;
         double days = o.Days();
         D3 g = a.Orient(days).ToGlobe(p - o.Home.Seen.Position(a.Body, days));
         return a.ToWorld(new N.Vector3((float)g.X, (float)g.Y, (float)g.Z));
@@ -287,7 +369,7 @@ public partial class Spaceflight
     /// <summary>The turn taking a zone's world directions to the system's.</summary>
     public static N.Quaternion WorldToSystem(OrbitZone o)
     {
-        Celestial a = o.Anchor;
+        Celestial a = o.Home;
         StarSystem.Orientation oa = a.Orient(o.Days());
         N.Vector3 F(D3 d) => new((float)d.X, (float)d.Y, (float)d.Z);
         return N.Quaternion.Normalize(OrbitZone.FromAxes(F(oa.X), F(oa.Y), F(oa.Z)) * N.Quaternion.Conjugate(a.Turn));

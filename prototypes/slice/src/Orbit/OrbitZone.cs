@@ -34,13 +34,10 @@ namespace Slice.Orbit;
 /// joins the two zones' heights: the globe's ground is the surface's sea level (its record's), so a
 /// height on the surface is that many metres over the globe's ground less that level.
 ///
-/// <para><b>The frame.</b> The surface can't be moved or turned (its terrain and water are drawn
-/// from world coordinates), so the orbit is laid out to fit it: its bodies live in the same world
-/// coordinates as the surface, with the globe set under the crossing point, tangent to sea level
-/// there, its local east, up and south along the world's axes (<see cref="Align"/>). So a crossing
-/// changes no number at all: the vessel keeps its position, rotation and velocity, the surface keeps
-/// its sky and sun, and the globe lies hidden under the ground. Aligning somewhere else moves
-/// everything in the zone rigidly, the sky too, which changes nothing you can see.</para>
+/// <para><b>The frame</b> is fixed for good (ARCHITECTURE.md 2, "Frames"): its origin is the start world's centre and its
+/// axes turn with it, so the world holds still and its moons go round it; nothing in it is ever moved to suit a crossing. A
+/// crossing carries what crosses from the surface's map frame at its point to the globe's (<see cref="Celestial.FromSurface"/>).
+/// Everything in it stays within <see cref="OrbitRules.SpaceRules.ZoneRadius"/> of the origin.</para>
 /// </summary>
 public partial class OrbitZone : SurfaceZone
 {
@@ -67,11 +64,11 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>Every moon with ground in the zone, the thruster moon first.</summary>
     public IEnumerable<Celestial> Moons => Bodies.Where(c => !c.IsHome);
 
-    /// <summary>The body whose frame everything flies in: it holds still, the others move round it.</summary>
-    public Celestial Anchor { get; private set; }
-
     /// <summary>Every body with ground in the zone, the start world first.</summary>
     public readonly List<Celestial> Bodies = new();
+
+    /// <summary>The anchors of the orbit worlds this one touches, seen from here: drawn whole (their own globes), never solid or landed on.</summary>
+    public readonly List<Celestial> Neighbours = new();
 
     /// <summary>The start world's globe's mapping between its directions and the map's points.</summary>
     public GlobeMap Map => Home.Map;
@@ -141,7 +138,6 @@ public partial class OrbitZone : SurfaceZone
         Size(Home, below.Width, below.Height, ceiling, below.Spec.Sea.Level);
         Home.AtmosphereRadius = Home.GlobeRadius * (1f + (float)rules.Globe.Atmosphere);
         Bodies.Add(Home);
-        Anchor = Home;
         GlobeMap map = Map;
         float shell = ShellRadius;
         var library = PoiCatalog.Library;
@@ -211,6 +207,7 @@ public partial class OrbitZone : SurfaceZone
         View.AddChild(_apart);
         Home.Globe = new Globe { Name = "Globe" };
         _apart.AddChild(Home.Globe);
+        Placed(Home); // where it stands for good: the frame's own
         foreach (Celestial c in Moons) Hang(c); // solid from the first moment, their globes set up once painted
         _building = Build().GetEnumerator();
     }
@@ -218,7 +215,6 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>One piece of setting up, called once a frame while it waits parked: a texture, a wreck.</summary>
     public void BuildStep()
     {
-        CatchUp();
         if (Ready) MoonStep();
         if (Ready || _building == null) return;
         var watch = Stopwatch.StartNew();
@@ -269,77 +265,6 @@ public partial class OrbitZone : SurfaceZone
         if (IsInstanceValid(_apart)) _apart.QueueFree();
     }
 
-    readonly Queue<BodyBinding> _catchUp = new();
-    readonly HashSet<BodyBinding> _catchingUp = new();
-
-    /// <summary>A body's node put where its body is now (which resets its interpolation too).</summary>
-    void Sync(BodyBinding binding)
-    {
-        _catchingUp.Remove(binding);
-        if (IsInstanceValid(binding.Node)) binding.Teleport();
-    }
-
-    /// <summary>Nodes left out of sight by <see cref="Align"/> catch up with their bodies, a millisecond's worth a frame.</summary>
-    void CatchUp()
-    {
-        long started = Stopwatch.GetTimestamp();
-        while (_catchUp.TryDequeue(out BodyBinding binding))
-        {
-            if (_catchingUp.Contains(binding)) Sync(binding);
-            if (Stopwatch.GetElapsedTime(started).TotalMilliseconds > 1.0) return;
-        }
-    }
-
-    /// <summary>
-    /// Lays the zone out so the start world's map point (x, z) lies under the world point (sx, sz):
-    /// the globe's ground tangent to sea level there, its local east, up and south along the world's
-    /// axes. Everything in the zone moves with it rigidly, so nothing changes to the eye.
-    /// </summary>
-    public void Align(double x, double z, float sx, float sz) => Align(Home, x, z, sx, sz);
-
-    /// <summary>The same over any body's map: it becomes the anchor, laid out under the world point.</summary>
-    public void Align(Celestial c, double x, double z, float sx, float sz)
-    {
-        Anchor = c;
-        N.Quaternion turn = N.Quaternion.Conjugate(c.Map.Frame(x, z));
-        var shift = new N.Vector3(sx, -c.RadiusFor(0f), sz);
-        N.Quaternion d = N.Quaternion.Normalize(turn * N.Quaternion.Conjugate(c.Turn));
-        N.Vector3 Moved(N.Vector3 w) => shift + N.Vector3.Transform(c.ToGlobe(w), turn);
-        foreach (Body b in Physics.Bodies)
-        {
-            if (b.Frame != null) continue; // riders stay where they are aboard
-            b.Position = Moved(b.Position);
-            b.Rotation = N.Quaternion.Normalize(d * b.Rotation);
-            b.Velocity = N.Vector3.Transform(b.Velocity, d);
-            b.AngularVelocity = N.Vector3.Transform(b.AngularVelocity, d);
-            b.Up = N.Vector3.Transform(b.Up, d);
-            // Its node follows: at once if it can be seen, otherwise over the next frames (CatchUp). A big hull's node is thousands
-            // of shapes and meshes, and putting them all in their new place cost the crossing 20 ms; out of sight that can wait.
-            if (Host.BindingOf(b) is not BodyBinding binding) continue;
-            if (binding.Node.IsVisibleInTree()) Sync(binding);
-            else if (_catchingUp.Add(binding)) _catchUp.Enqueue(binding);
-        }
-        foreach (Lootable l in Loot.All)
-        {
-            l.Position = Moved(l.Position.ToNumerics()).ToGodot();
-            if (l.Node != null) l.Node.GlobalPosition = l.Position;
-        }
-        foreach (Celestial o in Bodies)
-        {
-            if (o == c) continue;
-            o.Shift = Moved(o.Shift);
-            o.Turn = N.Quaternion.Normalize(d * o.Turn);
-            o.ShiftWas = o.Shift;
-            o.TurnWas = o.Turn;
-            Placed(o);
-        }
-        c.Turn = turn;
-        c.Shift = shift;
-        c.TurnWas = turn;
-        c.ShiftWas = shift;
-        Placed(c);
-    }
-
     /// <summary>A body's globe-framed nodes follow it.</summary>
     static void Placed(Celestial c)
     {
@@ -350,7 +275,32 @@ public partial class OrbitZone : SurfaceZone
 
     public override void _Process(double delta) { }
 
-    public override void _PhysicsProcess(double delta) => Move(); // no seams to wrap in space: the bodies move instead
+    public override void _PhysicsProcess(double delta)
+    {
+        Move(); // no seams to wrap in space: the bodies move instead
+        HoldAtEdge();
+    }
+
+    /// <summary>
+    /// Nothing goes past the zone's edge, its radius round its fixed centre (<see cref="OrbitRules.SpaceRules.ZoneRadius"/>): a free
+    /// body that would is held there with its way out taken off, as the cap holds a climb. A flight to a world this one touches
+    /// crosses into it well inside the edge; a farther one is a short warp.
+    /// </summary>
+    public void HoldAtEdge()
+    {
+        if (!IsNodeReady()) return;
+        float edge = Rules.Space.ZoneRadius;
+        foreach (Body b in Physics.Bodies)
+        {
+            float d = b.Position.Length();
+            if (b.Frame != null || d <= edge) continue; // riders go with what they ride
+            N.Vector3 outward = b.Position / d;
+            b.Position = outward * edge;
+            float leaving = N.Vector3.Dot(b.Velocity, outward);
+            if (leaving > 0f) b.Velocity -= outward * leaving;
+            Host.BindingOf(b)?.Teleport();
+        }
+    }
 
     /// <summary>No ground anywhere in space.</summary>
     public override Vector3 GroundAt(float x, float z) => new(x, float.NegativeInfinity, z);

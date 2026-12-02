@@ -56,6 +56,9 @@ public partial class Game
         zone.Focus = Focus;
         Zone = zone;
         Draw(zone);
+        // The view goes with the sleeper at once, in the frame of the world entered: nothing later in this tick reads the camera
+        // where the world left had it (the frames differ since T2.2: a crossing carries the sleeper through the map's frame).
+        if (Survivor != null) Camera.GlobalTransform = FixedCamera ?? View(0f);
         if (zone.Planet != null) zone.Planet.Context.Load.End(); // played there now: its load is over
         CloseContainer();
     }
@@ -75,9 +78,9 @@ public partial class Game
     }
 
     /// <summary>
-    /// The world this machine draws (ARCHITECTURE.md rule 12): the sleeper's, except the seam's one exception (the last 80 m
-    /// of a descent, Spaceflight.Seam). The view takes its World3D: nothing in any world moves. The camera, the figure, the
-    /// hands and torch, the jump's tunnel and the globes are the view's, outside every world, so they are drawn in whichever is.
+    /// The world this machine draws (ARCHITECTURE.md rule 12): the sleeper's, from the moment they enter it. The view takes its
+    /// World3D: nothing in any world moves. The camera, the figure, the hands and torch, the jump's tunnel and the globes are the
+    /// view's, outside every world, so they are drawn in whichever is.
     /// </summary>
     public SurfaceZone Drawn { get; private set; }
 

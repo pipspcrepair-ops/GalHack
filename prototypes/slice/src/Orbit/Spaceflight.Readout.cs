@@ -63,7 +63,6 @@ public partial class Spaceflight
     public Vector3 Local(Vector3 direction)
     {
         if (!Game.InOrbit) return direction;
-        if (_aligned) return direction; // the world's axes are the local ones here
         var (x, z) = Here.Under(Game.Survivor.WorldFeet);
         N.Quaternion toGlobe = N.Quaternion.Conjugate(Here.Turn);
         return MathX.Unrotate(Here.Map.Frame(x, z), N.Vector3.Transform(direction.ToNumerics(), toGlobe)).ToGodot();

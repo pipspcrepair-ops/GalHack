@@ -134,7 +134,7 @@ public partial class RoundTripTest : Node
                 _crossingProfile = null;
             }
         }
-        float y = _game.InOrbit ? _game.Orbit.Anchor.Height(_game.Camera.GlobalPosition) : _game.Camera.GlobalPosition.Y;
+        float y = _game.InOrbit ? _game.Spaceflight.Here.Height(_game.Camera.GlobalPosition) : _game.Camera.GlobalPosition.Y;
         string phase = _sinceCrossing < 60 || MathF.Abs(y - _game.Surface.Physics.Zone.Ceiling) < 120f ? "at the switch"
             : _game.InOrbit ? (_comingDown ? "coming down to a globe" : "in orbit") : y > 300f ? "climbing" : "on a surface";
         if (_last != 0)
@@ -199,12 +199,12 @@ public partial class RoundTripTest : Node
     {
         if (!_game.InOrbit) return;
         _pastCap++;
-        Celestial here = _game.Orbit.Anchor;
+        Celestial here = _game.Spaceflight.Here;
         Globe g = here.Globe;
         float r = here.GlobeRadius;
         bool airless = here.World == null || here.World.Sky.Density < SurfaceWeather.NoAir;
         bool overCap = here.Height(_game.Camera.GlobalPosition) >= _game.Spaceflight.Below.Physics.Zone.Ceiling; // under it, coming down, the deck comes back with height
-        string wrong = Zones().FirstOrDefault(z => overCap && z.Sky?.CloudDeck?.IsVisibleInTree() == true) is SurfaceZone deck ? $"{deck.Name}'s flat cloud deck drawn (its zone {(deck.Visible ? "shown" : "hidden")}, the deck at {deck.Sky.CloudDeckFade:P0}, over {_game.Spaceflight.Below.Name}, {(_game.Spaceflight.Aligned ? "aligned" : "not aligned")})"
+        string wrong = Zones().FirstOrDefault(z => overCap && z.Sky?.CloudDeck?.IsVisibleInTree() == true) is SurfaceZone deck ? $"{deck.Name}'s flat cloud deck drawn (its zone {(deck.Visible ? "shown" : "hidden")}, the deck at {deck.Sky.CloudDeckFade:P0}, over {_game.Spaceflight.Below.Name})"
             : _game.Spaceflight.Band < 1f || !g.Visible ? null
             : g.CloudLift > Thin * r ? $"{here.Name}'s clouds {g.CloudLift:F0} m over its ground ({g.CloudLift / r:P1} of its radius)"
             : g.AirShown && (airless || g.AirThickness > Thin * r) ? $"{here.Name}'s air drawn {g.AirThickness:F0} m deep{(airless ? " round a world with none" : "")}"
@@ -279,10 +279,11 @@ public partial class RoundTripTest : Node
 
     // ---- The flights ----------------------------------------------------------------------------
 
-    /// <summary>Straight up through the cap, and on past the descent's band into the sphere's own terms.</summary>
+    /// <summary>Turned upright, then straight up through the cap, and on past the descent's band into the sphere's own terms.</summary>
     IEnumerable<int> Up()
     {
         int crossings = _game.Spaceflight.Crossings.Count;
+        foreach (int x in _drive.Harness.Upright(_skiff)) yield return x;
         _game.Controls.Hold(Key.Space);
         for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
         Arrived();
@@ -290,7 +291,7 @@ public partial class RoundTripTest : Node
         _game.Controls.ReleaseAll();
         foreach (int x in _pilot.Stop()) yield return x;
         Check(_game.Spaceflight.Band >= 1f &&_game.Spaceflight.Crossings.Count == crossings + 1 && _game.Spaceflight.Crossings[^1].Audit.Count == 0,
-            $"up through the cap into orbit, over {_game.Orbit?.Anchor?.Name}, nothing lost or doubled ({string.Join("; ", _game.Spaceflight.Crossings[^1].Audit)})");
+            $"up through the cap into orbit, over {_game.Spaceflight.Here?.Name}, nothing lost or doubled ({string.Join("; ", _game.Spaceflight.Crossings[^1].Audit)})");
     }
 
     /// <summary>Out to the thruster moon (the cruise skipped, printed), and over it a little past its band.</summary>
@@ -311,9 +312,9 @@ public partial class RoundTripTest : Node
         Vector3 Above() => moon.ToWorld(moon.Map.Direction(tx, tz) * moon.RadiusFor(moon.Ceiling + orbit.Rules.Crossing.Band + 400f)).ToGodot();
         GD.Print($"  (shortcut: the cruise out to {moon.Name} skipped: the Skiff set over its map point ({tx:F0}, {tz:F0}), {moon.Height(Above()):F0} m up)");
         Place(v, Above());
-        for (int i = 0; i < 60 * 300 && !(orbit.Anchor == moon && moon.Surface.Arrived); i++) yield return 0;
+        for (int i = 0; i < 60 * 300 && !(_game.Spaceflight.Here == moon && moon.Surface.Arrived); i++) yield return 0;
         foreach (int x in _pilot.FlyTo(v, Above, 30f, 400f)) yield return x;
-        Check(orbit.Anchor == moon && moon.Surface.Arrived, $"{moon.Name} took over as the frame, its surface there for the descent");
+        Check(_game.Spaceflight.Here == moon && moon.Surface.Arrived, $"{moon.Name} is the body below, its surface there for the descent");
         found(moon);
     }
 
@@ -328,8 +329,8 @@ public partial class RoundTripTest : Node
         Vector3 over = home.ToWorld(home.Map.Direction(first.MapX, first.MapZ) * home.RadiusFor(home.Ceiling + orbit.Rules.Crossing.Band + 600f)).ToGodot();
         GD.Print($"  (shortcut: the cruise back skipped: the Skiff set {home.Height(over):F0} m over the start world, over the place it first left)");
         Place(_skiff, over);
-        for (int i = 0; i < 60 * 10 && orbit.Anchor != home; i++) yield return 0;
-        Check(orbit.Anchor == home, "the start world took the frame back");
+        for (int i = 0; i < 60 * 10 && _game.Spaceflight.Here != home; i++) yield return 0;
+        Check(_game.Spaceflight.Here == home, "the start world is the body below again");
     }
 
     /// <summary>Down through a body's cap at a pilot's pace, onto its surface, stopped there.</summary>
@@ -363,22 +364,22 @@ public partial class RoundTripTest : Node
         float left, now, ground, eyeOver;
         if (c.Up)
         {
-            Celestial body = o.Anchor;
+            Celestial body = _game.Spaceflight.Here;
             left = c.PositionBefore.Y;
-            now = body.Height(c.PositionAfter.ToGodot());
+            now = body.Height(_skiff.Body.Position.ToGodot()); // where it is this tick, carried along by a moon as it goes
             ground = body.World?.Map.Sample(body.World.Map.Elevation, c.MapX, c.MapZ) ?? 0f;
             eyeOver = body.Height(eye) - ground;
         }
         else
         {
             SurfaceZone z = _game.Zone;
-            left = o.Anchor.Height(c.PositionBefore.ToGodot());
+            left = _game.Spaceflight.Here.Height(c.PositionBefore.ToGodot());
             now = c.PositionAfter.Y;
             ground = z.GroundAt(c.PositionAfter.X, c.PositionAfter.Z).Y;
             eyeOver = eye.Y - z.GroundAt(eye.X, eye.Z).Y;
         }
         Check(MathF.Abs(now - left) < 1f && now > ground && eyeOver > 0f,
-            $"crossing {(c.Up ? "up" : "down")} under a globe {o.Anchor.GlobeRadius / 1000f:F1} km in radius: the vessel arrived {now:F1} m up, as it left ({left:F1} m), over the ground under it ({ground:F0} m), the eye {eyeOver:F0} m over the ground");
+            $"crossing {(c.Up ? "up" : "down")} under a globe {_game.Spaceflight.Here.GlobeRadius / 1000f:F1} km in radius: the vessel arrived {now:F1} m up, as it left ({left:F1} m), over the ground under it ({ground:F0} m), the eye {eyeOver:F0} m over the ground");
     }
 
     void Place(Vessel v, Vector3 at)
@@ -480,7 +481,7 @@ public partial class RoundTripTest : Node
         // Every sun or night light that lights anything is this zone's.
         var lights = _game.FindChildren("*", "DirectionalLight3D", true, false).OfType<DirectionalLight3D>()
             .Where(l => Driver.InDrawnWorld(l) && l.IsVisibleInTree() && l.LightEnergy > 0f && l.SkyMode != DirectionalLight3D.SkyModeEnum.SkyOnly).ToList();
-        bool eclipsed = space && orbit.Space.SunLit < 0.01f;
+        bool eclipsed = (space ? orbit.Space.SunLit : here.Sky.SunLit) < 0.01f; // in space or on a moon in its planet's shadow
         Check((lights.Count > 0 || eclipsed) && lights.All(l => here.IsAncestorOf(l)), $"{step}: the lights that light the scene are this zone's ({string.Join(", ", lights.Select(l => $"{l.GetPath()} {l.LightEnergy:F2}"))}{(eclipsed ? "; the sun eclipsed from here" : "")})");
         // No sound plays from a zone you left.
         var heard = _game.FindChildren("*", "", true, false).Where(n => n is AudioStreamPlayer { Playing: true, StreamPaused: false } or AudioStreamPlayer3D { Playing: true, StreamPaused: false })
@@ -522,7 +523,7 @@ public partial class RoundTripTest : Node
         foreach (Celestial c in orbit.Bodies.Where(c => c.Ready))
         {
             float ground = eye.DistanceTo(c.Centre) - c.GlobeRadius;
-            bool near = c.IsHome || c == orbit.Anchor || ground < orbit.Rules.Space.MoonGlobeFrom[1];
+            bool near = c.IsHome || c == _game.Spaceflight.Here || ground < orbit.Rules.Space.MoonGlobeFrom[1];
             if (!near) continue;
             int want = GlobePaint.WidthFor(c.Map.Width, orbit.Rules.Globe);
             Check(c.Globe.Visible && c.Globe.Detail == want && (c.IsHome || orbit.Space.FadeOf(c.Body) < 0.002f),

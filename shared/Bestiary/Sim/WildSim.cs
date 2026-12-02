@@ -37,6 +37,8 @@ public sealed class WildSim
     public readonly WildlifeData Data;
     public readonly Terrain Terrain;
     public readonly NavGrid Nav;
+    /// <summary>The path searches through caves and places of the world this sim is in (its zone's own; a sim on its own has its own).</summary>
+    public SpaceNav SpaceNav { get; init; } = new();
     public readonly DayClock Clock;
     public readonly List<Creature> Creatures = new();
     public readonly List<Herd> Herds = new();

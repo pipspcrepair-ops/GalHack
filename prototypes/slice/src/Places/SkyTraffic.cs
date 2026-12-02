@@ -155,7 +155,7 @@ public partial class SkyTraffic : Node
         v.Roles.Sat(PilotName, v.Chairs.First());
         Stock(v, role);
         Ship = new Skyship(this, v, role, home, _rng.Next());
-        v.Shifted += Ship.Shift; // its route is bound to its ship's world, wherever the ship goes
+        v.Wrapped += Ship.Shift; // its route is bound to its ship, round the map with it
         _standIn = new StandIn { Name = "StandIn", Visible = false };
         v.Node.AddChild(_standIn);
         _standIn.Build(s);

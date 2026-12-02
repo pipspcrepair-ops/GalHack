@@ -312,7 +312,7 @@ public sealed partial class Staging
             Hurry(height > 1900 || height < 950 ? 3 : 1);
             for (int i = 0; i < 60 * 90 && Up() > height; i++)
             {
-                _game.Controls.Hold(Key.W, _args.GetValueOrDefault("across") == "1" && _game.InOrbit && Up() < _game.Orbit.Anchor.Ceiling + _game.Orbit.Rules.Crossing.Band);
+                _game.Controls.Hold(Key.W, _args.GetValueOrDefault("across") == "1" && _game.InOrbit && Up() < _game.Spaceflight.Here.Ceiling + _game.Orbit.Rules.Crossing.Band);
                 Look(yaws[0] * Mathf.Pi / 180f);
                 yield return 0;
             }

@@ -142,14 +142,14 @@ public partial class OccupantTest
         var way = new List<Vector3>();
         int next = 0;
         var watch = new Dictionary<Creature, Watch>();
-        int searches = SpaceNav.Searches;
+        int searches = sim.SpaceNav.Searches;
         for (int step = 0; step < 40 * 30; step++)
         {
             // From room to room by the place's own ways, at a walk; now and then a shot at whatever is nearest in sight.
             if (next >= way.Count)
             {
                 next = 0;
-                if (Floor(space, rooms[rng.Int(0, rooms.Count - 1)], person, rng) is { } goal) SpaceNav.FindPath(space, you.Position + Vector3.Up * 0.5f, goal, person, way, 8000);
+                if (Floor(space, rooms[rng.Int(0, rooms.Count - 1)], person, rng) is { } goal) sim.SpaceNav.FindPath(space, you.Position + Vector3.Up * 0.5f, goal, person, way, 8000);
                 for (int k = 0; k < way.Count; k++) way[k] -= Vector3.Up * 0.5f;
             }
             if (next < way.Count)
@@ -168,7 +168,7 @@ public partial class OccupantTest
             Watched(sim, t, watch, you, f.Id, (c, from) => Through(space, c, from));
             Apart(sim, t, watch, f.Id);
         }
-        t.Searches += SpaceNav.Searches - searches;
+        t.Searches += sim.SpaceNav.Searches - searches;
         (t.Repaths, t.Unstuck) = (t.Repaths + sim.Repaths, t.Unstuck + sim.Unstuck);
         return true;
     }

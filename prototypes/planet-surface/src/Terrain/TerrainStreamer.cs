@@ -370,10 +370,10 @@ public partial class TerrainStreamer : Node3D
     public void SetFocus(Vector3 focus) => Focus = focus;
 
     /// <summary>
-    /// The frame moved by whole planets (the player crossed a seam): re-key every loaded chunk
-    /// and move it, so nothing is rebuilt. dx and dz are in chunks (multiples of the planet's).
+    /// Its focus moved by whole planets (what it streams round wrapped round the map): every loaded chunk re-keyed and moved
+    /// with it, so nothing is rebuilt. dx and dz are in chunks (multiples of the planet's).
     /// </summary>
-    public void ShiftFrame(int dcx, int dcz)
+    public void Rekey(int dcx, int dcz)
     {
         _shiftX += dcx;
         _shiftZ += dcz;

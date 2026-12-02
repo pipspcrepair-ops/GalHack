@@ -199,7 +199,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         Dress();
         float half = Zone.Data.Rules.Wildlife.PatchHalfSize;
-        var sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { Frozen = _frozen, ActivityCycles = true };
+        var sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true };
         Rule(sim);
         if (Player != null) sim.Targets.Add(Player);
         Sim = sim;
@@ -270,7 +270,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         WildSim old = _sim;
         Vector3 oldOrigin = Origin;
         // Day and night: creatures go to rest sites in their off hours (wildlife's activity cycles).
-        var sim = new WildSim(Zone.Data.Wildlife, terrain, nav) { Frozen = _frozen, ActivityCycles = true };
+        var sim = new WildSim(Zone.Data.Wildlife, terrain, nav) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true };
         foreach (Species s in Fauna.Species) if (CrossReactions.Keepable(s)) sim.Beasts.Add(s); // (what its people may keep on their side)
         TakeWoods(trunks, nav);
         sim.SightLine = (a, b) => SightClear(ToGlobal(a), ToGlobal(b));

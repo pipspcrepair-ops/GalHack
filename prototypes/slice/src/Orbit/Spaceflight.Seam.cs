@@ -16,9 +16,10 @@ namespace Slice.Orbit;
 /// The seam between the surface and orbit: the land hands over to the globe's sheet just under the
 /// cap, and the air thins away to black space with the world curving away below.
 ///
-/// The crossing itself changes nothing you can see: the orbit is laid out in the surface's own
-/// coordinates (<see cref="OrbitZone.Align"/>). What you see is set from your height alone, the
-/// same both ways, and nothing stands round the eye to hide any of it (owner, 22 Nov: no shrouding):
+/// The crossing itself changes nothing you can see: what crosses is carried from the surface's map frame at
+/// the place under it to the globe's there (<see cref="Mapped"/>), and the view goes with it. What you see is set
+/// from your height alone, the same both ways, and nothing stands round the eye to hide any of it (owner, 22 Nov:
+/// no shrouding):
 ///
 /// - From the ground up the sheet (<see cref="Globe"/>) is the far land past the surface's own, in
 ///   every direction, so the land and its sea never end at an edge.
@@ -29,15 +30,14 @@ namespace Slice.Orbit;
 ///   orbit's sky takes over at the top of the band nothing changes. Wind and haze go with the air,
 ///   and the star's light takes over from the planet's sun.
 ///
-/// Coming down it all runs backward: at the band's top the orbit is aligned to the place under
-/// you (rigidly, the sky too, so nothing shows), the surface's streamer has been running ahead
-/// of you for a while, and the crossing itself falls just under the cap.
+/// Coming down it all runs backward: the surface's streamer has been running ahead of you for a while, and the
+/// crossing itself falls at the cap, where the sheet covers the land whole.
 /// </summary>
 public partial class Spaceflight
 {
     ShaderMaterial _sky;
     float _fogDensity, _fogHeight, _fogScatter, _fogSky, _ambient;
-    bool _aligned, _streaming;
+    bool _streaming;
     float _band;
 
     /// <summary>Where you are in the band over the cap: 0 at its foot, 1 at its top (the orbit's own sky).</summary>
@@ -48,9 +48,6 @@ public partial class Spaceflight
 
     /// <summary>The surface's streamer is running ahead of a descent.</summary>
     public bool StreamingAhead => _streaming;
-
-    /// <summary>The zone is laid out over the surface here: world coordinates are the surface's.</summary>
-    public bool Aligned => _aligned;
 
     static float Smooth(float t)
     {
@@ -74,11 +71,7 @@ public partial class Spaceflight
             (float)PlanetSurface.Terrain.TerrainStreamer.NearestCopy(z, 0, near.Z, c.Map.Height));
     }
 
-    /// <summary>
-    /// Your height in the surface's frame of the body you are near (its globe's ground is its sea level). Right
-    /// over the crossing point it is the world's own Y, but the globe curves away: fly sideways off it and
-    /// you are climbing.
-    /// </summary>
+    /// <summary>Your height in the surface's frame of the body you are near (its globe's ground is its sea level).</summary>
     float Height(Vector3 world) => Here.Height(world);
 
     /// <summary>The most a frame has spent on the seam and the skies, and on the skies alone, and all the skies' time over <see cref="SkyFrames"/>, ms (tests read these, and reset them).</summary>
@@ -152,7 +145,6 @@ public partial class Spaceflight
         else
         {
             KeepOneClock();
-            _underCap = false;
             ThinTheAir();
         }
         DrawOthers();
@@ -165,28 +157,19 @@ public partial class Spaceflight
     /// <summary>What the drawn world shows of another at the seam (tests read it).</summary>
     public readonly Loan Lent = new();
 
-    /// <summary>Aligned in orbit under the cap: the last 80 m of a descent, over its crossing (<see cref="PlaceSeam"/>).</summary>
-    bool _underCap;
-
     /// <summary>
-    /// Which world is drawn (ARCHITECTURE.md rule 12), and what of the other it shows, with no node moved. The sleeper's world
-    /// is drawn, with one exception: in the last 80 m of a descent (in orbit, aligned, under the cap, over the crossing at the cap
-    /// less the gap) the land shows under the sheet, so the surface is drawn, and the crosser is lent into it until the crossing
-    /// puts it there; climbing back over the cap gives it back. Over the band the surface's sky is lent into the orbit while it
-    /// shows. T2.8c's seam rework replaces both: the one place the drawn world isn't the sleeper's.
+    /// Which world is drawn (ARCHITECTURE.md rule 12), and what of the other it shows, with no node moved: the sleeper's world,
+    /// and over the band the surface's sky, lent into the orbit while it shows (its directions are the orbit's: <see cref="TrackSky"/>).
+    /// T2.8c's seam rework replaces the loan.
     /// </summary>
     void View()
     {
-        SurfaceZone drawn = Game.InOrbit && _aligned && _underCap ? Below : Game.Zone;
-        Game.Draw(drawn);
+        SurfaceZone drawn = Game.Drawn; // the sleeper's, drawn from the moment they entered it (Game.EnterZone)
         SurfaceZone s = Below;
         Node sky = s != drawn && s.Sky != null && SurfaceShown ? s.Sky : null;
-        Node crosser = Carrier() is { } v && v.Zone != drawn ? v.Node : null;
         foreach (var (n, _) in Lent.Nodes.ToList())
-            if (n != sky && n != crosser) Lent.Return(n);
-        World3D into = OwnWorld.Of(drawn).FindWorld3D();
-        if (sky != null) Lent.Lend(sky, into);
-        if (crosser != null) Lent.Lend(crosser, into);
+            if (n != sky) Lent.Return(n);
+        if (sky != null) Lent.Lend(sky, OwnWorld.Of(drawn).FindWorld3D());
     }
 
     /// <summary>Puts both skies' bodies where the system has them this moment, from your eye in orbit: the surface's own sky drew itself while it was running.</summary>
@@ -202,22 +185,14 @@ public partial class Spaceflight
         var inHere = c.IsHome ? inHome : new PlanetSurface.Skies.D3(q.X, q.Y, q.Z);
         if (s.Arrived && c.Surface == s)
         {
-            s.Sky.Stand(c.Turn.ToBasis().Transposed(), inHere);
+            // Worked out in the local frame of the place under the eye, as on the ground, and turned into the orbit's axes where it is drawn in them.
+            var (x, z) = c.Map.MapPoint(q);
+            s.Sky.Stand(c.Map.Frame(x, z).ToBasis(), inHere);
+            s.Sky.SkyToWorld = c.SurfaceTurn(x, z).ToBasis();
             s.Sky.Track();
             Lap("the sky below");
         }
         o.Space.Track(o.Home.Seen, s.Sky.Days, o.Home.Turn.ToBasis(), inHome, eye, Height(eye) < BandTop ? 38000f : 0f);
-    }
-
-    /// <summary>Lays the orbit out over the surface at the point under a world position.</summary>
-    void AlignHere(Vector3 world)
-    {
-        Survivor s = Game.Survivor;
-        N.Quaternion before = Here.Turn;
-        Vector3 p = SurfacePoint(world, out double x, out double z);
-        Orbit.Align(Here, x, z, p.X, p.Z);
-        _aligned = true;
-        if (s.Body.Frame == null) s.ViewFrame = N.Quaternion.Normalize(Here.Turn * N.Quaternion.Conjugate(before) * s.ViewFrame);
     }
 
     // ---- On the surface, climbing ---------------------------------------------------------------
@@ -259,10 +234,9 @@ public partial class Spaceflight
         float outside = SeenFromOutside(y);
         _sky.SetShaderParameter("space_fade", MathF.Max(gone, outside));
         _sky.SetShaderParameter("space_under", MathF.Sqrt(outside)); // under the level there is only the rim's thin air to see through: ahead of the sky over it
-        // Up in orbit the zone's frame is the surface's laid out flat at one point, and the ground curves away from there: the sky's
-        // clouds are seen from the eye's true height over it, or after a way across the band they stood over you above their tops.
+        // Up in orbit the zone's frame is the globe's: the sky's clouds are seen from the eye's true height over the ground.
         Vector3 eye = Game.Camera.GlobalPosition;
-        _sky.SetShaderParameter("eye_lift", Game.InOrbit ? Height(eye) - eye.Y : 0f);
+        _sky.SetShaderParameter("eye_lift", Game.InOrbit ? Height(eye) - (s.Sky.SkyToWorld.Transposed() * eye).Y : 0f);
         env.FogDensity = _fogDensity * (1f - gone);
         // Height fog thickens with height over the clouds' base: left to itself it would fog your own hull.
         env.FogHeightDensity = _fogHeight * (1f - Smooth((y - Rules.Crossing.FadeFrom) / 150f));
@@ -294,6 +268,7 @@ public partial class Spaceflight
     void ReleaseSurface()
     {
         SurfaceZone s = Below;
+        s.Sky.SkyToWorld = Basis.Identity; // its own ground's axes are its sky's again
         Orbit.Space.Show(false, 0f);
         Orbit.Space.Light(0f);
         ShowSurface(true);
@@ -458,13 +433,13 @@ public partial class Spaceflight
         Lap("globe weather");
         double w = s.Planet.Width, h = s.Planet.Height;
 
-        // Where the sheet stands: under you on the flat map where the land's own mesh shows, and over the cap under you on the
+        // Where the sheet stands: under you on the flat map where the land's own mesh shows, and in orbit under you on the
         // globe, from your true height, so the readout's altitude is the drawn ground's (owner, 24 Nov: once the band's flat
         // terms had drifted off the globe, its mountains were drawn up level with a ship at 1,218 m).
         double nx = Planets.Gen.Mathx.WrapX(eye.X, w), nz = Planets.Gen.Mathx.Wrap(eye.Z, h);
         Vector3 up = Vector3.Up, east = Vector3.Right, south = Vector3.Back;
         float height = eye.Y;
-        if (orbit && y >= cap)
+        if (orbit)
         {
             N.Vector3 q = o.ToGlobe(eye.ToNumerics());
             (nx, nz) = o.Map.MapPoint(q);
@@ -474,7 +449,7 @@ public partial class Spaceflight
         }
         N.Quaternion map = o.Map.Frame(nx, nz);
         // Under the band's top, where the ground is near enough for a texel of the whole paint to be metres on the screen,
-        // the ground under you is painted finer (a descent is aligned there, with the band still to come down).
+        // the ground under you is painted finer.
         if (y < BandTop) o.Globe.Near(nx, nz);
         Lap("near ground");
 
@@ -504,6 +479,13 @@ public partial class Spaceflight
         float day = Mathf.Clamp((fog.R + fog.G + fog.B) / haze, 0f, 1.2f);
         Color airFar = fog.Lerp(new Color(sky.Horizon.R * day, sky.Horizon.G * day, sky.Horizon.B * day), env.FogAerialPerspective);
         int umbrae = s.Sky.Umbrae(_umbra, out float umbraSun);
+        Basis toWorld = s.Sky.SkyToWorld; // the sky's directions into the drawn world's (none on the ground)
+        for (int i = 0; i < umbrae; i++)
+        {
+            Vector3 d = toWorld * new Vector3(_umbra[i].X, _umbra[i].Y, _umbra[i].Z);
+            _umbra[i] = new Vector4(d.X, d.Y, d.Z, _umbra[i].W);
+        }
+        o.Globe.PlaceRing(new Transform3D(o.Turn.ToBasis(), o.Centre));
         o.Globe.Draw(new WorldView
         {
             Umbra = _umbra, UmbraCount = umbrae, UmbraSun = umbraSun,
@@ -528,11 +510,11 @@ public partial class Spaceflight
             CloudLift = MathF.Min(s.Sky.Air.CloudBase + s.Sky.Air.CloudThickness * 0.45f, (float)Rules.Globe.CloudHeight / bend),
             OverLand = over,
             Near = near, Far = far,
-            ToSun = s.Sky.ToSun,
+            ToSun = toWorld * s.Sky.ToSun,
             FogDensity = SurfaceShown ? env.FogDensity : 0f,
             FogColor = airFar,
             Rim = SeenFromOutside(y) * share,
-            TrueDepth = orbit && (!_aligned || y >= BandTop),
+            TrueDepth = orbit && y >= BandTop,
             TrueCentre = o.Centre,
         });
 
@@ -550,18 +532,16 @@ public partial class Spaceflight
         Vessel carrier = Carrier();
         Vector3 at = carrier != null ? carrier.DrawTransform.Origin : Game.Survivor.WorldFeet;
         OrbitZone o = Orbit;
-        float y = Height(at);
         Stars.Poll();
         o.Space.Galaxy(Stars);
-        HandOverFrames(at);
-        _underCap = _aligned && y < Ceiling;
-        if (!_aligned || y >= BandTop)
+        if (_band >= 1f) Near(at);
+        float y = Height(at);
+        if (Here.Surface == null || y >= BandTop)
         {
             AirGone = 1f;
             if (_band < 1f) AllSpace();
             FadeWrecks(1f); // the last of them, a few a frame
             _band = 1f;
-            _aligned = false; // over the top: the sphere's own terms again
             DrawWorld(y);
             return;
         }
@@ -577,11 +557,12 @@ public partial class Spaceflight
         SkyTurn();
         Lap("space sky");
         s.Sky.CloudDeckFade = (1f - AirGone) * SkyClouds(y); // before it is placed: a surface not seen yet has its deck at full
-        s.Sky.PlaceCloudDeck(at); // it sets the height fog, so it goes before the air is thinned
+        Vector3 under = SurfacePoint(at, out _, out _); // where you are in the surface's own frame
+        s.Sky.PlaceCloudDeck(under); // it sets the height fog, so it goes before the air is thinned
         Lap("cloud deck");
         SetSurfaceAir(AirGone, y);
         Lap("air");
-        s.PlaceSea(at);
+        s.PlaceSea(under);
         // The star's light takes over from the planet's sun.
         float k = Smooth(f);
         var (sun, night) = SunOf(s);

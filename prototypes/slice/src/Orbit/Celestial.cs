@@ -14,10 +14,9 @@ namespace Slice.Orbit;
 /// on the one clock), and under its crossing it has a surface of its own to land on (<see cref="Surface"/>).
 ///
 /// <para><b>Frames.</b> Each body's globe frame is its own map's (<see cref="GlobeMap"/>), turning
-/// with its spin. In the zone's world it stands at <c>world = Turn × globe + Shift</c>. One body is
-/// the zone's anchor, the frame everything flies in: it holds still and the others move round it as
-/// the system says. Near another body you fly in that body's frame: it takes over as the anchor as
-/// you come near it, and whatever is near a body that is not the anchor is carried along with it.</para>
+/// with its spin. In the zone's world it stands at <c>world = Turn × globe + Shift</c>. The zone's own
+/// body (<see cref="OrbitZone.Home"/>) is its fixed frame and holds still for good; the others move round
+/// it as the system says, and whatever is within a moon's reach is carried along with it.</para>
 /// </summary>
 public sealed class Celestial
 {
@@ -47,7 +46,7 @@ public sealed class Celestial
     /// <summary>Its sea's level in its surface's frame, m (its record's, <see cref="Planets.Gen.PlanetSpec.Sea"/>): where its globe's ground stands.</summary>
     public float Sea { get; internal set; }
 
-    /// <summary>Within this distance of its centre it takes over as the frame you fly in, m.</summary>
+    /// <summary>Within this distance of its centre it carries what is near it along and is the body below, m.</summary>
     public float Reach { get; internal set; }
 
     /// <summary>Its globe is set up and drawn.</summary>
@@ -61,6 +60,9 @@ public sealed class Celestial
     internal N.Quaternion TurnWas = N.Quaternion.Identity;
     internal N.Vector3 ShiftWas;
     internal bool Moved;
+
+    /// <summary>The anchor of a touching orbit world this stands for, seen from another (<see cref="OrbitZone.See"/>), or null.</summary>
+    public Celestial Across { get; init; }
 
     /// <summary>The system as seen from it (its own spin): the start world's own model for the start world.</summary>
     internal StarSystem Seen;
@@ -95,6 +97,12 @@ public sealed class Celestial
 
     public float SurfaceHeight(float radius) => radius - GlobeRadius + Sea;
     public float RadiusFor(float height) => GlobeRadius + height - Sea;
+
+    /// <summary>The turn from a place on its map's own frame (east, up, south) to the zone's world.</summary>
+    public N.Quaternion SurfaceTurn(double x, double z) => N.Quaternion.Normalize(Turn * Map.Frame(x, z));
+
+    /// <summary>The point of the zone's world over a place on its map at a height in its surface's frame (a crossing's end in orbit).</summary>
+    public N.Vector3 FromSurface(double x, double z, float height) => ToWorld(N.Vector3.Transform(new N.Vector3(0f, RadiusFor(height), 0f), Map.Frame(x, z)));
 
     /// <summary>The map place under a world point (map metres, east and south).</summary>
     public (double x, double z) Under(Vector3 world) => Map.MapPoint(ToGlobe(world.ToNumerics()));

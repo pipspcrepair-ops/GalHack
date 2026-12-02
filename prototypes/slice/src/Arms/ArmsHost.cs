@@ -76,7 +76,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         People = new SimArms(this);
     }
 
-    /// <summary>The world the shots fly in moved its frame by a whole world: they move with it (the sleeper's world: <see cref="Survivor.Shifted"/>).</summary>
+    /// <summary>The sleeper went round the map: the shots flying where they are go round with them (<see cref="Survivor.Wrapped"/>).</summary>
     public void Shift(Vector3 by) => Pool.Shift(by.ToNumerics());
 
     bool _warmed;

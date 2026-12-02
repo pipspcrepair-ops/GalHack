@@ -483,7 +483,7 @@ public partial class WarpTest : Node
         N.Vector3 p = _ship.Body.Position;
         N.Vector3 centre = c.Centre.ToNumerics();
         float edge = Flight.HighOrbit(o, c), off = N.Vector3.Distance(p, centre);
-        Check(MathF.Abs(off - edge) < 25f, $"at its highest orbit's edge: {off:F0} m from its centre, the edge {edge:F0} m ({(o.HasGlobe || !c.IsHome ? $"{(off - c.GlobeRadius) / 1000:F1} km over its ground, inside where it takes over within {c.GlobeRadius + c.Ceiling + o.Rules.Crossing.Band + o.Rules.Space.TakesOverWithin:F0} m" : $"{off / (float)target.Radius:F2} radii out, {2 * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off))):F0}° across")})");
+        Check(MathF.Abs(off - edge) < 25f, $"at its highest orbit's edge: {off:F0} m from its centre, the edge {edge:F0} m ({(o.HasGlobe || !c.IsHome ? $"{(off - c.GlobeRadius) / 1000:F1} km over its ground, inside where it takes over within {c.GlobeRadius + c.Ceiling + o.Rules.Crossing.Band + o.Rules.Space.ReachPast:F0} m" : $"{off / (float)target.Radius:F2} radii out, {2 * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off))):F0}° across")})");
         if (!o.HasGlobe && c.IsHome && target.Radius > 0)
         {
             float across = 2f * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off)));
@@ -584,14 +584,14 @@ public partial class WarpTest : Node
         Celestial c = Spaceflight.CelestialOf(o, target);
         string name = Charts.Tidy(target.Name);
         foreach (int x in _drive.Harness.UntilUp(o, c)) yield return x;
-        Check(o.Anchor == c && c.Ready && c.Surface.Arrived, $"{name} is the frame you fly in, its globe painted from its own surface, made from its seed ({c.Surface.Made?.Spec})");
-        if (o.Anchor != c) { _ok = false; yield break; }
+        Check(_game.Spaceflight.Here == c && c.Ready && c.Surface.Arrived, $"{name} is the body below, its globe painted from its own surface, made from its seed ({c.Surface.Made?.Spec})");
+        if (_game.Spaceflight.Here != c) { _ok = false; yield break; }
         GD.Print($"-- down onto {name} --");
         int down = 0;
         foreach (int x in _drive.Harness.Descend(c, _ship, () =>
                  {
                      if (++down % 1200 == 0)
-                         GD.Print($"  ({down / 60} s down: {c.Height(_ship.Body.Position.ToGodot()):F0} m over {name}, sinking {-_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()):F1} m/s, {Attitude(c)}, in {_game.Zone.Name}, frame {o.Anchor.Name}, band {Flight.Band:F2}, aligned {Flight.Aligned}, streaming {Flight.StreamingAhead}, its surface arrived {c.Surface.Arrived}, ground ready {c.Surface.Streamer.ReadyAround(_ship.Body.Position.ToGodot(), 1, needCollision: false)}, ceiling {c.Surface.Physics.Zone.Ceiling:F0})");
+                         GD.Print($"  ({down / 60} s down: {c.Height(_ship.Body.Position.ToGodot()):F0} m over {name}, sinking {-_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()):F1} m/s, {Attitude(c)}, in {_game.Zone.Name}, frame {_game.Spaceflight.Here.Name}, band {Flight.Band:F2}, streaming {Flight.StreamingAhead}, its surface arrived {c.Surface.Arrived}, ground ready {c.Surface.Streamer.ReadyAround(_ship.Body.Position.ToGodot(), 1, needCollision: false)}, ceiling {c.Surface.Physics.Zone.Ceiling:F0})");
                  })) yield return x;
         SurfaceZone surface = c.Surface;
         Check(_game.Zone == surface && _ship.Zone == surface && _game.Survivor.Seated == _ship && Flight.Crossings[^1].Audit.Count == 0,

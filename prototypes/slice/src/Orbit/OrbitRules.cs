@@ -73,8 +73,16 @@ public sealed class OrbitRules
         public float JetpackSpeed { get; set; } = 12f;
         public float JetpackSprint { get; set; } = 20f;
         public float JetpackAccel { get; set; } = 8f;
-        /// <summary>How far past the top of a moon's crossing band it takes over as the frame you fly in, m.</summary>
-        public float TakesOverWithin { get; set; } = 2500f;
+        /// <summary>How far past the top of a moon's crossing band its reach ends, m: within it a moon carries what is near it along, and it is the body below.</summary>
+        public float ReachPast { get; set; } = 2500f;
+        /// <summary>
+        /// An orbit world's radius round its fixed centre, m (owner, 2 Dec: a float's step is 3.9 mm out to here, as at a surface map's
+        /// far edge). The one figure every world's extent comes from: which moons stay in their planet's world, which worlds touch and
+        /// are flown between, and the edge that holds what flies on past it (<see cref="Spaceflight.Stays"/>, <see cref="Spaceflight.Touches"/>).
+        /// </summary>
+        public float ZoneRadius { get; set; } = 64000f;
+        /// <summary>The seam between two touching orbit worlds is crossed this much nearer the other world's body than any of yours, m (and back the same way), so it never flickers.</summary>
+        public float SeamSlack { get; set; } = 500f;
         /// <summary>A moon's own globe fades in over its far look between these distances from its ground, m.</summary>
         public float[] MoonGlobeFrom { get; set; } = { 9000f, 7000f };
         /// <summary>A moon's surface starts being made once you are this near its ground, m: a few minutes out at a small vessel's top speed (the thruster moon's is made from the start).</summary>

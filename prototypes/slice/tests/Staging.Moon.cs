@@ -77,7 +77,7 @@ public sealed partial class Staging
         if (second)
         {
             SetBy(v, moon, moon.Reach - 400f);
-            for (int i = 0; i < 60 * 300 && !(o.Anchor == moon && moon.Surface.Arrived); i++) yield return 0;
+            for (int i = 0; i < 60 * 300 && !(_game.Spaceflight.Here == moon && moon.Surface.Arrived); i++) yield return 0;
         }
 
         Hurry(4);
@@ -208,7 +208,7 @@ public sealed partial class Staging
         return ((float)lit.Count / inside.Count, lit.Count > 0 ? lit.Average() : 0f, inside.Average());
     }
 
-    void Where(string what) => GD.Print($"(screenshot: {what}: in {_game.Zone.Name}, frame {_game.Orbit?.Anchor?.Name}, band {_game.Spaceflight.Band:F2}, landed {Skiff.Controller?.Frozen})");
+    void Where(string what) => GD.Print($"(screenshot: {what}: in {_game.Zone.Name}, frame {_game.Spaceflight.Here?.Name}, band {_game.Spaceflight.Band:F2}, landed {Skiff.Controller?.Frozen})");
 
     /// <summary>The cruise out to a moon skipped (printed): the Skiff set this far from its centre, on the side it is on, stopped.</summary>
     void SetBy(Vessel v, Celestial moon, float off)

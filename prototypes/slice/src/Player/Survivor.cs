@@ -33,12 +33,12 @@ public sealed class Survivor
     /// <summary>Their registrations with the world they are in (<see cref="Attach"/>), undone by their Detach when they move on.</summary>
     public Attachment Attached { get; private set; }
 
-    /// <summary>The world the sleeper is in moved its frame by a whole world (a seam crossed): what acts where they are (their shots in flight) moves with it.</summary>
-    public event Action<Vector3> Shifted;
+    /// <summary>The sleeper went round the map, by this much: what acts where they are (their shots in flight) goes with them.</summary>
+    public event Action<Vector3> Wrapped;
 
     /// <summary>
-    /// Joins a world (ARCHITECTURE.md 5): its vessels' removal (they are set out of one first), the weather's forces, and its frame
-    /// shifts, which carry what acts where the sleeper is. Their body and node are the handover's to carry.
+    /// Joins a world (ARCHITECTURE.md 5): its vessels' removal (they are set out of one first), the weather's forces, and its wrap
+    /// round the map, which carries what acts where the sleeper is. Their body and node are the handover's to carry.
     /// </summary>
     public Attachment Attach(SurfaceZone world)
     {
@@ -50,15 +50,16 @@ public sealed class Survivor
         PhysicsSandbox.Bridges.WeatherBridge bridge = world.Weather.Bridge;
         bridge.Track(Body);
         a.OnDetach(() => bridge.Untrack(Body));
-        world.FrameShifted += OnShifted;
-        a.OnDetach(() => world.FrameShifted -= OnShifted);
+        world.BodyWrapped += OnWrapped;
+        a.OnDetach(() => world.BodyWrapped -= OnWrapped);
         return a;
     }
 
-    void OnShifted(Vector3 by)
+    void OnWrapped(Body body, Vector3 by)
     {
-        if (HeldAt is N.Vector3 at) HeldAt = at + by.ToNumerics(); // the hold moves with the frame, as the body does
-        Shifted?.Invoke(by);
+        if (body != Body) return;
+        if (HeldAt is N.Vector3 at) HeldAt = at + by.ToNumerics(); // the hold goes round with the body
+        Wrapped?.Invoke(by);
     }
 
     /// <summary>A vessel about to be taken out of the world: seated in it or aboard, the sleeper gets up and is set out of it first, so their body stays theirs.</summary>

@@ -123,9 +123,18 @@
     "jetpackSpeed": 12,
     "jetpackSprint": 20,
     "jetpackAccel": 8,
-    // A moon takes over as the frame you fly in this far past the top of its crossing band, m:
-    // from there it holds still and the world you left moves round it, as the system has them.
-    "takesOverWithin": 2500,
+    // A moon's reach ends this far past the top of its crossing band, m: within it the moon carries
+    // what is near it along on its rails, and it is the body below you.
+    "reachPast": 2500,
+    // An orbit world's radius round its fixed centre, m (owner, 2 Dec: a float's step is 3.9 mm out to
+    // here, as at a surface map's far edge). Everything else comes from it: a moon stays in its planet's
+    // world while it never stands farther from it than this less its own reach; a farther one is an
+    // orbit world of its own, flown into where the two worlds touch (the planet's reach and the moon's
+    // inside twice this) and reached by short warp beyond; and the edge holds what flies on past it.
+    "zoneRadius": 64000,
+    // The seam between two touching worlds is crossed this much nearer the other's body than any of
+    // yours, m, and back the same way, so it never flickers.
+    "seamSlack": 500,
     // The moon's own globe, painted from the map you land on, fades in over its far look
     // (the sky's coarse paint of it) between these distances from its ground, m.
     "moonGlobeFrom": [ 9000, 7000 ]

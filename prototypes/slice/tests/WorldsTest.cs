@@ -36,11 +36,10 @@ public partial class WorldsTest : Node
 
     Game.Game _game;
     Driver _drive;
-    FrameProbe _probe;
+    FrameWindow _frames;
     IEnumerator<int> _run;
     readonly Dictionary<string, string> _args = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    long _last;
     bool Windowed => DisplayServer.GetName() != "headless";
     Spaceflight Flight => _game.Spaceflight;
 
@@ -58,15 +57,9 @@ public partial class WorldsTest : Node
         _run = Scenario().GetEnumerator();
     }
 
-    /// <summary>The frame just drawn: its wall time from the last one, and its main thread's callbacks as CPU.</summary>
-    double _frameWall, _frameCpu;
-
     public override void _Process(double delta)
     {
-        long now = Stopwatch.GetTimestamp();
-        _frameWall = _last == 0 ? 0 : Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
-        _frameCpu = _probe?.LastCpuMs ?? 0;
-        _last = now;
+        _frames?.Frame();
         if (_args.ContainsKey("minspec") && Engine.GetProcessFrames() % 30 == 0) MinSpec.Hold();
         bool more;
         try { more = _run.MoveNext(); }
@@ -107,9 +100,11 @@ public partial class WorldsTest : Node
             WorldsOfTheirOwn(surface, orbit, moon);
             foreach (int x in TwoWorlds(surface, orbit)) yield return x;
             foreach (int x in TwoWorlds(surface, moon)) yield return x;
+            PathsApart(surface, moon);
+            EdgeHolds(orbit);
             foreach (int x in Parking(surface)) yield return x;
         }
-        _probe = new FrameProbe(this);
+        _frames = new FrameWindow(this);
         foreach (int x in Cost(surface, orbit)) yield return x;
         if (!costOnly) foreach (int x in Seam(surface)) yield return x;
     }
@@ -294,9 +289,9 @@ public partial class WorldsTest : Node
     // ---- The seam ------------------------------------------------------------------------------
 
     /// <summary>
-    /// The Skiff flown up through the crossing, down into the descent's last 80 m and stopped there, back up out of the band, and
-    /// all the way down. Each time, every drawn node of the surface's sky and the Skiff is in its own world's scenario; in the
-    /// last 80 m the surface is drawn, the Skiff in it, a piece of it hidden and shown again or taken out and put back as well.
+    /// The Skiff flown up through the crossing, down the band to just over the cap and stopped there, back up out of the band,
+    /// and all the way down. Each time, every drawn node of the surface's sky and the Skiff is in its own world's scenario, and
+    /// the world drawn is the Skiff's.
     /// </summary>
     IEnumerable<int> Seam(SurfaceZone surface)
     {
@@ -314,61 +309,26 @@ public partial class WorldsTest : Node
         Check(inBand > 0 && underSky == inBand, $"climbing the band the orbit is drawn under the surface's sky, lent to it: {underSky} of {inBand} ticks");
         foreach (int x in InOwnWorlds("over the band after the climb", surface, orbit, v)) yield return x;
 
-        // Down to just over the cap, stopped, then at a creep into the last 80 m over the crossing, and held there.
-        Celestial c = orbit.Anchor;
+        // Down to just over the cap, and stopped there.
+        Celestial c = Flight.Here;
         float Height() => c.Height(v.Body.Position.ToGodot());
         foreach (int x in _drive.Harness.Descend(c, v, until: () => Height() < c.Ceiling + 150f)) yield return x;
         foreach (int x in _drive.Pilot.Stop()) yield return x;
-        Check(_game.InOrbit && Flight.Aligned && _game.GetViewport().World3D == orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment
+        Check(_game.InOrbit && _game.GetViewport().World3D == orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment
               && Flight.Lent.Nodes.Any(l => l.Node == surface.Sky),
             $"coming down the band ({Height():F0} m) the orbit is drawn under the surface's sky, lent to it ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))})");
-        for (int i = 0; i < 60 * 60 && _game.InOrbit && Height() > c.Ceiling - 30f; i++)
-        {
-            _game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - c.Centre).Normalized()) < 6f);
-            yield return 0;
-        }
-        _game.Controls.ReleaseAll();
-        foreach (int x in _drive.Pilot.Stop(2f)) yield return x;
-        if (!Check(_game.InOrbit && Height() < c.Ceiling && Height() > c.Ceiling - OrbitRules.Shared.Crossing.Gap,
-                $"the Skiff held in the descent's last 80 m, still in orbit ({Height():F0} m, the cap at {c.Ceiling:F0})")) yield break;
-        World3D drawn = _game.GetViewport().World3D;
-        Check(drawn == surface.GetWorld3D() && drawn != orbit.GetWorld3D(), "in the last 80 m the view draws the surface's world, with the Skiff still in the orbit's");
-        Check(Flight.Lent.Nodes.Select(l => (l.Node, l.Into)).SequenceEqual(new[] { ((Node)v.Node, drawn) }) && Viewer.Of(v.View) == _game.Camera
-              && (orbit.Wrecks.FirstOrDefault() is not { } wreck || Viewer.Of(wreck.Node) == null),
-            $"only the Skiff is lent to the surface's world ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))}): its view code sees the camera, the orbit's wrecks none");
-        var all = Geometry(v.Node).ToList();
-        if (!Rendered) GD.Print("  (headless: no renderer to ask which scenario each piece is drawn in; that is checked windowed)");
-        else
-        {
-            int shown = all.Count(g => InScenario(g, drawn.Scenario));
-            Check(all.Count > 0 && shown == all.Count, $"the Skiff is drawn in the surface's world: {shown} of {all.Count} of its pieces");
-        }
-        if (all.Count > 0 && Rendered)
-        {
-            GeometryInstance3D piece = all[0];
-            piece.Visible = false;
-            yield return 0;
-            piece.Visible = true;
-            yield return 0;
-            bool afterShown = InScenario(piece, drawn.Scenario);
-            Node parent = piece.GetParent();
-            parent.RemoveChild(piece);
-            parent.AddChild(piece);
-            yield return 0;
-            Check(afterShown && InScenario(piece, drawn.Scenario), $"a piece of it hidden and shown again, then taken out and put back, is still drawn there ({piece.Name})");
-        }
-
         // Back up out of the band before the crossing.
+        foreach (int x in _drive.Harness.Upright(v)) yield return x;
         _game.Controls.Hold(Key.Space);
         for (int i = 0; i < 60 * 120 && _game.InOrbit && Flight.Band < 1f; i++) yield return 0;
         for (int i = 0; i < 60 * 3; i++) yield return 0;
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Pilot.Stop()) yield return x;
         Check(_game.InOrbit && Flight.Band >= 1f, $"the Skiff climbs back out of the band without crossing ({Height():F0} m)");
-        foreach (int x in InOwnWorlds("climbed back out from the descent's last 80 m", surface, orbit, v)) yield return x;
+        foreach (int x in InOwnWorlds("climbed back out of the band", surface, orbit, v)) yield return x;
 
         // All the way down.
-        foreach (int x in _drive.Harness.Descend(orbit.Anchor, v)) yield return x;
+        foreach (int x in _drive.Harness.Descend(Flight.Here, v)) yield return x;
         if (!Check(!_game.InOrbit && v.Zone == surface, "the Skiff comes down through the crossing onto the surface")) yield break;
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
@@ -411,10 +371,60 @@ public partial class WorldsTest : Node
         return false;
     }
 
+    // ---- The orbit's edge -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Nothing in an orbit world goes past its edge, the rules' one radius round its fixed centre (owner, 2 Dec): a wreck put past
+    /// it, drifting on out, is held at it with its way out taken off, as the cap holds a climb.
+    /// </summary>
+    void EdgeHolds(OrbitZone orbit)
+    {
+        Vessel w = orbit.Wrecks.FirstOrDefault();
+        if (!Check(w != null, "the start orbit has a wreck to put past its edge")) return;
+        float edge = orbit.Rules.Space.ZoneRadius;
+        System.Numerics.Vector3 was = w.Body.Position, outward = System.Numerics.Vector3.Normalize(was);
+        w.Body.Position = outward * (edge + 5000f);
+        w.Body.Velocity = outward * 50f;
+        orbit.HoldAtEdge();
+        float at = w.Body.Position.Length(), leaving = System.Numerics.Vector3.Dot(w.Body.Velocity, outward);
+        Check(MathF.Abs(at - edge) < 0.5f && leaving <= 0.001f, $"a wreck put {(edge + 5000f) / 1000:F0} km out, drifting on out at 50 m/s, is held at the orbit's edge: {at / 1000:F3} km from its centre, {leaving:F2} m/s outward");
+        w.Body.Position = was;
+        w.Body.Velocity = System.Numerics.Vector3.Zero;
+        w.Binding.Teleport();
+    }
+
+    // ---- Path grids ----------------------------------------------------------------------------
+
+    /// <summary>
+    /// Two worlds path at the same time (on two threads at once), and neither reads the other's (T2.2; nothing static shared
+    /// between worlds): each world's searches through caves and places are counted and timed on that world alone, and its
+    /// creatures' ground grid is its own.
+    /// </summary>
+    void PathsApart(SurfaceZone a, SurfaceZone b)
+    {
+        var room = new Wildlife.BlockSpace((x, y, z) => y < 0, new Vector3I(-12, -2, -12), new Vector3I(12, 4, 12));
+        Wildlife.SpaceNav.Body walker = Wildlife.SpaceNav.Body.Of(false, 2);
+        var wayA = new List<Vector3>();
+        var wayB = new List<Vector3>();
+        int a0 = SearchesOn(a), b0 = SearchesOn(b);
+        bool foundA = false, foundB = false;
+        System.Threading.Tasks.Parallel.Invoke(
+            () => foundA = Search(a, room, new Vector3(-8f, 0.5f, 0f), new Vector3(8f, 0.5f, 0f), walker, wayA),
+            () => foundB = Search(b, room, new Vector3(0f, 0.5f, -8f), new Vector3(0f, 0.5f, 8f), walker, wayB));
+        int a1 = SearchesOn(a), b1 = SearchesOn(b);
+        bool grids = a.Wildlife.Sim?.Nav == null || b.Wildlife.Sim?.Nav == null || a.Wildlife.Sim.Nav != b.Wildlife.Sim.Nav;
+        Check(foundA && foundB && a1 - a0 == 1 && b1 - b0 == 1 && grids,
+            $"{a.Name} and {b.Name} path at once, each on its own: a search on each counted on its own world alone ({a1 - a0} and {b1 - b0}), both found ({foundA}, {foundB}), their ground grids apart ({grids})");
+    }
+
+    /// <summary>A world's searches through caves and places so far.</summary>
+    static int SearchesOn(SurfaceZone z) => z.Paths.Searches;
+
+    /// <summary>A search through a world's own path searches.</summary>
+    static bool Search(SurfaceZone z, Wildlife.ISolidSpace s, Vector3 from, Vector3 to, Wildlife.SpaceNav.Body body, List<Vector3> path) => z.Paths.FindPath(s, from, to, body, path);
+
     // ---- Park and wake cost --------------------------------------------------------------------
 
-    /// <summary>The drawn frames watched from each call: the one it is made in and after it (before T2.2 a world parked or woke a piece a frame over 2 to 5).</summary>
-    const int Window = 6;
     const int Rounds = 5, Settle = 120;
 
     /// <summary>
@@ -427,7 +437,7 @@ public partial class WorldsTest : Node
     {
         for (int i = 0; i < 120; i++) yield return 0;
         GD.Print($"  nodes: the surface {Count(surface)}, the orbit {Count(orbit)}");
-        var worst = new Dictionary<string, (double Call, Worst Frames)>();
+        var call = new Dictionary<string, double>();
         for (int round = 1; round <= Rounds; round++)
             foreach (var (name, act) in new (string, Action)[]
                      {
@@ -439,36 +449,18 @@ public partial class WorldsTest : Node
                      })
             {
                 for (int i = 0; i < Settle; i++) yield return 0;
+                _frames.Mark(name); // from the frame it is made in
                 _onTick = act; // made on a physics tick, inside the frame's measured callbacks
                 while (_onTick != null) yield return 0;
-                double ms = _callMs;
-                var frames = new Worst();
-                frames.Add(_frameWall, _frameCpu); // the frame it was made in
-                foreach (int x in Watch(frames)) yield return x;
-                GD.Print($"  timing {name} (round {round}): the call {ms:F1} ms; worst frame of the {Window} from it {frames}");
-                worst[name] = worst.TryGetValue(name, out var w) ? (Math.Max(ms, w.Call), w.Frames.Max(frames)) : (ms, frames);
+                for (int i = 0; i <= FrameWindow.Frames; i++) yield return 0;
+                GD.Print($"  timing {name} (round {round}): the call {_callMs:F1} ms");
+                call[name] = Math.Max(call.GetValueOrDefault(name), _callMs);
             }
-        foreach (var (name, (call, frames)) in worst)
-            GD.Print($"  timing {name}, worst of {Rounds} rounds: the call {call:F1} ms, worst frame {frames}");
+        foreach (var (name, ms) in call)
+            GD.Print($"  timing {name}, worst of {Rounds} rounds: the call {ms:F1} ms, worst frame {_frames.Worst[name]}");
         if (!_args.ContainsKey("minspec") || !Windowed) yield break;
         foreach (string name in new[] { "wake the orbit", "park the orbit", "park the surface", "wake the surface" })
-            Check(worst[name].Frames.Cpu <= 16.7, $"{name} on the min-spec stand-in: worst frame {worst[name].Frames.Cpu:F1} ms of main thread CPU, within the 16.7 ms budget");
-    }
-
-    /// <summary>The worst frame of a window: its wall time and its main thread's CPU, and how many frames ran late.</summary>
-    sealed class Worst
-    {
-        public double Wall, Cpu;
-        public int Late, Frames;
-        public void Add(double wall, double cpu)
-        {
-            Frames++;
-            Wall = Math.Max(Wall, wall);
-            Cpu = Math.Max(Cpu, cpu);
-            if (wall > 20.0) Late++;
-        }
-        public Worst Max(Worst o) => new() { Wall = Math.Max(Wall, o.Wall), Cpu = Math.Max(Cpu, o.Cpu), Late = Late + o.Late, Frames = Frames + o.Frames };
-        public override string ToString() => $"{Wall:F1} ms wall, {Cpu:F1} ms of main thread CPU ({Late} of {Frames} frames over 20 ms)";
+            Check(_frames.Worst[name].Cpu <= 16.7, $"{name} on the min-spec stand-in: worst frame {_frames.Worst[name].Cpu:F1} ms of main thread CPU, within the 16.7 ms budget");
     }
 
     /// <summary>A call to make on the next physics tick (inside the frame probe's edges, so its frame counts it), and its time.</summary>
@@ -482,16 +474,6 @@ public partial class WorldsTest : Node
         _onTick();
         _callMs = watch.Elapsed.TotalMilliseconds;
         _onTick = null;
-    }
-
-    /// <summary>The frame the call was made in and the ones after it.</summary>
-    IEnumerable<int> Watch(Worst into)
-    {
-        for (int i = 0; i < Window; i++)
-        {
-            yield return 0;
-            into.Add(_frameWall, _frameCpu);
-        }
     }
 
     static int Count(Node n)

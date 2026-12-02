@@ -79,7 +79,7 @@ public partial class OrbitReliefTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    bool InBand => _game?.InOrbit == true && _game.Spaceflight.Aligned && _game.Spaceflight.Band < 1f && _game.Orbit?.Anchor != null;
+    bool InBand => _game?.InOrbit == true && _game.Spaceflight.Band < 1f && _game.Spaceflight.Here != null;
 
     // ---- Watched all the way ---------------------------------------------------------------------
 
@@ -94,7 +94,7 @@ public partial class OrbitReliefTest : Node
     public override void _Process(double delta)
     {
         if (!InBand || _skiff == null) return;
-        Celestial o = _game.Orbit.Anchor;
+        Celestial o = _game.Spaceflight.Here;
         if (o.Globe is not { Visible: true } globe) return;
         WorldView d = globe.Drawn;
         if (d.Height <= 2f) return;
@@ -112,7 +112,7 @@ public partial class OrbitReliefTest : Node
     /// <summary>Every tick in orbit: whatever is solid under the Skiff is the ground the map has at that place on the globe, and the Skiff touches nothing.</summary>
     void WatchTicks()
     {
-        if (_game?.InOrbit != true || _skiff == null || _game.Orbit.Anchor is not { } o) return;
+        if (_game?.InOrbit != true || _skiff == null || _game.Spaceflight.Here is not { } o) return;
         _ticks++;
         if (o.Shift != _shiftWas) (_relaid, _shiftWas) = (_relaid + 1, o.Shift);
         N.Vector3 p = _skiff.Body.Position;
@@ -172,14 +172,14 @@ public partial class OrbitReliefTest : Node
         if (!Check(_game.InOrbit, "the Skiff climbed through the crossing into orbit")) yield break;
 
         // The world's highest ground, and the way round the globe to it, low through the band.
-        Celestial o = _game.Orbit.Anchor;
+        Celestial o = _game.Spaceflight.Here;
         var map = _game.Surface.Planet.Map;
         int top = Enumerable.Range(0, map.Count).MaxBy(k => map.Elevation[k]);
         N.Vector3 peak = o.Map.Direction(map.CellX(top % map.Width), map.CellY(top / map.Width));
         N.Vector3 from = N.Vector3.Normalize(o.ToGlobe(_skiff.Body.Position));
         float arc = MathF.Acos(Math.Clamp(N.Vector3.Dot(from, peak), -1f, 1f));
         GD.Print($"  the highest ground, {map.Elevation[top]:F0} m, lies {Mathf.RadToDeg(arc):F0}° round the globe (radius {o.GlobeRadius:F0} m)");
-        Vector3 Over(N.Vector3 dir, float height) => _game.Orbit.Anchor.ToWorld(dir * (_game.Orbit.Anchor.GlobeRadius + height)).ToGodot();
+        Vector3 Over(N.Vector3 dir, float height) => _game.Spaceflight.Here.ToWorld(dir * (_game.Spaceflight.Here.GlobeRadius + height)).ToGodot();
         int legs = Math.Max(1, (int)MathF.Ceiling(Mathf.RadToDeg(arc) / 6f));
         for (int i = 1; i < legs; i++)
         {
@@ -191,11 +191,11 @@ public partial class OrbitReliefTest : Node
             foreach (int x in _pilot.FlyTo(_skiff, () => Over(peak, height), 12f, 120f)) yield return x;
             Hurry(1);
             // Level over the peak, the nose a little down the way it came, so the mountains stand in the picture.
-            Vector3 up = (_skiff.Body.Position.ToGodot() - _game.Orbit.Anchor.Centre).Normalized();
+            Vector3 up = (_skiff.Body.Position.ToGodot() - _game.Spaceflight.Here.Centre).Normalized();
             Vector3 ahead = (Over(peak, height) - Over(from, height)).Slide(up).Normalized();
             foreach (int x in _pilot.TurnTo(_skiff, (ahead - up * 0.35f).Normalized(), up, 2f, 20f)) yield return x;
             for (int i = 0; i < 60; i++) yield return 0;
-            float h = _game.Orbit.Anchor.Height(_skiff.Body.Position.ToGodot());
+            float h = _game.Spaceflight.Here.Height(_skiff.Body.Position.ToGodot());
             Check(MathF.Abs(h - height) < 30f, $"the Skiff stopped over the highest ground at {h:F0} m ({height:F0} m wanted)");
             Shot($"{height:F0}");
             Hurry(4);

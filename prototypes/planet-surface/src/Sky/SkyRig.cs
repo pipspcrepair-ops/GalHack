@@ -95,6 +95,43 @@ public partial class SkyRig : Node3D
     }
     public Vector3 ToSun { get; private set; } = Vector3.Up;
 
+    /// <summary>
+    /// The turn from this sky's directions to the drawn world's: none on its own ground, whose axes are the local ones. A sky
+    /// drawn in another world (lent to an orbit over the band) is worked out in the local frame of the place under the eye, as
+    /// on the ground, and turned into that world's axes only where it meets them: its lights, the shadows its globe is told of,
+    /// and the light and eye coming into its shader; its picture turns by its environment's sky rotation. Turned at once (into
+    /// another world's frame at a crossing) its light all round is worked out again that frame, not over the next few (<see cref="Refresh"/>).
+    /// </summary>
+    public Basis SkyToWorld
+    {
+        get => _skyToWorld;
+        set
+        {
+            _turned |= _skyToWorld.Y.Dot(value.Y) < TurnedAtOnce || _skyToWorld.Z.Dot(value.Z) < TurnedAtOnce;
+            _skyToWorld = value;
+            _sky?.SetShaderParameter(PlanetSurface.Fx.Names.Of("world_to_sky"), value.Transposed());
+            if (Environment != null) Environment.SkyRotation = value.GetEuler();
+        }
+    }
+
+    Basis _skyToWorld = Basis.Identity;
+
+    /// <summary>More than about a degree in one go: the sky's frame left for another world's, not carried along with the eye.</summary>
+    const float TurnedAtOnce = 0.9998f;
+
+    bool _turned;
+
+    /// <summary>
+    /// Its light all round (the radiance its environment lights and reflects by) is worked out a layer a frame, as the sky moves
+    /// slowly; the frame it is turned at once, all of it then, or a few frames would be lit from where the sky stood before.
+    /// </summary>
+    void Refresh()
+    {
+        Sky.ProcessModeEnum want = _turned ? Sky.ProcessModeEnum.Quality : Sky.ProcessModeEnum.Incremental;
+        _turned = false;
+        if (Environment?.Sky is { } sky && sky.ProcessMode != want) sky.ProcessMode = want;
+    }
+
     /// <summary>The share of the sun's disc in sight from where you stand, 0 to 1 (an eclipse hides the rest): its light, the sky's and the shadows go with it.</summary>
     public float SunLit { get; private set; } = 1f;
 
@@ -493,6 +530,7 @@ public partial class SkyRig : Node3D
     /// <summary>Puts the sun, the moons, the giant and the stars where the system has them this moment, from where you stand.</summary>
     public void Track()
     {
+        Refresh();
         StarSystem m = Model;
         double days = Days;
         StarSystem.Orientation o = m.Orient(days);
@@ -508,7 +546,8 @@ public partial class SkyRig : Node3D
         ToSun = toSun;
         SunLit = (float)(1.0 - m.EclipseAt(days, m.Position(m.Home, days) + o.ToSystem(_eye), m.Home).Covered);
         StarInField = (V(m.Position(m.Star, days) - m.Position(m.Home, days))).Normalized();
-        Sun.LookAt(Sun.GlobalPosition - toSun, MathF.Abs(toSun.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
+        Vector3 sunWay = SkyToWorld * toSun;
+        Sun.LookAt(Sun.GlobalPosition - sunWay, MathF.Abs(sunWay.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
         Skew();
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("star_turn"), Stars.Field * SkyToStars);
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("sky_to_globe"), _skyToGlobe);
@@ -615,7 +654,8 @@ public partial class SkyRig : Node3D
         NightLight.LightEnergy = Smooth(-0.03f, -0.08f, toSun.Y) * Math.Clamp(_brightestEnergy, 0.06f, 0.35f) * air.SunScale;
         NightLight.LightColor = new Color(0.62f, 0.7f, 0.95f);
         Vector3 nightWay = _brightest.Y > 0.1f ? _brightest : new Vector3(0.3f, 1f, 0.2f).Normalized();
-        NightLight.LookAt(NightLight.GlobalPosition - nightWay, Vector3.Forward);
+        nightWay = SkyToWorld * nightWay;
+        NightLight.LookAt(NightLight.GlobalPosition - nightWay, MathF.Abs(nightWay.Z) > 0.99f ? Vector3.Up : Vector3.Forward);
         // The clouds are lit by night as the ground is, from the same way in the same colour (over the clouds,
         // with none of them in the way); and from under them by the lamps of lit places nearby.
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("night_light"), new Vector4(nightWay.X, nightWay.Y, nightWay.Z, Math.Clamp(_brightestEnergy, 0.06f, 0.35f)));

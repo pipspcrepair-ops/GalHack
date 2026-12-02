@@ -78,7 +78,7 @@ public sealed class Harness
     public WorldKey Here()
     {
         SurfaceZone z = Game.Zone;
-        Orbiter body = z is OrbitZone o ? o.Anchor.Body : z.Body ?? Flight.SystemHere.Home;
+        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? Flight.SystemHere.Home;
         return WorldKey.At(Game.World.Seed, Flight.StarHere, Flight.SystemHere.Bodies.ToList().IndexOf(body), z is OrbitZone ? Layer.Orbit : Layer.Surface);
     }
 
@@ -198,7 +198,7 @@ public sealed class Harness
         OrbitZone o = Game.Orbit;
         Celestial c = Spaceflight.CelestialOf(o, body) ?? throw new InvalidOperationException($"harness: the warp to {Charts.Tidy(body.Name)} arrived in {Game.Zone.Name}, which doesn't hold it");
         foreach (int x in UntilUp(o, c)) yield return x;
-        if (o.Anchor != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
+        if (Flight.Here != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
         foreach (int x in Descend(c, _ship)) yield return x;
         if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
         foreach (int x in SetDown(_ship, Pad(_ship.Body.Position.ToGodot(), 40f))) yield return x;
@@ -288,10 +288,10 @@ public sealed class Harness
         if (Flight.Jumping.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"harness: {what} ended {Flight.Jumping.Now}: {Flight.Jumping.Trouble}");
     }
 
-    /// <summary>Waits (four minutes at most) for a body to be the frame flown in, its globe painted and its ground arrived.</summary>
+    /// <summary>Waits (four minutes at most) for a body to be the one below, its globe painted and its ground arrived.</summary>
     public IEnumerable<int> UntilUp(OrbitZone o, Celestial c)
     {
-        for (int i = 0; i < 60 * 240 && (o.Anchor != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
+        for (int i = 0; i < 60 * 240 && (Flight.Here != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
     }
 
     /// <summary>
@@ -316,6 +316,23 @@ public sealed class Harness
             yield return 0;
         }
         Game.Controls.ReleaseAll();
+    }
+
+    /// <summary>
+    /// Turned upright, as a pilot would before climbing (a stop noses it along its way): its roof to the map's up on a surface, away
+    /// from the body below in orbit, its nose kept on its heading (again, twice at most; not at all while within 20°).
+    /// </summary>
+    public IEnumerable<int> Upright(Vessel v)
+    {
+        Vector3 Up() => Game.InOrbit ? (v.Body.Position.ToGodot() - Flight.Here.Centre).Normalized() : Vector3.Up;
+        Vector3 Roof() => MathX.Rotate(v.Body.Rotation, N.Vector3.UnitY).ToGodot();
+        for (int turns = 0; turns < 3 && Mathf.RadToDeg(Roof().AngleTo(Up())) > 20f; turns++)
+        {
+            Vector3 up = Up(), nose = MathX.Rotate(v.Body.Rotation, -N.Vector3.UnitZ).ToGodot();
+            float along = nose.Dot(up);
+            if (MathF.Abs(along) > 0.98f) nose = -Roof() * MathF.Sign(along); // nosed straight down or up: pitched level, its roof leads
+            foreach (int x in _pilot.TurnTo(v, (nose - up * nose.Dot(up)).Normalized(), up)) yield return x;
+        }
     }
 
     /// <summary>Landed on its gear near a point, as a pilot would, and once more on the flattest ground near where it stands if it bounced off. <paramref name="each"/> runs once a tick of the landing.</summary>

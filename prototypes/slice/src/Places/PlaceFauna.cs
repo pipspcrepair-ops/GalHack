@@ -47,6 +47,9 @@ public sealed class PlaceFauna
 
         public sealed record Viewer(Vector3 At, Vector3 Look);
 
+        /// <summary>Its world's path searches through caves and places (its zone's own: <see cref="SurfaceZone.Paths"/>).</summary>
+        public Wildlife.SpaceNav Paths { get; init; } = new();
+
         public Deep(WorldLife life, PlanetSurface.World.PlanetWorld planet, float livable = 1f)
         {
             Life = life;
@@ -465,7 +468,7 @@ public sealed class PlaceFauna
         var o = new Vector3(memory.Site.Origin.X, memory.Site.Origin.Y, memory.Site.Origin.Z);
         PlanetSurface.World.PlanetWorld planet = deep.Planet;
         var terrain = new WTerrain((x, z) => planet.GroundHeight(Planets.Gen.Mathx.WrapX(o.X + x, planet.Width), Planets.Gen.Mathx.Wrap(o.Z + z, planet.Height)) - o.Y, half);
-        var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f));
+        var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { SpaceNav = deep.Paths };
         Cells cells = CellsOf(inst);
         _cells = new SolidCells(inst, cells);
         var space = new BlockSpace(_cells.Get, cells.Min, cells.Max) { Slope = _cells.Slope, Parts = PlaceParts.Of(memory) };
@@ -667,7 +670,7 @@ public partial class Caves : Node3D
         if (_caves.ContainsKey(key)) return (null, default);
         var cave = new Cave { Anchor = planet.Canonical(anchor) };
         var terrain = new WTerrain(Height, 40f);
-        cave.Sim = new WildSim(Deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time };
+        cave.Sim = new WildSim(Deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = Deep.Paths };
         ulong seed = (ulong)(key.Item1 * 73856093L ^ key.Item2 * 19349663L ^ key.Item3 * 83492791L) ^ planet.Spec.Seed;
         int depth = Math.Max(1, (int)((surface - (anchor.Y + floor.Y)) / 12f) + 1);
         SpawnRules rules = Deep.Data.Spawning;

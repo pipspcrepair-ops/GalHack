@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using GalHack.Physics;
-using GalHack.Physics.Engine;
 using Godot;
 using PlanetSurface.Skies;
 using PlanetSurface.World;
@@ -12,9 +10,10 @@ using N = System.Numerics;
 namespace Slice.Orbit;
 
 /// <summary>
-/// The space round a body with no ground (a gas giant, the star, a belt): the same zone as any world's orbit, its frame
-/// the body's own, the body drawn by space's sky and solid at its true radius, with no globe, no crossing and no surface.
-/// A giant's moons are added to it as any world's are (<see cref="AddMoon"/>).
+/// The space round a body with no ground (a gas giant, the star, a belt): the same zone as any world's orbit, its axes the
+/// body's own, the body drawn by space's sky and solid at its true radius where that comes within the zone, with no globe,
+/// no crossing and no surface. Its high orbit is far out (40 km round the smallest giant, 300 km round any star), so its
+/// fixed centre is the point of it the zone was made to arrive at (<see cref="Centre"/>).
 /// </summary>
 public partial class OrbitZone
 {
@@ -45,6 +44,9 @@ public partial class OrbitZone
     /// <summary>Set up and complete (<see cref="Ready"/>): space arrives whole.</summary>
     public override bool Arrived => Ready;
 
+    /// <summary>Where its fixed centre stands from its body's, in the body's frame, m: given as it is made, never moved.</summary>
+    public N.Vector3 Centre { init => Home.Shift = -value; }
+
     /// <summary>The space round <paramref name="frame"/>, a body of <paramref name="system"/>, lit as <paramref name="light"/> (its anchor world's sky) has it.</summary>
     public OrbitZone(Orbiter frame, StarSystem system, SkySystem light, GameData data, OrbitRules rules)
     {
@@ -62,40 +64,7 @@ public partial class OrbitZone
             Map = new GlobeMap(Math.Tau * r, Math.PI * r, r),
         };
         Bodies.Add(Home);
-        Anchor = Home;
         _preparedOf = Generation.Now;
         _preparing = Task.FromResult<(GlobePaint, List<DerelictPlan>)>((null, new List<DerelictPlan>()));
-    }
-
-    /// <summary>
-    /// Everything in the zone moved by <paramref name="by"/> the other way, rigidly (the bodies, what floats, the globes): a
-    /// point far out in it (an arrival by a giant's far moon, or in the star's high orbit) becomes its origin, where floats
-    /// are finest. Nothing changes to the eye.
-    /// </summary>
-    public void Recentre(N.Vector3 by)
-    {
-        bool made = IsNodeReady(); // set up: its bodies and loot made
-        if (made)
-            foreach (Body b in Physics.Bodies)
-            {
-                if (b.Frame != null) continue; // riders stay where they are aboard
-                b.Position -= by;
-                BodyBinding binding = Host.BindingOf(b);
-                binding?.Teleport();
-                binding?.Node.ResetPhysicsInterpolation();
-            }
-        if (made)
-            foreach (Slice.Items.Lootable l in Loot.All)
-            {
-                l.Position -= new Godot.Vector3(by.X, by.Y, by.Z);
-                if (l.Node != null) l.Node.GlobalPosition = l.Position;
-            }
-        foreach (Celestial c in Bodies)
-        {
-            c.Shift -= by;
-            c.ShiftWas -= by;
-            Placed(c);
-        }
-        Move();
     }
 }

@@ -179,7 +179,7 @@ public sealed class ShotPool
         Live = 0;
     }
 
-    /// <summary>Everything moves by a whole planet (the zone's frame wrapped).</summary>
+    /// <summary>Everything moves by a whole planet (what it flies round went round the map).</summary>
     public void Shift(Vector3 by)
     {
         for (int i = 0; i < Shots.Length; i++)

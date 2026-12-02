@@ -237,7 +237,7 @@ public partial class Spaceflight
                 if (_zone == null)
                 {
                     _made = true;
-                    _zone = flight.StarSpace(system.Star, null);
+                    _zone = flight.StarSpace(system.Star, null, Facing(flight, system));
                 }
                 return;
             }
@@ -258,24 +258,28 @@ public partial class Spaceflight
                 _away.Surfaces = new BodySurfaces(system.SeenFrom(system.Star), new D3(0, system.Star.Radius * 3.0, 0));
                 return;
             }
-            _zone = flight.StarSpace(system.Star, _away);
+            _zone = flight.StarSpace(system.Star, _away, Facing(flight, system));
         }
 
+        /// <summary>A point of the system's frame far out on the side facing the star it came from: its direction in the catalogue, turned into this system's frame.</summary>
+        D3 Facing(Spaceflight flight, StarSystem system)
+        {
+            Galaxy galaxy = flight.Stars.Galaxy;
+            N.Vector3 along = N.Vector3.Normalize(galaxy.Stars[_from].Position - galaxy.Stars[_star].Position);
+            N.Vector3 inSystem = N.Vector3.Transform(along, N.Quaternion.Conjugate(SkyFrame.Tilt(flight.FrameSeed(_star))));
+            return system.Position(system.Star, flight.Below.Sky.Days) + new D3(inSystem.X, inSystem.Y, inSystem.Z) * StarSystem.AuMetres;
+        }
+
+        /// <summary>In the star's high orbit, at its zone's centre (on the side that faced the star it came from when the zone was made), facing the star.</summary>
         public JumpArrival Arrival(Spaceflight flight, Vessel carrier)
         {
             OrbitZone o = _zone;
             o.Move();
             Celestial star = o.Home;
-            // On the side facing the star it came from: its direction in the catalogue, turned into this system's frame, then this zone's world.
-            Galaxy galaxy = flight.Stars.Galaxy;
-            N.Vector3 along = N.Vector3.Normalize(galaxy.Stars[_from].Position - galaxy.Stars[_star].Position);
-            N.Vector3 inSystem = N.Vector3.Transform(along, N.Quaternion.Conjugate(SkyFrame.Tilt(flight.FrameSeed(_star))));
-            N.Vector3 away = N.Vector3.Normalize(N.Vector3.Transform(inSystem, N.Quaternion.Conjugate(WorldToSystem(o))));
             N.Vector3 centre = star.Centre.ToNumerics();
-            N.Vector3 at = flight.ClearOf(o, centre, away, flight.HighOrbit(o, star), star);
+            N.Vector3 at = flight.ClearOf(o, centre, Spaceflight.Toward(o), flight.HighOrbit(o, star), star);
             N.Quaternion turn = N.Quaternion.Normalize(Between(N.Vector3.Transform(-N.Vector3.UnitZ, carrier.Body.Rotation), N.Vector3.Normalize(centre - at)) * carrier.Body.Rotation);
-            o.Recentre(at); // where it arrives is the zone's origin
-            return new JumpArrival(o, N.Vector3.Zero, turn);
+            return new JumpArrival(o, at, turn);
         }
 
         public void Left(Spaceflight flight, SurfaceZone from)
@@ -311,12 +315,18 @@ public partial class Spaceflight
 
     /// <summary>
     /// The space round a body with no ground (a giant, the star, a belt) of the start system, or of a system out among the
-    /// stars (<paramref name="away"/>): made to enter once it is set up, waiting parked till then.
+    /// stars (<paramref name="away"/>): made to enter once it is set up, waiting parked till then. Its fixed centre is its high
+    /// orbit (<see cref="HighOrbitOf"/>) on the side toward <paramref name="from"/>, a point of the system's frame: where it is arrived at.
     /// </summary>
-    internal OrbitZone StarSpace(Orbiter body, Abroad away)
+    internal OrbitZone StarSpace(Orbiter body, Abroad away, D3 from)
     {
+        StarSystem seen = (away?.System ?? HomeSystem).SeenFrom(body);
+        double days = Below.Sky.Days;
+        D3 toward = (from - seen.Position(body, days)).Normalized, inGlobe = seen.Orient(days).ToGlobe(toward);
+        float high = body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(body, Warping) : 0f;
         var orbit = new OrbitZone(body, away?.System ?? HomeSystem, away?.Light ?? Game.Surface.Planet.Sky, Game.Surface.Data, Rules)
         {
+            Centre = new N.Vector3((float)inGlobe.X, (float)inGlobe.Y, (float)inGlobe.Z) * high,
             Name = "Orbit" + (away == null ? "" : $"Star{away.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
             View = Game, Visible = false, Surfaces = away?.Surfaces ?? Game.Surface.Sky.Surfaces,
         };
@@ -477,7 +487,7 @@ public partial class Spaceflight
 
     /// <summary>
     /// Where a holder in a system out among the stars is, to be put back there: a structure's blueprint and turn, a
-    /// container's place; in an orbit, in its frame body's own frame (the zone's world is laid out afresh each visit). A
+    /// container's place; in an orbit, in its own body's frame (the zone's fixed frame). A
     /// wreck of the orbit's own comes back from its plan, under the same id: none (its blueprint, saved at every commit
     /// out there, was 140 ms a fold).
     /// </summary>
