@@ -80,6 +80,9 @@ public partial class SurfaceZone : Node3D
     public BloodFx Blood { get => Has(_blood, "blood"); protected set => _blood = value; }
     public PhysicsWorld Physics { get => Has(_physics, "physics"); protected set => _physics = value; }
     public PhysicsHost Host { get => Has(_host, "physics host"); protected set => _host = value; }
+
+    /// <summary>Its path searches through caves and places (every sim on it searches through these, its count and its slowest its own); space's search nothing.</summary>
+    public readonly Wildlife.SpaceNav Paths = new();
     SurfaceWeather _weather;
     WildlifePatch _wildlife;
     BloodFx _blood;
@@ -190,13 +193,15 @@ public partial class SurfaceZone : Node3D
     public Slice.Items.Lootables Loot { get => Has(_loot, "loot"); protected set => _loot = value; }
 
     public bool IsBuilt => Planet != null;
-    public int FrameShifts { get; private set; }
+
+    /// <summary>Bodies that have gone round the map so far, one at a time (<see cref="Wrap"/>; tests read it).</summary>
+    public int Wraps { get; private set; }
 
     /// <summary>The planet has been generated and its world set up (fires once, on the main thread).</summary>
     public event Action Built;
 
-    /// <summary>Everything in the zone just moved by this much (a seam was crossed).</summary>
-    public event Action<Vector3> FrameShifted;
+    /// <summary>A body went round the map, alone, by this much (<see cref="Wrap"/>): what is bound to it follows it.</summary>
+    public event Action<Body, Vector3> BodyWrapped;
 
     Task<PlanetWorld> _building;
     PlanetSurface.World.Generation.Stamp _buildingOf;
@@ -658,7 +663,7 @@ public partial class SurfaceZone : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Planet != null) WrapFrame();
+        if (Planet != null) Wrap();
         if (Streamer != null) HoldLoose();
         TakeBroken();
     }
@@ -727,39 +732,47 @@ public partial class SurfaceZone : Node3D
         Sky.Environment.FogHeightDensity *= Data.Rules.Planet.ValleyFogScale;
     }
 
-    /// <summary>
-    /// Keeps the focus on the planet itself: past an edge (with a few metres of slack, so a
-    /// seam walked along doesn't flip back and forth) every body in the zone moves by a whole
-    /// planet, and the streamer re-keys what it has loaded.
-    /// </summary>
-    void WrapFrame()
+    /// <summary>How far past an edge of the map a thing goes before it wraps, m: a seam walked along doesn't flip it back and forth.</summary>
+    const float WrapSlack = 8f;
+
+    /// <summary>What takes a point more than <see cref="WrapSlack"/> past an edge of the map back onto it: whole maps, or nothing.</summary>
+    public Vector3 WrapOf(Vector3 p)
     {
-        Vector3 p = Focus();
-        int w = Planet.Terrain.Width, h = Planet.Terrain.Height;
-        int dx = p.X < -8 ? 1 : p.X >= w + 8 ? -1 : 0;
-        int dz = p.Z < -8 ? 1 : p.Z >= h + 8 ? -1 : 0;
-        if (dx == 0 && dz == 0) return;
-        ShiftFrame(dx, dz);
+        float w = Planet.Terrain.Width, h = Planet.Terrain.Height;
+        return new Vector3(p.X < -WrapSlack ? w : p.X >= w + WrapSlack ? -w : 0f, 0f, p.Z < -WrapSlack ? h : p.Z >= h + WrapSlack ? -h : 0f);
     }
 
-    public void ShiftFrame(int dx, int dz)
+    /// <summary>
+    /// The map wraps per thing, never everything at once (ARCHITECTURE.md 2, "Frames": the frame is the map's own, fixed for
+    /// good): each free body, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
+    /// else is near it, riders with what they ride. What streams and lives round the focus (the ground, the wildlife patch, the
+    /// blood, the light's samples) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
+    /// copy nearest the eye (T2.7), a thing just across the edge from you shows only once you cross.
+    /// </summary>
+    public void Wrap()
     {
-        var shift = new Vector3(dx * Planet.Terrain.Width, 0f, dz * Planet.Terrain.Height);
-        N.Vector3 s = shift.ToNumerics();
+        Vector3 focus = Focus();
         foreach (Body body in Physics.Bodies)
         {
-            if (body.Frame != null) continue; // riders live in their ship's frame and move with it
-            body.Position += s;
+            if (body.Frame != null) continue; // riders live in their ship's frame and go with it
+            Vector3 by = WrapOf(body.Position.ToGodot());
+            if (by == Vector3.Zero) continue;
+            body.Position += by.ToNumerics();
             Host.BindingOf(body)?.Teleport();
+            Wraps++;
+            BodyWrapped?.Invoke(body, by);
         }
-        Streamer.ShiftFrame(dx * Planet.Terrain.ChunksX, dz * Planet.Terrain.ChunksZ);
+        Loot.Wrap(WrapOf);
+        foreach (Device d in Devices) d.GlobalPosition += WrapOf(d.GlobalPosition);
+        Vector3 went = Focus() - focus;
+        float w = Planet.Terrain.Width, h = Planet.Terrain.Height;
+        if (MathF.Abs(went.X) < w * 0.5f && MathF.Abs(went.Z) < h * 0.5f) return;
+        int dx = Mathf.RoundToInt(went.X / w), dz = Mathf.RoundToInt(went.Z / h);
+        var shift = new Vector3(dx * w, 0f, dz * h);
+        Streamer.Rekey(dx * Planet.Terrain.ChunksX, dz * Planet.Terrain.ChunksZ);
         Streamer.SetFocus(Focus());
         Wildlife.Shift(shift);
         Blood.Shift(shift);
-        Loot.Shift(shift);
-        foreach (Device d in Devices) d.GlobalPosition += shift;
         Light.Shift(shift);
-        FrameShifts++;
-        FrameShifted?.Invoke(shift);
     }
 }

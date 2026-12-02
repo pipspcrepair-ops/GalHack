@@ -17,15 +17,16 @@ namespace Slice.Orbit;
 /// Empyrion's distances, and it has a surface of its own: a zone made from its own spec off the
 /// main thread from the start, waiting parked, with no loading screen when you get there.
 ///
-/// Gravity frames hand over: in the orbit zone you fly in the frame of the body you are near (the
-/// zone's anchor). As you come within a moon's reach it takes over: it holds still and the world
-/// you left moves round it, so its ground waits where you see it. The descent onto it and the climb
-/// off it are the start world's, the same seam over its own map.
+/// No frame changes for it: the orbit's frame is the world's for good. A moon near its world (<see cref="Stays"/>)
+/// goes round it in that world, carrying what is in its reach along, and is the body below you while you are in its reach
+/// (<see cref="Here"/>). A moon farther out is an orbit world of its own, flown into across the seam between the two worlds
+/// (<see cref="Neighbour"/>). The descent onto either and the climb off it are the start world's, the same seam over its own map.
 /// </summary>
 public partial class Spaceflight
 {
-    /// <summary>The body you are near, on or over: the orbit zone's anchor (the start world before there is an orbit).</summary>
-    public Celestial Here => Orbit?.Anchor;
+    /// <summary>The body you are near, on or over: the one whose reach you are in, else the orbit's own (none before there is an orbit).</summary>
+    public Celestial Here => Orbit == null ? null : _here ??= Orbit.Home;
+    Celestial _here;
 
     /// <summary>The surface of the body you are near, on or over: the start world's, or the moon's.</summary>
     public SurfaceZone Below => Here?.Surface ?? Game.Surface;
@@ -43,11 +44,12 @@ public partial class Spaceflight
     readonly Dictionary<SurfaceZone, float> _highest = new();
 
     /// <summary>
-    /// Every moon you can fly to (the start world's own, and on a giant's moon her sisters round the giant), each
-    /// with a surface of its own made from its own spec by the world's generator on worker threads: the thruster
-    /// moon's from the first moment, every other one's once you come within <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/>
+    /// Every moon near enough to be in the start world's orbit world (the start world's own, and on a giant's moon a sister
+    /// sharing her orbit), each with a surface of its own made from its own spec by the world's generator on worker threads:
+    /// the thruster moon's from the first moment, every other one's once you come within <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/>
     /// of it (<see cref="MoonComing"/>). Each waits parked (out of the physics and hidden) until you land on it; its
-    /// sky is the system's seen from it, its gravity its own, its crossing the same hard cap as every world's.
+    /// sky is the system's seen from it, its gravity its own, its crossing the same hard cap as every world's. A moon farther
+    /// out is an orbit world of its own (<see cref="Neighbour"/>).
     /// </summary>
     void MakeMoons()
     {
@@ -55,7 +57,7 @@ public partial class Spaceflight
         StarSystem model = home.Planet.StarSystem;
         if (Orbit.Moon != null) return;
         float ceiling = Rules.OrbitAltitude("default");
-        foreach (Orbiter moon in model.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b != model.Home && b.Spec != null && (b.Parent == model.Home || b.Parent == model.Neighbour))
+        foreach (Orbiter moon in model.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b != model.Home && b.Spec != null && Stays(Rules, model.Home, b))
                      .OrderBy(b => b != model.FuelMoon))
             Orbit.AddMoon(moon, BodyZone(moon, now: moon == model.FuelMoon), ceiling);
     }
@@ -76,6 +78,7 @@ public partial class Spaceflight
         Vector3 eye = Game.Camera.GlobalPosition;
         foreach (Celestial c in Orbit.Moons)
             if (!c.Surface.Making && (c == Here || eye.DistanceTo(c.Centre) - c.GlobeRadius < Rules.Space.MakeMoonWithin)) c.Surface.Make();
+        WorldsComing(eye);
         SurfaceZone m = Below;
         if (Here.IsHome || m.Arrived) return;
         if (!m.TryArrive()) return;
@@ -83,32 +86,19 @@ public partial class Spaceflight
     }
 
     /// <summary>
-    /// In orbit: the body whose reach you are in takes over as the frame you fly in (nothing moves).
-    /// Only well clear of a crossing band, where nothing of a surface is in view.
+    /// In orbit, over the band: the body whose reach you are in is the one below you (nothing moves). Leaving a moon's reach
+    /// takes a little more than coming into it, so it never flickers at the edge. The body left keeps its look as it was;
+    /// the new one's land waits hidden (its zone is still), ready for the band.
     /// </summary>
-    void HandOverFrames(Vector3 at)
+    void Near(Vector3 at)
     {
-        OrbitZone o = Orbit;
-        if (o.Bodies.Count < 2 || _aligned || _band < 1f) return;
-        Celestial owner = o.OwnerOf(at);
-        if (owner == o.Anchor) return;
-        // Leaving a moon's reach takes a little more than coming into it, so the frame never flickers at the edge.
-        if (owner.IsHome && at.DistanceTo(o.Anchor.Centre) < o.Anchor.Reach + 300f) return;
-        SurfaceZone before = Below;
+        Celestial owner = Orbit.OwnerOf(at), was = Here;
+        if (owner == was || owner.IsHome && at.DistanceTo(was.Centre) < was.Reach + 300f) return;
         StreamAhead(false, default);
-        o.TakeOver(owner);
-        Took(before);
-        GD.Print($"[frame: {owner.Name} takes over]");
-    }
-
-    /// <summary>The body below changed: the one you left is hidden as it was, the new one starts hidden, its clock the one clock.</summary>
-    void Took(SurfaceZone before)
-    {
-        SurfaceZone now = Below;
-        if (now == before) return;
-        now.Sky.Days = before.Sky.Days;
+        _here = owner;
         _sky = null;
-        ShowGround(false); // its land waits hidden (its zone is still), ready for the band
+        ShowGround(false);
+        GD.Print($"[{owner.Name} is the body below]");
     }
 
     /// <summary>The one clock: every body's sky tells the same days as the one you are under.</summary>
@@ -128,9 +118,18 @@ public partial class Spaceflight
     void DrawOthers()
     {
         OrbitZone o = Orbit;
-        if (o == null || o.Bodies.Count < 2) return;
+        if (o == null) return;
         Vector3 eye = Game.Camera.GlobalPosition;
         bool space = Game.InOrbit && _band >= 1f;
+        foreach (Celestial n in o.Neighbours)
+        {
+            // A touching world's own body: whole, as its own world draws it.
+            bool shown = space && n.Ready;
+            o.Space.Fade(n.Body, shown ? 0f : 1f);
+            if (shown) DrawFar(n, eye, 1f);
+            else n.Globe.Visible = false;
+        }
+        if (o.Bodies.Count < 2) return;
         foreach (Celestial c in o.Bodies)
         {
             if (c.IsHome && c == Here || c.Globe == null) continue;
@@ -188,6 +187,7 @@ public partial class Spaceflight
         float R = c.GlobeRadius;
         float air = c.World != null ? Globe.AirShare(c.World.Sky.Density) : 0f;
         int umbrae = Orbit.Space.Umbrae(Orbit.Home.Seen, c.Body, Below.Sky.Days, Orbit.Home.Turn.ToBasis(), _umbra, out float umbraSun);
+        c.Globe.PlaceRing(new Transform3D(c.Turn.ToBasis(), c.Centre)); // a body's one globe, drawn from whichever world sees it
         c.Globe.Draw(new WorldView
         {
             Umbra = _umbra, UmbraCount = umbrae, UmbraSun = umbraSun,

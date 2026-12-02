@@ -452,12 +452,12 @@ public sealed partial class Vessel
     /// <summary>Its registrations with the world it is in (<see cref="Attach"/>), undone by their Detach when it moves on or is freed.</summary>
     public Attachment Attached { get; private set; }
 
-    /// <summary>The world it is in moved its frame by a whole world (a seam crossed): what is bound to where it goes moves with it.</summary>
-    public event Action<Vector3> Shifted;
+    /// <summary>It went round the map, by this much: what is bound to where it goes goes with it.</summary>
+    public event Action<Vector3> Wrapped;
 
     /// <summary>
     /// Joins a world (ARCHITECTURE.md 5): its stuck field, the weather's forces and its events (that world's lightning strikes it),
-    /// the world's list of structures, and its frame shifts. Its body and node are the handover's to carry.
+    /// the world's list of structures, and its wrap round the map. Its body and node are the handover's to carry.
     /// </summary>
     public Attachment Attach(SurfaceZone world)
     {
@@ -470,14 +470,17 @@ public sealed partial class Vessel
         a.OnDetach(() => bridge.Untrack(Body));
         world.Weather.Happened += Hits.OnWeather;
         a.OnDetach(() => world.Weather.Happened -= Hits.OnWeather);
-        world.FrameShifted += OnShifted;
-        a.OnDetach(() => world.FrameShifted -= OnShifted);
+        world.BodyWrapped += OnWrapped;
+        a.OnDetach(() => world.BodyWrapped -= OnWrapped);
         world.Track(this);
         a.OnDetach(() => world.Untrack(this));
         return a;
     }
 
-    void OnShifted(Vector3 by) => Shifted?.Invoke(by);
+    void OnWrapped(Body body, Vector3 by)
+    {
+        if (body == Body) Wrapped?.Invoke(by);
+    }
 
     // ---- Edits ------------------------------------------------------------------------------
 

@@ -10,8 +10,10 @@ namespace Wildlife;
 /// open cell that touches solid (floors, walls, ceilings, round any corner); a walker needs an
 /// open cell with solid under it and headroom over it, and moves sideways only. Paths are
 /// guidance: the crawl locomotion follows the real surface between the waypoints.
+/// Each world holds one (its zone's, ARCHITECTURE.md rule 10), whose searches it counts and times; the cells' tests are the
+/// same for every world, and a thread's search buffers are reused by whatever it searches next.
 /// </summary>
-public static class SpaceNav
+public sealed class SpaceNav
 {
     static readonly Vector3I[] Around26 = Build26();
     static readonly Vector3I[] Around8 =
@@ -30,12 +32,12 @@ public static class SpaceNav
         return list.ToArray();
     }
 
-    /// <summary>Searches made, and nodes expanded in all of them (for the cost checks).</summary>
-    public static int Searches, Expanded;
+    /// <summary>Searches made on this world, and nodes expanded in all of them (for the cost checks).</summary>
+    public int Searches, Expanded;
 
-    /// <summary>The longest path search so far, ms, and what it was (measurements; they clear it).</summary>
-    public static double WorstMs;
-    public static string Worst = "";
+    /// <summary>The longest path search on this world so far, ms, and what it was (measurements; they clear it).</summary>
+    public double WorstMs;
+    public string Worst = "";
 
     /// <summary>
     /// What a path is found for: whether it climbs, the whole cells of headroom it needs, the clear cells
@@ -134,7 +136,7 @@ public static class SpaceNav
         return best;
     }
 
-    public static bool FindPath(ISolidSpace s, Vector3 from, Vector3 to, bool climbs, int headroom, List<Vector3> path, int budget = 2500, int shoulders = 0) =>
+    public bool FindPath(ISolidSpace s, Vector3 from, Vector3 to, bool climbs, int headroom, List<Vector3> path, int budget = 2500, int shoulders = 0) =>
         FindPath(s, from, to, Body.Of(climbs, headroom, shoulders), path, budget);
 
     /// <summary>
@@ -142,7 +144,7 @@ public static class SpaceNav
     /// <paramref name="from"/> to near <paramref name="to"/>. Returns false if the goal wasn't reached
     /// within the budget; the path then leads to the closest cell found, so a creature still heads the right way.
     /// </summary>
-    public static bool FindPath(ISolidSpace s, Vector3 from, Vector3 to, Body body, List<Vector3> path, int budget = 2500, WildSim timed = null)
+    public bool FindPath(ISolidSpace s, Vector3 from, Vector3 to, Body body, List<Vector3> path, int budget = 2500, WildSim timed = null)
     {
         path.Clear();
         Searches++;
@@ -202,7 +204,7 @@ public static class SpaceNav
     /// past the threat (a step nearer it costs four times over). The way there into <paramref name="path"/>; false
     /// where nowhere it can reach is farther (cornered).
     /// </summary>
-    public static bool Away(ISolidSpace s, Vector3 from, Vector3 threat, Body body, float reach, List<Vector3> path, int budget = 700, WildSim timed = null)
+    public bool Away(ISolidSpace s, Vector3 from, Vector3 threat, Body body, float reach, List<Vector3> path, int budget = 700, WildSim timed = null)
     {
         path.Clear();
         Searches++;

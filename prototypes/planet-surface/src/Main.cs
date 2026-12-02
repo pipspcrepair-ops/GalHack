@@ -319,7 +319,7 @@ public partial class Main : Node3D
         Player.Teleport(Player.GlobalPosition + shift, keepVelocity: true);
         Camera.GlobalPosition += shift;
         Camera.ResetPhysicsInterpolation();
-        Streamer.ShiftFrame(dx * World.Terrain.ChunksX, dz * World.Terrain.ChunksZ);
+        Streamer.Rekey(dx * World.Terrain.ChunksX, dz * World.Terrain.ChunksZ);
         Streamer.SetFocus(Flying ? Camera.GlobalPosition : Player.GlobalPosition);
         FrameShifts++;
     }

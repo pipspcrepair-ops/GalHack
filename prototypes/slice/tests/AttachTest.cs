@@ -110,12 +110,16 @@ public partial class AttachTest : Node
         Vector3 at = feet + new Vector3(0f, 600f, 0f); // high over everything: nothing there for it to meet
         int slot = arms.Pool.Spawn(d, 0, at.ToNumerics(), N.Vector3.UnitX * d.Speed, 0f);
         if (!Check(slot >= 0, "a round set flying over the moon")) return;
-        N.Vector3 off = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position;
-        int shifts = moon.FrameShifts;
-        moon.ShiftFrame(1, 0);
+        N.Vector3 off = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position, was = _game.Survivor.Body.Position;
+        int wraps = moon.Wraps;
+        // The sleeper over the moon map's east edge, past its slack: they go round it, alone, and the round they fired with them.
+        _game.Survivor.Body.Position = was with { X = moon.Planet.Terrain.Width + 9f };
+        moon.Wrap();
         N.Vector3 now = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position;
-        Check(moon.FrameShifts == shifts + 1 && N.Vector3.Distance(now, off) < 0.01f,
-            $"a round in flight on {moon.Name} stays on its line across the moon's frame shift ({N.Vector3.Distance(now, off):F2} m off it, the shift {moon.Planet.Terrain.Width} m)");
+        Check(moon.Wraps == wraps + 1 && N.Vector3.Distance(now, off) < 0.01f,
+            $"a round in flight on {moon.Name} stays on its line as the sleeper goes round the moon's map ({N.Vector3.Distance(now, off):F2} m off it, the map {moon.Planet.Terrain.Width} m across)");
+        _game.Survivor.Body.Position = was;
+        _game.Survivor.Binding.Teleport();
     }
 
     /// <summary>

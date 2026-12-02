@@ -307,7 +307,7 @@ public partial class DeepSite : Node3D
 
     LairView BuildLair(int k)
     {
-        var part = new WildSim(Sim.Data, Sim.Terrain, Sim.Nav);
+        var part = new WildSim(Sim.Data, Sim.Terrain, Sim.Nav) { SpaceNav = Sim.SpaceNav };
         if (k < Sim.Food.Count) part.Food.Add(Sim.Food[k]);
         else part.Nests.Add(Sim.Nests[k - Sim.Food.Count]);
         var view = new LairView { Name = "Lair" };

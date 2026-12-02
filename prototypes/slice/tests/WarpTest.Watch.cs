@@ -134,7 +134,7 @@ public partial class WarpTest
     /// </summary>
     IEnumerable<int> SkyAway(string shot, Action<double> measured)
     {
-        Vector3 fromStar = -Toward(Model.Star), fromBody = _game.Orbit.Anchor is { } c && c.Body != Model.Star ? (_ship.Body.Position.ToGodot() - c.Centre).Normalized() : fromStar;
+        Vector3 fromStar = -Toward(Model.Star), fromBody = _game.Spaceflight.Here is { } c && c.Body != Model.Star ? (_ship.Body.Position.ToGodot() - c.Centre).Normalized() : fromStar;
         Vector3 away = fromStar + fromBody;
         away = away.LengthSquared() > 0.09f ? away.Normalized() : fromStar.Cross(MathF.Abs(fromStar.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized();
         _game.FixedCamera = new Transform3D(Basis.LookingAt(away, MathF.Abs(away.Y) < 0.9f ? Vector3.Up : Vector3.Right), _game.Camera.GlobalPosition + away * 40f);

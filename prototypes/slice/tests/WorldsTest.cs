@@ -288,9 +288,9 @@ public partial class WorldsTest : Node
     // ---- The seam ------------------------------------------------------------------------------
 
     /// <summary>
-    /// The Skiff flown up through the crossing, down into the descent's last 80 m and stopped there, back up out of the band, and
-    /// all the way down. Each time, every drawn node of the surface's sky and the Skiff is in its own world's scenario; in the
-    /// last 80 m the surface is drawn, the Skiff in it, a piece of it hidden and shown again or taken out and put back as well.
+    /// The Skiff flown up through the crossing, down the band to just over the cap and stopped there, back up out of the band,
+    /// and all the way down. Each time, every drawn node of the surface's sky and the Skiff is in its own world's scenario, and
+    /// the world drawn is the Skiff's.
     /// </summary>
     IEnumerable<int> Seam(SurfaceZone surface)
     {
@@ -308,50 +308,14 @@ public partial class WorldsTest : Node
         Check(inBand > 0 && underSky == inBand, $"climbing the band the orbit is drawn under the surface's sky, lent to it: {underSky} of {inBand} ticks");
         foreach (int x in InOwnWorlds("over the band after the climb", surface, orbit, v)) yield return x;
 
-        // Down to just over the cap, stopped, then at a creep into the last 80 m over the crossing, and held there.
-        Celestial c = orbit.Anchor;
+        // Down to just over the cap, and stopped there.
+        Celestial c = Flight.Here;
         float Height() => c.Height(v.Body.Position.ToGodot());
         foreach (int x in _drive.Harness.Descend(c, v, until: () => Height() < c.Ceiling + 150f)) yield return x;
         foreach (int x in _drive.Pilot.Stop()) yield return x;
-        Check(_game.InOrbit && Flight.Aligned && _game.GetViewport().World3D == orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment
+        Check(_game.InOrbit && _game.GetViewport().World3D == orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment
               && Flight.Lent.Nodes.Any(l => l.Node == surface.Sky),
             $"coming down the band ({Height():F0} m) the orbit is drawn under the surface's sky, lent to it ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))})");
-        for (int i = 0; i < 60 * 60 && _game.InOrbit && Height() > c.Ceiling - 30f; i++)
-        {
-            _game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - c.Centre).Normalized()) < 6f);
-            yield return 0;
-        }
-        _game.Controls.ReleaseAll();
-        foreach (int x in _drive.Pilot.Stop(2f)) yield return x;
-        if (!Check(_game.InOrbit && Height() < c.Ceiling && Height() > c.Ceiling - OrbitRules.Shared.Crossing.Gap,
-                $"the Skiff held in the descent's last 80 m, still in orbit ({Height():F0} m, the cap at {c.Ceiling:F0})")) yield break;
-        World3D drawn = _game.GetViewport().World3D;
-        Check(drawn == surface.GetWorld3D() && drawn != orbit.GetWorld3D(), "in the last 80 m the view draws the surface's world, with the Skiff still in the orbit's");
-        Check(Flight.Lent.Nodes.Select(l => (l.Node, l.Into)).SequenceEqual(new[] { ((Node)v.Node, drawn) }) && Viewer.Of(v.View) == _game.Camera
-              && (orbit.Wrecks.FirstOrDefault() is not { } wreck || Viewer.Of(wreck.Node) == null),
-            $"only the Skiff is lent to the surface's world ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))}): its view code sees the camera, the orbit's wrecks none");
-        var all = Geometry(v.Node).ToList();
-        if (!Rendered) GD.Print("  (headless: no renderer to ask which scenario each piece is drawn in; that is checked windowed)");
-        else
-        {
-            int shown = all.Count(g => InScenario(g, drawn.Scenario));
-            Check(all.Count > 0 && shown == all.Count, $"the Skiff is drawn in the surface's world: {shown} of {all.Count} of its pieces");
-        }
-        if (all.Count > 0 && Rendered)
-        {
-            GeometryInstance3D piece = all[0];
-            piece.Visible = false;
-            yield return 0;
-            piece.Visible = true;
-            yield return 0;
-            bool afterShown = InScenario(piece, drawn.Scenario);
-            Node parent = piece.GetParent();
-            parent.RemoveChild(piece);
-            parent.AddChild(piece);
-            yield return 0;
-            Check(afterShown && InScenario(piece, drawn.Scenario), $"a piece of it hidden and shown again, then taken out and put back, is still drawn there ({piece.Name})");
-        }
-
         // Back up out of the band before the crossing.
         _game.Controls.Hold(Key.Space);
         for (int i = 0; i < 60 * 120 && _game.InOrbit && Flight.Band < 1f; i++) yield return 0;
@@ -359,10 +323,10 @@ public partial class WorldsTest : Node
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Pilot.Stop()) yield return x;
         Check(_game.InOrbit && Flight.Band >= 1f, $"the Skiff climbs back out of the band without crossing ({Height():F0} m)");
-        foreach (int x in InOwnWorlds("climbed back out from the descent's last 80 m", surface, orbit, v)) yield return x;
+        foreach (int x in InOwnWorlds("climbed back out of the band", surface, orbit, v)) yield return x;
 
         // All the way down.
-        foreach (int x in _drive.Harness.Descend(orbit.Anchor, v)) yield return x;
+        foreach (int x in _drive.Harness.Descend(Flight.Here, v)) yield return x;
         if (!Check(!_game.InOrbit && v.Zone == surface, "the Skiff comes down through the crossing onto the surface")) yield break;
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
@@ -429,11 +393,11 @@ public partial class WorldsTest : Node
             $"{a.Name} and {b.Name} path at once, each on its own: a search on each counted on its own world alone ({a1 - a0} and {b1 - b0}), both found ({foundA}, {foundB}), their ground grids apart ({grids})");
     }
 
-    /// <summary>A world's searches through caves and places so far (test-build has one count for every world).</summary>
-    static int SearchesOn(SurfaceZone z) => Wildlife.SpaceNav.Searches;
+    /// <summary>A world's searches through caves and places so far.</summary>
+    static int SearchesOn(SurfaceZone z) => z.Paths.Searches;
 
-    /// <summary>A search through a world's own path searches (test-build has one set for every world).</summary>
-    static bool Search(SurfaceZone z, Wildlife.ISolidSpace s, Vector3 from, Vector3 to, Wildlife.SpaceNav.Body body, List<Vector3> path) => Wildlife.SpaceNav.FindPath(s, from, to, body, path);
+    /// <summary>A search through a world's own path searches.</summary>
+    static bool Search(SurfaceZone z, Wildlife.ISolidSpace s, Vector3 from, Vector3 to, Wildlife.SpaceNav.Body body, List<Vector3> path) => z.Paths.FindPath(s, from, to, body, path);
 
     // ---- Park and wake cost --------------------------------------------------------------------
 

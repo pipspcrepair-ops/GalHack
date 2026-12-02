@@ -26,7 +26,6 @@ public sealed class WarpRules
     public float Clearance { get; set; } = 1500;
     public float WreckClearance { get; set; } = 450;
     public float WreckStandOff { get; set; } = 350;
-    public float RecentreFrom { get; set; } = 20000;
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -86,7 +85,7 @@ public partial class Spaceflight
         StarSystem model = Game.Surface.Planet.StarSystem;
         double days = Game.Surface.Sky.Days;
         bool inOrbit = Game.InOrbit;
-        bool isShort = wreck != null || inOrbit && CelestialOf(Orbit, body) != null;
+        bool isShort = wreck != null || inOrbit && Circling(body) == Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in
         D3 at = wreck != null ? ToSystem(Orbit, wreck.Body.Position) : model.Position(body, days);
         double au = (at - HereInSystem()).Length / StarSystem.AuMetres;
         DriveFuel fuel = v?.Power.Rules.Drives.GetValueOrDefault(WarpDrive);
@@ -105,7 +104,7 @@ public partial class Spaceflight
         if (v.Power.Range(WarpDrive) is not { } range) return "NOT FITTED";
         if (v.Structure.Mode != CoreMode.Flight) return "NOT IN FLIGHT";
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
-        if (wreck == null && Orbit.Anchor.Body == body && v.Body.Position.ToGodot().DistanceTo(Orbit.Anchor.Centre) < HighOrbit(Orbit, Orbit.Anchor) + 500f) return "HERE";
+        if (wreck == null && Here.Body == body && v.Body.Position.ToGodot().DistanceTo(Here.Centre) < HighOrbit(Orbit, Here) + 500f) return "HERE";
         if (isShort && v.Body.Velocity.Length() < Warping.ShortRangeSpeed) return $"UNDER {Warping.ShortRangeSpeed:F0} M/S";
         if (v.Power.ShieldUp) return "SHIELDS UP";
         if (range.Reach < cells) return "NO FUEL";
@@ -133,7 +132,7 @@ public partial class Spaceflight
     public float HighOrbit(OrbitZone o, Celestial c)
     {
         if (o.HasGlobe || !c.IsHome)
-            return c.RadiusFor(c.Ceiling + Rules.Crossing.Band) + Rules.Space.TakesOverWithin - Warping.Inside;
+            return c.RadiusFor(c.Ceiling + Rules.Crossing.Band) + Rules.Space.ReachPast - Warping.Inside;
         return c.Body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(c.Body, Warping) : 0f;
     }
 
@@ -157,7 +156,7 @@ public partial class Spaceflight
         {
             o.Space.Show(false, 0f);
             o.Space.Light(0f);
-            foreach (Celestial c in o.Bodies)
+            foreach (Celestial c in o.Bodies.Concat(o.Neighbours))
                 if (c.Globe != null) c.Globe.Visible = false; // its globes hang outside the zone (the far land from its surfaces): none stays in another orbit's view
         }
         OwnWorld.Of(from).Park();
@@ -199,7 +198,7 @@ public partial class Spaceflight
                 return;
             }
             _made = true;
-            _making = flight.MakeOrbit(RootOf(_route.Body), _route.Body, (o, h) => (_zone, _home) = (o, h)).GetEnumerator();
+            _making = flight.MakeOrbit(flight.RootOf(_route.Body), _route.Body, _from, (o, h) => (_zone, _home) = (o, h)).GetEnumerator();
         }
 
         public bool Step(Spaceflight flight)
@@ -219,15 +218,10 @@ public partial class Spaceflight
             float radius = _route.Wreck != null ? flight.Warping.WreckStandOff : flight.HighOrbit(o, c);
             N.Quaternion toWorld = N.Quaternion.Conjugate(WorldToSystem(o));
             D3 back = _from - ToSystem(o, centre);
-            N.Vector3 away = back.Length > 1 ? N.Vector3.Normalize(N.Vector3.Transform(new N.Vector3((float)back.X, (float)back.Y, (float)back.Z), toWorld)) : N.Vector3.UnitY;
+            // On the side it came from; round a body whose zone is centred off it (a giant's, the star's), at the zone's centre.
+            N.Vector3 away = c == o.Home && o.Home.Shift != N.Vector3.Zero ? Toward(o)
+                : back.Length > 1 ? N.Vector3.Normalize(N.Vector3.Transform(new N.Vector3((float)back.X, (float)back.Y, (float)back.Z), toWorld)) : N.Vector3.UnitY;
             N.Vector3 at = flight.ClearOf(o, centre, away, radius, c);
-            if (at.Length() > flight.Warping.RecentreFrom)
-            {
-                // Far out in its zone (the star's high orbit, a giant's far moon): that point becomes the zone's origin.
-                o.Recentre(at);
-                centre -= at;
-                at = N.Vector3.Zero;
-            }
             // The structure keeps its turn in the system's frame (the sky as it was), turned the least way for its pilot to face what it went to.
             N.Quaternion turn = N.Quaternion.Normalize(toWorld * WorldToSystem(flight.Orbit) * carrier.Body.Rotation);
             N.Vector3 nose = N.Vector3.Transform((carrier.PilotBasis * Vector3.Forward).ToNumerics(), turn), want = N.Vector3.Normalize(centre - at);
@@ -256,6 +250,9 @@ public partial class Spaceflight
             _route = _route with { Body = null, Wreck = null };
         }
     }
+
+    /// <summary>From a zone's own body toward its fixed centre: the side of it the zone was made on (straight up when it is centred on it).</summary>
+    internal static N.Vector3 Toward(OrbitZone o) => o.Home.Shift == N.Vector3.Zero ? N.Vector3.UnitY : N.Vector3.Normalize(-o.Home.Shift);
 
     /// <summary>The least turn taking one direction to another.</summary>
     static N.Quaternion Between(N.Vector3 from, N.Vector3 to)
@@ -291,6 +288,7 @@ public partial class Spaceflight
 
     bool Clear(OrbitZone o, N.Vector3 p, N.Vector3 centre, Celestial self)
     {
+        if (p.Length() > Rules.Space.ZoneRadius - Warping.Clearance) return false; // inside the zone, round its fixed centre
         foreach (Celestial b in o.Bodies)
         {
             if (b == self) continue;

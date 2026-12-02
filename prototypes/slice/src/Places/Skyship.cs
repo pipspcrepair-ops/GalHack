@@ -72,7 +72,7 @@ public sealed class Skyship
     /// <summary>Landed, it stays at least this much longer (tests and shots).</summary>
     public void Stay(float seconds) => _wait = MathF.Max(_wait, seconds);
 
-    /// <summary>The frame moved by a whole planet: so does where it is bound.</summary>
+    /// <summary>Its ship went round the map: so does where it is bound.</summary>
     public void Shift(Vector3 by) => Spot += by.ToNumerics();
 
     public void Tick(float dt)

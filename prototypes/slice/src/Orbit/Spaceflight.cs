@@ -22,7 +22,11 @@ using GameNode = Slice.Game.Game;
 
 namespace Slice.Orbit;
 
-/// <summary>A crossing, as it happened (tests read these): where and how it went, in each zone's own frame.</summary>
+/// <summary>
+/// A crossing, as it happened (tests read these): where and how it went, in each zone's own frame. <c>Frame</c> is the turn it
+/// carried what crossed through (the world after = Frame × the world before, for directions); MapX and MapZ are NaN between two
+/// orbit worlds.
+/// </summary>
 public sealed record Crossing(bool Up, double MapX, double MapZ, double HeadingDegrees,
     N.Vector3 PositionBefore, N.Quaternion RotationBefore, N.Vector3 VelocityBefore,
     N.Vector3 PositionAfter, N.Quaternion RotationAfter, N.Vector3 VelocityAfter,
@@ -39,9 +43,9 @@ public sealed record Crossing(bool Up, double MapX, double MapZ, double HeadingD
 /// or ride, with you in it, or you alone) is recorded in orbit and committed off the main thread;
 /// once that has landed it moves, in one tick, to the point over the globe that is the map point
 /// under it, its height over sea level now its height over the globe's ground, its heading and
-/// velocity turned into the globe's frame there.</para>
+/// velocity turned into the globe's frame there (<see cref="Mapped"/>).</para>
 ///
-/// <para><b>Down.</b> The same in reverse, under the shell: the ground under you streams in ahead
+/// <para><b>Down.</b> The same in reverse, coming down through the cap: the ground under you streams in ahead
 /// of you on the way down, and the crossing waits until it's there. The map point under you is
 /// where you come in, with the same heading (north stays north) and your velocity turned back into
 /// the surface's frame. Landing: you come down where you crossed into the atmosphere; to land
@@ -79,7 +83,7 @@ public partial class Spaceflight : Node
     public string LedgerFolder;
 
     /// <summary>The crossing waiting for its record to land (the vessel flies on meanwhile), or null.</summary>
-    sealed record Pending(Vessel Carrier, bool Up);
+    sealed record Pending(Vessel Carrier, SurfaceZone To);
     Pending _pending;
 
 
@@ -104,9 +108,6 @@ public partial class Spaceflight : Node
 
     /// <summary>The crossing height of the body you are near, on or over, m.</summary>
     float Ceiling => Below.Physics.Zone.Ceiling;
-
-    /// <summary>How far round the globe from the point the band is laid out over you may stray before it is laid out under you again, as the cosine of the angle (half a degree: a few dozen metres, the flat terms a fraction of a metre off).</summary>
-    static readonly float RelaidPast = MathF.Cos(Mathf.DegToRad(0.5f));
 
     /// <summary>The highest ground of the body you are near, on or over, m.</summary>
     public float Highest
@@ -167,7 +168,7 @@ public partial class Spaceflight : Node
         if (Jumping?.Holding == true) { } // held in the tunnel: no crossing
         else if (_pending != null)
         {
-            if (Ledger.Committing) HoldAtCap(Carrier());
+            if (Ledger.Committing) HoldAtSeam(_pending);
             else FinishCrossing();
         }
         else if (g.InOrbit) WatchOrbit();
@@ -320,7 +321,7 @@ public partial class Spaceflight : Node
         HoldAtCap(carrier);
         // Hover only works close to the ground: a craft in Hover Mode never crosses, however it got up here.
         if (carrier?.Structure.Mode == CoreMode.Hover) return;
-        if (Orbit?.Ready == true) BeginCrossing(carrier, up: true);
+        if (Orbit?.Ready == true) BeginCrossing(carrier, Orbit);
         else TicksHeldAtCap++;
     }
 
@@ -347,111 +348,74 @@ public partial class Spaceflight : Node
         Game.EnterZone(to);
     }
 
-    void Ascend(Vessel carrier)
+    /// <summary>
+    /// Where a crossing puts what crosses, in the world it goes to, and the turn that carries it there (ARCHITECTURE.md 2,
+    /// "Frames": every world keeps its own frame, and nothing but the crosser moves). A surface's frame at the crossing is its
+    /// map's at the place under it; an orbit's is its own; between two orbit worlds the pose goes through the system's frame on
+    /// the one clock. Its velocity turns with it and nothing is added: what it moved by, it moves by. The map place under it
+    /// comes back too (NaN between two orbits).
+    /// </summary>
+    (N.Vector3 At, N.Quaternion Turn, double X, double Z) Mapped(SurfaceZone from, SurfaceZone to, Body b)
+    {
+        Celestial c = Here;
+        if (to is OrbitZone into && from is OrbitZone left)
+            return (FromSystem(into, ToSystem(left, b.Position)), N.Quaternion.Normalize(N.Quaternion.Conjugate(WorldToSystem(into)) * WorldToSystem(left)), double.NaN, double.NaN);
+        if (to is OrbitZone)
+        {
+            double x = Mathx.WrapX(b.Position.X, from.Planet.Width), z = Mathx.Wrap(b.Position.Z, from.Planet.Height);
+            return (c.FromSurface(x, z, b.Position.Y), c.SurfaceTurn(x, z), x, z);
+        }
+        Vector3 p = SurfacePoint(b.Position.ToGodot(), out double mx, out double mz);
+        return (p.ToNumerics(), N.Quaternion.Conjugate(c.SurfaceTurn(mx, mz)), mx, mz);
+    }
+
+    /// <summary>
+    /// The one crossing, every way it goes: up out of a world's air into its orbit, down out of an orbit onto the ground under
+    /// it, or out of one orbit world into the one it touches. What crosses is carried into the world it goes to (<see cref="Mapped"/>),
+    /// that world woken and drawn, the one left parked as it was; the seam's look and the suit's air follow which way it went.
+    /// </summary>
+    void Cross(Vessel carrier, SurfaceZone to)
     {
         GameNode g = Game;
         var watch = Stopwatch.StartNew();
         SurfaceZone from = g.Zone;
-        OrbitZone to = Orbit;
         Survivor s = g.Survivor;
         Body b = carrier?.Body ?? s.Body;
-        N.Vector3 p = b.Position;
-        double x = Mathx.WrapX(p.X, from.Planet.Width), z = Mathx.Wrap(p.Z, from.Planet.Height);
         var totals = ZoneLedger.Totals(Holders());
-
-        // The orbit is laid out over the point under you: nothing about you changes.
-        Celestial body = Here;
-        _leftAt[body] = new Vector3(p.X, p.Y, p.Z);
-        to.Align(body, x, z, p.X, p.Z);
-        _aligned = true;
-        HoldSurfaceBehind();
+        bool up = from is not OrbitZone, down = to is not OrbitZone;
+        var (at, turn, x, z) = Mapped(from, to, b);
+        N.Vector3 p = b.Position, v = b.Velocity;
+        N.Quaternion r = b.Rotation;
+        if (up)
+        {
+            _leftAt[Here] = p.ToGodot();
+            HoldSurfaceBehind();
+        }
+        else if (down) ReleaseSurface();
         string laid = Ms(watch);
         OwnWorld.Of(to).Run();
-        string woken = Ms(watch);
         to.Visible = true;
-        string shown = Ms(watch);
-        Move(from, to, s, carrier, p, b.Rotation, b.Velocity);
-        string moved = Ms(watch);
-        OwnWorld.Of(from).Park(); // the surface waits, exactly as it was left (its sky still on screen: the seam lends it)
-        GD.Print($"[crossing up, ms in all by: laid out {laid}, orbit woken {woken}, shown {shown}, moved {moved}, surface parked {Ms(watch)}]");
-        _surfaceFar = g.Camera.Far;
-        if (from == g.Surface) _surfaceAir ??= g.Suit.Sim.Environment;
-        g.Suit.Sim.Environment = Vacuum;
-        g.Suit.Beyond = Space;
-        Crossings.Add(new Crossing(true, x, z, GlobeMap.HeadingDegrees(b.Rotation), p, b.Rotation, b.Velocity, b.Position, b.Rotation, b.Velocity, to.Turn, watch.Elapsed.TotalMilliseconds, Ledger.Audit(Holders(), totals)));
-        Report();
-        g.Progress.Discover("orbit", 60, "reached orbit");
-    }
-
-    // ---- Down ----------------------------------------------------------------------------------
-
-    void WatchOrbit()
-    {
-        OrbitZone orbit = Orbit;
-        if (!orbit.HasGlobe && Here.IsHome) return; // no ground under a giant's, the star's or a belt's space: no crossing
-        Vessel carrier = Carrier();
-        Body b = carrier?.Body ?? Game.Survivor.Body;
-        Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Survivor.WorldFeet;
-        Vector3 v = (carrier != null ? b.Velocity : b.WorldVelocity).ToGodot();
-        float y = Height(at);
-        float band = Ceiling + Rules.Crossing.Band;
-        if (!_aligned)
-        {
-            // Well ahead of the band the ground under you starts streaming in; at the band the
-            // orbit is laid out over it. Moving everything rigidly changes nothing you can see.
-            Vector3 centre = Here.Centre;
-            bool inward = v.Dot((at - centre).Normalized()) < 0f;
-            StreamAhead(inward && y < Ceiling + Rules.Crossing.Band * Rules.Crossing.StreamAhead, SurfacePoint(at, out _, out _));
-            if (y < band && inward) AlignHere(at);
-            return;
-        }
-        // In the band world coordinates are the surface's: what is under you is what you land on. That holds only near the point
-        // the orbit was laid out over, for the globe curves away from it: flown off it, the orbit is laid out again under you.
-        if ((at - Here.Centre).Normalized().Dot(Vector3.Up) < RelaidPast)
-        {
-            AlignHere(at);
-            return;
-        }
-        StreamAhead(v.Dot((at - Here.Centre).Normalized()) < 0f || y < Ceiling, at);
-        if (y >= Ceiling - Rules.Crossing.Gap) return;
-        if (Here.Ready && Below.Arrived && Below.Streamer.ReadyAround(at, 1, needCollision: false))
-        {
-            BeginCrossing(carrier, up: false);
-            return;
-        }
-        // The ground isn't there yet: the crossing waits at the edge until it is.
-        Vector3 up = (at - Here.Centre).Normalized();
-        float inwards = v.Dot(up);
-        if (inwards < 0f) b.Velocity -= (up * inwards).ToNumerics();
-        (carrier?.Binding as BodyBinding ?? Game.Survivor.Binding).Teleport();
-    }
-
-    void Descend(Vessel carrier)
-    {
-        GameNode g = Game;
-        var watch = Stopwatch.StartNew();
-        OrbitZone from = Orbit;
-        SurfaceZone to = Below;
-        Survivor s = g.Survivor;
-        Body b = carrier?.Body ?? s.Body;
-        N.Vector3 p = b.Position;
-        double x = Mathx.WrapX(p.X, to.Planet.Width), z = Mathx.Wrap(p.Z, to.Planet.Height);
-        var totals = ZoneLedger.Totals(Holders());
-
-        ReleaseSurface();
-        string shown = Ms(watch);
-        OwnWorld.Of(to).Run();
-        to.Visible = true;
-        to.Use();
+        if (down) to.Use();
         string woken = Ms(watch);
-        Move(from, to, s, carrier, p, b.Rotation, b.Velocity);
+        Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn));
         string moved = Ms(watch);
-        OwnWorld.Of(from).Park(); // orbit waits, wrecks as you left them
-        string stilled = Ms(watch);
-        from.Visible = false;
-        GD.Print($"[crossing down, ms in all by: surface shown {shown}, woken {woken}, moved {moved}, orbit stilled {stilled}, hidden {Ms(watch)}]");
-        _aligned = false;
-        if (to == g.Surface)
+        if (from is OrbitZone o && !down) LeaveOrbit(o);
+        else
+        {
+            OwnWorld.Of(from).Park(); // it waits, exactly as it was left (the surface's sky still on screen: the seam lends it)
+            if (!up) from.Visible = false;
+        }
+        GD.Print($"[crossing {(up ? "up" : down ? "down" : "over")} into {to.Name}, ms in all by: laid out {laid}, woken {woken}, moved {moved}, left {Ms(watch)}]");
+        if (up)
+        {
+            _surfaceFar = g.Camera.Far;
+            if (from == g.Surface) _surfaceAir ??= g.Suit.Sim.Environment;
+            g.Suit.Sim.Environment = Vacuum;
+            g.Suit.Beyond = Space;
+            g.Progress.Discover("orbit", 60, "reached orbit");
+        }
+        else if (!down) InOrbitOf((OrbitZone)to);
+        else if (to == g.Surface)
         {
             if (_surfaceAir != null) g.Suit.Sim.Environment = _surfaceAir;
             g.Suit.Beyond = null;
@@ -463,8 +427,57 @@ public partial class Spaceflight : Node
             g.Suit.Beyond = to.Planet.Sky.Density < SurfaceWeather.NoAir ? Space : null;
             g.Progress.Discover("moon", 120, "landed on the moon");
         }
-        Crossings.Add(new Crossing(false, x, z, GlobeMap.HeadingDegrees(b.Rotation), p, b.Rotation, b.Velocity, b.Position, b.Rotation, b.Velocity, from.Turn, watch.Elapsed.TotalMilliseconds, Ledger.Audit(Holders(), totals)));
+        N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
+        Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Ledger.Audit(Holders(), totals)));
         Report();
+    }
+
+    // ---- Down ----------------------------------------------------------------------------------
+
+    void WatchOrbit()
+    {
+        Vessel carrier = Carrier();
+        Body b = carrier?.Body ?? Game.Survivor.Body;
+        Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Survivor.WorldFeet;
+        Vector3 v = (carrier != null ? b.Velocity : b.WorldVelocity).ToGodot();
+        // Out of one orbit world into the one it touches, across the seam between them.
+        if (_band >= 1f && Neighbour(at) is { } next)
+        {
+            BeginCrossing(carrier, next);
+            return;
+        }
+        if (Here.Surface == null) return; // no ground under a giant's, the star's or a belt's space: no crossing
+        float y = Height(at);
+        Vector3 up = (at - Here.Centre).Normalized();
+        float inwards = v.Dot(up);
+        // Well ahead of the band the ground under you starts streaming in.
+        Vector3 under = SurfacePoint(at, out _, out _);
+        StreamAhead(inwards < 0f && y < Ceiling + Rules.Crossing.Band * Rules.Crossing.StreamAhead || y < Ceiling, under);
+        if (y >= Ceiling || inwards >= 0f) return;
+        if (Here.Ready && Below.Arrived && Below.Streamer.ReadyAround(under, 1, needCollision: false))
+        {
+            BeginCrossing(carrier, Below);
+            return;
+        }
+        // The ground isn't there yet: the crossing waits at the cap until it is.
+        b.Velocity -= (up * inwards).ToNumerics();
+        (carrier?.Binding as BodyBinding ?? Game.Survivor.Binding).Teleport();
+    }
+
+    /// <summary>
+    /// The touching orbit world flown into, if any: the one whose own body is nearer than every body of the world you are in,
+    /// by <see cref="OrbitRules.SpaceRules.SeamSlack"/> (the seam between them, crossed one way a little past where it is crossed
+    /// back, so it never flickers).
+    /// </summary>
+    OrbitZone Neighbour(Vector3 at)
+    {
+        OrbitZone o = Orbit;
+        if (o.Neighbours.Count == 0) return null;
+        float own = float.MaxValue;
+        foreach (Celestial c in o.Bodies) own = MathF.Min(own, at.DistanceTo(c.Centre));
+        foreach (Celestial n in o.Neighbours)
+            if (at.DistanceTo(n.Centre) < own - Rules.Space.SeamSlack) return OrbitOf(n.Body);
+        return null;
     }
 
     /// <summary>A crossing's time so far, for its printed steps: where its frame goes, which must not show as a hitch.</summary>
@@ -479,10 +492,10 @@ public partial class Spaceflight : Node
     // ---- The record, and the crossing's report -------------------------------------------------
 
     /// <summary>Everything's record and the crosser's new zone start for the disk; the crossing happens once they've landed.</summary>
-    void BeginCrossing(Vessel carrier, bool up)
+    void BeginCrossing(Vessel carrier, SurfaceZone to)
     {
         string id = carrier != null ? IdOf(carrier) : ZoneLedger.Sleeper;
-        if (Ledger.Begin(Holders(), id, ZoneName(up ? Orbit : Below))) _pending = new Pending(carrier, up);
+        if (Ledger.Begin(Holders(), id, ZoneName(to))) _pending = new Pending(carrier, to);
         else Refused();
     }
 
@@ -495,8 +508,26 @@ public partial class Spaceflight : Node
             Refused();
             return;
         }
-        if (p.Up) Ascend(p.Carrier);
-        else Descend(p.Carrier);
+        Cross(p.Carrier, p.To);
+    }
+
+    /// <summary>
+    /// While a crossing's record lands: a climb waits at the cap, keeping its speed for the crossing (<see cref="HoldAtCap"/>);
+    /// a descent a metre under it, still coming down, so it goes on down once it crosses; between two orbit worlds it flies on.
+    /// </summary>
+    void HoldAtSeam(Pending p)
+    {
+        if (!Game.InOrbit)
+        {
+            HoldAtCap(p.Carrier);
+            return;
+        }
+        if (p.To is OrbitZone) return;
+        Body b = p.Carrier?.Body ?? Game.Survivor.Body;
+        Vector3 at = b.Position.ToGodot();
+        if (Height(at) >= Ceiling - 1f) return;
+        b.Position = (Here.Centre + (at - Here.Centre).Normalized() * Here.RadiusFor(Ceiling - 1f)).ToNumerics();
+        (p.Carrier?.Binding as BodyBinding ?? Game.Survivor.Binding).Teleport();
     }
 
     void Refused()

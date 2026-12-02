@@ -12,23 +12,26 @@ using N = System.Numerics;
 namespace Slice.Orbit;
 
 /// <summary>
-/// The bodies with ground in the orbit zone: the start world and the moons you can fly to, each where the
-/// system has it this moment, from the one model on the one clock (nothing is placed by a crossing).
-/// One of them is the anchor everything flies in; the other moves round it, and what is near it is
-/// carried along with it, so a ship waiting by the moon stays by the moon.
+/// The bodies with ground in the orbit zone: its own body (<see cref="Home"/>, the frame, holding still) and the moons near
+/// enough to be in its world (<see cref="Spaceflight.Stays"/>), each where the system has it this moment, from
+/// the one model on the one clock (nothing is placed by a crossing). What is within a moon's reach is carried along with it,
+/// so a ship waiting by the moon stays by the moon.
 /// </summary>
 public partial class OrbitZone
 {
+    /// <summary>The radius of a body's globe from its map's width, m: true scale, as the start world's.</summary>
+    public static float GlobeRadiusOf(double width, OrbitRules rules) => (float)(width / (2 * Math.PI) * rules.Globe.RadiusScale);
+
     /// <summary>A body's sizes in the zone, from its map: true scale, as the start world's.</summary>
     void Size(Celestial c, double width, double height, float ceiling, float sea)
     {
-        c.GlobeRadius = (float)(width / (2 * Math.PI) * Rules.Globe.RadiusScale);
+        c.GlobeRadius = GlobeRadiusOf(width, Rules);
         c.Sea = sea;
         c.AtmosphereRadius = c.GlobeRadius;
         c.Ceiling = ceiling;
         c.ShellRadius = c.RadiusFor(ceiling - Rules.Crossing.Gap);
         c.Map = new GlobeMap(width, height, c.GlobeRadius);
-        c.Reach = c.IsHome ? float.PositiveInfinity : c.RadiusFor(ceiling + Rules.Crossing.Band) + Rules.Space.TakesOverWithin;
+        c.Reach = c.IsHome ? float.PositiveInfinity : c.RadiusFor(ceiling + Rules.Crossing.Band) + Rules.Space.ReachPast;
     }
 
     /// <summary>
@@ -48,6 +51,23 @@ public partial class OrbitZone
         return c;
     }
 
+    /// <summary>
+    /// The anchor of an orbit world this one touches (<see cref="Spaceflight.Touches"/>), seen from here: its one
+    /// globe drawn whole where the system has it, so it looks the same from either side of the seam between them. Not solid
+    /// here and never landed on from here: flying to it crosses into its own world first.
+    /// </summary>
+    public void See(Celestial other)
+    {
+        if (Neighbours.Exists(n => n.Across == other)) return;
+        Neighbours.Add(new Celestial(other.Body, home: false)
+        {
+            Across = other, Seen = Home.Seen.SeenFrom(other.Body), World = other.World, Globe = other.Globe, Map = other.Map,
+            GlobeRadius = other.GlobeRadius, AtmosphereRadius = other.AtmosphereRadius, ShellRadius = other.ShellRadius, Ceiling = other.Ceiling,
+            Sea = other.Sea,
+        });
+        Move();
+    }
+
     /// <summary>Its nodes: its solid sphere in the zone, its globe in the view (<see cref="View"/>).</summary>
     void Hang(Celestial c)
     {
@@ -63,11 +83,12 @@ public partial class OrbitZone
     /// <summary>
     /// The body is solid from the first moment, wherever you meet it: a sphere at its true radius, its
     /// sea level, moving with it. Nothing flies through a body whose ground hasn't streamed in (and the
-    /// crossing onto it, high over this, is the way down).
+    /// crossing onto it, high over this, is the way down). A body whose ground stays out of the zone (the star round its
+    /// high orbit) has none: nothing in the zone reaches it.
     /// </summary>
-    static void Shell(Celestial c)
+    void Shell(Celestial c)
     {
-        if (c.Body.Radius > 0.0) c.Sphere.AddChild(Shell(c.GlobeRadius)); // a belt's frame is a point in it, not a body
+        if (c.Body.Radius > 0.0 && c.Shift.Length() - c.GlobeRadius < Rules.Space.ZoneRadius) c.Sphere.AddChild(Shell(c.GlobeRadius)); // a belt's frame is a point in it, not a body
     }
 
     static StaticBody3D Shell(float radius)
@@ -78,8 +99,8 @@ public partial class OrbitZone
     }
 
     /// <summary>
-    /// The bodies whose orbits come within sight of the start world (<see cref="OrbitRules.SpaceRules.CameraFar"/>) with no
-    /// ground here (the giant it circles). Solid at their true radius all the same.
+    /// The bodies with no ground here whose orbits bring them within the zone (the giant a moon circles): solid at their true
+    /// radius all the same. A body with ground is an orbit world's (its own, or this one's as a moon), never a bare shell here.
     /// </summary>
     readonly List<(Orbiter Body, Node3D Shell)> _solids = new();
     public IReadOnlyList<(Orbiter Body, Node3D Shell)> OtherSolids => _solids;
@@ -91,7 +112,7 @@ public partial class OrbitZone
         foreach (Orbiter b in model.Bodies)
         {
             double closest = b.Parent == home ? b.Orbit : host == null ? double.MaxValue : b == host ? home.Orbit : b.Parent == host ? Math.Abs(b.Orbit - home.Orbit) : double.MaxValue;
-            if (closest - b.Radius > Rules.Space.CameraFar || b == home || b.Radius <= 0.0 || Bodies.Exists(c => c.Body == b)) continue;
+            if (closest - b.Radius - Home.Shift.Length() > Rules.Space.ZoneRadius || b == home || b.Radius <= 0.0 || b.Spec != null) continue;
             StaticBody3D shell = Shell((float)b.Radius);
             AddChild(shell);
             _solids.Add((b, shell));
@@ -135,30 +156,23 @@ public partial class OrbitZone
     }
 
     /// <summary>
-    /// Another body takes over as the frame you fly in. Nothing moves: from now on it holds still
-    /// and the one before moves round it instead.
-    /// </summary>
-    public void TakeOver(Celestial c)
-    {
-        if (c == null || c == Anchor) return;
-        Anchor = c;
-    }
-
-    /// <summary>
-    /// Every body where the system has it this moment, round the anchor; what is near a body that
-    /// isn't the anchor goes with it.
+    /// Every body where the system has it this moment, round the zone's own (which holds still); what is within a moon's
+    /// reach goes with it, its node following smoothly.
     /// </summary>
     public void Move()
     {
-        if (Bodies.Count < 2) return;
+        if (Bodies.Count < 2 && Neighbours.Count == 0) return;
         double days = Days();
         StarSystem model = Home.Seen;
-        Celestial a = Anchor;
+        Celestial a = Home;
         StarSystem.Orientation oa = a.Orient(days);
         D3 pa = model.Position(a.Body, days);
-        foreach (Celestial c in Bodies)
+        foreach (Celestial c in Bodies) Place(c);
+        foreach (Celestial c in Neighbours) Place(c);
+        void Place(Celestial c)
         {
-            if (c == a) continue;
+            if (c == a) return;
+            if (c.Across != null) c.Ready = c.Across.Ready;
             StarSystem.Orientation oc = c.Orient(days);
             N.Vector3 pos = G(oa.ToGlobe(model.Position(c.Body, days) - pa));
             N.Quaternion q = FromAxes(G(oa.ToGlobe(oc.X)), G(oa.ToGlobe(oc.Y)), G(oa.ToGlobe(oc.Z)));
@@ -186,7 +200,7 @@ public partial class OrbitZone
             b.Rotation = N.Quaternion.Normalize(d * b.Rotation);
             b.Velocity = N.Vector3.Transform(b.Velocity, d);
             b.Up = N.Vector3.Transform(b.Up, d);
-            Host.BindingOf(b)?.Teleport();
+            Host.BindingOf(b)?.Follow(); // carried, not put down: its node goes on smoothly from where it was drawn
         }
     }
 

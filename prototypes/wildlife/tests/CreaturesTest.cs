@@ -497,7 +497,7 @@ public partial class CreaturesTest : Node
             GD.Print(line.ToString());
         }
         var path = new List<Vector3>();
-        bool ok = SpaceNav.FindPath(space, new Vector3(2.3f, 8f, 49.9f), new Vector3(0.5f, ty + 3.25f, 50f), true, 1, path);
+        bool ok = new SpaceNav().FindPath(space, new Vector3(2.3f, 8f, 49.9f), new Vector3(0.5f, ty + 3.25f, 50f), true, 1, path);
         GD.Print($"path ok {ok}: {string.Join(" ", path.Select(p => $"({p.X:F1},{p.Y:F1},{p.Z:F1})"))}");
         Vector3 c0 = new(2.3f, 7.99f, 49.9f);
         for (float dx = -0.4f; dx <= 0.41f; dx += 0.2f)

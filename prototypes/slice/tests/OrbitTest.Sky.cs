@@ -139,7 +139,7 @@ public partial class OrbitTest
     {
         if (_game?.Spaceflight?.Below?.Sky?.Environment?.Sky?.SkyMaterial is not ShaderMaterial sky) return;
         Vector3 eye = _game.Camera.GlobalPosition;
-        float height = _game.InOrbit && _game.Orbit?.Anchor is { } here ? here.Height(eye) : eye.Y;
+        float height = _game.InOrbit && _game.Spaceflight.Here is { } here ? here.Height(eye) : eye.Y;
         Variant set = sky.GetShaderParameter("clouds_shown");
         float shown = set.VariantType == Variant.Type.Nil ? 1f : (float)set, cap = _game.Spaceflight.Below.Physics.Zone.Ceiling;
         if (_lastShown >= 0f && MathF.Abs(shown - _lastShown) > 0.1f)

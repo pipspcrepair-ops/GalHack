@@ -291,7 +291,7 @@ public partial class FoldTest : Node
                 $"arrived in {name}'s orbit, a zone of {star}'s system ({orbit.Name})")) yield break;
         foreach (int x in NoGlare($"in {name}'s orbit, warped to from {star}'s high orbit")) yield return x;
         foreach (int x in _drive.Harness.UntilUp(orbit, c)) yield return x;
-        if (!Check(orbit.Anchor == c && c.Ready && c.Surface.Arrived, $"{name}'s globe and ground are up")) yield break;
+        if (!Check(_game.Spaceflight.Here == c && c.Ready && c.Surface.Arrived, $"{name}'s globe and ground are up")) yield break;
 
         // Down: upright over it, sinking at a pace it can stop from, till the crossing hands it to the ground.
         foreach (int x in _drive.Harness.Descend(c, _ship)) yield return x;

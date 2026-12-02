@@ -231,7 +231,6 @@ public partial class Spaceflight
             v.Binding.Teleport();
             v.Node.ResetPhysicsInterpolation();
             if (s.Body.Frame == v.Body) s.Node.ResetPhysicsInterpolation();
-            if (to is OrbitZone here) FrameAt(here, a.Position.ToGodot());
             j.To.Left(this, null); // a short-range warp stays in its zone: the destination only lets go
         }
         else
@@ -244,7 +243,7 @@ public partial class Spaceflight
             }
             double woke = watch.Elapsed.TotalMilliseconds;
             Move(from, to, s, v, a.Position, a.Rotation, N.Vector3.Zero);
-            if (to is OrbitZone orbit) InOrbitOf(orbit, a.Position.ToGodot());
+            if (to is OrbitZone orbit) InOrbitOf(orbit);
             _arrivalLaps = $"woken {woke:F1}, moved {watch.Elapsed.TotalMilliseconds - woke:F1}";
         }
         End(j, Jump.Stage.Done);
@@ -258,24 +257,14 @@ public partial class Spaceflight
     }
 
     /// <summary>
-    /// The body whose reach a jump arrived in is the frame you fly in from this tick: a moon held still at once, not moving on
-    /// its rails away from the arrival till the frame hands over (40 to 300 m off its high orbit before).
+    /// The orbit you fly in is now this one: the seam starts over in its terms, its own body the one below till you are in a
+    /// moon's reach (<see cref="Near"/>), every sky on the one clock.
     /// </summary>
-    void FrameAt(OrbitZone orbit, Vector3 at)
-    {
-        if (orbit.OwnerOf(at) is not { } owner || owner == orbit.Anchor) return;
-        SurfaceZone before = Below;
-        orbit.TakeOver(owner);
-        Took(before);
-    }
-
-    /// <summary>The orbit you fly in is now this one: the seam starts over in its terms, every sky on the one clock.</summary>
-    void InOrbitOf(OrbitZone orbit, Vector3 at)
+    void InOrbitOf(OrbitZone orbit)
     {
         double days = Below.Sky.Days;
         Orbit = orbit;
-        FrameAt(orbit, at);
-        _aligned = false;
+        _here = orbit.Home;
         _band = 0f; // the next frame lays it all out as space (AllSpace)
         _wreckNext = 0; // its wrecks fade by their own records
         _sky = null;

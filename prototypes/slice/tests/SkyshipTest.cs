@@ -252,7 +252,7 @@ public partial class SkyshipTest : Node
 
         // Its business: under its own thrust between places, landing at them.
         var places = new HashSet<PlanetSurface.Poi.PoiSite> { ship.At };
-        int shifts = _game.Zone.FrameShifts, flying = 0, thrusting = 0, under = 0;
+        int shifts = _game.Zone.Wraps, flying = 0, thrusting = 0, under = 0;
         float jump = 0f, top = v.Stats?.TopSpeed ?? 70f;
         N.Vector3 last = v.Body.Position;
         var frames = new List<double>();
@@ -303,8 +303,8 @@ public partial class SkyshipTest : Node
                 flying++;
                 if (v.Flight.State.ThrustLocal.LengthSquared() > 1e-4f || v.Flight.Input.AnyThrust) thrusting++;
             }
-            if (_game.Zone.FrameShifts == shifts) jump = MathF.Max(jump, MathX.Flat(v.Body.Position - last).Length());
-            shifts = _game.Zone.FrameShifts;
+            if (_game.Zone.Wraps == shifts) jump = MathF.Max(jump, MathX.Flat(v.Body.Position - last).Length()); // a tick it went round the map moved it a map
+            shifts = _game.Zone.Wraps;
             last = v.Body.Position;
             if (v.AboveGround < -1f) under++;
             if (t % 1800 == 0) GD.Print($"  {t / 60} s: {ship.Phase}, {MathX.Flat(v.Body.Position - _game.Survivor.WorldFeet.ToNumerics()).Length():F0} m off, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.Velocity).Length():F0} m/s; {places.Count} places, {ship.Departures} departures, {ship.Landings} landings");

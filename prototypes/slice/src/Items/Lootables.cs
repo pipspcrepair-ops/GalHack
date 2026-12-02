@@ -267,10 +267,13 @@ public partial class Lootables : Node3D, ILookTargets
         }
     }
 
-    public void Shift(Vector3 by)
+    /// <summary>Each loose thing past an edge of the map goes round it alone (<see cref="Surface.SurfaceZone.Wrap"/>).</summary>
+    public void Wrap(Func<Vector3, Vector3> wrapOf)
     {
         foreach (Lootable l in All)
         {
+            Vector3 by = wrapOf(l.Position);
+            if (by == Vector3.Zero) continue;
             l.Position += by;
             l.Node.GlobalPosition = l.Position;
         }

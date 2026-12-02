@@ -22,16 +22,16 @@ namespace Slice.Tests;
 /// <summary>
 /// To the moon and down, headless, by the game's own controls: the sleeper builds the Skiff, flies
 /// it up out of the atmosphere, on out of high orbit to the start world's thruster moon (Empyrion's
-/// distances: a minute or two at a small vessel's top speed), the moon taking over as the frame it
-/// flies in on the way, descends through the moon's own crossing onto its generated surface, and
+/// distances: a minute or two at a small vessel's top speed), the moon becoming the body below
+/// on the way (it carries the Skiff along in its reach), descends through the moon's own crossing onto its generated surface, and
 /// lands there on its gear. No loading screen anywhere: every crossing is the game's seamless one.
 ///
 /// It checks the system model's promise (a moon within thruster reach, a vacuum world), the flight
 /// readout (no world altitude in open space: speed and the nearest body), that the moon never
-/// vanishes on the way (its far look hands over to its own globe, the two painted alike), the frame
-/// hand-over, the crossing's mapping, the landing, the moon's world (its gravity, no air or weather,
+/// vanishes on the way (its far look hands over to its own globe, the two painted alike), the body below
+/// handed over, the crossing's mapping, the landing, the moon's world (its gravity, no air or weather,
 /// its sky the system seen from it), a stride on it stopping as on a planet, its markers its own,
-/// the climb back off it, the frame handed back to the world, and frame times on the way out. Then
+/// the climb back off it, the world the body below again, and frame times on the way out. Then
 /// the same down onto a second moon: every moon you can fly to has a surface of its own.
 ///
 /// Setting up is the one shortcut, printed when it happens: the Skiff's parts are handed over and
@@ -93,14 +93,14 @@ public partial class MoonTest : Node
         if (!_game.InOrbit) yield break;
         Celestial moon = null;
         foreach (int x in ToTheMoon()) yield return x;
-        if (_game.Orbit.Anchor != (moon = _game.Orbit.Moon)) yield break;
+        if (_game.Spaceflight.Here != (moon = _game.Orbit.Moon)) yield break;
         foreach (int x in DownOnto(moon)) yield return x;
         if (_game.Survivor.Seated != _skiff) yield break;
         foreach (int x in BackUp()) yield return x;
-        if (_game.Orbit.Anchor != _game.Orbit.Home) yield break;
+        if (_game.Spaceflight.Here != _game.Orbit.Home) yield break;
         Celestial next = null;
         foreach (int x in ToAnotherMoon(c => next = c)) yield return x;
-        if (next != null && _game.Orbit.Anchor == next) foreach (int x in DownOnto(next)) yield return x;
+        if (next != null && _game.Spaceflight.Here == next) foreach (int x in DownOnto(next)) yield return x;
     }
 
     /// <summary>Down through a moon's crossing, landed on its gear, out across its ground and back in the seat.</summary>
@@ -379,13 +379,13 @@ public partial class MoonTest : Node
                 sized++;
             }
             nearestMoon |= _game.Spaceflight.FlightLine(v).Contains(moon.Name.ToUpperInvariant());
-            if (handedOverAt < 0 && orbit.Anchor == moon)
+            if (handedOverAt < 0 && _game.Spaceflight.Here == moon)
             {
                 handedOverAt = tick;
-                Solid("as the moon took over");
+                Solid("as the moon became the body below");
             }
             if (tick % 1200 == 0)
-                GD.Print($"  ({tick / 60} s: {v.Body.Position.ToGodot().DistanceTo(Above()):F0} m to go at {v.Body.Velocity.Length():F0} m/s, {moon.Height(v.Body.Position.ToGodot()):F0} m over the moon, frame {orbit.Anchor.Name}, band {_game.Spaceflight.Band:F2}, aligned {_game.Spaceflight.Aligned}, in {_game.Zone.Name}, cpu {probe.LastCpuMs:F1} ms)");
+                GD.Print($"  ({tick / 60} s: {v.Body.Position.ToGodot().DistanceTo(Above()):F0} m to go at {v.Body.Velocity.Length():F0} m/s, {moon.Height(v.Body.Position.ToGodot()):F0} m over the moon, over {_game.Spaceflight.Here.Name}, band {_game.Spaceflight.Band:F2}, in {_game.Zone.Name}, cpu {probe.LastCpuMs:F1} ms)");
             yield return fly.Current;
         }
         double seconds = watch.Elapsed.TotalSeconds;
@@ -403,7 +403,7 @@ public partial class MoonTest : Node
         GD.Print($"  (tracking the skies in orbit: {sf.SkyMs / Math.Max(sf.SkyFrames, 1):F3} ms a frame on average, worst {sf.WorstSkyMs:F2} ms, over {sf.SkyFrames} frames; space's sky alone {TrackCost(() => orbit.Space.Track(_game.Surface.Planet.StarSystem, sf.Below.Sky.Days, orbit.Home.Turn.ToBasis(), D3Of(orbit.Home.ToGlobe(v.Body.Position)), v.Body.Position.ToGodot()))})");
         GD.Print($"  (the seam and skies took at most {_game.Spaceflight.WorstSeamMs:F1} ms of a frame: {_game.Spaceflight.WorstSeamParts}; the moon arrived a piece a frame: {_game.Spaceflight.MoonSurface.ArriveSteps})");
         Check(v.Body.Position.ToGodot().DistanceTo(Above()) < 40f, $"flew {start / 1000:F1} km from high orbit to over the moon in {tick / 60f:F0} s of game time at up to {topSpeed:F0} m/s (its top in space {v.Stats.TopSpeedSpace:F0}) ({v.Body.Position.ToGodot().DistanceTo(Above()):F0} m off the point)");
-        Check(handedOverAt > 0 && orbit.Anchor == moon, $"the moon took over as the frame on the way ({handedOverAt / 60f:F0} s out), so its ground waits where you see it");
+        Check(handedOverAt > 0 && _game.Spaceflight.Here == moon, $"the moon became the body below on the way ({handedOverAt / 60f:F0} s out), carrying the Skiff along in its reach");
         Check(shown, $"the moon was in view every frame of the way, its far look handing over to its own globe ({lost ?? "never lost"})");
         Check(sized > 0 && sizeOff < 0.01f, $"every body was drawn at its true angular size every frame of the way, within 1%, so nothing pops ({sized} looks; the worst {sizeOff:P2} off{(sizeWhat == "" ? "" : ": " + sizeWhat)})");
         Check(nearestMoon, "the readout named the moon as the nearest body as it came near");
@@ -512,8 +512,9 @@ public partial class MoonTest : Node
         Check(_game.Zone == surface && v.Zone == surface && _game.Survivor.Seated == v, "down through its band it crossed onto the moon's own surface, in the seat, no loading screen");
         if (_game.Zone != surface) yield break;
         Crossing down = _game.Spaceflight.Crossings[^1];
-        Check(down.PositionBefore == down.PositionAfter && down.VelocityBefore == down.VelocityAfter && down.Audit.Count == 0,
-            $"carried straight across at map ({down.MapX:F0}, {down.MapZ:F0}), in {down.Ms:F1} ms, nothing lost ({string.Join("; ", down.Audit)})");
+        float before = moon.Height(down.PositionBefore.ToGodot());
+        Check(MathF.Abs(before - down.PositionAfter.Y) < 0.01f && N.Vector3.Distance(N.Vector3.Transform(down.VelocityBefore, down.Frame), down.VelocityAfter) < 0.001f && down.Audit.Count == 0,
+            $"carried across through its map's frame at ({down.MapX:F0}, {down.MapZ:F0}), {before:F2} m up before and {down.PositionAfter.Y:F2} after, in {down.Ms:F1} ms, nothing lost ({string.Join("; ", down.Audit)})");
         double dx = Math.Abs(down.MapX - tx);
         dx = Math.Min(dx, moon.Map.Width - dx);
         Check(Math.Sqrt(dx * dx + (down.MapZ - tz) * (down.MapZ - tz)) < 80, "it came in over the point it was over on the moon's globe");
@@ -624,8 +625,8 @@ public partial class MoonTest : Node
         int crossings = _game.Spaceflight.Crossings.Count;
         var climb = new ClimbWatch(_game, v);
         foreach (int x in _drive.Harness.Climb(climb.Tick)) yield return x;
-        Check(climb.CrossedIn <= ClimbWatch.Within && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Orbit.Anchor == _game.Orbit.Moon,
-            $"the climb off the moon crossed back into orbit within {ClimbWatch.Within:F0} s, the moon still the frame: {climb}");
+        Check(climb.CrossedIn <= ClimbWatch.Within && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Spaceflight.Here == _game.Orbit.Moon,
+            $"the climb off the moon crossed back into orbit within {ClimbWatch.Within:F0} s, the moon still the body below: {climb}");
         if (!_game.InOrbit) yield break;
         Check(_game.Spaceflight.Crossings[^1].Audit.Count == 0, "nothing lost or doubled on the way up");
         // On over the band's top and back toward the world, round the moon if it stands between.
@@ -639,14 +640,15 @@ public partial class MoonTest : Node
         foreach (int x in _pilot.FlyTo(v, Back, 300f, 300f)) yield return x;
         string line = _game.Spaceflight.FlightLine(v);
         Vector3 at = v.Body.Position.ToGodot();
-        Check(orbit.Anchor == home && line.Contains("YOUR WORLD"),
-            $"flown back out of the moon's reach ({at.DistanceTo(moon.Centre) - moon.Reach:F0} m past it, {home.Height(at):F0} m over the world, {moon.Height(at):F0} m over the moon), the world took the frame back and the readout names it: '{line}'");
+        Check(_game.Spaceflight.Here == home && line.Contains("YOUR WORLD"),
+            $"flown back out of the moon's reach ({at.DistanceTo(moon.Centre) - moon.Reach:F0} m past it, {home.Height(at):F0} m over the world, {moon.Height(at):F0} m over the moon), the world is the body below again and the readout names it: '{line}'");
     }
 
     /// <summary>
     /// A second moon, the nearest other one you can fly to. The cruise out is skipped (printed): the Skiff is set just
     /// inside its reach, as if it had flown out and waited in its path. Its surface is made as you come near it, its globe
-    /// painted from that alike with its far look, it takes over as the frame, and the readout names it.
+    /// painted from that alike with its far look, it becomes the body below, and the readout names it. A moon farther out is an
+    /// orbit world of its own (FarMoonTest), so this finds one only where two moons are near the world.
     /// </summary>
     IEnumerable<int> ToAnotherMoon(Action<Celestial> found)
     {
@@ -673,10 +675,10 @@ public partial class MoonTest : Node
         v.Body.AngularVelocity = N.Vector3.Zero;
         v.Binding.Teleport();
         var watch = Stopwatch.StartNew();
-        for (int i = 0; i < 60 * 300 && !(next.Ready && next.Surface.Arrived && orbit.Anchor == next); i++) yield return 0;
-        Check(orbit.Anchor == next, $"{next.Name} took over as the frame");
+        for (int i = 0; i < 60 * 300 && !(next.Ready && next.Surface.Arrived && _game.Spaceflight.Here == next); i++) yield return 0;
+        Check(_game.Spaceflight.Here == next, $"{next.Name} is the body below");
         Check(next.Ready && next.Surface.Arrived, $"its surface was made off the main thread as you came near and its globe painted from it, in {watch.Elapsed.TotalSeconds:F0} s: {next.Surface.Made?.Spec}");
-        if (!next.Ready || orbit.Anchor != next) yield break;
+        if (!next.Ready || _game.Spaceflight.Here != next) yield break;
         PaintedAlike(next, BodySurfaces.Paint(next.Body));
         string line = _game.Spaceflight.FlightLine(v);
         Check(line.Contains(next.Name.ToUpperInvariant()), $"the readout names it: '{line}'");

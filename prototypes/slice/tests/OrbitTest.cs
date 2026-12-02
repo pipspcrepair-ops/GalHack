@@ -91,7 +91,7 @@ public partial class OrbitTest : Node
     /// </summary>
     void WatchSkyClouds()
     {
-        if (_game?.InOrbit != true || _game.Spaceflight.Band >= 1f || _game.Orbit?.Anchor is not { } here) return;
+        if (_game?.InOrbit != true || _game.Spaceflight.Band >= 1f || _game.Spaceflight.Here is not { } here) return;
         if (_game.Spaceflight.Below?.Sky?.Environment?.Sky?.SkyMaterial is not ShaderMaterial sky) return;
         Vector3 eye = _game.Camera.GlobalPosition;
         float height = here.Height(eye), top = (float)sky.GetShaderParameter("cloud_base") + (float)sky.GetShaderParameter("cloud_thick");
@@ -271,9 +271,11 @@ public partial class OrbitTest : Node
         Crossing up = _game.Spaceflight.Crossings[0];
         OrbitZone orbit = _game.Orbit;
         GD.Print($"  crossed at map ({up.MapX:F0}, {up.MapZ:F0}) heading {up.HeadingDegrees:F1}°, in {up.Ms:F1} ms; orbit was made in {orbit.PrepareMs:F0} ms off the main thread");
-        // Nothing about the Skiff changes at the crossing: the orbit is laid out over the point under it.
-        Check(up.PositionBefore == up.PositionAfter && up.RotationBefore == up.RotationAfter && up.VelocityBefore == up.VelocityAfter,
-            $"position, rotation and velocity carried straight across, to the last bit: at {up.PositionAfter}, {up.VelocityAfter.Length():F1} m/s");
+        // Nothing about the Skiff changes at the crossing but the frame it is in: carried from the map's frame at the place under it to the globe's there.
+        float upAfter = orbit.Home.Height(up.PositionAfter.ToGodot());
+        Check(MathF.Abs(upAfter - up.PositionBefore.Y) < 0.01f && N.Vector3.Distance(N.Vector3.Transform(up.VelocityBefore, up.Frame), up.VelocityAfter) < 0.001f
+              && MathF.Abs(up.VelocityAfter.Length() - up.VelocityBefore.Length()) < 0.001f,
+            $"its height over the ground and its velocity carried across through the map's frame: {up.PositionBefore.Y:F2} m up before, {upAfter:F2} m after, {up.VelocityAfter.Length():F1} m/s");
         // And the globe agrees: the place under the Skiff there is the map point it left from.
         var (mx, mz) = orbit.Under(up.PositionAfter.ToGodot());
         double dx = Math.Abs(mx - up.MapX);
@@ -587,8 +589,10 @@ public partial class OrbitTest : Node
         Crossing down = _game.Spaceflight.Crossings[^1];
         GD.Print($"  crossed down at map ({down.MapX:F0}, {down.MapZ:F0}) heading {down.HeadingDegrees:F1}°, in {down.Ms:F1} ms");
         Check(streamed, "the ground under it streamed in ahead of the crossing");
-        Check(down.PositionBefore == down.PositionAfter && down.RotationBefore == down.RotationAfter && down.VelocityBefore == down.VelocityAfter,
-            $"position, rotation and velocity carried straight across, to the last bit: at {down.PositionAfter}, {down.VelocityAfter.Length():F1} m/s");
+        float downBefore = orbit.Home.Height(down.PositionBefore.ToGodot());
+        Check(MathF.Abs(downBefore - down.PositionAfter.Y) < 0.01f && N.Vector3.Distance(N.Vector3.Transform(down.VelocityBefore, down.Frame), down.VelocityAfter) < 0.001f
+              && MathF.Abs(down.VelocityAfter.Length() - down.VelocityBefore.Length()) < 0.001f,
+            $"its height over the ground and its velocity carried across through the map's frame: {downBefore:F2} m up before, {down.PositionAfter.Y:F2} m after, {down.VelocityAfter.Length():F1} m/s");
         double dx = Math.Abs(down.MapX - tx);
         dx = Math.Min(dx, surface.Planet.Width - dx);
         double offMap = Math.Sqrt(dx * dx + (down.MapZ - tz) * (down.MapZ - tz));
