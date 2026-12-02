@@ -741,6 +741,8 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - A Skiff landing on a moon settled 8 m up, on one contact beside its pad (MoonTest, seed 4561025415003382029).
   - In the report, the pad is checked flat only within 4 m, and the Skiff with drives is longer. The task finds where that check lives first.
   - It shows more often now that start worlds have rocky moons, and the moon landing is the journey's second step.
+  - **The readout** (T0.7's landing slice, Director, 2 Dec): the metres figure is `Vessel.AboveGround`, measured from the hull's origin. A Skiff standing correctly on its legs reads 3 to 5 m. So #624's "metres up" was mostly that figure, and #624 closes. What failed was "settled False", in flown landings since replaced by LandingTest's let-go, which settled on 5 fresh seeds and four bodies each. #769's "8 m up" is read the same way. Its failure is that it didn't settle.
+  - **Every foot stands on its own ground** (same slice): a Skiff settles on the first foot to touch, at its full 1.4 m reach, and its other feet hang 0.3 to 0.5 m on uneven ground (seed 6531392017472807063: the start world +0.31; the moon +0.50 and +0.40). The gear's own doc says every foot stands on its own ground. LandingTest checks every foot.
   - **The rule:** a pad or landing site is checked flat over the vessel's whole footprint.
   - **Proof:** landings on fresh moons and at warp destinations settle on their gear.
   - **Also traced here:** [#768](https://github.com/pipspcrepair-ops/GalHack/issues/768), a MoonTest sleeper walking off a ledge with the Skiff about 13 m up. If the hull rests high, it is this bug; if not, it's the landing site.
