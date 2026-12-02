@@ -935,18 +935,22 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
   - The visor draws a compass strip across the top everywhere (`DrawCompass`, Visor.cs:181, 338). In orbit, `Spaceflight.Local` (Spaceflight.Readout.cs:62) turns it to the ground under you on the world you orbit, even in open space.
   - The strip also carries: markers when the player picks COMPASS markers (`MarkersInWorld` false, Visor.cs:361, 366), each ore's nearest deposit for ten seconds after a handheld scan (Game.Scanner.cs), and the Husks' wrongness, which drifts it off true (`CompassDrift`, Game.Wrongness.cs:22).
   - Other readers of the compass: its layout rect and label rows, with the flight line laid under it and the notices beside it (HudLayout.cs:17, 31-32, 63, 110-128; Notices.cs:13); the MARKERS COMPASS option (GameSettings.cs:64, 131, 161; OptionsSection.cs:209); the drift's read (Visor.cs:344); and the tests that check it (BuildTest.cs, BuildTest.Ui.cs, BuildTest.Markers.cs, GatherTest.cs). The death bag already shows as a marker. All go or move with the strip.
-  - Nothing shows people, creatures or vehicles around you, and there is no radar or contact code. DESIGN.md lists a basic radar among the suit's own makes, never built.
+  - Nothing shows people, creatures or vehicles around you, and there is no radar or contact code. DESIGN.md listed a basic radar among the suit's own makes, never built; it went on 2 Dec, since the radar is always there.
+  - There is no clock on the visor. The only time shown is TIME HERE in the menus (InfoSections.cs:84, EscapeMenu.cs:280) and a debug line (Screens.cs:165).
 - **Builds:**
   - **The compass strip goes, everywhere.** A round radar takes its job in the upper right of the visor. The notifications move to below it.
-  - **On a world:** a flat top-down view round you, with N marking that world's north. NPCs and vehicles are dots. Its reach is short on foot and longer in a vehicle.
-  - **Off a world** (`Game.InOrbit`, which covers flight above the crossing and the warp and fold arrival zones; the warp and fold crossings are traced first): no N. A dogfight radar: a contact's dot sits nearer the centre the closer it is to where the camera points (Planning's proposal: one straight behind sits at the edge).
+  - **It is always there** (owner, 2 Dec): no device is needed.
+  - **On a world:** a flat top-down view round you, with N marking that world's north. Its reach is short on foot and longer in a vehicle.
+  - **Dots** (owner, 2 Dec): NPCs, vehicles and creatures. White for neutral, green for friendly, red for hostile.
+  - **Off a world** (`Game.InOrbit`, which covers flight above the crossing and the warp and fold arrival zones; the warp and fold crossings are traced first): no N. A dogfight radar: a contact's dot sits nearer the centre the closer it is to where the camera points, and one straight behind sits at the edge (owner, 2 Dec).
   - **Fading in:** a dot is faint as it comes into range and grows solid as it nears.
-- **For the owner:**
-  - The compass's other jobs: do COMPASS-mode markers go (markers always on the things themselves), and do the ten-second ore pings show on the radar or only as markers? Does the Husks' wrongness now drift the radar's N?
-  - Which dots: NPCs and vehicles only, as said, or creatures too? Do hostile, neutral and friendly dots differ in colour?
-  - How far: Planning's proposal is about 150 m on foot, 1 km in a vehicle, and longer in space (DESIGN.md: "range depends on the device and the target's size"). Is a radar always there, or does it need the suit's basic radar or a vessel's detector?
-  - Does the clock stay in the top right beside it?
-- **Proof:** on the start world's surface, a moon and another star's world, the radar shows N and the dots round you, its reach longer in a vehicle; in orbit, in open space and during a warp and a fold it has no N and puts a contact ahead of the camera nearer the centre than one off to the side; a contact coming into range starts faint and grows solid; no compass strip shows anywhere, and nothing reads it; the notifications sit below the radar. Red first on today's build.
+  - **Reach:** Planning's proposal is about 150 m on foot, 1 km in a vehicle, and longer in space.
+  - **The compass's other jobs move to the radar** (owner, 2 Dec):
+    - The MARKERS COMPASS option becomes a choice of on the radar, marked in the world, or both.
+    - A handheld scan's ten-second ore pings show on the radar and are marked in the world.
+    - The Husks' wrongness drifts the radar's N off true.
+  - **The clock:** none is built today. When one is, it sits below the radar and above the notifications (owner, 2 Dec). This task only leaves its place.
+- **Proof:** on the start world's surface, a moon and another star's world, the radar shows N and the dots round you (NPCs, vehicles and creatures, white, green or red by standing), its reach longer in a vehicle; near Husks its N drifts; an ore scan's pings show on the radar and in the world, and each marker choice shows where it says; in orbit, in open space and during a warp and a fold it has no N and puts a contact ahead of the camera nearer the centre than one off to the side, and one behind at the edge; a contact coming into range starts faint and grows solid; no compass strip shows anywhere, and nothing reads it; the notifications sit below the radar. Red first on today's build.
 - **Also:** playtest-list.md's compass entries (the compass only on a world, compass pings and marks) close with this task.
 
 **T7.11 One star sky per system, seen through the air** [#801](https://github.com/pipspcrepair-ops/GalHack/issues/801) (M, medium effort; after T1.4, which unifies the air figure (`Air.Thickness` and `DensityOf` already exist). Owner, 2 Dec: "If we went from space to a vac moon, the sky box should be the same, right?", then "whether or not we see the galaxy sky when on a world depends on atmospheric thickness and how lit up it is by the local sun")
