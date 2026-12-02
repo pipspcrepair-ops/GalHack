@@ -80,8 +80,16 @@ public partial class WorldBuildTest : Node
     /// <summary>Where each place was seated, to the metre.</summary>
     static string Seats(PlanetWorld w) => string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} at {p.Origin}"));
 
-    /// <summary>A profile's own roll, without what a roll of layers adds to it.</summary>
-    static WorldProfile Rolled(WorldProfile p) => p with { Barred = null, Ruin = null, Paint = null };
+    /// <summary>
+    /// Two profiles are the same roll: alike in every field but what a roll of layers adds (Barred, Ruin, Paint), and the families
+    /// their ground never holds the same by content (a set: each world's build makes its own, so the record's == alone, which
+    /// compares sets by reference, calls every world unlike).
+    /// </summary>
+    static bool SameRoll(WorldProfile a, WorldProfile b)
+    {
+        static WorldProfile Own(WorldProfile p) => p with { Barred = null, Ruin = null, Paint = null, Without = null };
+        return Own(a) == Own(b) && a.Without.SetEquals(b.Without);
+    }
 
     static IEnumerable<int> Wait(Task t)
     {
@@ -108,7 +116,7 @@ public partial class WorldBuildTest : Node
         Check(Seats(a.Result) == Seats(first), $"the start world built beside another seats its places where built alone, to the metre{(Seats(a.Result) == Seats(first) ? "" : $": {PlanetSurface.WorldPrint.FirstUnlike(PlanetSurface.WorldPrint.Of("places", first.Pois), PlanetSurface.WorldPrint.Of("places", a.Result.Pois))}")}");
         Check(otherBoth == otherAlone, $"a plain world built beside the start comes out as built alone{(otherBoth == otherAlone ? "" : $": alone {otherAlone}; beside {otherBoth}")}");
         WorldProfile plain = PlanetWorld.ProfileFor(other);
-        Check(Rolled(b.Result.Profile) == Rolled(plain), $"the plain world rolled its own profile ({b.Result.Profile}; its own {plain})");
+        Check(SameRoll(b.Result.Profile, plain), $"the plain world rolled its own profile ({b.Result.Profile}; its own {plain})");
         Check(!b.Result.Context.Set.StartTown && b.Result.Context.Force.Empty && b.Result.StartTown == null,
             $"the plain world is no start world and has nothing forced (a start town required {b.Result.Context.Set.StartTown}, forced {b.Result.Context.Force}, start town {b.Result.StartTown != null})");
         Check(a.Result.Profile.Population == 10 && a.Result.Profile.Before == TechLevel.High, $"the start world took its forced roll ({a.Result.Profile})");
@@ -185,7 +193,7 @@ public partial class WorldBuildTest : Node
         PlanetWorld w = _game.Zone.Planet, start = _game.Surface.Planet;
         string where = $"the {to} ({_game.Zone.Name}, {w.Spec})";
         WorldProfile own = PlanetWorld.ProfileFor(w.Spec);
-        Check(Rolled(w.Profile) == Rolled(own), $"{where} rolled its own profile ({w.Profile}; its own {own})");
+        Check(SameRoll(w.Profile, own), $"{where} rolled its own profile ({w.Profile}; its own {own})");
         Check(!w.Context.Set.StartTown && w.Context.Force.Empty, $"{where} is no start world and has nothing of the start's forced roll (a start town required {w.Context.Set.StartTown}, forced {w.Context.Force})");
         Check(w.StartTown == null, $"{where} has no start town");
         Check(start.Context.Set.StartTown && start.Context.Force == Forced, $"the start world was built as the start, with its forced roll ({start.Context.Force})");

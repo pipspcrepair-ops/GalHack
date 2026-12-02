@@ -26,7 +26,8 @@ namespace Slice.Tests;
 /// flies it straight up out of the atmosphere into orbit, flies to a derelict, steps out and
 /// floats across, forces its dead hull door, goes in (dark, no gravity), takes what is in its hold,
 /// salvages a block, claims it with a core on the way out, floats back to the Skiff, flies over
-/// a chosen point on the globe, turns to a chosen heading, descends, and lands there. Every tick
+/// a chosen point on the globe, turns to a chosen heading, descends through the crossing there, and
+/// is set down on its gear (the harness's shortcut: the landing is LandingTest's). Every tick
 /// it checks that the sleeper and the Skiff are in exactly one zone; it checks the crossings'
 /// mapping (the map point under you and your heading), the ledger, that everything on the surface
 /// waited exactly as it was left, and the frame cost in orbit.
@@ -599,30 +600,8 @@ public partial class OrbitTest : Node
         Check(surface.ProcessMode == ProcessModeEnum.Inherit && orbit.ProcessMode == ProcessModeEnum.Disabled && !orbit.Visible && v.Zone == surface,
             "the surface is live again and orbit waits, parked");
 
-        // Down on the gear, as a pilot would: the height under it sets the sink rate.
-        int ticks = 0;
-        float hurtBefore = v.Body.Damage; // what it took out there (a drifting wreck's knock) is not the landing's
-        Vector3 target = surface.GroundAt(down.PositionAfter.X, down.PositionAfter.Z);
-        while (!v.Controller.Frozen && ticks++ < 60 * 120)
-        {
-            float agl = v.AboveGround, vy = v.Body.Velocity.Y;
-            float wanted = agl > 260f ? -60f : agl > 70f ? -20f : agl > 25f ? -8f : agl > 6f ? -3f : -1.2f;
-            bool onGear = agl < 3f && MathF.Abs(vy) < 0.4f; // hands off, and it settles
-            _game.Controls.Hold(Key.Ctrl, !onGear && vy > wanted + 0.5f);
-            _game.Controls.Hold(Key.Space, !onGear && vy < wanted - 0.5f);
-            _pilot.Creep(v, pad, agl > 3f);
-            yield return 0;
-        }
-        _game.Controls.ReleaseAll();
-        foreach (int x in _drive.Wait(30)) yield return x;
-        Vector3 end = v.Body.Position.ToGodot();
-        double dxe = Math.Abs(Planets.Gen.Mathx.WrapX(end.X, surface.Planet.Width) - tx);
-        dxe = Math.Min(dxe, surface.Planet.Width - dxe);
-        double landed = Math.Sqrt(dxe * dxe + Math.Pow(Planets.Gen.Mathx.Wrap(end.Z, surface.Planet.Height) - tz, 2));
-        double finalHeading = GlobeMap.HeadingDegrees(v.Body.Rotation);
-        Check(v.Controller.Frozen && v.Body.Damage == hurtBefore, $"it landed on its gear, undamaged, {landed:F0} m from the chosen point (settled {v.Controller.Frozen}, damage {v.Body.Damage - hurtBefore:F2} on landing, {hurtBefore:F2} before it, {v.AboveGround:F1} m up, {v.Body.Velocity.Length():F1} m/s, ticks {ticks})");
-        Check(landed < 150, $"the landing point is the point it came down over ({landed:F0} m off)");
-        Check(HeadingError(finalHeading, heading) < 8, $"and its heading is the one it had over the globe: {finalHeading:F1}°");
+        // Set down on its gear where it came down (the landing is LandingTest's).
+        foreach (int x in _drive.Harness.SetDown(v, _drive.Harness.Pad(v.Body.Position.ToGodot(), 40f))) yield return x;
         TheSkyCameBack();
     }
 

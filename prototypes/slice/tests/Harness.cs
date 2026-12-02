@@ -13,6 +13,7 @@ using Slice.Game;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
+using Direction = ShipHandling.Handling.Direction;
 using N = System.Numerics;
 using static GalHack.Testing.Checks;
 
@@ -21,8 +22,10 @@ namespace Slice.Tests;
 /// <summary>
 /// The shared test harness (ARCHITECTURE.md 9). Any suite starts where its world choice says (<see cref="WorldChoice.Start"/>,
 /// <c>-- --start starter|vacuum|moon|orbit|star</c>): <see cref="Driver.UntilPlaying"/> runs <see cref="Start"/>, which takes the
-/// sleeper there by the game's own travel (a ship set down whole is the one shortcut, printed: no teleports) and then probes the
-/// world it arrived on (<see cref="Probe"/>). A start that can't be reached throws, so the suite reports it as its own failure.
+/// sleeper there by the game's own travel and then probes the world it arrived on (<see cref="Probe"/>). Its shortcuts, printed:
+/// the ship set down whole beside the sleeper, and set down on its gear once it has come down through a world's crossing (the
+/// landing itself is LandingTest's, so no other scene lands by flight on its way to its point). A start that can't be reached
+/// throws, so the suite reports it as its own failure.
 /// <see cref="AddSleeper"/> and <see cref="SaveAndReload"/> fail loudly until root-fix tasks T2.3 and T3.3b give the game what they need.
 /// </summary>
 public sealed class Harness
@@ -124,14 +127,51 @@ public sealed class Harness
         return false;
     }
 
-    /// <summary>Up off the ground the sleeper is on into its orbit, seated in the ship, clear of the band and stopped there.</summary>
-    public IEnumerable<int> ToOrbit()
+    /// <summary>
+    /// SETUP SHORTCUT (printed): lift jets (T2) down both sides of a cell of the hull, pair by pair, till it lifts 1.6 times its
+    /// weight in a pull of <paramref name="g"/> m/s², fourteen at most, none under its belly (it stands on its belly and pads).
+    /// </summary>
+    public static void Lift(Vessel v, Int3 near, float g)
     {
-        if (Game.InOrbit) yield break;
+        Structure s = v.Structure;
+        BlockType jet = v.Zone.Data.Catalogue.Type("thruster-t2");
+        int[] rots = Enumerable.Range(0, 24).Where(r => Vessel.PushOf(Building.Make(s, jet, null, r)) == Direction.Up).ToArray();
+        float up = v.Stats.Thrust[(int)Direction.Up];
+        int belly = s.Bounds().min.Y, added = 0;
+        var errors = new Dictionary<PlaceError, int>();
+        foreach (int z in Enumerable.Range(near.Z - 1, 7))
+            foreach (int side in new[] { near.X - 1, near.X + 3, near.X - 2, near.X + 4 })
+                foreach (int y in new[] { near.Y, near.Y + 1, near.Y - 1 })
+                {
+                    if (v.Stats.Thrust[(int)Direction.Up] >= v.Stats.Mass * g * 1.6f || added >= 14) break;
+                    var p = new Int3(side, y, z);
+                    if (s.Has(p) || y < belly) continue;
+                    foreach (int r in rots)
+                    {
+                        PlaceError e = Building.Place(s, p, Building.Make(s, jet, null, r));
+                        if (e != PlaceError.None) { errors[e] = errors.GetValueOrDefault(e) + 1; continue; }
+                        added++;
+                        v.ApplyEdits();
+                        break;
+                    }
+                }
+        GD.Print($"  (setup: {added} lift jets added beside {near} ({rots.Length} turns push up; refused: {string.Join(", ", errors.Select(e => $"{e.Key} {e.Value}"))}): up thrust {up:F0} -> {v.Stats.Thrust[(int)Direction.Up]:F0} for a mass of {v.Stats.Mass:F1} at {g:F1} m/s²)");
+    }
+
+    /// <summary>The ship (<see cref="Ship"/>) and the sleeper at its controls: out of the cryopod first, if still in it.</summary>
+    public IEnumerable<int> Aboard()
+    {
         foreach (int x in Ship(_ => { })) yield return x;
         if (Game.Bunker?.Mine is Slice.Start.CryoPod { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
         foreach (int x in Board(_ship)) yield return x;
         if (Game.Survivor.Seated != _ship) throw new InvalidOperationException($"harness: the sleeper never reached the ship's controls on {Game.Zone.Name}");
+    }
+
+    /// <summary>Up off the ground the sleeper is on into its orbit, seated in the ship, clear of the band and stopped there.</summary>
+    public IEnumerable<int> ToOrbit()
+    {
+        if (Game.InOrbit) yield break;
+        foreach (int x in Aboard()) yield return x;
         foreach (int x in Climb()) yield return x;
         if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN)");
     }
@@ -148,7 +188,7 @@ public sealed class Harness
         if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
     }
 
-    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, landed, and out onto its ground beside the ship.</summary>
+    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, set down on its ground (<see cref="SetDown"/>), and out onto it beside the ship.</summary>
     public IEnumerable<int> Arrive(Orbiter body)
     {
         foreach (int x in ToOrbit()) yield return x;
@@ -161,9 +201,38 @@ public sealed class Harness
         if (o.Anchor != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
         foreach (int x in Descend(c, _ship)) yield return x;
         if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
-        foreach (int x in Land(_ship, OrbitTest.FlatSpot(Game.Zone, _ship.Body.Position.ToGodot(), 40f))) yield return x;
-        if (_ship.Controller?.Frozen != true) throw new InvalidOperationException($"harness: the ship never settled on {c.Name}'s ground ({_ship.AboveGround:F1} m up)");
+        foreach (int x in SetDown(_ship, Pad(_ship.Body.Position.ToGodot(), 40f))) yield return x;
         foreach (int x in StepOut(_ship, 7f)) yield return x;
+    }
+
+    /// <summary>
+    /// Flat, dry ground for a ship near a point, flat under its whole hull (on a canyon's rim it would rest out of the sleeper's
+    /// reach, on a frozen sea's bed under the ice): the first found ringing out from this far, then ten and fifty times as far.
+    /// </summary>
+    public Vector3 Pad(Vector3 near, float distance, float angle = 0f)
+    {
+        var play = new Playthrough(Game);
+        foreach (float d in new[] { distance, distance * 10f, distance * 50f })
+            if (play.FlatSpot(near, d, angle, span: 12f) is { Y: > 1f } pad) return pad;
+        throw new InvalidOperationException($"harness: no flat, dry ground for a ship within {distance * 50f:F0} m of {near} on {Game.Zone.Name}");
+    }
+
+    /// <summary>
+    /// SETUP SHORTCUT (printed): a vessel come down through a world's crossing set down on its gear on the ground at a pad, its
+    /// heading kept, and held there till the ground's collision round it is built (a minute at most by the clock: it is built on
+    /// workers a loaded machine slows). Landing by flight is LandingTest's alone.
+    /// </summary>
+    public IEnumerable<int> SetDown(Vessel v, Vector3 pad)
+    {
+        Game.Controls.ReleaseAll();
+        float from = v.AboveGround;
+        v.Controller.PlaceLanded(v.Body, pad.ToNumerics() + N.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.Rotation));
+        v.Binding.Teleport();
+        GD.Print($"  (setup: the {v.Name} set down on its gear at {pad}, from {from:F0} m up: the landing is LandingTest's)");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed.TotalSeconds < 60 && !Game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true)) yield return 0;
+        v.Settle(); // on the ground's own collision, now that it is built
+        foreach (int x in _drive.Wait(10)) yield return x;
     }
 
     // ---- The steps of a trip, shared by every test that travels -----------------------------------------------------------------
