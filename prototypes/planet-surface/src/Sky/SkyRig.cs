@@ -99,19 +99,38 @@ public partial class SkyRig : Node3D
     /// The turn from this sky's directions to the drawn world's: none on its own ground, whose axes are the local ones. A sky
     /// drawn in another world (lent to an orbit over the band) is worked out in the local frame of the place under the eye, as
     /// on the ground, and turned into that world's axes only where it meets them: its lights, the shadows its globe is told of,
-    /// and the eye's rays and light coming into its shader.
+    /// and the light and eye coming into its shader; its picture turns by its environment's sky rotation. Turned at once (into
+    /// another world's frame at a crossing) its light all round is worked out again that frame, not over the next few (<see cref="Refresh"/>).
     /// </summary>
     public Basis SkyToWorld
     {
         get => _skyToWorld;
         set
         {
+            _turned |= _skyToWorld.Y.Dot(value.Y) < TurnedAtOnce || _skyToWorld.Z.Dot(value.Z) < TurnedAtOnce;
             _skyToWorld = value;
             _sky?.SetShaderParameter(PlanetSurface.Fx.Names.Of("world_to_sky"), value.Transposed());
+            if (Environment != null) Environment.SkyRotation = value.GetEuler();
         }
     }
 
     Basis _skyToWorld = Basis.Identity;
+
+    /// <summary>More than about a degree in one go: the sky's frame left for another world's, not carried along with the eye.</summary>
+    const float TurnedAtOnce = 0.9998f;
+
+    bool _turned;
+
+    /// <summary>
+    /// Its light all round (the radiance its environment lights and reflects by) is worked out a layer a frame, as the sky moves
+    /// slowly; the frame it is turned at once, all of it then, or a few frames would be lit from where the sky stood before.
+    /// </summary>
+    void Refresh()
+    {
+        Sky.ProcessModeEnum want = _turned ? Sky.ProcessModeEnum.Quality : Sky.ProcessModeEnum.Incremental;
+        _turned = false;
+        if (Environment?.Sky is { } sky && sky.ProcessMode != want) sky.ProcessMode = want;
+    }
 
     /// <summary>The share of the sun's disc in sight from where you stand, 0 to 1 (an eclipse hides the rest): its light, the sky's and the shadows go with it.</summary>
     public float SunLit { get; private set; } = 1f;
@@ -511,6 +530,7 @@ public partial class SkyRig : Node3D
     /// <summary>Puts the sun, the moons, the giant and the stars where the system has them this moment, from where you stand.</summary>
     public void Track()
     {
+        Refresh();
         StarSystem m = Model;
         double days = Days;
         StarSystem.Orientation o = m.Orient(days);

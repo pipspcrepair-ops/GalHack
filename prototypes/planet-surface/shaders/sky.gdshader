@@ -709,7 +709,7 @@ vec4 march_clouds(vec3 ro, vec3 rd, vec3 sun, vec3 sky, bool lit, float jitter, 
 
 uniform float space_fade = 0.0;        // 0 the planet's sky, 1 space
 uniform float space_under = 0.0;       // 1: under the level is space (over the cap the world below is a globe, its air its own rim)
-uniform mat3 world_to_sky = mat3(1.0); // from the drawn world's axes to this sky's (SkyRig.SkyToWorld): one on its own ground
+uniform mat3 world_to_sky = mat3(1.0); // from the drawn world's axes to this sky's (SkyRig.SkyToWorld): one on its own ground. EYEDIR comes turned already (the environment's sky rotation); its lights and the eye don't
 uniform float eye_lift = 0.0;         // up in orbit: the eye's height over its world's ground less its height in the zone's frame (laid out flat
                                       // at one point, the ground curving away from there): the clouds are seen from where the eye truly is
 uniform mat3 space_turn = mat3(1.0);   // the world's directions into the backdrop's
@@ -729,7 +729,7 @@ vec3 sun_east(vec3 sun) {
 }
 
 void sky() {
-	vec3 dir = world_to_sky * EYEDIR;
+	vec3 dir = EYEDIR;
 	vec3 eye = world_to_sky * POSITION + vec3(0.0, eye_lift, 0.0);
 	vec3 sun = LIGHT0_ENABLED ? world_to_sky * LIGHT0_DIRECTION : normalize(vec3(0.3, 0.6, -0.4));
 	vec3 col = sky_color(dir, sun);
