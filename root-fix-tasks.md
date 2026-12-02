@@ -951,6 +951,11 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
   - From an airless moon and from space just above it, the same direction shows the same stars at the same brightness, day or night.
   - By day, stars show on an airless world, faintly on a thin-air world, and not on a thick-air one. At night they show on all three, dimmer with thicker air.
 
+**T7.12 The warp and fold effect covers everything outside the hull** (S, low effort; no dependencies. Owner, 2 Dec: "celestial bodies draw over the warp/fold special effect they should draw behind the warp special effect")
+- **The bug:** the jump's tunnel (`JumpView`) is a see-through sphere 60 m round the eye, drawn at the default draw order, 0, and writing no depth (JumpView.cs:30, 73). Everything in space it should cover is drawn later, at a higher order: bodies at 2 or 4 (SpaceSky.cs:316), rings at 3 and 5 (SpaceSky.cs:245, Globe.cs:926), a body's air at 10 (SpaceSky.cs:238), a near globe's ground and clouds at up to 2 (Globe.cs:1034). So they draw on top of it. Its own comment says nothing outside the hull shows in the tunnel. This is read from the code; the first step is a shot of it from the cockpit, mid-jump with a body in view.
+- **Builds:** one named draw order for space, in one place, in place of the numbers scattered through SpaceSky.cs and Globe.cs: the far sky, then bodies, rings and air in their present order, then the jump's tunnel over all of them. The cabin, drawn nearer than 60 m, stays in front of the tunnel.
+- **Proof:** mid-warp and mid-fold, with a planet, a moon, a ringed giant and a near globe in view, none shows through the tunnel's cover, while the cockpit stays in front of it. Red first on today's build.
+
 ## Test upkeep, off the loop's path
 
 (owner, 2 Dec: "You have the director wasting time on non-essential bug fixes"). A gate line or a test fault is placed here with a known-failure row and is not worked, unless it blocks the journey (then it goes with the task it blocks) or the owner pulls it forward. A gate line from a game bug goes to that bug's own task, not here.
