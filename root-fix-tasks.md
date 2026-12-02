@@ -1417,6 +1417,23 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - A blast against one end of a flown ship turns it as well as pushing it.
   - Camera shake rises with the weapon's weight.
 
+**F59 Blocks are heard and seen when they take damage** (owner, 2 Dec: "We'll also need a sound effect for block damage, like for impacts. Like, right now I can fly a ship directly into a structure, but there's no sound effect, or any visual effect other than the blocks being damaged or breaking entirely (disappearing)"; M, medium effort; after T4.1, whose one Harm path every hit comes through, and T4.10, whose budget the effects fit)
+- **Today:**
+  - A shot that hits a block makes a weapon's impact sound and a drawn impact (`ArmsHost`, Arms/ArmsHost.cs:883, 911; `Game.Shots.Impact`).
+  - A crash, a blast and wear damage blocks through `VesselDamage` (Vessels/VesselDamage.cs:38, 149) with no sound and nothing drawn. A block that breaks just goes (`Lost`, VesselDamage.cs:179): no sound, no pieces, no dust.
+  - The zone's sound kit has seven sounds (Dig, Ore, Clank, Place, Boom, Ping, Thunder; planet-surface/src/Fx/Sfx.cs:15). Digging already throws chunks and dust from one pooled `Debris` (planet-surface/src/Fx/Debris.cs).
+- **Builds:**
+  - **One feedback step on the damage report:** every hit a block takes, whatever its source (a crash, a shot, a blast), plays from the one place the damage lands, so no hit kind can be left silent.
+  - **An impact sound** at the point struck, louder and lower for a harder hit. Planning's proposal: it sounds like what was struck (metal hull, armour, glass, stone, wood), from the block's own kind.
+  - **A drawn impact:** sparks for metal, dust and chips for stone or concrete, splinters for wood, shards for glass, more for a harder hit.
+  - **A block that breaks** gives a breaking sound and throws pieces in its own material and colour, from the pooled `Debris`, plus dust; the pieces fall and settle.
+  - A ship scraping along a structure gives a steady scrape while it touches, not a string of separate hits.
+  - Everything drawn and heard is made by code (no external assets), pooled and capped.
+- **Proof:**
+  - Flying a ship into a structure: each struck block sounds and shows its impact, a broken block bursts into pieces and dust, and a scrape is heard while the hulls rub. Red first on today's build: silent, nothing drawn.
+  - A shot, a blast and a crash on the same block kind sound and look alike in kind, scaled by force.
+  - Frame time holds within budget with a large crash on the minimum spec.
+
 ## Band 5: multiplayer and modes
 
 **F4 Host and clients: real co-op** [#37](https://github.com/pipspcrepair-ops/GalHack/issues/37) (after T1.5, Tiers 2 and 3, T2.8c and T3.3b). Was T6.
