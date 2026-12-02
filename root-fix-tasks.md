@@ -978,6 +978,25 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Builds:** one named draw order for space, in one place, in place of the numbers scattered through SpaceSky.cs and Globe.cs: the far sky, then bodies, rings and air in their present order, then the jump's tunnel over all of them. The cabin, drawn nearer than 60 m, stays in front of the tunnel.
 - **Proof:** mid-warp and mid-fold, with a planet, a moon, a ringed giant and a near globe in view, none shows through the tunnel's cover, while the cockpit stays in front of it. Red first on today's build.
 
+**T7.13 Retreating aboard doesn't end a fight** [#809](https://github.com/pipspcrepair-ops/GalHack/issues/809) (S, medium effort, Planning's estimate)
+- **The owner** (2 Dec, when the Director asked "What about when you're in a ship?"): "If they are attacking you, and you retreat into a core structure, they may pursue you inside, or shoot at the the core structure. It depends on context. If its in base mode they'll try and follow you in. Failing that they'll attack the structure. If it's a ship, if there's no path to follow you inside because they can't A* through the door (ship took off or door is too high to reach), then they'll just shoot at it the thing, shoot at windows if they can see you, shooting at thrusters or any other exposed soft components they can shoot at."
+- **After:** T2.7, whose cross-chain rule lets AI see and hold a target inside a cabin, T4.9, whose one walking grid paths through doors into structures and picks up new openings, T4.1, whose one damage path breaks windows, parts and blocks, and T4.2, whose collapse a breach can bring down.
+- **Today:** a hull blocks every sight ray, windows included, so climbing aboard a ship or into a base ends the fight, and nothing NPC-side targets the structure (the Director's finding while building T2.2 slice 2, 2 Dec).
+- **Builds:** when an NPC is attacking you and you retreat into a core structure (owner, 2 Dec):
+  - **In Base mode,** it tries to follow you in. Failing that, it attacks the structure.
+  - **In a ship,** it follows you in if it can path through a door. If there's no path (the ship took off, or the door is too high to reach), it shoots at the ship: at windows if it can see you through them, and at thrusters and any other exposed soft components it can hit.
+  - **With no way in, they make one** (owner, 2 Dec: "if there's no way into a base or structure the player retreated to, they should try and make a way to get in"): they breach the structure, and the opening joins the walking grid so they come through it.
+  - Windows let sight through and stop shots until they break, as DESIGN.md's plants rule has foliage stop shots (the Director's rule, 2 Dec). So "shoot at windows if they can see you" means they shoot the window out to get at you (Planning's reading).
+  - A ship out of reach is breached by shooting it, so for a ship that took off the two rules are one (Planning's reading).
+  - Planning's proposal: the first shots at the structure are wild warning shots, as for any hostile opening fire on a player (DESIGN.md "Warned, never ambushed").
+  - Doors have no locks (DESIGN.md), so a path in is a matter of reach, never a key.
+- **For the owner:**
+  - **Which parts are "exposed soft":** Planning's proposal is any device on the outside that isn't under armour: thrusters, windows, lights, landing gear, doors, turrets, force-field emitters and scanners. DESIGN.md already calls lights, landing pads, doors and field emitters weak points that plating can harden; does a plated one still count?
+  - **Who:** armed people only (townsfolk, raiders, faction troops), or wildlife too? Planning's proposal: wildlife follows you in where it can path, and otherwise searches where it last saw you, as it does today.
+  - **What they breach with:** Planning's proposal is their own kit: blasts where they carry them, otherwise sustained fire on the nearest door or the weakest wall toward you. Cutting tools or battering?
+  - **How long:** Planning's proposal is that it keeps at the structure while it still knows you're aboard, and gives up by today's search rule once it loses sight of you.
+- **Proof:** over fresh seeds, a sleeper under attack runs into a base and into a landed ship with a reachable door: the attackers follow inside. The ship lifts off and hovers out of reach: they shoot at it, breaking a window to get at the sleeper while they see them through it, and at its thrusters and other exposed parts otherwise. A sealed base or a landed ship with no reachable door is breached, and they come in through the opening. Red first on today's build.
+
 ## Test upkeep, off the loop's path
 
 (owner, 2 Dec: "You have the director wasting time on non-essential bug fixes"). A gate line or a test fault is placed here with a known-failure row and is not worked, unless it blocks the journey (then it goes with the task it blocks) or the owner pulls it forward. A gate line from a game bug goes to that bug's own task, not here.
