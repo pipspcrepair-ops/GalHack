@@ -945,7 +945,7 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
   - **One star sky per system,** made once and shared by space and every world of it. A world's sky binds the system's, never bakes its own. A fold's new system makes its one sky, as today.
   - **How much of the star sky shows** is one figure from the air's thickness and how brightly the local sun lights that air (owner), replacing the `StarsByDay` table and the night term. No air shows the sky as space does, day or night. Confirmed by the owner (2 Dec, "Yes, that's correct"): the thickness at the sleeper's height; by day thin air shows the brightest stars and thick air none; at night every air shows them, dimmed by its thickness.
   - First, before the change: the space sky and an airless moon's sky shot from the same spot and direction, to see whether they match today.
-- **For the owner:** at night under thick or hazy air (ash, smog), do the stars fade entirely, or only dim?
+- **Decided** (owner, 2 Dec: "I'll let you decide. If it sucks I'll have it refined"): ash, smog and other thick air follow the same figure with no case of their own, so the thickest dims the stars to nothing and the rest only dim them.
 - **Proof:**
   - In a system, the star sky is baked once: landing on the start world, a moon and another world adds no bake and no new texture.
   - From an airless moon and from space just above it, the same direction shows the same stars at the same brightness, day or night.
@@ -1387,9 +1387,9 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - **Stars twinkle,** each on its own beat from its id (owner confirmed, 2 Dec).
   - **Pulsars pulse** on a steady beat (DESIGN.md's pulsar row), each at its own rate rolled from its id (owner confirmed, 2 Dec).
   - **Higher resolution and more vivid:** sharper star points and glow, and stronger star and nebula colours, within the frame budget on the minimum spec.
-- **For the owner:**
-  - Do stars twinkle in space and on airless worlds too, or only seen through air (as real stars do)?
-  - F1 says a pulsar is a dim point light whose sweep is "a radiation event on its beat, not a light". Does the pulse in the sky stand beside that, the beat the same?
+- **Decided** (owner, 2 Dec: "I'll let you decide. If it sucks I'll have it refined"):
+  - Stars twinkle only seen through air, as real stars do, as strongly as T7.11's air figure says. In space and from an airless world they hold still.
+  - A pulsar's pulse in the sky keeps the beat of its radiation sweep (F1): one beat per pulsar, read by both.
 - **Proof:** shots at the old and new resolution from the same spot; a short capture shows stars twinkling and a pulsar pulsing at its own rate; frame time on the minimum spec within budget.
 
 ## Band 5: multiplayer and modes
