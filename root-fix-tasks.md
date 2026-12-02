@@ -1392,25 +1392,27 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - A pulsar's pulse in the sky keeps the beat of its radiation sweep (F1): one beat per pulsar, read by both.
 - **Proof:** shots at the old and new resolution from the same spot; a short capture shows stars twinkling and a pulsar pulsing at its own rate; frame time on the minimum spec within budget.
 
-**F58 Vessel weapons that aim and kick** (owner, 2 Dec: "We need an aiming cursor for vehicles and permit vehicle weapons to function. Each weapon should have a recoil value, the recoil makes a flying ship pivot around it's center point from the recoil, applied through rotational forcer. Hover wouldn't spin from recoil, it would just be pushed directly black against a flat plain directional force. A base wouldn't movie. Each type can have the camera shake, depending on the weapon", and "This is an important feature that adds complexity to ship builds, and give the player another reason to use hover mode when planet side"; M, high effort, 3 slices: the cursor and guns that fire; recoil by core mode; turrets aimed by the pilot. After T4.1, whose one Harm path the shots land through)
+**F58 Vessel weapons that aim and kick** (owner, 2 Dec: "We need an aiming cursor for vehicles and permit vehicle weapons to function. Each weapon should have a recoil value, the recoil makes a flying ship pivot around it's center point from the recoil, applied through rotational forcer. Hover wouldn't spin from recoil, it would just be pushed directly black against a flat plain directional force. A base wouldn't movie. Each type can have the camera shake, depending on the weapon", and "This is an important feature that adds complexity to ship builds, and give the player another reason to use hover mode when planet side"; M, high effort, 3 slices: the cursor and guns that fire; recoil by core mode; turrets aimed by the pilot. After T4.1, whose one Harm path the shots land through. Slice 3 waits on the owner's answer on who aims turrets, and settles F5's "warship turrets that never fire")
 - **Today:**
   - Fixed guns fire: the pilot picks a gun slot on the chair's toolbar and the trigger fires every gun of it along its block's facing (`StructureBar.Fire`, Vessels/StructureBar.cs:215; Game.Bar.cs:24). There are two, a Gatling gun and a rocket launcher (shared/Arms/data/mounted.json).
   - In a vessel the visor draws no crosshair or aim mark (`DrawCrosshair` is on foot only, Ui/Visor.cs:202).
   - Turrets don't fire or aim: they only switch on and off (slice.json:212; "turrets have no aim of their own in the slice yet", Vessel.Power.cs:80). mounted.json has no turret rows.
-  - A weapon's `recoil` is a camera kick in degrees for hand guns (shared/Arms/Core/WeaponDef.cs:112); the mounted rows set it to 0. Nothing pushes a vessel when it fires. The physics already takes an impulse at a point (`PhysicsWorld.AddImpulseAt`, shared/Physics/Core/PhysicsWorld.cs:203).
+  - A weapon's `recoil` is a camera kick in degrees for hand guns (shared/Arms/Core/WeaponDef.cs:112); the mounted rows set it to 0. Nothing pushes a vessel when it fires. The physics takes an impulse at a point (`PhysicsWorld.AddImpulseAt`, shared/Physics/Core/PhysicsWorld.cs:203), but a flown vessel is a kinematic body (Vessel.cs:313) moved by its `VesselController` (shared/Physics/Core/VesselController.cs:73), and such a body takes only the push, never the turn: "hits never spin a flown ship".
 - **Slice 1, aim and fire:**
   - **An aiming cursor in a vessel:** where the picked guns' shots will land, drawn on the visor.
   - Every weapon block on a vessel fires through the one shot path, and its count shows by F45's ammo count.
 - **Slice 2, recoil:**
+  - **A flown vessel takes a push at a point,** turn included, through its `VesselController`: the one way a recoil (and anything else that should turn it) reaches a flown ship. Whether hits and blasts turn it too is the owner's call; until then they keep today's rule.
   - **Each weapon row has a recoil force** in data, beside its camera shake, which is its own field.
-  - **Flight mode:** each shot's recoil is an impulse at the gun, along its barrel, backwards. Pushed off the centre of mass, it turns the ship about that centre as well as pushing it back. Heavy guns all on the roof firing forward pitch the nose up hard; the same guns spread evenly round the centre push it straight back with little turn. Gyros fight the turn as they fight any other.
+  - **Flight mode:** each shot's recoil is an impulse at the gun, along its barrel, backwards. Pushed off the centre of mass (the owner's "center point"), it turns the ship about that centre as well as pushing it back. Heavy guns on one side firing the same way turn it hard; the same guns spread evenly round the centre push it straight back with little turn (owner). Planning's proposal: gyros fight the turn as they fight any other.
   - **Hover mode:** the recoil pushes it straight back, flat along the ground, with no turn.
   - **Base mode:** nothing moves.
-  - **Camera shake** for whoever is aboard, by the weapon: none for a light gun, a strong shake for a heavy one.
-- **Slice 3, turrets:** turrets aim at the cursor while the pilot fires them, and their recoil is the same impulse at the turret, along its barrel.
+  - **Camera shake** for whoever is aboard, by the weapon (owner; DESIGN: "heavy guns shake the command chair"): more for heavier guns.
+- **Slice 3, turrets** (waits on the owner's answer below): turrets fire and aim by whoever the owner picks, and their recoil is the same push at the turret, along its barrel.
 - **For the owner:**
   - Does a turret's recoil push and turn the ship too? Planning's proposal: yes, by the same rule, at the turret along its barrel.
   - Hover's push: straight back flat along the ground, whichever way the gun faces (a gun firing sideways pushes it sideways)?
+  - Should hits and blasts turn a flown ship too, by the same push at a point? Today they only push it.
   - Does the pilot aim turrets at the cursor, or only a gunner's station (DESIGN.md "Gunnery"; F40 Crew stations) and the turret AI?
 - **Proof:**
   - In a vessel the cursor shows where the shots land: shots fired at a target under the cursor hit it.
