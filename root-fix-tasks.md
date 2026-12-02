@@ -1382,10 +1382,10 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - A world, a moon, a star and a marker renamed on the map show the new name in every view, and still after a save and load.
 
 **F57 A living galaxy sky** (owner, 2 Dec: "We'll need to improve the galaxy sky, too. Stars should twinkle, distant pulsars would pulse, and overall higher resolution and vivid"; M, medium effort; after T7.11, whose one sky per system pays for the larger bake, and T4.10, whose frame budget it fits)
-- **Today:** the star sky is baked per star into a 192-cell grid of up to 15 stars each, a 1024-wide star texture and 384-pixel glow faces (shared/Galaxy/Core/SkyView.cs:66-72). It holds still: nothing twinkles or pulses. The galaxy already rolls pulsars and magnetars (shared/Galaxy/Core/Galaxy.cs:8, GalaxyGen.cs:221, 261), but in the sky they are drawn as any other point.
+- **Today:** the star sky is baked per star into cube faces gridded 192 cells a side, up to 15 stars each, a 1024-wide star texture and 384-pixel glow faces (shared/Galaxy/Core/SkyView.cs:66-72). It holds still: nothing twinkles or pulses. The galaxy already rolls pulsars and magnetars (shared/Galaxy/Core/Galaxy.cs:8, GalaxyGen.cs:221, 261), but in the sky they are drawn as any other point.
 - **Builds:**
-  - **Stars twinkle,** each on its own beat from its id.
-  - **Pulsars pulse,** each at its own steady rate rolled from its id.
+  - **Stars twinkle** (Planning's proposal: each on its own beat from its id).
+  - **Pulsars pulse** on a steady beat (DESIGN.md's pulsar row; Planning's proposal: each its own rate, rolled from its id).
   - **Higher resolution and more vivid:** sharper star points and glow, and stronger star and nebula colours, within the frame budget on the minimum spec.
 - **For the owner:**
   - Do stars twinkle in space and on airless worlds too, or only seen through air (as real stars do)?
