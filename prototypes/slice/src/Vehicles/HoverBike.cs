@@ -491,7 +491,6 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
         return best;
     }
 
-    /// <summary>The bike the look ray points at (a sphere about its body), within reach.</summary>
     public override void _EnterTree() => WorldQuery.Of(this).Add(this);
     public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
 

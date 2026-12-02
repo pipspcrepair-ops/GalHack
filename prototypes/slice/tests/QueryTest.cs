@@ -328,15 +328,17 @@ public partial class QueryTest : Node
         Check(meets && !behind.raiderSees && !behind.townSees && !behind.raiderFires && !behind.townFires,
             $"behind a trunk both lose sight and both hold fire (the line meets the trunk: {meets}): {Said(behind)}");
 
-        // Into the crown: the target in its leaves, at the middle of its hull.
+        // Into the crown: the target in its leaves, a third of a metre in from where the line from the muzzle toward the hull's
+        // middle meets them; nothing else between (no trunk, no ground: the test's own probe on every layer but the crowns').
         var probe = PhysicsRayQueryParameters3D.Create(muzzle, leaves, Layers.Flora | (1u << 7));
         var met = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(probe);
         Vector3 entry = met.Count > 0 ? (Vector3)met["position"] : leaves;
-        Vector3 inward = entry + (leaves - muzzle).Normalized() * 0.05f;
-        bool inLeaves = met.Count > 0 && entry.DistanceTo(leaves) > 0.3f && !near.Any(t => t.solid.IsTrunk && t.solid.Id == trunk.Id && t.solid.Contains(inward - t.offset));
-        var crowned = Judge(leaves);
-        Check(inLeaves && crowned.raiderSees && crowned.townSees && !crowned.raiderFires && !crowned.townFires,
-            $"with leaves in between both see and both hold fire (the crown met at {entry}, {muzzle.DistanceTo(entry):F1} m out, not its trunk: {inLeaves}): {Said(crowned)}");
+        Vector3 inLeaf = entry + (leaves - muzzle).Normalized() * 0.33f;
+        bool inLeaves = met.Count > 0 && entry.DistanceTo(leaves) > 0.4f && !near.Any(t => t.solid.IsTrunk && t.solid.Id == trunk.Id && t.solid.Contains(inLeaf - t.offset));
+        var crowned = Judge(inLeaf);
+        bool only = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(crowned.from, crowned.to, Layers.World | Layers.Hull | Layers.Flora)).Count == 0;
+        Check(inLeaves && only && crowned.raiderSees && crowned.townSees && !crowned.raiderFires && !crowned.townFires,
+            $"with leaves in between both see and both hold fire (the crown met at {entry}, {muzzle.DistanceTo(entry):F1} m out; in its leaves, not its trunk: {inLeaves}; nothing else between: {only}): {Said(crowned)}");
 
         // A round fired into the crown stops at it.
         _game.Arms.Sweep(crowned.from.ToNumerics(), (crowned.from + (crowned.to - crowned.from) * 2f).ToNumerics(), c, 1, 1f, out ShotHit shot);

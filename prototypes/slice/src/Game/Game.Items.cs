@@ -53,8 +53,8 @@ public partial class Game
     /// <summary>
     /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the zone's look on
     /// <see cref="Mask.Use"/>, in the world you are in: a bag, a body or a cache, a door, a device, a structure's block, a place's door,
-    /// a bike, a sealed locker; a living creature or person in the way stops it), else someone close by with their hands up to you,
-    /// else a replicator in reach. What is in your hands has no say.
+    /// a bike, a sealed locker), else someone close by with their hands up to you, else a replicator in reach. What is in your hands
+    /// has no say.
     /// </summary>
     public Aimed Aim()
     {
@@ -70,11 +70,9 @@ public partial class Game
         switch (look.Thing)
         {
             case Lootable l: return new Aimed(UseKind.Loot, l, look);
-            case Creature { Dead: true } c: return Zone.Loot.All.FirstOrDefault(l => l.Creature == c) is Lootable corpse ? new Aimed(UseKind.Loot, corpse, look) : default;
             case HoverBike bike: return new Aimed(UseKind.Bike, bike, look);
             case BlockDoors.Door d: return Door(d.Vessel, d.Cell, look);
             case Slice.Start.BunkerLocker s: return new Aimed(UseKind.Sealed, s, look);
-            case not null: return default; // someone alive in the way
         }
         if (Zone.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
         if (look.Collider is Node sack && sack.GetParent() is Node held && Zone.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
@@ -90,6 +88,7 @@ public partial class Game
             return new Aimed(UseKind.Place, h, look);
         return default;
     }
+
 
     /// <summary>A door block: forced by hand in orbit, opened or shut by the doors elsewhere (a wreck's lying on a planet stays as it fell).</summary>
     Aimed Door(Vessel v, Int3 cell, LookHit look) =>

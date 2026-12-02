@@ -87,7 +87,7 @@ Run it windowed (`$GodotConsole --path prototypes/diegetic-ui res://tests/UiTest
 
 ## Using the screen component
 
-Everything below lives in `src/Screens` (plus the theme in `src/Theme`) and depends only on Godot, so another prototype compiles it in from here, as the slice does:
+Everything below lives in `src/Screens` (plus the theme in `src/Theme`) and depends only on Godot and the shared physics module's `WorldQuery`, `OwnWorld` and layer table (compiled in from `shared/Physics`), so another prototype compiles it in from here, as the slice does:
 
 ```xml
 <Compile Include="..\diegetic-ui\src\Screens\**\*.cs" />
@@ -100,7 +100,7 @@ A minimal setup, one screen showing one panel:
 
 ```csharp
 var screens = new ScreenManager { Camera = camera };               // redraws screens only when they change and can be seen
-var pointer = new ScreenPointer { Camera = camera, Reach = 3f, BlockMask = walls };
+var pointer = new ScreenPointer { Camera = camera, Reach = 3f };      // its aim goes through the world's WorldQuery, on Mask.Screens
 AddChild(screens);
 AddChild(pointer);
 
@@ -118,8 +118,8 @@ if (pointer.HandleInput(e)) { GetViewport().SetInputAsHandled(); return; }
 
 | Piece | What it does |
 | --- | --- |
-| `WorldScreen` | The screen: a SubViewport, the glass, a bezel and a pick slab. `SetContent(Control)` puts a panel on it, sized to `Pixels`, themed with `UiTheme.GodotTheme` unless the panel brings its own theme. The screen watches the panel: a Control redrawing, showing or hiding, moving or resizing marks it dirty, and nothing else does. Options: `Pixels`, `SizeMeters`, `Bezel`, `BezelLit` (the bezel's colour while the cursor is on it), `PickLayer` (a physics layer your project leaves free; default layer 2), `SurfaceShader` (pass the shader if your project reads it from elsewhere), `Pickable`, `RefreshHz` (how often an `IScreenPage` is polled), `ReadableDistance`, `CursorSize`. Also `RayToPixel`, `PixelToWorld`, `MarkDirty`, `SetAlert` |
-| `ScreenPointer` | The look-and-click cursor. Each frame it casts from the middle of the view (the interpolated camera, so it sits under the crosshair) up to `Reach` against `PickMask` and `BlockMask`. On a screen's front it shows the cursor at the hit pixel and sends the page a mouse move whenever the aim moves. `HandleInput(e)` sends mouse buttons and the wheel there and returns true when it used them. A held button plus turning your head is a drag. The cursor is `CursorPixels` (26) tall on your view at any distance. `Enabled = false` lets go at once (set it while something else owns the mouse). `Target` and `TargetChanged` say which screen it is on. Run order: priority 500, after the camera moves and before `ScreenManager` |
+| `WorldScreen` | The screen: a SubViewport, the glass, a bezel and a pick slab. `SetContent(Control)` puts a panel on it, sized to `Pixels`, themed with `UiTheme.GodotTheme` unless the panel brings its own theme. The screen watches the panel: a Control redrawing, showing or hiding, moving or resizing marks it dirty, and nothing else does. Options: `Pixels`, `SizeMeters`, `Bezel`, `BezelLit` (the bezel's colour while the cursor is on it), `PickLayer` (default the shared layer table's `Layers.Screens`), `SurfaceShader` (pass the shader if your project reads it from elsewhere), `Pickable`, `RefreshHz` (how often an `IScreenPage` is polled), `ReadableDistance`, `CursorSize`. Also `RayToPixel`, `PixelToWorld`, `MarkDirty`, `SetAlert` |
+| `ScreenPointer` | The look-and-click cursor. Each frame it casts from the middle of the view (the interpolated camera, so it sits under the crosshair) up to `Reach` through its world's `WorldQuery` on `Mask.Screens` (the screens' pick layer, and the world and hulls in front of them; `QueryOf` names the world when the camera isn't in it). On a screen's front it shows the cursor at the hit pixel and sends the page a mouse move whenever the aim moves. `HandleInput(e)` sends mouse buttons and the wheel there and returns true when it used them. A held button plus turning your head is a drag. The cursor is `CursorPixels` (26) tall on your view at any distance. `Enabled = false` lets go at once (set it while something else owns the mouse). `Target` and `TargetChanged` say which screen it is on. Run order: priority 500, after the camera moves and before `ScreenManager` |
 | `ScreenManager` | Redraws each screen only when it is dirty and could be read (near, facing, in the frustum). The screen with the cursor goes first; the rest share `Budget` redraws a frame, at most `BackgroundHz` each |
 | `ScreenMount` | Eye height: `OnFace(facePoint, outward, floorY, tipBackDegrees, rise)` gives a screen's transform on a wall or machine face, centre at `EyeHeight` (1.62 m) above the floor. `EyeOffset`, `FacingError` and `AtEyeHeight(screen, floorY, band, maxDegrees)` are the checks tests use |
 | `Interactor` | Optional: E eases the view in to frame a screen, with a free virtual cursor; Esc eases back out. Disable the pointer while it is busy (one cursor at a time) |

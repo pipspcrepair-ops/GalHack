@@ -43,10 +43,10 @@ public readonly struct Mask
     public static readonly Mask Cover = new(Layers.World | Layers.Hull, true);
 
     /// <summary>
-    /// E: the nearest usable thing along the look (ground, hulls, devices and bags, and what has no collider to aim at). A living
-    /// creature or person in the way stops it, as it stops a hand.
+    /// E: the nearest usable thing along the look (ground, hulls, devices and bags, and what has no collider to aim at: bodies,
+    /// caches, doors). Living things neither take it nor stop it.
     /// </summary>
-    public static readonly Mask Use = new(Layers.World | Layers.Hull | Layers.Props | Layers.Usable | Layers.Creatures | Layers.People, true);
+    public static readonly Mask Use = new(Layers.World | Layers.Hull | Layers.Props | Layers.Usable, true);
 
     /// <summary>The ground and structures: where a build or a set-down lands, a splash sticks, a camera stands off.</summary>
     public static readonly Mask Solid = new(Layers.World | Layers.Hull, true);
