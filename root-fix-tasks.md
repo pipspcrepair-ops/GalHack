@@ -1020,6 +1020,16 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Builds:** first a shot of a club-carrying NPC from where the owner saw it, idle and swinging, to show which end is wrong and which hold. The likely fix is the item model's taper: the haft thin at the grip and thick at the head, with the spikes through the thick end. Planning's proposal: the item's model becomes the one club model, and `HumanBody`'s copy goes, so the two can't disagree.
 - **Proof:** before and after shots of an NPC with a club, hanging, raised and mid-swing: the hand on the thin handle, the thick spiked head out at the far end, leading the swing.
 
+**T7.17 Polygons flash across the screen for one frame as detail loads** [#814](https://github.com/pipspcrepair-ops/GalHack/issues/814) (S to M, medium effort, Planning's estimate; no dependencies)
+- **The owner** (3 Dec, playtest): "Sometimes I notice polygons flash across the screen for a single frame when something is loading in. It's quite common." It happens as detail loads: flying towards a place on a world, and towards a world in space.
+- **Today:** the cause isn't traced. Both routes swap a far drawing for a nearer one as detail arrives, so the suspects, for the trace, are the swap frames and first draws:
+  - a place's far drawing hidden as its built place stands up (`ShowFar`, prototypes/slice/src/Places/PoiPlaces.cs:208, 367), and a far ground chunk cross-fading with the one it replaces (`BeginSwap`, planet-surface/src/Terrain/TerrainStreamer.cs:960): a frame where both, neither, or a half-built one is drawn;
+  - in space, a world's far look handing over to its own globe (`Globe.Draw`, slice/src/Orbit/Globe.cs:1004, which shows the globe);
+  - a material, mesh format or shader variant drawn for the first time as detail appears, compiled at first sight rather than at load.
+- **First:** catch it on a frame capture, flying both routes the owner named, on several fresh seeds, so the flashing thing and its source are known before any fix (the before shot).
+- **Builds:** the root fix at the source the trace finds.
+- **Proof:** the same flights, 10 of each route on fresh seeds, captured frame by frame: no frame shows polygons absent from the frames before and after it, against the before capture's count.
+
 ## Test upkeep, off the loop's path
 
 (owner, 2 Dec: "You have the director wasting time on non-essential bug fixes"). A gate line or a test fault is placed here with a known-failure row and is not worked, unless it blocks the journey (then it goes with the task it blocks) or the owner pulls it forward. A gate line from a game bug goes to that bug's own task, not here.
