@@ -48,7 +48,7 @@ sealed class FrameWindow
             }
             _open.RemoveAt(i);
             Worst[name] = Worst.TryGetValue(name, out FrameWorst w) ? w.Max(into) : into;
-            GD.Print($"  frame cost: {name}: worst of the {Frames} frames from it {into}");
+            GD.Print($"  frame cost: {name}: worst of the {Frames} frames from it {into} (each, ms of CPU: {string.Join(", ", into.Each)})");
         }
     }
 
@@ -64,9 +64,13 @@ sealed class FrameWorst
     public double Wall, Cpu;
     public int Late, Frames;
 
+    /// <summary>Each frame's main thread CPU, ms, as it came (to see which of the window's frames is the worst).</summary>
+    public readonly List<string> Each = new();
+
     public void Add(double wall, double cpu)
     {
         Frames++;
+        Each.Add(cpu.ToString("F1"));
         Wall = Math.Max(Wall, wall);
         Cpu = Math.Max(Cpu, cpu);
         if (wall > 20.0) Late++;
