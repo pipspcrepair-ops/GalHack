@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using Godot;
 using Wildlife;
 using PoiGenerator.Gen;
@@ -126,9 +127,7 @@ public sealed partial class Town
         Node3D near = _view is { } v && v.IsInsideTree() ? v : _places?.Zone is { } z && z.IsInsideTree() ? z : null;
         if (near == null) return null;
         Vector3 from = World(local + Vector3.Up * above);
-        var q = PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * (above + below), Layers.World | Layers.Hull | Layers.Interior);
-        var hit = near.GetWorld3D().DirectSpaceState.IntersectRay(q);
-        return hit.Count == 0 ? null : Local((Vector3)hit["position"]).Y;
+        return WorldQuery.Of(near).Ray(from, from + Vector3.Down * (above + below), Mask.Solid, out QueryHit hit) ? Local(hit.Point).Y : null;
     }
 
     /// <summary>Their feet's reach round their middle: the four points of their footing besides the middle, m.</summary>
@@ -259,7 +258,6 @@ public sealed partial class Town
     }
 
     readonly CapsuleShape3D _body = new();
-    PhysicsShapeQueryParameters3D _bodyQuery;
 
     /// <summary>
     /// The way out of what their body touches beside them (a wall's foot, the edge of the hole), flat and a unit; zero touching
@@ -269,11 +267,9 @@ public sealed partial class Town
     {
         float r = BodyRadius(p), h = MathF.Max(2f * r, Height(p) - 0.25f);
         (_body.Radius, _body.Height) = (r, h);
-        _bodyQuery ??= new PhysicsShapeQueryParameters3D { Shape = _body, CollisionMask = Layers.World | Layers.Hull | Layers.Interior };
-        _bodyQuery.Transform = new Transform3D(Basis.Identity, World(p.Pos + Vector3.Up * (0.25f + h * 0.5f)));
-        var rest = _view.GetWorld3D().DirectSpaceState.GetRestInfo(_bodyQuery);
-        if (rest.Count == 0) return Vector3.Zero;
-        Vector3 face = (Vector3)rest["normal"] with { Y = 0f }, away = (World(p.Pos) - (Vector3)rest["point"]) with { Y = 0f };
+        if (!WorldQuery.Of(_view).Rest(_body, new Transform3D(Basis.Identity, World(p.Pos + Vector3.Up * (0.25f + h * 0.5f))), Mask.Solid, out Vector3 point, out Vector3 normal))
+            return Vector3.Zero;
+        Vector3 face = normal with { Y = 0f }, away = (World(p.Pos) - point) with { Y = 0f };
         if (face.LengthSquared() < 1e-4f) face = away;
         else if (away.LengthSquared() > 1e-4f && face.Dot(away) < 0f) face = -face;
         return face.LengthSquared() < 1e-6f ? Vector3.Zero : face.Normalized();

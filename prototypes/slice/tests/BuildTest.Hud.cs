@@ -35,7 +35,7 @@ public partial class BuildTest
         foreach (int x in _drive.Wait(30)) yield return x;
         Vector3 aim = TestRows.FaceOf(_game, v, cells[1]); // one aim throughout: whichever block it meets is the one shown
         foreach (int x in _drive.LookAt(aim, 8)) yield return x;
-        GalHack.Structures.Int3 on = Slice.Game.WorldRay.Cast(_game.Zone, _game.Survivor, 6f, Layers.World | Layers.Hull, out Slice.Game.LookHit look) && look.Vessel == v ? look.Cell : cells[1];
+        GalHack.Structures.Int3 on = _game.Zone.Look(_game.Survivor, 6f, GalHack.Physics.Engine.Mask.Work, out Slice.Game.LookHit look) && look.Vessel == v ? look.Cell : cells[1];
         var s = v.Structure;
         float max = s.StatsOf(s.Get(on)).MaxHp;
         string Shown() => _game.Visor.BlockHealth();

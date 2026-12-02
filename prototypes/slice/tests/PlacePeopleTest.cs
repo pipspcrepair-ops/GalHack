@@ -142,7 +142,7 @@ public partial class PlacePeopleTest : FocusScene
         bool Clear(Vector3 at, Vector3 along) => new[] { 0.4f, 1f, 1.6f }.All(h => new[] { -0.3f, 0f, 0.3f }.All(o =>
         {
             Vector3 side = along.Cross(Vector3.Up) * o + Vector3.Up * h;
-            return space.IntersectRay(PhysicsRayQueryParameters3D.Create(town.World(at - along * 4f + side), town.World(at + along * 4f + side), GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Flora)).Count == 0;
+            return space.IntersectRay(PhysicsRayQueryParameters3D.Create(town.World(at - along * 4f + side), town.World(at + along * 4f + side), GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Flora | GalHack.Physics.Layers.Canopy)).Count == 0;
         }));
         foreach (int k in Enumerable.Range(0, town.Spots.Count).Where(k => town.Spots[k].Tag is not ("sit" or "bed")))
         {

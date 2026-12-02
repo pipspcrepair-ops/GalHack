@@ -138,7 +138,7 @@ public partial class HazardTest : Node
             int blocks = place.Memory.BlockDamage.Count, explosions = game.Places.Explosions;
             var bodyAt = a.Node.GlobalPosition + Vector3.Up * 0.3f;
             // The way the tool's ray meets it: down onto the piece from above, the body and shape that answer.
-            var down = PhysicsRayQueryParameters3D.Create(bodyAt + Vector3.Up * (a.Piece.Height + 1f), bodyAt - Vector3.Up * 0.2f, Layers.World | Place.SceneryLayer);
+            var down = PhysicsRayQueryParameters3D.Create(bodyAt + Vector3.Up * (a.Piece.Height + 1f), bodyAt - Vector3.Up * 0.2f, Layers.World | Layers.Scenery);
             var met = game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(down);
             PoiPlaces.Hit hit = default;
             Check(met.Count > 0 && game.Places.Resolve(met["collider"].AsGodotObject(), bodyAt, Vector3.Up, out hit, (int)met["shape"]) && hit.Piece?.Index == a.Index, $"a shot at the {a.Piece.Name} lands on it");

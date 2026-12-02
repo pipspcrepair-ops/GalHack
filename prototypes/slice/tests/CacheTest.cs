@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Items;
@@ -79,7 +81,7 @@ public partial class CacheTest : Node
                         looks++;
                         // The world ray stops on the cache's collision box, or runs on to the floor.
                         float hit = Enter(eye, dir, boxLo, boxHi) ?? (dir.Y < 0 ? eye.Y / -dir.Y : Game.Game.UseReach);
-                        if (loot.Pick(eye, dir, MathF.Min(hit, Game.Game.UseReach) + 0.3f, out _) == cache) found++;
+                        if (((ILookTargets)loot).Along(Layers.Usable, eye, dir, MathF.Min(hit, Game.Game.UseReach) + 0.3f, out LookTarget met) && met.Thing == cache) found++;
                         else missed ??= $"from {eye} at {aim}";
                     }
                 }
@@ -91,7 +93,7 @@ public partial class CacheTest : Node
             float ang = a * MathF.Tau / 16f;
             var eye = new Vector3(0.5f + MathF.Cos(ang) * 2.8f, 1.6f, 0.5f + MathF.Sin(ang) * 2.8f);
             Vector3 dir = (new Vector3(0.5f, 0.4f, 0.5f) - eye).Normalized();
-            if (loot.Pick(eye, dir, 1.4f + 0.3f, out _) != null) through++;
+            if (((ILookTargets)loot).Along(Layers.Usable, eye, dir, 1.4f + 0.3f, out _)) through++;
         }
         Check(through == 0, $"and none through a wall that stops the look short of it ({through} of 16 did)");
         loot.Free();

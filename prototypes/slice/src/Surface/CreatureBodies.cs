@@ -65,7 +65,7 @@ public partial class CreatureBodies : Node3D
         var body = new StaticBody3D { Name = "Part", CollisionLayer = Layers.Props, CollisionMask = 0 };
         body.AddChild(new CollisionShape3D { Shape = shape });
         AddChild(body);
-        WorldRay.Ignored.Add(body.GetRid()); // rays meet the creature's own hit spheres
+        WorldQuery.Of(body).Ignore(body.GetRid()); // shots, looks and eyes meet the creature's own hit spheres
         return new Part { Body = body, Shape = shape };
     }
 

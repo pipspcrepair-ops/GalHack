@@ -8,16 +8,18 @@ using Planets.Gen;
 using Planets.Look;
 using Godot;
 using PlanetSurface.World;
+using GalHack.Physics.Engine;
 using Layers = GalHack.Physics.Layers;
 
 namespace PlanetSurface.Terrain;
 
 /// <summary>
-/// Solid flora: tree trunks and boulders get colliders in the near rings only, exactly where the
+/// Solid flora: tree trunks, boulders and crowns get colliders in the near rings only, exactly where the
 /// ground has collision (<see cref="CollisionRadius"/> columns round the player). The level-0 far
 /// chunks list their solid instances on the workers (<see cref="FarJob.Solids"/>); here each near
-/// 16 m column gets one static physics body holding a cylinder or a box per solid, added and
-/// dropped with the column. Shapes are shared between instances of one size. Felled trees lose
+/// 16 m column gets one static physics body holding a cylinder or a box per trunk and boulder (the
+/// flora layer), and one holding its crowns' hulls (the canopy layer, seen through: owner, 2 Dec),
+/// added and dropped with the column. Shapes are shared between instances of one size. Felled trees lose
 /// their collider in the frame they are felled, and stay gone (<see cref="PlanetWorld.Felled"/>).
 /// </summary>
 public partial class TerrainStreamer
@@ -25,8 +27,9 @@ public partial class TerrainStreamer
     sealed class SolidColumn
     {
         public int Cx, Cz;
-        public Rid Body;
-        public readonly List<FloraSolid> Solids = new();
+        /// <summary>Its trunks and boulders (each the shape of its index there), and its crowns.</summary>
+        public Rid Body, Crowns;
+        public readonly List<FloraSolid> Solids = new(), CrownSolids = new();
     }
 
     readonly Dictionary<(int, int), SolidColumn> _solidColumns = new();
@@ -87,9 +90,9 @@ public partial class TerrainStreamer
         int colliders = 0, bodies = 0, reach = 0;
         foreach (SolidColumn c in _solidColumns.Values)
         {
-            if (!c.Body.IsValid) continue;
+            if (!c.Body.IsValid && !c.Crowns.IsValid) continue;
             bodies++;
-            colliders += c.Solids.Count;
+            colliders += c.Solids.Count + c.CrownSolids.Count;
             reach = Mathf.Max(reach, Mathf.Max(Mathf.Abs(c.Cx - fcx), Mathf.Abs(c.Cz - fcz)));
         }
         SolidColliders = colliders;
@@ -126,20 +129,27 @@ public partial class TerrainStreamer
         return true;
     }
 
-    /// <summary>One static body for a column's solids, placed at the column's copy in the frame.</summary>
+    /// <summary>A column's static bodies, placed at its copy in the frame: one for its trunks and boulders, one for its crowns.</summary>
     void Build(SolidColumn c, List<FloraSolid> solids)
     {
         c.Solids.Clear();
-        c.Solids.AddRange(solids);
-        if (solids.Count == 0) return;
+        c.CrownSolids.Clear();
+        foreach (FloraSolid s in solids) (s.IsCanopy ? c.CrownSolids : c.Solids).Add(s);
+        c.Body = Body(c, c.Solids, Layers.Flora);
+        c.Crowns = Body(c, c.CrownSolids, Layers.Canopy);
+    }
+
+    Rid Body(SolidColumn c, List<FloraSolid> solids, uint layer)
+    {
+        if (solids.Count == 0) return default;
         Rid body = PhysicsServer3D.BodyCreate();
         PhysicsServer3D.BodySetMode(body, PhysicsServer3D.BodyMode.Static);
-        PhysicsServer3D.BodySetCollisionLayer(body, Layers.Flora);
+        PhysicsServer3D.BodySetCollisionLayer(body, layer);
         PhysicsServer3D.BodySetCollisionMask(body, 0);
         foreach (FloraSolid s in solids) PhysicsServer3D.BodyAddShape(body, ShapeOf(s), s.ShapeTransform);
         PhysicsServer3D.BodySetState(body, PhysicsServer3D.BodyState.Transform, new Transform3D(Basis.Identity, ColumnOffset(c)));
         PhysicsServer3D.BodySetSpace(body, GetWorld3D().Space);
-        c.Body = body;
+        return body;
     }
 
     /// <summary>Solids are kept in planet coordinates; a column's copy in the frame is whole planets away.</summary>
@@ -202,12 +212,13 @@ public partial class TerrainStreamer
     /// </summary>
     void FreeSolids(SolidColumn c)
     {
+        if (c.Crowns.IsValid) PhysicsServer3D.FreeRid(c.Crowns);
         if (c.Body.IsValid)
         {
             PhysicsServer3D.FreeRid(c.Body);
             foreach (FloraSolid s in c.Solids)
             {
-                if (s.IsCanopy || !_solidShapes.TryGetValue(SizeOf(s), out var held)) continue;
+                if (!_solidShapes.TryGetValue(SizeOf(s), out var held)) continue;
                 if (held.Users > 1) _solidShapes[SizeOf(s)] = (held.Shape, held.Users - 1);
                 else
                 {
@@ -216,8 +227,9 @@ public partial class TerrainStreamer
                 }
             }
         }
-        c.Body = default;
+        c.Body = c.Crowns = default;
         c.Solids.Clear();
+        c.CrownSolids.Clear();
     }
 
     /// <summary>A level-0 far chunk's flora was rebuilt (dug ground, a felled tree): its near columns, and its neighbours', take the new list at once.</summary>
@@ -244,7 +256,9 @@ public partial class TerrainStreamer
             c.Cx += dcx;
             c.Cz += dcz;
             _solidColumns[(c.Cx, c.Cz)] = c;
-            if (c.Body.IsValid) PhysicsServer3D.BodySetState(c.Body, PhysicsServer3D.BodyState.Transform, new Transform3D(Basis.Identity, ColumnOffset(c)));
+            var at = new Transform3D(Basis.Identity, ColumnOffset(c));
+            if (c.Body.IsValid) PhysicsServer3D.BodySetState(c.Body, PhysicsServer3D.BodyState.Transform, at);
+            if (c.Crowns.IsValid) PhysicsServer3D.BodySetState(c.Crowns, PhysicsServer3D.BodyState.Transform, at);
         }
     }
 
@@ -280,10 +294,9 @@ public partial class TerrainStreamer
         foreach (SolidColumn c in _solidColumns.Values)
         {
             for (int i = 0; i < c.Solids.Count; i++)
-            {
-                if (!ids.Contains(c.Solids[i].Id) || !c.Body.IsValid) continue;
-                PhysicsServer3D.BodySetShapeDisabled(c.Body, i, true);
-            }
+                if (ids.Contains(c.Solids[i].Id)) PhysicsServer3D.BodySetShapeDisabled(c.Body, i, true);
+            for (int i = 0; i < c.CrownSolids.Count; i++)
+                if (ids.Contains(c.CrownSolids[i].Id)) PhysicsServer3D.BodySetShapeDisabled(c.Crowns, i, true);
         }
         _felledSnapshot = new HashSet<long>(World.Felled);
         foreach (long id in ids)
@@ -321,11 +334,12 @@ public partial class TerrainStreamer
         solid = default;
         foreach (SolidColumn c in _solidColumns.Values)
         {
-            if (c.Body != body || shape < 0 || shape >= c.Solids.Count) continue;
-            FloraSolid hit = c.Solids[shape];
+            List<FloraSolid> list = body == c.Body ? c.Solids : body == c.Crowns ? c.CrownSolids : null;
+            if (list == null || shape < 0 || shape >= list.Count) continue;
+            FloraSolid hit = list[shape];
             long id = hit.Id;
             // A canopy is its tree: what you hit through it is the trunk, so the tool still aims at (and fells) the tree.
-            solid = hit.IsCanopy ? c.Solids.Find(s => s.Id == id && !s.IsCanopy) : hit;
+            solid = hit.IsCanopy ? c.Solids.Find(s => s.Id == id) : hit;
             return !World.Felled.Contains(solid.Id);
         }
         return false;
@@ -435,13 +449,6 @@ public partial class TerrainStreamer
         return null;
     }
 
-    PhysicsPointQueryParameters3D _floraPoint;
-
     /// <summary>A flora collider holds this point (frame coordinates).</summary>
-    bool FloraAt(Vector3 p)
-    {
-        _floraPoint ??= new PhysicsPointQueryParameters3D { CollisionMask = Layers.Flora };
-        _floraPoint.Position = p;
-        return GetWorld3D()?.DirectSpaceState.IntersectPoint(_floraPoint, 1).Count > 0;
-    }
+    bool FloraAt(Vector3 p) => IsInsideTree() && WorldQuery.Of(this).Holds(p, Mask.Trees);
 }

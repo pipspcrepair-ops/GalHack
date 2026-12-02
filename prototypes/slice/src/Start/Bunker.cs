@@ -36,7 +36,7 @@ namespace Slice.Start;
 /// stairwell turned to face a place in view from its top (a ruin, a wreck, an abandoned works) 300 to
 /// 1,200 m off: a call to adventure.
 /// </summary>
-public sealed class Bunker
+public sealed class Bunker : ILookTargets
 {
     // ---- The shape, in 1 m cells: x starboard, y up, -z out of the door ----------------------------
     // Halved from the 0.5 m cells it was first built in, so the room keeps its size; the stairs
@@ -141,18 +141,21 @@ public sealed class Bunker
     /// <summary>The working pod's locker: unsealed, the starting kit in it.</summary>
     public BunkerLocker MineLocker { get; private set; }
 
-    /// <summary>A sealed locker along a look (bunker-world points), within reach.</summary>
-    public BunkerLocker SealedAlong(Vector3 eye, Vector3 dir, float reach)
+    /// <summary>A sealed locker a look meets within reach: a ball round its door's middle.</summary>
+    bool ILookTargets.Along(uint layers, Vector3 eye, Vector3 dir, float reach, out LookTarget hit)
     {
+        hit = default;
+        if ((layers & Layers.Usable) == 0) return false;
         foreach (BunkerLocker l in Lockers)
         {
             if (!l.Sealed) continue;
             Vector3 c = At(l.Front);
             float along = (c - eye).Dot(dir);
-            if (along < 0f || along > reach || (eye + dir * along - c).Length() > 0.75f) continue;
-            return l;
+            if (along < 0f || along >= reach || (eye + dir * along - c).Length() > 0.75f) continue;
+            hit = new LookTarget(along, -dir, l);
+            reach = along;
         }
-        return null;
+        return hit.Thing != null;
     }
     public readonly List<CryoPod> Dead = new();
 
@@ -702,6 +705,7 @@ public sealed class Bunker
         bunker.Ruin.IsRuin = true;
         WalkableWays(zone, site, out _, bunker.Ways);
         bunker.Furnish(zone);
+        zone.Query.Add(bunker);
         // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground: 150 casters in every split).
         GalHack.Deco.Engine.DecoShadows.TrackAll(bunker.Ruin.Node);
         return bunker;

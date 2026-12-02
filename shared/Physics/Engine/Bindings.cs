@@ -177,8 +177,9 @@ public sealed class HullBinding : BodyBinding
     /// </summary>
     bool Clear(IFloraField flora = null)
     {
-        PhysicsDirectSpaceState3D space = Hull.GetWorld3D()?.DirectSpaceState;
-        if (space == null) return false;
+        if (!Hull.IsInsideTree()) return false;
+        WorldQuery world = WorldQuery.Of(Hull);
+        Rid self = Hull.GetRid();
         // Nothing near at all (in the air): one query of its bounds, and done.
         if (Hull.GetChildCount() != _childCount)
         {
@@ -197,14 +198,11 @@ public sealed class HullBinding : BodyBinding
         }
         if (_shapes.Count == 0) return false;
         Aabb bounds = _local;
-        _near ??= new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D(), CollisionMask = Hull.CollisionMask, Margin = 0f };
-        ((BoxShape3D)_near.Shape).Size = bounds.Size + Vector3.One * 0.02f;
-        _near.Transform = Hull.GlobalTransform * new Transform3D(Basis.Identity, bounds.GetCenter());
-        _near.Exclude = _self ??= new Godot.Collections.Array<Rid> { Hull.GetRid() };
-        if (space.IntersectShape(_near, 1).Count == 0) return false;
+        _near ??= new BoxShape3D();
+        _near.Size = bounds.Size + Vector3.One * 0.02f;
+        if (!world.Touches(_near, Hull.GlobalTransform * new Transform3D(Basis.Identity, bounds.GetCenter()), Mask.Of(Hull), self)) return false;
         // Trees it was put into break (their colliders go at the end of the tick): pushed out of the rest, or of rock among them.
-        _shape ??= new PhysicsShapeQueryParameters3D { Margin = 0f };
-        _shape.CollisionMask = flora != null && !BreakTrees(space, flora) ? Hull.CollisionMask & ~Layers.Flora : Hull.CollisionMask;
+        Mask pushing = flora != null && !BreakTrees(world, self, flora) ? Mask.Of(Hull).Without(Mask.Trees) : Mask.Of(Hull);
 
         bool moved = false, clear = false;
         for (int pass = 0; pass < 32; pass++) // (floors first can take several short steps up)
@@ -220,10 +218,7 @@ public sealed class HullBinding : BodyBinding
                     continue;
                 }
                 if (cs.Disabled || cs.Shape == null) continue;
-                _shape.Shape = cs.Shape;
-                _shape.Transform = cs.GlobalTransform;
-                _shape.Exclude = _self;
-                Godot.Collections.Array<Vector3> points = space.CollideShape(_shape, 8);
+                Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, cs.GlobalTransform, pushing, 8, self);
                 for (int i = 0; i + 1 < points.Count; i += 2)
                 {
                     Vector3 way = points[i + 1] - points[i];
@@ -250,7 +245,7 @@ public sealed class HullBinding : BodyBinding
         // contacts above miss it. Up by the depth of the ground over its underside, measured on the ground's own faces.
         // Only when it is well in: a hull resting on uneven ground (the ground a little higher under a shape's middle than
         // under the edge it rests on) is not sunk, and lifting it every tick would leave it never at rest.
-        float sunk = SunkBy(space);
+        float sunk = SunkBy(world, self);
         if (sunk > SunkDeep)
         {
             Hull.GlobalPosition += Vector3.Up * (sunk + Slop);
@@ -259,13 +254,13 @@ public sealed class HullBinding : BodyBinding
         }
         // Still in after every pass (sunk deep in the ground, where its faces offer only short ways out): straight up
         // to the first height it is clear at, a quarter metre at a time.
-        if (!clear && Overlaps(space))
+        if (!clear && Overlaps(world, self, pushing))
         {
             Vector3 from = Hull.GlobalPosition;
             for (float lift = 0.25f; lift <= 4f; lift += 0.25f)
             {
                 Hull.GlobalPosition = from + Vector3.Up * lift;
-                if (!Overlaps(space)) break;
+                if (!Overlaps(world, self, pushing)) break;
             }
             moved = true;
         }
@@ -277,18 +272,14 @@ public sealed class HullBinding : BodyBinding
     /// coming down into a tree breaks it, as the shared rules break one it is swept onto, so it is never lifted onto a crown
     /// it was never lowered onto, left there to drop when woken. True if rock (which never gives way) is among what it is in.
     /// </summary>
-    bool BreakTrees(PhysicsDirectSpaceState3D space, IFloraField flora)
+    bool BreakTrees(WorldQuery world, Rid self, IFloraField flora)
     {
-        _flora ??= new PhysicsShapeQueryParameters3D { CollisionMask = Layers.Flora, Margin = 0f };
-        _flora.Exclude = _self;
         bool rock = false;
         Vector3 middle = Hull.GlobalTransform * _local.GetCenter();
         foreach (CollisionShape3D cs in _shapes)
         {
             if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
-            _flora.Shape = cs.Shape;
-            _flora.Transform = cs.GlobalTransform;
-            foreach (Godot.Collections.Dictionary hit in space.IntersectShape(_flora, 32))
+            foreach (Godot.Collections.Dictionary hit in world.Overlaps(cs.Shape, cs.GlobalTransform, Mask.Trees, 32, self))
             {
                 Rid body = (Rid)hit["rid"];
                 int shape = (int)hit["shape"];
@@ -304,18 +295,14 @@ public sealed class HullBinding : BodyBinding
         return rock;
     }
 
-    PhysicsRayQueryParameters3D _down;
-
     /// <summary>
     /// How far the ground's surface stands above the hull's underside, m: for each of its lowest boxes a ray from the
     /// point on its top straight above its middle to the point on its underside straight below, against the world layer;
     /// a surface met on the way is ground over that shape's underside. Only through the hull's own shapes, so a hull
     /// resting on a slope, tilted or on its legs is never lifted. 0 when clear.
     /// </summary>
-    float SunkBy(PhysicsDirectSpaceState3D space)
+    float SunkBy(WorldQuery world, Rid self)
     {
-        _down ??= new PhysicsRayQueryParameters3D { CollisionMask = Layers.World, HitBackFaces = false };
-        _down.Exclude = _self;
         _lowest.Clear();
         foreach (CollisionShape3D cs in _shapes)
             if (GodotObject.IsInstanceValid(cs) && !cs.Disabled && cs.Shape is BoxShape3D) _lowest.Add(cs); // a box's underside is its bounds' (a slope's is not)
@@ -325,10 +312,8 @@ public sealed class HullBinding : BodyBinding
         {
             Transform3D t = _lowest[i].GlobalTransform;
             Aabb box = BoundsOf(_lowest[i].Shape);
-            _down.From = t * Through(box, t.Basis.Inverse() * Vector3.Up);
-            _down.To = t * Through(box, t.Basis.Inverse() * Vector3.Down);
-            Godot.Collections.Dictionary hit = space.IntersectRay(_down);
-            if (hit.Count > 0) most = Mathf.Max(most, hit["position"].AsVector3().Y - _down.To.Y);
+            Vector3 top = t * Through(box, t.Basis.Inverse() * Vector3.Up), bottom = t * Through(box, t.Basis.Inverse() * Vector3.Down);
+            if (world.Ray(top, bottom, Mask.Ground, out QueryHit hit, self, backFaces: false)) most = Mathf.Max(most, hit.Point.Y - bottom.Y);
         }
         return most;
     }
@@ -350,15 +335,12 @@ public sealed class HullBinding : BodyBinding
     readonly List<CollisionShape3D> _lowest = new();
 
     /// <summary>Does any of its shapes overlap anything solid by more than <see cref="Slop"/>?</summary>
-    bool Overlaps(PhysicsDirectSpaceState3D space)
+    bool Overlaps(WorldQuery world, Rid self, Mask mask)
     {
         foreach (CollisionShape3D cs in _shapes)
         {
             if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
-            _shape.Shape = cs.Shape;
-            _shape.Transform = cs.GlobalTransform;
-            _shape.Exclude = _self;
-            Godot.Collections.Array<Vector3> points = space.CollideShape(_shape, 8);
+            Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, cs.GlobalTransform, mask, 8, self);
             for (int i = 0; i + 1 < points.Count; i += 2)
                 if (points[i].DistanceTo(points[i + 1]) > Slop) return true;
         }
@@ -372,11 +354,10 @@ public sealed class HullBinding : BodyBinding
     /// <summary>What it touched in its last move (for tests): a hull at rest still has what holds it.</summary>
     public int Contacts => _contacts.Count;
 
-    PhysicsShapeQueryParameters3D _near, _shape, _flora;
+    BoxShape3D _near;
     readonly List<CollisionShape3D> _shapes = new();
     int _childCount = -1;
     Aabb _local;
-    Godot.Collections.Array<Rid> _self;
     readonly Dictionary<Shape3D, Aabb> _bounds = new();
 
     /// <summary>A hull shape's own bounds (boxes and convex hulls: what a structure's colliders are).</summary>

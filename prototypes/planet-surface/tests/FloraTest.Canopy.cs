@@ -33,7 +33,7 @@ public partial class FloraTest
     {
         Rid body = PhysicsServer3D.BodyCreate();
         PhysicsServer3D.BodySetMode(body, PhysicsServer3D.BodyMode.Static);
-        PhysicsServer3D.BodySetCollisionLayer(body, Layers.Flora);
+        PhysicsServer3D.BodySetCollisionLayer(body, Layers.Canopy);
         PhysicsServer3D.BodySetCollisionMask(body, 0);
         foreach (FloraSolid s in solids)
         {
@@ -140,7 +140,7 @@ public partial class FloraTest
         for (int i = 0; i < targets.Count; i += step)
         {
             var (from, to) = targets[i];
-            var q = PhysicsRayQueryParameters3D.Create(from, to, Layers.Flora);
+            var q = PhysicsRayQueryParameters3D.Create(from, to, Layers.Canopy);
             rays++;
             var hit = state.IntersectRay(q);
             // Stopped at or before the point: the ray's end lies inside a hull, so it must be hit coming in (a ray starting outside).
@@ -153,7 +153,13 @@ public partial class FloraTest
         Check(rays > 200 && rayStopped >= rays * 0.99f, $"shots into canopies are stopped: {rayStopped} of {rays} rays at canopy surfaces, {treeCount} trees at their smallest and largest, {hulls} hulls");
         Check(spheres > 200 && sphereStopped >= spheres * 0.99f, $"a vessel hull flying into a canopy is stopped: {sphereStopped} of {spheres} sweeps");
         // A loose prop on the Props layer is not in a vessel's way (the hull never snags on crates and people at its own deck).
-        Check((GalHack.Physics.Layers.VesselMask & GalHack.Physics.Layers.Props) == 0 && (GalHack.Physics.Layers.VesselMask & Layers.Flora) != 0, "vessels collide with flora, not with loose props");
+        Check((GalHack.Physics.Layers.VesselMask & GalHack.Physics.Layers.Props) == 0 && (GalHack.Physics.Layers.VesselMask & Layers.Flora) != 0 && (GalHack.Physics.Layers.VesselMask & Layers.Canopy) != 0,
+            "vessels collide with flora and crowns, not with loose props");
+        // Crowns are a layer of their own (owner, 2 Dec): whatever meets a trunk meets a crown, shots stop at both, and eyes see through a crown.
+        uint[] masks = { GalHack.Physics.Layers.VesselMask, GalHack.Physics.Layers.WreckMask, GalHack.Physics.Layers.PlayerMask, GalHack.Physics.Layers.PropMask, GalHack.Physics.Layers.GearMask };
+        Check(masks.All(m => (m & Layers.Flora) == 0 || (m & Layers.Canopy) != 0)
+              && (GalHack.Physics.Engine.Mask.ShotStop.Bits & Layers.Canopy) != 0 && (GalHack.Physics.Engine.Mask.Sight.Bits & Layers.Canopy) == 0 && (GalHack.Physics.Engine.Mask.Sight.Bits & Layers.Flora) != 0,
+            "every body mask that meets trunks meets crowns; shots stop at crowns, eyes see through them and not through trunks");
 
         // 3. Physics cost with 400 trees' canopies in one place (Godot's own physics-time monitor holds the slowest pass of a second, so it can't isolate this): building them, and what a player's ray and a mover's sweep cost among them.
         var sw = Stopwatch.StartNew();
@@ -178,7 +184,7 @@ public partial class FloraTest
         for (int i = 0; i < 2000; i++)
         {
             Vector3 from = Spot();
-            state.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 30f, Layers.Flora));
+            state.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 30f, Layers.Canopy));
         }
         double rayMs = sw.Elapsed.TotalMilliseconds / 2000.0;
         sw.Restart();

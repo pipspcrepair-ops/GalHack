@@ -456,10 +456,7 @@ public partial class SurfaceZone : Node3D
 
     public Vector3 FloorUnder(Vector3 p)
     {
-        var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 0.3f, p + Vector3.Down * 80f, GalHack.Physics.Layers.Solid);
-        q.HitFromInside = false;
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
-        if (hit.Count > 0) return (Vector3)hit["position"];
+        if (Query.Ray(p + Vector3.Up * 0.3f, p + Vector3.Down * 80f, Mask.Solid, out QueryHit hit)) return hit.Point;
         Vector3 ground = GroundAt(p.X, p.Z);
         return float.IsFinite(ground.Y) ? ground : p;
     }
@@ -470,7 +467,6 @@ public partial class SurfaceZone : Node3D
     /// <summary>How far above and below the natural ground its collision is looked for, m: dug ground, a road's bed, a face between its corners.</summary>
     const float GroundReach = 3f;
 
-    PhysicsRayQueryParameters3D _groundRay;
 
     /// <summary>
     /// The height of the ground's own collision at a column, what a foot or a hull set down there meets (the natural
@@ -481,11 +477,7 @@ public partial class SurfaceZone : Node3D
     {
         float natural = GroundAt(x, z).Y;
         if (!float.IsFinite(natural)) return natural;
-        _groundRay ??= new PhysicsRayQueryParameters3D { CollisionMask = GalHack.Physics.Layers.World, HitFromInside = false };
-        _groundRay.From = new Vector3(x, natural + GroundReach, z);
-        _groundRay.To = new Vector3(x, natural - GroundReach, z);
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(_groundRay);
-        return hit.Count > 0 ? hit["position"].AsVector3().Y : natural;
+        return Query.Ray(new Vector3(x, natural + GroundReach, z), new Vector3(x, natural - GroundReach, z), Mask.Ground, out QueryHit hit) ? hit.Point.Y : natural;
     }
 
     ImageTexture _seaMap;

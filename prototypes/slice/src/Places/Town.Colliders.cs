@@ -57,7 +57,7 @@ public sealed partial class Town
         var body = new StaticBody3D { Name = "Person", CollisionLayer = Layers.Props, CollisionMask = 0 };
         body.AddChild(new CollisionShape3D { Shape = shape });
         _view.AddChild(body);
-        WorldRay.Ignored.Add(body.GetRid()); // shots meet the person by the town's own test
+        _places.Zone.Query.Ignore(body.GetRid()); // shots, looks and eyes meet the person by the town's own test
         SolidsMade++;
         return new Solid { Body = body, Shape = shape };
     }
@@ -167,8 +167,9 @@ public sealed partial class Town
     /// <summary>The place stands down: every capsule, in use or pooled, goes with its nodes, so none is kept to be taken again.</summary>
     void DropSolids()
     {
-        foreach (Solid s in _solids.Values) WorldRay.Ignored.Remove(s.Body.GetRid());
-        foreach (Solid s in _solidFree) WorldRay.Ignored.Remove(s.Body.GetRid());
+        WorldQuery world = _places.Zone.Query;
+        foreach (Solid s in _solids.Values) world.Unignore(s.Body.GetRid());
+        foreach (Solid s in _solidFree) world.Unignore(s.Body.GetRid());
         _solids.Clear();
         _solidFree.Clear();
     }

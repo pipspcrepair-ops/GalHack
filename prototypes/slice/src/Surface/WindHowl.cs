@@ -1,4 +1,5 @@
 using System;
+using GalHack.Physics.Engine;
 using Godot;
 
 namespace Slice.Surface;
@@ -69,13 +70,11 @@ public partial class WindHowl : Node3D
             return;
         }
         Vector3 eye = Eye();
-        PhysicsDirectSpaceState3D space = GetWorld3D().DirectSpaceState;
+        WorldQuery world = Zone.Query;
         for (int i = 0; i < Rays; i++)
         {
             float a = i * MathF.Tau / Rays;
-            var ray = PhysicsRayQueryParameters3D.Create(eye, eye + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * Reach, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull);
-            var hit = space.IntersectRay(ray);
-            _hits[i] = hit.Count == 0 ? Reach : eye.DistanceTo((Vector3)hit["position"]);
+            _hits[i] = world.Ray(eye, eye + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * Reach, Mask.Cover, out QueryHit hit) ? hit.Distance : Reach;
         }
         int gap = FindGap(_hits, out float across);
         if (gap < 0)

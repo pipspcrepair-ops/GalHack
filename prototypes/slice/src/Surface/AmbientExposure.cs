@@ -1,4 +1,5 @@
 using System;
+using GalHack.Physics.Engine;
 using Godot;
 
 namespace Slice.Surface;
@@ -52,9 +53,8 @@ public partial class AmbientExposure : Node3D
     public void Survey()
     {
         Vector3 eye = Eye();
-        PhysicsDirectSpaceState3D space = GetWorld3D().DirectSpaceState;
-        const uint Solid = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull;
-        bool Blocked(Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, to, Solid)).Count > 0;
+        WorldQuery world = Zone.Query;
+        bool Blocked(Vector3 to) => !world.Clear(eye, to, Mask.Cover);
 
         // Roof: straight up counts most, four slanted rays catch an overhang or a doorway's lintel.
         float cover = Blocked(eye + Vector3.Up * 25f) ? 0.5f : 0f;
@@ -67,9 +67,9 @@ public partial class AmbientExposure : Node3D
         for (int i = 0; i < Round; i++)
         {
             float a = i * MathF.Tau / Round;
-            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, eye + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * WallReach, Solid));
             // A wall at arm's length counts fully, one at the edge of the reach hardly at all.
-            if (hit.Count > 0) walled += Mathf.Clamp((WallReach - eye.DistanceTo((Vector3)hit["position"])) / (WallReach - 4f), 0f, 1f) / Round;
+            if (world.Ray(eye, eye + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * WallReach, Mask.Cover, out QueryHit hit))
+                walled += Mathf.Clamp((WallReach - hit.Distance) / (WallReach - 4f), 0f, 1f) / Round;
         }
         float lee = 0f;
         Vector3 wind = Zone.Weather.Sim.WindAt(eye);

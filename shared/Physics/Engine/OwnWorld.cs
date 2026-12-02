@@ -25,10 +25,14 @@ public partial class OwnWorld : SubViewport
         OwnWorld3D = true;
         RenderTargetUpdateMode = UpdateMode.Disabled;
         Size = new Vector2I(2, 2);
+        Query = new WorldQuery(this);
     }
 
     /// <summary>Its physics space.</summary>
     public Rid Space => FindWorld3D().Space;
+
+    /// <summary>Every ray and shape query in it (ARCHITECTURE.md section 6).</summary>
+    public WorldQuery Query { get; }
 
     /// <summary>Paused, by <see cref="Park"/>.</summary>
     public bool Parked { get; private set; }

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using GalHack.Deco;
 using GalHack.Items;
+using GalHack.Physics.Engine;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Game;
@@ -59,7 +60,7 @@ public sealed class SalvageSite
     public bool Empty => Left.IsEmpty;
 }
 
-public partial class PoiPlaces
+public partial class PoiPlaces : ILookTargets
 {
     public PlaceRules Rules = PlaceRules.Shared;
 
@@ -403,18 +404,24 @@ public partial class PoiPlaces
     /// <summary>Someone of any town about you could rob now (their hands up to you, close by), in town or out on the land.</summary>
     public Town.Person Robbable(Vector3 world) => Towns.Select(t => t.Robbable(world)).FirstOrDefault(p => p != null);
 
-    /// <summary>The townsperson nearest along a ray, in any standing place (with <paramref name="dead"/>, the body).</summary>
-    public Town.Person PersonAlong(Vector3 eye, Vector3 dir, float reach, out float distance, bool dead = false)
+    public override void _EnterTree() => WorldQuery.Of(this).Add(this);
+    public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
+
+    /// <summary>The townsperson a look meets first within reach, living or a body, in any standing place.</summary>
+    bool ILookTargets.Along(uint layers, Vector3 eye, Vector3 dir, float reach, out LookTarget hit)
     {
-        distance = reach;
+        hit = default;
+        if ((layers & GalHack.Physics.Layers.People) == 0) return false;
         Town.Person best = null;
         foreach (Town t in Towns)
         {
-            Town.Person q = t.Along(eye, dir, distance, out float d, dead);
+            Town.Person q = t.Along(eye, dir, reach, out float d);
             if (q == null) continue;
             best = q;
-            distance = d;
+            reach = d;
         }
-        return best;
+        if (best == null) return false;
+        hit = new LookTarget(reach, -dir, best);
+        return true;
     }
 }

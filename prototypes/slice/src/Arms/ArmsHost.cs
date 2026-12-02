@@ -47,7 +47,6 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     readonly Dictionary<string, Gun> _guns = new(StringComparer.Ordinal);
     readonly List<SharedStorage> _nearby = new();
     readonly Random _rng = new();
-    RayCast3D _ray;
 
     /// <summary>The gun in the player's hands now, or null.</summary>
     public Gun InHand { get; private set; }
@@ -65,8 +64,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     {
         Table = Zone.Data.Arms;
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
-        _ray = new RayCast3D { Name = "ShotRay", Enabled = false, HitFromInside = false, CollisionMask = SolidMask, TargetPosition = Vector3.Forward };
-        AddChild(_ray);
+
         Fx = new ArmsFx { Name = "ShotLooks" };
         AddChild(Fx);
         var rows = Table.All.Concat(Zone.Data.Mounts.All).ToList();
@@ -104,15 +102,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public SimArms People { get; private set; }
 
 
-    /// <summary>What stops a shot: the ground and what is fixed to it, structures' hulls, trees. (Creatures and people are their own hit spheres.)</summary>
-    const uint SolidMask = Layers.World | Layers.Hull | Layers.Flora;
 
     public override void _PhysicsProcess(double delta)
     {
         if (Game?.Survivor == null) return;
         if (!_warmed) Warm();
         float dt = (float)delta;
-        SyncExceptions(); // before the step: the step itself touches nothing but the shots and the world
+
         long bytes = GC.GetAllocatedBytesForCurrentThread();
         long start = Stopwatch.GetTimestamp();
         Pool.Step(dt, this);
@@ -498,13 +494,6 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float best = len;
         bool found = SolidHit(a, dir, len, owner, age, ref hit, skip: ignore as Vessel);
         if (found) best = hit.Distance;
-        // A field emitter has no collider (it is passed through): met by its parts.
-        if (ForceFields.EmitterAlong(Zone, a, dir, best, out Vessel ev, out Int3 ec, out float ed, out Vector3 en))
-        {
-            best = ed;
-            found = true;
-            hit = new ShotHit { Kind = HitKind.Block, Thing = ev, CellX = ec.X, CellY = ec.Y, CellZ = ec.Z, Point = (a + dir * ed).ToNumerics(), Normal = en.ToNumerics(), Distance = ed, Through = ev.Structure.Grid.CellSize };
-        }
         // A force field that holds stops it (people and vessels pass; shots don't).
         if (ForceFields.Along(Zone, a, dir, best, out float fd, out Vector3 fn) is FieldHit met)
         {
@@ -513,24 +502,27 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             hit = new ShotHit { Kind = HitKind.Field, Thing = met, Point = (a + dir * fd).ToNumerics(), Normal = fn.ToNumerics(), Distance = fd };
         }
 
-        // A creature: the one a pierce just went through, or a corpse, is looked past.
-        Creature c = null;
-        float cd = 0f, offset = 0f;
-        Vector3 cp = default;
-        for (int k = 0; k < 4 && offset < best; k++)
+        // A creature or a person: the one a pierce just went through, or a body, is looked past.
+        float offset = 0f;
+        for (int k = 0; k < 6 && offset < best; k++)
         {
-            c = Zone.Wildlife.Raycast(a + dir * offset, dir, best - offset, out cd, out cp);
-            if (c == null) break;
-            cd += offset;
-            if (!c.Dead && c != ignore) break;
-            offset = MathF.Max(cd + 0.05f, Exit(c, a, dir) + 0.02f); // on from where the line leaves its body
-            c = null;
-        }
-        if (c != null && cd < best)
-        {
-            best = cd;
-            found = true;
-            hit = new ShotHit { Kind = HitKind.Creature, Thing = c, Point = cp.ToNumerics(), Normal = (-dir).ToNumerics(), Distance = cd, Through = 0.2f };
+            if (!Zone.Look(a + dir * offset, dir, best - offset, Mask.Bodies, out LookHit body)) break;
+            float bd = offset + body.Distance;
+            if (body.Thing is Creature c && !c.Dead && c != ignore)
+            {
+                best = bd;
+                found = true;
+                hit = new ShotHit { Kind = HitKind.Creature, Thing = c, Point = body.Point.ToNumerics(), Normal = (-dir).ToNumerics(), Distance = bd, Through = 0.2f };
+                break;
+            }
+            if (body.Thing is Town.Person p && !p.Dead && p != ignore)
+            {
+                best = bd;
+                found = true;
+                hit = new ShotHit { Kind = HitKind.Person, Thing = p, Point = body.Point.ToNumerics(), Normal = (-dir).ToNumerics(), Distance = bd, Through = 0.3f };
+                break;
+            }
+            offset = body.Thing is Creature passed ? MathF.Max(bd + 0.05f, Exit(passed, a, dir) + 0.02f) : bd + 0.05f; // on from where the line leaves its body
         }
         // A den's worm mass in the way takes it (and catches alight).
         if (Zone.Wildlife.RaycastMass(a, dir, best, out float massAt, out _) is { } mass && massAt < best)
@@ -539,17 +531,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             found = true;
             hit = new ShotHit { Kind = HitKind.Ground, Thing = mass, Point = (a + dir * massAt).ToNumerics(), Normal = (-dir).ToNumerics(), Distance = massAt };
         }
-        PoiPlaces places = Game.Places;
-        if (places != null && places.Standing.Count > 0)
-        {
-            Town.Person p = places.PersonAlong(a, dir, best, out float pd);
-            if (p != null && p != ignore && pd < best)
-            {
-                best = pd;
-                found = true;
-                hit = new ShotHit { Kind = HitKind.Person, Thing = p, Point = (a + dir * pd).ToNumerics(), Normal = (-dir).ToNumerics(), Distance = pd, Through = 0.3f };
-            }
-        }
+
         if ((owner != 0 || age > 0.12f) && ignore != PlayerThing && PlayerAlong(a, dir, best, out float md))
         {
             found = true;
@@ -558,63 +540,23 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         return found;
     }
 
-    int _exceptions = -1;
-
     /// <summary>
-    /// The shot ray passes the creatures' blockers (bodies that only keep the player off them, on the
-    /// props layer with tree trunks): a shot meets the creature's own hit spheres instead. They are
-    /// taken from <see cref="WorldRay.Ignored"/> whenever that list grows, which is seldom.
+    /// The solid part of a sweep: what stops a shot (<see cref="Mask.ShotStop"/>), by the zone's look (the creatures' and
+    /// people's blockers passed: a shot meets their own hit spheres), then the voxel ground where colliders aren't loaded.
     /// </summary>
-    void SyncExceptions()
-    {
-        var ignored = WorldRay.Ignored;
-        int n = ignored.Count;
-        if (n == _exceptions) return;
-        if (n < _exceptions || _exceptions < 0)
-        {
-            _ray.ClearExceptions();
-            _exceptions = 0;
-        }
-        // The list only grows (its bodies are pooled and reused), so only the new ones are added.
-        for (int i = _exceptions; i < n; i++) _ray.AddExceptionRid(ignored[i]);
-        _exceptions = n;
-    }
-
-    /// <summary>The solid part of a sweep: colliders first, then the voxel ground where colliders aren't loaded.</summary>
     bool SolidHit(Vector3 a, Vector3 dir, float len, int owner, float age, ref ShotHit hit, int ghosts = 0, Vessel skip = null)
     {
         // A structure's own gun's shot passes its structure, so it meets the world rather than the cabin it was fired from.
+        // Aboard, the cabin answers for the structure you are in (the look's rule).
         Vessel aboard = owner == 0 && skip == null ? Game.Survivor.Aboard : null;
-        bool solid;
-        Vector3 point, normal;
-        GodotObject collider;
-        int shape = -1;
-        if (aboard != null)
+        if (Zone.Look(a, dir, len, Mask.ShotStop, out LookHit look, aboard))
         {
-            // Aboard, the cabin answers for the structure you are in (WorldRay's rule).
-            solid = WorldRay.Cast(Zone, aboard, a, dir, len, SolidMask, out LookHit look);
-            point = look.Point;
-            normal = look.Normal;
-            collider = look.Collider;
-            shape = look.Shape;
-        }
-        else
-        {
-            _ray.GlobalPosition = a;
-            _ray.TargetPosition = dir * len;
-            _ray.ForceRaycastUpdate();
-            solid = _ray.IsColliding();
-            point = solid ? _ray.GetCollisionPoint() : default;
-            normal = solid ? _ray.GetCollisionNormal() : default;
-            collider = solid ? _ray.GetCollider() : null;
-        }
-        if (solid)
-        {
-            float d = a.DistanceTo(point);
-            Vessel v = collider == null ? null : Zone.VesselOf(Zone.Host.BodyOf(collider));
+            Vector3 point = look.Point, normal = look.Normal;
+            float d = look.Distance;
+            Vessel v = look.Vessel;
             if (v != null)
             {
-                Int3 cell = StructureBridge.CellAt(v.Structure, (v.Body.ToLocal(point.ToNumerics()) - GalHack.Physics.MathX.Unrotate(v.Body.Rotation, normal.ToNumerics()) * 0.02f));
+                Int3 cell = look.Cell;
                 // A block just taken away keeps its collider until the structure's shapes are rebuilt: nothing is
                 // there, so the ray goes on through it (a mine dropping off a shot-away block lands on what is under it).
                 if (!v.Structure.Has(cell) || v == skip)
@@ -627,7 +569,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 hit = new ShotHit { Kind = HitKind.Block, Thing = v, CellX = cell.X, CellY = cell.Y, CellZ = cell.Z, Point = point.ToNumerics(), Normal = normal.ToNumerics(), Distance = d, Through = v.Structure.Grid.CellSize };
             }
             // (What it is, for its harm: the collider, else the body of a server-side one, a tree's, and the shape met.)
-            else hit = new ShotHit { Kind = HitKind.Ground, Thing = (object)collider ?? (aboard == null ? (object)_ray.GetColliderRid() : null), CellX = aboard == null ? _ray.GetColliderShape() : shape, Point = point.ToNumerics(), Normal = normal.ToNumerics(), Distance = d };
+            else hit = new ShotHit { Kind = HitKind.Ground, Thing = (object)look.Collider ?? look.Rid, CellX = look.Shape, Point = point.ToNumerics(), Normal = normal.ToNumerics(), Distance = d };
             return true;
         }
         // No collider on the way: the voxel ground, where colliders may not be loaded (far off). A
@@ -648,10 +590,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         var store = Zone.Planet.Terrain.Store;
         if (!store.Raycast(a.ToNumerics(), dir.ToNumerics(), len, out _, out TerrainDigging.Terrain.Int3 face, out float vd)) return false;
         float graze = Table.Rules.GroundGraze;
-        _ray.GlobalPosition = a + dir * vd + Vector3.Up * graze;
-        _ray.TargetPosition = Vector3.Down * (graze * 2f + 1f);
-        _ray.ForceRaycastUpdate();
-        if (_ray.IsColliding()) return false;
+        Vector3 over = a + dir * vd + Vector3.Up * graze;
+        if (!Zone.Query.Clear(over, over + Vector3.Down * (graze * 2f + 1f), Mask.ShotStop)) return false;
         var n = new Vector3(face.X, face.Y, face.Z);
         hit = new ShotHit { Kind = HitKind.Ground, Point = (a + dir * vd).ToNumerics(), Normal = (n.LengthSquared() > 0.5f ? n.Normalized() : -dir).ToNumerics(), Distance = vd };
         return true;
@@ -664,10 +604,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float len = seg.Length();
         ShotHit h = default;
         if (len < 0.05f || !SolidHit(a, seg / len, len - 0.3f, 1, 1f, ref h)) return "clear";
-        _ray.GlobalPosition = a;
-        _ray.TargetPosition = seg;
-        _ray.ForceRaycastUpdate();
-        string what = _ray.IsColliding() && _ray.GetCollider() is Node n ? $"{n.Name} ({n.GetClass()}, layer {(_ray.GetCollider() as CollisionObject3D)?.CollisionLayer})" : "voxel ground";
+        string what = Zone.Query.Ray(a, b, Mask.ShotStop, out QueryHit q) && q.Collider is Node n ? $"{n.Name} ({n.GetClass()}, layer {(n as CollisionObject3D)?.CollisionLayer})" : "voxel ground";
         return $"{h.Kind} at {h.Distance:F2} of {len:F2} m: {what}";
     }
 
@@ -1137,10 +1074,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// <summary>Is there still ground under a point on it: a collider just behind its face, or solid voxels where none is loaded?</summary>
     bool GroundUnder(Vector3 at, Vector3 normal)
     {
-        _ray.GlobalPosition = at + normal * 0.2f;
-        _ray.TargetPosition = -normal * 0.55f;
-        _ray.ForceRaycastUpdate();
-        if (_ray.IsColliding()) return true;
+        if (!Zone.Query.Clear(at + normal * 0.2f, at - normal * 0.35f, Mask.ShotStop)) return true;
         if (!Zone.HasGround) return false; // space: nothing but colliders to stand in
         var store = Zone.Planet.Terrain.Store;
         foreach (float depth in Depths)

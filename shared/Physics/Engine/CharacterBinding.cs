@@ -45,8 +45,6 @@ public sealed class CharacterBinding : BodyBinding
     /// <summary>How many times the body has stepped up onto something a step tall. For tests.</summary>
     public int StepsTaken { get; private set; }
 
-    readonly PhysicsRayQueryParameters3D _ray = new();
-    readonly PhysicsPointQueryParameters3D _point = new();
     List<N.Vector3> _touched = new(), _touching = new();
 
     public CharacterBinding(CharacterBody3D character)
@@ -286,28 +284,13 @@ public sealed class CharacterBinding : BodyBinding
     bool Ray(N.Vector3 from, N.Vector3 to, out N.Vector3 point, out N.Vector3 normal)
     {
         point = normal = default;
-        PhysicsDirectSpaceState3D space = Character.GetWorld3D()?.DirectSpaceState;
-        if (space == null) return false;
-        _ray.From = from.ToGodot();
-        _ray.To = to.ToGodot();
-        _ray.CollisionMask = Character.CollisionMask;
-        _ray.Exclude = new Godot.Collections.Array<Rid> { Character.GetRid() };
-        Godot.Collections.Dictionary hit = space.IntersectRay(_ray);
-        if (hit.Count == 0) return false;
-        point = hit["position"].AsVector3().ToNumerics();
-        normal = hit["normal"].AsVector3().ToNumerics();
+        if (!Character.IsInsideTree() || !WorldQuery.Of(Character).Ray(from.ToGodot(), to.ToGodot(), Mask.Of(Character), out QueryHit hit, Character.GetRid())) return false;
+        point = hit.Point.ToNumerics();
+        normal = hit.Normal.ToNumerics();
         return true;
     }
 
-    bool Solid(N.Vector3 p)
-    {
-        PhysicsDirectSpaceState3D space = Character.GetWorld3D()?.DirectSpaceState;
-        if (space == null) return false;
-        _point.Position = p.ToGodot();
-        _point.CollisionMask = Character.CollisionMask;
-        _point.Exclude = new Godot.Collections.Array<Rid> { Character.GetRid() };
-        return space.IntersectPoint(_point, 1).Count > 0;
-    }
+    bool Solid(N.Vector3 p) => Character.IsInsideTree() && WorldQuery.Of(Character).Holds(p.ToGodot(), Mask.Of(Character), Character.GetRid());
 
     bool WasTouching(N.Vector3 n)
     {

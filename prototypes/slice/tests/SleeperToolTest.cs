@@ -523,7 +523,7 @@ public partial class SleeperToolTest : Node
         S.Structure s = v.Structure;
         // The block the look lands on when aimed at the row's first (from where you stand that may be the core).
         foreach (int x in _drive.LookAt(FaceOf(v, cells[0]), 6)) yield return x;
-        S.Int3 hurt = WorldRay.Cast(_game.Zone, _game.Survivor, _game.Zone.Data.Rules.Tool.Repair.Range, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull, out LookHit on) && on.Vessel == v ? on.Cell : cells[0], gone = cells[3];
+        S.Int3 hurt = _game.Zone.Look(_game.Survivor, _game.Zone.Data.Rules.Tool.Repair.Range, GalHack.Physics.Engine.Mask.Work, out LookHit on) && on.Vessel == v ? on.Cell : cells[0], gone = cells[3];
         float max = s.StatsOf(s.Get(hurt)).MaxHp;
         s.SetHp(hurt, max * 0.3f);
         v.ApplyEdits();

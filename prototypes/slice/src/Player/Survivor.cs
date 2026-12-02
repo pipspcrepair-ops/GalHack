@@ -142,7 +142,7 @@ public sealed class Survivor
     float _eye = EyeHeight;
     readonly CollisionShape3D _shape;
     readonly CapsuleShape3D _capsule;
-    readonly PhysicsShapeQueryParameters3D _standing;
+    readonly CapsuleShape3D _standing;
 
     Survivor(Body body, CharacterBinding binding, CollisionShape3D shape)
     {
@@ -152,11 +152,7 @@ public sealed class Survivor
         _shape = shape;
         _capsule = (CapsuleShape3D)shape.Shape;
         // The room to stand: the standing capsule, a hair smaller and off the floor so the floor and walls it already touches don't count.
-        _standing = new PhysicsShapeQueryParameters3D
-        {
-            Shape = new CapsuleShape3D { Radius = Radius - 0.02f, Height = Height - 0.03f },
-            Exclude = new Godot.Collections.Array<Rid> { binding.Character.GetRid() },
-        };
+        _standing = new CapsuleShape3D { Radius = Radius - 0.02f, Height = Height - 0.03f };
     }
 
     public static Survivor Spawn(SurfaceZone zone, N.Vector3 feet)
@@ -289,9 +285,8 @@ public sealed class Survivor
     public bool CanStand()
     {
         if (!Crouched) return true;
-        _standing.CollisionMask = Node.CollisionMask;
-        _standing.Transform = Node.GlobalTransform * new Transform3D(Basis.Identity, Vector3.Up * (0.03f + (Height - 0.03f) / 2f));
-        return Node.GetWorld3D().DirectSpaceState.IntersectShape(_standing, 1).Count == 0;
+        var at = Node.GlobalTransform * new Transform3D(Basis.Identity, Vector3.Up * (0.03f + (Height - 0.03f) / 2f));
+        return !WorldQuery.Of(Node).Touches(_standing, at, Mask.Of(Node), Node.GetRid());
     }
 
     // ---- Changing frames ----------------------------------------------------------------------

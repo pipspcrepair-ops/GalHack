@@ -1267,7 +1267,7 @@ public sealed partial class Town : IKeeper
     }
 
     /// <summary>The person nearest along a ray (world), within reach: the living, or with <paramref name="dead"/> the bodies lying about.</summary>
-    public Person Along(Vector3 eye, Vector3 dir, float reach, out float distance, bool dead = false)
+    public Person Along(Vector3 eye, Vector3 dir, float reach, out float distance)
     {
         distance = reach;
         Person best = null;
@@ -1275,14 +1275,14 @@ public sealed partial class Town : IKeeper
         Vector3 e = Local(eye);
         foreach (Person p in People)
         {
-            if (p.Dead != dead || p.Gone) continue;
+            if (p.Gone) continue;
             float h = p.Looks?.Figure.Height ?? 1.75f;
             // A body is a ball round its middle as it lies.
-            Vector3 c = dead ? p.Rig?.BoundsCenter ?? p.Pos : p.Pos + Vector3.Up * h * (p.Sitting ? 0.34f : 0.53f);
+            Vector3 c = p.Dead ? p.Rig?.BoundsCenter ?? p.Pos : p.Pos + Vector3.Up * h * (p.Sitting ? 0.34f : 0.53f);
             float along = (c - e).Dot(dir);
             if (along < 0f || along > distance) continue;
             Vector3 off = e + dir * along - c;
-            if (dead ? off.Length() > 0.7f : new Vector2(off.X, off.Z).Length() > 0.35f || MathF.Abs(off.Y) > h * 0.53f) continue;
+            if (p.Dead ? off.Length() > 0.7f : new Vector2(off.X, off.Z).Length() > 0.35f || MathF.Abs(off.Y) > h * 0.53f) continue;
             distance = along;
             best = p;
         }

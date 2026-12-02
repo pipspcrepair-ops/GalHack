@@ -79,7 +79,7 @@ public partial class BuildTest : Node
     void Diagnose()
     {
         if (_game?.Survivor == null) return;
-        bool seen = WorldRay.Cast(_game.Zone, _game.Survivor, 30f, Layers.World | Layers.Hull, out LookHit look);
+        bool seen = _game.Zone.Look(_game.Survivor, 30f, GalHack.Physics.Engine.Mask.Solid, out LookHit look);
         GD.Print($"    (feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, frame {_game.Survivor.Body.Frame?.Label}, selected {Pack.Selected} {Pack.InHand} hand {Pack.Hand}; look {(seen ? $"meets {look.Vessel?.Name ?? "ground"} at {look.Distance:F1} m" : "nothing")}; verdict \"{_game.Builder.Verdict}\"; target {_game.Builder.TargetVessel?.Name}, menu {_game.Menu.IsOpen})");
     }
 

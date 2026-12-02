@@ -236,14 +236,8 @@ public partial class Walker : CharacterBody3D, IForceBody
     /// <summary>Whether a standing capsule would fit here right now.</summary>
     public bool CanStand()
     {
-        var query = new PhysicsShapeQueryParameters3D
-        {
-            Shape = _standProbe,
-            Transform = new Transform3D(Basis.Identity, GlobalPosition + Vector3.Up * (0.08f + _standProbe.Height / 2f)),
-            CollisionMask = Layers.PlayerMask,
-            Exclude = new Godot.Collections.Array<Rid> { GetRid() },
-        };
-        return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
+        var at = new Transform3D(Basis.Identity, GlobalPosition + Vector3.Up * (0.08f + _standProbe.Height / 2f));
+        return !GalHack.Physics.Engine.WorldQuery.Of(this).Touches(_standProbe, at, GalHack.Physics.Engine.Mask.Of(this), GetRid());
     }
 
     /// <summary>A small upward kick (degrees) and optional shake, for digging, blasts and thunder.</summary>

@@ -161,13 +161,7 @@ public sealed partial class BuildTool
             if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && _zone.Fell(plant.Id, plant.Root)) n++;
         }
         Vector3 top = hi + Vector3.Up * HeadRoom;
-        var query = new PhysicsShapeQueryParameters3D
-        {
-            Shape = new BoxShape3D { Size = top - lo },
-            Transform = frame * new Transform3D(Basis.Identity, (lo + top) * 0.5f),
-            CollisionMask = GalHack.Physics.Layers.Flora,
-        };
-        foreach (Godot.Collections.Dictionary hit in _zone.GetWorld3D().DirectSpaceState.IntersectShape(query, 64))
+        foreach (Godot.Collections.Dictionary hit in _zone.Query.Overlaps(new BoxShape3D { Size = top - lo }, frame * new Transform3D(Basis.Identity, (lo + top) * 0.5f), Mask.Trees, 64))
             if (_zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out PlanetSurface.Terrain.FloraSolid tree) && _zone.Fell(tree.Id, mid)) n++;
         return n;
     }
@@ -297,16 +291,8 @@ public sealed partial class BuildTool
         if (hi.Y - bottom < 0.1f) return false;
         var size = new Vector3(hi.X - lo.X, hi.Y - bottom, hi.Z - lo.Z);
         var mid = new Vector3((lo.X + hi.X) * 0.5f, (bottom + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
-        var query = new PhysicsShapeQueryParameters3D
-        {
-            Shape = new BoxShape3D { Size = size },
-            Transform = new Transform3D(frame.Basis, frame * mid),
-            CollisionMask = Layers.World | Layers.Hull | Layers.Props,
-            CollideWithBodies = true,
-            CollideWithAreas = false,
-        };
         // Plants don't count (their colliders are the physics server's own, with no node): they are felled once it stands.
-        foreach (Godot.Collections.Dictionary hit in _zone.GetWorld3D().DirectSpaceState.IntersectShape(query, 32))
+        foreach (Godot.Collections.Dictionary hit in _zone.Query.Overlaps(new BoxShape3D { Size = size }, new Transform3D(frame.Basis, frame * mid), Mask.Site, 32))
             if (hit["collider"].AsGodotObject() != null) return true;
         // You are not built into it.
         Vector3 you = frame.AffineInverse() * _survivor.WorldFeet;

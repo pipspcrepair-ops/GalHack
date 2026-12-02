@@ -403,9 +403,6 @@ public sealed record DecoHit(PlaceRoom Room, int Index, DecoPiece Piece, DecoNod
 
 public partial class Place
 {
-    /// <summary>The aim-only layer: pieces you can look at, salvage and walk through (litter, things on tables, ceiling lamps).</summary>
-    public const uint SceneryLayer = 1u << 10;
-
     sealed class Dressed
     {
         public Node3D Node;
@@ -595,7 +592,7 @@ public partial class Place
             }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             var at = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, pl.Y, pl.Z));
-            DecoNode.CollisionLayer = room.Solid.Contains(i) ? Layers.World : SceneryLayer;
+            DecoNode.CollisionLayer = room.Solid.Contains(i) ? Layers.World : Layers.Scenery;
             DecoNode n;
             try { n = DecoNode.Create(decor.Meshes, pl.Look, at, collide: false, lights: false); }
             catch (Exception e)

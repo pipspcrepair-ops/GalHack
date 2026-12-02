@@ -249,12 +249,28 @@ public partial class QueryTest : Node
         MethodInfo seen = TownLine("Seen"), open = TownLine("Open");
         GD.Print($"  (the town's eyes: {seen.Name}, its firing line: {open.Name})");
 
-        // A tree with a trunk and a crown out of the town, its colliders in.
+        // A tree with a trunk and a crown out of the town, its colliders in: looked for round the town, further out each time.
         Vector3 feet = _game.Survivor.WorldFeet;
-        var near = _game.Zone.Streamer.SolidsNear(feet, 70f, canopies: true).ToList();
-        var trees = near.Where(t => t.solid.IsTrunk && t.solid.Fellable && t.solid.Extents.Y > 1.2f && near.Any(c => c.solid.IsCanopy && c.solid.Id == t.solid.Id) && !town.Covers(t.solid.Center + t.offset))
-            .OrderBy(t => (t.solid.Center + t.offset).DistanceTo(feet)).ToList();
-        if (!Check(trees.Count > 0, $"a tree with a crown stands near the town ({near.Count} solids within 70 m)")) yield break;
+        List<(FloraSolid solid, Vector3 offset)> near = null, trees = null;
+        string looked = "";
+        for (int tries = 0; tries < 12; tries++)
+        {
+            if (tries > 0)
+            {
+                float turn = tries * 2.4f, far = 60f + tries * 40f;
+                _game.Survivor.PlaceOutside(Ground(gate + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * far).ToNumerics());
+                for (int i = 0; i < 120; i++) yield return 0;
+                for (int i = 0; i < 600 && !_game.Zone.Streamer.SolidsReady; i++) yield return 0;
+            }
+            feet = _game.Survivor.WorldFeet;
+            near = _game.Zone.Streamer.SolidsNear(feet, 70f, canopies: true).ToList();
+            var all = near;
+            trees = near.Where(t => t.solid.IsTrunk && t.solid.Fellable && t.solid.Extents.Y > 1.2f && all.Any(c => c.solid.IsCanopy && c.solid.Id == t.solid.Id) && !town.Covers(t.solid.Center + t.offset))
+                .OrderBy(t => (t.solid.Center + t.offset).DistanceTo(feet)).ToList();
+            looked += $"{near.Count} solids at {feet}; ";
+            if (trees.Count > 0) break;
+        }
+        if (!Check(trees.Count > 0, $"a tree with a crown stands near the town ({looked})")) yield break;
         var (trunk, toff) = trees[0];
         var (crown, coff) = near.First(c => c.solid.IsCanopy && c.solid.Id == trunk.Id);
         // The crown's hull as the streamer builds its collider: the species' hull points through the part's shape transform.
@@ -379,9 +395,14 @@ public partial class QueryTest : Node
         if (!Check(_game.InOrbit, $"in orbit ({_game.Zone.Name})")) yield break;
         foreach (int x in _drive.Tap(Key.F)) yield return x; // up from the seat
         foreach (int x in _drive.Wait(20)) yield return x;
-        Vessel ship = _game.Zone.Vessels.Where(v => v.Derelict?.Door != null && OrbitTest.Boardable(v.Derelict.Site))
-            .OrderBy(v => v.Body.Position.ToGodot().DistanceTo(_game.Survivor.WorldFeet)).FirstOrDefault();
-        if (!Check(ship != null, "a derelict with a door in orbit")) yield break;
+        Vessel ship = null;
+        for (int i = 0; i < 60 * 20 && ship == null; i++)
+        {
+            ship = _game.Zone.Vessels.Where(v => v.Derelict?.Door != null && OrbitTest.Boardable(v.Derelict.Site))
+                .OrderBy(v => v.Body.Position.ToGodot().DistanceTo(_game.Survivor.WorldFeet)).FirstOrDefault();
+            if (ship == null) yield return 0;
+        }
+        if (!Check(ship != null, $"a derelict with a door in orbit ({_game.Zone.Vessels.Count} vessels, {_game.Zone.Vessels.Count(v => v.Derelict != null)} derelicts, {_game.Zone.Vessels.Count(v => v.Derelict?.Door != null)} with a door)")) yield break;
         Int3 cell = ship.Derelict.Door.Value;
         Vector3 Door() => ship.ToWorld(StructureBridge.CellCenter(ship.Structure, cell));
         Vector3 Out() => MathX.Rotate(ship.Body.Rotation, N.Vector3.UnitX * Math.Sign(cell.X)).ToGodot();

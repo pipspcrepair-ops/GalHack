@@ -29,7 +29,7 @@ public sealed class HullBlocks : IBlockWorld
         block = default;
         Vector3 o = _origin(), d = to - from;
         float len = d.Length();
-        if (len < 0.1f || !WorldRay.Cast(_zone, null, from + o, d / len, len, GalHack.Physics.Layers.Hull, out LookHit hit) || !hit.OnBlock) return false;
+        if (len < 0.1f || !_zone.Look(from + o, d / len, len, Mask.Hulls, out LookHit hit) || !hit.OnBlock) return false;
         block = new BlockAt { Point = hit.Point - o, Normal = hit.Normal, PlayerBase = hit.Vessel.IsBase, Key = (hit.Vessel, hit.Cell) };
         return true;
     }

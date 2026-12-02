@@ -334,7 +334,7 @@ public sealed partial class BuildTool
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
-        if (!WorldRay.Cast(_zone, _survivor, _rules.Reach, Layers.World | Layers.Hull, out LookHit hit)) return;
+        if (!_zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit)) return;
         if (hit.Vessel is Vessel v && (wrecks || !v.IsWreck))
         {
             if (!v.Structure.Has(hit.Cell)) return;
@@ -412,7 +412,7 @@ public sealed partial class BuildTool
     /// </summary>
     bool ClaimAim(NewThing what, string itemId, int slotIndex, bool place)
     {
-        if (!WorldRay.Cast(_zone, _survivor, Slice.Game.Game.UseReach + 1f, Layers.Hull, out LookHit look) || look.Vessel is not { } wreck || wreck.Structure.Core != null)
+        if (!_zone.Look(_survivor, Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel is not { } wreck || wreck.Structure.Core != null)
             return false;
         Hide();
         Verdict = $"[LMB] CLAIM · {wreck.Name}";

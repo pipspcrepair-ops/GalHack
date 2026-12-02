@@ -87,7 +87,7 @@ public partial class VehicleGroundTest
             {
                 yield return 0;
                 nearest = MathF.Min(nearest, new Vector2(bike.Position.X - target.X, bike.Position.Z - target.Z).Length());
-                deepest = MathF.Max(deepest, Sunk(bike, Layers.Flora));
+                deepest = MathF.Max(deepest, Sunk(bike, Layers.Flora | Layers.Canopy));
             }
             _game.Controls.Hold(Key.W, false);
             foreach (int x in Stop(bike)) yield return x;
@@ -244,7 +244,7 @@ public partial class VehicleGroundTest
             foreach (float up in heights)
             {
                 Vector3 o = new Vector3(from.X, at.Y + up, from.Z);
-                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(o, new Vector3(at.X, o.Y, at.Z), Layers.Flora));
+                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(o, new Vector3(at.X, o.Y, at.Z), Layers.Flora | Layers.Canopy));
                 if (hit.Count == 0) continue;
                 _game.Zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out FloraSolid met);
                 Vector3 p = (Vector3)hit["position"];
@@ -319,7 +319,7 @@ public partial class VehicleGroundTest
     int TreesBearing(Vessel v)
     {
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
-        var q = new PhysicsShapeQueryParameters3D { CollisionMask = Layers.Flora, Margin = 0.05f };
+        var q = new PhysicsShapeQueryParameters3D { CollisionMask = Layers.Flora | Layers.Canopy, Margin = 0.05f };
         var trees = new HashSet<long>();
         foreach (Node n in v.Binding.Collider.GetChildren())
         {

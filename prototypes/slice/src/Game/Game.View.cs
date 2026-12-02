@@ -137,7 +137,7 @@ public partial class Game
         float clear = Clear(zone, null, own, middle, b.Z, sizes * size, 0.5f);
         Vector3 eye = middle + b.Z * MathF.Max(near * size, clear);
         // Blocked closer than its own bounds (the ground under a landed craft): out of it, upward.
-        if (clear < near * size && zone != null && WorldRay.Cast(zone, null, eye + Vector3.Up * size, Vector3.Down, size, Layers.World | Layers.Hull, out LookHit ground, own))
+        if (clear < near * size && zone != null && zone.Look(eye + Vector3.Up * size, Vector3.Down, size, Mask.Solid, out LookHit ground, skip: own))
             eye = ground.Point + Vector3.Up * 0.5f;
         return new Transform3D(b, eye);
     }
@@ -147,7 +147,7 @@ public partial class Game
     {
         if (zone == null || want <= margin) return want;
         dir = dir.Normalized();
-        if (!WorldRay.Cast(zone, aboard, from, dir, want + margin, Layers.World | Layers.Hull, out LookHit hit, skip)) return want;
+        if (!zone.Look(from, dir, want + margin, Mask.Solid, out LookHit hit, aboard, skip)) return want;
         return MathF.Max(0f, MathF.Min(want, hit.Distance - margin));
     }
 }

@@ -9,7 +9,9 @@ using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Items;
+using Slice.Places;
 using Slice.Player;
+using Slice.Vehicles;
 using Slice.Vessels;
 using SurvivalVitals.Model;
 using Progress = Slice.Items.Progress;
@@ -40,91 +42,151 @@ public partial class Game
     /// <summary>How far E reaches.</summary>
     public const float UseReach = 3.5f;
 
-    // ---- E: containers, bodies, lockers, devices ------------------------------------------------
+    // ---- E: one ordered query ------------------------------------------------------------------
+
+    /// <summary>What E does with what it is on.</summary>
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Replicator }
+
+    /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
+    public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
 
     /// <summary>
-    /// E: feed at a replicator within reach; otherwise what is under the crosshair, in the world
-    /// you are in: a container block (a locker, a cargo box: the structure's shared storage), a
-    /// body or a bag on the ground, or a device. Nothing else answers E.
+    /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the zone's look on
+    /// <see cref="Mask.Use"/>, in the world you are in: a bag, a body or a cache, a door, a device, a structure's block, a place's door,
+    /// a bike, a sealed locker; a living creature or person in the way stops it), else someone close by with their hands up to you,
+    /// else a replicator in reach. What is in your hands has no say.
     /// </summary>
-    void Use()
+    public Aimed Aim()
     {
-        if (Spaceflight.Use()) return; // in space: a wreck's doors
-        Replicator rep = Suit.Sim.NearestReplicator(FeetPos(), 2.5);
-        if (rep != null)
+        if (Zone.Look(Survivor, UseReach, Mask.Use, out LookHit look) && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
+        if (Places != null && Places.Robbable(Survivor.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
+        if (Suit.Sim.NearestReplicator(FeetPos(), 2.5) is Replicator rep) return new Aimed(UseKind.Replicator, rep, default);
+        return default;
+    }
+
+    /// <summary>What E does with what a look met, or nothing.</summary>
+    Aimed Usable(LookHit look)
+    {
+        switch (look.Thing)
         {
-            Report(Suit.Sim.Feed(rep));
-            return;
+            case Lootable l: return new Aimed(UseKind.Loot, l, look);
+            case Creature { Dead: true } c: return Zone.Loot.All.FirstOrDefault(l => l.Creature == c) is Lootable corpse ? new Aimed(UseKind.Loot, corpse, look) : default;
+            case HoverBike bike: return new Aimed(UseKind.Bike, bike, look);
+            case BlockDoors.Door d: return Door(d.Vessel, d.Cell, look);
+            case Slice.Start.BunkerLocker s: return new Aimed(UseKind.Sealed, s, look);
+            case not null: return default; // someone alive in the way
         }
-        Vector3 eye = Survivor.WorldEye(), dir = Survivor.WorldLook();
-        if (PickUpBike(eye, dir)) return;
-        if (UseBuiltDoor(eye, dir)) return;
-        bool hit = WorldRay.Cast(Zone, Survivor, UseReach, Layers.World | Layers.Hull | Layers.Props, out LookHit look);
-        float reach = hit ? look.Distance : UseReach;
-        // A living creature in the way stops the reach (its body is solid to E as well).
-        if (Zone.Wildlife.Raycast(eye, dir, reach, out float creatureAt, out _) is Creature { Dead: false }) reach = creatureAt;
-        Lootable loot = Zone.Loot.Pick(eye, dir, reach + 0.3f, out _);
-        if (loot != null)
-        {
-            if (loot == Bunker?.MineLocker.Loot)
-            {
-                Bunker.MineLocker.Swing();
-                if (Suit.Sim.Pods[0].Rations > 0) Report(Suit.Sim.LootPod(Suit.Sim.Pods[0]));
-            }
-            Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
-            return;
-        }
-        if (Bunker?.SealedAlong(eye, dir, reach + 0.3f) is Slice.Start.BunkerLocker sealedOne)
-        {
-            return;
-        }
-        if (!hit)
-        {
-            return;
-        }
-        if (Zone.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device)
-        {
-            // The full panel: hopper beside the recipes and queue. A climate pod has only its fuel slot, opened beside the bag.
-            if (device.Constructor != null) Menu.OpenCore(device);
-            else Open(new OpenContainer { Title = device.Label, Grid = device.Grid, Device = device, Where = () => device.GlobalPosition });
-            return;
-        }
+        if (Zone.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
+        if (look.Collider is Node sack && sack.GetParent() is Node held && Zone.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
         if (look.Vessel is Vessel v && v.Structure.TryGet(look.Cell, out Block b))
         {
             BlockType type = v.Structure.TypeOf(b);
-            if (type.IsContainer)
-            {
-                Open(new OpenContainer { Title = $"{v.Name} storage", Grid = v.StorageGrid, Vessel = v, Where = () => v.ToWorld(StructureBridge.CellCenter(v.Structure, look.Cell)) });
-                return;
-            }
-            if (type.IsCommandChair)
-            {
-                return;
-            }
-            if (type.IsLifeSupport)
-            {
-                UseLifeSupport(v);
-                return;
-            }
-            if (type.IsLight && Godot.Input.IsKeyPressed(Godot.Key.Shift))
-            {
-                LightEdit = look.Cell; // Shift+E: style this one light on the CORE tab
-                Menu.OpenCore(v, 0);
-                return;
-            }
-            if (type.IsLight && v.ToggleLight(look.Cell))
-            {
-                return;
-            }
-            if (Zone.Data.Items.Machines.ForBlock(type.Id) != null)
-            {
-                int at = 0, k = 0;
-                foreach (var cell in v.Machines.Keys) { if (cell.Equals(look.Cell)) at = k; k++; }
-                Menu.OpenCore(v, at);
-                return;
-            }
+            if (type.IsDoor) return Door(v, look.Cell, look);
+            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
+                : type.IsLight ? UseKind.Light : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
+            return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
-        if (UsePlace(look)) return;
+        if (Places != null && Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
+            return new Aimed(UseKind.Place, h, look);
+        return default;
+    }
+
+    /// <summary>A door block: forced by hand in orbit, opened or shut by the doors elsewhere (a wreck's lying on a planet stays as it fell).</summary>
+    Aimed Door(Vessel v, Int3 cell, LookHit look) =>
+        InOrbit || Doors != null && v.Body.Kind != BodyKind.Wreck ? new Aimed(UseKind.Door, new BlockDoors.Door(v, cell), look) : default;
+
+    /// <summary>E: what <see cref="Aim"/> is on.</summary>
+    void Use()
+    {
+        Aimed aim = Aim();
+        LookHit look = aim.Look;
+        switch (aim.Kind)
+        {
+            case UseKind.Loot:
+                var loot = (Lootable)aim.Thing;
+                if (loot == Bunker?.MineLocker.Loot)
+                {
+                    Bunker.MineLocker.Swing();
+                    if (Suit.Sim.Pods[0].Rations > 0) Report(Suit.Sim.LootPod(Suit.Sim.Pods[0]));
+                }
+                Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
+                break;
+            case UseKind.Bike:
+                PickUp((HoverBike)aim.Thing);
+                break;
+            case UseKind.Door:
+                var door = (BlockDoors.Door)aim.Thing;
+                if (InOrbit) Spaceflight.ForceDoor(door.Vessel, door.Cell);
+                else Doors.Use(door.Vessel, door.Cell);
+                break;
+            case UseKind.Device:
+                // The full panel: hopper beside the recipes and queue. A climate pod has only its fuel slot, opened beside the bag.
+                var device = (Device)aim.Thing;
+                if (device.Constructor != null) Menu.OpenCore(device);
+                else Open(new OpenContainer { Title = device.Label, Grid = device.Grid, Device = device, Where = () => device.GlobalPosition });
+                break;
+            case UseKind.Container:
+                var v = (Vessel)aim.Thing;
+                Open(new OpenContainer { Title = $"{v.Name} storage", Grid = v.StorageGrid, Vessel = v, Where = () => v.ToWorld(StructureBridge.CellCenter(v.Structure, look.Cell)) });
+                break;
+            case UseKind.LifeSupport:
+                UseLifeSupport((Vessel)aim.Thing);
+                break;
+            case UseKind.Light when Godot.Input.IsKeyPressed(Godot.Key.Shift):
+                LightEdit = look.Cell; // Shift+E: style this one light on the CORE tab
+                Menu.OpenCore((Vessel)aim.Thing, 0);
+                break;
+            case UseKind.Light:
+                ((Vessel)aim.Thing).ToggleLight(look.Cell);
+                break;
+            case UseKind.Machine:
+                var m = (Vessel)aim.Thing;
+                int at = 0, k = 0;
+                foreach (var cell in m.Machines.Keys) { if (cell.Equals(look.Cell)) at = k; k++; }
+                Menu.OpenCore(m, at);
+                break;
+            case UseKind.Place:
+                UsePlace((PoiPlaces.Hit)aim.Thing);
+                break;
+            case UseKind.Rob:
+                Rob((Town.Person)aim.Thing);
+                break;
+            case UseKind.Replicator:
+                Report(Suit.Sim.Feed((Replicator)aim.Thing));
+                break;
+        }
+    }
+
+    /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
+    public string UsePrompt()
+    {
+        if (Survivor == null || Suit == null || Suit.Dead || Survivor.Seated != null || Survivor.OnBike != null || Menu.IsOpen) return "";
+        if (Bunker?.Mine is Slice.Start.CryoPod pod && !pod.Open && Survivor.WorldFeet.DistanceTo(Bunker.CryoStand) < 1.5f) return "F  Open the pod";
+        Aimed aim = Aim();
+        switch (aim.Kind)
+        {
+            case UseKind.Loot: return $"E  Open {((Lootable)aim.Thing).Name.ToLowerInvariant()}";
+            case UseKind.Bike: return "F  Ride  ·  E  Pick up";
+            case UseKind.Door:
+                var door = (BlockDoors.Door)aim.Thing;
+                return InOrbit ? "E  Force the door" : Doors.Opening(door.Vessel, door.Cell) ? "E  Shut the door" : "E  Open the door";
+            case UseKind.Device:
+                var device = (Device)aim.Thing;
+                return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
+                    : $"E  Fuel  ·  F  Pick up  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
+            case UseKind.Container: return aim.Thing == Bunker?.Ruin ? "E  Open locker" : "E  Open storage";
+            case UseKind.Chair: return "F  Command chair";
+            case UseKind.LifeSupport: return $"E  Air  ·  {(((Vessel)aim.Thing).LifeSupport ? "ON" : "OFF")}";
+            case UseKind.Light:
+                ((Vessel)aim.Thing).Structure.TryGet(aim.Look.Cell, out Block b);
+                return (b.Off ? "E  Light on" : "E  Light off") + "   ·   Shift+E  Colour";
+            case UseKind.Machine: return "E  Machine";
+            case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
+            case UseKind.Sealed: return $"LOCKER {((Slice.Start.BunkerLocker)aim.Thing).Number} · SEALED";
+            case UseKind.Rob: return "E  Rob";
+            case UseKind.Replicator: return "E  Eat";
+            default: return "";
+        }
     }
 
     /// <summary>E at a life support pod: a working one tops the suit's air up to full.</summary>
@@ -138,8 +200,7 @@ public partial class Game
     /// <summary>F at a climate pod: it goes back in the pack with the fuel still in its slot.</summary>
     bool PickUpPod()
     {
-        if (Menu.IsOpen || !WorldRay.Cast(Zone, Survivor, UseReach, Layers.World | Layers.Hull | Layers.Props, out LookHit look)
-            || Zone.Devices.FirstOrDefault(d => d.Collider == look.Collider && d.IsClimate) is not Device pod) return false;
+        if (Menu.IsOpen || Aim() is not { Kind: UseKind.Device, Thing: Device { IsClimate: true } pod }) return false;
         var back = new Bill();
         back.Add(Device.ClimateItem, 1);
         foreach (var (id, n) in pod.Storage.Contents) back.Add(id, n);
@@ -150,35 +211,6 @@ public partial class Game
         Zone.Devices.Remove(pod);
         pod.QueueFree();
         return true;
-    }
-
-    /// <summary>What E (or F) would do with what is under the crosshair, for the prompt beside it; empty if nothing usable is in reach.</summary>
-    public string UsePrompt()
-    {
-        if (Survivor != null && Survivor.OnBike != null) return "";
-        if (Survivor == null || Suit == null || Suit.Dead || Survivor.Seated != null || Menu.IsOpen) return "";
-        if (Spaceflight.UsePrompt() is string door) return door;
-        if (Bikes?.Aimed(Survivor.WorldEye(), Survivor.WorldLook(), UseReach) != null) return "F  Ride  ·  E  Pick up";
-        if (Bunker?.Mine is Slice.Start.CryoPod pod && !pod.Open && Survivor.WorldFeet.DistanceTo(Bunker.CryoStand) < 1.5f) return "F  Open the pod";
-        Vector3 eye = Survivor.WorldEye(), dir = Survivor.WorldLook();
-        bool hit = WorldRay.Cast(Zone, Survivor, UseReach, Layers.World | Layers.Hull | Layers.Props, out LookHit look);
-        if (Zone.Loot.Pick(eye, dir, (hit ? look.Distance : UseReach) + 0.3f, out _) is Lootable loot) return $"E  Open {loot.Name.ToLowerInvariant()}";
-        if (Bunker?.SealedAlong(eye, dir, (hit ? look.Distance : UseReach) + 0.3f) is Slice.Start.BunkerLocker sealedOne) return $"LOCKER {sealedOne.Number} · SEALED";
-        if (PlacePrompt(eye, dir, hit, look) is { Length: > 0 } place) return place;
-        if (!hit) return "";
-        if (Zone.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device)
-            return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
-                : $"E  Fuel  ·  F  Pick up  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
-        if (look.Vessel is Vessel v && v.Structure.TryGet(look.Cell, out Block b))
-        {
-            BlockType type = v.Structure.TypeOf(b);
-            if (type.IsContainer) return v == Bunker?.Ruin ? "E  Open locker" : "E  Open storage";
-            if (type.IsCommandChair) return "F  Command chair";
-            if (type.IsLifeSupport) return $"E  Air  ·  {(v.LifeSupport ? "ON" : "OFF")}";
-            if (type.IsLight) return (b.Off ? "E  Light on" : "E  Light off") + "   ·   Shift+E  Colour";
-            if (Zone.Data.Items.Machines.ForBlock(type.Id) != null) return "E  Machine";
-        }
-        return "";
     }
 
     /// <summary>Opens a container beside your bag in the inventory view.</summary>

@@ -20,8 +20,11 @@ namespace Slice.Vessels;
 /// flips it at once so the way is clear while the leaves draw back; shutting flips it as the
 /// leaves meet, so nobody is shut inside one.
 /// </summary>
-public partial class BlockDoors : Node3D
+public partial class BlockDoors : Node3D, ILookTargets
 {
+    /// <summary>A door block a look met: its structure and its cell.</summary>
+    public sealed record Door(Vessel Vessel, Int3 Cell);
+
     public SurfaceZone Zone;
     public Func<Vector3> Feet;
 
@@ -85,10 +88,18 @@ public partial class BlockDoors : Node3D
         return true;
     }
 
-    /// <summary>The door block a look points at within reach (an open one has no collision for a ray to meet), nearest first.</summary>
-    public (Vessel Vessel, Int3 Cell, bool Open)? Along(Vector3 eye, Vector3 dir, float reach)
+    /// <summary>Open, or opening (its leaves drawing back).</summary>
+    public bool Opening(Vessel v, Int3 cell) => _slides.TryGetValue((v, cell), out Slide s) ? s.Target > 0.5f : IsOpen(v, cell);
+
+    public override void _EnterTree() => WorldQuery.Of(this).Add(this);
+    public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
+
+    /// <summary>The door block a look meets within reach, open or shut (an open one has no collision for a ray to meet): a ball as wide as the door round its middle.</summary>
+    bool ILookTargets.Along(uint layers, Vector3 eye, Vector3 dir, float reach, out LookTarget hit)
     {
-        (Vessel, Int3, bool)? best = null;
+        hit = default;
+        if ((layers & Layers.Usable) == 0) return false;
+        Door best = null;
         float nearest = reach;
         foreach (var (v, k) in _known)
         {
@@ -99,10 +110,12 @@ public partial class BlockDoors : Node3D
                 float along = (c - eye).Dot(dir);
                 if (along < 0f || along > nearest || (eye + dir * along - c).Length() > Reach(v, cell)) continue;
                 nearest = along;
-                best = (v, cell, _slides.TryGetValue((v, cell), out Slide s) ? s.Target > 0.5f : IsOpen(v, cell));
+                best = new Door(v, cell);
             }
         }
-        return best;
+        if (best == null) return false;
+        hit = new LookTarget(nearest, -dir, best);
+        return true;
     }
 
     void Set(Vessel v, Int3 cell, bool open)
