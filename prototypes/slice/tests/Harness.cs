@@ -318,6 +318,23 @@ public sealed class Harness
         Game.Controls.ReleaseAll();
     }
 
+    /// <summary>
+    /// Turned upright, as a pilot would before climbing (a stop noses it along its way): its roof to the map's up on a surface, away
+    /// from the body below in orbit, its nose kept on its heading (again, twice at most; not at all while within 20°).
+    /// </summary>
+    public IEnumerable<int> Upright(Vessel v)
+    {
+        Vector3 Up() => Game.InOrbit ? (v.Body.Position.ToGodot() - Flight.Here.Centre).Normalized() : Vector3.Up;
+        Vector3 Roof() => MathX.Rotate(v.Body.Rotation, N.Vector3.UnitY).ToGodot();
+        for (int turns = 0; turns < 3 && Mathf.RadToDeg(Roof().AngleTo(Up())) > 20f; turns++)
+        {
+            Vector3 up = Up(), nose = MathX.Rotate(v.Body.Rotation, -N.Vector3.UnitZ).ToGodot();
+            float along = nose.Dot(up);
+            if (MathF.Abs(along) > 0.98f) nose = -Roof() * MathF.Sign(along); // nosed straight down or up: pitched level, its roof leads
+            foreach (int x in _pilot.TurnTo(v, (nose - up * nose.Dot(up)).Normalized(), up)) yield return x;
+        }
+    }
+
     /// <summary>Landed on its gear near a point, as a pilot would, and once more on the flattest ground near where it stands if it bounced off. <paramref name="each"/> runs once a tick of the landing.</summary>
     public IEnumerable<int> Land(Vessel v, Vector3 pad, Action each = null)
     {

@@ -318,6 +318,7 @@ public partial class WorldsTest : Node
               && Flight.Lent.Nodes.Any(l => l.Node == surface.Sky),
             $"coming down the band ({Height():F0} m) the orbit is drawn under the surface's sky, lent to it ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))})");
         // Back up out of the band before the crossing.
+        foreach (int x in _drive.Harness.Upright(v)) yield return x;
         _game.Controls.Hold(Key.Space);
         for (int i = 0; i < 60 * 120 && _game.InOrbit && Flight.Band < 1f; i++) yield return 0;
         for (int i = 0; i < 60 * 3; i++) yield return 0;

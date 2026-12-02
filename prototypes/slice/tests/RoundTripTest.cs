@@ -279,10 +279,11 @@ public partial class RoundTripTest : Node
 
     // ---- The flights ----------------------------------------------------------------------------
 
-    /// <summary>Straight up through the cap, and on past the descent's band into the sphere's own terms.</summary>
+    /// <summary>Turned upright, then straight up through the cap, and on past the descent's band into the sphere's own terms.</summary>
     IEnumerable<int> Up()
     {
         int crossings = _game.Spaceflight.Crossings.Count;
+        foreach (int x in _drive.Harness.Upright(_skiff)) yield return x;
         _game.Controls.Hold(Key.Space);
         for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
         Arrived();
@@ -480,7 +481,7 @@ public partial class RoundTripTest : Node
         // Every sun or night light that lights anything is this zone's.
         var lights = _game.FindChildren("*", "DirectionalLight3D", true, false).OfType<DirectionalLight3D>()
             .Where(l => Driver.InDrawnWorld(l) && l.IsVisibleInTree() && l.LightEnergy > 0f && l.SkyMode != DirectionalLight3D.SkyModeEnum.SkyOnly).ToList();
-        bool eclipsed = space && orbit.Space.SunLit < 0.01f;
+        bool eclipsed = (space ? orbit.Space.SunLit : here.Sky.SunLit) < 0.01f; // in space or on a moon in its planet's shadow
         Check((lights.Count > 0 || eclipsed) && lights.All(l => here.IsAncestorOf(l)), $"{step}: the lights that light the scene are this zone's ({string.Join(", ", lights.Select(l => $"{l.GetPath()} {l.LightEnergy:F2}"))}{(eclipsed ? "; the sun eclipsed from here" : "")})");
         // No sound plays from a zone you left.
         var heard = _game.FindChildren("*", "", true, false).Where(n => n is AudioStreamPlayer { Playing: true, StreamPaused: false } or AudioStreamPlayer3D { Playing: true, StreamPaused: false })
