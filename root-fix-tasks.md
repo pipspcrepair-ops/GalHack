@@ -1332,6 +1332,29 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 - **Builds:** invasions of bases and their sirens (decided-vs-built.md section 4), beyond F22's raid on a base that won't pay its tribute: F22 builds the one attack on a sleeper's base, and this adds invasions by the faction's own reasons and the siren. F21's raids are on settlements, rolled as world events, never on a sleeper's base.
 - **Proof:** a base in faction territory is invaded by the rule, and its siren sounds.
 
+**F56 Bodies named by their place, and the sleeper's own names** (owner, 2 Dec: "they would be named by their star, followed by their number in orbit, and for a Moon they would be named by their star, the world number and their number- Sol 3, 1", "There shouldn't be a YOUR WORLD, that makes no sense, we have no world, not even the starter world", and "Players should be able to rename stars, worlds or moons or any other markers from maps"; M, medium effort, 2 slices: the names; renaming. Slice 2 after T4.6, the one marker source, whose faction records hold the new names)
+- **Today:**
+  - Stars have generated names (`GalaxyNames.Star`, shared/Galaxy/Core/Galaxy.cs:151).
+  - Bodies are named in the order they are made, not by orbit (StarSystem.cs:629, 641, 703, 716, 750, 818, 824). The start world is always "world 1" wherever it circles. Others are "world N", "the warm giant", "a moon of world 2", "the near moon", "the sister moon". `Charts.Tidy` (Charts.cs:163) trims these for the maps, at 13 call sites.
+  - The start world is called "YOUR WORLD" on the system map (MapLevels.cs:398, 461), in the flight readout (Spaceflight.Readout.cs:26) and in the warp list (Spaceflight.Warp.cs:96). `Charts.Bodies` (Charts.cs:114, 126) takes it as a label in place of the world's own name, with "Inner world" as the other label (MapLevels.cs:398). ChartTest.cs:181 and 184, MoonTest.cs:642 and FoldTest.cs:526 check for it.
+  - Nothing can be renamed.
+- **Slice 1, the names:**
+  - A world is its star's name and its place counting out from the star: Sol 3. A moon adds its own place counting out from its world: Sol 3, 1.
+  - The start world is named like any other. "YOUR WORLD", "Your world", "Inner world" and the "the …" names are deleted, along with `Charts.Bodies`' label parameter and `Charts.Tidy` and its 13 callers.
+  - One name source, the system's own, read by every map, readout and list.
+- **Slice 2, renaming:**
+  - Clicking a star's, world's, moon's or marker's name on any map puts a cursor at its end. The sleeper deletes and types. Enter keeps the new name, and it stays from then on, through saves.
+  - Planning's proposal: a new name is held in a record over the body's generated name, which stays underneath, and every reader shows it.
+- **For the owner:**
+  - Do gas giants count like any other world (as in Sol, where Jupiter is 5)? Do asteroid belts take a number, or stay outside the count?
+  - The map's "YOU ARE HERE" mark shows where the sleeper is, not a name. Does it stay?
+  - A moon of a moon (StarSystem.cs:750): Sol 3, 1, 1?
+  - Is a new name the sleeper's own, or their faction's, seen by every member?
+  - Does Escape, or clicking away, drop the edit? Is an empty name refused, and is there a length cap?
+- **Proof:**
+  - On 5 fresh systems, every world's number matches its place from the star and every moon's its place from its world. The start world is named like the rest, and no map, readout or list says "your world".
+  - A world, a moon, a star and a marker renamed on the map show the new name in every view, and still after a save and load.
+
 ## Band 5: multiplayer and modes
 
 **F4 Host and clients: real co-op** [#37](https://github.com/pipspcrepair-ops/GalHack/issues/37) (after T1.5, Tiers 2 and 3, T2.8c and T3.3b). Was T6.
