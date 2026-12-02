@@ -935,24 +935,24 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Builds:** the strip is drawn only while the sleeper is on a world, on any world, and never in space. `Game.InOrbit` (`Zone is OrbitZone`, Game.Orbit.cs:18) covers flight above the crossing and the warp and fold arrival zones; the warp and fold crossings themselves are traced first. `Spaceflight.Local`'s compass uses go with it (Visor.cs:342 and 366). Markers in COMPASS mode (`MarkersInWorld` false, Visor.cs:361) ride the strip, so in space they show where they stand, as in WORLD mode (Planning's proposal; the owner may say otherwise).
 - **Proof:** a visor check on the start world's surface, a moon's surface and another star's world shows the compass; in orbit over each, in open space, and during a warp and a fold it is gone, red first on today's build.
 
-**T7.11 One star sky per system, seen through the air** (M, medium effort; after T1.4, which gives each world its air thickness. Owner, 2 Dec: "If we went from space to a vac moon, the sky box should be the same, right?", then "whether or not we see the galaxy sky when on a world depends on atmospheric thickness and how lit up it is by the local sun")
+**T7.11 One star sky per system, seen through the air** (M, medium effort; after T1.4, which unifies the air figure (`Air.Thickness` and `DensityOf` already exist). Owner, 2 Dec: "If we went from space to a vac moon, the sky box should be the same, right?", then "whether or not we see the galaxy sky when on a world depends on atmospheric thickness and how lit up it is by the local sun")
 - **Today:**
   - The space sky is not freed when you land. While you are in a system, its orbit and the surfaces you have been to stay parked (Spaceflight.Worlds.cs:227). Only an orbit made for a jump and never entered is let go.
-  - Every world's sky bakes its own copy of the same star field: `new GalaxySky` per `SkyRig` (SkyRig.cs:289), each baking on a worker (GalaxySky.cs:119). In one system the start world, each moon and space hold the same textures. A fold makes one more for the star it goes to (Spaceflight.Fold.cs:251), which is right.
+  - Every world's sky bakes its own copy of the same star field: `new GalaxySky` per `SkyRig` (SkyRig.cs:289), each baking on a worker in `MoveTo` (shared/Galaxy/Engine/GalaxySky.cs:119). Space already binds the start world's copy (Spaceflight.Fold.cs:66, SpaceSky.cs:409), so the duplicates are each moon's and other world's own. A fold makes one more for the star it goes to (Spaceflight.Fold.cs:251), which is right.
   - An airless world's stars are drawn by the world's own sky shader (sky.gdshader), not space's (SpaceSky.cs), from its own copy of the stars. Whether the two look alike has not been seen side by side.
-  - Stars show by day by a three-step table on the kind of air: none fully, thin at 0.35, any other none (`StarsByDay`, SkySystem.cs:82, 122). The air's thickness, already in `Density` (`DensityOf`), and the sun's brightness are not read.
+  - Stars show by day by a three-step table on the kind of air: none fully, thin at 0.35, any other none (`StarsByDay`, SkySystem.cs:82, 122). At night they show fully but for cloud (`max(1 - day, stars_by_day) * (1 - overcast)`, sky.gdshader:753). The air's thickness, already in `Density` (`DensityOf`), and the sun's brightness are not read.
 - **Builds:**
   - **One star sky per system,** made once and shared by space and every world of it. A world's sky binds the system's, never bakes its own. A fold's new system makes its one sky, as today.
-  - **How much of the star sky shows** is one figure from the air's thickness at the sleeper's height and how brightly the local sun lights that air, replacing the `StarsByDay` table. No air shows the sky as space does, day or night. Thin air by day shows the brightest stars, thick air by day none, and at night every air shows them, dimmed by its thickness.
+  - **How much of the star sky shows** is one figure from the air's thickness and how brightly the local sun lights that air (owner), replacing the `StarsByDay` table and the night term. No air shows the sky as space does, day or night. Planning's proposal for the rest: the thickness at the sleeper's height; by day thin air shows the brightest stars and thick air none; at night every air shows them, dimmed by its thickness.
   - First, before the change: the space sky and an airless moon's sky shot from the same spot and direction, to see whether they match today.
 - **For the owner:** at night under thick or hazy air (ash, smog), do the stars fade entirely, or only dim?
 - **Proof:**
   - In a system, the star sky is baked once: landing on the start world, a moon and another world adds no bake and no new texture.
   - From an airless moon and from space just above it, the same direction shows the same stars at the same brightness, day or night.
-  - By day, stars show on an airless world, faintly on a thin-air world, and not on a thick-air one. At night they show on all three, dimmer with thicker air.
+  - On an airless, a thin-air and a thick-air world, by day and at night, the stars shown follow the figure the owner settles on, with less showing under thicker or brighter-lit air.
 
 **T7.12 The warp and fold effect covers everything outside the hull** (S, low effort; no dependencies. Owner, 2 Dec: "celestial bodies draw over the warp/fold special effect they should draw behind the warp special effect")
-- **The bug:** the jump's tunnel (`JumpView`) is a see-through sphere 60 m round the eye, drawn at the default draw order, 0, and writing no depth (JumpView.cs:30, 73). Everything in space it should cover is drawn later, at a higher order: bodies at 2 or 4 (SpaceSky.cs:316), rings at 3 and 5 (SpaceSky.cs:245, Globe.cs:926), a body's air at 10 (SpaceSky.cs:238), a near globe's ground and clouds at up to 2 (Globe.cs:1034). So they draw on top of it. Its own comment says nothing outside the hull shows in the tunnel. This is read from the code; the first step is a shot of it from the cockpit, mid-jump with a body in view.
+- **The bug:** the jump's tunnel (`JumpView`) is a see-through sphere 60 m round the eye, drawn at the default draw order, 0, and writing no depth (JumpView.cs:30, 73). Everything in space it should cover is drawn later, at a higher order: bodies at 2 or 4 (SpaceSky.cs:316), rings at 3 and 5 (SpaceSky.cs:245, Globe.cs:926), a body's air at 10 (SpaceSky.cs:238), a near globe's ground and clouds at -2 to 2 (Globe.cs:1034-1035). Those above 0 draw on top of it. Whether a body's order matters depends on its material being see-through: SpaceSky.cs:89 is `blend_mix` with `depth_draw_always`, so it is in that pass. Its own comment says nothing outside the hull shows in the tunnel. This is read from the code; the first step is a shot of it from the cockpit, mid-jump with a body in view.
 - **Builds:** one named draw order for space, in one place, in place of the numbers scattered through SpaceSky.cs and Globe.cs: the far sky, then bodies, rings and air in their present order, then the jump's tunnel over all of them. The cabin, drawn nearer than 60 m, stays in front of the tunnel.
 - **Proof:** mid-warp and mid-fold, with a planet, a moon, a ringed giant and a near globe in view, none shows through the tunnel's cover, while the cockpit stays in front of it. Red first on today's build.
 
@@ -1380,6 +1380,17 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 - **Proof:**
   - On 5 fresh systems, every world's number matches its place from the star and every moon's its place from its world. The start world is named like the rest, and no map, readout or list says "your world".
   - A world, a moon, a star and a marker renamed on the map show the new name in every view, and still after a save and load.
+
+**F57 A living galaxy sky** (owner, 2 Dec: "We'll need to improve the galaxy sky, too. Stars should twinkle, distant pulsars would pulse, and overall higher resolution and vivid"; M, medium effort; after T7.11, whose one sky per system pays for the larger bake, and T4.10, whose frame budget it fits)
+- **Today:** the star sky is baked per star into a 192-cell grid of up to 15 stars each, a 1024-wide star texture and 384-pixel glow faces (shared/Galaxy/Core/SkyView.cs:66-72). It holds still: nothing twinkles or pulses. The galaxy already rolls pulsars and magnetars (shared/Galaxy/Core/Galaxy.cs:8, GalaxyGen.cs:221, 261), but in the sky they are drawn as any other point.
+- **Builds:**
+  - **Stars twinkle,** each on its own beat from its id.
+  - **Pulsars pulse,** each at its own steady rate rolled from its id.
+  - **Higher resolution and more vivid:** sharper star points and glow, and stronger star and nebula colours, within the frame budget on the minimum spec.
+- **For the owner:**
+  - Do stars twinkle in space and on airless worlds too, or only seen through air (as real stars do)?
+  - F1 says a pulsar is a dim point light whose sweep is "a radiation event on its beat, not a light". Does the pulse in the sky stand beside that, the beat the same?
+- **Proof:** shots at the old and new resolution from the same spot; a short capture shows stars twinkling and a pulsar pulsing at its own rate; frame time on the minimum spec within budget.
 
 ## Band 5: multiplayer and modes
 
