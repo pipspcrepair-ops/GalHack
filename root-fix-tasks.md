@@ -935,6 +935,22 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Builds:** the strip is drawn only while the sleeper is on a world, on any world, and never in space. `Game.InOrbit` (`Zone is OrbitZone`, Game.Orbit.cs:18) covers flight above the crossing and the warp and fold arrival zones; the warp and fold crossings themselves are traced first. `Spaceflight.Local`'s compass uses go with it (Visor.cs:342 and 366). Markers in COMPASS mode (`MarkersInWorld` false, Visor.cs:361) ride the strip, so in space they show where they stand, as in WORLD mode (Planning's proposal; the owner may say otherwise).
 - **Proof:** a visor check on the start world's surface, a moon's surface and another star's world shows the compass; in orbit over each, in open space, and during a warp and a fold it is gone, red first on today's build.
 
+**T7.11 One star sky per system, seen through the air** (M, medium effort; after T1.4, which gives each world its air thickness. Owner, 2 Dec: "If we went from space to a vac moon, the sky box should be the same, right?", then "whether or not we see the galaxy sky when on a world depends on atmospheric thickness and how lit up it is by the local sun")
+- **Today:**
+  - The space sky is not freed when you land. While you are in a system, its orbit and the surfaces you have been to stay parked (Spaceflight.Worlds.cs:227). Only an orbit made for a jump and never entered is let go.
+  - Every world's sky bakes its own copy of the same star field: `new GalaxySky` per `SkyRig` (SkyRig.cs:289), each baking on a worker (GalaxySky.cs:119). In one system the start world, each moon and space hold the same textures. A fold makes one more for the star it goes to (Spaceflight.Fold.cs:251), which is right.
+  - An airless world's stars are drawn by the world's own sky shader (sky.gdshader), not space's (SpaceSky.cs), from its own copy of the stars. Whether the two look alike has not been seen side by side.
+  - Stars show by day by a three-step table on the kind of air: none fully, thin at 0.35, any other none (`StarsByDay`, SkySystem.cs:82, 122). The air's thickness, already in `Density` (`DensityOf`), and the sun's brightness are not read.
+- **Builds:**
+  - **One star sky per system,** made once and shared by space and every world of it. A world's sky binds the system's, never bakes its own. A fold's new system makes its one sky, as today.
+  - **How much of the star sky shows** is one figure from the air's thickness at the sleeper's height and how brightly the local sun lights that air, replacing the `StarsByDay` table. No air shows the sky as space does, day or night. Thin air by day shows the brightest stars, thick air by day none, and at night every air shows them, dimmed by its thickness.
+  - First, before the change: the space sky and an airless moon's sky shot from the same spot and direction, to see whether they match today.
+- **For the owner:** at night under thick or hazy air (ash, smog), do the stars fade entirely, or only dim?
+- **Proof:**
+  - In a system, the star sky is baked once: landing on the start world, a moon and another world adds no bake and no new texture.
+  - From an airless moon and from space just above it, the same direction shows the same stars at the same brightness, day or night.
+  - By day, stars show on an airless world, faintly on a thin-air world, and not on a thick-air one. At night they show on all three, dimmer with thicker air.
+
 ## Test upkeep, off the loop's path
 
 (owner, 2 Dec: "You have the director wasting time on non-essential bug fixes"). A gate line or a test fault is placed here with a known-failure row and is not worked, unless it blocks the journey (then it goes with the task it blocks) or the owner pulls it forward. A gate line from a game bug goes to that bug's own task, not here.
