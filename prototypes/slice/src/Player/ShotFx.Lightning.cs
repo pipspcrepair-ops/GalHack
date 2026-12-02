@@ -173,7 +173,7 @@ public partial class ShotFx
         float len = a.DistanceTo(b);
         _channels.Clear();
         if (len < 0.02f) { s.Mesh.ClearSurfaces(); return; }
-        Vector3 eye = GetViewport()?.GetCamera3D()?.GlobalPosition ?? a + Vector3.Up;
+        Vector3 eye = GalHack.View.Viewer.Of(this)?.GlobalPosition ?? a + Vector3.Up; // no viewer: faced up
         int depth = Math.Clamp((int)MathF.Ceiling(MathF.Log2(len / 0.3f)), 2, 6);
         float width = BoltWidth * s.Width * Mathf.Clamp(len / 6f, 0.6f, 1.4f);
         var main = new List<Vector3>();

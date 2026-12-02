@@ -1,0 +1,503 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using GalHack.Physics.Engine;
+using GalHack.View;
+using Godot;
+using PlanetSurface;
+using Slice.Game;
+using Slice.Orbit;
+using Slice.Surface;
+using Slice.Vessels;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// Each world in play is its own Godot world (root-fix task T2.2, slice 1). On a fresh world: the start surface, its orbit and
+/// its moon each have a World3D of their own, and the view draws the sleeper's; nothing physical sits outside a world; two
+/// running worlds never touch, nor see each other's bodies by a ray, with bodies staged at the same coordinates in each;
+/// parking a world pauses its space and nothing in it moves or ticks, while every body keeps its layers, masks, disable mode
+/// and space, and waking it resumes exactly, a rigid body in a cabin included; and through a climb, a descent stopped in its
+/// last 80 m, a climb back out and a whole descent, what the seam draws of the other world is handed back each time. Then
+/// parking and waking timed. --minspec=1, windowed, holds the timing to today's worst frames.
+///
+/// Run: .\tools\test.ps1 -Scene res://tests/WorldsTest.tscn  (timing: godot-q.ps1 -Console -After --minspec=1 --fixed-fps 60 --path prototypes/slice res://tests/WorldsTest.tscn)
+/// </summary>
+public partial class WorldsTest : Node
+{
+    const int WatchdogMinutes = 20;
+    /// <summary>The layer the staged bodies are on, and all they touch or a ray here sees: nothing in the game uses it.</summary>
+    const uint Staged = 1u << 29;
+
+    Game.Game _game;
+    Driver _drive;
+    FrameProbe _probe;
+    IEnumerator<int> _run;
+    readonly Dictionary<string, string> _args = new();
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    long _last;
+    bool Windowed => DisplayServer.GetName() != "headless";
+    Spaceflight Flight => _game.Spaceflight;
+
+    public override void _Ready()
+    {
+        Backstop.Limit(WatchdogMinutes);
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            int eq = arg.IndexOf('=');
+            if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
+        }
+        MinSpec.Apply(_args);
+        if (Windowed) DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
+        ProcessPriority = 2_000_000; // after the probe's last edge: the frame's callbacks are in
+        _run = Scenario().GetEnumerator();
+    }
+
+    /// <summary>The frame just drawn: its wall time from the last one, and its main thread's callbacks as CPU.</summary>
+    double _frameWall, _frameCpu;
+
+    public override void _Process(double delta)
+    {
+        long now = Stopwatch.GetTimestamp();
+        _frameWall = _last == 0 ? 0 : Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
+        _frameCpu = _probe?.LastCpuMs ?? 0;
+        _last = now;
+        if (_args.ContainsKey("minspec") && Engine.GetProcessFrames() % 30 == 0) MinSpec.Hold();
+        bool more;
+        try { more = _run.MoveNext(); }
+        catch (Exception e)
+        {
+            Fail($"scenario threw: {e}");
+            more = false;
+        }
+        if (more) return;
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        SetProcess(false);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
+    }
+
+    IEnumerable<int> Scenario()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) };
+        AddChild(_game);
+        Flight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "worlds-test-zones");
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
+        TreePausedOnlyToQuit();
+        for (int i = 0; i < 60 * 120 && !Flight.LoadOrbit(); i++) yield return 0;
+        SurfaceZone surface = _game.Surface, moon = Flight.MoonSurface;
+        OrbitZone orbit = _game.Orbit;
+        orbit.Camera = _game.Camera; // as an arrival would have it (its weather's lightning reads its eye)
+        if (!Check(orbit.Ready && moon != null, $"the orbit is made ({orbit.Ready}) with the start world's moon ({moon?.Name})")) yield break;
+        if (!moon.Making) moon.Make();
+        for (int i = 0; i < 60 * 180 && !moon.TryArrive(); i++) yield return 0;
+        if (!Check(moon.Arrived, $"the moon's surface arrived ({moon.ArriveSteps})")) yield break;
+        moon.Camera = _game.Camera;
+
+        bool costOnly = _args.GetValueOrDefault("only") == "cost"; // --only=cost: the timing alone
+        if (!costOnly)
+        {
+            NothingPhysicalOutsideAWorld();
+            WorldsOfTheirOwn(surface, orbit, moon);
+            foreach (int x in TwoWorlds(surface, orbit)) yield return x;
+            foreach (int x in TwoWorlds(surface, moon)) yield return x;
+            foreach (int x in Parking(surface)) yield return x;
+        }
+        _probe = new FrameProbe(this);
+        foreach (int x in Cost(surface, orbit)) yield return x;
+        if (!costOnly) foreach (int x in Seam(surface)) yield return x;
+    }
+
+    // ---- What a world is -----------------------------------------------------------------------
+
+    /// <summary>The scene tree is held only to quit (Shutdown, which stops what a parked world would run then): a grep of every script.</summary>
+    void TreePausedOnlyToQuit()
+    {
+        string repo = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", ".."));
+        var assign = new Regex(@"(?<who>[\w\.\(\)\?]*)\s*\.\s*(Paused\s*=(?!=)\s*(?<to>[^;]+)|SetPause\s*\((?<to>[^\)]*)\))");
+        var held = new List<string>();
+        int files = 0;
+        foreach (string root in new[] { "prototypes", "shared" })
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(repo, root), "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") || file.Contains(".godot")) continue;
+                files++;
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                    foreach (Match m in assign.Matches(lines[i]))
+                    {
+                        string who = m.Groups["who"].Value;
+                        if (!who.Contains("tree", StringComparison.OrdinalIgnoreCase)) continue; // a sky's own pause, not the scene tree's
+                        if (m.Groups["to"].Value.Trim() == "false") continue; // let go, never held
+                        held.Add($"{Path.GetRelativePath(repo, file)}:{i + 1}");
+                    }
+            }
+        Check(files > 100 && held.Count > 0 && held.All(h => h.Replace('\\', '/').StartsWith("shared/Bestiary/View/Shutdown.cs:")),
+            $"the scene tree is held only by Shutdown, to quit ({string.Join(", ", held)}; {files} scripts read)");
+    }
+
+    /// <summary>Under the game, outside every world: the view only. Nothing that collides, casts a ray, or is moved by a body.</summary>
+    void NothingPhysicalOutsideAWorld()
+    {
+        var moved = new HashSet<Node>();
+        foreach (SurfaceZone z in Flight.AllZones())
+            if (z.IsNodeReady())
+                foreach (BodyBinding b in z.Host.Bindings) moved.Add(b.Node);
+        var outside = new List<string>();
+        void Walk(Node n)
+        {
+            if (n is SubViewport { OwnWorld3D: true }) return; // a world of its own
+            if (n is CollisionObject3D or RayCast3D or ShapeCast3D || moved.Contains(n)) outside.Add($"{n.Name} ({n.GetType().Name})");
+            foreach (Node k in n.GetChildren()) Walk(k);
+        }
+        Walk(_game);
+        Check(outside.Count == 0, $"nothing physical under the game outside a world: {(outside.Count == 0 ? "none" : $"{outside.Count}, among them " + string.Join(", ", outside.Take(6)))}");
+    }
+
+    /// <summary>The start surface, the orbit and the moon each a Godot world of its own; the view draws the sleeper's, from a camera outside them all.</summary>
+    void WorldsOfTheirOwn(SurfaceZone surface, OrbitZone orbit, SurfaceZone moon)
+    {
+        World3D s = surface.GetWorld3D(), o = orbit.GetWorld3D(), m = moon.GetWorld3D();
+        Check(s != o && s != m && o != m && s.Space != o.Space && s.Space != m.Space && o.Space != m.Space && s.Scenario != o.Scenario,
+            "the start surface, its orbit and the moon each have a World3D of their own: their own physics space and scenario");
+        Check(_game.GetViewport().World3D == s && _game.Camera.GetParent() == _game,
+            $"the view draws the sleeper's world, the start surface's, from a camera outside every world (under {_game.Camera.GetParent()?.Name})");
+        Check(Viewer.Of(surface.Sky) == _game.Camera && Viewer.Of(orbit.Space) == null && Viewer.Of(moon.Sky) == null && Viewer.Of(_game.Figure) == _game.Camera,
+            "the view's camera is for the drawn world's nodes and the view's own; a node of a world not drawn has none (no viewer)");
+    }
+
+    // ---- Two worlds running at once ------------------------------------------------------------
+
+    /// <summary>
+    /// Bodies at the same coordinates in two running worlds: a slab in the first with a box resting on it, and a box at the
+    /// very place of that one in the second, falling. Neither world's bodies touch the other's, and no ray cast in one meets them.
+    /// </summary>
+    IEnumerable<int> TwoWorlds(SurfaceZone a, SurfaceZone b)
+    {
+        string pair = $"{a.Name} and {b.Name}";
+        Run(b); // both running: the second woken for this
+        for (int i = 0; i < 10; i++) yield return 0;
+        Vector3 p = _game.Survivor.WorldFeet + Vector3.Up * 400f;
+        GD.Print($"  staged in {pair}: P = 400 m over the sleeper's feet, {p:F1}; the slab in {a.Name} with its top 0.25 m over P, a box in each at P + 1.5 m up");
+        var slab = (StaticBody3D)Box(a, p, new Vector3(4f, 0.5f, 4f), null);
+        var resting = (RigidBody3D)Box(a, p + Vector3.Up * 1.5f, Vector3.One, Vector3.Zero);
+        var falling = (RigidBody3D)Box(b, p + Vector3.Up * 1.5f, Vector3.One, Vector3.Zero);
+        var touchedA = new HashSet<string>();
+        var touchedB = new HashSet<string>();
+        for (int i = 0; i < 90; i++)
+        {
+            yield return 0;
+            foreach (Node3D n in resting.GetCollidingBodies()) touchedA.Add(n.Name);
+            foreach (Node3D n in falling.GetCollidingBodies()) touchedB.Add(n.Name);
+        }
+        Check(touchedA.SetEquals(new[] { slab.Name.ToString() }) && MathF.Abs(resting.GlobalPosition.Y - (p.Y + 0.75f)) < 0.1f,
+            $"{pair}: the box in {a.Name} came to rest on its slab, touching only it ({string.Join(", ", touchedA)}; {resting.GlobalPosition.Y - p.Y:F2} m over P)");
+        Check(touchedB.Count == 0 && falling.GlobalPosition.Y < p.Y - 3f,
+            $"{pair}: the box at the same place in {b.Name} touched nothing and fell on through P ({string.Join(", ", touchedB)}; {falling.GlobalPosition.Y - p.Y:F1} m from P)");
+        // Rays through P from over it, each world's own box left out: one world's sees its slab, the other's sees nothing.
+        Godot.Collections.Dictionary Ray(SurfaceZone z, CollisionObject3D own) =>
+            z.GetWorld3D().DirectSpaceState.IntersectRay(new PhysicsRayQueryParameters3D { From = p + Vector3.Up * 5f, To = p + Vector3.Down * 5f, CollisionMask = Staged, Exclude = new Godot.Collections.Array<Rid> { own.GetRid() } });
+        var inA = Ray(a, resting);
+        var inB = Ray(b, falling);
+        Check(inA.Count > 0 && (GodotObject)inA["collider"] == slab && inB.Count == 0,
+            $"{pair}: a ray down through P meets the slab in {a.Name}'s world and nothing in {b.Name}'s ({(inB.Count > 0 ? ((Node)inB["collider"]).Name : "nothing")})");
+        foreach (Node n in new Node[] { slab, resting, falling }) n.QueueFree();
+        Park(b);
+        yield return 0;
+    }
+
+    /// <summary>A staged box on the staged layer only: still (null velocity), or a rigid body moving at the velocity given.</summary>
+    static CollisionObject3D Box(Node into, Vector3 at, Vector3 size, Vector3? velocity, bool weightless = false)
+    {
+        CollisionObject3D body = velocity is { } v
+            ? new RigidBody3D { LinearVelocity = v, GravityScale = weightless ? 0f : 1f, ContactMonitor = true, MaxContactsReported = 8, CanSleep = false }
+            : new StaticBody3D();
+        body.Name = $"Staged{body.GetType().Name}{into.Name}";
+        body.CollisionLayer = Staged;
+        body.CollisionMask = Staged;
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        into.AddChild(body);
+        ((Node3D)body).GlobalPosition = at;
+        return body;
+    }
+
+    // ---- Parking -------------------------------------------------------------------------------
+
+    /// <summary>A world parked or woken: the game's own call.</summary>
+    static void Park(SurfaceZone z) => OwnWorld.Of(z).Park();
+
+    static void Run(SurfaceZone z) => OwnWorld.Of(z).Run();
+
+    /// <summary>The world a node is held in, for its space: the nearest viewport with a world of its own, else the view's.</summary>
+    static World3D WorldOf(Node n) => n.GetViewport().FindWorld3D();
+
+    /// <summary>
+    /// The start surface parked with two rigid bodies drifting in it, one in its own world and one in the bunker's cabin, and a
+    /// node that counts its ticks. Parked: its space and the cabin's stop, nothing moves or ticks, and every body keeps its
+    /// layers, masks, disable mode and its place in its space. Woken: each goes on exactly as it was.
+    /// </summary>
+    IEnumerable<int> Parking(SurfaceZone s)
+    {
+        Vessel bunker = _game.Bunker.Ruin;
+        Vector3 q = _game.Survivor.WorldFeet + Vector3.Up * 600f;
+        var drifting = (RigidBody3D)Box(s, q, Vector3.One, new Vector3(2f, 0f, 0f), weightless: true);
+        var aboard = (RigidBody3D)Box(bunker.Cabin, new Vector3(0f, 60f, 0f), Vector3.One, new Vector3(0f, 0f, 1f), weightless: true);
+        GD.Print($"  staged in {s.Name}: Q = 600 m over the sleeper's feet, {q:F1}, a weightless box at Q drifting 2 m/s east; one 60 m over the bunker's cabin floor (cabin-local (0, 60, 0)) drifting 1 m/s south");
+        var ticks = new Ticker { Name = "Ticker" };
+        s.AddChild(ticks);
+        for (int i = 0; i < 10; i++) yield return 0;
+        // Every body of the world, its cabins' too, as it was.
+        var bodies = new List<CollisionObject3D>();
+        void Gather(Node n)
+        {
+            if (n is CollisionObject3D c) bodies.Add(c);
+            foreach (Node k in n.GetChildren()) Gather(k);
+        }
+        Gather(s);
+        string Was(CollisionObject3D c) => $"{c.CollisionLayer}/{c.CollisionMask}/{c.DisableMode}/{SpaceOf(c)}";
+        var before = bodies.ToDictionary(c => c, Was);
+        Rid space = WorldOf(s).Space, cabin = WorldOf(aboard).Space;
+        Park(s);
+        yield return 0;
+        var at = (Drifting: drifting.GlobalPosition, Aboard: aboard.Position, V: drifting.LinearVelocity, VAboard: aboard.LinearVelocity, Ticks: ticks.Count);
+        for (int i = 0; i < 60; i++) yield return 0;
+        var changed = bodies.Where(c => IsInstanceValid(c) && Was(c) != before[c]).Select(c => $"{c.Name}: {before[c]} -> {Was(c)}").ToList();
+        Check(changed.Count == 0, $"parked, all {bodies.Count} bodies of {s.Name} and its cabins keep their layers, masks, disable mode and space ({(changed.Count == 0 ? "all" : $"{changed.Count} changed, among them " + string.Join("; ", changed.Take(4)))})");
+        Check(!PhysicsServer3D.SpaceIsActive(space) && !PhysicsServer3D.SpaceIsActive(cabin) && space != cabin,
+            $"parked, its physics space is paused ({(PhysicsServer3D.SpaceIsActive(space) ? "stepping" : "paused")}) and the bunker's cabin's with it ({(PhysicsServer3D.SpaceIsActive(cabin) ? "stepping" : "paused")})");
+        Check(drifting.GlobalPosition == at.Drifting && aboard.Position == at.Aboard && ticks.Count == at.Ticks,
+            $"parked, nothing moves or ticks for 60 ticks: drifted {drifting.GlobalPosition.DistanceTo(at.Drifting):F3} m, aboard {aboard.Position.DistanceTo(at.Aboard):F3} m, {ticks.Count - at.Ticks} ticks");
+        Run(s);
+        Vector3 v = drifting.LinearVelocity, vAboard = aboard.LinearVelocity; // as it wakes, before its first step
+        for (int i = 0; i < 31; i++) yield return 0;
+        float went = drifting.GlobalPosition.DistanceTo(at.Drifting), wentAboard = aboard.Position.DistanceTo(at.Aboard);
+        Check(v == at.V && vAboard == at.VAboard && MathF.Abs(went - 2f * 31f / 60f) < 0.1f && MathF.Abs(wentAboard - 31f / 60f) < 0.1f && ticks.Count > at.Ticks + 25,
+            $"woken, each goes on exactly as it was: velocities {v} and {vAboard} (were {at.V} and {at.VAboard}), drifted {went:F2} m and {wentAboard:F2} m in 31 ticks, {ticks.Count - at.Ticks} ticks");
+        foreach (Node n in new Node[] { drifting, aboard, ticks }) n.QueueFree();
+    }
+
+    static Rid SpaceOf(CollisionObject3D c) => c is Area3D ? PhysicsServer3D.AreaGetSpace(c.GetRid()) : PhysicsServer3D.BodyGetSpace(c.GetRid());
+
+    /// <summary>A node that counts its physics ticks.</summary>
+    partial class Ticker : Node
+    {
+        public int Count;
+        public override void _PhysicsProcess(double delta) => Count++;
+    }
+
+    // ---- The seam ------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The Skiff flown up through the crossing, down into the descent's last 80 m and stopped there, back up out of the band, and
+    /// all the way down. Each time, every drawn node of the surface's sky and the Skiff is in its own world's scenario; in the
+    /// last 80 m the surface is drawn, the Skiff in it, a piece of it hidden and shown again or taken out and put back as well.
+    /// </summary>
+    IEnumerable<int> Seam(SurfaceZone surface)
+    {
+        foreach (int x in _drive.Harness.Aboard()) yield return x;
+        Vessel v = _game.Survivor.Seated;
+        int underSky = 0, inBand = 0;
+        foreach (int x in _drive.Harness.Climb(() =>
+                 {
+                     if (!_game.InOrbit || Flight.Band is <= 0.1f or >= 0.9f) return;
+                     inBand++;
+                     if (_game.GetViewport().World3D == _game.Orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment) underSky++;
+                 })) yield return x;
+        OrbitZone orbit = _game.Orbit;
+        if (!Check(_game.InOrbit && v.Zone == orbit, "the Skiff climbs out into orbit")) yield break;
+        Check(inBand > 0 && underSky == inBand, $"climbing the band the orbit is drawn under the surface's sky, lent to it: {underSky} of {inBand} ticks");
+        foreach (int x in InOwnWorlds("over the band after the climb", surface, orbit, v)) yield return x;
+
+        // Down to just over the cap, stopped, then at a creep into the last 80 m over the crossing, and held there.
+        Celestial c = orbit.Anchor;
+        float Height() => c.Height(v.Body.Position.ToGodot());
+        foreach (int x in _drive.Harness.Descend(c, v, until: () => Height() < c.Ceiling + 150f)) yield return x;
+        foreach (int x in _drive.Pilot.Stop()) yield return x;
+        Check(_game.InOrbit && Flight.Aligned && _game.GetViewport().World3D == orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment
+              && Flight.Lent.Nodes.Any(l => l.Node == surface.Sky),
+            $"coming down the band ({Height():F0} m) the orbit is drawn under the surface's sky, lent to it ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))})");
+        for (int i = 0; i < 60 * 60 && _game.InOrbit && Height() > c.Ceiling - 30f; i++)
+        {
+            _game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - c.Centre).Normalized()) < 6f);
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Pilot.Stop(2f)) yield return x;
+        if (!Check(_game.InOrbit && Height() < c.Ceiling && Height() > c.Ceiling - OrbitRules.Shared.Crossing.Gap,
+                $"the Skiff held in the descent's last 80 m, still in orbit ({Height():F0} m, the cap at {c.Ceiling:F0})")) yield break;
+        World3D drawn = _game.GetViewport().World3D;
+        Check(drawn == surface.GetWorld3D() && drawn != orbit.GetWorld3D(), "in the last 80 m the view draws the surface's world, with the Skiff still in the orbit's");
+        Check(Flight.Lent.Nodes.Select(l => (l.Node, l.Into)).SequenceEqual(new[] { ((Node)v.Node, drawn) }) && Viewer.Of(v.View) == _game.Camera
+              && (orbit.Wrecks.FirstOrDefault() is not { } wreck || Viewer.Of(wreck.Node) == null),
+            $"only the Skiff is lent to the surface's world ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))}): its view code sees the camera, the orbit's wrecks none");
+        var all = Geometry(v.Node).ToList();
+        if (!Rendered) GD.Print("  (headless: no renderer to ask which scenario each piece is drawn in; that is checked windowed)");
+        else
+        {
+            int shown = all.Count(g => InScenario(g, drawn.Scenario));
+            Check(all.Count > 0 && shown == all.Count, $"the Skiff is drawn in the surface's world: {shown} of {all.Count} of its pieces");
+        }
+        if (all.Count > 0 && Rendered)
+        {
+            GeometryInstance3D piece = all[0];
+            piece.Visible = false;
+            yield return 0;
+            piece.Visible = true;
+            yield return 0;
+            bool afterShown = InScenario(piece, drawn.Scenario);
+            Node parent = piece.GetParent();
+            parent.RemoveChild(piece);
+            parent.AddChild(piece);
+            yield return 0;
+            Check(afterShown && InScenario(piece, drawn.Scenario), $"a piece of it hidden and shown again, then taken out and put back, is still drawn there ({piece.Name})");
+        }
+
+        // Back up out of the band before the crossing.
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 60 * 120 && _game.InOrbit && Flight.Band < 1f; i++) yield return 0;
+        for (int i = 0; i < 60 * 3; i++) yield return 0;
+        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Pilot.Stop()) yield return x;
+        Check(_game.InOrbit && Flight.Band >= 1f, $"the Skiff climbs back out of the band without crossing ({Height():F0} m)");
+        foreach (int x in InOwnWorlds("climbed back out from the descent's last 80 m", surface, orbit, v)) yield return x;
+
+        // All the way down.
+        foreach (int x in _drive.Harness.Descend(orbit.Anchor, v)) yield return x;
+        if (!Check(!_game.InOrbit && v.Zone == surface, "the Skiff comes down through the crossing onto the surface")) yield break;
+        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
+        NothingPhysicalOutsideAWorld(); // and after the crossings, what goes with the sleeper included
+    }
+
+    /// <summary>Every drawn piece of the surface's sky (its cloud deck shown for the look) and of the Skiff in its own world's scenario.</summary>
+    IEnumerable<int> InOwnWorlds(string when, SurfaceZone surface, OrbitZone orbit, Vessel v)
+    {
+        bool deck = surface.Sky.CloudDeck.Visible;
+        surface.Sky.CloudDeck.Visible = true;
+        yield return 0;
+        yield return 0; // drawn a frame
+        var all = Geometry(surface.Sky).Concat(Geometry(v.Node)).ToList();
+        var astray = all.Where(g => Rendered && !InScenario(g, g.GetWorld3D().Scenario)).Select(g => g.Name.ToString()).ToList();
+        surface.Sky.CloudDeck.Visible = deck;
+        Check(all.Count > 0 && astray.Count == 0 && surface.GetWorld3D() != orbit.GetWorld3D() && Flight.Lent.Count == 0,
+            $"{when}: nothing lent ({Flight.Lent.Count}), all {all.Count} drawn pieces of the surface's sky and the Skiff in their own world's scenario, the surface's and the orbit's apart ({string.Join(", ", astray.Take(4))})");
+    }
+
+    /// <summary>Every shown geometry with something in it under a node, in its own world (a cabin's is never drawn).</summary>
+    static IEnumerable<GeometryInstance3D> Geometry(Node n)
+    {
+        if (n is GeometryInstance3D g && g.IsVisibleInTree() && g.GetAabb().HasVolume()) yield return g;
+        foreach (Node k in n.GetChildren())
+            if (k is not SubViewport)
+                foreach (GeometryInstance3D x in Geometry(k)) yield return x;
+    }
+
+    /// <summary>A renderer to ask (headless runs have none: their meshes have no bounds to find them by).</summary>
+    static bool Rendered => RenderingServer.GetRenderingDevice() != null;
+
+    /// <summary>Whether the renderer holds a node's instance in a scenario (its own bounds asked of that scenario).</summary>
+    static bool InScenario(GeometryInstance3D g, Rid scenario)
+    {
+        Aabb box = (g.GlobalTransform * g.GetAabb()).Grow(2000f); // wide: what the renderer holds of a moving, displaced or custom-bounded piece is found too (only its own id counts)
+        ulong id = g.GetInstanceId();
+        foreach (long found in RenderingServer.InstancesCullAabb(box, scenario))
+            if ((ulong)found == id) return true;
+        return false;
+    }
+
+    // ---- Park and wake cost --------------------------------------------------------------------
+
+    /// <summary>The drawn frames watched from each call: the one it is made in and after it (before T2.2 a world parked or woke a piece a frame over 2 to 5).</summary>
+    const int Window = 6;
+    const int Rounds = 5, Settle = 120;
+
+    /// <summary>
+    /// The orbit woken and parked, then the start surface parked and woken, five times, each on a physics tick inside the frame
+    /// measured: the call's own time and the worst of the frames it is made in and the few after, by wall and by the main thread's
+    /// CPU, beside as many with nothing done. With --minspec=1, windowed, no park or wake frame may take the main thread past the
+    /// 16.7 ms frame budget (ARCHITECTURE.md 2b).
+    /// </summary>
+    IEnumerable<int> Cost(SurfaceZone surface, OrbitZone orbit)
+    {
+        for (int i = 0; i < 120; i++) yield return 0;
+        GD.Print($"  nodes: the surface {Count(surface)}, the orbit {Count(orbit)}");
+        var worst = new Dictionary<string, (double Call, Worst Frames)>();
+        for (int round = 1; round <= Rounds; round++)
+            foreach (var (name, act) in new (string, Action)[]
+                     {
+                         ("nothing done", () => { }),
+                         ("wake the orbit", () => Run(orbit)),
+                         ("park the orbit", () => Park(orbit)),
+                         ("park the surface", () => Park(surface)),
+                         ("wake the surface", () => Run(surface)),
+                     })
+            {
+                for (int i = 0; i < Settle; i++) yield return 0;
+                _onTick = act; // made on a physics tick, inside the frame's measured callbacks
+                while (_onTick != null) yield return 0;
+                double ms = _callMs;
+                var frames = new Worst();
+                frames.Add(_frameWall, _frameCpu); // the frame it was made in
+                foreach (int x in Watch(frames)) yield return x;
+                GD.Print($"  timing {name} (round {round}): the call {ms:F1} ms; worst frame of the {Window} from it {frames}");
+                worst[name] = worst.TryGetValue(name, out var w) ? (Math.Max(ms, w.Call), w.Frames.Max(frames)) : (ms, frames);
+            }
+        foreach (var (name, (call, frames)) in worst)
+            GD.Print($"  timing {name}, worst of {Rounds} rounds: the call {call:F1} ms, worst frame {frames}");
+        if (!_args.ContainsKey("minspec") || !Windowed) yield break;
+        foreach (string name in new[] { "wake the orbit", "park the orbit", "park the surface", "wake the surface" })
+            Check(worst[name].Frames.Cpu <= 16.7, $"{name} on the min-spec stand-in: worst frame {worst[name].Frames.Cpu:F1} ms of main thread CPU, within the 16.7 ms budget");
+    }
+
+    /// <summary>The worst frame of a window: its wall time and its main thread's CPU, and how many frames ran late.</summary>
+    sealed class Worst
+    {
+        public double Wall, Cpu;
+        public int Late, Frames;
+        public void Add(double wall, double cpu)
+        {
+            Frames++;
+            Wall = Math.Max(Wall, wall);
+            Cpu = Math.Max(Cpu, cpu);
+            if (wall > 20.0) Late++;
+        }
+        public Worst Max(Worst o) => new() { Wall = Math.Max(Wall, o.Wall), Cpu = Math.Max(Cpu, o.Cpu), Late = Late + o.Late, Frames = Frames + o.Frames };
+        public override string ToString() => $"{Wall:F1} ms wall, {Cpu:F1} ms of main thread CPU ({Late} of {Frames} frames over 20 ms)";
+    }
+
+    /// <summary>A call to make on the next physics tick (inside the frame probe's edges, so its frame counts it), and its time.</summary>
+    Action _onTick;
+    double _callMs;
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_onTick == null) return;
+        var watch = Stopwatch.StartNew();
+        _onTick();
+        _callMs = watch.Elapsed.TotalMilliseconds;
+        _onTick = null;
+    }
+
+    /// <summary>The frame the call was made in and the ones after it.</summary>
+    IEnumerable<int> Watch(Worst into)
+    {
+        for (int i = 0; i < Window; i++)
+        {
+            yield return 0;
+            into.Add(_frameWall, _frameCpu);
+        }
+    }
+
+    static int Count(Node n)
+    {
+        int c = 1;
+        foreach (Node k in n.GetChildren()) c += Count(k);
+        return c;
+    }
+}

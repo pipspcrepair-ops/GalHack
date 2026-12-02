@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using GalHack.View;
 using Godot;
 using Slice.Surface;
 using Slice.Vessels;
@@ -151,10 +152,41 @@ public partial class Spaceflight
         else
         {
             KeepOneClock();
+            _underCap = false;
             ThinTheAir();
         }
         DrawOthers();
         Lap("other bodies");
+        View();
+    }
+
+    // ---- What the view draws at the seam -------------------------------------------------------
+
+    /// <summary>What the drawn world shows of another at the seam (tests read it).</summary>
+    public readonly Loan Lent = new();
+
+    /// <summary>Aligned in orbit under the cap: the last 80 m of a descent, over its crossing (<see cref="PlaceSeam"/>).</summary>
+    bool _underCap;
+
+    /// <summary>
+    /// Which world is drawn (ARCHITECTURE.md rule 12), and what of the other it shows, with no node moved. The sleeper's world
+    /// is drawn, with one exception: in the last 80 m of a descent (in orbit, aligned, under the cap, over the crossing at the cap
+    /// less the gap) the land shows under the sheet, so the surface is drawn, and the crosser is lent into it until the crossing
+    /// puts it there; climbing back over the cap gives it back. Over the band the surface's sky is lent into the orbit while it
+    /// shows. T2.8c's seam rework replaces both: the one place the drawn world isn't the sleeper's.
+    /// </summary>
+    void View()
+    {
+        SurfaceZone drawn = Game.InOrbit && _aligned && _underCap ? Below : Game.Zone;
+        Game.Draw(drawn);
+        SurfaceZone s = Below;
+        Node sky = s != drawn && s.Sky != null && SurfaceShown ? s.Sky : null;
+        Node crosser = Carrier() is { } v && v.Zone != drawn ? v.Node : null;
+        foreach (var (n, _) in Lent.Nodes.ToList())
+            if (n != sky && n != crosser) Lent.Return(n);
+        World3D into = OwnWorld.Of(drawn).FindWorld3D();
+        if (sky != null) Lent.Lend(sky, into);
+        if (crosser != null) Lent.Lend(crosser, into);
     }
 
     /// <summary>Puts both skies' bodies where the system has them this moment, from your eye in orbit: the surface's own sky drew itself while it was running.</summary>
@@ -278,6 +310,7 @@ public partial class Spaceflight
         s.Visible = shown;
         s.Light.Active = shown;
         foreach (WorldEnvironment w in s.Sky.GetChildren().OfType<WorldEnvironment>()) w.Environment = shown ? s.Sky.Environment : null;
+        View(); // its sky lent to the orbit or given back now, before the orbit's own sky shows (AllSpace)
     }
 
     /// <summary>Whether the surface below is drawn, and its land, as each was left (the start world's are, to begin with).</summary>
@@ -312,15 +345,15 @@ public partial class Spaceflight
     const int ManyKids = 24;
     const double GroundTurnMs = 1.5;
 
-    /// <summary>What a piece of a turn does to its node: shown or hidden, held parked (once its twigs are), woken.</summary>
-    enum Step { Show, Hide, Hidden, Hold, Held, Wake }
+    /// <summary>What a piece of a turn does to its node: shown, or hidden (once its twigs are).</summary>
+    enum Step { Show, Hide, Hidden }
 
     readonly record struct Piece(Node Node, Step Step, int Depth);
 
     /// <summary>Where the twigs hidden apart from their branches are noted, to be shown again branch first.</summary>
     List<Node3D> _hiding;
 
-    /// <summary>The land's showing or hiding, laid out a piece at a time as it goes (the zones' parking and waking: <see cref="ZoneWork"/>).</summary>
+    /// <summary>The land's showing or hiding, laid out a piece at a time as it goes.</summary>
     readonly Stack<Piece> _groundWork = new();
 
     /// <summary>The pieces of a turn that took more than <see cref="SlowTurnMs"/> each, the first few (tests print them).</summary>
@@ -330,44 +363,27 @@ public partial class Spaceflight
     /// <summary>
     /// Showing or hiding a node visits everything under it, and the land is thousands of nodes: all
     /// at once it cost 80 ms of the crossing's frame. It goes a little a frame, the sheet in front of
-    /// it the while, so what's left of the land for those few frames can't be seen. A zone's parking and waking
-    /// (<see cref="Park"/>) go the same way, alongside. Even laying the pieces out is done as they come.
+    /// it the while, so what's left of the land for those few frames can't be seen. Even laying the pieces out is done as they come.
     /// </summary>
-    void TurnGround()
-    {
-        long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        foreach (ZoneWork w in _workOf.Values)
-        {
-            Turn(w.Pieces, w, from: started);
-            if (w.Pieces.Count > 0) continue;
-            Settled(w);
-            if (w.Doing == null) continue;
-            GD.Print($"[{w.Doing} over {Engine.GetProcessFrames() - w.Since} frames]");
-            w.Doing = null;
-        }
-        Turn(_groundWork);
-    }
+    void TurnGround() => Turn(_groundWork);
 
-    /// <summary>
-    /// A stack's pieces, as many as fit in <see cref="GroundTurnMs"/> from <paramref name="from"/> (now if 0), one at the least: the
-    /// land's showing and the zones' parking and waking each get their share of a frame.
-    /// </summary>
-    void Turn(Stack<Piece> work, ZoneWork zone = null, bool all = false, long from = 0)
+    /// <summary>A stack's pieces, as many as fit in <see cref="GroundTurnMs"/>, one at the least (all of them with <paramref name="all"/>).</summary>
+    void Turn(Stack<Piece> work, bool all = false)
     {
-        long started = from != 0 ? from : System.Diagnostics.Stopwatch.GetTimestamp(), at = System.Diagnostics.Stopwatch.GetTimestamp();
+        long started = System.Diagnostics.Stopwatch.GetTimestamp(), at = started;
         while (work.TryPop(out Piece p))
         {
-            if (IsInstanceValid(p.Node)) Do(work, p, zone);
+            if (IsInstanceValid(p.Node)) Do(work, p);
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
             double ms = System.Diagnostics.Stopwatch.GetElapsedTime(at, now).TotalMilliseconds;
-            if (ms > SlowTurnMs && SlowTurns.Count < 40 && IsInstanceValid(p.Node)) SlowTurns.Add($"{p.Step} {p.Node.Name} ({p.Node.GetType().Name}, {p.Node.GetChildCount()} children{(p.Depth == 0 && p.Step == Step.Held ? $": {string.Join(", ", p.Node.GetChildren().Where(k => k.ProcessMode != ProcessModeEnum.Disabled).Select(k => $"{k.Name} {k.ProcessMode} {k.GetChildCount()}"))} not held" : "")}) {ms:F1} ms");
+            if (ms > SlowTurnMs && SlowTurns.Count < 40 && IsInstanceValid(p.Node)) SlowTurns.Add($"{p.Step} {p.Node.Name} ({p.Node.GetType().Name}, {p.Node.GetChildCount()} children) {ms:F1} ms");
             at = now;
             if (!all && System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalMilliseconds > GroundTurnMs) return;
         }
     }
 
 
-    void Do(Stack<Piece> work, Piece p, ZoneWork zone)
+    void Do(Stack<Piece> work, Piece p)
     {
         Node n = p.Node;
         switch (p.Step)
@@ -388,9 +404,6 @@ public partial class Spaceflight
                 break;
             case Step.Hidden:
                 ((Node3D)n).Visible = false;
-                break;
-            default:
-                ModeStep(zone, p);
                 break;
         }
     }
@@ -541,6 +554,7 @@ public partial class Spaceflight
         Stars.Poll();
         o.Space.Galaxy(Stars);
         HandOverFrames(at);
+        _underCap = _aligned && y < Ceiling;
         if (!_aligned || y >= BandTop)
         {
             AirGone = 1f;
@@ -555,11 +569,11 @@ public partial class Spaceflight
         _band = f;
         AirGone = AirGoneAt(y);
         SurfaceZone s = Below;
+        o.Space.Show(false, 0f); // first: the orbit's own environment let go before the surface's is lent to its world
         ShowSurface(true);
         Lap("surface shown");
         ShowGround(y < Ceiling);
         Lap("ground");
-        o.Space.Show(false, 0f);
         SkyTurn();
         Lap("space sky");
         s.Sky.CloudDeckFade = (1f - AirGone) * SkyClouds(y); // before it is placed: a surface not seen yet has its deck at full

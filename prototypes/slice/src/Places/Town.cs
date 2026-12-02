@@ -1615,7 +1615,7 @@ public sealed partial class Town : IKeeper
     {
         if (_view == null || !Rolled) return;
         _frame++;
-        Camera3D eye = _view.GetViewport()?.GetCamera3D();
+        Camera3D eye = GalHack.View.Viewer.Of(_view); // none: no viewer, so only those that must be are posed
         Godot.Collections.Array<Plane> frustum = eye?.GetFrustum();
         Vector3 toSun = _places.Zone.Sky?.ToSun ?? Vector3.Up;
         // Where a body's shadow falls, from its top (the sun's way along the ground, as far as a low sun throws it).
@@ -1635,8 +1635,8 @@ public sealed partial class Town : IKeeper
             // posed: built out of sight, it dissolves in there and stands where they are, not first shown as they come into view.)
             bool needed = p.Engaged || p.Dead && !p.Laid || p.View is { Drawn: null };
             // (Out of sight both where they are and where they were last drawn: a body left drawn in view is posed on from there.)
-            if (!needed && frustum != null && p.View != null && !InSight(eye, frustum, World(p.Pos), shadow)
-                && !(p.View.Drawn != null && p.Rig != null && InSight(eye, frustum, p.View.GlobalTransform * p.Rig.ChestPoint, shadow))) continue;
+            if (!needed && p.View != null && (frustum == null || !InSight(eye, frustum, World(p.Pos), shadow)
+                && !(p.View.Drawn != null && p.Rig != null && InSight(eye, frustum, p.View.GlobalTransform * p.Rig.ChestPoint, shadow)))) continue;
             // Further off, posed every few frames with the time between (as their steps already are, Due): a body 40 m off is a
             // few dozen pixels tall.
             if (!needed && (_frame + i) % PoseFrames(p.PoseAway) != 0) continue;

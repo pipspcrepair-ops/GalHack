@@ -27,7 +27,7 @@ public partial class TerrainStreamer
         return _meshHeight[(b.Plant, b.Variant)] = m.GetAabb().End.Y;
     }
 
-    Vector3 Eye() => GetViewport()?.GetCamera3D()?.GlobalPosition ?? Focus;
+    Vector3 Eye() => GalHack.View.Viewer.Of(this)?.GlobalPosition ?? Focus; // no viewer: the focus streamed round
 
     readonly Dictionary<(long, int), (float Shows, float Size, float Away)> _popBefore = new(), _popAfter = new();
 

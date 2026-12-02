@@ -44,6 +44,9 @@ public static class Shutdown
                 case AudioStreamPlayer2D p: p.Stop(); break;
                 case AudioStreamPlayer3D p: p.Stop(); break;
             }
+            // What runs only while the tree is held (a parked world's pause, GalHack.Physics.Engine.OwnWorld) must not run while it
+            // is held below: it stays off.
+            if (n.ProcessMode == Node.ProcessModeEnum.WhenPaused) n.ProcessMode = Node.ProcessModeEnum.Disabled;
         }
         Backstop.Stage("sound stopped");
         // Real time, not frames: headless frames can pass faster than the mixer steps.

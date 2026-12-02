@@ -159,14 +159,14 @@ public partial class PoiLayer : Node3D
         if (_world == null) return;
         _time += delta;
         Animate(_time);
-        Camera3D eye = GetViewport().GetCamera3D();
-        Vector3 camera = eye?.GlobalPosition ?? Vector3.Zero;
+        if (GalHack.View.Viewer.Of(this) is not { } eye) return; // no viewer: nothing to stand round
+        Vector3 camera = eye.GlobalPosition;
         _focus = camera;
         if (Builds != null)
         {
             Builds.Focus(camera.X, camera.Z);
             // A place is drawn as far as the camera sees (its far mesh, or its plain block till built): built out to there.
-            if (eye != null) Builds.Range = eye.Far;
+            Builds.Range = eye.Far;
         }
         if (Tiered) TickTiers(camera);
         foreach (Place p in _places)

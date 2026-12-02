@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Physics.Engine;
 using Godot;
 using PlanetSurface.Skies;
 using PlanetSurface.World;
@@ -19,8 +20,9 @@ namespace Slice.Orbit;
 /// <item>A gas giant, the star or a belt has no ground: its orbit is space in its own frame, its giant or star drawn by
 /// space's sky and solid at its true radius, and a giant's moons in it with surfaces of their own.</item>
 /// </list>
-/// Each zone keeps its world's own rest frame, so nothing is matched on arrival. A zone left waits parked as it was, with
-/// everything in it, its records the ledger's like every other zone's; nothing is kept in any other store.
+/// Each zone keeps its world's own rest frame, so nothing is matched on arrival. Each is a Godot world of its own
+/// (<see cref="Game.Game.AddWorld"/>). A zone left waits parked as it was, with everything in it, its records the ledger's like
+/// every other zone's; nothing is kept in any other store.
 /// </summary>
 public partial class Spaceflight
 {
@@ -121,9 +123,9 @@ public partial class Spaceflight
         var zone = new SurfaceZone
         {
             Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Data = home.Data, Spec = body.Spec, Context = new BuildContext { Share = ShareFor(body) }, SkySurfaces = SurfacesHere, Body = body,
-            MakeLater = !now, ProcessMode = ProcessModeEnum.Disabled, Visible = false,
+            MakeLater = !now, Visible = false,
         };
-        Game.AddChild(zone);
+        Game.AddWorld(zone);
         Mute(zone);
         zone.Physics.Zone.Ceiling = ceiling;
         zone.Built += () =>
@@ -164,7 +166,7 @@ public partial class Spaceflight
             bool clear = w.Sky.Density < SurfaceWeather.NoAir;
             orbit = new OrbitZone(w, start.Data, Rules, ceiling, clear ? (_, _) => 0f : null)
             {
-                Name = "Orbit" + home.Name, Settings = Game.Settings, ProcessMode = ProcessModeEnum.Disabled, Visible = false, Surfaces = SurfacesHere, DrawLater = true,
+                Name = "Orbit" + home.Name, Settings = Game.Settings, View = Game, Visible = false, Surfaces = SurfacesHere, DrawLater = true,
             };
             orbit.Home.Surface = home;
             orbit.Days = () => Below.Sky.Days;
@@ -185,7 +187,8 @@ public partial class Spaceflight
         Doing = "waiting on its orbit's paint";
         while (!orbit.Prepared) yield return false;
         Doing = "its orbit entering the scene";
-        Game.AddChild(orbit);
+        Game.AddWorld(orbit);
+        _laidOut.Add(orbit); // arrived in over the band: its wrecks as they are
         yield return false;
         while (!orbit.Ready)
         {
@@ -204,9 +207,6 @@ public partial class Spaceflight
         while (orbit.Home.Surface is { } rolling && !rolling.Wildlife.LifeReady) yield return false;
         if (orbit.Home.Surface is { } surface)
             for (Doing = "its surface arriving"; !surface.TryArrive(); Doing = "its surface arriving: " + surface.ArriveSteps.Split(", ").Where(s => s != "").LastOrDefault()) yield return false;
-        // Made parked: what its physics moves goes in shelved now, not on the frame it first runs (Spaceflight.Prepare).
-        Prepare(orbit);
-        if (orbit.Home.Surface is { } ground) Prepare(ground);
         GD.Print($"[{orbit.Name} made: {orbit.Bodies.Count} bodies with ground or frame, {orbit.Wrecks.Count()} wrecks, setting up {orbit.LongestBuildMs:F1} ms at most; its surface arrived {orbit.Home.Surface?.ArriveSteps}]");
         yield return true;
     }
@@ -239,8 +239,9 @@ public partial class Spaceflight
     {
         Forget(z);
         if (!IsInstanceValid(z)) return;
-        if (z.IsInsideTree()) z.QueueFree();
-        else z.Free();
+        Node gone = OwnWorld.Of(z) is { } world ? world : z; // its world goes with it (one made for a jump and never entered has none)
+        if (gone.IsInsideTree()) gone.QueueFree();
+        else gone.Free();
         Game.Gc.WorldFreed(); // its memory goes back to the system
     }
 
@@ -252,10 +253,8 @@ public partial class Spaceflight
         _hiddenKidsOf.Remove(z);
         _sunOf.Remove(z);
         _highest.Remove(z);
-        _workOf.Remove(z);
         foreach (Vessel w in _wreckFadeOf.Keys.Where(w => w.Zone == z).ToList()) _wreckFadeOf.Remove(w);
-        _prepared.Remove(z);
-        foreach (CollisionObject3D body in _shelved.Keys.Where(b => !IsInstanceValid(b) || IsInstanceValid(z) && z.IsAncestorOf(b)).ToList()) _shelved.Remove(body);
+        if (z is OrbitZone o) _laidOut.Remove(o);
     }
 
     /// <summary>The game goes: an orbit made that never entered the scene goes with it.</summary>

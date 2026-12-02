@@ -19,5 +19,6 @@
     <!-- The decorations library (every room is dressed from it, as in the game: Gen/RoomDecor) and the item catalogue it reads its pieces from. -->
     <Compile Include="..\..\shared\Items\Core\**\*.cs" />
     <Compile Include="..\..\shared\Deco\**\*.cs" />
+    <Compile Include="..\..\shared\View\**\*.cs" />
   </ItemGroup>
 </Project>

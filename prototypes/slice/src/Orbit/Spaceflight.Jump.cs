@@ -152,7 +152,7 @@ public partial class Spaceflight
                     if (j.To.Zone != Game.Zone)
                     {
                         j.To.Zone.Camera = Game.Camera; // what it draws for itself (its weather's looks) faces the one camera from its first tick
-                        Run(j.To.Zone); // a piece a frame, under the tunnel
+                        OwnWorld.Of(j.To.Zone).Run(); // under the tunnel
                         j.To.Zone.Visible = true;
                     }
                     j.Woken = true;
@@ -236,7 +236,7 @@ public partial class Spaceflight
             StreamAhead(false, default);
             if (!j.Woken)
             {
-                Run(to);
+                OwnWorld.Of(to).Run();
                 to.Visible = true;
             }
             double woke = watch.Elapsed.TotalMilliseconds;
