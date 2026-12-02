@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using Godot;
@@ -11,7 +12,7 @@ namespace Slice.Boot;
 /// than copy those files, this packs them, straight from where they live, into a resource pack
 /// and mounts it at res:// before anything loads. Their code then runs here unchanged.
 ///
-/// The names never collide: each folder below holds different files.
+/// No two folders may put a file at the same path: packing refuses it, naming both files.
 /// </summary>
 public static class ResourceMount
 {
@@ -21,7 +22,6 @@ public static class ResourceMount
         ("planet-surface", "shaders"),
         ("diegetic-ui", "shaders"),
         ("diegetic-ui", "fonts"),
-        ("wildlife", "shaders"),
         ("../shared/Bestiary", "shaders"),
     };
 
@@ -38,25 +38,7 @@ public static class ResourceMount
         Directory.CreateDirectory(Path.GetDirectoryName(pack));
         // A fresh pack each run, so an edited shader in another prototype shows up here at once.
         string temp = pack + "." + System.Environment.ProcessId + ".tmp";
-        using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
-        {
-            foreach (var (prototype, folder) in Mounts)
-            {
-                string root = Path.Combine(PrototypesRoot, prototype, folder);
-                if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"cannot mount {root}");
-                foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-                {
-                    string relative = Path.GetRelativePath(Path.Combine(PrototypesRoot, prototype), file).Replace('\\', '/');
-                    if (relative.EndsWith(".import", StringComparison.Ordinal) || relative.EndsWith(".uid", StringComparison.Ordinal)) continue;
-                    if (relative.EndsWith(".gdshader", StringComparison.Ordinal))
-                    {
-                        using var entry = new StreamWriter(zip.CreateEntry(relative, CompressionLevel.NoCompression).Open());
-                        entry.Write(Slice.Surface.SkyLit.Inject(File.ReadAllText(file))); // every lit shader answers to the sky field
-                    }
-                    else zip.CreateEntryFromFile(file, relative, CompressionLevel.NoCompression);
-                }
-            }
-        }
+        using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create)) Pack(zip, Mounts);
         // Several test runs may start at once: each mounts its own copy. Copies left by earlier
         // runs are cleared (one still open by a running game refuses, and stays), but never a
         // fresh one: a run just starting has made it and not opened it yet.
@@ -67,6 +49,33 @@ public static class ResourceMount
         if (!ProjectSettings.LoadResourcePack(mine, replaceFiles: false))
             throw new InvalidOperationException($"could not mount {mine}");
         Slice.Surface.SkyLit.Declare();
+    }
+
+    /// <summary>
+    /// Writes each folder's files into the pack at (folder inside it)/..., the prototype folder taken
+    /// from <see cref="PrototypesRoot"/> (an absolute path stands for itself). A second file for a
+    /// path already packed throws, naming both: the pack would serve one and silently drop the other.
+    /// </summary>
+    public static void Pack(ZipArchive zip, IEnumerable<(string Prototype, string Folder)> mounts)
+    {
+        var packed = new Dictionary<string, string>();
+        foreach (var (prototype, folder) in mounts)
+        {
+            string root = Path.Combine(PrototypesRoot, prototype, folder);
+            if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"cannot mount {root}");
+            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(Path.Combine(PrototypesRoot, prototype), file).Replace('\\', '/');
+                if (relative.EndsWith(".import", StringComparison.Ordinal) || relative.EndsWith(".uid", StringComparison.Ordinal)) continue;
+                if (!packed.TryAdd(relative, file)) throw new InvalidOperationException($"cannot mount res://{relative} twice: {packed[relative]} and {file}");
+                if (relative.EndsWith(".gdshader", StringComparison.Ordinal))
+                {
+                    using var entry = new StreamWriter(zip.CreateEntry(relative, CompressionLevel.NoCompression).Open());
+                    entry.Write(Slice.Surface.SkyLit.Inject(File.ReadAllText(file))); // every lit shader answers to the sky field
+                }
+                else zip.CreateEntryFromFile(file, relative, CompressionLevel.NoCompression);
+            }
+        }
     }
 
     static void TryDelete(string path)
