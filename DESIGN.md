@@ -1188,6 +1188,8 @@ These rules keep what works in the genre (thrust against mass, big engines, heav
 
 **Trees and boulders are solid.** Every tree has a simple collision shape that blocks players, creatures, crates and vessels, and navigation routes around trunks. Cutting a tree gives materials with each hit; once depleted it falls over, leaves a stump, and the trunk fades. The cut stays cut through streaming and saves. A tree breaks when the weight or blow on it is more than its trunk can take, so a heavy ship coming down on a wood fells the trees and lands on its gear, while a giant tree can still hold a light craft. Landing gear and hull always agree on what they stand on (owner, 14 Nov: "Yes, heavy ships should break trees"). Rocks and boulders above a size threshold are solid too; small pebbles stay decoration, and so does low floor clutter (trash piles, litter, flat rubble), which is walked over, though small critters may hide in it (owner, 11 Nov).
 
+**Sight and shots through plants** (owner, 2 Dec, to the Director: "Let's go what would play out the most naturally" and "They shouldn't shoot through foliage"; the rest is the Director's rule under those). Trunks and boulders block both sight and shots. Leaves and tree crowns don't block sight, so you are seen under a tree, but they stop shots, so NPCs hold fire with foliage in the line. Crowns still collide with bodies and vehicles. Townsfolk, raiders and wildlife share one sight rule, and nothing fires without a clear line for its shot. An NPC that loses sight of you searches the spot where it last saw you: townsfolk for 8 s, wildlife for 5 s.
+
 **Travel between places**
 
 | Hop | How | Cost |
