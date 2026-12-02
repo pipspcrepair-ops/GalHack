@@ -65,7 +65,7 @@ public partial class SkyLight : Node
     /// <summary>Something that stops light changed: the field is redone soon.</summary>
     public void Touch() => _dirty = true;
 
-    /// <summary>Everything in the zone just moved by a whole planet: the field goes with it, so a seam shows nothing.</summary>
+    /// <summary>The focus went round the map by a whole planet: the field goes round with it, so a seam shows nothing.</summary>
     public void Shift(Vector3 by)
     {
         int dx = Mathf.RoundToInt(by.X), dz = Mathf.RoundToInt(by.Z);

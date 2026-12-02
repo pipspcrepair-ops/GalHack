@@ -110,10 +110,11 @@ public partial class AttachTest : Node
         Vector3 at = feet + new Vector3(0f, 600f, 0f); // high over everything: nothing there for it to meet
         int slot = arms.Pool.Spawn(d, 0, at.ToNumerics(), N.Vector3.UnitX * d.Speed, 0f);
         if (!Check(slot >= 0, "a round set flying over the moon")) return;
-        N.Vector3 off = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position, was = _game.Survivor.Body.Position;
+        N.Vector3 was = _game.Survivor.Body.Position;
         int wraps = moon.Wraps;
         // The sleeper over the moon map's east edge, past its slack: they go round it, alone, and the round they fired with them.
         _game.Survivor.Body.Position = was with { X = moon.Planet.Terrain.Width + 9f };
+        N.Vector3 off = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position;
         moon.Wrap();
         N.Vector3 now = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position;
         Check(moon.Wraps == wraps + 1 && N.Vector3.Distance(now, off) < 0.01f,

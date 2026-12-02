@@ -227,7 +227,7 @@ public partial class SurfaceZone : Node3D
 
     public override void _Ready()
     {
-        ProcessPhysicsPriority = 50; // after the physics host (-10) and game logic (0): frame shifts see where things ended up
+        ProcessPhysicsPriority = 50; // after the physics host (-10) and game logic (0): the wrap round the map sees where things ended up
         StandStill();
         Data ??= GameData.Shared;
         if (Settings == null) throw new InvalidOperationException($"{Name} was made without the game's settings");

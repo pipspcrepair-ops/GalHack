@@ -125,7 +125,7 @@ public partial class PoiPlaces : Node3D
 
     public override void _Ready()
     {
-        ProcessPhysicsPriority = 60; // after the zone's frame shift (50)
+        ProcessPhysicsPriority = 60; // after the zone's wrap round the map (50)
         if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
         // A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).
         Zone.Pois.Keeps = site => _placeOf.ContainsKey(site) || _ahead == site;

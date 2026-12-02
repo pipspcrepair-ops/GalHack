@@ -78,8 +78,10 @@ public sealed class Driver
     public void Face(Vector3 point)
     {
         var s = Game.Survivor;
-        Vector3 d = (point - s.WorldEye()).Normalized();
-        float frameHeading = MathX.Heading(s.WorldViewFrame);
+        // Level is square to the local up: the map's up on a surface, away from the body below in orbit (the orbit's frame is fixed).
+        Quaternion level = Game.InOrbit ? new Quaternion((s.WorldEye() - Game.Spaceflight.Here.Centre).Normalized(), Vector3.Up) : Quaternion.Identity;
+        Vector3 d = level * (point - s.WorldEye()).Normalized();
+        float frameHeading = MathX.Heading(level.ToNumerics() * s.WorldViewFrame);
         float yaw = MathF.Atan2(-d.X, -d.Z) - frameHeading;
         float pitch = MathF.Asin(Math.Clamp(d.Y, -1f, 1f));
         if (s.Legs.Floating)

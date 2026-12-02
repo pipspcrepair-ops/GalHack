@@ -487,7 +487,7 @@ public partial class Spaceflight
 
     /// <summary>
     /// Where a holder in a system out among the stars is, to be put back there: a structure's blueprint and turn, a
-    /// container's place; in an orbit, in its frame body's own frame (the zone's world is laid out afresh each visit). A
+    /// container's place; in an orbit, in its own body's frame (the zone's fixed frame). A
     /// wreck of the orbit's own comes back from its plan, under the same id: none (its blueprint, saved at every commit
     /// out there, was 140 ms a fold).
     /// </summary>

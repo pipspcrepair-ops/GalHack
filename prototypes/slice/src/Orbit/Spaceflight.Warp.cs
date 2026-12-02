@@ -126,7 +126,7 @@ public partial class Spaceflight
 
     /// <summary>
     /// The radius of a body's highest orbit, from its centre (m): for a world, just inside the edge of the space where it is
-    /// the frame you fly in (its crossing, the band, and as far again as a moon takes over within); for a giant or the star,
+    /// the body below (its crossing, the band, and as far again as a moon's reach goes past it); for a giant or the star,
     /// <see cref="HighOrbitOf"/>; a belt's frame is a point in it.
     /// </summary>
     public float HighOrbit(OrbitZone o, Celestial c)

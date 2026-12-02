@@ -147,7 +147,7 @@ public partial class BloodFx : Node3D
         }
     }
 
-    /// <summary>The world's frame moved: everything lying in it moves too.</summary>
+    /// <summary>The focus went round the map: the blood lying round it goes round with it.</summary>
     public void Shift(Vector3 by)
     {
         foreach (MeshInstance3D m in _splats) if (m.Visible) m.GlobalPosition += by;

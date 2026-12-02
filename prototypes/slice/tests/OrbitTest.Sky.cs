@@ -41,7 +41,8 @@ public partial class OrbitTest
         N.Vector3 eye;
         if (_game.InOrbit)
         {
-            toGlobe = N.Quaternion.Conjugate(o.Turn);
+            // Space's sky is in the zone's axes; the surface's, lent over the band, in the local frame under the eye, turned into them (SkyRig.SkyToWorld).
+            toGlobe = N.Quaternion.Normalize(N.Quaternion.Conjugate(o.Turn) * (space ? N.Quaternion.Identity : sky.SkyToWorld.ToNumerics()));
             eye = o.ToGlobe(cam.ToNumerics());
         }
         else

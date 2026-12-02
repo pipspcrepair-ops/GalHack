@@ -365,7 +365,7 @@ public partial class RoundTripTest : Node
         {
             Celestial body = _game.Spaceflight.Here;
             left = c.PositionBefore.Y;
-            now = body.Height(c.PositionAfter.ToGodot());
+            now = body.Height(_skiff.Body.Position.ToGodot()); // where it is this tick, carried along by a moon as it goes
             ground = body.World?.Map.Sample(body.World.Map.Elevation, c.MapX, c.MapZ) ?? 0f;
             eyeOver = body.Height(eye) - ground;
         }

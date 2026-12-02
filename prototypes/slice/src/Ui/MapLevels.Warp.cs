@@ -13,7 +13,7 @@ namespace Slice.Ui;
 /// </summary>
 public sealed partial class MapLevels
 {
-    /// <summary>The system map's key of the body you are at: the frame you fly in, or the world you are on.</summary>
+    /// <summary>The system map's key of the body you are at: the body below you in orbit, or the world you are on.</summary>
     string HereKey(StarSystem model)
     {
         Spaceflight sf = _game.Spaceflight;
