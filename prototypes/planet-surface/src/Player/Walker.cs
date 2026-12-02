@@ -283,8 +283,6 @@ public partial class Walker : CharacterBody3D, IForceBody
         _pitch = pitch;
     }
 
-    public void ForceCrouch() => SetCrouch(true);
-
     // ---- The weather's force module ----
 
     public float Mass => global::Weather.Specs.PlayerMass;

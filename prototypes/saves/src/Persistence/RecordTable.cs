@@ -82,9 +82,6 @@ public sealed class RecordTable
 
     public int Count => _records.Count;
 
-    /// <summary>Goes up on every change. Cheap to poll, e.g. to know when to refresh a HUD.</summary>
-    public long ChangeStamp => _stamp;
-
     /// <summary>How many records have changed (or been removed) since the last commit.</summary>
     public int PendingChanges => _changed.Count;
 

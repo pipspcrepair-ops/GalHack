@@ -23,8 +23,6 @@ namespace PlanetSurface.WeatherView;
 /// </summary>
 public partial class WeatherRig : Node3D, IWeatherScene
 {
-    public const int ParticleBudget = 5000;
-
     public Main Main;
     public WeatherSim Sim { get; private set; }
     public ForceModule Forces { get; } = new();

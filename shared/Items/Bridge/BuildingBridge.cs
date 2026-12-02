@@ -83,11 +83,6 @@ public static class BuildingBridge
     /// <summary>True if the block has a bill (creative can place anything; survival only what it can price).</summary>
     public static bool Priced(ItemCatalogue items, Structure s, in Block b) => items.Blocks.TryGet(ItemBlockOf(s.TypeOf(b)), out _);
 
-    /// <summary>The ammo the structure's guns fire, in a stable order: what its constructors restock.</summary>
-    public static List<string> AmmoInUse(ItemCatalogue items, Structure s) =>
-        s.Blocks().Select(x => items.Blocks.AmmoFor(s.TypeOf(x.block).Id)).Where(a => a != null)
-            .Distinct().OrderBy(a => a, StringComparer.Ordinal).ToList();
-
     /// <summary>The structure's shared storage capacity: every container's, capped.</summary>
     public static double StorageCapacity(Structure s) => StructureStats.Compute(s).StorageCapacity;
 
