@@ -1004,7 +1004,7 @@ Cockpits are parts several blocks in size, and command chairs are sized in whole
 | --- | --- | --- |
 | Pilot (one at a time) | Flight, fixed weapons, docking, landing | Autopilot holds course or follows the active route (section 14) |
 | Navigation | Route planner, warp and short-range warp targets, bookmarks | The active route continues |
-| Gunnery | Turrets, by turret group: manual aim or target priorities | Turret AI fires on hostiles |
+| Gunnery | Turrets, by turret group: manual aim from a command chair, or the AI on the closest hostile | Turret AI fires on hostiles |
 | Engineering | Shields, power priorities, core gravity, repairs | Automatic: shields up in combat, gravity on |
 | Scanning | Detector, orbital scans, survey probes | Passive detector only |
 
@@ -1301,9 +1301,9 @@ Hostile fire is deadly when it lands: a capital-class turret will vaporise a pla
 
 - **Mounts are sizes, not classes** (12 Nov): hand-held, placed (1 cell), fixed guns (what were the hover and small-vessel guns), turrets (mid-size) and heavy turrets (large). Any of them goes on any structure that fits and powers it. Ship weapons start with machine guns, rockets, lasers and railguns. Energy weapons draw from the capacitors.
 
-* **Fixed weapons** fire where the vessel points; **turrets** aim on their own (AI) or under a gunner's control.
+* **Fixed weapons** (fixed mounts) are fired by the pilot and fire where the vessel points, and are built first; **turrets**, later, aim on their own (AI) or under a gunner's control.
 * **Ammo** is drawn from the structure's shared storage, by caliber. Running dry mid-fight is a real risk on long voyages.
-* **Turret AI** picks targets by priority (players, vehicles, then devices), retargets immediately after a kill, and can be set to aim at hull or at devices.
+* **Turret AI** aims at the closest hostile target (owner, 2 Dec; this replaces the old priority order of players, vehicles, then devices), retargets immediately after a kill, and can be set to aim at hull or at devices.
 * **Detection:** detectors and radar show contacts on the HUD and the map; range depends on the device and the target's size.
 
 **Shields**
