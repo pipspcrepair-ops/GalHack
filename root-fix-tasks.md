@@ -464,10 +464,10 @@ In slices, each merged on its own, within the budgets T0.4 set.
   - `Spaceflight.TakeHands`, its "NO BUILDING IN ORBIT", its stand-in shot and its hand salvage (Spaceflight.Hands.cs:97). Orbit salvage runs on the ground path until T4.3 makes one yield formula;
   - `readonly SurfaceZone` fields everywhere;
   - `Game.Surface` uses outside world management.
-- **Also:** the compass shows only on a world's surface, tuned to that world's poles.
+- **Moved out, 2 Dec:** the compass in space is T7.10, its own small job (the owner asked twice).
 - **Closes:**
   - OW#2, #4, #5, #11, #16's "home" checks against `Game.Surface` (`OnOtherBody`, Spaceflight.Moon.cs:37; its bunker marker, Visor.cs:415, is T4.6's), #12, #13, #14, #17, #19, #25, and OW#9's hits reaching you and its wind and exposure sound (its observer is T2.4, its shelter T4.4);
-  - **NO WEAPONS IN SPACE** (the rest), **BUILDING IN ORBIT**, **DOORS GLITCH OFF-WORLD**, **COMPASS ONLY ON A WORLD**;
+  - **NO WEAPONS IN SPACE** (the rest), **BUILDING IN ORBIT**, **DOORS GLITCH OFF-WORLD**;
   - the owner's to-do to block getting into command chairs on cores we don't own (a claim check).
 - **Force fields stay per vessel:** power draw (`v.Power.AddLoad(Draw(v))`) and `PoweredFor` read the vessel's own power and wreck state, never the world's. The door hook that feeds fields across open doors (`BlockDoors.OpenDoors`) keeps working.
 - **E always reaches doors and containers.** A held item never takes E from a door or a container. On vacarms, holding a blueprint off-world let the builder take the aim, and a wreck door's E prompt went blank at 3.0 m. The hands chain is Game/Game.cs:729-750. One E order comes from `WorldQuery`'s Use mask (T2.2).
@@ -929,6 +929,11 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **The bug** (SteepGroundTest, Director, 2 Dec): on the arid canyon world 204876334 (variant 1), ring 2's drawn ground is 7.5 to 7.9 m off the true ground at the 95th percentile, against the check's 4.5 m (half the ring's spacing plus half a metre). Same on test-build. It showed in a pinned comparison run; the gate's fresh worlds passed.
 - **Builds:** the cause found first, either the ring's sampling on steep land or the check's bound. The fix goes there.
 - **Proof:** that world and fresh canyon worlds keep every ring within its stated error, red first on that world.
+
+**T7.10 The compass only on a world** (S, low effort; no dependencies. Owner, 25 Nov: "It really makes no sense while in orbit, should only appear when on a world, and be tuned to the currently occupied world's poles"; again on 2 Dec: "we need to get rid of the compass while in space since it has no meaning there!". It was folded into T2.5 on 25 Nov, where it waited behind three tasks; it comes out as its own job)
+- **The bug:** the visor draws the compass strip everywhere (`DrawCompass`, Visor.cs:181, 338). In orbit, `Spaceflight.Local` (Spaceflight.Readout.cs:62) turns it to the ground under you on the world you orbit, even in open space and beside a moon. On a world's surface it already reads that world's own poles.
+- **Builds:** the strip is drawn only while the sleeper is on a world, on any world, and never in space. `Game.InOrbit` (`Zone is OrbitZone`, Game.Orbit.cs:18) covers flight above the crossing and the warp and fold arrival zones; the warp and fold crossings themselves are traced first. `Spaceflight.Local`'s compass uses go with it (Visor.cs:342 and 366). Markers in COMPASS mode (`MarkersInWorld` false, Visor.cs:361) ride the strip, so in space they show where they stand, as in WORLD mode (Planning's proposal; the owner may say otherwise).
+- **Proof:** a visor check on the start world's surface, a moon's surface and another star's world shows the compass; in orbit over each, in open space, and during a warp and a fold it is gone, red first on today's build.
 
 ## Test upkeep, off the loop's path
 
