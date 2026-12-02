@@ -59,8 +59,11 @@ public sealed class Bunker
     /// <summary>How far the top tread stands over a whole metre (the ground dug level outside it lies on one).</summary>
     const float TreadAbove = 0.02f;
 
-    /// <summary>Earth over the roof, at least, m.</summary>
-    const float Cover = 1.75f;
+    /// <summary>Earth over the roof, at least, m; on the rough rung, the earth and how uneven the ground over the room may be (lowest to highest), m.</summary>
+    const float Cover = 1.75f, RoughCover = 1.2f, RoughUneven = 4.5f;
+
+    /// <summary>The stairs come up this far over the sea at least, m, and the top tread stands at most this far under the ground there.</summary>
+    const float StairsOverSea = 1.5f, TreadUnder = 0.3f;
 
     public Vessel Ruin { get; private set; }
     public int Steps { get; private set; }
@@ -200,39 +203,110 @@ public sealed class Bunker
     }
 
     /// <summary>
+    /// The most candidates one search puts to the site's checks (each a spot and a heading tried by <see cref="Fit"/>), over every rung
+    /// and round every place, in both passes: its work has this bound on every world. When they run out, the best site found so far
+    /// wins. Set from the most the unbounded search tried on 50 fresh worlds (989,153; T1.13, 2 Dec).
+    /// </summary>
+    public const int Budget = 1_000_000;
+
+    /// <summary>
     /// Searches outward from a point (the generator's landing site) for a place to dig the
     /// bunker: the first ring that has one wins, and on it the stairs that face a place in view best.
-    /// Wherever its world's air is breathed freely at sea level, the way out is too (DESIGN: a start
-    /// site is always freely breathable); only with no such site in reach does it go without.
+    /// Wherever its world's air breathes freely, a standing eye over the way out does too (DESIGN: a start site is chosen where the
+    /// air breathes freely wherever its world's air allows it): free air outranks the whole ladder, and only with no such site in
+    /// reach does it go without. The site in any air is found first, so a start is in hand whatever the budget leaves; the search
+    /// for free air follows unless every way out the first took already breathed freely (then it would take the same ones).
+    /// <paramref name="tried"/>: how many candidates it tried, never more than <see cref="Budget"/>.
     /// </summary>
-    public static Site? FindSite(SurfaceZone zone, Vector3 near, int maxRings = 130)
+    public static Site? FindSite(SurfaceZone zone, Vector3 near, out int tried, int maxRings = 130)
     {
-        bool free = FreeAir(zone, new Vector3(0f, zone.Spec.Sea.Level, 0f));
-        return (free ? Within(zone, near, maxRings, freeAir: true) : null) ?? Within(zone, near, maxRings, freeAir: false);
+        float free = FreeCeiling(zone);
+        var hunt = new Hunt();
+        Site? site = Within(zone, near, maxRings, hunt);
+        if (site != null && free > float.NegativeInfinity && hunt.Highest > free)
+        {
+            hunt.Ceiling = free;
+            site = Within(zone, near, maxRings, hunt) ?? site;
+        }
+        tried = Budget - hunt.Left;
+        return site;
     }
 
-    /// <summary>Whether the air at a way out, at a standing eye over it, does for a start: any air, or air breathed freely when <paramref name="freeAir"/>.</summary>
-    static bool AirDoes(SurfaceZone zone, Vector3 exit, bool freeAir) => !freeAir || FreeAir(zone, exit + Vector3.Up * Survivor.EyeHeight);
+    /// <summary>One search under way: the height a standing eye over a way out must keep to, the candidates left, and the highest such eye over a way out it took.</summary>
+    sealed class Hunt
+    {
+        public float Ceiling = float.PositiveInfinity, Highest = float.NegativeInfinity;
+        public int Left = Budget;
+
+        /// <summary>Takes a candidate from what is left of the budget, if anything is.</summary>
+        public bool Take()
+        {
+            if (Left == 0) return false;
+            Left--;
+            return true;
+        }
+
+        /// <summary>Whether the air at a way out does: a standing eye over it no higher than the ceiling.</summary>
+        public bool Breathes(Vector3 exit) => exit.Y + Survivor.EyeHeight <= Ceiling;
+
+        /// <summary>A site taken at its spot (every check passed): the standing eye over its way out counts toward the highest taken.</summary>
+        public Site Took(Site site)
+        {
+            Highest = MathF.Max(Highest, ExitOf(site).Y + Survivor.EyeHeight);
+            return site;
+        }
+
+        /// <summary>
+        /// Whether no way out dug at a spot can bring a standing eye under the ceiling: its ground, less the deepest a way out stands
+        /// under it (<see cref="Sunk"/>), plus a standing eye, is over it. Read from the ground alone, before anything is fitted there.
+        /// </summary>
+        public bool Over(SurfaceZone zone, Vector3 spot) => Ceiling < float.PositiveInfinity && zone.GroundAt(spot.X, spot.Z).Y - Sunk + Survivor.EyeHeight > Ceiling;
+    }
+
+    /// <summary>
+    /// The highest a standing eye breathes freely, m, worked out once from the world's air, which only thins with height
+    /// (<see cref="WorldRules.ThicknessAt"/>): the last float height its air is free at. Minus infinity where it isn't free even as
+    /// low as a standing eye over any way out can be (toxic, or too thin).
+    /// </summary>
+    static float FreeCeiling(SurfaceZone zone)
+    {
+        float lo = zone.Planet.Source.WaterLevel + StairsOverSea - TreadUnder + Survivor.EyeHeight, hi = zone.Physics.Zone.Ceiling; // no air at all at the air's ceiling
+        if (!FreeAir(zone, new Vector3(0f, lo, 0f))) return float.NegativeInfinity;
+        while (true)
+        {
+            float mid = lo + (hi - lo) * 0.5f;
+            if (mid <= lo || mid >= hi) return lo;
+            if (FreeAir(zone, new Vector3(0f, mid, 0f))) lo = mid;
+            else hi = mid;
+        }
+    }
 
     /// <summary>The air itself breathes freely at a point (the weather's heat and cold come and go).</summary>
     static bool FreeAir(SurfaceZone zone, Vector3 at) => zone.AirAt(at) is var (oxygen, toxic) && zone.Data.Breathing.Oxygen.FreelyBreathable(oxygen, toxic, hardAir: 0);
 
-    /// <summary>A site by the search's ladder (strict, rough, knife-edge), its way out breathed freely when <paramref name="freeAir"/>.</summary>
-    static Site? Within(SurfaceZone zone, Vector3 near, int maxRings, bool freeAir)
+    /// <summary>
+    /// The deepest a way out can stand under its spot's ground, m (<see cref="Fit"/>): the room's ground falling away round the spot as
+    /// far as the rough rung lets it, the rough rung's earth over the roof (with its unevenness, deeper than the strict rung's), the room
+    /// less the first step up out of it, and the top tread rounded down and set a metre lower.
+    /// </summary>
+    const float Sunk = RoughUneven + RoughCover + (RoomTop - 1) * Cell + 1.5f;
+
+    /// <summary>A site by the search's ladder (strict, rough, knife-edge), a standing eye over its way out under the hunt's ceiling.</summary>
+    static Site? Within(SurfaceZone zone, Vector3 near, int maxRings, Hunt hunt)
     {
         // Strict first (deep under even ground, well above the sea); then, on low wet worlds
         // (a swamp), shallower under rougher ground.
         _climb = 1.2f;
-        Site? site = Search(zone, near, maxRings, strict: true, freeAir) ?? Search(zone, near, maxRings, strict: false, freeAir) ?? AroundPlaces(zone, near, freeAir);
+        Site? site = Search(zone, near, maxRings, strict: true, hunt) ?? Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
         if (site != null) return site;
         // Rough country all round: walkable ways that climb up to 38 degrees (still well inside
         // what a person walks up).
         _climb = 1.6f;
-        site = Search(zone, near, maxRings, strict: false, freeAir) ?? AroundPlaces(zone, near, freeAir);
+        site = Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
         if (site != null) { _climb = 1.2f; return site; }
         // Knife-edge country: better ways along steep sides than no start at all.
         _alongSides = true;
-        site = Search(zone, near, maxRings, strict: false, freeAir) ?? AroundPlaces(zone, near, freeAir);
+        site = Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
         _alongSides = false;
         _climb = 1.2f;
         return site;
@@ -249,7 +323,7 @@ public sealed class Bunker
     /// site: round each place itself (nearest the landing site first), 400 to 1,100 m off it, on
     /// any side, wherever a bunker fits with that place in view.
     /// </summary>
-    static Site? AroundPlaces(SurfaceZone zone, Vector3 near, bool freeAir)
+    static Site? AroundPlaces(SurfaceZone zone, Vector3 near, Hunt hunt)
     {
         foreach (var (poi, target) in PoisNear(zone, near, 0f, 12000f))
             for (float r = 350f; r <= 1150f; r += 100f)
@@ -257,32 +331,35 @@ public sealed class Bunker
             {
                 float a = i * MathF.Tau / 36f;
                 var p = new Vector3(target.X + MathF.Cos(a) * r, 0f, target.Z + MathF.Sin(a) * r);
+                if (hunt.Over(zone, p)) continue;
                 float toward = MathF.Atan2(-(target.X - p.X), -(target.Z - p.Z));
                 foreach (float turn in new[] { 0f, 0.6f, -0.6f })
                 {
+                    if (!hunt.Take()) return null;
                     if (Fit(zone, p, toward + turn, strict: false) is not (N.Vector3 origin, int steps)) continue;
                     var site = new Site(origin, toward + turn, steps, target, new Vector2(p.X - near.X, p.Z - near.Z).Length(), poi);
                     Vector3 exit = ExitOf(site);
                     float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                    if (d >= 300f && d <= 1200f && AirDoes(zone, exit, freeAir) && LineOfSight(zone, exit + Vector3.Up * 1.6f, target) && Diggable(zone, site)
-                        && WalkableWays(zone, site, out _) >= 3) return site;
+                    if (d >= 300f && d <= 1200f && hunt.Breathes(exit) && LineOfSight(zone, exit + Vector3.Up * 1.6f, target) && Diggable(zone, site)
+                        && WalkableWays(zone, site, out _) >= 3) return hunt.Took(site);
                 }
             }
         return null;
     }
 
-    static Site? Search(SurfaceZone zone, Vector3 near, int maxRings, bool strict, bool freeAir)
+    static Site? Search(SurfaceZone zone, Vector3 near, int maxRings, bool strict, Hunt hunt)
     {
-        for (int ring = 0; ring < maxRings; ring++)
+        for (int ring = 0; ring < maxRings && hunt.Left > 0; ring++)
         {
             float r = ring * 14f;
             int around = ring == 0 ? 1 : 8 + ring * 2;
             Site? best = null;
             float bestScore = float.MaxValue;
-            for (int i = 0; i < around; i++)
+            for (int i = 0; i < around && hunt.Left > 0; i++)
             {
                 float a = i * MathF.Tau / around + ring * 0.37f;
                 var p = new Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
+                if (hunt.Over(zone, p)) continue;
                 // A call to adventure: a place (no faction holds anything on a start world) in
                 // view from the way out, 300 to 1,200 m off. The stairs face it, or turn from it a little.
                 foreach (var (poi, target) in PoisNear(zone, p, 260f, 1260f))
@@ -291,12 +368,13 @@ public sealed class Bunker
                     Site? found = null;
                     foreach (float turn in new[] { 0f, 0.6f, -0.6f, 1.3f, -1.3f })
                     {
+                        if (!hunt.Take()) break;
                         float heading = toward + turn;
                         if (Fit(zone, p, heading, strict) is not (N.Vector3 origin, int steps)) continue;
                         var site = new Site(origin, heading, steps, target, r, poi);
                         Vector3 exit = ExitOf(site), eye = exit + Vector3.Up * 1.6f;
                         float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                        if (d < 300f || d > 1200f || !AirDoes(zone, exit, freeAir) || !LineOfSight(zone, eye, target) || !Diggable(zone, site)) continue;
+                        if (d < 300f || d > 1200f || !hunt.Breathes(exit) || !LineOfSight(zone, eye, target) || !Diggable(zone, site)) continue;
                         // Somewhere to go from the way out: walkable 60 m in at least three directions.
                         if (WalkableWays(zone, site, out bool towardPlace) < 3) continue;
                         float score = steps + MathF.Abs(turn) * 6f + (towardPlace ? 0f : 8f);
@@ -305,10 +383,10 @@ public sealed class Bunker
                             bestScore = score;
                             best = site;
                         }
-                        found = site;
+                        found = hunt.Took(site);
                         break;
                     }
-                    if (found != null) break;
+                    if (found != null || hunt.Left == 0) break;
                 }
             }
             if (best != null) return best;
@@ -453,7 +531,7 @@ public sealed class Bunker
     /// <summary>The room's floor height and the steps to the surface for a spot and a heading, if the ground there will do.</summary>
     static (N.Vector3 origin, int steps)? Fit(SurfaceZone zone, Vector3 p, float heading, bool strict)
     {
-        float sea = zone.Planet.Source.WaterLevel, cover = strict ? Cover : 1.2f, aboveSea = sea + (strict ? 2f : 0.6f), uneven = strict ? 3f : 4.5f;
+        float sea = zone.Planet.Source.WaterLevel, cover = strict ? Cover : RoughCover, aboveSea = sea + (strict ? 2f : 0.6f), uneven = strict ? 3f : RoughUneven;
         N.Quaternion turn = MathX.Yaw(heading);
         Vector3 At(float x, float z) => p + MathX.Rotate(turn, new N.Vector3(x, 0f, z)).ToGodot();
         // The ground over the room: no lower than the sea allows, not too uneven.
@@ -475,15 +553,15 @@ public sealed class Bunker
             Vector3 g = At(0f, StepZ(k));
             float ground = zone.GroundAt(g.X, g.Z).Y;
             float tread = floor + Floor + k * Cell;
-            if (ground < sea + 1.5f) return null; // the stairs would come up in water
-            if (tread < ground - 0.3f) continue;
+            if (ground < sea + StairsOverSea) return null; // the stairs would come up in water
+            if (tread < ground - TreadUnder) continue;
             // The top tread a hair over a whole metre: the terrain's cells are whole metres, so
             // the ground dug level outside it meets it flush (a tread between two cell levels
             // left a lip or a slot in front of it). Raised or lowered, whichever still fits.
             foreach (float top in new[] { MathF.Round(tread) + TreadAbove, MathF.Round(tread) + (MathF.Round(tread) + TreadAbove > tread ? -1f : 1f) + TreadAbove })
             {
                 float shifted = floor + (top - tread);
-                if (shifted - Floor < aboveSea || top < ground - 0.3f) continue;
+                if (shifted - Floor < aboveSea || top < ground - TreadUnder) continue;
                 // Out: the ground beyond the top is open, not a wall of earth, and not a drop.
                 bool level = true;
                 for (float d = 1f; d <= 4f && level; d += 1f)

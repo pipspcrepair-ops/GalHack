@@ -314,6 +314,8 @@ public partial class StartTest : Node
             if (game.Zone.IsBuilt && game.Bunker == null) break; // no start site: Woke never comes
             yield return 0;
         }
+        if (game.Zone.IsBuilt)
+            Check(game.SiteTries <= Bunker.Budget, $"{world.Name}, seed {world.Seed}: the start site's search tried {game.SiteTries} candidates, within its budget of {Bunker.Budget} ({watch.Elapsed.TotalSeconds:F0} s to here)");
         if (game.Bunker == null || game.Phase != Phase.Playing)
         {
             Fail($"{world}: no start site found, or the sleeper never woke");
