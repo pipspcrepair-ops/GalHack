@@ -81,20 +81,25 @@ public partial class Game
     /// </summary>
     public SurfaceZone Drawn { get; private set; }
 
-    /// <summary>The view's own World3D from before the game's worlds, given back as the game goes.</summary>
-    World3D _viewWorld;
+    /// <summary>The World3D this game has the view draw (its <see cref="Drawn"/> world's).</summary>
+    World3D _drawing;
+
+    /// <summary>The meta the view keeps its own World3D under, from before any game's worlds took it.</summary>
+    static readonly StringName ViewsOwn = "views_own_world";
 
     internal void Draw(SurfaceZone zone)
     {
         if (zone == Drawn) return;
         Viewport view = GetViewport();
-        _viewWorld ??= view.World3D;
-        view.World3D = OwnWorld.Of(zone).FindWorld3D();
+        if (!view.HasMeta(ViewsOwn)) view.SetMeta(ViewsOwn, view.World3D);
+        view.World3D = _drawing = OwnWorld.Of(zone).FindWorld3D();
         Drawn = zone;
     }
 
+    /// <summary>The view given its own World3D back as the game goes, unless another game draws in it by then (a new game is made before the last is freed).</summary>
     public override void _ExitTree()
     {
-        if (_viewWorld != null) GetViewport().World3D = _viewWorld;
+        Viewport view = GetViewport();
+        if (_drawing != null && view.World3D == _drawing) view.World3D = view.GetMeta(ViewsOwn).As<World3D>();
     }
 }
