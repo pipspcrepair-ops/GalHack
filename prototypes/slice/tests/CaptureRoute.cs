@@ -292,17 +292,19 @@ public partial class CaptureRoute : Node
         var (mid, radius, what) = APlace();
         GD.Print($"CAPTURE shots: {what}, radius {radius:F0} m, at {mid}");
         Vector3 Eye(Vector3 p) => p with { Y = zone.GroundAt(p.X, p.Z).Y + 1.6f };
-        // On foot 150 m short of the place's middle (looking at it).
-        Vector3 street = mid - Vector3.Right * (150f + radius * 0.5f);
+        zone.Sky.TimeScale = 0f; // noon, held: shots of a place in the dark show nothing
+        zone.Sky.TimeOfDay = 0.5;
+        // On foot just outside the place's edge, looking at its middle.
+        Vector3 street = mid - Vector3.Right * (radius + 60f);
         _game.Survivor.PlaceOutside((street with { Y = zone.GroundAt(street.X, street.Z).Y + 0.5f }).ToNumerics());
         foreach (int x in Standing(street)) yield return x;
         foreach (int x in _drive.LookAt(Eye(mid), 10)) yield return x;
         _drive.Controls.Look = Vector2.Zero;
         foreach (int x in _drive.Wait(30)) yield return x;
         Shot("foot");
-        // On the hover bike over open ground 400 m out, facing it.
+        // On the hover bike over open ground 300 m beyond its edge, facing it.
         var play = new Playthrough(_game);
-        Vector3 pad = play.FlatSpot(mid - Vector3.Right * (400f + radius), 20f, span: 10f), face = (mid - pad) with { Y = 0f };
+        Vector3 pad = play.FlatSpot(mid - Vector3.Right * (radius + 300f), 20f, span: 10f), face = (mid - pad) with { Y = 0f };
         _game.Survivor.PlaceOutside((pad + Vector3.Up * 0.5f + Vector3.Right * 3f).ToNumerics());
         foreach (int x in Standing(pad)) yield return x;
         var bike = _game.Bikes.Place(pad + new Vector3(0f, 0.6f, 0f), MathF.Atan2(-face.X, -face.Z));
