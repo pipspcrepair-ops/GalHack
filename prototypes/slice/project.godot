@@ -17,6 +17,8 @@ file_logging/enable_file_logging.pc=false
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+window/size/viewport_width.movie=1920
+window/size/viewport_height.movie=1080
 
 [dotnet]
 
