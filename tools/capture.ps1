@@ -22,9 +22,7 @@ foreach ($try in 1..4) {
     Start-Sleep -Seconds (3 + (Get-Random -Maximum 8))
 }
 
-# Movie Maker records at the project's window size (1600 x 900), whatever --resolution says: the project's own override file sets the owner's.
-$override = Join-Path $project "override.cfg"
-if (-not (Test-Path $override)) { Set-Content $override "[display]`n`nwindow/size/viewport_width=1920`nwindow/size/viewport_height=1080`n" }
+# Movie Maker records at the project's window size, whatever --resolution says: project.godot's ".movie" sizes (Godot's movie feature tag) give it the owner's 1920 x 1080.
 
 $sceneArgs = @("--route=$Route", "--settings=$Settings")
 if ($Seed) { $sceneArgs += "--seed=$Seed" }

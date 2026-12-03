@@ -150,17 +150,27 @@ public partial class CaptureRoute : Node
             .Select(p => (new Vector3((float)p.Center.Item1, 0f, (float)p.Center.Item2), (float)Math.Max(p.Stamp.MaxX - p.Stamp.MinX, p.Stamp.MaxZ - p.Stamp.MinZ) * 0.5f, $"{p.Name} ({p.Family.Id}, {p.Tier})"))
             .Cast<(Vector3, float, string)?>().FirstOrDefault() ?? throw new InvalidOperationException("this world has no place");
 
-    /// <summary>Low flight keeps its height over the ground ahead: Space and Ctrl hold the climb rate the height asks for, on top of the pilot's own steps.</summary>
+    /// <summary>
+    /// Low flight keeps its height over the ground ahead: Space and Ctrl hold the climb rate the height asks for, on top of the pilot's
+    /// own steps. Each key goes on once the climb rate is <see cref="HeightBand"/> off and stays on until it is back, so the thrust
+    /// never flips frame by frame (that drew the exhaust and the panel's readings as one-frame flashes on every other frame).
+    /// </summary>
     IEnumerable<int> AtHeight(IEnumerable<int> steps, Func<float> wanted)
     {
+        bool up = false, down = false;
         foreach (int x in steps)
         {
             float vy = _skiff.Body.Velocity.Y, want = Mathf.Clamp((wanted() - _skiff.Body.Position.Y) * 0.5f, -12f, 12f);
-            C.Hold(Key.Space, vy < want - 0.5f);
-            C.Hold(Key.Ctrl, vy > want + 0.5f);
+            up = up ? vy < want : vy < want - HeightBand;
+            down = down ? vy > want : vy > want + HeightBand;
+            C.Hold(Key.Space, up);
+            C.Hold(Key.Ctrl, down);
             yield return x;
         }
     }
+
+    /// <summary>How far the climb rate drifts from the wanted one before Space or Ctrl comes on, m/s.</summary>
+    const float HeightBand = 1.5f;
 
     IEnumerable<int> PlaceRoute()
     {

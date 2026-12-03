@@ -39,6 +39,3 @@ prototypes/*/screenshots/*.import
 shots/
 scratchpad/
 # Kept out of git by the owner's choice (25 Nov): large or private working files.
-
-# Movie Maker takes its size from the project (tools/capture.ps1 writes this for the capture runs)
-prototypes/slice/override.cfg
