@@ -1028,6 +1028,10 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
   - a place's far drawing hidden as its built place stands up (`ShowFar`, prototypes/slice/src/Places/PoiPlaces.cs:208, 367), and a far ground chunk cross-fading with the one it replaces (`BeginSwap`, planet-surface/src/Terrain/TerrainStreamer.cs:960): a frame where both, neither, or a half-built one is drawn;
   - in space, a world's far look handing over to its own globe (`Globe.Draw`, slice/src/Orbit/Globe.cs:1004, which shows the globe);
   - a material, mesh format or shader variant drawn for the first time as detail appears, compiled at first sight rather than at load.
+- **Caught on capture** (3 Dec; the Director's capture scene, 4 flights a route, read by the vision check, G:/GalHack-wt/vision-check): three one-frame flashes, the frames kept in G:/GalHack-wt/captures for the trace.
+  - Flying to the moon, at the 1,060 m crossing (the HUD reads ALT 1059, 1058, 1057 m across the three frames, switching from OVER to AGL): the cloudy ground below takes a bluish tint, sharper blotches and jagged sawtooth edges for one frame (world-6095240270809497194, f00007816).
+  - Flying towards a place: a bright white glowing blob, like a small sun, sits on the horizon for one frame, in 2 of the 4 flights (place-5773424609981063137 f00003747, with a dark dot at its centre; place-7765388482525712199 f00003796).
+  - Stray polygons like the owner's aren't caught yet. The place flights are being re-captured, since the first ones' height hold made the Skiff's thrust chatter.
 - **First:** catch it on a frame capture, flying both routes the owner named, on several fresh seeds, so the flashing thing and its source are known before any fix (the before shot).
 - **Builds:** the root fix at the source the trace finds.
 - **Proof:** the same flights, 10 of each route on fresh seeds, captured frame by frame: no frame shows polygons absent from the frames before and after it, against the before capture's count.
