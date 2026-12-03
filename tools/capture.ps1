@@ -1,13 +1,14 @@
 # One recorded flight for the vision check (T7.17, #814): tests/CaptureRoute.tscn flown windowed at the owner's settings, every frame
-# written by Godot's Movie Maker into G:\GalHack-wt\captures\<route>-<seed>\ (outside every repo; frames are never committed).
+# written by Godot's Movie Maker into F:\Galhack test\<route>-<seed>\ (owner, 3 Dec: snapshots and captures go there; outside every repo,
+# frames are never committed).
 # The movie starts with the engine, so the setup's frames are deleted afterwards: what is kept is the flight's (the scene prints its range).
 #   .\tools\capture.ps1 -Route place            # a fresh seed
 #   .\tools\capture.ps1 -Route world -Seed 123  # replay one
-#   .\tools\capture.ps1 -Route shots -Out G:\GalHack-wt\captures\sweep-1 [-Seed N]   # the framed shots of one seed (no movie)
+#   .\tools\capture.ps1 -Route shots -Out "F:\Galhack test\sweep-1" [-Seed N]   # the framed shots of one seed (no movie)
 param(
     [Parameter(Mandatory)][ValidateSet("place", "world", "shots")][string]$Route,
     [string]$Seed = "",
-    [string]$Out = "G:\GalHack-wt\captures",
+    [string]$Out = "F:\Galhack test",
     [string]$Settings = ""
 )
 

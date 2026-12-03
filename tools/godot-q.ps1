@@ -27,6 +27,9 @@ $godotArgs = @("--audio-driver", "Dummy")
 if ($Headless) { $godotArgs += "--headless" }
 if ($Rest) { $godotArgs += $Rest }
 if ($After) { $godotArgs += @("--") + $After }
+# Start-Process joins its arguments with spaces and quotes none, so a path with a space would reach Godot as two arguments
+# (a split --write-movie path once hung a run at startup): each argument with whitespace goes quoted, a trailing backslash doubled.
+$godotArgs = @($godotArgs | ForEach-Object { if ($_ -match '\s' -and $_ -notmatch '^".*"$') { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' } else { $_ } })
 
 function Take([string]$name) {
     $m = New-Object System.Threading.Mutex($false, $name)
