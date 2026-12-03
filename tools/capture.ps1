@@ -31,13 +31,13 @@ if ($movie) {
     $godot = @("--write-movie", ($dir.Replace([string][char]92, "/") + "/f.png")) + $godot
 } else { $sceneArgs += "--out=$Out" }
 
-$out = @(& (Join-Path $PSScriptRoot "godot-q.ps1") -Console -Wide -After $sceneArgs @godot --path $project res://tests/CaptureRoute.tscn 2>&1 | ForEach-Object { "$_" })
+$log = @(& (Join-Path $PSScriptRoot "godot-q.ps1") -Console -Wide -After $sceneArgs @godot --path $project res://tests/CaptureRoute.tscn 2>&1 | ForEach-Object { "$_" })
 $code = $LASTEXITCODE
-([regex]::Matches(($out -join "`n"), 'CAPTURE[^\r\n]{0,400}|FAIL[^\r\n]{0,300}|TIMEOUT[^\r\n]{0,300}') | ForEach-Object { $_.Value }) | ForEach-Object { Write-Host $_ }
+([regex]::Matches(($log -join "`n"), 'CAPTURE[^\r\n]{0,400}|FAIL[^\r\n]{0,300}|TIMEOUT[^\r\n]{0,300}') | ForEach-Object { $_.Value }) | ForEach-Object { Write-Host $_ }
 if (-not $movie) { exit $code }
 
-$start = $out | Select-String -Pattern 'CAPTURE start frame (\d+) seed (\d+)' | Select-Object -Last 1
-$end = $out | Select-String -Pattern 'CAPTURE end frames (\d+) first (\d+) last (\d+)' | Select-Object -Last 1
+$start = $log | Select-String -Pattern 'CAPTURE start frame (\d+) seed (\d+)' | Select-Object -Last 1
+$end = $log | Select-String -Pattern 'CAPTURE end frames (\d+) first (\d+) last (\d+)' | Select-Object -Last 1
 if (-not $start -or -not $end) { Write-Host "capture: no flight was recorded (exit $code); frames left in $dir"; exit 1 }
 $seedUsed = $start.Matches[0].Groups[2].Value
 $first = [long]$end.Matches[0].Groups[2].Value; $last = [long]$end.Matches[0].Groups[3].Value

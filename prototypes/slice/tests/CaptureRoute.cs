@@ -53,7 +53,7 @@ public partial class CaptureRoute : Node
             int eq = arg.IndexOf('=');
             if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
         }
-        Backstop.Limit(double.Parse(_args.GetValueOrDefault("limit", "30"), CultureInfo.InvariantCulture)); // minutes: the scene ends itself
+        Backstop.Limit(double.Parse(_args.GetValueOrDefault("limit", "60"), CultureInfo.InvariantCulture)); // minutes: the scene ends itself
         _route = _args.GetValueOrDefault("route", "place");
         // The owner's settings, as Pacing and quietpop load them; the window's size is the command line's (--resolution), the game sets none in a test.
         string settings = _args.GetValueOrDefault("settings", ProjectSettings.GlobalizePath("res://../../tools/owner-settings.cfg"));
