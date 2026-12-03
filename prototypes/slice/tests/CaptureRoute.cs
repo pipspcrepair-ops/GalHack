@@ -93,7 +93,6 @@ public partial class CaptureRoute : Node
     {
         foreach (int x in _drive.UntilPlaying(300)) yield return x;
         GD.Print($"CAPTURE route {_route}, {_game.World}, window {DisplayServer.WindowGetSize()}, root viewport {GetViewport().GetVisibleRect().Size} drawn {GetViewport().GetTexture().GetSize()}, content scale {GetWindow().ContentScaleMode} {GetWindow().ContentScaleSize}, screens {FramePacing.Screens()}, renderer {RenderingServer.GetCurrentRenderingMethod()}");
-        if (_args.ContainsKey("probe")) yield break;
         IEnumerable<int> run = _route switch { "place" => PlaceRoute(), "world" => WorldRoute(), "shots" => Shots(), _ => throw new ArgumentException($"--route={_route}") };
         foreach (int x in run) yield return x;
     }
