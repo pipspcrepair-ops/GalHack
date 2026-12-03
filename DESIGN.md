@@ -1378,7 +1378,7 @@ Any enemy structure with a core (an outpost, a fortress, a small vessel or a cap
 **Interior defenses**
 
 - **Guards** patrol, respond to noise and converge on the core when the alarm rises.
-- **No locks. Every door opens by hand, doors in NPC places close again on a timer (owner, 9 Nov), and key cards don't exist, and blast doors only look heavy. A core sits deep in a vault room, protected by depth, guards and turrets, and sometimes behind transparent blocks the squad can break through, never behind opaque walls, so it stays visible; it sits low, away from the loot (owner, 13 Nov). Stealth, force or cunning is the choice of route, never of key (pillar 5)**.
+- **No locks. Every door opens by hand, doors in NPC places close again on a timer (owner, 9 Nov), and key cards don't exist, and blast doors only look heavy. A core sits deep in a vault room, protected by depth, guards and turrets, and sometimes behind transparent blocks the squad can break through, never behind opaque walls, so it stays visible; it sits low, away from the loot (owner, 13 Nov). Stealth, force or cunning is the choice of route, never of key (pillar 5)**. A settlement that won't have you (barricaded, barred or hostile) may bar its doors against you, since the player can break in by other means (owner, 3 Dec).
 - **No chairs on others' cores** (owner, 17 Nov). A command chair on a structure whose core isn't yours can't be sat in: take the core first.
 - **Internal turrets** wake at alarm level 2 and fire on anyone not of the owning faction.
 - **Decompression.** Cutting the hull vents connected rooms to vacuum. Suited players survive; unsuited guards suffocate; robotic defenders are immune.
