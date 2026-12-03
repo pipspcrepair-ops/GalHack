@@ -14,8 +14,13 @@ param(
 . "$PSScriptRoot\env.ps1"
 if (-not $Settings) { $Settings = Join-Path $PSScriptRoot "owner-settings.cfg" }
 $project = Join-Path $root "prototypes\slice"
-dotnet build (Join-Path $project "Slice.csproj") -nologo -v q | Out-Null
-if ($LASTEXITCODE) { Write-Host "BUILD FAILED"; exit 1 }
+# (Runs started together build together: a build another one holds is tried again.)
+foreach ($try in 1..4) {
+    dotnet build (Join-Path $project "Slice.csproj") -nologo -v q | Out-Null
+    if (-not $LASTEXITCODE) { break }
+    if ($try -eq 4) { Write-Host "BUILD FAILED"; exit 1 }
+    Start-Sleep -Seconds (3 + (Get-Random -Maximum 8))
+}
 
 # Movie Maker records at the project's window size (1600 x 900), whatever --resolution says: the project's own override file sets the owner's.
 $override = Join-Path $project "override.cfg"
