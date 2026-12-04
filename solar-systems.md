@@ -195,9 +195,9 @@ Moon rules for giants, by distance in parent radii:
 - 6 to 12: warmed ice, geysers, cracked plains, hot springs. Radiation belt up to 10.
 - Over 12: the zone's normal moon type.
 - A warm giant's moons at 8 to 20 radii can use any temperate type. A start moon sits at 6 to 10 radii, so the giant fills 11° to 19° of sky, then sits at a fixed place overhead.
-- Moons within 10 radii are locked: their day is their month, and the giant hangs still in the sky. A day on a start moon then runs about 40 to 90 real minutes, against 18 to 32 on a planet, so survival pacing there needs a look.
+- Moons within 10 radii are locked: their day is their month, and the giant hangs still in the sky. A day on a start moon then lasts as long as its capped month, about 4 to 10 real hours, against 18 to 32 minutes on a planet, so survival pacing there needs a look.
 
-Moon periods are Kepler's own, and they don't depend on scale: 3.8 days × (d / 16 R)^1.5 for rock parents, and 7.6 days × (d / 16 R)^1.5 for giants, in game days.
+Moon periods start from Kepler's: 3.8 days × (d / 16 R)^1.5 for rock parents, and 7.6 days × (d / 16 R)^1.5 for giants, in game days. No moon moves faster than 50 m/s against its parent, so a ship can always catch one. Where Kepler's period would be faster, the moon keeps its distance and its period is stretched until it moves at 50 m/s (owner, 4 Dec: "50 m/s cap, otherwise it's a huge pain"). So a giant's close moons run slower than true.
 
 A giant's moon's own moon stays inside half the moon's Hill sphere, its orbit at most half of d × (r / R) / ∛3 (the moon at d from a giant of radius R, both taken as the same rock), and at least 3 of the moon's radii out. A moon close in to its giant has no room for one. It keeps the 50 m/s moon speed cap and the one clock.
 
@@ -207,7 +207,7 @@ A giant's moon's own moon stays inside half the moon's Hill sphere, its orbit at
 - **Ice belt:** in 60% of systems, from 1.31 to 1.59 times the outermost slot, between its 3:2 and 2:1 resonances.
 - **Trojans:** in half of systems with a giant, two swarms at ±60° along the first giant's orbit. If a warm giant exists, it can take them instead.
 - **Giant rings:** 45% of giants, from 1.25 to 2.3 radii. Cut one gap at 0.63 times the innermost moon's orbit. No moon inside the ring's outer edge. Their look follows the owner's ring science (section 8, item 12): past the frost line they're pale ice and bright; inside it they're rock and dust at about half the brightness; a giant with three or more moons of 32 km or more keeps a small ring, out to 1.75 radii, at half its brightness again (its width is still to be drawn: section 8, how the code follows the 22 Nov rules).
-- **Rock rings:** only as the ringed-world type on M or larger worlds, from 1.7 to 2.4 radii. An S moon's orbit shell starts at 1.83 radii, so a ring doesn't fit. Small and faint, as a crowded giant's. Moons have none (owner, 17 Nov).
+- **Rock rings:** only as the rings theme on M or larger worlds, from 1.7 to 2.4 radii. An S moon's orbit shell starts at 1.83 radii, so a ring doesn't fit. Small and faint, as a crowded giant's. Moons have none (owner, 17 Nov).
 - Rings lie in the parent's equator plane, so they're set by its axial tilt, not rolled by themselves.
 
 Section 5 covers what's inside belts.
@@ -223,7 +223,7 @@ Add, never reroll, as the design already says for resources.
 
 Roll each world's type from the zone table below, weighted by the rarity in world-themes.md and gated by the star's life limit. Then roll one or two modifiers as the design has it, and spin:
 
-- **Axial tilt:** 5° to 30° usually, rarely 60° to 98°. 20° or more allows the autumn-tilt type.
+- **Axial tilt:** 5° to 30° usually, rarely 60° to 98°. 20° or more allows the autumn-tilt theme.
 - **Locking:** red dwarf 60% in Z1 to Z5, K 15% in Z1 to Z3, G and F 30% in Z1 only.
 - **Orbit plane (owner, 22 Nov: "moons don't necessarily orbit on the same plane, same with planets. Look out our solar system, it's not a flat plane"):** most planets within about 7° of the system plane, about 1 in 10 outer worlds up to 20°, the rare wanderer up to 40°. Moons within about 10 radii of their parent stay within a few degrees of its equator, so they share their parent's ring plane. Farther moons spread up to about 30°. About 1 in 10 far moons are captured, steeply inclined up to 90° or retrograde. (Was: planets within 3°, moons within 5° of the equator.)
 
@@ -254,9 +254,9 @@ Per-body exceptions, independent of the above: a captured backwards moon on 10% 
 - Stations sit in a world's orbit or at its 60° points.
 - A wormhole mouth and other deep-space sites sit in the wide gaps between orbits, or 1.2 to 1.6 times past the last one.
 
-### Each of the 40 world types by position
+### Each base world type by position
 
-Where means the zones it rolls in. Size classes, rarity and start flags stay as in world-themes.md.
+A base type is what a world physically is: its temperature band, its air and its surface. Where means the zones it rolls in. Size classes, rarity and start flags stay as in world-themes.md. Storm, shattered, autumn tilt, tidal lock, rings, meteor pelting, drowned, graveyard and terraced farm are themes any type can carry, and being a giant's moon and low or high gravity come from orbit and size, so none of them is a type here (owner, 4 Dec).
 
 | # | Type | Where | Needs |
 | --- | --- | --- | --- |
@@ -265,7 +265,6 @@ Where means the zones it rolls in. Size classes, rarity and start flags stay as 
 | 3 | Swamp | Z3, Z4 | |
 | 4 | Steppe | Z4, Z5 | |
 | 5 | Archipelago | Z4 | |
-| 6 | Autumn-tilt | Z4, Z5 | Axial tilt of 20° or more |
 | 7 | Dune | Z2, Z3 | |
 | 8 | Canyon | Z2, Z3 | |
 | 9 | Salt flat | Z2, Z3 | A sea that dried out |
@@ -275,31 +274,20 @@ Where means the zones it rolls in. Size classes, rarity and start flags stay as 
 | 13 | Hot-spring ice | Z5, Z6 | Or a giant's moon at 6 to 12 radii |
 | 14 | Deep-freeze | Z7, Z8 | |
 | 15 | Ocean | Z4, Z5 | Size L or larger |
-| 16 | Drowned | Z4 | A flood apocalypse |
 | 17 | Tide | Z4, Z5 | A moon within 16 radii, or a locked moon's giant |
 | 18 | Volcanic | Z1 to Z3 | Or a young star, or a giant's moon under 6 radii |
 | 19 | Lava ocean | Z1 | Or a moon under 4 radii |
 | 20 | Ash-fall | Z2 to Z5 | Heavy volcanism or an apocalypse |
 | 21 | Small cratered moon | Any zone | Moon, size S, no air |
 | 22 | Large barren | Z1, Z2, Z6 to Z8 | |
-| 23 | Low-gravity moon | Z5 to Z8 | Moon, size S |
-| 24 | Meteor-pelted | Any | Orbit within 1.3× of a belt edge, or a young star |
 | 25 | Barren metal | Z1 | More often round A and B stars |
 | 26 | Ice moon | Z6 to Z8 | Moon |
-| 27 | High-gravity | Z2 to Z6 | Size L or larger |
 | 28 | Nascent | Any | Young star only |
-| 29 | Tidally locked | Z1 to Z5 | The locking roll in step 9 |
-| 30 | Ringed | Any | Size M or larger; a modifier on its base type |
-| 31 | Gas-giant moon | Any | Any moon of a giant; a modifier on its base type |
 | 32 | Toxic | Z2, Z3 | |
 | 33 | Crystal | Z5 to Z7 | More often round dead and blue stars |
 | 34 | Fungal | Z3 to Z5 | More often round K and M stars |
 | 35 | Bioluminescent | Z4, Z5 | K or M star, or a locked world's night side |
 | 36 | Shell | Z2 to Z6 | Rare; no orbit rule |
-| 37 | Shattered | Any | The exception in step 9, or a rare moon |
-| 38 | Graveyard | Any | Decided by history, not orbit |
-| 39 | Terraced farm | Z4 | |
-| 40 | Storm | Z3 to Z5 | Fast spin or a locked world |
 
 ### Step 11: turn it into a chart
 
@@ -341,10 +329,11 @@ Every start system in both runs met the temperate world, belt and 8-world checks
 | Moon distance | Planet's moon at about 60 radii | 12 to 40 | A moon you can see well and fly to |
 | Hill limit on rock moons | About 1% of the orbit's size, so 40 km at chart scale | Moons out to 100 km | On rails, nothing can escape |
 | Moon size | A giant's moons are tiny against it; a rocky world's rarely match it | A moon can be as big as a start world | Moons are places to stand |
+| Moon speed | Kepler's period, hundreds of m/s close to a giant | Never faster than 50 m/s against its parent | A ship can always catch one |
 | Warm giants | Uncommon in the temperate band | 20% | A habitable moon under a giant is a design pillar |
 | Rocky worlds | Above about 2 Earth radii usually aren't rocky | L and XL classes are rock | Bigger maps for play |
 | Gravity | Grows with size | Grows with size: 0.2, 1.0, 2.2 and 5 g for S, M, L and XL (owner, 22 Nov) | Moons light enough to bound across, and the largest worlds a real trap |
-| Star's sky size | Falls as 1 / a | Same, but drawn at 2 times true | A readable sun; matches current code |
+| Star's sky size | Falls as 1 / a | Same, but drawn at 3 times true | A readable sun, scaled up to fit the upscaled bodies |
 | Giant's size in others' skies | A point of light | A small disc when near | The sky should show the system |
 | Belts | Empty | Dense fields | See section 5 |
 | Rings | Metres thick, small pieces | A few hundred metres thick, big rocks | A place to fly and mine |
@@ -419,7 +408,7 @@ The orbit code already makes the globe true to the map: radius = width / 2π.
 | L | 32 × 16 km | 5.09 km | 1.21 R |
 | XL | 64 × 32 km | 10.2 km | 1.10 R |
 
-That makes the body ruler 1:2,500 against the real Earth. Kept for distance, the same ruler would put one AU at about 60,000 km and the star 278 km in radius, which at 130 m/s is 53 days of flight. So bodies keep the ruler, and space gets its own, tighter ones.
+That makes the body ruler 1:2,500 against the real Earth. Kept for distance, the same ruler would put one AU at about 60,000 km and the star 278 km in radius, which at 200 m/s is about 3.5 days of flight per AU. So bodies keep the ruler, and space gets its own, tighter ones.
 
 | Thing | Real | GalHack | Squeezed by |
 | --- | --- | --- | --- |
@@ -434,9 +423,9 @@ That makes the body ruler 1:2,500 against the real Earth. Kept for distance, the
 
 **True:** the order of bodies, every zone, bearings, 60° points, resonance ratios, period ratios, phases, conjunctions, eclipses, which bodies are up at which hour, and the shape of the plane across the sky.
 
-**Scaled, with ratios kept:** body sizes against each other, and moon periods. Moon periods survive because they depend only on distance in radii and density.
+**Scaled, with ratios kept:** body sizes against each other.
 
-**Bent:** distances (squeezed), the star's sky size (2 times true), and the items in the table in section 4.
+**Bent:** distances (squeezed), the star's sky size (3 times true), moon periods (stretched where needed to keep moons at 50 m/s or less), and the items in the table in section 4.
 
 The test for any scene: a pilot should be able to point at a body, then warp and arrive at the thing they pointed at. A player on the ground looking at a giant should find it in that same direction on leaving orbit.
 
@@ -459,16 +448,16 @@ With true geometry at those scales, a body's angular radius is just radius / dis
 
 Those moon numbers are not forced. `SkySystem` currently rolls moons from 0.012 to 0.042 radians in radius, and true geometry for an S moon at 30 to 100 km gives 0.042 to 0.013. `orbit.json` stands moons at 40 km. Moon orbits and giant skies from the code's current look already fit this ruler.
 
-**Stars.** Disc radius at h = 1 is 0.0095 radians × (R / √L), falling as 1 / chart distance from there. That is 2 times true, and the existing table is close already:
+**Stars.** Disc radius at h = 1 is 0.014 radians × (R / √L), falling as 1 / chart distance from there. That is 3 times true (owner, 4 Dec: "scale up TRUE suns to 3x size to fit the upscale"). The table today draws about 2 times true, so it grows by half:
 
 | Star | This formula | `SkySystem` today |
 | --- | --- | --- |
-| M | 0.022 | 0.028 |
-| K | 0.014 | 0.016 |
-| G | 0.0095 | 0.0095 |
-| F | 0.0074 | 0.008 |
-| A | 0.0040 | 0.006 (blue-white) |
-| B | 0.0015 | 0.006 (blue-white) |
+| M | 0.033 | 0.028 |
+| K | 0.020 | 0.016 |
+| G | 0.014 | 0.0095 |
+| F | 0.011 | 0.008 |
+| A | 0.0060 | 0.006 (blue-white) |
+| B | 0.0022 | 0.006 (blue-white) |
 
 So a red dwarf's temperate world has a huge dull sun, and a blue star's has a tiny, fierce point. A star's radius in kilometres then varies oddly from class to class, but no player can see two stars side by side, and heat should keep them off the star. An exclusion radius of about 0.25 chart AU does that. Binaries are the one case to check by eye.
 
@@ -502,8 +491,8 @@ The worlds stay flat. The ground never curves. Only the sky reads the globe's pl
 
 | Hop | How long | Notes |
 | --- | --- | --- |
-| Moon to neighbouring moon, rock world | 5 to 10 minutes at 130 m/s, or a free short warp | Close enough to fly |
-| Between a giant's moons | Short warp | 60 to 840 km; past about 120 km from the giant, short warp only (owner, 2 Dec: orbit worlds 64 km in radius, "warp beyond") |
+| Moon to neighbouring moon, rock world | 3 to 7 minutes at 200 m/s, the top speed in space (owner, 15 Nov), or a warp | Close enough to fly |
+| Between a giant's moons | Warp | 60 to 840 km; past about 120 km from the giant, warp only (owner, 2 Dec: orbit worlds 64 km in radius, "warp beyond") |
 | Planet to planet | Warp: 6 s spool plus about 6 s per chart AU | So about 670 km/s |
 | Whole system, worst case | About 80 seconds | Against a typical 20 |
 
@@ -583,7 +572,7 @@ Rings on a moon: real rings only survive close inside a body's small zone of gra
 
 1. **Planets move.** On rails, from one clock.
 2. **Warps.** About 20 seconds typically, 80 at worst.
-3. **Free flight.** ~~The player can drop out of warp and fly anywhere in a system.~~ Replaced (owner, 1 Dec): a warp goes to a body or to a deep-space site that a vessel's deep space scanner has marked; sites are anchors between orbits (ARCHITECTURE.md 4), never one continuous space (DESIGN.md 5, "Flying in a system"). Suns and gas giants can't be entered. (The heat damage and cloud skimming first written here were replaced on 22 Nov: high orbit is the limit, enforced by a push back out; see "Interstellar travel" item 15.)
+3. **Free flight.** ~~The player can drop out of warp and fly anywhere in a system.~~ Replaced (owner, 1 Dec): a warp goes to a target picked on the map (item 16): a body, a deep-space site that a vessel's deep space scanner has marked, or another marked location such as a POI; sites are anchors between orbits (ARCHITECTURE.md 4), never one continuous space (DESIGN.md 5, "Flying in a system"). Suns and gas giants can't be entered. (The heat damage and cloud skimming first written here were replaced on 22 Nov: high orbit is the limit, enforced by a push back out; see "Interstellar travel" item 15.)
 4. **Red dwarfs.** About 28% of stars, not the real 76%.
 5. **Star table.** Follows the real rule: red dwarfs have close, often locked worlds under a big dull sun.
 
@@ -597,7 +586,7 @@ These replace anything above or in section 4 that disagrees with them.
 4. **Giants and stars can't be landed on.** Gas giants and stars are massive, and black holes count as stars. A world of any size can orbit a gas giant or a star.
 5. **Moons of moons.** A world orbiting a gas giant can have moons of its own.
 6. **Moons are smaller than what they orbit.** An 8 km world, the smallest, has no moons.
-7. **Where the drive materials are.** Warp fuel and warp drive materials are found on vacuum worlds. Fold fuel and fold drive materials are found on high-gravity worlds (32 km and up). This agrees with the 13 Nov rules in the playtest list: warp fuel only on vacuum worlds, plus loot in some space places and wrecks.
+7. **Where the drive materials are.** Warp fuel and warp drive materials are found on vacuum worlds. Fold fuel and fold drive materials are found on high-gravity worlds (32 km and up). Fold crystal also lies round dead stars and pulsars, and traders stock it (DESIGN.md section 10). This agrees with the 13 Nov rules in the playtest list: warp fuel only on vacuum worlds, plus loot in some space places and wrecks.
 8. **Arrivals.** A fold jump to another system arrives in orbit of that system's star. A warp to a world arrives at a point in its highest orbit, the outer edge of the space where that world is the frame you fly in.
 9. **Worlds look detailed from space.** Any trick that does it is fine. **Globe size and climb (owner, 22 Nov, after the rework went badly):** "keep the globe effect as is, just clean it up so the transition is improved, with no shrouding during transition and no high af clouds around the planet in space", then "We still want detailed planets from space." The test build's globe size, its climb, its far land and its draw distance stay as they are. The map-wide size picked earlier that day is dropped.
 10. **No shroud.** The air shroud on the crossing between a world and space is removed. This replaces the 17 Nov direction to keep it and fade it out. The crossing is still a scene switch when close enough, and a visible cut is still fine.
@@ -662,7 +651,8 @@ These replace anything above or in section 4 that disagrees with them.
    - **Black holes.** The disc is flown into and explored (owner, 2 Dec), so, in Planning's reading, there is no high-orbit limit or push back: a slight pull toward the centre, ticking damage toward the inner radius until it is deadly, and radioactive jets; a precursor shield module protects a ship and its cabin. F62 in root-fix-tasks.md holds the rules. The accretion disc is the destination: a fast-streaming debris field on the same field system as rings and belts. You match its speed to work inside it, among its rocks, ancient wrecks and rare finds. Each black hole's look rolls from the 8 Nov parts: thin spiral, churning vortex or dusty torus, jets, a companion star being stripped.
    - **When.** After the fold drive job. The accretion disc comes with the rings and belts debris field job, since it shares that system.
 16. **Jump controls (owner, 23 Nov: "For warp and fold, I assume the flow is  open map, click on a target (a world from the system map, or a star from the star map, only ever one world or one system), and then select J to warp/fold?").**
-   - Open the map and pick one target. A world or other body on the system map is a warp target; a star on the galaxy (star) map is a fold target.
+   - Open the map and pick one target: a world or other body on the system map, any marked location such as a POI, or a star on the galaxy (star) map. A target in the system is a warp, and one out of it is a fold (owner, 4 Dec: "depending on whether it's in the system or out of the system").
+   - The drive must have the range, with the fuel in storage.
    - There is only ever one target, one world or one system. Picking another replaces it.
    - The map's panel shows the route and its cost (distance, warp cells or fold crystal, time), or why it can't go.
    - J starts the warp or the fold to that target. J again while it spools calls it off. The panel's button shows the J key and does the same.
