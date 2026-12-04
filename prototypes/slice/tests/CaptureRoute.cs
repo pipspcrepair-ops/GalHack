@@ -30,8 +30,8 @@ namespace Slice.Tests;
 /// </summary>
 public partial class CaptureRoute : Node
 {
-    /// <summary>A flight's last frame: about a minute, the longest a flight is kept to (frames are big).</summary>
-    const int MaxFrames = 3900;
+    /// <summary>A flight's game time at most, s: the longest a flight is kept to (frames are big), whatever the frame rate it is recorded at.</summary>
+    const double MaxSeconds = 65.0;
     const float PlaceFrom = 3300f, WorldFrom = 8000f, Clearance = 45f;
 
     readonly Dictionary<string, string> _args = new();
@@ -40,6 +40,8 @@ public partial class CaptureRoute : Node
     IEnumerator<int> _run;
     string _route;
     int _frames;
+    /// <summary>Game time recorded so far, s, and when the next progress line is due.</summary>
+    double _seconds, _noteAt = 10.0;
     long _first, _last;
     bool _recording;
     Vessel _skiff;
@@ -70,6 +72,7 @@ public partial class CaptureRoute : Node
     {
         if (!_recording) return;
         _frames++;
+        _seconds += delta;
         _last = (long)Engine.GetFramesDrawn();
     }
 
@@ -131,13 +134,17 @@ public partial class CaptureRoute : Node
         GD.Print($"CAPTURE end frames {_frames} first {_first} last {_last}: {what}");
     }
 
-    /// <summary>A flight's steps, cut short at <see cref="MaxFrames"/> frames.</summary>
+    /// <summary>A flight's steps, cut short at <see cref="MaxSeconds"/> of game time.</summary>
     IEnumerable<int> Limited(IEnumerable<int> steps)
     {
         foreach (int x in steps)
         {
-            if (_frames >= MaxFrames) { GD.Print($"CAPTURE cut at {MaxFrames} frames"); yield break; }
-            if (_frames % 600 == 0 && _frames > 0) GD.Print($"  ({_frames / 60} s: the Skiff at {_skiff.Body.Velocity.Length():F0} m/s, {_skiff.AboveGround:F0} m over the ground, in {_game.Zone.Name}, frozen {_skiff.Controller?.Frozen}, W {C.IsHeld(Key.W)})");
+            if (_seconds >= MaxSeconds) { GD.Print($"CAPTURE cut at {MaxSeconds} s ({_frames} frames)"); yield break; }
+            if (_seconds >= _noteAt)
+            {
+                _noteAt += 10.0;
+                GD.Print($"  ({_seconds:F0} s: the Skiff at {_skiff.Body.Velocity.Length():F0} m/s, {_skiff.AboveGround:F0} m over the ground, in {_game.Zone.Name}, frozen {_skiff.Controller?.Frozen}, W {C.IsHeld(Key.W)})");
+            }
             yield return x;
         }
     }
@@ -269,7 +276,7 @@ public partial class CaptureRoute : Node
             if (!_game.InOrbit) break;
             yield return x;
         }
-        for (int i = 0; i < 120 && _frames < MaxFrames; i++) yield return 0;
+        for (int i = 0; i < 120 && _seconds < MaxSeconds; i++) yield return 0;
         Stop($"world flight: {begin.DistanceTo(_skiff.Body.Position.ToGodot()) / 1000:F1} km flown, now in {_game.Zone.Name}");
         C.ReleaseAll();
     }

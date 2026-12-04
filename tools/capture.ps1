@@ -4,12 +4,15 @@
 # The movie starts with the engine, so the setup's frames are deleted afterwards: what is kept is the flight's (the scene prints its range).
 #   .\tools\capture.ps1 -Route place            # a fresh seed
 #   .\tools\capture.ps1 -Route world -Seed 123  # replay one
+#   .\tools\capture.ps1 -Route place -Fps 240   # every frame the owner's 240 Hz screen draws: physics steps at 60 a second, so three
+#                                               # in four frames are interpolated between steps (T7.17: what slides in from the origin)
 #   .\tools\capture.ps1 -Route shots -Out "F:\Galhack test\sweep-1" [-Seed N]   # the framed shots of one seed (no movie)
 param(
     [Parameter(Mandatory)][ValidateSet("place", "world", "shots")][string]$Route,
     [string]$Seed = "",
     [string]$Out = "F:\Galhack test",
-    [string]$Settings = ""
+    [string]$Settings = "",
+    [ValidateRange(1, 1000)][int]$Fps = 60
 )
 
 . "$PSScriptRoot\env.ps1"
@@ -25,10 +28,11 @@ foreach ($try in 1..4) {
 
 # Movie Maker records at the project's window size, whatever --resolution says: project.godot's ".movie" sizes (Godot's movie feature tag) give it the owner's 1920 x 1080.
 
-$sceneArgs = @("--route=$Route", "--settings=$Settings")
+# The scene's own watchdog is wall-clock minutes; a frame takes as long to draw and save at any rate, so it grows with the rate.
+$sceneArgs = @("--route=$Route", "--settings=$Settings", "--limit=$([Math]::Ceiling(60 * [Math]::Max(1, $Fps / 60)))")
 if ($Seed) { $sceneArgs += "--seed=$Seed" }
 $movie = $Route -ne "shots"
-$godot = @("--fixed-fps", "60", "--resolution", "1920x1080")
+$godot = @("--fixed-fps", "$Fps", "--resolution", "1920x1080")
 if ($movie) {
     $dir = Join-Path $Out ("$Route-run-" + (Get-Date -Format "HHmmss") + "-" + (Get-Random))
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
