@@ -193,9 +193,9 @@ Moon rules for giants, by distance in parent radii:
 
 - Under 6: volcanic or lava from tides. Radiation belt.
 - 6 to 12: warmed ice, geysers, cracked plains, hot springs. Radiation belt up to 10.
-- Over 12: the zone's normal moon type.
-- A warm giant's moons at 8 to 20 radii can use any temperate type. A start moon sits at 6 to 10 radii, so the giant fills 11° to 19° of sky, then sits at a fixed place overhead.
-- Moons within 10 radii are locked: their day is their month, and the giant hangs still in the sky. A day on a start moon then lasts as long as its capped month, about 4 to 10 real hours, against 18 to 32 minutes on a planet, so survival pacing there needs a look.
+- Over 12: the zone's normal moon type if it has air; airless, it is barren.
+- A warm giant's moons at 8 to 20 radii can use any temperate type. A start moon sits outside the radiation belt, over 10 radii, in that temperate band. A vacuum sibling moon holding the warp fuel and drive materials stays within thruster reach of it, under about 120 km (derived from ARCHITECTURE.md 2b), and is added if missing. The exact placement is Planning's to fit.
+- Moons within 10 radii are locked: their day is their month, and the giant hangs still in the sky.
 
 Moon periods start from Kepler's: 3.8 days × (d / 16 R)^1.5 for rock parents, and 7.6 days × (d / 16 R)^1.5 for giants, in game days. No moon moves faster than 50 m/s against its parent, so a ship can always catch one. Where Kepler's period would be faster, the moon keeps its distance and its period is stretched until it moves at 50 m/s (owner, 4 Dec: "50 m/s cap, otherwise it's a huge pain"). So a giant's close moons run slower than true.
 
@@ -217,11 +217,11 @@ Section 5 covers what's inside belts.
 Add, never reroll, as the design already says for resources.
 
 - At least 8 worlds: while short, add a moon to a random body at h 0.75 or beyond.
-- **When the system carries the start's requirements:** a temperate world of size M in Z4, or a start moon on a warm giant. A cold neighbour in reach (a Z5 or Z6 world, or an ice moon, added if missing). An asteroid field, which any belt or Trojan swarm provides. A trading station, best placed at the start world's own 60° point or in its orbit.
+- **When the system carries the start's requirements:** a temperate world of size M in Z4, or a start moon on a warm giant. A cold neighbour in reach (a Z5 or Z6 world, or an ice moon, added if missing). An asteroid field, which any belt or Trojan swarm provides. A high-gravity world of size L or XL (32 km or more) holding fold crystal, added if missing (DESIGN.md 4: "Every system has at least one dangerous high-gravity world, where fold crystal lies"); traders and dead-star fields stay extra sources. A trading station, best placed at the start world's own 60° point or in its orbit.
 
 ### Step 9: types and exceptions
 
-Roll each world's type from the zone table below, weighted by the rarity in world-themes.md and gated by the star's life limit. Then roll one or two modifiers as the design has it, and spin:
+Roll each world's type from the zone table below, weighted by the rarity in world-themes.md and gated by the star's life limit. Then roll the world's themes as the design has it, any number of them, and spin:
 
 - **Axial tilt:** 5° to 30° usually, rarely 60° to 98°. 20° or more allows the autumn-tilt theme.
 - **Locking:** red dwarf 60% in Z1 to Z5, K 15% in Z1 to Z3, G and F 30% in Z1 only.
@@ -281,7 +281,7 @@ A base type is what a world physically is: its temperature band, its air and its
 | 21 | Small cratered moon | Any zone | Moon, size S, no air |
 | 22 | Large barren | Z1, Z2, Z6 to Z8 | |
 | 25 | Barren metal | Z1 | More often round A and B stars |
-| 26 | Ice moon | Z6 to Z8 | Moon |
+| 26 | Ice moon | Z6 to Z8 | Moon with air or tidal heat; an airless, unheated moon is barren (owner, 22, 23 and 29 Nov) |
 | 28 | Nascent | Any | Young star only |
 | 32 | Toxic | Z2, Z3 | |
 | 33 | Crystal | Z5 to Z7 | More often round dead and blue stars |
@@ -418,6 +418,9 @@ That makes the body ruler 1:2,500 against the real Earth. Kept for distance, the
 | Giant's moons | 6 to 26 radii, some much further | 3 to 30 radii (60 to 840 km) | About true |
 | AU | 150 million km | 4,000 km | 1:37,000 |
 | Sunlike system, last planet | 30 AU | About 4.4 chart AU (18,000 km) | Plus the h^0.7 squeeze |
+| Star or black hole radius | Sun 696,000 km | About 56 km | 1:37,000, then 3 times, so about 1:12,400 |
+
+A star's or black hole's radius is its true radius at the distance ruler (1:37,000) times 3, about 1:12,400 (owner, 4 Dec: "scale up TRUE suns to 3x size"). Black holes take the same factor as the stars (owner, 2 Dec).
 
 ### What stays true, what's scaled, what's bent
 
@@ -459,7 +462,7 @@ Those moon numbers are not forced. `SkySystem` currently rolls moons from 0.012 
 | A | 0.0060 | 0.006 (blue-white) |
 | B | 0.0022 | 0.006 (blue-white) |
 
-So a red dwarf's temperate world has a huge dull sun, and a blue star's has a tiny, fierce point. A star's radius in kilometres then varies oddly from class to class, but no player can see two stars side by side, and heat should keep them off the star. An exclusion radius of about 0.25 chart AU does that. Binaries are the one case to check by eye.
+So a red dwarf's temperate world has a huge dull sun, and a blue star's has a tiny, fierce point. A star's radius in kilometres comes from the star ruler above, and this disc matches it for a sunlike star. Heat should keep ships off the star. An exclusion radius of about 0.25 chart AU does that. Binaries are the one case to check by eye.
 
 **Floor.** Draw anything naked-eye bright as at least a 1.5 px point, so neighbours don't vanish, with brightness from S, size and phase.
 
@@ -568,7 +571,7 @@ Science:
 
 A rule whenever the system carries the start's requirements: the start world has at least one moon reachable under thrusters, about 12 radii out, holding warp fuel and warp drive materials. On a moon start, a sibling moon does this. The rest of the system must hold fold drive materials, fold fuel and capital ship materials. A system that fails either rule is fixed by adding what's missing, never rerolled (DESIGN section 10, availability guarantees; step 8 here).
 
-Rings on a moon: real rings only survive close inside a body's small zone of gravity (its Hill sphere), so a world orbiting near a bigger ringed planet would rarely hold rings of its own. Treat a ringed moon of a ringed giant as a very rare sight, not a common result. Rings aren't limited to gas giants: any world can have them, for example from a moon that broke apart, though on rocky worlds they're less common and narrower. Rings are real places: from afar they read as smooth bands, and up close they resolve into a field of tumbling rocks, in the manner of Elite Dangerous. Use the same rock field system as asteroid belts, so rings can be flown through and mined.
+Rings on a moon: moons never have rings (owner, 17 Nov: "Any world can have rings ... but moons never do"). Rings aren't limited to gas giants: any world that isn't a moon can have them, for example from a moon that broke apart, though on rocky worlds they're less common and narrower. Rings are real places: from afar they read as smooth bands, and up close they resolve into a field of tumbling rocks, in the manner of Elite Dangerous. Use the same rock field system as asteroid belts, so rings can be flown through and mined.
 
 1. **Planets move.** On rails, from one clock.
 2. **Warps.** About 20 seconds typically, 80 at worst.
@@ -595,7 +598,7 @@ These replace anything above or in section 4 that disagrees with them.
    - Rings are ice and small rocks. Past the frost line they're mostly ice and bright. Closer in they're rock and dust, and dust rings are faint.
    - A giant with several large moons keeps only small, faint rings, because the moons pull them apart.
    - Rings come from an impact, a moon torn apart, or a captured passing body, so a world's history can explain its ring.
-   - Small bodies, such as dwarf planets and asteroids, can have rings too.
+   - Small bodies, such as dwarf planets and asteroids, can have rings too. This is reference science, not a game rule.
    - Rings don't last forever.
 
    A second reference the owner gave, on how rings and moons live together:
