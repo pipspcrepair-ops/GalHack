@@ -306,6 +306,8 @@ These are tricks, not rooms. They are **excluded from every room-size figure in 
 - **Hidden spawns**: at most 5% of a place's spawns start in a closet, a ceiling void or a wall slot, and every one has a tell the player can learn (a door ajar, a stained or sagging ceiling tile, scratching, a smell cue). The generator already makes slivers into hidden rooms "with their tells"; reuse those tells.
 - **Secret caches**: 1 in 10 places gets one, behind a breakable panel, a picture or a loose wall, using the existing hidden-room rule.
 
+**Owner override, 3 Dec.** False walls and ceilings are for hiding loot caches; their use for scripted ambushes, where enemies drop through a wall or ceiling, is "something we wouldn't be replicating". So the ceiling-void and wall-slot hidden spawns above are out, and the secret caches stay. Whether triggered ambush rooms stay is open: see decisions.md (Places and doors).
+
 ### 2.9 Loot placement (encounter-side; the per-category figures are in section 1)
 
 - 7 Days to Die: containers per 100 m² of lot, p10 1.0, median 3.2, p90 8.3. Hospitals (median 7.8), offices (5.6), shops and fire stations (4 to 4.7) are richest; industry, caves, settlements (2.1) poorest. 47% of POIs have one big reward chest, and only 19% of those chests sit inside a volume flagged for loot: the reward is near the hardest fights, not inside them.

@@ -1,0 +1,160 @@
+# Owner decisions
+
+Every ruling the owner has given, one line each, dated, with the owner's key words and where it now lives. **Before asking the owner anything, grep this file first.** Any answer the owner gives is added here the same day, and written into the doc it points to. Full answers word for word: decisions-verbatim.md. Detail: follow the pointer (§ is a DESIGN.md section unless another doc is named). A line marked "(from Planning's notes)" quotes a planning record, not the owner's own words.
+
+Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn](#sleepers-death-and-respawn) · [Tools, gathering and crafting](#tools-gathering-and-crafting) · [Cores, modes and vessels](#cores-modes-and-vessels) · [Devices, tiers and unlocks](#devices-tiers-and-unlocks) · [Travel, warp, fold and maps](#travel-warp-fold-and-maps) · [Worlds, air and types](#worlds-air-and-types) · [Husks](#husks) · [Factions, trade and people](#factions-trade-and-people) · [Places and doors](#places-and-doors) · [UI and HUD](#ui-and-hud) · [Art, assets and performance](#art-assets-and-performance) · [Tone and content rules](#tone-and-content-rules) · [Open](#open) · [Later](#later)
+
+## Rulings
+
+### Start and journey
+
+- **Start world**: players always begin on a low-difficulty outer-rim world; picking a world is for testing. "the player always begins from an outer rim world" (4 Dec) → §19, §4 "Starting on the border"
+- **Custom starts**: setting depth and world size is a test feature only. "this feature is for testing only" (4 Dec) → §19
+- **No tutorial, no glossary**: "There is no tutorial at all... And there is no glossary, either" (4 Dec) → §1 Scope
+- **Early path**: ship, moon, starsilver and warp drive, explore the system, warp to the high-gravity world, fold crystal and fold drive, neighbouring stars; wrecks carry starsilver or fold crystal as a stranded player's safety net (1 Dec) → §7, root-fix-tasks.md T6.1
+- **Journey to the core**: rim (quiet), faction space, war zone, Vharn space, core, accretion disc. "there is a rythm on the players journey to the core" (15 Nov) → §1 "The journey to the core"
+- **Vharn early**: their scouts and outposts may appear on rim and start worlds, once their ships, POIs and AI exist. "it's for later" (4 Dec) → §1, §7
+
+### Sleepers, death and respawn
+
+- **Sleepers, never castaways**: the player is a sleeper, the faction the Sleepers (13 Nov) → §1
+- **Death drop**: the bag holds everything not on the Belt. "Everything that isn't in the players belt is dropped" (4 Dec) → §8, §19
+- **The Belt**: the personal toolbar is called the Belt; "bag" means only the death drop (4 Dec) → §8, §13
+- **One Home flag**: Home is the structure holding your home cryopod; auto-transmit sends there (4 Dec, agreed) → §18 "Home and auto-transmit"
+- **Crash suit**: the orange crash suit is Light armour, the default with nothing else on (4 Dec) → §9
+- **Unlocks per sleeper**: a cyber module unlocks only for the sleeper who uses it; teammates may use the device, only that sleeper can order it made. "only the teammate who used the cyber module can order a fabrication of it" (4 Dec) → §7 "Per player"
+- **Skill points, not level bands**: points buy tree nodes with prerequisites; spare points are tradeable; cyber modules and finds reveal branches. "reward players skill points" (4 Dec) → §7 "Tech tree"
+- **Gravity by size**: 0.2 g on 8 km worlds and moons, 1 g at 16 km, 2.2 g at 32 km, 5 g at 64 km (22 Nov; the 0.2 and 2.2 g figures are Planning's reading, from Planning's notes) → §8, solar-systems.md §8
+
+### Tools, gathering and crafting
+
+- **Sleeper tool**: renamed from Survival tool; its function stays as is. "should not be changed" (4 Dec) → §9
+- **Who yields materials**: Sleeper tool now; chainsaw and harvester blades later extract from trees, animals and NPCs; drills mine ore and can kill but extract nothing from what they kill. Multi-tool retired (4 Dec) → §9
+- **Coreless blocks**: a block not attached to our core comes back as its construction components (4 Dec) → §9, §10, §16
+- **Constructors**: Survival constructor is the old name for the Portable constructor; Fabricator T1 builds T1 blocks, including T1 warp and fold drives (4 Dec) → §7, §10
+- **Scanner**: one object, made in the suit fabricator; core structures have their own scanner block (4 Dec) → §9
+- **No O2 or water generators**: "The 02 and water generators are out of the game" (4 Dec) → §13
+- **Fuels are refined**: warp and fold materials are refined into fuel before use (4 Dec) → §13
+
+### Cores, modes and vessels
+
+- **One 1 m block, one core**: one block size for everything, one core with Base, Hover and Flight; no size classes. "we use one brick size for everything, now" (12 and 22 Nov) → §11, one-metre-grid.md
+- **Mode switch any time**: a ship switched to base falls under gravity, or is pinned in place in space (4 Dec) → §12 "Ship to base"
+- **Flight vs Hover**: Flight holds altitude near the ground; Hover hovers, costs less power and is the steadier weapons platform (4 Dec) → §12, §14
+- **Unpowered ships stop**: a ship that loses its last pilot's chair powers off and, in space, gradually comes to a stop so nothing drifts forever (4 Dec) → §12
+- **Two crew roles**: Pilot and Gunner; no navigation role (4 Dec) → §12, root-fix-tasks.md
+- **No chairs on others' cores**: replace the core with ours or hack it to the Sleepers (17 Nov, 4 Dec) → §16
+- **No CPU**: power draw is the limit; capacitors leak and explode (12 Nov) → §13
+- **No fuel tanks**: all fuel sits in core storage; the panel shows minutes of fuel left, no gauges or fill buttons (15 Nov, 4 Dec) → §13, §20
+- **Everything draws from capacitors**: generators and solar charge them; Life Support uses power only (15 Nov) → §13
+- **Life Support**: the name in every instance; it gives air inside enclosed core structures; the core gives no air (23 Nov, 4 Dec) → §12
+- **Survival climate pod**: independent of any core, burns fuel put in its storage. "The pod needs fuel put inside it's storage" (4 Dec) → §9
+- **Everything is destructible** (18 and 22 Nov) → §11
+- **Nothing floats on a world**: severed pieces fall on a planet or in a cabin space; in space loose pieces may drift (12 Nov) → §11
+- **Generated vessels**: every vessel and structure the player meets is generated in its faction's style and flies only by its build (15 Nov) → §5
+
+### Devices, tiers and unlocks
+
+- **Tech tiers, not size classes**: higher tiers are heavier, more efficient and cover a wider area. "They become heavier, but more energy efficient and cover a wider area" (4 Dec) → §12, §15
+- **Scanner blocks**: "Tier 1, 2, 3 scanners. They cover a wider area" (4 Dec) → §12
+- **Shield bubbles**: several per ship if bubbles don't touch; touching bubbles fry every generator involved (12 Nov) → §15
+
+### Travel, warp, fold and maps
+
+- **Map targets**: pick a target on the map, including marked POIs, then warp (in system) or fold (out of system), within drive range and with fuel. "We select a target from the map" (4 Dec) → §14 "Aiming a warp or fold"
+- **Calling off a jump**: the pilot calls it off with J or by leaving the seat; passengers can't (4 Dec) → §14
+- **Galaxy map**: every star visible and pickable from the start; a system's worlds show once visited or probed (4 Dec) → §4
+- **High orbit is its own place**: not on the world map; the world map is not shown in high orbit (4 Dec) → §4 "Maps"
+- **Speed caps**: 200 m/s in space, 70 m/s below the 1,060 m crossing, Hover 50 m/s; travel times redone at 200 m/s (15 and 16 Nov, 4 Dec) → §14, solar-systems.md
+- **Moons 50 m/s**: no moon moves faster than 50 m/s against its planet. "otherwise it's a huge pain" (15 Nov, 4 Dec) → §4
+- **Suns 3x**: "scale up TRUE suns to 3x size to fit the upscale" (4 Dec) → §4 "Sun size"
+- **1,060 m crossing**: a hard cap on every world; limit the terrain, never raise it. "I specifically said a 1060m cap" (7 Nov) → §22 "Saving across zones"
+- **No curvature drop, no shroud**: flat ground, a detailed globe from space, a visible cut between. "a visible cut is fine" (17 Nov); "There is no shroud" (22 Nov) → §4 "Seams", §22
+- **Celestial bodies are real**: same direction, size and phase from ground and space; the starscape is the real catalogue. "Celestial bodies aren't a decoratioN!!" (7 Nov) → §4
+- **Fold and warp arrivals**: a fold arrives in orbit of the star, a warp at a world's highest orbit (22 Nov) → solar-systems.md §8
+
+### Worlds, air and types
+
+- **Types and themes**: a world is one base type plus any number of physical themes (4 Dec, agreed) → §4, solar-systems.md
+- **Barren worlds**: a 32 or 64 km world can be barren, with air that need not be breathable (4 Dec) → §4
+- **Old air**: a world's body record keeps its old air and today's, so open-air towns stand on worlds now unbreathable (4 Dec) → §4, root-fix-tasks.md T2.9
+- **Fold crystal sources**: high-gravity worlds, dead stars, deep oceans, traders; survivor traders carry much less than station traders, by world layer (4 Dec) → §4, §18
+- **No weather telegraphs**: lightning, debris and any weather hit land with no warning. "get rid of telegraphed hits for weather effects in every situation" (24 Nov) → §4
+- **Four looks**: earthy, today's look, vivid 70s and mixes on one world; ore colours never change. "we want to accomodate both" (23 Nov) → §4, §5, solar-systems.md §8 item 14
+- **Insects are decoration**: "Don't refill insects", "they're decorative" (24 Nov) → §4 "Life where it belongs"
+
+### Husks
+
+- **Husks are the threat**: worm-hijacked people behind the collapse; Hollows are a lesser fungal infection (8 Nov) → §1 "Husks."
+- **Husks take animals too**: "might as well have husks antagonistic to all life" (17 Nov) → §1
+- **Takeover bands**: five bands rim to core, 1-5%, 1-10%, 1-20%, 1-40%, 1-80% (4 Dec) → §1 "Husk worlds", root-fix-tasks.md
+- **Weighted low**: "possible to have 80% worlds, they're just uncommon" (4 Dec) → §1
+- **Consumed world**: its own world type and POI types; "the infection is now overt" (4 Dec) → §1
+- **Names**: Husks and Hollows stay for now; no rename without the owner (8 Nov) → §1
+
+### Factions, trade and people
+
+- **No missions or jobs**: trade, fight, hijack bases, raids if angered or tithe unpaid. "There's no scripted missions" (30 Nov, 4 Dec) → §17
+- **Demands**: one rule for tolls, tribute and tithes; the giver chooses what to pay (30 Nov) → §17 "Demands"
+- **Seven signals, no interaction key**: Wave, Yes, No, Trade, Hands up, Threaten, Thumbs up (30 Nov) → §17 "Signals"
+- **Trade token**: precursor fragments, a physical item nothing can make; traders have limited purses; barter by value (13 Nov) → §18 "The trade token"
+- **Leaders trade**: every group has a leader you trade with; POIs with people have traders (13 Nov) → §18
+- **Trading is Band 2**: the "built last" lines are gone (4 Dec) → root-fix-tasks.md "Band 2: trading and people"
+- **Sleepers are visitors**: never free or reform anyone. "We never 'free' people, we're simply visitors" (15 Nov) → §1 "Culture"
+- **Children can be armed**: by world and culture. "Children aren't treated as sacred universally" (15 Nov) → §1 "Culture"
+- **People caps, not animals**: size and door caps are for people only. "DON'T APPLY HEIGHT RESTRICTIONS TO ANIMALS!!" (8 Nov) → §11 "One door height"
+- **Real collision shapes**: nothing passes through a shape; a critter fits between chair legs; vehicle collisions stay on in creative (from Planning's notes, 9 Nov) → §4 "Personal space"
+
+### Places and doors
+
+- **No locks**: every door opens by hand; no key cards; guards and depth protect a core (9 and 13 Nov) → §16 "No locks"
+- **Lockdown**: the one exception. "Lockdown is an exception" (4 Dec) → §16
+- **Barred settlements**: a settlement that won't have you may bar its doors; the player can break in by other means (3 Dec) → §16
+- **False walls hide caches**: never scripted ambushes. Ambushes are "something we wouldn't be replicating" (3 Dec) → §5, §16, place-patterns.md 2.8
+- **Hidden rooms stay** (13 Nov) → §5, place-patterns.md
+- **POIs redone, not repurposed**: rules per type, real proportions scaled down. "a 500m runway is fine" (14 Nov) → §5 "Rules, not templates"
+- **Space POIs**: the space-POI line covers POI pods only, since built pods wake (4 Dec) → §4 "Space POIs"
+- **Wires anchored**: sag between two points or hang from one; power lines only where sensible. "Be sensible where you place them!" (6 Nov) → §4 "Infrastructure"
+
+### UI and HUD
+
+- **One Tab menu**: diegetic means styled like world tech; one full-screen Tab menu is primary. "the primary method is through tab key" (5 Nov) → §20
+- **Words on screen**: labels, values and icons; no summary lines. "They read as AI slop" (8 Nov) → §20
+- **Radar**: HUD markers move to the radar once it exists (4 Dec) → §5, §20
+- **Weather notifications**: stay where they are (4 Dec) → §5 "Where alerts sit"
+- **No fall alert on foot**: the rule that warned of every hazard is dropped. "it was a bad idea to begin with" (4 Dec) → §15, root-fix-tasks.md T7.4
+
+### Art, assets and performance
+
+- **Open-licence assets, never Kenney**: "except anything by Kenney, because I don't like any of his stuff" (4 Dec; Kenney ban since Nov) → §22
+- **Influence is not copying**: follow designs closely; never copy files, art, text or code. "Influence is not the same as copying" (14 Nov) → §22
+- **Memory**: 10 GB minimum, 16 GB absolute max. "to mitigate bloat" (4 Dec) → §22
+- **Flat 60 fps**: "It's fine if the game runs at a flat 60hz regardless of screen" (16 Nov) → §22
+- **Frame budget**: 16.7 ms on walk, bike and fly routes (9 Nov); warp and fold judged by leaks. "Warp and folds are fine as long as there are no memory leaks" (23 Nov) → §22
+- **Weaker machines**: limits hold on the 4-core, GTX 1050 minimum spec. "We should account for weaker machines here, too" (15 Nov) → §22
+- **No z-fighting**: nothing flush of another look; one coplanar rule (26 Nov) → root-fix-tasks.md T1.7
+- **Styles change the form**: each style is its own body plan, never one base with bits glued on (16 Nov) → §5, ship-forms.md
+- **Hulks wait**: hulk and wreck forms wait on the NPC ship redesign (1 Dec) → root-fix-tasks.md F13
+
+### Tone and content rules
+
+- **Grim and unsentimental**: no hero or liberation story, no softening or moralising (15 Nov) → §2 Anti-goals, §1 "Culture"
+- **No written logs, no dialogue** (for now): "NO WRITTEN LOGS, NO DIALOG" (7 Nov, restated 26 Nov); signs, labels and wordless radio murmur are fine → §5, §17
+- **Nothing bespoke**: everything emerges from generated parts. "nothing should be bespoke" (7 Nov) → §4, §5
+- **Discovery card**: a brief, non-blocking card on first meeting a species (Nov) → §6
+
+## Open
+
+- **Triggered ambush rooms**: place-patterns.md Rule E8 still allows triggered ambush rooms; the 3 Dec ruling rules out ambushes through false walls and ceilings. Whether trigger-volume ambush rooms stay is for the owner.
+
+## Later
+
+- **Water scooping** (4 Dec, answer 28): a ship component scoops water for unrefined fuel → §13
+- **Speciality armour** (4 Dec, answer 41): cyber-module unlocks for high gravity, acid and similar → §9
+- **Laser drills** (4 Dec, answer 1): highly effective drills after the analog ones → §9
+- **Chainsaw and harvester blades** (4 Dec, answer 1): extract materials from trees, animals and NPCs once introduced → §9
+- **Vharn scouts and outposts on rim worlds** (4 Dec, answer 7): once their ships, POIs and faction AI exist → §1, §7
+- **Consumed world type** (1 and 4 Dec): its own type and POI types, deep toward the core → §1
+- **Dialogue** (7 Nov): may come later; none for now → §5
+- **Husk and Hollow names** (8 Nov): the owner may rename them → §1
+- **Skill tree detail** (4 Dec, answer 22): "We can discuss this further if you wish" → §7

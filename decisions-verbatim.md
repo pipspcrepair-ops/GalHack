@@ -1,0 +1,144 @@
+# Owner decisions, word for word
+
+The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short, topic-sorted list with pointers is decisions.md; look there first. Each first-round answer follows the question it settled (docs cross-check, round 1, same numbering). Typos are the owner's and are left as written.
+
+## First round, 4 Dec 2026 (41 answers)
+
+1. **Q:** Is the Sleeper tool the only source of materials, or do drills, chainsaw, harvester, salvagers, multi-tool and auto-miners yield too, and under what one rule?
+   **A:** I meant only the sleeper tool for now. Once introduced, the chainsaw and harvester blades can extract materials from trees, animals and NPCs. Handheld drills and and vehicle drills (analog drills at first, then later highly effective laser drills) mine ore, but can kill people, animals and trees, but ineffectively and doesn't extract their materials or anything they're carrying. The multi-tool is now retired as a concept, since the sleeper tool does what it does.
+
+2. **Q:** Does a block from a coreless structure come back whole, or as a base block plus its plating's worth, whichever tool takes it?
+   **A:** Ah, no, any block that's not attached to our core block comes back its construction components.
+
+3. **Q:** Does the sleeper wake holding the Sleeper tool or make it in the suit, and should every remaining 'survival tool' reference go?
+   **A:** The Sleeper Tool was a name change from Survival Tool. Current Sleeper Tools functionality is accurate and should not be changed.
+
+4. **Q:** Is fold crystal found only on high-gravity worlds, or also round dead stars, in deep oceans and from traders, and which one rule places it?
+   **A:** All those are good.
+
+5. **Q:** Does the start system's trader still sell fold crystal, or is that guarantee removed?
+   **A:** Sure, that's fine. Survivor trader's would have significantly less Fold crystal than say a trader on a space stations. The world layer should effect their item table.
+
+6. **Q:** With one core and three modes, what replaces the per-class shield capacities, unlock levels and size-class limits?
+   **A:** They are no longed tied to size-classes, obviously. So instead, they're tech tiers. They become heavier, but more energy efficient and cover a wider area.
+
+7. **Q:** Do Vharn scouts and outposts appear on rim and start worlds, or are the early threats only survivors, gangs and wildlife?
+   **A:** Yeah, we can have their scouts and outposts appear in rim and start worlds. We still need to make their ships, POI's or faction AI logic so it's for later when we have that complete.
+
+8. **Q:** Does the climate pod burn fuel or draw power, and are 'climate pod', 'climate node' and 'climate control node' one device?
+   **A:** The Survival climate pod is a unit independent of a core structure. The climate node (which we should call Life Support in every instance), is for climate control inside enclosed core structure spaces. The pod needs fuel put inside it's storage. The Life Support node functions like other core structure components, drawing power from capacitors.
+
+9. **Q:** Can the Damage model's line be changed to the life support pod, so the core gives no air?
+   **A:** The core no longer provided climate. The Life Support node fills that role.
+
+10. **Q:** Can a mode switch be refused, and if so, should 'nothing refuses it' be struck?
+   **A:** It can be switched any time. A ship that switches to a base while under a worlds gravity will fall to the ground. A ship switched to base while in space is pinned to it's spot.
+
+11. **Q:** Does Flight mode hold altitude near the ground at all, or is that only Hover mode's job?
+   **A:** Flight mode holds altitude near the ground. The Hover mode hovers over the ground. Hover is more energy effecient than thrusters, and Hover mode acts as a more stable weapons platform, as discussed around weapons attached to core structures.
+
+12. **Q:** What do the control panel's tank gauges and fill buttons show, given there are no tanks?
+   **A:** We still show how many minutes of fuel is left, but no we don't have tank gauges or fill buttons.
+
+13. **Q:** Should every remaining compass rule move to the radar, and does a visor mini-map exist at all?
+   **A:** The radar/mini-map hasn't been made yet, but when it does markers that would be on the HUD will now be marked on the radar instead.
+
+14. **Q:** Do hazard and attack alerts stay at the toolbar's far left, or move under the radar with the item notifications?
+   **A:** Keep weather notifications where they are currently.
+
+15. **Q:** Is every star visible and pickable on the galaxy map from the start, or only discovered ones?
+   **A:** Every star visible and pickable on the galaxy map from the start. We're still limited by fold drive range and refined fold crystal fuel. (Both warp and fold materials need to be refined into fuel before they can be used).
+
+16. **Q:** Which wins, the 50 m/s cap (moons farther out or slower) or the Kepler periods?
+   **A:** 50 m/s cap, otherwise it's a huge pain.
+
+17. **Q:** Is the sun drawn at 2× or 3× true size?
+   **A:** We should scale up TRUE suns to 3x size to fit the upscale.
+
+18. **Q:** Should solar-systems' travel times be redone at 200 m/s in space?
+   **A:** Should solar-systems' travel times be redone at 200 m/s in space? Yes.
+
+19. **Q:** Should every PDA tutorial reference be removed, and what then mitigates the punishing early game?
+   **A:** Nothing. There is no tutorial at all. Remove all reference to a tutorial. And there is no glossary, either.
+
+20. **Q:** Should DESIGN's 'built last' lines go, now that trading is Band 2?
+   **A:** Should DESIGN's 'built last' lines go, now that trading is Band 2? Yes.
+
+21. **Q:** Should 'missions' be removed from the faction sites row?
+   **A:** Yes. There are no missions or jobs. We can trade with them, fight with them, be able to hijack their bases, risk raids if we anger them or if we don't pay tithe. There's no scripted missions or any of that sort of thing.
+
+22. **Q:** Does level 25 unlock the whole tree, or does the cap force specialising?
+   **A:** Well, instead of level bands, why not reward players skill points. We still have the tree with skill costs associated with each node on the tree we unlock with the skill points. Excess skill points could be used as a commodity of trade which we can sell and exchange to traders. The tree nodes each have skill prereqs, where we have to unlock things before accessing later things in the tree's branch. From the beginning we can see our basic tree, but there will be cyber modules or items we discover that reveal additional branches. We can discuss this further if you wish.
+
+23. **Q:** Which Fabricator tier is the 'large constructor' that builds warp coils, and which are the 'portable' and 'advanced' constructors?
+   **A:** Survival constructor is the old name for the Portable constructor. Fabricator T1 can build T1 blocks, so a T1 Warp Drive and T1 Fold Drive can be built with it.
+
+24. **Q:** Should the space-POI line be limited to POI pods, since built pods wake?
+   **A:** Should the space-POI line be limited to POI pods, since built pods wake? Yes.
+
+25. **Q:** Should DESIGN adopt F19, so the core powers off when the last pilot's chair is lost?
+   **A:** Yes, definitely. If it's in space we should also have it gradually come to a stop, otherwise we'll have a ship drifting off into deep space, forever, which could be a problem with calculating space objects, especially if there's one that has drifted off 1 million km's away and we're still tracking its position.
+
+26. **Q:** Who picks a jump target, the pilot or the Navigation role holder?
+   **A:** There's no navigation role. There's Pilot role and gunner role.
+
+27. **Q:** Is short-range warp still a separate jump aimed at bookmarks and contacts, or folded into map-target warp?
+   **A:** We select a target from the map, including any marked locations such as POI's, and then we can warp or fold to it, depending on whether it's in the system, or out of the system. We will still need to be within the Warp/Fold drives range, with the necessary fuel in storage.
+
+28. **Q:** Are the ice neighbour's water and oxygen, and the O2 and water generator, still in the game?
+   **A:** The 02 and water generators are out of the game. Later, we may make water scoopable with a ship component for unrefined fuel.
+
+29. **Q:** Can a custom or veteran start change size, depth or factions, or are those fixed for every start?
+   **A:** Custom starts let the player set depth and world size. <-- this feature is for testing only. The way we present things in test right now is not how the game will actually open for players, we're they always begin on a low-difficulty world on the far rim.
+
+30. **Q:** How many base world types are there, and are storm, shattered, cryo-fire and petrified worlds types or themes?
+   **A:** I don't think I can answer this question. We have as many base world types as we can add. Those categories might be types or themes. What do you think? (Later: "Agreed" to Planning's proposal: a world is one base type plus any number of physical themes.)
+
+31. **Q:** Can a 32 or 64 km world be barren or barren metal, and if so does it have air?
+   **A:** Yes, and it can have atmosphere but not necessarily be breathable.
+
+32. **Q:** Should T2.9's body record carry both the old air and today's air?
+   **A:** Yes. This is more a flavor thing, for instance a world that would have had air in the past will have open air POI's like the cities and town buildings we have today, but in the present day they aren't suitable for residence since the air isn't breathable.
+
+33. **Q:** Does an unlocked device work for every Sleeper on a shared structure, and is unlocking per player or per faction?
+   **A:** Unlocking is per Sleeper. I'd change it so the cyber module only unlocks skills for the player that uses it.
+
+34. **Q:** Should the licensed-animation mitigation and stale asset rules go, and which three fonts are kept?
+   **A:** Yes, I think we can open ourselves up to using assets, sound effects and music that are open license, except anything by Kenney, because I don't like any of his stuff.
+
+35. **Q:** Is the 4-world peak a recommended-spec feature only, or must it fit in 8 GB?
+   **A:** The spec is more to encourage better performance of our code, to mitigate bloat. I think 10gb minimum 16gb absolute max is what we should aim for.
+
+36. **Q:** What is the personal toolbar called, and what does 'the bag' mean?
+   **A:** Ah, I see the confusion. A bag is what we drop when we die, it's contents are anything that are in our inventory, not including things on the toolbar. (Later: the toolbar is called the Belt.)
+
+37. **Q:** Is there an on-foot fall alert at all, and which hazards are exempt from the warning rule?
+   **A:** This warning rule can go in the garbage, it was a bad idea to begin with.
+
+38. **Q:** Are the suit scanner, the detector and the hand scanner one device or three, and where do their pings show?
+   **A:** They're all the same object. Core structures have their own scanner block.
+
+39. **Q:** Is high orbit a fourth map level everywhere, and should the three-level line be updated?
+   **A:** Yes it should be updated. High orbit objects should not appear on the world map, and the world map should not appear in high orbit. High orbit is it's own place. We should be able to see the central world and it's moons as undetailed objects in the high orbit map.
+
+40. **Q:** Can a sealed bulkhead still be opened by hand, or is lockdown an exception to 'no locks'?
+   **A:** Lockdown is an exception, as previously discussed.
+
+41. **Q:** Is the crash suit the orange survival suit, and which armour class is it?
+   **A:** Do we have armor classes currently? The crash suit/orange survival suit is just the default when we don't have anything else on. (Later: "Yes", the crash suit is the Light armour class; speciality armour unlocks via cyber modules later.)
+
+## Second round, 4 Dec 2026
+
+- Start world: "the picking world is just for testing. Later, when we're close to finish, the player always begins from an outer rim world."
+- Death drop: "Everything that isn't in the players belt is dropped."
+- Command chair: "We either have to remove the core and replace it with our own, or hack the core to make it belong to the Sleeper Faction."
+- Cyber modules: "the cyber module only unlocks tech tree for the player who uses it."
+- Scanner: "It's already in the suit fabricator. And that's fine."
+- n8, a teammate's device: "The device can be used by other teammates, but only the teammate who used the cyber module can order a fabrication of it."
+- n16, scanner block: "Tier 1, 2, 3 scanners. They cover a wider area."
+- n29, calling off a jump: yes, the pilot calls it off with J or by leaving the seat; passengers can't.
+- n9, galaxy map: agreed. Every star is visible and pickable from the start, but a system's worlds and moons show only once it is visited or probed.
+- n39, Home: agreed. One flag: Home is the structure that holds your home cryopod; auto-transmit sends there.
+- Husk takeover bands: "I think it should be broken into five bands, from outer rim to inner core: 1-5%, 1-10%, 1-20%, 1-40%, 1-80%".
+- Consumed world: "And then a consumed world is it's own world type with it's own POI types, the infection is now overt."
+- Husk weighting: "We'd still want infections to be weighted towards the lower end, otherwise the players will get sick of encountering husks late game, but it's possible to have 80% worlds, they're just uncommon".
