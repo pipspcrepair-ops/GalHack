@@ -58,6 +58,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Tech tiers, not size classes**: higher tiers are heavier, more efficient and cover a wider area. "They become heavier, but more energy efficient and cover a wider area" (4 Dec) → §12, §15
 - **Scanner blocks**: "Tier 1, 2, 3 scanners. They cover a wider area" (4 Dec) → §12
 - **Shield bubbles**: several per ship if bubbles don't touch; touching bubbles fry every generator involved (12 Nov) → §15
+- **Shield recharge**: shields draw power from the capacitors like every device, more while recharging, and also burn dribbles of fold crystal from core storage while recharging, never while off (15 Nov) → §13 "Fold crystal", §15
 
 ### Travel, warp, fold and maps
 
