@@ -122,7 +122,9 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 - **One Tab menu**: diegetic means styled like world tech; one full-screen Tab menu is primary. "the primary method is through tab key" (5 Nov) → §20
 - **Words on screen**: labels, values and icons; no summary lines. "They read as AI slop" (8 Nov) → §20
-- **Radar**: HUD markers move to the radar once it exists (4 Dec) → §5, §20
+- **Radar**: HUD markers move to the radar once it exists (4 Dec); a marked thing is on it because it is on the map, and the compass keeps its markers on a world (6 Dec) → §5, §20
+- **Radar**: shows what the map shows, nothing of its own. "For the radar, once we get there, just put the things the regular map detects on the radar, simple" (6 Dec); on a world it is the close part of the map: "the radar planetside just shows us a portion of the close range map, really" (6 Dec) → root-fix-tasks.md T7.10, DESIGN "Visor HUD"
+- **Compass**: stays on a world, beside the radar; gone off a world. "We'll keep the compass, planet side, too. No need to remove" (6 Dec) → root-fix-tasks.md T7.10
 - **Weather notifications**: stay where they are (4 Dec) → §5 "Where alerts sit"
 - **No fall alert on foot**: the rule that warned of every hazard is dropped. "it was a bad idea to begin with" (4 Dec) → §15, root-fix-tasks.md T7.4
 

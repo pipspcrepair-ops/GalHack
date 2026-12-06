@@ -142,3 +142,10 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Husk takeover bands: "I think it should be broken into five bands, from outer rim to inner core: 1-5%, 1-10%, 1-20%, 1-40%, 1-80%".
 - Consumed world: "And then a consumed world is it's own world type with it's own POI types, the infection is now overt."
 - Husk weighting: "We'd still want infections to be weighted towards the lower end, otherwise the players will get sick of encountering husks late game, but it's possible to have 80% worlds, they're just uncommon".
+
+## 6 Dec
+
+- Radar: "For the radar, once we get there, just put the things the regular map detects on the radar, simple".
+- Compass: "We'll keep the compass, planet side, too. No need to remove".
+- Bunker locker: "Sleeper bunker locker door should not swing open, it should remain closed when we use it."
+- Radar on a world: "Yeah, the radar planetside just shows us a portion of the close range map, really".
