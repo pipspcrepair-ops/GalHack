@@ -228,7 +228,7 @@ public partial class WorldThingsTest : FocusScene
         foreach (int x in PackUp(rep, g => went = g)) yield return x;
         Check(went && A.Pack[Replicator] == 1 && A.Pack[Fuel] == had + fuelPacks,
             $"the Sleeper tool's take-down packs it up: gone from the world, the replicator and its slot's {fuelPacks} fuel pack(s) back in the pack ({A.Pack[Replicator]} replicator, {A.Pack[Fuel] - had} fuel)");
-        Give(A, (Device.ClimateItem, 1), (Fuel, 1));
+        Give(A, (Device.ClimateItem, 1), (Fuel, 2)); // a pod lights one at once: the other stays in its slot
         Device pod = null;
         foreach (int x in SetDown(Z.GroundAt(site.X - 3f, site.Z + 2f), d => pod = d, Device.ClimateItem)) yield return x;
         if (pod == null) { Fail($"set-up: a climate pod set down from the toolbar ('{_game.Builder.Verdict}')"); yield break; }
@@ -238,9 +238,10 @@ public partial class WorldThingsTest : FocusScene
         foreach (int x in _drive.DragWidget($"bag:{_play.BagSlotOf(Fuel)}", $"stab:{YouSection.TabKey(pod)}")) yield return x;
         foreach (int x in _play.CloseMenu()) yield return x;
         had = A.Pack[Fuel];
+        int left = pod.Storage.Count(Fuel);
         foreach (int x in PackUp(pod, g => went = g)) yield return x;
-        Check(went && A.Pack[Device.ClimateItem] == 1 && A.Pack[Fuel] == had + 1,
-            $"and the climate pod the same way, its fuel with it ({A.Pack[Device.ClimateItem]} pod, {A.Pack[Fuel] - had} fuel back)");
+        Check(went && left >= 1 && A.Pack[Device.ClimateItem] == 1 && A.Pack[Fuel] == had + left,
+            $"and the climate pod the same way, the fuel left in its slot with it ({A.Pack[Device.ClimateItem]} pod, {A.Pack[Fuel] - had} of {left} fuel back)");
     }
 
     // ---- Two sleepers, one replicator -------------------------------------------------------------------------------------------
