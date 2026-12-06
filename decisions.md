@@ -153,6 +153,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ## Later
 
+- **Faster dives**: gravity speeds a ship's fall past the 70 m/s cap, up to a limit the air sets. "One thing that would be considering moving forward, is the acceleration aspect of gravity ... why restrict speed when going downwards?" (6 Dec). First a measure on the minimum-spec stand-in, after T1.11 and T4.10: dives at 100, 150 and 200 m/s on several world types, for ground collision ready in time, pop-in and frame time; fast falls also need continuous collision (2.5 m a tick at 150 m/s) → §14 "Top speed", root-fix-tasks.md T1.11
 - **More world kinds**: steppe, archipelago, highland and oasis (in the layer list, no generator variant) and the 25 layer types with no terrain yet (ocean, toxic, tundra, ice moon, cratered moon and others) join the test rotation when built; later. "later list. The priority now is the original intent of the fix list" (6 Dec) → root-fix-tasks.md T1.15
 - **Water scooping** (4 Dec, answer 28): a ship component scoops water for unrefined fuel → §13
 - **Speciality armour** (4 Dec, answer 41): cyber-module unlocks for high gravity, acid and similar → §9
