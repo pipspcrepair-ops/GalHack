@@ -48,8 +48,9 @@
   - it proves one thing a player would see or feel, named in the check's text;
   - it sets up its own situation directly (the sleeper put beside a lake, a lit place put 800 m off), never by reaching it through a long chain of earlier steps; a chain is only for a test whose point is the chain;
   - it reproduces the bug as the owner saw it before the fix (a visual proof starts with a before shot that shows it), so it fails for the right reason;
-  - it passes on 5 fresh seeds of working code: a check that fails differently from run to run is a broken test, fixed or deleted, never listed as a known failure;
-  - it has no check that can't fail and no print standing in for a check.
+  - it passes on 5 fresh seeds of working code, each on a different world type (owner, 6 Dec: "It should be a new seed on a different world type each time"; T1.15): a check that fails differently from run to run is a broken test, fixed or deleted, never listed as a known failure;
+  - it has no check that can't fail, no print standing in for a check, and no check skipped when its situation doesn't come up (it re-rolls, then fails: ARCHITECTURE.md section 9, "No silent pass");
+  - it shows its red run: the check failing under a planted break or on the bug, before the fix (owner, 6 Dec: "the quality of our tests are bad"; enforced at merge by T1.15).
 - **Size:** an L task is split into slices of one subsystem each, one agent job per slice. One focused job on the shot damage frame cost used 366k tokens, and a second used 440k.
 - **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T2.8b, T2.8c, T3.4, T4.1, T4.5, T4.9, T4.10) pass the frame check both quiet and live.
 - **Every brief carries:**
@@ -186,7 +187,7 @@ Nothing else can be shown fixed without these. **Order:** T0.2 and then T0.5 fir
 ---
 
 ## Tier 1: small root fixes for live bugs
-Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1. T1.12, T1.13 and T1.14 depend on none of them.
+Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other. T1.4 and T1.6 follow T1.3, and T1.5 follows T1.1. T1.12, T1.13 and T1.14 depend on none of them. T1.15 depends on none of them and lands before T2.3, so every later proof is judged across world types.
 
 **T1.1 A per-world build context instead of statics** (M, high effort; after T0.1a, which gives `WorldKey`) — **DONE 30 Nov** (test-build c503bf4e; quiet fly A/B, seed 1640873221: column-wait p95 500.7 ms against 533.9 ms before it, frames alike, so no regression; the fly route fails its limits on both sides)
 - **Replaces:**
@@ -355,6 +356,22 @@ Once Tier 0 is in, T1.1, T1.2, T1.3, T1.7 and T1.8 are independent of each other
 - **The bug:** `SkyLit.Adopt` skips any light or mesh whose viewport is a `SubViewport` (SkyLit.cs:263, 266), a filter meant for icons, previews and cabins. Since T2.2 slice 1 every world is an `OwnWorld`, which is a `SubViewport` (shared/Physics/Engine/OwnWorld.cs:21). So nothing in any world is adapted to the sky field, and `SkyLit.Lights` never gets a world's lights.
 - **The rule:** what is adapted is decided by what a node belongs to, never by the kind of viewport it sits in. A world in play is adapted; icons, previews and other offscreen views are not.
 - **Proof:** a check, red before the fix, that every world's lights and meshes are in the adapted set while an inventory icon's are not. Before and after shots on 3 fresh worlds at the same time of day, from outside, framed on lit ground and a place.
+
+**T1.15 Every test run is a new seed on a new world type, and the test bar is enforced at merge** [#821](https://github.com/pipspcrepair-ops/GalHack/issues/821) (M, medium effort, Planning's estimate; no dependencies; lands before T2.3. Owner, 6 Dec: "It should be a new seed on a different world type each time", "It's a bad habit in our testing in general, we run the same seeds over and over, so failures in other world types are missed", "we do a lot of tests, but the quality of our tests are bad"; "Yes, place it")
+- **Today** (Planning's audit, 6 Dec, test-build 474df0bb):
+  - "A fresh world" in tests is a fresh temperate seed: `WorldChoice.Tested = Fresh()` (WorldChoice.cs:61), and `Fresh` defaults to temperate (:132). 78 of 119 slice scenes only ever see a temperate start world, CaptureRoute, PopRoute, Pacing, ZFightTest and all 12 FocusScene scenes among them. 24 vary, most only among the 5 start-screen types. T1.12's FlashTest was one of the 78, which is how the owner found NaN horizon flashes on a tropical world (T1.12 slice 2).
+  - Any of 15 kinds can already be the start world: `--type` reaches the 14 generated layer types (WorldChoice.cs:42-55) and barren (:154), through `WorldChoice.Place()` and `StartPlace.Of`.
+  - Of 416 checks added or changed since the 30 Nov bar, 342 ran only on temperate. One can't fail (StartTest.cs:318), three print "not judged" and pass (QueryTest.cs:372, 376, 383), 16 sit inside an `if` and are skipped when their situation doesn't come up (for example QueryTest.World.cs:49), and only 12 of 191 test commits record a red run.
+- **Builds:**
+  - **One source of world.** Every `Fresh()`, `Fresh("temperate")` and other world pin in tests goes; each scene takes `WorldChoice.Tested`, read from `--seed` and `--type`. Nothing else chooses a test's world.
+  - **The queue rotates the type.** The queue scripts pass every run a fresh `--seed` and the next `--type` from one fixed list of the buildable kinds, kept in one counter that resets when a batch starts, so no kind repeats until all have run. A kind joins the list when it gains terrain; nothing else changes.
+  - **Every result names its world:** "passed on <type>, seed N", and each batch writes a table of scene by type, so gaps show.
+  - **Off-start worlds** (a moon, another star's world, a high-gravity world) are reached by `Harness.Travel` (Harness.cs:57, :63) from a start of the rotated type. Places and people there wait for T2.6, wildlife for T2.4, tools and building for T2.5.
+  - **CaptureRoute's world route** (`RollMoon`, CaptureRoute.cs:242-251) rolls `WorldChoice.Fresh()`, temperate, up to 40 times and then plays the last roll whether or not it has a moon; it rolls seeds of the run's type instead and fails after 40 rolls.
+  - **The bar is enforced at merge** (one path; the "no silent pass" and "seeds stay random" rules are ARCHITECTURE.md section 9's, this is their check): a merge is refused unless every new or changed check lists its red run and its 5 runs on 5 types, and a scan of the test diff finds no check the tested code guarantees, no print on a skipped check's path, no check inside an `if` without a re-roll and a fail, and no world pin.
+  - The weak checks listed under Today are fixed or deleted.
+- **Proof:** one gate batch's table shows every scene on a different type each run and every buildable kind covered; a branch that plants StartTest:318's can't-fail check and QueryTest's "not judged" print is refused by the merge scan.
+- **Not this task:** the 25 world-layer types with no terrain yet (ocean, toxic, tundra, ice moon, cratered moon and others, poi-generator/data/world-layers.txt). No task owns them; they join the rotation when built.
 
 ---
 
