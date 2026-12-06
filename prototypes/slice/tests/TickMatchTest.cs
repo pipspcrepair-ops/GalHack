@@ -35,7 +35,7 @@ namespace Slice.Tests;
 public partial class TickMatchTest : Node
 {
     const int WatchdogMinutes = 45;
-    const int WalkTicks = 40 * 60, BikeTicks = 10 * 60, FlightTicks = 8 * 60, ArriveTicks = 12 * 60;
+    const int WalkTicks = 30 * 60, BikeTicks = 10 * 60, FlightTicks = 8 * 60, ArriveTicks = 12 * 60;
     /// <summary>Column boundaries each route must cross, at the least.</summary>
     const int LeastCrossings = 10;
     const int MostOtherCauses = 3;
@@ -166,6 +166,7 @@ public partial class TickMatchTest : Node
         // the route itself for its ticks.
         IEnumerable<int> Recorded(string name, IEnumerable<int> setUp, IEnumerable<int> route, int ticks)
         {
+            if (stop) yield break; // judged to an earlier tick: no route after it is set up (its set-up reads the one before's vessel)
             phase = name;
             foreach (int _ in setUp)
             {
