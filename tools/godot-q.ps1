@@ -28,6 +28,9 @@ $exe = if ($Console) { $GodotConsole } else { $GodotEditor }
 $godotArgs = @("--audio-driver", "Dummy")
 if ($Headless) { $godotArgs += "--headless" }
 if ($Rest) { $godotArgs += $Rest }
+# Several test arguments in one string ('--seed=N,--type=K') are one argument: the run would play a kind the caller didn't name.
+$joined = @($After -match ',--')
+if ($joined.Count) { throw "godot-q: '$($joined[0])' joins several arguments in one string; pass each on its own: -Extra '--seed=N','--type=K'" }
 if (-not @($After -match '^--seed(=|$)').Count) { $After += "--seed=$(New-Seed)" }
 if (-not @($After -match '^--(type|planet)(=|$)').Count) { $kinds = Get-Kinds; $After += "--type=$($kinds[(Step-Kinds) % $kinds.Count])" }
 Write-Host "queue: the run's world: $(@($After -match '^--(seed|type|planet)') -join ' ')"

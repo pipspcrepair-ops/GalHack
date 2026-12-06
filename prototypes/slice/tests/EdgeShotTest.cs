@@ -22,7 +22,7 @@ namespace Slice.Tests;
 /// hands, an NPC's round (a creature's, from beside them) and a round from the ship they sit in. A world with no dry stretch
 /// across its east edge is rolled again (another of its kind), three times at most.
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/EdgeShotTest.tscn [-Extra '--seed=N,--type=K']
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/EdgeShotTest.tscn [-Extra '--seed=N','--type=K']
 /// </summary>
 public partial class EdgeShotTest : FocusScene
 {

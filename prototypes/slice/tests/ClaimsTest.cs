@@ -19,7 +19,7 @@ namespace Slice.Tests;
 /// broken open spills its cargo into a bag that is theirs, not one called yours; and our own hold's spills into your bag. The holds
 /// and the row of ours are set down directly; the core is set down as a player does, from the toolbar.
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/ClaimsTest.tscn [-Extra '--seed=N,--type=K']
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/ClaimsTest.tscn [-Extra '--seed=N','--type=K']
 /// </summary>
 public partial class ClaimsTest : FocusScene
 {
