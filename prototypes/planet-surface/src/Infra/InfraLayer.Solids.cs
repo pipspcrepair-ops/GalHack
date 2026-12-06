@@ -34,7 +34,7 @@ public partial class InfraLayer
         public int Ix, Iz;
         public Task<TileBuilder> Build;
         /// <summary>Its solids still to go live, a few a tick: each a shape (with the id that takes it away, or 0), or a wrecked vehicle's body (told as it stands).</summary>
-        public Queue<(long Id, Func<Node> Make, Action<StaticBody3D> Stood)> Parts;
+        public Queue<(long Id, int Vertices, Func<Node> Make, Action<StaticBody3D> Stood)> Parts;
         public override bool Apply() => Layer.Arrive(this);
         public override string ToString() => $"infra tile {Ix},{Iz}";
 
@@ -44,6 +44,9 @@ public partial class InfraLayer
 
     /// <summary>The most of a tile's shapes and bodies put live in one tick (a tile of ruins holds hundreds: put in at once, one took 150 ms).</summary>
     const int PartsPerTick = 4;
+
+    /// <summary>The most collision vertices a tick puts live of a tile (a part over it goes in on a tick of its own): a shape's cost goes with its triangles.</summary>
+    const int VerticesPerTick = 3 * 1024;
 
     /// <summary>The most of a tile's own collision vertices (three a triangle) one shape holds.</summary>
     const int FacesPerPart = 3 * 1024;
@@ -144,22 +147,22 @@ public partial class InfraLayer
             for (int from = 0; from < b.Collision.Count; from += FacesPerPart)
             {
                 List<Vector3> faces = b.Collision.GetRange(from, Math.Min(FacesPerPart, b.Collision.Count - from));
-                a.Parts.Enqueue((0, () => new CollisionShape3D { Name = "Faces", Shape = Faces(faces) }, null));
+                a.Parts.Enqueue((0, faces.Count, () => new CollisionShape3D { Name = "Faces", Shape = Faces(faces) }, null));
             }
             foreach (var (at, chunk) in b.BlockSolids)
             {
-                a.Parts.Enqueue((0, () => new CollisionShape3D { Shape = PoiGenerator.MeshBuild.ToShape(chunk), Position = at }, null));
+                a.Parts.Enqueue((0, chunk.Collision.Count, () => new CollisionShape3D { Shape = PoiGenerator.MeshBuild.ToShape(chunk), Position = at }, null));
                 t.Hash = Hash.Of(t.Hash, chunk.Collision.Count, 0xB10C);
             }
             foreach (TileBuilder part in b.Tells == null ? new[] { b } : new[] { b, b.Tells })
                 foreach (var (id, list) in part.PartFaces)
                 {
-                    a.Parts.Enqueue((id, () => new CollisionShape3D { Name = $"Part {id}", Shape = Faces(list) }, null));
+                    a.Parts.Enqueue((id, list.Count, () => new CollisionShape3D { Name = $"Part {id}", Shape = Faces(list) }, null));
                     t.Hash = Hash.Of(t.Hash, id, list.Count);
                 }
             foreach (var (id, site, index, look, mesh, at) in b.Wrecks)
             {
-                a.Parts.Enqueue((id, () =>
+                a.Parts.Enqueue((id, 36 * mesh.Boxes.Count, () =>
                 {
                     var body = new StaticBody3D { Name = $"Wreck {id}", CollisionLayer = Layers.World, CollisionMask = 0, Transform = at };
                     foreach (var (shape, xf) in DecoGodot.ToShapes(mesh)) body.AddChild(new CollisionShape3D { Shape = shape, Transform = xf });
@@ -178,8 +181,10 @@ public partial class InfraLayer
     bool Rest(TileArrival a, SolidTile t)
     {
         StaticBody3D held = null;
-        for (int n = 0; n < PartsPerTick && a.Parts.TryDequeue(out var part); n++)
+        for (int n = 0, vertices = 0; n < PartsPerTick && vertices < VerticesPerTick && a.Parts.TryPeek(out var next) && (n == 0 || vertices + next.Vertices <= VerticesPerTick); n++)
         {
+            var part = a.Parts.Dequeue();
+            vertices += part.Vertices;
             if (part.Id != 0 && _world.Felled.Contains(part.Id)) continue;
             Node node = part.Make();
             if (part.Id != 0) t.Parts[part.Id] = node;

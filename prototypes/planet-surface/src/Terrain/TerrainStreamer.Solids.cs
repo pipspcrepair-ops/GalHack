@@ -208,6 +208,21 @@ public partial class TerrainStreamer
         return shape;
     }
 
+    /// <summary>
+    /// Every crown's convex shape of the world's species, made with the world (a bounded set): a hull is worked out from its points as it
+    /// is made, so made as a column goes live it cost a tick up to 7.5 ms in a rainforest.
+    /// </summary>
+    void MakeCanopyShapes()
+    {
+        foreach (Plant plant in World.Flora.Book.Plants)
+        {
+            if (plant.Canopy == null) continue;
+            for (int v = 0; v < plant.Canopy.Length; v++)
+                for (int part = 0; part < (plant.Canopy[v]?.Length ?? 0); part++)
+                    _canopyShapes[(plant.Index, v, part)] = MakeCanopyShape(plant, v, part);
+        }
+    }
+
     /// <summary>Shared by every tree of the species and mesh.</summary>
     Rid CanopyShape(FloraSolid s)
     {

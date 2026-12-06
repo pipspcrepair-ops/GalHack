@@ -66,12 +66,15 @@ public sealed class SolidQueue
     public readonly Dictionary<string, (double Worst, double Total, int Count)> Applied = new();
     /// <summary>Each item kind's ticks from request to its build being done (measurements set the leads from these).</summary>
     public readonly Dictionary<string, List<int>> Latency = new();
+    /// <summary>The longest garbage collection that paused the process while a solid went live, ms (left out of <see cref="Applied"/>).</summary>
+    public double GcInApplyWorstMs { get; private set; }
     /// <summary>The most ticks past its lead a solid was put back by the per-tick cap (a backlog).</summary>
     public int WorstLate { get; private set; }
 
     public void ResetStats()
     {
         Waits = WorstLate = 0;
+        GcInApplyWorstMs = 0;
         WaitWorstMs = WaitTotalMs = 0;
         WorstWaitFor = "";
         Applied.Clear();
@@ -129,9 +132,13 @@ public sealed class SolidQueue
                 if (ms > WaitWorstMs) (WaitWorstMs, WorstWaitFor) = (ms, $"{item} on tick {Tick}, due {item.Due}");
             }
             long start = Stopwatch.GetTimestamp();
+            TimeSpan paused = GC.GetTotalPauseDuration();
             if (item.Apply()) _queue.Dequeue();
             applied++;
-            double cost = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            // (A garbage collection that pauses the process meanwhile is the whole game's, not this solid's: told apart.)
+            double gc = (GC.GetTotalPauseDuration() - paused).TotalMilliseconds;
+            GcInApplyWorstMs = Math.Max(GcInApplyWorstMs, gc);
+            double cost = Stopwatch.GetElapsedTime(start).TotalMilliseconds - gc;
             string kind = item.GetType().Name;
             var (worst, total, count) = Applied.GetValueOrDefault(kind);
             Applied[kind] = (Math.Max(worst, cost), total + cost, count + 1);

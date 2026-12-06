@@ -304,6 +304,8 @@ public partial class TerrainStreamer : Node3D
         _floraMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/flora.gdshader") };
         BuildPlantMeshes();
         yield return "plants";
+        MakeCanopyShapes();
+        yield return "crowns' shapes";
     }
 
     /// <summary>The roads the terrain shader paints, for the planet being streamed.</summary>
