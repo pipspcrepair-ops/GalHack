@@ -210,18 +210,24 @@ public partial class RoomAirTest : FocusScene
         }
     }
 
+    /// <summary>STAGING: every door of the place held shut (its people open them on their ways), so the room stays closed.</summary>
+    static void HoldShut(Place place)
+    {
+        foreach (Place.Door d in place.Doors) d.Target = 0f;
+    }
+
     IEnumerable<int> TownRoom(ClosedRoom r)
     {
         Place place = r.Place;
         Town town = place.Memory.Town;
-        r.Door.Target = 0f;
-        for (int i = 0; i < 240 && !r.Door.IsShut; i++) yield return 0;
+        HoldShut(place);
+        for (int i = 0; i < 240 && !r.Door.IsShut; i++) { HoldShut(place); yield return 0; }
         A.Body.PlaceOutside(place.WorldOf(r.Stand, 0.05f).ToNumerics());
-        foreach (int x in _drive.UntilSettled()) yield return x;
-        foreach (int x in Ticks(60)) yield return x;
+        foreach (int x in _drive.UntilSettled()) { HoldShut(place); yield return x; }
+        foreach (int x in Ticks(60, () => HoldShut(place))) yield return x;
         double cap = A.Suit.Sim.OxygenCapacity;
         A.Suit.Vitals.Oxygen = cap * 0.5;
-        foreach (int x in Ticks(60 * 5)) yield return x;
+        foreach (int x in Ticks(60 * 5, () => HoldShut(place))) yield return x;
         Exposure e = A.Suit.Last.Exposure;
         RoomAir air = A.Suit.Air;
         bool free = Rules.Oxygen.FreelyBreathable(e.OxygenPercent, e.Toxic, Rules.Temperature.HardToBreathe(e.Temperature));
@@ -241,6 +247,7 @@ public partial class RoomAirTest : FocusScene
         double least = double.MaxValue;
         foreach (int x in Ticks(60 * 25, () =>
                  {
+                     HoldShut(place);
                      who.Pos = pin;
                      if (A.Suit.Air is { } held) held.Oxygen = 0;
                      least = Math.Min(least, A.Suit.Last.Exposure.OxygenPercent);
