@@ -534,6 +534,7 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     }
 
     /// <summary>The top of what is solid at a column, under <paramref name="from"/>: the drawn ground, a base's hull or a place's blocks, whichever is higher (water aside).</summary>
+    // A contact probe, not a ground lookup: it stays on physics when the Ground service comes (Director, 6 Dec, T2.3 slice 3).
     public float SolidAt(float x, float z, float from)
     {
         PlanetTerrain terrain = _zone.Planet.Terrain;

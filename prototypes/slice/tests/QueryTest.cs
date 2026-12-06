@@ -147,11 +147,11 @@ public partial class QueryTest : Node
     IEnumerable<int> UseInTheBunker()
     {
         GD.Print("-- E in the bunker --");
-        if (_game.Bunker?.Mine is Slice.Start.CryoPod { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x;
+        if (_game.PodOf(_game.Local) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
-        Slice.Start.Bunker bunker = _game.Bunker;
-        Lootable locker = bunker.MineLocker.Loot;
-        Vector3 front = bunker.At(bunker.MineLocker.Front), stand = bunker.At(bunker.MineLocker.Stand);
+        Slice.Start.CryoPod pod = _game.PodOf(_game.Local);
+        Lootable locker = pod.Locker.Loot;
+        Vector3 front = pod.LockerDoor, stand = pod.LockerStand;
         _game.Survivor.PlaceOutside(stand.ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         GD.Print($"  (staged: the sleeper at {stand}, their locker's door at {front}, {_game.Survivor.WorldEye().DistanceTo(front):F1} m from the eye)");

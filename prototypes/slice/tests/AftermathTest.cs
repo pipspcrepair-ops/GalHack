@@ -51,6 +51,11 @@ public partial class AftermathTest : Node
     readonly List<Lootable> _bags = new();
     double _max;
 
+    /// <summary>The local sleeper's deaths met so far, and the last one's corpse and bag (<see cref="Game.Game.Died"/>).</summary>
+    int _deaths;
+    Creature _corpse;
+    Lootable _bag;
+
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
@@ -96,6 +101,7 @@ public partial class AftermathTest : Node
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         _game.Zone.Sky.TimeOfDay = 0.42;
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
+        _game.Died += (s, corpse, bag) => { if (s == _game.Local) (_deaths, _corpse, _bag) = (_deaths + 1, corpse, bag); };
         _game.Zone.Loot.Landed += l => { if (!_bags.Contains(l)) _bags.Add(l); };
         foreach (int x in Gang()) yield return x;
         foreach (int x in Band()) yield return x;
@@ -172,12 +178,13 @@ public partial class AftermathTest : Node
         Check(attackers.Count >= 2, $"the band is in the fight ({attackers.Count} on the sleeper, {_game.Arms.OthersFired - fired} rounds fired)");
 
         // Killed where they stand.
+        int deaths = _deaths;
         _game.Suit.Hit(_max * 3.0, DamageKind.Hit);
-        for (int i = 0; i < 10 && _game.Body == null; i++) yield return 0;
-        Lootable bag = _game.DeathBag;
-        Creature body = _game.Body;
+        for (int i = 0; i < 10 && _deaths == deaths; i++) yield return 0;
+        Lootable bag = _deaths > deaths ? _bag : null;
+        Creature body = _deaths > deaths ? _corpse : null;
         Vector3 spot = patch.PatchLocal(feet);
-        Check(_game.Suit.Dead && body is { Dead: true } && body.Species.Id == Slice.Player.CharacterModel.Sleeper.Id && WildSim.Flat(body.Position - spot).Length() < 0.5f,
+        Check(_game.Suit.Dead && body is { Dead: true } && body.BodyOf == _game.Local && body.Species.Id == Slice.Player.CharacterModel.Sleeper.Id && WildSim.Flat(body.Position - spot).Length() < 0.5f,
             $"the sleeper's body lies where they fell, kept by the wildlife ({(body == null ? "none" : $"{WildSim.Flat(body.Position - spot).Length():F2} m off")})");
         Check(bag != null && bag.Claim.Ours && bag.Storage.Contents.Equals(expect) && _game.Pack.Storage.Contents.Equals(stays),
             $"the bag holds what they carried but the toolbar and the tool ({Describe(bag?.Storage.Contents)}; expected {Describe(expect)}; kept {Describe(_game.Pack.Storage.Contents)})");
@@ -335,11 +342,11 @@ public partial class AftermathTest : Node
         husk.Yaw = MathF.Atan2(ahead.X, ahead.Z);
         husk.Rig.Reset(sim, husk);
         yield return 0;
-        Creature before = _game.Body;
+        int deaths = _deaths;
         Seizing.Begin(sim, husk, _game.Local.Target);
-        for (int i = 0; i < 60 * 8 && _game.Body == before; i++) yield return 0;
-        Creature body = _game.Body == before ? null : _game.Body;
-        Lootable bag = _game.DeathBag;
+        for (int i = 0; i < 60 * 8 && _deaths == deaths; i++) yield return 0;
+        Creature body = _deaths > deaths ? _corpse : null;
+        Lootable bag = _deaths > deaths ? _bag : null;
         Check(_game.Suit.Dead && body != null && husk.Infests == body, $"the helmet open, the Husk kills the sleeper and goes to the body ({(_game.Suit.Dead ? "dead" : "alive")}, infesting {husk.Infests == body})");
         if (body == null || bag == null) yield break;
         int mouthfuls = 0;

@@ -416,7 +416,9 @@ public partial class Visor : CanvasLayer
         if (Game.Bunker != null && Game.Zone == Game.Surface) marks.Add(new("BUNKER", Game.Start, C.Accent2, 1f, "bunker"));
         foreach (Vessel v in Game.Zone.Vessels)
             if (v.IsPlayers && (v.Seat != null || v.IsBase) && survivor.Aboard != v) marks.Add(new(v.Name.ToUpperInvariant(), v.Body.Position.ToGodot(), C.Good, 1f, v.IsBase ? "base" : "vessel"));
-        if (Game.DeathBag != null) marks.Add(new("BAG", Game.DeathBag.Position, C.Danger, 1f, "bag"));
+        // Every bag of theirs (labelled with them) until it is emptied: whatever a sleeper drops follows the death bag's rule (DESIGN.md 705).
+        foreach (Slice.Items.Lootable l in Game.Zone.Loot.All)
+            if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.Position, C.Danger, 1f, "bag"));
         // Your map marks on the body you're on.
         if (!Game.InOrbit && Game.Zone.Planet != null)
             foreach (Slice.Orbit.ChartMark m in Game.Spaceflight.Charts.OfKind("mark", Game.Spaceflight.ChartOf(Game.Zone)))

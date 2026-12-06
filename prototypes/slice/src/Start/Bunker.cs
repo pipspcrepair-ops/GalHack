@@ -904,6 +904,9 @@ public partial class CryoPod : Node3D
     public Vector3 Stand => Bunker.PodStand(X);
     public Vector3 Front => Bunker.PodFront(X);
     public BunkerLocker Locker => Bunker.Lockers[Slot];
+    /// <summary>Its locker's door (the middle of it) and where to stand to open it.</summary>
+    public Vector3 LockerDoor => Bunker.At(Locker.Front);
+    public Vector3 LockerStand => Bunker.At(Locker.Stand);
 
     /// <summary>A sleeper is in it or just in front of it (a pod takes one waking sleeper at a time).</summary>
     public bool Busy(IEnumerable<Sleeper> sleepers) =>

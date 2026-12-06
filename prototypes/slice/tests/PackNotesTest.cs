@@ -159,12 +159,14 @@ public partial class PackNotesTest : Node
         foreach (int x in Clear()) yield return x;
         foreach (string id in new[] { "iron-ore", "stone", food, d.Ammo }) Pack.Add(id, 4);
         _dying = true;
+        Lootable dropped = null;
+        _game.Died += (s, _, b) => { if (s == _game.Local) dropped = b; };
         _game.Suit.Vitals.Health = 0;
-        foreach (int x in _play.WaitFor(() => _game.DeathBag != null, 10)) yield return x;
+        foreach (int x in _play.WaitFor(() => dropped != null, 10)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         var up = _game.Notices.Shown.Where(n => n.Kind is NoticeKind.Gained or NoticeKind.Used).Select(n => $"{n.Label} {n.Value}").ToList();
-        Check(_game.Suit.Dead && _game.DeathBag != null && up.Count == 0 && _game.Notices.Waiting == 0,
-            $"dying drops the bag (dead {_game.Suit.Dead}, bag {_game.DeathBag != null}) and no item line is up or queued (up: {string.Join(" | ", up)}; waiting {_game.Notices.Waiting})");        _game.QueueFree();
+        Check(_game.Suit.Dead && dropped != null && up.Count == 0 && _game.Notices.Waiting == 0,
+            $"dying drops the bag (dead {_game.Suit.Dead}, bag {dropped != null}) and no item line is up or queued (up: {string.Join(" | ", up)}; waiting {_game.Notices.Waiting})");        _game.QueueFree();
         yield return 0;
     }
 

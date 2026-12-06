@@ -58,6 +58,8 @@ public sealed class DummyTarget : ITarget
 public sealed class Creature
 {
     public int Id;
+    /// <summary>Whose body this is when it is someone else's (a sleeper's corpse: the sleeper), its label like a bag's; null for a creature's own. It claims nothing.</summary>
+    public object BodyOf;
     public Species Species;
     public Rig Rig;
     public Herd Herd;

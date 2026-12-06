@@ -75,7 +75,7 @@ public partial class CrouchTest : Node
         // Out of the cryopod and up the bunker's stairs to the surface, on foot.
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(40)) yield return x;
-        foreach (int x in _drive.WalkTo(_game.Bunker.CryoFront, 0.3f, 10f)) yield return x;
+        foreach (int x in _drive.WalkTo(_game.PodOf(_game.Local).Front, 0.3f, 10f)) yield return x;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
 
         // A level pad with a 1.2 m passage in a bulkhead, on flat ground near the way out.

@@ -11,6 +11,8 @@ using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Items;
 using Slice.Places;
+using Slice.Start;
+using Slice.Surface;
 using Slice.Player;
 using Slice.Vehicles;
 using Slice.Vessels;
@@ -37,8 +39,8 @@ public partial class Game
     /// <summary>The light block the CORE tab is styling (Shift+E on it), or null for every light.</summary>
     public Int3? LightEdit;
 
-    /// <summary>The container open beside your bag in the inventory view (E on it), or null.</summary>
-    public OpenContainer Opened { get; private set; }
+    /// <summary>The container open beside the local sleeper's bag in the inventory view (E on it), or null: their own (<see cref="Sleeper.Opened"/>).</summary>
+    public OpenContainer Opened => Local?.Opened;
 
     /// <summary>How far E reaches.</summary>
     public const float UseReach = 3.5f;
@@ -104,10 +106,10 @@ public partial class Game
         {
             case UseKind.Loot:
                 var loot = (Lootable)aim.Thing;
-                if (loot == Bunker?.MineLocker.Loot)
+                if (Bunker?.LockerHolding(loot) is { } locker)
                 {
-                    Bunker.MineLocker.Swing();
-                    if (Local.Suit.Sim.Pods[0].Rations > 0) Report(Local.Suit.Sim.LootPod(Local.Suit.Sim.Pods[0]));
+                    locker.Swing();
+                    if (loot.Owner == Local && Local.Suit.Sim.Pods[0].Rations > 0) Report(Local.Suit.Sim.LootPod(Local.Suit.Sim.Pods[0]));
                 }
                 Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
                 break;
@@ -161,7 +163,7 @@ public partial class Game
     public string UsePrompt()
     {
         if (Local == null || Local.Suit.Dead || Local.Body.Seated != null || Local.Body.OnBike != null || Menu.IsOpen) return "";
-        if (Bunker?.Mine is Slice.Start.CryoPod pod && !pod.Open && Local.Body.WorldFeet.DistanceTo(Bunker.CryoStand) < 1.5f) return "F  Open the pod";
+        if (ShutPodAround(Local) != null) return "F  Open the pod";
         Aimed aim = Aim();
         switch (aim.Kind)
         {
@@ -216,17 +218,21 @@ public partial class Game
     /// <summary>Opens a container beside your bag in the inventory view.</summary>
     public void Open(OpenContainer c)
     {
-        Opened = c;
-        Zone.Loot.Open = c.Loot;
+        CloseContainer();
+        Local.Opened = c;
+        if (c.Loot != null) Local.Body.Zone.Loot.Open.Add(c.Loot);
         c.Grid.Reconcile();
         Menu.OpenInventory();
     }
 
     /// <summary>The container view closes (the menu closed, or you walked away from it).</summary>
-    public void CloseContainer()
+    public void CloseContainer() => Close(Local);
+
+    /// <summary>A sleeper's open container closes.</summary>
+    void Close(Sleeper s)
     {
-        Opened = null;
-        Zone.Loot.Open = null;
+        if (s.Opened?.Loot is { } loot) s.Body.Zone.Loot.Open.Remove(loot);
+        s.Opened = null;
     }
 
     /// <summary>Uses one of a consumable from a toolbar or bag slot: eats, heals or refills air.</summary>
@@ -277,44 +283,71 @@ public partial class Game
 
     // ---- Death and the bag ----------------------------------------------------------------------
 
-    bool _wasDead;
-
-    /// <summary>The bag your last death left, while it holds anything.</summary>
-    public Lootable DeathBag { get; private set; }
+    /// <summary>A sleeper's death was met: their corpse (null if no wildlife holds one there) and their bag (null if they carried nothing off the Belt), where they fell.</summary>
+    public event Action<Sleeper, Creature, Lootable> Died;
 
     /// <summary>
-    /// On death your things go into your bag where you fell, marked on the compass and the map; the
-    /// toolbar and the Sleeper tool stay with you, and nothing is lost. Then whoever was about takes it
-    /// in (<see cref="Aftermath"/>).
+    /// A sleeper's death, met once (every sleeper's): their things not on the Belt go into their bag where they fell, labelled with
+    /// them, the Sleepers' claim, marked on the compass and the map; the Belt and the Sleeper tool stay with them. Their body becomes a
+    /// corpse held by the world they died in, whatever world that is (<see cref="Aftermath"/>), and whoever was about takes it in.
     /// </summary>
-    void CheckDeath()
+    void CheckDeaths()
     {
-        if (Local.Suit.Dead && !_wasDead)
+        foreach (Sleeper s in _sleepers)
         {
-            _wasDead = true;
-            if (Local.Body.Seated != null) Local.Body.StandUp();
-            Bill all = Local.Pack.TakeBagForDeath();
-            Notices.ForgetItems(); // the lines are about a pack that's gone, the drop included
-            Vector3 feet = Local.Body.WorldFeet, ahead = Local.Body.WorldLook() with { Y = 0f };
+            if (!s.Suit.Dead || s.Down) continue;
+            s.Down = true;
+            if (s.Body.Seated != null) s.Body.StandUp();
+            Bill all = s.Pack.TakeBagForDeath();
+            SurfaceZone world = s.Body.Zone;
+            Vector3 feet = s.Body.WorldFeet, ahead = s.Body.WorldLook() with { Y = 0f };
             ahead = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward;
             // At the feet, a little ahead of them: the body goes down the other way.
-            if (!all.IsEmpty) DeathBag = Zone.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", Zone.Loot.YourColour, Claim.Sleepers, Local);
-            Stats.Deaths++;
-            CloseContainer();
-            Menu.Close();
-            Aftermath(feet, -ahead);
+            Lootable bag = all.IsEmpty ? null : world.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", world.Loot.YourColour, Claim.Sleepers, s);
+            Close(s);
+            if (s == Local)
+            {
+                Notices.ForgetItems(); // the lines are about a pack that's gone, the drop included
+                Stats.Deaths++;
+                Menu.Close();
+            }
+            Creature corpse = Aftermath(s, feet, -ahead);
+            Died?.Invoke(s, corpse, bag);
         }
-        if (DeathBag != null && !Zone.Loot.All.Contains(DeathBag)) DeathBag = null;
     }
 
-    void Respawn()
+    /// <summary>
+    /// A sleeper wakes again (R for the local one): just outside the pod their respawn choices name (home if flagged, else their start
+    /// pod), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they fell).
+    /// Not while another sleeper is waking in that pod. The local sleeper's view goes with them. A pod in another star's system than
+    /// the one you are in can't be woken in until jumps carry every sleeper (T2.8a): that is said loudly and they stay down.
+    /// </summary>
+    public bool Respawn(Sleeper s)
     {
-        Outcome o = Local.Suit.Sim.Respawn(RespawnChoice.NearestTent);
-        if (!o.Ok) return;
-        WakeAgain();
-        Local.Body.Body.Velocity = N.Vector3.Zero;
-        _wasDead = false;
-        Report(o);
+        if (!s.Down) return false;
+        CryoPod pod = Pod(s.Respawn.Wake);
+        if (pod == null || !Spaceflight.InSystemHere(pod.World))
+        {
+            GD.PushError($"{s.Respawn.Wake}: not in the system you are in ({(pod == null ? "its world is out of play" : pod.World.Name)}): waking there is a jump (T2.8a)");
+            return false;
+        }
+        if (pod.Busy(_sleepers)) return false;
+        SurfaceZone from = s.Body.Zone, to = pod.World;
+        void Wake()
+        {
+            Slice.Player.Survivor old = s.Body;
+            old.Attached.Detach();
+            from.Physics.Unregister(old.Body);
+            old.Node.QueueFree();
+            from.Wildlife.RemoveSleeper(s.Target);
+            s.Rebody(NewBody(to, pod, inFront: true));
+            to.Wildlife.AddSleeper(s.Target);
+        }
+        if (s == Local && from != to) Spaceflight.WakeIn(from, to, Wake);
+        else Wake();
+        s.Suit.Sim.Revive();
+        s.Down = false;
+        return true;
     }
 
     // ---- Creatures' bodies ---------------------------------------------------------------------
@@ -479,7 +512,7 @@ public partial class Game
         AutoTransmit(dt);
         Zone.Loot.Tick();
         // A structure's storage stays open while you are in its area; anything else within a few steps; an emptied bag is gone at once.
-        if (Opened != null && (Opened.Loot != null && Zone.Loot.Open == null || (Opened.Vessel != null
+        if (Opened != null && (Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
                 ? !Slice.Construction.StructureArea.Contains(Opened.Vessel, Local.Body.WorldFeet, Zone.Data.Rules.Build.Area)
                 : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
     }

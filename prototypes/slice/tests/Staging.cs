@@ -213,15 +213,18 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(60)) yield return x;
     }
 
-    /// <summary>Inside the bunker: the sleeper out of the one working cryopod, the dead sleepers in theirs.</summary>
+    /// <summary>The local sleeper's own cryopod.</summary>
+    Slice.Start.CryoPod Pod => _game.PodOf(_game.Local);
+
+    /// <summary>Inside the bunker: the sleeper out of their working cryopod, the dead sleepers in theirs.</summary>
     IEnumerable<int> BunkerView()
     {
         _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
         Slice.Start.Bunker b = _game.Bunker;
-        foreach (int x in _drive.WalkTo(b.CryoFront + (b.RoomCentre - b.CryoFront) * 0.4f, 0.3f, 10f)) yield return x;
+        foreach (int x in _drive.WalkTo(Pod.Front + (b.RoomCentre - Pod.Front) * 0.4f, 0.3f, 10f)) yield return x;
         Vector3 eye = b.At(new Vector3(-2.7f, 2.3f, -1.9f));
         _game.FixedCamera = new Transform3D(Basis.LookingAt(b.At(new Vector3(0.6f, 1.0f, 1.6f)) - eye, Vector3.Up), eye);
-        foreach (int x in _drive.LookAt(b.Locker, 10)) yield return x;
+        foreach (int x in _drive.LookAt(Pod.LockerDoor, 10)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 
@@ -231,7 +234,7 @@ public sealed partial class Staging
         _game.Zone.Sky.TimeOfDay = Num("time", 0.31);
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Slice.Start.Bunker b = _game.Bunker;
-        var way = b.WayOut;
+        var way = b.WayOut(Pod);
         int upTo = Math.Max(3, way.Count - 3);
         for (int i = 0; i < upTo; i++) foreach (int x in _drive.WalkTo(way[i], 0.45f, 30f)) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;

@@ -121,6 +121,7 @@ public sealed partial class Town
     }
 
     /// <summary>The top of what is solid under a point (the place's frame), from <paramref name="above"/> over it to <paramref name="below"/> under it; null with nothing (or nothing built to tell).</summary>
+    // A contact probe, not a ground lookup: it stays on physics when the Ground service comes (Director, 6 Dec, T2.3 slice 3).
     float? Top(Vector3 local, float above, float below)
     {
         // (The place's own colliders where it stands; away from it (its people out on the land, in a river), the land's.)

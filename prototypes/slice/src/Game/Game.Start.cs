@@ -94,12 +94,12 @@ public partial class Game
             pack.Grid[i].Count = 1;
         }
         pack.Grid.Reconcile();
-        sleeper = new Sleeper(Body(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered);
+        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered);
         _sleepers.Add(sleeper);
         world.Wildlife.AddSleeper(sleeper.Target);
 
         int[] size = data.Rules.Containers.Corpse;
-        Slice.Items.Lootable locker = world.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {pod.Locker.Number}", Bunker.At(pod.Locker.Front) + Vector3.Down * 0.25f,
+        Slice.Items.Lootable locker = world.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {pod.Locker.Number}", pod.LockerDoor + Vector3.Down * 0.25f,
             Math.Max(4, size[0]), Math.Max(3, size[1]), GalHack.Claims.Claim.Sleepers);
         locker.Owner = sleeper;
         foreach (var (id, n) in data.Rules.Materials.StartKit) locker.Storage.Add(id, n);
@@ -113,7 +113,7 @@ public partial class Game
     }
 
     /// <summary>A new body for a sleeper, standing in a pod, facing out (at the start); <paramref name="inFront"/>: just outside it (waking again).</summary>
-    Survivor Body(SurfaceZone world, CryoPod pod, bool inFront = false)
+    Survivor NewBody(SurfaceZone world, CryoPod pod, bool inFront = false)
     {
         Survivor body = Survivor.Spawn(world, (inFront ? pod.Front : pod.Stand).ToNumerics());
         body.Bikes = Bikes;
