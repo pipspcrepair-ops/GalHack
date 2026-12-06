@@ -86,6 +86,20 @@ public partial class StartTest : Node
             yield break;
         }
 
+        // A player's new game rolls a new world: WAKE UP on the start screen (its pickers as they stand), twice, the player's own
+        // path to a game (a test's games play the run's world instead).
+        var newGames = new List<ulong>();
+        for (int i = 0; i < 2; i++)
+        {
+            var screen = new StartScreen { Name = "Start" };
+            screen.Chosen += (world, _) => newGames.Add(world.Seed);
+            AddChild(screen);
+            yield return 0;
+            screen.Start();
+            yield return 0;
+        }
+        Check(newGames.Count == 2 && newGames[0] != newGames[1], $"two new games from the start screen roll two different worlds (seeds {string.Join(", ", newGames)})");
+
         // A game nothing pinned plays the run's world: its trees' distance.
         {
             var game = new Game.Game { Interactive = false };

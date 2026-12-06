@@ -54,8 +54,8 @@ public partial class LayersTest
             }
         Check(wrong == 0 && cratered > 0, $"{worlds} fresh worlds with a war: none cratered or airless but barren rock ({cratered} cratered, all barren, ice or lava){(wrong > 0 ? "; " + string.Join("; ", notes.Take(3)) : "")}");
         // Natural craters only where they stay, even when asked for on a living world.
-        PlanetSpec living = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.Cratered };
-        Check(Planets.Gen.Archetypes.For(living).CraterSpacing == 0f && !living.Airless && !WorldConditions.Of(living).Vacuum, "a temperate world told it's cratered keeps its air and grows no craters");
+        PlanetSpec living = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant, airless: false) with { Modifiers = Modifier.Cratered };
+        Check(Planets.Gen.Archetypes.For(living).CraterSpacing == 0f && !living.Airless && !WorldConditions.Of(living).Vacuum, "a world with air told it's cratered keeps its air and grows no craters");
     }
 
     void StrikesOnTargets()
@@ -71,7 +71,7 @@ public partial class LayersTest
             for (int tries = 0; built < 5 && tries < 12; tries++)
             {
                 var force = new WorldForce { Fall = "nuclear_war", MidCollapse = false, Before = _rng.Next(2) == 0 ? TechLevel.Mid : TechLevel.High };
-                PlanetSpec spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0);
+                PlanetSpec spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant, airless: false);
                 PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
                 if (w.Roll == null) continue;
                 built++;
@@ -187,7 +187,7 @@ public partial class LayersTest
                     // Half of them long ago, half within a generation: whatever else the world rolls.
                     bool longAgo = (i + _rng.Next(2)) % 2 == 0;
                     var force = new WorldForce { Fall = fall, MidCollapse = false, Before = TechLevel.Mid, Layers = longAgo ? "age.long" : "age.recent" };
-                    PlanetSpec spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0);
+                    PlanetSpec spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant, airless: false);
                     PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
                     if (w.Roll == null || w.Roll.One(LayerKind.Fall)?.Id != fall) continue;
                     i++;

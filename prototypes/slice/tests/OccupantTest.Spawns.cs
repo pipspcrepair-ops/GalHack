@@ -30,9 +30,10 @@ namespace Slice.Tests;
 public partial class OccupantTest
 {
     /// <summary>A fresh world's life and roll (eras forced where given).</summary>
-    WorldLife Fresh(out WorldRoll roll, string arch = "Temperate", WorldRoll.Given given = null, int? before = null, int? now = null)
+    WorldLife Fresh(out WorldRoll roll, string arch = null, WorldRoll.Given given = null, int? before = null, int? now = null)
     {
         ulong seed = Seed();
+        arch ??= Arch;
         roll = Roll(seed, arch, given);
         WorldConditions w = Conditions(roll, seed);
         WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, arch, false), WorldReading.Of(roll));
@@ -67,7 +68,7 @@ public partial class OccupantTest
         var byState = new Dictionary<string, (int Places, int Threats, int Vermin)>();
         for (int w = 0; w < 10; w++)
         {
-            WorldLife life = Fresh(out _, Archetypes[_rng.Next(Archetypes.Length)]);
+            WorldLife life = Fresh(out _, Arch);
             var deep = new PlaceFauna.Deep(life, null, (float)_rng.NextDouble());
             for (int i = 0; i < 14; i++)
             {
@@ -208,7 +209,7 @@ public partial class OccupantTest
         {
             var given = new WorldRoll.Given();
             if (w % 2 == 0) given.Set(LayerKind.Flora, "hollow_overrun");
-            WorldLife life = Fresh(out _, Archetypes[_rng.Next(Archetypes.Length)], given);
+            WorldLife life = Fresh(out _, Arch, given);
             var deep = new PlaceFauna.Deep(life, null, (float)_rng.NextDouble());
             for (int i = 0; i < 10; i++)
             {
@@ -244,7 +245,7 @@ public partial class OccupantTest
             bool low = w % 2 == 0;
             var given = new WorldRoll.Given();
             if (w % 4 < 2) given.Set(LayerKind.Fall, "machine_uprising");
-            WorldLife life = Fresh(out _, Archetypes[_rng.Next(Archetypes.Length)], given, low ? 0 : _rng.Next(0, 3), low ? 0 : 2);
+            WorldLife life = Fresh(out _, Arch, given, low ? 0 : _rng.Next(0, 3), low ? 0 : 2);
             var deep = new PlaceFauna.Deep(life, null, 1f);
             var all = new List<Species>(life.Fauna.Species);
             all.AddRange(life.Machines);
@@ -285,7 +286,7 @@ public partial class OccupantTest
         string example = "";
         for (int w = 0; w < 12; w++)
         {
-            WorldLife life = Fresh(out WorldRoll roll, Archetypes[_rng.Next(Archetypes.Length)]);
+            WorldLife life = Fresh(out WorldRoll roll, Arch);
             if (roll.Occupancy.Count == 0) continue;
             var deep = new PlaceFauna.Deep(life, null, (float)_rng.NextDouble());
             for (int i = 0; i < 20; i++)

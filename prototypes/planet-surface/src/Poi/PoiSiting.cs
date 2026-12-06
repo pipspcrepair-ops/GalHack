@@ -310,6 +310,8 @@ public static partial class PoiSiting
     public static int? ForceVariant;
     /// <summary>Tests: who is in the forced place.</summary>
     public static OccupancyRoll ForceOccupancy;
+    /// <summary>Tests: more families each seated near the landing site as the forced one is (its state and occupancy too), so a test stages several places on one world.</summary>
+    public static string[] ForceMore = Array.Empty<string>();
     const float Apron = 4f;
     const float MaxCutFill = 16f;
     const double SearchRadius = 140;
@@ -402,18 +404,23 @@ public static partial class PoiSiting
                 if (typed != null) sites.AddRange(typed.Parts);
             }
         }
-        else if (ForceFamily != null && lib.Families.FirstOrDefault(f => f.Id == ForceFamily) is { Types.Count: 0 } forced)
+        else if (ForceFamily != null && lib.Families.FirstOrDefault(f => f.Id == ForceFamily) is { Types.Count: 0 } forced) SeatForced(forced, 0);
+        for (int n = 0; n < ForceMore.Length; n++)
+            if (lib.Families.FirstOrDefault(f => f.Id == ForceMore[n]) is { Types.Count: 0 } more) SeatForced(more, n + 1);
+        // A forced family's place (a screenshot's or a test's subject): the first spot round the landing site, from 700 m out, where it
+        // can be seated clear of those already there, the nth forced one's layout from a salt of its own.
+        void SeatForced(FamilyDef forced, int n)
         {
-            // A screenshot's subject: the first spot round the landing site, from 700 m out, where it can be seated.
             PoiState state = set.NoFactionGround && ThemeDef.FactionOwned(forced) ? PoiState.Ruined : forced.Core == CoreRule.Owned || forced.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned;
             state = ForceState ?? state;
             int forcedVariant = ForceVariant ?? (profile != null && forced.Variants.Count > 1 ? profile.Variant(forced, state, new PRng(7)) : 0);
             TechLevel? forcedAge = profile == null || WorldProfile.Unbuilt(forced) ? null : profile.LevelFor(forced, state);
-            Layout forcedLayout = PoiFactory.SpawnLayout(lib, forced, forcedVariant, forced.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE), new LayoutHints(Dir.North, forcedAge, Ruin: profile?.Ruin), out string why);
+            Layout forcedLayout = PoiFactory.SpawnLayout(lib, forced, forcedVariant, forced.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, forcedAge, Ruin: profile?.Ruin), out string why);
             if (forcedLayout == null) Godot.GD.PushWarning($"forced place skipped: {why}");
             // A start world's settlements near the landing site are never hostile (as Make has it below): the forced one too.
             ulong forcedSpawn = set.StartTown && forced.Tags.Contains("settlement") ? NeverHostile(7) : 7;
-            for (int k = 0; forcedLayout != null && k < 60 && sites.Count == 0; k++)
+            bool seated = false;
+            for (int k = 0; forcedLayout != null && k < 60 && !seated; k++)
             {
                 double a = k * Math.PI / 6, r = 700 + k / 12 * 240;
                 PoiSite site = Seat(forcedLayout, state, forced, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(landing.Y + Math.Sin(a) * r, map.HeightMeters), landing, sites);
@@ -421,6 +428,7 @@ public static partial class PoiSiting
                 site.Occupancy = ForceOccupancy;
                 site.Make = () => PoiFactory.Spawn(lib, forcedLayout, state, forcedSpawn, profile, ForceOccupancy);
                 sites.Add(site);
+                seated = true;
             }
         }
         // The first of a spawn seed and its next rolls whose mood isn't hostile: a start world's near settlements.
@@ -478,7 +486,7 @@ public static partial class PoiSiting
             if (built == null) { Godot.GD.PushWarning($"place skipped: {whyNot}"); return null; }
             return (built, spawnSeed, occ);
         }
-        int cap = budget + (ForceFamily != null ? 1 : 0);
+        int cap = budget + (ForceFamily != null ? 1 : 0) + ForceMore.Length;
         const int Batch = 16;
         for (int at = 0; at < order.Count && sites.Count < cap; at += Batch)
         {

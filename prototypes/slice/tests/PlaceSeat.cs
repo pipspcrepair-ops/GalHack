@@ -23,10 +23,13 @@ public sealed class PlaceSeat
     public PoiSite Site;
     public Place Place;
 
-    /// <summary>The game on a world, with one of a family (null: none forced) seated near the start in a state, held by an occupancy (null: as rolled); for a typed family, of that type.</summary>
-    public static IEnumerable<int> Up(Node host, PlaceSeat s, WorldChoice world, string family = null, PoiState? state = null, OccupancyRoll occ = null, string type = null)
+    /// <summary>
+    /// The game on a world, with one of a family (null: none forced) seated near the start in a state, held by an occupancy (null: as
+    /// rolled); for a typed family, of that type; and one each of <paramref name="more"/> families seated beside it, as it is.
+    /// </summary>
+    public static IEnumerable<int> Up(Node host, PlaceSeat s, WorldChoice world, string family = null, PoiState? state = null, OccupancyRoll occ = null, string type = null, string[] more = null)
     {
-        (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy, PoiSiting.ForceType) = (family, state, occ, type);
+        (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy, PoiSiting.ForceType, PoiSiting.ForceMore) = (family, state, occ, type, more ?? System.Array.Empty<string>());
         try
         {
             s.Game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
@@ -34,7 +37,7 @@ public sealed class PlaceSeat
             s.Drive = new Driver(s.Game);
             foreach (int x in s.Drive.UntilPlaying()) yield return x;
         }
-        finally { (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy, PoiSiting.ForceType) = (null, null, null, null); }
+        finally { (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy, PoiSiting.ForceType, PoiSiting.ForceMore) = (null, null, null, null, System.Array.Empty<string>()); }
         if (s.Game.Zone.Weather?.Bridge is { } weather) weather.Calm = true; // (a world of thin air has none)
     }
 

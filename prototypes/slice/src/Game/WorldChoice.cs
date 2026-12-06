@@ -114,12 +114,19 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>A vacuum start (<c>--start vacuum</c>): its world has no air, its kind left to its star (so barren, unless a warm giant's heated moon).</summary>
     public bool Vacuum { get; init; }
 
+    /// <summary>
+    /// Tests: the start given air whatever its kind, fixed before its roll as any requirement is (an airless kind's world then has its
+    /// kind's own air at its size's thickness: AirTest stages air on every kind); false: none. Null: as its kind has it.
+    /// </summary>
+    public bool? HasAir { get; init; }
+
     /// <summary>What this choice's start requires (<see cref="Requirements.Start"/>): its kind, air and size, the depth a new game asked for.</summary>
     public Requirements Set
     {
         get
         {
             Requirements set = Requirements.Start(Vacuum ? null : Archetype, Variant, Vacuum, WidthKm, Force?.Depth ?? 0f);
+            if (HasAir is bool air) set = set with { Airless = !air };
             return Star is GalHack.Stars.StarKind k ? set with { Stars = new[] { k } } : set;
         }
     }

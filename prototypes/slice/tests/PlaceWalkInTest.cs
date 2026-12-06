@@ -16,8 +16,8 @@ namespace Slice.Tests;
 /// <summary>
 /// Walking into places, with the game's own inputs (PlaceWalk: the look and W, E at a shut door, into a ladder's rungs). On a
 /// fresh world with a place of a random one of the families whose places have ladders (ClimbTest's) seated near the start: the
-/// sleeper put at its way in walks to one of its ladders, up it and over its top, and on to a cache. Then four of the world's own
-/// places as rolled (none with people in it: they and their gates are PlacePeopleTest's), from each one's way in to a cache: of
+/// sleeper put at its way in walks to one of its ladders, up it and over its top, and on to a cache. Then four places nobody lives
+/// in (people and their gates are PlacePeopleTest's): six families staged empty beside it, and the world's own, from each way in to a cache: of
 /// those within <see cref="MaxSteps"/> cells, the one whose way goes through the most kinds of shut door and stair the picks still
 /// lack. Then out of the last one's way in onto open ground. Creatures are held still (printed). On every walk no teleport and
 /// no rescue, and nothing alive of the places is inside a wall or a floor. First, a door block on a base
@@ -47,9 +47,12 @@ public partial class PlaceWalkInTest : FocusScene
         }
         var seat = new PlaceSeat();
         string climbs = Arg("family") ?? Pick(ClimbTest.LadderFamilies);
-        foreach (int x in PlaceSeat.Up(this, seat, World, climbs)) yield return x;
+        // Set-up: places nobody lives in with caches to walk to, staged on its world beside the ladders' place: six more families'
+        // (none a settlement, picked from the run's seed), every forced place left empty. The walks take the world's own places too.
+        string[] more = PlaceSeat.Seatable().Where(f => f.Id != climbs && !f.Tags.Contains("settlement")).OrderBy(_ => Rolled.Next()).Take(6).Select(f => f.Id).ToArray();
+        foreach (int x in PlaceSeat.Up(this, seat, World, climbs, PoiState.Abandoned, new OccupancyRoll(Occupant.Empty), more: more)) yield return x;
         Game.Game game = seat.Game;
-        GD.Print($"  (a {climbs} seated near the start: its places have ladders; creatures held still on every walk)");
+        GD.Print($"  (set-up: a {climbs} seated near the start, its places have ladders, and a {string.Join(", ", more)} beside it, all empty; creatures held still on every walk)");
         game.Zone.Wildlife.Frozen = true;
         foreach (int x in BuiltDoor(game, seat.Drive)) yield return x;
 

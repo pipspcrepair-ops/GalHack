@@ -249,40 +249,34 @@ public partial class QueryTest : Node
         MethodInfo seen = TownLine("Seen"), open = TownLine("Open");
         GD.Print($"  (the town's eyes: {seen.Name}, its firing line: {open.Name})");
 
-        // A tree with a trunk and a crown out of the town, its colliders in: looked for round the town, further out each time.
-        Vector3 feet = _game.Survivor.WorldFeet;
-        List<(FloraSolid solid, Vector3 offset)> near = null, trees = null;
-        string looked = "";
-        for (int tries = 0; tries < 12; tries++)
-        {
-            if (tries > 0)
+        // A tree staged beside the town (set-up, printed): a trunk on the trees' own physics layer and a crown on the crowns', as
+        // the streamer gives a world's trees, so every kind has one to test (a treeless world's too); stood 30 to 60 m out from
+        // the gate, out of the town, on dry ground with none of the world's own solids within 12 m of it.
+        const float TrunkRadius = 0.35f, TrunkHalf = 3f, CrownRadius = 2.5f, CrownUp = 6.5f;
+        Vector3 foot = default;
+        bool stood = false;
+        for (int ring = 0; ring < 3 && !stood; ring++)
+            for (int h = 0; h < 16 && !stood; h++)
             {
-                float turn = tries * 2.4f, far = 60f + tries * 40f;
-                _game.Survivor.PlaceOutside(Ground(gate + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * far).ToNumerics());
-                for (int i = 0; i < 120; i++) yield return 0;
-                for (int i = 0; i < 600 && !_game.Zone.Streamer.SolidsReady; i++) yield return 0;
+                float a = h * MathF.Tau / 16f, r = 30f + ring * 15f;
+                foot = Ground(gate + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * r);
+                stood = foot.Y > 1f && !town.Covers(foot) && !_game.Zone.Streamer.SolidsNear(foot, 12f, canopies: true).Any();
             }
-            feet = _game.Survivor.WorldFeet;
-            near = _game.Zone.Streamer.SolidsNear(feet, 70f, canopies: true).ToList();
-            var all = near;
-            trees = near.Where(t => t.solid.IsTrunk && t.solid.Fellable && t.solid.Extents.Y > 1.2f && all.Any(c => c.solid.IsCanopy && c.solid.Id == t.solid.Id) && !town.Covers(t.solid.Center + t.offset))
-                .OrderBy(t => (t.solid.Center + t.offset).DistanceTo(feet)).ToList();
-            looked += $"{near.Count} solids at {feet}; ";
-            if (trees.Count > 0) break;
-        }
-        if (!Check(trees.Count > 0, $"a tree with a crown stands near the town ({looked})")) yield break;
-        var (trunk, toff) = trees[0];
-        var (crown, coff) = near.First(c => c.solid.IsCanopy && c.solid.Id == trunk.Id);
-        // The crown's hull as the streamer builds its collider: the species' hull points through the part's shape transform.
-        N.Vector3[] hull = _game.Zone.Streamer.World.Flora.Book.Plants[crown.Plant].Canopy[crown.Variant][crown.Part];
-        Vector3 leaves = hull.Aggregate(Vector3.Zero, (sum, q) => sum + crown.ShapeTransform * new Vector3(q.X, q.Y, q.Z)) / hull.Length + coff;
-        Vector3 axis = trunk.Center + toff, along = trunk.Basis.Y.Normalized(), foot = Ground(axis);
+        if (!Check(stood, $"open, dry ground beside the town to stage a tree on, 30 to 60 m from its gate ({gate})")) yield break;
+        var tree = new StaticBody3D { Name = "Staged trunk", CollisionLayer = Layers.Flora, CollisionMask = 0 };
+        tree.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = TrunkRadius, Height = TrunkHalf * 2f }, Position = foot + Vector3.Up * (TrunkHalf - 0.25f) });
+        var leaves = new StaticBody3D { Name = "Staged crown", CollisionLayer = Layers.Canopy, CollisionMask = 0 };
+        leaves.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = CrownRadius }, Position = foot + Vector3.Up * CrownUp });
+        _game.Zone.AddChild(tree);
+        _game.Zone.AddChild(leaves);
+        Vector3 axis = foot + Vector3.Up * (TrunkHalf - 0.25f), along = Vector3.Up, crownAt = foot + Vector3.Up * CrownUp;
+        bool InTrunk(Vector3 p) => new Vector2(p.X - axis.X, p.Z - axis.Z).Length() <= TrunkRadius && MathF.Abs(p.Y - axis.Y) <= TrunkHalf;
         Vector3 side = new Vector3(axis.X - gate.X, 0f, axis.Z - gate.Z).Normalized().Cross(Vector3.Up);
-        // The sleeper stands off to one side (out of every line), near enough that the tree's colliders are in.
+        // The sleeper stands off to one side (out of every line).
         _game.Survivor.PlaceOutside(Ground(foot + side * 14f).ToNumerics());
         for (int i = 0; i < 600 && !_game.Zone.Streamer.SolidsReady; i++) yield return 0;
         foreach (int x in PatchSettled()) yield return x;
-        GD.Print($"  (staged: the tree {trunk.Id} standing at {foot}, its trunk's middle at {axis} along {along}, radius {trunk.Extents.X:F2} m and {trunk.Extents.Y * 2f:F1} m long; its crown's hull {crown.Part} round {leaves}; the sleeper at {_game.Survivor.WorldFeet})");
+        GD.Print($"  (set-up: a tree staged at {foot}: a trunk {TrunkRadius:F2} m round and {TrunkHalf * 2f:F0} m tall, a crown {CrownRadius:F1} m round {CrownUp:F1} m up; the sleeper at {_game.Survivor.WorldFeet})");
 
         // A raider with a rifle 10 m out from the trunk.
         WildlifePatch patch = _game.Zone.Wildlife;
@@ -321,38 +315,31 @@ public partial class QueryTest : Node
         // middle), on to a chest a metre past it.
         patch.SimOf(c, out Vector3 o0, out _);
         Vector3 muzzle = arms.Muzzle(c, kit, o0);
-        float k0 = MathF.Abs(along.Y) > 0.3f ? Math.Clamp((muzzle.Y - axis.Y) / along.Y, -trunk.Extents.Y + 0.3f, trunk.Extents.Y - 0.3f) : 0f;
+        float k0 = Math.Clamp(muzzle.Y - axis.Y, -TrunkHalf + 0.3f, TrunkHalf - 0.3f);
         Vector3 through = axis + along * k0, past = (through - muzzle).Normalized();
-        var behind = Judge(through + past * (trunk.Extents.X + 1.0f));
-        bool meets = Enumerable.Range(1, 99).Select(k => behind.from.Lerp(behind.to, k / 100f)).Any(p => trunk.Contains(p - toff));
+        var behind = Judge(through + past * (TrunkRadius + 1.0f));
+        bool meets = Enumerable.Range(1, 99).Select(k => behind.from.Lerp(behind.to, k / 100f)).Any(InTrunk);
         Check(meets && !behind.raiderSees && !behind.townSees && !behind.raiderFires && !behind.townFires,
             $"behind a trunk both lose sight and both hold fire (the line meets the trunk: {meets}): {Said(behind)}");
 
-        // Into a crown: the target in its leaves, a third of a metre in from where the line from the muzzle meets them, and nothing
-        // else between (no trunk or limb, no ground: the test's own probes). Each crown within 20 m and the points of its hull are
-        // tried, outermost from its tree's trunk first, till a line meets leaves first and only leaves.
+        // Into the crown: the target in its leaves, a third of a metre in from where the line from the muzzle meets them, and
+        // nothing else between (no trunk, no ground: the test's own probes). Points on the crown's near side are tried, its middle
+        // first, till a line meets leaves first and only leaves.
         PhysicsDirectSpaceState3D space = _game.Zone.GetWorld3D().DirectSpaceState;
-        var book = _game.Zone.Streamer.World.Flora.Book.Plants;
         Vector3 entry = default, inLeaf = default;
         bool staged = false;
-        foreach (var (cr, co) in near.Where(t => t.solid.IsCanopy && (t.solid.Center + t.offset).DistanceTo(muzzle) < 20f).OrderBy(t => (t.solid.Center + t.offset).DistanceTo(muzzle)))
+        Vector3 facing = (crownAt - muzzle).Normalized(), across = facing.Cross(Vector3.Up).Normalized(), upward = across.Cross(facing);
+        for (int k = 0; k < 13 && !staged; k++)
         {
-            Vector3 root = cr.Center + co;
-            foreach (N.Vector3 q in book[cr.Plant].Canopy[cr.Variant][cr.Part].OrderByDescending(q => new Vector2(q.X, q.Z).LengthSquared()).Take(12))
-            {
-                Vector3 edge = cr.ShapeTransform * new Vector3(q.X, q.Y, q.Z) + co, toward = (edge - muzzle).Normalized();
-                var leafHit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, edge + toward * 2f, Layers.Canopy));
-                if (leafHit.Count == 0) continue;
-                entry = (Vector3)leafHit["position"];
-                inLeaf = entry + toward * 0.33f;
-                bool onlyLeaves = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, inLeaf, Layers.World | Layers.Hull | Layers.Flora)).Count == 0;
-                if (!onlyLeaves || near.Any(t => t.solid.IsTrunk && t.solid.Contains(inLeaf - t.offset))) continue;
-                staged = true;
-                GD.Print($"  (staged: into the crown of tree {cr.Id} rooted at {root}, its leaves met at {entry})");
-                break;
-            }
-            if (staged) break;
+            Vector3 aim = k == 0 ? crownAt : crownAt + (across * MathF.Cos(k * MathF.Tau / 12f) + upward * MathF.Sin(k * MathF.Tau / 12f)) * CrownRadius * 0.6f;
+            Vector3 toward = (aim - muzzle).Normalized();
+            var leafHit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, aim, Layers.Canopy));
+            if (leafHit.Count == 0) continue;
+            entry = (Vector3)leafHit["position"];
+            inLeaf = entry + toward * 0.33f;
+            staged = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, inLeaf, Layers.World | Layers.Hull | Layers.Flora)).Count == 0 && !InTrunk(inLeaf);
         }
+        if (staged) GD.Print($"  (staged: into the crown, its leaves met at {entry})");
         if (!Check(staged, "a line from the raider's muzzle meets a crown's leaves first, and nothing else, within 20 m")) yield break;
         var crowned = Judge(inLeaf);
         Check(crowned.raiderSees && crowned.townSees && !crowned.raiderFires && !crowned.townFires,
@@ -374,6 +361,8 @@ public partial class QueryTest : Node
         Check(empty && clear.raiderSees && clear.townSees && clear.raiderFires && clear.townFires,
             $"in the clear both see and both fire{(empty ? "" : " (no line 8 m out on 12 headings round the raider is clear)")}: {Said(clear)}");
         foreach (Creature q in band) q.Removed = true;
+        tree.QueueFree();
+        leaves.QueueFree();
     }
 
     /// <summary>The town's own line test by name, or the one it used for everything before (its eyes and its fire alike).</summary>

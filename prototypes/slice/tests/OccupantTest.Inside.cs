@@ -44,7 +44,7 @@ public partial class OccupantTest
         var by = families.ToDictionary(f => f.Id, _ => new InsideTally());
         for (int w = 0; w < 4; w++)
         {
-            string arch = Archetypes[_rng.Next(Archetypes.Length)];
+            string arch = Arch;
             ulong seed = Seed();
             WorldRoll roll = Roll(seed, arch);
             WorldProfile profile = WorldProfile.Roll(seed, arch, false);

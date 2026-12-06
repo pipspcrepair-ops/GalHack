@@ -75,7 +75,9 @@ public partial class LayersTest : Node
     }
 
 
-    static readonly string[] Archetypes = { "Temperate", "Arid", "Ice", "Lava", "Alien" };
+    /// <summary>The run's world (T1.15): its kind is every roll's here, its archetype's name as the layer rolls take it.</summary>
+    static WorldChoice Run => WorldChoice.Tested;
+    static string Arch => Run.Archetype.ToString();
 
     ulong Seed() => (ulong)_rng.NextInt64();
 
@@ -92,7 +94,7 @@ public partial class LayersTest : Node
         for (int i = 0; i < n; i++)
         {
             ulong seed = Seed();
-            string arch = Archetypes[_rng.Next(Archetypes.Length)];
+            string arch = Arch;
             WorldProfile profile = WorldProfile.Roll(seed, arch, false);
             if (WorldRoll.Roll(_lib, seed, arch, profile, false, null, (float)_rng.NextDouble()) is { } r) all.Add((r, arch, seed));
         }
@@ -114,14 +116,14 @@ public partial class LayersTest : Node
     {
         GD.Print("-- flora --");
         // Strangeness within one type.
-        foreach (Archetype a in new[] { Archetype.Temperate, Archetype.Alien })
+        foreach (Archetype a in new[] { Run.Archetype })
         {
             var values = new List<float>();
             for (int i = 0; i < 80; i++)
             {
                 ulong seed = Seed();
                 WorldRoll r = Roll(seed, a.ToString(), null, (float)_rng.NextDouble());
-                values.Add(PlanetFlora.StrangenessOf(PlanetSpec.Roll(seed, a, 0) with { Modifiers = Modifier.None }, WorldReading.Of(r).Alien));
+                values.Add(PlanetFlora.StrangenessOf(PlanetSpec.Roll(seed, a, Run.Variant) with { Modifiers = Modifier.None }, WorldReading.Of(r).Alien));
             }
             float spread = values.Max() - values.Min();
             int distinct = values.Select(v => MathF.Round(v, 3)).Distinct().Count();
@@ -140,9 +142,9 @@ public partial class LayersTest : Node
         Check(Trees(swollen).Average(p => p.Genome.TrunkRadius / p.Genome.Height) > Trees(plain).Average(p => p.Genome.TrunkRadius / p.Genome.Height) * 1.2f, "a mutagenic world's trees swell");
         Check(new[] { plain, dead, over, swollen, burnt }.Select(h => h.Fingerprint()).Distinct().Count() == 5, "each history grows something different from the same seed and climate");
         // And worlds of one type differ in what their layers did.
-        var temperate = worlds.Where(w => w.Arch == "Temperate").Select(w => WorldReading.Of(w.Roll)).ToList();
-        int moods = temperate.Select(r => (r.Dead > 0.3f, r.Overgrown > 0.3f, r.Swollen > 0.3f, r.Fungal > 0.25f, r.Burnt > 0.3f, r.Sparse > 0.3f)).Distinct().Count();
-        Check(moods >= 6, $"{temperate.Count} temperate worlds fall into {moods} different flora histories");
+        var ofKind = worlds.Select(w => WorldReading.Of(w.Roll)).ToList();
+        int moods = ofKind.Select(r => (r.Dead > 0.3f, r.Overgrown > 0.3f, r.Swollen > 0.3f, r.Fungal > 0.25f, r.Burnt > 0.3f, r.Sparse > 0.3f)).Distinct().Count();
+        Check(moods >= 6, $"{ofKind.Count} {Run.Kind} worlds fall into {moods} different flora histories");
     }
 
     WorldConditions Conditions(WorldRoll roll, ulong seed)
@@ -157,13 +159,13 @@ public partial class LayersTest : Node
     {
         GD.Print("-- creatures --");
         WildlifeData data = DataFiles.LoadWildlife();
-        (float Loose, float Ferals, float Twisted, float Kinds, float Density) Mix(Func<WorldRoll.Given> given, string arch = "Temperate", int n = 40)
+        (float Loose, float Ferals, float Twisted, float Kinds, float Density) Mix(Func<WorldRoll.Given> given, string arch = null, int n = 40)
         {
             float loose = 0, ferals = 0, twisted = 0, kinds = 0, density = 0;
             for (int i = 0; i < n; i++)
             {
                 ulong seed = Seed();
-                WorldRoll roll = Roll(seed, arch, given());
+                WorldRoll roll = Roll(seed, arch ?? Arch, given());
                 WorldLife life = Bestiary.Roll(data, Conditions(roll, seed));
                 loose += life.Moving.Any(s => s.Id.Contains("loose-Stock") || s.Id.Contains("loose-Working")) ? 1 : 0;
                 ferals += life.Moving.Any(s => s.Id.Contains("loose-Pet")) ? 1 : 0;
@@ -191,8 +193,8 @@ public partial class LayersTest : Node
         for (int i = 0; i < 60; i++)
         {
             ulong s = Seed();
-            if (Bestiary.Roll(data, Conditions(Roll(s, "Temperate", null, 0.05f), s)).Moving.Any(x => x.Husk)) rim++;
-            if (Bestiary.Roll(data, Conditions(Roll(s, "Temperate", null, 0.95f), s)).Moving.Any(x => x.Husk)) core++;
+            if (Bestiary.Roll(data, Conditions(Roll(s, Arch, null, 0.05f), s)).Moving.Any(x => x.Husk)) rim++;
+            if (Bestiary.Roll(data, Conditions(Roll(s, Arch, null, 0.95f), s)).Moving.Any(x => x.Husk)) core++;
         }
         Check(core > rim, $"Husks still follow depth: {rim} of 60 rim worlds, {core} of 60 core worlds");
     }
@@ -205,7 +207,7 @@ public partial class LayersTest : Node
         {
             float depth = (float)_rng.NextDouble();
             ulong seed = Seed();
-            string arch = Archetypes[_rng.Next(Archetypes.Length)];
+            string arch = Arch;
             WorldRoll r = WorldRoll.Roll(_lib, seed, arch, WorldProfile.Roll(seed, arch, false), false, null, depth);
             if (r == null) continue;
             bool h = r.HollowWorld;
@@ -219,7 +221,7 @@ public partial class LayersTest : Node
         // On a Hollow world the fungus has the wildlife.
         WildlifeData data = DataFiles.LoadWildlife();
         ulong s = Seed();
-        WorldRoll hollow = Roll(s, "Temperate", new WorldRoll.Given().Set(LayerKind.Flora, "hollow_overrun"), 0.8f);
+        WorldRoll hollow = Roll(s, Arch, new WorldRoll.Given().Set(LayerKind.Flora, "hollow_overrun"), 0.8f);
         WorldConditions w = Conditions(hollow, s);
         WorldLife life = Bestiary.Roll(data, w);
         int taken = life.Moving.Count(x => x.Corrupted), wild = life.Moving.Count(x => !x.Mechanical && !x.Husk && x.Figure == null);
@@ -258,7 +260,7 @@ public partial class LayersTest : Node
         }
         // Who's in a place follows the roll: a keepers' world has keepers.
         // (Keepers are living people: a world with nobody left alive has none, whatever its theme.)
-        var kept = Enumerable.Range(0, 20).Select(_ => Roll(Seed(), "Temperate", new WorldRoll.Given().Set(LayerKind.Theme, "lighthouses").Set(LayerKind.Presence, "keepers")))
+        var kept = Enumerable.Range(0, 20).Select(_ => Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Theme, "lighthouses").Set(LayerKind.Presence, "keepers")))
             .Where(r => r.Fact("people") != "none").ToList();
         Check(kept.Count > 0 && kept.All(r => r.Occupancy.GetValueOrDefault("KPR") > 0f), $"a world of keepers with anyone alive has keeper places: {kept.Count(r => r.Occupancy.GetValueOrDefault("KPR") > 0f)} of {kept.Count}");
     }
@@ -302,9 +304,9 @@ public partial class LayersTest : Node
             var w = new MusicWorld(DroneMood.Temperate, 7) { Desolate = l.Desolate, Strife = l.Strife, Living = l.Living, Inhabited = true };
             return Composer.Compose(w, new MusicScene(), WorldVoice.Of(w));
         }
-        MoodProfile dead = Of(Roll(Seed(), "Temperate", new WorldRoll.Given().Set(LayerKind.Phase, "fallen").Set(LayerKind.Fall, "vanishing").Set(LayerKind.Sound, "silence").Set(LayerKind.Theme, "stillness")));
-        MoodProfile living = Of(Roll(Seed(), "Temperate", new WorldRoll.Given().Set(LayerKind.Phase, "recovered").Set(LayerKind.Fall, "slow_fade").Set(LayerKind.Sound, "pastoral").Set(LayerKind.Theme, "diesel_frontier")));
-        MoodProfile war = Of(Roll(Seed(), "Temperate", new WorldRoll.Given().Set(LayerKind.Phase, "falling").Set(LayerKind.Fall, "civil_war").Set(LayerKind.Sound, "distant_guns").Set(LayerKind.Presence, "warlords")));
+        MoodProfile dead = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "fallen").Set(LayerKind.Fall, "vanishing").Set(LayerKind.Sound, "silence").Set(LayerKind.Theme, "stillness")));
+        MoodProfile living = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "recovered").Set(LayerKind.Fall, "slow_fade").Set(LayerKind.Sound, "pastoral").Set(LayerKind.Theme, "diesel_frontier")));
+        MoodProfile war = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "falling").Set(LayerKind.Fall, "civil_war").Set(LayerKind.Sound, "distant_guns").Set(LayerKind.Presence, "warlords")));
         Check(dead.PadGain < living.PadGain * 0.8f && dead.MelodyMin > living.MelodyMin * 1.4f, $"a dead world thins and slows: pad {dead.PadGain:F3} against {living.PadGain:F3}, a tune every {dead.MelodyMin:F0} s against {living.MelodyMin:F0} s");
         Check(war.Bed == BedKind.Rumble && war.Sag > living.Sag && war.Tones.Contains(ToneKind.Groan), $"a war-torn world rumbles and sags: bed {war.Bed}, sag {war.Sag:F1}");
         Check(dead.Bed != war.Bed && dead.Bright < living.Bright, $"the three sound apart: beds {dead.Bed} / {living.Bed} / {war.Bed}");
@@ -318,8 +320,8 @@ public partial class LayersTest : Node
         Check(r.All(x => In(x.Age) && In(x.Severity) && In(x.Storm) && In(x.Dry)), "age, severity, storminess and dryness are all 0 to 1");
         Check(r.Select(x => MathF.Round(x.Severity, 1)).Distinct().Count() >= 4 && r.Select(x => MathF.Round(x.Storm, 1)).Distinct().Count() >= 4 && r.Select(x => MathF.Round(x.Dry, 1)).Distinct().Count() >= 4,
             "and they vary from world to world");
-        WorldReading falling = WorldReading.Of(Roll(Seed(), "Temperate", new WorldRoll.Given().Set(LayerKind.Phase, "falling").Set(LayerKind.Age, "now")));
-        WorldReading spared = WorldReading.Of(Roll(Seed(), "Temperate", new WorldRoll.Given().Set(LayerKind.Phase, "spared").Set(LayerKind.Age, "long").Set(LayerKind.Fall, "slow_fade")));
+        WorldReading falling = WorldReading.Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "falling").Set(LayerKind.Age, "now")));
+        WorldReading spared = WorldReading.Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "spared").Set(LayerKind.Age, "long").Set(LayerKind.Fall, "slow_fade")));
         Check(falling.Severity > spared.Severity + 0.4f && spared.Age > falling.Age + 0.6f, $"a world falling now is severe and young ({falling.Severity:F2}, {falling.Age:F2}); one spared long ago mild and old ({spared.Severity:F2}, {spared.Age:F2})");
         GD.Print($"  a sample: {WorldReading.Of(worlds[0].Roll)}");
     }
