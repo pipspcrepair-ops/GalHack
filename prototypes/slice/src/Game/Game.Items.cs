@@ -120,7 +120,7 @@ public partial class Game
                 // replicator feeds you (DESIGN 699), Shift+E opens its slot.
                 var device = (Device)aim.Thing;
                 if (device.Constructor != null) Menu.OpenCore(device);
-                else if (device.Replicator != null && !Godot.Input.IsKeyPressed(Godot.Key.Shift)) Report(Feed(Local, device));
+                else if (device.Replicator != null && !Controls.ModifierHeld(Godot.Key.Shift)) Report(Feed(Local, device));
                 else Open(new OpenContainer { Title = device.Label, Grid = device.Grid, Device = device, Where = () => device.GlobalPosition });
                 break;
             case UseKind.Container:

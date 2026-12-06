@@ -244,7 +244,7 @@ public sealed class ReplicatorTier
     public bool Portable { get; set; }
     public double NourishmentPerOrganic { get; set; }
     public double EnergyPerNourishment { get; set; }
-    /// <summary>Energy from one unit of fuel burnt from its own storage, for replicators that carry their own (0: a structure's power).</summary>
+    /// <summary>Energy from one unit of fuel drawn from its own storage, for replicators that carry their own (0: a structure's power).</summary>
     public double EnergyPerFuelUnit { get; set; }
 }
 
