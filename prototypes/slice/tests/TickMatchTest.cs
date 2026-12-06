@@ -160,6 +160,7 @@ public partial class TickMatchTest : Node
         string phase = "walk";
         var lastColumn = streamer.SolidsFocus;
         var crossed = new Dictionary<string, int>();
+        var held = new Dictionary<string, string>();
 
         // Each tick: the fingerprint taken, the boundaries counted, and set against the normal run's. A route's set-up runs to its end;
         // the route itself for its ticks.
@@ -174,6 +175,7 @@ public partial class TickMatchTest : Node
             }
             phase = name;
             crossed[name] = 0;
+            int waits0 = streamer.Arrivals.Waits, hurried0 = streamer.Arrivals.Hurried, entered1 = streamer.EnteredUnlive;
             routing = true;
             using IEnumerator<int> e = route.GetEnumerator();
             for (int t = 0; t < ticks && !stop; t++)
@@ -184,6 +186,7 @@ public partial class TickMatchTest : Node
             }
             _game.Controls.ReleaseAll();
             routing = false;
+            held[name] = $"{name} {streamer.Arrivals.Waits - waits0} waits, {streamer.Arrivals.Hurried - hurried0} put live ahead of their tick, {streamer.EnteredUnlive - entered1} ticks moving by a column not live";
         }
 
         void Take(int tick)
@@ -327,7 +330,7 @@ public partial class TickMatchTest : Node
         GD.Print($"  {(disturbed ? "stand-in under load" : "paced normally")}: {into.Count} ticks; waits {q.Waits} (worst {q.WaitWorstMs:F1} ms, mean {(q.Waits == 0 ? 0 : q.WaitTotalMs / q.Waits):F1} ms); "
             + $"build latency in ticks: {Latencies()} (leads: {SolidQueue.Lead}, an infra tile's 180); most put back by the cap {q.WorstLate} ticks; "
             + $"put live: {string.Join(", ", q.Applied.Select(a => $"{a.Key} {a.Value.Count} (worst {a.Value.Worst:F2} ms, mean {a.Value.Total / Math.Max(1, a.Value.Count):F2} ms)"))}; "
-            + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(streamer.ColumnBuildMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}");
+            + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(streamer.ColumnBuildMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}; by route: {string.Join("; ", held.Values)}");
         _entered.Add($"{(disturbed ? "under load" : "paced normally")} {streamer.EnteredUnlive - entered0} (put live ahead of their tick as it came near: {q.Hurried})");
         _enteredTicks += streamer.EnteredUnlive - entered0;
         if (disturbed) StopLoad();
