@@ -21,16 +21,19 @@ namespace PlanetSurface.Terrain;
 public partial class TerrainStreamer
 {
     /// <summary>
-    /// A point collision streams round, how many columns each way must stand round it, how fast it moves (m/s, across the ground), and
-    /// whether it is held still (asleep in the cryopod before play, held at a set-down till the ground round it is in): nothing moves there.
+    /// A point collision streams round, how many columns each way must stand round it, how it moves across the ground (m/s), and whether
+    /// it is held still (asleep in the cryopod before play, held at a set-down till the ground round them is in): nothing moves there.
     /// </summary>
-    public readonly record struct Interest(Vector3 At, int Radius, float Speed = 0f, bool Still = false)
+    public readonly record struct Interest(Vector3 At, int Radius, Vector3 Moving = default, bool Still = false)
     {
-        /// <summary>
-        /// How many columns each way are asked for: its radius, and as far again as it moves in a column's lead, so what it moves into
-        /// at any speed was asked for a lead before it gets there.
-        /// </summary>
-        public int Reach => Radius + (int)MathF.Ceiling(Speed * SolidQueue.Lead / Engine.PhysicsTicksPerSecond / S);
+        /// <summary>How far ahead it is streamed, s: two columns' leads, so a backlog as long as the lead itself still has it in time.</summary>
+        public static float LookAhead => 2f * SolidQueue.Lead / Engine.PhysicsTicksPerSecond;
+
+        /// <summary>Where it will be a <see cref="LookAhead"/> on at this speed: its columns are asked for round here too.</summary>
+        public Vector3 Ahead => At + new Vector3(Moving.X, 0f, Moving.Z) * LookAhead;
+
+        /// <summary>How far <see cref="Ahead"/> is from it, m.</summary>
+        public float AheadBy => new Vector2(Moving.X, Moving.Z).Length() * LookAhead;
     }
 
     /// <summary>Where collision streams round, read on each of the world's ticks from simulation positions (ARCHITECTURE.md 2: every interest point). Set by whoever owns the world.</summary>
@@ -124,15 +127,18 @@ public partial class TerrainStreamer
 
     static (int, int) ColumnOf(Vector3 p) => ((int)MathF.Floor(p.X / S), (int)MathF.Floor(p.Z / S));
 
-    /// <summary>Whether a column is within some point's reach, and so many more columns.</summary>
+    /// <summary>Whether a column is within some point's reach (round it, or round where it will be: <see cref="Interest.Ahead"/>), and so many more columns.</summary>
     static bool InReach(int cx, int cz, IReadOnlyList<Interest> points, int slack)
     {
         foreach (Interest p in points)
-        {
-            var (pcx, pcz) = ColumnOf(p.At);
-            if (Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) <= p.Reach + slack) return true;
-        }
+            if (Within(cx, cz, p.At, p.Radius + slack) || Within(cx, cz, p.Ahead, p.Radius + slack)) return true;
         return false;
+    }
+
+    static bool Within(int cx, int cz, Vector3 at, int columns)
+    {
+        var (pcx, pcz) = ColumnOf(at);
+        return Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) <= columns;
     }
 
     /// <summary>Columns out of every reach (with a column of slack, so hovering on a border never thrashes) go; those in reach and not yet live are asked for.</summary>
@@ -150,9 +156,10 @@ public partial class TerrainStreamer
                 if (_coming.Remove(key, out ColumnArrival a)) a.Dropped = true;
             }
         foreach (Interest p in points)
+        for (int ahead = 0; ahead < 2; ahead++)
         {
-            var (pcx, pcz) = ColumnOf(p.At);
-            foreach (var (dx, dz) in Ring(p.Reach))
+            var (pcx, pcz) = ColumnOf(ahead == 0 ? p.At : p.Ahead);
+            foreach (var (dx, dz) in Ring(p.Radius))
             {
                 var key = (pcx + dx, pcz + dz);
                 if (!_live.ContainsKey(key) && !_coming.ContainsKey(key)) RequestColumn(key.Item1, key.Item2);
@@ -162,9 +169,9 @@ public partial class TerrainStreamer
 
     /// <summary>
     /// Nothing enters a column before its collision is live, at any speed: the columns round each moving point's own (one each way, more
-    /// than any body crosses in a tick) are live before anything moves on this tick (a point held still waits for them on their tick). One still coming is put live now, its build waited for
-    /// (<see cref="SolidQueue.Now"/>); one not yet asked for is asked for and put live now. Its reach (<see cref="Interest.Reach"/>)
-    /// keeps this to a backlog's or a hold-up's rare case.
+    /// than any body crosses in a tick) are live before anything moves on this tick (a point held still waits for them on their tick).
+    /// One still coming is put live now (<see cref="SolidQueue.Now"/>); one not yet asked for is asked for and put live now. Its reach
+    /// ahead (<see cref="Interest.Ahead"/>) keeps this to a jump's, a backlog's or a hold-up's rare case.
     /// </summary>
     void UnderFoot(IReadOnlyList<Interest> points)
     {

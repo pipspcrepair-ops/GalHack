@@ -71,7 +71,7 @@ public partial class InfraLayer
     /// How far each way round a point its tiles are asked for: its collision's columns and two tiles more, so one is asked for well over
     /// its lead (<see cref="TileArrival.Lead"/>, 3 s) before anything can reach it (512 m: over 7 s at the 70 m/s cap under the crossing).
     /// </summary>
-    static float Half(TerrainStreamer.Interest p) => (p.Reach + 1) * S + 2 * TileSize;
+    static float Half(TerrainStreamer.Interest p) => (p.Radius + 1) * S + 2 * TileSize + p.AheadBy;
 
     /// <summary>The slack past that before a tile goes, so one on the edge of the reach never comes and goes.</summary>
     const float Slack = TileSize / 2;

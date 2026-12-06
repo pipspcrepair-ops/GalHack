@@ -96,7 +96,7 @@ public partial class TerrainStreamer
     {
         int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
         double x = Mod(p.At.X, World.Terrain.Width), z = Mod(p.At.Z, World.Terrain.Height);
-        float half = MathF.Max(FarBuilder.Size, (p.Reach + 1) * S + TreeMargin) + slack;
+        float half = MathF.Max(FarBuilder.Size, (p.Radius + 1) * S + TreeMargin + p.AheadBy) + slack;
         for (int fz = (int)Math.Floor((z - half) / FarBuilder.Size); fz <= (int)Math.Floor((z + half) / FarBuilder.Size); fz++)
         for (int fx = (int)Math.Floor((x - half) / FarBuilder.Size); fx <= (int)Math.Floor((x + half) / FarBuilder.Size); fx++)
             each((Mod(fx, nx), Mod(fz, nz)));
