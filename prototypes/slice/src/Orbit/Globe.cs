@@ -326,6 +326,14 @@ public partial class Globe : Node3D
             if (far_at <= 0.0) return d;
             return near_at + (far_at - near_at) * d / (d + height);
         }
+
+        // A fragment's distance, as the fragment works with it. Under MSAA a pixel where the sheet covers only some of its
+        // samples is shaded at its centre, past the triangle, and the distance carried out to there can run under zero:
+        // the fog's exp() then overflowed (a NaN once the fog is thick, the white flash on the horizon; colours past their
+        // range under thin fog) and stand() divided by zero. A distance is never under zero.
+        float seen_distance(float d) {
+            return max(d, 0.0);
+        }
         """;
 
     /// <summary>
@@ -489,7 +497,8 @@ public partial class Globe : Node3D
             // Low sun stands a slope's shade on end: toward the terminator the relief eases off, or every mesa and crater
             // there is a black hole in a lit disc, and past it a lit blob on the night side.
             float sun_up = dot(normalize(round_normal), sun_dir);
-            float h = relief_seen(m) * stand(distance) / max(distance, 1.0) * smoothstep(0.0, 0.45, sun_up);
+            float d = seen_distance(distance);
+            float h = relief_seen(m) * stand(d) / max(d, 1.0) * smoothstep(0.0, 0.45, sun_up);
             // Each pixel's own differences, not its quad's: by quads the shading stepped in blocks two pixels wide.
             vec3 dpx = dFdxFine(VERTEX), dpy = dFdyFine(VERTEX);
             vec3 r1 = cross(dpy, NORMAL), r2 = cross(NORMAL, dpx);
@@ -517,7 +526,7 @@ public partial class Globe : Node3D
             // The places' lights, only after dark: the same towns' glow seen from the ground.
             EMISSION += paint(lights_map, m).rgb * smoothstep(0.05, -0.2, dot(normalize(round_normal), sun_dir)) * lights_gain;
             ALPHA = mix(over_land, 1.0, smoothstep(4800.0, 5800.0, max(abs(offset.x), abs(offset.y))));
-            FOG = vec4(fog_color, 1.0 - exp(-fog_density * distance));
+            FOG = vec4(fog_color, 1.0 - exp(-fog_density * d));
             float hit = true_depth > 0.5 ? sphere_hit(CAMERA_POSITION_WORLD, normalize(mat3(INV_VIEW_MATRIX) * VERTEX), radius) : -1.0;
             DEPTH = hit > 0.0 ? depth_of(CAMERA_POSITION_WORLD + normalize(mat3(INV_VIEW_MATRIX) * VERTEX) * hit, VIEW_MATRIX, PROJECTION_MATRIX) : FRAGCOORD.z;
         }
@@ -709,7 +718,8 @@ public partial class Globe : Node3D
             }
             ALBEDO = c.color;
             // The storms stand up out of the deck: their tops lit on the sun's side, shaded on the other.
-            float drawn = stand(distance) * 0.92 / max(distance, 1.0);
+            float d = seen_distance(distance);
+            float drawn = stand(d) * 0.92 / max(d, 1.0);
             // Seen edge on, near the limb, relief from screen-space slopes only streaks: it lies down there.
             float facing = abs(dot(normalize(NORMAL), normalize(VERTEX)));
             float h = c.top * tower_lift * drawn * smoothstep(0.15, 0.45, facing);
@@ -731,7 +741,7 @@ public partial class Globe : Node3D
             // stands along the horizon as a fence of slivers. It shows once the eye is over it.
             float over_layer = max(over_land, smoothstep(cloud_lift, cloud_lift + 200.0, height));
             ALPHA = c.alpha * over_layer * mix(over_land, 1.0, smoothstep(4800.0, 5800.0, max(abs(offset.x), abs(offset.y))));
-            FOG = vec4(fog_color, 1.0 - exp(-fog_density * distance));
+            FOG = vec4(fog_color, 1.0 - exp(-fog_density * d));
             vec3 ray_w = normalize(mat3(INV_VIEW_MATRIX) * VERTEX);
             float hit = true_depth > 0.5 ? sphere_hit(CAMERA_POSITION_WORLD, ray_w, radius + cloud_lift) : -1.0;
             DEPTH = hit > 0.0 ? depth_of(CAMERA_POSITION_WORLD + ray_w * hit, VIEW_MATRIX, PROJECTION_MATRIX) : FRAGCOORD.z;

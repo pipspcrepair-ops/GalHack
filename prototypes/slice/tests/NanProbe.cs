@@ -208,10 +208,11 @@ public partial class NanWatch : Node
             }
             if (--Plant == 0) foreach (MeshInstance3D m in _planted) m.QueueFree();
         }
-        // Kept on whichever world environment draws the view now (a world's sky can be rebuilt).
+        // Kept on whichever world environment draws the view now (a world's sky can be rebuilt). Each world sits in a viewport of
+        // its own that is never drawn; the view draws one by taking its World3D (T2.2), so the environment is the one in that world.
         foreach (WorldEnvironment w in GetParent().FindChildren("*", "WorldEnvironment", true, false).OfType<WorldEnvironment>())
         {
-            if (w.GetViewport() != GetViewport()) continue;
+            if (w.GetViewport().FindWorld3D() != GetViewport().FindWorld3D()) continue;
             w.Compositor ??= new Compositor();
             if (!w.Compositor.CompositorEffects.Contains(Probe)) w.Compositor.CompositorEffects = new Godot.Collections.Array<CompositorEffect>(w.Compositor.CompositorEffects) { Probe };
         }
