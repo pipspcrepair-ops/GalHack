@@ -53,6 +53,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 
 ## Tests and proofs
 
+- **A new world type every run**: each repeated test, capture or proof run gets a new seed and a world type not yet covered in that batch; a route that can reach only one world type is fixed first. "It should be a new seed on a different world type each time" (6 Dec 2026).
 - **Random seeds**: never pin a seed or keep a known-good list. Owner: "I have no idea why you decided the waste time testing the same seed over and over for hours" (6 Nov 2026). Replay a failing seed once to reproduce and once to confirm.
 - **Random-world failures at merge**: one or two failures on random worlds that are not crashes or start-blockers do not stop a merge; list them (7 Nov 2026).
 - **Reproduce before fixing**: a visual proof starts with a "before" shot of the bug as the owner saw it, on at least 3 worlds. Owner: "shit tests give shit results" (30 Nov 2026).
