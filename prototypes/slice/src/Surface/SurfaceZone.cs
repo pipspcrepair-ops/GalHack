@@ -64,6 +64,9 @@ public partial class SurfaceZone : Node3D
     /// <summary>Where streaming centres: the player, or the vessel they fly.</summary>
     public Func<Vector3> Focus = () => Vector3.Zero;
 
+    /// <summary>Where collision streams round (ARCHITECTURE.md 2, interest points), read on each tick from simulation positions. Set by whoever owns the world.</summary>
+    public Func<IReadOnlyList<TerrainStreamer.Interest>> Interests = () => Array.Empty<TerrainStreamer.Interest>();
+
     /// <summary>The camera that draws this zone (weather effects face it). Set by whoever owns it.</summary>
     public Camera3D Camera;
 
@@ -247,7 +250,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
-        Streamer = new TerrainStreamer { Name = "Terrain" };
+        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Interests() };
         Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
         Sea = new MeshInstance3D
@@ -287,6 +290,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Pois);
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
+        Streamer.AddSolidSource(points => Infra.WantSolids(Streamer.Arrivals, points)); // its solids on the world's ticks, after the ground's
         PlanetSpec spec = Spec;
         if (IsOtherBody)
         {

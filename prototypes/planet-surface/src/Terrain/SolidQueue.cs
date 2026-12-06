@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
+
+namespace PlanetSurface.Terrain;
+
+/// <summary>
+/// One world's streamed solids, on its ticks (T1.11: what the simulation touches comes in on ticks; only what is drawn comes in on
+/// the clock). Every streamed solid (the ground's columns, the far chunks' trees and rocks, the roads' ruins, wrecks and bridges) is
+/// asked for on a tick, from the world's interest points' simulation positions, and built on a worker from what stood on that tick.
+/// It goes live a fixed number of ticks after it was asked for (<see cref="Lead"/>, or its kind's), in the order asked, at most
+/// <see cref="PerTick"/> in a tick: so the tick a solid turns up on is the seed's, never the frame rate's, a thread's or the machine's.
+/// </summary>
+public sealed class SolidQueue
+{
+    /// <summary>
+    /// Ticks from a solid's request to the tick it goes live, unless its kind says otherwise (<see cref="Item.Lead"/>): set from the build
+    /// latency measured on the minimum spec's stand-in under load (a column's builds: 31 ticks at the most).
+    /// </summary>
+    public const int Lead = 20;
+
+    /// <summary>
+    /// The most solids put live in one tick: a streaming boundary's row can't pile onto one tick. A big one (a tile of ruins) goes live a
+    /// part a tick over several (<see cref="Item.Apply"/>), and what is due behind it waits its turn.
+    /// </summary>
+    public const int PerTick = 1;
+
+    /// <summary>A solid asked for: built on a worker, put live on its tick by its owner.</summary>
+    public abstract class Item
+    {
+        public long Due { get; internal set; }
+
+        /// <summary>Ticks from its request to its tick: a fixed number for its kind (a slow build is asked for further ahead, with a longer lead).</summary>
+        public virtual int Lead => SolidQueue.Lead;
+
+        /// <summary>Its build; null when it needs none (it goes live from what is already known).</summary>
+        public Task Building;
+
+        /// <summary>Taken back before its tick (out of reach): passed over when its tick comes.</summary>
+        public bool Dropped;
+
+        /// <summary>Puts it live, on its tick (main thread): all of it, or its next part (false: more parts to come, on the next ticks).</summary>
+        public abstract bool Apply();
+    }
+
+    /// <summary>The solids asked for, by their tick and then the order asked.</summary>
+    readonly PriorityQueue<Item, (long Due, long Asked)> _queue = new();
+    readonly Dictionary<long, int> _onTick = new();
+    long _asks;
+
+    /// <summary>The world's ticks since it was set (the one this tick is).</summary>
+    public long Tick { get; private set; }
+
+    /// <summary>Solids asked for and not yet live or passed over.</summary>
+    public int Pending => _queue.Count;
+
+    // ---- Waits and costs (measurements) ----
+    /// <summary>Ticks that waited for a build not finished by its tick, and their time, ms.</summary>
+    public int Waits { get; private set; }
+    public double WaitWorstMs { get; private set; }
+    public double WaitTotalMs { get; private set; }
+    /// <summary>What the worst wait was for.</summary>
+    public string WorstWaitFor { get; private set; } = "";
+    /// <summary>Each item kind's main-thread time putting solids live, ms: the most for one, the total, and how many.</summary>
+    public readonly Dictionary<string, (double Worst, double Total, int Count)> Applied = new();
+    /// <summary>Each item kind's ticks from request to its build being done (measurements set the leads from these).</summary>
+    public readonly Dictionary<string, List<int>> Latency = new();
+    /// <summary>The most ticks past its lead a solid was put back by the per-tick cap (a backlog).</summary>
+    public int WorstLate { get; private set; }
+
+    public void ResetStats()
+    {
+        Waits = WorstLate = 0;
+        WaitWorstMs = WaitTotalMs = 0;
+        WorstWaitFor = "";
+        Applied.Clear();
+        Latency.Clear();
+    }
+
+    /// <summary>Asks for a solid on this tick: it goes live on the first tick its lead on with room, in the order asked.</summary>
+    public void Request(Item item)
+    {
+        long due = Tick + item.Lead;
+        while (_onTick.GetValueOrDefault(due) >= PerTick) due++;
+        _onTick[due] = _onTick.GetValueOrDefault(due) + 1;
+        item.Due = due;
+        WorstLate = Math.Max(WorstLate, (int)(due - Tick - item.Lead));
+        _queue.Enqueue(item, (due, _asks++));
+        long asked = Tick;
+        item.Building?.ContinueWith(_ => { lock (_late) _late.Add((item.GetType().Name, (int)(Tick - asked))); }, TaskContinuationOptions.ExecuteSynchronously);
+    }
+
+    readonly List<(string Kind, int Ticks)> _late = new();
+
+    /// <summary>
+    /// The world's tick begins: what is due goes live. A build not finished by its tick holds this world's tick until it is: the wait
+    /// is here, inside the waiting world's own tick, and no world ever skips a tick, so every world's tick count stays in lockstep with
+    /// the rest. (While every world steps on the main thread, the wait holds the frame; once each world's tick is its own job (T2.4,
+    /// ARCHITECTURE.md 2b), it holds only that world's.)
+    /// </summary>
+    public void Step()
+    {
+        Tick++;
+        _onTick.Remove(Tick - 1);
+        lock (_late)
+        {
+            foreach (var (kind, ticks) in _late)
+            {
+                if (!Latency.TryGetValue(kind, out List<int> list)) Latency[kind] = list = new List<int>();
+                list.Add(ticks);
+            }
+            _late.Clear();
+        }
+        for (int applied = 0; applied < PerTick && _queue.TryPeek(out Item item, out _) && item.Due <= Tick;)
+        {
+            if (item.Dropped)
+            {
+                _queue.Dequeue();
+                continue;
+            }
+            if (item.Building is { IsCompleted: false } building)
+            {
+                long waited = Stopwatch.GetTimestamp();
+                building.Wait();
+                double ms = Stopwatch.GetElapsedTime(waited).TotalMilliseconds;
+                Waits++;
+                WaitTotalMs += ms;
+                if (ms > WaitWorstMs) (WaitWorstMs, WorstWaitFor) = (ms, $"{item} on tick {Tick}, due {item.Due}");
+            }
+            long start = Stopwatch.GetTimestamp();
+            if (item.Apply()) _queue.Dequeue();
+            applied++;
+            double cost = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            string kind = item.GetType().Name;
+            var (worst, total, count) = Applied.GetValueOrDefault(kind);
+            Applied[kind] = (Math.Max(worst, cost), total + cost, count + 1);
+        }
+    }
+
+    // ---- The ground's builds: one thread of their own ----
+
+    static readonly System.Collections.Concurrent.BlockingCollection<(Action Build, TaskCompletionSource Done)> _builds = new();
+    static readonly System.Threading.Thread _builder = StartBuilder();
+
+    /// <summary>The builder thread's time building since it began, ms (measurements read its share of a stretch).</summary>
+    public static double BuilderBusyMs { get; private set; }
+
+    static System.Threading.Thread StartBuilder()
+    {
+        var thread = new System.Threading.Thread(() =>
+        {
+            foreach (var (build, done) in _builds.GetConsumingEnumerable())
+            {
+                long start = Stopwatch.GetTimestamp();
+                build();
+                BuilderBusyMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                done.SetResult();
+            }
+        }) { Name = "Solid builds", IsBackground = true };
+        thread.Start();
+        return thread;
+    }
+
+    /// <summary>
+    /// A build on the one thread every world's ground collision is built on, first asked first built: the pool's drawing work can't
+    /// hold it up (on the stand-in under load, columns built on the pool waited up to 2.4 s behind it). The build reports its own faults.
+    /// </summary>
+    public static Task Build(Action build)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _builds.Add((build, done));
+        return done.Task;
+    }
+
+    /// <summary>Everything asked for dropped (a world set again): its count of ticks starts over.</summary>
+    public void Clear()
+    {
+        foreach (var (item, _) in _queue.UnorderedItems) item.Dropped = true;
+        _queue.Clear();
+        _onTick.Clear();
+        lock (_late) _late.Clear();
+        Tick = 0;
+    }
+}

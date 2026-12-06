@@ -47,12 +47,13 @@ public partial class InfraLayer
     public static long TellId(Deposit d) => long.MinValue | (long)(Hash.Of((ulong)(long)(d.X * 10), (long)(d.Y * 10), (long)d.Kind) >> 2);
 
     /// <summary>
-    /// A tell rock is broken: its rock and its collider go together. The tile's tells are one mesh and one
-    /// body, so they are built again without it, on a worker, and swapped in the moment that's done.
+    /// A tell rock is broken: its collider goes on this tick (<see cref="TakeApart"/>). The tile's tells are drawn as one mesh, so
+    /// they are built again without it, on a worker, and swapped in the moment that's done.
     /// </summary>
     public void BreakTell(Deposit d)
     {
         if (_world == null || !_world.Felled.Add(TellId(d))) return;
+        TakeApart(TellId(d));
         long key = Key((int)(Mathx.WrapX(d.X, _world.Width) / TileSize), (int)(Mathx.Wrap(d.Y, _world.Height) / TileSize));
         if (_tiles.TryGetValue(key, out Tile tile)) tile.TellsStale = true;
     }
@@ -140,7 +141,9 @@ public partial class InfraLayer
                 for (int q = 0; q < 8 && clear; q++)
                     clear = b.World.Source.StampWeight(Mathx.WrapX(tx + MathF.Cos(q * MathF.PI / 4f) * (r + 2f), b.World.Width), Mathx.Wrap(tz + MathF.Sin(q * MathF.PI / 4f) * (r + 2f), b.World.Height)) <= 0f;
                 if (k > 0 && (b.World.Source.WaterSurfaceAt(Mathx.WrapX(tx, b.World.Width), Mathx.Wrap(tz, b.World.Height), out _) || b.World.Source.StampWeight(Mathx.WrapX(tx, b.World.Width), Mathx.Wrap(tz, b.World.Height)) > 0f)) continue;
+                b.Part = TellId(d); // broken, its rocks' collision goes with it
                 b.Merge(mesh, place, collide: OreTellsCollide && clear);
+                b.Part = 0;
             }
         }
     }

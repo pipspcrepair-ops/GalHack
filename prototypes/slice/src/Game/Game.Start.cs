@@ -80,29 +80,17 @@ public partial class Game
         if (SkipIntro) Bunker.Mine.OpenLid();
     }
 
-    /// <summary>The longest the loading screen waits for what stands round the start, seconds.</summary>
-    const double MostWait = 30;
-    System.Diagnostics.Stopwatch _waiting;
-
-    /// <summary>Tests: how long the loading screen waited, once the ground was in, on the places, the roads' tiles and orbit, seconds.</summary>
-    public double WaitedPlaces, WaitedInfra, WaitedOrbit;
-
-    /// <summary>Whether everything that stands round the start is in: a place's blocks, the roads' ruins, wrecks and bridges.</summary>
+    /// <summary>Whether everything that stands round the start is drawn: a place's blocks, the roads' ruins, wrecks and bridges.</summary>
     public bool WorldStanding => Zone.Pois.Built && Zone.Infra.Planned && Zone.Infra.Built;
 
-    /// <summary>Playing once the ground round the sleeper is in, and what stands on it: nothing appears after you've come up the stairs.</summary>
+    /// <summary>
+    /// Playing on the tick the ground's collision round the sleeper is live (T1.11): when play starts is the seed's, in the world's ticks,
+    /// never the clock's. What is only drawn round the start (places, the roads' tiles, orbit) goes on coming in on the clock.
+    /// </summary>
     void Waking()
     {
         if (Survivor == null || !Zone.Streamer.ReadyAround(Survivor.WorldFeet, 1, needCollision: true)) return;
-        _waiting ??= System.Diagnostics.Stopwatch.StartNew();
-        Zone.Infra.Hurry = !WorldStanding;
-        bool orbit = Spaceflight.LoadOrbit();
-        double tick = 1.0 / Engine.PhysicsTicksPerSecond;
-        if (!Zone.Pois.Built) WaitedPlaces += tick;
-        if (!(Zone.Infra.Planned && Zone.Infra.Built)) WaitedInfra += tick;
-        if (!orbit) WaitedOrbit += tick;
-        if ((Zone.Infra.Hurry || !orbit) && _waiting.Elapsed.TotalSeconds < MostWait) return;
-        Zone.Infra.Hurry = false;
+        Spaceflight.LoadOrbit(); // begun now; it comes in on its own from here
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
         Zone.Planet.Context.Load.End();   // the rest of the places are built from here on, nearest first (PoiBuilds)
         Phase = Phase.Playing;

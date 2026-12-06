@@ -113,7 +113,6 @@ public partial class TerrainPatch : Node3D
     {
         Key = key,
         Hood = World.Terrain.Store.CaptureNeighborhood(key),
-        NeedFaces = true,
     };
 
     /// <summary>Edits changed these chunks (copies across seams included): rebuild the ones in the square.</summary>
@@ -162,7 +161,7 @@ public partial class TerrainPatch : Node3D
                 AddChild(piece.Mesh);
             }
         }
-        ((ConcavePolygonShape3D)piece.Shape.Shape).Data = job.Faces ?? Array.Empty<Vector3>();
+        ((ConcavePolygonShape3D)piece.Shape.Shape).Data = job.IsEmpty ? Array.Empty<Vector3>() : VoxelMeshing.Faces(job.Positions, job.Indices);
         piece.Shape.Disabled = job.IsEmpty;
         if (piece.Mesh == null) return;
         if (job.IsEmpty)

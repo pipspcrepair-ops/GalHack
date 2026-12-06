@@ -75,7 +75,7 @@ public sealed class FloraSolidRules
         Basis lean = new Basis(new Quaternion(Vector3.Up, axis)) * turn;
         float mass = plant.TrunkHeight / rule.Trunk.Height * Mathf.Pow(plant.TrunkRadius / rule.Trunk.Radius, 2f);
         int wood = rule.Wood > 0 ? Math.Max(1, Mathf.RoundToInt(rule.Wood * Math.Clamp(mass, 0.5f, 3f))) : 0;
-        solid = new FloraSolid(id, kind, true, foot + axis * (height * 0.5f), lean.Orthonormalized(), new Vector3(radius, height * 0.5f, radius), wood, plant.Index);
+        solid = new FloraSolid(id, kind, true, foot + axis * (height * 0.5f), lean.Orthonormalized(), new Vector3(radius, height * 0.5f, radius), wood, plant.Index, root: foot);
         return true;
     }
 
@@ -91,7 +91,7 @@ public sealed class FloraSolidRules
         if (hulls == null || hulls.Length == 0) return false;
         var turn = new Basis(Vector3.Up, angle);
         for (int h = 0; h < hulls.Length; h++)
-            into.Add(new FloraSolid(id, kind, false, foot, turn, Vector3.One * scale, 0, plant.Index, Math.Clamp(variant, 0, all.Length - 1), h, scale));
+            into.Add(new FloraSolid(id, kind, false, foot, turn, Vector3.One * scale, 0, plant.Index, Math.Clamp(variant, 0, all.Length - 1), h, scale, root: foot));
         return true;
     }
     /// <summary>
@@ -120,7 +120,7 @@ public sealed class FloraSolidRules
             if (length < 0.02f) continue;
             along /= length;
             Basis basis = along.Y < -0.999f ? new Basis(Vector3.Right, Mathf.Pi) : new Basis(new Quaternion(Vector3.Up, along));
-            into.Add(new FloraSolid(id, kind, true, (a + b) * 0.5f, basis.Orthonormalized(), new Vector3(c.Radius * scale, length * 0.5f, c.Radius * scale), first ? main.Wood : 0, plant.Index));
+            into.Add(new FloraSolid(id, kind, true, (a + b) * 0.5f, basis.Orthonormalized(), new Vector3(c.Radius * scale, length * 0.5f, c.Radius * scale), first ? main.Wood : 0, plant.Index, root: foot));
             first = false;
         }
         if (first) into.Add(main);
@@ -144,7 +144,7 @@ public sealed class FloraSolidRules
             float height = t.Height * scale, radius = t.Radius * scale;
             // A basis whose Y is the trunk's axis (the cylinder's own axis), keeping the turn.
             Basis lean = new Basis(new Quaternion(Vector3.Up, axis)) * turn;
-            solid = new FloraSolid(id, kind, true, foot + axis * (height * 0.5f), lean.Orthonormalized(), new Vector3(radius, height * 0.5f, radius), rule.Wood);
+            solid = new FloraSolid(id, kind, true, foot + axis * (height * 0.5f), lean.Orthonormalized(), new Vector3(radius, height * 0.5f, radius), rule.Wood, root: foot);
             return true;
         }
         if (rule.Box is BoxRule b && b.Half is { Length: 3 } h)
@@ -152,7 +152,7 @@ public sealed class FloraSolidRules
             var half = new Vector3(h[0], h[1], h[2]) * scale;
             float top = (b.Cy + h[1]) * scale - Sink; // how far it stands above the ground
             if (top <= MinRockHeight) return false;   // a pebble: walked over
-            solid = new FloraSolid(id, kind, false, foot + Vector3.Up * (b.Cy * scale), turn, half, rule.Wood);
+            solid = new FloraSolid(id, kind, false, foot + Vector3.Up * (b.Cy * scale), turn, half, rule.Wood, root: foot);
             return true;
         }
         return false;
@@ -185,7 +185,10 @@ public readonly struct FloraSolid
     public readonly float Scale;
     public bool IsCanopy => Part >= 0;
 
-    public FloraSolid(long id, Flora kind, bool trunk, Vector3 center, Basis basis, Vector3 extents, int wood, int plant = -1, int variant = 0, int part = -1, float scale = 1f)
+    /// <summary>The cell its plant roots in (canonical): dug ground takes the plant, as the scatter leaves it out (<see cref="FarBuilder.Dug"/>).</summary>
+    public readonly int RootX, RootZ;
+
+    public FloraSolid(long id, Flora kind, bool trunk, Vector3 center, Basis basis, Vector3 extents, int wood, int plant = -1, int variant = 0, int part = -1, float scale = 1f, Vector3 root = default)
     {
         Id = id;
         Kind = kind;
@@ -198,6 +201,7 @@ public readonly struct FloraSolid
         Variant = variant;
         Part = part;
         Scale = scale;
+        (RootX, RootZ) = ((int)MathF.Floor(root.X), (int)MathF.Floor(root.Z));
     }
 
     public bool Fellable => Wood > 0;

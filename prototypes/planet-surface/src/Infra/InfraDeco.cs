@@ -59,10 +59,7 @@ public partial class InfraLayer
     /// <summary>A vehicle of a wreck site's id among <see cref="PlanetWorld.Felled"/>: one taken apart stays gone, as felled trees do.</summary>
     public static long WreckId(WreckSite site, int index) => long.MinValue | (long)(Planets.Gen.Hash.Of(site.Seed, index, 0x3EC5) >> 2);
 
-    /// <summary>A wreck site stood up, near the player: a game makes its vehicles salvageable.</summary>
-    public event Action<WreckSite, DecoPlanView> WreckStood;
-
-    /// <summary>A site of abandoned vehicles, dressed by the library and set on the ground piece by piece, its lane down the road.</summary>
+    /// <summary>A site of abandoned vehicles, dressed by the library and set on the ground piece by piece, its lane down the road. Each vehicle is solid on the world's ticks, a body of its own (InfraLayer.Solids.cs).</summary>
     sealed class WreckPiece : Piece
     {
         public WreckSite Site;
@@ -85,9 +82,21 @@ public partial class InfraLayer
             NV corner = b.Local(Site.X, Site.Y, Site.Z);
             PlanetWorld world = b.World;
             float yaw = Mathf.DegToRad(Site.Yaw), siteY = Site.Y;
+            Basis toSite = new Basis(Vector3.Up, yaw).Inverse();
+            var siteAt = new Transform3D(new Basis(Vector3.Up, yaw), new Vector3(corner.X, siteY, corner.Z));
+            // Where each piece stands in the site, on the ground under it and tilted with its slope: drawn there, and solid there.
+            var placed = new Transform3D[plan.Placements.Count];
+            for (int p = 0; p < placed.Length; p++)
+            {
+                DecoPlacement pl = plan.Placements[p];
+                var (local, t) = seats[p];
+                // The slope, in the site's frame, under the piece's own turn.
+                var slope = new Basis(new Vector3(t.M11, t.M12, t.M13), new Vector3(t.M21, t.M22, t.M23), new Vector3(t.M31, t.M32, t.M33));
+                placed[p] = new Transform3D(toSite * slope * toSite.Inverse() * new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, local.Y - siteY + pl.Y, pl.Z));
+                b.Wrecks.Add((WreckId(Site, p), Site, p, pl.Look, deco.Poi.Forge.Mesh(pl.Look), siteAt * placed[p])); // its collision boxes forged here, on the worker
+            }
             // A piece a step: a jam of vehicles made in one go stopped a frame for 100 ms.
             DecoPlanView view = null;
-            Basis toSite = new Basis(Vector3.Up, yaw).Inverse();
             b.Extra.Add(() =>
             {
                 view = DecoPlanView.Start(plan);
@@ -102,13 +111,9 @@ public partial class InfraLayer
                 b.Extra.Add(() =>
                 {
                     if (view == null) return null;
-                    DecoNode node = view.Add(deco.Meshes, plan.Placements[i], collide: true, lights: false);
-                    var (local, t) = seats[i];
-                    node.Position = node.Position with { Y = local.Y - siteY + plan.Placements[i].Y };
-                    // The slope, in the site's frame, under the piece's own turn.
-                    var slope = new Basis(new Vector3(t.M11, t.M12, t.M13), new Vector3(t.M21, t.M22, t.M23), new Vector3(t.M31, t.M32, t.M33));
-                    node.Basis = toSite * slope * toSite.Inverse() * node.Basis;
-                    if (world.Felled.Contains(WreckId(Site, i))) node.Visible = false; // taken apart: its body goes in the next step
+                    DecoNode node = view.Add(deco.Meshes, plan.Placements[i], collide: false, lights: false);
+                    node.Transform = placed[i];
+                    if (world.Felled.Contains(WreckId(Site, i))) node.Visible = false; // taken apart: it goes in the next step
                     return null;
                 });
             }

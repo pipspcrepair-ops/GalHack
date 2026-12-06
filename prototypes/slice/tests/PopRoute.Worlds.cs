@@ -182,7 +182,7 @@ public partial class PopRoute
             Fauna = z.Wildlife.Life == null ? null : new PlaceFauna.Deep(z.Wildlife.Life, z.Planet, z.Wildlife.Livable),
         };
         z.AddChild(w.Places);
-        z.Infra.WreckStood += w.Places.WreckStood;
+        z.Infra.WreckSolid += w.Places.WreckSolid;
         z.Edits.Edited += edit => w.Places.Dug(edit.Removed);
         w.Hulks = new Hulks { Name = "Hulks", Zone = z, Focus = () => StandIn(w), Places = w.Places };
         z.AddChild(w.Hulks);
