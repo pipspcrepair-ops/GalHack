@@ -273,6 +273,7 @@ public partial class TickMatchTest : Node
             if (_game.Survivor.OnBike != null) foreach (int x in _drive.Tap(Key.F)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
             foreach (int x in _drive.Harness.Ship(v => ship = v)) yield return x;
+            if (ship == null) throw new InvalidOperationException("the harness's Skiff wasn't set down");
             foreach (int x in _drive.Harness.Board(ship)) yield return x;
             // SETUP SHORTCUT (printed): sat in its seat where walking up to it didn't take it (ice, a slope).
             if (_game.Survivor.Seated != ship && _game.Survivor.Sit(ship)) GD.Print("  (setup: sat in the Skiff's seat; walking up to it didn't take it)");
