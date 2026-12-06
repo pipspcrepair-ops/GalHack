@@ -12,28 +12,43 @@ namespace Slice.Player;
 
 /// <summary>
 /// One sleeper (ARCHITECTURE.md rule 4): one of the game's list of up to four, each acted for in its own right. It owns its body
-/// (<see cref="Body"/>, today's <see cref="Survivor"/>, given anew at respawn from T2.3's slice 3), its suit, pack and progress, how
-/// creatures see it (<see cref="Target"/>) and a Husk's hold on it. <see cref="Hurt"/> is the one way it takes harm. Simulation
-/// takes the sleeper it acts for; only the view (camera, visor, menus, sound) reads which one is the local sleeper.
+/// (<see cref="Body"/>, today's <see cref="Survivor"/>: left behind at death, a new one given at respawn), its suit, pack and
+/// progress, its respawn choices, the container it has open, how creatures see it (<see cref="Target"/>) and a Husk's hold on it.
+/// <see cref="Hurt"/> is the one way it takes harm. Simulation takes the sleeper it acts for; only the view (camera, visor, menus,
+/// sound) reads which one is the local sleeper.
 /// </summary>
 public sealed class Sleeper : IDamageSink
 {
-    public Survivor Body { get; }
+    public Survivor Body { get; private set; }
     public Suit Suit { get; }
     public PlayerInventory Pack { get; }
     public Progress Progress { get; }
     public SleeperTarget Target { get; }
+    public RespawnChoices Respawn { get; }
+
+    /// <summary>The container open beside their bag (E on it), or null.</summary>
+    public Slice.Game.OpenContainer Opened;
+
+    /// <summary>Their death has been met (their corpse and bag left where they fell), and they wait to wake again.</summary>
+    public bool Down;
 
     /// <summary>Their head torch is on: creatures see the light they carry.</summary>
     public bool Lamp;
 
-    public Sleeper(Survivor body, Suit suit, PlayerInventory pack, Progress progress, Func<Vector3, bool> sheltered)
+    public Sleeper(Survivor body, Suit suit, PlayerInventory pack, Progress progress, RespawnChoices respawn, Func<Vector3, bool> sheltered)
     {
-        Body = body;
         Suit = suit;
         Pack = pack;
         Progress = progress;
+        Respawn = respawn;
         Target = new SleeperTarget(this, sheltered);
+        Rebody(body);
+    }
+
+    /// <summary>Their body from now on (made at the start and at each respawn): its harm is theirs.</summary>
+    public void Rebody(Survivor body)
+    {
+        Body = body;
         body.Body.DamageSink = this;
     }
 

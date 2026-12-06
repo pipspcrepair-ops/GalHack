@@ -50,7 +50,9 @@ public sealed partial class BuildTool
 
     /// <summary>The world it acts on (tests' world probe reads it).</summary>
     public SurfaceZone Zone => _zone;
-    readonly Survivor _survivor;
+    /// <summary>The sleeper building, and their body now (a new one after each respawn).</summary>
+    readonly Sleeper _user;
+    Survivor _survivor => _user.Body;
     readonly PlayerInventory _pack;
     readonly SliceRules.BuildRules _rules;
     readonly GhostPreview _ghosts;
@@ -111,12 +113,12 @@ public sealed partial class BuildTool
     bool _planDirty = true;
     int _structures;
 
-    public BuildTool(SurfaceZone zone, Survivor survivor, PlayerInventory pack, Progress progress)
+    public BuildTool(SurfaceZone zone, Sleeper user)
     {
         _zone = zone;
-        _survivor = survivor;
-        _pack = pack;
-        Progress = progress;
+        _user = user;
+        _pack = user.Pack;
+        Progress = user.Progress;
         _rules = zone.Data.Rules.Build;
         _catalogue = zone.Data.Catalogue;
         _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));

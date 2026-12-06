@@ -197,7 +197,7 @@ public sealed class Playthrough
         foreach (int x in Drive.WalkTo(b.Outside, 0.8f, 90f, dig: false)) yield return x;
         foreach (int x in Drive.ClimbIn(b)) yield return x;
         foreach (int x in WaitFor(() => Game.Survivor.Body.OnFloor, 3)) yield return x;
-        check(Game.Survivor.WorldFeet.DistanceTo(b.CryoFront) < 1.0f, $"{label}back down the stairs into the chamber");
+        check(Game.Survivor.WorldFeet.DistanceTo(Game.PodOf(Game.Local).Front) < 1.0f, $"{label}back down the stairs into the chamber");
         foreach (int x in Drive.ClimbOut(b)) yield return x;
         foreach (int x in WaitFor(() => Game.Survivor.Body.OnFloor, 3)) yield return x;
         check(Drive.OnSurface && Game.Survivor.WorldFeet.DistanceTo(b.Outside) < 2f, $"{label}and out again, with no snag");
@@ -207,28 +207,28 @@ public sealed class Playthrough
     /// <summary>The first minute, in the chamber: wake empty-handed in the cryopod, make the Sleeper tool (free, Tab, YOU), F opens the pod, step out, E on the locker and TAKE ALL.</summary>
     public IEnumerable<int> Wake(Action<bool, string> check, string label = "")
     {
-        Slice.Start.Bunker b = Game.Bunker;
+        Slice.Start.CryoPod pod = Game.PodOf(Game.Local);
         Vector3 feet = Game.Survivor.WorldFeet;
         float under = Game.Zone.GroundAt(feet.X, feet.Z).Y - feet.Y;
-        check(Game.Phase == Phase.Playing && !b.Mine.Open && feet.DistanceTo(b.CryoStand) < 0.6f,
+        check(Game.Phase == Phase.Playing && !pod.Open && feet.DistanceTo(pod.Stand) < 0.6f,
             $"{label}wakes in the cryopod, its lid shut, {under:F1} m under the ground");
         check(Pack.Storage.IsEmpty && Pack.Hand == HandKind.Empty && Game.ToolHint != null, $"{label}empty-handed, the visor saying: {Game.ToolHint}");
         foreach (int x in MakeTool()) yield return x;
         check(Pack.Grid[0].Item == "sleeper-tool" && Pack.Hand == HandKind.Tool && Game.ToolHint == null, $"{label}Tab: the suit fabricator makes the Sleeper tool, free; dragged to the toolbar, it is in hand and the hint is gone");
         foreach (int x in Drive.Tap(Key.F)) yield return x;
         foreach (int x in Drive.Wait(40)) yield return x;
-        check(b.Mine.Open, $"{label}F opens the cryopod");
-        foreach (int x in Drive.WalkTo(b.CryoFront, 0.3f, 10f)) yield return x;
-        check(Game.Survivor.WorldFeet.DistanceTo(b.CryoStand) > 0.7f && Game.Survivor.Body.OnFloor, $"{label}and the sleeper steps out into the chamber");
+        check(pod.Open, $"{label}F opens the cryopod");
+        foreach (int x in Drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
+        check(Game.Survivor.WorldFeet.DistanceTo(pod.Stand) > 0.7f && Game.Survivor.Body.OnFloor, $"{label}and the sleeper steps out into the chamber");
 
-        foreach (int x in Drive.WalkTo(b.LockerFront, 0.4f, 15f)) yield return x;
-        foreach (int x in Drive.LookAt(b.Locker, 8)) yield return x;
+        foreach (int x in Drive.WalkTo(pod.LockerStand, 0.4f, 15f)) yield return x;
+        foreach (int x in Drive.LookAt(pod.LockerDoor, 8)) yield return x;
         foreach (int x in Drive.Tap(Key.E)) yield return x;
         foreach (int x in Drive.Wait(2)) yield return x;
-        check(Game.Opened?.Loot == b.MineLocker.Loot && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You, $"{label}E on locker {b.MineLocker.Number} on the side wall opens it beside the bag");
+        check(Game.Opened?.Loot == pod.Locker.Loot && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You, $"{label}E on locker {pod.Locker.Number} on the side wall opens it beside the bag");
         foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
         var kit = Game.Zone.Data.Rules.Materials.StartKit;
-        check(b.MineLocker.Loot.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
+        check(pod.Locker.Loot.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
             $"{label}TAKE ALL moves the kit into the bag: {string.Join(", ", kit.Select(kv => $"{Pack[kv.Key]} {kv.Key}"))}");
         foreach (int x in CloseMenu()) yield return x;
     }
@@ -575,7 +575,7 @@ public sealed class Playthrough
             if (zone.Planet.Pois.Any(poi => new Vector2(poi.Origin.X - at.X, poi.Origin.Z - at.Z).Length() < 60f || OffFootprint(poi, at) < 25f)) continue;
             // Dry: not under a lake or a river either (the sea is below 0.5 m).
             if (zone.Water.LiquidAt(at.X, at.Z, out _)) continue;
-            if (Game.Bunker != null && Game.Bunker.WayOut.Append(Game.Bunker.RoomCentre).Any(w => w.DistanceTo(at) < 10f)) continue; // dug through by the bunker
+            if (Game.Bunker != null && Game.Bunker.WayOut(Game.PodOf(Game.Local)).Append(Game.Bunker.RoomCentre).Any(w => w.DistanceTo(at) < 10f)) continue; // dug through by the bunker
             float dist = new Vector2(at.X - from.X, at.Z - from.Z).Length();
             if (dist < within) found.Add((dist, at));
         }

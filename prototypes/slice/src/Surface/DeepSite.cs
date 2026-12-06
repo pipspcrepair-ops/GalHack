@@ -190,6 +190,12 @@ public partial class DeepSite : Node3D
         return t;
     }
 
+    /// <summary>A sleeper this sim no longer sees (they left the world, or woke again in a new body elsewhere).</summary>
+    public void Forget(ITarget sleeper)
+    {
+        if (_sleepers.Remove(sleeper, out FrameTarget t)) Sim.Targets.Remove(t);
+    }
+
     /// <summary>One of the place's people as its creatures see them (put in the first time they're asked for).</summary>
     public HostFrame FrameOf(Slice.Places.Town.Person p)
     {

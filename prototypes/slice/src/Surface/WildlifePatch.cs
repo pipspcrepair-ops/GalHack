@@ -605,6 +605,14 @@ public partial class WildlifePatch : Node3D, ILookTargets
         foreach (DeepSite s in Sites) s.FrameOf(sleeper);
     }
 
+    /// <summary>A sleeper the world's creatures no longer see: out of the patch's sim and every place's and cave's.</summary>
+    public void RemoveSleeper(ITarget sleeper)
+    {
+        _sleepers.Remove(sleeper);
+        Sim.Targets.Remove(sleeper);
+        foreach (DeepSite s in Sites) s.Forget(sleeper);
+    }
+
     /// <summary>Keeps the patch around someone on foot: far from its middle, the next one is baked around them.</summary>
     public void Follow(Vector3 at, bool onFoot)
     {

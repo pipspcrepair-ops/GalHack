@@ -245,7 +245,7 @@ public sealed partial class Staging
 
         // The start.
         Vector3 room = _game.Bunker.RoomCentre + Vector3.Up * 1.55f;
-        foreach (int x in DarkAt(room, _game.Bunker.CryoStand + Vector3.Up * 1.2f)) yield return x;
+        foreach (int x in DarkAt(room, _game.PodOf(_game.Local).Stand + Vector3.Up * 1.2f)) yield return x;
         zone.Sky.TimeOfDay = HighSun(_game);
         foreach (int x in _drive.Wait(90)) yield return x;
         GD.Print($"DARK bunker lights: {string.Join(", ", SkyLit.Lights.Where(l => l.GlobalPosition.DistanceTo(room) < 12f).Select(l => $"{l.Name} {l.Visible} {l.LightEnergy:F1}"))}");

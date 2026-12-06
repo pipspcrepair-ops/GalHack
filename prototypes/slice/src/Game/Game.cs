@@ -78,6 +78,9 @@ public partial class Game : Node3D
     /// <summary>The sleeper this machine's player is (null till they wake): input drives only them, and the view shows their world.</summary>
     public Sleeper Local { get; private set; }
 
+    /// <summary>The game's one clock (ARCHITECTURE.md 2: one per game), s of play since the start: what records note their time by.</summary>
+    public double Clock { get; private set; }
+
     // The view's read of the local sleeper (camera, visor, menus, sound; and tests). Simulation never reads these: it takes the sleeper it acts for.
     public Survivor Survivor => Local?.Body;
     public Suit Suit => Local?.Suit;
@@ -341,7 +344,7 @@ public partial class Game : Node3D
         Icons.Setup(data.Items, data.Catalogue);
         Slice.Ui.ItemIcons.Shared = Icons;
         Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules);
-        Builder = new BuildTool(Zone, Local.Body, Local.Pack, Local.Progress);
+        Builder = new BuildTool(Zone, Local);
         Builder.Said += Say;
         Builder.Spilled += SetDown;
         SetUpPlaces();
@@ -422,8 +425,9 @@ public partial class Game : Node3D
         a.OnDetach(() => life.Died -= OnCreatureDied);
         world.Wildlife.Offered += OnOffered;
         a.OnDetach(() => life.Offered -= OnOffered);
-        world.Wildlife.Turned += OnTurned;
-        a.OnDetach(() => life.Turned -= OnTurned);
+        Action<SeizeEvent> turned = e => OnTurned(world, e);
+        world.Wildlife.Turned += turned;
+        a.OnDetach(() => life.Turned -= turned);
         world.Wildlife.Loud += OnLoud;
         a.OnDetach(() => life.Loud -= OnLoud);
         Action<WeatherEvent> weather = e => OnWeather(world, e);
@@ -507,7 +511,7 @@ public partial class Game : Node3D
         if (Local.Suit.Dead)
         {
             Local.Body.Dismount();
-            if (c.WasPressed(Key.R)) Respawn();
+            if (c.WasPressed(Key.R)) Respawn(Local);
             Local.Body.Legs.Move = default;
             Local.Body.Legs.Jump = Local.Body.Legs.Jetpack = false;
             return;
@@ -753,6 +757,7 @@ public partial class Game : Node3D
             Controls.EndTick();
             return;
         }
+        Clock += dt;
         Bikes.Tick(dt);
         if (Local.Body.OnBike is HoverBike ridden) Local.Body.Yaw += ridden.LastTurn;
         // Every sleeper's body, suit and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
@@ -797,7 +802,7 @@ public partial class Game : Node3D
         if (!hands || hand != HandKind.Weapon) Arms.Idle(dt);
         FireBar(dt);
         TickMachines(dt);
-        CheckDeath();
+        CheckDeaths();
         KeepRisen();
         Stats.Tick(this, dt);
         TrackProgress();

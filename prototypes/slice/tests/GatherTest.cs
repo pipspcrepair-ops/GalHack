@@ -62,7 +62,7 @@ public partial class GatherTest : FocusScene
     IEnumerable<int> Bunker()
     {
         Slice.Start.Bunker b = _game.Bunker;
-        foreach (int x in Play.Drive.WalkTo(b.LockerFront, 0.4f, 15f)) yield return x;
+        foreach (int x in Play.Drive.WalkTo(_game.PodOf(_game.Local).LockerStand, 0.4f, 15f)) yield return x;
         int blocks = b.Ruin.Structure.Count, bolts = _game.Shots.LightningBolts, whole = _game.Tool.TakenWhole;
         Vector3 wall = b.At(new Vector3(3.25f, 1.4f, -1.75f)); // past the lockers on the side wall
         Bill bag = _game.Pack.Storage.Contents;

@@ -496,6 +496,8 @@ public partial class LoopTest : FocusScene
     IEnumerable<int> Death()
     {
         GD.Print("-- died, and the bag back --");
+        Lootable bag = null; // this death's bag, as the death is met
+        _game.Died += (s, _, b) => { if (s == _game.Local) bag = b; };
         Vessel v = _vessel;
         // Back over the flattest ground near home on the way up (a landing on a slope glances), 220 m up: from there nobody walks away.
         Vector3 over = FlattestOut(_game.Bunker, _pad);
@@ -579,15 +581,15 @@ public partial class LoopTest : FocusScene
             _game.Controls.ReleaseAll();
             foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 12)) yield return x;
         }
-        Step(_game.Suit.Dead && _game.DeathBag != null && _game.DeathBag.Storage.Contents.Equals(drops), $"a fall from 220 m kills the sleeper, their things in their bag where they fell ({_game.Suit.Sim.Player.DeathCause}; {_game.Zone.Data.Items.Describe(drops, 4)})");
+        foreach (int x in Play.WaitFor(() => bag != null, 2)) yield return x;
+        Step(_game.Suit.Dead && bag != null && bag.Storage.Contents.Equals(drops), $"a fall from 220 m kills the sleeper, their things in their bag where they fell ({_game.Suit.Sim.Player.DeathCause}; {_game.Zone.Data.Items.Describe(drops, 4)})");
         Step(Pack.Storage.Contents.Equals(stays) && Enumerable.Range(0, Pack.Grid.Toolbar).All(i => Pack.Grid[i].ToString() == onBar[i]) && Pack[tool] == carried[tool],
             $"the toolbar stays, slot for slot, and the Sleeper tool is never dropped ({_game.Zone.Data.Items.Describe(stays, 4)})");
-        Lootable bag = _game.DeathBag;
         if (bag == null) { Milestone("died and got the bag back"); yield break; }
         foreach (int x in Drive.Wait(30)) yield return x;
         foreach (int x in Drive.Tap(Key.R)) yield return x;
         foreach (int x in Drive.Wait(10)) yield return x;
-        Step(!_game.Suit.Dead && _game.Survivor.WorldFeet.DistanceTo(_game.Bunker.CryoFront) < 1.5f, "R: awake in the bunker, by the cryopod");
+        Step(!_game.Suit.Dead && _game.Survivor.WorldFeet.DistanceTo(_game.PodOf(_game.Local).Front) < 1.5f, "R: awake in the bunker, by the cryopod");
         foreach (int x in Drive.ClimbOut(_game.Bunker)) yield return x;
         float far = bag.Position.DistanceTo(_game.Survivor.WorldFeet);
         foreach (int x in Drive.WalkTo(bag.Position, 1.6f, MathF.Max(120f, 30f + far / 3f))) yield return x;
@@ -601,7 +603,7 @@ public partial class LoopTest : FocusScene
             foreach (int x in Drive.HopToward(bag.Position + Vector3.Up * 0.25f, Game.Game.UseReach - 0.5f, 1f, () => _game.Opened?.Loot == bag, () => _game.Controls.Tap(Key.E))) yield return x;
         if (_game.Opened?.Loot == bag) foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
-        Step(Pack.Storage.Contents.Equals(carried) && _game.DeathBag == null, $"walked to the bag's marker: E and TAKE ALL, everything back ({bag.Position.DistanceTo(_game.Survivor.WorldFeet):F1} m from it)");
+        Step(Pack.Storage.Contents.Equals(carried) && !_game.Zone.Loot.All.Contains(bag), $"walked to the bag's marker: E and TAKE ALL, everything back ({bag.Position.DistanceTo(_game.Survivor.WorldFeet):F1} m from it)");
         Step(_rescues.Count == 0, $"never rescued from the ground on the way ({_rescues.Count} rescues)");
         Milestone("died and got the bag back: a fall from high up kills, the toolbar and the tool stay, R wakes in the bunker, the bag walked to gives everything back, and nothing on the way needed a rescue");
     }

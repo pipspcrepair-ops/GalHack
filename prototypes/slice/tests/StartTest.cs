@@ -180,7 +180,7 @@ public partial class StartTest : Node
         var space = game.Zone.GetWorld3D().DirectSpaceState;
         var spots = new List<Vector3>();
         for (int i = 0; i <= 8; i++) spots.Add(b.StairTop.Lerp(b.Outside, i / 8f));
-        foreach (Vector3 w in b.WayOut) if (w.Y > game.Zone.GroundAt(w.X, w.Z).Y - 0.5f) spots.Add(w);
+        foreach (Vector3 w in b.WayOut(game.PodOf(game.Local))) if (w.Y > game.Zone.GroundAt(w.X, w.Z).Y - 0.5f) spots.Add(w);
         int inWell = spots.Count;
         // And the open ground beyond the way out, a few metres either side: whatever stands on it or over it.
         for (int i = 9; i <= 20; i++) spots.Add(b.StairTop.Lerp(b.Outside, i / 8f));

@@ -163,7 +163,7 @@ public sealed class Harness
     public IEnumerable<int> Aboard()
     {
         foreach (int x in Ship(_ => { })) yield return x;
-        if (Game.Bunker?.Mine is Slice.Start.CryoPod { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
+        if (Game.PodOf(Game.Local) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
         foreach (int x in Board(_ship)) yield return x;
         if (Game.Survivor.Seated != _ship) throw new InvalidOperationException($"harness: the sleeper never reached the ship's controls on {Game.Zone.Name}");
     }
@@ -364,24 +364,26 @@ public sealed class Harness
     // ---- Sleepers and saves ---------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Another sleeper (ARCHITECTURE.md rule 4) woken on a world by the game's own <see cref="Game.Game.AddSleeper"/>, on the ground at a
-    /// point, and held there till the ground's collision round them is built (a minute at most by the clock); <paramref name="made"/>
-    /// is given them. Only the world the local sleeper is in can be named until T2.4 attaches every world's systems to every sleeper:
-    /// any other throws.
+    /// Another sleeper (ARCHITECTURE.md rule 4) woken by the game's own <see cref="Game.Game.AddSleeper"/> in their own cryopod, then set
+    /// down on the ground at a point and held there till the ground's collision round them is built (a minute at most by the clock);
+    /// <paramref name="made"/> is given them. Only the world the local sleeper is in, and the bunker's, can be named until T2.4
+    /// attaches every world's systems to every sleeper: any other throws.
     /// </summary>
     public IEnumerable<int> AddSleeper(WorldKey world, Vector3 at, Action<Slice.Player.Sleeper> made)
     {
         if (world != Here()) throw new InvalidOperationException($"harness: a sleeper is added to the world the local sleeper is in ({Here()}), not {world}, until T2.4");
         SurfaceZone zone = Game.Zone;
         Vector3 feet = zone.GroundAt(at.X, at.Z) + Vector3.Up * 0.2f;
-        Slice.Player.Sleeper s = Game.AddSleeper(zone, feet);
+        Slice.Player.Sleeper s = Game.AddSleeper();
+        if (s.Body.Zone != zone) throw new InvalidOperationException($"harness: a sleeper wakes in the bunker's world, {s.Body.Zone.Name}, not {zone.Name}, until T2.4");
+        GD.Print($"  (harness: sleeper {Game.Sleepers.Count} woke in cryopod {Game.PodOf(s).Slot + 1}; set down on {world} at {feet})");
+        s.Body.PlaceOutside(feet.ToNumerics());
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < 60 && !zone.Streamer.ReadyAround(feet, 1, needCollision: true))
         {
             if (s.Body.WorldFeet.Y < feet.Y - 1f) s.Body.PlaceOutside(feet.ToNumerics());
             yield return 0;
         }
-        GD.Print($"  (harness: sleeper {Game.Sleepers.Count} woken on {world} at {feet})");
         made(s);
     }
 

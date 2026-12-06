@@ -174,7 +174,7 @@ public partial class Pacing : Node
         zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(40)) yield return x;
-        foreach (int x in _drive.WalkTo(_game.Bunker.CryoFront, 0.3f, 10f)) yield return x;
+        foreach (int x in _drive.WalkTo(_game.PodOf(_game.Local).Front, 0.3f, 10f)) yield return x;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
         Vector3 town = _game.Bunker.Landmark ?? (S.WorldFeet + new Vector3(0f, 0f, -300f));

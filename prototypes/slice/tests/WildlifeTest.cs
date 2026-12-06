@@ -176,7 +176,7 @@ public partial class WildlifeTest : Node
             Slice.Start.Bunker b = game.Bunker;
             foreach (int x in drive.Tap(Key.F)) yield return x;
             foreach (int x in drive.Wait(40)) yield return x;
-            foreach (int x in drive.WalkTo(b.CryoFront, 0.3f, 10f)) yield return x;
+            foreach (int x in drive.WalkTo(game.PodOf(game.Local).Front, 0.3f, 10f)) yield return x;
             foreach (int x in drive.ClimbOut(b)) yield return x;
             GD.Print($"  out on the surface: {drive.OnSurface}");
             int ticks = 0, sawAny = 0, samples = 0;

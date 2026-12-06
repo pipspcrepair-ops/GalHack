@@ -498,10 +498,10 @@ public sealed class Driver
     }
 
     /// <summary>Walks the bunker's way out, from its chamber up the stairwell to the ground beyond.</summary>
-    public IEnumerable<int> ClimbOut(Slice.Start.Bunker b) => Follow(b.WayOut, "out");
+    public IEnumerable<int> ClimbOut(Slice.Start.Bunker b) => Follow(b.WayOut(Game.PodOf(Game.Local)), "out");
 
     /// <summary>Walks back down into the bunker, to just outside the cryopod.</summary>
-    public IEnumerable<int> ClimbIn(Slice.Start.Bunker b) => Follow(b.WayOut.Reverse().ToList(), "in");
+    public IEnumerable<int> ClimbIn(Slice.Start.Bunker b) => Follow(b.WayOut(Game.PodOf(Game.Local)).Reverse().ToList(), "in");
 
     bool _following;
 

@@ -71,29 +71,22 @@ public sealed class Bunker : ILookTargets
     public float Heading { get; private set; }
     public N.Vector3 Origin { get; private set; }
 
-    /// <summary>Where the sleeper stands in their cryopod (feet), facing out.</summary>
-    public Vector3 CryoStand => At(new Vector3(PodX, Floor, 1.75f));
-    /// <summary>Just outside the pod, in the room.</summary>
-    public Vector3 CryoFront => At(new Vector3(PodX, Floor, 0.6f));
     public Vector3 RoomCentre => At(new Vector3(0f, Floor, 0f));
-    /// <summary>The working pod's locker (the middle of its door) and where to stand to open it.</summary>
-    public Vector3 Locker => At(MineLocker.Front);
-    public Vector3 LockerFront => At(MineLocker.Stand);
+    /// <summary>Where a sleeper stands in a cryopod (feet), facing out, and just outside it in the room.</summary>
+    internal Vector3 PodStand(float x) => At(new Vector3(x, Floor, 1.75f));
+    internal Vector3 PodFront(float x) => At(new Vector3(x, Floor, 0.6f));
     public Vector3 Door => At(new Vector3(WellMid, Floor, -RoomZ * Cell));
     /// <summary>The top step, and the ground a few metres beyond it (outside).</summary>
     public Vector3 StairTop => At(new Vector3(WellMid, Floor + Steps * Cell, StepZ(Steps) - Floor));
     public Vector3 Outside => At(new Vector3(WellMid, Floor + Steps * Cell, StepZ(Steps) - 4f));
-    /// <summary>The walk from the cryopod to the open air, waypoint by waypoint (and back in, reversed).</summary>
-    public IReadOnlyList<Vector3> WayOut
+    /// <summary>The walk from a cryopod to the open air, waypoint by waypoint (and back in, reversed).</summary>
+    public IReadOnlyList<Vector3> WayOut(CryoPod from)
     {
-        get
-        {
-            var w = new List<Vector3> { CryoFront, At(new Vector3(0f, Floor, -1.2f)), Door, At(new Vector3(WellMid, Floor, StepZ(0))) };
-            for (int k = 4; k < Steps; k += 4) w.Add(At(new Vector3(WellMid, Floor + k * Cell, StepZ(k) - Floor)));
-            w.Add(StairTop);
-            w.Add(Outside);
-            return w;
-        }
+        var w = new List<Vector3> { from.Front, At(new Vector3(0f, Floor, -1.2f)), Door, At(new Vector3(WellMid, Floor, StepZ(0))) };
+        for (int k = 4; k < Steps; k += 4) w.Add(At(new Vector3(WellMid, Floor + k * Cell, StepZ(k) - Floor)));
+        w.Add(StairTop);
+        w.Add(Outside);
+        return w;
     }
 
     /// <summary>Where a site's stairs come out: on the ground a few metres beyond the top step.</summary>
@@ -133,14 +126,20 @@ public sealed class Bunker : ILookTargets
     /// <summary>The place the stairs face, in view 300 to 1,200 m off, and the point on it they look at.</summary>
     public PlanetSurface.Poi.PoiSite Poi { get; private set; }
     public Vector3? Landmark { get; private set; }
-    public CryoPod Mine { get; private set; }
 
-    /// <summary>The four pods by slot, and their lockers by the same slot (a joining player's pod and locker come alive together).</summary>
+    /// <summary>The four pods by slot, and their lockers by the same slot (a joining sleeper's pod and locker come alive together).</summary>
     public readonly List<CryoPod> Pods = new();
     public readonly List<BunkerLocker> Lockers = new();
 
-    /// <summary>The working pod's locker: unsealed, the starting kit in it.</summary>
-    public BunkerLocker MineLocker { get; private set; }
+    /// <summary>The order sleepers take the pods, by slot: the one numbered 3 on its glass first (the start's), then 2, 4 and 1.</summary>
+    static readonly int[] WakeOrder = { 2, 1, 3, 0 };
+
+    /// <summary>The next pod no sleeper has woken in, by <see cref="WakeOrder"/>. Past four sleepers it fails loudly: co-op is four (owner decision 4).</summary>
+    public CryoPod NextPod() => WakeOrder.Select(i => Pods[i]).FirstOrDefault(p => p.Sleeper == null)
+        ?? throw new InvalidOperationException("a fifth sleeper: the bunker has four cryopods, one for each sleeper (owner decision 4)");
+
+    /// <summary>The locker whose container this is, or null.</summary>
+    public BunkerLocker LockerHolding(Slice.Items.Lootable loot) => loot == null ? null : Lockers.FirstOrDefault(l => l.Loot == loot);
 
     /// <summary>A sealed locker a look meets within reach: a ball round its door's middle.</summary>
     bool ILookTargets.Along(uint layers, Vector3 eye, Vector3 dir, float reach, out LookTarget hit)
@@ -158,8 +157,6 @@ public sealed class Bunker : ILookTargets
         }
         return hit.Thing != null;
     }
-    public readonly List<CryoPod> Dead = new();
-
     const float PodX = 0.75f;
 
     /// <summary>The z of a step's middle (step 0 is the landing at the door).</summary>
@@ -816,7 +813,7 @@ public sealed class Bunker : ILookTargets
     {
         var store = zone.Planet.Terrain.Store;
         int blocked = 0;
-        foreach (Vector3 p in WayOut.Append(CryoStand).Append(RoomCentre))
+        foreach (Vector3 p in Pods.SelectMany(pod => WayOut(pod).Append(pod.Stand)).Append(RoomCentre))
             for (float up = 0.5f; up < 1.9f; up += 0.6f)
             {
                 var c = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y + up), (int)MathF.Floor(p.Z));
@@ -834,12 +831,11 @@ public sealed class Bunker : ILookTargets
         float[] pods = { -2.25f, -0.75f, PodX, 2.25f }; // metres across the room, whatever its cells
         for (int slot = 0; slot < pods.Length; slot++)
         {
-            var pod = new CryoPod { Name = pods[slot] == PodX ? "YourCryopod" : "Cryopod", Alive = pods[slot] == PodX, Slot = slot };
+            var pod = new CryoPod { Name = $"Cryopod {slot + 1}", Slot = slot, X = pods[slot], Bunker = this, World = zone };
             at.AddChild(pod);
             pod.Position = new Vector3(pods[slot], Floor, 1.8f);
             Pods.Add(pod);
-            if (pod.Alive) Mine = pod;
-            else Dead.Add(pod);
+            zone.Pods.Add(pod);
         }
         // Their lockers flank the room, two against each side wall; each is tied to its pod by slot.
         for (int slot = 0; slot < pods.Length; slot++)
@@ -856,10 +852,7 @@ public sealed class Bunker : ILookTargets
             locker.Stand = new Vector3(side * (front - 1f), Floor, z);
             Lockers.Add(locker);
         }
-        MineLocker = Lockers[Mine.Slot];
-        // The working pod's locker answers; the others stay sealed until their sleepers wake.
-        int[] size = zone.Data.Rules.Containers.Corpse;
-        MineLocker.Unseal(zone.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {MineLocker.Slot + 1}", At(MineLocker.Front) + Vector3.Down * 0.25f, Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.Sleepers));
+        // Each locker stays sealed until its pod's sleeper wakes (CryoPod.Wake).
         // Long sealed: dust lying on the floor in drifts, and motes hanging in the lamplight.
         var dustNoise = new NoiseTexture2D { Width = 256, Height = 256, Seamless = true, Noise = new FastNoiseLite { Frequency = 0.02f, Seed = 11 } };
         var dust = new StandardMaterial3D
@@ -885,29 +878,63 @@ public sealed class Bunker : ILookTargets
 
 /// <summary>
 /// A cryopod: an upright capsule against the bunker's back wall, its glass front a lid that
-/// swings outward and slides back along its side. The sleeper's works (cold blue light, a lid that opens with F); the others are
-/// dark, frosted, with their sleepers slumped inside.
+/// swings outward and slides back along its side. Each is the wake point of its own sleeper (owner decision 4): one a sleeper has
+/// woken in works (cold blue light, a lid that opens with F) and its locker answers; the others are dark, frosted, with their
+/// sleepers slumped inside, until a sleeper wakes in them.
 /// </summary>
 public partial class CryoPod : Node3D
 {
-    public bool Alive;
+    /// <summary>Its ID, what a sleeper's respawn choices hold (set by the game as the bunker is made).</summary>
+    public PodId Id;
+
+    /// <summary>The world holding it (its one World field), the bunker it stands in, and where across the room it stands, m.</summary>
+    public SurfaceZone World;
+    public Bunker Bunker;
+    public float X;
+
+    /// <summary>The sleeper it is the wake point of, or null: a dead pod.</summary>
+    public Sleeper Sleeper { get; private set; }
+    public bool Alive => Sleeper != null;
 
     /// <summary>Its place in the row (0 to 3): the number on its glass less one, and its locker's slot.</summary>
     public int Slot;
     public bool Open { get; private set; }
+
+    /// <summary>Where a sleeper stands in it (feet), facing out, and just outside it in the room, where they wake again.</summary>
+    public Vector3 Stand => Bunker.PodStand(X);
+    public Vector3 Front => Bunker.PodFront(X);
+    public BunkerLocker Locker => Bunker.Lockers[Slot];
+    /// <summary>Its locker's door (the middle of it) and where to stand to open it.</summary>
+    public Vector3 LockerDoor => Bunker.At(Locker.Front);
+    public Vector3 LockerStand => Bunker.At(Locker.Stand);
+
+    /// <summary>A sleeper is in it or just in front of it (a pod takes one waking sleeper at a time).</summary>
+    public bool Busy(IEnumerable<Sleeper> sleepers) =>
+        sleepers.Any(s => !s.Suit.Dead && s.Body.Zone == World && (s.Body.WorldFeet.DistanceTo(Stand) < 0.6f || s.Body.WorldFeet.DistanceTo(Front) < 0.6f));
+
     Node3D _lid;
     CollisionShape3D _lidCollider;
+    StandardMaterial3D _glass;
+    Label3D _number;
+    readonly List<Node> _look = new();
     float _swing;
+
+    /// <summary>
+    /// A sleeper wakes in it for the first time: it comes alive for them, and its locker answers, holding <paramref name="locker"/>
+    /// (their kit, the Sleepers' claim, labelled with them).
+    /// </summary>
+    public void Wake(Sleeper sleeper, Slice.Items.Lootable locker)
+    {
+        Sleeper = sleeper;
+        Locker.Unseal(locker);
+        if (IsNodeReady()) Look();
+    }
 
     public override void _Ready()
     {
         var shell = new StandardMaterial3D { AlbedoColor = new Color("8d99ae"), Roughness = 0.5f, Metallic = 0.5f };
         var dark = new StandardMaterial3D { AlbedoColor = new Color("1b263b"), Roughness = 0.7f };
-        var glass = new StandardMaterial3D
-        {
-            AlbedoColor = Alive ? new Color(0.55f, 0.85f, 1f, 0.22f) : new Color(0.8f, 0.85f, 0.9f, 0.7f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = Alive ? 0.05f : 0.8f,
-        };
+        _glass = new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
         // Back, sides, roof and base (the pod's local z: +z against the wall, -z the glass front).
         // Every part stands clear of its neighbours' faces: the roof and base lip out past the
         // sides, the back sits between them, nothing shares a plane with the floor or the glass.
@@ -925,24 +952,35 @@ public partial class CryoPod : Node3D
         AddChild(body);
         // The lid hinges on the port side.
         _lid = new Node3D { Name = "Lid", Position = new Vector3(-0.45f, 0f, -0.45f) };
-        _lid.AddChild(Box(new Vector3(0.86f, 2.04f, 0.03f), new Vector3(0.45f, 1.1f, 0f), glass));
+        _lid.AddChild(Box(new Vector3(0.86f, 2.04f, 0.03f), new Vector3(0.45f, 1.1f, 0f), _glass));
         // Its number, stencilled on the glass and standing just off it.
-        _lid.AddChild(new Label3D
+        _number = new Label3D
         {
             Name = "Number", Text = (Slot + 1).ToString(), Font = DiegeticUi.Theme.UiTheme.Display, FontSize = 96, OutlineSize = 0, PixelSize = 0.0022f,
-            Position = new Vector3(0.45f, 1.72f, -0.024f), RotationDegrees = new Vector3(0f, 180f, 0f),
-            Modulate = Alive ? new Color("cfefff") : new Color(0.25f, 0.28f, 0.32f), Shaded = false, DoubleSided = false,
-        });
+            Position = new Vector3(0.45f, 1.72f, -0.024f), RotationDegrees = new Vector3(0f, 180f, 0f), Shaded = false, DoubleSided = false,
+        };
+        _lid.AddChild(_number);
         AddChild(_lid);
+        Look();
+    }
+
+    /// <summary>How it looks, alive or dead: its glass, its number's light, its status lamp, and a slumped sleeper in a dead one.</summary>
+    void Look()
+    {
+        foreach (Node n in _look) n.QueueFree();
+        _look.Clear();
+        _glass.AlbedoColor = Alive ? new Color(0.55f, 0.85f, 1f, 0.22f) : new Color(0.8f, 0.85f, 0.9f, 0.7f);
+        _glass.Roughness = Alive ? 0.05f : 0.8f;
+        _number.Modulate = Alive ? new Color("cfefff") : new Color(0.25f, 0.28f, 0.32f);
         if (Alive)
         {
-            AddChild(new OmniLight3D { Name = "Glow", Position = new Vector3(0f, 1.9f, -0.1f), LightColor = new Color(0.45f, 0.8f, 1f), LightEnergy = 1.4f, OmniRange = 3.5f });
-            AddChild(Box(new Vector3(0.5f, 0.05f, 0.016f), new Vector3(0f, 2.2f, -0.5f), new StandardMaterial3D { AlbedoColor = new Color("48cae4"), EmissionEnabled = true, Emission = new Color("48cae4"), EmissionEnergyMultiplier = 2f }));
+            _look.Add(new OmniLight3D { Name = "Glow", Position = new Vector3(0f, 1.9f, -0.1f), LightColor = new Color(0.45f, 0.8f, 1f), LightEnergy = 1.4f, OmniRange = 3.5f });
+            _look.Add(Box(new Vector3(0.5f, 0.05f, 0.016f), new Vector3(0f, 2.2f, -0.5f), new StandardMaterial3D { AlbedoColor = new Color("48cae4"), EmissionEnabled = true, Emission = new Color("48cae4"), EmissionEnergyMultiplier = 2f }));
         }
         else
         {
             // A failed pod: its status lamp dead red, its glass furred with dust and frost.
-            AddChild(Box(new Vector3(0.5f, 0.05f, 0.016f), new Vector3(0f, 2.2f, -0.5f), new StandardMaterial3D { AlbedoColor = new Color("6a040f"), EmissionEnabled = true, Emission = new Color("9d0208"), EmissionEnergyMultiplier = 0.4f }));
+            _look.Add(Box(new Vector3(0.5f, 0.05f, 0.016f), new Vector3(0f, 2.2f, -0.5f), new StandardMaterial3D { AlbedoColor = new Color("6a040f"), EmissionEnabled = true, Emission = new Color("9d0208"), EmissionEnergyMultiplier = 0.4f }));
             // Its sleeper, slumped against the back (the sleeper's own figure, in grey).
             Node3D sleeper = Slice.Player.CharacterModel.Build();
             sleeper.Name = "Sleeper";
@@ -950,8 +988,9 @@ public partial class CryoPod : Node3D
             sleeper.Rotation = new Vector3(0.12f, Mathf.Pi, 0.08f);
             sleeper.Scale = Vector3.One * 0.95f;
             Grey(sleeper);
-            AddChild(sleeper);
+            _look.Add(sleeper);
         }
+        foreach (Node n in _look) AddChild(n);
     }
 
     /// <summary>Opens the lid (it swings out and slides back along the pod's side over a second and a half); the way out is clear at once.</summary>
