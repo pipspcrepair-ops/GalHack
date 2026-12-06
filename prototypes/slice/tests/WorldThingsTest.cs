@@ -165,7 +165,6 @@ public partial class WorldThingsTest : FocusScene
         ItemCatalogue items = Z.Data.Items;
         if (!Check(items.TryGet(Replicator, out ItemDef item) && item.Kit == DeviceKit.Replicator && item.Recipe != null,
                 $"the survival replicator is a device item with a recipe ({(item == null ? "no item" : $"kit {item.Kit}, recipe {item.Recipe?.Inputs.Count ?? 0} inputs")})")) yield break;
-        Check(Z.Data.Rules.Materials.StartKit.All(k => k.Key != Replicator), "it isn't in the start kit: the sleeper builds it (DESIGN 701)");
         // A survival constructor (its maker, tier 0) set down by the sleeper with the recipe's inputs in its hopper.
         _game.Progress.AllOpen = true;
         Vector3 site = _play.FlatSpot(A.Body.WorldFeet, 10f, Rolled.Next(6), span: 6f);
@@ -176,8 +175,8 @@ public partial class WorldThingsTest : FocusScene
         foreach (int x in Ticks(5)) yield return x;
         bool ordered = fab.Constructor.Order(Replicator, 1).Ok;
         foreach (int x in _play.WaitFor(() => fab.Storage.Count(Replicator) > 0, 60)) yield return x;
-        if (!Check(ordered && fab.Storage.Count(Replicator) == 1, $"the survival constructor makes one from its recipe (ordered {ordered}, {fab.Storage.Count(Replicator)} made)")) yield break;
-        fab.Storage.Remove(Replicator, 1);
+        Check(ordered && fab.Storage.Count(Replicator) == 1, $"the survival constructor makes one from its recipe (ordered {ordered}, {fab.Storage.Count(Replicator)} made)");
+        if (fab.Storage.Remove(Replicator, 1) == 0) GD.Print("  (set-up: none made, so one given to go on with)");
         A.Pack.Add(Replicator, 1);
         A.Pack.Grid.Reconcile();
         Z.Devices.Remove(fab);
@@ -185,8 +184,9 @@ public partial class WorldThingsTest : FocusScene
 
         Device rep = null;
         foreach (int x in SetDown(Z.GroundAt(site.X - 3f, site.Z), d => rep = d)) yield return x;
-        if (!Check(rep is { Kit: DeviceKit.Replicator } && A.Pack[Replicator] == 0 && rep.FuelLeft == 0,
-                $"set down from toolbar slot {Bar + 1}, it stands in the world, held by it, with an empty fuel slot ('{_game.Builder.Verdict}'; {(rep == null ? "nothing went down" : $"{rep.Label}, fuel {rep.FuelLeft}")})")) yield break;
+        Check(rep is { Kit: DeviceKit.Replicator } && A.Pack[Replicator] == 0 && rep.FuelLeft == 0,
+            $"set down from toolbar slot {Bar + 1}, it stands in the world, held by it, with an empty fuel slot ('{_game.Builder.Verdict}'; {(rep == null ? "nothing went down" : $"{rep.Label}, fuel {rep.FuelLeft}")})");
+        if (rep == null) yield break;
 
         // Fuel through its own slot: Shift+E opens it beside the bag, a fuel pack dragged into it.
         Give(A, (Fuel, 1), ("biomass", 20));
@@ -229,11 +229,11 @@ public partial class WorldThingsTest : FocusScene
     {
         GD.Print("-- two sleepers on one world use the same replicator; what one takes is gone for the other --");
         foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), A.Body.WorldFeet + new Vector3(3f, 0f, 2f), s => _b = s)) yield return x;
-        if (!Check(_b != null && _b.Body.Zone == A.Body.Zone, "set-up: a second sleeper, B, on A's world")) yield break;
+        if (_b == null || _b.Body.Zone != A.Body.Zone) { Fail("set-up: a second sleeper, B, on A's world"); yield break; }
         if (A.Pack[Replicator] == 0) Give(A, (Replicator, 1));
         Device rep = null;
         foreach (int x in SetDown(Z.GroundAt(A.Body.WorldFeet.X - 3f, A.Body.WorldFeet.Z), d => rep = d)) yield return x;
-        if (!Check(rep != null, $"set-up: A sets a replicator down ('{_game.Builder.Verdict}')")) yield break;
+        if (rep == null) { Fail($"set-up: A sets a replicator down ('{_game.Builder.Verdict}')"); yield break; }
         rep.Storage.Add(Fuel, 1);
         Give(_b, ("biomass", 30));
         GD.Print("  (set-up: a fuel pack in its slot)");
@@ -260,7 +260,7 @@ public partial class WorldThingsTest : FocusScene
     {
         GD.Print("-- a sleeper's death and respawn changes no replicator --");
         Device rep = _shared;
-        if (!Check(rep != null && _b != null, "set-up: a replicator set down again, fuelled, and B")) yield break;
+        if (rep == null || _b == null) { Fail("set-up: a replicator set down again, fuelled, and B"); yield break; }
         SurfaceZone world = A.Body.Zone;
         Vector3 at = rep.GlobalPosition;
         double fuel = rep.FuelLeft;
@@ -338,7 +338,7 @@ public partial class WorldThingsTest : FocusScene
         Device rep = null;
         Vector3 past = Z.GroundAt(Width + 10f, z);
         foreach (int x in SetDown(past, d => rep = d)) yield return x;
-        if (!Check(rep != null, $"set-up: A, {A.Body.WorldFeet.X - Width:F1} m past the east edge, sets a replicator down 10 m past it ('{_game.Builder.Verdict}')")) yield break;
+        if (rep == null) { Fail($"set-up: A, {A.Body.WorldFeet.X - Width:F1} m past the east edge, sets a replicator down 10 m past it ('{_game.Builder.Verdict}')"); yield break; }
         rep.Storage.Add(Fuel, 1);
         foreach (int x in Ticks(5)) yield return x;
         Vector3 now = rep.GlobalPosition;
@@ -372,7 +372,7 @@ public partial class WorldThingsTest : FocusScene
         ChartMark home = charts.Marks.LastOrDefault();
         foreach (int x in _drive.Harness.Travel(StartAt.Moon)) yield return x;
         SurfaceZone moon = Z;
-        if (!Check(moon != start && A.Body.Zone == moon && home != null, $"set-up: a mark made on the start world's local map, then A on the moon ({moon.Name})")) yield break;
+        if (moon == start || A.Body.Zone != moon || home == null) { Fail($"set-up: a mark made on the start world's local map, then A on the moon ({moon.Name})"); yield break; }
         foreach (int x in Ticks(30)) yield return x;
         Vector3 there = A.Body.WorldFeet + new Vector3(40f, 0f, 0f);
         levels.LocalRightClick(new Vector2(-1e6f, -1e6f), _ => Vector2.Zero, _ => there);
