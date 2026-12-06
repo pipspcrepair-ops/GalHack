@@ -204,7 +204,8 @@ public partial class WorldsTest : Node
             List<Node> drawn = Drawn(holder).ToList();
             int lights = drawn.Count(n => n is Light3D), meshes = drawn.Count - lights;
             int lit = drawn.Count(n => n is Light3D l && SkyLit.Lights.Contains(l)), field = drawn.Count(n => n is GeometryInstance3D g && !MaterialsOf(g).Any(Plain));
-            if (taken ? lit < lights || field < meshes : lit > 0 || field == meshes) bad.Add(name);
+            var missed = drawn.Where(n => n is Light3D l ? !SkyLit.Lights.Contains(l) : MaterialsOf((GeometryInstance3D)n).Any(Plain)).Take(3).Select(n => $"{n.GetParent().Name}/{n.Name}");
+            if (taken ? lit < lights || field < meshes : lit > 0 || field == meshes) bad.Add(taken ? $"{name} ({string.Join(", ", missed)})" : name);
             return $"{name} {lit} of {lights} lights, {field} of {meshes} meshes";
         }
         string seen = string.Join("; ", worlds.Select(w => Seen(w.Name, w.Holder, true)));
@@ -216,11 +217,14 @@ public partial class WorldsTest : Node
         icon.Free();
     }
 
-    /// <summary>The lights (but suns) and meshes a viewport draws: a world's own and its cabins', never an offscreen view's held in it.</summary>
+    /// <summary>
+    /// The lights (but suns) and meshes a viewport draws: a world's own and its cabins', never an offscreen view's held in it, nor a
+    /// screen's own glass and bezel, which keep their materials (SkyLit leaves them: the bezel lights up through its own in use).
+    /// </summary>
     static IEnumerable<Node> Drawn(Node n, bool top = true)
     {
         if (!top && n is Viewport and not OwnWorld) yield break;
-        if (n is GeometryInstance3D or Light3D and not DirectionalLight3D) yield return n;
+        if (n is Light3D and not DirectionalLight3D || n is GeometryInstance3D && n.GetParent() is not DiegeticUi.Screens.WorldScreen) yield return n;
         foreach (Node k in n.GetChildren())
             foreach (Node d in Drawn(k, false)) yield return d;
     }
