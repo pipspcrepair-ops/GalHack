@@ -265,7 +265,7 @@ public partial class ShotFeelTest : Node
         at = Ground(_game.Survivor.WorldFeet + new Vector3(MathF.Cos(bearing), 0f, MathF.Sin(bearing)) * far);
         if (_game.Zone.Water.LiquidAt(at.X, at.Z, out _)) return false;
         foreach (float h in new[] { 0.3f, 0.8f, 1.4f })
-            if (_game.Arms.Sweep(eye.ToNumerics(), (at + Vector3.Up * h).ToNumerics(), null, 0, 1f, out _)) return false;
+            if (_game.Arms.Sweep(eye.ToNumerics(), (at + Vector3.Up * h).ToNumerics(), _game.Local, _game.Local, 1f, out _)) return false;
         return true;
     }
 
@@ -543,7 +543,7 @@ public partial class ShotFeelTest : Node
             {
                 Vector3 eye0 = game.Survivor.WorldEye();
                 Vector3 mid0 = arms.Where(c, out N.Vector3 m0) ? m0.ToGodot() : patch.WorldOf(c);
-                if (arms.Sweep(eye0.ToNumerics(), (eye0 + (mid0 - eye0) * 1.05f).ToNumerics(), null, 0, 1f, out GalHack.Arms.ShotHit first) && first.Thing == c) break;
+                if (arms.Sweep(eye0.ToNumerics(), (eye0 + (mid0 - eye0) * 1.05f).ToNumerics(), game.Local, game.Local, 1f, out GalHack.Arms.ShotHit first) && first.Thing == c) break;
                 c.Position = patch.PatchLocal(Clear(30f, 1.1f * (tries + 1)));
                 for (int i = 0; i < 10; i++) { game.Suit.Vitals.Health = max; yield return 0; }
             }
@@ -563,7 +563,7 @@ public partial class ShotFeelTest : Node
                     if (arms.Where(c, out N.Vector3 now)) at = now.ToGodot();
                     // The sleeper's round, met on its way a few metres short (the ground between is the world's, not the test's).
                     Vector3 way = (at - eye).Normalized();
-                    arms.Pool.Spawn(rifle, 0, (at - way * 3f).ToNumerics(), (way * rifle.Speed).ToNumerics(), kill == 1 ? 99999f : 1f);
+                    arms.Pool.Spawn(rifle, game.Local, (at - way * 3f).ToNumerics(), (way * rifle.Speed).ToNumerics(), kill == 1 ? 99999f : 1f);
                     for (int i = 0; i < 60 && arms.Confirms == confirms; i++) { game.Suit.Vitals.Health = max; yield return 0; }
                 }
                 bool rang, killRing;

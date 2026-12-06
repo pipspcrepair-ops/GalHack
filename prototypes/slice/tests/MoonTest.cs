@@ -610,13 +610,13 @@ public partial class MoonTest : Node
     /// <summary>On a moon the visor marks what is the moon's own (its places and deposits found there, the Skiff): none of the start world's.</summary>
     void MarkedHere(Celestial moon)
     {
-        string on = _game.Spaceflight.ChartOf(moon.Surface);
-        Charts charts = _game.Spaceflight.Charts;
-        HashSet<string> own = charts.Marks.Where(m => m.On == on).Select(m => m.Label.ToUpperInvariant()).ToHashSet();
+        Slice.Game.WorldKey on = _game.Spaceflight.WorldKeyOf(moon.Surface), start = _game.Spaceflight.WorldKeyOf(_game.Surface);
+        Charts charts = _game.SleepersFaction.Charts;
+        HashSet<string> own = charts.On(on).Select(m => m.Label.ToUpperInvariant()).ToHashSet();
         List<Visor.Marker> marks = _game.Visor.Markers();
         bool foreign = marks.Any(m => m.Kind is "bunker" or "mark" || m.Kind is "place" or "deposit" && !own.Contains(m.Tag));
         bool skiff = marks.Any(m => m.Kind == "vessel" && m.Tag == _skiff.Name.ToUpperInvariant());
-        Check(!foreign && skiff, $"on {moon.Name} the visor marks its own ({string.Join(", ", marks.Select(m => $"{m.Kind} {m.Tag}"))}), none of the start world's (its bunker and {charts.Marks.Count(m => m.On == null)} finds stay on its chart): {moon.Surface.Planet.Pois.Count} places of its own, {own.Count} finds charted here");
+        Check(!foreign && skiff, $"on {moon.Name} the visor marks its own ({string.Join(", ", marks.Select(m => $"{m.Kind} {m.Tag}"))}), none of the start world's (its bunker and {charts.On(start).Count()} finds stay on its chart): {moon.Surface.Planet.Pois.Count} places of its own, {own.Count} finds charted here");
     }
 
     IEnumerable<int> BackUp()

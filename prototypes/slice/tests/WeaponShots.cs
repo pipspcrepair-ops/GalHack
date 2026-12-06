@@ -108,7 +108,7 @@ public partial class WeaponShots : Node
         {
             float a = i * 2.39996f, y = 1f - 2f * (i + 0.5f) / 26f, r = MathF.Sqrt(1f - y * y);
             var d = new N.Vector3(MathF.Cos(a) * r, y, MathF.Sin(a) * r);
-            if (Arms.Sweep(e, e + d * 1.2f, null, 0, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block) return false;
+            if (Arms.Sweep(e, e + d * 1.2f, _game.Local, _game.Local, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block) return false;
         }
         return true;
     }
@@ -234,7 +234,7 @@ public partial class WeaponShots : Node
             float worst = 0f;
             for (float r = 2f; r < 20f; r += 2f) worst = MathF.Max(worst, MathF.Abs(_game.Zone.GroundAt(Feet.X + d.X * r, Feet.Z + d.Z * r).Y - Feet.Y));
             Vector3 end = Eye + d * 18f;
-            if (Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), null, 0, 0f, out _)) worst += 50f;
+            if (Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local, 0f, out _)) worst += 50f;
             if (worst < score) { score = worst; best = d; }
         }
         return best;

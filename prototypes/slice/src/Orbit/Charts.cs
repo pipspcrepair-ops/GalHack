@@ -5,12 +5,13 @@ using GalHack.Stars;
 using Planets.Gen;
 using PlanetSurface.Skies;
 using PlanetSurface.Poi;
+using Slice.Game;
 using Slice.Vessels;
 
 namespace Slice.Orbit;
 
-/// <summary>A thing on a chart: a place found, a deposit, a wreck, a mark of yours; <see cref="On"/> the body it is on (null: the start world).</summary>
-public sealed record ChartMark(string Key, string Label, double X, double Z, string Kind, string On = null);
+/// <summary>A thing on a chart: a place found, a deposit, a mark of yours, on the map of <see cref="World"/>, the world it is on.</summary>
+public sealed record ChartMark(string Key, string Label, double X, double Z, string Kind, WorldKey World);
 
 /// <summary>A body or a place on the system map.</summary>
 public sealed record SystemEntry(string Key, string Label, string Kind, float Size, float Orbit, float Bearing, string Note = "", string Parent = null, float Width = 0f);
@@ -19,16 +20,16 @@ public sealed record SystemEntry(string Key, string Label, string Kind, float Si
 public sealed record StarEntry(int Id, string Name, StarKind Kind, float X, float Z, float Height, float Light, bool Home, System.Numerics.Vector3 Direction);
 
 /// <summary>
-/// What is known, shared by everyone in the world (marks are shared, as the design has them): the
-/// map levels show only this. Places on the planet are found by going near them, deposits by the
-/// compass finding them, wrecks by flying within sight of them, and your own marks by making them.
+/// What the Sleepers know, held by their faction record (ARCHITECTURE.md 3: star charts and marks are the faction's, shared by every
+/// sleeper): the map levels show only this. Every mark is on one world's map and shown only there. Places on the planet are found
+/// by going near them, deposits by the compass finding them, wrecks by flying within sight of them, and your own marks by making them.
 /// The galaxy map shows the stars charted: where you have been and the neighbours in jump range of
 /// it, measured in true 3D (design: every game begins on a border world at the galaxy's rim, and
 /// each jump reveals more). The sky shows every star; only a chart names them.
 /// </summary>
 public sealed class Charts
 {
-    readonly Dictionary<string, ChartMark> _marks = new();
+    readonly Dictionary<(WorldKey, string), ChartMark> _marks = new();
     readonly List<SystemEntry> _wrecks = new();
     readonly HashSet<string> _seenWrecks = new();
     int _nextMark;
@@ -36,22 +37,20 @@ public sealed class Charts
     /// <summary>How near you must be to find a place on the planet, m, and to make out a wreck in space.</summary>
     public const float PlaceRange = 500f, WreckRange = 3000f;
 
+    /// <summary>Every mark on every world's map.</summary>
     public IEnumerable<ChartMark> Marks => _marks.Values;
 
-    /// <summary>What is charted of a kind on one body (null: the start world).</summary>
-    public IEnumerable<ChartMark> OfKind(string kind, string on = null) => _marks.Values.Where(m => m.Kind == kind && m.On == on);
+    /// <summary>What is charted on one world's map.</summary>
+    public IEnumerable<ChartMark> On(WorldKey world) => _marks.Values.Where(m => m.World == world);
 
-    /// <summary>Whether something is on the chart.</summary>
-    public bool Has(string key) => _marks.ContainsKey(key);
+    /// <summary>What is charted of a kind on one world's map.</summary>
+    public IEnumerable<ChartMark> OfKind(string kind, WorldKey world) => On(world).Where(m => m.Kind == kind);
+
+    /// <summary>Whether something is on a world's chart.</summary>
+    public bool Has(WorldKey world, string key) => _marks.ContainsKey((world, key));
 
     /// <summary>The wrecks found so far, on the system map.</summary>
     public IReadOnlyList<SystemEntry> Wrecks => _wrecks;
-
-    /// <summary>The destination chosen on the system map (its key), with a route line to it, or null.</summary>
-    public string Destination;
-
-    /// <summary>The star picked on the galaxy map, marked in the sky by the visor, or -1.</summary>
-    public int ChosenStar = -1;
 
     /// <summary>The stars been to, whose neighbours are charted.</summary>
     public readonly HashSet<int> Visited = new();
@@ -64,35 +63,34 @@ public sealed class Charts
         return false;
     }
 
-    /// <summary>Finds something on a body's map (null: the start world's). True the first time.</summary>
-    public bool Find(string key, string label, double x, double z, string kind, string on = null)
+    /// <summary>Finds something on a world's map. True the first time.</summary>
+    public bool Find(WorldKey world, string key, string label, double x, double z, string kind)
     {
-        key = on == null ? key : $"{on}/{key}";
-        if (_marks.ContainsKey(key)) return false;
-        _marks[key] = new ChartMark(key, label, x, z, kind, on);
+        if (_marks.ContainsKey((world, key))) return false;
+        _marks[(world, key)] = new ChartMark(key, label, x, z, kind, world);
         return true;
     }
 
-    /// <summary>Your own mark on the map, shared with everyone in the world.</summary>
-    public ChartMark Mark(double x, double z)
+    /// <summary>Your own mark on a world's map, shared with every sleeper.</summary>
+    public ChartMark Mark(WorldKey world, double x, double z)
     {
-        var m = new ChartMark($"mark{++_nextMark}", $"MARK {_nextMark}", x, z, "mark");
-        _marks[m.Key] = m;
+        var m = new ChartMark($"mark{++_nextMark}", $"MARK {_nextMark}", x, z, "mark", world);
+        _marks[(world, m.Key)] = m;
         return m;
     }
 
     /// <summary>Takes down one of your own marks (nothing else on the chart can be removed).</summary>
-    public bool Unmark(string key) => _marks.TryGetValue(key, out ChartMark m) && m.Kind == "mark" && _marks.Remove(key);
+    public bool Unmark(ChartMark m) => m.Kind == "mark" && _marks.Remove((m.World, m.Key));
 
-    /// <summary>Places on a body (null: the start world) come onto the chart as you come near them (map metres, torus distance).</summary>
-    public void LookAround(IEnumerable<(string key, string label, double x, double z)> places, double x, double z, double width, double height, string on = null)
+    /// <summary>Places on a world come onto its chart as you come near them (map metres, torus distance).</summary>
+    public void LookAround(WorldKey world, IEnumerable<(string key, string label, double x, double z)> places, double x, double z, double width, double height)
     {
         foreach (var (key, label, px, pz) in places)
         {
             double dx = Math.Abs(px - x), dz = Math.Abs(pz - z);
             dx = Math.Min(dx, width - dx);
             dz = Math.Min(dz, height - dz);
-            if (dx * dx + dz * dz <= PlaceRange * PlaceRange) Find(key, label, px, pz, "place", on);
+            if (dx * dx + dz * dz <= PlaceRange * PlaceRange) Find(world, key, label, px, pz, "place");
         }
     }
 

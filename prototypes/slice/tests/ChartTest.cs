@@ -43,17 +43,22 @@ public partial class ChartTest : Node
     void Discovery()
     {
         var charts = new Charts();
+        WorldKey here = WorldKey.At(1, 0, 3, Layer.Surface), moon = WorldKey.At(1, 0, 4, Layer.Surface);
         var places = new[] { ("ruin", "Ruined Mill", 1000.0, 1000.0), ("seam", "Seam Camp", 15900.0, 7900.0) };
-        charts.LookAround(places, 3000, 3000, W, H);
+        charts.LookAround(here, places, 3000, 3000, W, H);
         Check(!charts.Marks.Any(), "from far off, no place is on the chart");
-        charts.LookAround(places, 1100, 1200, W, H);
-        Check(charts.OfKind("place").Count() == 1 && charts.Marks.First().Label == "Ruined Mill", "going near one puts it on the chart, and only that one");
-        charts.LookAround(places, 100, 50, W, H);
-        Check(charts.OfKind("place").Count() == 2, "and a place just across the torus's corner counts as near: distance wraps both ways");
-        Check(!charts.Find("ruin", "Ruined Mill", 1000, 1000, "place"), "a place is only found once");
-        Check(charts.Find("iron-1", "iron", 400, 400, "deposit") && charts.OfKind("deposit").Count() == 1, "a deposit the compass found is marked");
-        ChartMark m = charts.Mark(5000, 2000);
-        Check(charts.OfKind("mark").Single() == m && m.Label == "MARK 1", "your own mark stands on the chart");
+        charts.LookAround(here, places, 1100, 1200, W, H);
+        Check(charts.OfKind("place", here).Count() == 1 && charts.Marks.First().Label == "Ruined Mill", "going near one puts it on the chart, and only that one");
+        charts.LookAround(here, places, 100, 50, W, H);
+        Check(charts.OfKind("place", here).Count() == 2, "and a place just across the torus's corner counts as near: distance wraps both ways");
+        Check(!charts.Find(here, "ruin", "Ruined Mill", 1000, 1000, "place"), "a place is only found once");
+        Check(charts.Find(here, "iron-1", "iron", 400, 400, "deposit") && charts.OfKind("deposit", here).Count() == 1, "a deposit the compass found is marked");
+        ChartMark m = charts.Mark(here, 5000, 2000);
+        Check(charts.OfKind("mark", here).Single() == m && m.Label == "MARK 1", "your own mark stands on the chart");
+        ChartMark there = charts.Mark(moon, 5000, 2000);
+        Check(charts.On(moon).SequenceEqual(new[] { there }) && !charts.On(here).Contains(there) && charts.OfKind("mark", here).SequenceEqual(new[] { m }),
+            "a mark made on another world is on that world's chart only, the same spot on this one unmarked");
+        Check(charts.Unmark(there) && !charts.On(moon).Any() && charts.OfKind("mark", here).SequenceEqual(new[] { m }), "taking it down there leaves this world's mark");
         Check(!charts.SeeWreck("w1", "Freighter", 9000, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 0, "a wreck out of sight isn't known");
         Check(charts.SeeWreck("w1", "Freighter", 2000, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 1, "in sight it comes onto the system map");
         Check(!charts.SeeWreck("w1", "Freighter", 100, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 1, "once");

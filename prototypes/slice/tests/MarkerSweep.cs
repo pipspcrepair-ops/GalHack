@@ -79,7 +79,7 @@ public partial class MarkerSweep : Node
         for (int i = 0; i < ranges.Length; i++)
         {
             float a = a0 + i * 0.9f + (float)rng.NextDouble() * 0.3f;
-            _game.Spaceflight.Charts.Mark(eye.X + MathF.Cos(a) * ranges[i], eye.Z + MathF.Sin(a) * ranges[i]);
+            _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), eye.X + MathF.Cos(a) * ranges[i], eye.Z + MathF.Sin(a) * ranges[i]);
         }
         _game.Scan();
         foreach (int x in drive.Wait(30)) yield return x;

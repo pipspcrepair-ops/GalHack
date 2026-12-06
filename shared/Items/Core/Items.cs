@@ -57,6 +57,9 @@ public enum ItemSource
     Found,
 }
 
+/// <summary>A survival kit device an item is set down as (DESIGN 726): it runs on fuel put in its own storage.</summary>
+public enum DeviceKit { None, Climate, Replicator }
+
 /// <summary>One kind of item. Mass and volume are per unit, the two numbers a player juggles when packing.</summary>
 public sealed class ItemDef
 {
@@ -76,6 +79,10 @@ public sealed class ItemDef
     /// <summary>The planet generator's deposit kind for this ore, if it places it today.</summary>
     public string DepositKind { get; init; }
     public int FuelUnits { get; init; }
+    /// <summary>Organics a replicator turns into food (data: <c>organic</c>): plant matter, creature meat and other biomass (DESIGN 689).</summary>
+    public bool Organic { get; init; }
+    /// <summary>The survival kit device it is set down as from a toolbar slot (data: <c>kit</c>), or none.</summary>
+    public DeviceKit Kit { get; init; }
     /// <summary>Tools that reach: how far, m (data: <c>range</c>).</summary>
     public float Range { get; init; }
     /// <summary>Scanners: how far a scan marks places, m (data: <c>scan</c>).</summary>

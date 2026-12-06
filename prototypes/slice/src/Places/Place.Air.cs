@@ -1,13 +1,19 @@
 using System.Collections.Generic;
 using Godot;
 using PoiGenerator.Gen;
+using Slice.Player;
+using Exposure = SurvivalVitals.Model.Exposure;
+using Pos = SurvivalVitals.Model.Pos;
 
 namespace Slice.Places;
 
 /// <summary>
 /// A place's rooms as shelter from the weather's air: a room is closed when its air can't reach
 /// past the place's own cells or up into the sky (walls, glass, roof slopes and shut doors stop it;
-/// an open or jammed door, a blown wall or a hole in the roof lets it through).
+/// an open or jammed door, a blown wall or a hole in the roof lets it through). A closed room's air
+/// is held by the place (its memory, kept while the place is down), keyed by the room, and advanced by
+/// the place's tick on the game's one clock (root-fix T2.3): with no life support it is the outside's
+/// air, its temperature taken part of the way to comfortable (slice.json placeShelter).
 /// </summary>
 public partial class Place
 {
@@ -19,20 +25,64 @@ public partial class Place
         or BlockType.Ramp or BlockType.Corner or BlockType.InvCorner or BlockType.Half or BlockType.Partition
         or BlockType.Chamfer or BlockType.ChamferCorner or BlockType.ChamferInvCorner || BlockInfo.IsRoundCut(t);
 
-    Int3 _airCell;
+    /// <summary>Each held room's last closed-room count: the doors then, the game clock then, closed or not.</summary>
+    readonly Dictionary<Int3, (long Doors, double At, bool Closed)> _closed = new();
+    Int3 _airCell, _airKey;
     long _airDoors = -1;
     double _airAt = -1;
     bool _airClosed;
 
-    /// <summary>Is a spot (a body's feet) in a closed room of this place? Recounted at most twice a second, or when a door moves.</summary>
-    public bool Closed(Vector3 feet)
+    /// <summary>
+    /// The air of the closed room a spot (a body's feet) is in, held by this place, or null where it is in no closed room. Made the
+    /// first time it is asked for, as the place's tick would have it. Recounted at most twice a second, or when a door moves.
+    /// </summary>
+    public RoomAir AirAt(Vector3 feet)
     {
         Int3 cell = CellAt(feet) + Int3.Up;
         long doors = ShutDoors();
-        double now = Time.GetTicksMsec() / 1000.0;
-        if (cell == _airCell && doors == _airDoors && now - _airAt < 0.5) return _airClosed;
-        (_airCell, _airDoors, _airAt) = (cell, doors, now);
-        return _airClosed = ClosedRoom(cell);
+        double now = Memory.AirClock;
+        if (cell != _airCell || doors != _airDoors || now - _airAt >= 0.5 || now < _airAt)
+        {
+            (_airCell, _airDoors, _airAt) = (cell, doors, now);
+            _airClosed = ClosedRoom(cell, out _airKey);
+        }
+        if (!_airClosed) return null;
+        if (!Memory.Air.TryGetValue(_airKey, out RoomAir air))
+        {
+            Memory.Air[_airKey] = air = new RoomAir(0, 0, now);
+            Settle(air, _airKey, true, now, settled: true);
+        }
+        return air;
+    }
+
+    /// <summary>
+    /// One tick of its held rooms' air at <paramref name="clock"/> (the game's), whoever is in them: a closed room's eases part of the
+    /// way from the outside's temperature to comfortable, its oxygen and toxicity the outside's; one let open is the outside's at once.
+    /// </summary>
+    public void TickAir(double clock)
+    {
+        Memory.AirClock = clock;
+        if (Memory.Air.Count == 0) return;
+        long doors = ShutDoors();
+        foreach (var (key, air) in Memory.Air)
+        {
+            if (!_closed.TryGetValue(key, out var was) || was.Doors != doors || clock - was.At >= 0.5 || clock < was.At)
+                _closed[key] = was = (doors, clock, ClosedRoom(key, out _));
+            Settle(air, key, was.Closed, clock);
+        }
+    }
+
+    /// <summary>
+    /// A room's air brought to the clock: the outside's at its least cell, its temperature eased part way while it is closed (or
+    /// <paramref name="settled"/> there already, a room's air first made).
+    /// </summary>
+    void Settle(RoomAir air, Int3 key, bool closed, double clock, bool settled = false)
+    {
+        Vector3 at = WorldOf(key, 0f);
+        var climate = Places.Zone.Data.Rules.Climate;
+        Exposure outside = Places.Zone.Outside(new Pos(at.X, at.Y, at.Z), clock, out double raw);
+        double target = closed ? raw + (climate.SealedRoomC - raw) * climate.PlaceShelter : raw;
+        air.Toward(clock, target, closed && !settled ? climate.PlaceEaseSeconds : 0, outside.OxygenPercent, outside.Toxic);
     }
 
     /// <summary>Which doors are shut, as a hash (a door opening or shutting changes it).</summary>
@@ -45,8 +95,12 @@ public partial class Place
     }
 
     /// <summary>A flood of the air from a cell: closed when it stays inside the place's own cells.</summary>
-    public bool ClosedRoom(Int3 start)
+    public bool ClosedRoom(Int3 start) => ClosedRoom(start, out _);
+
+    /// <summary>The same, with the room's name among the place's: its least cell (the same from any cell in it).</summary>
+    bool ClosedRoom(Int3 start, out Int3 key)
     {
+        key = start;
         CellMask inside = Inst.Layout.Occupied;
         if (!inside[start] || StopsAir(Inst.Blocks.Get(start).Type)) return false;
         var shut = new HashSet<Int3>();
@@ -60,6 +114,7 @@ public partial class Place
         {
             Int3 c = open.Dequeue();
             if (!inside[c]) return false; // out past the place's walls, or up into the sky
+            if (c.Y < key.Y || c.Y == key.Y && (c.Z < key.Z || c.Z == key.Z && c.X < key.X)) key = c;
             foreach (Int3 step in Steps)
             {
                 Int3 n = c + step;

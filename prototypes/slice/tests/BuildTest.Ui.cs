@@ -336,8 +336,8 @@ public partial class BuildTest
         bool landmark = seen != null && _game.Bunker.Landmark != null;
         Check(marks.Select(m => m.Kind).SequenceEqual(new[] { "bunker" }), $"at the start only the bunker is marked: no found place, no deposit ({string.Join(", ", marks.Select(m => $"{m.Kind} {m.Tag}"))})");
         if (landmark)
-            Check(_game.Spaceflight.Charts.Has(_game.Spaceflight.StartPlaceKey ?? "") && _game.Spaceflight.Charts.OfKind("place").Count() == 1,
-                $"it is found from the first moment, on the map too, and it is the only place found ({_game.Spaceflight.Charts.OfKind("place").Count()})");
+            Check(_game.SleepersFaction.Charts.Has(_game.Spaceflight.WorldKeyOf(_game.Zone), _game.Spaceflight.StartPlaceKey ?? "") && _game.SleepersFaction.Charts.OfKind("place", _game.Spaceflight.WorldKeyOf(_game.Zone)).Count() == 1,
+                $"it is found from the first moment, on the map too, and it is the only place found ({_game.SleepersFaction.Charts.OfKind("place", _game.Spaceflight.WorldKeyOf(_game.Zone)).Count()})");
     }
 
     /// <summary>The compass strip's items fade out at its ends: swept across each letter's edge, forward and back with jitter, opacity never jumps and nothing flips more than once per crossing.</summary>
@@ -379,7 +379,7 @@ public partial class BuildTest
         foreach (int x in _play.CloseMenu()) yield return x;
         foreach (int x in _play.Select(8)) yield return x;
         Check(Pack.Hand == HandKind.Scanner, "made, on the toolbar and in hand");
-        int charted = _game.Spaceflight.Charts.OfKind("deposit").Count();
+        int charted = _game.SleepersFaction.Charts.OfKind("deposit", _game.Spaceflight.WorldKeyOf(_game.Zone)).Count();
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         int pinged = _game.Visor.Markers().Count(m => m.Kind == "ping");
@@ -390,7 +390,7 @@ public partial class BuildTest
         Check(late.Count == pinged && late.All(m => m.Alpha < 1f && m.Alpha > 0f), $"after 8.5 s they are still marked, fading (alpha {(late.Count > 0 ? late[0].Alpha : 0):F2})");
         foreach (int x in _play.WaitFor(() => _game.Stats.Seconds - at > 10.2, 5)) yield return x;
         Check(_game.Visor.Markers().All(m => m.Kind != "ping"), "after ten seconds the ore pings are gone");
-        Check(_game.Spaceflight.Charts.OfKind("deposit").Count() == charted, "and nothing pinged stays charted: only going near a deposit marks it");
+        Check(_game.SleepersFaction.Charts.OfKind("deposit", _game.Spaceflight.WorldKeyOf(_game.Zone)).Count() == charted, "and nothing pinged stays charted: only going near a deposit marks it");
     }
 
     /// <summary>A tornado forming nearby: its sign on the left of the view with a timer, an arrow to it, and no sentence anywhere.</summary>

@@ -240,12 +240,11 @@ public partial class BaseBuildTest : FocusScene
         _game.Mode = GameMode.Creative;
         bag = Pack.Storage.Contents;
         spent = new Dictionary<string, int>(_game.Builder.Spent);
-        double organics = _game.Suit.Kit.Organics;
         Vessel twin = null;
         foreach (int x in Build(site, 55f, (v, _) => twin = v)) yield return x;
         Check(twin != null && twin.Structure.Count == plan.Count && Pack.Storage.Contents.Equals(bag)
-              && _game.Builder.Spent.All(kv => spent.GetValueOrDefault(kv.Key) == kv.Value) && _game.Suit.Kit.Organics == organics,
-            $"in Creative the same blueprint builds whole ({twin?.Structure.Count} blocks) and uses nothing: the pack, the spend and the organics unchanged");
+              && _game.Builder.Spent.All(kv => spent.GetValueOrDefault(kv.Key) == kv.Value),
+            $"in Creative the same blueprint builds whole ({twin?.Structure.Count} blocks) and uses nothing: the pack and the spend unchanged");
         _game.Mode = GameMode.Survival;
     }
 

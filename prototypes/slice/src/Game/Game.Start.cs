@@ -11,7 +11,6 @@ using Slice.Ui;
 using SurvivalVitals.Model;
 using Survivor = Slice.Player.Survivor;
 using Progress = Slice.Items.Progress;
-using N = System.Numerics;
 
 namespace Slice.Game;
 
@@ -82,8 +81,7 @@ public partial class Game
         var suit = new Suit(world, data.Survival(), (int)world.Spec.Seed)
         {
             Sheltered = () => Bunker.Inside(sleeper.Body.WorldFeet, sleeper.Body.Zone),
-            ClosedPlace = feet => Places.PlaceAt(feet) is Slice.Places.Place p && p.Ready && p.Closed(feet) ? p : null,
-            InPlace = feet => Places.PlaceAt(feet),
+            PlaceAir = feet => Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,
             UnderCover = () => UnderCover(sleeper.Body),
         };
         var pack = new PlayerInventory(data.Items);
@@ -106,9 +104,6 @@ public partial class Game
         if (Mode == GameMode.Creative) StockArmoury(locker.Storage);
         locker.Grid.Reconcile();
         pod.Wake(sleeper, locker);
-        // The survival kit's "escape pod" rations are the locker's.
-        N.Vector3 front = pod.Front.ToNumerics();
-        suit.Sim.Pods[0].Position = new Pos(front.X, front.Y, front.Z);
         return sleeper;
     }
 

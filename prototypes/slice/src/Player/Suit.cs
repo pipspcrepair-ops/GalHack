@@ -17,7 +17,7 @@ namespace Slice.Player;
 
 /// <summary>
 /// The survival suit: survival-vitals' model (food, oxygen, body temperature, radiation,
-/// stamina, health, the replicator and the kit) worn on the generated planet. The planet, its
+/// stamina, health) worn on the generated planet. The planet, its
 /// sky and its weather supply what the suit feels (<see cref="Exposure"/>); the survivor's
 /// movement supplies how hard it is working. Every hit the physics module deals arrives here in
 /// full; a fall can only hurt once the visor has flashed IMPACT.
@@ -32,7 +32,6 @@ public sealed class Suit
     readonly SliceRules.ClimateRules _climate;
 
     public Vitals Vitals => Sim.Player.Vitals;
-    public SurvivalVitals.Model.Inventory Kit => Sim.Player.Inventory;
     public TickReport Last => Sim.Last;
     public double HealthShare => Vitals.Health / Sim.Data.Vitals.Health.Max;
     public double FoodShare => Vitals.Food / Sim.Data.Vitals.Food.Max;
@@ -48,11 +47,8 @@ public sealed class Suit
     /// <summary>Somewhere that counts as a sealed room without being a structure's: the cryo bunker, heated and with air of its own.</summary>
     public Func<bool> Sheltered;
 
-    /// <summary>The place whose closed room a spot (feet) is in, or null: open doors and holes let the outside in.</summary>
-    public Func<Vector3, object> ClosedPlace;
-
-    /// <summary>The place a spot (feet) is in at all, closed room or not.</summary>
-    public Func<Vector3, object> InPlace;
+    /// <summary>The air of the closed room of a place a spot (feet) is in, held by the place, or null: open doors and holes let the outside in.</summary>
+    public Func<Vector3, RoomAir> PlaceAir;
 
     /// <summary>Where the survivor is breathing.</summary>
     public RoomKind Room { get; private set; }
@@ -60,18 +56,11 @@ public sealed class Suit
     /// <summary>In vacuum: no air at all round the suit (space, above the air's ceiling), outside any room holding its air and not under water.</summary>
     public bool InVacuum { get; private set; }
 
-    /// <summary>The air of the room the survivor is in (a vessel's or base's sealed room, a place's shut one), or null.</summary>
+    /// <summary>The air of the room the survivor is in (a vessel's or base's sealed room, a place's shut one), held by its structure or place, or null.</summary>
     public RoomAir Air { get; private set; }
 
     /// <summary>What is outside instead of the planet (space, in orbit), or null on the surface.</summary>
     public Func<Pos, double, Exposure> Beyond;
-
-    /// <summary>STAGING: tests' marked speed-up of rooms' air (1 in play).</summary>
-    public double ClimateTimeScale = 1;
-
-    readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, RoomAir> _airOf = new();
-    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vessel, Dictionary<Int3, RoomAir>> _roomsAir = new();
-    double _airClock;
 
     /// <summary>Out of a storm's reach (the game's cover check, physics step only).</summary>
     public Func<bool> UnderCover;
@@ -98,81 +87,35 @@ public sealed class Suit
     // ---- What the suit feels -----------------------------------------------------------------
 
     /// <summary>
-    /// The planet at a place and time, as survival's model wants it: the generator's temperature
-    /// field spread over the climate's range, the weather's own swing on top, warmer by day and
-    /// colder with height; the world's air at the head; the world's background radiation.
+    /// What the suit feels at a place and time: the air of the room the survivor is in, held by its structure or place (a structure's
+    /// sealed room its own; a place's closed room its air, the outside's radiation, a climate node in it still holding its band), the
+    /// bunker as it always was, else the world's own air (<see cref="SurfaceZone.Outside"/>), or space's.
     /// </summary>
     public Exposure Exposure(Pos p, double time)
     {
         if (InSealedRoom && Room == RoomKind.Bunker) return new Exposure(_climate.SealedRoomC, _climate.SealedRoomOxygen, 0, VolumeKind.Room, "Sealed room", double.PositiveInfinity);
-        if (InSealedRoom && Air != null)
-        {
-            // Its air while it lasts: a dead room on a world with none to breathe runs down to the world's.
-            // (A room's own air is never toxic: T4.4 lets the outside's into it.)
-            VitalsRules r = Sim.Data.Vitals;
-            VolumeKind? held = r.Oxygen.FreelyBreathable(Air.Oxygen, toxic: false, r.Temperature.HardToBreathe(Air.Temperature)) ? VolumeKind.Room : null;
-            return new Exposure(Air.Temperature, Air.Oxygen, 0, held, Room == RoomKind.Sealed ? "Sealed room" : "Unpowered room", double.PositiveInfinity);
-        }
-        Exposure outside = Outside(p, time, out double raw);
-        if (Room != RoomKind.Closed || Air == null) return outside;
-        // A shut room in a place: its walls' share of the way to comfortable, and a climate node in it still holds its band.
+        if (!InSealedRoom || Air == null) return Outside(p, time, out _);
+        double raw = 0;
+        Exposure outside = Room == RoomKind.Closed ? Outside(p, time, out raw) : default;
         double t = Air.Temperature;
-        if (outside.Temperature != raw) t = Math.Clamp(t, _zone.Data.Rules.ClimateNode.LowC, _zone.Data.Rules.ClimateNode.HighC);
-        return outside with { Temperature = t, Place = "Indoors" };
+        if (Room == RoomKind.Closed && outside.Temperature != raw) t = Math.Clamp(t, _zone.Data.Rules.ClimateNode.LowC, _zone.Data.Rules.ClimateNode.HighC);
+        // Its air while it lasts: a dead room on a world with none to breathe runs down to the world's.
+        VitalsRules r = Sim.Data.Vitals;
+        VolumeKind? held = r.Oxygen.FreelyBreathable(Air.Oxygen, Air.Toxic, r.Temperature.HardToBreathe(t)) ? VolumeKind.Room : null;
+        if (Room == RoomKind.Closed) return outside with { Temperature = t, OxygenPercent = Air.Oxygen, Toxic = Air.Toxic, Volume = held, Place = "Indoors" };
+        return new Exposure(t, Air.Oxygen, 0, held, Room == RoomKind.Sealed ? "Sealed room" : "Unpowered room", double.PositiveInfinity);
     }
 
     /// <summary>The world's own air at a spot, whatever room the survivor is in (a running climate node near it holding its band).</summary>
     public Exposure World(Pos p, double time) => Outside(p, time, out _);
 
-    /// <summary>The world's own air at a spot (a running climate node near it holding its band); raw is the temperature before the node.</summary>
+    /// <summary>The world's own air at a spot (space's, out in it), with how near lava is; raw is the temperature before a climate node.</summary>
     Exposure Outside(Pos p, double time, out double raw)
     {
-        raw = _climate.SealedRoomC;
-        if (Beyond != null)
-        {
-            Exposure beyond = Beyond(p, time);
-            raw = beyond.Temperature;
-            return beyond;
-        }
-        PlanetWorld planet = _zone.Planet;
-        double x = Mathx.WrapX(p.X, planet.Width), z = Mathx.Wrap(p.Z, planet.Height);
-        float field = planet.Map.Sample(planet.Map.Temperature, x, z);
-        double baseline = _zone.WorldRules.Celsius(field);
-        // The weather model's temperature is its archetype's base plus the weather's own change;
-        // only the change is added here (the base is already in the field).
-        double weather = _zone.Weather.Sim.Current.Temperature - _zone.Weather.Sim.Archetype.BaseTemperature;
-        double day = _climate.DayNightSwing * Math.Clamp(_zone.Sky.ToSun.Y * 2f, -1f, 1f);
-        double height = -_climate.LapsePerKm * Math.Max(0, p.Y - planet.Source.WaterLevel) / 1000.0; // over its sea
-        // The world's air at the head; under water, nothing to breathe: the suit on its own oxygen (or held breath).
-        var head = new Godot.Vector3((float)p.X, (float)p.Y + Survivor.EyeHeight, (float)p.Z);
-        var (oxygen, toxic) = _zone.Water.Under(head, out _) ? (0.0, false) : _zone.AirAt(head);
-        // The world's background, and what a nuclear crater and its ring left in the ground here.
-        double radiation = (_climate.RadiationByArchetype.TryGetValue(planet.Spec.Archetype.ToString(), out double rad) ? rad : 0) + planet.RadiationAt(x, z)
-            + StormFallout(planet, new Vector3((float)p.X, (float)p.Y, (float)p.Z));
-        double temperature = baseline + weather + day + height;
-        raw = temperature;
-        var rules = _zone.Data.Rules.ClimateNode;
-        var here = new Godot.Vector3((float)p.X, (float)p.Y, (float)p.Z);
-        foreach (Device d in _zone.Devices)
-            if (d.Running && d.GlobalPosition.DistanceSquaredTo(here) <= rules.Radius * rules.Radius)
-            {
-                temperature = Math.Clamp(temperature, rules.LowC, rules.HighC);
-                break;
-            }
-        return new Exposure(temperature, oxygen, radiation, null, planet.Palette.BiomeAt(x, z).ToString(), LavaMetres(p), toxic);
-    }
-
-    /// <summary>
-    /// What a dust storm carries on a world a nuclear war blasted, RAD: the dust it lifts is the craters' fallout, a share of the
-    /// strongest crater's reading, as deep as the point is in the storm. Nothing outside one, nothing on a world no blast touched.
-    /// </summary>
-    double StormFallout(PlanetWorld planet, Vector3 at)
-    {
-        float depth = _zone.Weather.Sim.DustDepth(at);
-        if (depth <= 0f) return 0;
-        float strongest = 0f;
-        foreach (PoiGenerator.Gen.Strike b in planet.Blasts) strongest = MathF.Max(strongest, b.Rad);
-        return depth * strongest * _climate.DustFallout;
+        if (Beyond == null) return _zone.Outside(p, time, out raw) with { LavaMetres = LavaMetres(p) };
+        Exposure beyond = Beyond(p, time);
+        raw = beyond.Temperature;
+        return beyond;
     }
 
     static readonly float[] LavaRings = { 1f, 2f, 3f, 5f, 8f, 12f };
@@ -235,75 +178,29 @@ public sealed class Suit
         return _roomHere is { Sealed: true };
     }
 
-    /// <summary>A room's name among its structure's: its least cell (the same while the room stands as it is).</summary>
-    static Int3 KeyOf(Room room)
-    {
-        Int3 k = room.Cells[0];
-        foreach (Int3 c in room.Cells)
-            if (c.Y < k.Y || c.Y == k.Y && (c.Z < k.Z || c.Z == k.Z && c.X < k.X)) k = c;
-        return k;
-    }
-
     // ---- A room's air ---------------------------------------------------------------------------
 
     /// <summary>
-    /// The room's air for this tick. The bunker is as it always was. A vessel's or base's sealed room
-    /// eases to comfortable while the structure is powered, holds a while once it is not, then drifts
-    /// to the outside's temperature and oxygen. A place's shut room goes part of the way from the
-    /// outside's temperature to comfortable. A room left open takes the outside's air at once.
+    /// The room the survivor breathes in this tick, and its air, held by its structure or place, never the suit: the bunker as it
+    /// always was; a sealed room of the structure they sit in or stand aboard (its life support running or not); a place's closed
+    /// room; else none, the world's air.
     /// </summary>
-    void Breathe(float dt, Survivor survivor)
+    void FindRoom(Survivor survivor)
     {
-        _airClock += dt * ClimateTimeScale;
-        Vessel v = survivor.Seated ?? survivor.Aboard;
         if (Beyond == null && (Sheltered?.Invoke() ?? false))
         {
-            (Room, Air) = (RoomKind.Bunker, null);
+            (InSealedRoom, Room, Air) = (true, RoomKind.Bunker, null);
             return;
         }
-        N.Vector3 at = survivor.Body.WorldPosition;
-        var here = new Pos(at.X, at.Y, at.Z);
-        if (v != null)
+        if ((survivor.Seated ?? survivor.Aboard) is Vessel v)
         {
-            Exposure world = Outside(here, Sim.Time, out double raw);
-            bool powered = v.LifeSupport;
-            Dictionary<Int3, RoomAir> rooms = _roomsAir.GetValue(v, _ => new Dictionary<Int3, RoomAir>());
-            // A door open or the hull holed: a room that is no longer sealed takes the outside's air.
-            foreach (var (key, was) in rooms)
-                if (!_roomAt.TryGetValue(key, out Room r) || !r.Sealed) was.Let(raw, world.OxygenPercent, _airClock);
-            if (!InSealedRoom)
-            {
-                (Room, Air) = (RoomKind.None, null);
-                return;
-            }
-            Int3 name = KeyOf(_roomHere);
-            if (!rooms.TryGetValue(name, out RoomAir air))
-                rooms[name] = air = new RoomAir(powered ? _climate.SealedRoomC : raw, powered ? _climate.SealedRoomOxygen : world.OxygenPercent, _airClock);
-            air.Advance(_airClock, powered, raw, world.OxygenPercent, _climate);
-            (Room, Air) = (powered ? RoomKind.Sealed : RoomKind.Unpowered, air);
+            InSealedRoom = InRoom(survivor);
+            Air = v.AirOf(_roomHere);
+            Room = Air == null ? RoomKind.None : v.LifeSupport ? RoomKind.Sealed : RoomKind.Unpowered;
             return;
         }
-        Godot.Vector3 feet = survivor.WorldFeet;
-        if (Beyond != null)
-        {
-            (Room, Air) = (RoomKind.None, null);
-            return;
-        }
-        if (ClosedPlace?.Invoke(feet) is { } place)
-        {
-            Outside(here, Sim.Time, out double raw);
-            double target = raw + (_climate.SealedRoomC - raw) * _climate.PlaceShelter;
-            RoomAir air = _airOf.GetValue(place, _ => new RoomAir(target, 0, _airClock));
-            air.Toward(_airClock, target, _climate.PlaceEaseSeconds);
-            (Room, Air) = (RoomKind.Closed, air);
-            return;
-        }
-        if (InPlace?.Invoke(feet) is { } opened && _airOf.TryGetValue(opened, out RoomAir left))
-        {
-            Outside(here, Sim.Time, out double raw);
-            left.Let(raw, 0, _airClock); // its door open or a wall gone: the room is the weather's
-        }
-        (Room, Air) = (RoomKind.None, null);
+        Air = Beyond == null ? PlaceAir?.Invoke(survivor.WorldFeet) : null;
+        (InSealedRoom, Room) = (Air != null, Air != null ? RoomKind.Closed : RoomKind.None);
     }
 
     // ---- Each tick ------------------------------------------------------------------------------
@@ -313,8 +210,7 @@ public sealed class Suit
     {
         N.Vector3 at = survivor.Body.WorldPosition;
         Sim.Player.Position = new Pos(at.X, at.Y, at.Z);
-        InSealedRoom = InRoom(survivor) || (Beyond == null && (Sheltered?.Invoke() ?? false));
-        Breathe(dt, survivor);
+        FindRoom(survivor);
         _riding = survivor.Seated != null || survivor.OnBike != null;
         _miningLeft -= dt;
         Activity activity = new(PaceOf(survivor), Mining: _miningLeft > 0f, FallSpeed: survivor.ImpactSpeed);
@@ -405,7 +301,7 @@ public sealed class Suit
         if (Vitals.Dead)
         {
             int events = Sim.Events.Count;
-            Sim.Tick(0, default); // lets the model notice: the backpack and the death message
+            Sim.Tick(0, default); // lets the model notice: the death message
             for (int i = events; i < Sim.Events.Count; i++) Said?.Invoke(Sim.Events[i]);
         }
         return lost;

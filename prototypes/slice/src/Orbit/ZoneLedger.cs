@@ -39,8 +39,8 @@ public sealed class ZoneLedger
 
     public static string StarZoneOf(int star) => Star + star;
 
-    /// <summary>Where a holder in a freed zone was, to be put back: a structure's blueprint and its turn (x, y, z, w), and its place in its zone's world.</summary>
-    public sealed record Placing(string Blueprint, float[] At, float[] Turn);
+    /// <summary>Where a holder in a freed zone was, to be put back: a structure's blueprint and its turn (x, y, z, w), its place in its zone's world, and its rooms' air.</summary>
+    public sealed record Placing(string Blueprint, float[] At, float[] Turn, Slice.Vessels.Vessel.AirRecord[] Air = null);
 
     /// <summary>
     /// Records in zones out of play now (a star's zone folded away from), by zone: kept as they are, never taken for

@@ -175,7 +175,7 @@ public sealed class SleeperTool
         Aim();
         // On a block of ours: outlined, with what comes back. Someone else's isn't ours to take down.
         OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown();
-        if (OnStructure && !TakesWhole(Builder.TargetVessel)) { OnStructure = false; Builder.Hide(); }
+        if (OnStructure && Builder.TargetDevice == null && !TakesWhole(Builder.TargetVessel)) { OnStructure = false; Builder.Hide(); }
         if (OnStructure) TargetLabel = Builder.Verdict;
         BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Bolt.Range);
         Firing = trigger && !_suit.Dead && Mode == ToolMode.Gather;
@@ -455,7 +455,6 @@ public sealed class SleeperTool
         else
         {
             double scaleUp = tree ? rules.TreeYield : 1f;
-            _suit.Kit.Organics += _yields.OrganicsPerPlant * size * scaleUp * share;
             Earn(Biomass, Math.Max(1.0, Math.Round(_yields.BiomassPerPlant * size)) * scaleUp * share, got);
         }
         Vector3 crown = plant + Vector3.Up * (tree ? Math.Min(6f, species == null ? 2.2f * size + 1f : species.Height * scale * 0.5f) : 0.6f * size);
@@ -556,6 +555,14 @@ public sealed class SleeperTool
                 MassHit?.Invoke(mass);
                 Strike(at, Vector3.One * 0.4f, 3, attack: true);
                 return;
+        }
+        // A survival kit device of ours: packed up, back in the bag with its fuel.
+        if (OnStructure && Builder.TargetDevice is { } kit)
+        {
+            Strike(kit.GlobalPosition + Vector3.Up * 0.5f, Vector3.One * 0.5f, 3);
+            Builder.TakeDown(kit);
+            TakenWhole++;
+            return;
         }
         // Our own block or deco piece, outlined (from inside, the cabin's walls are met as ground): it comes back whole.
         if (OnStructure)

@@ -81,6 +81,9 @@ public partial class Game : Node3D
     /// <summary>The game's one clock (ARCHITECTURE.md 2: one per game), s of play since the start: what records note their time by.</summary>
     public double Clock { get; private set; }
 
+    /// <summary>STAGING: tests' marked speed-up of the game clock, so rooms' air passes minutes in seconds of a run (1 in play).</summary>
+    public double ClockScale = 1;
+
     // The view's read of the local sleeper (camera, visor, menus, sound; and tests). Simulation never reads these: it takes the sleeper it acts for.
     public Survivor Survivor => Local?.Body;
     public Suit Suit => Local?.Suit;
@@ -133,7 +136,6 @@ public partial class Game : Node3D
 
 
     Vector2 _stick;
-    readonly Dictionary<int, Node3D> _replicators = new();
     readonly List<WarningEntry> _warnings = new();
 
     public override void _Ready()
@@ -622,9 +624,8 @@ public partial class Game : Node3D
                 else Select(i);
             }
         if (c.WasPressed(Key.Y)) SwitchBar();
-        if (c.WasPressed(Key.F) && !OpenCryopod() && !PickUpPod()) TrySit();
+        if (c.WasPressed(Key.F) && !OpenCryopod()) TrySit();
         if (c.WasPressed(Key.E)) Use();
-        if (c.WasPressed(Key.B)) Report(Local.Suit.Sim.DeployOrPack(FeetPos()));
         if (c.WasPressed(Key.H)) Report(Local.Suit.Sim.ToggleHelmet());
         HandKind hand = Local.Pack.Hand;
         if (hand == HandKind.Weapon)
@@ -757,12 +758,6 @@ public partial class Game : Node3D
 
     void Report(Outcome o) { if (!o.Ok) Say(o.Message, Tones.Caution); } // what worked shows for itself
 
-    Pos FeetPos()
-    {
-        N.Vector3 p = Local.Body.Body.WorldPosition;
-        return new Pos(p.X, p.Y, p.Z);
-    }
-
     // ---- Each tick: after the physics ----------------------------------------------------------
 
     /// <summary>After the physics host and the world have stepped: the body's frame, the suit, the tools, the machines.</summary>
@@ -773,7 +768,7 @@ public partial class Game : Node3D
             Controls.EndTick();
             return;
         }
-        Clock += dt;
+        Clock += dt * ClockScale;
         Bikes.Tick(dt);
         if (Local.Body.OnBike is HoverBike ridden) Local.Body.Yaw += ridden.LastTurn;
         // Every sleeper's body, suit and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
@@ -781,6 +776,7 @@ public partial class Game : Node3D
         {
             s.Body.AfterPhysics(dt);
             s.Suit.Tick(dt, s.Body);
+            if (s.Suit.Sim.WantsAir) PlugAir(s);
             s.Target.Sync();
             if (s != Local) Held(s, null, dt);
         }
@@ -984,7 +980,6 @@ public partial class Game : Node3D
     {
         if (Zone == null) return; // the start screen is up
         KeepSettingsApplied();
-        if (Local != null) SyncReplicators();
         if (Interactive)
         {
             var want = Menu.IsOpen ? Input.MouseModeEnum.Visible : _menuWasOpen ? Input.MouseModeEnum.Captured : Input.MouseMode;
@@ -1026,35 +1021,6 @@ public partial class Game : Node3D
         Surface.Infra.Heading = heading;
         if (Zone.Pois != null) Zone.Pois.Heading = heading;
         if (Places != null) Places.Heading = heading;
-    }
-
-    /// <summary>The survival replicators set down in the world, drawn as the kit's little cabinet.</summary>
-    void SyncReplicators()
-    {
-        var seen = new HashSet<int>();
-        foreach (Replicator r in Local.Suit.Sim.Replicators)
-        {
-            seen.Add(r.Id);
-            if (_replicators.ContainsKey(r.Id)) continue;
-            var node = new Node3D { Name = $"Replicator{r.Id}", Position = new Vector3((float)r.Position.X, (float)r.Position.Y, (float)r.Position.Z) };
-            node.AddChild(new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = new Vector3(0.6f, 0.9f, 0.5f) }, Position = Vector3.Up * 0.45f,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("0a9396"), Roughness = 0.5f, Metallic = 0.3f },
-            });
-            node.AddChild(new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = new Vector3(0.62f, 0.12f, 0.52f) }, Position = Vector3.Up * 0.7f,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("f4a100"), EmissionEnabled = true, Emission = new Color("f4a100"), EmissionEnergyMultiplier = 0.6f },
-            });
-            Zone.AddChild(node);
-            _replicators[r.Id] = node;
-        }
-        foreach (int id in _replicators.Keys.Where(id => !seen.Contains(id)).ToList())
-        {
-            _replicators[id].QueueFree();
-            _replicators.Remove(id);
-        }
     }
 
     /// <summary>Runs <see cref="Game.AfterPhysics"/> once the physics host (-10) and the world's logic (0) have stepped.</summary>

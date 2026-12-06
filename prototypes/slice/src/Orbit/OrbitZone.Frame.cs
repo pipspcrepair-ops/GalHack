@@ -30,6 +30,14 @@ public partial class OrbitZone
     public override bool Toxic => false;
     public override bool HasWater => false;
 
+    /// <summary>Space's air outside its rooms: none (<see cref="OrbitRules.SpaceRules.Vacuum"/>).</summary>
+    public override SurvivalVitals.Model.Exposure Outside(SurvivalVitals.Model.Pos p, double time, out double raw)
+    {
+        SurvivalVitals.Model.Exposure vacuum = Rules.Space.Vacuum;
+        raw = vacuum.Temperature;
+        return vacuum;
+    }
+
     /// <summary>Space's hour: the system's one clock's.</summary>
     public override double TimeOfDay => Days() - Math.Floor(Days());
 
