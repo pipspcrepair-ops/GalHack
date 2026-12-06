@@ -154,3 +154,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Bunker to ship: "I put a generator, a container for fuel, some thrusters, gyros and a command chair on the sleeper bunker. As soon as I set it to ship mode, the whole bunker instantly relocated to be resting on the ground."
 - Dig-out on lift-off: "One of the earliest prototypes and tests had it" (capital-base's CutFree, DESIGN.md "Clean liftoff").
 - Lift-off job placing: "Just reallocate the job my dude.", then "I mean reassign the job to the correct tier level, not move a t7 into t2" (T1.16, after T1.11, beside T2.3).
+- Core on a coreless POI: "I tried attaching a core to a POI that didn't have a core but it doesn't recognise them as objects at all", then "Yes, add it to F34. It's a fundamental feature, I'm surprised it not in there already".
+- Overlapping structures: "we can overlap core structure blocks in the same space at current. I could put core blocks inside core blocks inside core blocks, I can extend blocks from core structures to overlap other core structures."

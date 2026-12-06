@@ -1162,6 +1162,11 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **The rule:** a vessel built whole stays whole until something harms it; and Staging takes the vessel it built by its own reference, never by counting blocks (one path).
 - **Proof:** a before record of the lost block on that seed; then the Skiff keeps all 95 blocks and the climb boards on a new seed of every kind that can start.
 
+**T7.30 One cell holds one block, across every structure** [#829](https://github.com/pipspcrepair-ops/GalHack/issues/829) (S, medium effort, Planning's estimate; no dependencies)
+- **The bug** (owner, 6 Dec, playing test: "we can overlap core structure blocks in the same space at current. I could put core blocks inside core blocks inside core blocks, I can extend blocks from core structures to overlap other core structures."). `Building.Check` (prototypes/building/src/Structures/Building.cs:111, used by the build tool, Construction/BuildTool.cs:543) tests a cell only against the structure being built on (`Blocked(s, …)`), so a block or a starter block can go where another structure's block already stands. A whole blueprint set down does test the site (`Blocked`, BuildTool.Whole.cs:288), so single blocks are the gap.
+- **The rule:** a block is placed only where no other structure's block, no place's block or shape, and no body stands (nothing passes through shapes), read through the one solid query every placement uses. Building into terrain stays (keyed in, T1.16). A structure inside another's open space, a cabin inside a cabin, is allowed, because it holds empty cells, not the other's blocks. Joining two structures is welding (F34), never overlap. The tool says what is in the way.
+- **Proof:** a before shot of a core inside a core and of a block run into another structure; then both are refused with the reason, on a new seed of every kind that can start, while a block on a cabin's floor inside a ship still places.
+
 ## Test upkeep, off the loop's path
 
 (owner, 2 Dec: "You have the director wasting time on non-essential bug fixes"). A gate line or a test fault is placed here with a known-failure row and is not worked, unless it blocks the journey (then it goes with the task it blocks) or the owner pulls it forward. A gate line from a game bug goes to that bug's own task, not here.
@@ -1599,7 +1604,8 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 
 **F34 Welding** [#67](https://github.com/pipspcrepair-ops/GalHack/issues/67) (after T2.7, and T4.2, whose interface it uses)
 - **Builds:** welding a coreless structure onto a ship, snap-welding a loose piece, and plating and welding onto places on the 1 m grid through T4.2's interface (one-metre-grid.md 10; playtest-list.md@74c914fb 522).
-- **Proof:** a welded piece flies with the ship and comes away when cut.
+- **Coring a coreless place** (owner, 6 Dec: "Yes, add it to F34. It's a fundamental feature, I'm surprised it not in there already"; DESIGN.md "Welding": "If both are fixed there is no weld: put a core on the coreless one and build onto it"): a core placed on any coreless POI, building or wreck makes it a structure under that core, claimed by its placer, built onto like any other, and lifted off by T1.16's Clean liftoff if it has the lift. Today the build tool sees only `Structure`, never a `Place`, so a core put against a POI finds nothing to join (owner, 6 Dec, playing test).
+- **Proof:** a welded piece flies with the ship and comes away when cut. A core placed on a coreless POI on a new seed of every kind that can start makes it the placer's structure: blocks built onto it join it, it shows as theirs, and with thrusters it lifts off.
 
 **F43 Base invasions** [#77](https://github.com/pipspcrepair-ops/GalHack/issues/77) (after F21; the owner's build order puts invasions after enemy bases)
 - **Builds:** invasions of bases and their sirens (decided-vs-built.md section 4), beyond F22's raid on a base that won't pay its tribute: F22 builds the one attack on a sleeper's base, and this adds invasions by the faction's own reasons and the siren. F21's raids are on settlements, rolled as world events, never on a sleeper's base.

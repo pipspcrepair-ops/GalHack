@@ -43,6 +43,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Flight vs Hover**: Flight holds altitude near the ground; Hover hovers, costs less power and is the steadier weapons platform (4 Dec) → §12, §14
 - **Unpowered ships stop**: a ship that loses its last pilot's chair powers off and, in space, gradually comes to a stop so nothing drifts forever (4 Dec) → §12
 - **Two crew roles**: Pilot and Gunner; no navigation role (4 Dec) → §12, root-fix-tasks.md
+- **Core a coreless place**: a core put on any coreless POI makes it yours to build onto. "It's a fundamental feature" (6 Dec) → root-fix-tasks.md F34, DESIGN "Welding"
 - **No chairs on others' cores**: replace the core with ours or hack it to the Sleepers (17 Nov, 4 Dec) → §16
 - **No CPU**: power draw is the limit; capacitors leak and explode (12 Nov) → §13
 - **No fuel tanks**: all fuel sits in core storage; the panel shows minutes of fuel left, no gauges or fill buttons (15 Nov, 4 Dec) → §13, §20
