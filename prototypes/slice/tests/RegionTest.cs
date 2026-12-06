@@ -191,7 +191,8 @@ public partial class RegionTest : Node
     {
         int coldSnow = 0, cold = 0, warmRain = 0, warm = 0, warmSnow = 0;
         // A blizzard staged on the kinds whose weather has them (cold ground), and on those whose ground runs warm (above freezing).
-        var snowy = KindsWhere(_data, s => s.Share(WeatherKind.Blizzard) > 0f), warmKinds = KindsWhere(_data, s => s.Archetype.BaseTemperature > 0f);
+        var snowy = KindsWhere(_data, s => s.Share(WeatherKind.Blizzard) > 0f);
+        var warmKinds = KindsWhere(_data, s => s.Archetype.BaseTemperature > 0f);
         for (int n = 0; n < 4; n++)
         {
             World w = Roll(n % 2 == 0 ? snowy : warmKinds);
@@ -225,7 +226,8 @@ public partial class RegionTest : Node
     {
         int damp = 0, dampFog = 0, dry = 0, dryFog = 0;
         // Fog staged on the kinds whose weather has it (damp ground), and on those whose weather has dust storms (dry ground).
-        var foggy = KindsWhere(_data, s => s.Share(WeatherKind.Fog) > 0f), dusty = KindsWhere(_data, s => s.Share(WeatherKind.DustStorm) > 0f);
+        var foggy = KindsWhere(_data, s => s.Share(WeatherKind.Fog) > 0f);
+        var dusty = KindsWhere(_data, s => s.Share(WeatherKind.DustStorm) > 0f);
         for (int n = 0; n < 4; n++)
         {
             World w = Roll(n % 2 == 0 ? foggy : dusty);
