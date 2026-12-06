@@ -90,53 +90,67 @@ public partial class TickMatchTest : Node
     readonly List<string> _entered = new();
     int _enteredTicks;
 
+    static readonly string[] Routes = { "walk", "bike", "flight", "fly-in" };
+
+    /// <summary>
+    /// Each route judged once: on a world where something outside T1.11 pushed the sleeper off before a route crossed its boundaries, only
+    /// the routes not yet judged are played again on a world rolled afresh; a route judged keeps its verdict and the world it was judged on.
+    /// T1.11 parting on any world fails at once. After <see cref="MostOtherCauses"/> worlds with a route still unjudged, it fails.
+    /// </summary>
     IEnumerable<int> Scenario()
     {
-        var tried = new List<string>();
+        var pending = new List<string>(Routes);
+        var judgedOn = new Dictionary<string, string>();
+        var worlds = new List<string>();
+        int found = 0;
+        _entered.Clear();
+        _enteredTicks = 0;
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
         {
-            _entered.Clear();
-            _enteredTicks = 0;
             var normal = new List<Print>();
-            var crossings = new Dictionary<string, int>();
-            GD.Print($"-- {world}: paced normally --");
-            foreach (int x in Play(world, disturbed: false, normal, null, crossings)) yield return x;
+            GD.Print($"-- {world}: paced normally ({string.Join(", ", pending)}) --");
+            foreach (int x in Play(world, disturbed: false, pending, normal, null)) yield return x;
             var disturbed = new List<Print>();
             string failed = null;
-            var found = new List<string>();
+            var parts = new List<string>();
             int judged = int.MaxValue;
             GD.Print($"-- {world}: again on the minimum spec's stand-in, under a busy load --");
-            foreach (int x in Play(world, disturbed: true, disturbed, normal, null, f => failed = f, found.Add, t => judged = t)) yield return x;
-            // The boundaries each route crossed while it could be judged (once the sleeper is pushed off by something outside T1.11, what
-            // streams round them follows them, and can't be).
-            crossings = normal.Take(Math.Min(judged, normal.Count)).Where(t => t.Route).GroupBy(t => t.Phase)
-                .ToDictionary(g => g.Key, g => g.Zip(g.Skip(1), (a, b) => a.Column != b.Column ? 1 : 0).Sum());
-            foreach (string name in new[] { "walk", "bike", "flight", "fly-in" }) crossings.TryAdd(name, 0);
-            string routes = string.Join(", ", crossings.Select(c => $"{c.Key} {c.Value}")) + (judged < normal.Count ? $" (judged to tick {judged})" : "");
-            foreach (string f in found) GD.Print($"  OUTSIDE T1.11: {f}");
-            // A world whose routes crossed too few boundaries while they could be judged can't judge it: rolled again.
-            if (crossings.Values.Any(c => c < LeastCrossings))
+            foreach (int x in Play(world, disturbed: true, pending, disturbed, normal, f => failed = f, parts.Add, t => judged = t)) yield return x;
+            foreach (string f in parts) GD.Print($"  OUTSIDE T1.11: {f}");
+            found += parts.Count;
+            bool whole = judged < normal.Count || normal.Count == disturbed.Count;
+            if (failed != null || !whole)
             {
-                tried.Add($"{world}: a route crossed under {LeastCrossings} column boundaries ({routes})");
-                GD.Print($"  not judged on this world ({tried.Count} of {MostOtherCauses}), so the world is rolled again: {tried[^1]}");
-                if (tried.Count < MostOtherCauses) continue;
-                Fail($"two runs of one seed match tick for tick: {MostOtherCauses} worlds couldn't be judged: {string.Join(" | ", tried)}");
+                Fail($"two runs of one seed match tick for tick in what T1.11 governs ({world}): {failed ?? $"{normal.Count} ticks against {disturbed.Count}"}");
                 yield break;
             }
-            Check(_enteredTicks == 0, $"nothing the sleeper walks, rides or flies enters a column before its collision is live, at any speed: ticks one round them wasn't live as they moved: {string.Join(", ", _entered)} ({world})");
-            bool whole = judged < normal.Count || normal.Count == disturbed.Count;
-            Check(failed == null && whole,
-                $"two runs of one seed match tick for tick in what T1.11 governs (every live terrain, tree and infra collider and its shapes' hash every tick; the sleeper, their vehicle and every body until something outside it parts) through a walk, a bike ride, a flight and a fly-in, one paced normally and one on the stand-in under load ({world}; {normal.Count} ticks; column boundaries crossed: {routes}; parts outside it: {found.Count})"
-                + (failed != null ? $": {failed}" : !whole ? $": {normal.Count} ticks against {disturbed.Count}" : ""));
+            // The boundaries each route crossed while it could be judged (once the sleeper is pushed off by something outside T1.11, what
+            // streams round them follows them, and can't be): a route that crossed enough is judged here.
+            var crossings = normal.Take(Math.Min(judged, normal.Count)).Where(t => t.Route).GroupBy(t => t.Phase)
+                .ToDictionary(g => g.Key, g => g.Zip(g.Skip(1), (a, b) => a.Column != b.Column ? 1 : 0).Sum());
+            string counts = string.Join(", ", pending.Select(r => $"{r} {crossings.GetValueOrDefault(r)}")) + (judged < normal.Count ? $" (judged to tick {judged})" : "");
+            worlds.Add($"{world}: {counts}");
+            foreach (string r in pending.Where(r => crossings.GetValueOrDefault(r) >= LeastCrossings).ToList())
+            {
+                judgedOn[r] = $"{world} ({crossings[r]} boundaries)";
+                pending.Remove(r);
+            }
+            if (pending.Count == 0) break;
+            GD.Print($"  routes still to judge after {worlds.Count} of {MostOtherCauses} worlds: {string.Join(", ", pending)} (under {LeastCrossings} column boundaries before something outside T1.11 parted: {counts}); a world rolled afresh plays them");
+            if (worlds.Count < MostOtherCauses) continue;
+            Fail($"two runs of one seed match tick for tick: after {MostOtherCauses} worlds {string.Join(", ", pending)} couldn't be judged ({string.Join(" | ", worlds)})");
             yield break;
         }
+        Check(_enteredTicks == 0, $"nothing the sleeper walks, rides or flies enters a column before its collision is live, at any speed: ticks one round them wasn't live as they moved: {string.Join(", ", _entered)}");
+        Check(pending.Count == 0,
+            $"two runs of one seed match tick for tick in what T1.11 governs (every live terrain, tree and infra collider and its shapes' hash every tick; the sleeper, their vehicle and every body until something outside it parts) through a walk, a bike ride, a flight and a fly-in, one paced normally and one on the stand-in under load (judged: {string.Join("; ", Routes.Select(r => $"{r} on {judgedOn[r]}"))}; parts outside it: {found})");
     }
 
     /// <summary>
     /// One play of a world: set up, then the three routes, a fingerprint every tick. Against <paramref name="against"/> (the run paced
     /// normally), it stops at the first tick that differs and tells it.
     /// </summary>
-    IEnumerable<int> Play(WorldChoice world, bool disturbed, List<Print> into, List<Print> against, Dictionary<string, int> crossings, Action<string> failed = null, Action<string> found = null, Action<int> judged = null)
+    IEnumerable<int> Play(WorldChoice world, bool disturbed, ICollection<string> routes, List<Print> into, List<Print> against, Action<string> failed = null, Action<string> found = null, Action<int> judged = null)
     {
         var me = Process.GetCurrentProcess();
         me.ProcessorAffinity = disturbed ? (IntPtr)0x55 : (IntPtr)((1L << System.Environment.ProcessorCount) - 1);
@@ -166,7 +180,7 @@ public partial class TickMatchTest : Node
         // the route itself for its ticks.
         IEnumerable<int> Recorded(string name, IEnumerable<int> setUp, IEnumerable<int> route, int ticks)
         {
-            if (stop) yield break; // judged to an earlier tick: no route after it is set up (its set-up reads the one before's vessel)
+            if (stop || !routes.Contains(name)) yield break; // judged to an earlier tick, or judged on a world before: not played
             phase = name;
             foreach (int _ in setUp)
             {
@@ -278,6 +292,18 @@ public partial class TickMatchTest : Node
         {
             if (_game.Survivor.OnBike != null) foreach (int x in _drive.Tap(Key.F)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
+            // Staged clear of the places (their blocks stand on the clock, outside T1.11, and a sleeper boarding among them is pushed
+            // off by them, so the flight can't be judged): set down first at a flat spot 120 m from any, as a player walks clear.
+            bool NearPlace(Vector3 p) => zone.Planet.Pois.Any(site => site.Instance != null && _game.Places.DistanceTo(site, p) < 120f);
+            if (NearPlace(_game.Survivor.WorldFeet))
+            {
+                var play = new Playthrough(_game);
+                Vector3 from = _game.Survivor.WorldFeet, clear = from;
+                for (int k = 0; k < 12 && NearPlace(clear); k++) clear = play.FlatSpot(from, 150f + 60f * k, startAngle: k * 0.9f, span: 8f);
+                _game.Survivor.PlaceOutside((clear + Vector3.Up * 0.3f).ToNumerics());
+                GD.Print($"  (setup: set down clear of the places at {clear}, to board)");
+                foreach (int x in _drive.Wait(60)) yield return x;
+            }
             foreach (int x in _drive.Harness.Ship(v => ship = v)) yield return x;
             if (ship == null) throw new InvalidOperationException("the harness's Skiff wasn't set down");
             foreach (int x in _drive.Harness.Board(ship)) yield return x;
@@ -303,7 +329,7 @@ public partial class TickMatchTest : Node
         {
             // SETUP SHORTCUT (printed): the Skiff set down landed 400 m short of a flavour ruin 1.5 to 4 km off (2 km on where none is).
             // (Broken to a wreck in the flight, as on a lava world's ground: the harness's next Skiff, boarded.)
-            if (ship.Controller == null) foreach (int x in Board()) yield return x;
+            if (ship?.Controller == null) foreach (int x in Board()) yield return x; // (or the flight was judged on a world before)
             Vector3 from = ship.Body.Position.ToGodot();
             float Away(Vector3 c) => new Vector2(c.X - from.X, c.Z - from.Z).Length();
             var ruins = (zone.Planet.Infra?.Ruins ?? new()).Select(r => zone.Planet.NearestCopy(new Vector3((float)r.Center.X, 0f, (float)r.Center.Z), from))
@@ -328,7 +354,6 @@ public partial class TickMatchTest : Node
         }
         foreach (int x in Recorded("fly-in", SetDownFar(), FlyIn(), ArriveTicks)) yield return x;
 
-        if (crossings != null) foreach (var (k, v) in crossed) crossings[k] = v;
         SolidQueue q = streamer.Arrivals;
         string Latencies() => string.Join(", ", q.Latency.Select(k =>
         {
