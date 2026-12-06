@@ -16,12 +16,15 @@ namespace Slice.Tests;
 /// - after dark (--time to give the hour), when the galaxy's heart stands highest: the heart looked at straight, zoomed so its
 ///   disc spans from under a pixel to 24, the eye wandering over a pixel;
 /// - every body the sky draws that is up then (worlds, moons, a giant and its ring), the same way, with the galaxy out;
-/// - whole turns 1.7 and 40 m up. "FLASH" lines; a bad frame names what the sky draws nearest it.
+/// - whole turns 1.7 and 40 m up;
+/// - the horizon at noon, sunrise and sunset, under the world's own weather and under thick fog, from the ground and a flight's
+///   height (the horizon flashes of 3 and 6 Dec). "FLASH" lines; a bad frame names what the sky draws nearest it.
 /// </summary>
 public sealed partial class Staging
 {
     IEnumerable<int> FlashView()
     {
+        WeatherKind own = _game.Zone.Weather.Sim.Dominant;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -163,6 +166,48 @@ public sealed partial class Staging
             foreach (int x in Settle(eye)) yield return x;
             foreach (int x in Pass($"turning {up:F1} m up", eye, 480, Turn)) yield return x;
         }
+
+        // The horizon at noon, sunrise and sunset, under the world's own weather and under thick fog (slice 2; owner, 6 Dec: "horizon
+        // flashes when playing on tropical planet type", "Time of day may also effect when the nan lights appear"). Where the land,
+        // the sea and the far sheet past them meet the sky a pixel is often only partly covered, and under MSAA it is shaded past
+        // its triangle (the sheet's fog overflowed there: Globe's seen_distance). From the ground on the highest ground within
+        // 1.5 km of the start and from a flight's height over it: at noon facing the way the land out to the horizon lies lowest
+        // (the sea, where there is one), sweeping either side; with the sun low, whole turns. The eye wanders over a pixel.
+        var planet = _game.Zone.Planet;
+        float sea = planet.Map.Spec.Sea.Level;
+        float Rise(Vector3 eye, Vector3 way, float d)
+        {
+            Vector3 p = planet.Canonical(eye + way * d);
+            return (MathF.Max(planet.GroundHeight(p.X, p.Z), sea) - PlanetSurface.Terrain.TerrainStreamer.RoundSink(d) - eye.Y) / d;
+        }
+        // The horizon shows along a way when nothing nearer than where the land starts sinking stands as high in the view.
+        bool Shows(Vector3 eye, Vector3 way) => Enumerable.Range(1, 39).Max(k => Rise(eye, way, k * 50f))
+            < Enumerable.Range(40, 140).Max(k => Rise(eye, way, k * 50f));
+        Vector3 hill = Hilltop(start, 1500f);
+        var times = new[] { ("noon", HighSun(_game)), ("sunrise", SunUp(_game, setting: false)), ("sunset", SunUp(_game, setting: true)) };
+        foreach (float up in new[] { 1.7f, 47f })
+        {
+            Vector3 eye = hill + Vector3.Up * up;
+            Vector3? low = Enumerable.Range(0, 72).Select(k => new Vector3(MathF.Sin(k * MathF.Tau / 72f), 0f, MathF.Cos(k * MathF.Tau / 72f)))
+                .Where(w => Shows(eye, w)).OrderBy(w => Enumerable.Range(4, 13).Sum(k => Rise(eye, w, k * 500f))).Cast<Vector3?>().FirstOrDefault();
+            if (check) Check(low != null, $"the horizon shows from {up:F1} m over the highest ground near the start, {_game.World}{(low == null ? ": no way out to it of 72" : "")}");
+            if (low is not Vector3 way) continue;
+            foreach (int x in Settle(eye)) yield return x;
+            foreach (WeatherKind weather in new[] { own, WeatherKind.Fog })
+            {
+                _game.Zone.Weather.Sim.Snap(weather);
+                foreach (var (time, at) in times)
+                {
+                    sky.TimeOfDay = at;
+                    sky.Track();
+                    when = System.FormattableString.Invariant($"at {time}, {at:F3} of the day (the sun {Mathf.RadToDeg(MathF.Asin(sky.ToSun.Y)):F1} degrees up), in {weather}");
+                    Func<int, Vector3> look = time == "noon" ? f => Near(way.Rotated(Vector3.Up, 0.5f * MathF.Sin(f * MathF.Tau / 300f)) + Vector3.Down * 0.01f, f)
+                        : f => Near(Turn(f * 8 / 5), f);
+                    foreach (int x in Pass($"{(time == "noon" ? "facing the horizon" : "turning")} at {time} in {weather}, {up:F1} m up", eye, 300, look)) yield return x;
+                }
+            }
+        }
         _game.FixedCamera = null;
+        foreach (int x in watch.Drain()) yield return x;
     }
 }

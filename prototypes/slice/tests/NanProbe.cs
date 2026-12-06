@@ -186,6 +186,16 @@ public partial class NanWatch : Node
 
     public override void _Ready() => ProcessMode = ProcessModeEnum.Always;
 
+    /// <summary>
+    /// Stops probing and waits (a few frames) for the counts still on their way, so the probe is let go with no read waiting
+    /// on its buffer (two runs that quit with one on its way ended in an access violation).
+    /// </summary>
+    public IEnumerable<int> Drain()
+    {
+        Probe.Enabled = false;
+        for (int i = 0; i < 60 && System.Threading.Interlocked.Read(ref Probe.Returned) < System.Threading.Interlocked.Read(ref Probe.Probed); i++) yield return 0;
+    }
+
     public override void _ExitTree()
     {
         Probe?.Release();
@@ -208,10 +218,11 @@ public partial class NanWatch : Node
             }
             if (--Plant == 0) foreach (MeshInstance3D m in _planted) m.QueueFree();
         }
-        // Kept on whichever world environment draws the view now (a world's sky can be rebuilt).
+        // Kept on whichever world environment draws the view now (a world's sky can be rebuilt). Each world sits in a viewport of
+        // its own that is never drawn; the view draws one by taking its World3D (T2.2), so the environment is the one in that world.
         foreach (WorldEnvironment w in GetParent().FindChildren("*", "WorldEnvironment", true, false).OfType<WorldEnvironment>())
         {
-            if (w.GetViewport() != GetViewport()) continue;
+            if (w.GetViewport().FindWorld3D() != GetViewport().FindWorld3D()) continue;
             w.Compositor ??= new Compositor();
             if (!w.Compositor.CompositorEffects.Contains(Probe)) w.Compositor.CompositorEffects = new Godot.Collections.Array<CompositorEffect>(w.Compositor.CompositorEffects) { Probe };
         }

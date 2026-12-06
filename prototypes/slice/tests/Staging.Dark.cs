@@ -49,6 +49,21 @@ public sealed partial class Staging
         return Enumerable.Range(0, 48).Select(i => i / 48.0).OrderBy(t => (highest ? -1f : 1f) * sky.SunAt(t).Y).First();
     }
 
+    /// <summary>
+    /// The hour the sun stands a degree over the horizon as it rises (or, <paramref name="setting"/>, as it sets), read off the sky's
+    /// own track from noon; where it never comes that low, the hour it is lowest on that side of noon.
+    /// </summary>
+    public static double SunUp(Game.Game game, bool setting)
+    {
+        const int Steps = 2000;
+        var sky = game.Zone.Sky;
+        float[] up = Enumerable.Range(0, Steps).Select(k => sky.SunAt(k / (double)Steps).Y).ToArray();
+        int noon = Array.IndexOf(up, up.Max()), way = setting ? 1 : -1, at = noon;
+        for (int k = 1; k < Steps / 2 && up[at] >= MathF.Sin(Mathf.DegToRad(1f)); k++)
+            if (up[(noon + way * k + Steps) % Steps] < up[at]) at = (noon + way * k + Steps) % Steps;
+        return at / (double)Steps;
+    }
+
     float _gpuTotal;
     int _gpuFrames;
 
