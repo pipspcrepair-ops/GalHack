@@ -37,6 +37,9 @@ public partial class EdgeShotTest : FocusScene
     /// <summary>Run windowed with <c>--shots=DIR</c>: each way's aim and its hit saved there as pictures.</summary>
     readonly string _shots = Arg("shots");
     int _way;
+    /// <summary>The last way's outcome (<see cref="Across"/>): the creature hurt with the focus gone round, and the numbers.</summary>
+    bool _hit;
+    string _seen;
     void Snap(string name) { if (_shots != null) GetViewport().GetTexture().GetImage().SavePng($"{_shots}/edge-{_way}-{name}.png"); }
 
     protected override IEnumerable<int> Scenario()
@@ -106,12 +109,13 @@ public partial class EdgeShotTest : FocusScene
         GD.Print($"  (set-up: the sleeper 3 m short of the east edge at z {z:F0}; a {target.CommonName} set down 22 m past it, held still, for each way)");
         WeaponDef rifle = WeaponTest.Arm(_game, "line-rifle");
 
-        foreach (int x in Across("a round the sleeper fires across the map's edge on foot hits the creature on the far side as they cross", z, target,
+        foreach (int x in Across(z, target,
             aim => { _game.Arms.Fire(rifle, 3); },
             () => _game.Survivor.PlaceOutside(Ground(Width + 10f, z + 6f).ToNumerics()))) yield return x;
+        Check(_hit, $"a round the sleeper fires across the map's edge on foot hits the creature on the far side as they cross ({_seen})");
 
         Creature shooter = null;
-        foreach (int x in Across("an NPC's round fired across the map's edge hits the creature on the far side as the sleeper crosses", z, target,
+        foreach (int x in Across(z, target,
             aim =>
             {
                 shooter = W.Sim.Spawn(small, W.PatchLocal(Ground(Width - 3f, z - 4f)));
@@ -119,6 +123,7 @@ public partial class EdgeShotTest : FocusScene
                 for (int i = 0; i < 3; i++) _game.Arms.FireFrom(rifle, muzzle, aim - muzzle, 0f, shooter);
             },
             () => _game.Survivor.PlaceOutside(Ground(Width + 10f, z + 6f).ToNumerics()))) yield return x;
+        Check(_hit, $"an NPC's round fired across the map's edge hits the creature on the far side as the sleeper crosses ({_seen})");
         if (shooter != null) W.Sim.Remove(shooter);
 
         // Back on the near side on foot first, the wildlife caught up: the seat is then a step away, not across the map.
@@ -131,7 +136,7 @@ public partial class EdgeShotTest : FocusScene
         bool seated = _game.Survivor.Sit(ship);
         foreach (int x in _drive.Wait(10)) yield return x;
         GD.Print($"  (set-up: the {ship.Name} set down 10 m short of the edge, the sleeper in its seat: {seated})");
-        foreach (int x in Across("a round from the ship the sleeper sits in, fired across the map's edge, hits the creature on the far side as the ship crosses", z, target,
+        foreach (int x in Across(z, target,
             aim =>
             {
                 Vector3 from = ShipMuzzle(z);
@@ -140,6 +145,7 @@ public partial class EdgeShotTest : FocusScene
                 _game.Arms.FireMounted(rifle, from, (aim - from).Normalized(), Vector3.Zero, ship);
             },
             () => Land(ship, Ground(Width + 12f, z - 12f)))) yield return x;
+        Check(_hit, $"a round from the ship the sleeper sits in, fired across the map's edge, hits the creature on the far side as the ship crosses ({_seen})");
         _game.Survivor.StandUp();
     }
 
@@ -155,9 +161,10 @@ public partial class EdgeShotTest : FocusScene
     /// <summary>
     /// One way: the sleeper on the near side, a creature set down 22 m past the edge and posed, rounds fired at its middle, and on the
     /// next tick the focus sent round the map (<paramref name="cross"/>); then, within two seconds, the creature hurt, with the focus
-    /// gone round (the wildlife's frame moved by a whole map). The creature is taken away and the sleeper put back after.
+    /// gone round (the wildlife's frame moved by a whole map): <see cref="_hit"/>, and what was seen in <see cref="_seen"/>, for the
+    /// way's own check. The creature is taken away after.
     /// </summary>
-    IEnumerable<int> Across(string what, float z, Species s, Action<Vector3> fire, Action cross)
+    IEnumerable<int> Across(float z, Species s, Action<Vector3> fire, Action cross)
     {
         if (_game.Survivor.Seated == null) foreach (int x in StandAt(_game, Ground(Width - 3f, z))) yield return x;
         foreach (int x in WildlifeHere(_game)) yield return x;
@@ -176,8 +183,8 @@ public partial class EdgeShotTest : FocusScene
         for (int i = 0; i < 120 && c.Health >= was && !c.Dead; i++) yield return 0;
         Snap("hit");
         float went = W.Origin.X - origin.X;
-        Check(c.Health < was && MathF.Abs(MathF.Abs(went) - Width) < 1f,
-            $"{what} ({was:F0} to {c.Health:F0} health; the focus went round the map by {went:F0} m, the map {Width:F0} m across; struck last: {_game.Arms.Recent()})");
+        _hit = c.Health < was && MathF.Abs(MathF.Abs(went) - Width) < 1f;
+        _seen = $"{was:F0} to {c.Health:F0} health; the focus went round the map by {went:F0} m, the map {Width:F0} m across; struck last: {_game.Arms.Recent()}";
         W.Sim.Remove(c);
     }
 }
