@@ -51,7 +51,7 @@ $rules = @(
     @{ n = "system-null-cond"; re = '\b(?:Weather|Wildlife|Places|Planet|Climate|Sky|Fauna|Zone|Surface|World)\w*\?\.'; say = "?. on a system (a missing system throws)" },
     @{ n = "world3d-query";  re = '\bGetWorld3D\s*\(';                              say = "a direct GetWorld3D() query (go through the world's WorldQuery)" },
     @{ n = "string-id";      re = '(?i)\b\w*(?:id|name|key|kind)\w*\s*[!=]=\s*"|"\s*[!=]=\s*\w*(?:id|name|key|kind)\b|\b\w*(?:id|name|key)\w*\.(?:StartsWith|EndsWith|Contains)\s*\("'; say = "an ID, name or key string compared to decide behaviour" },
-    @{ n = "static-state";   re = '^\s*(?:public |private |internal |protected )?static\s+(?!readonly\b|class\b|void\b|extern\b|partial\b|async\b|implicit\b|explicit\b)[^(=;]*?\s\w+\s*(?:=|;)|\bstatic\s+readonly\s+(?:\w+\.)*(?:Dictionary|List|HashSet|Queue|Stack|ConcurrentDictionary|ConcurrentBag|Array)\b'; say = "a new static holding state" }
+    @{ n = "static-state";   re = '^\s*(?:public |private |internal |protected )?static\s+(?!readonly\b|class\b|void\b|extern\b|partial\b|async\b|implicit\b|explicit\b)[^(=;]*?\s\w+\s*(?:=(?!>)|;)|\bstatic\s+readonly\s+(?:\w+\.)*(?:Dictionary|List|HashSet|Queue|Stack|ConcurrentDictionary|ConcurrentBag|Array)\b'; say = "a new static holding state" }
 )
 $hits = @()
 $diff = @(git -C $root diff -U0 --no-color $base -- '*.cs' '*.gdshader')
