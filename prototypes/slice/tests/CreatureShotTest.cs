@@ -218,7 +218,7 @@ public partial class CreatureShotTest : FocusScene
         Creature critter = W.Sim.Spawn(small, Spot(toward, 14f, 6f));
         foreach (int x in _drive.Wait(5)) yield return x;
         Vector3 was = W.FromPatch(critter.Position);
-        Slice.Vessels.Vessel skiff = Slice.Vessels.Vessel.Spawn(_game.Zone, _game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint), (was - toward * 9f + Vector3.Up * 0.8f).ToNumerics(), 0f, landed: false);
+        Slice.Vessels.Vessel skiff = Slice.Vessels.Vessel.Spawn(_game.Zone, TestRows.Ours(_game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint)), (was - toward * 9f + Vector3.Up * 0.8f).ToNumerics(), 0f, landed: false);
         int hits = _game.Bodies.VesselHits;
         for (int t = 0; t < 90 && !critter.Dead && W.FromPatch(critter.Position).DistanceTo(was) < 0.5f; t++)
         {

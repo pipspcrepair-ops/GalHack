@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DiegeticUi.Theme;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
@@ -31,7 +32,7 @@ public partial class BuildTest
         _game.Survivor.PlaceOutside((_game.Zone.GroundAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in _play.Tool(Slice.Player.ToolMode.Repair)) yield return x;
-        Vessel v = TestRows.Row(_game, GalHack.Structures.Building.DefaultOwner, true, (float)new Random().NextDouble() * MathF.Tau, out GalHack.Structures.Int3[] cells);
+        Vessel v = TestRows.Row(_game, Claim.Sleepers, true, (float)new Random().NextDouble() * MathF.Tau, out GalHack.Structures.Int3[] cells);
         foreach (int x in _drive.Wait(30)) yield return x;
         Vector3 aim = TestRows.FaceOf(_game, v, cells[1]); // one aim throughout: whichever block it meets is the one shown
         foreach (int x in _drive.LookAt(aim, 8)) yield return x;
@@ -117,7 +118,8 @@ public partial class BuildTest
         bool farOff = _game.Visor.NearCore;
         var chair = _game.Zone.Data.Catalogue.Types.First(t => t != null && Vessel.IsChair(t));
         Vessel floor = SeatedTest.Floor(_game, chair, site, 0);
-        floor.Structure.Owner = GalHack.Structures.Building.DefaultOwner; // as a core placed by hand makes it
+        GalHack.Structures.Int3 core = floor.Structure.Core.Value;
+        floor.Structure.SetCore(core, floor.Structure.Get(core), Claim.Sleepers); // as a core placed by hand makes it
         _game.Survivor.PlaceOutside((floor.Body.Position.ToGodot() + new Vector3(2f, 1.5f, 2f)).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         bool onIt = _game.Visor.NearCore && _game.Visor.SleeperIcons()[2].On;

@@ -135,7 +135,6 @@ public sealed partial class HullVessel
         b.Hollow();
         if (dress != null) b.Dress(dress);
         b.S.Name = plan.Role switch { "warship" => "Warship", "liner" => "Liner", "miner" => "Mining Ship", "carrier" => "Carrier", _ => "Freighter" } + piece.Name;
-        b.S.Owner = null;
         b.S.DirtyChunks.Clear();
         return b.Out;
     }

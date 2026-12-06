@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using CapitalBase.World;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using PhysicsSandbox.Bridges;
@@ -89,7 +90,7 @@ public partial class HulkTest : Node
         {
             int before = placed;
             foreach (var (p, b) in intact.Blocks().ToList())
-                if (!b.IsFiller && !v.Structure.Has(p) && GalHack.Structures.Building.Place(v.Structure, p, b, null, GalHack.Structures.Building.DefaultOwner) == PlaceError.None) placed++;
+                if (!b.IsFiller && !v.Structure.Has(p) && GalHack.Structures.Building.Place(v.Structure, p, b, Claim.Sleepers) == PlaceError.None) placed++;
             if (placed == before) break;
         }
         v.ApplyEdits();

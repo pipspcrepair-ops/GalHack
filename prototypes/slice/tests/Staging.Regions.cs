@@ -202,11 +202,11 @@ public partial class Staging
             }
         _game.Bikes.Place(At(-5f), 0f);
         Structure skiff = _game.Zone.Data.Blueprint("rover.gbp");
-        Vessel small = Vessel.Spawn(_game.Zone, skiff, (At(10f) + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        Vessel small = Vessel.Spawn(_game.Zone, TestRows.Ours(skiff), (At(10f) + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         Structure flyerPlan = _game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint);
-        Vessel flyer = Vessel.Spawn(_game.Zone, flyerPlan, (At(28f) + Vector3.Up * 12f).ToNumerics(), 0f, landed: false);
+        Vessel flyer = Vessel.Spawn(_game.Zone, TestRows.Ours(flyerPlan), (At(28f) + Vector3.Up * 12f).ToNumerics(), 0f, landed: false);
         Structure tankPlan = _game.Zone.Data.Blueprint("tank.gbp");
-        Vessel tank = Vessel.Spawn(_game.Zone, tankPlan, (At(50f) + Vector3.Up * 4f).ToNumerics(), 0f, landed: true);
+        Vessel tank = Vessel.Spawn(_game.Zone, TestRows.Ours(tankPlan), (At(50f) + Vector3.Up * 4f).ToNumerics(), 0f, landed: true);
         foreach (int x in _drive.Wait(120)) yield return x;
         GD.Print($"(wind bodies: {string.Join(", ", labels)}, survivor at -15 m, bike at -5 m, {skiff.Name} at 10 m, {flyerPlan.Name} flying at 28 m, {tankPlan.Name} at 50 m)");
         float dist = (float)Num("dist", 150);

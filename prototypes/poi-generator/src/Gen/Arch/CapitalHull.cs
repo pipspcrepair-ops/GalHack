@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using NV3 = System.Numerics.Vector3;
 using NQ = System.Numerics.Quaternion;
 

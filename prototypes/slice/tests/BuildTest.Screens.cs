@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Production;
 using GalHack.Physics.Engine;
@@ -120,7 +121,7 @@ public partial class BuildTest
 
         // The survival constructor and a screen near it, from where its user stands.
         Vector3 spot = Ground(_site + new Vector3(-9f, 0f, 6f));
-        Device dev = Device.Place(_game.Zone, Items.Machines.Get("survival"), "survival-constructor", spot, 0.6f);
+        Device dev = Device.Place(_game.Zone, Items.Machines.Get("survival"), "survival-constructor", spot, 0.6f, Claim.Sleepers);
         _game.MachineScreens.Sync();
         foreach (int x in _drive.Wait(3)) yield return x;
         MachineScreens.Mounted m = _game.MachineScreens.Screens.TryGetValue((dev, Int3.Zero), out var mm) ? mm : null;

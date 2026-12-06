@@ -127,7 +127,7 @@ public partial class DarkTest : Node
         Structure s = Blueprint.Load(SealedRoom(), zone.Data.Catalogue, out List<string> errors);
         Check(s != null, $"the sealed room's blueprint loads {string.Join("; ", errors)}");
         Vector3 site = zone.GroundAt(outside.X + 30f, outside.Z);
-        Vessel room = Vessel.SpawnBase(zone, s, (site + Vector3.Up * 4f).ToNumerics(), 0f);
+        Vessel room = Vessel.SpawnBase(zone, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         foreach (int x in Refreshed()) yield return x;
         Vector3 centre = room.ToWorld(new System.Numerics.Vector3(0f, 2f * 2f, 0f));
         Vector3 wall = room.ToWorld(new System.Numerics.Vector3(5f, 2f * 2f, 0f));

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using GalHack.Claims;
 
 namespace PoiGenerator.Gen;
 
@@ -203,7 +204,7 @@ public static class FamilyParser
                 case "tier": F().Tier = Enum<PoiTier>(p[1], Error); break;
                 case "style": F().Style = p[1]; break;
                 case "ground": F().Ground = p[1]; break;
-                case "faction": F().Faction = Enum<Faction>(p[1], Error); break;
+                case "faction": F().Faction = Factions.TryData(p[1], out Faction ff, out string fwhy) ? ff : throw Error(fwhy); break;
                 case "roster": F().Roster = p[1]; break;
                 case "kit": F().Kits["main"] = new KitRef(p[1], p.Length > 2 ? p[2] : ""); break;
                 case "deep": F().Kits["deep"] = new KitRef(p[1], p.Length > 2 ? p[2] : ""); break;

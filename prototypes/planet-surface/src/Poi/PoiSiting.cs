@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Terrain;
 using Planets.Gen;
 using PoiGenerator.Gen;
@@ -210,7 +211,7 @@ public sealed class PoiSite
     public PoiTier Tier => Family.Tier;
 
     /// <summary>Held by a faction (its core is live, or its people are home): its own infrastructure works.</summary>
-    public bool FactionHeld => Family.HasCore(State) || (Family.Faction != PoiGenerator.Gen.Faction.None && State == PoiState.Active);
+    public bool FactionHeld => Family.HasCore(State) || (Family.Faction != GalHack.Claims.Faction.None && State == PoiState.Active);
 
     /// <summary>A blast site's ground zero in world metres (its radii are in <c>Layout.Extras.Blast</c>): for the dead-zone ground tint and the world work.</summary>
     public (double X, double Z)? GroundZero => !Pending && Layout.Extras.Blast is { } z ? (Origin.X + z.Center.X + 0.5, Origin.Z + z.Center.Z + 0.5) : null;
@@ -722,7 +723,7 @@ public static partial class PoiSiting
         // Half-buried ruins: the ground rises across the footprint away from the way in, so the
         // building sinks into it toward the back. Every room stays open (carved up to the tilt's top).
         PInt3 outward = layout.EntranceFacing.Vec();
-        bool ruin = state == PoiState.Ruined && family.Faction == PoiGenerator.Gen.Faction.None && family.Site == null;
+        bool ruin = state == PoiState.Ruined && family.Faction == GalHack.Claims.Faction.None && family.Site == null;
         float tilt = ruin ? 0.08f + (PoiGenerator.Gen.Hash.Cell(new PInt3(origin.X, 0, origin.Z), 77) % 100) / 1000f : 0f;
         double depthAlong = Math.Abs(outward.X) * (lx1 - lx0) + Math.Abs(outward.Z) * (lz1 - lz0);
         int buryTop = ruin ? (int)Math.Ceiling(tilt * depthAlong) + 1 : 0;

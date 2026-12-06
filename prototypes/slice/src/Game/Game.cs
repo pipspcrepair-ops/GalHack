@@ -72,6 +72,9 @@ public partial class Game : Node3D
     public IReadOnlyList<Sleeper> Sleepers => _sleepers;
     readonly List<Sleeper> _sleepers = new();
 
+    /// <summary>The Sleepers faction's record: what they hold that isn't physical (each town's standing with them).</summary>
+    public FactionRecord SleepersFaction { get; } = new();
+
     /// <summary>The sleeper this machine's player is (null till they wake): input drives only them, and the view shows their world.</summary>
     public Sleeper Local { get; private set; }
 
@@ -678,7 +681,7 @@ public partial class Game : Node3D
         var reach = Slice.Construction.StructureArea.Around(Zone, Local.Body.WorldFeet, rules);
         // A structure you are aboard or seated in counts even when its area test misses (a hull far from its blocks' box).
         foreach (Vessel p in new[] { Local.Body.Seated as Vessel, Local.Body.Aboard })
-            if (p != null && Slice.Construction.StructureArea.Linkable(p) && !reach.Contains(p)) reach.Add(p);
+            if (p != null && p.IsPlayers && !reach.Contains(p)) reach.Add(p);
         CoresInReach = reach;
         Local.Pack.InRange = s => reach.Any(r => r.Storage == s);
     }

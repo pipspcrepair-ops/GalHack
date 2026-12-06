@@ -154,7 +154,7 @@ public partial class PowerTest
         s.Name = "Armed base";
         s.GravityOn = true;
         Vector3 spot = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 50f, span: 10f);
-        Vessel v = Vessel.SpawnBase(_game.Zone, s, (spot + Vector3.Up * 0.5f).ToNumerics(), 0f);
+        Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (spot + Vector3.Up * 0.5f).ToNumerics(), 0f);
         v.Storage.Add("biofuel", 40);
         v.Storage.Add("belt-12mm", 2);
         v.Storage.Add("fold-crystal", 2);

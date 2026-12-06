@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Production;
 using GalHack.Physics;
@@ -21,6 +22,8 @@ public partial class Device : Node3D
 {
     public string Label;
     public string ItemId;
+    /// <summary>Who claims it: whoever set it down (a sleeper's: the Sleepers').</summary>
+    public Claim Claim { get; private set; }
     public Constructor Constructor { get; private set; }
     /// <summary>Its hopper (a climate pod's is its one fuel slot).</summary>
     public ItemGrid Grid { get; private set; }
@@ -47,11 +50,11 @@ public partial class Device : Node3D
     /// <summary>Seconds of burn left: what is alight and what the slot holds.</summary>
     public double SecondsLeft => (_units + Grid.Storage.Stacks.Sum(s => (double)s.Item.FuelUnits * s.Count)) / _zone.Data.Rules.ClimateNode.BurnPerSecond;
 
-    public static Device PlaceClimate(SurfaceZone zone, Vector3 at, float yaw)
+    public static Device PlaceClimate(SurfaceZone zone, Vector3 at, float yaw, Claim claim)
     {
         // A slot for fuel (anything with a fuel value), nothing else about it needs a hopper.
         var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom);
-        var d = new Device { Name = "ClimatePod", Label = "Survival climate pod", ItemId = ClimateItem, _zone = zone, Grid = new ItemGrid(storage, 1, 1) };
+        var d = new Device { Name = "ClimatePod", Label = "Survival climate pod", ItemId = ClimateItem, Claim = claim, _zone = zone, Grid = new ItemGrid(storage, 1, 1) };
         zone.AddChild(d);
         d.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), at);
         zone.Devices.Add(d);
@@ -73,10 +76,10 @@ public partial class Device : Node3D
         _units = Math.Max(0, _units - rate * dt);
     }
 
-    public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw)
+    public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw, Claim claim)
     {
         var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity);
-        var d = new Device { Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId };
+        var d = new Device { Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId, Claim = claim };
         d.Grid = new ItemGrid(storage, 8, 5, growable: true);
         d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules);
         zone.AddChild(d);

@@ -283,7 +283,7 @@ public partial class SoundTest : Node
             var bp = Blueprint.Load(text.ToString(), Zone.Data.Catalogue, out List<string> errors);
             Check(bp != null, $"the room's blueprint loads {string.Join("; ", errors)}");
             Vector3 site = Zone.GroundAt(feet.X + (gap ? 80f : 30f), feet.Z);
-            Slice.Vessels.Vessel room = Slice.Vessels.Vessel.SpawnBase(Zone, bp, (site + Vector3.Up * 4f).ToNumerics(), 0f);
+            Slice.Vessels.Vessel room = Slice.Vessels.Vessel.SpawnBase(Zone, TestRows.Ours(bp), (site + Vector3.Up * 4f).ToNumerics(), 0f);
             Me.PlaceOutside(room.ToWorld(new N.Vector3(0f, 3f, 0f)).ToNumerics());
             Zone.Light.Touch();
             foreach (int x in _drive.UntilSettled()) yield return x;

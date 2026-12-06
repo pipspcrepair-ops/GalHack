@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
+using GalHack.Claims;
 using GalHack.Terrain;
 using Godot;
 using PoiGenerator.Gen;
@@ -526,9 +527,19 @@ public partial class PoiTest : Node
         int rich = byFaction.Count(kv => kv.Value >= 6);
         Check(rich >= 4, $"{rich} faction kits with 6+ modules ({string.Join(", ", byFaction.Select(kv => $"{kv.Key.Id()} {kv.Value}"))})");
         var known = new[] { "meridian", "exchange", "vharn", "kessari", "reavers", "freeholders", "hollow" };
-        Check(Enum.GetValues<Faction>().Where(f => f != Faction.None).Select(f => f.Id()).SequenceEqual(known)
+        Check(Enum.GetValues<Faction>().Where(f => f is not (Faction.None or Faction.Sleepers)).Select(f => f.Id()).SequenceEqual(known)
               && _lib.Families.All(f => f.Faction == Faction.None || known.Contains(f.Faction.Id())),
             "factions use the design ids (meridian, exchange, vharn, kessari, reavers, freeholders, hollow)");
+        // Nothing generated is the Sleepers': a family, a space site or a kit naming them is refused, so no data makes a Sleepers place.
+        static string Refused(Action parse) { try { parse(); return null; } catch (FormatException e) { return e.Message; } }
+        string[] refused =
+        {
+            Refused(() => FamilyParser.Parse("family t\nfaction sleepers\n", "family")),
+            Refused(() => OrbitParser.Parse("space t\nfaction sleepers\n", "site", new(), new())),
+            Refused(() => KitParser.Parse("kit t\nfaction sleepers\n", "kit")),
+        };
+        Check(refused.All(e => e?.Contains("never the Sleepers'") == true),
+            $"no family, space site or kit may name the Sleepers as its faction ({string.Join("; ", refused.Select(e => e ?? "accepted"))})");
         Check(_lib.Families.Count >= 20 && _lib.Families.All(f => f.Variants.Count is >= 3 and <= 6),
             $"{_lib.Families.Count} families ({Arch.Count()} built by the architect, {_lib.Families.Count(f => f.Landmark)} hand-authored landmarks), " +
             $"each with 3 to 6 named layouts ({_lib.Families.Sum(f => f.Variants.Count)} layouts)");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GalHack.Claims;
 
 namespace GalHack.Structures;
 
@@ -93,8 +94,11 @@ public sealed class Structure
     public GridDef Grid => Catalogue.Grid;
     public string Name = "Structure";
 
-    /// <summary>Who owns it, set by placing the core. Null for an unowned wreck.</summary>
-    public string Owner;
+    /// <summary>
+    /// Its core's claim (ARCHITECTURE.md 6, Wreck): whoever placed the core (<see cref="SetCore"/>), none once the core is gone, and
+    /// none with no core (a wreck, a severed piece). A core written as a design's block (<see cref="Set"/>) is nobody's.
+    /// </summary>
+    public Claim Claim { get; private set; }
 
     /// <summary>The core's mode.</summary>
     public CoreMode Mode = CoreMode.Flight;
@@ -247,6 +251,7 @@ public sealed class Structure
         if (now && block.IsFiller) _fillers++;
         else if (now && Catalogue.Types[block.Type].Multi) MultiCellBlocks++;
         if (now && !block.IsFiller && Catalogue.Types[block.Type].IsCore) Core = p;
+        if (Core == null) Claim = Claim.None; // no core, no claim
 
         if (!was && now) { chunk.Count++; Count++; }
         else if (was && !now)
@@ -259,6 +264,14 @@ public sealed class Structure
     }
 
     public void Clear(Int3 p) => Set(p, default);
+
+    /// <summary>Seats a core at a cell for a claim (placing it, or replacing it): the one way a structure is claimed.</summary>
+    public void SetCore(Int3 p, Block core, Claim claim)
+    {
+        if (core.IsFiller || core.IsEmpty || !Catalogue.Types[core.Type].IsCore) throw new ArgumentException($"{Name}: a {TypeOf(core).Id} at {p} is no core");
+        Set(p, core);
+        Claim = claim;
+    }
 
     readonly Dictionary<Int3, LightSettings> _lights = new();
 

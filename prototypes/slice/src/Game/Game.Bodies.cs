@@ -1,4 +1,5 @@
 using System;
+using GalHack.Claims;
 using GalHack.Items;
 using Godot;
 using Slice.Items;
@@ -41,7 +42,7 @@ public partial class Game
     {
         if (drops.IsEmpty) return null;
         int[] size = Zone.Data.Rules.Containers.Corpse;
-        Lootable l = Zone.Loot.Create(LootKind.Corpse, $"{Cap(s.CommonName)} body", at, size[0], size[1], drops);
+        Lootable l = Zone.Loot.Create(LootKind.Corpse, $"{Cap(s.CommonName)} body", at, size[0], size[1], Claim.None, drops);
         l.Creature = body as Creature;
         l.Owner = body;
         l.Gone = gone;

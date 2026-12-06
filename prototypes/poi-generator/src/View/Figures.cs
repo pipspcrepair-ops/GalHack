@@ -1,3 +1,4 @@
+using GalHack.Claims;
 using Godot;
 using PoiGenerator.Gen;
 

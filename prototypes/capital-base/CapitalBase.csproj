@@ -11,6 +11,7 @@
   <ItemGroup>
     <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
+    <Compile Include="..\..\shared\Factions\**\*.cs" />
     <!-- Shared modules, compiled in where they live: physics (rules and engine adapters) and the
          planet as diggable voxels. -->
     <Compile Include="..\..\shared\Physics\**\*.cs" />

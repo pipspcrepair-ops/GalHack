@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using GalHack.Claims;
 
 namespace PoiGenerator.Gen;
 
@@ -96,7 +97,7 @@ public static class OrbitParser
                             case "danger": s.Danger = I(1); break;
                             case "salvage": s.Salvage = p[1]; break;
                             case "hull": s.Hull = p[1]; break;
-                            case "faction": s.Faction = Enum.Parse<Faction>(p[1], true); break;
+                            case "faction": s.Faction = Factions.TryData(p[1], out Faction sf, out string swhy) ? sf : throw Err(swhy); break;
                             case "held": s.Held = true; break;
                             case "zones": s.Zones = p.Skip(1).ToList(); break;
                             case "port": s.Port = Enum.Parse<Starport>(p[1], true); break;

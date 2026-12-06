@@ -21,7 +21,7 @@ public sealed partial class Staging
         _game.Mode = GameMode.Creative;
         GalHack.Structures.Structure s = _game.Zone.Data.Blueprint("starter.gbp");
         N.Vector3 site = DamageSite();
-        Vessel v = Vessel.Spawn(_game.Zone, s, site + new N.Vector3(0f, 3f, 0f), 0.5f, landed: true);
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), site + new N.Vector3(0f, 3f, 0f), 0.5f, landed: true);
         foreach (int x in _drive.Wait(10)) yield return x;
         _game.Survivor.Sit(v);
         foreach (int x in _drive.Wait(10)) yield return x;

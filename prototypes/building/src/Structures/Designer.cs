@@ -21,7 +21,7 @@ public sealed class Designer
     public Designer(Catalogue catalogue, string name, CoreMode mode)
     {
         _cat = catalogue;
-        S = new Structure(catalogue) { Name = name, Mode = mode, Owner = Building.DefaultOwner };
+        S = new Structure(catalogue) { Name = name, Mode = mode };
     }
 
     /// <summary>A named paint, its palette slot.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Structures;
 using Godot;
@@ -228,7 +229,7 @@ public partial class PhysicsTest
     /// <summary>A deck lane per block: 3 cells wide, 9 long, the block in the middle one cell up; a core off to the side.</summary>
     static Structure Yard(Catalogue cat, List<Lane> lanes)
     {
-        var s = new Structure(cat) { Name = "Stand-on yard", Mode = CoreMode.Base, Owner = Building.DefaultOwner, GravityOn = true };
+        var s = new Structure(cat) { Name = "Stand-on yard", Mode = CoreMode.Base, GravityOn = true };
         BlockType steel = cat.Type("iron-plated");
         s.Set(new SInt3(-4, 0, 0), Building.Make(s, cat.CoreType));
         foreach (Lane l in lanes)
@@ -335,7 +336,7 @@ public partial class PhysicsTest
     /// </summary>
     IEnumerable<int> SmallBase(Catalogue cat)
     {
-        var s = new Structure(cat) { Name = "Small base", Mode = CoreMode.Base, Owner = Building.DefaultOwner, GravityOn = true };
+        var s = new Structure(cat) { Name = "Small base", Mode = CoreMode.Base, GravityOn = true };
         BlockType steel = cat.Type("iron-plated");
         ShapeDef slope = cat.Shape("slope"), plate = cat.Shape("plate");
         int back = Enumerable.Range(0, Orientations.Count).First(r =>
@@ -351,7 +352,7 @@ public partial class PhysicsTest
                     if ((x == 0 || x == 6 || z == 0 || z == 6) && !(x == 3 && z == 6 && y <= 2)) Put(x, y, z);
         Block door = Building.Make(s, cat.Type("door-1x2x1"));
         door.Flags |= BlockFlags.Open;
-        bool doorIn = Building.Place(s, new SInt3(3, 1, 6), door) == PlaceError.None;
+        bool doorIn = Building.Place(s, new SInt3(3, 1, 6), door, Claim.None) == PlaceError.None;
         for (int x = 0; x <= 6; x++)
         {
             for (int z = 0; z <= 6; z++) Put(x, 4, z);
@@ -361,7 +362,7 @@ public partial class PhysicsTest
         }
         for (int x = 9; x <= 13; x++)
             for (int z = 0; z <= 4; z++) Put(x, 1, z, plate);
-        bool boxIn = Building.Place(s, new SInt3(10, 1, 9), Building.Make(s, cat.Type("container-t4"))) == PlaceError.None;
+        bool boxIn = Building.Place(s, new SInt3(10, 1, 9), Building.Make(s, cat.Type("container-t4")), Claim.None) == PlaceError.None;
         s.DirtyChunks.Clear();
 
         Ship b = Ship.SpawnBase(_w, s, _w.Ground(40f, -110f) + N.Vector3.UnitY * 30f, 0f);

@@ -326,10 +326,10 @@ public partial class OccupantTest : Node
             case Occupant.Cyborgs:
                 return cyborgs < 2 ? "no cyborgs" : null;
             case Occupant.Gang or Occupant.Faction:
-                return people < 2 || !hostile ? $"no raiders holding it ({people} people, {inst.Mood})" : amongThem > 0 ? "wild hunters among the raiders" : Town.For(memory) == null ? "no town for them" : null;
+                return people < 2 || !hostile ? $"no raiders holding it ({people} people, {inst.Mood})" : amongThem > 0 ? "wild hunters among the raiders" : Town.For(memory, new Slice.Player.FactionRecord()) == null ? "no town for them" : null;
             default:
                 // Squatters, scavengers, cultists, keepers, copies: people, nobody's enemy, and only vermin about them.
-                return people < 2 ? "no people" : hostile ? "hostile" : amongThem > 0 ? "wild hunters among them" : Town.For(memory) == null ? "no town for them" : null;
+                return people < 2 ? "no people" : hostile ? "hostile" : amongThem > 0 ? "wild hunters among them" : Town.For(memory, new Slice.Player.FactionRecord()) == null ? "no town for them" : null;
         }
     }
 }

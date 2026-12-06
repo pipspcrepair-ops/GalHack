@@ -70,10 +70,8 @@ public static class Damage
             s.SetHp(p, b.Hp);
             return;
         }
-        bool core = s.TypeOf(b).IsCore;
-        s.Clear(p); // the whole block, every cell of it
+        s.Clear(p); // the whole block, every cell of it (a core takes its claim with it)
         report.Destroyed.Add((p, b));
-        if (core) s.Owner = null; // ownership lives in the core
     }
 
     /// <summary>

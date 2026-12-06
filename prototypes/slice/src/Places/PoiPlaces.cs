@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator.Gen;
 using Slice.Items;
+using Slice.Player;
 using Slice.Surface;
 using Layers = GalHack.Physics.Layers;
 
@@ -30,6 +32,8 @@ public partial class PoiPlaces : Node3D
 {
     public SurfaceZone Zone;
     public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
+    /// <summary>The Sleepers' record, where each town's standing with them is held (passed in when made).</summary>
+    public FactionRecord Sleepers;
 
     /// <summary>Places within this of the focus (to the nearest edge of their footprint) stand as structures.</summary>
     public float BuildRadius = 320f;
@@ -238,12 +242,13 @@ public partial class PoiPlaces : Node3D
         Decor decor = Decor.Shared; // loaded on the main thread the first time
         PlaceFauna.Deep deep = Fauna;
         PlanetSurface.World.PlanetWorld planet = Zone.Planet;
+        FactionRecord sleepers = Sleepers;
         WildlifePatch wild = Zone.Wildlife;
         return Task.Run(() => GalHack.Testing.AllocMeter.Measure("place build", () =>
         {
             GalHack.Testing.AllocMeter.Measure("  its instance", () => memory.Inst);
             GalHack.Testing.AllocMeter.Measure("  its world's life", () => wild.Life); // (an airless world rolls it here, on first need, not on arrival)
-            Prepare(memory, decor, deep, planet);
+            Prepare(memory, decor, deep, planet, sleepers);
             BlockGrid g = memory.Inst.Blocks;
             return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
                 GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingFaces(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
@@ -263,7 +268,7 @@ public partial class PoiPlaces : Node3D
     }
 
     /// <summary>What a place needs worked out once, off the main thread: its rooms' dressing (clearing the generic props there) and its creatures.</summary>
-    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlanetSurface.World.PlanetWorld planet)
+    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlanetSurface.World.PlanetWorld planet, FactionRecord sleepers)
     {
         if (memory.Prepared)
         {
@@ -284,7 +289,7 @@ public partial class PoiPlaces : Node3D
             if (deep != null) memory.Fauna = PlaceFauna.Plan(memory, deep);
             memory.Fauna?.Populate(memory, deep);
         });
-        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, planet));
+        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, planet));
         memory.Prepared = true;
     }
 
@@ -528,7 +533,7 @@ public partial class PoiPlaces : Node3D
             }
             Slice.Arms.ArmsLoot.Add(bill, m.Inst.Family.Tags, c.Tier, c.InVault || c.Secret, (int)m.Inst.Tech, Hash.Cell(c.Cell, 0xA77u), Zone.Data.Arms, items); // weapons by place and rarity
             string name = c.Secret ? "Hidden stash" : c.InVault ? "Vault cache" : "Cache";
-            Lootable loot = Zone.Loot.Create(LootKind.Cache, name, p.WorldOf(c.Cell, 0.05f), Math.Max(4, size[0]), Math.Max(3, size[1]), bill);
+            Lootable loot = Zone.Loot.Create(LootKind.Cache, name, p.WorldOf(c.Cell, 0.05f), Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill);
             loot.Radius = 0.55f;
             m.Caches[c] = loot;
             yield return 0;

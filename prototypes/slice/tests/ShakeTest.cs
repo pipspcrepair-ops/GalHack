@@ -235,7 +235,7 @@ public partial class ShakeTest : Node
         S.PlaceOutside((site + new Vector3(0f, 1f, 8f)).ToNumerics());
         foreach (int x in _drive.Wait(30)) yield return x;
         var s = _game.Zone.Data.Blueprint("starter.gbp");
-        Vessel v = Vessel.Spawn(_game.Zone, s, (site + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), (site + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         foreach (int x in _drive.Wait(10)) yield return x;
         v.TakeChair(v.Chairs.First());

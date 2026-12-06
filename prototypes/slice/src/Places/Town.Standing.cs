@@ -10,7 +10,7 @@ namespace Slice.Places;
 public enum Deed { Help, Trade, Thanks, Threat, Harm, Kill, Rob, Word }
 
 /// <summary>
-/// A settlement's standing with you (<see cref="PlaceMemory.Standing"/>, -100 to 100). Helping and
+/// A settlement's standing with the Sleepers (<see cref="Standing"/>, -100 to 100, held by their record). Helping and
 /// trading raise it; threats, harm and robbery drop it. It sets how they greet you, their prices
 /// and whether their gates open: below <see cref="StandingWary"/> they treat you as a wary place
 /// does (warned off at the checkpoint, held at gunpoint if you come on), at
@@ -44,10 +44,10 @@ public sealed partial class Town
     /// <summary>Moves the place's standing with the Sleepers by what one of them did, where (world: where they stood).</summary>
     public void Shift(float by, Deed why, Vector3 at)
     {
-        Memory.Standing = Math.Clamp(Memory.Standing + by, StandingMin, StandingMax);
+        _faction.SetStanding(Memory.Site, Math.Clamp(Standing + by, StandingMin, StandingMax));
         StandingChanged?.Invoke(why, by);
         if (_view != null) MoodOf(why, at);
-        if (Memory.Standing <= StandingHostile && Memory.Mood != Mood.Hostile) Provoked(at);
+        if (Standing <= StandingHostile && Memory.Mood != Mood.Hostile) Provoked(at);
     }
 
     public void Did(Deed d, Vector3 at) => Shift(Weight(d), d, at);

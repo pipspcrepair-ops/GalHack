@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -698,7 +699,7 @@ public sealed class Bunker : ILookTargets
         b.AppendLine($"block 1..{RoomX} 0 -{RoomZ}..{RoomZ} steel paint=floor");
         b.AppendLine($"block 0 0 -{RoomZ}..-1 steel paint=floor");
         b.AppendLine($"block 0 0 1..{RoomZ} steel paint=floor");
-        b.AppendLine("block 0 0 0 core");
+        b.AppendLine("block 0 0 0 core claim=sleepers"); // the sleepers' own: build onto it, or take it apart whole
         // Walls and roof.
         b.AppendLine($"block -{RoomX} 1..{RoomTop - 1} -{RoomZ - 1}..{RoomZ - 1} steel paint=wall");
         b.AppendLine($"block {RoomX} 1..{RoomTop - 1} -{RoomZ - 1}..{RoomZ - 1} steel paint=wall");
@@ -858,7 +859,7 @@ public sealed class Bunker : ILookTargets
         MineLocker = Lockers[Mine.Slot];
         // The working pod's locker answers; the others stay sealed until their sleepers wake.
         int[] size = zone.Data.Rules.Containers.Corpse;
-        MineLocker.Unseal(zone.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {MineLocker.Slot + 1}", At(MineLocker.Front) + Vector3.Down * 0.25f, Math.Max(4, size[0]), Math.Max(3, size[1])));
+        MineLocker.Unseal(zone.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {MineLocker.Slot + 1}", At(MineLocker.Front) + Vector3.Down * 0.25f, Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.Sleepers));
         // Long sealed: dust lying on the floor in drifts, and motes hanging in the lamplight.
         var dustNoise = new NoiseTexture2D { Width = 256, Height = 256, Seamless = true, Noise = new FastNoiseLite { Frequency = 0.02f, Seed = 11 } };
         var dust = new StandardMaterial3D

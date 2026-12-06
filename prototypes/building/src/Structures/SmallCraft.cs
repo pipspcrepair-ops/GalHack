@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 
 namespace GalHack.Structures;
 
@@ -10,12 +11,13 @@ public enum CraftRole : byte { Trader, Scout }
 /// <summary>
 /// A faction's look for the small-vessel generator (design, "Ships and structures by faction"): the coats its hulls
 /// come in, the marks painted on them, how filthy they get, how often a plate is patched in another coat or another
-/// plating, how often a hull is painted with a band of livery, and whether its bolted-on modules may sit on one side only.
+/// plating, how often a hull is painted with a band of livery, and whether its bolted-on modules may sit on one side only. Its
+/// craft's cores are claimed for the faction (<see cref="Claim"/>).
 /// </summary>
-public sealed record CraftStyle(string Owner, uint[] Coats, uint[] Marks, int GrimeLow, int GrimeHigh, float Patches, float Livery, bool Lopsided)
+public sealed record CraftStyle(Claim Claim, uint[] Coats, uint[] Marks, int GrimeLow, int GrimeHigh, float Patches, float Livery, bool Lopsided)
 {
     /// <summary>Freeholders: patched, ramshackle converted haulers in sun-faded coats, hand-painted hull numbers, modules bolted on where they fit.</summary>
-    public static readonly CraftStyle Freeholder = new("freeholders",
+    public static readonly CraftStyle Freeholder = new(Claim.Of(Faction.Freeholders),
         new uint[] { 0xb8a27a, 0x7f9c96, 0xa86a4c, 0xd6cfb8, 0x8a8f6a, 0x8c99a8, 0x9c7d5a, 0xb0a48c },
         new uint[] { 0xe8e0cc, 0x2b2d42, 0xd9b54a },
         2, 3, 0.16f, 0.6f, true);
@@ -69,7 +71,7 @@ public static partial class SmallCraft
         {
             var rng = new Random(unchecked(seed + attempt * 7919));
             Structure plan = Lay(cat, role, style, rng, gravity, needs, body);
-            Structure built = Assemble(plan, style.Owner);
+            Structure built = Assemble(plan, style.Claim);
             why = Shortfall(built, gravity, needs);
             Dropped = string.Join(", ", plan.Blocks().Where(b => !built.Has(b.pos)).Select(b => plan.TypeOf(b.block).Id + (plan.TypeOf(b.block).IsArmor ? "/" + plan.ShapeOf(b.block).Id : "")));
             if (why == null) return built;
@@ -443,7 +445,7 @@ public static partial class SmallCraft
     /// The plan built block by block, as a player places them: the core first, then every block that a block already
     /// placed holds (Building.Place's own check), pass after pass until no more go. Paints and light styles go across.
     /// </summary>
-    public static Structure Assemble(Structure plan, string owner)
+    public static Structure Assemble(Structure plan, Claim claim)
     {
         var s = new Structure(plan.Catalogue) { Name = plan.Name, Mode = plan.Mode };
         var slot = new ushort[plan.Palette.Count];
@@ -458,7 +460,7 @@ public static partial class SmallCraft
             {
                 Block b = x.block;
                 b.Paint = new FacePaint { PX = Map(b.Paint.PX), NX = Map(b.Paint.NX), PY = Map(b.Paint.PY), NY = Map(b.Paint.NY), PZ = Map(b.Paint.PZ), NZ = Map(b.Paint.NZ) };
-                return Building.Place(s, x.pos, b, null, owner) == PlaceError.None;
+                return Building.Place(s, x.pos, b, claim) == PlaceError.None;
             });
             if (left.Count == before) break;
         }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -75,7 +76,7 @@ public partial class ForecastTest : Node
         Check(game.Alerts.Attacks.Any(), "an attack still flashes");
 
         // The block on the structure: it shows, in range.
-        PlaceError placed = Building.Place(s, new Int3(2, 1, 2), Building.Make(s, data.Catalogue.Type("weather-forecast")));
+        PlaceError placed = Building.Place(s, new Int3(2, 1, 2), Building.Make(s, data.Catalogue.Type("weather-forecast")), Claim.None);
         Check(placed == PlaceError.None, $"a forecast block goes on the structure ({placed})");
         foreach (int x in Hazard(game, drive)) yield return x;
         Check(v.Forecasting && game.Alerts.Hazards.Any(), $"in range of a structure with a forecast block: the warning shows ({game.Alerts.Hazards.Count})");

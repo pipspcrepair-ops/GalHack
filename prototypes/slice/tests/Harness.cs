@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -103,7 +104,7 @@ public sealed class Harness
                 throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
             // Where the sleeper can walk to it: about their own height (on a cliff's top 57 m up, boarding failed).
             Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, within: 3f, span: 12f);
-            _ship = Vessel.Spawn(Game.Zone, s, pad.ToNumerics() + N.Vector3.UnitY * 2.5f, 0f, landed: true);
+            _ship = Vessel.Spawn(Game.Zone, TestRows.Ours(s), pad.ToNumerics() + N.Vector3.UnitY * 2.5f, 0f, landed: true);
             ItemDef fuel = _ship.Power.Rules.Fuels[^1];
             _ship.Storage.Add(fuel.Id, 200);
             _ship.Power.ChargeMJ = _ship.Power.CapacityMJ;
@@ -123,7 +124,7 @@ public sealed class Harness
         foreach (int z in zs)
         foreach (int y in ys)
         foreach (int x in xs)
-            if (Building.Check(s, new Int3(x, y, z), block) == PlaceError.None && Building.Place(s, new Int3(x, y, z), block) == PlaceError.None) return true;
+            if (Building.Check(s, new Int3(x, y, z), block) == PlaceError.None && Building.Place(s, new Int3(x, y, z), block, Claim.None) == PlaceError.None) return true;
         return false;
     }
 
@@ -148,7 +149,7 @@ public sealed class Harness
                     if (s.Has(p) || y < belly) continue;
                     foreach (int r in rots)
                     {
-                        PlaceError e = Building.Place(s, p, Building.Make(s, jet, null, r));
+                        PlaceError e = Building.Place(s, p, Building.Make(s, jet, null, r), Claim.None);
                         if (e != PlaceError.None) { errors[e] = errors.GetValueOrDefault(e) + 1; continue; }
                         added++;
                         v.ApplyEdits();

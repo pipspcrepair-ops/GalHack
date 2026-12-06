@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -34,7 +35,7 @@ public sealed partial class Staging
         Structure s = v.Structure;
         BlockType shield = s.Catalogue.Type("shield-generator");
         foreach (Int3 cell in from x in Enumerable.Range(-3, 7) from z in Enumerable.Range(-3, 7) select new Int3(x, 1, z))
-            if (Building.Place(s, cell, Building.Make(s, shield)) == PlaceError.None) break;
+            if (Building.Place(s, cell, Building.Make(s, shield), Claim.None) == PlaceError.None) break;
         v.ApplyEdits();
         v.Storage.Add("fold-crystal", 4);
         foreach (int x in _drive.Wait(60 * 10)) yield return x; // the shield fills

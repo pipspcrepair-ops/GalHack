@@ -230,7 +230,7 @@ public sealed partial class Staging
         if (built == null) GD.Print($"DARK shell: {string.Join("; ", planErrors)}");
         else
         {
-            var box = Slice.Vessels.Vessel.SpawnBase(zone, built, shell.ToNumerics(), 0f);
+            var box = Slice.Vessels.Vessel.SpawnBase(zone, TestRows.Ours(built), shell.ToNumerics(), 0f);
             Vector3 inside = box.ToWorld(new System.Numerics.Vector3(0f, 1.6f, 1.5f));
             foreach (int x in DarkAt(inside, box.ToWorld(new System.Numerics.Vector3(0f, 2f, -3f)))) yield return x;
             zone.Light.Active = false;
