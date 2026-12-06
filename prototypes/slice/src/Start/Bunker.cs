@@ -235,11 +235,20 @@ public sealed class Bunker : ILookTargets
         return site;
     }
 
-    /// <summary>One search under way: the height a standing eye over a way out must keep to, the candidates left, and the highest such eye over a way out it took.</summary>
+    /// <summary>
+    /// One search under way: the height a standing eye over a way out must keep to, the candidates left, the highest such eye over a
+    /// way out it took, and the ladder's rung it is on (how steep a walkable way may climb, and whether it may run along steep sides).
+    /// </summary>
     sealed class Hunt
     {
         public float Ceiling = float.PositiveInfinity, Highest = float.NegativeInfinity;
         public int Left = Budget;
+
+        /// <summary>The steepest rise or fall a walkable way may have over 2 m, m (31 degrees; 38 on rough worlds).</summary>
+        public float Climb = 1.2f;
+
+        /// <summary>The last resort: a way may run along a slope too steep to stand on.</summary>
+        public bool AlongSides;
 
         /// <summary>Takes a candidate from what is left of the budget, if anything is.</summary>
         public bool Take()
@@ -299,27 +308,21 @@ public sealed class Bunker : ILookTargets
     {
         // Strict first (deep under even ground, well above the sea); then, on low wet worlds
         // (a swamp), shallower under rougher ground.
-        _climb = 1.2f;
+        (hunt.Climb, hunt.AlongSides) = (1.2f, false);
         Site? site = Search(zone, near, maxRings, strict: true, hunt) ?? Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
         if (site != null) return site;
         // Rough country all round: walkable ways that climb up to 38 degrees (still well inside
         // what a person walks up).
-        _climb = 1.6f;
+        hunt.Climb = Loosest.Climb;
         site = Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
-        if (site != null) { _climb = 1.2f; return site; }
+        if (site != null) return site;
         // Knife-edge country: better ways along steep sides than no start at all.
-        _alongSides = true;
-        site = Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
-        _alongSides = false;
-        _climb = 1.2f;
-        return site;
+        hunt.AlongSides = Loosest.AlongSides;
+        return Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
     }
 
-    /// <summary>The steepest rise or fall a walkable way may have over 2 m, m (31 degrees; 38 on rough worlds).</summary>
-    [ThreadStatic] static float _climb;
-
-    /// <summary>The last resort: a way may run along a slope too steep to stand on.</summary>
-    [ThreadStatic] static bool _alongSides;
+    /// <summary>The ladder's last rung: ways that climb up to 38 degrees, along steep sides; in any air.</summary>
+    static Hunt Loosest => new() { Climb = 1.6f, AlongSides = true };
 
     /// <summary>
     /// The last resort, for a world whose places are all out of sight from round the landing
@@ -334,17 +337,14 @@ public sealed class Bunker : ILookTargets
             {
                 float a = i * MathF.Tau / 36f;
                 var p = new Vector3(target.X + MathF.Cos(a) * r, 0f, target.Z + MathF.Sin(a) * r);
-                if (hunt.Over(zone, p)) continue;
+                if (!Open(zone, p, strict: false, hunt)) continue;
                 float toward = MathF.Atan2(-(target.X - p.X), -(target.Z - p.Z));
                 foreach (float turn in new[] { 0f, 0.6f, -0.6f })
                 {
                     if (!hunt.Take()) return null;
                     if (Fit(zone, p, toward + turn, strict: false) is not (N.Vector3 origin, int steps)) continue;
                     var site = new Site(origin, toward + turn, steps, target, new Vector2(p.X - near.X, p.Z - near.Z).Length(), poi);
-                    Vector3 exit = ExitOf(site);
-                    float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                    if (d >= 300f && d <= 1200f && hunt.Breathes(exit) && LineOfSight(zone, exit + Vector3.Up * 1.6f, target) && Diggable(zone, site)
-                        && WalkableWays(zone, site, out _) >= 3) return hunt.Took(site);
+                    if (Keeps(zone, site, hunt).All(k => k.Kept)) return hunt.Took(site);
                 }
             }
         return null;
@@ -362,7 +362,7 @@ public sealed class Bunker : ILookTargets
             {
                 float a = i * MathF.Tau / around + ring * 0.37f;
                 var p = new Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
-                if (hunt.Over(zone, p)) continue;
+                if (!Open(zone, p, strict, hunt)) continue;
                 // A call to adventure: a place (no faction holds anything on a start world) in
                 // view from the way out, 300 to 1,200 m off. The stairs face it, or turn from it a little.
                 foreach (var (poi, target) in PoisNear(zone, p, 260f, 1260f))
@@ -375,11 +375,8 @@ public sealed class Bunker : ILookTargets
                         float heading = toward + turn;
                         if (Fit(zone, p, heading, strict) is not (N.Vector3 origin, int steps)) continue;
                         var site = new Site(origin, heading, steps, target, r, poi);
-                        Vector3 exit = ExitOf(site), eye = exit + Vector3.Up * 1.6f;
-                        float d = new Vector2(target.X - exit.X, target.Z - exit.Z).Length();
-                        if (d < 300f || d > 1200f || !hunt.Breathes(exit) || !LineOfSight(zone, eye, target) || !Diggable(zone, site)) continue;
-                        // Somewhere to go from the way out: walkable 60 m in at least three directions.
-                        if (WalkableWays(zone, site, out bool towardPlace) < 3) continue;
+                        if (!Keeps(zone, site, hunt).All(k => k.Kept)) continue;
+                        WalkableWays(zone, site, hunt, out bool towardPlace);
                         float score = steps + MathF.Abs(turn) * 6f + (towardPlace ? 0f : 8f);
                         if (score < bestScore)
                         {
@@ -395,6 +392,43 @@ public sealed class Bunker : ILookTargets
             if (best != null) return best;
         }
         return null;
+    }
+
+    /// <summary>
+    /// Whether a spot is worth any candidate, read from its ground alone before anything is fitted there: the ground over the room is
+    /// never higher than the spot's own (the room's middle), so ground too low for the room to stand over the sea rules out every
+    /// heading (<see cref="RoomFloor"/>, as <see cref="Fit"/> reads it); and no way out dug there may bring a standing eye under the
+    /// hunt's ceiling (<see cref="Hunt.Over"/>).
+    /// </summary>
+    static bool Open(SurfaceZone zone, Vector3 spot, bool strict, Hunt hunt) => RoomFloor(zone, zone.GroundAt(spot.X, spot.Z).Y, strict) != null && !hunt.Over(zone, spot);
+
+    /// <summary>
+    /// The site rules a site fitted to its ground keeps besides <see cref="Fit"/>'s, in order, each read only once the one before it is
+    /// kept: the place in view 300 to 1,200 m from the way out, a standing eye there under the hunt's ceiling, the place in clear view,
+    /// nothing in the way of digging it, and somewhere to go (walkable 60 m in three directions at the hunt's rung).
+    /// </summary>
+    static IEnumerable<(string Rule, bool Kept)> Keeps(SurfaceZone zone, Site site, Hunt hunt)
+    {
+        Vector3 exit = ExitOf(site);
+        float d = site.Landmark is Vector3 target ? new Vector2(target.X - exit.X, target.Z - exit.Z).Length() : float.NaN;
+        yield return ($"a place 300 to 1,200 m from the way out ({d:F0} m)", d is >= 300f and <= 1200f);
+        yield return ($"a standing eye over the way out under the air's ceiling ({exit.Y + Survivor.EyeHeight:F1} m, ceiling {hunt.Ceiling:F1} m)", hunt.Breathes(exit));
+        yield return ("the place in clear view from the way out", site.Landmark is Vector3 place && LineOfSight(zone, exit + Vector3.Up * 1.6f, place));
+        yield return ("nothing in the way of digging it (bedrock, the world's edge, a town's underground, water over it)", Diggable(zone, site));
+        int ways = WalkableWays(zone, site, hunt, out _);
+        yield return ($"walkable {WalkOut:F0} m in three directions ({ways}, climbing {hunt.Climb} m in 2 m{(hunt.AlongSides ? ", along steep sides" : "")})", ways >= 3);
+    }
+
+    /// <summary>
+    /// Every site rule a found site keeps, each named with what it read: its ground fits a bunker as <see cref="Fit"/> fitted it (on the
+    /// strict rung or the rough one), and <see cref="Keeps"/> on the ladder's last rung, in any air.
+    /// </summary>
+    public static IEnumerable<(string Rule, bool Kept)> Rules(SurfaceZone zone, Site site)
+    {
+        var spot = new Vector3(site.Origin.X, 0f, site.Origin.Z);
+        bool fits = new[] { true, false }.Any(strict => Fit(zone, spot, site.Heading, strict) is (N.Vector3 origin, int steps) && origin == site.Origin && steps == site.Steps);
+        yield return ($"its ground fits a bunker of {site.Steps} steps: dry, over the sea, earth over the roof, a level way out, nothing of the planet's on it", fits);
+        foreach (var rule in Keeps(zone, site, Loosest)) yield return rule;
     }
 
     /// <summary>The ruins, wrecks and abandoned places within a distance band of a point, nearest first, each with the point to look at (most of the way up it).</summary>
@@ -418,19 +452,18 @@ public sealed class Bunker : ILookTargets
     /// <summary>How far a walk out from a way out must reach in a direction to count, m.</summary>
     public const float WalkOut = 60f;
 
+    /// <summary>The directions from the way out a person can walk 60 m (see <see cref="WalkableWays"/>).</summary>
+    public readonly List<Vector3> Ways = new();
+
     /// <summary>
     /// In how many of eight directions a person can walk 60 m out from a site's way out: over
     /// ground that is really there (no cave mouth), no slope or step too steep to walk up and no
-    /// drop to fall down (31 degrees over 2 m, along the way and to either side of it: a line
-    /// level along a cliff's face is no path), no sea or lava, no water deeper than wading, and
-    /// not back over the bunker. Also whether one of them heads within 50 degrees of the place in view.
+    /// drop to fall down (the rung's climb over 2 m, along the way and to either side of it unless the rung lets a way run along steep
+    /// sides: a line level along a cliff's face is no path), no sea or lava, no water deeper than wading, and
+    /// not back over the bunker. Also whether one of them heads within 50 degrees of the place in view; each direction added to
+    /// <paramref name="ways"/> if given.
     /// </summary>
-    public static int WalkableWays(SurfaceZone zone, Site site, out bool towardPlace) => WalkableWays(zone, site, out towardPlace, null);
-
-    /// <summary>The directions from the way out a person can walk 60 m (see <see cref="WalkableWays(SurfaceZone, Site, out bool)"/>).</summary>
-    public readonly List<Vector3> Ways = new();
-
-    static int WalkableWays(SurfaceZone zone, Site site, out bool towardPlace, List<Vector3> ways)
+    static int WalkableWays(SurfaceZone zone, Site site, Hunt rung, out bool towardPlace, List<Vector3> ways = null)
     {
         towardPlace = false;
         Vector3 exit = ExitOf(site);
@@ -439,7 +472,7 @@ public sealed class Bunker : ILookTargets
         {
             float a = i * MathF.Tau / 8f;
             var dir = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
-            if (!Walkable(zone, site, exit, dir)) continue;
+            if (!Walkable(zone, site, exit, dir, rung)) continue;
             count++;
             ways?.Add(dir);
             if (site.Landmark is Vector3 l)
@@ -452,17 +485,17 @@ public sealed class Bunker : ILookTargets
         return count;
     }
 
-    static bool Walkable(SurfaceZone zone, Site site, Vector3 exit, Vector3 dir)
+    static bool Walkable(SurfaceZone zone, Site site, Vector3 exit, Vector3 dir, Hunt rung)
     {
         var store = zone.Planet.Terrain.Store;
-        float last = exit.Y, climb = _climb > 0f ? _climb : 1.2f, sea = zone.Planet.Source.WaterLevel;
+        float last = exit.Y, climb = rung.Climb, sea = zone.Planet.Source.WaterLevel;
         var side = new Vector3(-dir.Z, 0f, dir.X) * 2f;
         for (float d = 2f; d <= WalkOut; d += 2f)
         {
             Vector3 p = exit + dir * d;
             float h = zone.GroundAt(p.X, p.Z).Y;
             if (h < sea + 1.5f || MathF.Abs(h - last) > climb) return false;
-            if (!_alongSides && (MathF.Abs(zone.GroundAt(p.X + side.X, p.Z + side.Z).Y - h) > climb || MathF.Abs(zone.GroundAt(p.X - side.X, p.Z - side.Z).Y - h) > climb)) return false;
+            if (!rung.AlongSides && (MathF.Abs(zone.GroundAt(p.X + side.X, p.Z + side.Z).Y - h) > climb || MathF.Abs(zone.GroundAt(p.X - side.X, p.Z - side.Z).Y - h) > climb)) return false;
             if (zone.Planet.Source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(p.X, zone.Planet.Width), Planets.Gen.Mathx.Wrap(p.Z, zone.Planet.Height), out float surface) && surface - h > 0.5f) return false;
             var under = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(h - 0.6f), (int)MathF.Floor(p.Z));
             if (store.MaterialAt(under) == CellMaterial.Air) return false; // the ground isn't really there
@@ -531,10 +564,20 @@ public sealed class Bunker : ILookTargets
         zone.Planet.Source.Reserves = new[] { ((double)mid.X, (double)mid.Z, radius) };
     }
 
+    /// <summary>How far over the sea the room's floor stands at least, m (lower on the rough rung).</summary>
+    static float AboveSea(SurfaceZone zone, bool strict) => zone.Planet.Source.WaterLevel + (strict ? 2f : 0.6f);
+
+    /// <summary>The room's floor block's centre under ground this low over the room (the earth over the roof, then the room), or null where that floor would not stand over the sea.</summary>
+    static float? RoomFloor(SurfaceZone zone, float lo, bool strict)
+    {
+        float floor = lo - (strict ? Cover : RoughCover) - RoomTop * Cell - Floor;
+        return floor - Floor < AboveSea(zone, strict) ? null : floor;
+    }
+
     /// <summary>The room's floor height and the steps to the surface for a spot and a heading, if the ground there will do.</summary>
     static (N.Vector3 origin, int steps)? Fit(SurfaceZone zone, Vector3 p, float heading, bool strict)
     {
-        float sea = zone.Planet.Source.WaterLevel, cover = strict ? Cover : RoughCover, aboveSea = sea + (strict ? 2f : 0.6f), uneven = strict ? 3f : RoughUneven;
+        float sea = zone.Planet.Source.WaterLevel, aboveSea = AboveSea(zone, strict), uneven = strict ? 3f : RoughUneven;
         N.Quaternion turn = MathX.Yaw(heading);
         Vector3 At(float x, float z) => p + MathX.Rotate(turn, new N.Vector3(x, 0f, z)).ToGodot();
         // The ground over the room: no lower than the sea allows, not too uneven.
@@ -547,9 +590,7 @@ public sealed class Bunker : ILookTargets
             lo = MathF.Min(lo, h);
             hi = MathF.Max(hi, h);
         }
-        if (hi - lo > uneven) return null;
-        float floor = lo - cover - RoomTop * Cell - Floor; // the floor block's centre
-        if (floor - Floor < aboveSea) return null; // above the sea
+        if (hi - lo > uneven || RoomFloor(zone, lo, strict) is not float floor) return null;
         // Steps up until the tread is at the ground's height where it stands.
         for (int k = 1; k <= 30; k++)
         {
@@ -703,7 +744,7 @@ public sealed class Bunker : ILookTargets
         if (solid.Count > 0) zone.Edits.DigCells(solid);
         bunker.Ruin = Vessel.SpawnBase(zone, s, site.Origin, site.Heading);
         bunker.Ruin.IsRuin = true;
-        WalkableWays(zone, site, out _, bunker.Ways);
+        WalkableWays(zone, site, new Hunt(), out _, bunker.Ways);
         bunker.Furnish(zone);
         zone.Query.Add(bunker);
         // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground: 150 casters in every split).
