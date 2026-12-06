@@ -134,8 +134,9 @@ public partial class RespawnTest : FocusScene
         bool held = c != null && (w.Sim.Creatures.Contains(c) || w.Sites.Any(site => site.Sim.Creatures.Contains(c)));
         Check(met != null && c is { Dead: true } && c.BodyOf == s && held && off < 0.5f,
             $"{what}: their corpse lies where they fell, labelled with them, held by {world.Name}'s wildlife ({(met == null ? "the death was never met" : c == null ? "no corpse" : $"{off:F2} m off, label {(c.BodyOf is Sleeper o ? Who(o, A) : "none")}, held {held}")})");
-        Check(b != null && b.Owner == s && b.Claim.Ours && world.Loot.All.Contains(b) && b.Position.DistanceTo(feet) < 1.5f && b.Storage.Contents.Equals(bag) && s.Pack.Storage.Contents.Equals(stays),
-            $"{what}: their bag beside it in {world.Name}, labelled with them, the Sleepers' claim, holding all but the Belt and the tool ({(b == null ? "no bag" : $"{b.Position.DistanceTo(feet):F2} m off, {Describe(b.Storage.Contents)}")}; expected {Describe(bag)}; kept {Describe(s.Pack.Storage.Contents)})");
+        float side = b == null ? float.NaN : WildSim.Flat(b.Position - feet).Length();
+        Check(b != null && b.Owner == s && b.Claim.Ours && world.Loot.All.Contains(b) && side < 1f && b.Storage.Contents.Equals(bag) && s.Pack.Storage.Contents.Equals(stays),
+            $"{what}: their bag beside it in {world.Name}, labelled with them, the Sleepers' claim, holding all but the Belt and the tool ({(b == null ? "no bag" : $"{side:F2} m off across, {b.Position.Y - feet.Y:F2} m up, {(b.Flying != null ? "falling" : "resting")}, {Describe(b.Storage.Contents)}")}; expected {Describe(bag)}; kept {Describe(s.Pack.Storage.Contents)})");
     }
 
     string Describe(Bill b) => b == null || b.IsEmpty ? "nothing" : _game.Zone.Data.Items.Describe(b, 6);
@@ -241,7 +242,7 @@ public partial class RespawnTest : FocusScene
             $"B's record holds the home pod and when it was flagged ({_b.Respawn.Home}, at {_b.Respawn.HomeSetAt:F2} s; the clock {_game.Clock:F2} s), their start pod kept");
         foreach (int x in Kill(_b, _ => { })) yield return x;
         foreach (int x in Wake("B, home flagged", _b, home)) yield return x;
-        _b.Body.PlaceOutside(_game.Bunker.RoomCentre.ToNumerics()); // out of the way of the pods' fronts
+        _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics()); // out of the way of the pods
         foreach (int x in Ticks(10)) yield return x;
     }
 
@@ -253,7 +254,7 @@ public partial class RespawnTest : FocusScene
         SurfaceZone start = _game.Zone;
         foreach (int x in _drive.Harness.Travel(StartAt.Moon)) yield return x;
         SurfaceZone moon = _game.Zone;
-        Check(moon != start && A.Body.Zone == moon, $"set-up: A on the moon ({moon.Name})");
+        if (moon == start || A.Body.Zone != moon) { Check(false, $"set-up: A on the moon ({moon.Name}, A in {A.Body.Zone.Name})"); yield break; }
         foreach (int x in Ticks(30)) yield return x;
         Vector3 feet = A.Body.WorldFeet;
         Bill bag = Load(A, out Bill stays);
@@ -264,7 +265,7 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Wake("A, dead on the moon", A, pod)) yield return x;
         Check(pod.World == start && _game.Zone == start && A.Body.Zone == start && _game.Spaceflight.Below == start && A.Suit.Beyond == null,
             $"A wakes on the start world, the view and the seam with them, the suit breathing its air (view {_game.Zone.Name}, body {A.Body.Zone.Name}, below {_game.Spaceflight.Below?.Name}, outside {(A.Suit.Beyond == null ? "the world's air" : "space")})");
-        Check(met?.Item1 is { } c && moon.Wildlife.Sim.Creatures.Contains(c) && met?.Item2 is { } b && moon.Loot.All.Contains(b),
+        Check(met?.Item1 is { Removed: false } c && moon.Wildlife.Sim.Creatures.Contains(c) && met?.Item2 is { } b && moon.Loot.All.Contains(b),
             "and their corpse and bag stay on the moon");
     }
 }

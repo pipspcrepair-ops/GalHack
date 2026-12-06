@@ -910,7 +910,7 @@ public partial class CryoPod : Node3D
 
     /// <summary>A sleeper is in it or just in front of it (a pod takes one waking sleeper at a time).</summary>
     public bool Busy(IEnumerable<Sleeper> sleepers) =>
-        sleepers.Any(s => !s.Suit.Dead && s.Body.Zone == World && (s.Body.WorldFeet.DistanceTo(Stand) < 1f || s.Body.WorldFeet.DistanceTo(Front) < 1f));
+        sleepers.Any(s => !s.Suit.Dead && s.Body.Zone == World && (s.Body.WorldFeet.DistanceTo(Stand) < 0.6f || s.Body.WorldFeet.DistanceTo(Front) < 0.6f));
 
     Node3D _lid;
     CollisionShape3D _lidCollider;
