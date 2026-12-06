@@ -35,7 +35,7 @@ public partial class LayersTest : Node
 {
     const int WatchdogMinutes = 12;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = new((int)(WorldChoice.Tested.Seed % int.MaxValue)); // the run's dice, from its world's seed
     PoiLibrary _lib;
 
     public override void _Ready()
@@ -49,6 +49,7 @@ public partial class LayersTest : Node
             {
                 WarFalls();
                 StrikesOnTargets();
+                TownBursts();
                 WarFields();
                 WarLoads();
                 goto done;
@@ -65,6 +66,7 @@ public partial class LayersTest : Node
             Hooks(worlds);
             WarFalls();
             StrikesOnTargets();
+            TownBursts();
             WarFields();
             WarLoads();
             done:;

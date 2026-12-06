@@ -62,8 +62,9 @@ public partial class LayersTest
     void StrikesOnTargets()
     {
         GD.Print("-- strikes on targets --");
+        string nuclear = _lib.Strikes.For("nuclear_war").Id;
         int strikes = 0, onTarget = 0, wet = 0, wetNaval = 0, bowls = 0, sunk = 0, dead = 0, ruined = 0, near = 0, built = 0;
-        int sized = 0, townBursts = 0, within = 0, inTarget = 0, leftIn = 0, hot = 0, cool = 0, rads = 0, warned = 0;
+        int sized = 0, leftIn = 0, hot = 0, cool = 0, rads = 0, warned = 0;
         float least = float.MaxValue, largest = 0f;
         // The places round each ground zero, by how hard it came down where they stand: the tallest thing left on each.
         var nearRim = new List<int>(); var middle = new List<int>(); var farOut = new List<int>();
@@ -83,7 +84,9 @@ public partial class LayersTest
                 // What could have been aimed at: the targets the war saw, and every town's heart.
                 var targets = w.Infra.Targets.Select(t => (t.X, t.Z, (double)t.Reach)).ToList();
                 targets.AddRange(w.Pois.Where(p => p.Planned?.Role == "hub").Select(p => (p.Center.X, p.Center.Z, Math.Max(p.Stamp.MaxX - p.Stamp.MinX, p.Stamp.MaxZ - p.Stamp.MinZ) * 0.5)));
-                foreach (Strike s in w.Blasts.Where(s => !s.Field))
+                // The nuclear war's own: a third of worlds carry another war's scar too (WorldLayers.cs, "scar"), its craters 20 to 60 m and
+                // grown back when old (data/strikes.txt), and a blast site's own blast is its place's, not the war's.
+                foreach (Strike s in w.Blasts.Where(s => !s.Field && s.Kind == nuclear))
                 {
                     strikes++;
                     double edge = targets.Count == 0 ? double.MaxValue : targets.Min(t => Dist(t.X, t.Z, s.X, s.Z) - t.Item3);
@@ -97,13 +100,7 @@ public partial class LayersTest
                         sized++;
                         least = MathF.Min(least, s.Crater);
                         largest = MathF.Max(largest, s.Crater);
-                        // A ground burst on a city or a town came down in it, and nothing it stood on is left in its bowl.
-                        if (s.Target is "city" or "town" or "capital" && !s.Miss)
-                        {
-                            townBursts++;
-                            if (s.Within) within++;
-                            if (s.Within && Dist(s.X, s.Z, s.AimX, s.AimZ) <= s.AimReach + s.Crater * 0.3 + 1) inTarget++;
-                        }
+                        // Nothing a ground burst in a town stood on is left in its bowl.
                         if (s.Within)
                             foreach (PoiSite p in w.Pois.Where(p => Dist(p.Center.X, p.Center.Z, s.X, s.Z) < s.Crater))
                             {
@@ -149,11 +146,10 @@ public partial class LayersTest
         Check(strikes > 0 && onTarget >= strikes * 0.8, $"{onTarget} of {strikes} blasts within {OnTarget:F0} m of a target{(off.Count > 0 ? "; off: " + string.Join("; ", off.Take(3)) : "")}");
         Check(strikes > 0 && wet < strikes * 0.05 && wet == wetNaval, $"{wet} of {strikes} in open water, {wetNaval} of those at ships");
         Check(bowls > 0 && sunk == bowls, $"every ground burst's crater is in the ground: {sunk} of {bowls}{(shallow.Count > 0 ? "; " + string.Join("; ", shallow) : "")}");
-        Check(dead == strikes, $"the land is dead round every blast: {dead} of {strikes}");
+        Check(dead == strikes, $"the land is dead round every nuclear blast: {dead} of {strikes}");
         Check(near == 0 || ruined == near, $"every place in a blast's flattened ring took it: {ruined} of {near}{(ruined < near ? "; " + string.Join("; ", unblasted.Take(2)) : "")}");
-        // The natural craters of the airless worlds run 65 to 270 m (planet-generator TerrainModel): a nuclear crater is on their scale.
+        // The natural craters of the airless worlds run 65 to 270 m (planet-generator TerrainModel): a nuclear crater is on their scale (DESIGN.md, fallen worlds).
         Check(sized > 0 && least >= 65f && largest <= 270f, $"{sized} nuclear craters {least:F0} to {largest:F0} m across their radius, within the natural craters' 65 to 270 m");
-        Check(townBursts == 0 || within >= townBursts * 0.5 && inTarget == within, $"{within} of {townBursts} ground bursts on cities and towns came down in them ({inTarget} with ground zero inside the town)");
         Check(leftIn == 0, $"nothing stands in a crater punched into a town: {leftIn}{(stood.Count > 0 ? "; " + string.Join("; ", stood.Take(2)) : "")}");
         // The rule itself, column by column: slabs by the rim, stumps of a storey or two, then no cap at all.
         int Most(float k) => Enumerable.Range(0, 400).Max(h => StateTransforms.Cap(k, (uint)h));
@@ -166,6 +162,55 @@ public partial class LayersTest
             $"round ground zero the ruins grade by distance: by the rim {Standing(nearRim):P0} of {nearRim.Count} stand over 6 m (tallest mean {(nearRim.Count > 0 ? nearRim.Average() : 0):F1}), " +
             $"stumps and shells {Standing(middle):P0} of {middle.Count} ({(middle.Count > 0 ? middle.Average() : 0):F1}), further out {Standing(farOut):P0} of {farOut.Count} ({(farOut.Count > 0 ? farOut.Average() : 0):F1})");
         Check(rads > 0 && hot == rads && cool == rads && warned >= rads * 0.8, $"{rads} nuclear blasts leave the ground hot: {hot} past the damage line at ground zero, {cool} clear past the dead ring, {warned} with warning posts at its edge");
+    }
+
+    /// <summary>
+    /// A nuclear ground burst on a city or a town comes down in it, ground zero inside the town (DESIGN.md, fallen worlds: "with
+    /// ground zero in the city it hit"; data/strikes.txt, centre and within), wherever the town's ground takes a crater. Each burst
+    /// judged, set up directly: the war planned over towns on land that takes a crater in them and beside them, rolled till 30
+    /// bursts came down on them. Whether a real town's ground takes one (dry, firm, off the water: StrikeSites.Land.Within) is
+    /// that land's, and goes by the world's water.
+    /// </summary>
+    void TownBursts()
+    {
+        GD.Print("-- ground bursts on towns --");
+        string nuclear = _lib.Strikes.For("nuclear_war").Id;
+        const double W = 16384, H = 8192;
+        // A capital, a city and four towns, wide enough for every strike each draws to come down in it (craters never overlap), kilometres apart.
+        string[] kinds = { "capital", "plan.city", "tier.town", "tier.town", "tier.town", "tier.town" };
+        var towns = kinds.Select((k, i) => _lib.Strikes.Target(new HashSet<string> { k }, 1500 + i % 3 * 5000, 2000 + i / 3 * 4000, 900f, TechLevel.Mid)).ToList();
+        var land = new TownLand(W, H, towns);
+        int bursts = 0, inTown = 0;
+        var off = new List<string>();
+        for (int tries = 0; bursts < 30 && tries < 40; tries++)
+        {
+            WorldRoll roll = Roll(Seed(), Living().Item1.ToString(), new WorldRoll.Given().Set(LayerKind.Fall, "nuclear_war"));
+            if (roll == null) continue;
+            foreach (Strike s in StrikePlan.Make(_lib.Strikes, roll, TechLevel.Mid, towns, land, Seed()).Where(s => s.Kind == nuclear && s.Bowl && !s.Miss && s.Target is "city" or "town" or "capital"))
+            {
+                bursts++;
+                double gz = land.Edge(s.X, s.Z, s.AimX, s.AimZ, s.AimReach);
+                if (s.Within && gz <= 1) inTown++;
+                else if (off.Count < 3) off.Add($"{s} ({gz:F0} m past its {s.Target}'s edge{(s.Within ? "" : ", beside it")})");
+            }
+        }
+        Check(bursts >= 30 && inTown == bursts, $"every nuclear ground burst on a city or a town came down in it, where its ground takes a crater: {inTown} of {bursts}{(off.Count > 0 ? "; not: " + string.Join("; ", off) : "")}");
+    }
+
+    /// <summary>Staged land for <see cref="TownBursts"/>: dry and firm everywhere, a crater taken in a town's middle and anywhere its bowl keeps off the towns.</summary>
+    sealed class TownLand : IStrikeLand
+    {
+        readonly List<StrikeTarget> _towns;
+        public TownLand(double width, double depth, List<StrikeTarget> towns) => (Width, Depth, _towns) = (width, depth, towns);
+        public double Width { get; }
+        public double Depth { get; }
+        public IReadOnlyList<(double X, double Z)> Approaches { get; } = new List<(double, double)>();
+        /// <summary>How far a point lies past the edge of a town of this middle and reach, metres (inside it: 0 or less).</summary>
+        public double Edge(double x, double z, double tx, double tz, double reach) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(x - tx, Width), 2) + Math.Pow(Mathx.WrapDelta(z - tz, Depth), 2)) - reach;
+        public bool Sea(double x, double z) => false;
+        public bool Dry(double x, double z) => true;
+        public bool Within(double x, double z, float radius, float depth) => _towns.Any(t => Edge(x, z, t.X, t.Z, t.Reach) <= 0);
+        public bool Crater(double x, double z, float radius, float depth) => _towns.All(t => Edge(x, z, t.X, t.Z, t.Reach) > radius * 1.5);
     }
 
     /// <summary>

@@ -57,13 +57,16 @@ public partial class OccupantTest
         People();
     }
 
-    /// <summary>Encounters by depth, the floor by state, the quiet way in and quiet rooms.</summary>
+    /// <summary>How livable a world is where its places may no longer go silent (PoiFauna.PopulateOne: "only a barren world's places may be silent").</summary>
+    const float Lively = 0.35f;
+
+    /// <summary>Encounters by depth, the floor by state, the quiet way in and quiet rooms; each world's livability rolled, so some are poor and most aren't.</summary>
     void Encounters()
     {
         GD.Print("-- encounters by depth --");
         var families = Applicable();
         var under = families.Where(f => f.Tags.Contains("underground")).ToList();
-        int places = 0, silent = 0, withSomething = 0, levels = 0, levelsHeld = 0, quietOk = 0, quietOf = 0, gateLoud = 0, clashes = 0, guardedOf = 0, guarded = 0;
+        int places = 0, silent = 0, alive = 0, aliveSilent = 0, withSomething = 0, levels = 0, levelsHeld = 0, quietOk = 0, quietOf = 0, gateLoud = 0, clashes = 0, guardedOf = 0, guarded = 0;
         float nearT = 0, nearR = 0, groundT = 0, groundR = 0, deepT = 0, deepR = 0, floor = 0, threats = 0;
         var byState = new Dictionary<string, (int Places, int Threats, int Vermin)>();
         for (int w = 0; w < 10; w++)
@@ -80,6 +83,7 @@ public partial class OccupantTest
                 PoiPopulation pop = fauna.Population;
                 PoiPlan plan = fauna.Rooms;
                 places++;
+                if (deep.Livable >= Lively) { alive++; if (pop.Silent) aliveSilent++; }
                 string key = $"{state}{(inst.Occupancy != null ? " (nobody holds it)" : "")}";
                 var spawns = pop.Silent ? new List<PoiSpawn>() : pop.Spawns;
                 int t = spawns.Count(PoiFauna.Threat), v = spawns.Count(s => !PoiFauna.Threat(s) && !s.Species.Passive);
@@ -128,7 +132,7 @@ public partial class OccupantTest
         float near_ = nearT / Math.Max(1f, nearR), ground = groundT / Math.Max(1f, groundR), deep_ = deepT / Math.Max(1f, deepR);
         GD.Print($"    threats a room: by the way in {near_:F2}, further in on its storey {ground:F2}, off its storey (below ground or up) {deep_:F2}; {threats * 100f / Math.Max(1f, floor):F2} a 100 m2 of floor in ordinary abandoned places");
         Check(threats * 100f / Math.Max(1f, floor) is > 0.6f and < 1.5f, $"ordinary places are held at 0.8 to 1.2 threats a 100 m2 of floor (place-patterns E2): {threats * 100f / Math.Max(1f, floor):F2}");
-        Check(silent <= places * 0.15f, $"few places are silent on fresh worlds: {silent} of {places} (aliveness follows the world)");
+        Check(alive > 0 && aliveSilent == 0, $"aliveness follows the world: no place is silent on a world livable to {Lively} or more ({aliveSilent} of {alive}), {silent - aliveSilent} of {places - alive} on poorer ones");
         Check(withSomething == places - silent, $"every place that isn't silent has something in it: {withSomething} of {places - silent}");
         Check(deep_ >= near_ * 1.5f && deep_ > ground, $"encounters build further in, down or up: {near_:F2} a room by the way in, {ground:F2} further in on its storey, {deep_:F2} off it");
         Check(levels > 20 && levelsHeld >= levels * 0.9f, $"the dark has its monsters: {levelsHeld} of {levels} levels below ground have one");
