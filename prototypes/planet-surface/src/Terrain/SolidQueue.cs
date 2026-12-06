@@ -73,7 +73,7 @@ public sealed class SolidQueue
 
     public void ResetStats()
     {
-        Waits = WorstLate = 0;
+        Waits = WorstLate = Hurried = 0;
         GcInApplyWorstMs = 0;
         WaitWorstMs = WaitTotalMs = 0;
         WorstWaitFor = "";
@@ -122,27 +122,50 @@ public sealed class SolidQueue
                 _queue.Dequeue();
                 continue;
             }
-            if (item.Building is { IsCompleted: false } building)
-            {
-                long waited = Stopwatch.GetTimestamp();
-                building.Wait();
-                double ms = Stopwatch.GetElapsedTime(waited).TotalMilliseconds;
-                Waits++;
-                WaitTotalMs += ms;
-                if (ms > WaitWorstMs) (WaitWorstMs, WorstWaitFor) = (ms, $"{item} on tick {Tick}, due {item.Due}");
-            }
-            long start = Stopwatch.GetTimestamp();
-            TimeSpan paused = GC.GetTotalPauseDuration();
-            if (item.Apply()) _queue.Dequeue();
+            if (Put(item)) _queue.Dequeue();
             applied++;
-            // (A garbage collection that pauses the process meanwhile is the whole game's, not this solid's: told apart.)
-            double gc = (GC.GetTotalPauseDuration() - paused).TotalMilliseconds;
-            GcInApplyWorstMs = Math.Max(GcInApplyWorstMs, gc);
-            double cost = Stopwatch.GetElapsedTime(start).TotalMilliseconds - gc;
-            string kind = item.GetType().Name;
-            var (worst, total, count) = Applied.GetValueOrDefault(kind);
-            Applied[kind] = (Math.Max(worst, cost), total + cost, count + 1);
         }
+    }
+
+    /// <summary>
+    /// Puts a solid live now, ahead of its tick (main thread, inside the world's tick): something is about to reach it. Its build is
+    /// waited for if it isn't done, all of it goes live, and its own tick passes it over. The tick this happens on is the simulation's
+    /// (where a body is), so it is the seed's too.
+    /// </summary>
+    public void Now(Item item)
+    {
+        if (item.Dropped) return;
+        while (!Put(item)) { }
+        item.Dropped = true;
+        Hurried++;
+    }
+
+    /// <summary>Solids put live ahead of their tick because something was about to reach them (<see cref="Now"/>).</summary>
+    public int Hurried { get; private set; }
+
+    /// <summary>Its build waited for if it isn't done, then it (or its next part) put live; true when all of it is.</summary>
+    bool Put(Item item)
+    {
+        if (item.Building is { IsCompleted: false } building)
+        {
+            long waited = Stopwatch.GetTimestamp();
+            building.Wait();
+            double ms = Stopwatch.GetElapsedTime(waited).TotalMilliseconds;
+            Waits++;
+            WaitTotalMs += ms;
+            if (ms > WaitWorstMs) (WaitWorstMs, WorstWaitFor) = (ms, $"{item} on tick {Tick}, due {item.Due}");
+        }
+        long start = Stopwatch.GetTimestamp();
+        TimeSpan paused = GC.GetTotalPauseDuration();
+        bool all = item.Apply();
+        // (A garbage collection that pauses the process meanwhile is the whole game's, not this solid's: told apart.)
+        double gc = (GC.GetTotalPauseDuration() - paused).TotalMilliseconds;
+        GcInApplyWorstMs = Math.Max(GcInApplyWorstMs, gc);
+        double cost = Stopwatch.GetElapsedTime(start).TotalMilliseconds - gc;
+        string kind = item.GetType().Name;
+        var (worst, total, count) = Applied.GetValueOrDefault(kind);
+        Applied[kind] = (Math.Max(worst, cost), total + cost, count + 1);
+        return all;
     }
 
     // ---- The ground's builds: one thread of their own ----

@@ -93,7 +93,7 @@ public partial class TerrainStreamer
     {
         int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
         double x = Mod(p.At.X, World.Terrain.Width), z = Mod(p.At.Z, World.Terrain.Height);
-        float half = MathF.Max(FarBuilder.Size, (p.Radius + 1) * S + TreeMargin) + slack;
+        float half = MathF.Max(FarBuilder.Size, (p.Reach + 1) * S + TreeMargin) + slack;
         for (int fz = (int)Math.Floor((z - half) / FarBuilder.Size); fz <= (int)Math.Floor((z + half) / FarBuilder.Size); fz++)
         for (int fx = (int)Math.Floor((x - half) / FarBuilder.Size); fx <= (int)Math.Floor((x + half) / FarBuilder.Size); fx++)
             each((Mod(fx, nx), Mod(fz, nz)));
@@ -147,22 +147,43 @@ public partial class TerrainStreamer
     /// </summary>
     List<FloraSolid> SolidsInColumn(int cx, int cz)
     {
-        int ccx = Mod(cx, World.Terrain.ChunksX), ccz = Mod(cz, World.Terrain.ChunksZ);
-        int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
-        float x0 = ccx * S, z0 = ccz * S;
+        float x0 = Mod(cx, World.Terrain.ChunksX) * S, z0 = Mod(cz, World.Terrain.ChunksZ) * S;
         var list = new List<FloraSolid>();
-        var seen = new HashSet<(int, int)>();
-        for (int fz = (int)MathF.Floor((z0 - TreeMargin) / FarBuilder.Size); fz <= (int)MathF.Floor((z0 + S + TreeMargin) / FarBuilder.Size); fz++)
-        for (int fx = (int)MathF.Floor((x0 - TreeMargin) / FarBuilder.Size); fx <= (int)MathF.Floor((x0 + S + TreeMargin) / FarBuilder.Size); fx++)
+        foreach (var key in FarChunksOf(cx, cz))
         {
-            var key = (Mod(fx, nx), Mod(fz, nz));
-            if (!seen.Add(key)) continue;
             if (!_known.TryGetValue(key, out FarJob f)) throw new InvalidOperationException($"column {cx},{cz} went live before far chunk {key} was known");
             foreach (FloraSolid s in f.Solids)
                 if (s.Center.X >= x0 && s.Center.X < x0 + S && s.Center.Z >= z0 && s.Center.Z < z0 + S && Stands(s))
                     list.Add(s);
         }
         return list;
+    }
+
+    /// <summary>The far chunks (canonical) a column's solids are read from: the ones it lies in and near, a plant's reach each way.</summary>
+    HashSet<(int, int)> FarChunksOf(int cx, int cz)
+    {
+        int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
+        float x0 = Mod(cx, World.Terrain.ChunksX) * S, z0 = Mod(cz, World.Terrain.ChunksZ) * S;
+        var keys = new HashSet<(int, int)>();
+        for (int fz = (int)MathF.Floor((z0 - TreeMargin) / FarBuilder.Size); fz <= (int)MathF.Floor((z0 + S + TreeMargin) / FarBuilder.Size); fz++)
+        for (int fx = (int)MathF.Floor((x0 - TreeMargin) / FarBuilder.Size); fx <= (int)MathF.Floor((x0 + S + TreeMargin) / FarBuilder.Size); fx++)
+            keys.Add((Mod(fx, nx), Mod(fz, nz)));
+        return keys;
+    }
+
+    /// <summary>A column's far chunks known now, ahead of their tick (a column put live now needs its trees): one still coming is put live now.</summary>
+    void KnowNow(int cx, int cz)
+    {
+        foreach (var key in FarChunksOf(cx, cz))
+        {
+            if (_known.ContainsKey(key)) continue;
+            if (!_knowing.TryGetValue(key, out KnownArrival a))
+            {
+                Lod0 lod0 = Lod0Of(key.Item1, key.Item2);
+                _knowing[key] = a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task };
+            }
+            Arrivals.Now(a);
+        }
     }
 
     /// <summary>A live column's trees and rocks, as they stand now.</summary>

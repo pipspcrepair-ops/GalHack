@@ -300,13 +300,17 @@ public partial class Game : Node3D
     }
 
     /// <summary>
-    /// Where collision streams round, on each tick: the sleeper's streaming focus, from simulation positions; a vessel in flight or a bike
-    /// gets it a column further out than someone on foot (ARCHITECTURE.md 2: today the one sleeper; T2.4 adds every interest point).
+    /// Where collision streams round, on each tick: the sleeper, or what they ride, where it is in the simulation and how fast it moves
+    /// across the ground (the streamer reaches as far ahead as that takes; ARCHITECTURE.md 2: today the one sleeper; T2.4 adds every
+    /// interest point).
     /// </summary>
     IReadOnlyList<PlanetSurface.Terrain.TerrainStreamer.Interest> Interests()
     {
-        bool fast = (Survivor?.Seated?.Flight != null && Survivor.Seated.Controller?.Frozen == false) || Survivor?.OnBike != null;
-        return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(Focus(), fast ? 3 : 2) };
+        if (Local == null) return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(Focus(), 2) };
+        Vector3 at = Local.Body.WorldFeet, moving = Local.Body.Body.Velocity.ToGodot();
+        if (Local.Body.OnBike is HoverBike bike) (at, moving) = (bike.Position, bike.Velocity);
+        else if (Local.Body.Seated is Vessel v) (at, moving) = (v.Body.Position.ToGodot(), v.Body.Velocity.ToGodot());
+        return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(at, 2, new Vector2(moving.X, moving.Z).Length()) };
     }
 
     public void Say(string text, Color colour) => Said?.Invoke(text, colour);

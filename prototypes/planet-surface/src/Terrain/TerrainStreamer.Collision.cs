@@ -20,8 +20,17 @@ namespace PlanetSurface.Terrain;
 /// </summary>
 public partial class TerrainStreamer
 {
-    /// <summary>A point collision streams round, and how many columns each way.</summary>
-    public readonly record struct Interest(Vector3 At, int Radius);
+    /// <summary>
+    /// A point collision streams round, how many columns each way must stand round it, and how fast it moves (m/s, across the ground).
+    /// </summary>
+    public readonly record struct Interest(Vector3 At, int Radius, float Speed = 0f)
+    {
+        /// <summary>
+        /// How many columns each way are asked for: its radius, and as far again as it moves in a column's lead, so what it moves into
+        /// at any speed was asked for a lead before it gets there.
+        /// </summary>
+        public int Reach => Radius + (int)MathF.Ceiling(Speed * SolidQueue.Lead / Engine.PhysicsTicksPerSecond / S);
+    }
 
     /// <summary>Where collision streams round, read on each of the world's ticks from simulation positions (ARCHITECTURE.md 2: every interest point). Set by whoever owns the world.</summary>
     public Func<IReadOnlyList<Interest>> Interests;
@@ -94,6 +103,7 @@ public partial class TerrainStreamer
         _points = CollisionEnabled ? Interests() : NoInterests;
         WantKnown(_points);
         WantColumns(_points);
+        UnderFoot(_points);
         foreach (var want in _sources) want(_points);
         CountSolids();
         SolidsTotalMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -119,7 +129,7 @@ public partial class TerrainStreamer
         foreach (Interest p in points)
         {
             var (pcx, pcz) = ColumnOf(p.At);
-            if (Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) <= p.Radius + slack) return true;
+            if (Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) <= p.Reach + slack) return true;
         }
         return false;
     }
@@ -141,13 +151,44 @@ public partial class TerrainStreamer
         foreach (Interest p in points)
         {
             var (pcx, pcz) = ColumnOf(p.At);
-            foreach (var (dx, dz) in Ring(p.Radius))
+            foreach (var (dx, dz) in Ring(p.Reach))
             {
                 var key = (pcx + dx, pcz + dz);
                 if (!_live.ContainsKey(key) && !_coming.ContainsKey(key)) RequestColumn(key.Item1, key.Item2);
             }
         }
     }
+
+    /// <summary>
+    /// Nothing enters a column before its collision is live, at any speed: the columns round each point's own (one each way, more than any
+    /// body crosses in a tick) are live before anything moves on this tick. One still coming is put live now, its build waited for
+    /// (<see cref="SolidQueue.Now"/>); one not yet asked for is asked for and put live now. Its reach (<see cref="Interest.Reach"/>)
+    /// keeps this to a backlog's or a hold-up's rare case.
+    /// </summary>
+    void UnderFoot(IReadOnlyList<Interest> points)
+    {
+        foreach (Interest p in points)
+        {
+            var (pcx, pcz) = ColumnOf(p.At);
+            foreach (var (dx, dz) in Ring(1))
+            {
+                var key = (pcx + dx, pcz + dz);
+                if (_live.ContainsKey(key)) continue;
+                KnowNow(key.Item1, key.Item2);
+                if (!_coming.TryGetValue(key, out ColumnArrival a))
+                {
+                    RequestColumn(key.Item1, key.Item2);
+                    a = _coming[key];
+                }
+                Arrivals.Now(a);
+            }
+        }
+        foreach (Interest p in points)
+            if (!CollisionAround(p.At, 1)) { EnteredUnlive++; break; }
+    }
+
+    /// <summary>Ticks something was let move with a column round it not live (a column that faulted: asked for again; tests hold it at none).</summary>
+    public int EnteredUnlive { get; private set; }
 
     /// <summary>
     /// A column asked for on this tick: the chunks edits have touched are captured now, as they stand; the rest are the generated ground,

@@ -86,11 +86,17 @@ public partial class TickMatchTest : Node
     const int Governed = 3;
     static List<(string, ulong)> Part(Print p, int i) => i switch { 0 => p.Solids, 1 => p.Rider, 2 => p.Bodies, 3 => p.World, 4 => p.Creatures, _ => p.People };
 
+    /// <summary>Ticks the sleeper moved with a column round them not live, each play's, and in all.</summary>
+    readonly List<string> _entered = new();
+    int _enteredTicks;
+
     IEnumerable<int> Scenario()
     {
         var tried = new List<string>();
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
         {
+            _entered.Clear();
+            _enteredTicks = 0;
             var normal = new List<Print>();
             var crossings = new Dictionary<string, int>();
             GD.Print($"-- {world}: paced normally --");
@@ -117,6 +123,7 @@ public partial class TickMatchTest : Node
                 Fail($"two runs of one seed match tick for tick: {MostOtherCauses} worlds couldn't be judged: {string.Join(" | ", tried)}");
                 yield break;
             }
+            Check(_enteredTicks == 0, $"nothing the sleeper walks, rides or flies enters a column before its collision is live, at any speed: ticks one round them wasn't live as they moved: {string.Join(", ", _entered)} ({world})");
             bool whole = judged < normal.Count || normal.Count == disturbed.Count;
             Check(failed == null && whole,
                 $"two runs of one seed match tick for tick in what T1.11 governs (every live terrain, tree and infra collider and its shapes' hash every tick; the sleeper, their vehicle and every body until something outside it parts) through a walk, a bike ride and a flight, one paced normally and one on the stand-in under load ({world}; {normal.Count} ticks; column boundaries crossed: {routes}; parts outside it: {found.Count})"
@@ -143,6 +150,7 @@ public partial class TickMatchTest : Node
         TerrainStreamer streamer = zone.Streamer;
         streamer.Arrivals.ResetStats();
         long tick0 = streamer.Arrivals.Tick;
+        int entered0 = streamer.EnteredUnlive;
         double busy0 = streamer.ColumnBuildMs, wall0 = _clock.Elapsed.TotalMilliseconds;
         int redone0 = streamer.Redone, edits0 = streamer.Edits;
         double editMs0 = streamer.EditTotalMs;
@@ -290,6 +298,8 @@ public partial class TickMatchTest : Node
             + $"build latency in ticks: {Latencies()} (leads: {SolidQueue.Lead}, an infra tile's 180); most put back by the cap {q.WorstLate} ticks; "
             + $"put live: {string.Join(", ", q.Applied.Select(a => $"{a.Key} {a.Value.Count} (worst {a.Value.Worst:F2} ms, mean {a.Value.Total / Math.Max(1, a.Value.Count):F2} ms)"))}; "
             + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(streamer.ColumnBuildMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}");
+        _entered.Add($"{(disturbed ? "under load" : "paced normally")} {streamer.EnteredUnlive - entered0} (put live ahead of their tick as it came near: {q.Hurried})");
+        _enteredTicks += streamer.EnteredUnlive - entered0;
         if (disturbed) StopLoad();
         // (Its orbit's painters on the workers done before it goes: one still painting as the engine quits crashes it, T2.4.)
         for (int i = 0; i < 60 * 120 && !_game.Spaceflight.LoadOrbit(); i++) yield return 0;
