@@ -35,7 +35,7 @@ namespace Slice.Tests;
 public partial class TickMatchTest : Node
 {
     const int WatchdogMinutes = 45;
-    const int WalkTicks = 40 * 60, BikeTicks = 20 * 60, FlightTicks = 20 * 60, ArriveTicks = 15 * 60;
+    const int WalkTicks = 40 * 60, BikeTicks = 10 * 60, FlightTicks = 8 * 60, ArriveTicks = 12 * 60;
     /// <summary>Column boundaries each route must cross, at the least.</summary>
     const int LeastCrossings = 10;
     const int MostOtherCauses = 3;
@@ -307,7 +307,7 @@ public partial class TickMatchTest : Node
             ship.Binding.Teleport();
             GD.Print($"  (setup: the Skiff set down landed at {pad}, 400 m short of {(ruins.Count > 0 ? "a ruin" : "a point")} at {ruinAt}, and left to settle)");
             // Settled as a set-down is: held (landed, frozen) till the ground, trees and ruins round it are in.
-            for (int i = 0; i < 1200 && !(streamer.CollisionAround(ship.Body.Position.ToGodot(), 2) && streamer.Arrivals.Pending == 0); i++) yield return 0;
+            for (int i = 0; i < 600 && !(streamer.CollisionAround(ship.Body.Position.ToGodot(), 2) && streamer.Arrivals.Pending == 0); i++) yield return 0;
         }
         IEnumerable<int> FlyIn()
         {
