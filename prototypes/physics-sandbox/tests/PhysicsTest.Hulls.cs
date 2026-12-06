@@ -48,7 +48,7 @@ public partial class PhysicsTest
             foreach (var (size, dims) in sizes)
                 foreach (float depth in new[] { 0.2f, 0.6f, 1.0f, 1.5f })
                 {
-                    var s = new Structure(cat) { Name = $"Hull {size}", Mode = CoreMode.Base, Owner = Building.DefaultOwner, GravityOn = false };
+                    var s = new Structure(cat) { Name = $"Hull {size}", Mode = CoreMode.Base, GravityOn = false };
                     BlockType steel = cat.Type("iron-plated");
                     for (int x = 0; x < dims.X; x++)
                         for (int y = 0; y < dims.Y; y++)

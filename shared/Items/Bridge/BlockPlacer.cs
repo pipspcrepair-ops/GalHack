@@ -1,3 +1,4 @@
+using GalHack.Claims;
 using GalHack.Structures;
 
 namespace GalHack.Items.Bridge;
@@ -66,7 +67,7 @@ public sealed class BlockPlacer
             if (paid.IsEmpty) return new(PlaceStatus.NoBill, PlaceError.None, new Bill(), new Bill());
             if (!source.TryTake(paid)) return new(PlaceStatus.NotEnoughMaterials, PlaceError.NotEnoughMaterials, new Bill(), paid);
         }
-        Building.Place(s, p, b); // already checked, and building's own inventory is not used
+        Building.Place(s, p, b, Claim.Sleepers); // already checked, and building's own inventory is not used; the player places it, so a core set down is the Sleepers'
         return new(PlaceStatus.Placed, PlaceError.None, paid, new Bill());
     }
 

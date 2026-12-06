@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using GalHack.Arms;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -257,7 +258,7 @@ public partial class ForceFieldTest : Node
 
         // ---- Emitters: passed through, shot, destroyed --------------------------------------------
         f = new ForceField(FieldRig.OpeningMin, FieldRig.OpeningMax, 2, T1) { Strength = tier.Strength }; // STAGING: a second field, set down whole
-        for (int i = 0; i < 4; i++) Building.Place(s, f.Corner(i), Building.Make(s, emitter, null, f.CornerRot(i)));
+        for (int i = 0; i < 4; i++) Building.Place(s, f.Corner(i), Building.Make(s, emitter, null, f.CornerRot(i)), Claim.None);
         s.Fields.Add(f);
         v.ApplyEdits();
         foreach (int x in _drive.Wait(3)) yield return x;

@@ -252,7 +252,7 @@ public partial class OrbitZone : SurfaceZone
             if (!p.Loot.IsEmpty)
             {
                 GalHack.Items.Bill left = wreck.Storage.AddAll(p.Loot);
-                if (!left.IsEmpty) Loot.Spill(left, ToWorld(p.Position).ToGodot());
+                if (!left.IsEmpty) Loot.Spill(left, ToWorld(p.Position).ToGodot(), wreck.Structure.Claim, null); // the wreck's: no core, no one's
             }
         }
     }

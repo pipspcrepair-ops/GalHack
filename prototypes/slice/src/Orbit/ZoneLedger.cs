@@ -3,16 +3,18 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Persistence;
 
 namespace Slice.Orbit;
 
 /// <summary>
-/// Something the ledger keeps a record of: the sleeper, a structure, a container on the ground or a device. In a zone that
-/// is freed when it is left (a star's), where it is too (<see cref="ZoneLedger.Placing"/>), so it can be put back.
+/// Something the ledger keeps a record of: the sleeper, a structure, a container on the ground or a device, with its claim (the
+/// record's owner: nothing claimed is ever cleaned up). In a zone that is freed when it is left (a star's), where it is too
+/// (<see cref="ZoneLedger.Placing"/>), so it can be put back.
 /// </summary>
-public readonly record struct Holder(string Id, string Type, string Zone, string Ship, string Name, Bill Items, int Blocks, ZoneLedger.Placing Place = null);
+public readonly record struct Holder(string Id, string Type, string Zone, string Ship, string Name, Bill Items, int Blocks, Claim Claim, ZoneLedger.Placing Place = null);
 
 /// <summary>
 /// Where everything is, on disk, kept with saves' persistence core (prototypes/saves,
@@ -101,7 +103,7 @@ public sealed class ZoneLedger
         foreach (var (id, n) in h.Items) if (n > 0) p.Items[id] = n;
         return new SaveRecord
         {
-            Id = h.Id, Type = h.Type, ZoneId = h.Zone, ShipId = h.Ship, Owner = h.Type == "sleeper" ? "player" : null,
+            Id = h.Id, Type = h.Type, ZoneId = h.Zone, ShipId = h.Ship, Owner = h.Claim.Key,
             Items = p.Items.Values.Sum(), Blocks = h.Blocks, Payload = JsonSerializer.Serialize(p, Json),
         };
     }
@@ -261,16 +263,17 @@ public sealed class ZoneLedger
         return (items, blocks);
     }
 
-    /// <summary>What the ledger holds in a zone with its place: each record's id, type, place and items (to be put back there).</summary>
-    public IEnumerable<(string Id, string Type, Placing Place, Bill Items)> KeptIn(string zone)
+    /// <summary>What the ledger holds in a zone with its place: each record's id, type, claim, place and items (to be put back there).</summary>
+    public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items)> KeptIn(string zone)
     {
         foreach (SaveRecord r in Table.InZone(zone))
         {
             Payload p = JsonSerializer.Deserialize<Payload>(r.Payload, Json);
             if (p.Place == null) continue;
+            if (!Claim.TryParse(r.Owner, out Claim claim)) throw new InvalidDataException($"{r.Id}: its owner '{r.Owner}' names no faction");
             var bill = new Bill();
             foreach (var (id, n) in p.Items) bill.Add(id, n);
-            yield return (r.Id, r.Type, p.Place, bill);
+            yield return (r.Id, r.Type, claim, p.Place, bill);
         }
     }
 

@@ -262,7 +262,7 @@ public partial class PowerTest : Node
         var (lo, hi) = s.Bounds();
         float span = 0.5f * new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length();
         Vector3 spot = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, distance, span: MathF.Max(10f, span));
-        Vessel v = Vessel.Spawn(_game.Zone, s, (spot + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), (spot + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         return v;
     }

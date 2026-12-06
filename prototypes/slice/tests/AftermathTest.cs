@@ -179,7 +179,7 @@ public partial class AftermathTest : Node
         Vector3 spot = patch.PatchLocal(feet);
         Check(_game.Suit.Dead && body is { Dead: true } && body.Species.Id == Slice.Player.CharacterModel.Sleeper.Id && WildSim.Flat(body.Position - spot).Length() < 0.5f,
             $"the sleeper's body lies where they fell, kept by the wildlife ({(body == null ? "none" : $"{WildSim.Flat(body.Position - spot).Length():F2} m off")})");
-        Check(bag != null && bag.Yours && bag.Storage.Contents.Equals(expect) && _game.Pack.Storage.Contents.Equals(stays),
+        Check(bag != null && bag.Claim.Ours && bag.Storage.Contents.Equals(expect) && _game.Pack.Storage.Contents.Equals(stays),
             $"the bag holds what they carried but the toolbar and the tool ({Describe(bag?.Storage.Contents)}; expected {Describe(expect)}; kept {Describe(_game.Pack.Storage.Contents)})");
         if (bag == null) yield break;
         Bill inBag = Copy(bag.Storage.Contents);

@@ -355,7 +355,7 @@ public partial class WindTest : Node
         Structure s = Zone.Data.Blueprint(Zone.Data.Rules.Build.StarterBlueprint);
         s.Name = "Tossed";
         Vector3 at = Spot(-120f, 90f);
-        Vessel v = Vessel.Spawn(Zone, s, (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         foreach (int x in _drive.Wait(90)) yield return x;
         Me.PlaceOutside((Spot(-120f, 30f) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
@@ -398,7 +398,7 @@ public partial class WindTest : Node
 
         Structure tank = Zone.Data.Blueprint("tank.gbp");
         Vector3 tat = Spot(120f, 100f);
-        Vessel big = Vessel.Spawn(Zone, tank, (tat + Vector3.Up * 4f).ToNumerics(), 0f, landed: true);
+        Vessel big = Vessel.Spawn(Zone, TestRows.Ours(tank), (tat + Vector3.Up * 4f).ToNumerics(), 0f, landed: true);
         foreach (int x in _drive.Wait(90)) yield return x;
         N.Vector3 before = big.Body.WorldPosition;
         Bridge.Calm = false;
@@ -559,7 +559,7 @@ public partial class WindTest : Node
         Me.PlaceOutside((at - new Vector3(0f, 0f, -60f) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         Structure plan = Zone.Data.Blueprint("rover.gbp");
-        Vessel rover = Vessel.Spawn(Zone, plan, (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        Vessel rover = Vessel.Spawn(Zone, TestRows.Ours(plan), (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         Slice.Vehicles.HoverBike bike = _game.Bikes.Place(at + new Vector3(-6f, 0f, 3f), 0.4f);
         foreach (int x in _drive.Wait(90)) yield return x;
 
@@ -616,7 +616,7 @@ public partial class WindTest : Node
         foreach (int x in _drive.UntilSettled()) yield return x;
         Structure plan = Zone.Data.Blueprint(Zone.Data.Rules.Build.StarterBlueprint);
         plan.Name = "Flyer";
-        Vessel v = Vessel.Spawn(Zone, plan, (at + Vector3.Up * 14f).ToNumerics(), 0f, landed: false);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(plan), (at + Vector3.Up * 14f).ToNumerics(), 0f, landed: false);
         v.Flight.Input = PilotInput.Autopilot;
         foreach (int x in _drive.Wait(60)) yield return x;
         Sim.Snap(WeatherKind.Hurricane);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -161,7 +162,7 @@ public partial class GravityTest : Node
         // A bag tossed down from 6 m: it falls at this g.
         // (From the ground, not the sleeper's feet: on a light world the jetpack's climb takes a while to come back down.)
         Vector3 under = _game.Zone.GroundAt(S.WorldFeet.X, S.WorldFeet.Z);
-        Lootable bag = _game.Zone.Loot.Toss(Bill.Of(("pentaxite", 1)), under + Vector3.Up * 6f, _game.Zone.GroundAt(under.X + 3f, under.Z), "Bag", Colors.White);
+        Lootable bag = _game.Zone.Loot.Toss(Bill.Of(("pentaxite", 1)), under + Vector3.Up * 6f, _game.Zone.GroundAt(under.X + 3f, under.Z), "Bag", Colors.White, Claim.None, null);
         var drops = new List<float>();
         for (int t = 0; t < 10 && bag.Flying is Vector3 v0; t++)
         {

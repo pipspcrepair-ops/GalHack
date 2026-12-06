@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -205,10 +206,16 @@ public partial class FoldTest : Node
         }
         // Something left at A: a crate set adrift beside the ship.
         Vector3 crateAt = _ship.Body.Position.ToGodot() + new Vector3(40f, 6f, 0f);
-        _game.Orbit.Loot.Spill(Bill.Of(("iron-ore", 7), ("stone", 3)), crateAt);
+        _game.Orbit.Loot.Spill(Bill.Of(("iron-ore", 7), ("stone", 3)), crateAt, Claim.Sleepers, _game.Local);
         N.Vector3 crateOnStar = _game.Orbit.Home.ToGlobe(crateAt.ToNumerics()); // where it is in the star's own frame: the zone is laid out afresh each visit
         foreach (int x in Settle()) yield return x;
         Levels atA = Measure($"at {Catalogue.Name(a)}");
+        // And a stranger's craft adrift there, claimed by the Freeholders (set down directly, after A's levels: it goes with A's zone).
+        Structure drifter = _game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint);
+        drifter.Name = "Freeholder drifter";
+        drifter.SetCore(drifter.Core.Value, drifter.Get(drifter.Core.Value), Claim.Of(Faction.Freeholders));
+        Vessel.Spawn(_game.Orbit, drifter, (_ship.Body.Position.ToGodot() + new Vector3(-60f, 6f, 0f)).ToNumerics(), 0f, landed: false);
+        GD.Print("  (set-up: a Freeholders' craft set adrift 60 m off the ship at A)");
 
         foreach (int x in FoldTo(b)) yield return x;
         if (Flight.StarHere != b) yield break;
@@ -242,6 +249,10 @@ public partial class FoldTest : Node
         float off = crate == null ? float.MaxValue : N.Vector3.Distance(_game.Orbit.Home.ToGlobe(crate.Position.ToNumerics()), crateOnStar);
         Check(crate != null && off < 0.5f && crate.Storage.Contents["stone"] == 3,
             $"back at A, the crate left there is put back where it was with what it held ({(crate == null ? "missing" : $"{off:F2} m off")})");
+        Vessel theirs = _game.Orbit.Vessels.FirstOrDefault(v => v.Name == "Freeholder drifter");
+        bool marked = theirs != null && _game.Visor.Markers().Any(m => m.Kind is "base" or "vessel" && m.Tag == theirs.Name.ToUpperInvariant());
+        Check(theirs != null && !marked,
+            $"back at A, the Freeholders' craft left there is put back still theirs: the visor doesn't mark it as yours ({(theirs == null ? "missing" : $"claim {theirs.Structure.Claim}")})");
 
         // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along.
         foreach (int x in AbroadWorld()) yield return x;
@@ -570,7 +581,7 @@ public partial class FoldTest : Node
     Dictionary<string, (string Zone, int Items, int Blocks)> Left()
     {
         // A bag of our own by the bunker's way out.
-        _game.Surface.Loot.Spill(Bill.Of(("stone", 5)), _game.Start + new Vector3(3f, 1f, 3f));
+        _game.Surface.Loot.Spill(Bill.Of(("stone", 5)), _game.Start + new Vector3(3f, 1f, 3f), Claim.Sleepers, _game.Local);
         return Home();
     }
 

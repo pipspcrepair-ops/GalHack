@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Player;
@@ -50,10 +51,14 @@ public sealed partial class Town : IKeeper
     public int GuardShots { get; private set; }
     public int GuardAims { get; private set; }
 
-    Town(PlaceMemory m, Townsfolk data)
+    /// <summary>The Sleepers' record, which holds this place's standing with them.</summary>
+    readonly FactionRecord _faction;
+
+    Town(PlaceMemory m, Townsfolk data, FactionRecord sleepers)
     {
         Memory = m;
         Data = data;
+        _faction = sleepers;
         _rng = new Random((int)(m.Inst.SpawnSeed & 0x7fffffff));
     }
 
@@ -186,11 +191,11 @@ public sealed partial class Town : IKeeper
     public static Person Of(ITarget t) => t switch { Person p => p, FrameTarget { Inner: Person p } => p, _ => null };
 
     /// <summary>A place's town (worker-safe), or null where nobody lives: walking routes worked out once round the room dressing.</summary>
-    public static Town For(PlaceMemory m, PlanetSurface.World.PlanetWorld planet = null)
+    public static Town For(PlaceMemory m, FactionRecord sleepers, PlanetSurface.World.PlanetWorld planet = null)
     {
         Townsfolk data = m.Inst.Townsfolk;
         if (data == null || data.People.Count == 0 || data.Spots.Count < 2) return null;
-        var town = new Town(m, data);
+        var town = new Town(m, data, sleepers ?? throw new ArgumentNullException(nameof(sleepers)));
         town._tech = m.Inst.Layout.Variant?.Tech is { Length: > 0 } t ? t : m.Inst.Family.Tags.Contains("settlement") ? "low" : "mid";
         town._nav = Place.FootNavOf(m, planet);
         town._parts = PlaceParts.Of(m);
@@ -1228,8 +1233,8 @@ public sealed partial class Town : IKeeper
         p.Yaw = Mathf.LerpAngle(p.Yaw, MathF.Atan2(-d.X, -d.Z), MathF.Min(1f, dt * 6f));
     }
 
-    /// <summary>The place's standing with you (<see cref="PlaceMemory.Standing"/>); below this they treat you as a wary place would.</summary>
-    public float Standing => Memory.Standing;
+    /// <summary>The place's standing with the Sleepers, held by their record (<see cref="FactionRecord"/>); below this they treat you as a wary place would.</summary>
+    public float Standing => _faction.StandingWith(Memory.Site);
     public const float StandingWary = Temper.StandingWary;
 
     /// <summary>Checkpoint warnings and gun holds, outside a hostile place (tests).</summary>

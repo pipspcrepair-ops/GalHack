@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using Godot;
 using Slice.Game;
@@ -125,7 +126,7 @@ public partial class PlaceScanTest : Node
     {
         var cat = _game.Zone.Data.Catalogue;
         Structure s = CoreCraft.Ship(cat, false, _ => true);
-        if (scanner != null) Building.Place(s, new Int3(2, 1, 2), Building.Make(s, cat.Type(scanner)));
+        if (scanner != null) Building.Place(s, new Int3(2, 1, 2), Building.Make(s, cat.Type(scanner)), Claim.None);
         Vessel v = Vessel.Spawn(_game.Zone, s, (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         return v;

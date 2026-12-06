@@ -170,7 +170,7 @@ public partial class SkyshipTest : Node
                 if (p.Stencil is >= (byte)'0' and <= (byte)'9') stencils++;
             }
         }
-        return s.Owner == style.Owner && coats.Count >= 3 && grimy && stencils >= 4;
+        return s.Claim == style.Claim && coats.Count >= 3 && grimy && stencils >= 4;
     }
 
     /// <summary>Losing a thruster costs it what it would cost a player: the handling model counts what's left.</summary>
@@ -231,7 +231,7 @@ public partial class SkyshipTest : Node
         Vessel v = ship.Vessel;
         Structure s = v.Structure;
         GD.Print($"-- a {ship.Role}, {s.BlockCount} blocks, {v.Stats?.Mass:F1} t, top {v.Stats?.TopSpeed:F0} m/s, home {ship.At?.Family.Name} --");
-        Check(_game.Zone.Vessels.Count(x => x.Roles.Pilot == SkyTraffic.PilotName || x.Structure.Owner == CraftStyle.Freeholder.Owner) == 1, "one such ship on the world");
+        Check(_game.Zone.Vessels.Count(x => x.Roles.Pilot == SkyTraffic.PilotName || x.Structure.Claim == CraftStyle.Freeholder.Claim) == 1, "one such ship on the world");
         Check(Freeholder(s) && BlueprintSet.All.All(d => d.Make(s.Catalogue) != Blueprint.Save(s)), "generated in the Freeholder style, no stock blueprint");
         Check(v.Stats is { CanLiftOff: true } && v.Stats.LiftMargin > 0f && v.MissingFor(CoreMode.Flight).Count == 0,
             $"on this world ({_game.Zone.Physics.Zone.Strength:F1} m/s²) it lacks nothing to fly: lift margin {v.Stats?.LiftMargin:F0} kN");

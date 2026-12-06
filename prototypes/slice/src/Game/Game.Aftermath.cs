@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using Godot;
 using Slice.Items;
@@ -95,7 +96,7 @@ public partial class Game
         if (!_given.TryGetValue(c, out Bill had)) _given[c] = had = new Bill();
         foreach (var (id, n) in bundle) had.Add(id, n);
         Vector3 hands = patch.WorldOf(c) + Vector3.Up * f.Height * 0.72f + c.Forward * 0.3f;
-        Zone.Loot.Toss(bundle, hands, patch.FromPatch(at), "Bag", BagColour(f), c);
+        Zone.Loot.Toss(bundle, hands, patch.FromPatch(at), "Bag", BagColour(f), Claim.None, c); // given up: no one's
         Offered++;
     }
 

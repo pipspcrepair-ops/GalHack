@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CapitalBase.Core;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -429,7 +430,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
         }
         Dictionary<string, int> cost = c.Structure.Catalogue.CostOf(block);
         bool paid = !Inventory.Creative;
-        PlaceError error = Building.Place(c.Structure, cell, block, Inventory, c.Structure.Owner ?? Building.DefaultOwner);
+        PlaceError error = Building.Place(c.Structure, cell, block, Claim.Sleepers, Inventory); // the player builds: a core they set down is the Sleepers'
         if (error != PlaceError.None) return (error, 0);
         Declare(paid ? -cost.Values.Sum() : 0, 1);
         // Into the ground: it clears cells (and so holds the hull), or the hull is already held

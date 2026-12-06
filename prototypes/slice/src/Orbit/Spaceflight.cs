@@ -550,7 +550,7 @@ public partial class Spaceflight : Node
         Survivor s = g.Local.Body;
         Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
         string sleeperZone = aboard != null ? ZoneLedger.Cabin(IdOf(aboard)) : ZoneName(s.Zone);
-        yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? IdOf(aboard) : null, "Sleeper", g.Local.Pack.Storage.Contents, 0);
+        yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? IdOf(aboard) : null, "Sleeper", g.Local.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers);
         foreach (SurfaceZone zone in AllZones())
         {
             if (zone == null || !zone.IsNodeReady()) continue; // not set up yet: nothing in it
@@ -560,15 +560,15 @@ public partial class Spaceflight : Node
             {
                 Bill items = v.Storage.Contents;
                 foreach (var c in v.Machines.Values) Add(items, c.Tray);
-                yield return new Holder(IdOf(v), "structure", name, null, v.Name, items, v.Structure.Count, freed ? PlacingOf(v, zone) : null);
+                yield return new Holder(IdOf(v), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed ? PlacingOf(v, zone) : null);
             }
             foreach (Lootable l in zone.Loot.All)
-                yield return new Holder(IdOf(l), "container", name, null, l.Name, l.Storage.Contents, 0, freed ? PlacingOf(l, zone) : null);
+                yield return new Holder(IdOf(l), "container", name, null, l.Name, l.Storage.Contents, 0, l.Claim, freed ? PlacingOf(l, zone) : null);
             foreach (Device d in zone.Devices)
             {
                 Bill items = d.Storage?.Contents ?? new Bill();
                 if (d.Constructor != null) Add(items, d.Constructor.Tray);
-                yield return new Holder(IdOf(d), "device", name, null, d.Label, items, 0);
+                yield return new Holder(IdOf(d), "device", name, null, d.Label, items, 0, d.Claim);
             }
         }
     }

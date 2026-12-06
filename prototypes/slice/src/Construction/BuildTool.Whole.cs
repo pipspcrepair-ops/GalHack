@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -299,12 +300,13 @@ public sealed partial class BuildTool
         return you.X > lo.X - 1f && you.X < hi.X + 1f && you.Z > lo.Z - 1f && you.Z < hi.Z + 1f && you.Y < hi.Y + 1f;
     }
 
-    /// <summary>A plan's blocks, paint and lights on a new structure of its own, owned by the player.</summary>
+    /// <summary>A plan's blocks, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'.</summary>
     Structure Copy(Structure plan)
     {
         Structure s = Like(plan);
-        s.Owner = Building.DefaultOwner;
-        foreach (var (p, b) in plan.Blocks()) s.Set(p, b);
+        foreach (var (p, b) in plan.Blocks())
+            if (p == plan.Core) s.SetCore(p, b, Claim.Sleepers);
+            else s.Set(p, b);
         foreach (var (p, light) in plan.LightStyles) s.SetLight(p, light);
         s.DirtyChunks.Clear();
         return s;

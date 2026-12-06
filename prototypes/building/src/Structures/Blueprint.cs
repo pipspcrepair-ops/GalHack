@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using GalHack.Claims;
 
 namespace GalHack.Structures;
 
@@ -15,6 +16,8 @@ public sealed class BlueprintBlock
     public float? Hp;
     public BlockFlags Flags;
     public LightSettings? Light;
+    /// <summary>A core's claim (claim=), none when left out.</summary>
+    public Claim Claim;
     public int Line;
 }
 
@@ -48,7 +51,7 @@ public sealed class BlueprintData
 ///   bar spotlights guns.gatling - - - - life-support gravity   # the pilot's toolbar, a key per slot, '-' empty
 ///   off fabricators                  # systems switched off
 ///   paint hull base=e9dfc4 grime=1   # base accent pattern texture stencil grime
-///   block 0 1 0 core
+///   block 0 1 0 core claim=sleepers  # a core's claim, a faction's id (none when left out: a design is nobody's)
 ///   block -3..3 0 -8..8 steel paint=hull
 ///   block 4 1 0 hardened slope rot=+y+x paint=hull,stripe,hull,hull,hull,hull
 ///
@@ -67,12 +70,12 @@ public static class Blueprint
     // ---- Loading ----------------------------------------------------------------------------
 
     /// <summary>Parses, validates and builds. Returns null (and the errors) if the blueprint is bad.</summary>
-    public static Structure Load(string text, Catalogue catalogue, out List<string> errors, string owner = Building.DefaultOwner)
+    public static Structure Load(string text, Catalogue catalogue, out List<string> errors)
     {
         BlueprintData data = Parse(text);
         OldDoorTops(data, catalogue);
         errors = Validate(data, catalogue);
-        return errors.Count > 0 ? null : Build(data, catalogue, owner);
+        return errors.Count > 0 ? null : Build(data, catalogue);
     }
 
     public static BlueprintData Parse(string text)
@@ -198,6 +201,11 @@ public static class Blueprint
             }
             string key = kv[0], v = kv[1];
             if (key == "rot") proto.Rot = v;
+            else if (key == "claim")
+            {
+                if (Claim.TryParse(v, out Claim claim) && claim != Claim.None) proto.Claim = claim;
+                else error($"bad claim '{v}' (a faction's id)");
+            }
             else if (key == "hp")
             {
                 if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float hp)) proto.Hp = hp;
@@ -232,7 +240,7 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Light = proto.Light, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Light = proto.Light, Claim = proto.Claim, Line = line,
                     });
         return (int)count;
     }
@@ -273,6 +281,7 @@ public static class Blueprint
                     Error($"unknown paint '{name}'");
             if ((b.Flags & BlockFlags.Open) != 0 && !type.IsDoor) Error($"only doors can be open, not '{b.Type}'");
             if ((b.Flags & BlockFlags.Off) != 0 && !type.Switches) Error($"only lights and turrets can be off, not '{b.Type}'");
+            if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
@@ -315,7 +324,7 @@ public static class Blueprint
     }
 
     /// <summary>Builds a structure from validated data.</summary>
-    public static Structure Build(BlueprintData data, Catalogue catalogue, string owner = Building.DefaultOwner)
+    public static Structure Build(BlueprintData data, Catalogue catalogue)
     {
         var s = new Structure(catalogue)
         {
@@ -323,7 +332,6 @@ public static class Blueprint
             Mode = data.Mode,
             GravityOn = data.Gravity,
             CargoSu = data.Cargo,
-            Owner = owner,
             Bar = data.Bar,
         };
         s.SystemsOff.UnionWith(data.Off);
@@ -340,10 +348,10 @@ public static class Blueprint
             if (b.Hp is float hp) block.Hp = MathF.Min(hp, block.Hp);
             if (b.Paint != null)
                 foreach (Dir d in Dirs.All) block.Paint[d] = slots[b.Paint[(int)d]];
-            s.Set(b.Pos, block);
+            if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
+            else s.Set(b.Pos, block);
             if (b.Light is LightSettings light) s.SetLight(b.Pos, light);
         }
-        if (s.Core == null) s.Owner = null;
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
             s.Mode = CoreMode.Hover;
@@ -477,6 +485,7 @@ public static class Blueprint
         if (b.Open) sb.Append(" open");
         if (b.Off) sb.Append(" off");
         if (s.LightStyles.TryGetValue(pos, out LightSettings light)) sb.Append(" light=").Append(light.ToText());
+        if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();
     }
 

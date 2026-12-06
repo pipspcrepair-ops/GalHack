@@ -1,4 +1,5 @@
 using System;
+using GalHack.Claims;
 using Godot;
 using GalHack.Physics.Engine;
 using PhysicsSandbox.Bridges;
@@ -12,12 +13,12 @@ namespace Slice.Tests;
 public static class TestRows
 {
     /// <summary>A few iron blocks off a core (or none), set down on the ground a few metres off.</summary>
-    public static Vessel Row(Game.Game game, string owner, bool core, float bearing, out S.Int3[] cells, float off = 3.5f)
+    public static Vessel Row(Game.Game game, Claim claim, bool core, float bearing, out S.Int3[] cells, float off = 3.5f)
     {
         S.Catalogue cat = game.Zone.Data.Catalogue;
-        var s = new S.Structure(cat) { Name = $"Sleeper tool test {owner}" };
+        var s = new S.Structure(cat) { Name = $"Sleeper tool test {claim}" };
         S.BlockType bare = cat.Type("iron-plated");
-        if (core) S.Building.Place(s, S.Int3.Zero, S.Building.Make(s, cat.CoreType), null, owner);
+        if (core) S.Building.Place(s, S.Int3.Zero, S.Building.Make(s, cat.CoreType), claim);
         // Three along from the core, and one stood on the first: the end and the top are leaves.
         cells = new[] { new S.Int3(1, 0, 0), new S.Int3(2, 0, 0), new S.Int3(3, 0, 0), new S.Int3(1, 1, 0) };
         foreach (S.Int3 c in cells) s.Set(c, S.Building.Make(s, bare));
@@ -33,6 +34,18 @@ public static class TestRows
         Vessel v = core ? Vessel.SpawnBase(game.Zone, s, at, bearing) : Vessel.SpawnGroundWreck(game.Zone, s, at, N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, -bearing));
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         return v;
+    }
+
+    /// <summary>
+    /// A design set down as a sleeper's own: its core seated for the Sleepers, as placing one by hand claims it (BuildTool). A design
+    /// loaded from a blueprint is nobody's. Passes a failed load (null) through, for the caller's own check.
+    /// </summary>
+    public static S.Structure Ours(S.Structure design)
+    {
+        if (design == null) return null;
+        S.Int3 core = design.Core ?? throw new InvalidOperationException($"{design.Name} has no core to claim it by");
+        design.SetCore(core, design.Get(core), Claim.Sleepers);
+        return design;
     }
 
     public static Vector3 Centre(Vessel v, S.Int3 c) => v.ToWorld(StructureBridge.CellCenter(v.Structure, c));

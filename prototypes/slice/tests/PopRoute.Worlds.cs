@@ -177,7 +177,7 @@ public partial class PopRoute
         PlaceRules rules = PlaceRules.Shared;
         w.Places = new PoiPlaces
         {
-            Name = "Places", Zone = z, Focus = () => StandIn(w),
+            Name = "Places", Zone = z, Focus = () => StandIn(w), Sleepers = _game.SleepersFaction,
             BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs, AheadSeconds = rules.AheadSeconds,
             Fauna = z.Wildlife.Life == null ? null : new PlaceFauna.Deep(z.Wildlife.Life, z.Planet, z.Wildlife.Livable),
         };

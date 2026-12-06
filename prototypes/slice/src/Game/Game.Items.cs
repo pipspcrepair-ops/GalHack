@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Production;
 using GalHack.Physics;
@@ -256,7 +257,7 @@ public partial class Game
     public void SetDown(Bill items, Vector3 at)
     {
         if (items == null || items.IsEmpty) return;
-        Zone.Loot.Spill(items, at);
+        Zone.Loot.Spill(items, at, Claim.Sleepers, Local);
         Say($"BAG FULL · DROPPED {Zone.Data.Items.Describe(items, 3)}", Tones.Caution);
     }
 
@@ -271,7 +272,7 @@ public partial class Game
         s.Clear();
         from.Reconcile();
         Vector3 look = Local.Body.WorldLook();
-        Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f + Vector3.Up * 0.3f);
+        Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f + Vector3.Up * 0.3f, Claim.Sleepers, Local);
     }
 
     // ---- Death and the bag ----------------------------------------------------------------------
@@ -297,7 +298,7 @@ public partial class Game
             Vector3 feet = Local.Body.WorldFeet, ahead = Local.Body.WorldLook() with { Y = 0f };
             ahead = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward;
             // At the feet, a little ahead of them: the body goes down the other way.
-            if (!all.IsEmpty) DeathBag = Zone.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", Zone.Loot.YourColour, yours: true);
+            if (!all.IsEmpty) DeathBag = Zone.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", Zone.Loot.YourColour, Claim.Sleepers, Local);
             Stats.Deaths++;
             CloseContainer();
             Menu.Close();
@@ -346,7 +347,7 @@ public partial class Game
         if (_given.Remove(c, out Bill given)) drops = Less(drops, given); // (what it tossed you is on the ground already)
         if (!EndCreature(c, out Vector3 left)) Corpse(s, drops, Zone.Wildlife.WorldOf(c), c, () => c.Removed);
         else if (BagCarrier(s)) DropBag(s, drops, left, c.HitDir, c);
-        else Zone.Loot.Leftovers(drops, left, SackColour(s), c);
+        else Zone.Loot.Leftovers(drops, left, SackColour(s), Claim.None, c);
         if (by == null) return;
         Credit(by, s);
         // One of a band out on a town's ground that never came for them: its people hear of it.
@@ -385,7 +386,7 @@ public partial class Game
         if (drops.IsEmpty) return;
         Vector3 back = new(-fell.X, 0f, -fell.Z);
         back = back.LengthSquared() > 1e-4f ? back.Normalized() : Vector3.Back;
-        Zone.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", BagColour(s.Figure), owner);
+        Zone.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", BagColour(s.Figure), Claim.None, owner);
     }
 
     /// <summary>

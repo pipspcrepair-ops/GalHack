@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Physics.Engine;
@@ -44,8 +45,8 @@ public partial class BuildTest
         {
             Structure s = e.Plan;
             StructureStats st = StructureStats.Compute(s);
-            Check(s.Core != null && st.Powered && s.Owner == Building.DefaultOwner,
-                $"{e.Name}: {s.Count} blocks, {st.Mass:F1} t, powers on ({st.PowerOut:F2} MW out, {st.PowerUse:F2} MW at full load)");
+            Check(s.Core != null && st.Powered && s.Claim == Claim.None,
+                $"{e.Name}: {s.Count} blocks, {st.Mass:F1} t, powers on ({st.PowerOut:F2} MW out, {st.PowerUse:F2} MW at full load), a design nobody claims till it is placed");
             if (s.Mode == CoreMode.Base)
             {
                 Check(st.Generators > 0 && st.Containers > 0 && BuildingBridge.MachinesOn(data.Items, s).Any(), $"{e.Name}: a constructor, a generator, and storage to hold its fuel");

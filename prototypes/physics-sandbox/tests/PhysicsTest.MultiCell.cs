@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Structures;
 using PhysicsSandbox.Bridges;
 using PhysicsSandbox.World;
@@ -22,15 +23,15 @@ public partial class PhysicsTest
     IEnumerable<int> MultiCellBlocks()
     {
         Catalogue cat = Catalogue.LoadDirectory(SandboxWorld.DataPath("prototypes", "building", "data"));
-        var s = new Structure(cat) { Name = "Multi-cell pad", Mode = CoreMode.Base, Owner = Building.DefaultOwner };
+        var s = new Structure(cat) { Name = "Multi-cell pad", Mode = CoreMode.Base };
         BlockType steel = cat.Type("iron-plated"), box = cat.Type("container-t4"), door = cat.Type("door-2x2x1"), jet = cat.Type("thruster-t2");
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++)
                 s.Set(new SInt3(x, 0, z), Building.Make(s, x == 0 && z == 0 ? cat.CoreType : steel));
         var boxAt = new SInt3(0, 1, 0);
-        bool placed = Building.Place(s, boxAt, Building.Make(s, box)) == PlaceError.None
-            & Building.Place(s, new SInt3(-2, 1, -2), Building.Make(s, door)) == PlaceError.None
-            & Building.Place(s, new SInt3(2, 1, 2), Building.Make(s, jet)) == PlaceError.None;
+        bool placed = Building.Place(s, boxAt, Building.Make(s, box), Claim.None) == PlaceError.None
+            & Building.Place(s, new SInt3(-2, 1, -2), Building.Make(s, door), Claim.None) == PlaceError.None
+            & Building.Place(s, new SInt3(2, 1, 2), Building.Make(s, jet), Claim.None) == PlaceError.None;
 
         // Its colliders: every cell of each, nothing more (the deck's 25, the container's 2, the shut door's 4, the thruster's 2).
         float cell = s.Grid.CellSize, volume = 0f;

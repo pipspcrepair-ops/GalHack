@@ -26,7 +26,7 @@ namespace Slice.Tests;
 /// directly, so airless kinds count; both sleepers' health is kept up, so nobody dies. A world whose forced works don't seat is
 /// rolled again (another of its kind), three times at most.
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/SleepersTest.tscn [-Extra '--seed=N,--type=K']
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/SleepersTest.tscn [-Extra '--seed=N','--type=K']
 /// </summary>
 public partial class SleepersTest : FocusScene
 {

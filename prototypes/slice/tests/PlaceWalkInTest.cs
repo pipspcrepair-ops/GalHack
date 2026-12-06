@@ -285,7 +285,7 @@ public partial class PlaceWalkInTest : FocusScene
         Check(s != null && errors.Count == 0, $"the gate's blueprint loads {string.Join("; ", errors)}");
         if (s == null) yield break;
         s.DirtyChunks.Clear();
-        var gate = Slice.Vessels.Vessel.SpawnBase(game.Zone, s, ahead.ToNumerics(), game.Bunker.Heading);
+        var gate = Slice.Vessels.Vessel.SpawnBase(game.Zone, TestRows.Ours(s), ahead.ToNumerics(), game.Bunker.Heading);
         foreach (int x in drive.Wait(60)) yield return x; // (a second, the doors' own updates run: shut it stays)
         var cell = new GalHack.Structures.Int3(0, 0, 0);
         Vector3 door = gate.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, cell));

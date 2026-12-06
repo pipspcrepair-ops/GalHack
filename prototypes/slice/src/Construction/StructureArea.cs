@@ -48,12 +48,9 @@ public static class StructureArea
     public static bool Contains(Vessel v, Vector3 world, SliceRules.AreaRules rules) =>
         v.Structure.Count > 0 && Distance(v, world) <= Margin(v, rules);
 
-    /// <summary>Structures with a shared storage you could link to: built, cored, not wrecks or ruins.</summary>
-    public static bool Linkable(Vessel v) => !v.IsWreck && !v.IsRuin && v.Structure.Core != null && v.Structure.Owner == GalHack.Structures.Building.DefaultOwner;
-
-    /// <summary>Every linkable structure whose area holds a point, nearest first.</summary>
+    /// <summary>Every structure of ours (<see cref="Vessel.IsPlayers"/>: the shared storage you could link to) whose area holds a point, nearest first.</summary>
     public static List<Vessel> Around(SurfaceZone zone, Vector3 world, SliceRules.AreaRules rules) =>
-        zone.Vessels.Where(v => Linkable(v) && Contains(v, world, rules)).OrderBy(v => Distance(v, world)).ToList();
+        zone.Vessels.Where(v => v.IsPlayers && Contains(v, world, rules)).OrderBy(v => Distance(v, world)).ToList();
 
     /// <summary>
     /// The structure you are linked to: the one you are building on, aboard or seated in when it
@@ -63,7 +60,7 @@ public static class StructureArea
     public static Vessel Linked(SurfaceZone zone, Vector3 world, SliceRules.AreaRules rules, params Vessel[] prefer)
     {
         foreach (Vessel p in prefer)
-            if (p != null && Linkable(p) && Contains(p, world, rules)) return p;
+            if (p != null && p.IsPlayers && Contains(p, world, rules)) return p;
         return Around(zone, world, rules).FirstOrDefault();
     }
 }

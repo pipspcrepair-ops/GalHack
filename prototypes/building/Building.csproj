@@ -11,6 +11,7 @@
     <Compile Include="..\..\shared\Testing\Checks.cs" />
     <!-- The one rule against z-fighting the block mesher keeps (Coplanar.Cut). -->
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
+    <Compile Include="..\..\shared\Factions\**\*.cs" />
     <!-- Every ray and shape query goes through its world's WorldQuery (ARCHITECTURE.md section 6), on the one layer table. -->
     <Compile Include="..\..\shared\Physics\Core\Layers.cs" />
     <Compile Include="..\..\shared\Physics\Engine\WorldQuery.cs" />

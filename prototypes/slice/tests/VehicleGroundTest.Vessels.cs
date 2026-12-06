@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -179,7 +180,7 @@ public partial class VehicleGroundTest
         {
             int placed = 0;
             foreach (var (p, b) in plan.Blocks())
-                if (!v.Structure.Has(p) && Building.Place(v.Structure, p, b, null, Building.DefaultOwner) == PlaceError.None) placed++;
+                if (!v.Structure.Has(p) && Building.Place(v.Structure, p, b, Claim.Sleepers) == PlaceError.None) placed++;
             if (placed == 0) break;
         }
         foreach (var (p, _) in v.Structure.Blocks().ToList())

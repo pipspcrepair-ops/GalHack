@@ -315,7 +315,7 @@ public partial class BarTest : Node
             $"the arrangement and the switches survive a blueprint's save and load ({string.Join("; ", errors)}; off: {string.Join(" ", back?.SystemsOff ?? new SortedSet<string>())})");
         if (back != null)
         {
-            Vessel copy = Vessel.Spawn(_game.Zone, back, (site + new Vector3(40f, 3f, 0f)).ToNumerics(), 0f, landed: true);
+            Vessel copy = Vessel.Spawn(_game.Zone, TestRows.Ours(back), (site + new Vector3(40f, 3f, 0f)).ToNumerics(), 0f, landed: true);
             foreach (int x in _drive.Wait(5)) yield return x;
             Check(copy.Bar.Arranged().Select(f => f?.Key).SequenceEqual(moved) && !copy.SystemOn(StructureBar.Fabricators) && copy.Structure.Get(Turret).Off, "a structure built from the blueprint shows the same bar and switches");
         }

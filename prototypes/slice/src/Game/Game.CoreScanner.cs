@@ -36,7 +36,7 @@ public partial class Game
         }
         if (Places != null)
             foreach (var p in Places.Standing)
-                if (p.Inst.HasCore && p.Inst.Blocks.Get(p.Inst.CoreCell).Type == BlockType.Core) Add(p.WorldOf(p.Inst.CoreCell));
+                if (p.CoreStands) Add(p.WorldOf(p.Inst.CoreCell));
         foreach (Vessel v in Zone.Vessels)
             if (v.Structure.Core is GalHack.Structures.Int3 core) Add(v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, core)));
         return found;
