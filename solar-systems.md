@@ -486,7 +486,7 @@ A single pure function takes a body ID and a time, and gives a position in syste
 
 The worlds stay flat. The ground never curves. Only the sky reads the globe's place. The orbit zone uses the same function in the same frame, so nothing needs placing on arrival and a body's position across the crossing is already right.
 
-**One honest seam.** The map wraps north to south, but `GlobeMap` runs pole to pole, so crossing the seam jumps from one pole's sky to the other's. The sky can't be right on both sides. Ease the observer's latitude towards a shared value over the last few hundred metres either side of the seam, so that both polar edges see the same sky. Nearly nobody lives there, and it's better than a jump.
+**One honest seam** (superseded 6 Dec: the map is to cross the poles like a globe, so the sky is true everywhere and this easing goes; root-fix-tasks.md T2.10). The map wraps north to south, but `GlobeMap` runs pole to pole, so crossing the seam jumps from one pole's sky to the other's. The sky can't be right on both sides. Ease the observer's latitude towards a shared value over the last few hundred metres either side of the seam, so that both polar edges see the same sky. Nearly nobody lives there, and it's better than a jump.
 
 **Locked worlds.** The sun or giant simply stops. Sky direction comes straight from map position, so a locked moon's giant stands at one fixed place, and a far-side base never sees it. A locked world's day side, twilight ring and night side are map regions with fixed light, which suits the flat map well.
 

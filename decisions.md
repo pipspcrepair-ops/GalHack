@@ -77,6 +77,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Worlds, air and types
 
+- **Poles cross like a globe** (Planning's option A, as the owner chose it): off the north or south edge you come back in at the same edge half the map round, heading the other way; the sky is true everywhere, night included. "The sky map should reflect the players position on the globe, rather than their position has if on a flat surface. This is especially important when moving across the north and south of the map", then "Go with A" (6 Dec) → root-fix-tasks.md T2.10, DESIGN "Wrapping like a globe"
 - **Types and themes**: a world is one base type plus any number of physical themes (4 Dec, agreed) → §4, solar-systems.md
 - **Barren worlds**: a 32 or 64 km world can be barren, with air that need not be breathable (4 Dec) → §4
 - **Old air**: a world's body record keeps its old air and today's, so open-air towns stand on worlds now unbreathable (4 Dec) → §4, root-fix-tasks.md T2.9
