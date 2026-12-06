@@ -88,3 +88,4 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 ## API budget
 
 - **API cap**: spend at most $180 of the pre-paid credit, "but no more than that" (3 Dec 2026). Every script adds its cost to one shared spend file, and a run that could pass the cap is refused. Prefer batch pricing, and state the estimate before a big run.
+- **API paused**: no API runs until the owner says so. "New week. No need to run any more APIs for now" (6 Dec 2026). Local tools that make no API call still run. About $99 of the $180 was spent.
