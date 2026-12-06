@@ -56,9 +56,9 @@ public partial class ChartTest : Node
         ChartMark m = charts.Mark(here, 5000, 2000);
         Check(charts.OfKind("mark", here).Single() == m && m.Label == "MARK 1", "your own mark stands on the chart");
         ChartMark there = charts.Mark(moon, 5000, 2000);
-        Check(charts.On(moon).Single() == there && !charts.On(here).Contains(there) && charts.OfKind("mark", here).Single() == m,
+        Check(charts.On(moon).SequenceEqual(new[] { there }) && !charts.On(here).Contains(there) && charts.OfKind("mark", here).SequenceEqual(new[] { m }),
             "a mark made on another world is on that world's chart only, the same spot on this one unmarked");
-        Check(charts.Unmark(there) && charts.On(moon).Count() == 0 && charts.OfKind("mark", here).Single() == m, "taking it down there leaves this world's mark");
+        Check(charts.Unmark(there) && !charts.On(moon).Any() && charts.OfKind("mark", here).SequenceEqual(new[] { m }), "taking it down there leaves this world's mark");
         Check(!charts.SeeWreck("w1", "Freighter", 9000, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 0, "a wreck out of sight isn't known");
         Check(charts.SeeWreck("w1", "Freighter", 2000, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 1, "in sight it comes onto the system map");
         Check(!charts.SeeWreck("w1", "Freighter", 100, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 1, "once");
