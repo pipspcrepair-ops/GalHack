@@ -327,7 +327,6 @@ public partial class Game : Node3D
         Shots = new ShotFx { Name = "Shots" };
         Zone.AddChild(Shots);
         Arms = new Slice.Arms.ArmsHost { Name = "Arms", Game = this };
-        Survivor.Wrapped += Arms.Shift; // the shots fly where the sleeper is, round the map with them
         Zone.AddChild(Arms);
         var debris = new PlanetSurface.Fx.Debris
         {

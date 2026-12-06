@@ -36,7 +36,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     SurfaceZone Zone => Game.Zone;
 
     public Armoury Table { get; private set; }
-    public readonly ShotPool Pool = new(256);
+    /// <summary>The shots of the world they fly in (<see cref="SurfaceZone.Shots"/>): it holds them, and moves them as it wraps.</summary>
+    public ShotPool Pool => Zone.Shots;
     public readonly Afflictions Effects = new(64);
     public ArmsFx Fx { get; private set; }
     public GunSounds Sounds { get; private set; }
@@ -68,16 +69,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Fx = new ArmsFx { Name = "ShotLooks" };
         AddChild(Fx);
         var rows = Table.All.Concat(Zone.Data.Mounts.All).ToList();
-        Fx.Setup(Pool, rows);
+        Fx.Setup(() => Game.Zone.Shots, rows); // the drawn world's
         Sounds = new GunSounds { Name = "GunSounds" };
         AddChild(Sounds);
         Sounds.Make(rows);
         _passed = new int[Pool.Shots.Length];
         People = new SimArms(this);
     }
-
-    /// <summary>The sleeper went round the map: the shots flying where they are go round with them (<see cref="Survivor.Wrapped"/>).</summary>
-    public void Shift(Vector3 by) => Pool.Shift(by.ToNumerics());
 
     bool _warmed;
 
