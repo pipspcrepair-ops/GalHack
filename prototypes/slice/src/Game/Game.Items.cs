@@ -283,7 +283,7 @@ public partial class Game
 
     // ---- Death and the bag ----------------------------------------------------------------------
 
-    /// <summary>A sleeper's death was met: their corpse (null if no wildlife holds one there) and their bag (null if they carried nothing off the Belt), where they fell.</summary>
+    /// <summary>A sleeper's death was met: their corpse and their bag (null if they carried nothing off the Belt), where they fell.</summary>
     public event Action<Sleeper, Creature, Lootable> Died;
 
     /// <summary>
