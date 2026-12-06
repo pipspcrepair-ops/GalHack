@@ -78,9 +78,7 @@ public sealed class Harness
     /// <summary>The world the sleeper is in, as its key.</summary>
     public WorldKey Here()
     {
-        SurfaceZone z = Game.Zone;
-        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? Flight.SystemHere.Home;
-        return WorldKey.At(Game.World.Seed, Flight.StarHere, Flight.SystemHere.Bodies.ToList().IndexOf(body), z is OrbitZone ? Layer.Orbit : Layer.Surface);
+        return Flight.WorldKeyOf(Game.Zone);
     }
 
     // ---- Travel ---------------------------------------------------------------------------------------------------------------

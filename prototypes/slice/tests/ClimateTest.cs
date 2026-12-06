@@ -219,7 +219,7 @@ public partial class ClimateTest : Node
         for (int k = 1; k <= 12 && Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count > 0; k++)
             at = Zone.GroundAt(Me.WorldFeet.X + MathF.Cos(k) * 30f * k, Me.WorldFeet.Z + MathF.Sin(k) * 30f * k);
         Check(Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count == 0, "set down with no structure anywhere near");
-        Slice.Vessels.Device node = Slice.Vessels.Device.PlaceClimate(Zone, at, 0f, Claim.Sleepers);
+        Slice.Vessels.Device node = Slice.Vessels.Device.PlaceKit(Zone, Zone.Data.Items.Item(pod), at, 0f, Claim.Sleepers);
         var here = new Pos(at.X, at.Y + 0.1, at.Z);
         var far = new Pos(here.X + rules.Radius + 3, here.Y, here.Z);
         Exposure Now(Pos p) => _game.Suit.Exposure(p, _game.Suit.Sim.Time);

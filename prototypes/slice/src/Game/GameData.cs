@@ -142,6 +142,10 @@ public sealed class GameData
     public VitalsRules Breathing => _breathing ??= Survival().Vitals;
     VitalsRules _breathing;
 
+    /// <summary>The replicators' tiers (survival-vitals' food.json), read once.</summary>
+    public FoodCatalog Food => _food ??= Survival().Food;
+    FoodCatalog _food;
+
     public Structure Blueprint(string file)
     {
         Structure s = GalHack.Structures.Blueprint.Load(File.ReadAllText(Own("data/blueprints/" + file)), Catalogue, out List<string> errors);
@@ -204,7 +208,6 @@ public sealed class SliceRules
         public int OrePerCell { get; set; } = 3;
         /// <summary>Stone per cell of rock dug.</summary>
         public int StonePerRockCell { get; set; } = 1;
-        public double OrganicsPerPlant { get; set; } = 1.5;
         public int BiomassPerPlant { get; set; } = 2;
         /// <summary>What the escape pod's locker holds, by item id.</summary>
         /// <summary>The starting kit, in the bunker's locker.</summary>

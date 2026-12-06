@@ -73,8 +73,8 @@ public partial class Spaceflight : Node
     /// <summary>Where everything is, on disk (saves' persistence core), committed before each crossing.</summary>
     public ZoneLedger Ledger { get; private set; }
 
-    /// <summary>What has been discovered, on every map level (shared by everyone in the world).</summary>
-    public readonly Charts Charts = new();
+    /// <summary>What the Sleepers have discovered, on every map level: their faction record's (ARCHITECTURE.md 3).</summary>
+    Charts Charts => Game.SleepersFaction.Charts;
 
     /// <summary>Every crossing so far, in order.</summary>
     public readonly List<Crossing> Crossings = new();
@@ -207,12 +207,13 @@ public partial class Spaceflight : Node
     /// <summary>Charts the place in view from the bunker's way out, for good and from the first moment. Does nothing twice.</summary>
     public void ChartStartPlace()
     {
-        var planet = Game.Surface?.Planet;
-        if (planet == null || Game.Bunker?.Poi is not { } seen || Game.Bunker.Landmark == null) return;
+        if (Game.Bunker is not { Poi: { } seen, Landmark: not null } bunker) return;
+        SurfaceZone world = bunker.Pods[0].World;
+        var planet = world.Planet;
         for (int i = 0; i < planet.Pois.Count; i++)
             if (planet.Pois[i] == seen)
             {
-                Charts.Find($"poi{i}", seen.Name, seen.Origin.X, seen.Origin.Z, "place");
+                 Charts.Find(WorldKeyOf(world), $"poi{i}", seen.Name, seen.Origin.X, seen.Origin.Z, "place");
                 StartPlaceKey = $"poi{i}";
                 return;
             }
@@ -241,19 +242,28 @@ public partial class Spaceflight : Node
         SurfaceZone zone = g.Zone;
         var planet = zone.Planet;
         if (planet == null) return;
-        string on = ChartOf(zone);
+        WorldKey on = WorldKeyOf(zone);
         double x = Mathx.WrapX(at.X, planet.Width), z = Mathx.Wrap(at.Z, planet.Height);
-        Charts.LookAround(planet.Pois.Select((p, i) => ($"poi{i}", p.Name, (double)p.Origin.X, (double)p.Origin.Z)), x, z, planet.Width, planet.Height, on);
+        Charts.LookAround(on, planet.Pois.Select((p, i) => ($"poi{i}", p.Name, (double)p.Origin.X, (double)p.Origin.Z)), x, z, planet.Width, planet.Height);
         // The place in view from the bunker's way out is known from the first moment; every other place waits to be come near (or pinged).
-        if (on == null) ChartStartPlace();
+        ChartStartPlace();
         // A deposit is charted once you have been near it (a ping only marks it for a while).
         float near = zone.Data.Progress.Xp.DepositRadius;
         foreach (var (kind, d) in _deposits.Near(zone, at))
-            if (new Vector2(d.X - at.X, d.Z - at.Z).Length() <= near) Charts.Find($"deposit:{Mathf.RoundToInt(d.X)},{Mathf.RoundToInt(d.Z)}", kind, Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Z, planet.Height), "deposit", on);
+            if (new Vector2(d.X - at.X, d.Z - at.Z).Length() <= near) Charts.Find(on, $"deposit:{Mathf.RoundToInt(d.X)},{Mathf.RoundToInt(d.Z)}", kind, Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Z, planet.Height), "deposit");
     }
 
-    /// <summary>Whose chart a surface's finds go on: null for the start world's, a moon's own otherwise.</summary>
-    public string ChartOf(SurfaceZone zone) => zone == Game.Surface ? null : ZoneName(zone);
+    /// <summary>
+    /// A world's key (ARCHITECTURE.md 4): the game's seed, the star whose system holds it, its body there and its layer. A world with
+    /// no body of its own is its system's home world.
+    /// </summary>
+    public WorldKey WorldKeyOf(SurfaceZone z)
+    {
+        Abroad of = new[] { Away, _coming }.FirstOrDefault(a => a != null && a.Zones.Contains(z));
+        PlanetSurface.Skies.StarSystem system = of == null ? HomeSystem : of.System;
+        PlanetSurface.Skies.Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? system.Home;
+        return WorldKey.At(Game.World.Seed, of == null ? HomeStar : of.Star, IndexOf(system, body), z is OrbitZone ? Layer.Orbit : Layer.Surface);
+    }
 
     /// <summary>
     /// The orbit from the first moment of a game (the loading screen calls this until it's there): its

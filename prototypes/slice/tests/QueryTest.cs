@@ -96,7 +96,6 @@ public partial class QueryTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")})");
         foreach (int x in UseInTheBunker()) yield return x;
-        foreach (int x in UseBesideAReplicator()) yield return x;
         foreach (int x in OneSight()) yield return x;
         foreach (int x in Aboard()) yield return x;
         foreach (int x in UseInOrbit()) yield return x;
@@ -164,34 +163,6 @@ public partial class QueryTest : Node
             foreach (int x in E(hand, $"E  Open {locker.Name.ToLowerInvariant()}", () => _game.Opened?.Loot == locker, "opens the locker")) yield return x;
             if (blueprint) _game.Builder.StopProjecting();
         }
-    }
-
-    /// <summary>
-    /// A replicator set down beside you and a bag on the ground ahead, looked at: the bag, the nearest usable thing along the look,
-    /// is what the prompt names and what E opens (the replicator is used only when nothing along the look is).
-    /// </summary>
-    IEnumerable<int> UseBesideAReplicator()
-    {
-        GD.Print("-- E beside a replicator --");
-        Vector3 outside = _game.Bunker.Outside;
-        _game.Survivor.PlaceOutside(_game.Zone.GroundAt(outside.X, outside.Z).ToNumerics());
-        foreach (int x in _drive.UntilSettled()) yield return x;
-        _game.Suit.Sim.Player.Inventory.Ore += 1000;
-        int had = _game.Suit.Sim.Replicators.Count;
-        foreach (int x in _drive.Tap(Key.B)) yield return x;
-        foreach (int x in _drive.Wait(10)) yield return x;
-        if (!Check(_game.Suit.Sim.Replicators.Count > had, $"a replicator set down at the sleeper's feet ({_game.Suit.Sim.Replicators.Count - had}; {_game.Survivor.WorldFeet})")) yield break;
-        Vector3 look = _game.Survivor.WorldLook();
-        Vector3 ahead = _game.Survivor.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.8f;
-        var items = new Bill();
-        items.Add("stone", 1);
-        Lootable bag = _game.Zone.Loot.Bag(items, ahead + Vector3.Up * 0.3f, "Bag", Lootables.HideColour, Claim.None, null);
-        foreach (int x in _drive.Wait(4)) yield return x;
-        GD.Print($"  (staged: a bag at {bag.Position}, the replicator {_game.Suit.Sim.Replicators.Last().Position.X:F1},{_game.Suit.Sim.Replicators.Last().Position.Z:F1} at the feet)");
-        foreach (int x in _drive.LookAt(bag.Position + bag.Up * 0.2f, 6)) yield return x;
-        foreach (int x in E("a replicator in reach", "E  Open bag", () => _game.Opened?.Loot == bag, "opens the bag, not the replicator")) yield return x;
-        _game.Zone.Loot.All.Remove(bag);
-        bag.Node.QueueFree();
     }
 
     /// <summary>The Sleeper tool in the bag (the start kit is in the locker) and in hand.</summary>

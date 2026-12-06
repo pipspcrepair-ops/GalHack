@@ -72,7 +72,7 @@ public sealed partial class Staging
         Snap("a-here");
         foreach (int x in _drive.ClickWidget("map:whole")) yield return x;
         int core = Enumerable.Range(0, g.Stars.Length).Where(id => g.DepthOf(id) is > 0.82f and < 0.9f && g.Stars[id].Region != Region.Satellite).OrderBy(id => g.Stars[id].Light).LastOrDefault();
-        _game.Spaceflight.Charts.ChosenStar = core;
+        _game.Local.ChosenStar = core;
         levels.Trail.Star = core;
         for (int i = 0; i < 40; i++) yield return 0;
         GD.Print($"(depth: picked {g.Name(core)}, depth {g.DepthOf(core):0.00} {Galaxy.Band(g.DepthOf(core))})");

@@ -17,7 +17,7 @@ namespace Slice.Player;
 
 /// <summary>
 /// The survival suit: survival-vitals' model (food, oxygen, body temperature, radiation,
-/// stamina, health, the replicator and the kit) worn on the generated planet. The planet, its
+/// stamina, health) worn on the generated planet. The planet, its
 /// sky and its weather supply what the suit feels (<see cref="Exposure"/>); the survivor's
 /// movement supplies how hard it is working. Every hit the physics module deals arrives here in
 /// full; a fall can only hurt once the visor has flashed IMPACT.
@@ -32,7 +32,6 @@ public sealed class Suit
     readonly SliceRules.ClimateRules _climate;
 
     public Vitals Vitals => Sim.Player.Vitals;
-    public SurvivalVitals.Model.Inventory Kit => Sim.Player.Inventory;
     public TickReport Last => Sim.Last;
     public double HealthShare => Vitals.Health / Sim.Data.Vitals.Health.Max;
     public double FoodShare => Vitals.Food / Sim.Data.Vitals.Food.Max;
@@ -154,7 +153,7 @@ public sealed class Suit
         var rules = _zone.Data.Rules.ClimateNode;
         var here = new Godot.Vector3((float)p.X, (float)p.Y, (float)p.Z);
         foreach (Device d in _zone.Devices)
-            if (d.Running && d.GlobalPosition.DistanceSquaredTo(here) <= rules.Radius * rules.Radius)
+            if (d.IsClimate && d.Running && d.GlobalPosition.DistanceSquaredTo(here) <= rules.Radius * rules.Radius)
             {
                 temperature = Math.Clamp(temperature, rules.LowC, rules.HighC);
                 break;
@@ -405,7 +404,7 @@ public sealed class Suit
         if (Vitals.Dead)
         {
             int events = Sim.Events.Count;
-            Sim.Tick(0, default); // lets the model notice: the backpack and the death message
+            Sim.Tick(0, default); // lets the model notice: the death message
             for (int i = events; i < Sim.Events.Count; i++) Said?.Invoke(Sim.Events[i]);
         }
         return lost;

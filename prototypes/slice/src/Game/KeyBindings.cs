@@ -40,7 +40,6 @@ public sealed class KeyBindings
             new("seat", Key.F, "Sit / ride", "seat · bike · pod · get up", Hands),
             new("tool-mode", Key.Q, "Tool mode", "gather · repair · fire mode · roll left", Hands),
             new("helmet", Key.H, "Helmet", "open · seal", Hands),
-            new("replicator", Key.B, "Replicator", "set down · pack up", Hands),
             new("torch", Key.L, "Head torch", "on · off", Hands),
             new("view", Key.V, "Third person", "camera", Hands),
             new("gesture", Key.Z, "Gestures", "hold · wheel", Hands),

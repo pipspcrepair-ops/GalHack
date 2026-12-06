@@ -275,12 +275,11 @@ public partial class GatherTest : FocusScene
             foreach (int x in StandAt(_game, plant.Root + away * 1.5f)) yield return x;
             foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
             int biomass = _game.Pack["biomass"], cut = _game.Tool.PlantsCut;
-            double organics = _game.Suit.Kit.Organics;
             Vector3 aim = plant.Root + Vector3.Up * MathF.Min(0.9f, 0.5f * plant.Scale);
             foreach (int x in Play.Drive.HoldPrimary(aim, 1500, () => _game.Zone.Planet.Felled.Contains(plant.Id))) yield return x;
             foreach (int x in Play.Drive.Wait(20)) yield return x;
-            Check(_game.Zone.Planet.Felled.Contains(plant.Id) && _game.Tool.PlantsCut > cut && _game.Pack["biomass"] > biomass && _game.Suit.Kit.Organics > organics,
-                $"beside a plant ({plant.Kind}), the tool cuts it down: +{_game.Pack["biomass"] - biomass} biomass in the bag, +{_game.Suit.Kit.Organics - organics:F2} kg organics");
+            Check(_game.Zone.Planet.Felled.Contains(plant.Id) && _game.Tool.PlantsCut > cut && _game.Pack["biomass"] > biomass,
+                $"beside a plant ({plant.Kind}), the tool cuts it down: +{_game.Pack["biomass"] - biomass} biomass in the bag");
         }
     }
 }

@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Replicator }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -56,14 +56,12 @@ public partial class Game
     /// <summary>
     /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the zone's look on
     /// <see cref="Mask.Use"/>, in the world you are in: a bag, a body or a cache, a door, a device, a structure's block, a place's door,
-    /// a bike, a sealed locker), else someone close by with their hands up to you, else a replicator in reach. What is in your hands
-    /// has no say.
+    /// a bike, a sealed locker), else someone close by with their hands up to you. What is in your hands has no say.
     /// </summary>
     public Aimed Aim()
     {
         if (Zone.Look(Local.Body, UseReach, Mask.Use, out LookHit look) && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
         if (Places != null && Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
-        if (Local.Suit.Sim.NearestReplicator(FeetPos(), 2.5) is Replicator rep) return new Aimed(UseKind.Replicator, rep, default);
         return default;
     }
 
@@ -106,11 +104,7 @@ public partial class Game
         {
             case UseKind.Loot:
                 var loot = (Lootable)aim.Thing;
-                if (Bunker?.LockerHolding(loot) is { } locker)
-                {
-                    locker.Swing();
-                    if (loot.Owner == Local && Local.Suit.Sim.Pods[0].Rations > 0) Report(Local.Suit.Sim.LootPod(Local.Suit.Sim.Pods[0]));
-                }
+                Bunker?.LockerHolding(loot)?.Swing();
                 Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
                 break;
             case UseKind.Bike:
@@ -122,9 +116,11 @@ public partial class Game
                 else Doors.Use(door.Vessel, door.Cell);
                 break;
             case UseKind.Device:
-                // The full panel: hopper beside the recipes and queue. A climate pod has only its fuel slot, opened beside the bag.
+                // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699); a climate pod's fuel slot
+                // opens beside the bag. A kit device's slot is a storage tab while it is in reach (YouSection), and the tool packs it up.
                 var device = (Device)aim.Thing;
                 if (device.Constructor != null) Menu.OpenCore(device);
+                else if (device.Replicator != null) Report(Feed(Local, device));
                 else Open(new OpenContainer { Title = device.Label, Grid = device.Grid, Device = device, Where = () => device.GlobalPosition });
                 break;
             case UseKind.Container:
@@ -153,9 +149,6 @@ public partial class Game
             case UseKind.Rob:
                 Rob((Town.Person)aim.Thing);
                 break;
-            case UseKind.Replicator:
-                Report(Local.Suit.Sim.Feed((Replicator)aim.Thing));
-                break;
         }
     }
 
@@ -175,7 +168,8 @@ public partial class Game
             case UseKind.Device:
                 var device = (Device)aim.Thing;
                 return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
-                    : $"E  Fuel  ·  F  Pick up  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
+                    : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}"
+                    : $"E  Fuel  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
             case UseKind.Container: return aim.Thing == Bunker?.Ruin ? "E  Open locker" : "E  Open storage";
             case UseKind.Chair: return "F  Command chair";
             case UseKind.LifeSupport: return $"E  Air  ·  {(((Vessel)aim.Thing).LifeSupport ? "ON" : "OFF")}";
@@ -186,7 +180,6 @@ public partial class Game
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return $"LOCKER {((Slice.Start.BunkerLocker)aim.Thing).Number} · SEALED";
             case UseKind.Rob: return "E  Rob";
-            case UseKind.Replicator: return "E  Eat";
             default: return "";
         }
     }
@@ -199,20 +192,23 @@ public partial class Game
         return true;
     }
 
-    /// <summary>F at a climate pod: it goes back in the pack with the fuel still in its slot.</summary>
-    bool PickUpPod()
+    /// <summary>A sleeper fed to full at a survival replicator (the world's), from the organics in their pack.</summary>
+    public Outcome Feed(Sleeper s, Device replicator) => s.Suit.Sim.Feed(replicator.Replicator, new PackOrganics(s.Pack));
+
+    /// <summary>
+    /// The suit asks for air (vitals.json autoBottle): one air item from the sleeper's pack plugged in (any the data gives oxygen), the
+    /// biggest that won't be wasted, else the smallest they carry.
+    /// </summary>
+    void PlugAir(Sleeper s)
     {
-        if (Menu.IsOpen || Aim() is not { Kind: UseKind.Device, Thing: Device { IsClimate: true } pod }) return false;
-        var back = new Bill();
-        back.Add(Device.ClimateItem, 1);
-        foreach (var (id, n) in pod.Storage.Contents) back.Add(id, n);
-        var spill = new Bill();
-        foreach (var (id, n) in back)
-            foreach (var (left, m) in Local.Pack.Add(id, n)) spill.Add(left, m);
-        if (!spill.IsEmpty) SetDown(spill, pod.GlobalPosition);
-        Zone.Devices.Remove(pod);
-        pod.QueueFree();
-        return true;
+        var data = s.Body.Zone.Data.Consumables;
+        double room = s.Suit.Sim.OxygenCapacity - s.Suit.Vitals.Oxygen;
+        var air = s.Pack.Storage.Stacks.Select(st => (st.Item.Id, Oxygen: data.TryGetValue(st.Item.Id, out ConsumableEffect e) ? e.Oxygen : 0)).Where(a => a.Oxygen > 0).ToList();
+        if (air.Count == 0) return;
+        var (id, oxygen) = air.Where(a => a.Oxygen <= room).OrderByDescending(a => a.Oxygen).FirstOrDefault() is { Id: not null } fits ? fits : air.MinBy(a => a.Oxygen);
+        s.Pack.Storage.Remove(id, 1);
+        s.Pack.Grid.Reconcile();
+        s.Suit.Sim.Breathe(oxygen);
     }
 
     /// <summary>Opens a container beside your bag in the inventory view.</summary>
@@ -288,7 +284,8 @@ public partial class Game
 
     /// <summary>
     /// A sleeper's death, met once (every sleeper's): their things not on the Belt go into their bag where they fell, labelled with
-    /// them, the Sleepers' claim, marked on the compass and the map; the Belt and the Sleeper tool stay with them. Their body becomes a
+    /// them, the Sleepers' claim, marked on the compass and the map; the Belt and the Sleeper tool stay with them. The one death path:
+    /// vitals.json's drop setting (DESIGN 705, the bag or nothing) is read here. Their body becomes a
     /// corpse held by the world they died in, whatever world that is (<see cref="Aftermath"/>), and whoever was about takes it in.
     /// </summary>
     void CheckDeaths()
@@ -298,7 +295,7 @@ public partial class Game
             if (!s.Suit.Dead || s.Down) continue;
             s.Down = true;
             if (s.Body.Seated != null) s.Body.StandUp();
-            Bill all = s.Pack.TakeBagForDeath();
+            Bill all = s.Body.Zone.Data.Breathing.Death.Drop == DropRule.Nothing ? new Bill() : s.Pack.TakeBagForDeath();
             SurfaceZone world = s.Body.Zone;
             Vector3 feet = s.Body.WorldFeet, ahead = s.Body.WorldLook() with { Y = 0f };
             ahead = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward;

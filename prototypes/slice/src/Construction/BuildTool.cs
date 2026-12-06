@@ -186,15 +186,22 @@ public sealed partial class BuildTool
     }
 
     /// <summary>
-    /// The Sleeper tool's aim at a structure (wrecks too): the crosshair on a block or a deco piece
-    /// outlines it and says what comes back (Empyrion's multi-tool pick-up). False when it is on
-    /// neither. <see cref="TakeDown"/> takes it.
+    /// The Sleeper tool's aim at what it takes down (Empyrion's multi-tool pick-up): a block or a deco piece of a structure (wrecks
+    /// too), outlined, or a survival kit device of ours (a climate pod, a replicator: DESIGN 699, "the tool's take-down mode packs it
+    /// up"), each saying what comes back. False when it is on none. <see cref="TakeDown"/> takes it.
     /// </summary>
     public bool AimTakeDown()
     {
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         _ghosts.HideGhosts();
+        TargetDevice = _zone.Look(_survivor, _rules.Reach, Mask.Use, out LookHit near) && _zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
+        if (TargetDevice != null)
+        {
+            _ghosts.HideOutline();
+            Verdict = $"{TargetDevice.Label} · +1 {TargetDevice.Label}";
+            return true;
+        }
         Aim(wrecks: true);
         if (DecoToDeconstruct(out string decoVerdict))
         {
@@ -221,6 +228,23 @@ public sealed partial class BuildTool
     {
         if (TargetVessel == v && DecoToDeconstruct(out _)) RemoveDecoNear(v);
         else Remove(v, cell);
+    }
+
+    /// <summary>The survival kit device of ours <see cref="AimTakeDown"/> is on, or null.</summary>
+    public Device TargetDevice { get; private set; }
+
+    /// <summary>Takes down a survival kit device of ours: it goes back in the bag with the fuel in its slot (what was alight is spent), set down beside you if the bag is full.</summary>
+    public void TakeDown(Device kit)
+    {
+        var back = new Bill();
+        back.Add(kit.ItemId, 1);
+        foreach (var (id, n) in kit.Storage.Contents) back.Add(id, n);
+        _zone.Devices.Remove(kit);
+        kit.QueueFree();
+        TakenDown++;
+        GiveBack(back, null, kit.GlobalPosition);
+        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, kit.GlobalPosition, 0.9f, -6f);
+        Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 
     /// <summary>Starts the blueprint projector (from the BLUEPRINTS tab): the blueprint's ghost (the Skiff's if none is given) follows the crosshair until a click sets it down.</summary>
@@ -381,9 +405,10 @@ public sealed partial class BuildTool
             Verdict = from ?? $"[LMB] SET DOWN · {Items.Item(itemId).Name}";
             if (place && from == null && TakeHand(itemId, slotIndex))
             {
-                bool climate = itemId == Device.ClimateItem;
-                MachineDef machine = climate ? null : Items.Machines.All.First(m => m.ItemId == itemId);
-                Device d = climate ? Device.PlaceClimate(_zone, at.Origin, _survivor.Yaw + YawOfFrame(), Claim.Sleepers) : Device.Place(_zone, machine, machine.ItemId, at.Origin, _survivor.Yaw + YawOfFrame(), Claim.Sleepers);
+                ItemDef item = Items.Item(itemId);
+                float yaw = _survivor.Yaw + YawOfFrame();
+                Device d = item.Kit != DeviceKit.None ? Device.PlaceKit(_zone, item, at.Origin, yaw, Claim.Sleepers)
+                    : Device.Place(_zone, Items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, yaw, Claim.Sleepers);
                 _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
                 DeviceSet?.Invoke(d);
             }
