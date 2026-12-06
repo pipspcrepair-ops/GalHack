@@ -145,7 +145,7 @@ if ($Quiet) {
 
 # The batch's table of scene by kind: where each run played, so the kinds a scene (and the batch) missed show as gaps.
 if ($table) {
-    $md = @("| scene | " + ($kinds -join " | ") + " | other |", ("|---" * ($kinds.Count + 2)) + "|")
+    $md = @(("| scene | " + ($kinds -join " | ") + " | other |"), (("|---" * ($kinds.Count + 2)) + "|"))
     foreach ($t in $table) {
         $cells = @($kinds | ForEach-Object { if ($_ -eq $t.Kind) { $t.Mark } else { "" } })
         $other = if (-not $t.Kind) { "no world, $($t.Mark)" } elseif ($kinds -notcontains $t.Kind) { "$($t.Kind), $($t.Mark)" } else { "" }
