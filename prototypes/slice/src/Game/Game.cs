@@ -341,7 +341,7 @@ public partial class Game : Node3D
         Icons.Setup(data.Items, data.Catalogue);
         Slice.Ui.ItemIcons.Shared = Icons;
         Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules);
-        Builder = new BuildTool(Zone, Local.Body, Local.Pack, Local.Progress);
+        Builder = new BuildTool(Zone, Local);
         Builder.Said += Say;
         Builder.Spilled += SetDown;
         SetUpPlaces();

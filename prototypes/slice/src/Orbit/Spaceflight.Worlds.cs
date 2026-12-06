@@ -62,7 +62,10 @@ public partial class Spaceflight
     IEnumerable<SurfaceZone> AllSurfaces() => AllZones().Where(z => z is not OrbitZone);
 
     /// <summary>The orbit a body is in (as its globe or a moon of it), or null if it has none yet: the start system's, or the one you are in.</summary>
-    public OrbitZone OrbitOf(Orbiter body) => Orbits.Concat(Away?.Orbits ?? Enumerable.Empty<OrbitZone>()).FirstOrDefault(o => o.Bodies.Exists(c => c.Body == body));
+    public OrbitZone OrbitOf(Orbiter body) => OrbitsHere.FirstOrDefault(o => o.Bodies.Exists(c => c.Body == body));
+
+    /// <summary>The start system's orbits, and those of the star you folded to.</summary>
+    IEnumerable<OrbitZone> OrbitsHere => Orbits.Concat(Away?.Orbits ?? Enumerable.Empty<OrbitZone>());
 
     /// <summary>The body in an orbit zone, or null.</summary>
     public static Celestial CelestialOf(OrbitZone o, Orbiter body) => o?.Bodies.Find(c => c.Body == body);
