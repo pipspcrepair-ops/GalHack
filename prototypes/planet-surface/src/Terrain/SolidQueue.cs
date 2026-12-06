@@ -69,9 +69,9 @@ public sealed class SolidQueue
     /// Tests: makes the builds this picks fault as they are asked for (as a worker's build that threw), to prove a fault passes over one
     /// solid on its tick and the world goes on. Null in play.
     /// </summary>
-    public static Func<Item, bool> FaultBuild;
+    public Func<Item, bool> FaultBuild;
 
-    static void Injected(Item item)
+    void Injected(Item item)
     {
         if (FaultBuild?.Invoke(item) != true) return;
         item.Work = null;

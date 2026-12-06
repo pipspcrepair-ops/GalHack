@@ -15,7 +15,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// A streamed solid whose build faults (T1.11, ARCHITECTURE.md 8 and 10): on a fresh world the builds of the roads' tiles round a ruin
-/// the sleeper is set down by, and then of the far chunks round a fresh spot, are made to fault for a while (SolidQueue.FaultBuild, a
+/// the sleeper is set down by, and then of the far chunks round a fresh spot, are made to fault for a while (the world's SolidQueue.FaultBuild, a
 /// planted fault: heard, not failed). Each fault is reported once and the solid passed over on its tick and asked for again; nothing
 /// else waits behind it; nothing is ever half live (every live column and tile is one body in the space, a column held back whole
 /// while a far chunk it reads can't be known); and once the faults stop, everything round the sleeper goes live.
@@ -50,7 +50,7 @@ public partial class SolidFaultTest : Node
             more = false;
         }
         if (more) return;
-        SolidQueue.FaultBuild = null;
+        if (_game?.Zone?.Streamer != null) _game.Zone.Streamer.Arrivals.FaultBuild = null;
         GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
         SetPhysicsProcess(false);
         Shutdown.Quit(this, Failures == 0 ? 0 : 1);
@@ -111,7 +111,7 @@ public partial class SolidFaultTest : Node
     {
         {
             long until = streamer.Arrivals.Tick + ticks;
-            SolidQueue.FaultBuild = item =>
+            streamer.Arrivals.FaultBuild = item =>
             {
                 string name = item.ToString();
                 if (!name.StartsWith(kind) || streamer.Arrivals.Tick >= until) return false;
@@ -121,7 +121,7 @@ public partial class SolidFaultTest : Node
             spot.Y = zone.GroundAt(spot.X, spot.Z).Y + 0.2f;
             _game.Survivor.PlaceOutside(spot.ToNumerics());
             for (int i = 0; i < ticks; i++) yield return 0;
-            SolidQueue.FaultBuild = null;
+            streamer.Arrivals.FaultBuild = null;
             int waited = 0;
             for (; waited < 900 && !(streamer.CollisionAround(_game.Survivor.WorldFeet, 1) && streamer.Arrivals.Pending == 0); waited++) yield return 0;
             GD.Print($"  ({kind}s' builds faulted for {ticks} ticks; everything round the spot live {waited} ticks after)");
