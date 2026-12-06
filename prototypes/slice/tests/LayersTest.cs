@@ -308,7 +308,6 @@ public partial class LayersTest : Node
         }
         MoodProfile dead = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "fallen").Set(LayerKind.Fall, "vanishing").Set(LayerKind.Sound, "silence").Set(LayerKind.Theme, "stillness")));
         MoodProfile living = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "recovered").Set(LayerKind.Fall, "slow_fade").Set(LayerKind.Sound, "pastoral").Set(LayerKind.Theme, "diesel_frontier")));
-        MoodProfile war = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "falling").Set(LayerKind.Fall, "civil_war").Set(LayerKind.Sound, "distant_guns").Set(LayerKind.Presence, "warlords")));
         Check(dead.PadGain < living.PadGain * 0.8f && dead.MelodyMin > living.MelodyMin * 1.4f, $"a dead world thins and slows: pad {dead.PadGain:F3} against {living.PadGain:F3}, a tune every {dead.MelodyMin:F0} s against {living.MelodyMin:F0} s");
         // The war in it, staged: one world (its bed the wind) at strifes from none to full, as Composer.Mood has it: the sag 5 x the
         // strife, the bed a rumble once strife passes 0.45 and the emptiness, far groans past 0.35. (A rolled "living" world can carry
@@ -319,7 +318,12 @@ public partial class LayersTest : Node
         MoodProfile torn = At(1f, 0f), calm = At(0f, 1f);
         Check(sags && torn.Bed == BedKind.Rumble && calm.Bed != BedKind.Rumble && torn.Tones.Contains(ToneKind.Groan) && !calm.Tones.Contains(ToneKind.Groan),
             $"a war-torn world rumbles and sags with its strife: sag {string.Join(", ", steps.Select(x => $"{x.Mood.Sag:F2} at {x.Strife:F2}"))}; bed {torn.Bed} at full strife, {calm.Bed} on a living world with none");
-        Check(dead.Bed != war.Bed && dead.Bright < living.Bright, $"the three sound apart: beds {dead.Bed} / {living.Bed} / {war.Bed}");
+        // The three apart, staged on a world whose own bed is still (an ice world's): whichever it has more of, the emptiness or the
+        // war, has the bed (Composer.Mood): the wind over a dead world, a rumble under a war-torn one, its own under a living one.
+        MoodProfile On(float empty, float strife, float life) { var w = new MusicWorld(DroneMood.Ice, 7) { Desolate = empty, Strife = strife, Living = life, Inhabited = true }; return Composer.Compose(w, new MusicScene(), WorldVoice.Of(w)); }
+        MoodProfile bare = On(1f, 0f, 0f), fought = On(0f, 1f, 0f), alive = On(0f, 0f, 1f), emptier = On(0.9f, 0.6f, 0f), fiercer = On(0.6f, 0.9f, 0f);
+        Check(bare.Bed == BedKind.Wind && fought.Bed == BedKind.Rumble && alive.Bed == BedKind.Still && emptier.Bed == BedKind.Wind && fiercer.Bed == BedKind.Rumble && bare.Bright < alive.Bright,
+            $"the three sound apart, whichever a world has more of, the emptiness or the war, having the bed: dead {bare.Bed}, living {alive.Bed}, war-torn {fought.Bed}; both, the emptiness more {emptier.Bed}, the war more {fiercer.Bed}; bright {bare.Bright:F0} dead against {alive.Bright:F0} living");
     }
 
     void Hooks(List<(WorldRoll Roll, string Arch, ulong Seed)> worlds)
