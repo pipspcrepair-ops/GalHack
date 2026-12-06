@@ -208,6 +208,5 @@ public sealed partial class Staging
             }
         }
         _game.FixedCamera = null;
-        foreach (int x in watch.Drain()) yield return x;
     }
 }

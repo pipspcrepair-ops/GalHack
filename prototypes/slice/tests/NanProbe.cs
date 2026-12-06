@@ -186,16 +186,6 @@ public partial class NanWatch : Node
 
     public override void _Ready() => ProcessMode = ProcessModeEnum.Always;
 
-    /// <summary>
-    /// Stops probing and waits (a few frames) for the counts still on their way, so the probe is let go with no read waiting
-    /// on its buffer (two runs that quit with one on its way ended in an access violation).
-    /// </summary>
-    public IEnumerable<int> Drain()
-    {
-        Probe.Enabled = false;
-        for (int i = 0; i < 60 && System.Threading.Interlocked.Read(ref Probe.Returned) < System.Threading.Interlocked.Read(ref Probe.Probed); i++) yield return 0;
-    }
-
     public override void _ExitTree()
     {
         Probe?.Release();
