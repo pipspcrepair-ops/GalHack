@@ -98,12 +98,12 @@ public partial class WeaponTest : Node
                 worst = MathF.Max(worst, MathF.Abs(Zone.GroundAt(p.X, p.Z).Y - Feet.Y));
             }
             Vector3 end = Zone.GroundAt(Feet.X + d.X * distance, Feet.Z + d.Z * distance) + Vector3.Up * 1.2f;
-            bool blocked = Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), null, 0, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block && h.Distance < Eye.DistanceTo(end) - 1f;
+            bool blocked = Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block && h.Distance < Eye.DistanceTo(end) - 1f;
             float score = worst + (blocked ? 100f : 0f);
             if (both)
             {
                 Vector3 back = Zone.GroundAt(Feet.X - d.X * 4f, Feet.Z - d.Z * 4f) + Vector3.Up * 1.2f;
-                if (Arms.Sweep(Eye.ToNumerics(), back.ToNumerics(), null, 0, 0f, out ShotHit hb) && hb.Kind is HitKind.Ground or HitKind.Block) score += 100f;
+                if (Arms.Sweep(Eye.ToNumerics(), back.ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit hb) && hb.Kind is HitKind.Ground or HitKind.Block) score += 100f;
             }
             if (score < bestScore) { bestScore = score; best = d; }
         }
