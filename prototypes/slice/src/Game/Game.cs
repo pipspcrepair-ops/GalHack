@@ -605,7 +605,7 @@ public partial class Game : Node3D
                 else Select(i);
             }
         if (c.WasPressed(Key.Y)) SwitchBar();
-        if (c.WasPressed(Key.F) && !OpenCryopod() && !PickUpKit()) TrySit();
+        if (c.WasPressed(Key.F) && !OpenCryopod()) TrySit();
         if (c.WasPressed(Key.E)) Use();
         if (c.WasPressed(Key.H)) Report(Local.Suit.Sim.ToggleHelmet());
         HandKind hand = Local.Pack.Hand;

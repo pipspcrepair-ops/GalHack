@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// <summary>
 /// World things come out of the sleeper's models (T2.3 slice 4; SA A-R3, S7, A-3.1 to 3.4). The survival sim keeps only vitals:
 /// the survival replicator is a device item, built from its recipe in a survival constructor, set down from a toolbar slot, fuelled
-/// through its own slot (Shift+E), fed from with E and packed up with F; it is held by the world it stands in, so two sleepers use the
+/// through its storage tab, fed from with E and packed up with the Sleeper tool's take-down as the climate pod is; it is held by the world it stands in, so two sleepers use the
 /// same one and what one takes is gone for the other, deaths and respawns leave it as it was, and set down past the map's edge it goes
 /// round with the world and is used there. What the survival model carried is the pack's now: a sleeper carrying organics and air dies
 /// and the bag holds them, taken back from the bag they are theirs again, and the suit plugs in air from the pack by itself. Charts
@@ -104,10 +104,10 @@ public partial class WorldThingsTest : FocusScene
         GD.Print($"  (set-up: {string.Join(", ", items.Select(i => $"{i.N} {i.Id}"))} into {(s.Body == null ? "?" : "a")} sleeper's pack)");
     }
 
-    /// <summary>The survival replicator in the local sleeper's pack set down from a toolbar slot on the ground at a point: the device that went down, or null.</summary>
-    IEnumerable<int> SetDown(Vector3 at, Action<Device> put)
+    /// <summary>A kit device in the local sleeper's pack (the survival replicator unless named) set down from a toolbar slot on the ground at a point: the device that went down, or null.</summary>
+    IEnumerable<int> SetDown(Vector3 at, Action<Device> put, string item = Replicator)
     {
-        foreach (int x in _play.ToToolbar(Replicator, Bar)) yield return x;
+        foreach (int x in _play.ToToolbar(item, Bar)) yield return x;
         foreach (int x in _play.CloseMenu()) yield return x;
         var before = Z.Devices.ToList();
         foreach (int x in _play.PlaceOnGround(Bar, at)) yield return x;
@@ -122,6 +122,18 @@ public partial class WorldThingsTest : FocusScene
         away = away.LengthSquared() > 0.01f ? away.Normalized() : Vector3.Right;
         foreach (int x in StandAt(_game, at + away * 1.6f)) yield return x;
         foreach (int x in _drive.LookAt(at + Vector3.Up * 0.5f, 8)) yield return x;
+    }
+
+    /// <summary>The local sleeper packs a kit device up with the Sleeper tool's take-down (gather mode, the beam held on it); true if it went.</summary>
+    IEnumerable<int> PackUp(Device d, Action<bool> gone)
+    {
+        foreach (int x in ToolInHand(_play)) yield return x;
+        foreach (int x in _play.CloseMenu()) yield return x;
+        foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
+        foreach (int x in Facing(d)) yield return x;
+        foreach (int x in _drive.HoldPrimary(d.GlobalPosition + Vector3.Up * 0.45f, 300, () => !Z.Devices.Contains(d))) yield return x;
+        foreach (int x in Ticks(3)) yield return x;
+        gone(!Z.Devices.Contains(d));
     }
 
     IEnumerable<int> Kill(Sleeper s)
@@ -161,7 +173,7 @@ public partial class WorldThingsTest : FocusScene
 
     IEnumerable<int> Built()
     {
-        GD.Print("-- the survival replicator: built from its recipe, set down from the toolbar, fuelled, fed from with E, packed up with F --");
+        GD.Print("-- the survival replicator: built from its recipe, set down from the toolbar, fuelled at its tab, fed from with E, packed up by the tool --");
         ItemCatalogue items = Z.Data.Items;
         if (!Check(items.TryGet(Replicator, out ItemDef item) && item.Kit == DeviceKit.Replicator && item.Recipe != null,
                 $"the survival replicator is a device item with a recipe ({(item == null ? "no item" : $"kit {item.Kit}, recipe {item.Recipe?.Inputs.Count ?? 0} inputs")})")) yield break;
@@ -188,37 +200,47 @@ public partial class WorldThingsTest : FocusScene
             $"set down from toolbar slot {Bar + 1}, it stands in the world, held by it, with an empty fuel slot ('{_game.Builder.Verdict}'; {(rep == null ? "nothing went down" : $"{rep.Label}, fuel {rep.FuelLeft}")})");
         if (rep == null) yield break;
 
-        // Fuel through its own slot: Shift+E opens it beside the bag, a fuel pack dragged into it.
+        // Fuel through its storage tab (DESIGN 1130): in reach, a fuel pack dragged from the bag onto the tab.
         Give(A, (Fuel, 1), ("biomass", 20));
         foreach (int x in Facing(rep)) yield return x;
-        string prompt = _game.UsePrompt();
-        _game.Controls.Hold(Key.Shift);
-        foreach (int x in _drive.Tap(Key.E)) yield return x;
-        _game.Controls.Hold(Key.Shift, false);
-        foreach (int x in _drive.Wait(3)) yield return x;
-        bool slot = _game.Opened?.Device == rep && _game.Menu.IsOpen;
-        if (slot) foreach (int x in _drive.DragWidget($"bag:{_play.BagSlotOf(Fuel)}", "box:0")) yield return x;
+        foreach (int x in _play.OpenMenu(MenuTab.You)) yield return x;
+        string tab = $"stab:{YouSection.TabKey(rep)}";
+        bool shown = _game.Menu.RectOf(tab) != null;
+        if (shown) foreach (int x in _drive.DragWidget($"bag:{_play.BagSlotOf(Fuel)}", tab)) yield return x;
         foreach (int x in _play.CloseMenu()) yield return x;
-        _game.CloseContainer();
-        Check(prompt.StartsWith("E  Eat") && slot && rep.Storage.Count(Fuel) == 1 && A.Pack[Fuel] == 0,
-            $"Shift+E opens its fuel slot and a fuel pack goes in from the bag (prompt '{prompt}', slot open {slot}, {rep.Storage.Count(Fuel)} in it)");
+        Check(shown && rep.Storage.Count(Fuel) == 1 && A.Pack[Fuel] == 0,
+            $"in reach it is a storage tab, and a fuel pack dragged onto the tab goes into its slot (tab shown {shown}, {rep.Storage.Count(Fuel)} in it, {A.Pack[Fuel]} left in the bag)");
 
         // E feeds: organics from the pack, energy from its fuel.
         A.Suit.Vitals.Food = FoodMax - 300;
         int biomass = A.Pack["biomass"];
         double fuel = rep.FuelLeft;
+        foreach (int x in _drive.LookAt(rep.GlobalPosition + Vector3.Up * 0.5f, 4)) yield return x;
+        string prompt = _game.UsePrompt();
         foreach (int x in _drive.Tap(Key.E)) yield return x;
         foreach (int x in Ticks(3)) yield return x;
-        Check(A.Suit.Vitals.Food >= FoodMax - 0.5 && A.Pack["biomass"] < biomass && rep.FuelLeft < fuel,
-            $"E feeds the sleeper to full from the biomass in their pack and the fuel in its slot (food {A.Suit.Vitals.Food:F0} of {FoodMax:F0}, biomass {biomass} to {A.Pack["biomass"]}, fuel {fuel:F1} to {rep.FuelLeft:F1} units)");
+        Check(prompt.StartsWith("E  Eat  ·  FUEL") && A.Suit.Vitals.Food >= FoodMax - 0.5 && A.Pack["biomass"] < biomass && rep.FuelLeft < fuel,
+            $"E feeds the sleeper to full from the biomass in their pack and the fuel in its slot (prompt '{prompt}', food {A.Suit.Vitals.Food:F0} of {FoodMax:F0}, biomass {biomass} to {A.Pack["biomass"]}, fuel {fuel:F1} to {rep.FuelLeft:F1} units)");
 
-        // F packs it up: the item and its slot's fuel back in the pack, the device gone from the world.
-        int fuelPacks = rep.Storage.Count(Fuel);
-        foreach (int x in _drive.LookAt(rep.GlobalPosition + Vector3.Up * 0.5f, 4)) yield return x;
-        foreach (int x in _drive.Tap(Key.F)) yield return x;
-        foreach (int x in Ticks(3)) yield return x;
-        Check(!Z.Devices.Contains(rep) && A.Pack[Replicator] == 1 && A.Pack[Fuel] == fuelPacks,
-            $"F packs it up: gone from the world, the replicator and its slot's {fuelPacks} fuel pack(s) back in the pack ({A.Pack[Replicator]} replicator, {A.Pack[Fuel]} fuel)");
+        // The tool's take-down packs up both kit devices: the item and its slot's fuel back in the pack, the device gone from the world.
+        int fuelPacks = rep.Storage.Count(Fuel), had = A.Pack[Fuel];
+        bool went = false;
+        foreach (int x in PackUp(rep, g => went = g)) yield return x;
+        Check(went && A.Pack[Replicator] == 1 && A.Pack[Fuel] == had + fuelPacks,
+            $"the Sleeper tool's take-down packs it up: gone from the world, the replicator and its slot's {fuelPacks} fuel pack(s) back in the pack ({A.Pack[Replicator]} replicator, {A.Pack[Fuel] - had} fuel)");
+        Give(A, (Device.ClimateItem, 1), (Fuel, 1));
+        Device pod = null;
+        foreach (int x in SetDown(Z.GroundAt(site.X - 3f, site.Z + 2f), d => pod = d, Device.ClimateItem)) yield return x;
+        if (pod == null) { Fail($"set-up: a climate pod set down from the toolbar ('{_game.Builder.Verdict}')"); yield break; }
+        foreach (int x in Facing(pod)) yield return x;
+        foreach (int x in _play.OpenMenu(MenuTab.You)) yield return x;
+        if (_game.Menu.RectOf($"stab:{YouSection.TabKey(pod)}") is null) { Fail("set-up: the climate pod's storage tab"); yield break; }
+        foreach (int x in _drive.DragWidget($"bag:{_play.BagSlotOf(Fuel)}", $"stab:{YouSection.TabKey(pod)}")) yield return x;
+        foreach (int x in _play.CloseMenu()) yield return x;
+        had = A.Pack[Fuel];
+        foreach (int x in PackUp(pod, g => went = g)) yield return x;
+        Check(went && A.Pack[Device.ClimateItem] == 1 && A.Pack[Fuel] == had + 1,
+            $"and the climate pod the same way, its fuel with it ({A.Pack[Device.ClimateItem]} pod, {A.Pack[Fuel] - had} fuel back)");
     }
 
     // ---- Two sleepers, one replicator -------------------------------------------------------------------------------------------
@@ -245,9 +267,7 @@ public partial class WorldThingsTest : FocusScene
         Check(fed.Ok && _b.Suit.Vitals.Food >= FoodMax - 0.5 && rep.FuelLeft < fuel,
             $"B eats at it, and the fuel B's meal took is gone for A too: one replicator ({fed.Message}; fuel {fuel:F1} to {rep.FuelLeft:F1} units)");
 
-        foreach (int x in Facing(rep)) yield return x;
-        foreach (int x in _drive.Tap(Key.F)) yield return x;
-        foreach (int x in Ticks(3)) yield return x;
+        foreach (int x in PackUp(rep, _ => { })) yield return x;
         Check(!_b.Body.Zone.Devices.Contains(rep) && Replicators(_b.Body.Zone).Count == 0 && A.Pack[Replicator] == 1,
             "A packs it up: it is gone for B, no replicator left in B's world");
         foreach (int x in SetDown(Z.GroundAt(A.Body.WorldFeet.X - 3f, A.Body.WorldFeet.Z + 2f), d => _shared = d)) yield return x;

@@ -116,11 +116,11 @@ public partial class Game
                 else Doors.Use(door.Vessel, door.Cell);
                 break;
             case UseKind.Device:
-                // The full panel: hopper beside the recipes and queue. A kit device has only its fuel slot, opened beside the bag; E at a
-                // replicator feeds you (DESIGN 699), Shift+E opens its slot.
+                // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699); a climate pod's fuel slot
+                // opens beside the bag. A kit device's slot is a storage tab while it is in reach (YouSection), and the tool packs it up.
                 var device = (Device)aim.Thing;
                 if (device.Constructor != null) Menu.OpenCore(device);
-                else if (device.Replicator != null && !Controls.ModifierHeld(Godot.Key.Shift)) Report(Feed(Local, device));
+                else if (device.Replicator != null) Report(Feed(Local, device));
                 else Open(new OpenContainer { Title = device.Label, Grid = device.Grid, Device = device, Where = () => device.GlobalPosition });
                 break;
             case UseKind.Container:
@@ -168,8 +168,8 @@ public partial class Game
             case UseKind.Device:
                 var device = (Device)aim.Thing;
                 return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
-                    : device.Replicator != null ? $"E  Eat  ·  Shift+E  Fuel  ·  F  Pick up  ·  FUEL {device.FuelLeft:F0}"
-                    : $"E  Fuel  ·  F  Pick up  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
+                    : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}"
+                    : $"E  Fuel  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
             case UseKind.Container: return aim.Thing == Bunker?.Ruin ? "E  Open locker" : "E  Open storage";
             case UseKind.Chair: return "F  Command chair";
             case UseKind.LifeSupport: return $"E  Air  ·  {(((Vessel)aim.Thing).LifeSupport ? "ON" : "OFF")}";
@@ -189,22 +189,6 @@ public partial class Game
     {
         if (!v.LifeSupport) return false;
         Local.Suit.Vitals.Oxygen = Local.Suit.Sim.OxygenCapacity;
-        return true;
-    }
-
-    /// <summary>F at a survival kit device (a climate pod, a replicator): it goes back in the pack with the fuel still in its slot.</summary>
-    bool PickUpKit()
-    {
-        if (Menu.IsOpen || Aim() is not { Kind: UseKind.Device, Thing: Device { Kit: not DeviceKit.None } pod }) return false;
-        var back = new Bill();
-        back.Add(pod.ItemId, 1);
-        foreach (var (id, n) in pod.Storage.Contents) back.Add(id, n);
-        var spill = new Bill();
-        foreach (var (id, n) in back)
-            foreach (var (left, m) in Local.Pack.Add(id, n)) spill.Add(left, m);
-        if (!spill.IsEmpty) SetDown(spill, pod.GlobalPosition);
-        Zone.Devices.Remove(pod);
-        pod.QueueFree();
         return true;
     }
 
