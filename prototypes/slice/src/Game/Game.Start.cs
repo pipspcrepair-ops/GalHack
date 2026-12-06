@@ -16,9 +16,9 @@ using N = System.Numerics;
 namespace Slice.Game;
 
 /// <summary>
-/// The start of a game, kept apart from the rest so it can be swapped: the sleeper wakes in the
-/// one working cryopod of a bunker buried at the start site, gets up (F opens the pod), takes the
-/// starting kit from the locker and climbs the stairwell out to the surface.
+/// The start of a game, kept apart from the rest so it can be swapped: each sleeper wakes in their own
+/// cryopod of a bunker buried at the start site, gets up (F opens the pod), takes the starting kit from
+/// their locker and climbs the stairwell out to the surface.
 /// </summary>
 public partial class Game
 {
@@ -53,47 +53,38 @@ public partial class Game
         }
     }
 
-    /// <summary>The sleeper in their cryopod, the kit in the locker, the bunker their respawn point.</summary>
+    /// <summary>The bunker dug, its pods given IDs, and the local sleeper in their cryopod.</summary>
     void WakeInBunker()
     {
         if (_site is not Bunker.Site site) throw new InvalidOperationException($"no start site for a bunker on {World} ({Zone.Planet.Pois.Count} places on the planet: {string.Join(", ", System.Linq.Enumerable.Select(Zone.Planet.Pois, q => $"{q.Name} {q.State} {new Vector2(q.Origin.X - Zone.LandingSite.X, q.Origin.Z - Zone.LandingSite.Z).Length():F0} m off, {q.Siting}"))})");
         Bunker = Bunker.Dig(Zone, site);
+        foreach (CryoPod pod in Bunker.Pods) pod.Id = new PodId(++_pods);
         Zone.Wildlife.SetBunker(Bunker);
-        foreach (var (id, n) in Zone.Data.Rules.Materials.StartKit) Bunker.MineLocker.Loot.Storage.Add(id, n);
-        if (Mode == GameMode.Creative) StockArmoury(Bunker.MineLocker.Loot.Storage);
-        Bunker.MineLocker.Loot.Grid.Reconcile();
-
-        Local = AddSleeper(Zone, Bunker.CryoStand);
-        Vector3 outward = Bunker.CryoFront - Bunker.CryoStand;
-        Local.Body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
-        N.Vector3 front = Bunker.CryoFront.ToNumerics();
-        Suit suit = Local.Suit;
-        suit.Sim.RespawnPoints.Add(new RespawnPoint
-        {
-            Id = "bunker", Name = "Cryo bunker", Kind = RespawnKind.SurvivalTent,
-            Position = new Pos(front.X, front.Y, front.Z), Stand = new Pos(front.X, front.Y, front.Z),
-        });
-        // The survival kit's "escape pod" rations are the locker's.
-        suit.Sim.Pods[0].Position = new Pos(front.X, front.Y, front.Z);
-        if (SkipIntro) Bunker.Mine.OpenLid();
+        Local = AddSleeper();
+        if (SkipIntro) PodOf(Local).OpenLid();
     }
 
+    /// <summary>The pods numbered so far (<see cref="PodId"/>).</summary>
+    long _pods;
+
     /// <summary>
-    /// A sleeper woken in a world at a point (ARCHITECTURE.md rule 4): their body (<see cref="Survivor.Spawn"/>, set outside there), their
-    /// suit, a pack holding the starting toolbar, and their progress; seen by the world's creatures (registered with its wildlife here,
-    /// as the one player was: T2.4 moves it into the world's Attach). Every sleeper is made here, the local one too.
+    /// A sleeper woken (ARCHITECTURE.md rule 4) in the bunker's next cryopod (<see cref="Bunker.NextPod"/>), which comes alive for them
+    /// and is their start pod: their body (<see cref="Survivor.Spawn"/>) standing in it, facing out; their suit, a pack holding the
+    /// starting toolbar, and their progress; their locker answering with the starting kit, the Sleepers' claim and their label; seen by
+    /// the world's creatures. Every sleeper is made here, the local one too; past four it fails loudly.
     /// </summary>
-    public Sleeper AddSleeper(SurfaceZone world, Vector3 at)
+    public Sleeper AddSleeper()
     {
+        CryoPod pod = Bunker.NextPod();
+        SurfaceZone world = pod.World;
         GameData data = world.Data;
-        Survivor body = Survivor.Spawn(world, at.ToNumerics());
-        body.Bikes = Bikes;
+        Sleeper sleeper = null;
         var suit = new Suit(world, data.Survival(), (int)world.Spec.Seed)
         {
-            Sheltered = () => Bunker.Inside(body.WorldFeet, body.Zone),
+            Sheltered = () => Bunker.Inside(sleeper.Body.WorldFeet, sleeper.Body.Zone),
             ClosedPlace = feet => Places.PlaceAt(feet) is Slice.Places.Place p && p.Ready && p.Closed(feet) ? p : null,
             InPlace = feet => Places.PlaceAt(feet),
-            UnderCover = () => UnderCover(body),
+            UnderCover = () => UnderCover(sleeper.Body),
         };
         var pack = new PlayerInventory(data.Items);
         for (int i = 0; i < data.Rules.Materials.Toolbar.Count && i < PlayerInventory.ToolbarSlots; i++)
@@ -103,11 +94,45 @@ public partial class Game
             pack.Grid[i].Count = 1;
         }
         pack.Grid.Reconcile();
-        var sleeper = new Sleeper(body, suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), Sheltered);
+        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered);
         _sleepers.Add(sleeper);
         world.Wildlife.AddSleeper(sleeper.Target);
+
+        int[] size = data.Rules.Containers.Corpse;
+        Slice.Items.Lootable locker = world.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {pod.Locker.Number}", pod.LockerDoor + Vector3.Down * 0.25f,
+            Math.Max(4, size[0]), Math.Max(3, size[1]), GalHack.Claims.Claim.Sleepers);
+        locker.Owner = sleeper;
+        foreach (var (id, n) in data.Rules.Materials.StartKit) locker.Storage.Add(id, n);
+        if (Mode == GameMode.Creative) StockArmoury(locker.Storage);
+        locker.Grid.Reconcile();
+        pod.Wake(sleeper, locker);
+        // The survival kit's "escape pod" rations are the locker's.
+        N.Vector3 front = pod.Front.ToNumerics();
+        suit.Sim.Pods[0].Position = new Pos(front.X, front.Y, front.Z);
         return sleeper;
     }
+
+    /// <summary>A new body for a sleeper, standing in a pod, facing out (at the start); <paramref name="inFront"/>: just outside it (waking again).</summary>
+    Survivor NewBody(SurfaceZone world, CryoPod pod, bool inFront = false)
+    {
+        Survivor body = Survivor.Spawn(world, (inFront ? pod.Front : pod.Stand).ToNumerics());
+        body.Bikes = Bikes;
+        Vector3 outward = pod.Front - pod.Stand;
+        body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
+        return body;
+    }
+
+    /// <summary>A pod by its ID, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
+    public CryoPod Pod(PodId id)
+    {
+        foreach (SurfaceZone z in Spaceflight.AllZones())
+            foreach (CryoPod p in z.Pods)
+                if (p.Id == id) return p;
+        return null;
+    }
+
+    /// <summary>A sleeper's start pod.</summary>
+    public CryoPod PodOf(Sleeper s) => Pod(s.Respawn.Start);
 
     /// <summary>The longest the loading screen holds the world for what is drawn round the start, seconds (the world doesn't tick meanwhile).</summary>
     const double MostWait = 30;
@@ -145,22 +170,24 @@ public partial class Game
         Woke?.Invoke();
     }
 
-    /// <summary>F in the cryopod: its lid swings open.</summary>
-    bool OpenCryopod()
+    /// <summary>
+    /// The cryopod a sleeper stands in, if its lid is theirs to open (alive and shut), else null: the pod whose stand is nearest their
+    /// feet, within reach of it. The pods stand 1.5 m apart, as far as that reach, so the nearest decides, never the first in the row.
+    /// </summary>
+    CryoPod ShutPodAround(Sleeper s)
     {
-        if (Bunker?.Mine is not CryoPod pod || pod.Open) return false;
-        if (Local.Body.WorldFeet.DistanceTo(Bunker.CryoStand) > 1.5f) return false;
-        pod.OpenLid();
-        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Bunker.CryoStand + Vector3.Up * 1.5f, 0.6f, -10f);
-        return true;
+        Vector3 feet = s.Body.WorldFeet;
+        CryoPod pod = System.Linq.Enumerable.MinBy(s.Body.Zone.Pods, p => feet.DistanceTo(p.Stand));
+        return pod is { Alive: true, Open: false } && feet.DistanceTo(pod.Stand) <= 1.5f ? pod : null;
     }
 
-    /// <summary>Back in the bunker after dying: out of the cryopod, standing.</summary>
-    void WakeAgain()
+    /// <summary>F in a cryopod: its lid swings open.</summary>
+    bool OpenCryopod()
     {
-        Local.Body.PlaceOutside(Bunker.CryoFront.ToNumerics());
-        Vector3 outward = Bunker.CryoFront - Bunker.CryoStand;
-        Local.Body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
+        if (ShutPodAround(Local) is not CryoPod pod) return false;
+        pod.OpenLid();
+        Local.Body.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, pod.Stand + Vector3.Up * 1.5f, 0.6f, -10f);
+        return true;
     }
 
     /// <summary>The sleeper is awake and can move (fires once).</summary>

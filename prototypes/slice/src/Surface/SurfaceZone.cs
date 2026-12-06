@@ -202,6 +202,9 @@ public partial class SurfaceZone : Node3D
     /// <summary>Containers on the ground: creature bodies and bags.</summary>
     public Slice.Items.Lootables Loot { get => Has(_loot, "loot"); protected set => _loot = value; }
 
+    /// <summary>The cryopods this world holds (a start bunker's four), found by their IDs through the worlds in play (<see cref="Slice.Game.Game.Pod"/>).</summary>
+    public readonly List<Slice.Start.CryoPod> Pods = new();
+
     public bool IsBuilt => Planet != null;
 
     /// <summary>Bodies that have gone round the map so far, one at a time (<see cref="Wrap"/>; tests read it).</summary>

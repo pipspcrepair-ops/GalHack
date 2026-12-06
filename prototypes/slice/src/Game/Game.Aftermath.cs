@@ -6,28 +6,25 @@ using GalHack.Items;
 using Godot;
 using Slice.Items;
 using Slice.Places;
+using Slice.Player;
 using Slice.Surface;
 using Wildlife;
 
 namespace Slice.Game;
 
 /// <summary>
-/// After the sleeper dies (owner, 16 Nov), and the goods people give up. Whoever was fighting stops:
+/// After a sleeper dies (owner, 16 Nov), and the goods people give up. Whoever was fighting stops:
 /// every creature of every sim drops the sleeper (<see cref="Brain.TargetDied"/>) and every town stands
-/// its fighters down while the body lies there. The body lies where it fell, kept by the wildlife as any
-/// body is: carrion eaters find it, and people near may go through the motions of rummaging through the
-/// bag beside it (taking nothing). A Husk that made the kill kneels on it and puts its worms into the
-/// face (<see cref="Brain.Infest"/>), and the body rises a Husk in the sleeper's suit, and keeps about the
+/// its fighters down while the body lies there. Each death leaves its own corpse where they fell, held by
+/// the world they died in and kept by its wildlife as any body is, labelled with the sleeper: carrion
+/// eaters find it, and people near may go through the motions of rummaging through the bag beside it
+/// (taking nothing). A Husk that made the kill kneels on it and puts its worms into the face
+/// (<see cref="Brain.Infest"/>), and the body rises a Husk in the sleeper's suit, and keeps about the
 /// bag: the bag holds what rose from its owner, so it is met there however far off you went. And the
-/// bundle a frightened one tosses down at gunpoint comes down as a bag in front of you. The respawn
-/// itself is as it was.
+/// bundle a frightened one tosses down at gunpoint comes down as a bag in front of you.
 /// </summary>
 public partial class Game
 {
-    /// <summary>The sleeper's body from the last death, while the wildlife keeps it, and the sim it lies in (tests).</summary>
-    public Creature Body { get; private set; }
-    public WildSim BodyIn { get; private set; }
-
     /// <summary>Bags tossed down at gunpoint (tests).</summary>
     public int Offered { get; private set; }
 
@@ -42,36 +39,34 @@ public partial class Game
     }
 
     /// <summary>
-    /// The sleeper just died at <paramref name="feet"/>, going down toward <paramref name="fall"/>: the
-    /// body is left lying there, in the sim of whatever killed them (the open country's if nothing did, or
-    /// nothing if they died under a roof), and everyone stands down.
+    /// A sleeper just died at <paramref name="feet"/>, going down toward <paramref name="fall"/>, in whatever world holds their body
+    /// (never the view's): their corpse is left lying there, labelled with them, in the sim of whatever killed them, else the world's
+    /// open country, and everyone stands down. Returns the corpse.
     /// </summary>
-    void Aftermath(Vector3 feet, Vector3 fall)
+    Creature Aftermath(Sleeper dead, Vector3 feet, Vector3 fall)
     {
-        WildlifePatch patch = Zone.Wildlife;
-        if (patch?.Sim == null) return;
-        Creature killer = Local.HurtBy is { Removed: false } by && Engine.GetPhysicsFrames() - Local.HurtAt < 180 ? by : null;
-        Local.HurtBy = null;
-        WildSim sim = null;
+        WildlifePatch patch = dead.Body.Zone.Wildlife;
+        Creature killer = dead.HurtBy is { Removed: false } by && Engine.GetPhysicsFrames() - dead.HurtAt < 180 ? by : null;
+        dead.HurtBy = null;
         Vector3 origin = patch.Origin;
-        if (killer != null) sim = patch.SimOf(killer, out origin);
-        else if (!Sheltered(feet)) sim = patch.Sim;
-        if (sim != null)
-        {
-            Species s = Slice.Player.CharacterModel.Corpse(Local.Suit.Sim.Player.Gear.HelmetOn);
-            Creature body = killer?.Space != null ? sim.SpawnIn(s, killer.Space, feet - origin) : sim.Spawn(s, feet - origin);
-            body.Yaw = Local.Body.Yaw;
-            body.HitDir = fall;
-            sim.Kill(body, killer?.AsTarget); // (a Husk's kill: it kneels on it, Brain.Infest)
-            Body = body;
-            BodyIn = sim;
-        }
+        WildSim sim = killer != null ? patch.SimOf(killer, out origin) : patch.Sim;
+        Species s = Slice.Player.CharacterModel.Corpse(dead.Suit.Sim.Player.Gear.HelmetOn);
+        Creature body = killer?.Space != null ? sim.SpawnIn(s, killer.Space, feet - origin) : sim.Spawn(s, feet - origin);
+        body.BodyOf = dead;
+        body.Yaw = dead.Body.Yaw;
+        body.HitDir = fall;
+        sim.Kill(body, killer?.AsTarget); // (a Husk's kill: it kneels on it, Brain.Infest)
         // Nobody goes on fighting a body.
-        Vector3 things = DeathBag?.Position ?? feet; // (what there is to go through)
-        Brain.TargetDied(patch.Sim, Local.Target, patch.PatchLocal(things));
-        foreach (DeepSite site in patch.Sites) Brain.TargetDied(site.Sim, site.FrameOf(Local.Target), site.Local(things));
+        Vector3 things = BagOf(dead, dead.Body.Zone, feet)?.Position ?? feet; // (what there is to go through)
+        Brain.TargetDied(patch.Sim, dead.Target, patch.PatchLocal(things));
+        foreach (DeepSite site in patch.Sites) Brain.TargetDied(site.Sim, site.FrameOf(dead.Target), site.Local(things));
         foreach (Town t in _towns) t.StandDown();
+        return body;
     }
+
+    /// <summary>A sleeper's bag (labelled with them) lying nearest a point in a world, or null.</summary>
+    static Lootable BagOf(Sleeper s, SurfaceZone world, Vector3 near) =>
+        world.Loot.All.Where(l => l.Kind == LootKind.Bag && l.Owner == s).OrderBy(l => l.Position.DistanceSquaredTo(near)).FirstOrDefault();
 
     /// <summary>
     /// One held at gunpoint tossed down a bundle of their goods to make you leave: a share of what they carry
@@ -100,14 +95,13 @@ public partial class Game
         Offered++;
     }
 
-    /// <summary>The sleeper's body rose a Husk: its bag keeps it, to be met about it.</summary>
-    void OnTurned(SeizeEvent e)
+    /// <summary>A sleeper's corpse rose a Husk in a world: their bag there keeps it, to be met about it.</summary>
+    void OnTurned(SurfaceZone world, SeizeEvent e)
     {
-        if (e.Turned == null || e.Victim is not CreatureTarget { Creature: { } was } || was != Body) return;
-        Body = null;
-        if (DeathBag == null) return;
-        DeathBag.Risen = e.Turned.Species;
-        DeathBag.RisenNow = e.Turned;
+        if (e.Turned == null || e.Victim is not CreatureTarget { Creature: { BodyOf: Sleeper s } was }) return;
+        if (BagOf(s, world, world.Wildlife.WorldOf(was)) is not { } bag) return;
+        bag.Risen = e.Turned.Species;
+        bag.RisenNow = e.Turned;
     }
 
     /// <summary>

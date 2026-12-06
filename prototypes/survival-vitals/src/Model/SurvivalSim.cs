@@ -254,10 +254,16 @@ public sealed class SurvivalSim
         }
 
         Player.Position = at;
+        Revive();
+        return Outcome.Done($"Back on your feet at {where}.");
+    }
+
+    /// <summary>Alive again at full health, wherever the game wakes them (the slice's cryopods: its own respawn choices).</summary>
+    public void Revive()
+    {
         Player.Dead = false;
         Player.Vitals.ResetForRespawn(OxygenCapacity);
         _airOkBefore = true;
-        return Outcome.Done($"Back on your feet at {where}.");
     }
 
     /// <summary>

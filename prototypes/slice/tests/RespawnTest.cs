@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Items;
+using GalHack.Physics.Engine;
+using GalHack.Testing;
+using Godot;
+using Slice.Game;
+using Slice.Items;
+using Slice.Player;
+using Slice.Start;
+using Slice.Surface;
+using SurvivalVitals.Model;
+using Wildlife;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The four cryopods and respawn (T2.3 slice 3; owner decision 4; OW#1; #740). Two sleepers each wake in their own pod, their
+/// lockers answering with the kit, the Sleepers' claim and their label, the other two sealed. Each death leaves its own corpse,
+/// labelled with the sleeper, and their bag of everything not on the Belt where they fell, in the world their body is in (open
+/// ground, and the bunker under its roof); a second death leaves a second corpse. An emptied bag, and an emptied body, are gone the
+/// moment the last thing is taken, the menu still open (owner, 7 Dec: "the sleepers back, or any bag for that matter, should
+/// disappear once emptied"). Each sleeper wakes again just outside their own pod, in a new body; one who flagged another pod as
+/// home wakes there. A sleeper who dies on the start world's moon wakes in their own pod on the start world, the view with them,
+/// their corpse and bag left on the moon. Every situation is set up here; nothing is rolled again.
+///
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RespawnTest.tscn [-Extra '--seed=N','--type=K']
+/// </summary>
+public partial class RespawnTest : FocusScene
+{
+    protected override double WatchdogMinutes => 20;
+
+    Game.Game _game;
+    Driver _drive;
+    Playthrough _play;
+    Sleeper _b;
+    Sleeper A => _game.Local;
+
+    /// <summary>Each death met (<see cref="Game.Game.Died"/>): who, their corpse and their bag.</summary>
+    readonly List<(Sleeper Who, Creature Corpse, Lootable Bag)> _deaths = new();
+
+    protected override IEnumerable<int> Scenario()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = World };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        _play = new Playthrough(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        Quiet(_game);
+        _game.Died += (s, corpse, bag) => _deaths.Add((s, corpse, bag));
+        foreach (int x in Pods()) yield return x;
+        foreach (int x in Deaths()) yield return x;
+        foreach (int x in Emptied()) yield return x;
+        foreach (int x in Home()) yield return x;
+        foreach (int x in Moon()) yield return x;
+        _game.QueueFree();
+        yield return 0;
+    }
+
+    /// <summary>Every living sleeper's air and health kept up: only the checks kill them.</summary>
+    void TopUp()
+    {
+        foreach (Sleeper s in _game.Sleepers.Where(s => !s.Suit.Dead))
+        {
+            s.Suit.Vitals.Health = s.Suit.Sim.Data.Vitals.Health.Max;
+            s.Suit.Vitals.Oxygen = s.Suit.Sim.OxygenCapacity;
+        }
+    }
+
+    IEnumerable<int> Ticks(int n)
+    {
+        for (int i = 0; i < n; i++) { TopUp(); yield return 0; }
+    }
+
+    static string Who(Sleeper s, Sleeper a) => s == a ? "A" : "B";
+
+    // ---- Two sleepers, each in their own pod --------------------------------------------------------------------------------
+
+    IEnumerable<int> Pods()
+    {
+        GD.Print("-- two sleepers, each woken in their own cryopod --");
+        _b = _game.AddSleeper();
+        foreach (int x in Ticks(30)) yield return x;
+        CryoPod pa = _game.PodOf(A), pb = _game.PodOf(_b);
+        Bunker bunker = _game.Bunker;
+        Bill kit = new();
+        foreach (var (id, n) in _game.Zone.Data.Rules.Materials.StartKit) kit.Add(id, n);
+        bool Own(CryoPod p, Sleeper s) => p.Sleeper == s && p.Locker.Loot is { } l && l.Claim.Ours && l.Owner == s && l.Storage.Contents.Equals(kit);
+        string Pod(CryoPod p) => $"pod {p.Slot + 1}: {(p.Alive ? $"alive for {Who(p.Sleeper, A)}" : "dead")}, locker {(p.Locker.Sealed ? "sealed" : $"open, {p.Locker.Loot.Claim}, labelled {(p.Locker.Loot.Owner is Sleeper o ? Who(o, A) : "nobody")}")}";
+        Check(pa != null && pb != null && pa != pb && pa.Slot == 2 && pb.Slot == 1,
+            $"A wakes in pod 3 and B in pod 2, each their start pod ({string.Join("; ", bunker.Pods.Select(Pod))})");
+        Check(pa != null && pb != null && A.Body.WorldFeet.DistanceTo(pa.Stand) < 0.5f && _b.Body.WorldFeet.DistanceTo(pb.Stand) < 0.5f,
+            $"each stands in their own pod (A {A.Body.WorldFeet.DistanceTo(pa?.Stand ?? default):F2} m, B {_b.Body.WorldFeet.DistanceTo(pb?.Stand ?? default):F2} m from its stand)");
+        Check(pa != null && pb != null && Own(pa, A) && Own(pb, _b) && bunker.Pods.Count(p => p.Alive) == 2 && bunker.Lockers.Count(l => l.Sealed) == 2,
+            $"each one's locker answers with the kit, the Sleepers' claim and their label; the other two pods are dead and their lockers sealed ({string.Join("; ", bunker.Pods.Select(Pod))})");
+    }
+
+    // ---- Corpses and bags where they fell, and waking in their own pods -----------------------------------------------------
+
+    /// <summary>A sleeper's things: what goes in their bag, and what stays (the Belt, slot for slot: a stack of two bars on it, the rest of the bars in the bag).</summary>
+    Bill Load(Sleeper s, out Bill stays)
+    {
+        foreach (var (id, n) in new[] { ("iron-bar", 6), ("copper-wire", 5), ("trail-ration", 3) }) s.Pack.Storage.Add(id, n);
+        s.Pack.Grid[3].Item = "iron-bar";
+        s.Pack.Grid[3].Count = 2;
+        s.Pack.Grid.Reconcile();
+        stays = new Bill();
+        for (int i = 0; i < s.Pack.Grid.Toolbar; i++) if (s.Pack.Grid[i].Item is { } item) stays.Add(item, s.Pack.Grid[i].Count);
+        if (s.Pack[PlayerInventory.SleeperTool] > stays[PlayerInventory.SleeperTool]) stays.Add(PlayerInventory.SleeperTool, s.Pack[PlayerInventory.SleeperTool] - stays[PlayerInventory.SleeperTool]);
+        var bag = new Bill();
+        foreach (var (id, n) in s.Pack.Storage.Contents) if (n > stays[id]) bag.Add(id, n - stays[id]);
+        return bag;
+    }
+
+    /// <summary>A sleeper killed where they stand: the death met, its corpse and bag (none if not met within a second).</summary>
+    IEnumerable<int> Kill(Sleeper s, Action<(Creature Corpse, Lootable Bag)?> met)
+    {
+        int had = _deaths.Count;
+        s.Hurt(s.Suit.Sim.Data.Vitals.Health.Max * 3, DamageKind.Hit, null);
+        for (int i = 0; i < 60 && _deaths.Skip(had).All(d => d.Who != s); i++) { TopUp(); yield return 0; }
+        var d = _deaths.Skip(had).FirstOrDefault(d => d.Who == s);
+        met(d.Who == s ? (d.Corpse, d.Bag) : null);
+    }
+
+    /// <summary>One death's corpse and bag lie where the sleeper fell, in that world: the corpse labelled with them, in its wildlife; the bag theirs, holding what was off the Belt.</summary>
+    void WhereTheyFell(string what, Sleeper s, (Creature Corpse, Lootable Bag)? met, SurfaceZone world, Vector3 feet, Bill bag, Bill stays)
+    {
+        Creature c = met?.Corpse;
+        Lootable b = met?.Bag;
+        WildlifePatch w = world.Wildlife;
+        float off = c == null ? float.NaN : WildSim.Flat(w.WorldOf(c) - feet).Length();
+        bool held = c != null && (w.Sim.Creatures.Contains(c) || w.Sites.Any(site => site.Sim.Creatures.Contains(c)));
+        Check(met != null && c is { Dead: true } && c.BodyOf == s && held && off < 0.5f,
+            $"{what}: their corpse lies where they fell, labelled with them, held by {world.Name}'s wildlife ({(met == null ? "the death was never met" : c == null ? "no corpse" : $"{off:F2} m off, label {(c.BodyOf is Sleeper o ? Who(o, A) : "none")}, held {held}")})");
+        float side = b == null ? float.NaN : WildSim.Flat(b.Position - feet).Length();
+        Check(b != null && b.Owner == s && b.Claim.Ours && world.Loot.All.Contains(b) && side < 1f && b.Storage.Contents.Equals(bag) && s.Pack.Storage.Contents.Equals(stays),
+            $"{what}: their bag beside it in {world.Name}, labelled with them, the Sleepers' claim, holding all but the Belt and the tool ({(b == null ? "no bag" : $"{side:F2} m off across, {b.Position.Y - feet.Y:F2} m up, {(b.Flying != null ? "falling" : "resting")}, {Describe(b.Storage.Contents)}")}; expected {Describe(bag)}; kept {Describe(s.Pack.Storage.Contents)})");
+    }
+
+    string Describe(Bill b) => b == null || b.IsEmpty ? "nothing" : _game.Zone.Data.Items.Describe(b, 6);
+
+    /// <summary>A sleeper woken again: alive, a new body, just outside the pod in that pod's world.</summary>
+    IEnumerable<int> Wake(string what, Sleeper s, CryoPod pod)
+    {
+        Slice.Player.Survivor old = s.Body;
+        bool asked = s == A ? true : _game.Respawn(s);
+        if (s == A) foreach (int x in _drive.Tap(Key.R)) yield return x;
+        foreach (int x in Ticks(20)) yield return x;
+        float off = s.Body.WorldFeet.DistanceTo(pod.Front);
+        Check(asked && !s.Suit.Dead && s.Body != old && s.Body.Zone == pod.World && off < 0.6f && s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max - 0.5,
+            $"{what}: awake again in a new body just outside pod {pod.Slot + 1} in {pod.World.Name} ({(s.Suit.Dead ? $"still dead{(pod.Busy(_game.Sleepers) ? ", another sleeper waking in it" : "")}" : $"{off:F2} m from its front, in {s.Body.Zone.Name}, health {s.Suit.Vitals.Health:F0}")}{(s.Body == old ? ", the old body" : "")})");
+    }
+
+    IEnumerable<int> Deaths()
+    {
+        GD.Print("-- each death leaves its corpse and bag where they fell; each sleeper wakes in their own pod --");
+        SurfaceZone world = _game.Zone;
+        Vector3 open = _play.FlatSpot(_game.Start, 60f, Rolled.Next(6), span: 12f);
+        foreach (int x in StandAt(_game, open)) yield return x;
+        foreach (int x in WildlifeHere(_game)) yield return x;
+        Vector3 feet = A.Body.WorldFeet;
+        Bill bag = Load(A, out Bill stays);
+        (Creature, Lootable)? met = null;
+        foreach (int x in Kill(A, m => met = m)) yield return x;
+        WhereTheyFell("A on open ground", A, met, world, feet, bag, stays);
+        Creature first = met?.Item1;
+
+        // B in the bunker, under its roof.
+        Vector3 bFeet = _b.Body.WorldFeet;
+        Bill bBag = Load(_b, out Bill bStays);
+        foreach (int x in Kill(_b, m => met = m)) yield return x;
+        WhereTheyFell("B in the bunker, under its roof", _b, met, world, bFeet, bBag, bStays);
+
+        foreach (int x in Wake("A, by R", A, _game.PodOf(A))) yield return x;
+        foreach (int x in Wake("B", _b, _game.PodOf(_b))) yield return x;
+
+        // A second death on open ground: a second corpse, the first still lying.
+        foreach (int x in StandAt(_game, open + new Vector3(6f, 0f, 3f))) yield return x;
+        feet = A.Body.WorldFeet;
+        bag = Load(A, out stays);
+        foreach (int x in Kill(A, m => met = m)) yield return x;
+        WhereTheyFell("A's second death", A, met, world, feet, bag, stays);
+        int corpses = world.Wildlife.Sim.Creatures.Count(c => c.BodyOf == A && !c.Removed);
+        Check(first != null && met?.Item1 != null && met?.Item1 != first && !first.Removed && corpses >= 2,
+            $"two deaths leave two corpses, the first still lying ({corpses} of A's corpses in {world.Name}'s wildlife)");
+        foreach (int x in Wake("A, again", A, _game.PodOf(A))) yield return x;
+    }
+
+    // ---- Emptied, gone ------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Opens a container lying near the local sleeper and takes all with its menu open: whether it is gone that moment (the next tick),
+    /// the menu still open.
+    /// </summary>
+    IEnumerable<int> TakeAll(Lootable l, Action<bool, string> said)
+    {
+        A.Body.PlaceOutside((l.Position + Vector3.Up * 0.3f + (A.Body.WorldFeet - l.Position).Normalized() * 1.2f).ToNumerics());
+        foreach (int x in Ticks(30)) yield return x;
+        _game.Open(new OpenContainer { Title = l.Name, Grid = l.Grid, Loot = l, Where = () => l.Position });
+        foreach (int x in _drive.Wait(2)) yield return x;
+        bool open = _game.Menu.IsOpen && _game.Opened?.Loot == l;
+        foreach (int x in _drive.ClickWidget("box:take-all")) yield return x;
+        bool empty = l.IsEmpty, menu = _game.Menu.IsOpen;
+        yield return 0;
+        said(open && empty && menu && !_game.Zone.Loot.All.Contains(l), $"opened {open}, emptied {empty}, the menu open {menu}, still lying {_game.Zone.Loot.All.Contains(l)}");
+        _game.Menu.Close();
+        _game.CloseContainer();
+    }
+
+    IEnumerable<int> Emptied()
+    {
+        GD.Print("-- an emptied bag, and an emptied body, are gone at once, the menu still open --");
+        Lootable bag = _deaths.Last(d => d.Who == A).Bag;
+        if (bag == null) { Check(false, "A's last death left a bag to empty"); yield break; }
+        foreach (int x in TakeAll(bag, (ok, why) => Check(ok, $"A's death bag, emptied through the open container, is gone that moment ({why})"))) yield return x;
+
+        // Any body: a creature killed here holds its meat and hide, searched as a body.
+        WildlifePatch w = _game.Zone.Wildlife;
+        Species walker = CreatureShotTest.FaunaOf(_game).Species.Where(s => !s.Flies && s.Rig == RigKind.Legged && !s.Husk).OrderBy(s => MathF.Abs(s.Body.Size - 1f)).FirstOrDefault();
+        if (walker == null) { Check(false, "a walking creature of this world's fauna to kill"); yield break; }
+        Vector3 near = A.Body.WorldFeet + new Vector3(4f, 0f, 0f);
+        Creature c = w.Sim.Spawn(walker, w.PatchLocal(_game.Zone.GroundAt(near.X, near.Z)));
+        foreach (int x in Ticks(5)) yield return x;
+        w.Sim.Kill(c, null);
+        foreach (int x in Ticks(10)) yield return x;
+        Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Kind == LootKind.Corpse && l.Creature == c);
+        if (body == null) { Check(false, $"the {walker.CommonName} killed lies as a body holding its things"); yield break; }
+        foreach (int x in TakeAll(body, (ok, why) => Check(ok && c.MeatLeft <= 0f, $"a {walker.CommonName}'s body, emptied, is gone that moment and its creature cleared away ({why}, meat left {c.MeatLeft:F1})"))) yield return x;
+    }
+
+    // ---- Home ---------------------------------------------------------------------------------------------------------------
+
+    IEnumerable<int> Home()
+    {
+        GD.Print("-- B flags A's pod as home: B wakes there --");
+        CryoPod home = _game.PodOf(A);
+        foreach (int x in StandAt(_game, _play.FlatSpot(_game.Start, 50f, Rolled.Next(6), span: 8f))) yield return x; // A out of the way
+        _b.Respawn.FlagHome(home.Id, _game.Clock);
+        Check(_b.Respawn.Home == home.Id && _b.Respawn.HomeSetAt == _game.Clock && _b.Respawn.Start == _game.PodOf(_b).Id,
+            $"B's record holds the home pod and when it was flagged ({_b.Respawn.Home}, at {_b.Respawn.HomeSetAt:F2} s; the clock {_game.Clock:F2} s), their start pod kept");
+        foreach (int x in Kill(_b, _ => { })) yield return x;
+        foreach (int x in Wake("B, home flagged", _b, home)) yield return x;
+        _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics()); // out of the way of the pods
+        foreach (int x in Ticks(10)) yield return x;
+    }
+
+    // ---- A death on the moon ------------------------------------------------------------------------------------------------
+
+    IEnumerable<int> Moon()
+    {
+        GD.Print("-- A dies on the start world's moon: awake in their own pod on the start world --");
+        SurfaceZone start = _game.Zone;
+        foreach (int x in _drive.Harness.Travel(StartAt.Moon)) yield return x;
+        SurfaceZone moon = _game.Zone;
+        if (moon == start || A.Body.Zone != moon) { Check(false, $"set-up: A on the moon ({moon.Name}, A in {A.Body.Zone.Name})"); yield break; }
+        foreach (int x in Ticks(30)) yield return x;
+        Vector3 feet = A.Body.WorldFeet;
+        Bill bag = Load(A, out Bill stays);
+        (Creature, Lootable)? met = null;
+        foreach (int x in Kill(A, m => met = m)) yield return x;
+        WhereTheyFell("A on the moon", A, met, moon, feet, bag, stays);
+        CryoPod pod = _game.PodOf(A);
+        foreach (int x in Wake("A, dead on the moon", A, pod)) yield return x;
+        Check(pod.World == start && _game.Zone == start && A.Body.Zone == start && _game.Spaceflight.Below == start && A.Suit.Beyond == null,
+            $"A wakes on the start world, the view and the seam with them, the suit breathing its air (view {_game.Zone.Name}, body {A.Body.Zone.Name}, below {_game.Spaceflight.Below?.Name}, outside {(A.Suit.Beyond == null ? "the world's air" : "space")})");
+        Check(met?.Item1 is { Removed: false } c && moon.Wildlife.Sim.Creatures.Contains(c) && met?.Item2 is { } b && moon.Loot.All.Contains(b),
+            "and their corpse and bag stay on the moon");
+    }
+}

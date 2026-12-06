@@ -80,8 +80,8 @@ public partial class Lootables : Node3D, ILookTargets
     public readonly List<Lootable> All = new();
     int _nextId = 1;
 
-    /// <summary>The container open in the inventory view right now (not removed while open).</summary>
-    public Lootable Open;
+    /// <summary>The containers sleepers have open right now (a body isn't taken away while open).</summary>
+    public readonly HashSet<Lootable> Open = new();
 
     /// <summary>A container was emptied and taken away.</summary>
     public event Action<Lootable> Removed;
@@ -247,7 +247,7 @@ public partial class Lootables : Node3D, ILookTargets
             Lootable l = All[i];
             if (l.IsEmpty && l.Kind != LootKind.Cache)
             {
-                if (l == Open) Open = null; // its panel closes with it (the game sees Open gone)
+                Open.Remove(l); // its panel closes with it (the game sees it gone)
                 l.Node.QueueFree();
                 All.RemoveAt(i);
                 if (l.Creature != null) l.Creature.MeatLeft = 0f; // the wildlife clears the body away
@@ -255,7 +255,7 @@ public partial class Lootables : Node3D, ILookTargets
                 continue;
             }
             if (l.Flying is Vector3 v) { Fly(l, v, dt); continue; }
-            if (l.Gone?.Invoke() == true && l != Open)
+            if (l.Gone?.Invoke() == true && !Open.Contains(l))
             {
                 Leftovers(l.Storage.Contents, l.Position, l.Colour, l.Claim, l.Owner);
                 l.Node.QueueFree();

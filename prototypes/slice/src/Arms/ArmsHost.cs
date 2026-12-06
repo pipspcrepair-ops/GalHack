@@ -1078,6 +1078,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     }
 
     /// <summary>Is there still ground under a point on it: a collider just behind its face, or solid voxels where none is loaded?</summary>
+    // A contact probe, not a ground lookup: it stays on physics when the Ground service comes (Director, 6 Dec, T2.3 slice 3).
     bool GroundUnder(Vector3 at, Vector3 normal)
     {
         if (!Zone.Query.Clear(at + normal * 0.2f, at - normal * 0.35f, Mask.ShotStop)) return true;

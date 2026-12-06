@@ -383,8 +383,8 @@ public partial class Spaceflight : Node
 
     /// <summary>
     /// The one crossing, every way it goes: up out of a world's air into its orbit, down out of an orbit onto the ground under
-    /// it, or out of one orbit world into the one it touches. What crosses is carried into the world it goes to (<see cref="Mapped"/>),
-    /// that world woken and drawn, the one left parked as it was; the seam's look and the suit's air follow which way it went.
+    /// it, or out of one orbit world into the one it touches. What crosses is carried into the world it goes to (<see cref="Mapped"/>)
+    /// as the local sleeper's world changes (<see cref="Enter"/>).
     /// </summary>
     void Cross(Vessel carrier, SurfaceZone to)
     {
@@ -398,18 +398,41 @@ public partial class Spaceflight : Node
         var (at, turn, x, z) = Mapped(from, to, b);
         N.Vector3 p = b.Position, v = b.Velocity;
         N.Quaternion r = b.Rotation;
+        if (up) _leftAt[Here] = p.ToGodot();
+        string steps = Enter(from, to, () => Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn)));
+        GD.Print($"[crossing {(up ? "up" : down ? "down" : "over")} into {to.Name}, ms in all by: {steps}]");
+        if (up) g.Local.Progress.Discover("orbit", 60, "reached orbit");
+        else if (down && to != g.Surface) g.Local.Progress.Discover("moon", 120, "landed on the moon");
+        N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
+        Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Ledger.Audit(Holders(), totals)));
+        Report();
+    }
+
+    /// <summary>
+    /// The local sleeper's world becomes another (ARCHITECTURE.md 2), by one path: a crossing (<see cref="Cross"/>), or waking again in
+    /// a pod on another world (<see cref="WakeIn"/>). The world gone to is woken and drawn and the one left parked as it was; the seam
+    /// follows (a surface left keeps its look, the body below is the one entered, an orbit entered is the one flown in); the suit
+    /// breathes the world it is in. <paramref name="move"/> puts what goes into the world entered. Returns its steps' times, ms.
+    /// </summary>
+    string Enter(SurfaceZone from, SurfaceZone to, Action move)
+    {
+        GameNode g = Game;
+        var watch = Stopwatch.StartNew();
+        bool up = from is not OrbitZone, down = to is not OrbitZone;
         if (up)
         {
-            _leftAt[Here] = p.ToGodot();
+            _surfaceFar = g.Camera.Far;
+            if (from == g.Surface) _surfaceAir ??= g.Local.Suit.Sim.Environment;
             HoldSurfaceBehind();
         }
-        else if (down) ReleaseSurface();
+        if (down && to != Below) Toward(to); // straight from one body's ground or space onto another's (waking again)
+        if (down) ReleaseSurface();
         string laid = Ms(watch);
         OwnWorld.Of(to).Run();
         to.Visible = true;
         if (down) to.Use();
         string woken = Ms(watch);
-        Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn));
+        move();
         string moved = Ms(watch);
         if (from is OrbitZone o && !down) LeaveOrbit(o);
         else
@@ -417,32 +440,54 @@ public partial class Spaceflight : Node
             OwnWorld.Of(from).Park(); // it waits, exactly as it was left (the surface's sky still on screen: the seam lends it)
             if (!up) from.Visible = false;
         }
-        GD.Print($"[crossing {(up ? "up" : down ? "down" : "over")} into {to.Name}, ms in all by: laid out {laid}, woken {woken}, moved {moved}, left {Ms(watch)}]");
-        if (up)
+        if (!up && !down) InOrbitOf((OrbitZone)to);
+        Breathe(g.Local.Suit, to);
+        return $"laid out {laid}, woken {woken}, moved {moved}, left {Ms(watch)}";
+    }
+
+    /// <summary>The body below is <paramref name="to"/>'s from now: the surface that was is hidden as it was, and the orbit holding the one entered is the one you are in.</summary>
+    void Toward(SurfaceZone to)
+    {
+        ShowSurface(false);
+        OrbitZone o = OrbitsHere.First(z => z.Bodies.Exists(c => c.Surface == to));
+        if (o != Orbit) InOrbitOf(o);
+        _here = o.Bodies.Find(c => c.Surface == to);
+        _sky = null;
+    }
+
+    /// <summary>A suit breathes the world it is in: nothing in space or on an airless world, else that world's air.</summary>
+    void Breathe(Suit suit, SurfaceZone world)
+    {
+        if (world is OrbitZone)
         {
-            _surfaceFar = g.Camera.Far;
-            if (from == g.Surface) _surfaceAir ??= g.Local.Suit.Sim.Environment;
-            g.Local.Suit.Sim.Environment = Vacuum;
-            g.Local.Suit.Beyond = Space;
-            g.Local.Progress.Discover("orbit", 60, "reached orbit");
+            suit.Sim.Environment = Vacuum;
+            suit.Beyond = Space;
         }
-        else if (!down) InOrbitOf((OrbitZone)to);
-        else if (to == g.Surface)
+        else if (world == Game.Surface)
         {
-            if (_surfaceAir != null) g.Local.Suit.Sim.Environment = _surfaceAir;
-            g.Local.Suit.Beyond = null;
+            if (_surfaceAir != null) suit.Sim.Environment = _surfaceAir;
+            suit.Beyond = null;
         }
         else
         {
-            // A world with no air is space at your feet: the suit's own oxygen, as up there.
-            g.Local.Suit.Sim.Environment = Vacuum;
-            g.Local.Suit.Beyond = to.Planet.Sky.Density < SurfaceWeather.NoAir ? Space : null;
-            g.Local.Progress.Discover("moon", 120, "landed on the moon");
+            suit.Sim.Environment = Vacuum;
+            suit.Beyond = world.Planet.Sky.Density < SurfaceWeather.NoAir ? Space : null;
         }
-        N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
-        Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Ledger.Audit(Holders(), totals)));
-        Report();
     }
+
+    /// <summary>Whether a world is in the system you are in (the start system's, or the star's you folded to).</summary>
+    public bool InSystemHere(SurfaceZone world) => IsAbroad(world) == (Away != null);
+
+    /// <summary>
+    /// The local sleeper wakes again in a pod on another world of this system (<see cref="Game.Game.Respawn"/>): <paramref name="wake"/>
+    /// gives them their new body there, their record's world is that one, and the view goes with them.
+    /// </summary>
+    internal void WakeIn(SurfaceZone from, SurfaceZone to, Action wake) => Enter(from, to, () =>
+    {
+        wake();
+        Ledger.Moved(ZoneLedger.Sleeper, ZoneName(to));
+        Game.EnterZone(to);
+    });
 
     // ---- Down ----------------------------------------------------------------------------------
 
