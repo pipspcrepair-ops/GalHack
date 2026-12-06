@@ -108,6 +108,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Places and doors
 
+- **Bunker locker door**: using a locker opens its contents only; the door stays shut. "it should remain closed when we use it" (6 Dec) → root-fix-tasks.md T7.23
 - **No locks**: every door opens by hand; no key cards; guards and depth protect a core (9 and 13 Nov) → §16 "No locks"
 - **Lockdown**: the one exception. "Lockdown is an exception" (4 Dec) → §16
 - **Barred settlements**: a settlement that won't have you may bar its doors; the player can break in by other means (3 Dec) → §16
