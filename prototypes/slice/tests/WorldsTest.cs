@@ -181,9 +181,15 @@ public partial class WorldsTest : Node
     /// </summary>
     void SkyLitByWorld(SurfaceZone surface, OrbitZone orbit, SurfaceZone moon)
     {
-        ItemDef ore = _game.Zone.Data.Items.Items.First(i => i.Category == ItemCategory.Raw && _game.Icons.SourceOf(i) == ItemIcons.Source.StandIn);
-        SubViewport icon = _game.Icons.Render(ore);
-        var worlds = new (string Name, Node Holder)[] { ("surface", OwnWorld.Of(surface)), ("orbit", OwnWorld.Of(orbit)), ("moon", OwnWorld.Of(moon)), ("cabin", _game.Bunker.Ruin.Cabin) };
+        ItemDef ore = _game.Zone.Data.Items.Items.FirstOrDefault(i => i.Category == ItemCategory.Raw && _game.Icons.SourceOf(i) == ItemIcons.Source.StandIn);
+        CabinWorld cabin = _game.Bunker?.Ruin?.Cabin;
+        SubViewport icon = ore == null ? null : _game.Icons.Render(ore);
+        if (!Check(cabin != null && icon != null, $"a cabin to light, the bunker's ({cabin?.Name ?? "none"}), and an inventory icon to leave alone ({ore?.Id ?? "no ore drawn by its stand-in"})"))
+        {
+            icon?.Free();
+            return;
+        }
+        var worlds = new (string Name, Node Holder)[] { ("surface", OwnWorld.Of(surface)), ("orbit", OwnWorld.Of(orbit)), ("moon", OwnWorld.Of(moon)), ("cabin", cabin) };
         var staged = new List<Node>();
         foreach (Node into in worlds.Select(w => w.Holder).Append(icon))
             foreach (Node n in new Node[] { new OmniLight3D { Name = "StagedLamp", Visible = false }, new MeshInstance3D { Name = "StagedBlock", Mesh = new BoxMesh(), MaterialOverride = new StandardMaterial3D(), Visible = false } })
@@ -191,18 +197,21 @@ public partial class WorldsTest : Node
                 into.AddChild(n);
                 staged.Add(n);
             }
-        string Seen(Node holder, bool taken)
+        // Taken: every light among SkyLit's and no mesh drawing a plain material. Left alone: no light among them, and plain ones still plain.
+        var bad = new List<string>();
+        string Seen(string name, Node holder, bool taken)
         {
             List<Node> drawn = Drawn(holder).ToList();
             int lights = drawn.Count(n => n is Light3D), meshes = drawn.Count - lights;
             int lit = drawn.Count(n => n is Light3D l && SkyLit.Lights.Contains(l)), field = drawn.Count(n => n is GeometryInstance3D g && !MaterialsOf(g).Any(Plain));
-            bool ok = taken ? lit == lights && field == meshes : lit == 0 && field < meshes; // an icon's own model and its staged block plain
-            return $"{(ok ? "" : "NOT ")}{lit} of {lights} lights, {field} of {meshes} meshes";
+            if (taken ? lit < lights || field < meshes : lit > 0 || field == meshes) bad.Add(name);
+            return $"{name} {lit} of {lights} lights, {field} of {meshes} meshes";
         }
-        var seen = worlds.Select(w => $"{w.Name} {Seen(w.Holder, true)}").ToList();
-        string iconSeen = Seen(icon, false), dollSeen = Seen(Paperdoll.Attach(_game), false);
-        Check(seen.Concat(new[] { iconSeen, dollSeen }).All(s => !s.StartsWith("NOT")) && SkyLit.Lights.Contains(_game.Torch),
-            $"every world takes the sky's light, each light among SkyLit's and each mesh drawing the field ({string.Join("; ", seen)}); an inventory icon's and the paperdoll's don't (icon {iconSeen}; paperdoll {dollSeen}); the view's head torch is lit {SkyLit.Lights.Contains(_game.Torch)}");
+        string seen = string.Join("; ", worlds.Select(w => Seen(w.Name, w.Holder, true)));
+        string apart = $"{Seen("icon", icon, false)}; {Seen("paperdoll", Paperdoll.Attach(_game), false)}";
+        if (!SkyLit.Lights.Contains(_game.Torch)) bad.Add("the view's head torch");
+        Check(bad.Count == 0,
+            $"every world takes the sky's light, each light among SkyLit's and each mesh drawing the field ({seen}), the view's head torch too; an inventory icon's and the paperdoll's don't ({apart}){(bad.Count == 0 ? "" : "; wrong: " + string.Join(", ", bad))}");
         foreach (Node n in staged) n.Free();
         icon.Free();
     }
