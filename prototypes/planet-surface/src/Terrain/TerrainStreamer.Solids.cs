@@ -28,6 +28,7 @@ public partial class TerrainStreamer
     {
         public FarJob Job;
         public Task Task;
+        public SolidQueue.Work Work;
     }
 
     readonly Dictionary<(int, int), Lod0> _lod0 = new();
@@ -74,7 +75,9 @@ public partial class TerrainStreamer
         GroundPalette palette = World.Palette;
         HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
         var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, World.Terrain.Width), SpanZ = FarBuilder.Span(fz, World.Terrain.Height), Of = _world.Now };
-        var lod0 = new Lod0 { Job = job, Task = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled))) };
+        var work = new SolidQueue.Work(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled)));
+        Task.Run(() => work.Run());
+        var lod0 = new Lod0 { Job = job, Task = work.Task, Work = work };
         return _lod0[(fx, fz)] = lod0;
     }
 
@@ -120,7 +123,7 @@ public partial class TerrainStreamer
             {
                 if (_known.ContainsKey(key) || _knowing.ContainsKey(key)) return;
                 Lod0 lod0 = Lod0Of(key.Item1, key.Item2);
-                var a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task };
+                var a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work };
                 _knowing[key] = a;
                 Arrivals.Request(a);
             });
@@ -180,7 +183,7 @@ public partial class TerrainStreamer
             if (!_knowing.TryGetValue(key, out KnownArrival a))
             {
                 Lod0 lod0 = Lod0Of(key.Item1, key.Item2);
-                _knowing[key] = a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task };
+                _knowing[key] = a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work };
             }
             Arrivals.Now(a);
         }

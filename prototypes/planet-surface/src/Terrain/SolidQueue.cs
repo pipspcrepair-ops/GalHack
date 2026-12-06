@@ -22,9 +22,11 @@ public sealed class SolidQueue
 
     /// <summary>
     /// The most solids put live in one tick: a streaming boundary's row can't pile onto one tick. A big one (a tile of ruins) goes live a
-    /// part a tick over several (<see cref="Item.Apply"/>), and what is due behind it waits its turn.
+    /// part a tick over several (<see cref="Item.Apply"/>), and what is due behind it waits its turn. Two keep up with a flight at the
+    /// 70 m/s cap across the columns' grid, every column of a reach's new rows and the far chunks and tiles with them (one fell behind
+    /// a flight by more than a lead, and what it was about to fly over had to be put live ahead of its tick).
     /// </summary>
-    public const int PerTick = 1;
+    public const int PerTick = 2;
 
     /// <summary>A solid asked for: built on a worker, put live on its tick by its owner.</summary>
     public abstract class Item
@@ -36,6 +38,9 @@ public sealed class SolidQueue
 
         /// <summary>Its build; null when it needs none (it goes live from what is already known).</summary>
         public Task Building;
+
+        /// <summary>Its build as work the main thread can take on itself while no thread has begun it (a solid wanted now: <see cref="Now"/>).</summary>
+        public Work Work;
 
         /// <summary>Taken back before its tick (out of reach): passed over when its tick comes.</summary>
         public bool Dropped;
@@ -149,7 +154,8 @@ public sealed class SolidQueue
         if (item.Building is { IsCompleted: false } building)
         {
             long waited = Stopwatch.GetTimestamp();
-            building.Wait();
+            // Built here and now while no thread has begun it: a build at the back of its thread's line isn't waited behind the rest.
+            if (item.Work?.Run() != true) building.Wait();
             double ms = Stopwatch.GetElapsedTime(waited).TotalMilliseconds;
             Waits++;
             WaitTotalMs += ms;
@@ -170,18 +176,35 @@ public sealed class SolidQueue
 
     // ---- The ground's builds: one thread of their own ----
 
-    static readonly System.Collections.Concurrent.BlockingCollection<(Action Build, TaskCompletionSource Done)> _builds = new();
+    /// <summary>A build that whichever comes first does, its thread or the main thread wanting it now: once only.</summary>
+    public sealed class Work
+    {
+        readonly Action _build;
+        int _taken;
+        readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Work(Action build) => _build = build;
+
+        public Task Task => _done.Task;
+
+        /// <summary>Does it here, unless it was taken already (then false: wait on <see cref="Task"/>).</summary>
+        public bool Run()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _taken, 1) != 0) return false;
+            try { _build(); }
+            finally { _done.SetResult(); }
+            return true;
+        }
+    }
+
+    static readonly System.Collections.Concurrent.BlockingCollection<Work> _builds = new();
     static readonly System.Threading.Thread _builder = StartBuilder();
 
     static System.Threading.Thread StartBuilder()
     {
         var thread = new System.Threading.Thread(() =>
         {
-            foreach (var (build, done) in _builds.GetConsumingEnumerable())
-            {
-                build();
-                done.SetResult();
-            }
+            foreach (Work work in _builds.GetConsumingEnumerable()) work.Run();
         }) { Name = "Solid builds", IsBackground = true };
         thread.Start();
         return thread;
@@ -191,11 +214,11 @@ public sealed class SolidQueue
     /// A build on the one thread every world's ground collision is built on, first asked first built: the pool's drawing work can't
     /// hold it up (on the stand-in under load, columns built on the pool waited up to 2.4 s behind it). The build reports its own faults.
     /// </summary>
-    public static Task Build(Action build)
+    public static Work Build(Action build)
     {
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _builds.Add((build, done));
-        return done.Task;
+        var work = new Work(build);
+        _builds.Add(work);
+        return work;
     }
 
     /// <summary>Everything asked for dropped (a world set again): its count of ticks starts over.</summary>

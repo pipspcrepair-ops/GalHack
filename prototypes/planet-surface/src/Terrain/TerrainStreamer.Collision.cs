@@ -205,7 +205,8 @@ public partial class TerrainStreamer
         if (touched != null) foreach (int y in touched) captured[y] = store.CaptureNeighborhood(new Int3(cx, y, cz));
         PlanetTerrainSource source = World.Source;
         BaseCache ground = store.Base;
-        a.Building = SolidQueue.Build(() => BuildColumn(a, source, ground, captured));
+        a.Work = SolidQueue.Build(() => BuildColumn(a, source, ground, captured));
+        a.Building = a.Work.Task;
         _coming[(cx, cz)] = a;
         Arrivals.Request(a);
     }
