@@ -296,6 +296,8 @@ public partial class TickMatchTest : Node
         IEnumerable<int> SetDownFar()
         {
             // SETUP SHORTCUT (printed): the Skiff set down landed 400 m short of a flavour ruin 1.5 to 4 km off (2 km on where none is).
+            // (Broken to a wreck in the flight, as on a lava world's ground: the harness's next Skiff, boarded.)
+            if (ship.Controller == null) foreach (int x in Board()) yield return x;
             Vector3 from = ship.Body.Position.ToGodot();
             float Away(Vector3 c) => new Vector2(c.X - from.X, c.Z - from.Z).Length();
             var ruins = (zone.Planet.Infra?.Ruins ?? new()).Select(r => zone.Planet.NearestCopy(new Vector3((float)r.Center.X, 0f, (float)r.Center.Z), from))
