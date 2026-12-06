@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using PoiGenerator.Gen;
+using Slice.Player;
 using Slice.Surface;
 using Wildlife;
 using PInt3 = PoiGenerator.Gen.Int3;
@@ -543,11 +544,11 @@ public sealed partial class Town : IKeeper
     /// <summary>Strays the guards have culled (tests).</summary>
     public int Culled { get; private set; }
 
-    /// <summary>You killed something dangerous at their door: they're glad of it.</summary>
+    /// <summary>A sleeper killed something dangerous at their door: they're glad of it.</summary>
     void OnDied(Creature c, ITarget killer)
     {
-        if (killer == null || killer != _places.Zone.Wildlife.Player || !(c.Species.Husk || CrossReactions.Danger(c.Species) || Foe(c))) return;
-        if (_place != null && Covers(_places.Zone.Wildlife.WorldOf(c)) || _place != null && (Local(_places.Zone.Wildlife.WorldOf(c)) - Walk(Data.AreaCenter)).Length() < Data.AreaRadius + 25f) Did(Deed.Help);
+        if (SleeperTarget.Of(killer) is not { } by || !(c.Species.Husk || CrossReactions.Danger(c.Species) || Foe(c))) return;
+        if (_place != null && Covers(_places.Zone.Wildlife.WorldOf(c)) || _place != null && (Local(_places.Zone.Wildlife.WorldOf(c)) - Walk(Data.AreaCenter)).Length() < Data.AreaRadius + 25f) Did(Deed.Help, by.Body.WorldFeet);
     }
 
     /// <summary>A creature went for one of the town's people (outside the town, where they can be hunted).</summary>
@@ -608,8 +609,41 @@ public sealed partial class Town : IKeeper
     /// <summary>Physics ticks so far, and how many this town step covers (a far town steps every few ticks with the time between).</summary>
     int _tick, _step = 1;
     float _owed;
-    /// <summary>Where you were at the last town step (the place's frame).</summary>
-    Vector3 _you;
+    /// <summary>What the town stepped and drew round at its last step, in the place's frame: the world's focus (one point until T2.4 gives each interest point its own).</summary>
+    Vector3 _here;
+
+    /// <summary>The sleepers on the town's world at its last step: each as its creatures see them, and their feet in the place's frame.</summary>
+    readonly List<(SleeperTarget Who, Vector3 Feet)> _sleepers = new();
+
+    void SeeSleepers()
+    {
+        _sleepers.Clear();
+        WildlifePatch patch = _places.Zone.Wildlife;
+        foreach (ITarget t in patch.Sleepers)
+            if (t is SleeperTarget s && s.Sleeper.Body.Zone == _places.Zone) _sleepers.Add((s, Local(patch.FromPatch(s.Position))));
+    }
+
+    /// <summary>
+    /// The one way the town picks a sleeper to deal with: the one nearest a point in the place's frame (only one who can still be
+    /// fought, not down, when <paramref name="fought"/>), and their feet there; null when there is none. Each person's "you" is the
+    /// sleeper nearest them; the town's mood stays one, toward the Sleepers.
+    /// </summary>
+    SleeperTarget Nearest(Vector3 at, bool fought, out Vector3 feet)
+    {
+        SleeperTarget best = null;
+        float near = float.MaxValue;
+        feet = at;
+        foreach (var (who, f) in _sleepers)
+        {
+            float d = (f - at).LengthSquared();
+            if (d >= near || fought && Brain.Down(who)) continue;
+            (best, near, feet) = (who, d, f);
+        }
+        return best;
+    }
+
+    /// <summary>The sleeper a person would fight now: the nearest to them who can be fought (tests).</summary>
+    public Sleeper FoeOf(Person p) => Nearest(p.Pos, fought: true, out _)?.Sleeper;
 
     /// <summary>Far towns step less often, as their people already pose less often (<see cref="PersonView.PoseEvery"/>): measurements switch it off.</summary>
     public static bool Spaced = true;
@@ -643,18 +677,14 @@ public sealed partial class Town : IKeeper
         foreach (Person p in People) runs |= p.Run != null && !p.Gone;
         if (!standing && !runs) { if (_place == null) Close(); return; }
         _searchAside = true; // from here on the main thread asks: new routes come from a worker
-        Vector3 player = _you = Local(_places.Zone.Wildlife.PlayerWorld());
+        Vector3 here = _here = Local(_places.Focus());
+        SeeSleepers();
         _tick++;
         _looks = 0;
         _staleFor = _place is { Stale: > 0 } ? _staleFor + tickDt : 0f;
-        if (_tick % 4 == 0) Sweep(player);
+        if (_tick % 4 == 0) Sweep(here);
         bool night = Night();
         float time = (float)_places.Zone.Sky.TimeOfDay;
-        // Where you are looking, in the place's frame: what you point at, people see.
-        Vector3 eye = player + Vector3.Up * 1.6f;
-        ITarget you = _places.Zone.Wildlife.Player;
-        Vector3 look = you == null ? Vector3.Forward : (Local(_places.Zone.Wildlife.PlayerWorld() + you.Forward) - player);
-        look = look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;
         // Out on a run, every tick in their own turn by how far off they are (the place's pace is the place's): the same
         // walk whether the place stands or not, a body near you, a point stepped along the way far off.
         if (runs)
@@ -671,35 +701,35 @@ public sealed partial class Town : IKeeper
             _built = 0;
             _step = 1;
             for (int who = 0; who < People.Count; who++)
-                if (People[who].Run != null) Step(People[who], who, player, eye, look, tickDt, night, time);
+                if (People[who].Run != null) Step(People[who], who, here, tickDt, night, time);
             double walked = SkyTraffic.Clock();
-            if (!standing) KeepApart(player, tickDt, all: false); // (the place down: only they are about to keep apart)
+            if (!standing) KeepApart(tickDt, all: false); // (the place down: only they are about to keep apart)
             Miss();
             LastRunsMs = (float)(SkyTraffic.Clock() - from);
             if (LastRunsMs > 1f) LastRunsNote = $"the town's own {kept - from:F2}, their steps {walked - kept:F2}, kept apart {LastApartMs:F2} ms; bodies built {_built * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F2} ms";
         }
         // A town whose nearest cell is far off steps as seldom as its nearest person would be posed, with the time it missed.
         _owed += tickDt;
-        int every = Spaced ? PersonView.PoseEvery(Away(player)) : 1;
+        int every = Spaced ? PersonView.PoseEvery(Away(here)) : 1;
         if (!standing || _tick % every != 0)
         {
-            if (runs) Solids(player, tickDt);
+            if (runs) Solids(here, tickDt);
             return;
         }
         _step = every;
         tickDt = _owed;
         _owed = 0f;
         _clock += tickDt;
-        Voices(player, tickDt);
-        Worms(player, tickDt);
+        Voices(here, tickDt);
+        Worms(tickDt);
         Sense(tickDt);
         Word(tickDt);
         MoodTick(tickDt);
         Held();
         for (int who = 0; who < People.Count; who++)
-            if (People[who].Run == null) Step(People[who], who, player, eye, look, tickDt, night, time);
-        KeepApart(player, tickDt);
-        Solids(player, tickDt);
+            if (People[who].Run == null) Step(People[who], who, here, tickDt, night, time);
+        KeepApart(tickDt);
+        Solids(here, tickDt);
     }
 
     /// <summary>Whoever a Husk has by the head (out in the open, or in a place's rooms) stays where they are taken.</summary>
@@ -713,8 +743,11 @@ public sealed partial class Town : IKeeper
                     if (c.Phase == AttackPhase.Hold && Of(c.Holding) is { } h && h.Town == this) _held.Add(h);
     }
 
-    /// <summary>One of them, a step of their day (or of their run) with the time since their last.</summary>
-    void Step(Person p, int who, Vector3 player, Vector3 eye, Vector3 look, float tickDt, bool night, float time)
+    /// <summary>
+    /// One of them, a step of their day (or of their run) with the time since their last: kept and drawn by how far they are from
+    /// <paramref name="here"/>, and dealing with the sleeper nearest them (<see cref="Nearest"/>).
+    /// </summary>
+    void Step(Person p, int who, Vector3 here, float tickDt, bool night, float time)
     {
         if (p.Gone) return;
         p.StunReady = MathF.Max(0f, p.StunReady - tickDt);
@@ -723,7 +756,7 @@ public sealed partial class Town : IKeeper
         if ((p.StunFor > 0f || _held.Contains(p)) && !p.Dead)
         {
             p.Now = 0f;
-            Pose(p, who, (player - p.Pos).Length(), tickDt);
+            Pose(p, who, (here - p.Pos).Length(), tickDt);
             return;
         }
         if (p.Dead)
@@ -731,7 +764,7 @@ public sealed partial class Town : IKeeper
             // Going down, then lying where they fell; the hurt flash fades whatever happens.
             if (p.View == null) { BuildNext(p); if (p.View == null) return; }
             p.Hurt = MathF.Max(0f, p.Hurt - tickDt);
-            float lying = (player - p.Pos).Length();
+            float lying = (here - p.Pos).Length();
             if (p.Down >= 1f && p.Laid)
             {
                 // Down: only seen or not as you come and go, and posed where they lie when they come into view.
@@ -752,7 +785,7 @@ public sealed partial class Town : IKeeper
         // Far from you a town needn't move every tick: each in their turn, with the time they missed,
         // the further off the fewer times a second (and so their bodies are posed).
         p.Saved += tickDt;
-        float away = (player - p.Pos).Length();
+        float away = (here - p.Pos).Length();
         p.Far = away > FarSchedule;
         // Nothing under them: falling, whatever they were at, every step till down (Town.Falls).
         if ((p.Airborne || p.CheckFor > 0f) && Falling(p, p.Saved) || p.ClimbTo != null && Climb(p, p.Saved) || (p.Swimming || p.Wading) && Water(p, p.Saved))
@@ -765,7 +798,15 @@ public sealed partial class Town : IKeeper
         float dt = p.Saved;
         p.Saved = 0f;
         InBed(p, dt);
-        if (away < ActRange && p.Looks != null && !p.Asleep) Acts(p, player, eye, look, away, dt);
+        // Whom they deal with: the sleeper nearest them (where they are looking is what they point at); the one they'd fight, the nearest still standing.
+        SleeperTarget near = Nearest(p.Pos, fought: false, out Vector3 player);
+        SleeperTarget foe = Nearest(p.Pos, fought: true, out Vector3 foeAt);
+        float close = (player - p.Pos).Length();
+        if (near != null && close < ActRange && p.Looks != null && !p.Asleep)
+        {
+            Vector3 look = near.Forward.LengthSquared() > 1e-4f ? near.Forward.Normalized() : Vector3.Forward;
+            Acts(p, player, player + Vector3.Up * 1.6f, look, close, dt);
+        }
         bool guard = p.Role == "guard";
         p.Hurt = MathF.Max(0f, p.Hurt - dt);
         // Until it reaches them, they carry on as they were; then a start, and they act. (Out on a run, what they make of you is theirs.)
@@ -784,7 +825,7 @@ public sealed partial class Town : IKeeper
         p.AvoidFor = MathF.Max(0f, p.AvoidFor - dt);
         // Something dangerous about: those who answer it with a gun fight it, as a hostile place's fighters fight you (Town.Combat);
         // the rest go to their doors (the scared at a run, those keeping wide of it at a walk); a barricaded place keeps everyone in.
-        if (Combat(p, player, mood, dt))
+        if (Combat(p, foe?.Sleeper, foeAt, mood, dt))
         {
             Pose(p, who, away, dt);
             return;
@@ -792,7 +833,7 @@ public sealed partial class Town : IKeeper
         if (p.Run != null)
         {
             // Out on the land: on with the run, or home along it (Town.Runs).
-            Trek(p, player, mood, offDuty, dt);
+            Trek(p, here, mood, offDuty, dt);
             Pose(p, who, away, dt);
             return;
         }
@@ -817,12 +858,12 @@ public sealed partial class Town : IKeeper
         if (!hide) p.Refuge = -1;
         if (!hide || p.Asleep && (mood == Mood.Hostile || scared)) Wake(p);
         if (p.Asleep) { Pose(p, who, away, dt); return; }
-        if (guard && mood != Mood.Hostile && !YouDown && Pursuit(p, player, dt))
+        if (guard && mood != Mood.Hostile && foe != null && Pursuit(p, foeAt, dt))
         {
             Pose(p, who, away, dt);
             return;
         }
-        if (guard && mood != Mood.Hostile && !YouDown && Checkpoint(p, player, mood, dt))
+        if (guard && mood != Mood.Hostile && foe != null && Checkpoint(p, foeAt, mood, dt))
         {
             Pose(p, who, away, dt);
             return;
@@ -835,9 +876,9 @@ public sealed partial class Town : IKeeper
             Pose(p, who, away, dt);
             return;
         }
-        if (guard && mood != Mood.Peaceful && !YouDown && (player - p.Pos).Length() < 40f)
+        if (guard && mood != Mood.Peaceful && foe != null && (foeAt - p.Pos).Length() < 40f)
         {
-            Guard(p, player, mood, dt);
+            Guard(p, foeAt, mood, dt);
             Pose(p, who, away, dt);
             return;
         }
@@ -1009,7 +1050,7 @@ public sealed partial class Town : IKeeper
         // (Off a bench or a counter they stood pressed up to at their work, as out of a seat: clear of it as they go.)
         if (_parts != null && _parts.Gap(p.Pos, BodyRadius(p), Height(p)) < 0f) p.GettingUp = true;
         p.Step = 0;
-        if (p.Far && !p.Fleeing && (path[^1] - _you).Length() > FarSchedule && !Taken(p, path[^1]))
+        if (p.Far && !p.Fleeing && (path[^1] - _here).Length() > FarSchedule && !Taken(p, path[^1]))
         {
             // Far from you there and back: there already, their day kept as a schedule. (Running from a fright, or coming
             // nearer you, they go on foot: nobody frightened turns up somewhere new; nor does anyone where another already stands.)
@@ -1228,16 +1269,16 @@ public sealed partial class Town : IKeeper
 
     // ---- Being shot at, and shooting ------------------------------------------------------------------
 
-    /// <summary>The survivor fired in or at the town: a peaceful or wary place turns hostile, its people flee.</summary>
-    public void Provoked()
+    /// <summary>A sleeper fired in or at the town, from where they stood (world): a peaceful or wary place turns hostile, its people flee.</summary>
+    public void Provoked(Vector3 by)
     {
-        Gunshot();
-        // Already hostile: a shot in or at the place tells them where you are.
-        if (Memory.Mood == Mood.Hostile) { if (_place != null) Alert(Local(_places.Zone.Wildlife.PlayerWorld())); return; }
+        Gunshot(by);
+        Vector3 at = Local(by);
+        // Already hostile: a shot in or at the place tells them where its shooter is.
+        if (Memory.Mood == Mood.Hostile) { if (_place != null) Alert(at); return; }
         _moodBefore = Memory.Mood;
         Memory.Mood = Mood.Hostile;
         // Each takes it in in their own time: the bold and the near first, children and the old later.
-        Vector3 at = _places != null ? Local(_places.Zone.Wildlife.PlayerWorld()) : Vector3.Zero;
         var roll = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "provoked", (long)(_clock * 100f));
         foreach (Person p in People)
         {
@@ -1288,9 +1329,6 @@ public sealed partial class Town : IKeeper
         }
         return best;
     }
-
-    /// <summary>The survivor hurts one of them (<see cref="Struck"/>).</summary>
-    public void Shoot(Person p, float damage) => Struck(p, damage, GalHack.Arms.DamageClass.Kinetic, byPlayer: true);
 
     void Fall(Person p)
     {
@@ -1387,11 +1425,13 @@ public sealed partial class Town : IKeeper
     public int Carrying => People.Count(p => p.Carrier && !p.Gone && !p.Dead);
 
     /// <summary>
-    /// The silent carriers (<see cref="Carriers"/>), a few times a second: one alone with you rises
-    /// a Husk where it stands and goes for you; one alone long enough with one of the town's own
+    /// The silent carriers (<see cref="Carriers"/>), a few times a second: one alone with a sleeper rises
+    /// a Husk where it stands and goes for them; one alone long enough with one of the town's own
     /// passes the worms on; past the set share, they all drop the act.
     /// </summary>
-    void Worms(Vector3 player, float dt)
+    readonly List<Vector3> _bare = new();
+
+    void Worms(float dt)
     {
         if (_carried.Count != People.Count || (_wormsIn -= dt) > 0f) return;
         _wormsIn = WormsEvery;
@@ -1407,8 +1447,9 @@ public sealed partial class Town : IKeeper
         }
         if (!any) return;
         _rise.Clear();
-        ITarget you = _places.Zone.Wildlife.Player;
-        Carriers.Step(_places.Zone.Wildlife.Life.Data.Husks, _carried, you is { Attackable: true } ? player : null, WormsEvery, _rise);
+        _bare.Clear();
+        foreach (var (who, feet) in _sleepers) if (who.Attackable) _bare.Add(feet);
+        Carriers.Step(_places.Zone.Wildlife.Life.Data.Husks, _carried, _bare, WormsEvery, _rise);
         for (int i = 0; i < People.Count; i++) People[i].Carrier = _carried[i].Carrier && Husks.CanTurn(People[i].Looks);
         foreach (int i in _rise) Rise(People[i]);
     }
@@ -1676,7 +1717,7 @@ public sealed partial class Town : IKeeper
     Vector3? AimedAt(Person p)
     {
         if (p.Threat is { Dead: false, Removed: false } c && (p.Facing > 0f || !p.Engaged)) return Local(_places.Zone.Wildlife.WorldOf(c) + Vector3.Up * Arming.Chest(c));
-        return p.Engaged ? Local(_places.Zone.Wildlife.PlayerWorld()) + Vector3.Up * 1.15f : null;
+        return p.Engaged && Nearest(p.Pos, fought: true, out Vector3 at) != null ? at + Vector3.Up * 1.15f : null;
     }
 
     /// <summary>What a body is doing as far as its pose goes: a change of it blends the pose (<see cref="PersonView.Sync(Vector3, float, float, int)"/>).</summary>
@@ -1694,7 +1735,7 @@ public sealed partial class Town : IKeeper
         p.Raised = Mathf.MoveToward(p.Raised, p.Aim >= 0f || p.Holding || p.Pending > 0 ? 1f : 0f, 3f * dt); // (up through the burst too)
         // Looks at you if you're close and in front of them; otherwise glances about now and then.
         float look = MathF.Sin(t * 0.31f) > 0.55f ? MathF.Sin(t * 1.1f) * 0.9f : 0f;
-        Vector3 toPlayer = Local(_places.Zone.Wildlife.PlayerWorld()) - p.Pos, toShown = p.LookAt - p.Pos;
+        Vector3 toPlayer = Nearest(p.Pos, fought: false, out Vector3 you) != null ? you - p.Pos : Vector3.One * 1e3f, toShown = p.LookAt - p.Pos;
         // Shown somewhere (a shot heard, where you pointed): there.
         if (p.LookFor > 0f) look = Mathf.Clamp(Mathf.AngleDifference(p.Yaw, MathF.Atan2(-toShown.X, -toShown.Z)), -1.25f, 1.25f);
         else if (toPlayer.LengthSquared() < 100f)

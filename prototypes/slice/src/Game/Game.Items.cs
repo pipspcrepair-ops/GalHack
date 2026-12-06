@@ -58,9 +58,9 @@ public partial class Game
     /// </summary>
     public Aimed Aim()
     {
-        if (Zone.Look(Survivor, UseReach, Mask.Use, out LookHit look) && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
-        if (Places != null && Places.Robbable(Survivor.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
-        if (Suit.Sim.NearestReplicator(FeetPos(), 2.5) is Replicator rep) return new Aimed(UseKind.Replicator, rep, default);
+        if (Zone.Look(Local.Body, UseReach, Mask.Use, out LookHit look) && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
+        if (Places != null && Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
+        if (Local.Suit.Sim.NearestReplicator(FeetPos(), 2.5) is Replicator rep) return new Aimed(UseKind.Replicator, rep, default);
         return default;
     }
 
@@ -106,7 +106,7 @@ public partial class Game
                 if (loot == Bunker?.MineLocker.Loot)
                 {
                     Bunker.MineLocker.Swing();
-                    if (Suit.Sim.Pods[0].Rations > 0) Report(Suit.Sim.LootPod(Suit.Sim.Pods[0]));
+                    if (Local.Suit.Sim.Pods[0].Rations > 0) Report(Local.Suit.Sim.LootPod(Local.Suit.Sim.Pods[0]));
                 }
                 Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
                 break;
@@ -151,7 +151,7 @@ public partial class Game
                 Rob((Town.Person)aim.Thing);
                 break;
             case UseKind.Replicator:
-                Report(Suit.Sim.Feed((Replicator)aim.Thing));
+                Report(Local.Suit.Sim.Feed((Replicator)aim.Thing));
                 break;
         }
     }
@@ -159,8 +159,8 @@ public partial class Game
     /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
     public string UsePrompt()
     {
-        if (Survivor == null || Suit == null || Suit.Dead || Survivor.Seated != null || Survivor.OnBike != null || Menu.IsOpen) return "";
-        if (Bunker?.Mine is Slice.Start.CryoPod pod && !pod.Open && Survivor.WorldFeet.DistanceTo(Bunker.CryoStand) < 1.5f) return "F  Open the pod";
+        if (Local == null || Local.Suit.Dead || Local.Body.Seated != null || Local.Body.OnBike != null || Menu.IsOpen) return "";
+        if (Bunker?.Mine is Slice.Start.CryoPod pod && !pod.Open && Local.Body.WorldFeet.DistanceTo(Bunker.CryoStand) < 1.5f) return "F  Open the pod";
         Aimed aim = Aim();
         switch (aim.Kind)
         {
@@ -192,7 +192,7 @@ public partial class Game
     public bool UseLifeSupport(Vessel v)
     {
         if (!v.LifeSupport) return false;
-        Suit.Vitals.Oxygen = Suit.Sim.OxygenCapacity;
+        Local.Suit.Vitals.Oxygen = Local.Suit.Sim.OxygenCapacity;
         return true;
     }
 
@@ -205,7 +205,7 @@ public partial class Game
         foreach (var (id, n) in pod.Storage.Contents) back.Add(id, n);
         var spill = new Bill();
         foreach (var (id, n) in back)
-            foreach (var (left, m) in Pack.Add(id, n)) spill.Add(left, m);
+            foreach (var (left, m) in Local.Pack.Add(id, n)) spill.Add(left, m);
         if (!spill.IsEmpty) SetDown(spill, pod.GlobalPosition);
         Zone.Devices.Remove(pod);
         pod.QueueFree();
@@ -232,22 +232,22 @@ public partial class Game
     public bool Consume(int slot)
     {
         // On the remote toolbar the food stays in its core's storage until it is eaten.
-        bool remote = Pack.OnRemoteBar && slot == Pack.Selected;
-        Slot s = remote ? Pack.InHand : Pack.Grid[slot];
-        if (remote && !Pack.HandUsable) return false;
+        bool remote = Local.Pack.OnRemoteBar && slot == Local.Pack.Selected;
+        Slot s = remote ? Local.Pack.InHand : Local.Pack.Grid[slot];
+        if (remote && !Local.Pack.HandUsable) return false;
         if (s.Item == null || !Zone.Data.Consumables.TryGetValue(s.Item, out ConsumableEffect e)) return false;
-        Vitals v = Suit.Vitals;
-        VitalsRules r = Suit.Sim.Data.Vitals;
+        Vitals v = Local.Suit.Vitals;
+        VitalsRules r = Local.Suit.Sim.Data.Vitals;
         if (e.Food > 0 && v.Food >= r.Food.Max - 0.5 && e.Health <= 0 && e.Oxygen <= 0)
         {
             Say("NOT HUNGRY", Tones.Text);
             return false;
         }
         string name = Zone.Data.Items.Item(s.Item).Name;
-        if (remote ? Pack.HandSource.Remove(s.Item, 1) != 1 : !Pack.Grid.TakeOne(slot)) return false;
+        if (remote ? Local.Pack.HandSource.Remove(s.Item, 1) != 1 : !Local.Pack.Grid.TakeOne(slot)) return false;
         if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * r.Food.Max);
         if (e.Health > 0) v.Heal(e.Health);
-        if (e.Oxygen > 0) v.Oxygen = Math.Min(Suit.Sim.OxygenCapacity, v.Oxygen + e.Oxygen);
+        if (e.Oxygen > 0) v.Oxygen = Math.Min(Local.Suit.Sim.OxygenCapacity, v.Oxygen + e.Oxygen);
         Stats.Used++;
         return true;
     }
@@ -270,8 +270,8 @@ public partial class Game
         from.Storage.Remove(s.Item, s.Count);
         s.Clear();
         from.Reconcile();
-        Vector3 look = Survivor.WorldLook();
-        Zone.Loot.Spill(bill, Survivor.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f + Vector3.Up * 0.3f);
+        Vector3 look = Local.Body.WorldLook();
+        Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f + Vector3.Up * 0.3f);
     }
 
     // ---- Death and the bag ----------------------------------------------------------------------
@@ -288,13 +288,13 @@ public partial class Game
     /// </summary>
     void CheckDeath()
     {
-        if (Suit.Dead && !_wasDead)
+        if (Local.Suit.Dead && !_wasDead)
         {
             _wasDead = true;
-            if (Survivor.Seated != null) Survivor.StandUp();
-            Bill all = Pack.TakeBagForDeath();
+            if (Local.Body.Seated != null) Local.Body.StandUp();
+            Bill all = Local.Pack.TakeBagForDeath();
             Notices.ForgetItems(); // the lines are about a pack that's gone, the drop included
-            Vector3 feet = Survivor.WorldFeet, ahead = Survivor.WorldLook() with { Y = 0f };
+            Vector3 feet = Local.Body.WorldFeet, ahead = Local.Body.WorldLook() with { Y = 0f };
             ahead = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward;
             // At the feet, a little ahead of them: the body goes down the other way.
             if (!all.IsEmpty) DeathBag = Zone.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", Zone.Loot.YourColour, yours: true);
@@ -308,10 +308,10 @@ public partial class Game
 
     void Respawn()
     {
-        Outcome o = Suit.Sim.Respawn(RespawnChoice.NearestTent);
+        Outcome o = Local.Suit.Sim.Respawn(RespawnChoice.NearestTent);
         if (!o.Ok) return;
         WakeAgain();
-        Survivor.Body.Velocity = N.Vector3.Zero;
+        Local.Body.Body.Velocity = N.Vector3.Zero;
         _wasDead = false;
         Report(o);
     }
@@ -321,27 +321,24 @@ public partial class Game
     /// <summary>
     /// A creature died: its body holds its drops (wildlife's drop table: meat by size, hide, and a rare part
     /// by chance; a person's weapon, ammo and goods) and is searched as a body (owner). Blown apart or
-    /// burned away, a person's bag drops from them, and what an animal had is in a bag where it was. The
-    /// player's kills are worth experience. The sleeper's own body is none of this: its things are in
-    /// its bag already.
+    /// burned away, a person's bag drops from them, and what an animal had is in a bag where it was. A
+    /// sleeper's kill is worth experience to that sleeper (<see cref="Credit"/>). The sleeper's own body is
+    /// none of this: its things are in its bag already.
     /// </summary>
     void OnCreatureDied(Creature c, ITarget killer)
     {
         Species s = c.Species;
+        Sleeper by = SleeperTarget.Of(killer);
         if (s.Id == Slice.Player.CharacterModel.Sleeper.Id) return;
         Laid(s);
         if (s.Rig == RigKind.Swarm)
         {
             // A swarm doesn't lie down and leave a body: the last of it goes in a burst.
-            Zone.Wildlife.SimOf(c, out Vector3 origin, out _);
+            Zone.Wildlife.SimOf(c, out Vector3 origin);
             Zone.Blood.Pop(c.Position + origin + Vector3.Up * c.Altitude, s.Blood, 40);
             Zone.Wildlife.Sound(origin, a => a.Play("pop", c.Position + Vector3.Up, 0.7f, 2f));
             c.Removed = true;
-            if (killer == Target)
-            {
-                Stats.Kills++;
-                Progress.Earn(s.Stats.Xp, $"{s.CommonName} brought down");
-            }
+            Credit(by, s);
             return;
         }
         Bill drops = BodyDrops(s, Wildlife.Rng.For(s.Seed, "drop", c.Id));
@@ -350,14 +347,19 @@ public partial class Game
         if (!EndCreature(c, out Vector3 left)) Corpse(s, drops, Zone.Wildlife.WorldOf(c), c, () => c.Removed);
         else if (BagCarrier(s)) DropBag(s, drops, left, c.HitDir, c);
         else Zone.Loot.Leftovers(drops, left, SackColour(s), c);
-        if (killer == Target)
-        {
-            Stats.Kills++;
-            Progress.Earn(s.Stats.Xp, $"{s.CommonName} brought down");
-            // One of a band out on a town's ground that never came for you: its people hear of it.
-            if (s.Behaviour == Behaviour.Folk && c.Herd?.Party?.Temper.Stance is { } rolled && rolled != Stance.Hostile)
-                Places?.TownHolding(Zone.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill);
-        }
+        if (by == null) return;
+        Credit(by, s);
+        // One of a band out on a town's ground that never came for them: its people hear of it.
+        if (s.Behaviour == Behaviour.Folk && c.Herd?.Party?.Temper.Stance is { } rolled && rolled != Stance.Hostile)
+            Places.TownHolding(Zone.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill, by.Body.WorldFeet);
+    }
+
+    /// <summary>A kill is worth its experience to the sleeper who made it (none: nobody's); the Stats tab counts the local sleeper's.</summary>
+    void Credit(Sleeper by, Species s)
+    {
+        if (by == null) return;
+        if (by == Local) Stats.Kills++;
+        by.Progress.Earn(s.Stats.Xp, $"{s.CommonName} brought down");
     }
 
     /// <summary>How far out from a town its people go about on its ground (bands on its roads), m: your standing with the town is your standing with them.</summary>
@@ -454,7 +456,7 @@ public partial class Game
         foreach (Vessel v in Zone.Vessels)
         {
             // A vessel on its build stand holds there until its pilot first takes its seat.
-            if (v.Stand != null && Survivor.Seated == v) v.Stand = null;
+            if (v.Stand != null && Local.Body.Seated == v) v.Stand = null;
             v.HoldOnStand();
             v.TickMode();
             v.TickPower(dt, (Mode == GameMode.Creative || FreePower) && v.IsPlayers); // in real time (Creative's free power is the player's own: others burn theirs): what its devices drew this tick, the climate nodes by it too
@@ -464,21 +466,21 @@ public partial class Game
             foreach (Constructor c in v.Machines.Values) Finished(c);
         }
         // Storage the machines filled past what slots show is set down, never lost (only the bag has a fixed grid).
-        Pack.Grid.Reconcile();
-        if (!Pack.Grid.Overflow.IsEmpty)
+        Local.Pack.Grid.Reconcile();
+        if (!Local.Pack.Grid.Overflow.IsEmpty)
         {
-            Bill over = Pack.Grid.Overflow;
-            foreach (var (id, n) in over) Pack.Storage.Remove(id, n);
-            Pack.Grid.Reconcile();
-            SetDown(over, Survivor.WorldFeet);
+            Bill over = Local.Pack.Grid.Overflow;
+            foreach (var (id, n) in over) Local.Pack.Storage.Remove(id, n);
+            Local.Pack.Grid.Reconcile();
+            SetDown(over, Local.Body.WorldFeet);
         }
         foreach (Device d in Zone.Devices) d.Grid?.Reconcile();
         AutoTransmit(dt);
         Zone.Loot.Tick();
         // A structure's storage stays open while you are in its area; anything else within a few steps; an emptied bag is gone at once.
         if (Opened != null && (Opened.Loot != null && Zone.Loot.Open == null || (Opened.Vessel != null
-                ? !Slice.Construction.StructureArea.Contains(Opened.Vessel, Survivor.WorldFeet, Zone.Data.Rules.Build.Area)
-                : Opened.Where().DistanceTo(Survivor.WorldFeet) > 6f))) CloseContainer();
+                ? !Slice.Construction.StructureArea.Contains(Opened.Vessel, Local.Body.WorldFeet, Zone.Data.Rules.Build.Area)
+                : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
     }
 
     float _transmitTimer;
@@ -515,7 +517,7 @@ public partial class Game
 
     void Snapshot(Constructor c)
     {
-        c.Lock ??= item => Progress.ItemAllowed(item) ? null : Progress.LockReason(item.Id);
+        c.Lock ??= item => Local.Progress.ItemAllowed(item) ? null : Local.Progress.LockReason(item.Id);
         if (!c.Busy) { _watch.Remove(c); return; }
         _watch[c] = c.AllJobs.Select(j => (j, j.RunsDone)).ToList();
     }
@@ -530,8 +532,8 @@ public partial class Game
             int runs = now.Contains(job) ? job.RunsDone - done : job.Runs - done;
             if (runs <= 0) continue;
             Stats.Crafted += runs * job.Recipe.Count;
-            int xp = runs * Math.Max(1, (int)Math.Round(job.Recipe.Seconds / Progress.Rules.Xp.CraftSecondsPerXp));
-            Progress.Earn(xp, $"made {job.Item.Name}");
+            int xp = runs * Math.Max(1, (int)Math.Round(job.Recipe.Seconds / Local.Progress.Rules.Xp.CraftSecondsPerXp));
+            Local.Progress.Earn(xp, $"made {job.Item.Name}");
             if (!now.Contains(job) && job.Lane == Lane.Order) Notices.Post(Slice.Ui.NoticeKind.Made, "MADE", $"{job.Count} {job.Item.Name}");
         }
     }

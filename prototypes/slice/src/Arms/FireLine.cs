@@ -10,7 +10,7 @@ namespace Slice.Arms;
 /// The line of fire (owner: "they should try not to shoot each other, they need to treat other NPCs as obstacles when
 /// shooting a target"). Before an NPC's round leaves (a town's fighter's, a band's, a machine's mount), the line from
 /// its muzzle to what it shoots at is looked along for bodies as well as the world: an ally or a bystander within a
-/// hand's breadth of it (its friends, its own band, an animal that isn't its quarry, you when it isn't shooting at you).
+/// hand's breadth of it (its friends, its own band, an animal that isn't its quarry, a sleeper it isn't shooting at).
 /// A body there and the round isn't fired: the shooter steps for a clear line instead. Its target's own side (the rest
 /// of the band, the town it fights) it fires through: a round into one of them is no stray. The one look every NPC shot
 /// goes through.
@@ -26,9 +26,9 @@ public static class FireLine
 
     /// <summary>
     /// Whether an ally or a bystander stands in the line from a muzzle to an aim point (zone frame): every sim's creatures,
-    /// every standing town's people, and you (unless you are what it shoots at); never the shooter, nor its target's side.
+    /// every standing town's people, and every sleeper on foot but the one it shoots at; never the shooter, nor its target's side.
     /// </summary>
-    public static bool Masked(WildlifePatch patch, PoiPlaces places, Vector3 from, Vector3 to, object shooter, object target, bool atYou)
+    public static bool Masked(WildlifePatch patch, PoiPlaces places, Vector3 from, Vector3 to, object shooter, object target)
     {
         if (!On || patch == null) return false;
         object foe = Side(target);
@@ -40,10 +40,12 @@ public static class FireLine
                 if (town != foe)
                     foreach (Town.Person q in town.People)
                         if (q != shooter && !q.Dead && !q.Gone && Across(from, to, town.World(q.Pos), Town.RadiusOf(q), Town.HeightOf(q))) return true;
-        return !atYou && patch.Player is { Attackable: true } && Across(from, to, patch.PlayerWorld(), 0.35f, 1.8f);
+        foreach (ITarget t in patch.Sleepers)
+            if (t is Slice.Player.SleeperTarget { Attackable: true } s && s.Sleeper != target && s.Sleeper != shooter && Across(from, to, patch.FromPatch(s.Position), 0.35f, 1.8f)) return true;
+        return false;
     }
 
-    /// <summary>Whose side a body is on, as a shot sees it: a creature's band, pack or itself; a town's person's town; you.</summary>
+    /// <summary>Whose side a body is on, as a shot sees it: a creature's band, pack or itself; a town's person's town; a sleeper themselves (the Sleepers' faction record is slice 2's).</summary>
     public static object Side(object o) => o switch { Creature c => (object)c.Herd ?? (object)c.Pack ?? c, Town.Person p => p.Town, _ => o };
 
     /// <summary>Whether a hit is on the side a shot was meant for: its target, or one of the target's own.</summary>

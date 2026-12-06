@@ -20,8 +20,8 @@ public partial class WildlifePatch
 
     void TrackTravel(float dt)
     {
-        if (Player == null || dt <= 0f) return;
-        Vector3 at = FromPatch(Player.Position);
+        if (_sleepers.Count == 0 || dt <= 0f) return;
+        Vector3 at = Zone.Focus();
         if (_tracked)
         {
             Vector3 v = WildSim.Flat(at - _lastWorld) / dt;

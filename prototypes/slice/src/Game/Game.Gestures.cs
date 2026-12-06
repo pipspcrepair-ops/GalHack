@@ -27,7 +27,7 @@ public partial class Game
 
     void StepGestures(Controls c)
     {
-        bool held = c.IsHeld(Key.Z) && !Suit.Dead;
+        bool held = c.IsHeld(Key.Z) && !Local.Suit.Dead;
         if (held)
         {
             if (!WheelOpen) { WheelOpen = true; WheelAim = Vector2.Zero; }
@@ -44,7 +44,7 @@ public partial class Game
     }
 
     /// <summary>The settlement you stand in, if any.</summary>
-    public Town TownHere => Survivor == null ? null : System.Linq.Enumerable.FirstOrDefault(_towns, t => t.Covers(Survivor.WorldFeet));
+    public Town TownHere => Local == null ? null : System.Linq.Enumerable.FirstOrDefault(_towns, t => t.Covers(Local.Body.WorldFeet));
 
     /// <summary>Robbed someone (tests).</summary>
     public int Robbed { get; private set; }
@@ -55,7 +55,7 @@ public partial class Game
         p.Town.Rob(p);
         Robbed++;
         var kit = Zone.Data.Rules.Materials.StartKit;
-        if (kit != null && kit.Count > 0) { var (id, n) = System.Linq.Enumerable.ElementAt(kit, (int)(p.Spawn.Cell.X & 0x7fff) % kit.Count); Pack.Add(id, Math.Max(1, n / 2)); }
+        if (kit != null && kit.Count > 0) { var (id, n) = System.Linq.Enumerable.ElementAt(kit, (int)(p.Spawn.Cell.X & 0x7fff) % kit.Count); Local.Pack.Add(id, Math.Max(1, n / 2)); }
     }
 
     /// <summary>Which sector of the wheel a pointer lies in, clockwise from the top.</summary>
@@ -71,7 +71,7 @@ public partial class Game
         LastGesture = g;
         LastGestureAt = Time.GetTicksMsec() / 1000.0;
         SinceGesture = 0f;
-        Vector3 eye = Survivor.WorldEye(), look = Survivor.WorldLook();
+        Vector3 eye = Local.Body.WorldEye(), look = Local.Body.WorldLook();
         foreach (Town t in _towns) t.Heard(g, eye, look);
         Zone.Wildlife.Heard(g, eye, look);
         Gestured?.Invoke(g);
@@ -92,9 +92,9 @@ public partial class Game
     void PoseFigure(double delta)
     {
         SinceGesture += (float)delta;
-        if (Figure == null || Survivor == null) return;
-        Figure.Visible = !Suit.Dead; // (dead, the body lies where it fell: Game.Aftermath)
-        Slice.Player.Survivor s = Survivor;
+        if (Figure == null || Local == null) return;
+        Figure.Visible = !Local.Suit.Dead; // (dead, the body lies where it fell: Game.Aftermath)
+        Slice.Player.Survivor s = Local.Body;
         var legs = s.Legs;
         System.Numerics.Vector3 v = s.Body.Velocity, up = System.Numerics.Vector3.Normalize(s.Body.Up);
         float climb = System.Numerics.Vector3.Dot(v, up);
@@ -132,6 +132,6 @@ public partial class Game
         float squat = Mathf.Clamp((s.EyeAbove - Slice.Player.Survivor.CrouchEyeHeight) / (Slice.Player.Survivor.EyeHeight - Slice.Player.Survivor.CrouchEyeHeight), 0f, 1f);
         Figure.Scale = new Vector3(1f, Mathf.Lerp(Slice.Player.Survivor.CrouchHeight / Slice.Player.Survivor.Height, 1f, squat), 1f);
         Slice.Player.CharacterModel.Drive(Figure, m, LastGesture, SinceGesture, (float)delta);
-        Slice.Player.CharacterModel.SetHelmet(Figure, !Suit.Sim.Player.Gear.HelmetOn, (float)delta);
+        Slice.Player.CharacterModel.SetHelmet(Figure, !Local.Suit.Sim.Player.Gear.HelmetOn, (float)delta);
     }
 }

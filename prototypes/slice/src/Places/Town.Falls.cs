@@ -294,7 +294,7 @@ public sealed partial class Town
         p.Airborne = false;
         p.Falls++;
         float share = wet ? 0f : Slice.Player.Survivor.FallShare(_places.Zone.Physics.Rules, speed);
-        if (share > 0f) Struck(p, share * p.Health.Max, GalHack.Arms.DamageClass.Kinetic, byPlayer: false);
+        if (share > 0f) Struck(p, share * p.Health.Max, GalHack.Arms.DamageClass.Kinetic, source: null);
         if (p.Dead) return;
         p.CheckFor = 0.3f; // (landed on an edge: off it, or stood on what is there)
         if (BedIn(p.Pos) != null) { EnterWater(p); return; } // (in water: out of it first, Town.Water)

@@ -45,17 +45,19 @@ public struct Shot
     public bool Live;
     public int Id;
     public WeaponDef Def;
-    /// <summary>Who fired it (0 the player; others later), and what it must not meet as it leaves the muzzle.</summary>
-    public int Owner;
+    /// <summary>
+    /// Who fired it: a sleeper (a mounted gun's is its pilot), a creature or a town's person; null the world. Whom what it hits
+    /// turns on, who is credited, and what it must not meet as it leaves the muzzle. An object reference until root-fix tasks
+    /// T3.1a and T3.1b make it an ID (a known exception to ARCHITECTURE.md rule 7 till then).
+    /// </summary>
+    public object Source;
     public ShotState State;
     public Vector3 Pos, Vel;
     public float Age, Life, Damage, Speed;
     public int PierceLeft, BouncesLeft, Bounces, Jumps;
     public object LastHit;
-    /// <summary>Who it's from (a creature, a town's person; null the player's own): whom what it hits turns on.</summary>
-    public object By;
     public object Target;
-    /// <summary>Whom an NPC's shot was fired at (the game's token for you, a creature, a person), to tell a stray hit from a meant one.</summary>
+    /// <summary>Whom an NPC's shot was fired at (a sleeper, a creature, a person), to tell a stray hit from a meant one.</summary>
     public object Meant;
     public float Retarget;
     public Anchor Anchor;
@@ -77,10 +79,10 @@ public interface IShotWorld
 {
     /// <summary>Acceleration of gravity here, m/sÂ².</summary>
     Vector3 Gravity(Vector3 at);
-    /// <summary>The nearest thing along a segment, never <paramref name="ignore"/>; <paramref name="age"/> lets a shot leaving the muzzle pass its shooter.</summary>
-    bool Sweep(Vector3 from, Vector3 to, object ignore, int owner, float age, out ShotHit hit);
+    /// <summary>The nearest thing along a segment, never <paramref name="ignore"/>; <paramref name="age"/> lets a shot leaving the muzzle pass its <paramref name="source"/>.</summary>
+    bool Sweep(Vector3 from, Vector3 to, object ignore, object source, float age, out ShotHit hit);
     /// <summary>A target for a seeker: what is nearest the aim line inside the cone, or the nearest living thing in range.</summary>
-    bool Seek(Seek kind, Vector3 from, Vector3 dir, float range, float coneCos, int owner, out object target);
+    bool Seek(Seek kind, Vector3 from, Vector3 dir, float range, float coneCos, object source, out object target);
     /// <summary>Where a target is now (its middle), or false if it is gone or dead.</summary>
     bool Where(object target, out Vector3 at);
     /// <summary>Harm to what was hit: damage by class and tags, the noise and the look.</summary>
@@ -126,7 +128,7 @@ public sealed class ShotPool
     }
 
     /// <summary>Starts a shot; returns its slot, or -1 if the pool is full (the oldest flying one gives way first).</summary>
-    public int Spawn(WeaponDef def, int owner, Vector3 at, Vector3 vel, float damage, int stagePierce = 0)
+    public int Spawn(WeaponDef def, object source, Vector3 at, Vector3 vel, float damage, int stagePierce = 0)
     {
         int slot = -1;
         for (int i = 0; i < Shots.Length; i++)
@@ -148,7 +150,7 @@ public sealed class ShotPool
         s.Live = true;
         s.Id = ++_ids;
         s.Def = def;
-        s.Owner = owner;
+        s.Source = source;
         s.Pos = at;
         s.Vel = vel;
         s.Speed = vel.Length();
@@ -242,7 +244,7 @@ public sealed class ShotPool
             {
                 s.Retarget = 0.25f;
                 float cos = MathF.Cos(d.Homing.Cone * (MathF.PI / 180f));
-                if (!w.Seek(d.Homing.Seek, s.Pos, s.Vel / speed, d.Homing.Range, cos, s.Owner, out s.Target)) s.Target = null;
+                if (!w.Seek(d.Homing.Seek, s.Pos, s.Vel / speed, d.Homing.Range, cos, s.Source, out s.Target)) s.Target = null;
             }
             if (s.Target != null && w.Where(s.Target, out Vector3 aim))
             {
@@ -268,7 +270,7 @@ public sealed class ShotPool
             float len = move.Length();
             if (len < 1e-6f) break;
             Vector3 dir = move / len;
-            if (!w.Sweep(from, from + move, s.LastHit, s.Owner, s.Age, out ShotHit hit))
+            if (!w.Sweep(from, from + move, s.LastHit, s.Source, s.Age, out ShotHit hit))
             {
                 s.Pos = from + move;
                 return;

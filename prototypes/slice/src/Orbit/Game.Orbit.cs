@@ -58,7 +58,7 @@ public partial class Game
         Draw(zone);
         // The view goes with the sleeper at once, in the frame of the world entered: nothing later in this tick reads the camera
         // where the world left had it (the frames differ since T2.2: a crossing carries the sleeper through the map's frame).
-        if (Survivor != null) Camera.GlobalTransform = FixedCamera ?? View(0f);
+        if (Local != null) Camera.GlobalTransform = FixedCamera ?? View(0f);
         if (zone.Planet != null) zone.Planet.Context.Load.End(); // played there now: its load is over
         CloseContainer();
     }

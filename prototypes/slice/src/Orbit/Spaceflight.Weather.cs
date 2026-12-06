@@ -24,7 +24,7 @@ public partial class Spaceflight
         if (Orbit == null || !Game.InOrbit || !Here.IsHome || !Orbit.HasGlobe || !OwnWorld.Of(s).Parked) return;
         WeatherSim sim = s.Weather.Sim;
         Vessel carrier = Carrier();
-        Vector3 at = carrier != null ? carrier.Body.Position.ToGodot() : Game.Survivor.WorldFeet;
+        Vector3 at = carrier != null ? carrier.Body.Position.ToGodot() : Game.Local.Body.WorldFeet;
         Vector3 under = SurfacePoint(at, out _, out _);
         sim.Step((float)delta, new Vector3(under.X, 0f, under.Z));
     }

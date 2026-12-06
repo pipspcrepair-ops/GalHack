@@ -15,17 +15,22 @@ public partial class Game
 {
     int _progressTick;
 
-    /// <summary>Experience from playing: digging ore, cutting plants, building (crafting and kills are counted where they happen).</summary>
+    /// <summary>
+    /// Experience from playing: digging ore, cutting plants, building (crafting and kills are counted where they happen), with the
+    /// local sleeper's tools; and the view of the local sleeper's own progress: each earning on the visor's XP line, a new level,
+    /// an unlock and a recipe learnt as news in the notices' slot.
+    /// </summary>
     void WireProgress()
     {
         ProgressRules.XpRules xp = Zone.Data.Progress.Xp;
-        Tool.OreDug += cells => Progress.Earn(cells * xp.OreCell, "ore");
-        Tool.PlantCut += () => Progress.Earn(xp.Plant, "plant cut");
-        Builder.BlockPlaced += (v, earned) => { Stats.Placed++; Progress.Earn(earned, "building"); };
-        // Experience counts quietly (the Tab menu shows it); a new level, an unlock and a recipe learnt are news, in the notices' slot.
-        Progress.LevelledUp += (level, points) => Visor.LevelUp(level, points);
-        Progress.Unlocked += n => Notices.Post(NoticeKind.Unlock, "UNLOCKED", n.Name);
-        Progress.Learnt += n => Notices.Post(NoticeKind.Learnt, "LEARNT", n.Name);
+        Progress mine = Local.Progress;
+        Tool.OreDug += cells => mine.Earn(cells * xp.OreCell, "ore");
+        Tool.PlantCut += () => mine.Earn(xp.Plant, "plant cut");
+        Builder.BlockPlaced += (v, earned) => { Stats.Placed++; mine.Earn(earned, "building"); };
+        mine.Earned += Visor.Xp;
+        mine.LevelledUp += (level, points) => Visor.LevelUp(level, points);
+        mine.Unlocked += n => Notices.Post(NoticeKind.Unlock, "UNLOCKED", n.Name);
+        mine.Learnt += n => Notices.Post(NoticeKind.Learnt, "LEARNT", n.Name);
         Builder.Claimed += name => Notices.Post(NoticeKind.Claimed, "CLAIMED", name);
     }
 
@@ -34,18 +39,18 @@ public partial class Game
     {
         if (++_progressTick % 15 != 0) return;
         ProgressRules.XpRules xp = Zone.Data.Progress.Xp;
-        Vector3 feet = Survivor.WorldFeet;
+        Vector3 feet = Local.Body.WorldFeet;
         foreach (var (kind, at) in Visor.Deposits.Near(Zone, feet))
         {
             if (new Vector2(at.X - feet.X, at.Z - feet.Z).Length() > xp.DepositRadius) continue;
             string key = $"deposit:{Mathf.RoundToInt((float)Planets.Gen.Mathx.WrapX(at.X, Zone.Planet.Width))},{Mathf.RoundToInt((float)Planets.Gen.Mathx.Wrap(at.Z, Zone.Planet.Height))}";
-            if (Progress.Discover(key, xp.Deposit, $"{kind} deposit found")) Stats.DepositsFound++;
+            if (Local.Progress.Discover(key, xp.Deposit, $"{kind} deposit found")) Stats.DepositsFound++;
         }
         Vector3 local = Zone.Wildlife.PatchLocal(feet);
         foreach (Creature c in Zone.Wildlife.Sim.Creatures)
         {
             if (c.Removed || c.Dead || (c.Position - local).Length() > 25f) continue;
-            if (Progress.Discover($"species:{c.Species.Id}", xp.Species, $"met a {c.Species.CommonName}")) Stats.SpeciesMet++;
+            if (Local.Progress.Discover($"species:{c.Species.Id}", xp.Species, $"met a {c.Species.CommonName}")) Stats.SpeciesMet++;
         }
         // And what lives in places and caves, met where it lives.
         foreach (DeepSite site in Zone.Wildlife.Sites)
@@ -54,7 +59,7 @@ public partial class Game
             foreach (Creature c in site.Sim.Creatures)
             {
                 if (c.Removed || c.Dead || (c.Position - there).Length() > 15f) continue;
-                if (Progress.Discover($"species:{c.Species.Id}", xp.Species, $"met a {c.Species.CommonName}")) Stats.SpeciesMet++;
+                if (Local.Progress.Discover($"species:{c.Species.Id}", xp.Species, $"met a {c.Species.CommonName}")) Stats.SpeciesMet++;
             }
         }
     }
@@ -71,17 +76,17 @@ public sealed class GameStats
     public void Tick(Game game, float dt)
     {
         Seconds += dt;
-        Vector3 at = game.Survivor.WorldFeet;
+        Vector3 at = game.Local.Body.WorldFeet;
         if (_last is Vector3 last)
         {
             float d = new Vector2(at.X - last.X, at.Z - last.Z).Length();
             if (d < 50f)
             {
-                if (game.Survivor.Seated != null) Flown += d;
+                if (game.Local.Body.Seated != null) Flown += d;
                 else Walked += d;
             }
         }
         _last = at;
-        if (game.Survivor.Seated is Vessel v) TopSpeed = MathF.Max(TopSpeed, v.Body.Velocity.Length());
+        if (game.Local.Body.Seated is Vessel v) TopSpeed = MathF.Max(TopSpeed, v.Body.Velocity.Length());
     }
 }

@@ -38,7 +38,7 @@ public sealed partial class Staging
         foreach (int x in _drive.LookAt(from + way * 20f + Vector3.Up * 1.5f, 20)) yield return x;
         WildlifePatch patch = _game.Zone.Wildlife;
         patch.Frozen = false;
-        GD.Print($"(a weapon in hand: {patch.Player.Drawn})");
+        GD.Print($"(a weapon in hand: {_game.Local.Target.Drawn})");
         _game.Visor.Visible = false;
         foreach (int x in MeetBand(patch, Stance.Welcoming, _args.GetValueOrDefault("friendly", "wanderers-friendly.png"))) yield return x;
         foreach (int x in MeetBand(patch, Stance.Wary, null)) yield return x;

@@ -190,7 +190,7 @@ public partial class ShotFeelTest : Node
             if (game.Zone.Water.LiquidAt(open.X, open.Z, out _)) continue; // dry land
             game.Survivor.PlaceOutside((game.Zone.GroundAt(open.X, open.Z) + Vector3.Up * 0.3f).ToNumerics());
             for (int i = 0; i < 60; i++) { game.Suit.Vitals.Health = max; yield return 0; }
-            if (!game.Sheltered()) break;
+            if (!game.Sheltered(game.Survivor.WorldFeet)) break;
         }
         // A long move swaps the patch's sim: wait for the one round you to settle.
         WildSim sim = game.Zone.Wildlife.Sim;
@@ -253,7 +253,7 @@ public partial class ShotFeelTest : Node
             float a = (k + 1) / 2 * (k % 2 == 0 ? 1f : -1f) * MathF.Tau / 16f;
             if (MathF.Abs(a) > most) break;
             Vector3 p = mark + heading.Rotated(Vector3.Up, a) * far;
-            if (!_game.Arms.Sweep(p.ToNumerics(), mark.ToNumerics(), null, ArmsHost.Hostile, 1f, out GalHack.Arms.ShotHit h) || h.Kind == HitKind.Player) return p;
+            if (!_game.Arms.Sweep(p.ToNumerics(), mark.ToNumerics(), null, null, 1f, out GalHack.Arms.ShotHit h) || h.Kind == HitKind.Player) return p;
         }
         return mark + heading * far;
     }
@@ -284,11 +284,11 @@ public partial class ShotFeelTest : Node
         {
             raider = Stand(Raider(patch, "rifle"), 35f, tries * 1.05f);
             bool clear = false;
-            for (int i = 0; i < 40 && !clear; i++) { game.Suit.Vitals.Health = max; yield return 0; clear = Arming.ShootReach(raider, patch.Player) > 0f; }
+            for (int i = 0; i < 40 && !clear; i++) { game.Suit.Vitals.Health = max; yield return 0; clear = Arming.ShootReach(raider, game.Local.Target) > 0f; }
             if (clear) break;
             sim.Kill(raider, null);
         }
-        sim.Damage(raider, 1f, patch.Player);
+        sim.Damage(raider, 1f, game.Local.Target);
         Vector3 Head() => patch.WorldOf(raider) + Vector3.Up * 1.5f;
         int reports = arms.Sounds.Played[(int)VoiceKind.Report], flashes = game.Shots.Flashes, misses = arms.NearMisses, fired = 0;
         int onScreen = 0, flashShown = 0, loud = 0, kicked = 0, rounds = 0;
@@ -309,7 +309,7 @@ public partial class ShotFeelTest : Node
             for (int k = 0; k < shots.Length; k++)
             {
                 ref Shot s = ref shots[k];
-                if (!s.Live || s.Owner != ArmsHost.Hostile || s.State != ShotState.Flying || s.Visual) continue;
+                if (!s.Live || s.Source is null or Slice.Player.Sleeper || s.State != ShotState.Flying || s.Visual) continue; // (an NPC's)
                 if (!_flights.TryGetValue(s.Id, out Flight f))
                 {
                     _flights[s.Id] = f = new Flight { Slot = k, Def = s.Def, From = s.Pos, Last = s.Pos };
@@ -340,7 +340,7 @@ public partial class ShotFeelTest : Node
         }
         for (int i = 0; i < 60 * 3; i++) { game.Suit.Vitals.Health = max; drive.Face(Head()); yield return 0; }
         _watchFrames = false;
-        if (rounds == 0) GD.Print($"  (the raider: {raider.State}{(raider.Dead ? " dead" : "")}, {patch.WorldOf(raider).DistanceTo(game.Survivor.WorldFeet):F0} m off, its gun reaches {Arming.ShootReach(raider, patch.Player):F0} m, kit {arms.People.KitOf(raider)?.Clip.Def.Id ?? "none"}, you attackable {patch.Player.Attackable}, sheltered {game.Sheltered()}, the patch centred {patch.Origin.DistanceTo(game.Survivor.WorldFeet):F0} m off, its sim {(patch.Sim == sim ? "the same" : "swapped")})");
+        if (rounds == 0) GD.Print($"  (the raider: {raider.State}{(raider.Dead ? " dead" : "")}, {patch.WorldOf(raider).DistanceTo(game.Survivor.WorldFeet):F0} m off, its gun reaches {Arming.ShootReach(raider, game.Local.Target):F0} m, kit {arms.People.KitOf(raider)?.Clip.Def.Id ?? "none"}, you attackable {game.Local.Target.Attackable}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, the patch centred {patch.Origin.DistanceTo(game.Survivor.WorldFeet):F0} m off, its sim {(patch.Sim == sim ? "the same" : "swapped")})");
         Check(rounds >= 2, $"it fires at you ({rounds} rounds, from {nearest:F0} m)");
         if (rounds == 0) yield break;
         var flown = _flights.Values.Where(f => f.Def.Id == "line-rifle" && f.Far >= 10f).ToList(); // (not one that met something at the muzzle)
@@ -400,7 +400,7 @@ public partial class ShotFeelTest : Node
         drive.Face(eye + dir * 20f);
         yield return 0;
         int reports = arms.Sounds.Played[(int)VoiceKind.Report];
-        arms.FireMounted(gatling, eye + dir * 3f, dir, Vector3.Zero, null);
+        arms.FireMounted(gatling, eye + dir * 3f, dir, Vector3.Zero, null, game.Local);
         int slot = Array.FindIndex(arms.Pool.Shots, s => s.Live && s.Def == gatling);
         if (slot >= 0) _flights[arms.Pool.Shots[slot].Id] = new Flight { Slot = slot, Def = gatling };
         _watchFrames = true;
@@ -424,7 +424,7 @@ public partial class ShotFeelTest : Node
         ArmsHost arms = game.Arms;
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
         Creature raider = Stand(Raider(patch, prop), 18f, 2f);
-        patch.Sim.Damage(raider, 1f, patch.Player);
+        patch.Sim.Damage(raider, 1f, game.Local.Target);
         var offs = new List<float>();
         var barrels = new List<float>();
         var facing = new List<float>();
@@ -438,7 +438,7 @@ public partial class ShotFeelTest : Node
             drive.Face(patch.WorldOf(raider) + Vector3.Up * 1.4f);
             yield return 0;
             SimArms.Kit kit = arms.People.KitOf(raider);
-            bool reach = Arming.ShootReach(raider, patch.Player) > 0f;
+            bool reach = Arming.ShootReach(raider, game.Local.Target) > 0f;
             if (reach) inReach++;
             if (wanted < 0f && reach) wanted = i / 60f;
             string st = $"{raider.State}/{raider.Phase}";
@@ -446,21 +446,21 @@ public partial class ShotFeelTest : Node
             if (first < 0f && kit?.Clip.Fired > 0) first = i / 60f;
             if (kit == null || kit.Clip.Fired <= fired || raider.Rig is not HumanRig hr) continue;
             fired = kit.Clip.Fired;
-            if (kit.Target != patch.Player || hr.WeaponLine.LengthSquared() < 0.5f) continue;
+            if (kit.Target != game.Local.Target || hr.WeaponLine.LengthSquared() < 0.5f) continue;
             offs.Add(kit.LastOff);
-            Vector3 mark = patch.PlayerWorld() + Vector3.Up * 1.15f;
+            Vector3 mark = game.Survivor.WorldFeet + Vector3.Up * 1.15f;
             if (kit.Model != null && GodotObject.IsInstanceValid(kit.Model.Muzzle) && kit.Model.Muzzle.IsInsideTree())
             {
                 Vector3 muzzle = kit.Model.Muzzle.GlobalPosition, barrel = -kit.Model.Muzzle.GlobalBasis.Z.Normalized();
                 barrels.Add(Mathf.RadToDeg(barrel.AngleTo(mark - muzzle)));
             }
-            Vector3 to = WildSim.Flat(patch.Player.Position - raider.Position);
+            Vector3 to = WildSim.Flat(game.Local.Target.Position - raider.Position);
             facing.Add(Mathf.RadToDeg(WildSim.Flat(hr.Facing).AngleTo(to)));
         }
         if (offs.Count == 0)
         {
             SimArms.Kit k0 = arms.People.KitOf(raider);
-            GD.Print($"  (no round measured: {raider.State} {raider.Phase}{(raider.Dead ? " dead" : "")}, {WildSim.Flat(patch.Player.Position - raider.Position).Length():F0} m off, {(patch.WorldOf(raider).Y - patch.PlayerWorld().Y):F1} m above you, fired {k0?.Clip.Fired}, target {(k0?.Target == patch.Player ? "you" : k0?.Target == null ? "none" : "else")}, reach {Arming.ShootReach(raider, patch.Player):F0}, line {(raider.Rig is HumanRig r0 ? r0.WeaponLine.Length().ToString("F2") : "no rig")}, aim error {(raider.Rig is HumanRig r1 ? r1.AimError(patch.Player.Position + Vector3.Up * 1.15f).ToString("F1") : "-")}, bursts dropped {arms.People.Dropped} (last held {arms.People.LastHeldOff:F1} off); its band: {Band(raider)})");
+            GD.Print($"  (no round measured: {raider.State} {raider.Phase}{(raider.Dead ? " dead" : "")}, {WildSim.Flat(game.Local.Target.Position - raider.Position).Length():F0} m off, {(patch.WorldOf(raider).Y - game.Survivor.WorldFeet.Y):F1} m above you, fired {k0?.Clip.Fired}, target {(k0?.Target == _game.Local.Target ? "you" : k0?.Target == null ? "none" : "else")}, reach {Arming.ShootReach(raider, game.Local.Target):F0}, line {(raider.Rig is HumanRig r0 ? r0.WeaponLine.Length().ToString("F2") : "no rig")}, aim error {(raider.Rig is HumanRig r1 ? r1.AimError(game.Local.Target.Position + Vector3.Up * 1.15f).ToString("F1") : "-")}, bursts dropped {arms.People.Dropped} (last held {arms.People.LastHeldOff:F1} off); its band: {Band(raider)})");
         }
         patch.Sim.Kill(raider, null);
         string Degrees(List<float> a) => a.Count == 0 ? "none" : string.Join(", ", a.Select(v => $"{v:F1}"));
@@ -473,7 +473,7 @@ public partial class ShotFeelTest : Node
     /// <summary>What a band is about, in a line (tests' notes): its mood, whom it fights and deals with, and what it has seen.</summary>
     string Band(Creature c)
     {
-        string Who(ITarget t) => t == null ? "none" : t == _game.Zone.Wildlife.Player ? "you" : t is CreatureTarget { Creature: var o } ? (o.Herd == c.Herd ? "its own" : o.Species.CommonName) : "else";
+        string Who(ITarget t) => t == null ? "none" : t == _game.Local.Target ? "you" : t is CreatureTarget { Creature: var o } ? (o.Herd == c.Herd ? "its own" : o.Species.CommonName) : "else";
         return c.Herd?.Party is not { } b ? "none" : $"{c.Herd.Members.Count} strong, {b.Mood}, stance {b.Stance}, turned {b.Turned}, foe {Who(b.Foe)}, outsider {Who(b.Outsider)}, threat {Who(b.Threat)}, stranger {Who(b.Stranger)}, {b.Events} events";
     }
 
@@ -484,9 +484,9 @@ public partial class ShotFeelTest : Node
         ArmsHost arms = game.Arms;
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
         Creature raider = Stand(Raider(patch, "rifle"), 12f, 1f);
-        patch.Sim.Damage(raider, 1f, patch.Player);
+        patch.Sim.Damage(raider, 1f, game.Local.Target);
         Vector3 Body() => patch.WorldOf(raider) + Vector3.Up * 1.2f;
-        bool OnYou() => raider.Rig is HumanRig hr && hr.AimError(patch.Player.Position + Vector3.Up * 1.15f) < HumanRig.OnMark && arms.People.KitOf(raider)?.Target == patch.Player;
+        bool OnYou() => raider.Rig is HumanRig hr && hr.AimError(game.Local.Target.Position + Vector3.Up * 1.15f) < HumanRig.OnMark && arms.People.KitOf(raider)?.Target == game.Local.Target;
         // The tick after one of its rounds at you, its rifle on you, its flash still showing on screen; then one of its rounds half way to you.
         int fired = 0, flying = -1;
         bool flashed = false, bolt = false;
@@ -506,7 +506,7 @@ public partial class ShotFeelTest : Node
             Vector3 eye = game.Survivor.WorldEye();
             for (int k = 0; k < shots.Length; k++)
             {
-                if (!shots[k].Live || shots[k].Owner != ArmsHost.Hostile || shots[k].LastHit != raider) continue;
+                if (!shots[k].Live || shots[k].Source != raider) continue;
                 float gone = shots[k].Pos.ToGodot().DistanceTo(muzzle) / MathF.Max(1f, muzzle.DistanceTo(eye));
                 if (gone is > 0.35f and < 0.7f && OnYou()) { Shoot("bolt-in-flight.png"); bolt = true; break; }
             }

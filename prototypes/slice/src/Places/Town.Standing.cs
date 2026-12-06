@@ -41,16 +41,16 @@ public sealed partial class Town
     readonly HashSet<Person> _knows = new();
     float _wordIn;
 
-    /// <summary>Moves the place's standing with you by what you did.</summary>
-    public void Shift(float by, Deed why)
+    /// <summary>Moves the place's standing with the Sleepers by what one of them did, where (world: where they stood).</summary>
+    public void Shift(float by, Deed why, Vector3 at)
     {
         Memory.Standing = Math.Clamp(Memory.Standing + by, StandingMin, StandingMax);
         StandingChanged?.Invoke(why, by);
-        if (_view != null) MoodOf(why);
-        if (Memory.Standing <= StandingHostile && Memory.Mood != Mood.Hostile) Provoked();
+        if (_view != null) MoodOf(why, at);
+        if (Memory.Standing <= StandingHostile && Memory.Mood != Mood.Hostile) Provoked(at);
     }
 
-    public void Did(Deed d) => Shift(Weight(d), d);
+    public void Did(Deed d, Vector3 at) => Shift(Weight(d), d, at);
 
     public event Action<Deed, float> StandingChanged;
 
@@ -77,7 +77,7 @@ public sealed partial class Town
         p.ScaredFor = 8f;
         // Out on a run: what they carried home is yours, and the town hears of it when they get there (Town.Runs).
         if (p.Run != null) { (p.Run.Robbed, p.Run.Carrying) = (true, false); Unload(p); return; }
-        Did(Deed.Rob);
+        Did(Deed.Rob, World(p.Pos));
         Learn(p);
         Vector3 at = p.Pos;
         foreach (Person q in People)
@@ -88,7 +88,7 @@ public sealed partial class Town
     {
         if (!_knows.Add(q)) return;
         // Each new mouth costs a little, up to the first ten: by then it's the talk of the place.
-        if (_knows.Count > 1 && _knows.Count <= 11) Did(Deed.Word);
+        if (_knows.Count > 1 && _knows.Count <= 11) Did(Deed.Word, World(q.Pos));
         // A guard who knows comes for you, gun up.
         if (q.Role == "guard") q.Pursue = 25f;
     }
@@ -108,7 +108,7 @@ public sealed partial class Town
         foreach (Person q in told) Learn(q);
     }
 
-    /// <summary>A guard who heard of a robbery: to the spot nearest you, then held on you there.</summary>
+    /// <summary>A guard who heard of a robbery: to the spot nearest the sleeper nearest them, then held on them there.</summary>
     bool Pursuit(Person p, Vector3 player, float dt)
     {
         if (p.Pursue <= 0f) return false;

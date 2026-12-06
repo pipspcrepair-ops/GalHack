@@ -21,7 +21,7 @@ public partial class Game
 
     /// <summary>The scanner's range, m, while it is held (0: not held).</summary>
     public float CoreScanRange =>
-        Pack.Hand == HandKind.Scanner && Pack.HandUsable && Zone?.Data?.Items.TryGet(Pack.HandItem, out var item) == true ? item.Range : 0f;
+        Local.Pack.Hand == HandKind.Scanner && Local.Pack.HandUsable && Zone.Data.Items.TryGet(Local.Pack.HandItem, out var item) == true ? item.Range : 0f;
 
     /// <summary>The cores within the held scanner's range of <paramref name="from"/>, the live ones only (a shot-out core, a ruin's, a wreck's seat show nothing).</summary>
     public List<CoreSighting> CoresInRange(Vector3 from)

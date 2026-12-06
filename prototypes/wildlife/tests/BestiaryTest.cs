@@ -847,21 +847,21 @@ public partial class BestiaryTest : Node
         for (int i = 0; i < 9; i++) town.Add(new Carried { At = new Vector3(_fresh.Range(-4f, 4f), 0f, _fresh.Range(-4f, 4f)), Out = true });
         town[0].Carrier = true;
         var rise = new List<int>();
-        for (int k = 0; k < 40; k++) Carriers.Step(r, town, town[0].At + Vector3.Right, 0.25f, rise);
+        for (int k = 0; k < 40; k++) Carriers.Step(r, town, new[] { town[0].At + Vector3.Right }, 0.25f, rise);
         Check(rise.Count == 0, "beside you in company it gives nothing away");
         // Alone: the others gone off down the street.
         for (int i = 1; i < town.Count; i++) town[i].At += new Vector3(30f, 0f, 0f);
-        Carriers.Step(r, town, town[0].At + Vector3.Right, 0.25f, rise);
+        Carriers.Step(r, town, new[] { town[0].At + Vector3.Right }, 0.25f, rise);
         Check(rise.Count == 1 && rise[0] == 0, "alone with you, it rises");
 
         // Alone with one of its own, long enough: the worms pass; with someone else there, they don't.
         var pair = new List<Carried> { new() { At = Vector3.Zero, Out = true, Carrier = true }, new() { At = Vector3.Right, Out = true }, new() { At = new Vector3(4f, 0f, 0f), Out = true } };
         for (int i = 0; i < 7; i++) pair.Add(new Carried { At = new Vector3(60f + i, 0f, 60f), Out = true }); // the rest of the town, across it
         rise.Clear();
-        for (float t = 0f; t < r.CarrierPass * 2f; t += 0.25f) Carriers.Step(r, pair, null, 0.25f, rise);
+        for (float t = 0f; t < r.CarrierPass * 2f; t += 0.25f) Carriers.Step(r, pair, Array.Empty<Vector3>(), 0.25f, rise);
         bool watched = !pair[1].Carrier;
         pair[2].At = new Vector3(40f, 0f, 0f);
-        for (float t = 0f; t < r.CarrierPass + 1f; t += 0.25f) Carriers.Step(r, pair, null, 0.25f, rise);
+        for (float t = 0f; t < r.CarrierPass + 1f; t += 0.25f) Carriers.Step(r, pair, Array.Empty<Vector3>(), 0.25f, rise);
         Check(watched && pair[1].Carrier && rise.Count == 0, "the worms pass to one of its own only when the two of them are alone, and nothing shows");
     }
 
@@ -874,10 +874,10 @@ public partial class BestiaryTest : Node
         int under = (int)MathF.Ceiling(r.CarrierOpenShare * town.Count) - 1;
         for (int i = 0; i < under; i++) town[i].Carrier = true;
         var rise = new List<int>();
-        Carriers.Step(r, town, null, 0.25f, rise);
+        Carriers.Step(r, town, Array.Empty<Vector3>(), 0.25f, rise);
         Check(rise.Count == 0 && !Carriers.Open(r, town), $"{under} carriers of {town.Count} keep up the act");
         town[under].Carrier = true;
-        Carriers.Step(r, town, null, 0.25f, rise);
+        Carriers.Step(r, town, Array.Empty<Vector3>(), 0.25f, rise);
         Check(Carriers.Open(r, town) && rise.Count == under + 1, $"one more, past the {r.CarrierOpenShare:P0}, and all {rise.Count} drop it at once");
     }
 

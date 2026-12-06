@@ -343,7 +343,7 @@ public partial class CrowdTest : Node
         for (int i = 0; i < 180; i++) { TopUp(); yield return 0; }
         feet = _game.Survivor.WorldFeet;
         patch = _game.Zone.Wildlife;
-        patch.Sim.Targets.Remove(patch.Player);
+        patch.Sim.Targets.Remove(_game.Local.Target);
         List<Creature> herd = new();
         Vector3 mid = feet;
         for (int k = 0; k < 36 && herd.Count < 3; k++)
@@ -355,7 +355,7 @@ public partial class CrowdTest : Node
             if (Wet(mid)) continue;
             herd = patch.Sim.SpawnGroup(s, patch.PatchLocal(mid), 9).Where(c => !c.Removed).ToList();
         }
-        if (herd.Count < 3) { patch.Sim.Targets.Add(patch.Player); GD.Print($"  (no room for a herd of {s.CommonName} here)"); yield break; }
+        if (herd.Count < 3) { patch.Sim.Targets.Add(_game.Local.Target); GD.Print($"  (no room for a herd of {s.CommonName} here)"); yield break; }
         foreach (Creature c in herd) c.Rest = null; // (STAGING: kept out of its bedding ground, about its day whatever the hour)
         _herds++;
         _herdR = herd[0].Radius;
@@ -370,7 +370,7 @@ public partial class CrowdTest : Node
             // The sleeper walks right up on them (noticed again): they take fright and run, and are come up on again as they go.
             if (alarmed && t % (5 * 60) == 0 && h != null)
             {
-                if (!patch.Sim.Targets.Contains(patch.Player)) patch.Sim.Targets.Add(patch.Player);
+                if (!patch.Sim.Targets.Contains(_game.Local.Target)) patch.Sim.Targets.Add(_game.Local.Target);
                 Vector3 centre = patch.WorldOf(herd[0]) + h.Center - herd[0].Position, from = centre - (h.Velocity.LengthSquared() > 0.25f ? WildSim.Flat(h.Velocity).Normalized() : Vector3.Right) * 6f;
                 _game.Survivor.PlaceOutside((_game.Zone.GroundAt(from.X, from.Z) + Vector3.Up * 0.3f).ToNumerics());
             }
@@ -388,7 +388,7 @@ public partial class CrowdTest : Node
                 if (c.Species.Adult == null && o.Species.Adult == null && (!alarmed || c.State == CState.Flee)) (alarmed ? _alarmed : _calm).Add(nearest);
             }
         }
-        if (!patch.Sim.Targets.Contains(patch.Player)) patch.Sim.Targets.Add(patch.Player);
+        if (!patch.Sim.Targets.Contains(_game.Local.Target)) patch.Sim.Targets.Add(_game.Local.Target);
         foreach (Creature c in herd) c.Removed = true;
     }
 

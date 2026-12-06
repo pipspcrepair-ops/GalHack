@@ -61,27 +61,37 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>Your standing with whoever holds the ground at a zone point (set by the game; nobody: 0).</summary>
     public Func<Vector3, float> StandingAt;
 
-    /// <summary>The player as a target for creatures (set by the game).</summary>
-    public ITarget Player { get; private set; }
+    /// <summary>
+    /// The sleepers as this world's creatures see them (<see cref="AddSleeper"/>, by the game as it makes each: T2.4 moves it into
+    /// the world's Attach): every sim of its world, the patch's and each place's and cave's (<see cref="DeepSite.FrameOf"/>), hunts them.
+    /// </summary>
+    public IReadOnlyList<ITarget> Sleepers => _sleepers;
+    readonly List<ITarget> _sleepers = new();
+
+    /// <summary>Whether a target, as any of this world's sims sees it, is a sleeper.</summary>
+    public bool IsSleeper(ITarget t) => _sleepers.Contains(t is FrameTarget f ? f.Inner : t);
+
+    /// <summary>Where life is kept lively round, in the patch's frame: the world's focus (one point until T2.4 gives each interest point its own).</summary>
+    Vector3 Around => PatchLocal(Zone.Focus());
 
     /// <summary>Patches baked so far (the first counts).</summary>
     public int Patches { get; private set; }
 
-    /// <summary>A creature lunged at the player: hit or not, with its damage (wildlife's own scale, a share of 100).</summary>
+    /// <summary>A creature lunged at a sleeper (<see cref="AttackEvent.Target"/>): hit or not, with its damage (wildlife's own scale, a share of 100).</summary>
     public event Action<AttackEvent> Attacked;
 
     /// <summary>What was thrown from a throat came down (hit someone or not).</summary>
     public event Action<Gob, bool> Splashed;
 
-    /// <summary>A creature went for someone other than the player (a townsperson out of town).</summary>
+    /// <summary>A creature went for someone other than a sleeper (a townsperson out of town).</summary>
     public event Action<AttackEvent> Bitten;
 
-    /// <summary>A creature started winding up an attack on the player: the warning before any harm.</summary>
+    /// <summary>A creature started winding up an attack on a sleeper: the warning before any harm.</summary>
     public event Action<AttackEvent> Telegraphed;
     /// <summary>The ground shakes under something heavy (a stomp, a charge's footfalls), in the zone's frame.</summary>
     public event Action<QuakeEvent> Quaked;
 
-    /// <summary>A creature died, and what killed it (the player's target, another creature, or nothing).</summary>
+    /// <summary>A creature died, and what killed it (a sleeper's target, another creature, or nothing).</summary>
     public event Action<Creature, ITarget> Died;
 
     /// <summary>One of the open country's people held at gunpoint tossed down goods (who, at whom, where to land in the patch's frame, how frightened); a Husk's body or held one rose a Husk (any sim).</summary>
@@ -181,7 +191,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         // Fish in its waters, where the water is clean.
         if (Schools.Clean(planet.Spec.Archetype, Life.World, planet.Roll))
         {
-            Fish = new Schools { Name = "Fish", Planet = planet, Seed = Life.Seed, Eye = () => Zone.Camera?.GlobalPosition ?? (Player != null ? FromPatch(Player.Position) : Origin) };
+            Fish = new Schools { Name = "Fish", Planet = planet, Seed = Life.Seed, Eye = () => Zone.Camera?.GlobalPosition ?? Zone.Focus() };
             AddChild(Fish);
         }
         Dress();
@@ -201,7 +211,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         float half = Zone.Data.Rules.Wildlife.PatchHalfSize;
         var sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true };
         Rule(sim);
-        if (Player != null) sim.Targets.Add(Player);
+        sim.Targets.AddRange(_sleepers);
         Sim = sim;
         View.Bind(sim, null, new Dictionary<Creature, Creature>());
         Tells.Bind(sim);
@@ -294,10 +304,10 @@ public partial class WildlifePatch : Node3D, ILookTargets
         {
             Audio.Telegraph(e.Creature);
             Slice.Game.SoundCues.Cue(WorldOf(e.Creature), 1f);
-            if (e.Target == Player) Telegraphed?.Invoke(e);
+            if (IsSleeper(e.Target)) Telegraphed?.Invoke(e);
         };
         sim.Warned += c => { Audio.Telegraph(c); Slice.Game.SoundCues.Cue(WorldOf(c), 0.8f); };
-        sim.Attacked += e => { if (e.Target == Player) Attacked?.Invoke(e); else Bitten?.Invoke(e); };
+        sim.Attacked += e => { if (IsSleeper(e.Target)) Attacked?.Invoke(e); else Bitten?.Invoke(e); };
         sim.Committed += e => { if (e.Creature.Move == AttackMove.Swipe) Audio.Whoosh(e.Creature, e.Creature.Position + Vector3.Up * e.Creature.Species.Body.LegLength); };
         sim.Quaked += e =>
         {
@@ -307,8 +317,8 @@ public partial class WildlifePatch : Node3D, ILookTargets
         sim.Died += (c, killer) => Died?.Invoke(c, killer);
         sim.Offered += (c, to, at, fear) => Offered?.Invoke(c, to, at, fear);
         sim.Turned += RaiseTurned;
-        sim.Seized += e => { if (e.Victim == Player) Seized?.Invoke(e, sim); };
-        sim.LetGo += e => { if (e.Victim == Player) LetGo?.Invoke(e); };
+        sim.Seized += e => { if (IsSleeper(e.Victim)) Seized?.Invoke(e, sim); };
+        sim.LetGo += e => { if (IsSleeper(e.Victim)) LetGo?.Invoke(e); };
         sim.Murmured += c => Audio.Murmur(c);
         int carried = 0;
         var carriedNow = new List<Creature>();
@@ -377,7 +387,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
             if (terrain.Inside(at, -TerrainDigging.Terrain.ChunkStore.Size)) Reground(at, at + new Vector3(TerrainDigging.Terrain.ChunkStore.Size, 0f, TerrainDigging.Terrain.ChunkStore.Size));
         }
         Audio.Origin = origin;
-        if (Player != null) sim.Targets.Add(Player);
+        sim.Targets.AddRange(_sleepers);
         View.Bind(sim, null, across);
         Tells.Bind(sim);
         Swapped?.Invoke(old, oldOrigin, sim);
@@ -458,20 +468,20 @@ public partial class WildlifePatch : Node3D, ILookTargets
     long _refills;
 
     /// <summary>
-    /// Keeps the land lively as you go, by the bestiary's spawner's rules: every few seconds, once
-    /// you have moved on since the last time, if fewer wild creatures than the data's share of the
-    /// patch's most live within <see cref="AroundYou"/> of you, groups of the world's kinds (by how
+    /// Keeps the land lively round the focus as it goes, by the bestiary's spawner's rules: every few seconds, once
+    /// it has moved on since the last time, if fewer wild creatures than the data's share of the
+    /// patch's most live within <see cref="AroundYou"/> of it, groups of the world's kinds (by how
     /// common each is) come back away from you and out of your sight, never in a base's zone or,
     /// for a walker, in the water. To make room, what is far behind you and out of sight is let go.
     /// Someone standing still sees nothing appear round them.
     /// </summary>
     void Refill(float dt)
     {
-        if (_frozen || Player == null || Fauna == null || Fauna.Species.Count == 0) return;
+        if (_frozen || _sleepers.Count == 0 || Fauna == null || Fauna.Species.Count == 0) return;
         SpawnRules spawning = Sim.Data.Spawning;
         if ((_refillClock += dt) < spawning.CheckSeconds) return;
         _refillClock = 0f;
-        Vector3 you = Player.Position;
+        Vector3 you = Around;
         if (new Vector2(you.X - _refilledFrom.X, you.Z - _refilledFrom.Z).Length() < spawning.StayPutRadius) return;
         // As many as the land round you holds: more in its rich country, fewer on bare rock and high ground.
         int want = (int)MathF.Ceiling(Most * Zone.Data.Rules.Wildlife.NearShare * Math.Clamp(Richness(you), 0.55f, 1.4f));
@@ -587,11 +597,12 @@ public partial class WildlifePatch : Node3D, ILookTargets
         }
     }
 
-    public void SetPlayer(ITarget player)
+    /// <summary>A sleeper the world's creatures now see: in the patch's sim and every place's and cave's.</summary>
+    public void AddSleeper(ITarget sleeper)
     {
-        Player = player;
-        Sim.Targets.Clear();
-        Sim.Targets.Add(player);
+        _sleepers.Add(sleeper);
+        Sim.Targets.Add(sleeper);
+        foreach (DeepSite s in Sites) s.FrameOf(sleeper);
     }
 
     /// <summary>Keeps the patch around someone on foot: far from its middle, the next one is baked around them.</summary>
@@ -637,12 +648,13 @@ public partial class WildlifePatch : Node3D, ILookTargets
 
     /// <summary>
     /// A loud sound (zone frame), a shot, a blow, a blast or where one landed, heard as far as it is loud: whatever is in earshot,
-    /// in any sim and any town standing (<see cref="Loud"/>), turns to it. Who made it (null: you, by hand or by a structure's guns;
-    /// a creature; a town's person) and which way it went: those it passes or lands by read it as being shot at.
+    /// in any sim and any town standing (<see cref="Loud"/>), turns to it. Who made it (its source: a sleeper, by hand or by a
+    /// structure's guns; a creature; a town's person; null the world) and which way it went: those it passes or lands by read it
+    /// as being shot at.
     /// </summary>
     public void Noise(Vector3 at, float radius, Vector3 shotDir = default, object by = null)
     {
-        Sim.Noise(PatchLocal(at), radius, shotDir, by == null ? Player : TargetIn(Sim, by));
+        Sim.Noise(PatchLocal(at), radius, shotDir, TargetIn(Sim, by));
         foreach (DeepSite s in Sites) s.Sim.Noise(s.Local(at), radius, shotDir, s.Frame(by));
         Loud?.Invoke(at, radius, shotDir, by);
     }
@@ -754,19 +766,18 @@ public partial class WildlifePatch : Node3D, ILookTargets
     }
 
     /// <summary>The sim a creature lives in (the patch's or a place's or cave's), and its frame's origin.</summary>
-    public WildSim SimOf(Creature c, out Vector3 origin, out ITarget player)
+    public WildSim SimOf(Creature c, out Vector3 origin)
     {
         foreach (DeepSite s in Sites)
-            if (s.Sim.Creatures.Contains(c)) { origin = s.GlobalPosition; player = s.Player; return s.Sim; }
+            if (s.Sim.Creatures.Contains(c)) { origin = s.GlobalPosition; return s.Sim; }
         origin = Origin;
-        player = Player;
         return Sim;
     }
 
     /// <summary>Where a creature is in the zone, whichever sim it lives in.</summary>
     public Vector3 WorldOf(Creature c)
     {
-        SimOf(c, out Vector3 origin, out _);
+        SimOf(c, out Vector3 origin);
         return c.Position + origin;
     }
 
@@ -774,7 +785,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public float HitScale(Creature c, Vector3 point)
     {
         if (c.Rig == null) return 1f;
-        SimOf(c, out Vector3 origin, out _);
+        SimOf(c, out Vector3 origin);
         Vector3 p = point - origin;
         float head = c.Species.Body.HeadSize * 0.6f;
         for (int i = 0; i < c.Rig.HitCount; i++)
@@ -788,18 +799,19 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>How loud something vomiting is (a Husk's maggots, a spitter's bile), dB: somewhat loud, heard across a yard.</summary>
     public const float RetchDb = 4f;
 
-    /// <summary>The survivor hurts a creature, in whichever sim it lives (or someone else did: then it doesn't turn on the survivor).</summary>
-    public void Damage(Creature c, float amount, bool byPlayer = true, object by = null)
+    /// <summary>Harm to a creature from a source (a sleeper, a creature, a town's person; null the world), in whichever sim it lives: it turns on them, and its death is theirs.</summary>
+    public void Damage(Creature c, float amount, object source)
     {
-        WildSim sim = SimOf(c, out _, out ITarget player);
-        sim?.Damage(c, amount, byPlayer ? player : TargetIn(sim, by));
+        WildSim sim = SimOf(c, out _);
+        sim.Damage(c, amount, TargetIn(sim, source));
     }
 
-    /// <summary>Someone else who did something (a creature, a town's person), as the given sim sees them (a place's: <see cref="DeepSite.Frame"/>): null if they aren't in it.</summary>
+    /// <summary>Who did something (a sleeper, a creature, a town's person), as the given sim sees them (a place's: <see cref="DeepSite.Frame"/>): null if they aren't in it.</summary>
     ITarget TargetIn(WildSim sim, object by) => by switch
     {
         null => null,
-        Creature o when sim != null && sim.Creatures.Contains(o) => o.AsTarget,
+        Slice.Player.Sleeper s => sim == Sim ? s.Target : SiteOf(sim)?.FrameOf(s.Target),
+        Creature o when sim.Creatures.Contains(o) => o.AsTarget,
         ITarget t when sim == Sim => t,
         _ => sim == Sim ? null : SiteOf(sim)?.Frame(by),
     };
@@ -811,9 +823,6 @@ public partial class WildlifePatch : Node3D, ILookTargets
         return null;
     }
 
-    /// <summary>The survivor's feet in the zone.</summary>
-    public Vector3 PlayerWorld() => Player == null ? Origin : FromPatch(Player.Position);
-
     /// <summary>Plays one of wildlife's sounds for a sim whose frame starts at another origin.</summary>
     public void Sound(Vector3 origin, Action<ProceduralAudio> play)
     {
@@ -824,17 +833,17 @@ public partial class WildlifePatch : Node3D, ILookTargets
         Audio.Origin = own;
     }
 
-    /// <summary>A Husk has the player by the head (in whichever sim), and let them go.</summary>
+    /// <summary>A Husk has a sleeper by the head (in whichever sim), and let them go.</summary>
     public event Action<SeizeEvent, WildSim> Seized;
     public event Action<SeizeEvent> LetGo;
     internal void RaiseSeized(SeizeEvent e, WildSim sim) => Seized?.Invoke(e, sim);
     internal void RaiseLetGo(SeizeEvent e) => LetGo?.Invoke(e);
 
-    /// <summary>A hold on the player ended: no Husk in any sim (the patch's, a place's, a cave's) may seize them for a while.</summary>
-    public void SparePlayer(float seconds)
+    /// <summary>A hold on a sleeper ended: no Husk in any sim (the patch's, a place's, a cave's) may seize them for a while.</summary>
+    public void Spare(ITarget sleeper, float seconds)
     {
-        Seizing.Spare(Sim, Player, seconds);
-        foreach (DeepSite s in Sites) Seizing.Spare(s.Sim, s.Player, seconds);
+        Seizing.Spare(Sim, sleeper, seconds);
+        foreach (DeepSite s in Sites) Seizing.Spare(s.Sim, s.FrameOf(sleeper), seconds);
     }
 
     /// <summary>The first living worm mass along a ray (zone frame), within reach, in any place's sim.</summary>

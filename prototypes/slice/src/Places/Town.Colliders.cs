@@ -34,8 +34,6 @@ public sealed partial class Town
     readonly Stack<Solid> _solidFree = new();
     readonly Dictionary<Person, Solid> _solids = new();
     readonly List<Person> _solidGone = new();
-    Vector3 _lastPlayer;
-    bool _hadPlayer;
 
     /// <summary>Capsules on people now, and how many were ever made (tests: none left behind, none made twice).</summary>
     public int SolidsInUse => _solids.Count;
@@ -69,18 +67,14 @@ public sealed partial class Town
         _solidFree.Push(s);
     }
 
-    /// <summary>Capsules onto those in range, back from those gone out of it; your push; vessels.</summary>
-    void Solids(Vector3 player, float dt)
+    /// <summary>Capsules onto those in range of a sleeper, back from those gone out of it; each sleeper's push on foot; vessels.</summary>
+    void Solids(Vector3 here, float dt)
     {
         if (_view == null) return;
-        bool afoot = _places.Zone.Wildlife.Player is { Attackable: true };
-        Vector3 moved = _hadPlayer ? player - _lastPlayer : Vector3.Zero;
-        _lastPlayer = player;
-        _hadPlayer = true;
         foreach (Person p in People)
         {
             bool near = !p.Dead && !p.Gone && p.Looks != null && !_held.Contains(p)
-                && (p.Pos - player).Length() < SolidRange;
+                && Nearest(p.Pos, fought: false, out Vector3 nearest) != null && (p.Pos - nearest).Length() < SolidRange;
             _solids.TryGetValue(p, out Solid s);
             if (!near)
             {
@@ -91,70 +85,74 @@ public sealed partial class Town
             float r = BodyRadius(p), h = p.Asleep ? r * 2f + 0.05f : MathF.Max(p.Figure.Height * (p.Sitting ? 0.7f : 1f), r * 2f + 0.05f); // (asleep: low on the bed)
             if (MathF.Abs(s.Shape.Radius - r) > 0.01f) s.Shape.Radius = r;
             if (MathF.Abs(s.Shape.Height - h) > 0.02f) s.Shape.Height = h;
-            // Come down on you (you stepped into them as they turned, or they were pushed into you): out of you first, if there's room.
-            if (afoot)
+            bool round = false;
+            foreach (var (who, player) in _sleepers)
             {
-                Vector3 o = new(p.Pos.X - player.X, 0f, p.Pos.Z - player.Z);
-                float od = o.Length(), touch = r + Slice.Player.Survivor.Radius + 0.02f;
-                if (od < touch && MathF.Abs(p.Pos.Y - player.Y) < 1.6f)
+                if (!who.Attackable) continue;
+                // Come down on a sleeper (they stepped into them as they turned, or they were pushed into them): out of them first, if there's room.
                 {
-                    Vector3 dir = od > 1e-3f ? o / od : new Vector3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw));
-                    // At their give, as a push is: a braced guard leaning on you is moved off you slowest.
-                    float out1 = (touch - od) * MathF.Min(1f, Give(p));
-                    Vector3 step = dir * out1;
-                    if (Open(p.Pos + step)) p.Pos += step;
-                    else
+                    Vector3 o = new(p.Pos.X - player.X, 0f, p.Pos.Z - player.Z);
+                    float od = o.Length(), touch = r + Slice.Player.Survivor.Radius + 0.02f;
+                    if (od < touch && MathF.Abs(p.Pos.Y - player.Y) < 1.6f)
                     {
-                        Vector3 side = new Vector3(-dir.Z, 0f, dir.X) * out1;
-                        if (Open(p.Pos + side + step * 0.5f)) p.Pos += side + step * 0.5f;
-                    }
-                }
-            }
-            s.Body.GlobalPosition = World(p.Pos + Vector3.Up * h * 0.5f);
-            // Pressed by you: walking into them moves them aside at their own give; pinned, they stay, and stop you.
-            if (afoot)
-            {
-                Vector3 d = new(p.Pos.X - player.X, 0f, p.Pos.Z - player.Z);
-                float dist = d.Length(), contact = r + Slice.Player.Survivor.Radius + 0.12f;
-                if (dist < contact && dist > 1e-3f && MathF.Abs(p.Pos.Y - player.Y) < 1.6f)
-                {
-                    Vector3 away = d / dist;
-                    // Pressing: walking into them, or leaning on them face on (your capsule stopped by theirs) a moment.
-                    float pressing = MathF.Max(moved.Dot(away) / MathF.Max(dt, 1e-3f), 0f);
-                    Vector3 facing = _places.Zone.Wildlife.Player.Forward;
-                    facing.Y = 0f;
-                    bool leaning = facing.LengthSquared() > 1e-4f && facing.Normalized().Dot(away) > 0.5f;
-                    p.PressFor = pressing > 0.2f || leaning ? p.PressFor + dt : 0f;
-                    if (pressing > 0.2f || p.PressFor > 0.25f)
-                    {
-                        // Aside, not just on ahead of you: off the line you walk, toward the side they already stand to
-                        // (pushed straight on, someone in a narrow way is only driven along it in front of you).
-                        Vector3 aside = away;
-                        Vector3 going = moved with { Y = 0f };
-                        if (going.LengthSquared() < 1e-8f) going = facing;
-                        if (going.LengthSquared() > 1e-6f)
-                        {
-                            going = going.Normalized();
-                            Vector3 lateral = away - going * away.Dot(going);
-                            if (lateral.LengthSquared() < 0.01f) lateral = new Vector3(-going.Z, 0f, going.X) * ((p.GetHashCode() & 1) == 0 ? 1f : -1f);
-                            aside = (away * 0.5f + lateral.Normalized()).Normalized();
-                        }
-                        Vector3 step = aside * MathF.Min(1.5f * Give(p), 1.6f) * dt;
-                        if (!Open(p.Pos + step)) step = away * step.Length();
+                        Vector3 dir = od > 1e-3f ? o / od : new Vector3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw));
+                        // At their give, as a push is: a braced guard leaning on you is moved off you slowest.
+                        float out1 = (touch - od) * MathF.Min(1f, Give(p));
+                        Vector3 step = dir * out1;
                         if (Open(p.Pos + step)) p.Pos += step;
                         else
                         {
-                            // Against a wall: slide off along it if there's room, else stay put (and stop you).
-                            Vector3 side = new Vector3(-away.Z, 0f, away.X) * step.Length();
-                            if (Open(p.Pos + side)) p.Pos += side;
+                            Vector3 side = new Vector3(-dir.Z, 0f, dir.X) * out1;
+                            if (Open(p.Pos + side + step * 0.5f)) p.Pos += side + step * 0.5f;
                         }
-                        if (p.ShovedFor <= 0f) Shoved(p, player);
                     }
                 }
-                // Never round you on arrival: a capsule that has come down on you lets go until you part.
-                bool round = dist < r + Slice.Player.Survivor.Radius - 0.04f && MathF.Abs(p.Pos.Y - player.Y) < 1.6f;
-                s.Body.CollisionLayer = round ? 0u : Layers.Props;
+                // Pressed by a sleeper: walking into them moves them aside at their own give; pinned, they stay, and stop the sleeper.
+                {
+                    Vector3 moved = who.Sleeper.Body.Body.Velocity.ToGodot() with { Y = 0f } * dt;
+                    Vector3 d = new(p.Pos.X - player.X, 0f, p.Pos.Z - player.Z);
+                    float dist = d.Length(), contact = r + Slice.Player.Survivor.Radius + 0.12f;
+                    if (dist < contact && dist > 1e-3f && MathF.Abs(p.Pos.Y - player.Y) < 1.6f)
+                    {
+                        Vector3 away = d / dist;
+                        // Pressing: walking into them, or leaning on them face on (your capsule stopped by theirs) a moment.
+                        float pressing = MathF.Max(moved.Dot(away) / MathF.Max(dt, 1e-3f), 0f);
+                        Vector3 facing = who.Forward;
+                        facing.Y = 0f;
+                        bool leaning = facing.LengthSquared() > 1e-4f && facing.Normalized().Dot(away) > 0.5f;
+                        p.PressFor = pressing > 0.2f || leaning ? p.PressFor + dt : 0f;
+                        if (pressing > 0.2f || p.PressFor > 0.25f)
+                        {
+                            // Aside, not just on ahead of you: off the line you walk, toward the side they already stand to
+                            // (pushed straight on, someone in a narrow way is only driven along it in front of you).
+                            Vector3 aside = away;
+                            Vector3 going = moved with { Y = 0f };
+                            if (going.LengthSquared() < 1e-8f) going = facing;
+                            if (going.LengthSquared() > 1e-6f)
+                            {
+                                going = going.Normalized();
+                                Vector3 lateral = away - going * away.Dot(going);
+                                if (lateral.LengthSquared() < 0.01f) lateral = new Vector3(-going.Z, 0f, going.X) * ((p.GetHashCode() & 1) == 0 ? 1f : -1f);
+                                aside = (away * 0.5f + lateral.Normalized()).Normalized();
+                            }
+                            Vector3 step = aside * MathF.Min(1.5f * Give(p), 1.6f) * dt;
+                            if (!Open(p.Pos + step)) step = away * step.Length();
+                            if (Open(p.Pos + step)) p.Pos += step;
+                            else
+                            {
+                                // Against a wall: slide off along it if there's room, else stay put (and stop you).
+                                Vector3 side = new Vector3(-away.Z, 0f, away.X) * step.Length();
+                                if (Open(p.Pos + side)) p.Pos += side;
+                            }
+                            if (p.ShovedFor <= 0f) Shoved(p, player);
+                        }
+                    }
+                    // Never round a sleeper on arrival: a capsule that has come down on one lets go until they part.
+                    round |= dist < r + Slice.Player.Survivor.Radius - 0.04f && MathF.Abs(p.Pos.Y - player.Y) < 1.6f;
+                }
             }
+            s.Body.GlobalPosition = World(p.Pos + Vector3.Up * h * 0.5f);
+            s.Body.CollisionLayer = round ? 0u : Layers.Props;
         }
         _solidGone.Clear();
         foreach (var (p, s) in _solids)

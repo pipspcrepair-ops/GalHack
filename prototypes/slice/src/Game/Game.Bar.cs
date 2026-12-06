@@ -19,8 +19,8 @@ public partial class Game
     /// <summary>After the physics, seated: the pilot's trigger on the picked guns (the other guns finish their reloads).</summary>
     void FireBar(float dt)
     {
-        if (Survivor.Seated is not Vessel v || Suit.Dead) return;
+        if (Local.Body.Seated is not Vessel v || Local.Suit.Dead) return;
         bool trigger = !Menu.IsOpen && v.Roles.Pilot == Vessel.Player;
-        v.Bar.Fire(Arms, dt, trigger && Controls.Primary, trigger && Controls.PrimaryPressed);
+        v.Bar.Fire(Local, Arms, dt, trigger && Controls.Primary, trigger && Controls.PrimaryPressed);
     }
 }

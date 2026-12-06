@@ -81,7 +81,7 @@ public partial class CreatureBodies : Node3D
         var clock = System.Diagnostics.Stopwatch.StartNew();
         WildlifePatch patch = Game.Zone.Wildlife;
         if (patch.Sim == null) return;
-        Vector3 feet = Game.Survivor.WorldFeet;
+        Vector3 feet = Game.Local.Body.WorldFeet;
         _seen.Clear();
         Fit(patch.Sim, patch.Origin, feet, deep: false);
         foreach (DeepSite s in patch.Sites) Fit(s.Sim, s.GlobalPosition, feet, deep: true);
@@ -107,7 +107,7 @@ public partial class CreatureBodies : Node3D
 
     void Fit(WildSim sim, Vector3 origin, Vector3 feet, bool deep)
     {
-        bool onFoot = Game.Survivor.Body.Frame == null && Game.Survivor.Seated == null;
+        bool onFoot = Game.Local.Body.Body.Frame == null && Game.Local.Body.Seated == null;
         foreach (Creature c in sim.Creatures)
         {
             if (c.Removed || c.Dead || c.Rig == null || c.Species.Rig == RigKind.Swarm || c.InWalls) continue;
@@ -167,7 +167,7 @@ public partial class CreatureBodies : Node3D
             Give(parts[^1]);
             parts.RemoveAt(parts.Count - 1);
         }
-        Vector3 feet = Game.Survivor.WorldFeet;
+        Vector3 feet = Game.Local.Body.WorldFeet;
         for (int i = 0; i < _caps.Count; i++)
         {
             Pose(parts[i], _caps[i].A + origin, _caps[i].B + origin, _caps[i].R);

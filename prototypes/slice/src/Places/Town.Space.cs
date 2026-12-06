@@ -127,8 +127,8 @@ public sealed partial class Town
     /// <summary>The last tick's keeping apart, ms (measurements).</summary>
     public float LastApartMs { get; private set; }
 
-    /// <summary>Once a tick, after everyone has moved: bodies apart, you stepped round, pushes answered (<paramref name="all"/>: else only those out on runs, the place down).</summary>
-    void KeepApart(Vector3 player, float dt, bool all = true)
+    /// <summary>Once a tick, after everyone has moved: bodies apart, the sleepers stepped round, pushes answered (<paramref name="all"/>: else only those out on runs, the place down).</summary>
+    void KeepApart(float dt, bool all = true)
     {
         long from = System.Diagnostics.Stopwatch.GetTimestamp();
         _space.Bodies.Clear();
@@ -146,9 +146,10 @@ public sealed partial class Town
             _gapAt.Add(float.NaN);
         }
         if (_bodies.Count < (all ? 1 : 2)) return;
-        // You are a body they keep off too (you aren't moved: your share is dropped); walking into them is the push rule's
-        // (Town.Colliders). Your share isn't nothing, so one in you is moved off you at their own give: a braced guard least.
-        if (_places.Zone.Wildlife.Player is { Attackable: true }) _space.Bodies.Add(new PersonalSpace.Body { Pos = player, Radius = Slice.Player.Survivor.Radius - 0.03f, Give = PlayerGive, Keep = FromStranger }); // (just inside their capsules' touch)
+        // Each sleeper on foot is a body they keep off too (not moved: their share is dropped); walking into them is the push rule's
+        // (Town.Colliders). A sleeper's share isn't nothing, so one in them is moved off at their own give: a braced guard least.
+        foreach (var (who, feet) in _sleepers)
+            if (who.Attackable) _space.Bodies.Add(new PersonalSpace.Body { Pos = feet, Radius = Slice.Player.Survivor.Radius - 0.03f, Give = PlayerGive, Keep = FromStranger }); // (just inside their capsules' touch)
         _space.Resolve(dt, _openAt ??= Stands, 4);
         if (_space.WorstOverlap > WorstOverlap)
         {
@@ -157,8 +158,6 @@ public sealed partial class Town
             string Who(int k) => k < _bodies.Count ? $"{_bodies[k].Job} at {_bodies[k].Pos.X:F1},{_bodies[k].Pos.Y:F1},{_bodies[k].Pos.Z:F1} {(Open(_bodies[k].Pos) ? "open" : "in a wall")}{(_bodies[k].Sitting ? " sitting" : "")}{(_bodies[k].Now > 0.1f ? " walking" : "")}" : "you";
             WorstNote = $"{Who(wa)} and {Who(wb)}";
         }
-        // (You shove at your own pace: one you walk into is moved off you as fast as you come on, or you would be in them.)
-        float yourPace = _hadPlayer && dt > 0f ? MathF.Max(PartPace, new Vector2(player.X - _lastPlayer.X, player.Z - _lastPlayer.Z).Length() / dt) : PartPace;
         for (int i = 0; i < _bodies.Count; i++)
         {
             Person p = _bodies[i];
@@ -168,9 +167,12 @@ public sealed partial class Town
             p.Clear = b.Clear;
             Vector3 room = b.Room * RoomPace * dt;
             if (room.LengthSquared() > 1e-10f && Floor(i, b.Pos + room)) by += Unpressed(p, b.Pos, b.Pos + room) - b.Pos; // (into nobody else)
-            // Parted at a walk at most, over as many ticks as it takes: never shoved across the floor at once.
-            bool onYou = new Vector2(was.X - player.X, was.Z - player.Z).Length() < BodyRadius(p) + Slice.Player.Survivor.Radius + 0.15f;
-            float most = (onYou ? yourPace + PartPace : PartPace) * dt;
+            // Parted at a walk at most, over as many ticks as it takes: never shoved across the floor at once. (A sleeper shoves at
+            // their own pace: one they walk into is moved off them as fast as they come on, or they would be in them.)
+            float most = PartPace * dt;
+            foreach (var (who, feet) in _sleepers)
+                if (new Vector2(was.X - feet.X, was.Z - feet.Z).Length() < BodyRadius(p) + Slice.Player.Survivor.Radius + 0.15f)
+                    most = MathF.Max(most, (MathF.Max(PartPace, (who.Sleeper.Body.Body.Velocity with { Y = 0f }).Length()) + PartPace) * dt);
             p.Pos = was + (by.LengthSquared() > most * most ? by.Normalized() * most : by);
             OffParts(p, was, 0f); // (never parted into furniture: back where they were if it would)
             if (b.Wait > 0f) p.Yield = MathF.Max(p.Yield, b.Wait);

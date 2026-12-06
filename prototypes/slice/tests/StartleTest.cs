@@ -164,7 +164,7 @@ public partial class StartleTest : Node
         WeaponDef rifle = _game.Arms.Table.Get("line-rifle");
         Vector3 beside = town.World(anchor.Pos + (stand - anchor.Pos) * 0.5f);
         for (int i = 0; i < 20; i++) { TopUp(); _drive.Face(beside); yield return 0; }
-        _game.Arms.Fire(rifle, 1);
+        _game.Arms.Fire(_game.Local, rifle, 1);
         foreach (int x in Watch(town, place, "a shot beside them", null)) yield return x;
 
         // One of them (armed if any are) with others near blown up by a rocket.
@@ -177,14 +177,14 @@ public partial class StartleTest : Node
         WeaponDef rocket = WorldFire.Rocket(_game);
         for (int i = 0; i < 20; i++) { TopUp(); _drive.Face(town.World(victim.Pos + Vector3.Up * 1f)); yield return 0; }
         var (fired, blasts, hits) = (_game.Arms.Fired, _game.Arms.Blasts, _game.Arms.PersonHits);
-        _game.Arms.Fire(rocket, 1);
+        _game.Arms.Fire(_game.Local, rocket, 1);
         for (int i = 0; i < 180 && !victim.Dead; i++) { TopUp(); yield return 0; }
         if (!victim.Dead)
         {
             // (The rocket went wide: the same kill as its blast's, on them.)
             GD.Print($"  (the rocket missed ({rocket.Id}: {_game.Arms.Fired - fired} fired, {_game.Arms.Blasts - blasts} blasts, {_game.Arms.PersonHits - hits} people hit, they're {(victim.Dead ? "dead" : $"{victim.Health.Current:F0} health")}, {(town.World(victim.Pos) - _game.Survivor.WorldFeet).Length():F1} m off): the blast's kill dealt on them)");
             town.Hit(victim, town.World(victim.Pos + Vector3.Up), (town.World(victim.Pos) - _game.Survivor.WorldFeet).Normalized(), 1f, Slice.Game.Game.EndOf(rocket.Kill));
-            town.Struck(victim, 9999f, DamageClass.Explosive, byPlayer: true);
+            town.Struck(victim, 9999f, DamageClass.Explosive, _game.Local);
         }
         foreach (int x in Watch(town, place, $"one blown up ({victim.Job}{(Weapons.Armed(victim.Figure.Prop) ? ", armed" : "")}, {(victim.Gone ? "nothing left" : "a body")})", victim)) yield return x;
     }

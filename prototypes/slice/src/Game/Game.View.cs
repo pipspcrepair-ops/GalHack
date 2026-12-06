@@ -38,7 +38,7 @@ public partial class Game
     /// <summary>A vessel's chase view stands this far above behind, radians.</summary>
     public const float VesselRise = 0.3f;
 
-    public OrbitMode Following => Survivor?.Seated is Vessel ? OrbitMode.Vessel : Survivor?.OnBike != null ? OrbitMode.Bike : OrbitMode.Foot;
+    public OrbitMode Following => Local?.Body.Seated is Vessel ? OrbitMode.Vessel : Local?.Body.OnBike != null ? OrbitMode.Bike : OrbitMode.Foot;
 
     /// <summary>The zoom limits for a mode, in its units (metres, or hull sizes).</summary>
     public static (float Near, float Far) ZoomLimits(OrbitMode mode) => mode switch
@@ -64,7 +64,7 @@ public partial class Game
             if (!was) _holdWas = _hold = Camera.GlobalTransform.Basis.GetRotationQuaternion();
             _held = _heldWas = 1f;
             Vector2 turn = LookTurn(c);
-            Vector3 up = Following == OrbitMode.Vessel ? new Basis(_hold).Y : Survivor.WorldUp();
+            Vector3 up = Following == OrbitMode.Vessel ? new Basis(_hold).Y : Local.Body.WorldUp();
             _hold = (new Quaternion(up.Normalized(), -turn.X) * _hold * new Quaternion(Vector3.Right, -turn.Y)).Normalized();
             c.Look = Vector2.Zero; // turns the camera, not you, the bike or the ship
         }
@@ -85,21 +85,21 @@ public partial class Game
     }
 
     /// <summary>
-    /// The look's lead this frame (<see cref="Survivor.ViewLead"/>): on foot and on the bike, the mouse moved since the last tick
+    /// The look's lead this frame (<see cref="Local.Body.ViewLead"/>): on foot and on the bike, the mouse moved since the last tick
     /// as the next tick turns it; on the bike, its last tick's turn of the view as far as the bike is drawn through it.
     /// </summary>
     Vector2 ViewLead()
     {
-        if (Phase != Phase.Playing || Suit.Dead || Survivor.Seated != null || FreeLook) return Vector2.Zero;
+        if (Phase != Phase.Playing || Local.Suit.Dead || Local.Body.Seated != null || FreeLook) return Vector2.Zero;
         Vector2 turn = Menu.IsOpen ? Vector2.Zero : LookTurn(Controls);
-        float behind = Survivor.OnBike is HoverBike bike ? (1f - (float)Engine.GetPhysicsInterpolationFraction()) * bike.LastTurn : 0f;
+        float behind = Local.Body.OnBike is HoverBike bike ? (1f - (float)Engine.GetPhysicsInterpolationFraction()) * bike.LastTurn : 0f;
         return new Vector2(-turn.X - behind, -turn.Y);
     }
 
     /// <summary>This frame's view, from exactly the transforms everything is drawn with this frame.</summary>
     Transform3D View(float dt)
     {
-        if (!ThirdPerson) return CloseUpView(Survivor.Eye());
+        if (!ThirdPerson) return CloseUpView(Local.Body.Eye());
         OrbitMode mode = Following;
         float zoom = _zoom[(int)mode];
         if (float.IsNaN(_zoomShown) || _zoomShownFor != mode) _zoomShown = zoom;
@@ -109,12 +109,12 @@ public partial class Game
         float held = Mathf.Lerp(_heldWas, _held, f);
         Basis Turn(Basis frame) => held <= 0f ? frame : new Basis(frame.GetRotationQuaternion().Slerp(_holdWas.Slerp(_hold, f), held));
         Camera.Fov = Settings.Fov;
-        if (Survivor.Seated is Vessel v) return Chase(Zone, v, _zoomShown, Turn);
+        if (Local.Body.Seated is Vessel v) return Chase(Zone, v, _zoomShown, Turn);
         // On foot or on the bike: round the eye, behind it along its look (in the vessel's frame aboard one).
-        Transform3D eye = Survivor.Eye();
+        Transform3D eye = Local.Body.Eye();
         Basis b = Turn(eye.Basis.Orthonormalized());
         Vector3 back = b * new Vector3(0f, 0.13f, 1f);
-        float d = Clear(Zone, Survivor.Aboard, null, eye.Origin, back, _zoomShown * back.Length(), 0.3f) / back.Length();
+        float d = Clear(Zone, Local.Body.Aboard, null, eye.Origin, back, _zoomShown * back.Length(), 0.3f) / back.Length();
         return new Transform3D(b, eye.Origin + back * d);
     }
 

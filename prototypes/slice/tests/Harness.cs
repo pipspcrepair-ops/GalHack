@@ -26,7 +26,7 @@ namespace Slice.Tests;
 /// the ship set down whole beside the sleeper, and set down on its gear once it has come down through a world's crossing (the
 /// landing itself is LandingTest's, so no other scene lands by flight on its way to its point). A start that can't be reached
 /// throws, so the suite reports it as its own failure.
-/// <see cref="AddSleeper"/> and <see cref="SaveAndReload"/> fail loudly until root-fix tasks T2.3 and T3.3b give the game what they need.
+/// <see cref="SaveAndReload"/> fails loudly until root-fix task T3.3b gives the game what it needs.
 /// </summary>
 public sealed class Harness
 {
@@ -362,8 +362,27 @@ public sealed class Harness
 
     // ---- Sleepers and saves ---------------------------------------------------------------------------------------------------
 
-    /// <summary>Another sleeper on a world (ARCHITECTURE.md 2c). Fails loudly: the game holds one sleeper until root-fix task T2.3.</summary>
-    public IEnumerable<int> AddSleeper(WorldKey world) => throw new NotImplementedException($"Harness.AddSleeper({world}): the game holds one sleeper until root-fix task T2.3");
+    /// <summary>
+    /// Another sleeper (ARCHITECTURE.md rule 4) woken on a world by the game's own <see cref="Game.Game.AddSleeper"/>, on the ground at a
+    /// point, and held there till the ground's collision round them is built (a minute at most by the clock); <paramref name="made"/>
+    /// is given them. Only the world the local sleeper is in can be named until T2.4 attaches every world's systems to every sleeper:
+    /// any other throws.
+    /// </summary>
+    public IEnumerable<int> AddSleeper(WorldKey world, Vector3 at, Action<Slice.Player.Sleeper> made)
+    {
+        if (world != Here()) throw new InvalidOperationException($"harness: a sleeper is added to the world the local sleeper is in ({Here()}), not {world}, until T2.4");
+        SurfaceZone zone = Game.Zone;
+        Vector3 feet = zone.GroundAt(at.X, at.Z) + Vector3.Up * 0.2f;
+        Slice.Player.Sleeper s = Game.AddSleeper(zone, feet);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed.TotalSeconds < 60 && !zone.Streamer.ReadyAround(feet, 1, needCollision: true))
+        {
+            if (s.Body.WorldFeet.Y < feet.Y - 1f) s.Body.PlaceOutside(feet.ToNumerics());
+            yield return 0;
+        }
+        GD.Print($"  (harness: sleeper {Game.Sleepers.Count} woken on {world} at {feet})");
+        made(s);
+    }
 
     /// <summary>The game saved and loaded again. Fails loudly: the game has no saves until root-fix task T3.3b.</summary>
     public IEnumerable<int> SaveAndReload() => throw new NotImplementedException("Harness.SaveAndReload: the game has no saves until root-fix task T3.3b");

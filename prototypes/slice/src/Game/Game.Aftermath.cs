@@ -30,9 +30,6 @@ public partial class Game
     /// <summary>Bags tossed down at gunpoint (tests).</summary>
     public int Offered { get; private set; }
 
-    /// <summary>The creature that last hurt the sleeper (wildlife's), and on which physics frame: a death within a moment of it is theirs.</summary>
-    Creature _hurtBy;
-    ulong _hurtAt;
     /// <summary>What each one gave up at gunpoint: their bag on death holds only the rest.</summary>
     readonly Dictionary<Creature, Bill> _given = new();
     int _risenTick;
@@ -41,13 +38,6 @@ public partial class Game
     {
         Zone.Loot.BagSize = Zone.Data.Rules.Containers.Bag;
         Zone.Loot.YourColour = BagColour(Slice.Player.CharacterModel.Sleeper.Figure);
-    }
-
-    /// <summary>Something of the wildlife hurt the sleeper (a blow, a hold): if they die of it, it was theirs.</summary>
-    void HurtBy(Creature c)
-    {
-        _hurtBy = c;
-        _hurtAt = Engine.GetPhysicsFrames();
     }
 
     /// <summary>
@@ -59,17 +49,17 @@ public partial class Game
     {
         WildlifePatch patch = Zone.Wildlife;
         if (patch?.Sim == null) return;
-        Creature killer = _hurtBy != null && !_hurtBy.Removed && Engine.GetPhysicsFrames() - _hurtAt < 180 ? _hurtBy : null;
-        _hurtBy = null;
+        Creature killer = Local.HurtBy is { Removed: false } by && Engine.GetPhysicsFrames() - Local.HurtAt < 180 ? by : null;
+        Local.HurtBy = null;
         WildSim sim = null;
         Vector3 origin = patch.Origin;
-        if (killer != null) sim = patch.SimOf(killer, out origin, out _);
+        if (killer != null) sim = patch.SimOf(killer, out origin);
         else if (!Sheltered(feet)) sim = patch.Sim;
         if (sim != null)
         {
-            Species s = Slice.Player.CharacterModel.Corpse(Suit.Sim.Player.Gear.HelmetOn);
+            Species s = Slice.Player.CharacterModel.Corpse(Local.Suit.Sim.Player.Gear.HelmetOn);
             Creature body = killer?.Space != null ? sim.SpawnIn(s, killer.Space, feet - origin) : sim.Spawn(s, feet - origin);
-            body.Yaw = Survivor.Yaw;
+            body.Yaw = Local.Body.Yaw;
             body.HitDir = fall;
             sim.Kill(body, killer?.AsTarget); // (a Husk's kill: it kneels on it, Brain.Infest)
             Body = body;
@@ -77,8 +67,8 @@ public partial class Game
         }
         // Nobody goes on fighting a body.
         Vector3 things = DeathBag?.Position ?? feet; // (what there is to go through)
-        Brain.TargetDied(patch.Sim, patch.Player, patch.PatchLocal(things));
-        foreach (DeepSite site in patch.Sites) Brain.TargetDied(site.Sim, site.Player, site.Local(things));
+        Brain.TargetDied(patch.Sim, Local.Target, patch.PatchLocal(things));
+        foreach (DeepSite site in patch.Sites) Brain.TargetDied(site.Sim, site.FrameOf(Local.Target), site.Local(things));
         foreach (Town t in _towns) t.StandDown();
     }
 

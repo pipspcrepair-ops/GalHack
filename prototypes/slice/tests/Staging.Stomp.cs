@@ -46,7 +46,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(10)) yield return x;
         // Look up at it, a little above the foot that will come down.
         _game.Survivor.Pitch = 0.35f;
-        bool started = Attacks.Start(patch.Sim, c, patch.Player);
+        bool started = Attacks.Start(patch.Sim, c, _game.Local.Target);
         GD.Print($"(stomp: started {started}, move {c.Move}, wind-up {c.WindupLength:F2} s, a {b.Size:F1} m {giant.CommonName})");
         for (int i = 0; i < 120 && c.Phase == AttackPhase.Windup && c.PhaseTime < c.PhaseLength * 0.8f; i++) yield return 0;
         foreach (int x in Shot(Path.Combine(dir, "tell.png"))) yield return x;

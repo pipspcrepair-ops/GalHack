@@ -54,22 +54,22 @@ public partial class Game
         Zone.AddChild(new RuinLoot { Name = "Ruin loot", Zone = Zone, Focus = Focus });
         Hulks = new Hulks { Name = "Hulks", Zone = Zone, Focus = Focus, Places = Places };
         Zone.AddChild(Hulks);
-        Sky = new SkyTraffic { Name = "SkyTraffic", Zone = Zone, Focus = () => Survivor.WorldFeet, Eye = () => Camera.GlobalPosition };
+        Sky = new SkyTraffic { Name = "SkyTraffic", Zone = Zone, Focus = () => Local.Body.WorldFeet, Eye = () => Camera.GlobalPosition };
         Zone.AddChild(Sky);
         Caves = new Caves
         {
-            Name = "Caves", Zone = Zone, Feet = () => Survivor.WorldFeet, Look = () => Survivor.WorldLook(), Deep = Places.Fauna,
-            OnFoot = () => Survivor.Seated == null && Survivor.Body.Frame == null && !Suit.Dead,
-            Indoors = () => Places.PlaceAt(Survivor.WorldFeet) != null || Bunker.Inside(Survivor.WorldFeet, Zone),
+            Name = "Caves", Zone = Zone, Feet = () => Local.Body.WorldFeet, Look = () => Local.Body.WorldLook(), Deep = Places.Fauna,
+            OnFoot = () => Local.Body.Seated == null && Local.Body.Body.Frame == null && !Local.Suit.Dead,
+            Indoors = () => Places.PlaceAt(Local.Body.WorldFeet) != null || Bunker.Inside(Local.Body.WorldFeet, Zone),
             // The bunker is dug rock, but it is not a cave: no cave creature is put in it, nor in rock near it.
             Keep = p => Bunker != null && Bunker.Over(p, Slice.Start.Bunker.KeepClear),
         };
         Zone.AddChild(Caves);
-        Underworld = new Underworld { Name = "Underworld", Zone = Zone, Feet = () => Survivor.WorldFeet, Look = () => Survivor.WorldLook(), Deep = Places.Fauna };
+        Underworld = new Underworld { Name = "Underworld", Zone = Zone, Feet = () => Local.Body.WorldFeet, Look = () => Local.Body.WorldLook(), Deep = Places.Fauna };
         Zone.AddChild(Underworld);
-        Doors = new BlockDoors { Name = "BlockDoors", Zone = Zone, Feet = () => Survivor.WorldFeet };
+        Doors = new BlockDoors { Name = "BlockDoors", Zone = Zone, Feet = () => Local.Body.WorldFeet };
         Zone.AddChild(Doors);
-        Fields = new ForceFields { Name = "ForceFields", ZoneOf = () => Zone, Feet = () => Survivor.WorldFeet, Doors = Doors };
+        Fields = new ForceFields { Name = "ForceFields", ZoneOf = () => Zone, Feet = () => Local.Body.WorldFeet, Doors = Doors };
         AddChild(Fields);
         Zone.Wildlife.SolidAt = Places.SolidAt;
         Zone.Wildlife.StandingAt = p => Places.TownHolding(p, BandReach)?.Standing ?? 0f;
@@ -93,22 +93,21 @@ public partial class Game
 
     /// <summary>
     /// A hazard went up in a place (a blasting crate, a fuel drum, gas): a flash, a bang and a cloud of grit,
-    /// and the survivor, the creatures and the structures within its reach take it by how near they are, as
+    /// and every sleeper, creature and structure within its reach takes it by how near they are, as
     /// a structure's blocks do (the place's own blocks already have). Its neighbours follow on their own.
     /// </summary>
     void OnExploded(Vector3 at, float radius, float damage)
     {
         float Falloff(float d) => 1f - d / radius * 0.75f;
-        float near = (Survivor.WorldFeet + Vector3.Up * 0.9f).DistanceTo(at);
-        if (near < radius)
+        foreach (Slice.Player.Sleeper s in Sleepers)
         {
-            Suit.Hit(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit);
-            Hands?.Jolt(at, 0.6f * Falloff(near));
+            float near = (s.Body.WorldFeet + Vector3.Up * 0.9f).DistanceTo(at);
+            if (s.Body.Zone == Places.Zone && near < radius) s.Hurt(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit, at);
         }
         foreach (var c in Zone.Wildlife.Sim.Creatures.Concat(Zone.Wildlife.Sites.SelectMany(s => s.Sim.Creatures)).ToList())
         {
             float d = Zone.Wildlife.WorldOf(c).DistanceTo(at);
-            if (!c.Dead && d < radius) Zone.Wildlife.Damage(c, damage * Falloff(d));
+            if (!c.Dead && d < radius) Zone.Wildlife.Damage(c, damage * Falloff(d), source: null);
         }
         var point = new System.Numerics.Vector3(at.X, at.Y, at.Z);
         foreach (Vessel v in Zone.Vessels)
@@ -154,12 +153,9 @@ public partial class Game
     }
 
     /// <summary>
-    /// Out of reach of whatever walks the surface: down in the ground (a cave, a hole, a basement)
-    /// or under a place's roof. The wildlife patch reads the planet's surface, not rooms.
+    /// Out of reach of whatever walks the surface, at a spot in the zone: down in the ground (a cave, a hole, a basement) or under a
+    /// place's roof; wind and tornadoes can't touch what stands there. The wildlife patch reads the planet's surface, not rooms.
     /// </summary>
-    public bool Sheltered() => Sheltered(Survivor.WorldFeet);
-
-    /// <summary>The same for any spot in the zone: wind and tornadoes can't touch what stands there.</summary>
     public bool Sheltered(Vector3 feet)
     {
         if (feet.Y < Zone.GroundAt(feet.X, feet.Z).Y - 2.5f) return true;
@@ -170,10 +166,10 @@ public partial class Game
     /// Out of a storm's reach: in shelter, inside a vessel, or under something solid (a base's roof, an
     /// overhang; aboard, the structure's own, through its cabin). Only from a physics step.
     /// </summary>
-    public bool UnderCover()
+    public bool UnderCover(Survivor body)
     {
-        if (Sheltered() || Survivor.Seated != null || (Survivor.Aboard != null && !Survivor.OnOuterHull)) return true;
-        return Zone.Look(Survivor.WorldEye(), Vector3.Up, 20f, Mask.Cover, out _, Survivor.Aboard);
+        if (Sheltered(body.WorldFeet) || body.Seated != null || (body.Aboard != null && !body.OnOuterHull)) return true;
+        return body.Zone.Look(body.WorldEye(), Vector3.Up, 20f, Mask.Cover, out _, body.Aboard);
     }
 
     // ---- Climbing ---------------------------------------------------------------------------------
@@ -181,7 +177,7 @@ public partial class Game
     /// <summary>What holds the survivor up this tick: a ladder they reach (climbed the way they look, Space lets go), a lift shaft (Space and Ctrl ride it, easing level with a stop when let go).</summary>
     void Climb(Controls c)
     {
-        Survivor s = Survivor;
+        Survivor s = Local.Body;
         // A ladder someone built (a base's, a vessel's) is climbed like a place's, inside its cabin or out.
         if (BuiltLadderAt(s, out LadderHold built))
         {

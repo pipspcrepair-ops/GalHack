@@ -151,7 +151,7 @@ public sealed partial class Staging
         _game.Torch.Visible = true;
         foreach (int x in _drive.LookAt(deep.World(hunter.Position) + Vector3.Up * 0.8f, 20)) yield return x;
         Wildlife.TellEvent? told = null;
-        deep.Told += e => { if (e.Target == deep.Player) told ??= e; };
+        deep.Told += e => { if (e.Target == deep.FrameOf(_game.Local.Target)) told ??= e; };
         // STAGING: only this hunter wakes; the rest of the place is taken out of the shot.
         foreach (var c in deep.Sim.Creatures.Where(c => c != hunter)) deep.Sim.Remove(c);
         _game.Zone.Wildlife.Frozen = false;

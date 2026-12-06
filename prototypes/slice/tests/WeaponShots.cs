@@ -134,7 +134,7 @@ public partial class WeaponShots : Node
 
     Vector3 Centre(Creature c)
     {
-        _game.Zone.Wildlife.SimOf(c, out Vector3 o, out _);
+        _game.Zone.Wildlife.SimOf(c, out Vector3 o);
         return c.Rig.BoundsCenter + o;
     }
 
