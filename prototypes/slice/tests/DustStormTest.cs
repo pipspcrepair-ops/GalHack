@@ -74,10 +74,8 @@ public partial class DustStormTest : Node
         WeatherState storm = _data.State(WeatherKind.DustStorm);
         // The kinds whose weather has dust storms, and those whose never does (every kind a test plays, read from the weather data:
         // none named), each world rolled from one of them.
-        bool Dusty((string Id, Archetype Archetype, int Variant) t) =>
-            new WeatherSim(_data, SurfaceWeather.ArchetypeFor(PlanetSpec.Roll(1, t.Archetype, t.Variant) with { Modifiers = Modifier.None }), 1).Share(WeatherKind.DustStorm) > 0f;
-        var dusty = Slice.Game.WorldChoice.LayerTypes.Where(Dusty).ToList();
-        var still = Slice.Game.WorldChoice.LayerTypes.Where(t => !Dusty(t)).ToList();
+        var dusty = RegionTest.KindsWhere(_data, s => s.Share(WeatherKind.DustStorm) > 0f);
+        var still = RegionTest.KindsWhere(_data, s => s.Share(WeatherKind.DustStorm) <= 0f);
         World RollOf(List<(string Id, Archetype Archetype, int Variant)> kinds)
         {
             var t = kinds[_rng.Next(kinds.Count)];
