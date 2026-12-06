@@ -37,9 +37,9 @@ public partial class ClaimsTest : FocusScene
         foreach (int x in CoreShotOut()) yield return x;
         Lootable theirs = null, ours = null;
         foreach (int x in Spilled(Claim.Of(Faction.Reavers), new Vector3(-12f, 0f, 8f), b => theirs = b)) yield return x;
-        Check(theirs != null && theirs.Name == "Bag", $"a stranger's hold broken open spills its cargo into a bag that is theirs, not one called yours ({Said(theirs)})");
+        Check(theirs != null && theirs.Name == "Bag" && theirs.Claim == Claim.Of(Faction.Reavers), $"a stranger's hold broken open spills its cargo into a bag that is theirs, not one called yours ({Said(theirs)})");
         foreach (int x in Spilled(Claim.Sleepers, new Vector3(12f, 0f, 8f), b => ours = b)) yield return x;
-        Check(ours != null && ours.Name == "Your bag", $"our own hold broken open spills its cargo into your bag ({Said(ours)})");
+        Check(ours != null && ours.Name == "Your bag" && ours.Claim.Ours, $"our own hold broken open spills its cargo into your bag ({Said(ours)})");
     }
 
     static string Said(Lootable bag) => bag == null ? "no bag beside it" : $"'{bag.Name}', claim {bag.Claim}, {bag.Storage.Count("stone")} stone";
