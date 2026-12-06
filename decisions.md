@@ -17,6 +17,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Sleepers, death and respawn
 
+- **Corpse where you die**: the corpse and bag stay in whatever world the sleeper is in, a cabin world included; any bag goes once emptied. "any world they're currently in, including cabin world" (6 Dec) → root-fix-tasks.md T2.3, T2.7; DESIGN 705
 - **Sleepers, never castaways**: the player is a sleeper, the faction the Sleepers (13 Nov) → §1
 - **Death drop**: the bag holds everything not on the Belt. "Everything that isn't in the players belt is dropped" (4 Dec) → §8, §19
 - **The Belt**: the personal toolbar is called the Belt; "bag" means only the death drop (4 Dec) → §8, §13
