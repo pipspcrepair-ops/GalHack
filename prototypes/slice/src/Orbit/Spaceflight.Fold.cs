@@ -458,7 +458,7 @@ public partial class Spaceflight
 
     /// <summary>
     /// What the ledger kept of a system's zones put back where it was, in each zone made so far: each structure from its
-    /// blueprint at its place and turn with what it held, each container with its contents, each under its record's id.
+    /// blueprint at its place and turn with what it held and its rooms' air, each container with its contents, each under its record's id.
     /// </summary>
     void Restore(Abroad a)
     {
@@ -479,6 +479,7 @@ public partial class Spaceflight
                 w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
                 w.Binding.Teleport();
                 w.Storage.AddAll(items);
+                w.Restore(kept.Air, Game.Clock);
                 _ids[w] = id;
             }
             // A container comes back with its claim; its label (an object reference) is lost until T3.1a gives things IDs.
@@ -500,7 +501,7 @@ public partial class Spaceflight
         return thing switch
         {
             Vessel { Derelict: not null } => null,
-            Vessel v when Turned(v.Body.Rotation) is var t => new ZoneLedger.Placing(Blueprint.Save(v.Structure), Floats(Here(v.Body.Position)), new[] { t.X, t.Y, t.Z, t.W }),
+            Vessel v when Turned(v.Body.Rotation) is var t => new ZoneLedger.Placing(Blueprint.Save(v.Structure), Floats(Here(v.Body.Position)), new[] { t.X, t.Y, t.Z, t.W }, v.AirRecords()),
             Lootable l => new ZoneLedger.Placing(null, Floats(Here(l.Position.ToNumerics())), null),
             _ => null,
         };

@@ -692,5 +692,5 @@ public partial class Spaceflight : Node
     Exposure Vacuum(Pos p, double time) => Game.Local.Suit.Exposure(p, time);
 
     /// <summary>Space itself: no air (the helmet seals, the suit's oxygen runs down), a sealed suit's slow chill, background radiation.</summary>
-    public Exposure Space(Pos p, double time) => new(Rules.Space.VacuumC, 0, Rules.Space.Radiation, null, "Space", double.PositiveInfinity);
+    public Exposure Space(Pos p, double time) => Rules.Space.Vacuum;
 }

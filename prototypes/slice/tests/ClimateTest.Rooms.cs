@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class ClimateTest
 {
-    /// <summary>STAGING: rooms' air at this many times play speed, so the minutes pass in seconds of the run.</summary>
+    /// <summary>STAGING: the game clock, and so rooms' air, at this many times play speed, so the minutes pass in seconds of the run.</summary>
     const double AirSpeedUp = 8;
 
     Pos Here => new(Me.Body.WorldPosition.X, Me.Body.WorldPosition.Y, Me.Body.WorldPosition.Z);
@@ -78,7 +78,7 @@ public partial class ClimateTest
         Check(placed == PlaceError.None && room.Powered && suit.InSealedRoom && suit.Room == RoomKind.Sealed,
             $"a door in its wall, shut, and its generator on: sealed and powered ({placed}, powered {room.Powered}, {suit.Room}; aboard {Me.Aboard?.Name ?? "nothing"}, sealed rooms {GalHack.Structures.Rooms.Detect(s).Sealed.Count()}, door open {BlockDoors.IsOpen(room, doorCell)})");
         if (suit.Air == null) yield break;
-        suit.ClimateTimeScale = AirSpeedUp;
+        _game.ClockScale = AirSpeedUp;
         (double, double) was = (climate.ColdestC, climate.HottestC);
 
         // A cold world and a hot one: the room starts as the outside and eases to comfortable.
@@ -146,8 +146,8 @@ public partial class ClimateTest
         Check(suit.InSealedRoom && RoomC < band.LowC,
             $"shut again, it starts from the cold that came in: {RoomC:F0} Â°C");
 
-        // Space outside, by the same rule (STAGING: the orbit's own outside set on the suit, as Spaceflight sets it on the way up).
-        suit.Beyond = _game.Spaceflight.Space;
+        // Space outside, by the same rule (STAGING: the orbit's own outside set on the suit, as Spaceflight sets it on the way up, and round the room).
+        suit.Beyond = Zone.Space = _game.Spaceflight.Space;
         double vacuumC = _game.Spaceflight.Space(Here, suit.Sim.Time).Temperature;
         for (int i = 0; i < 60 * 30 && Math.Abs(RoomC - climate.SealedRoomC) > 0.5; i++) { Keep(); yield return 0; }
         double spaceHeld = RoomC, spaceO2 = suit.Last.Exposure.OxygenPercent;
@@ -160,7 +160,7 @@ public partial class ClimateTest
         double spaceShare = (climate.SealedRoomC - spaceDrift) / (climate.SealedRoomC - vacuumC);
         Check(suit.Room == RoomKind.Unpowered && spaceShare > 0.7 && spaceDriftO2 < 4 && suit.Last.Exposure.Volume == null,
             $"power off in orbit, it drifts toward space: {spaceDrift:F0} °C ({spaceShare:P0} of the way to {vacuumC:F0}) and {spaceDriftO2:F1}% oxygen after {Since():F0} s");
-        suit.Beyond = null;
+        suit.Beyond = Zone.Space = null;
         room.PowerOn = true;
         foreach (int x in _drive.Wait(10)) yield return x;
 
@@ -178,7 +178,7 @@ public partial class ClimateTest
             $"with no pod the powered room holds its air then drifts like an unpowered one ({suit.Room}), and the missing pod gives no air");
 
         (climate.ColdestC, climate.HottestC) = was;
-        suit.ClimateTimeScale = 1;
+        _game.ClockScale = 1;
     }
 
     /// <summary>A shut room in a place in a blizzard: warmer than out there, not comfortable; its door open, it is out there.</summary>
@@ -238,7 +238,7 @@ public partial class ClimateTest
         sky.Land = null;
         sky.Snap(WeatherKind.Blizzard);
         var was = Pin(climate, -30);
-        _game.Suit.ClimateTimeScale = AirSpeedUp;
+        _game.ClockScale = AirSpeedUp;
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
         double inside = RoomC, outside = OutsideC;
@@ -252,7 +252,7 @@ public partial class ClimateTest
             $"its door open, it is the blizzard's: {opened:F0} Â°C ({OutsideC:F0} outside)");
         door.Target = 0f;
         (climate.ColdestC, climate.HottestC) = was;
-        _game.Suit.ClimateTimeScale = 1;
+        _game.ClockScale = 1;
         sky.Snap(WeatherKind.Clear);
         sky.Land = land;
         foreach (int x in OnOpenGround(Me.WorldFeet + new Vector3(80f, 0f, 0f))) yield return x;

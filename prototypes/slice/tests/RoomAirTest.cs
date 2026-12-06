@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using PlanetSurface.Poi;
+using PoiGenerator.Gen;
+using Slice.Places;
+using Slice.Player;
+using Slice.Surface;
+using Slice.Vessels;
+using SurvivalVitals.Model;
+using static GalHack.Testing.Checks;
+using N = System.Numerics;
+using PInt3 = PoiGenerator.Gen.Int3;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// Room air comes off the suit, and one breather (T2.3 slice 5). A sealed steel room is set down by the start (its generator fuelled,
+/// a life support pod in it), and the harness wakes a second sleeper: both stand in it with its power off (so its air holds as it is)
+/// and what the local sleeper's air comes to is the other's; with its power on and nobody aboard, air let down to almost nothing
+/// refills under its life support; the suit's tank holds what its gear says, an oxygen booster on, and tops up there. Then in a
+/// survivor town (forced) a closed room behind a door gives the sleeper its air: its own as the exposure, a room to top up in where
+/// that air is freely breathable and not where it isn't; and a person of the town held in that room with its air let down to none
+/// doesn't suffocate (people breathe through the breather from F2). A world whose town has no closed room behind a door is rolled
+/// again (another of its kind), three times at most.
+///
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoomAirTest.tscn [-Extra '--seed=N','--type=K']
+/// </summary>
+public partial class RoomAirTest : FocusScene
+{
+    protected override double WatchdogMinutes => 20;
+
+    Game.Game _game;
+    Driver _drive;
+    Sleeper _b;
+    /// <summary>The sealed room's checks are made on the first roll only.</summary>
+    bool _shared;
+    Sleeper A => _game.Local;
+    SurfaceZone Z => _game.Zone;
+    VitalsRules Rules => A.Suit.Sim.Data.Vitals;
+    const string TownFamily = "survivor_town";
+
+    protected override IEnumerable<int> Scenario()
+    {
+        var wanted = new Wanted("survivor town with a closed room behind a door (forced)", tries: 3);
+        foreach (WorldChoice world in World.Rerolls())
+        {
+            if (!wanted.Again) yield break;
+            PoiSiting.ForceFamily = TownFamily;
+            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
+            AddChild(_game);
+            _drive = new Driver(_game);
+            foreach (int x in _drive.UntilPlaying()) yield return x;
+            PoiSiting.ForceFamily = null;
+            Quiet(_game);
+            if (!_shared)
+            {
+                _shared = true;
+                foreach (int x in Shared()) yield return x;
+            }
+            ClosedRoom found = null;
+            foreach (int x in FindClosedRoom(r => found = r)) yield return x;
+            if (found == null) wanted.Lacked(world.ToString());
+            else
+            {
+                wanted.Have();
+                foreach (int x in TownRoom(found)) yield return x;
+            }
+            _game.QueueFree();
+            yield return 0;
+        }
+    }
+
+    // ---- Helpers --------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Every sleeper's health kept up (their air is what is tested): only the checks could kill them.</summary>
+    IEnumerable<int> Ticks(int n, Action each = null)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            foreach (Sleeper s in _game.Sleepers) s.Suit.Vitals.Health = Rules.Health.Max;
+            each?.Invoke();
+            yield return 0;
+        }
+    }
+
+    /// <summary>A sealed steel room 7 m across inside, 3 m tall: a core, a generator, a container and a life support pod in it.</summary>
+    Vessel SealedRoom(Vector3 near)
+    {
+        var text = new System.Text.StringBuilder("schema galhack.blueprint\nversion 1\nname \"Sealed\"\ngrid 1m\nmode base\ngravity off\n");
+        for (int y = 0; y <= 4; y++)
+        for (int z = -4; z <= 4; z++)
+        for (int x = -4; x <= 4; x++)
+            if (y == 0 || y == 4 || Math.Abs(x) == 4 || Math.Abs(z) == 4) text.Append($"block {x} {y} {z} iron-plated\n");
+        text.Append("block 3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 3 container-t1\nblock 2 1 3 life-support-pod\n");
+        Structure s = Blueprint.Load(text.ToString(), Z.Data.Catalogue, out List<string> errors);
+        if (s == null) throw new InvalidOperationException($"set-up: the sealed room's blueprint: {string.Join("; ", errors)}");
+        Vector3 site = ClimateTest.OpenGround(_game, near);
+        Vessel room = Vessel.SpawnBase(Z, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
+        room.Storage.Add("biofuel", 40); // its generator's fuel, in its storage
+        GD.Print($"  (set-up: a sealed room with life support set down at {site})");
+        return room;
+    }
+
+    // ---- One room, one air ----------------------------------------------------------------------------------------------------
+
+    IEnumerable<int> Shared()
+    {
+        Vessel room = SealedRoom(_game.Start + new Vector3(40f, 0f, 0f));
+        A.Body.PlaceAboard(room, new N.Vector3(-1f, 0.55f, 0f));
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), A.Body.WorldFeet + new Vector3(12f, 0f, 0f), s => _b = s)) yield return x;
+        _b.Body.PlaceAboard(room, new N.Vector3(1f, 0.55f, -1f));
+        foreach (int x in Ticks(90)) yield return x;
+
+        // Its power off, its air holds as it is; the local sleeper's air let down as if breathed down (STAGING).
+        room.PowerOn = false;
+        foreach (int x in Ticks(10)) yield return x;
+        RoomAir mine = A.Suit.Air;
+        if (mine != null) mine.Oxygen = 10;
+        foreach (int x in Ticks(5)) yield return x;
+        double theirs = _b.Suit.Last.Exposure.OxygenPercent;
+        Check(mine != null && A.Suit.InSealedRoom && _b.Suit.InSealedRoom && ReferenceEquals(mine, _b.Suit.Air) && Math.Abs(theirs - 10) < 0.01,
+            $"two sleepers in one sealed room breathe one air: the local sleeper's let down to 10% is the other's ({theirs:F1}%; sealed {A.Suit.InSealedRoom} and {_b.Suit.InSealedRoom}, one air {ReferenceEquals(mine, _b.Suit.Air)})");
+
+        // Power on and nobody aboard: under its life support the room's air refills all the same.
+        room.PowerOn = true;
+        foreach (int x in Ticks(30)) yield return x;
+        RoomAir air = A.Suit.Air;
+        Vector3 out1 = ClimateTest.OpenGround(_game, _game.Start + new Vector3(-30f, 0f, 0f));
+        A.Body.PlaceOutside((out1 + Vector3.Up * 0.3f).ToNumerics());
+        _b.Body.PlaceOutside((out1 + new Vector3(3f, 0.3f, 0f)).ToNumerics());
+        foreach (int x in Ticks(20)) yield return x;
+        bool left = A.Suit.Air != air && _b.Suit.Air != air;
+        if (air != null) air.Oxygen = 5; // STAGING: as if it had vented
+        foreach (int x in Ticks(60 * 30)) yield return x; // 30 s, its ease time (slice.json roomEaseSeconds)
+        double refilled = air?.Oxygen ?? 0;
+        Check(air != null && left && room.LifeSupport && refilled > 12,
+            $"a room's air goes on with nobody in it: under its life support, let down to 5%, it is {refilled:F1}% after 30 s with both sleepers out (life support {room.LifeSupport}, left {left})");
+
+        // The suit's tank: what its gear holds, an oxygen booster on; topped up in the room's air.
+        A.Body.PlaceAboard(room, new N.Vector3(-1f, 0.55f, 0f));
+        foreach (int x in Ticks(30)) yield return x;
+        SurvivalData data = A.Suit.Sim.Data;
+        Loadout gear = A.Suit.Sim.Player.Gear;
+        double bare = A.Suit.Sim.OxygenCapacity, suitOwn = gear.Total(data.Armor).OxygenCapacity;
+        gear.Boosters.Add("oxygen");
+        double boosted = A.Suit.Sim.OxygenCapacity, booster = data.Armor.Booster("oxygen").Modifiers.OxygenCapacity;
+        A.Suit.Vitals.Oxygen = boosted * 0.2;
+        foreach (int x in Ticks(60 * 10)) yield return x;
+        double topped = A.Suit.Vitals.Oxygen;
+        Check(bare == Rules.Oxygen.Max + suitOwn && boosted == bare + booster && A.Suit.Last.Exposure.Volume == VolumeKind.Room && topped == boosted,
+            $"the suit's tank holds what its gear says ({bare:F0}: {Rules.Oxygen.Max:F0} and the suit's {suitOwn:F0}; {boosted:F0} with an oxygen booster's {booster:F0}) and tops up in a room's air ({boosted * 0.2:F0} to {topped:F0} in 10 s)");
+        gear.Boosters.Remove("oxygen");
+        A.Body.PlaceOutside((out1 + Vector3.Up * 0.3f).ToNumerics());
+        _b.Body.PlaceOutside((out1 + new Vector3(3f, 0.3f, 0f)).ToNumerics());
+        foreach (int x in Ticks(20)) yield return x;
+    }
+
+    // ---- A closed room in a town ----------------------------------------------------------------------------------------------
+
+    /// <summary>A place's room shut behind a door: where to stand in it, and a second floor cell in it beside that.</summary>
+    sealed record ClosedRoom(Place Place, Place.Door Door, PInt3 Stand, PInt3 Beside);
+
+    IEnumerable<int> FindClosedRoom(Action<ClosedRoom> found)
+    {
+        var planet = Z.Planet;
+        PoiSite site = planet.Pois.FirstOrDefault(s => s.Family.Id == TownFamily && s.Instance?.Townsfolk != null);
+        if (site == null) yield break;
+        if (site.Instance.Mood == Mood.Hostile) site.Instance.Mood = Mood.Wary; // its people have only themselves to mind
+        Vector3 from = A.Body.WorldFeet;
+        Vector3 origin = planet.NearestCopy(new Vector3(site.Origin.X, from.Y, site.Origin.Z), from);
+        A.Body.PlaceOutside((ClimateTest.OpenGround(_game, origin + new Vector3(70f, 0f, 0f)) + Vector3.Up * 0.3f).ToNumerics());
+        Place p = null;
+        for (int i = 0; i < 60 * 60 && p is not { Ready: true }; i++)
+        {
+            p = _game.Places.PlaceOf(site);
+            foreach (int x in Ticks(1)) yield return x;
+        }
+        if (p is not { Ready: true } || p.Memory.Town == null) yield break;
+        bool Floor(PInt3 c) => p.Inst.Blocks.Get(c).IsAir && !p.Inst.Blocks.Get(c + PInt3.Down).IsAir;
+        foreach (Place.Door d in p.Doors)
+        {
+            if (d.Jammed || d.Lift >= 0 || d.Cells == null || d.Cells.Count == 0) continue;
+            var (a, b) = p.DoorSides(d);
+            foreach (PInt3 side in new[] { a, b })
+            {
+                if (!Floor(side)) continue;
+                float open = d.Open;
+                d.Open = 0f;
+                bool shut = p.ClosedRoom(side + PInt3.Up);
+                d.Open = 1f;
+                bool leaks = !p.ClosedRoom(side + PInt3.Up);
+                d.Open = open;
+                if (!shut || !leaks) continue;
+                PInt3[] round = { new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1) };
+                PInt3? beside = round.Select(r => side + r).Where(c => Floor(c) && !d.Cells.Contains(c) && !d.Cells.Contains(c + PInt3.Up)).Cast<PInt3?>().FirstOrDefault();
+                if (beside == null) continue;
+                found(new ClosedRoom(p, d, side, beside.Value));
+                yield break;
+            }
+        }
+    }
+
+    IEnumerable<int> TownRoom(ClosedRoom r)
+    {
+        Place place = r.Place;
+        Town town = place.Memory.Town;
+        r.Door.Target = 0f;
+        for (int i = 0; i < 240 && !r.Door.IsShut; i++) yield return 0;
+        A.Body.PlaceOutside(place.WorldOf(r.Stand, 0.05f).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        foreach (int x in Ticks(60)) yield return x;
+        double cap = A.Suit.Sim.OxygenCapacity;
+        A.Suit.Vitals.Oxygen = cap * 0.5;
+        foreach (int x in Ticks(60 * 5)) yield return x;
+        Exposure e = A.Suit.Last.Exposure;
+        RoomAir air = A.Suit.Air;
+        bool free = Rules.Oxygen.FreelyBreathable(e.OxygenPercent, e.Toxic, Rules.Temperature.HardToBreathe(e.Temperature));
+        bool topped = A.Suit.Vitals.Oxygen == cap;
+        Check(A.Suit.InSealedRoom && A.Suit.Room == RoomKind.Closed && air != null && e.OxygenPercent == air.Oxygen && (e.Volume == VolumeKind.Room) == free && topped == free,
+            $"a closed room in {place.Site.Name} gives the sleeper its air: {e.OxygenPercent:F1}% (the room's {air?.Oxygen:F1}%), toxic {e.Toxic}, a room to breathe {e.Volume == VolumeKind.Room} where it is freely breathable ({free}), the suit topped up {topped} (sealed room {A.Suit.InSealedRoom}, {A.Suit.Room})");
+
+        // A person of the town held in the same room, its air let down to none (STAGING), for longer than a held breath and more.
+        Town.Person who = town.People.FirstOrDefault(p => !p.Dead && !p.Gone);
+        if (who == null)
+        {
+            Fail($"set-up: a person of {place.Site.Name} to hold in its closed room ({town.People.Count} people, none alive)");
+            yield break;
+        }
+        Vector3 pin = town.Local(place.WorldOf(r.Beside, 0.05f));
+        float health = who.Health.Current;
+        double least = double.MaxValue;
+        foreach (int x in Ticks(60 * 25, () =>
+                 {
+                     who.Pos = pin;
+                     if (A.Suit.Air is { } held) held.Oxygen = 0;
+                     least = Math.Min(least, A.Suit.Last.Exposure.OxygenPercent);
+                 })) yield return x;
+        Check(air != null && least == 0 && !who.Dead && who.Health.Current >= health,
+            $"no town person suffocates in an airless room: held 25 s in {place.Site.Name}'s closed room at {least:F1}% oxygen, health {health:F0} to {who.Health.Current:F0}");
+    }
+}

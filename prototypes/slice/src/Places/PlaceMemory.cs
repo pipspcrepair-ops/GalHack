@@ -71,6 +71,13 @@ public sealed class PlaceMemory
     /// <summary>Who is about in it (local feet, radius, height): its people, its creatures, you. A door never shuts on any of them.</summary>
     public readonly List<System.Func<IEnumerable<(Godot.Vector3 Feet, float Radius, float Height)>>> Bodies = new();
 
+    /// <summary>
+    /// Its closed rooms' air, by room (its least cell), held here so it lasts while the place is down; the game clock at their last
+    /// tick (<see cref="Place.TickAir"/>). Not saved yet: places' records come in T3.2.
+    /// </summary>
+    public readonly Dictionary<Int3, Slice.Player.RoomAir> Air = new();
+    public double AirClock;
+
     /// <summary>Its creatures (a sim of their own, kept while you are away) and its people.</summary>
     public PlaceFauna Fauna;
     public Town Town;
