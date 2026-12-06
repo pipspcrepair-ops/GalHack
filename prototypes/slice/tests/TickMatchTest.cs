@@ -241,17 +241,22 @@ public partial class TickMatchTest : Node
         {
             // SETUP SHORTCUT (printed): a hover bike set down on flat ground near the sleeper, and got on.
             // (Dry ground: a bike set down in a lake or a lava field throws its rider.)
+            // (Where one can't be got on, as on a lava world's crust, the next flat spot out.)
             var play = new Playthrough(_game);
-            Vector3 pad = play.FlatSpot(_game.Survivor.WorldFeet, 12f, span: 6f);
-            for (int k = 1; k < 12 && zone.Planet.WaterSurfaceAt(pad) != null; k++) pad = play.FlatSpot(_game.Survivor.WorldFeet, 12f + 8f * k, startAngle: k * 0.9f, span: 6f);
-            _game.Survivor.PlaceOutside((pad + Vector3.Up * 0.5f + Vector3.Right * 3f).ToNumerics());
-            foreach (int x in _drive.Wait(30)) yield return x;
-            HoverBike bike = _game.Bikes.Place(pad + new Vector3(0f, 0.6f, 0f), MathF.Atan2(-way.X, -way.Z));
-            foreach (int x in _drive.Wait(10)) yield return x;
-            _game.Survivor.Mount(bike);
-            GD.Print($"  (setup: a hover bike set down at {pad} and got on)");
-            foreach (int x in _drive.Wait(30)) yield return x;
-            if (_game.Survivor.OnBike != bike) throw new InvalidOperationException("the bike set down can't be got on");
+            Vector3 home = _game.Survivor.WorldFeet;
+            for (int tried = 0, k = 0; _game.Survivor.OnBike == null; tried++)
+            {
+                if (tried == 4) throw new InvalidOperationException("no bike set down near the start can be got on (4 spots tried)");
+                Vector3 pad = play.FlatSpot(home, 12f + 8f * k, startAngle: k * 0.9f, span: 6f);
+                for (k++; k < 12 && zone.Planet.WaterSurfaceAt(pad) != null; k++) pad = play.FlatSpot(home, 12f + 8f * k, startAngle: k * 0.9f, span: 6f);
+                _game.Survivor.PlaceOutside((pad + Vector3.Up * 0.5f + Vector3.Right * 3f).ToNumerics());
+                foreach (int x in _drive.Wait(30)) yield return x;
+                HoverBike bike = _game.Bikes.Place(pad + new Vector3(0f, 0.6f, 0f), MathF.Atan2(-way.X, -way.Z));
+                foreach (int x in _drive.Wait(10)) yield return x;
+                _game.Survivor.Mount(bike);
+                foreach (int x in _drive.Wait(30)) yield return x;
+                GD.Print($"  (setup: a hover bike set down at {pad}{(_game.Survivor.OnBike == bike ? " and got on" : ": it can't be got on")})");
+            }
         }
         IEnumerable<int> Ride()
         {
