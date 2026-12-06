@@ -234,8 +234,8 @@ public partial class WorldThingsTest : FocusScene
         if (pod == null) { Fail($"set-up: a climate pod set down from the toolbar ('{_game.Builder.Verdict}')"); yield break; }
         foreach (int x in Facing(pod)) yield return x;
         foreach (int x in _play.OpenMenu(MenuTab.You)) yield return x;
-        if (_game.Menu.RectOf($"stab:{YouSection.TabKey(pod)}") is null) { Fail("set-up: the climate pod's storage tab"); yield break; }
-        foreach (int x in _drive.DragWidget($"bag:{_play.BagSlotOf(Fuel)}", $"stab:{YouSection.TabKey(pod)}")) yield return x;
+        if (_game.Menu.RectOf($"stab:{YouSection.TabKey(pod)}") is null) Fail("set-up: the climate pod's storage tab, to fuel it");
+        else foreach (int x in _drive.DragWidget($"bag:{_play.BagSlotOf(Fuel)}", $"stab:{YouSection.TabKey(pod)}")) yield return x;
         foreach (int x in _play.CloseMenu()) yield return x;
         had = A.Pack[Fuel];
         int left = pod.Storage.Count(Fuel);
