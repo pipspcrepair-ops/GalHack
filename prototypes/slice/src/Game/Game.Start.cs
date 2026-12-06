@@ -163,9 +163,16 @@ public partial class Game
         Woke?.Invoke();
     }
 
-    /// <summary>The shut cryopod a sleeper stands in, or null.</summary>
-    CryoPod ShutPodAround(Sleeper s) =>
-        System.Linq.Enumerable.FirstOrDefault(s.Body.Zone.Pods, p => !p.Open && s.Body.WorldFeet.DistanceTo(p.Stand) <= 1.5f);
+    /// <summary>
+    /// The cryopod a sleeper stands in, if its lid is theirs to open (alive and shut), else null: the pod whose stand is nearest their
+    /// feet, within reach of it. The pods stand 1.5 m apart, as far as that reach, so the nearest decides, never the first in the row.
+    /// </summary>
+    CryoPod ShutPodAround(Sleeper s)
+    {
+        Vector3 feet = s.Body.WorldFeet;
+        CryoPod pod = System.Linq.Enumerable.MinBy(s.Body.Zone.Pods, p => feet.DistanceTo(p.Stand));
+        return pod is { Alive: true, Open: false } && feet.DistanceTo(pod.Stand) <= 1.5f ? pod : null;
+    }
 
     /// <summary>F in a cryopod: its lid swings open.</summary>
     bool OpenCryopod()
