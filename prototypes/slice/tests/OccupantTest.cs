@@ -27,7 +27,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class OccupantTest : Node
 {
-    const int WatchdogMinutes = 10;
+    const int WatchdogMinutes = 15; // a hang's backstop, half again the run: it takes 584 to 594 s alone (6 Dec)
     readonly Stopwatch _clock = Stopwatch.StartNew();
     static readonly int RunSeed = (int)(Slice.Game.WorldChoice.Tested.Seed % int.MaxValue); // the run's dice, from its world's seed
     readonly System.Random _rng = new(RunSeed);

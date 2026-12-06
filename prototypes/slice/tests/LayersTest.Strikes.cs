@@ -222,7 +222,7 @@ public partial class LayersTest
     void WarFields()
     {
         GD.Print("-- crater fields --");
-        int old = 0, oldGrown = 0, fresh = 0, freshBare = 0, wet = 0, holes = 0;
+        int old = 0, oldGrown = 0, land = 0, landGrown = 0, fresh = 0, freshBare = 0, wet = 0, holes = 0;
         var notes = new List<string>();
         {
             foreach (string fall in new[] { "orbital_bombardment", "kinetic_strikes", "invasion", "civil_war", "drone_wars", "blockade", "mercenary_seizure" })
@@ -257,24 +257,34 @@ public partial class LayersTest
                     // Grown back or bare: the ground cover the flora lays in each hole (a sample of them).
                     foreach (Strike s in bowls.OrderBy(_ => _rng.Next()).Take(25))
                     {
-                        bool grown = Grown(w, s);
-                        if (w.Reading.Age >= 0.6f) { old++; if (grown) oldGrown++; else if (notes.Count < 3) notes.Add($"{s} bare at age {w.Reading.Age:F2}"); }
+                        bool grown = Grown(w, s.X, s.Z, s.Crater);
+                        if (w.Reading.Age >= 0.6f)
+                        {
+                            old++;
+                            if (grown) oldGrown++;
+                            else if (notes.Count < 3) notes.Add($"{s} bare at age {w.Reading.Age:F2}");
+                            // What the land grows unscarred: the same round of ground beside it.
+                            if (Beside(w, s) is { } by) { land++; if (Grown(w, by.X, by.Z, s.Crater)) landGrown++; }
+                        }
                         else if (w.Reading.Age <= 0.35f) { fresh++; if (w.Palette.Deadness(s.X, s.Z) >= 0.9f) freshBare++; }
                     }
                 }
             }
         }
         Check(holes > 0 && wet == 0, $"{wet} of {holes} craters in open water");
-        Check(old >= 10 && oldGrown >= old * 0.6, $"{oldGrown} of {old} craters of an old fall have plants growing in them{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}");
+        // The holes grow back as the land round them grows (DESIGN.md, fallen worlds: "older ones fill with grass, shrubs and trees";
+        // data/strikes.txt, aged): a sparse world's holes as sparsely as its land.
+        Check(old >= 10 && landGrown > 0 && oldGrown * (double)land >= 0.6 * landGrown * old,
+            $"{oldGrown} of {old} craters of an old fall have plants growing in them, as {landGrown} of {land} rounds of the land beside them do{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}");
         Check(fresh == 0 || freshBare >= fresh * 0.8, $"{freshBare} of {fresh} craters of a recent fall still bare and dead");
     }
 
-    /// <summary>Whether the world's ground cover grows in a crater: any tuft of it inside the bowl.</summary>
-    static bool Grown(PlanetWorld w, Strike s)
+    /// <summary>Whether the world's ground cover grows in a round of ground (a crater's bowl): any tuft of it inside.</summary>
+    static bool Grown(PlanetWorld w, double sx, double sz, float r)
     {
         int c = CoverBuilder.CellSize;
-        int x0 = (int)Math.Floor((s.X - s.Crater) / c), x1 = (int)Math.Floor((s.X + s.Crater) / c);
-        int z0 = (int)Math.Floor((s.Z - s.Crater) / c), z1 = (int)Math.Floor((s.Z + s.Crater) / c);
+        int x0 = (int)Math.Floor((sx - r) / c), x1 = (int)Math.Floor((sx + r) / c);
+        int z0 = (int)Math.Floor((sz - r) / c), z1 = (int)Math.Floor((sz + r) / c);
         for (int cz = z0; cz <= z1; cz++)
             for (int cx = x0; cx <= x1; cx++)
             {
@@ -283,11 +293,23 @@ public partial class LayersTest
                     for (int k = 0; k < count; k++)
                     {
                         double px = cx * c + buffer[k * 16 + 3], pz = cz * c + buffer[k * 16 + 11];
-                        double dx = Mathx.WrapDelta(px - s.X, w.Map.WidthMeters), dz = Mathx.WrapDelta(pz - s.Z, w.Map.HeightMeters);
-                        if (dx * dx + dz * dz < s.Crater * s.Crater) return true;
+                        double dx = Mathx.WrapDelta(px - sx, w.Map.WidthMeters), dz = Mathx.WrapDelta(pz - sz, w.Map.HeightMeters);
+                        if (dx * dx + dz * dz < r * r) return true;
                     }
             }
         return false;
+    }
+
+    /// <summary>The same round of ground as a crater's, beside it past its fade, off the water and out of every dead zone: the first of four ways that is (null: none).</summary>
+    static (double X, double Z)? Beside(PlanetWorld w, Strike s)
+    {
+        double d = Math.Max(s.Fade, s.Crater * 3) + s.Crater + 10;
+        for (int k = 0; k < 4; k++)
+        {
+            double x = Mathx.WrapX(s.X + d * (k == 0 ? 1 : k == 2 ? -1 : 0), w.Map.WidthMeters), z = Mathx.Wrap(s.Z + d * (k == 1 ? 1 : k == 3 ? -1 : 0), w.Map.HeightMeters);
+            if (!w.Map.Has(w.Map.CellAt(x, z), CellFlags.Water) && w.Palette.Deadness(x, z) < 0.1f) return (x, z);
+        }
+        return null;
     }
 
     /// <summary>

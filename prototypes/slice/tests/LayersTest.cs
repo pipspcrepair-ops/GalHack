@@ -310,7 +310,15 @@ public partial class LayersTest : Node
         MoodProfile living = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "recovered").Set(LayerKind.Fall, "slow_fade").Set(LayerKind.Sound, "pastoral").Set(LayerKind.Theme, "diesel_frontier")));
         MoodProfile war = Of(Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Phase, "falling").Set(LayerKind.Fall, "civil_war").Set(LayerKind.Sound, "distant_guns").Set(LayerKind.Presence, "warlords")));
         Check(dead.PadGain < living.PadGain * 0.8f && dead.MelodyMin > living.MelodyMin * 1.4f, $"a dead world thins and slows: pad {dead.PadGain:F3} against {living.PadGain:F3}, a tune every {dead.MelodyMin:F0} s against {living.MelodyMin:F0} s");
-        Check(war.Bed == BedKind.Rumble && war.Sag > living.Sag && war.Tones.Contains(ToneKind.Groan), $"a war-torn world rumbles and sags: bed {war.Bed}, sag {war.Sag:F1}");
+        // The war in it, staged: one world (its bed the wind) at strifes from none to full, as Composer.Mood has it: the sag 5 x the
+        // strife, the bed a rumble once strife passes 0.45 and the emptiness, far groans past 0.35. (A rolled "living" world can carry
+        // a full strife from its other layers, so one roll against another proves nothing.)
+        MoodProfile At(float strife, float life) { var w = new MusicWorld(DroneMood.Temperate, 7) { Strife = strife, Living = life, Inhabited = true }; return Composer.Compose(w, new MusicScene(), WorldVoice.Of(w)); }
+        var steps = new[] { 0f, 0.25f, 0.5f, 0.75f, 1f }.Select(s => (Strife: s, Mood: At(s, 0f))).ToList();
+        bool sags = steps.Zip(steps.Skip(1)).All(p => p.Second.Mood.Sag > p.First.Mood.Sag) && steps.All(x => MathF.Abs(x.Mood.Sag - 5f * x.Strife) < 1e-3f);
+        MoodProfile torn = At(1f, 0f), calm = At(0f, 1f);
+        Check(sags && torn.Bed == BedKind.Rumble && calm.Bed != BedKind.Rumble && torn.Tones.Contains(ToneKind.Groan) && !calm.Tones.Contains(ToneKind.Groan),
+            $"a war-torn world rumbles and sags with its strife: sag {string.Join(", ", steps.Select(x => $"{x.Mood.Sag:F2} at {x.Strife:F2}"))}; bed {torn.Bed} at full strife, {calm.Bed} on a living world with none");
         Check(dead.Bed != war.Bed && dead.Bright < living.Bright, $"the three sound apart: beds {dead.Bed} / {living.Bed} / {war.Bed}");
     }
 
