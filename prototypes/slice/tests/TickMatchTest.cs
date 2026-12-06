@@ -188,8 +188,8 @@ public partial class TickMatchTest : Node
             if (against == null || stop) return;
             if (tick >= against.Count) { failed?.Invoke("the normal run had ended"); stop = true; return; }
             // The streamed solids part: T1.11 fails. The sleeper, their vehicle or a body parting with nothing outside T1.11 parted before
-            // fails too. Past a part outside it, what it governs is still followed; past a body pushed off by that, the solids alone; past
-            // the sleeper pushed off, nothing (it is judged to there).
+            // fails too. Past a part outside it, what it governs is still followed; past a body pushed off by that, the solids and the
+            // sleeper; past the sleeper pushed off, nothing (what streams round them follows them: it is judged to there).
             if (Differs(against[tick], p, followed) is not { } d) return;
             if (d.Part == 0 || followed == Parts.Length && d.Part < Governed)
             {
@@ -205,7 +205,7 @@ public partial class TickMatchTest : Node
                 stop = true;
                 return;
             }
-            followed = d.Part < Governed ? 1 : Governed;
+            followed = d.Part == 2 ? 2 : Governed; // (a body pushed off: the solids and the sleeper still followed)
         }
 
         Vector3 start = _game.Survivor.WorldFeet;
@@ -355,10 +355,10 @@ public partial class TickMatchTest : Node
     {
         (0, _) => "a streamed solid (T1.11)",
         (1, _) => "the sleeper or their vehicle: a place's blocks standing on the clock, if no solid parted (PoiPlaces.cs:294-300, T4.8)",
-        (3, _) => "the world's clock: the time of day stepped by the frame's delta (SurfaceZone.cs:648 Sky.Advance(delta)), and the weather the sky drives",
+        (3, _) => "the world's clock or its weather: the time of day stepped anywhere but on the tick (SurfaceZone.AdvanceSky), or the weather it drives",
         (2, _) => "another body: a sky ship's landing spot searched within a wall-clock budget (SkyTraffic.cs:273-276), or a place's blocks or its things standing on the clock (PoiPlaces.cs:294-300)",
         (4, false) => "creatures arriving on different ticks: the patch baked on a worker, taken when done (WildlifePatch.cs:602 _baking.IsCompleted; :170 LifeReady)",
-        (4, true) => "a creature going its own way: its path search under a wall-clock budget a step (WildSim.cs:947 _pathMs, spent by PathTook at :139), or the time of day stepped by the frame (SurfaceZone.cs:648 Sky.Advance(delta))",
+        (4, true) => "a creature going its own way: its path search under a wall-clock budget a step (WildSim.cs:947 _pathMs, spent by PathTook at :139)",
         (5, false) => "people arriving on different ticks: places standing within a wall-clock budget (PoiPlaces.cs:294-300) or a town's roll (Town.cs:1432)",
         _ => "a person going their own way: a town's path search taken when done (Town.cs:365 search.IsCompleted; PlaceFauna.cs:631)",
     };
