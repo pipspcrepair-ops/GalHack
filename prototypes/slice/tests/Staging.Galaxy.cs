@@ -67,7 +67,7 @@ public sealed partial class Staging
 
     void Choose(int id)
     {
-        _game.Spaceflight.Charts.ChosenStar = id;
+        _game.Local.ChosenStar = id;
         Vector3 d = _game.Spaceflight.LookToward(id);
         GD.Print($"(galaxy: chosen star {id} {Stars.Galaxy.Name(id)}, {Stars.Galaxy.Stars[id].Kind}, {Vector3.Zero.DistanceTo(ToGodot(Stars.Galaxy.Stars[id].Position - Stars.Galaxy.Stars[Stars.Here].Position)):F1} LY, world direction {d}, home {Stars.Home} {Stars.Galaxy.Name(Stars.Home)} {Stars.Galaxy.Stars[Stars.Home].Kind}, {Stars.Galaxy.Stars.Length} stars)");
     }
@@ -138,7 +138,7 @@ public sealed partial class Staging
             if (r != null && r.Count == 5 && (pick < 0 || id % 7 == 0)) pick = id;
         }
         if (pick < 0) pick = lanes.Connected.Skip(5).FirstOrDefault();
-        _game.Spaceflight.Charts.ChosenStar = pick;
+        _game.Local.ChosenStar = pick;
         levels.Trail.Star = pick;
         for (int i = 0; i < 40; i++) yield return 0;
         Snap("b-route");
@@ -203,7 +203,7 @@ public sealed partial class Staging
         Vector2 at = levels.ScreenOf(id).Value;
         foreach (int x in MouseClick(at)) yield return x;
         for (int i = 0; i < 40; i++) yield return 0;
-        GD.Print($"(galaxy: clicked {at}, chosen {_game.Spaceflight.Charts.ChosenStar}, wanted {id}, {Stars.Galaxy.Name(id)})");
+        GD.Print($"(galaxy: clicked {at}, chosen {_game.Local.ChosenStar}, wanted {id}, {Stars.Galaxy.Name(id)})");
         Snap("c-picked");
         foreach (int x in _drive.ClickWidget("map:whole")) yield return x;
         for (int i = 0; i < 40; i++) yield return 0;

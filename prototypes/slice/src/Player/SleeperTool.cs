@@ -455,7 +455,6 @@ public sealed class SleeperTool
         else
         {
             double scaleUp = tree ? rules.TreeYield : 1f;
-            _suit.Kit.Organics += _yields.OrganicsPerPlant * size * scaleUp * share;
             Earn(Biomass, Math.Max(1.0, Math.Round(_yields.BiomassPerPlant * size)) * scaleUp * share, got);
         }
         Vector3 crown = plant + Vector3.Up * (tree ? Math.Min(6f, species == null ? 2.2f * size + 1f : species.Height * scale * 0.5f) : 0.6f * size);

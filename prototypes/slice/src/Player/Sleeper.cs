@@ -35,6 +35,12 @@ public sealed class Sleeper : IDamageSink
     /// <summary>Their head torch is on: creatures see the light they carry.</summary>
     public bool Lamp;
 
+    /// <summary>The destination they chose on the system map (its key), with a route line to it, or null (ARCHITECTURE.md 3: theirs).</summary>
+    public string Destination;
+
+    /// <summary>The star they picked on the galaxy map, marked in their sky by the visor, or -1.</summary>
+    public int ChosenStar = -1;
+
     public Sleeper(Survivor body, Suit suit, PlayerInventory pack, Progress progress, RespawnChoices respawn, Func<Vector3, bool> sheltered)
     {
         Suit = suit;

@@ -18,7 +18,7 @@ public readonly record struct Exposure(
 
 /// <summary>
 /// The planet's climate as pure functions of place and time: hazard zones, breathable rooms,
-/// faction land, the day and night swing and seeded weather. Nothing here has state, so any
+/// the day and night swing and seeded weather. Nothing here has state, so any
 /// spot can be asked about at any time, and the same seed always gives the same answers.
 /// </summary>
 public sealed class Planet
@@ -82,13 +82,6 @@ public sealed class Planet
     {
         foreach (Volume v in Data.Volumes)
             if (v.Contains(p)) return v;
-        return null;
-    }
-
-    public Territory TerritoryAt(Pos p)
-    {
-        foreach (Territory t in Data.Territories)
-            if (t.Contains(p)) return t;
         return null;
     }
 

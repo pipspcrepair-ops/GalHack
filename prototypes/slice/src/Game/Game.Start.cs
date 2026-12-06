@@ -11,7 +11,6 @@ using Slice.Ui;
 using SurvivalVitals.Model;
 using Survivor = Slice.Player.Survivor;
 using Progress = Slice.Items.Progress;
-using N = System.Numerics;
 
 namespace Slice.Game;
 
@@ -106,9 +105,6 @@ public partial class Game
         if (Mode == GameMode.Creative) StockArmoury(locker.Storage);
         locker.Grid.Reconcile();
         pod.Wake(sleeper, locker);
-        // The survival kit's "escape pod" rations are the locker's.
-        N.Vector3 front = pod.Front.ToNumerics();
-        suit.Sim.Pods[0].Position = new Pos(front.X, front.Y, front.Z);
         return sleeper;
     }
 

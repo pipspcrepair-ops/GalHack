@@ -36,7 +36,7 @@ public partial class BuildTest
         Vector3 start = s.WorldFeet;
         // A map mark 70 m off, and a ping, beside the bunker and the place.
         Vector3 markAt = start + new Vector3(50f, 0f, -50f);
-        _game.Spaceflight.Charts.Mark(markAt.X, markAt.Z);
+        _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), markAt.X, markAt.Z);
         _game.Scan();
         foreach (int x in _drive.Wait(2)) yield return x;
         var kinds = visor.Markers().Select(m => m.Kind).Distinct().ToList();
@@ -125,7 +125,7 @@ public partial class BuildTest
                 $"looking at {place.Tag}, its marker sits on the place itself, {Visor.Distance(on.Distance)} off, {on.At.DistanceTo(seen):F1} px from its projection and at the middle of the view (not on the compass)");
         }
         else GD.Print("      (no place found from the bunker on this world: the place check is skipped)");
-        _game.Spaceflight.Charts.Unmark(_game.Spaceflight.Charts.OfKind("mark").First().Key);
+        _game.SleepersFaction.Charts.Unmark(_game.SleepersFaction.Charts.OfKind("mark", _game.Spaceflight.WorldKeyOf(_game.Zone)).First());
         s.PlaceOutside((_game.Zone.GroundAt(start.X, start.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
     }

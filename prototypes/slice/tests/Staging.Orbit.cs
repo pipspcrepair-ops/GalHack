@@ -95,11 +95,11 @@ public sealed partial class Staging
             foreach (int x in FlyRound(Skiff, at + up * 200f, 200f, 90f)) yield return x;
             Hurry(1);
             for (int i = 0; i < 70; i++) yield return 0;
-            _game.Spaceflight.Charts.Destination = _game.Spaceflight.Charts.Wrecks.FirstOrDefault()?.Key;
+            _game.Local.Destination = _game.SleepersFaction.Charts.Wrecks.FirstOrDefault()?.Key;
         }
         else
         {
-            _game.Spaceflight.Charts.Mark(_game.Start.X + 900, _game.Start.Z - 500);
+            _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), _game.Start.X + 900, _game.Start.Z - 500);
             for (int i = 0; i < 70; i++) yield return 0;
         }
         foreach (int x in _drive.Tap(Key.Tab)) yield return x;

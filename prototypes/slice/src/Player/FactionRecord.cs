@@ -4,9 +4,9 @@ using PlanetSurface.Poi;
 namespace Slice.Player;
 
 /// <summary>
-/// The Sleepers faction's record (ARCHITECTURE.md 3): only what isn't physical, never the things it claims. For now, each
-/// settlement's standing with the Sleepers, which every sleeper meets alike. The star charts come here with T2.3's slice 4, and
-/// the index of claimed things by ID with T3.1b.
+/// The Sleepers faction's record (ARCHITECTURE.md 3): only what isn't physical, never the things it claims. Each settlement's
+/// standing with the Sleepers, which every sleeper meets alike, and their charts (stars been to, wrecks seen, places, deposits and
+/// marks, each on its world's map). The index of claimed things by ID comes with T3.1b.
 /// </summary>
 public sealed class FactionRecord
 {
@@ -19,4 +19,7 @@ public sealed class FactionRecord
     public float StandingWith(PoiSite site) => _standing.TryGetValue(site, out StrongBox<float> s) ? s.Value : 0f;
 
     public void SetStanding(PoiSite site, float standing) => _standing.GetOrCreateValue(site).Value = standing;
+
+    /// <summary>What the Sleepers have charted, shared by every sleeper.</summary>
+    public readonly Slice.Orbit.Charts Charts = new();
 }

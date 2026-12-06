@@ -381,9 +381,10 @@ public sealed partial class BuildTool
             Verdict = from ?? $"[LMB] SET DOWN · {Items.Item(itemId).Name}";
             if (place && from == null && TakeHand(itemId, slotIndex))
             {
-                bool climate = itemId == Device.ClimateItem;
-                MachineDef machine = climate ? null : Items.Machines.All.First(m => m.ItemId == itemId);
-                Device d = climate ? Device.PlaceClimate(_zone, at.Origin, _survivor.Yaw + YawOfFrame(), Claim.Sleepers) : Device.Place(_zone, machine, machine.ItemId, at.Origin, _survivor.Yaw + YawOfFrame(), Claim.Sleepers);
+                ItemDef item = Items.Item(itemId);
+                float yaw = _survivor.Yaw + YawOfFrame();
+                Device d = item.Kit != DeviceKit.None ? Device.PlaceKit(_zone, item, at.Origin, yaw, Claim.Sleepers)
+                    : Device.Place(_zone, Items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, yaw, Claim.Sleepers);
                 _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
                 DeviceSet?.Invoke(d);
             }

@@ -1,5 +1,4 @@
-// The prototype's planet patch: climate, hazard zones, breathable rooms, faction land and
-// where everything stands. Positions are [x, z] on the ground or [x, y, z], in metres.
+// The prototype's planet patch: climate, hazard zones, breathable rooms and where you start. Positions are [x, z] on the ground or [x, y, z], in metres.
 {
   "name": "Calder's Reach",
   "dayLengthSeconds": 720,            // a 12-minute day, so the cycle shows in a short session
@@ -52,46 +51,9 @@
     { "id": "shelter", "name": "Shelter", "kind": "room", "min": [22, 0, -14], "max": [38, 4.5, -2], "temperature": 21 }
   ],
 
-  // NPC faction land: survival devices can't be set down inside.
-  "territories": [
-    { "id": "vharn", "name": "Vharn Dominion territory", "center": [-62, 55], "radius": 24 }
-  ],
-
-  // Where you can come back after dying. "position" is the device, "stand" is where you appear.
-  "respawnPoints": [
-    { "id": "booth", "name": "Shelter healing booth", "kind": "healingBooth", "position": [23.2, -11], "stand": [25, -11] },
-    { "id": "clone", "name": "Shelter clone chamber", "kind": "cloneChamber", "position": [23.2, -5.5], "stand": [25, -5.5] },
-    { "id": "tent", "name": "Crash-site tent", "kind": "survivalTent", "position": [-9, 44], "stand": [-9, 41.5] }
-  ],
-
-  "replicators": [
-    { "tier": 2, "position": [29, -13.1] },
-    { "tier": 3, "position": [33, -13.1] }
-  ],
-  "storage": { "position": [36.9, -8], "organics": 40 },
-  "basePower": 20000,
-
-  "escapePod": { "position": [7, 46], "rations": 3 },
-  "freshStartRing": { "low": 70, "high": 105 },
-
-  "bushes": [
-    [-14, 28], [-18, 20], [12, 24], [-4, 14], [24, 34],
-    [-40, -18], [-56, 48], [-68, 62]
-  ],
-
   "start": {
     "position": [0, 40],
     "food": 0.8,
-    "suit": "light",
-    "inventory": {
-      "organics": 10,
-      "smallBottles": 2,
-      "largeBottles": 1,
-      "medkits": 2,
-      "replicatorKits": 1,
-      // A test bench: every suit and booster, so each can be tried on.
-      "suits": ["medium", "heavy", "epic-heavy"],
-      "boosters": ["armor", "jetpack", "oxygen", "insulation", "radiation", "mobility", "eva", "multi"]
-    }
+    "suit": "light"
   }
 }

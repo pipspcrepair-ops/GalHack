@@ -46,8 +46,8 @@ public static class ItemModels
         Register(i => i.Category == ItemCategory.Weapon, Slice.Arms.GunModel.Held, ModelSource.Held);
         Register("hover-bike", _ => new ItemModel { Root = BikeModel.Build() }, ModelSource.Vehicle);
         // Devices are the model they have once set down (the survival constructor stands for every carried machine).
-        Register("survival-constructor", _ => Device.Model(climate: false), ModelSource.Placed);
-        Register(Device.ClimateItem, _ => Device.Model(climate: true), ModelSource.Placed);
+        Register("survival-constructor", _ => Device.Model(DeviceKit.None), ModelSource.Placed);
+        Register(i => i.Kit != DeviceKit.None, i => Device.Model(i.Kit), ModelSource.Placed);
     }
 
     /// <summary>Gives every item the rule matches this model (first registration to match wins).</summary>

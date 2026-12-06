@@ -138,6 +138,14 @@ public sealed class ItemCatalogue
                 Uses = DataJson.Str(e, "uses", ""),
                 DepositKind = DataJson.Str(e, "deposit", null),
                 FuelUnits = DataJson.Int(e, "fuel", 0),
+                Organic = DataJson.Bool(e, "organic", false),
+                Kit = DataJson.Str(e, "kit", "") switch
+                {
+                    "" => DeviceKit.None,
+                    "climate" => DeviceKit.Climate,
+                    "replicator" => DeviceKit.Replicator,
+                    string k => throw new InvalidDataException($"item '{DataJson.Str(e, "id")}': unknown kit '{k}'"),
+                },
                 Range = (float)DataJson.Num(e, "range", 0),
                 Scan = (float)DataJson.Num(e, "scan", 0),
                 Rounds = DataJson.Int(e, "rounds", 0),

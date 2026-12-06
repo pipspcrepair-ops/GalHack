@@ -140,7 +140,7 @@ public partial class FoldTest : Node
         if (!_game.InOrbit) yield break;
 
         // What is left at home: the bunker, the ground's bags and boxes, a bag of our own by the bunker, the wrecks in orbit.
-        Flight.Charts.ChosenStar = -1;
+        _game.Local.ChosenStar = -1;
         var homeLeft = Left();
         int home = Flight.HomeStar;
         Check(Flight.FrameSeed(home) == Catalogue.SystemSeed(home), $"the start star's galaxy frame is its system's seed, as every star's is ({Flight.FrameSeed(home)}, its system's {Catalogue.SystemSeed(home)})");
@@ -199,10 +199,10 @@ public partial class FoldTest : Node
             GD.Print($"  (the worlds shot faces {biggest.Body.Name}, {2 * biggest.Angular * 180 / MathF.PI:F2}° across)");
             foreach (int x in Face(biggest.Direction.ToNumerics(), 30)) yield return x;
             Shot("fold-3-arrival-worlds");
-            Flight.Charts.ChosenStar = home;
+            _game.Local.ChosenStar = home;
             foreach (int x in Face(Flight.LookToward(home).ToNumerics(), 30)) yield return x;
             Shot("fold-4-home-bearing");
-            Flight.Charts.ChosenStar = -1;
+            _game.Local.ChosenStar = -1;
         }
         // Something left at A: a crate set adrift beside the ship.
         Vector3 crateAt = _ship.Body.Position.ToGodot() + new Vector3(40f, 6f, 0f);
@@ -476,7 +476,7 @@ public partial class FoldTest : Node
         StarSystem system = Flight.SystemHere;
 
         // The right star, and its own system.
-        Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && Flight.Charts.Visited.Contains(star),
+        Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(star),
             $"arrived round {Catalogue.Name(star)}: the space round its star, its sky and the charts agree");
         StarSystem catalogue = StarSystem.Of(Catalogue, star, Flight.Profile.Carried(star));
         Check(system.StarKey == Catalogue.SystemSeed(star) && Same(system, catalogue), $"its system is the catalogue star's own, built again from its seed the same: {Describe(system)}");

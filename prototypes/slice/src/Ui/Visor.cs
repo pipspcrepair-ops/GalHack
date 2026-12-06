@@ -209,16 +209,15 @@ public partial class Visor : CanvasLayer
     /// <summary>The star picked on the galaxy map, bracketed where it stands in the sky.</summary>
     void DrawChosenStar()
     {
-        Slice.Orbit.Charts charts = Game.Spaceflight.Charts;
         GalHack.Stars.GalaxySky stars = Game.Spaceflight.Stars;
-        if (charts.ChosenStar < 0 || stars?.View == null) return;
+        if (Game.Local.ChosenStar < 0 || stars?.View == null) return;
         Camera3D camera = Game.Camera;
-        Vector3 point = camera.GlobalPosition + Game.Spaceflight.LookToward(charts.ChosenStar) * 1000f;
+        Vector3 point = camera.GlobalPosition + Game.Spaceflight.LookToward(Game.Local.ChosenStar) * 1000f;
         if (camera.IsPositionBehind(point)) return;
         float s = S;
         Vector2 at = camera.UnprojectPosition(point), r = new(13f * s, 13f * s);
         _hud.Frame(new Rect2(at - r, r * 2f), C.Holo, 1.5f);
-        string name = stars.Galaxy.Name(charts.ChosenStar).ToUpperInvariant();
+        string name = stars.Galaxy.Name(Game.Local.ChosenStar).ToUpperInvariant();
         _hud.TextIn(UiTheme.Label, (int)(15 * s), new Rect2(at + new Vector2(18f * s, -10f * s), new Vector2(260f * s, 22f * s)), name, C.Holo, HorizontalAlignment.Left);
     }
 
@@ -421,7 +420,7 @@ public partial class Visor : CanvasLayer
             if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.Position, C.Danger, 1f, "bag"));
         // Your map marks on the body you're on.
         if (!Game.InOrbit && Game.Zone.Planet != null)
-            foreach (Slice.Orbit.ChartMark m in Game.Spaceflight.Charts.OfKind("mark", Game.Spaceflight.ChartOf(Game.Zone)))
+            foreach (Slice.Orbit.ChartMark m in Game.SleepersFaction.Charts.OfKind("mark", Game.Spaceflight.WorldKeyOf(Game.Zone)))
                 marks.Add(new(m.Label.ToUpperInvariant(), Ground(Game.Zone.Planet.NearestCopy(new Vector3((float)m.X, feet.Y, (float)m.Z), feet), 2f), C.Danger, 1f, "mark"));
         // The scan's marks: an ore by name, a place by its icon and distance alone.
         foreach (Game.Game.Ping p in Game.Pings)

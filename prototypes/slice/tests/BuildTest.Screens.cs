@@ -161,7 +161,7 @@ public partial class BuildTest
         for (int k = -3; k <= 3; k++)
         {
             Vector3 w = eye + flat.Rotated(Vector3.Up, k * 0.08f) * (30f + 6f * MathF.Abs(k));
-            _game.Spaceflight.Charts.Mark(w.X, w.Z);
+            _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), w.X, w.Z);
         }
         foreach (int x in _drive.Wait(3)) yield return x;
         var win = new Vector2(1920, 1080);

@@ -129,7 +129,7 @@ public partial class InventoryHandsTest : FocusScene
         foreach (int x in Play.CloseMenu()) yield return x;
         Check(Pack.Grid[7].Item == "patch-kit" && Pack.Grid[7].Count == 2, "a patch kit stack dragged onto toolbar slot 8 is there");
 
-        var oxygen = _game.Suit.Sim.Data.Vitals.Oxygen;
+        double small = _game.Zone.Data.Consumables["o2-bottle"].Oxygen, large = _game.Zone.Data.Consumables["air-cell"].Oxygen;
         var gained = new List<double>();
         foreach (string air in new[] { "o2-bottle", "air-cell" })
         {
@@ -141,8 +141,8 @@ public partial class InventoryHandsTest : FocusScene
             foreach (int x in Drive.Wait(3)) yield return x;
             gained.Add(_game.Suit.Vitals.Oxygen - before);
         }
-        Check(Math.Abs(gained[0] - oxygen.SmallBottle) < 1 && Math.Abs(gained[1] - oxygen.LargeBottle) < 1 && Pack["o2-bottle"] + Pack["air-cell"] == 0,
-            $"an air bottle used from the toolbar gives the design's +{oxygen.SmallBottle} suit air, an air cell +{oxygen.LargeBottle} (+{gained[0]:F1}, +{gained[1]:F1})");
+        Check(Math.Abs(gained[0] - small) < 1 && Math.Abs(gained[1] - large) < 1 && Pack["o2-bottle"] + Pack["air-cell"] == 0,
+            $"an air bottle used from the toolbar gives its +{small} suit air, an air cell +{large} (+{gained[0]:F1}, +{gained[1]:F1})");
     }
 
     /// <summary>

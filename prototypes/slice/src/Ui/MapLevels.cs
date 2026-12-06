@@ -9,6 +9,7 @@ using Palette = DiegeticUi.Theme.Palette;
 using Godot;
 using N = System.Numerics;
 using Planets.Look;
+using Slice.Game;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
@@ -44,7 +45,7 @@ public sealed partial class MapLevels
     public MapLevels(Game.Game game) => _game = game;
 
     /// <summary>What the panel's picture depends on, so dragging and zooming redraw it at once.</summary>
-    public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.Spaceflight.Charts.Marks.Count()}|{_game.Spaceflight.Charts.Wrecks.Count}|{_game.Spaceflight.Charts.Destination}|{Trail.Star}|{_game.Spaceflight.Charts.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.Surface.Sky.Days : 0.0):F3}";
+    public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.SleepersFaction.Charts.Marks.Count()}|{_game.SleepersFaction.Charts.Wrecks.Count}|{_game.Local.Destination}|{Trail.Star}|{_game.Local.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.Surface.Sky.Days : 0.0):F3}";
 
     GalaxySky Stars => _game.Spaceflight.Stars;
 
@@ -67,7 +68,7 @@ public sealed partial class MapLevels
         if (galaxy != null && Stars.Here >= 0 && Trail.You != Stars.Here)
         {
             Trail.You = Trail.Star = Stars.Here;
-            _game.Spaceflight.Charts.Visited.Add(Stars.Here);
+            _game.SleepersFaction.Charts.Visited.Add(Stars.Here);
         }
         MapLevel[] levels = { MapLevel.Local, MapLevel.World, MapLevel.HighOrbit, MapLevel.System, MapLevel.Galaxy };
         for (int i = 0; i < levels.Length; i++)
@@ -224,12 +225,13 @@ public sealed partial class MapLevels
     public void LocalRightClick(Vector2 mouse, Func<Vector3, Vector2> project, Func<Vector2, Vector3> unproject)
     {
         if (_game.InOrbit) return;
-        Charts charts = _game.Spaceflight.Charts;
-        ChartMark hit = charts.OfKind("mark").FirstOrDefault(m => project(NearYou(m.X, m.Z)).DistanceTo(mouse) <= MarkHit);
-        if (hit != null) { charts.Unmark(hit.Key); return; }
+        Charts charts = _game.SleepersFaction.Charts;
+        WorldKey here = _game.Spaceflight.WorldKeyOf(_game.Zone); // the local map is the map of the world you're on
+        ChartMark hit = charts.OfKind("mark", here).FirstOrDefault(m => project(NearYou(m.X, m.Z)).DistanceTo(mouse) <= MarkHit);
+        if (hit != null) { charts.Unmark(hit); return; }
         Vector3 at = unproject(mouse);
-        var planet = _game.Surface.Planet;
-        charts.Mark(Planets.Gen.Mathx.WrapX(at.X, planet.Width), Planets.Gen.Mathx.Wrap(at.Z, planet.Height));
+        var planet = _game.Zone.Planet;
+        charts.Mark(here, Planets.Gen.Mathx.WrapX(at.X, planet.Width), Planets.Gen.Mathx.Wrap(at.Z, planet.Height));
     }
 
     (double x, double z) You()
@@ -255,6 +257,7 @@ public sealed partial class MapLevels
     void World(Gui g, Rect2 panel, Rect2 side)
     {
         var planet = _game.Surface.Planet;
+        WorldKey shownWorld = _game.Spaceflight.WorldKeyOf(_game.Surface); // the world map's world: its chart's marks only
         Paint();
         if (View == null)
         {
@@ -297,13 +300,13 @@ public sealed partial class MapLevels
             if (g.RightClicked(panel))
             {
                 // On one of your own marks: take it down. Anywhere else: make one.
-                Charts own = _game.Spaceflight.Charts;
-                ChartMark hit = own.OfKind("mark").FirstOrDefault(m => Screen(m.X, m.Z).DistanceTo(g.Mouse) <= MarkHit);
-                if (hit != null) own.Unmark(hit.Key);
+                Charts own = _game.SleepersFaction.Charts;
+                ChartMark hit = own.OfKind("mark", shownWorld).FirstOrDefault(m => Screen(m.X, m.Z).DistanceTo(g.Mouse) <= MarkHit);
+                if (hit != null) own.Unmark(hit);
                 else
                 {
                     var (mx, mz) = View.FromView(g.Mouse.X - c.X, g.Mouse.Y - c.Y);
-                    if (!View.Past(mz)) own.Mark(mx, mz);
+                    if (!View.Past(mz)) own.Mark(shownWorld, mx, mz);
                 }
             }
         }
@@ -319,8 +322,8 @@ public sealed partial class MapLevels
                 g.Canvas.DrawCircle(q, r, colour);
                 labels.Add(q, r, label, colour, priority);
             }
-            Charts charts = _game.Spaceflight.Charts;
-            foreach (ChartMark m in charts.Marks)
+            Charts charts = _game.SleepersFaction.Charts;
+            foreach (ChartMark m in charts.On(shownWorld))
                 Mark(m.X, m.Z, m.Kind == "deposit" ? m.Label.ToUpperInvariant() : m.Label.ToUpperInvariant(), m.Kind switch { "mark" => C.Danger, "deposit" => C.Holo, _ => C.Accent2 }, m.Kind == "mark" ? 6f : 4f, m.Kind switch { "place" => 2, "mark" => 3, _ => 4 });
             foreach (Vessel v in _game.Surface.Vessels)
             {
@@ -390,7 +393,7 @@ public sealed partial class MapLevels
             _sysPan += MiddleDrag(g, panel);
             _sysPan = new Vector2(Math.Clamp(_sysPan.X, -panel.Size.X * 2f, panel.Size.X * 2f), Math.Clamp(_sysPan.Y, -panel.Size.Y * 2f, panel.Size.Y * 2f));
         }
-        Charts charts = _game.Spaceflight.Charts;
+        Charts charts = _game.SleepersFaction.Charts;
         // Your world and its wrecks are marked only in its own system, and only while you are by it (not out at a star).
         bool yours = Trail.AtYourStar && _game.Spaceflight.Away == null;
         string star = Catalogue != null && Trail.Star >= 0 ? Catalogue.Name(Trail.Star) : "Star";
@@ -487,12 +490,12 @@ public sealed partial class MapLevels
         if (yours)
         foreach (SystemEntry e in charts.Wrecks.Take(6))
         {
-            bool picked = charts.Destination == e.Key;
-            if (g.Button($"map:go:{e.Key}", new Rect2(side.Position + new Vector2(0, y), new Vector2(310, 28)), e.Label.ToUpperInvariant(), C.Accent2, lit: picked, size: 13)) charts.Destination = picked ? null : e.Key;
+            bool picked = _game.Local.Destination == e.Key;
+            if (g.Button($"map:go:{e.Key}", new Rect2(side.Position + new Vector2(0, y), new Vector2(310, 28)), e.Label.ToUpperInvariant(), C.Accent2, lit: picked, size: 13)) _game.Local.Destination = picked ? null : e.Key;
             y += 30;
         }
         if (yours && charts.Wrecks.Count == 0) g.Text("NONE FOUND", side.Position + new Vector2(0, y), C.Dim, 14);
-        if (yours && g.Drawing && charts.Destination != null && places.TryGetValue(charts.Destination, out Vector2 to))
+        if (yours && g.Drawing && _game.Local.Destination != null && places.TryGetValue(_game.Local.Destination, out Vector2 to))
         {
             if (panel.HasPoint(world) && panel.HasPoint(to))
             {
@@ -704,7 +707,7 @@ public sealed partial class MapLevels
                 labels.Add(at, 5f, Charts.Tidy(m.Name).ToUpperInvariant(), C.Text, 1);
             }
             foreach (DerelictPlan w in _game.Orbit?.Plans ?? Array.Empty<DerelictPlan>())
-                if (_game.Spaceflight.Charts.Wrecks.Any(e => e.Key == w.Id) && Place(w.Position, out Vector2 at, out bool behind) && !behind)
+                if (_game.SleepersFaction.Charts.Wrecks.Any(e => e.Key == w.Id) && Place(w.Position, out Vector2 at, out bool behind) && !behind)
                 {
                     g.Canvas.DrawCircle(at, 2.5f, C.Danger);
                     labels.Add(at, 2.5f, null, C.Danger, 6);
@@ -781,7 +784,7 @@ public sealed partial class MapLevels
     void GalaxyLevel(Gui g, Rect2 panel, Rect2 side)
     {
         Galaxy galaxy = Catalogue;
-        Charts charts = _game.Spaceflight.Charts;
+        Charts charts = _game.SleepersFaction.Charts;
         g.Caption("GALAXY MAP", side.Position, side.Size.X);
         if (galaxy == null || Trail.You < 0)
         {
@@ -805,7 +808,7 @@ public sealed partial class MapLevels
             int wheel = Steps(g, panel);
             if (wheel != 0)
             {
-                int aim = charts.ChosenStar >= 0 ? charts.ChosenStar : Trail.You;
+                int aim = _game.Local.ChosenStar >= 0 ? _game.Local.ChosenStar : Trail.You;
                 if (wheel < 0 && Sky.AtClosest)
                 {
                     if (Time.GetTicksMsec() - _wheelMs >= 350)
@@ -841,7 +844,7 @@ public sealed partial class MapLevels
                         if (At(galaxy.Stars[id].Position, out Vector2 q, out _) && q.DistanceSquaredTo(g.Mouse) < nearest) (nearest, picked) = (q.DistanceSquaredTo(g.Mouse), id);
                     if (picked >= 0)
                     {
-                        charts.ChosenStar = picked;
+                        _game.Local.ChosenStar = picked;
                         Trail.Star = picked;
                         _game.Spaceflight.Target = JumpTarget.ToStar(picked); // the one target: it replaces any other
                     }
@@ -870,7 +873,7 @@ public sealed partial class MapLevels
             {
                 if (!At(galaxy.Stars[a].Position, out Vector2 qa, out _) || !At(galaxy.Stars[b].Position, out Vector2 qb, out _)) continue;
                 if (!panel.HasPoint(qa) && !panel.HasPoint(qb)) continue;
-                bool lit = a == hovered || b == hovered || a == charts.ChosenStar || b == charts.ChosenStar;
+                bool lit = a == hovered || b == hovered || a == _game.Local.ChosenStar || b == _game.Local.ChosenStar;
                 bool live = lanes.Connected.Contains(a);
                 g.Canvas.DrawLine(qa, qb, new Color(C.Accent, lit ? 0.5f : live ? 0.2f : 0.1f), 1f);
             }
@@ -887,34 +890,34 @@ public sealed partial class MapLevels
                 if (!lanes.Connected.Contains(id)) g.Canvas.DrawArc(q, r + 3f, 0, Mathf.Tau, 12, new Color(C.Dim, 0.6f), 1f);
                 // Names stay off but for the picked star (and you); the toggles add the near ones or the route's.
                 bool named = LabelNear && depth < 220f || LabelRoute && _route != null && _route.Contains(id);
-                if (id != Trail.You && id != charts.ChosenStar) labels.Add(q, r, named ? galaxy.Name(id).ToUpperInvariant() : null, C.Text, 5);
+                if (id != Trail.You && id != _game.Local.ChosenStar) labels.Add(q, r, named ? galaxy.Name(id).ToUpperInvariant() : null, C.Text, 5);
             }
             if (At(you.Position, out Vector2 me, out _) && panel.HasPoint(me))
             {
                 g.Canvas.DrawArc(me, 9f, 0, Mathf.Tau, 24, C.Accent, 2f);
                 labels.Add(me, 9f, "YOU", C.Accent, 0);
             }
-            if (_hovered >= 0 && _hovered != charts.ChosenStar && _hovered != Trail.You && At(galaxy.Stars[_hovered].Position, out Vector2 over, out _))
+            if (_hovered >= 0 && _hovered != _game.Local.ChosenStar && _hovered != Trail.You && At(galaxy.Stars[_hovered].Position, out Vector2 over, out _))
                 labels.Add(over, 6f, galaxy.Name(_hovered).ToUpperInvariant(), C.Text, 1);
-            if (charts.ChosenStar >= 0 && At(galaxy.Stars[charts.ChosenStar].Position, out Vector2 chosen, out _) && panel.HasPoint(chosen))
+            if (_game.Local.ChosenStar >= 0 && At(galaxy.Stars[_game.Local.ChosenStar].Position, out Vector2 chosen, out _) && panel.HasPoint(chosen))
             {
                 g.Canvas.DrawArc(chosen, 12f, 0, Mathf.Tau, 24, C.Holo, 2f);
-                labels.Add(chosen, 12f, galaxy.Name(charts.ChosenStar).ToUpperInvariant(), C.Holo, 1);
+                labels.Add(chosen, 12f, galaxy.Name(_game.Local.ChosenStar).ToUpperInvariant(), C.Holo, 1);
             }
             if (LabelNear && At(N.Vector3.Zero, out Vector2 core, out _) && panel.HasPoint(core)) labels.Add(core, 4f, "CORE", C.Dim, 3);
             labels.Flush(g, panel);
         }
-        int facts = charts.ChosenStar >= 0 ? charts.ChosenStar : Trail.You;
+        int facts = _game.Local.ChosenStar >= 0 ? _game.Local.ChosenStar : Trail.You;
         StarFacts(g, side.Position + new Vector2(0, 40), facts);
-        RouteFacts(g, side.Position + new Vector2(0, 524), galaxy, charts.ChosenStar);
+        RouteFacts(g, side.Position + new Vector2(0, 524), galaxy, _game.Local.ChosenStar);
         FoldFacts(g, side.Position + new Vector2(0, 576));
         string[] held = Profile.Lines(facts);
         for (int i = 0; i < held.Length && i < 10; i++) g.Text(held[i], side.Position + new Vector2(0, 632 + i * 20), i == 0 ? C.Text : C.Dim, 13);
         if (g.Button("map:open-star", new Rect2(side.Position + new Vector2(0, 208), new Vector2(150, 34)), "OPEN SYSTEM", C.Accent2)) Trail.OpenStar(facts);
-        if (g.Button("map:clear-star", new Rect2(side.Position + new Vector2(156, 208), new Vector2(150, 34)), "CLEAR MARK", C.Accent2, enabled: charts.ChosenStar >= 0))
+        if (g.Button("map:clear-star", new Rect2(side.Position + new Vector2(156, 208), new Vector2(150, 34)), "CLEAR MARK", C.Accent2, enabled: _game.Local.ChosenStar >= 0))
         {
-            if (_game.Spaceflight.Target?.Star == charts.ChosenStar) _game.Spaceflight.Target = null;
-            charts.ChosenStar = -1;
+            if (_game.Spaceflight.Target?.Star == _game.Local.ChosenStar) _game.Spaceflight.Target = null;
+            _game.Local.ChosenStar = -1;
         }
         if (g.Button("map:on-me", new Rect2(side.Position + new Vector2(0, 248), new Vector2(150, 34)), "ON ME", C.Accent2))
         {
@@ -942,9 +945,9 @@ public sealed partial class MapLevels
             _lanes = new Lanes(galaxy, Trail.You, charts.Shown(galaxy));
             (_lanesYou, _lanesVisited, _lanesChosen) = (Trail.You, charts.Visited.Count, -2);
         }
-        if (_lanesChosen != charts.ChosenStar)
+        if (_lanesChosen != _game.Local.ChosenStar)
         {
-            _lanesChosen = charts.ChosenStar;
+            _lanesChosen = _game.Local.ChosenStar;
             _route = _lanesChosen >= 0 && _lanesChosen != Trail.You ? Lanes.Route(galaxy, Trail.You, _lanesChosen, Lanes.Range) : null;
         }
         return _lanes;
