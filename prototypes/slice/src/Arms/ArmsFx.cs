@@ -20,7 +20,9 @@ namespace Slice.Arms;
 /// </summary>
 public partial class ArmsFx : Node3D
 {
-    public ShotPool Pool;
+    /// <summary>The shots drawn: the drawn world's (<see cref="Setup"/>).</summary>
+    ShotPool Pool => _pool();
+    Func<ShotPool> _pool;
 
     MeshInstance3D[] _slots, _heads;
     MeshInstance3D[] _eyes;
@@ -58,9 +60,9 @@ public partial class ArmsFx : Node3D
     public int Arcs { get; private set; }
     public int Fireballs { get; private set; }
 
-    public void Setup(ShotPool pool, IEnumerable<WeaponDef> weapons)
+    public void Setup(Func<ShotPool> pool, IEnumerable<WeaponDef> weapons)
     {
-        Pool = pool;
+        _pool = pool;
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         _streak = new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1f, RadialSegments = 6, Rings = 1 };
         _ball = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 10, Rings = 5 };
@@ -111,9 +113,9 @@ public partial class ArmsFx : Node3D
             }
 
         var quad = new QuadMesh { Size = Vector2.One };
-        _slots = new MeshInstance3D[pool.Shots.Length];
-        _heads = new MeshInstance3D[pool.Shots.Length];
-        _eyes = new MeshInstance3D[pool.Shots.Length];
+        _slots = new MeshInstance3D[Pool.Shots.Length];
+        _heads = new MeshInstance3D[Pool.Shots.Length];
+        _eyes = new MeshInstance3D[Pool.Shots.Length];
         for (int i = 0; i < _slots.Length; i++)
         {
             var m = new MeshInstance3D { Name = $"Shot{i}", Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
@@ -154,7 +156,7 @@ public partial class ArmsFx : Node3D
 
     public override void _Process(double delta)
     {
-        if (Pool == null) return;
+        if (_pool == null) return; // (not set up yet)
         float dt = (float)delta;
         GunModel.Settle(dt);
         if (GalHack.View.Viewer.Of(this) is Camera3D cam)

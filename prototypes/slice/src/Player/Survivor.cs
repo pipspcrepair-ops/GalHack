@@ -33,12 +33,9 @@ public sealed class Survivor
     /// <summary>Their registrations with the world they are in (<see cref="Attach"/>), undone by their Detach when they move on.</summary>
     public Attachment Attached { get; private set; }
 
-    /// <summary>The sleeper went round the map, by this much: what acts where they are (their shots in flight) goes with them.</summary>
-    public event Action<Vector3> Wrapped;
-
     /// <summary>
     /// Joins a world (ARCHITECTURE.md 5): its vessels' removal (they are set out of one first), the weather's forces, and its wrap
-    /// round the map, which carries what acts where the sleeper is. Their body and node are the handover's to carry.
+    /// round the map, which carries their set-down's hold. Their body and node are the handover's to carry.
     /// </summary>
     public Attachment Attach(SurfaceZone world)
     {
@@ -59,7 +56,6 @@ public sealed class Survivor
     {
         if (body != Body) return;
         if (HeldAt is N.Vector3 at) HeldAt = at + by.ToNumerics(); // the hold goes round with the body
-        Wrapped?.Invoke(by);
     }
 
     /// <summary>A vessel about to be taken out of the world: seated in it or aboard, the sleeper gets up and is set out of it first, so their body stays theirs.</summary>

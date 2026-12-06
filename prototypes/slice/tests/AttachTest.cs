@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using GalHack.Arms;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -25,9 +24,8 @@ namespace Slice.Tests;
 /// What lives in a world joins it, moves between worlds and leaves it by one handle, its <c>Attach(world)</c> undone by the
 /// handle's Detach (root-fix task T1.2; structure audit C-B1 to C-B3). After the game's own travel to the thruster moon
 /// (<see cref="Harness.Travel"/>): a lightning strike on the moon reaches the handler of the ship that flew there, and the start
-/// world's weather no longer reaches it; shots in flight on the moon stay on their line across the moon's frame shift; and a
-/// freed hulk, at its crash site on the start world, on the moon's ground and in orbit, is gone from every list (its world's, its
-/// site's record of its hulks, the wrecks' fades). Fresh worlds every run.
+/// world's weather no longer reaches it; and a freed hulk, at its crash site on the start world, on the moon's ground and in orbit,
+/// is gone from every list (its world's, its site's record of its hulks, the wrecks' fades). Fresh worlds every run.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/AttachTest.tscn
 /// </summary>
@@ -76,7 +74,6 @@ public partial class AttachTest : Node
         if (!Check(ship != null, $"the ship that flew there stands on {moon.Name}")) yield break;
 
         Lightning(start, moon, ship);
-        Shots(moon);
         foreach (int x in FreedOnGround(moon, drive)) yield return x;
         FreedInOrbit();
         foreach (int x in FreedHulks(start, drive)) yield return x;
@@ -99,28 +96,6 @@ public partial class AttachTest : Node
         Check(held.Count == 0, $"none of the start world's lists holds the ship flown away ({(held.Count == 0 ? "none" : "still in its " + string.Join(", ", held))})");
         Check(moon.Weather.Hears(ship.Hits) && moon.Vessels.Contains(ship) && moon.VesselOf(ship.Body) == ship && moon.Physics.StuckFields.Contains(ship.Field) && ship.Zone == moon,
             $"the moon's lists hold it (weather events {moon.Weather.Hears(ship.Hits)}, vessels {moon.Vessels.Contains(ship)}, stuck fields {moon.Physics.StuckFields.Contains(ship.Field)}, its world {ship.Zone.Name})");
-    }
-
-    /// <summary>A round in flight high over the moon moves with everything else when the moon's frame shifts by a whole world.</summary>
-    void Shots(SurfaceZone moon)
-    {
-        Slice.Arms.ArmsHost arms = _game.Arms;
-        WeaponDef d = arms.Table.All.First(w => w.Delivery == Delivery.Bolt && w.Item != null);
-        Vector3 feet = _game.Survivor.WorldFeet;
-        Vector3 at = feet + new Vector3(0f, 600f, 0f); // high over everything: nothing there for it to meet
-        int slot = arms.Pool.Spawn(d, 0, at.ToNumerics(), N.Vector3.UnitX * d.Speed, 0f);
-        if (!Check(slot >= 0, "a round set flying over the moon")) return;
-        N.Vector3 was = _game.Survivor.Body.Position;
-        int wraps = moon.Wraps;
-        // The sleeper over the moon map's east edge, past its slack: they go round it, alone, and the round they fired with them.
-        _game.Survivor.Body.Position = was with { X = moon.Planet.Terrain.Width + 9f };
-        N.Vector3 off = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position;
-        moon.Wrap();
-        N.Vector3 now = arms.Pool.Shots[slot].Pos - _game.Survivor.Body.Position;
-        Check(moon.Wraps == wraps + 1 && N.Vector3.Distance(now, off) < 0.01f,
-            $"a round in flight on {moon.Name} stays on its line as the sleeper goes round the moon's map ({N.Vector3.Distance(now, off):F2} m off it, the map {moon.Planet.Terrain.Width} m across)");
-        _game.Survivor.Body.Position = was;
-        _game.Survivor.Binding.Teleport();
     }
 
     /// <summary>

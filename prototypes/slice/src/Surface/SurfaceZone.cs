@@ -189,6 +189,13 @@ public partial class SurfaceZone : Node3D
     /// <summary>The colour of a chip knocked off a material at a point: its ground's.</summary>
     public virtual Color ChipColor(TerrainDigging.Terrain.CellMaterial material, Vector3 at) => Planet.ChipColor(material, at);
 
+    /// <summary>
+    /// The shots in this world, in flight, stuck or set down (ARCHITECTURE.md 1: a shot is held by the world it is in). They are in
+    /// the frame of what they hit (the ground's collision, places, wildlife, blood: <see cref="Wrap"/>), so they go round the map with
+    /// the focus, never with whoever fired them.
+    /// </summary>
+    public readonly GalHack.Arms.ShotPool Shots = new(256);
+
     /// <summary>Containers on the ground: creature bodies and bags.</summary>
     public Slice.Items.Lootables Loot { get => Has(_loot, "loot"); protected set => _loot = value; }
 
@@ -746,7 +753,7 @@ public partial class SurfaceZone : Node3D
     /// The map wraps per thing, never everything at once (ARCHITECTURE.md 2, "Frames": the frame is the map's own, fixed for
     /// good): each free body, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
     /// else is near it, riders with what they ride. What streams and lives round the focus (the ground, the wildlife patch, the
-    /// blood, the light's samples) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
+    /// blood, the light's samples, the shots) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
     /// copy nearest the eye (T2.7), a thing just across the edge from you shows only once you cross.
     /// </summary>
     public void Wrap()
@@ -774,5 +781,8 @@ public partial class SurfaceZone : Node3D
         Wildlife.Shift(shift);
         Blood.Shift(shift);
         Light.Shift(shift);
+        // The shots go with what they meet (T2.2 slice 3's rule). T2.7, which draws every thing at its copy nearest the eye, moves them
+        // to the per-thing rule above, each at its own true place, with the ground, wildlife and places.
+        Shots.Shift(shift.ToNumerics());
     }
 }
