@@ -63,14 +63,13 @@ public partial class TerrainStreamer
     {
         public TerrainStreamer Streamer;
         public int Cx, Cz, BuiltX, BuiltZ;
-        public Generation.Stamp Of;
         public (int Y, Vector3[] Faces, ulong Hash)[] Chunks;
-        public Exception Error;
         /// <summary>Its build's time on the builder thread, ms (measurements).</summary>
         public double BuildMs;
         /// <summary>Its chunks edited after it was asked for: built again as it goes live.</summary>
         public readonly HashSet<int> Redo = new();
         public override bool Apply() { Streamer.Arrive(this); return true; }
+        public override void Failed() => Streamer.Lost(this);
         public override string ToString() => $"column {BuiltX},{BuiltZ}";
     }
 
@@ -81,6 +80,9 @@ public partial class TerrainStreamer
 
     /// <summary>The interest points of this tick (none while collision is off).</summary>
     IReadOnlyList<Interest> _points = NoInterests;
+
+    /// <summary>Columns live now (tests: each is one body in the space).</summary>
+    public int LiveColumnCount => _live.Count;
 
     /// <summary>Ground shapes live now.</summary>
     public int CollisionBodies { get; private set; }
@@ -238,24 +240,21 @@ public partial class TerrainStreamer
             }
             a.Chunks = chunks.ToArray();
         }
-        catch (Exception e)
+        finally
         {
-            a.Error = e;
+            a.BuildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds; // (a fault is told on its tick: SolidQueue.Put)
         }
-        a.BuildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
     /// <summary>A column goes live on its tick: its ground's shapes, the chunks edited since it was asked for built again, and its trees.</summary>
     void Arrive(ColumnArrival a)
     {
-        if (!a.Of.Current) return; // the world before's
-        _coming.Remove((a.Cx, a.Cz));
+        Forget(a);
         ColumnBuildMs += a.BuildMs;
-        if (a.Error != null)
-        {
-            Fault($"the collision of column {a.Cx},{a.Cz}", a.Error); // asked for again next tick
-            return;
-        }
+        // Its trees are read from the far chunks round it: known by its tick (asked for first), else put live now; one that can't be (its
+        // build faulted) holds the column back whole, asked for again on a later tick, so nothing of it is ever half live.
+        KnowNow(a.Cx, a.Cz);
+        if (!FarChunksKnown(a.Cx, a.Cz)) return;
         var c = new LiveColumn { Cx = a.Cx, Cz = a.Cz, BuiltX = a.BuiltX, BuiltZ = a.BuiltZ };
         c.Ground = new StaticBody3D { Name = $"Ground {a.BuiltX} {a.BuiltZ}", CollisionLayer = Layers.World, CollisionMask = 0 };
         foreach (var (y, faces, hash) in a.Chunks) SetChunk(c, y, faces, hash);
@@ -264,6 +263,18 @@ public partial class TerrainStreamer
         _live[(c.Cx, c.Cz)] = c;
         foreach (int y in a.Redo) Redo(c, y);
         PlantColumn(c);
+    }
+
+    /// <summary>A column passed over on its tick (its world gone, or its build faulted: reported): forgotten, so it is asked for again.</summary>
+    void Lost(ColumnArrival a)
+    {
+        Forget(a);
+        if (a.Error != null && a.Of.Current) Fault($"the collision of column {a.Cx},{a.Cz}", a.Error);
+    }
+
+    void Forget(ColumnArrival a)
+    {
+        if (_coming.TryGetValue((a.Cx, a.Cz), out ColumnArrival held) && held == a) _coming.Remove((a.Cx, a.Cz));
     }
 
     void SetChunk(LiveColumn c, int y, Vector3[] faces, ulong hash)

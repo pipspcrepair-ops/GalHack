@@ -36,6 +36,7 @@ public partial class InfraLayer
         /// <summary>Its solids still to go live, a few a tick: each a shape (with the id that takes it away, or 0), or a wrecked vehicle's body (told as it stands).</summary>
         public Queue<(long Id, int Vertices, Func<Node> Make, Action<StaticBody3D> Stood)> Parts;
         public override bool Apply() => Layer.Arrive(this);
+        public override void Failed() => Layer.Lost(this);
         public override string ToString() => $"infra tile {Ix},{Iz}";
 
         /// <summary>A tile's build takes seconds (a whole 256 m of ruins, under load on the stand-in up to 1.8 s past a column's lead): asked for well ahead, it has the time.</summary>
@@ -53,6 +54,15 @@ public partial class InfraLayer
 
     readonly Dictionary<long, SolidTile> _solid = new();
     readonly Dictionary<long, TileArrival> _solidComing = new();
+
+    /// <summary>The world the tiles' solids are asked for (ARCHITECTURE.md 1, rule 1): moved on as the solids are cleared.</summary>
+    readonly PlanetSurface.World.Generation _solidWorld = new();
+
+    string _worldName = "";
+    ulong _worldSeed;
+
+    /// <summary>A fault in the roads' solids (a tile's build), reported once through the one fault path, naming the world and its seed.</summary>
+    void Fault(string what, Exception e) => GalHack.Testing.Checks.Fault(_worldName, _worldSeed, what, e);
 
     /// <summary>A wrecked vehicle's body went live (a game makes it salvageable): its site, its place in the site's plan, its look, its body.</summary>
     public event Action<WreckSite, int, DecoLook, StaticBody3D> WreckSolid;
@@ -103,7 +113,7 @@ public partial class InfraLayer
                 int ix = Mod(i, _tilesX), iz = Mod(j, _tilesZ);
                 long key = Key(ix, iz);
                 if (_solid.ContainsKey(key) || _solidComing.ContainsKey(key) || !pieces.TryGetValue(key, out var list)) continue;
-                var a = new TileArrival { Layer = this, Key = key, Ix = ix, Iz = iz, Build = Emit(ix, iz, list, cut: false) };
+                var a = new TileArrival { Layer = this, Key = key, Ix = ix, Iz = iz, Build = Emit(ix, iz, list, cut: false), Of = _solidWorld.Now };
                 a.Building = a.Build;
                 _solidComing[key] = a;
                 queue.Request(a);
@@ -210,6 +220,18 @@ public partial class InfraLayer
         return true;
     }
 
+    /// <summary>
+    /// A tile passed over on its tick (its world gone, or its build faulted: reported): forgotten, so it is asked for again, and any of it
+    /// already put live taken out again, so nothing of it is half live.
+    /// </summary>
+    void Lost(TileArrival a)
+    {
+        if (!_solidComing.TryGetValue(a.Key, out TileArrival held) || held != a) return;
+        _solidComing.Remove(a.Key);
+        if (a.Parts != null && _solid.Remove(a.Key, out SolidTile partly)) FreeTile(partly);
+        if (a.Error != null && a.Of.Current) Fault($"the solids of infra tile {a.Ix},{a.Iz}", a.Error);
+    }
+
     static ConcavePolygonShape3D Faces(List<Vector3> faces)
     {
         var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
@@ -251,11 +273,15 @@ public partial class InfraLayer
 
     void ClearSolids()
     {
+        _solidWorld.Next(); // what is still being built belongs to the world before: passed over on its tick
         foreach (SolidTile t in _solid.Values) FreeTile(t);
         _solid.Clear();
         foreach (TileArrival a in _solidComing.Values) a.Dropped = true;
         _solidComing.Clear();
     }
+
+    /// <summary>Tiles whose solids are live now, all or in part (tests: each is one body in the space).</summary>
+    public int LiveTileCount => _solid.Count;
 
     /// <summary>Every live tile's solids, in a fixed order, with a hash of them (a test's fingerprint of what collides).</summary>
     public IEnumerable<(string What, ulong Hash)> LiveSolids()

@@ -45,8 +45,37 @@ public sealed class SolidQueue
         /// <summary>Taken back before its tick (out of reach): passed over when its tick comes.</summary>
         public bool Dropped;
 
+        /// <summary>The world it was asked for (ARCHITECTURE.md 1, rule 1): a world freed or rebuilt since passes it over unbuilt.</summary>
+        public PlanetSurface.World.Generation.Stamp Of;
+
+        /// <summary>Its build's fault, caught on its tick: it is passed over, reported, and asked for again.</summary>
+        public Exception Error { get; internal set; }
+
+        /// <summary>A fault its build kept for itself instead of throwing (a far chunk's job): told on its tick as a thrown one is.</summary>
+        protected internal virtual Exception BuildError => null;
+
         /// <summary>Puts it live, on its tick (main thread): all of it, or its next part (false: more parts to come, on the next ticks).</summary>
         public abstract bool Apply();
+
+        /// <summary>
+        /// Passed over on its tick, nothing of it put live (or what was, taken out again): its world is gone (<see cref="Of"/>) or its build
+        /// faulted (<see cref="Error"/>). Its owner forgets it, so a point still in reach asks for it again, and reports a fault through the
+        /// one fault path.
+        /// </summary>
+        public abstract void Failed();
+    }
+
+    /// <summary>
+    /// Tests: makes the builds this picks fault as they are asked for (as a worker's build that threw), to prove a fault passes over one
+    /// solid on its tick and the world goes on. Null in play.
+    /// </summary>
+    public static Func<Item, bool> FaultBuild;
+
+    static void Injected(Item item)
+    {
+        if (FaultBuild?.Invoke(item) != true) return;
+        item.Work = null;
+        item.Building = Task.FromException(new InvalidOperationException($"injected build fault: {item}"));
     }
 
     /// <summary>The solids asked for, by their tick and then the order asked.</summary>
@@ -94,6 +123,7 @@ public sealed class SolidQueue
         _onTick[due] = _onTick.GetValueOrDefault(due) + 1;
         item.Due = due;
         WorstLate = Math.Max(WorstLate, (int)(due - Tick - item.Lead));
+        Injected(item);
         _queue.Enqueue(item, (due, _asks++));
         long asked = Tick;
         item.Building?.ContinueWith(_ => { lock (_late) _late.Add((item.GetType().Name, (int)(Tick - asked))); }, TaskContinuationOptions.ExecuteSynchronously);
@@ -140,6 +170,7 @@ public sealed class SolidQueue
     public void Now(Item item)
     {
         if (item.Dropped) return;
+        if (item.Due == 0) Injected(item); // one never asked for on a tick (wanted now outright)
         while (!Put(item)) { }
         item.Dropped = true;
         Hurried++;
@@ -155,11 +186,18 @@ public sealed class SolidQueue
         {
             long waited = Stopwatch.GetTimestamp();
             // Built here and now while no thread has begun it: a build at the back of its thread's line isn't waited behind the rest.
-            if (item.Work?.Run() != true) building.Wait();
+            if (item.Work?.Run() != true) ((IAsyncResult)building).AsyncWaitHandle.WaitOne();
             double ms = Stopwatch.GetElapsedTime(waited).TotalMilliseconds;
             Waits++;
             WaitTotalMs += ms;
             if (ms > WaitWorstMs) (WaitWorstMs, WorstWaitFor) = (ms, $"{item} on tick {Tick}, due {item.Due}");
+        }
+        // Its world gone or its build faulted: passed over, nothing of it put live, the one place every kind is told so.
+        item.Error ??= item.Building?.Exception?.GetBaseException() ?? item.BuildError;
+        if (!item.Of.Current || item.Error != null)
+        {
+            item.Failed();
+            return true;
         }
         long start = Stopwatch.GetTimestamp();
         TimeSpan paused = GC.GetTotalPauseDuration();
@@ -191,8 +229,15 @@ public sealed class SolidQueue
         public bool Run()
         {
             if (System.Threading.Interlocked.Exchange(ref _taken, 1) != 0) return false;
-            try { _build(); }
-            finally { _done.SetResult(); }
+            try
+            {
+                _build();
+                _done.SetResult();
+            }
+            catch (Exception e)
+            {
+                _done.SetException(e); // told on its tick (Put), never on the thread that built it
+            }
             return true;
         }
     }

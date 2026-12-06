@@ -43,6 +43,8 @@ public partial class TerrainStreamer
         public (int, int) Key;
         public FarJob Job;
         public override bool Apply() { Streamer.Know(this); return true; }
+        public override void Failed() => Streamer.Unknown(this);
+        protected internal override Exception BuildError => Job.Error;
         public override string ToString() => $"far chunk {Key}";
     }
 
@@ -123,7 +125,7 @@ public partial class TerrainStreamer
             {
                 if (_known.ContainsKey(key) || _knowing.ContainsKey(key)) return;
                 Lod0 lod0 = Lod0Of(key.Item1, key.Item2);
-                var a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work };
+                var a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work, Of = lod0.Job.Of };
                 _knowing[key] = a;
                 Arrivals.Request(a);
             });
@@ -131,14 +133,29 @@ public partial class TerrainStreamer
 
     void Know(KnownArrival a)
     {
-        _knowing.Remove(a.Key);
-        if (!a.Job.Of.Current) return; // the world before's
-        if (a.Job.Error != null)
-        {
-            Fault($"the solids of far chunk {a.Key}", a.Job.Error); // asked for again next tick
-            return;
-        }
+        Forget(a);
         _known[a.Key] = a.Job;
+    }
+
+    /// <summary>A far chunk passed over on its tick (its world gone, or its build faulted: reported, and its build let go so it is made again): forgotten, so it is asked for again.</summary>
+    void Unknown(KnownArrival a)
+    {
+        Forget(a);
+        if (a.Error == null || !a.Of.Current) return;
+        Fault($"the solids of far chunk {a.Key}", a.Error);
+        if (_lod0.TryGetValue(a.Key, out Lod0 held) && held.Job == a.Job) _lod0.Remove(a.Key);
+    }
+
+    void Forget(KnownArrival a)
+    {
+        if (_knowing.TryGetValue(a.Key, out KnownArrival held) && held == a) _knowing.Remove(a.Key);
+    }
+
+    /// <summary>Whether every far chunk a column's trees are read from is known.</summary>
+    bool FarChunksKnown(int cx, int cz)
+    {
+        foreach (var key in FarChunksOf(cx, cz)) if (!_known.ContainsKey(key)) return false;
+        return true;
     }
 
     /// <summary>A solid that stands: not felled, and its plant's ground not dug from under it.</summary>
@@ -183,7 +200,7 @@ public partial class TerrainStreamer
             if (!_knowing.TryGetValue(key, out KnownArrival a))
             {
                 Lod0 lod0 = Lod0Of(key.Item1, key.Item2);
-                _knowing[key] = a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work };
+                _knowing[key] = a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work, Of = lod0.Job.Of };
             }
             Arrivals.Now(a);
         }

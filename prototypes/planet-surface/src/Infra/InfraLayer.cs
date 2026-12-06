@@ -120,6 +120,7 @@ public partial class InfraLayer : Node3D
         Clear();
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // nothing here moves but by whole planets at a seam
         _world = world;
+        (_worldName, _worldSeed) = (GetParent()?.Name ?? Name, world.Spec.Seed);
         _tilesX = (int)Math.Ceiling(world.Width / TileSize);
         _tilesZ = (int)Math.Ceiling(world.Height / TileSize);
         _planning = Task.Run(() => Plan(world));
