@@ -7,14 +7,17 @@ namespace Slice.Player;
 public enum RoomKind { None, Bunker, Sealed, Unpowered, Closed }
 
 /// <summary>
-/// One room's air (a vessel's or base's, a place's), on the suit's room clock. Powered, it eases to
-/// the comfortable temperature and full oxygen; with the power off it holds a while, then drifts to
-/// the outside's; let open, it is the outside's at once. Time between visits is caught up on the
-/// next one, as though the power stood as it is now.
+/// One room's air (a vessel's or base's sealed room, a place's closed one), held by its structure or place, keyed by the room, and
+/// advanced by its holder's tick on the game's one clock (<see cref="Game.Game.Clock"/>), whoever is in it or not; every breather in
+/// the room breathes this one air. Powered, it eases to the comfortable temperature and full oxygen; with the power off it holds a
+/// while, then drifts to the outside's; let open, it is the outside's at once. Time between ticks is caught up on the next one, as
+/// though the power stood as it is now.
 /// </summary>
 public sealed class RoomAir
 {
     public double Temperature, Oxygen;
+    /// <summary>Toxic, whatever its oxygen: a place's closed room has the outside's air; a structure's is its life support's, never toxic.</summary>
+    public bool Toxic;
     /// <summary>How long, room-clock seconds, its power has been off.</summary>
     public double Unpowered;
     double _clock;
@@ -43,12 +46,13 @@ public sealed class RoomAir
         Oxygen = Ease(Oxygen, outsideO2, drift, rules.RoomDriftSeconds);
     }
 
-    /// <summary>Toward a temperature (a place's shut room), its oxygen the outside's.</summary>
-    public void Toward(double clock, double target, double tau)
+    /// <summary>A place's closed room: toward a temperature, its air (oxygen, toxicity) the outside's.</summary>
+    public void Toward(double clock, double target, double tau, double outsideO2, bool toxic)
     {
         double dt = Math.Max(0, clock - _clock);
         _clock = clock;
         Temperature = Ease(Temperature, target, dt, tau);
+        (Oxygen, Toxic) = (outsideO2, toxic);
     }
 
     /// <summary>Opened to the world: the outside's air at once, the power's count left as it was.</summary>

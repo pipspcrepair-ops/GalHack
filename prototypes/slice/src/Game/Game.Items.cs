@@ -491,11 +491,13 @@ public partial class Game
             v.HoldOnStand();
             v.TickMode();
             v.TickPower(dt, (Mode == GameMode.Creative || FreePower) && v.IsPlayers); // in real time (Creative's free power is the player's own: others burn theirs): what its devices drew this tick, the climate nodes by it too
+            v.TickAir(Clock); // its rooms' air, on the game clock, whoever is aboard
             if (v.Machines.Count == 0) continue;
             foreach (Constructor c in v.Machines.Values) Snapshot(c);
             v.TickMachines(t);
             foreach (Constructor c in v.Machines.Values) Finished(c);
         }
+        foreach (Slice.Places.Place p in Places.Standing) p.TickAir(Clock); // places' closed rooms' air, whoever is in them
         // Storage the machines filled past what slots show is set down, never lost (only the bag has a fixed grid).
         Local.Pack.Grid.Reconcile();
         if (!Local.Pack.Grid.Overflow.IsEmpty)

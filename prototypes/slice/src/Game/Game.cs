@@ -81,6 +81,9 @@ public partial class Game : Node3D
     /// <summary>The game's one clock (ARCHITECTURE.md 2: one per game), s of play since the start: what records note their time by.</summary>
     public double Clock { get; private set; }
 
+    /// <summary>STAGING: tests' marked speed-up of the game clock, so rooms' air passes minutes in seconds of a run (1 in play).</summary>
+    public double ClockScale = 1;
+
     // The view's read of the local sleeper (camera, visor, menus, sound; and tests). Simulation never reads these: it takes the sleeper it acts for.
     public Survivor Survivor => Local?.Body;
     public Suit Suit => Local?.Suit;
@@ -749,7 +752,7 @@ public partial class Game : Node3D
             Controls.EndTick();
             return;
         }
-        Clock += dt;
+        Clock += dt * ClockScale;
         Bikes.Tick(dt);
         if (Local.Body.OnBike is HoverBike ridden) Local.Body.Yaw += ridden.LastTurn;
         // Every sleeper's body, suit and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
