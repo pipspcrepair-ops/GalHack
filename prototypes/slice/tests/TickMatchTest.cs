@@ -143,7 +143,7 @@ public partial class TickMatchTest : Node
         TerrainStreamer streamer = zone.Streamer;
         streamer.Arrivals.ResetStats();
         long tick0 = streamer.Arrivals.Tick;
-        double busy0 = SolidQueue.BuilderBusyMs, wall0 = _clock.Elapsed.TotalMilliseconds;
+        double busy0 = streamer.ColumnBuildMs, wall0 = _clock.Elapsed.TotalMilliseconds;
         int redone0 = streamer.Redone, edits0 = streamer.Edits;
         double editMs0 = streamer.EditTotalMs;
         bool stop = false;
@@ -289,7 +289,7 @@ public partial class TickMatchTest : Node
         GD.Print($"  {(disturbed ? "stand-in under load" : "paced normally")}: {into.Count} ticks; waits {q.Waits} (worst {q.WaitWorstMs:F1} ms, mean {(q.Waits == 0 ? 0 : q.WaitTotalMs / q.Waits):F1} ms); "
             + $"build latency in ticks: {Latencies()} (leads: {SolidQueue.Lead}, an infra tile's 180); most put back by the cap {q.WorstLate} ticks; "
             + $"put live: {string.Join(", ", q.Applied.Select(a => $"{a.Key} {a.Value.Count} (worst {a.Value.Worst:F2} ms, mean {a.Value.Total / Math.Max(1, a.Value.Count):F2} ms)"))}; "
-            + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(SolidQueue.BuilderBusyMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}");
+            + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(streamer.ColumnBuildMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}");
         if (disturbed) StopLoad();
         // (Its orbit's painters on the workers done before it goes: one still painting as the engine quits crashes it, T2.4.)
         for (int i = 0; i < 60 * 120 && !_game.Spaceflight.LoadOrbit(); i++) yield return 0;

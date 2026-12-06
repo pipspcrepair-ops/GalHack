@@ -53,6 +53,8 @@ public partial class TerrainStreamer
         public Generation.Stamp Of;
         public (int Y, Vector3[] Faces, ulong Hash)[] Chunks;
         public Exception Error;
+        /// <summary>Its build's time on the builder thread, ms (measurements).</summary>
+        public double BuildMs;
         /// <summary>Its chunks edited after it was asked for: built again as it goes live.</summary>
         public readonly HashSet<int> Redo = new();
         public override bool Apply() { Streamer.Arrive(this); return true; }
@@ -69,6 +71,9 @@ public partial class TerrainStreamer
 
     /// <summary>Ground shapes live now.</summary>
     public int CollisionBodies { get; private set; }
+
+    /// <summary>The builder thread's time on this world's columns since it began, ms (measurements read its share of a stretch).</summary>
+    public double ColumnBuildMs { get; private set; }
 
     /// <summary>On-tick rebuilds of edited chunks (digs): how many, the worst and the total main-thread time, ms.</summary>
     public int Redone { get; private set; }
@@ -164,6 +169,7 @@ public partial class TerrainStreamer
 
     static void BuildColumn(ColumnArrival a, PlanetTerrainSource source, BaseCache ground, Dictionary<int, ChunkNeighborhood> captured)
     {
+        long start = Stopwatch.GetTimestamp();
         try
         {
             var (lo, hi) = source.MeshRange(a.Cx, a.Cz);
@@ -185,6 +191,7 @@ public partial class TerrainStreamer
         {
             a.Error = e;
         }
+        a.BuildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
     /// <summary>A column goes live on its tick: its ground's shapes, the chunks edited since it was asked for built again, and its trees.</summary>
@@ -192,6 +199,7 @@ public partial class TerrainStreamer
     {
         if (!a.Of.Current) return; // the world before's
         _coming.Remove((a.Cx, a.Cz));
+        ColumnBuildMs += a.BuildMs;
         if (a.Error != null)
         {
             Fault($"the collision of column {a.Cx},{a.Cz}", a.Error); // asked for again next tick

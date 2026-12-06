@@ -143,18 +143,13 @@ public sealed class SolidQueue
     static readonly System.Collections.Concurrent.BlockingCollection<(Action Build, TaskCompletionSource Done)> _builds = new();
     static readonly System.Threading.Thread _builder = StartBuilder();
 
-    /// <summary>The builder thread's time building since it began, ms (measurements read its share of a stretch).</summary>
-    public static double BuilderBusyMs { get; private set; }
-
     static System.Threading.Thread StartBuilder()
     {
         var thread = new System.Threading.Thread(() =>
         {
             foreach (var (build, done) in _builds.GetConsumingEnumerable())
             {
-                long start = Stopwatch.GetTimestamp();
                 build();
-                BuilderBusyMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 done.SetResult();
             }
         }) { Name = "Solid builds", IsBackground = true };
