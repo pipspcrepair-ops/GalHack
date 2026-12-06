@@ -740,6 +740,7 @@ Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs 
   - OW#26;
   - SA B-B7 to B-B9, including B-B8 (a coreless hulk taken apart 1:1);
   - SA C-F (four definitions of a wreck).
+- **One definition of a wreck: a structure with no core** (ARCHITECTURE.md section 3's table: "wreck" is just "no core"). Today `PhysicsWorld.MakeWreck` leaves the core in place, so a vessel out of hull points keeps its claim, and `Vessel.IsPlayers` checks `!IsWreck` to make up for it (Director, 6 Dec, from T2.3 slice 2's gate). The wreck state and that check go: a vessel is a wreck because its core is gone, and its claim goes with the core.
 - **Proof:** the same block gives the same yield on the ground and in orbit, and by the Sleeper tool and any other tool alike.
 
 **T4.4 Shelter and air: air volumes like cabin worlds** [#23](https://github.com/pipspcrepair-ops/GalHack/issues/23) (L, medium effort, 4 slices: volumes and the `Exposure` query; nesting and openings; life support on the power model; the shelter tests, with the bunker's hard-coded shelter deleted; depends on T4.2, T1.4 for the world's air, and T2.7 for ships' cabins)
@@ -1184,6 +1185,10 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Known failures still to trace** (Director, 1 Dec, from the PlayerTest split at eca286a7). Each gets a traced cause and a task, or is fixed. #738, #739 and #740 block the journey, so they moved to T1.13, T6.1 and T2.3 on 2 Dec:
   - E on a box opens a menu with no TAKE ALL (LoopTest; OrbitTest's cargo box on test-build). [#737](https://github.com/pipspcrepair-ops/GalHack/issues/737)
   - PlacePeopleTest's shot aimed at no one, and its push check, which swings from 0.84 to over 1.2 m with a few ticks of set-up. [#741](https://github.com/pipspcrepair-ops/GalHack/issues/741)
+- **Set-ups that miss on some world types** (Director, 6 Dec, from T2.3 slice 2's gate; test-build 42842318 fails all three the same, none from T2.3; the Director writes the rows from the first gate line). Each set-up is fixed to read its world, never pinned to one type (T1.15):
+  - SleeperToolTest on barren: "a tree with a solid trunk stands within 150 m". A barren world has no trees, so the scene needs a world with trees or a tree it plants, and says which.
+  - BuildTest on fungal: "a click sets the chosen piece on the grid and uses one deco block (… WALL ONLY)" and "the same cell can't take a second piece". Traced first: if the build tool, not the set-up, refuses a floor on fungal ground, it is a bug and leaves this list.
+  - BuildTest on canyon: the container, toolbar, empty-stack and base-link lines, and "no widget 'box:-1'"; the sleeper stands 10 m below the base, so the set-up misses on canyon ground.
 - **Proof:** every rewritten scene meets "A test counts only if" above; no known-failure row lacks a cause and an owning task; the gate passes 5 fresh seeds with the same results.
 
 # Built on the core: features, not fixes
@@ -1358,6 +1363,7 @@ Early, by the owner's "we need to build trading first" (30 Nov).
 
 **F21 The faction layer** [#55](https://github.com/pipspcrepair-ops/GalHack/issues/55) (owner, 30 Nov; after T2.6, whose places stand per world, T3.2, whose catch-up rolls what happened while a world was frozen, and F10's place kinds, checkpoints and toll gates among them)
 - **Builds:** factions as a world layer (DESIGN.md 17, "Factions and the people on the ground"): territory on planets and in space, faction sites, one relation per faction and settlement rolled by rule, and the events relations make (tribute runs, clearances, raids, extermination), rolled into a world's past when it is made, run live while a sleeper is there, and rolled forward by the catch-up for unclaimed things only. Aftermath is placed through the ordinary dressing and place rules, never one-off scenes.
+- **Coring a faction's place costs standing** (Director, 6 Dec, from T2.3 slice 2's gate; DESIGN.md 1444: lose standing by "destroying or hijacking their cores"): T2.3 slice 2 deleted the `CoreDestroyed` event, and a place's claim now comes from its core (`Place.Claim`: no core, no claim), so nothing lowers standing when a sleeper shoots a faction's core out or hijacks it. Built here on T4.1's Harm source, which says who destroyed the core.
 - **Proof:** over fresh seeds, worlds in faction space show aftermath on a first visit; a clearance and a tribute run play out live near a sleeper with nothing scripted; leaving and coming back after a long time finds a relation's events carried forward, and a sleeper's base untouched.
 
 **F51 The bunker's keepers** [#750](https://github.com/pipspcrepair-ops/GalHack/issues/750) (owner, 1 Dec: flavour, later; after T2.9, whose start requirements it joins, T2.6, whose places it dresses, and F21, whose standing it sets)
