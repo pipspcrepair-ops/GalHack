@@ -430,8 +430,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             foreach (WormMass m in s.Sim.Masses)
                 if (!m.Dead && ShotPool.InCone(o, nd, cos, cone.Range, s.World(m.Middle).ToNumerics()) && !SolidBetween(origin, s.World(m.Middle) + m.Normal * 0.2f)) { WormMasses.Damage(s.Sim, m, d.Damage); MassHits++; }
         // Every sleeper in it but the one holding it.
-        foreach (Sleeper s in Game.Sleepers)
+        for (int si = 0; si < Game.Sleepers.Count; si++) // by index: a foreach over the interface boxes its enumerator every call
         {
+            Sleeper s = Game.Sleepers[si];
             if (s == source || s.Suit.Dead || s.Body.Zone != Zone) continue;
             Vector3 chest = s.Body.WorldFeet + s.Body.WorldUp() * 1.1f;
             if (ShotPool.InCone(o, nd, cos, cone.Range, chest.ToNumerics()) && !SolidBetween(origin, chest)) HurtSleeper(s, new HitInfo(d.Damage, d.Class, d.Tags, source), origin);
@@ -639,8 +640,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     {
         met = null;
         distance = reach;
-        foreach (Sleeper s in Game.Sleepers)
+        for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed per shot per tick
         {
+            Sleeper s = Game.Sleepers[si];
             Survivor b = s.Body;
             if (s == ignore || s == source && age <= 0.12f || s.Suit.Dead || b.Seated != null || b.Zone != Zone) continue;
             Vector3 p = b.WorldFeet + b.WorldUp() * 0.3f, q = b.WorldEye();
@@ -978,8 +980,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 }
             }
         }
-        foreach (Sleeper sl in Game.Sleepers)
+        for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed
         {
+            Sleeper sl = Game.Sleepers[si];
             float pd = p.DistanceTo(sl.Body.WorldFeet + sl.Body.WorldUp() * 1f);
             if (sl.Body.Zone == Zone && pd < r) HurtSleeper(sl, new HitInfo(blast.Damage * (1f - pd / r), DamageClass.Explosive, s.Def.Tags | HarmTags.Force, s.Source), p);
         }
@@ -1108,8 +1111,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 if (Gap(c, so, p) < radius) return true;
             }
         }
-        foreach (Sleeper s in Game.Sleepers)
+        for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed
+        {
+            Sleeper s = Game.Sleepers[si];
             if (!s.Suit.Dead && s.Body.Zone == Zone && SegmentNear(p, p, s.Body.WorldFeet, s.Body.WorldEye(), out _, out float pd) && pd < radius) return true;
+        }
         foreach (Vessel v in Zone.Vessels)
         {
             if (v == exclude || v.IsBase || v.Body.Velocity.LengthSquared() < 1f) continue;
@@ -1144,8 +1150,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 if (d < best && !SolidBetween(p, centre)) { best = d; target = c; bestAt = centre; }
             }
         }
-        foreach (Sleeper s in Game.Sleepers)
+        for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed
         {
+            Sleeper s = Game.Sleepers[si];
             if (Array.IndexOf(done, s, 0, count) >= 0 || s.Suit.Dead || s.Body.Zone != Zone) continue;
             Vector3 chest = s.Body.WorldFeet + s.Body.WorldUp() * 1.1f;
             float d = p.DistanceTo(chest);

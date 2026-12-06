@@ -619,8 +619,8 @@ public sealed partial class Town : IKeeper
     {
         _sleepers.Clear();
         WildlifePatch patch = _places.Zone.Wildlife;
-        foreach (ITarget t in patch.Sleepers)
-            if (t is SleeperTarget s && s.Sleeper.Body.Zone == _places.Zone) _sleepers.Add((s, Local(patch.FromPatch(s.Position))));
+        for (int si = 0; si < patch.Sleepers.Count; si++) // by index: no enumerator boxed every tick
+            if (patch.Sleepers[si] is SleeperTarget s && s.Sleeper.Body.Zone == _places.Zone) _sleepers.Add((s, Local(patch.FromPatch(s.Position))));
     }
 
     /// <summary>

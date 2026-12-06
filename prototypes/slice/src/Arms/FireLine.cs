@@ -40,8 +40,8 @@ public static class FireLine
                 if (town != foe)
                     foreach (Town.Person q in town.People)
                         if (q != shooter && !q.Dead && !q.Gone && Across(from, to, town.World(q.Pos), Town.RadiusOf(q), Town.HeightOf(q))) return true;
-        foreach (ITarget t in patch.Sleepers)
-            if (t is Slice.Player.SleeperTarget { Attackable: true } s && s.Sleeper != target && s.Sleeper != shooter && Across(from, to, patch.FromPatch(s.Position), 0.35f, 1.8f)) return true;
+        for (int si = 0; si < patch.Sleepers.Count; si++) // by index: no enumerator boxed
+            if (patch.Sleepers[si] is Slice.Player.SleeperTarget { Attackable: true } s && s.Sleeper != target && s.Sleeper != shooter && Across(from, to, patch.FromPatch(s.Position), 0.35f, 1.8f)) return true;
         return false;
     }
 
