@@ -685,9 +685,9 @@ public partial class Spaceflight : Node
     // ---- The suit in space ---------------------------------------------------------------------
 
     /// <summary>
-    /// Space as the suit feels it: the suit's own rule for rooms (a sealed room's air follows its
-    /// structure's power, as on the surface), with <see cref="Space"/> outside. A chair in an open
-    /// hull is still in vacuum.
+    /// Space as the suit feels it: the air of the room it is in, its structure's (following its life
+    /// support, as on the surface), with <see cref="Space"/> outside. A chair in an open hull is still
+    /// in vacuum.
     /// </summary>
     Exposure Vacuum(Pos p, double time) => Game.Local.Suit.Exposure(p, time);
 
