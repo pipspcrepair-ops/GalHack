@@ -123,7 +123,7 @@ public partial class AftermathTest : Node
         for (int i = 0; i < 600 && town.People.Any(p => p.Looks == null || p.View == null); i++) { TopUp(); yield return 0; }
         int shots = 0;
         town.ShotFired += (_, _, _, _, _, _) => shots++;
-        town.Provoked();
+        town.Provoked(_game.Survivor.WorldFeet);
         for (int i = 0; i < 60 * 40 && !(town.People.Count(p => p.Engaged && !p.Dead) >= 2 && shots >= 2); i++) { TopUp(); yield return 0; }
         var fighting = town.People.Where(p => p.Engaged && !p.Dead).ToList();
         Check(fighting.Count >= 1, $"the gang is on the sleeper ({fighting.Count} in the fight, {shots} shots and blows)");
@@ -147,7 +147,7 @@ public partial class AftermathTest : Node
         foreach (int x in Out(170f)) yield return x;
         WildlifePatch patch = _game.Zone.Wildlife;
         WildSim sim = patch.Sim;
-        ITarget you = patch.Player;
+        ITarget you = _game.Local.Target;
         Vector3 feet = _game.Survivor.WorldFeet;
         // Things to lose, and what stays: the toolbar's stacks, slot for slot, and the tool.
         // (The tool in the bag's slots, not on the toolbar, by its old id; a stack of two bars on the toolbar, the rest in the bag.)
@@ -336,7 +336,7 @@ public partial class AftermathTest : Node
         husk.Rig.Reset(sim, husk);
         yield return 0;
         Creature before = _game.Body;
-        Seizing.Begin(sim, husk, patch.Player);
+        Seizing.Begin(sim, husk, _game.Local.Target);
         for (int i = 0; i < 60 * 8 && _game.Body == before; i++) yield return 0;
         Creature body = _game.Body == before ? null : _game.Body;
         Lootable bag = _game.DeathBag;
@@ -488,7 +488,7 @@ public partial class AftermathTest : Node
             foreach (int x in Go(open)) yield return x;
             Vector3 feet = _game.Survivor.WorldFeet;
             Vector3 n = Slope(feet);
-            if (!_game.Sheltered() && n.Y > 0.93f && !_game.Zone.Wildlife.Sim.Nav.Blocked(_game.Zone.Wildlife.PatchLocal(feet))) break;
+            if (!_game.Sheltered(_game.Survivor.WorldFeet) && n.Y > 0.93f && !_game.Zone.Wildlife.Sim.Nav.Blocked(_game.Zone.Wildlife.PatchLocal(feet))) break;
         }
         WildlifePatch patch = _game.Zone.Wildlife;
         Vector3 here = _game.Survivor.WorldFeet;

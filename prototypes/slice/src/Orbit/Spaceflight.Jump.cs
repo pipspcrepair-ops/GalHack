@@ -220,7 +220,7 @@ public partial class Spaceflight
         var watch = Stopwatch.StartNew();
         Slice.Game.Game g = Game;
         SurfaceZone from = g.Zone, to = a.Zone;
-        Survivor s = g.Survivor;
+        Survivor s = g.Local.Body;
         Vessel v = j.Carrier;
         v.Body.AngularVelocity = N.Vector3.Zero;
         if (to == from)

@@ -83,7 +83,7 @@ public partial class Spaceflight
 
     public override void _Process(double delta)
     {
-        if (Game.Phase != Slice.Game.Phase.Playing || Game.Survivor == null) return;
+        if (Game.Phase != Slice.Game.Phase.Playing || Game.Local == null) return;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         _laps.Clear();
         _lapAt = started;
@@ -208,7 +208,7 @@ public partial class Spaceflight
         _fogSky = env.FogSkyAffect;
         _ambient = env.AmbientLightEnergy;
         Vessel carrier = Carrier();
-        Vector3 p = carrier != null ? carrier.Body.Position.ToGodot() : Game.Survivor.WorldFeet;
+        Vector3 p = carrier != null ? carrier.Body.Position.ToGodot() : Game.Local.Body.WorldFeet;
         AirGone = AirGoneAt(p.Y);
         if (Orbit != null && AirGone > 0f) SkyTurn();
         if (AirGone > 0f || _sky != null) SetSurfaceAir(AirGone, p.Y);
@@ -530,7 +530,7 @@ public partial class Spaceflight
     void PlaceSeam()
     {
         Vessel carrier = Carrier();
-        Vector3 at = carrier != null ? carrier.DrawTransform.Origin : Game.Survivor.WorldFeet;
+        Vector3 at = carrier != null ? carrier.DrawTransform.Origin : Game.Local.Body.WorldFeet;
         OrbitZone o = Orbit;
         Stars.Poll();
         o.Space.Galaxy(Stars);

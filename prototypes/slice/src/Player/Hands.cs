@@ -172,7 +172,7 @@ public partial class Hands : Node3D
         if (g?.Pack?.HandItem is string id) g.Zone?.Data?.Items.TryGet(id, out item);
         bool model = ItemModels.IsHeld(item);
         // (Not while a Husk has your head: its face is all there is to see.)
-        bool show = g?.Survivor != null && g.Survivor.Seated == null && !g.ThirdPerson && g.FixedCamera == null && !g.Suit.Dead && g.HeldBy == null
+        bool show = g?.Survivor != null && g.Survivor.Seated == null && !g.ThirdPerson && g.FixedCamera == null && !g.Suit.Dead && g.Local.HeldBy == null
                     && (model || hand is HandKind.Block or HandKind.Core or HandKind.Device or HandKind.Blueprint);
         Visible = show;
         if (!show) return;

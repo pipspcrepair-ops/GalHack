@@ -46,7 +46,7 @@ public partial class PlacePerf
                 _drive.Face(eye + (up ? dir * 3f + Vector3.Up * 10f : dir * 10f - Vector3.Up * 0.6f));
                 if (d != null && (wait -= dt) <= 0f)
                 {
-                    _game.Arms.Fire(d, 1);
+                    _game.Arms.Fire(_game.Local, d, 1);
                     shots++;
                     wait += every;
                 }

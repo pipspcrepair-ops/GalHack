@@ -110,7 +110,7 @@ public partial class EdgeShotTest : FocusScene
         WeaponDef rifle = WeaponTest.Arm(_game, "line-rifle");
 
         foreach (int x in Across(z, target,
-            aim => { _game.Arms.Fire(rifle, 3); },
+            aim => { _game.Arms.Fire(_game.Local, rifle, 3); },
             () => _game.Survivor.PlaceOutside(Ground(Width + 10f, z + 6f).ToNumerics()))) yield return x;
         Check(_hit, $"a round the sleeper fires across the map's edge on foot hits the creature on the far side as they cross ({_seen})");
 
@@ -140,9 +140,9 @@ public partial class EdgeShotTest : FocusScene
             aim =>
             {
                 Vector3 from = ShipMuzzle(z);
-                _game.Arms.FireMounted(rifle, from, (aim - from).Normalized(), Vector3.Zero, ship);
-                _game.Arms.FireMounted(rifle, from, (aim - from).Normalized(), Vector3.Zero, ship);
-                _game.Arms.FireMounted(rifle, from, (aim - from).Normalized(), Vector3.Zero, ship);
+                _game.Arms.FireMounted(rifle, from, (aim - from).Normalized(), Vector3.Zero, ship, _game.Local);
+                _game.Arms.FireMounted(rifle, from, (aim - from).Normalized(), Vector3.Zero, ship, _game.Local);
+                _game.Arms.FireMounted(rifle, from, (aim - from).Normalized(), Vector3.Zero, ship, _game.Local);
             },
             () => Land(ship, Ground(Width + 12f, z - 12f)))) yield return x;
         Check(_hit, $"a round from the ship the sleeper sits in, fired across the map's edge, hits the creature on the far side as the ship crosses ({_seen})");

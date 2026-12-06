@@ -176,7 +176,7 @@ public partial class PowerTest
         double gunMw = MwOf(v.Structure, "weapon"), firing = 0;
         for (int t = 0; t < 60; t++)
         {
-            v.Bar.Fire(_game.Arms, 1f / 60, true, t == 0);
+            v.Bar.Fire(_game.Local, _game.Arms, 1f / 60, true, t == 0);
             yield return 0;
             firing = Math.Max(firing, p.DrawMW);
         }

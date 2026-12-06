@@ -71,7 +71,7 @@ public partial class Spaceflight
     }
 
     /// <summary>The sleeper's look in their world.</summary>
-    bool Look(float reach, Mask mask, out LookHit look) => Game.Zone.Look(Game.Survivor, reach, mask, out look);
+    bool Look(float reach, Mask mask, out LookHit look) => Game.Local.Body.Zone.Look(Game.Local.Body, reach, mask, out look);
 
     /// <summary>The look is on a block of a vessel within salvage reach.</summary>
     bool OnWreckBlock() => Look(Rules.Wrecks.SalvageReach, Mask.Hulls, out LookHit look) && look.Vessel != null && look.Vessel.Structure.Has(look.Cell);
@@ -134,7 +134,7 @@ public partial class Spaceflight
         float need = MathF.Max(Rules.Wrecks.SalvageMinSeconds, s.StatsOf(block).Mass * Rules.Wrecks.SalvageSecondsPerTonne);
         _salvageTime += dt;
         SalvageProgress = Math.Clamp(_salvageTime / need, 0f, 1f);
-        Game.Suit.Worked();
+        Game.Local.Suit.Worked();
         _sparkTime -= dt;
         if (_sparkTime <= 0f)
         {
@@ -154,12 +154,12 @@ public partial class Spaceflight
         // Into the bag through the inventory's own way in; what has no room is set down, never lost.
         var left = new Bill();
         foreach (var (id, n) in back)
-            foreach (var (over, k) in Game.Pack.Add(id, n)) left.Add(over, k);
+            foreach (var (over, k) in Game.Local.Pack.Add(id, n)) left.Add(over, k);
         if (!left.IsEmpty) Game.SetDown(left, look.Point);
         foreach (var (id, n) in back) SalvageTaken.Add(id, n);
         Salvaged++;
         Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, look.Point, 0.8f, -4f);
-        Game.Progress.Earn(3, "salvage");
+        Game.Local.Progress.Earn(3, "salvage");
         Halt();
     }
 
@@ -191,7 +191,7 @@ public partial class Spaceflight
     void Shoot()
     {
         _shotCooldown = 0.35f;
-        Survivor s = Game.Survivor;
+        Survivor s = Game.Local.Body;
         Vector3 eye = s.WorldEye(), dir = s.WorldLook();
         bool hit = Look(120f, Mask.ShotStop, out LookHit look);
         Vector3 end = hit ? look.Point : eye + dir * 120f;
@@ -209,7 +209,7 @@ public partial class Spaceflight
     /// </summary>
     void Claim()
     {
-        string item = Game.Pack.InHand.Item;
+        string item = Game.Local.Pack.InHand.Item;
         if (!Look(Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel == null)
         {
             Game.Say("NO WRECK BLOCK", Tones.Caution);
@@ -233,12 +233,12 @@ public partial class Spaceflight
             Game.Say($"CORE WON'T SEAT · {e}", Tones.Caution);
             return;
         }
-        Game.Pack.Storage.Remove(item, 1);
-        Game.Pack.Grid.Reconcile();
+        Game.Local.Pack.Storage.Remove(item, 1);
+        Game.Local.Pack.Grid.Reconcile();
         v.ApplyEdits();
         v.Claimed(inOrbit: true);
         Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
-        Game.Progress.Earn(40, "wreck claimed");
+        Game.Local.Progress.Earn(40, "wreck claimed");
         Game.Notices.Post(Slice.Ui.NoticeKind.Claimed, "CLAIMED", v.Name);
         Claimed?.Invoke(v);
     }

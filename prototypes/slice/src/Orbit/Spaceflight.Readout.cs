@@ -63,7 +63,7 @@ public partial class Spaceflight
     public Vector3 Local(Vector3 direction)
     {
         if (!Game.InOrbit) return direction;
-        var (x, z) = Here.Under(Game.Survivor.WorldFeet);
+        var (x, z) = Here.Under(Game.Local.Body.WorldFeet);
         N.Quaternion toGlobe = N.Quaternion.Conjugate(Here.Turn);
         return MathX.Unrotate(Here.Map.Frame(x, z), N.Vector3.Transform(direction.ToNumerics(), toGlobe)).ToGodot();
     }

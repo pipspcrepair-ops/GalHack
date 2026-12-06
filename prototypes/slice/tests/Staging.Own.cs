@@ -65,7 +65,7 @@ public sealed partial class Staging
         Vector3 feet = _game.Survivor.WorldFeet;
         foreach (Creature c in patch.Sim.Creatures) if (patch.WorldOf(c).DistanceTo(feet) < 60f) c.Removed = true;
         // STAGING: the sleeper out of their notice for the frame, so they go about it as unwatched (neither fleeing nor coming at the eye).
-        patch.Sim.Targets.Remove(patch.Player);
+        patch.Sim.Targets.Remove(_game.Local.Target);
         GD.Print("(STAGING: the sleeper unnoticed for the frame)");
         int count = Math.Max(s.GroupMin, (s.GroupMin + s.GroupMax + 1) / 2);
         // Toward the place first; where that ground won't take them (a wall's footprint, water), round you till it does.
@@ -92,7 +92,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(20)) yield return x;
         GD.Print($"(the group {at.DistanceTo(eye):F0} m off; {string.Join("; ", group.Take(4).Select(c => $"{c.Species.CommonName}: {c.State}{(c.Species.Figure is { } fg ? $", {fg.Dress}, {string.Join(" ", fg.Wear)}{(fg.Prop != "" ? ", " + fg.Prop : "")}" : "")}"))})");
         foreach (int x in Shot(_args.GetValueOrDefault("out", "own.png"))) yield return x;
-        patch.Sim.Targets.Add(patch.Player);
+        patch.Sim.Targets.Add(_game.Local.Target);
     }
 
     /// <summary>

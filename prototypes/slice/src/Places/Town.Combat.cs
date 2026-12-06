@@ -5,6 +5,7 @@ using GalHack.Physics.Engine;
 using PoiGenerator.Gen;
 using Godot;
 using Slice.Arms;
+using Slice.Player;
 using Wildlife;
 
 namespace Slice.Places;
@@ -116,10 +117,10 @@ public sealed partial class Town
         }
     }
 
-    /// <summary>One of them is hit (by the player, or anything else): hurt, remembered, the rest told; down if it killed them. A creature that did it (<paramref name="by"/>) is met as a danger.</summary>
-    public void Struck(Person p, float damage, DamageClass harm, bool byPlayer, object by = null)
+    /// <summary>One of them is hit, by its source (a sleeper, a creature, anyone, or nothing): hurt, remembered, the rest told; down if it killed them. A creature that did it is met as a danger.</summary>
+    public void Struck(Person p, float damage, DamageClass harm, object source)
     {
-        if (by is Creature from) Harmed(from);
+        if (source is Creature from) Harmed(from);
         if (p.Dead) return;
         p.Health.Current -= damage;
         // They cry out (once for a shot's pellets, always as they go down).
@@ -130,13 +131,14 @@ public sealed partial class Town
         }
         p.Hurt = 0.4f;
         p.LastHarm = harm;
-        // Out on a run, it is theirs to answer: the town hears of it if they come home (Town.Runs).
-        if (byPlayer && p.Run != null) ShotAt(p, null);
-        else if (byPlayer)
+        // A sleeper's doing. Out on a run, it is theirs to answer: the town hears of it if they come home (Town.Runs).
+        Sleeper by = source as Sleeper;
+        if (by != null && p.Run != null) ShotAt(p, null);
+        else if (by != null)
         {
-            Did(p.Dead ? Deed.Kill : Deed.Harm);
-            Provoked();
-            if (_place != null) Alert(Local(_places.Zone.Wildlife.PlayerWorld()));
+            Did(p.Dead ? Deed.Kill : Deed.Harm, by.Body.WorldFeet);
+            Provoked(by.Body.WorldFeet);
+            if (_place != null) Alert(Local(by.Body.WorldFeet));
             // Hit, they know it: no aiming about it, they're in.
             if (!p.Dead && Fighter(p)) p.EngageAt = MathF.Min(p.EngageAt < 0f ? _clock : p.EngageAt, _clock + 0.2f);
             // Hit themselves, it frightens them more (their mood sends them running: Town.Mood).
@@ -147,10 +149,11 @@ public sealed partial class Town
 
     /// <summary>
     /// A person's fight this tick: with something dangerous at hand they've taken on (Town.Reactions),
-    /// else, in a hostile place, with you. True while they're in it (moving, aiming, firing, striking);
+    /// else, in a hostile place, with the sleeper nearest them who can be fought (<paramref name="you"/>, their feet at
+    /// <paramref name="player"/>; none: nobody to fight). True while they're in it (moving, aiming, firing, striking);
     /// false leaves them to the routine (and those who don't fight to their doors).
     /// </summary>
-    bool Combat(Person p, Vector3 player, Mood mood, float dt)
+    bool Combat(Person p, Sleeper you, Vector3 player, Mood mood, float dt)
     {
         if (p.Looks == null || _view == null) return false;
         Arm(p);
@@ -160,7 +163,7 @@ public sealed partial class Town
         // Unseen a long while, they stand down (the place stays hostile).
         if (_alert && _clock - _seenClock > 40f) _alert = false;
         // (Frightened enough to run, they run: Feeling.Flees. You down, they fight only what else is about.)
-        if (foe == null && (mood != Mood.Hostile || p.Engaged && !_alert || YouDown) || !Fighter(p) || p.ScaredFor > 0f)
+        if (foe == null && (mood != Mood.Hostile || p.Engaged && !_alert || you == null) || !Fighter(p) || p.ScaredFor > 0f)
         {
             if (p.Engaged) Disengage(p);
             return false;
@@ -186,9 +189,10 @@ public sealed partial class Town
         p.Pause = MathF.Max(0f, p.Pause - dt);
         p.SwingIn = MathF.Max(0f, p.SwingIn - dt);
         p.Rethink -= dt;
-        if (p.Run == null) Choose(p, foe == null && _clock - _seenClock < 8f ? _seenAt : at); // (out on the land there are no spots to take: they fight from where they stand)
+        object meant = foe ?? (object)you;
+        if (p.Run == null) Choose(p, foe == null && _clock - _seenClock < 8f ? _seenAt : at, meant); // (out on the land there are no spots to take: they fight from where they stand)
         if (p.Kit.Strike) Close(p, at, chest, dt);
-        else Shoot(p, at, chest, foe == null, dt);
+        else Shoot(p, at, chest, foe == null ? you : null, dt);
         return true;
     }
 
@@ -249,7 +253,7 @@ public sealed partial class Town
     }
 
     /// <summary>Where they're going and why: hurt or leaderless and unnerved, back to cover further off; out of rounds, in with their fists; otherwise their part (against what they fight, where they know it to be).</summary>
-    void Choose(Person p, Vector3 you)
+    void Choose(Person p, Vector3 you, object meant)
     {
         float health = p.Health.Current / MathF.Max(1f, p.Health.Max);
         bool leaderDown = _leader != null && _leader != p && _leader.Dead;
@@ -273,7 +277,7 @@ public sealed partial class Town
         if (p.Rethink > 0f) return;
         p.Rethink = ThinkEvery * (0.8f + 0.4f * (float)_rng.NextDouble());
         if (p.Part == FightPart.Rush) return;
-        int spot = Position(p, you);
+        int spot = Position(p, you, meant);
         // Nowhere in reach with a line, and none from here a while (walls between, it beyond the edge): up to the spot nearest it.
         if (spot < 0 && p.Unseen > 1.5f) spot = NearestSpot(you);
         if (spot >= 0 && spot != p.Post)
@@ -288,7 +292,7 @@ public sealed partial class Town
     /// best of all, cover crouching (something between them and you below the chest); a flanker as
     /// far round you from the one pinning you as it can get; falling back, cover further from you.
     /// </summary>
-    int Position(Person p, Vector3 you)
+    int Position(Person p, Vector3 you, object meant)
     {
         float range = p.Kit.Range;
         Vector3 pin = _leader != null && !_leader.Dead && _leader != p ? _leader.Pos : p.Pos;
@@ -308,7 +312,7 @@ public sealed partial class Town
             if (Taken(p, i)) continue;
             looked++;
             // (Their line, once someone stood in it: clear of bodies too, theirs and anyone's.)
-            bool line = Open(at + Vector3.Up * 1.5f, you + Vector3.Up * 1.2f) && (p.Masked <= 0f || !Slice.Arms.FireLine.Masked(_places.Zone.Wildlife, _places, World(at + Vector3.Up * 1.5f), World(you + Vector3.Up * 1.2f), p, p.Threat ?? Slice.Arms.ArmsHost.You, p.Threat == null));
+            bool line = Open(at + Vector3.Up * 1.5f, you + Vector3.Up * 1.2f) && (p.Masked <= 0f || !Slice.Arms.FireLine.Masked(_places.Zone.Wildlife, _places, World(at + Vector3.Up * 1.5f), World(you + Vector3.Up * 1.2f), p, meant));
             bool cover = !Open(at + Vector3.Up * 0.8f, you + Vector3.Up * 1.0f);
             float score = -fromMe * 0.15f;
             switch (p.Part)
@@ -336,8 +340,8 @@ public sealed partial class Town
         return false;
     }
 
-    /// <summary>A gun's fight: to their spot (aiming as they go once there's a line), then aim, bursts, breaths between, reloads behind cover. The foe's feet are local, its chest so high up them; you, or something else.</summary>
-    void Shoot(Person p, Vector3 foe, float chest, bool you, float dt)
+    /// <summary>A gun's fight: to their spot (aiming as they go once there's a line), then aim, bursts, breaths between, reloads behind cover. The foe's feet are local, its chest so high up them; a sleeper (<paramref name="you"/>), or something else (null).</summary>
+    void Shoot(Person p, Vector3 foe, float chest, Sleeper you, float dt)
     {
         WeaponDef d = p.Kit.Def;
         bool there = Move(p, dt);
@@ -375,15 +379,15 @@ public sealed partial class Town
             {
                 // The aim: where you can see it, a beat before the first round of each burst.
                 p.Aim = Spotted * (p.Part == FightPart.Pin ? 0.7f : 1f) * (0.8f + 0.4f * (float)_rng.NextDouble());
-                if (you && p.Role == "guard") GuardAims++;
-                if (you) Aimed?.Invoke(World(p.Pos + Vector3.Up * Height(p) * 0.85f));
+                if (you != null && p.Role == "guard") GuardAims++;
+                if (you != null) Aimed?.Invoke(World(p.Pos + Vector3.Up * Height(p) * 0.85f));
                 return;
             }
             p.Aim -= dt;
             if (p.Aim > 0f) return;
             p.Pending = Math.Min(p.Kit.Burst(Wildlife.Rng.For(Memory.Inst.SpawnSeed, "burst", (long)(_clock * 10f) + People.IndexOf(p))), p.Kit.Loaded);
             p.NextRound = 0f;
-            if (you && p.Role == "guard") GuardShots++;
+            if (you != null && p.Role == "guard") GuardShots++;
         }
         p.Now = 0f;
         if (p.Path != null && p.Step < p.Path.Count) { p.Path = null; p.Step = 0; } // they stand to fire
@@ -403,8 +407,8 @@ public sealed partial class Town
         Vector3 aim = World(foe + Vector3.Up * chest);
         // Someone in the line (one of their own, a bystander, an animal that isn't the one they shoot at): no round goes, and they
         // look again where to fight from, a spot with a line clear of bodies too (Position).
-        object meant = you ? Slice.Arms.ArmsHost.You : p.Threat;
-        if (Slice.Arms.FireLine.Masked(_places.Zone.Wildlife, _places, muzzle, aim, p, meant, you))
+        object meant = (object)you ?? p.Threat;
+        if (Slice.Arms.FireLine.Masked(_places.Zone.Wildlife, _places, muzzle, aim, p, meant))
         {
             p.Pending = 0;
             p.Aim = -1f;

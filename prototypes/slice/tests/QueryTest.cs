@@ -299,7 +299,7 @@ public partial class QueryTest : Node
         // Each case's line, from where the raider's muzzle is now to a target's chest.
         (bool raiderSees, bool raiderFires, bool townSees, bool townFires, Vector3 from, Vector3 to) Judge(Vector3 chest)
         {
-            patch.SimOf(c, out Vector3 origin, out _);
+            patch.SimOf(c, out Vector3 origin);
             Vector3 from = arms.Muzzle(c, kit, origin);
             dummy.Position = patch.PatchLocal(chest - Vector3.Up * Arming.Chest(dummy));
             kit.LookedAt = -9f;
@@ -313,7 +313,7 @@ public partial class QueryTest : Node
 
         // Behind the trunk: the line from the muzzle through the trunk's axis (where it stands at the muzzle's height, else its
         // middle), on to a chest a metre past it.
-        patch.SimOf(c, out Vector3 o0, out _);
+        patch.SimOf(c, out Vector3 o0);
         Vector3 muzzle = arms.Muzzle(c, kit, o0);
         float k0 = Math.Clamp(muzzle.Y - axis.Y, -TrunkHalf + 0.3f, TrunkHalf - 0.3f);
         Vector3 through = axis + along * k0, past = (through - muzzle).Normalized();

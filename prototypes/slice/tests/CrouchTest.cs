@@ -105,7 +105,7 @@ public partial class CrouchTest : Node
             $"Ctrl crouches: the capsule shortens to {S.CapsuleHeight:F2} m (the body's stuck-check shape {S.Body.Shape.Height:F2} m)");
         Check(falling && eyes.Any(e => e > Survivor.CrouchEyeHeight + 0.15f && e < Survivor.EyeHeight - 0.15f) && Mathf.Abs(eyes[^1] - Survivor.CrouchEyeHeight) < 0.02f,
             $"the eye eases down, not in one jump: {string.Join(" ", eyes.Take(8).Select(e => e.ToString("F2")))} ... {eyes[^1]:F2} m");
-        Check(_game.Target.Crouched, "wildlife is told: the player's target is crouched");
+        Check(_game.Local.Target.Crouched, "wildlife is told: the player's target is crouched");
 
         // ---- Crouch-walking is slow ------------------------------------------------------------------
         Keys.Hold(Key.W);

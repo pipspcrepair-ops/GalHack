@@ -248,7 +248,7 @@ public partial class SleeperToolTest : Node
     string Aimed(Vessel v)
     {
         Vector3 eye = _game.Survivor.WorldEye(), dir = _game.Survivor.WorldLook();
-        bool met = _game.Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out ShotHit hit);
+        bool met = _game.Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit hit);
         string what = hit.Thing switch { Node n => $" ({n.Name}, layer {(n as CollisionObject3D)?.CollisionLayer})", Rid r => $" (a server body on layer {PhysicsServer3D.BodyGetCollisionLayer(r)})", null => "", var t => $" ({t.GetType().Name})" };
         return $"the blast meets {(met ? hit.Kind.ToString() : "nothing")}{(met && hit.Thing == v ? " on it" : met ? what : "")} at {hit.Distance:F1} m; the take-down on it {Tool.OnStructure && _game.Builder.TargetVessel == v} ({_game.Builder.Verdict})";
     }
@@ -257,7 +257,7 @@ public partial class SleeperToolTest : Node
     S.Int3? Met(Vessel v)
     {
         Vector3 eye = _game.Survivor.WorldEye(), dir = _game.Survivor.WorldLook();
-        return _game.Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out ShotHit hit)
+        return _game.Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit hit)
                && hit.Kind == HitKind.Block && hit.Thing == v ? new S.Int3(hit.CellX, hit.CellY, hit.CellZ) : null;
     }
 
@@ -452,7 +452,7 @@ public partial class SleeperToolTest : Node
         {
             Creature c = Bystander(3f);
             foreach (int x in _drive.Wait(20)) yield return x;
-            patch.Damage(c, 9999f);
+            patch.Damage(c, 9999f, _game.Local);
             foreach (int x in _drive.Wait(30)) yield return x;
             Vector3 spot = patch.WorldOf(c);
             // What they carried stays on the body; for the count, known goods in its place (someone empty-handed has no body to search: one is made).
@@ -476,7 +476,7 @@ public partial class SleeperToolTest : Node
                 before = new(_game.Pack.Storage.Contents);
             }
             int bio = Bio;
-            patch.SimOf(c, out Vector3 origin, out _);
+            patch.SimOf(c, out Vector3 origin);
             Vector3 mid = c.Rig.BoundsCenter + origin;
             foreach (int x in _drive.LookAt(mid, 6)) yield return x;
             _drive.Face(mid);

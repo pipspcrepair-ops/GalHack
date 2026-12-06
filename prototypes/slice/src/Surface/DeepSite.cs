@@ -21,12 +21,15 @@ public partial class DeepSite : Node3D
     public WildSim Sim { get; private set; }
     public TellView Tells { get; private set; }
 
-    /// <summary>The player in this sim's frame.</summary>
-    public FrameTarget Player { get; private set; }
-
     /// <summary>The place's own people (its town: squatters, a gang, keepers), hunted by its creatures as anyone is: each in this sim's frame.</summary>
     public Slice.Places.Town Town;
     readonly Dictionary<Slice.Places.Town.Person, HostFrame> _people = new();
+
+    /// <summary>Each of the world's sleepers in this sim's frame (<see cref="FrameOf(ITarget)"/>).</summary>
+    readonly Dictionary<ITarget, FrameTarget> _sleepers = new();
+
+    /// <summary>The ear its quiet sounds are for: the view's (the camera), in this sim's frame.</summary>
+    readonly DummyTarget _ear = new() { Name = "Ear" };
     Vector3 _at;
 
     /// <summary>Tells shown so far (tests).</summary>
@@ -113,8 +116,7 @@ public partial class DeepSite : Node3D
 
     public override void _Ready()
     {
-        Player = new FrameTarget(Patch.Player, () => GlobalPosition, () => Patch.PlayerWorld());
-        if (!Sim.Targets.Contains(Player)) Sim.Targets.Add(Player);
+        foreach (ITarget s in Patch.Sleepers) FrameOf(s);
         Sim.SightLine = (a, b) => Patch.SightClear(ToGlobal(a), ToGlobal(b));
         Tells.Bind(Sim);
         Tells.Shown += OnTold;
@@ -139,7 +141,8 @@ public partial class DeepSite : Node3D
         Sim.Seized -= OnSeized;
         Sim.LetGo -= OnLetGo;
         Sim.Murmured -= OnMurmured;
-        Sim.Targets.Remove(Player);
+        foreach (FrameTarget t in _sleepers.Values) Sim.Targets.Remove(t);
+        _sleepers.Clear();
         foreach (HostFrame t in _people.Values) Sim.Targets.Remove(t);
         _people.Clear();
         Sim.SightLine = null;
@@ -156,27 +159,36 @@ public partial class DeepSite : Node3D
     void OnTelegraph(AttackEvent e)
     {
         Patch.Sound(GlobalPosition, a => a.Telegraph(e.Creature));
-        if (e.Target == Player) Patch.RaiseTelegraphed(e);
+        if (Patch.IsSleeper(e.Target)) Patch.RaiseTelegraphed(e);
     }
 
     void OnWarned(Creature c) => Patch.Sound(GlobalPosition, a => a.Telegraph(c));
 
     void OnAttacked(AttackEvent e)
     {
-        if (e.Target == Player) Patch.RaiseAttacked(e);
+        if (Patch.IsSleeper(e.Target)) Patch.RaiseAttacked(e);
         else if (e.Target is HostFrame { Inner: var who }) Patch.RaiseBitten(e with { Target = who });
     }
 
     void OnDied(Creature c, ITarget killer) => Patch.RaiseDied(c, killer is FrameTarget f ? f.Inner : killer);
 
-    /// <summary>Whoever did something, as this sim sees them: you, one of the place's people, one of its creatures; null if none of those.</summary>
+    /// <summary>Whoever did something, as this sim sees them: a sleeper, one of the place's people, one of its creatures; null if none of those.</summary>
     public ITarget Frame(object who) => who switch
     {
-        null => Player,
+        Slice.Player.Sleeper s => FrameOf(s.Target),
         Creature c => Sim.Creatures.Contains(c) ? c.AsTarget : null,
         Slice.Places.Town.Person p when p.Town == Town => FrameOf(p),
-        _ => who == Patch.Player ? Player : null,
+        _ => null,
     };
+
+    /// <summary>A sleeper (as the open country sees them) in this sim's frame: hunted by its creatures (put in the first time they're asked for).</summary>
+    public FrameTarget FrameOf(ITarget sleeper)
+    {
+        if (_sleepers.TryGetValue(sleeper, out FrameTarget t)) return t;
+        _sleepers[sleeper] = t = new FrameTarget(sleeper, () => GlobalPosition, () => Patch.FromPatch(sleeper.Position));
+        Sim.Targets.Add(t);
+        return t;
+    }
 
     /// <summary>One of the place's people as its creatures see them (put in the first time they're asked for).</summary>
     public HostFrame FrameOf(Slice.Places.Town.Person p)
@@ -198,15 +210,15 @@ public partial class DeepSite : Node3D
         }
     }
 
-    // A Husk of this place seizing the player is the game's to settle, as one outside is.
+    // A Husk of this place seizing a sleeper is the game's to settle, as one outside is.
     void OnSeized(SeizeEvent e)
     {
-        if (e.Victim == Player) Patch.RaiseSeized(e, Sim);
+        if (Patch.IsSleeper(e.Victim)) Patch.RaiseSeized(e, Sim);
     }
 
     void OnLetGo(SeizeEvent e)
     {
-        if (e.Victim == Player) Patch.RaiseLetGo(e);
+        if (Patch.IsSleeper(e.Victim)) Patch.RaiseLetGo(e);
     }
 
     void OnMurmured(Creature c) => Patch.Sound(GlobalPosition, a => a.Murmur(c));
@@ -230,9 +242,13 @@ public partial class DeepSite : Node3D
         long stepped = Stopwatch.GetTimestamp();
         LastStepMs = (stepped - start) * 1000.0 / Stopwatch.Frequency;
         StepMs += LastStepMs;
-        // What lives here keeps quiet; what it's doing out of sight gives it away.
+        // What lives here keeps quiet; what it's doing out of sight gives it away, to the view's ear (none where nothing is drawn).
         _quiet.Clear();
-        Quiet.Step(Sim, Player, (float)delta, _quiet);
+        if (Patch.Zone.Camera is { } eye)
+        {
+            _ear.Position = Local(eye.GlobalPosition) - Vector3.Up * 1.5f;
+            Quiet.Step(Sim, _ear, (float)delta, _quiet);
+        }
         foreach (QuietSound q in _quiet) Patch.Sound(GlobalPosition, a => a.Quiet(q));
         QuietSounds += _quiet.Count;
         QuietMs += Stopwatch.GetElapsedTime(stepped).TotalMilliseconds;
@@ -484,7 +500,7 @@ public class FrameTarget : ITarget
     public Vector3 Forward => _inner.Forward;
     public Health Health => _inner.Health;
     /// <summary>What lives in a place or a cave can reach you there, under its roof: only on foot and alive.</summary>
-    public bool Attackable => _inner is Slice.Game.PlayerTarget p ? p.OnFoot : _inner.Attackable;
+    public bool Attackable => _inner is Slice.Player.SleeperTarget p ? p.OnFoot : _inner.Attackable;
     public float ThreatScale => _inner.ThreatScale;
     public bool Crouched => _inner.Crouched;
 }

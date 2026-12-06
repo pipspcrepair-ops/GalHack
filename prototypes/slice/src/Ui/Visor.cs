@@ -81,10 +81,10 @@ public partial class Visor : CanvasLayer
         if (_lines.Count > HudLayout.LinesShown) _lines.RemoveAt(0);
     }
 
-    /// <summary>Experience earned: a short line at the upper right ("+3 XP ore").</summary>
-    public void Xp(int amount, string why)
+    /// <summary>The local sleeper's experience earned: a short line under the notices at the upper right ("+0.2 XP ore").</summary>
+    public void Xp(double amount, string why)
     {
-        _xp.Add(($"+{amount} XP  {why}", _time + 2.2));
+        _xp.Add(($"+{amount:0.##} XP  {why}", _time + 2.2));
         if (_xp.Count > 4) _xp.RemoveAt(0);
     }
 
@@ -113,7 +113,8 @@ public partial class Visor : CanvasLayer
     public bool RingKill => RingShowing && _hitKill;
 
     public bool LevelUpShowing => _time < _levelUntil;
-    public int XpLines => _xp.Count;
+    /// <summary>The XP line's earnings showing now, oldest first (tests).</summary>
+    public IEnumerable<string> XpLines => _xp.Select(x => x.text);
 
     /// <summary>Something is winding up to attack: the warning, on the side it is coming from.</summary>
     public void Threat(Vector3 from)
@@ -446,8 +447,18 @@ public partial class Visor : CanvasLayer
         }
     }
 
-    /// <summary>A new level shows in the notices' slot (<see cref="LevelUp"/>); experience itself counts quietly.</summary>
-    void DrawProgress() { }
+    /// <summary>The XP line: each earning a moment under the notices' slot, right-aligned, fading (a new level is news in the slot: <see cref="LevelUp"/>).</summary>
+    void DrawProgress()
+    {
+        HudLayout layout = Layout;
+        float s = layout.Scale, y = layout.Notices.End.Y + 6 * s;
+        foreach (var (text, until) in _xp)
+        {
+            float a = (float)Math.Clamp(until - _time, 0, 1);
+            _hud.TextIn(UiTheme.Label, (int)(17 * s), new Rect2(layout.Notices.Position.X, y, layout.Notices.Size.X, 22 * s), text, new Color(C.Accent2, a), HorizontalAlignment.Right);
+            y += 22 * s;
+        }
+    }
 
     void DrawCrosshair()
     {

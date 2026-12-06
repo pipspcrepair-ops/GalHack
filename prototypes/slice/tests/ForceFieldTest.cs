@@ -248,7 +248,7 @@ public partial class ForceFieldTest : Node
         foreach (int x in _drive.LookAt(rig.World(1.54f, 0.54f, 0.09f), 8)) yield return x;
         said = builder.Verdict;
         Vector3 eyeAt = _game.Survivor.WorldEye(), lookAt = _game.Survivor.WorldLook();
-        _game.Arms.Sweep(eyeAt.ToNumerics(), (eyeAt + lookAt * 9f).ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out ShotHit met);
+        _game.Arms.Sweep(eyeAt.ToNumerics(), (eyeAt + lookAt * 9f).ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit met);
         string aimed = $"the blast meets {met.Kind} {met.CellX} {met.CellY} {met.CellZ} at {met.Distance:F1} m; the tool on our structure {_game.Tool.OnStructure}, the take-down on {builder.TargetCell}, corners {string.Join(" ", Enumerable.Range(0, 4).Select(i => f.Corner(i)))}";
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(3)) yield return x;

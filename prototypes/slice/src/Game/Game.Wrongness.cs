@@ -34,17 +34,17 @@ public partial class Game
 
     void StepWrongness(float dt)
     {
-        if (Survivor == null) return;
+        if (Local == null) return;
         WildlifePatch patch = Zone.Wildlife;
         _wrongClock += dt;
         if ((_wrongIn -= dt) <= 0f)
         {
             _wrongIn = 0.2f;
-            float raw = patch.Player != null ? Wildlife.Wrongness.At(patch.Sim, patch.Player.Position) : 0f;
+            float raw = Wildlife.Wrongness.At(patch.Sim, Local.Target.Position);
             patch.Sim.WrongPlaces.Clear();
             foreach (DeepSite s in patch.Sites)
             {
-                if (s.Player != null) raw = MathF.Max(raw, Wildlife.Wrongness.At(s.Sim, s.Player.Position));
+                raw = MathF.Max(raw, Wildlife.Wrongness.At(s.Sim, s.FrameOf(Local.Target).Position));
                 // A den's Husks, for the open country's animals to keep off too.
                 foreach (Creature c in s.Sim.Creatures)
                     if (c.Species.Husk && !c.Dead && !c.Removed) patch.Sim.WrongPlaces.Add(patch.PatchLocal(s.World(c.Position)));

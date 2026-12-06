@@ -88,7 +88,7 @@ public sealed class SimArms
     /// <summary>A creature's middle in the zone, and the sim's origin.</summary>
     Vector3 WorldOf(Creature c, out Vector3 origin)
     {
-        Patch.SimOf(c, out origin, out _);
+        Patch.SimOf(c, out origin);
         return c.Position + origin;
     }
 
@@ -108,15 +108,19 @@ public sealed class SimArms
             Vector3 from = Muzzle(c, k, origin);
             k.Clear = Patch.Zone.Query.Clear(from, aim, Mask.ShotStop); // (what stops a shot: a trunk it took cover by, a crown's leaves)
             // And no body in it but its target's: it never fires through a friend (FireLine).
-            k.Masked = k.Clear && FireLine.Masked(Patch, _host.Game.Places, from, aim, c, MeantOf(t), AtYou(t));
+            k.Masked = k.Clear && FireLine.Masked(Patch, _host.Game.Places, from, aim, c, MeantOf(t));
             k.Clear &= !k.Masked;
         }
         return k.Clear ? range : 0f;
     }
 
-    /// <summary>What a shot at a target is meant for, as a hit names it: the creature itself, a town's person; and whether it is you.</summary>
-    static object MeantOf(ITarget t) => t is CreatureTarget ct ? ct.Creature : t;
-    bool AtYou(ITarget t) => t == Patch.Player || t is FrameTarget;
+    /// <summary>What a shot at a target is meant for, as a hit names it: the creature itself, a sleeper, a town's person (any sim's frame of them).</summary>
+    static object MeantOf(ITarget t) => (t is FrameTarget f ? f.Inner : t) switch
+    {
+        CreatureTarget ct => ct.Creature,
+        Slice.Player.SleeperTarget s => s.Sleeper,
+        var who => who,
+    };
 
     float Fire(WildSim w, Creature c, ITarget t)
     {
@@ -183,7 +187,7 @@ public sealed class SimArms
             Vector3 muzzle = Muzzle(c, k, origin);
             Vector3 aim = mark + origin;
             // Someone in the line by now (a friend, a bystander, you when it isn't at you): the round isn't fired, and the burst is over.
-            if (FireLine.Masked(Patch, _host.Game.Places, muzzle, aim, c, MeantOf(k.Target), AtYou(k.Target))) { k.Pending = 0; k.Masked = true; FireLine.Held++; continue; }
+            if (FireLine.Masked(Patch, _host.Game.Places, muzzle, aim, c, MeantOf(k.Target))) { k.Pending = 0; k.Masked = true; FireLine.Held++; continue; }
             k.Held = 0f;
             k.LastOff = off;
             k.Next = k.Clip.Def.SecondsPerShot;
@@ -191,7 +195,7 @@ public sealed class SimArms
             k.Pending--;
             // A person's hands aren't a mount: a little less steady, and less again on the move.
             float unsteady = (k.Mounted ? 0.8f : 1.6f) + (c.Velocity.Length() > 0.8f ? 1.5f : 0f);
-            _host.FireFrom(k.Clip.Def, muzzle, aim - muzzle, unsteady, c, model: k.Model, meant: AtYou(k.Target) ? ArmsHost.You : MeantOf(k.Target));
+            _host.FireFrom(k.Clip.Def, muzzle, aim - muzzle, unsteady, c, model: k.Model, meant: MeantOf(k.Target));
             Shots++;
         }
         if ((_drawIn -= dt) > 0f) return;

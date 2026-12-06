@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Slice.Player;
 using Slice.Surface;
 using SurvivalVitals.Model;
 using Wildlife;
@@ -18,15 +19,7 @@ namespace Slice.Game;
 /// </summary>
 public partial class Game
 {
-    /// <summary>The Husk holding you, if one is, and the sim it lives in.</summary>
-    public Creature HeldBy { get; private set; }
-    WildSim _heldIn;
-    float _heldFor;
-    bool _openHelmet, _crouchedWhenSeized;
-
-    /// <summary>How far through breaking a sealed-helmet hold you are, 0 to 1.</summary>
-    public float Struggle { get; private set; }
-    /// <summary>How far the view has been pulled in to its face, 0 to 1 (the camera reads it).</summary>
+    /// <summary>How far the view has been pulled in to its face, 0 to 1 (the camera reads it: the local sleeper's hold).</summary>
     public float CloseUp { get; private set; }
 
     /// <summary>Holds broken and deaths to a Husk with the helmet open (tests).</summary>
@@ -36,112 +29,125 @@ public partial class Game
     void SetUpHusks()
     {
         // Its face is against yours: every shot and blow goes into it, and any one breaks contact.
-        Tool.Seizer = () => HeldBy;
+        Tool.Seizer = () => Local.HeldBy;
         Tool.SeizerHit += husk =>
         {
-            if (husk != HeldBy) return;
-            Seizing.Break(_heldIn, husk);
+            if (husk != Local.HeldBy) return;
+            Seizing.Break(Local.HeldIn, husk);
             HoldsBroken++;
             ShotsFree++;
-            EndHold();
+            EndHold(Local);
         };
     }
 
     /// <summary>Holds broken by a shot or a blow (tests).</summary>
     public int ShotsFree { get; private set; }
 
+    /// <summary>A Husk has a sleeper by the head (the one the event names): the hold is theirs to play out.</summary>
     void OnSeized(SeizeEvent e, WildSim sim)
     {
-        if (HeldBy != null || Suit.Dead)
+        Sleeper s = SleeperTarget.Of(e.Victim);
+        if (s.HeldBy != null || s.Suit.Dead)
         {
             Seizing.Finish(sim, e.Husk);
             return;
         }
-        HeldBy = e.Husk;
-        _heldIn = sim;
-        _heldFor = 0f;
-        Struggle = 0f;
-        _openHelmet = !Suit.Sim.Player.Gear.HelmetOn;
-        // Your stance holds while it has you: crouched you stay crouched, standing you stay standing.
-        _crouchedWhenSeized = Survivor.Crouched;
-        Survivor.Dismount();
+        s.HeldBy = e.Husk;
+        s.HeldIn = sim;
+        s.HeldFor = 0f;
+        s.Struggle = 0f;
+        s.OpenHelmet = !s.Suit.Sim.Player.Gear.HelmetOn;
+        // Their stance holds while it has them: crouched they stay crouched, standing they stay standing.
+        s.CrouchedWhenSeized = s.Body.Crouched;
+        s.Body.Dismount();
+        if (s != Local) return;
+        // The view's: the blow of it, where it is, and the key to struggle free while it holds you.
         Zone.Wildlife.Audio.PlayUi("hurt", -4f);
         Visor.Hurt(Zone.Wildlife.WorldOf(e.Husk));
-        Alerts.Attack("husk_hazard", Zone.Wildlife.WorldOf(e.Husk)); // the key to struggle free shows while it holds you
+        Alerts.Attack("husk_hazard", Zone.Wildlife.WorldOf(e.Husk));
     }
 
     void OnLetGo(SeizeEvent e)
     {
-        if (e.Husk == HeldBy) EndHold();
+        Sleeper s = SleeperTarget.Of(e.Victim);
+        if (e.Husk == s.HeldBy) EndHold(s);
     }
 
-    void EndHold()
+    void EndHold(Sleeper s)
     {
-        // However it ended, a moment's grace: the next Husk in the ring can't take you straight away.
-        if (HeldBy != null) Zone.Wildlife.SparePlayer(Zone.Wildlife.Life.Data.Husks.SeizeCooldown);
-        HeldBy = null;
-        _heldIn = null;
-        Struggle = 0f;
+        // However it ended, a moment's grace: the next Husk in the ring can't take them straight away.
+        WildlifePatch patch = s.Body.Zone.Wildlife;
+        if (s.HeldBy != null) patch.Spare(s.Target, patch.Life.Data.Husks.SeizeCooldown);
+        s.HeldBy = null;
+        s.HeldIn = null;
+        s.Struggle = 0f;
     }
 
-    /// <summary>Each tick while held: the hold has the body (true), and the struggle or the end plays out.</summary>
-    bool Held(Controls c, float dt)
+    /// <summary>
+    /// Each tick while a sleeper is held: the hold has the body (true), and the struggle or the end plays out. The local sleeper
+    /// fights it with <paramref name="c"/> (null for any other: their own input isn't simulated here).
+    /// </summary>
+    bool Held(Sleeper s, Controls c, float dt)
     {
-        CloseUp = Mathf.MoveToward(CloseUp, 0f, dt * 2f);
-        if (HeldBy == null) return false;
-        Creature h = HeldBy;
-        HurtBy(h);
-        if (h.Removed || h.Dead || h.Phase != AttackPhase.Hold || Suit.Dead)
+        if (s == Local) CloseUp = Mathf.MoveToward(CloseUp, 0f, dt * 2f);
+        if (s.HeldBy == null) return false;
+        Creature h = s.HeldBy;
+        Slice.Player.Survivor body = s.Body;
+        WildlifePatch patch = body.Zone.Wildlife;
+        s.HurtBy = h;
+        s.HurtAt = Engine.GetPhysicsFrames();
+        if (h.Removed || h.Dead || h.Phase != AttackPhase.Hold || s.Suit.Dead)
         {
-            if (h.Phase == AttackPhase.Hold) Seizing.Finish(_heldIn, h);
-            EndHold();
+            if (h.Phase == AttackPhase.Hold) Seizing.Finish(s.HeldIn, h);
+            EndHold(s);
             return false;
         }
-        HuskRules rules = Zone.Wildlife.Life.Data.Husks;
-        _heldFor += dt;
-        Survivor.Legs.Move = default;
-        Survivor.Legs.Jump = Survivor.Legs.Jetpack = false;
-        Survivor.Legs.Sprint = false;
-        // Nothing moves you: you stay where you stand, in the stance you were taken in (only the Husk comes to you).
-        Survivor.WantCrouch = _crouchedWhenSeized;
-        // Its face, a hand's width from yours.
+        HuskRules rules = patch.Life.Data.Husks;
+        s.HeldFor += dt;
+        body.Legs.Move = default;
+        body.Legs.Jump = body.Legs.Jetpack = false;
+        body.Legs.Sprint = false;
+        // Nothing moves them: they stay where they stand, in the stance they were taken in (only the Husk comes to them).
+        body.WantCrouch = s.CrouchedWhenSeized;
+        // Its face, a hand's width from theirs.
         // (Its head, where its rig has it: a hunched one's is lower than its height.)
         Vector3 face = h.Rig != null && h.Rig.HitCount > 1
-            ? Zone.Wildlife.WorldOf(h) + new Vector3(h.Rig.Hits[1].X, h.Rig.Hits[1].Y, h.Rig.Hits[1].Z) - h.Position
-            : Zone.Wildlife.WorldOf(h) + Vector3.Up * h.Species.Figure.Height * 0.9f;
-        Vector3 to = face - Survivor.WorldEye();
+            ? patch.WorldOf(h) + new Vector3(h.Rig.Hits[1].X, h.Rig.Hits[1].Y, h.Rig.Hits[1].Z) - h.Position
+            : patch.WorldOf(h) + Vector3.Up * h.Species.Figure.Height * 0.9f;
+        Vector3 to = face - body.WorldEye();
         float yawTo = MathF.Atan2(-to.X, -to.Z);
         float pitchTo = MathF.Atan2(to.Y, new Vector2(to.X, to.Z).Length());
-        if (_openHelmet)
+        double max = s.Suit.Sim.Data.Vitals.Health.Max;
+        if (s.OpenHelmet)
         {
-            // Nothing between you and it: the view is dragged onto its face and in, and then it's over.
+            // Nothing between them and it: the view is dragged onto its face and in, and then it's over.
             float pull = 1f - MathF.Exp(-9f * dt);
-            Survivor.Yaw = Mathf.LerpAngle(Survivor.Yaw, yawTo, pull);
-            Survivor.Pitch = Mathf.Lerp(Survivor.Pitch, pitchTo, pull);
-            CloseUp = Math.Clamp(_heldFor / rules.OpenHelmetSeconds, 0f, 1f);
-            if (_heldFor >= rules.OpenHelmetSeconds)
+            body.Yaw = Mathf.LerpAngle(body.Yaw, yawTo, pull);
+            body.Pitch = Mathf.Lerp(body.Pitch, pitchTo, pull);
+            if (s == Local) CloseUp = Math.Clamp(s.HeldFor / rules.OpenHelmetSeconds, 0f, 1f);
+            if (s.HeldFor >= rules.OpenHelmetSeconds)
             {
-                Suit.Hit(Suit.Sim.Data.Vitals.Health.Max * 2.0, DamageKind.Hit);
+                s.Hurt(max * 2.0, DamageKind.Hit, null);
                 HuskDeaths++;
-                Seizing.Finish(_heldIn, h);
-                EndHold();
+                Seizing.Finish(s.HeldIn, h);
+                EndHold(s);
             }
             return true;
         }
-        // Sealed: it can't get in, but it has you. Fight the pull of its hands to wrench the view away, or mash Space.
-        Turn(Survivor, c);
+        // Sealed: it can't get in, but it has them. Fight the pull of its hands to wrench the view away, or mash Space.
+        if (c != null) Turn(body, c);
         float drag = 1f - MathF.Exp(-2.2f * dt);
-        Survivor.Yaw = Mathf.LerpAngle(Survivor.Yaw, yawTo, drag);
-        Survivor.Pitch = Mathf.Lerp(Survivor.Pitch, pitchTo, drag);
-        CloseUp = MathF.Max(CloseUp, 0.35f);
-        if (MathF.Abs(Mathf.Wrap(Survivor.Yaw - yawTo, -MathF.PI, MathF.PI)) > 0.9f) Struggle += rules.StrugglePerSecondAway * dt;
-        if (c.WasPressed(Key.Space)) Struggle += rules.StrugglePerPress;
-        Suit.Hit(rules.HoldDamage / 100.0 * Suit.Sim.Data.Vitals.Health.Max * dt, DamageKind.Hit);
-        if (Struggle >= 1f)
+        body.Yaw = Mathf.LerpAngle(body.Yaw, yawTo, drag);
+        body.Pitch = Mathf.Lerp(body.Pitch, pitchTo, drag);
+        if (s == Local) CloseUp = MathF.Max(CloseUp, 0.35f);
+        if (MathF.Abs(Mathf.Wrap(body.Yaw - yawTo, -MathF.PI, MathF.PI)) > 0.9f) s.Struggle += rules.StrugglePerSecondAway * dt;
+        if (c != null && c.WasPressed(Key.Space)) s.Struggle += rules.StrugglePerPress;
+        s.Hurt(rules.HoldDamage / 100.0 * max * dt, DamageKind.Hit, null);
+        if (s.Struggle >= 1f)
         {
-            Seizing.Break(_heldIn, h);
+            Seizing.Break(s.HeldIn, h);
             HoldsBroken++;
-            EndHold();
+            EndHold(s);
         }
         return true;
     }
@@ -160,14 +166,15 @@ public partial class Game
     /// no worse. Walk out of it against the pull, or shoot or cut the mass, and it lets go. It
     /// never infects you: only a Husk's face could, and it can't get to you.
     /// </summary>
-    void Tangled(Slice.Player.Survivor s)
+    void Tangled(Sleeper sleeper)
     {
         bool was = InWorms;
         InWorms = false;
-        WildlifePatch patch = Zone.Wildlife;
-        if (patch?.Sim == null || s.Seated != null || Suit.Dead) return;
+        Slice.Player.Survivor s = sleeper.Body;
+        WildlifePatch patch = s.Zone.Wildlife;
+        if (s.Seated != null || sleeper.Suit.Dead) return;
         foreach (DeepSite site in patch.Sites)
-            if (site.Player != null && WormMasses.Held(site.Sim, site.Player, out Vector3 toward, out WormMass by))
+            if (WormMasses.Held(site.Sim, site.FrameOf(sleeper.Target), out Vector3 toward, out WormMass by))
             {
                 InWorms = true;
                 _wormsPull = toward;
@@ -192,7 +199,7 @@ public partial class Game
         s.Legs.Move += new N.Vector2(local.X, local.Z);
         WormHauled += rules.MassPull * dt;
         WormSeconds += dt;
-        Suit.Hit(rules.MassDamage / 100.0 * Suit.Sim.Data.Vitals.Health.Max * dt, DamageKind.Hit);
+        sleeper.Hurt(rules.MassDamage / 100.0 * sleeper.Suit.Sim.Data.Vitals.Health.Max * dt, DamageKind.Hit, null);
     }
 
     /// <summary>The camera pulled in to its face: a narrower view, and a tremor.</summary>

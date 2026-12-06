@@ -87,7 +87,7 @@ public partial class WildlifePatch
     public string NearestHaunts()
     {
         _anchors ??= MakeAnchors();
-        Vector3 you = FromPatch(Player.Position);
+        Vector3 you = Zone.Focus();
         float Near(IEnumerable<Vector3> at) { float best = float.MaxValue; foreach (Vector3 a in at) best = MathF.Min(best, WildSim.Flat(_planet.NearestCopy(a, you) - you).Length()); return best; }
         var roads = new List<Vector3>();
         foreach (List<Vector3> r in _anchors.Roads) roads.AddRange(r);
@@ -164,7 +164,7 @@ public partial class WildlifePatch
     /// </summary>
     void Own(float dt)
     {
-        if (_frozen || Player == null) return;
+        if (_frozen || _sleepers.Count == 0) return;
         if ((_ownClock += dt) < 3f) return;
         _ownClock = 0f;
         StepPatrols();
@@ -173,11 +173,11 @@ public partial class WildlifePatch
         WorldSignature sig = Life.Signature;
         if (sig.Empty) return;
         SignatureTables t = Life.Data.Signature;
-        Vector3 you = Player.Position;
-        // The way you are going: the world's own are met ahead of you, coming into sight as you go.
+        Vector3 you = Around;
+        // The way you are going: the world's own are met ahead of you, coming into sight as you go (standing, ahead of the view).
         Vector3 moved = WildSim.Flat(you - _ownLast);
         if (moved.Length() > 2f) _heading = moved.Normalized();
-        else if (_heading == Vector3.Zero) _heading = WildSim.Flat(Player.Forward).Normalized();
+        else if (_heading == Vector3.Zero) _heading = WildSim.Flat(Zone.Camera is { } eye ? -eye.GlobalBasis.Z : Vector3.Forward).Normalized();
         _ownLast = you;
         bool night = Sim.Clock.IsNight;
         float total = 0f, groupSum = 0f, nightSum = 0f;
@@ -315,7 +315,7 @@ public partial class WildlifePatch
     /// <summary>Each patrol's herd, once at its waypoint, is sent on to the next along its road (back the way it came at an end).</summary>
     void StepPatrols()
     {
-        Vector3 youZone = FromPatch(Player.Position);
+        Vector3 youZone = Zone.Focus();
         for (int i = _patrols.Count - 1; i >= 0; i--)
         {
             Patrol p = _patrols[i];

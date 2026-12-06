@@ -139,7 +139,7 @@ public partial class FlightShots : Node
             if (tick % Every == 0)
             {
                 _grab = true;
-                GD.Print($"{segment} {_shot:D4}: t {tick / 60f:F1}, {c.State}/{c.Phase}, up {c.Position.Y - W.Sim.Terrain.Height(c.Position.X, c.Position.Z):F1} m, off {WildSim.Flat(c.Position - W.Player.Position).Length():F1} m, speed {WildSim.Flat(c.Velocity).Length():F1}, flap {c.Flapping}, landed {c.Landed}");
+                GD.Print($"{segment} {_shot:D4}: t {tick / 60f:F1}, {c.State}/{c.Phase}, up {c.Position.Y - W.Sim.Terrain.Height(c.Position.X, c.Position.Z):F1} m, off {WildSim.Flat(c.Position - _game.Local.Target.Position).Length():F1} m, speed {WildSim.Flat(c.Velocity).Length():F1}, flap {c.Flapping}, landed {c.Landed}");
             }
             yield return 0;
             if (done != null && done(tick / 60f)) yield break;
@@ -191,9 +191,9 @@ public partial class FlightShots : Node
         ClearSky();
         Species job = As(s, Behaviour.Predator, true);
         Creature c = W.Sim.Spawn(job, Ahead(38f, 26f));
-        c.Position = new Vector3(c.Position.X, W.Player.Position.Y + 11f, c.Position.Z);
+        c.Position = new Vector3(c.Position.X, _game.Local.Target.Position.Y + 11f, c.Position.Z);
         c.Altitude = 11f;
-        c.Noticed = W.Player;
+        c.Noticed = _game.Local.Target;
         c.NoticedAt = W.Sim.Time;
         c.Awareness = 1f;
         c.State = CState.Chase;
@@ -232,7 +232,7 @@ public partial class FlightShots : Node
         ClearSky();
         Species job = As(s, Behaviour.Predator, true);
         Creature c = W.Sim.Spawn(job, Ahead(9f, 3f));
-        c.Noticed = W.Player;
+        c.Noticed = _game.Local.Target;
         c.NoticedAt = W.Sim.Time;
         c.Awareness = 1f;
         c.State = CState.Chase;

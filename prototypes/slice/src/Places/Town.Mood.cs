@@ -30,8 +30,8 @@ public sealed partial class Town
         }
     }
 
-    /// <summary>A shot was fired in or near the town.</summary>
-    public void Gunshot() { if (_view != null) Stir(MoodEvent.Shot, _places.Zone.Wildlife.PlayerWorld(), 70f); }
+    /// <summary>A shot was fired in or near the town, from where its shooter stood (world).</summary>
+    public void Gunshot(Vector3 by) { if (_view != null) Stir(MoodEvent.Shot, by, 70f); }
 
     /// <summary>
     /// A shot (a blow, a blast, where one landed) heard in or near the town (owner: "startled or trigger aggression [or] fleeing
@@ -60,7 +60,7 @@ public sealed partial class Town
         }
         if (!at) return;
         if (by is Creature c) Harmed(c);
-        else if (by is null or Slice.Vessels.Vessel) Provoked();
+        else if (by is Slice.Player.Sleeper s) Provoked(s.Body.WorldFeet);
     }
 
     static void Bind(Person p)
@@ -72,10 +72,9 @@ public sealed partial class Town
         p.Feel.Armed = p.Figure != null && Weapons.Armed(p.Figure.Prop);
     }
 
-    /// <summary>What a deed does to the moods of those near you.</summary>
-    void MoodOf(Deed d)
+    /// <summary>What a deed (done at a point, world: where its sleeper stood) does to the moods of those near it.</summary>
+    void MoodOf(Deed d, Vector3 you)
     {
-        Vector3 you = _places.Zone.Wildlife.PlayerWorld();
         switch (d)
         {
             case Deed.Help: case Deed.Trade: case Deed.Thanks: Stir(MoodEvent.Gift, you, 12f); break;

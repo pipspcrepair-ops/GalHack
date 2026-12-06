@@ -8,7 +8,8 @@ namespace GalHack.Arms;
 /// unless the hit goes past it. Flame, gas and radiation always do (owner's decision 11), so when
 /// the shield lands it reads <see cref="PassesShield"/> and nothing else changes.
 /// </summary>
-public readonly record struct HitInfo(float Amount, DamageClass Class, HarmTags Tags, int Source)
+/// <remarks><see cref="Source"/> is who it came from, as <see cref="Shot.Source"/> has it (an object until T3.1a and T3.1b make it an ID).</remarks>
+public readonly record struct HitInfo(float Amount, DamageClass Class, HarmTags Tags, object Source)
 {
     public bool PassesShield => (Tags & (HarmTags.Fire | HarmTags.Gas | HarmTags.Rad)) != 0;
 }
@@ -34,7 +35,7 @@ public sealed class Afflictions
         public float PerSecond, Left, NextTick;
         public HarmTags Tags;
         public DamageClass Class;
-        public int Source;
+        public object Source;
     }
 
     readonly Entry[] _entries;
@@ -62,7 +63,7 @@ public sealed class Afflictions
     }
 
     /// <summary>Starts or refreshes an effect. <paramref name="cap"/> limits it (a player's few seconds).</summary>
-    public void Add(object target, float perSecond, float seconds, DamageClass cls, HarmTags tags, int source, float cap = float.MaxValue)
+    public void Add(object target, float perSecond, float seconds, DamageClass cls, HarmTags tags, object source, float cap = float.MaxValue)
     {
         if (target == null || perSecond <= 0f || seconds <= 0f) return;
         seconds = MathF.Min(seconds, cap);
