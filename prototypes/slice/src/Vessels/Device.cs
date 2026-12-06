@@ -137,6 +137,7 @@ public partial class Device : Node3D, IEnergySource
             Add(new BoxMesh { Size = new Vector3(0.6f, 0.9f, 0.5f) }, Vector3.Up * 0.45f, shell);
             panel = Add(new BoxMesh { Size = new Vector3(0.62f, 0.12f, 0.52f) }, Vector3.Up * 0.7f, panelMaterial);
             Add(new BoxMesh { Size = new Vector3(0.34f, 0.22f, 0.02f) }, new Vector3(0f, 0.42f, -0.26f), dark);
+            Add(new BoxMesh { Size = new Vector3(0.66f, 0.06f, 0.56f) }, Vector3.Up * 0.03f, dark); // its plinth
             return root;
         }
         Add(new BoxMesh { Size = new Vector3(1.1f, 1.15f, 0.8f) }, Vector3.Up * 0.575f, shell);

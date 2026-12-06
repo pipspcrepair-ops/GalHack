@@ -133,7 +133,7 @@ public partial class InventoryHandsTest : FocusScene
         var gained = new List<double>();
         foreach (string air in new[] { "o2-bottle", "air-cell" })
         {
-            _game.Suit.Vitals.Oxygen = 10;
+            _game.Suit.Vitals.Oxygen = _game.Suit.Sim.OxygenCapacity * 0.25; // over the line where the suit plugs in air by itself
             int slot = -1;
             foreach (int x in CoreScanStage.Hold(Play, air, s => slot = s)) yield return x;
             double before = _game.Suit.Vitals.Oxygen;
