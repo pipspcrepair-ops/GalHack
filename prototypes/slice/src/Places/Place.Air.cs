@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Player;
-using SurvivalVitals.Model;
+using Exposure = SurvivalVitals.Model.Exposure;
+using Pos = SurvivalVitals.Model.Pos;
 
 namespace Slice.Places;
 
@@ -49,7 +50,7 @@ public partial class Place
         if (!Memory.Air.TryGetValue(_airKey, out RoomAir air))
         {
             Memory.Air[_airKey] = air = new RoomAir(0, 0, now);
-            Settle(air, _airKey, true, now);
+            Settle(air, _airKey, true, now, settled: true);
         }
         return air;
     }
@@ -71,14 +72,17 @@ public partial class Place
         }
     }
 
-    /// <summary>A room's air brought to the clock: the outside's at its least cell, its temperature eased part way while it is closed.</summary>
-    void Settle(RoomAir air, Int3 key, bool closed, double clock)
+    /// <summary>
+    /// A room's air brought to the clock: the outside's at its least cell, its temperature eased part way while it is closed (or
+    /// <paramref name="settled"/> there already, a room's air first made).
+    /// </summary>
+    void Settle(RoomAir air, Int3 key, bool closed, double clock, bool settled = false)
     {
         Vector3 at = WorldOf(key, 0f);
         var climate = Places.Zone.Data.Rules.Climate;
         Exposure outside = Places.Zone.Outside(new Pos(at.X, at.Y, at.Z), clock, out double raw);
         double target = closed ? raw + (climate.SealedRoomC - raw) * climate.PlaceShelter : raw;
-        air.Toward(clock, target, closed ? climate.PlaceEaseSeconds : 0, outside.OxygenPercent, outside.Toxic);
+        air.Toward(clock, target, closed && !settled ? climate.PlaceEaseSeconds : 0, outside.OxygenPercent, outside.Toxic);
     }
 
     /// <summary>Which doors are shut, as a hash (a door opening or shutting changes it).</summary>

@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator.Gen;
+using Slice.Game;
 using Slice.Places;
 using Slice.Player;
 using Slice.Surface;
@@ -14,6 +16,8 @@ using SurvivalVitals.Model;
 using static GalHack.Testing.Checks;
 using N = System.Numerics;
 using PInt3 = PoiGenerator.Gen.Int3;
+using Exposure = SurvivalVitals.Model.Exposure;
+using Structure = GalHack.Structures.Structure;
 
 namespace Slice.Tests;
 
@@ -144,6 +148,7 @@ public partial class RoomAirTest : FocusScene
         // The suit's tank: what its gear holds, an oxygen booster on; topped up in the room's air.
         A.Body.PlaceAboard(room, new N.Vector3(-1f, 0.55f, 0f));
         foreach (int x in Ticks(30)) yield return x;
+        for (int i = 0; i < 60 * 60 && A.Suit.Last.Exposure.Volume != VolumeKind.Room; i++) foreach (int x in Ticks(1)) yield return x; // its air back to breathable from the 5% above
         SurvivalData data = A.Suit.Sim.Data;
         Loadout gear = A.Suit.Sim.Player.Gear;
         double bare = A.Suit.Sim.OxygenCapacity, suitOwn = gear.Total(data.Armor).OxygenCapacity;
