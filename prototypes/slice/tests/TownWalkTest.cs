@@ -32,15 +32,15 @@ public partial class TownWalkTest : Node
 {
     const int WatchdogMinutes = 9;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    /// <summary>The run's dice: --seed=N rolls a failing run's worlds and places again (an A/B; never pinned), else fresh. Told at the start.</summary>
-    static readonly int RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? int.Parse(s[7..]) : System.Environment.TickCount;
+    /// <summary>The run's dice, from its world's seed: --seed=N --type=K rolls a failing run's worlds and places again. Told at the start.</summary>
+    static readonly int RunSeed = (int)(Slice.Game.WorldChoice.Tested.Seed % int.MaxValue);
     readonly System.Random _rng = new(RunSeed);
     PoiLibrary _lib;
     WildlifeData _data;
 
     public override void _Ready()
     {
-        GD.Print($"(run seed {RunSeed}: --seed={RunSeed} rolls these worlds again)");
+        GD.Print($"(run seed {RunSeed}, from the run's world: --seed={Slice.Game.WorldChoice.Tested.Seed} --type={Slice.Game.WorldChoice.Tested.Kind} rolls these worlds again)");
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         try
         {

@@ -133,7 +133,7 @@ public partial class ShotFeelTest : Node
 
     IEnumerable<int> Scenario()
     {
-        var game = _game = new Game.Game { Interactive = false, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh("temperate")), SkipIntro = true };
+        var game = _game = new Game.Game { Interactive = false, World = WorldChoice.Tested, SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;

@@ -108,7 +108,7 @@ public partial class WarpTest : Node
     {
         _game = new Game.Game
         {
-            Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()),
+            Interactive = false, SkipIntro = true, World = WorldChoice.Tested,
             SettingsPath = _args.ContainsKey("minspec") ? "res://tests/minspec.cfg" : null,
         };
         AddChild(_game);

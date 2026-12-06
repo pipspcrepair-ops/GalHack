@@ -31,7 +31,7 @@ public partial class GalaxyTest : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Game.Game _game;
     IEnumerator<int> _climb;
-    readonly Random _rng = new();
+    readonly Random _rng = new((int)(WorldChoice.Tested.Seed % int.MaxValue)); // the run's dice, from its world's seed
 
     public override void _Ready()
     {
@@ -70,7 +70,7 @@ public partial class GalaxyTest : Node
             GD.Print($"catalogue: {g.Stars.Length} stars in {makeMs:F0} ms, {catalogue / 1024} KB; sky baked in {bakeMs:F0} ms, {sky / 1024} KB on the heap ({view.StarTexels.Length / 4} list entries)");
         }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) }; // -- --seed N replays the climb's world
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested }; // -- --seed N replays the climb's world
         AddChild(_game);
         GD.Print($"world: seed {_game.World.Seed}, {_game.World.Name}");
         _climb = new Staging(_game, new Dictionary<string, string>()).Run("galaxy-climb").GetEnumerator();
@@ -180,8 +180,8 @@ public partial class GalaxyTest : Node
     /// </summary>
     void Starts()
     {
-        var choices = WorldChoice.LayerTypes.Select(t => (Id: t.Id, Choice: WorldChoice.Fresh(t.Id)))
-            .Append((Id: "vacuum", Choice: WorldChoice.Fresh().StartingFrom(new[] { "--start", "vacuum" }))).ToList();
+        var choices = WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Select(c => (Id: c.Kind, Choice: c))
+            .Append((Id: "vacuum", Choice: WorldChoice.Tested.StartingFrom(new[] { "--start", "vacuum" }))).ToList();
         int wrong = 0, crashing = 0, drives = 0, derelicts = 0;
         string first = null, firstCrash = null, firstDrive = null;
         foreach (var (id, choice) in choices)
@@ -355,8 +355,18 @@ public partial class GalaxyTest : Node
 
     void Lookup(Galaxy g, SkyView view)
     {
-        int resolved = view.Resolved.Count(r => r);
-        Check(resolved > g.Stars.Length * 2 / 5, $"{resolved} of {g.Stars.Length} stars are points of their own, the rest in the soft light of the crowded core and band");
+        // How many in all are points depends on the galaxy (20,000 to 35,000 stars, and where home lies); where the sky doesn't crowd,
+        // off the band (over 15 degrees from the disc's plane) and outside the core and the satellite clouds, every star that shows is one.
+        int resolved = view.Resolved.Count(r => r), apart = 0, apartResolved = 0;
+        string first = null;
+        foreach (Star s in g.Stars)
+        {
+            if (view.Shown[s.Id] < SkyView.FaintestShown || MathF.Abs(view.Direction[s.Id].Y) < 0.26f || s.Region is GalHack.Stars.Region.Core or GalHack.Stars.Region.Satellite) continue;
+            apart++;
+            if (view.Resolved[s.Id]) apartResolved++;
+            else first ??= $"star {s.Id}, a {s.Kind} of the {s.Region}, shown {view.Shown[s.Id]:F4}";
+        }
+        Check(apart >= 20 && apartResolved == apart, $"away from the band, the core and the satellite clouds every star that shows is a point of its own: {apartResolved} of {apart}{(first != null ? $", not {first}" : "")}; {resolved} of {g.Stars.Length} in all, the rest in the soft light of the crowded core and band");
         // Each face round trip, and a star found from just beside it, as a pixel would look it up.
         for (int i = 0; i < 2000; i++)
         {

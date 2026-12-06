@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// never slides over the ground (the stride keeps to the body's real speed), the stride rate never goes over a gait's natural
 /// cadence, and a body held still stands or shuffles, its legs never walking on.
 ///
-/// -- --rounds=N worlds (default 2); --seeds=a:b:... rolls a failing run's worlds again (an A/B; never pinned); --shots=dir
+/// -- --rounds=N worlds (default 2); --seed=N --type=K rolls a run's worlds again (the run's and more of its kind); --shots=dir
 /// (windowed) saves a held walker and a bumped pair over their first second; --fps=N caps the frame rate (default 60) the posing is timed at.
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/StrideTest.tscn
 /// </summary>
@@ -36,7 +36,6 @@ public partial class StrideTest : Node
     Wanted _town;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly System.Random _rng = new();
-    readonly ulong[] _seeds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seeds=")) is { } s ? s[8..].Split(':').Select(ulong.Parse).ToArray() : Array.Empty<ulong>();
     readonly string _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots=")) is { } d ? d[8..] : null;
     Game.Game _game;
     Driver _drive;
@@ -264,9 +263,7 @@ public partial class StrideTest : Node
     {
         const string family = "survivor_town";
         PlanetSurface.Poi.PoiSiting.ForceFamily = family;
-        ulong? seed = _seeds.Length > _round ? _seeds[_round] : null;
-        _round++;
-        WorldChoice world = WorldChoice.Fresh("temperate", seed);
+        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_round++);
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);

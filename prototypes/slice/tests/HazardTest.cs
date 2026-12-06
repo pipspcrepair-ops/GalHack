@@ -74,9 +74,9 @@ public partial class HazardTest : Node
 
     IEnumerable<int> Scenario()
     {
-        for (int world = 0; world < 4; world++)
+        foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(4))
         {
-            var game = new Game.Game { Interactive = false, World = WorldChoice.Fresh("random"), SkipIntro = true };
+            var game = new Game.Game { Interactive = false, World = rolled, SkipIntro = true };
             AddChild(game);
             var drive = new Driver(game);
             foreach (int x in drive.UntilPlaying()) yield return x;

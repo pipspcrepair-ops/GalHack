@@ -54,15 +54,17 @@ public partial class LayersTest
             }
         Check(wrong == 0 && cratered > 0, $"{worlds} fresh worlds with a war: none cratered or airless but barren rock ({cratered} cratered, all barren, ice or lava){(wrong > 0 ? "; " + string.Join("; ", notes.Take(3)) : "")}");
         // Natural craters only where they stay, even when asked for on a living world.
-        PlanetSpec living = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.Cratered };
-        Check(Planets.Gen.Archetypes.For(living).CraterSpacing == 0f && !living.Airless && !WorldConditions.Of(living).Vacuum, "a temperate world told it's cratered keeps its air and grows no craters");
+        (Archetype la, int lv) = Living();
+        PlanetSpec living = PlanetSpec.Roll(Seed(), la, lv, airless: false) with { Modifiers = Modifier.Cratered };
+        Check(Planets.Gen.Archetypes.For(living).CraterSpacing == 0f && !living.Airless && !WorldConditions.Of(living).Vacuum, "a living world told it's cratered keeps its air and grows no craters");
     }
 
     void StrikesOnTargets()
     {
         GD.Print("-- strikes on targets --");
+        string nuclear = _lib.Strikes.For("nuclear_war").Id;
         int strikes = 0, onTarget = 0, wet = 0, wetNaval = 0, bowls = 0, sunk = 0, dead = 0, ruined = 0, near = 0, built = 0;
-        int sized = 0, townBursts = 0, within = 0, inTarget = 0, leftIn = 0, hot = 0, cool = 0, rads = 0, warned = 0;
+        int sized = 0, leftIn = 0, hot = 0, cool = 0, rads = 0, warned = 0;
         float least = float.MaxValue, largest = 0f;
         // The places round each ground zero, by how hard it came down where they stand: the tallest thing left on each.
         var nearRim = new List<int>(); var middle = new List<int>(); var farOut = new List<int>();
@@ -71,7 +73,8 @@ public partial class LayersTest
             for (int tries = 0; built < 5 && tries < 12; tries++)
             {
                 var force = new WorldForce { Fall = "nuclear_war", MidCollapse = false, Before = _rng.Next(2) == 0 ? TechLevel.Mid : TechLevel.High };
-                PlanetSpec spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0);
+                (Archetype la, int lv) = Living();
+                    PlanetSpec spec = PlanetSpec.Roll(Seed(), la, lv, airless: false);
                 PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
                 if (w.Roll == null) continue;
                 built++;
@@ -81,7 +84,9 @@ public partial class LayersTest
                 // What could have been aimed at: the targets the war saw, and every town's heart.
                 var targets = w.Infra.Targets.Select(t => (t.X, t.Z, (double)t.Reach)).ToList();
                 targets.AddRange(w.Pois.Where(p => p.Planned?.Role == "hub").Select(p => (p.Center.X, p.Center.Z, Math.Max(p.Stamp.MaxX - p.Stamp.MinX, p.Stamp.MaxZ - p.Stamp.MinZ) * 0.5)));
-                foreach (Strike s in w.Blasts.Where(s => !s.Field))
+                // The nuclear war's own: a third of worlds carry another war's scar too (WorldLayers.cs, "scar"), its craters 20 to 60 m and
+                // grown back when old (data/strikes.txt), and a blast site's own blast is its place's, not the war's.
+                foreach (Strike s in w.Blasts.Where(s => !s.Field && s.Kind == nuclear))
                 {
                     strikes++;
                     double edge = targets.Count == 0 ? double.MaxValue : targets.Min(t => Dist(t.X, t.Z, s.X, s.Z) - t.Item3);
@@ -95,13 +100,7 @@ public partial class LayersTest
                         sized++;
                         least = MathF.Min(least, s.Crater);
                         largest = MathF.Max(largest, s.Crater);
-                        // A ground burst on a city or a town came down in it, and nothing it stood on is left in its bowl.
-                        if (s.Target is "city" or "town" or "capital" && !s.Miss)
-                        {
-                            townBursts++;
-                            if (s.Within) within++;
-                            if (s.Within && Dist(s.X, s.Z, s.AimX, s.AimZ) <= s.AimReach + s.Crater * 0.3 + 1) inTarget++;
-                        }
+                        // Nothing a ground burst in a town stood on is left in its bowl.
                         if (s.Within)
                             foreach (PoiSite p in w.Pois.Where(p => Dist(p.Center.X, p.Center.Z, s.X, s.Z) < s.Crater))
                             {
@@ -147,11 +146,10 @@ public partial class LayersTest
         Check(strikes > 0 && onTarget >= strikes * 0.8, $"{onTarget} of {strikes} blasts within {OnTarget:F0} m of a target{(off.Count > 0 ? "; off: " + string.Join("; ", off.Take(3)) : "")}");
         Check(strikes > 0 && wet < strikes * 0.05 && wet == wetNaval, $"{wet} of {strikes} in open water, {wetNaval} of those at ships");
         Check(bowls > 0 && sunk == bowls, $"every ground burst's crater is in the ground: {sunk} of {bowls}{(shallow.Count > 0 ? "; " + string.Join("; ", shallow) : "")}");
-        Check(dead == strikes, $"the land is dead round every blast: {dead} of {strikes}");
+        Check(dead == strikes, $"the land is dead round every nuclear blast: {dead} of {strikes}");
         Check(near == 0 || ruined == near, $"every place in a blast's flattened ring took it: {ruined} of {near}{(ruined < near ? "; " + string.Join("; ", unblasted.Take(2)) : "")}");
-        // The natural craters of the airless worlds run 65 to 270 m (planet-generator TerrainModel): a nuclear crater is on their scale.
+        // The natural craters of the airless worlds run 65 to 270 m (planet-generator TerrainModel): a nuclear crater is on their scale (DESIGN.md, fallen worlds).
         Check(sized > 0 && least >= 65f && largest <= 270f, $"{sized} nuclear craters {least:F0} to {largest:F0} m across their radius, within the natural craters' 65 to 270 m");
-        Check(townBursts == 0 || within >= townBursts * 0.5 && inTarget == within, $"{within} of {townBursts} ground bursts on cities and towns came down in them ({inTarget} with ground zero inside the town)");
         Check(leftIn == 0, $"nothing stands in a crater punched into a town: {leftIn}{(stood.Count > 0 ? "; " + string.Join("; ", stood.Take(2)) : "")}");
         // The rule itself, column by column: slabs by the rim, stumps of a storey or two, then no cap at all.
         int Most(float k) => Enumerable.Range(0, 400).Max(h => StateTransforms.Cap(k, (uint)h));
@@ -167,6 +165,55 @@ public partial class LayersTest
     }
 
     /// <summary>
+    /// A nuclear ground burst on a city or a town comes down in it, ground zero inside the town (DESIGN.md, fallen worlds: "with
+    /// ground zero in the city it hit"; data/strikes.txt, centre and within), wherever the town's ground takes a crater. Each burst
+    /// judged, set up directly: the war planned over towns on land that takes a crater in them and beside them, rolled till 30
+    /// bursts came down on them. Whether a real town's ground takes one (dry, firm, off the water: StrikeSites.Land.Within) is
+    /// that land's, and goes by the world's water.
+    /// </summary>
+    void TownBursts()
+    {
+        GD.Print("-- ground bursts on towns --");
+        string nuclear = _lib.Strikes.For("nuclear_war").Id;
+        const double W = 16384, H = 8192;
+        // A capital, a city and four towns, wide enough for every strike each draws to come down in it (craters never overlap), kilometres apart.
+        string[] kinds = { "capital", "plan.city", "tier.town", "tier.town", "tier.town", "tier.town" };
+        var towns = kinds.Select((k, i) => _lib.Strikes.Target(new HashSet<string> { k }, 1500 + i % 3 * 5000, 2000 + i / 3 * 4000, 900f, TechLevel.Mid)).ToList();
+        var land = new TownLand(W, H, towns);
+        int bursts = 0, inTown = 0;
+        var off = new List<string>();
+        for (int tries = 0; bursts < 30 && tries < 40; tries++)
+        {
+            WorldRoll roll = Roll(Seed(), Living().Item1.ToString(), new WorldRoll.Given().Set(LayerKind.Fall, "nuclear_war"));
+            if (roll == null) continue;
+            foreach (Strike s in StrikePlan.Make(_lib.Strikes, roll, TechLevel.Mid, towns, land, Seed()).Where(s => s.Kind == nuclear && s.Bowl && !s.Miss && s.Target is "city" or "town" or "capital"))
+            {
+                bursts++;
+                double gz = land.Edge(s.X, s.Z, s.AimX, s.AimZ, s.AimReach);
+                if (s.Within && gz <= 1) inTown++;
+                else if (off.Count < 3) off.Add($"{s} ({gz:F0} m past its {s.Target}'s edge{(s.Within ? "" : ", beside it")})");
+            }
+        }
+        Check(bursts >= 30 && inTown == bursts, $"every nuclear ground burst on a city or a town came down in it, where its ground takes a crater: {inTown} of {bursts}{(off.Count > 0 ? "; not: " + string.Join("; ", off) : "")}");
+    }
+
+    /// <summary>Staged land for <see cref="TownBursts"/>: dry and firm everywhere, a crater taken in a town's middle and anywhere its bowl keeps off the towns.</summary>
+    sealed class TownLand : IStrikeLand
+    {
+        readonly List<StrikeTarget> _towns;
+        public TownLand(double width, double depth, List<StrikeTarget> towns) => (Width, Depth, _towns) = (width, depth, towns);
+        public double Width { get; }
+        public double Depth { get; }
+        public IReadOnlyList<(double X, double Z)> Approaches { get; } = new List<(double, double)>();
+        /// <summary>How far a point lies past the edge of a town of this middle and reach, metres (inside it: 0 or less).</summary>
+        public double Edge(double x, double z, double tx, double tz, double reach) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(x - tx, Width), 2) + Math.Pow(Mathx.WrapDelta(z - tz, Depth), 2)) - reach;
+        public bool Sea(double x, double z) => false;
+        public bool Dry(double x, double z) => true;
+        public bool Within(double x, double z, float radius, float depth) => _towns.Any(t => Edge(x, z, t.X, t.Z, t.Reach) <= 0);
+        public bool Crater(double x, double z, float radius, float depth) => _towns.All(t => Edge(x, z, t.X, t.Z, t.Reach) > radius * 1.5);
+    }
+
+    /// <summary>
     /// A war's crater fields on fresh worlds of each fall that brings one: bombardments and rocks from space
     /// dozens to a few hundred craters on a 16x8 km world, most small and the odd one big; the ground wars
     /// shell-hole fields of small to middling holes; none in open water. An old fall's holes have grown back
@@ -175,7 +222,7 @@ public partial class LayersTest
     void WarFields()
     {
         GD.Print("-- crater fields --");
-        int old = 0, oldGrown = 0, fresh = 0, freshBare = 0, wet = 0, holes = 0;
+        int old = 0, oldGrown = 0, land = 0, landGrown = 0, fresh = 0, freshBare = 0, wet = 0, holes = 0;
         var notes = new List<string>();
         {
             foreach (string fall in new[] { "orbital_bombardment", "kinetic_strikes", "invasion", "civil_war", "drone_wars", "blockade", "mercenary_seizure" })
@@ -187,7 +234,8 @@ public partial class LayersTest
                     // Half of them long ago, half within a generation: whatever else the world rolls.
                     bool longAgo = (i + _rng.Next(2)) % 2 == 0;
                     var force = new WorldForce { Fall = fall, MidCollapse = false, Before = TechLevel.Mid, Layers = longAgo ? "age.long" : "age.recent" };
-                    PlanetSpec spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0);
+                    (Archetype la, int lv) = Living();
+                    PlanetSpec spec = PlanetSpec.Roll(Seed(), la, lv, airless: false);
                     PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
                     if (w.Roll == null || w.Roll.One(LayerKind.Fall)?.Id != fall) continue;
                     i++;
@@ -209,24 +257,34 @@ public partial class LayersTest
                     // Grown back or bare: the ground cover the flora lays in each hole (a sample of them).
                     foreach (Strike s in bowls.OrderBy(_ => _rng.Next()).Take(25))
                     {
-                        bool grown = Grown(w, s);
-                        if (w.Reading.Age >= 0.6f) { old++; if (grown) oldGrown++; else if (notes.Count < 3) notes.Add($"{s} bare at age {w.Reading.Age:F2}"); }
+                        bool grown = Grown(w, s.X, s.Z, s.Crater);
+                        if (w.Reading.Age >= 0.6f)
+                        {
+                            old++;
+                            if (grown) oldGrown++;
+                            else if (notes.Count < 3) notes.Add($"{s} bare at age {w.Reading.Age:F2}");
+                            // What the land grows unscarred: the same round of ground beside it.
+                            if (Beside(w, s) is { } by) { land++; if (Grown(w, by.X, by.Z, s.Crater)) landGrown++; }
+                        }
                         else if (w.Reading.Age <= 0.35f) { fresh++; if (w.Palette.Deadness(s.X, s.Z) >= 0.9f) freshBare++; }
                     }
                 }
             }
         }
         Check(holes > 0 && wet == 0, $"{wet} of {holes} craters in open water");
-        Check(old >= 10 && oldGrown >= old * 0.6, $"{oldGrown} of {old} craters of an old fall have plants growing in them{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}");
+        // The holes grow back as the land round them grows (DESIGN.md, fallen worlds: "older ones fill with grass, shrubs and trees";
+        // data/strikes.txt, aged): a sparse world's holes as sparsely as its land.
+        Check(old >= 10 && landGrown > 0 && oldGrown * (double)land >= 0.6 * landGrown * old,
+            $"{oldGrown} of {old} craters of an old fall have plants growing in them, as {landGrown} of {land} rounds of the land beside them do{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}");
         Check(fresh == 0 || freshBare >= fresh * 0.8, $"{freshBare} of {fresh} craters of a recent fall still bare and dead");
     }
 
-    /// <summary>Whether the world's ground cover grows in a crater: any tuft of it inside the bowl.</summary>
-    static bool Grown(PlanetWorld w, Strike s)
+    /// <summary>Whether the world's ground cover grows in a round of ground (a crater's bowl): any tuft of it inside.</summary>
+    static bool Grown(PlanetWorld w, double sx, double sz, float r)
     {
         int c = CoverBuilder.CellSize;
-        int x0 = (int)Math.Floor((s.X - s.Crater) / c), x1 = (int)Math.Floor((s.X + s.Crater) / c);
-        int z0 = (int)Math.Floor((s.Z - s.Crater) / c), z1 = (int)Math.Floor((s.Z + s.Crater) / c);
+        int x0 = (int)Math.Floor((sx - r) / c), x1 = (int)Math.Floor((sx + r) / c);
+        int z0 = (int)Math.Floor((sz - r) / c), z1 = (int)Math.Floor((sz + r) / c);
         for (int cz = z0; cz <= z1; cz++)
             for (int cx = x0; cx <= x1; cx++)
             {
@@ -235,10 +293,34 @@ public partial class LayersTest
                     for (int k = 0; k < count; k++)
                     {
                         double px = cx * c + buffer[k * 16 + 3], pz = cz * c + buffer[k * 16 + 11];
-                        double dx = Mathx.WrapDelta(px - s.X, w.Map.WidthMeters), dz = Mathx.WrapDelta(pz - s.Z, w.Map.HeightMeters);
-                        if (dx * dx + dz * dz < s.Crater * s.Crater) return true;
+                        double dx = Mathx.WrapDelta(px - sx, w.Map.WidthMeters), dz = Mathx.WrapDelta(pz - sz, w.Map.HeightMeters);
+                        if (dx * dx + dz * dz < r * r) return true;
                     }
             }
         return false;
+    }
+
+    /// <summary>The same round of ground as a crater's, beside it past its fade, off the water and out of every dead zone: the first of four ways that is (null: none).</summary>
+    static (double X, double Z)? Beside(PlanetWorld w, Strike s)
+    {
+        double d = Math.Max(s.Fade, s.Crater * 3) + s.Crater + 10;
+        for (int k = 0; k < 4; k++)
+        {
+            double x = Mathx.WrapX(s.X + d * (k == 0 ? 1 : k == 2 ? -1 : 0), w.Map.WidthMeters), z = Mathx.Wrap(s.Z + d * (k == 1 ? 1 : k == 3 ? -1 : 0), w.Map.HeightMeters);
+            if (!w.Map.Has(w.Map.CellAt(x, z), CellFlags.Water) && w.Palette.Deadness(x, z) < 0.1f) return (x, z);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A living world's kind for the strikes' checks (their subject: craters a world has none of by nature): the run's, or where its
+    /// kind keeps craters (an airless body's, ice, lava), one of the kinds that doesn't, from the run's dice.
+    /// </summary>
+    (Archetype, int) Living()
+    {
+        if (!PlanetSpec.Craters(Run.Archetype)) return (Run.Archetype, Run.Variant);
+        var living = Slice.Game.WorldChoice.LayerTypes.Where(t => !PlanetSpec.Craters(t.Archetype)).ToList();
+        var t = living[_rng.Next(living.Count)];
+        return (t.Archetype, t.Variant);
     }
 }

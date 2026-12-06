@@ -33,7 +33,7 @@ public abstract partial class FocusScene : Node
     {
         Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
-        World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested);
+        World = WorldChoice.Tested;
         Rolled = Rolls.From(World.Seed);
         GD.Print($"-- {Name}, {World} --");
         _run = Scenario().GetEnumerator();

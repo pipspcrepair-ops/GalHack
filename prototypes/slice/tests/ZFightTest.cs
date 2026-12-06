@@ -62,7 +62,7 @@ public partial class ZFightTest : Node
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
-        WorldChoice world = WorldChoice.FromArgs(args) ?? WorldChoice.Fresh();
+        WorldChoice world = WorldChoice.Tested;
         _rng = Rolls.From(world.Seed);
         // The rule itself, on the cases it once got wrong.
         Section = "rule";

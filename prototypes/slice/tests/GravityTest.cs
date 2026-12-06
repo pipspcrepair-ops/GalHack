@@ -73,8 +73,7 @@ public partial class GravityTest : Node
 
     IEnumerable<int> On(int width)
     {
-        var types = WorldChoice.Types;
-        WorldChoice world = WorldChoice.Fresh(types[Random.Shared.Next(types.Count)].Key) with { WidthKm = width };
+        WorldChoice world = WorldChoice.Tested with { WidthKm = width };
         GD.Print($"-- {world} --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);

@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class RegionTest : Node
 {
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.From(Slice.Game.WorldChoice.Tested.Seed); // the run's dice, from its world's seed
     WeatherData _data;
     RegionRules _rules;
 
@@ -48,9 +48,18 @@ public partial class RegionTest : Node
         public Func<float, float, bool> Sea;
     }
 
-    World Roll(Archetype archetype)
+    /// <summary>
+    /// The kinds a test plays whose weather (the data's profile for a world of that kind) holds a situation: each weather section
+    /// rolls among the kinds where its situation happens (T1.15), as DustStormTest's dust storms do.
+    /// </summary>
+    internal static List<(string Id, Archetype Archetype, int Variant)> KindsWhere(WeatherData data, Func<WeatherSim, bool> holds) =>
+        Slice.Game.WorldChoice.LayerTypes.Where(t => holds(new WeatherSim(data, SurfaceWeather.ArchetypeFor(PlanetSpec.Roll(1, t.Archetype, t.Variant) with { Modifiers = Modifier.None }), 1))).ToList();
+
+    /// <summary>An 8 km world of one of these kinds, picked and its seed rolled from the run's dice.</summary>
+    World Roll(List<(string Id, Archetype Archetype, int Variant)> kinds)
     {
-        var spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, _rng.Next(PlanetSpec.VariantCount), 8);
+        var (_, archetype, variant) = kinds[_rng.Next(kinds.Count)];
+        var spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, variant, 8);
         WorldMap map = PlanetGenerator.Generate(spec);
         bool Water(float x, float z) => map.Has(map.CellAt(Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters)), CellFlags.Water);
         return new World
@@ -77,14 +86,16 @@ public partial class RegionTest : Node
     {
         _data = WeatherData.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath("res://") + "../weather/data/weather.json"));
         _rules = _data.Regions;
-        Archetype[] kinds = { Archetype.Temperate, Archetype.Temperate, Archetype.Alien, Archetype.Arid, Archetype.Temperate, Archetype.Arid, Archetype.Ice, Archetype.Temperate, Archetype.Temperate, Archetype.Alien };
+        const int Worlds = 10;
+        var tornadic = KindsWhere(_data, s => s.Share(WeatherKind.Tornado) > 0f);
+        GD.Print($"  (tornadoes blow on: {string.Join(", ", tornadic.Select(t => t.Id))})");
         int tornadoes = 0, onMountain = 0, badSpawn = 0, nearPlayer = 0, spouts = 0, spoutsOffWater = 0, devils = 0, badDevils = 0;
         int ropedOut = 0, wanderedOn = 0, worlds = 0, mountainWorlds = 0, mountainPoints = 0, mountainOpen = 0;
         float closest = float.MaxValue;
         var survey = new List<string>();
-        foreach (Archetype kind in kinds)
+        for (int n = 0; n < Worlds; n++)
         {
-            World w = Roll(kind);
+            World w = Roll(tornadic);
             worlds++;
             bool mountains = false;
             Vector3 peak = Vector3.Zero;
@@ -179,9 +190,12 @@ public partial class RegionTest : Node
     void Blizzards()
     {
         int coldSnow = 0, cold = 0, warmRain = 0, warm = 0, warmSnow = 0;
+        // A blizzard staged on the kinds whose weather has them (cold ground), and on those whose ground runs warm (above freezing).
+        var snowy = KindsWhere(_data, s => s.Share(WeatherKind.Blizzard) > 0f);
+        var warmKinds = KindsWhere(_data, s => s.Archetype.BaseTemperature > 0f);
         for (int n = 0; n < 4; n++)
         {
-            World w = Roll(n % 2 == 0 ? Archetype.Temperate : Archetype.Alien);
+            World w = Roll(n % 2 == 0 ? snowy : warmKinds);
             WeatherSim sim = Sim(w, WeatherKind.Blizzard);
             sim.Snap(WeatherKind.Blizzard);
             sim.Step(0.1f, Anywhere(w));
@@ -211,9 +225,12 @@ public partial class RegionTest : Node
     void Fog()
     {
         int damp = 0, dampFog = 0, dry = 0, dryFog = 0;
+        // Fog staged on the kinds whose weather has it (damp ground), and on those whose weather has dust storms (dry ground).
+        var foggy = KindsWhere(_data, s => s.Share(WeatherKind.Fog) > 0f);
+        var dusty = KindsWhere(_data, s => s.Share(WeatherKind.DustStorm) > 0f);
         for (int n = 0; n < 4; n++)
         {
-            World w = Roll(n % 2 == 0 ? Archetype.Temperate : Archetype.Arid);
+            World w = Roll(n % 2 == 0 ? foggy : dusty);
             WeatherSim sim = Sim(w, WeatherKind.Fog);
             sim.Snap(WeatherKind.Fog);
             sim.Step(0.1f, Anywhere(w));
@@ -240,7 +257,7 @@ public partial class RegionTest : Node
     {
         for (int attempt = 0; attempt < 12; attempt++)
         {
-            World w = Roll(Archetype.Temperate);
+            World w = Roll(new() { (Slice.Game.WorldChoice.Tested.Kind, Slice.Game.WorldChoice.Tested.Archetype, Slice.Game.WorldChoice.Tested.Variant) }); // the run's kind: its storm profile is staged
             var sim = new WeatherSim(_data, "storm", (ulong)_rng.NextInt64(), WeatherKind.Clear)
             {
                 Land = w.Land, OpenWater = w.Sea, WorldSize = new Vector2((float)w.Map.WidthMeters, (float)w.Map.HeightMeters),

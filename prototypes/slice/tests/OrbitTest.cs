@@ -136,22 +136,19 @@ public partial class OrbitTest : Node
     /// <summary>
     /// This scenario boards a derelict hull with a door (rooms, hold): a ship's, or a station's (a start world's orbit holds
     /// only kinds that never had a drive, owner, 1 Dec), and a start system may hold none among its fields and pods (a pick
-    /// of its weighted sites, none promised). So a run takes the next fresh world that has one; never a kept list. A seed
-    /// given on the command line stays, and fails below if it has none.
+    /// of its weighted sites, none promised). So a run takes the first of its world and the worlds of its kind rolled from it
+    /// that has one (64 rolls); none fails below.
     /// </summary>
     static WorldChoice WorldWithAShip()
     {
-        string[] args = OS.GetCmdlineUserArgs();
-        WorldChoice world = WorldChoice.FromArgs(args, WorldChoice.Tested);
-        if (WorldChoice.FromArgs(args) != null) return world;
         static bool HasAShip(WorldChoice w) => w.Place() is var start && PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, OrbitZone.OrbitSeed(start.System, start.Body), start.Set.SalvageTheme)
             .Any(p => p.Zone is "near" or "orbit" && Boardable(p.Site));
-        for (int i = 0; i < 64 && !HasAShip(world); i++)
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(64))
         {
-            GD.Print($"  (no derelict hull to board in the system of {world}: on to a fresh world)");
-            world = WorldChoice.Fresh();
+            if (HasAShip(world)) return world;
+            GD.Print($"  (no derelict hull to board in the system of {world}: on to another world of its kind)");
         }
-        return world;
+        return WorldChoice.Tested;
     }
 
     /// <summary>A derelict hull with a door to float in by: a ship's or a station's (a field's fragments and pods are pieces).</summary>

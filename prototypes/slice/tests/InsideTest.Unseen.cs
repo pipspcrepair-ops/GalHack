@@ -6,6 +6,7 @@ using GalHack.Physics.Engine;
 using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator.Gen;
+using Slice.Game;
 using Slice.Places;
 using Slice.Surface;
 using Wildlife;
@@ -43,14 +44,13 @@ public partial class InsideTest
     {
         int worlds = int.TryParse(Arg("worlds"), out int n) ? n : 2;
         var deep = SurfaceZone.PoiCatalog.Library.Families.Where(f => f.Underground && f.Types.Count == 0 && !f.Space && !WorldProfile.Unbuilt(f) && f.StateWeights.Any(w => w > 0f)).Select(f => f.Id).ToList();
-        GD.Print($"-- the unseen attacker: {worlds} fresh worlds, each with one of the {deep.Count} families that go underground --");
-        string[] lands = { "arid", "temperate" };
+        GD.Print($"-- the unseen attacker: {worlds} worlds of the run's kind, each with one of the {deep.Count} families that go underground --");
         var log = new BlowLog();
-        for (int w = 0; w < worlds; w++)
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(worlds))
         {
             var stood = new PlaceSeat();
             Occupant occ = Enum.TryParse(Arg("occ"), true, out Occupant o) ? o : Beasts[_rng.Next(Beasts.Length)];
-            foreach (int x in Stand(Arg("family") ?? deep[_rng.Next(deep.Count)], occ, lands[_rng.Next(lands.Length)], stood)) yield return x;
+            foreach (int x in Stand(Arg("family") ?? deep[_rng.Next(deep.Count)], occ, world, stood)) yield return x;
             if (stood.Place != null) foreach (int x in UnseenWalk(stood, log)) yield return x;
             // And the nearest other place of the world, whatever it is and whoever holds it, as rolled.
             Vector3 feet = stood.Game.Survivor.WorldFeet;

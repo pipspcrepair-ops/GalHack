@@ -18,10 +18,10 @@ namespace Slice.Tests;
 /// from the arms' tips to the core and a home asked for at a depth lies near it; the rim never has
 /// a faction and a sheltered start nothing rough; Husk worlds, Husk and something-wrong-here places
 /// and the wildlife's Husk odds rise with depth. Then the matrix: depth bands (the rim as a default
-/// game rolls it, then outer, inner and core) by tech eras, each cell a fresh random world of a
-/// random type and fall, mid-collapse or not, started through the real game: it starts, what was
+/// game rolls it, then outer, inner and core) by tech eras, each cell a world of the next kind (every kind in turn,
+/// from the run's seed) and a random fall, mid-collapse or not, started through the real game: it starts, what was
 /// forced took, the depth gates hold on it, and the sleeper wakes, climbs out, walks off and back.
-/// Nothing is pinned: every run rolls new worlds.
+/// Nothing is pinned: every run rolls new worlds from its own seed.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/MatrixTest.tscn
 /// (-- --cells=N: only the first N cells of the shuffled grid, a quick run; the gate runs them all)
@@ -85,11 +85,12 @@ public partial class MatrixTest : Node
         GD.Print($"-- the matrix: {n} of {grid.Count} cells (depth band x tech eras), each a fresh world --");
         List<string> falls = WorldForce.Values(lib, LayerKind.Fall), themes = WorldForce.Values(lib, LayerKind.Theme);
         var failed = new List<string>();
+        using IEnumerator<WorldChoice> kinds = WorldChoice.Tested.EveryKind().GetEnumerator(); // every kind in turn, from the run's seed
         for (int i = 0; i < n; i++)
         {
             var (b, e) = grid[i];
             var band = Bands[b];
-            var type = WorldChoice.LayerTypes[_rng.Next(WorldChoice.LayerTypes.Count)];
+            kinds.MoveNext();
             var force = new WorldForce
             {
                 Depth = band.Lo < 0f ? null : band.Lo + (float)_rng.NextDouble() * (band.Hi - band.Lo),
@@ -99,7 +100,7 @@ public partial class MatrixTest : Node
                 Before = Eras[e].Old,
                 Now = Eras[e].Now,
             };
-            var world = WorldChoice.Fresh(type.Id) with { WidthKm = _rng.Next(4) == 0 ? 8 : 16, Force = force };
+            var world = kinds.Current with { WidthKm = _rng.Next(4) == 0 ? 8 : 16, Force = force };
             int before = Checks.Failures;
 
             foreach (int x in Cell(world, band.Band)) yield return x;

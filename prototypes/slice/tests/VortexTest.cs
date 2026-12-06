@@ -47,9 +47,8 @@ public partial class VortexTest : Node
 
     IEnumerable<int> Scenarios()
     {
-        // A fresh canyon world: a chosen kind keeps its air, so it has weather and a vortex to follow.
-        WorldChoice canyon = WorldChoice.Fresh("arid") with { Variant = 1 };
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), canyon) };
+        // The run's world: its weather and a vortex to follow.
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;

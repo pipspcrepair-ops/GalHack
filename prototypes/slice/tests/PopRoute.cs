@@ -56,7 +56,7 @@ public partial class PopRoute : Node
             typeof(PlanetSurface.World.PlanetWorld).GetField("BuildPlacesAtLoad")?.SetValue(null, true);
         ProcessPhysicsPriority = 100;
         _bare = MemoryCensus.Now(); // the memory check's floor (--only=worlds)
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         _pacing = new FramePacing { Name = "Pacing", Camera = () => _game.Camera };

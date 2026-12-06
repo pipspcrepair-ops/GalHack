@@ -4,10 +4,11 @@
 #                                   "OVER BUDGET" (not a fail: trim the list next time).
 #   .\tools\gate.ps1 -Full          steps 1 to 4 with every scene. Only when the owner asks; nothing calls it.
 #   1. Diff scan: the lines this branch adds against test-build, for ARCHITECTURE.md section 10's patterns (below). Every hit is
-#      printed and fails the gate unless the reviewer accepts it by id (-Accept id,id); accepted hits are echoed.
+#      printed and fails the gate unless the reviewer accepts it by id (-Accept id,id); accepted hits are echoed. Then the test bar
+#      (test-bar.ps1, T1.15) on the branch's test diff, its hits accepted the same way.
 #   2. Rebuild every project's csproj, so a stale DLL can't fake a result.
-#   3. test-all.ps1 (up to 4 scenes at once through the queue, a .quiet scene that fails there rerun alone in a quiet window), each
-#      scene under a hard timeout. Every FAIL line must match an entry in known-failures.tsv for its scene; an unlisted FAIL line
+#   3. test-all.ps1 (up to 4 scenes at once through the queue, each on the batch's next kind, a .quiet scene that fails there rerun
+#      alone in a quiet window on the same world), each scene under a hard timeout. Every FAIL line must match an entry in known-failures.tsv for its scene; an unlisted FAIL line
 #      fails the gate, even in a listed scene. A scene past its timeout fails and its Godot PID is printed (nothing is killed).
 #   4. (-Full) ab.ps1, quiet and once --live: only a frame check that fails on the branch and passes on the baseline (test-build's
 #      tip) on the same seed is a regression, and it fails the gate only if a second run on a fresh seed shows it again.
@@ -50,7 +51,7 @@ $rules = @(
     @{ n = "system-null-cond"; re = '\b(?:Weather|Wildlife|Places|Planet|Climate|Sky|Fauna|Zone|Surface|World)\w*\?\.'; say = "?. on a system (a missing system throws)" },
     @{ n = "world3d-query";  re = '\bGetWorld3D\s*\(';                              say = "a direct GetWorld3D() query (go through the world's WorldQuery)" },
     @{ n = "string-id";      re = '(?i)\b\w*(?:id|name|key|kind)\w*\s*[!=]=\s*"|"\s*[!=]=\s*\w*(?:id|name|key|kind)\b|\b\w*(?:id|name|key)\w*\.(?:StartsWith|EndsWith|Contains)\s*\("'; say = "an ID, name or key string compared to decide behaviour" },
-    @{ n = "static-state";   re = '^\s*(?:public |private |internal |protected )?static\s+(?!readonly\b|class\b|void\b|extern\b|partial\b|async\b|implicit\b|explicit\b)[^(=;]*?\s\w+\s*(?:=|;)|\bstatic\s+readonly\s+(?:\w+\.)*(?:Dictionary|List|HashSet|Queue|Stack|ConcurrentDictionary|ConcurrentBag|Array)\b'; say = "a new static holding state" }
+    @{ n = "static-state";   re = '^\s*(?:public |private |internal |protected )?static\s+(?!readonly\b|class\b|void\b|extern\b|partial\b|async\b|implicit\b|explicit\b)[^(=;]*?\s\w+\s*(?:=(?!>)|;)|\bstatic\s+readonly\s+(?:\w+\.)*(?:Dictionary|List|HashSet|Queue|Stack|ConcurrentDictionary|ConcurrentBag|Array)\b'; say = "a new static holding state" }
 )
 $hits = @()
 $diff = @(git -C $root diff -U0 --no-color $base -- '*.cs' '*.gdshader')
@@ -93,7 +94,10 @@ foreach ($h in $hits) {
     else { $bad++; Say ("  HIT      {0}  {1}:{2}  {3}`n           {4}" -f $h.id, $h.f, $h.l, $h.t.Trim(), $h.say) }
 }
 if ($bad) { Stop-Gate "$bad diff-scan hit(s) not accepted (a reviewer accepts one by id: -Accept <id>)" }
-Say "PASS  diff scan against test-build ($($hits.Count) hit(s), all accepted)"; Step "scan"
+Say "PASS  diff scan against test-build ($($hits.Count) hit(s), all accepted)"
+& (Join-Path $PSScriptRoot "test-bar.ps1") -Base $base -Accept $Accept *>&1 | ForEach-Object { Say "$_" }
+if ($LASTEXITCODE) { Stop-Gate "the test bar refuses the branch's test diff (a reviewer accepts a false hit by id: -Accept <id>)" }
+Say "PASS  test bar"; Step "scan"
 
 # ---- 2. rebuild every project --------------------------------------------------------------------------------------------
 $pause = Join-Path $queueState "pause"; $told = $false
@@ -159,8 +163,8 @@ if ($Full -or $Only) {
     if ($again) {
         $names = @($again | ForEach-Object { $_ -replace '^\S+ res://tests/(\w+)\.tscn.*$', '$1' } | Select-Object -Unique)
         $quietLog = $testLog -replace '\.log$', '-quiet.log'
-        Say "tests: $($names -join ', ') failed in the pool with something the list doesn't know; rerunning alone in a quiet window"
-        & (Join-Path $PSScriptRoot "test-all.ps1") -Only $names -Quiet -Log $quietLog *>&1 | ForEach-Object { Say "$_" }
+        Say "tests: $($names -join ', ') failed in the pool with something the list doesn't know; rerunning alone in a quiet window, each on its world"
+        & (Join-Path $PSScriptRoot "test-all.ps1") -Only $names -Quiet -Log $quietLog -Replay $testLog *>&1 | ForEach-Object { Say "$_" }
         foreach ($kv in (Read-Results $quietLog).GetEnumerator()) {
             if (-not $results.ContainsKey($kv.Key)) { continue }
             $now = @($kv.Value.fails | ForEach-Object { $_ -replace '\d+(\.\d+)?', '#' })

@@ -203,12 +203,12 @@ public partial class SkyshipTest : Node
         SkyTraffic.Off = _args.ContainsKey("noship");
         // The ship's own cost is the main thread's time in it: a stall while the OS ran something else is not the ship's.
         if (PlanetSurface.FrameProbe.CyclesPerMs > 0) SkyTraffic.Clock = () => PlanetSurface.FrameProbe.Cycles() / PlanetSurface.FrameProbe.CyclesPerMs;
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         var probe = new PlanetSurface.FrameProbe(this);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        GD.Print($"-- world: {_game.World} (the same again: --seed {_game.World.Seed} --planet {_game.World.Archetype}) --");
+        GD.Print($"-- world: {_game.World} (the same again: --seed={_game.World.Seed} --type={_game.World.Kind}) --");
         _game.Zone.Wildlife.Frozen = true;
         SkyTraffic sky = _game.Sky;
         if (SkyTraffic.Off)

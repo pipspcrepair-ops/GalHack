@@ -60,8 +60,7 @@ public partial class ClimateTest : Node
 
     IEnumerable<int> Scenario()
     {
-        bool airless = Array.IndexOf(OS.GetCmdlineUserArgs(), "--airless") >= 0, lava = Array.IndexOf(OS.GetCmdlineUserArgs(), "--lava") >= 0;
-        _game = new Game.Game { Interactive = false, SkipIntro = false, World = airless ? WorldChoice.Fresh("barren") : lava ? WorldChoice.Fresh("lava") : WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = false, World = WorldChoice.Tested };
         AddChild(_game);
         _play = new Playthrough(_game);
         _drive = _play.Drive;
@@ -73,9 +72,9 @@ public partial class ClimateTest : Node
         foreach (int x in Bunker()) yield return x;
         foreach (int x in _play.WakeAndLeave((_, _) => { })) yield return x;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
-        // -- --airless: a fresh airless world started on, out of the bunker: vacuum, as one landed on from orbit is. -- --lava: a
-        // fresh lava world, its lava.
-        foreach (int x in airless ? Airless() : lava ? Lava() : Sections()) yield return x;
+        // Out of the bunker, what the run's world has: on an airless one vacuum, as one landed on from orbit is; on a lava one its
+        // lava; on the rest the climate's sections.
+        foreach (int x in !Zone.HasAir ? Airless() : Zone.Water.IsLava ? Lava() : Sections()) yield return x;
     }
 
     IEnumerable<int> Sections()
@@ -195,7 +194,7 @@ public partial class ClimateTest : Node
 
     /// <summary>
     /// The survival climate pod, bench-made, set down on open ground with no structure near: it burns fuel from its own
-    /// slot to hold the air's temperature in a small radius, and gives no air. With no fuel it stops. (Run on --airless.)
+    /// slot to hold the air's temperature in a small radius, and gives no air. With no fuel it stops. (Run on an airless world.)
     /// </summary>
     IEnumerable<int> Pod()
     {
@@ -256,7 +255,7 @@ public partial class ClimateTest : Node
         node.QueueFree();
     }
 
-    /// <summary>The --lava pass, on a fresh lava world: the real distance reaches the visor, and beside it and in it health goes fast.</summary>
+    /// <summary>On a lava world: the real distance reaches the visor, and beside it and in it health goes fast.</summary>
     IEnumerable<int> Lava()
     {
         if (!Check(Zone.Water.IsLava, $"a lava world's liquid is lava ({_game.World})")) yield break;

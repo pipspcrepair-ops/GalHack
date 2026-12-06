@@ -27,9 +27,9 @@ namespace Slice.Tests;
 /// </summary>
 public partial class OccupantTest : Node
 {
-    const int WatchdogMinutes = 10;
+    const int WatchdogMinutes = 15; // a hang's backstop, half again the run: it takes 584 to 594 s alone (6 Dec)
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    static readonly int RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } sd ? int.Parse(sd[7..]) : System.Environment.TickCount;
+    static readonly int RunSeed = (int)(Slice.Game.WorldChoice.Tested.Seed % int.MaxValue); // the run's dice, from its world's seed
     readonly System.Random _rng = new(RunSeed);
     PoiLibrary _lib;
     WildlifeData _data;
@@ -37,7 +37,7 @@ public partial class OccupantTest : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
-        GD.Print($"(run seed {RunSeed}: --seed={RunSeed} rolls these worlds again)");
+        GD.Print($"(run seed {RunSeed}, from the run's world: --seed={Slice.Game.WorldChoice.Tested.Seed} --type={Slice.Game.WorldChoice.Tested.Kind} rolls these worlds again)");
         try
         {
             _lib = WorldChoice.Library;
@@ -83,7 +83,9 @@ public partial class OccupantTest : Node
     }
 
 
-    static readonly string[] Archetypes = { "Temperate", "Arid", "Ice", "Lava", "Alien" };
+    /// <summary>The run's world (T1.15): its kind is every roll's here, its archetype's name as the layer rolls take it.</summary>
+    static WorldChoice Run => WorldChoice.Tested;
+    static string Arch => Run.Archetype.ToString();
 
     ulong Seed() => (ulong)_rng.NextInt64();
 
@@ -132,7 +134,7 @@ public partial class OccupantTest : Node
         for (int i = 0; i < 160; i++)
         {
             ulong seed = Seed();
-            WorldRoll roll = Roll(seed, Archetypes[_rng.Next(Archetypes.Length)]);
+            WorldRoll roll = Roll(seed, Arch);
             if (roll == null || roll.Occupancy.Count == 0) continue;
             worlds++;
             for (int j = 0; j < 50; j++)
@@ -158,8 +160,8 @@ public partial class OccupantTest : Node
         for (int i = 0; i < 120; i++)
         {
             ulong seed = Seed();
-            WorldRoll roll = Roll(seed, "Temperate");
-            WorldProfile profile = WorldProfile.Roll(seed, "Temperate", false);
+            WorldRoll roll = Roll(seed, Arch);
+            WorldProfile profile = WorldProfile.Roll(seed, Arch, false);
             if (roll == null || !OccupancyLayer.Peopled(roll, profile)) continue;
             for (int j = 0; j < 12; j++)
             {
@@ -188,7 +190,7 @@ public partial class OccupantTest : Node
             int hit = 0, n = 0;
             for (int i = 0; i < 40; i++)
             {
-                WorldRoll roll = Roll(Seed(), "Temperate", new WorldRoll.Given().Set(LayerKind.Fall, fall));
+                WorldRoll roll = Roll(Seed(), Arch, new WorldRoll.Given().Set(LayerKind.Fall, fall));
                 if (roll == null || roll.Occupancy.Count == 0) continue;
                 for (int j = 0; j < 40; j++, n++)
                     if (codes.Contains(CodeOf(OccupancyLayer.Roll(roll.Occupancy, families[_rng.Next(families.Count)], Seed()).Main))) hit++;
@@ -216,9 +218,9 @@ public partial class OccupantTest : Node
             // A small world can have nothing to hold (every place a survivor hamlet, a faction's farm or infested): another world of that fall.
             for (int tries = 0; tries < 6 && (held == null || held.Count == 0); tries++)
             {
-                var spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.None };
+                var spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None };
                 WorldMap map = PlanetGenerator.Generate(spec);
-                WorldProfile profile = WorldProfile.Roll(spec.Seed, "Temperate", false);
+                WorldProfile profile = WorldProfile.Roll(spec.Seed, Arch, false);
                 if (!profile.Inhabited) profile = profile with { Inhabited = true };
                 profile = build.Force.Apply(profile);
                 roll = PoiSiting.RollOf(_lib, map, profile, build);
@@ -254,7 +256,7 @@ public partial class OccupantTest : Node
         for (int w = 0; w < 6; w++)
         {
             ulong seed = Seed();
-            WorldRoll roll = Roll(seed, "Temperate");
+            WorldRoll roll = Roll(seed, Arch);
             WorldLife life = Bestiary.Roll(_data, Conditions(roll, seed));
             var deep = new PlaceFauna.Deep(life, null, 1f);
             foreach (FamilyDef f in families)

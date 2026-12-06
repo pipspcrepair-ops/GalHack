@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using Godot;
 using Slice.Game;
@@ -28,14 +29,13 @@ public partial class Screenshot : Node
     string _pending;
 
     /// <summary>
-    /// A fresh world of the kind asked for (--type and the rest), rolled again until it has what a shot needs:
+    /// The run's world (--seed and --type), rolled again of its kind until it has what a shot needs:
     /// rings (--ringed=1), or its star's class (--star=yellow, a sunlike star's white light). Printed, for an A/B on the same seed.
     /// </summary>
-    static WorldChoice Rolled(string[] args, Func<WorldChoice, bool> fits, string what)
+    static WorldChoice Rolled(Func<WorldChoice, bool> fits, string what)
     {
-        for (int i = 0; i < 4096; i++)
+        foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Take(4096))
         {
-            WorldChoice w = WorldChoice.FromArgs(args, WorldChoice.Fresh("random"));
             if (!fits(w)) continue;
             GD.Print($"screenshot: rolled {w} for {what}");
             return w;
@@ -87,8 +87,8 @@ public partial class Screenshot : Node
         // The forced place in a state of its own (--force-state=active: still powered, its lamps lit).
         if (_args.TryGetValue("force-state", out string fs) && Enum.TryParse(fs, true, out PoiGenerator.Gen.PoiState forcedState)) PlanetSurface.Poi.PoiSiting.ForceState = forcedState;
         string[] cmd = OS.GetCmdlineUserArgs();
-        WorldChoice world = WorldChoice.FromArgs(cmd, WorldChoice.Tested);
-        if (Array.IndexOf(cmd, "--ringed=1") >= 0) world = Rolled(cmd, w => w.Place().System.Neighbour?.Ring != null, "rings");
+        WorldChoice world = WorldChoice.Tested;
+        if (Array.IndexOf(cmd, "--ringed=1") >= 0) world = Rolled(w => w.Place().System.Neighbour?.Ring != null, "rings");
         // The same world under another star (--force-star=Orange), as planet-surface's shots take it.
         if (_args.TryGetValue("force-star", out string forced)) world = world with { Star = Enum.Parse<GalHack.Stars.StarKind>(forced, true) };
         if (_args.TryGetValue("star", out string star))

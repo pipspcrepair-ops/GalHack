@@ -63,7 +63,7 @@ public partial class SoundTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = false, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = false, World = WorldChoice.Tested };
         AddChild(_game);
         _play = new Playthrough(_game);
         _drive = _play.Drive;

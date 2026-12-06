@@ -11,6 +11,7 @@ param(
     [string]$Tag = "quietpop",
     [string]$Only = "",
     [long]$Seed = (Get-Random -Minimum 1 -Maximum 2000000000),
+    [string]$Type = "",
     [string[]]$Extra = @(),
     [string]$Settings = (Join-Path $PSScriptRoot "owner-settings.cfg"),
     [string]$Log = ""
@@ -23,9 +24,9 @@ $csproj = Get-ChildItem -Path $project -Filter *.csproj | Select-Object -First 1
 dotnet build $csproj.FullName -nologo -v q | Out-Null
 if ($LASTEXITCODE) { Write-Host "BUILD FAILED  $Tree"; exit 1 }
 
-$popArgs = @("--check=1", "--settings=$Settings", "--seed=$Seed") + $Extra
+$popArgs = @("--check=1", "--settings=$Settings", "--seed=$Seed") + $(if ($Type) { @("--type=$Type") } else { @() }) + $Extra
 if ($Only) { $popArgs += "--only=$Only" }
-Write-Host "quietpop: $Tag, seed $Seed, log $Log"
+Write-Host "quietpop: $Tag, seed $Seed $Type, log $Log"
 $code = 1
 Enter-Quiet -Tag $Tag
 try {

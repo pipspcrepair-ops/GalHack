@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// neighbour is about an arm's length off for people and looser for a grazing herd (tighter once alarmed), two on the one way
 /// are never one body, and heading flicks (a turn of 35° one way and back within 2.5 s) stay rare in crowds and doorways.
 ///
-/// -- --worlds=N (default 2); --seeds=a:b:... rolls a failing run's worlds again (an A/B; never pinned); --shots=DIR (windowed):
+/// -- --worlds=N (default 2); --seed=N --type=K rolls a run's worlds again (the run's and more of its kind); --shots=DIR (windowed):
 /// crowd.png and herd.png.
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/CrowdTest.tscn
 /// </summary>
@@ -36,9 +36,8 @@ public partial class CrowdTest : Node
     const float FlickTurn = 0.6f, FlickSpan = 2.5f;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    /// <summary>The staging's dice, rolled from each world's seed (so --seeds rolls the same staging again).</summary>
+    /// <summary>The staging's dice, rolled from each world's seed (so --seed rolls the same staging again).</summary>
     System.Random _rng = new();
-    readonly ulong[] _seeds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seeds=")) is { } s ? s[8..].Split(':').Select(ulong.Parse).ToArray() : Array.Empty<ulong>();
     readonly string _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots=")) is { } d ? d[8..] : null;
     bool _snapping;
     Game.Game _game;
@@ -133,7 +132,7 @@ public partial class CrowdTest : Node
     {
         const string family = "survivor_town";
         PlanetSurface.Poi.PoiSiting.ForceFamily = family;
-        WorldChoice world = WorldChoice.Fresh("temperate", _seeds.Length > round ? _seeds[round] : null);
+        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(round);
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);

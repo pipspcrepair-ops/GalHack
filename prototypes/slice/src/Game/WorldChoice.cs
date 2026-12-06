@@ -20,8 +20,8 @@ public enum StartAt { Starter, Vacuum, Moon, Orbit, Star }
 /// Which world a game is played on: its seed, its planet type and size, and what a new game forced
 /// onto its roll (depth, theme, fall, mid-collapse, the two eras: <see cref="WorldForce"/>; null
 /// when nothing is). A new game rolls a fresh seed (and, if asked, a random type); a saved game keeps
-/// the choice it was started with (this record is what a save stores); tests roll a fresh one every
-/// run, as a new game does, and the command line can pin any of it (<see cref="FromArgs"/>).
+/// the choice it was started with (this record is what a save stores); a test plays the one the queue
+/// gives its run (<see cref="Tested"/>), and the command line can pin any of it (<see cref="FromArgs"/>).
 /// </summary>
 public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, int WidthKm = 16, WorldForce Force = null)
 {
@@ -57,8 +57,53 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>The world-layer data (the POI catalogue's library, loaded once for the game).</summary>
     public static PoiLibrary Library => Surface.SurfaceZone.PoiCatalog.Library;
 
-    /// <summary>The world a test run plays: rolled fresh once per run, like a new game, so no two runs prove the same world. The run prints it; <c>--seed N</c> replays it.</summary>
-    public static readonly WorldChoice Tested = Fresh();
+    /// <summary>
+    /// The kinds a test run's world is one of, in one fixed order (T1.15): every world-layer type the generator makes terrain for
+    /// (<see cref="LayerTypes"/>), then barren, an airless body's kind, which has no layer type of its own. A kind joins when its
+    /// layer gains terrain. The queue (tools\env.ps1, Get-Kinds) reads the same data the same way and gives each run the next.
+    /// </summary>
+    public static IReadOnlyList<string> Kinds => LayerTypes.Select(t => t.Id).Append(nameof(Archetype.Barren).ToLowerInvariant()).ToList();
+
+    /// <summary>
+    /// The world a test run plays, its one source (T1.15): the seed and kind the queue gives every run (<c>--seed=N --type=K</c>,
+    /// tools\godot-q.ps1), so each run is a new seed on the next kind; a run started without them rolls both. It prints
+    /// "world: seed N, kind" once, which the run's result names; <c>--seed=N --type=K</c> replays it, and every world the test
+    /// rolls from it (<see cref="Rerolls"/>, <see cref="EveryKind"/>). A kind not in <see cref="Kinds"/> fails the run.
+    /// </summary>
+    public static WorldChoice Tested => _tested.Value;
+    static readonly Lazy<WorldChoice> _tested = new(RollTested);
+
+    static WorldChoice RollTested()
+    {
+        string[] args = Godot.OS.GetCmdlineUserArgs();
+        if ((Value(args, "--type") ?? Value(args, "--planet")) is string kind && !Kinds.Contains(kind))
+            GalHack.Testing.Checks.Fail($"--type {kind}: not a kind a test plays (one of {string.Join(", ", Kinds)})");
+        WorldChoice tested = FromArgs(args, Fresh(Kinds[Random.Shared.Next(Kinds.Count)]));
+        Godot.GD.Print($"world: {tested}");
+        return tested;
+    }
+
+    /// <summary>
+    /// This world, then more of its kind without end (a test that plays several, or rolls again until its situation comes up):
+    /// each seed drawn from this one's, so <c>--seed=N --type=K</c> replays every one.
+    /// </summary>
+    public IEnumerable<WorldChoice> Rerolls()
+    {
+        yield return this;
+        Random rolls = GalHack.Testing.Rolls.From(Seed ^ 0x5EEDu);
+        while (true) yield return this with { Seed = (ulong)rolls.NextInt64(1, long.MaxValue), Start = null };
+    }
+
+    /// <summary>
+    /// Worlds of every kind in turn, without end (<see cref="Kinds"/>, in order: a cheap generator sweep that builds every kind's
+    /// start in one run), each seed drawn from this one's, so <c>--seed=N</c> replays the sweep.
+    /// </summary>
+    public IEnumerable<WorldChoice> EveryKind()
+    {
+        Random rolls = GalHack.Testing.Rolls.From(Seed ^ 0xE7E4u);
+        IReadOnlyList<string> kinds = Kinds;
+        for (int i = 0; ; i++) yield return Fresh(kinds[i % kinds.Count], (ulong)rolls.NextInt64(1, long.MaxValue)) with { WidthKm = WidthKm, Force = Force };
+    }
 
     /// <summary>The world the run starts in, as a test asked (<c>--start</c>, <see cref="KeyOf"/>); null when nothing asked (a played game, a test as it always ran).</summary>
     public WorldKey? Start { get; init; }
@@ -69,12 +114,19 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>A vacuum start (<c>--start vacuum</c>): its world has no air, its kind left to its star (so barren, unless a warm giant's heated moon).</summary>
     public bool Vacuum { get; init; }
 
+    /// <summary>
+    /// Tests: the start given air whatever its kind, fixed before its roll as any requirement is (an airless kind's world then has its
+    /// kind's own air at its size's thickness: AirTest stages air on every kind); false: none. Null: as its kind has it.
+    /// </summary>
+    public bool? HasAir { get; init; }
+
     /// <summary>What this choice's start requires (<see cref="Requirements.Start"/>): its kind, air and size, the depth a new game asked for.</summary>
     public Requirements Set
     {
         get
         {
             Requirements set = Requirements.Start(Vacuum ? null : Archetype, Variant, Vacuum, WidthKm, Force?.Depth ?? 0f);
+            if (HasAir is bool air) set = set with { Airless = !air };
             return Star is GalHack.Stars.StarKind k ? set with { Stars = new[] { k } } : set;
         }
     }
@@ -129,7 +181,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     public static ulong FreshSeed() => (ulong)Random.Shared.NextInt64(1, long.MaxValue);
 
     /// <summary>A new game on a planet type (by its key, a world-layer type or an archetype; "random", null or anything unknown rolls one of <see cref="Types"/>).</summary>
-    public static WorldChoice Fresh(string type = "temperate", ulong? seed = null)
+    public static WorldChoice Fresh(string type, ulong? seed = null)
     {
         ulong s = seed ?? FreshSeed();
         if (Lookup(type) is { } t) return new WorldChoice(s, t.Archetype, t.Variant);
@@ -170,7 +222,10 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>The world-layer type this planet is, as its roll takes it.</summary>
     public string TypeId => LayerTypes.FirstOrDefault(t => t.Archetype == Archetype && t.Variant == Variant).Id;
 
-    public override string ToString() => $"seed {Seed}, {Name}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Vacuum ? ", vacuum" : "")}{(Start is WorldKey s ? $", start at {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}";
+    /// <summary>Its kind, as <see cref="Kinds"/> names it and <c>--type</c> takes it: its world-layer type, or its archetype's name.</summary>
+    public string Kind => TypeId ?? Archetype.ToString().ToLowerInvariant();
+
+    public override string ToString() => $"seed {Seed}, {Kind}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Vacuum ? ", vacuum" : "")}{(Start is WorldKey s ? $", start at {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}";
 
     /// <summary>
     /// What the command line pins, rolling everything it leaves out: <c>--seed N</c>, <c>--planet</c>

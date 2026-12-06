@@ -65,7 +65,7 @@ public partial class VehicleGroundTest : Node
     {
         string[] args = OS.GetCmdlineUserArgs();
         // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
-        _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(args, WorldChoice.Tested) };
+        _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;

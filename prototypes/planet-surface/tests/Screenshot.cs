@@ -100,7 +100,7 @@ public partial class Screenshot : Node
         if (_args.ContainsKey("airless")) planet = PlanetSpec.Roll(seed, (Archetype)a, variant, airless: true, star: planet.Star); // the same world with no air (an ice or lava one cratered)
         WeatherKind? weather = _args.TryGetValue("weather", out string w) ? Enum.Parse<WeatherKind>(w) : null;
         _args.TryGetValue("force", out string force);
-        if (_args.TryGetValue("type", out string type)) (PlanetSurface.Poi.PoiSiting.ForceType, force) = (type, Main.Catalog.Library.Families.First(f => f.Types.Contains(type)).Id);
+        if (_args.TryGetValue("place-type", out string type)) (PlanetSurface.Poi.PoiSiting.ForceType, force) = (type, Main.Catalog.Library.Families.First(f => f.Types.Contains(type)).Id);
         if (_args.ContainsKey("airfield")) force ??= "airfield";
         if (_args.ContainsKey("tee")) PoiGenerator.Gen.PlaceTypes.Always.Add("crosswind");
         if (_args.TryGetValue("state", out string state)) PlanetSurface.Poi.PoiSiting.ForceState = Enum.Parse<PoiGenerator.Gen.PoiState>(state, true);
@@ -471,7 +471,7 @@ public partial class Screenshot : Node
     }
 
     /// <summary>
-    /// A typed place's frames (--airfield=all, or one by name; --type=airport, airstrip, starport...): the whole of it from the air, the
+    /// A typed place's frames (--airfield=all, or one by name; --place-type=airport, airstrip, starport...): the whole of it from the air, the
     /// terminal's landside and airside, a hangar with its door open to the apron, the tower, the runway from standing height.
     /// </summary>
     List<Shot> AirfieldShots(Main m, string which)

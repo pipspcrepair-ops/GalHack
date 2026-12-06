@@ -50,7 +50,7 @@ public partial class CoreScanTest : Node
     {
         string[] args = OS.GetCmdlineUserArgs();
         string family = CoreScanStage.ForceCoreFamily();
-        var game = new Game.Game { Interactive = false, World = WorldChoice.FromArgs(args) ?? WorldChoice.Tested, SkipIntro = true };
+        var game = new Game.Game { Interactive = false, World = WorldChoice.Tested, SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         var play = new Playthrough(game);

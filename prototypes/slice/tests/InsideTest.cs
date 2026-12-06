@@ -65,10 +65,9 @@ public partial class InsideTest : Node
     /// <summary>Who may hold it when nobody says: people (each kind that lives in a place), nobody, beasts and machines.</summary>
     static readonly Occupant[] Holders = { Occupant.Squatters, Occupant.Scavengers, Occupant.Gang, Occupant.Cult, Occupant.Empty, Occupant.Prowlers, Occupant.Machines };
 
-    /// <summary>A fresh world's game with one of a family seated near the start, held by an occupant, and standing round the sleeper at its way in (Place null if not).</summary>
-    IEnumerable<int> Stand(string family, Occupant occ, string archetype, PlaceSeat s)
+    /// <summary>A game on a world of the run's kind with one of a family seated near the start, held by an occupant, and standing round the sleeper at its way in (Place null if not).</summary>
+    IEnumerable<int> Stand(string family, Occupant occ, WorldChoice world, PlaceSeat s)
     {
-        WorldChoice world = WorldChoice.Fresh(archetype, ulong.TryParse(Arg("seed"), out ulong seed) ? seed : null);
         foreach (int x in PlaceSeat.Up(this, s, world, family, PoiState.Abandoned, new OccupancyRoll(occ))) yield return x;
         GD.Print($"-- {family} held by {occ}, {world} --");
         foreach (int x in s.AtForced(family)) yield return x;
@@ -84,7 +83,7 @@ public partial class InsideTest : Node
         string family = Arg("family") ?? "ominous_tower";
         Occupant occ = Enum.TryParse(Arg("occ"), true, out Occupant o) ? o : Holders[_rng.Next(Holders.Length)];
         var stood = new PlaceSeat();
-        foreach (int x in Stand(family, occ, "arid", stood)) yield return x;
+        foreach (int x in Stand(family, occ, WorldChoice.Tested, stood)) yield return x;
         if (stood.Place == null) yield break;
         (Game.Game game, Driver drive, Place place) = (stood.Game, stood.Drive, stood.Place);
         PlaceFauna fauna = place.Memory.Fauna;

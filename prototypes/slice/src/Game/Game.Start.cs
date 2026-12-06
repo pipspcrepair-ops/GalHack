@@ -27,14 +27,10 @@ public partial class Game
 
     Bunker.Site? _site;
 
-    /// <summary>Tests: how many candidates the search for the bunker's site tried (<see cref="Bunker.Budget"/> at most).</summary>
-    public int SiteTries { get; private set; }
-
     /// <summary>Before any ground streams in: the bunker's site on this world, near the generator's landing site. Its way out is where the world centres.</summary>
     Vector3? PickStart()
     {
         _site = Bunker.FindSite(Zone, Bunker.TemperateNear(Zone, Zone.LandingSite), out int tried);
-        SiteTries = tried;
         if (_site is not Bunker.Site site) return null;
         Bunker.Reserve(Zone, site);
         Vector3 exit = Bunker.ExitOf(site);

@@ -87,8 +87,8 @@ public partial class DressTest : Node
         Decor decor = Decor.Shared;
         Check(decor != null, "the decorations library loads");
         if (decor == null) return;
-        int seed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? int.Parse(s[7..]) : (int)(System.Environment.TickCount64 & 0x7fffffff);
-        GD.Print($"rolling {Places} places from {seed} (--seed={seed} rolls them again)");
+        int seed = (int)(Slice.Game.WorldChoice.Tested.Seed % int.MaxValue); // the run's dice, from its world's seed
+        GD.Print($"rolling {Places} places from {seed} (--seed={Slice.Game.WorldChoice.Tested.Seed} rolls them again)");
         var rolled = Roll(Places, seed).ToList();
         Resting(decor, rolled);
         Resting(decor, Roll(12, seed + 2, again: true).ToList(), ", taken down and stood again");

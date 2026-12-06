@@ -42,7 +42,7 @@ public partial class Pacing : Node
         if (_args.ContainsKey("city")) PlanetSurface.Infra.CityPlan.Force = true; // a city on any lived-in world
         if (_args.TryGetValue("trees", out string tr)) PlanetSurface.Terrain.PlanetFlora.TreeDensity = float.Parse(tr, System.Globalization.CultureInfo.InvariantCulture);
         ProcessPhysicsPriority = 100;
-        _game = new Game.Game { Interactive = false, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
         AddChild(_game);
         _pacing = new FramePacing { Name = "Pacing", Camera = () => _game.Camera };
         AddChild(_pacing);

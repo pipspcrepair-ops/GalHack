@@ -46,8 +46,8 @@ public partial class QueryTest
             said.Add($"{local}: {(hit ? $"{(q.Cabin == ship.Cabin ? "cabin" : "world")} at {q.Distance:F2}" : "nothing")}, its own space {ownAt:F2}");
         }
         Check(met >= 2 && met == same && met + open == tried, $"a look from inside the cabin meets its own walls and floor where its own space does, at the same distance ({met} of {tried} in the cabin, {same} at the same distance, {open} out through an opening: {string.Join("; ", said)})");
-        if (zone.Look(_game.Survivor, 12f, Mask.Solid, out LookHit look))
-            Check(look.Vessel == ship, $"and the zone's look from the sleeper's eye names the Skiff's block it met ({look.Vessel?.Name} {look.Cell} at {look.Distance:F2} m)");
+        bool looked = zone.Look(eye, (frame.Basis * Vector3.Down).Normalized(), 12f, Mask.Solid, out LookHit look, ship);
+        Check(looked && look.Vessel == ship, $"and the zone's look from the sleeper's eye down to the cabin's floor names the Skiff's block it met ({(looked ? $"{look.Vessel?.Name} {look.Cell} at {look.Distance:F2} m" : "it met nothing")})");
         foreach (int x in Cost()) yield return x;
     }
 

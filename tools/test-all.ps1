@@ -2,8 +2,8 @@
 # A headless test scene is any prototypes/<name>/tests/*Test.tscn or *Probe.tscn. Sidecar files beside a scene:
 #   *.args    extra Godot arguments for that scene only (e.g. "--fixed-fps 60")
 #   *.manual  skips the scene (its first line says why)
-#   *.passes  one extra pass per line, each with that line as the test's own arguments (after "--"), e.g. ClimateTest's
-#             "--airless" (the plain pass always runs)
+#   *.passes  one extra pass per line, each with that line as the test's own arguments (after "--"), e.g. RulesTest's
+#             "--start=star" (the plain pass always runs)
 #   *.quiet   timing checks that fail under machine load: the scene runs in the pool like any other; gate.ps1 reruns it with -Quiet
 #             when the pool run has a failure it does not know
 # Every Godot run goes through the machine-wide queue (godot-q.ps1: at most 4 at once, owner 22 Nov); the scenes run up to 4 at once
@@ -12,8 +12,12 @@
 # Each run's end is logged as "RESULT <label> exit <code>" (gate.ps1 reads the log). -Only: just those scene names, for proof and
 # confirmation runs (a merge gate runs them all). A scene past $env:GODOT_Q_TIMEOUT (godot-q.ps1) fails with exit 124.
 # -Quiet: only the .quiet scenes among them, one at a time inside a quiet window (quiet.ps1).
-#   .\tools\test-all.ps1 [-Log path] [-Only SceneName,...] [-Quiet]
-param([string]$Log = "", [string[]]$Only = @(), [switch]$Quiet)
+# Worlds (T1.15): a batch is a fresh cycle of the kinds (env.ps1: one Step-Kinds as it starts), its runs given the list in order from
+# there (--type; the queue adds each a fresh --seed), so no kind repeats until all have run. Each result names the world its run played
+# (its first "world: seed N, kind" line), logged as "WORLD <label> on <kind>, seed <N>", and the batch ends with its table of scene by
+# kind, also written beside the log (-worlds.md). -Replay: a batch's log whose runs this one plays again, each on its world there.
+#   .\tools\test-all.ps1 [-Log path] [-Only SceneName,...] [-Quiet] [-Replay log]
+param([string]$Log = "", [string[]]$Only = @(), [switch]$Quiet, [string]$Replay = "")
 
 . "$PSScriptRoot\env.ps1"
 . "$PSScriptRoot\quiet.ps1"
@@ -22,6 +26,8 @@ if (-not $Log) { $Log = Join-Path $env:TEMP ("test-all-" + (Get-Date -Format "yy
 Write-Host "Log: $Log"
 $failed = @()
 $ran = 0
+$kinds = Get-Kinds
+$table = @()   # the batch's runs: label, the kind it played, ok or FAIL
 
 # Runs work items, at most $width at once (each through the queue, whose slots keep the machine-wide cap of 4), and reports them in
 # the order given, each one's output whole in the log. -Lead inside a quiet window. One item: a scene's pass (the plain one, then
@@ -50,16 +56,20 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
             "=== $($i.Label) ===" | Add-Content -Path $Log -Encoding UTF8
             $out | Tee-Utf8 $Log | Out-Null
             $script:ran++
+            # The world the run played: its first "world: seed N, kind" line (WorldChoice.Tested prints it), replayed by --seed=N --type=kind.
+            $w = $out | Select-String -Pattern '^world: seed (\d+), ([a-z_]+)' | Select-Object -First 1
+            $kind = if ($w) { $w.Matches[0].Groups[2].Value } else { "" }
+            $on = if ($w) { "on $kind, seed $($w.Matches[0].Groups[1].Value)" } else { "on no world it named" }
+            if ($w -and $kind -ne $i.Kind) { $on += " (given $($i.Kind): it chose its own world)" }
+            "WORLD $($i.Label) $on" | Add-Content -Path $Log -Encoding UTF8
             "RESULT $($i.Label) exit $code" | Add-Content -Path $Log -Encoding UTF8
             $summary = ($out | Select-String -Pattern 'ALL PASSED|FAIL' | Select-Object -Last 1)
-            # Random-world tests print "world: seed N, type"; show them so a run can be replayed with --seed.
-            $worlds = ($out | Select-String -Pattern '^world: ' | ForEach-Object { $_.Line -replace '^world: ', '' } | Select-Object -Unique) -join '; '
+            $script:table += [pscustomobject]@{ Label = $i.Label; Kind = $kind; Mark = $(if ($code) { "FAIL" } else { "ok" }) }
             if ($code) {
-                Write-Host "FAIL  $($i.Label) (exit $code)"
+                Write-Host "FAIL  $($i.Label) (exit $code) $on"
                 $out | Select-String -Pattern "FAIL" | Select-Object -First 10 | ForEach-Object { Write-Host "      $_" }
                 $script:failed += $i.Label
-            } else { Write-Host "PASS  $($i.Label)  $summary" }
-            if ($worlds) { Write-Host "      on: $worlds" }
+            } else { Write-Host "PASS  $($i.Label)  passed $on  $summary" }
             $flush++
         }
         Start-Sleep -Seconds 2
@@ -116,12 +126,38 @@ foreach ($proto in Get-ChildItem -Path (Join-Path $root "prototypes") -Directory
     }
 }
 
+# The batch's kinds: a fresh cycle from the counter's next step, the list in order; a replayed run on its world again.
+$again = @{}
+if ($Replay) { Get-Content $Replay -Encoding UTF8 | ForEach-Object { if ($_ -match '^WORLD (.*) on ([a-z_]+), seed (\d+)') { $again[$Matches[1]] = @("--type=$($Matches[2])", "--seed=$($Matches[3])") } } }
+$first = Step-Kinds
+for ($k = 0; $k -lt $work.Count; $k++) {
+    $i = $work[$k]
+    $i | Add-Member Kind $kinds[($first + $k) % $kinds.Count]
+    if ($again.ContainsKey($i.Label)) { $i.User = @($i.User) + $again[$i.Label]; $i.Kind = $again[$i.Label][0] -replace '^--type=', '' }
+    elseif (-not @($i.User -match '^--(type|planet)(=|$)').Count) { $i.User = @($i.User) + "--type=$($i.Kind)" }
+}
+
 if ($Quiet) {
     Enter-Quiet -Tag "test-all"
     try { Invoke-Work $work 1 -Lead }
     finally { Exit-Quiet }
 } else { Invoke-Work $work 4 }
 
+# The batch's table of scene by kind: where each run played, so the kinds a scene (and the batch) missed show as gaps.
+if ($table) {
+    $md = @(("| scene | " + ($kinds -join " | ") + " | other |"), (("|---" * ($kinds.Count + 2)) + "|"))
+    foreach ($t in $table) {
+        $cells = @($kinds | ForEach-Object { if ($_ -eq $t.Kind) { $t.Mark } else { "" } })
+        $other = if (-not $t.Kind) { "no world, $($t.Mark)" } elseif ($kinds -notcontains $t.Kind) { "$($t.Kind), $($t.Mark)" } else { "" }
+        $md += "| $($t.Label -replace '^(\S+) res://tests/(\w+)\.tscn', '$1 $2') | " + ($cells -join " | ") + " | $other |"
+    }
+    $missed = @($kinds | Where-Object { @($table.Kind) -notcontains $_ })
+    $md += "", "kinds played: $($kinds.Count - $missed.Count) of $($kinds.Count)$(if ($missed) { "; not played: $($missed -join ', ')" })"
+    $tableFile = ($Log -replace '\.log$', '') + "-worlds.md"
+    [IO.File]::WriteAllLines($tableFile, [string[]]$md, (New-Object Text.UTF8Encoding($false)))
+    Write-Host "`nworlds this batch (also $tableFile):"
+    $md | ForEach-Object { Write-Host $_ }
+}
 "DONE $ran" | Add-Content -Path $Log -Encoding UTF8
 if ($failed) {
     Write-Host "`n$($failed.Count) of $ran test scenes failed:"

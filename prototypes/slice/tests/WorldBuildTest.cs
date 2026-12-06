@@ -64,11 +64,19 @@ public partial class WorldBuildTest : Node
 
     static PoiCatalog Catalog => Slice.Surface.SurfaceZone.PoiCatalog;
 
-    /// <summary>A plain world: a temperate world of a fresh seed, built alone, with no system.</summary>
-    static PlanetSpec Fresh() => PlanetSpec.Roll(WorldChoice.FreshSeed(), Planets.Gen.Archetype.Temperate, 0);
+    /// <summary>The worlds this run builds: the run's, then more of its kind rolled from it (taken from any thread).</summary>
+    static readonly IEnumerator<WorldChoice> Worlds = WorldChoice.Tested.Rerolls().GetEnumerator();
 
-    /// <summary>A fresh temperate start, as a new game finds it.</summary>
-    static StartPlace FreshStart() => WorldChoice.Fresh("temperate").Place();
+    static WorldChoice Next()
+    {
+        lock (Worlds) { Worlds.MoveNext(); return Worlds.Current; }
+    }
+
+    /// <summary>A plain world of the run's kind, built alone, with no system.</summary>
+    static PlanetSpec Fresh() => Next() is var w ? PlanetSpec.Roll(w.Seed, w.Archetype, w.Variant) : null;
+
+    /// <summary>A start of the run's kind, as a new game finds it.</summary>
+    static StartPlace FreshStart() => Next().Place();
 
     /// <summary>
     /// What a world's context decides: its profile, layers, depth, start town, and the places set down with their states (where
@@ -182,7 +190,7 @@ public partial class WorldBuildTest : Node
 
     IEnumerable<int> Travelled(StartAt to)
     {
-        WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) with { Force = Forced };
+        WorldChoice world = WorldChoice.Tested with { Force = Forced };
         GD.Print($"-- {world}, then to the {to} --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);

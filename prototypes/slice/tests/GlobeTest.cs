@@ -103,8 +103,7 @@ public partial class GlobeTest : Node
         OrbitRules rules = OrbitRules.Shared;
         foreach (string air in Enum.GetNames<Planets.Gen.AirKind>())
             Check(rules.OrbitAltitude(air) == 1060f, $"globe: orbit starts at 1,060 m under {air} air ({rules.OrbitAltitude(air):F0} m), whatever the world's peaks");
-        var worlds = new Slice.Game.WorldChoice[20];
-        for (int i = 0; i < worlds.Length; i++) worlds[i] = Slice.Game.WorldChoice.Fresh(Slice.Game.WorldChoice.Types[i % Slice.Game.WorldChoice.Types.Count].Key);
+        Slice.Game.WorldChoice[] worlds = Slice.Game.WorldChoice.Tested.EveryKind().Take(22).ToArray();
         var highest = new float[worlds.Length];
         System.Threading.Tasks.Parallel.For(0, worlds.Length, i => highest[i] = Planets.Gen.PlanetGenerator.Generate(Starts.SystemOf(worlds[i]).Home.Spec).Elevation.Max());
         int tallest = Array.IndexOf(highest, highest.Max());
@@ -150,9 +149,8 @@ public partial class GlobeTest : Node
         string misplacedWorld = "", unfitWorld = "";
         int unfit = 0;
         int giants = 0, ringed = 0, moons = 0;
-        for (int w = 0; w < 25; w++)
+        foreach (var world in Slice.Game.WorldChoice.Tested.EveryKind().Take(22))
         {
-            var world = Slice.Game.WorldChoice.Fresh(Slice.Game.WorldChoice.Types[w % Slice.Game.WorldChoice.Types.Count].Key);
             var s = Starts.SystemOf(world);
             Planets.Gen.PlanetSpec spec = s.Home.Spec;
             fewest = Math.Min(fewest, s.Bodies.Count(b => b.Kind is not (PlanetSurface.Skies.OrbiterKind.Belt or PlanetSurface.Skies.OrbiterKind.Star)));
@@ -221,30 +219,30 @@ public partial class GlobeTest : Node
         int bare = 0, unfit = 0, worlds = 0, most = 0;
         string unfitAt = "";
         var picked = new System.Collections.Generic.List<PlanetSurface.Skies.Orbiter>();
-        foreach (var (key, _, _, _) in Slice.Game.WorldChoice.Types)
-            for (int i = 0; i < 40; i++)
+        int n = 0;
+        foreach (var world in Slice.Game.WorldChoice.Tested.EveryKind().Take(Slice.Game.WorldChoice.Kinds.Count * 20))
+        {
+            bool first = n++ < Slice.Game.WorldChoice.Kinds.Count; // the first lap: one of each kind
+            var s = Starts.SystemOf(world);
+            most = Math.Max(most, s.Bodies.Count(b => b != s.Home && (b.Spec != null || b.Kind == PlanetSurface.Skies.OrbiterKind.GasGiant)));
+            foreach (var b in s.Bodies)
             {
-                var world = Slice.Game.WorldChoice.Fresh(key);
-                var s = Starts.SystemOf(world);
-                most = Math.Max(most, s.Bodies.Count(b => b != s.Home && (b.Spec != null || b.Kind == PlanetSurface.Skies.OrbiterKind.GasGiant)));
-                foreach (var b in s.Bodies)
+                if (b == s.Home || b.Kind is not (PlanetSurface.Skies.OrbiterKind.Planet or PlanetSurface.Skies.OrbiterKind.Moon)) continue;
+                worlds++;
+                if (b.Spec == null) { bare++; continue; }
+                // A body too small to keep its air is barren wherever it stands (StarSystem.Dress).
+                bool fits = b.Kind == PlanetSurface.Skies.OrbiterKind.Moon || b.Spec.Airless && b.Spec.Archetype == Planets.Gen.Archetype.Barren || b.Spec.Archetype switch
                 {
-                    if (b == s.Home || b.Kind is not (PlanetSurface.Skies.OrbiterKind.Planet or PlanetSurface.Skies.OrbiterKind.Moon)) continue;
-                    worlds++;
-                    if (b.Spec == null) { bare++; continue; }
-                    // A body too small to keep its air is barren wherever it stands (StarSystem.Dress).
-                    bool fits = b.Kind == PlanetSurface.Skies.OrbiterKind.Moon || b.Spec.Airless && b.Spec.Archetype == Planets.Gen.Archetype.Barren || b.Spec.Archetype switch
-                    {
-                        Planets.Gen.Archetype.Lava => b.Zone == 1,
-                        Planets.Gen.Archetype.Arid => b.Zone is 2 or 3,
-                        Planets.Gen.Archetype.Temperate => b.Zone is 3 or 4 or 5,
-                        Planets.Gen.Archetype.Alien => b.Zone is 3 or 4 or 5,
-                        _ => b.Zone >= 5,
-                    };
-                    if (!fits) { unfit++; unfitAt = $"{b.Name}: {b.Spec.Archetype} in zone {b.Zone}"; }
-                    if (i == 0 && picked.Count < 6 && b.Spec.WidthKm <= 16 && picked.TrueForAll(p => p.Spec.Archetype != b.Spec.Archetype)) picked.Add(b);
-                }
+                    Planets.Gen.Archetype.Lava => b.Zone == 1,
+                    Planets.Gen.Archetype.Arid => b.Zone is 2 or 3,
+                    Planets.Gen.Archetype.Temperate => b.Zone is 3 or 4 or 5,
+                    Planets.Gen.Archetype.Alien => b.Zone is 3 or 4 or 5,
+                    _ => b.Zone >= 5,
+                };
+                if (!fits) { unfit++; unfitAt = $"{b.Name}: {b.Spec.Archetype} in zone {b.Zone}"; }
+                if (first && picked.Count < 6 && b.Spec.WidthKm <= 16 && picked.TrueForAll(p => p.Spec.Archetype != b.Spec.Archetype)) picked.Add(b);
             }
+        }
         Check(bare == 0 && unfit == 0, $"globe: all {worlds} worlds of fresh systems have the type their zone makes them ({bare} with none, {unfit} out of place{(unfit > 0 ? ": " + unfitAt : "")})");
         Check(most <= PlanetSurface.Skies.BodySurfaces.Layers, $"globe: {PlanetSurface.Skies.BodySurfaces.MemoryBytes / 1048576.0:F1} MB holds every surface: the most any system wanted was {most} of {PlanetSurface.Skies.BodySurfaces.Layers}");
         double worstMatch = 1, worstMs = 0, totalMs = 0;
@@ -417,29 +415,27 @@ public partial class GlobeTest : Node
         double closest = double.MaxValue, closestMoons = double.MaxValue;
         string closestAt = "", moonAt = "";
         int moonsOfMoons = 0, inBelts = 0, asMoons = 0, cases = 0;
-        foreach (string key in Slice.Game.WorldChoice.Types.Select(t => t.Key))
-            for (int i = 0; i < 80; i++)
+        foreach (var world in Slice.Game.WorldChoice.Tested.EveryKind().Take(Slice.Game.WorldChoice.Kinds.Count * 40))
+        {
+            cases++;
+            var s = Starts.SystemOf(world);
+            asMoons += s.Home.Parent != s.Star ? 1 : 0;
+            var round = s.Bodies.Where(b => b.Parent == s.Star && b.Kind != PlanetSurface.Skies.OrbiterKind.Belt).OrderBy(b => b.Habitable).ToList();
+            for (int k = 1; k < round.Count; k++)
             {
-                cases++;
-                var world = Slice.Game.WorldChoice.Fresh(key);
-                var s = Starts.SystemOf(world);
-                asMoons += s.Home.Parent != s.Star ? 1 : 0;
-                var round = s.Bodies.Where(b => b.Parent == s.Star && b.Kind != PlanetSurface.Skies.OrbiterKind.Belt).OrderBy(b => b.Habitable).ToList();
-                for (int k = 1; k < round.Count; k++)
-                {
-                    double step = round[k].Habitable / round[k - 1].Habitable;
-                    if (step < closest) (closest, closestAt) = (step, $"{round[k - 1].Name} and {round[k].Name} on {world}");
-                }
-                foreach (var b in s.Bodies)
-                {
-                    if (b.Kind == PlanetSurface.Skies.OrbiterKind.Moon && b.Parent.Kind == PlanetSurface.Skies.OrbiterKind.Moon && b.Parent.Parent.Kind != PlanetSurface.Skies.OrbiterKind.GasGiant) moonsOfMoons++;
-                    if (b.Kind == PlanetSurface.Skies.OrbiterKind.Belt)
-                        inBelts += round.Count(w => w.Habitable is < 0.95 or > 1.7 && Math.Abs(w.Orbit - b.Orbit) < b.BeltWidth * 0.5);
-                    var moons = s.Under(b).Where(m => m.Kind == PlanetSurface.Skies.OrbiterKind.Moon && m != s.FuelMoon || (m == s.FuelMoon && m.Orbit != s.Home.Orbit)).OrderBy(m => m.Orbit).ToList();
-                    for (int k = 1; k < moons.Count; k++)
-                        if (moons[k].Orbit / moons[k - 1].Orbit < closestMoons) (closestMoons, moonAt) = (moons[k].Orbit / moons[k - 1].Orbit, $"{moons[k - 1].Name} and {moons[k].Name} on {world}");
-                }
+                double step = round[k].Habitable / round[k - 1].Habitable;
+                if (step < closest) (closest, closestAt) = (step, $"{round[k - 1].Name} and {round[k].Name} on {world}");
             }
+            foreach (var b in s.Bodies)
+            {
+                if (b.Kind == PlanetSurface.Skies.OrbiterKind.Moon && b.Parent.Kind == PlanetSurface.Skies.OrbiterKind.Moon && b.Parent.Parent.Kind != PlanetSurface.Skies.OrbiterKind.GasGiant) moonsOfMoons++;
+                if (b.Kind == PlanetSurface.Skies.OrbiterKind.Belt)
+                    inBelts += round.Count(w => w.Habitable is < 0.95 or > 1.7 && Math.Abs(w.Orbit - b.Orbit) < b.BeltWidth * 0.5);
+                var moons = s.Under(b).Where(m => m.Kind == PlanetSurface.Skies.OrbiterKind.Moon && m != s.FuelMoon || (m == s.FuelMoon && m.Orbit != s.Home.Orbit)).OrderBy(m => m.Orbit).ToList();
+                for (int k = 1; k < moons.Count; k++)
+                    if (moons[k].Orbit / moons[k - 1].Orbit < closestMoons) (closestMoons, moonAt) = (moons[k].Orbit / moons[k - 1].Orbit, $"{moons[k - 1].Name} and {moons[k].Name} on {world}");
+            }
+        }
         Check(closest >= PlanetSurface.Skies.StarSystem.LeastOrbitStep * 0.999, $"globe: no two worlds share an orbit round the star in {cases} fresh systems: the closest neighbours stand {closest:F2} times apart ({closestAt}); {asMoons} homes are a giant's moon");
         Check(closestMoons >= PlanetSurface.Skies.StarSystem.LeastMoonStep * 0.999, $"globe: moons of one parent keep apart, the closest {closestMoons:F2} times ({moonAt}), and only a start's sister moon shares its orbit");
         Check(moonsOfMoons == 0, $"globe: only a giant's moon holds moons of its own (owner, 22 Nov; {moonsOfMoons} others did)");

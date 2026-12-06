@@ -25,8 +25,8 @@ namespace Slice.Tests;
 /// part by part (<see cref="WorldPrint"/>: its ground, where it lands, where each place is seated to the metre, the city, its lots
 /// and grounds, the rest of the infrastructure; and its wild fauna as its seed rolls it).
 ///
-/// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/SameWorldTest.tscn [-Extra '--km=64','--worlds=2','--seed=N']
-/// (<c>--seed</c> replays the first start world).
+/// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/SameWorldTest.tscn [-Extra '--km=64','--worlds=2','--seed=N','--type=K']
+/// (<c>--seed --type</c> replays a run's worlds).
 /// </summary>
 public partial class SameWorldTest : Node
 {
@@ -87,22 +87,21 @@ public partial class SameWorldTest : Node
         int km = int.TryParse(Arg("--km"), out int k) && PlanetSpec.Widths.Contains(k) ? k : 16;
         int worlds = int.TryParse(Arg("--worlds"), out int n) && n > 0 ? n : km >= 64 ? 4 : 12;
         PoiCatalog catalog = Slice.Surface.SurfaceZone.PoiCatalog;
-        GD.Print($"-- {worlds} fresh start world(s) at {km} km, each with its thruster moon and a world of another star: each built twice side by side, then again after the rest --");
+        GD.Print($"-- {worlds} start world(s) of the run's kind at {km} km, each with its thruster moon and a world of another star: each built twice side by side, then again after the rest --");
 
         // The start world as a new game makes it (Game: its spec, the start, nothing forced unless asked).
-        StartPlace StartOf(ulong seed) => (WorldChoice.Fresh("random", seed) with { WidthKm = km }).Place();
         PlanetWorld Start(StartPlace place) => PlanetWorld.Build(place.Body.Spec, catalog, place.Context());
         // Another body's world as the game makes it (SurfaceZone.Make: no places yet, a plain context).
         static PlanetWorld Body(PlanetSpec spec) => PlanetWorld.Build(spec, null, new BuildContext());
 
         var built = new List<Built>();
-        for (int i = 0; i < worlds; i++)
+        foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(worlds).Select(w => w with { WidthKm = km }))
         {
-            ulong seed = i == 0 && ulong.TryParse(Arg("--seed"), out ulong s) ? s : WorldChoice.FreshSeed();
-            StartPlace place = StartOf(seed);
+            ulong seed = rolled.Seed;
+            StartPlace place = rolled.Place();
             PlanetSpec spec = place.Body.Spec;
-            string replay = $"--seed={seed} --km={km} --worlds=1";
-            GD.Print($"world: seed {seed}, {spec.Archetype} {spec.Variant}, {km} km");
+            string replay = $"--seed={seed} --type={rolled.Kind} --km={km} --worlds=1";
+            GD.Print($"world: {rolled}");
             PlanetWorld start = null;
             foreach (int x in Twice(new Built($"the start world {spec}", replay, () => Start(place), null), built, w => start = w)) yield return x;
             if (start == null) continue;

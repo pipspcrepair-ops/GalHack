@@ -68,7 +68,7 @@ public partial class OccupantTest
         var families = _lib.Families.Where(f => f.Types.Count == 0 && !f.Space && f.StateWeights.Any(w => w > 0f)).ToList();
         for (int w = 0; w < 3; w++)
         {
-            string arch = Archetypes[_rng.Next(Archetypes.Length)];
+            string arch = Arch;
             ulong seed = Seed();
             WorldRoll roll = Roll(seed, arch);
             WorldProfile profile = WorldProfile.Roll(seed, arch, false);

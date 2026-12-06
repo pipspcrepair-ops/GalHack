@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class DustStormTest : Node
 {
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.From(Slice.Game.WorldChoice.Tested.Seed); // the run's dice, from its world's seed
     WeatherData _data;
 
     public override void _Ready()
@@ -40,9 +40,9 @@ public partial class DustStormTest : Node
 
     sealed record World(PlanetSpec Spec, WorldMap Map, Func<float, float, Ground> Land);
 
-    World Roll(Archetype archetype)
+    World Roll(Archetype archetype, int variant)
     {
-        var spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, _rng.Next(PlanetSpec.VariantCount), 8);
+        var spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, variant, 8);
         GD.Print($"world: seed {spec.Seed}, {spec.Archetype} variant {spec.Variant}");
         WorldMap map = PlanetGenerator.Generate(spec);
         return new World(spec, map, SurfaceWeather.LandOf(map, _data.Regions));
@@ -72,6 +72,16 @@ public partial class DustStormTest : Node
         _data = WeatherData.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath("res://") + "../weather/data/weather.json"));
         DustStormRules r = _data.DustStorms;
         WeatherState storm = _data.State(WeatherKind.DustStorm);
+        // The kinds whose weather has dust storms, and those whose never does (every kind a test plays, read from the weather data:
+        // none named), each world rolled from one of them.
+        var dusty = RegionTest.KindsWhere(_data, s => s.Share(WeatherKind.DustStorm) > 0f);
+        var still = RegionTest.KindsWhere(_data, s => s.Share(WeatherKind.DustStorm) <= 0f);
+        World RollOf(List<(string Id, Archetype Archetype, int Variant)> kinds)
+        {
+            var t = kinds[_rng.Next(kinds.Count)];
+            return Roll(t.Archetype, t.Variant);
+        }
+        GD.Print($"  (dusty kinds: {string.Join(", ", dusty.Select(t => t.Id))}; the rest: {string.Join(", ", still.Select(t => t.Id))})");
 
         // ---- Worlds that make dust storms ----
         int dry = 0, born = 0, bornOff = 0, bornDownwind = 0, probed = 0, maxCount = 0, offPace = 0;
@@ -80,7 +90,7 @@ public partial class DustStormTest : Node
         var notes = new List<string>();
         for (int tries = 0; dry < 3 && tries < 12; tries++)
         {
-            World w = Roll(Archetype.Arid);
+            World w = RollOf(dusty);
             WeatherSim sim = Sim(w);
             if (w.Spec.Airless || sim.Share(WeatherKind.DustStorm) <= 0f || DryPoint(w) is not Vector3 observer)
             {
@@ -152,7 +162,7 @@ public partial class DustStormTest : Node
 
         // A jump straight into a dust storm over dry ground stands one over the observer; a jump out of it leaves none.
         {
-            World w = Roll(Archetype.Arid);
+            World w = RollOf(dusty);
             WeatherSim sim = Sim(w);
             if (DryPoint(w) is Vector3 p)
             {
@@ -181,9 +191,9 @@ public partial class DustStormTest : Node
 
         // ---- Worlds whose weather never has a dust storm ----
         int forbidden = 0, wrongly = 0;
-        foreach (Archetype kind in new[] { Archetype.Temperate, Archetype.Ice, Archetype.Lava, Archetype.Alien })
+        foreach (var kind in still)
         {
-            World w = Roll(kind);
+            World w = Roll(kind.Archetype, kind.Variant);
             WeatherSim sim = Sim(w);
             if (sim.Share(WeatherKind.DustStorm) > 0f) continue;
             forbidden++;

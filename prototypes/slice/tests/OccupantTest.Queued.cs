@@ -61,8 +61,8 @@ public partial class OccupantTest
         {
             ulong seed = Seed();
             string fall = new[] { "tide_of_refugees", "great_migration", "exodus", "supply_cutoff", "slow_fade", "neglect" }[i % 6];
-            WorldProfile profile = WorldProfile.Roll(seed, "Temperate", false);
-            WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile, false, new WorldRoll.Given().Set(LayerKind.Fall, fall), -1f);
+            WorldProfile profile = WorldProfile.Roll(seed, Arch, false);
+            WorldRoll roll = WorldRoll.Roll(_lib, seed, Arch, profile, false, new WorldRoll.Given().Set(LayerKind.Fall, fall), -1f);
             if (roll == null) continue;
             int want = RegionPlan.ShantiesWanted(roll, profile);
             if (!profile.Inhabited || roll.Fact("people") == "none" || profile.Current == PopulationNow.None) { nobody++; if (want == 0) nobodyWants++; continue; }
@@ -74,9 +74,9 @@ public partial class OccupantTest
         {
             lived = 0;
             var build = new PlanetSurface.World.BuildContext { Force = new WorldForce { Fall = fall } };
-            var spec = PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.None };
+            var spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None };
             WorldMap map = PlanetGenerator.Generate(spec);
-            WorldProfile profile = build.Force.Apply(WorldProfile.Roll(spec.Seed, "Temperate", false) with { Inhabited = true });
+            WorldProfile profile = build.Force.Apply(WorldProfile.Roll(spec.Seed, Arch, false) with { Inhabited = true });
             LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
             List<PoiSite> sites = PoiSiting.Place(SurfaceZone.PoiCatalog, map, new PlanetTerrainSource(map), landing, build, profile);
             wanted = PoiSiting.RollOf(_lib, map, profile, build) is { } r ? RegionPlan.ShantiesWanted(r, profile) : 0;
@@ -97,16 +97,16 @@ public partial class OccupantTest
             // more) foul any world's water, whatever its fall, and a fresh roll can bring them.
             WorldLife life = Life(fall);
             for (int i = 0; i < 20 && (life.World.Mutagen >= 0.5f || life.World.Radiation >= 2f); i++) life = Life(fall);
-            if (Schools.Clean(Archetype.Temperate, life.World, null)) cleanOk++;
+            if (Schools.Clean(Run.Archetype, life.World, null)) cleanOk++;
         }
         foreach (string fall in new[] { "nuclear_war", "chemical_war", "industrial_collapse" })
         {
             ulong seed = Seed();
-            WorldRoll roll = Roll(seed, "Temperate", new WorldRoll.Given().Set(LayerKind.Fall, fall));
-            if (!Schools.Clean(Archetype.Temperate, Conditions(roll, seed), roll)) taintOk++;
+            WorldRoll roll = Roll(seed, Arch, new WorldRoll.Given().Set(LayerKind.Fall, fall));
+            if (!Schools.Clean(Run.Archetype, Conditions(roll, seed), roll)) taintOk++;
         }
         bool lava = !Schools.Clean(Archetype.Lava, new WorldConditions(), null);
-        var water = new PlanetTerrainSource(PlanetGenerator.Generate(PlanetSpec.Roll(Seed(), Archetype.Temperate, 0) with { Modifiers = Modifier.None }));
+        var water = new PlanetTerrainSource(PlanetGenerator.Generate(PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None }));
         var r = Wildlife.Rng.For(Seed(), "fish-test");
         int placed = 0, inWater = 0;
         for (int i = 0; i < 4000 && placed < 40; i++)
