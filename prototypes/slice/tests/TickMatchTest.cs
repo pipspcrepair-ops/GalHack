@@ -20,7 +20,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// T1.11, collision on the seed's ticks: one world played twice, the second time on the minimum spec's stand-in (4 cores, workers for 4)
-/// under a busy load of its own (tools\busy-load.ps1, not Godot), through a walk, a bike ride and a flight that cross many streaming
+/// under a busy load of its own (tools\busy-load.ps1, not Godot), through a walk, a bike ride, a flight and a fly-in that cross many streaming
 /// boundaries, must match tick for tick. Each tick's fingerprint holds every live streamed solid (the ground's chunks, the trees and rocks,
 /// the roads' ruins, wrecks and bridges, each with its shapes' hash), the sleeper and their vehicle, every other body, every creature and
 /// every person. What T1.11 governs is judged: every live streamed solid must match every tick to the end; the sleeper, their vehicle
@@ -35,7 +35,7 @@ namespace Slice.Tests;
 public partial class TickMatchTest : Node
 {
     const int WatchdogMinutes = 45;
-    const int WalkTicks = 40 * 60, BikeTicks = 20 * 60, FlightTicks = 20 * 60;
+    const int WalkTicks = 40 * 60, BikeTicks = 20 * 60, FlightTicks = 20 * 60, ArriveTicks = 10 * 60;
     /// <summary>Column boundaries each route must cross, at the least.</summary>
     const int LeastCrossings = 10;
     const int MostOtherCauses = 3;
@@ -111,7 +111,7 @@ public partial class TickMatchTest : Node
             // streams round them follows them, and can't be).
             crossings = normal.Take(Math.Min(judged, normal.Count)).Where(t => t.Route).GroupBy(t => t.Phase)
                 .ToDictionary(g => g.Key, g => g.Zip(g.Skip(1), (a, b) => a.Column != b.Column ? 1 : 0).Sum());
-            foreach (string name in new[] { "walk", "bike", "flight" }) crossings.TryAdd(name, 0);
+            foreach (string name in new[] { "walk", "bike", "flight", "fly-in" }) crossings.TryAdd(name, 0);
             string routes = string.Join(", ", crossings.Select(c => $"{c.Key} {c.Value}")) + (judged < normal.Count ? $" (judged to tick {judged})" : "");
             foreach (string f in found) GD.Print($"  OUTSIDE T1.11: {f}");
             // A world whose routes crossed too few boundaries while they could be judged can't judge it: rolled again.
@@ -126,7 +126,7 @@ public partial class TickMatchTest : Node
             Check(_enteredTicks == 0, $"nothing the sleeper walks, rides or flies enters a column before its collision is live, at any speed: ticks one round them wasn't live as they moved: {string.Join(", ", _entered)} ({world})");
             bool whole = judged < normal.Count || normal.Count == disturbed.Count;
             Check(failed == null && whole,
-                $"two runs of one seed match tick for tick in what T1.11 governs (every live terrain, tree and infra collider and its shapes' hash every tick; the sleeper, their vehicle and every body until something outside it parts) through a walk, a bike ride and a flight, one paced normally and one on the stand-in under load ({world}; {normal.Count} ticks; column boundaries crossed: {routes}; parts outside it: {found.Count})"
+                $"two runs of one seed match tick for tick in what T1.11 governs (every live terrain, tree and infra collider and its shapes' hash every tick; the sleeper, their vehicle and every body until something outside it parts) through a walk, a bike ride, a flight and a fly-in, one paced normally and one on the stand-in under load ({world}; {normal.Count} ticks; column boundaries crossed: {routes}; parts outside it: {found.Count})"
                 + (failed != null ? $": {failed}" : !whole ? $": {normal.Count} ticks against {disturbed.Count}" : ""));
             yield break;
         }
@@ -285,6 +285,28 @@ public partial class TickMatchTest : Node
             foreach (int x in _drive.Pilot.FlyTo(ship, () => far with { Y = MathF.Max(zone.GroundAt(far.X, far.Z).Y, zone.GroundAt(ship.Body.Position.X, ship.Body.Position.Z).Y) + 45f }, 20f, FlightTicks / 60f, through: true)) yield return x;
         }
         foreach (int x in Recorded("flight", Board(), Fly(), FlightTicks)) yield return x;
+
+        // The fly-in: the Skiff arriving fast and low over ground nothing has been near (as from orbit), and flown on.
+        IEnumerable<int> Arrive()
+        {
+            // SETUP SHORTCUT (printed): the Skiff put 2 km on, 40 m over the ground there, moving 60 m/s level.
+            Vector3 dir = new Vector3(-1f, 0f, -1f).Normalized();
+            Vector3 at = ship.Body.Position.ToGodot() + dir * 2000f;
+            at.Y = zone.GroundAt(at.X, at.Z).Y + 40f;
+            ship.Body.Position = at.ToNumerics();
+            ship.Body.Velocity = (dir * 60f).ToNumerics();
+            ship.Body.AngularVelocity = System.Numerics.Vector3.Zero;
+            ship.Controller?.Wake(ship.Body);
+            ship.Binding.Teleport();
+            GD.Print($"  (setup: the Skiff put 2 km on at {at}, moving 60 m/s)");
+            yield return 0;
+        }
+        IEnumerable<int> FlyOn()
+        {
+            Vector3 far = ship.Body.Position.ToGodot() + new Vector3(-3000f, 0f, -3000f);
+            foreach (int x in _drive.Pilot.FlyTo(ship, () => far with { Y = MathF.Max(zone.GroundAt(far.X, far.Z).Y, zone.GroundAt(ship.Body.Position.X, ship.Body.Position.Z).Y) + 45f }, 20f, ArriveTicks / 60f, through: true)) yield return x;
+        }
+        foreach (int x in Recorded("fly-in", Arrive(), FlyOn(), ArriveTicks)) yield return x;
 
         if (crossings != null) foreach (var (k, v) in crossed) crossings[k] = v;
         SolidQueue q = streamer.Arrivals;

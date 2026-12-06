@@ -109,6 +109,14 @@ public partial class InfraLayer
                 queue.Request(a);
             }
         }
+        // Nothing enters a tile before its solids are live (TerrainStreamer.UnderFoot's rule): one under a point's own columns still
+        // coming is put live now, all of it, its build waited for.
+        foreach (TerrainStreamer.Interest p in points)
+        {
+            if (p.Still) continue;
+            foreach (TileArrival a in new List<TileArrival>(_solidComing.Values))
+                if (Overlaps(a.Ix, a.Iz, p.At, 1.5f * S)) queue.Now(a);
+        }
         foreach (SolidTile t in _solid.Values) Place(t, points);
     }
 

@@ -303,9 +303,9 @@ public partial class Game : Node3D
     }
 
     /// <summary>
-    /// Where collision streams round, on each tick: the sleeper, or what they ride, where it is in the simulation and how fast it moves
-    /// across the ground (the streamer reaches as far ahead as that takes; ARCHITECTURE.md 2: today the one sleeper; T2.4 adds every
-    /// interest point).
+    /// Where collision streams round, on each tick: the sleeper, or what they ride, where it is in the simulation, how fast it moves
+    /// across the ground (the streamer reaches as far ahead as that takes), and whether they are held still (before play, or at a
+    /// set-down till the ground round them is in) (ARCHITECTURE.md 2: today the one sleeper; T2.4 adds every interest point).
     /// </summary>
     IReadOnlyList<PlanetSurface.Terrain.TerrainStreamer.Interest> Interests()
     {
@@ -313,7 +313,8 @@ public partial class Game : Node3D
         Vector3 at = Local.Body.WorldFeet, moving = Local.Body.Body.Velocity.ToGodot();
         if (Local.Body.OnBike is HoverBike bike) (at, moving) = (bike.Position, bike.Velocity);
         else if (Local.Body.Seated is Vessel v) (at, moving) = (v.Body.Position.ToGodot(), v.Body.Velocity.ToGodot());
-        return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(at, 2, new Vector2(moving.X, moving.Z).Length()) };
+        bool still = Phase != Phase.Playing || Local.Body.HeldAt != null;
+        return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(at, 2, new Vector2(moving.X, moving.Z).Length(), still) };
     }
 
     public void Say(string text, Color colour) => Said?.Invoke(text, colour);

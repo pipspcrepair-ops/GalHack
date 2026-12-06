@@ -21,9 +21,10 @@ namespace PlanetSurface.Terrain;
 public partial class TerrainStreamer
 {
     /// <summary>
-    /// A point collision streams round, how many columns each way must stand round it, and how fast it moves (m/s, across the ground).
+    /// A point collision streams round, how many columns each way must stand round it, how fast it moves (m/s, across the ground), and
+    /// whether it is held still (asleep in the cryopod before play, held at a set-down till the ground round it is in): nothing moves there.
     /// </summary>
-    public readonly record struct Interest(Vector3 At, int Radius, float Speed = 0f)
+    public readonly record struct Interest(Vector3 At, int Radius, float Speed = 0f, bool Still = false)
     {
         /// <summary>
         /// How many columns each way are asked for: its radius, and as far again as it moves in a column's lead, so what it moves into
@@ -160,8 +161,8 @@ public partial class TerrainStreamer
     }
 
     /// <summary>
-    /// Nothing enters a column before its collision is live, at any speed: the columns round each point's own (one each way, more than any
-    /// body crosses in a tick) are live before anything moves on this tick. One still coming is put live now, its build waited for
+    /// Nothing enters a column before its collision is live, at any speed: the columns round each moving point's own (one each way, more
+    /// than any body crosses in a tick) are live before anything moves on this tick (a point held still waits for them on their tick). One still coming is put live now, its build waited for
     /// (<see cref="SolidQueue.Now"/>); one not yet asked for is asked for and put live now. Its reach (<see cref="Interest.Reach"/>)
     /// keeps this to a backlog's or a hold-up's rare case.
     /// </summary>
@@ -169,6 +170,7 @@ public partial class TerrainStreamer
     {
         foreach (Interest p in points)
         {
+            if (p.Still) continue;
             var (pcx, pcz) = ColumnOf(p.At);
             foreach (var (dx, dz) in Ring(1))
             {
@@ -184,7 +186,7 @@ public partial class TerrainStreamer
             }
         }
         foreach (Interest p in points)
-            if (!CollisionAround(p.At, 1)) { EnteredUnlive++; break; }
+            if (!p.Still && !CollisionAround(p.At, 1)) { EnteredUnlive++; break; }
     }
 
     /// <summary>Ticks something was let move with a column round it not live (a column that faulted: asked for again; tests hold it at none).</summary>
