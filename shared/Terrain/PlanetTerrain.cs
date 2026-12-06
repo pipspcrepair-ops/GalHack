@@ -216,6 +216,17 @@ public sealed class PlanetTerrain
     /// across a seam the same cleared cells and anchors. Copies get negative ids so they never
     /// collide with real structures, and are saved and audited like any other structure.
     /// </summary>
+    /// <summary>
+    /// A structure's volume set into the ground (a base's block, a landed hull's cell): the chunks it changes, which are touched, as an
+    /// edit's are, so everything that builds the ground from what stands (the drawing, the collision on the world's ticks) captures them.
+    /// </summary>
+    public HashSet<Int3> AddVolume(VolumeKey key, StructureVolume volume)
+    {
+        HashSet<Int3> dirty = Store.AddVolume(key, volume);
+        Touch(dirty);
+        return dirty;
+    }
+
     public PlaceResult PlaceStructure(CellBox box)
     {
         if (!InFrame(box.Min) || !InFrame(box.Max - Int3.One)) return new PlaceResult { Verdict = PlaceVerdict.OutsideWorld };

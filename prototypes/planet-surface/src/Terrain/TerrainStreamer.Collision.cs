@@ -337,9 +337,10 @@ public partial class TerrainStreamer
 
     // ---- Questions the simulation asks (tick-side: what is live) ------------------------------------
 
-    /// <summary>Whether every column within <paramref name="columns"/> of a point has its collision live.</summary>
+    /// <summary>Whether every column within <paramref name="columns"/> of a point has its collision live (none has while collision is off: it goes on the next tick).</summary>
     public bool CollisionAround(Vector3 p, int columns)
     {
+        if (!CollisionEnabled) return false;
         var (cx, cz) = ColumnOf(p);
         for (int dz = -columns; dz <= columns; dz++)
         for (int dx = -columns; dx <= columns; dx++)
@@ -351,7 +352,7 @@ public partial class TerrainStreamer
     /// Whether the ground at a point has collision to land on: its column is live. Beyond the collision's reach it hasn't, and a loose
     /// body there would fall through the world.
     /// </summary>
-    public bool CollidesAt(Vector3 p) => _live.ContainsKey(ColumnOf(p));
+    public bool CollidesAt(Vector3 p) => CollisionEnabled && _live.ContainsKey(ColumnOf(p));
 
     /// <summary>Whether a chunk has live collision (tests).</summary>
     public bool Collides(Int3 key) => _live.TryGetValue((key.X, key.Z), out LiveColumn c) && c.Chunks.ContainsKey(key.Y);
