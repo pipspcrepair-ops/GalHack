@@ -86,7 +86,7 @@ public partial class QueryTest : Node
     {
         NoStrayQueryPath();
         PlanetSurface.Poi.PoiSiting.ForceFamily = "survivor_town";
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -363,25 +363,16 @@ public partial class QueryTest : Node
         Check(shot.Kind == HitKind.Ground && MathF.Abs(shot.Distance - crowned.from.DistanceTo(entry)) < 0.3f,
             $"a round fired into the crown stops at its leaves ({shot.Kind} at {shot.Distance:F2} m; the crown {crowned.from.DistanceTo(entry):F2} m out)");
 
-        // In the clear: the same distance out the other way from the raider, nothing between.
+        // In the clear: 8 m out from the raider with nothing between, the other way from the trunk or, where something stands
+        // there, the first of 12 headings round the raider that is clear; none clear fails. (Boulders are solids on the trunks'
+        // own layer, so the trunk's case is theirs too.)
         Vector3 flat = new Vector3(past.X, 0f, past.Z).Normalized();
-        Vector3 open3 = Ground(muzzle - flat * 8f) + Vector3.Up * 1.3f;
-        var clear = Judge(open3);
-        bool empty = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(clear.from, clear.to, uint.MaxValue)).Count == 0;
-        if (empty) Check(clear.raiderSees && clear.townSees && clear.raiderFires && clear.townFires, $"in the clear both see and both fire: {Said(clear)}");
-        else GD.Print($"  (the clear case was not clear here, so not judged: {Said(clear)})");
-
-        // A boulder within 25 m of the raider, if one stands there: the line through it to a chest a metre beyond, as a trunk's.
-        var rocks = near.Where(t => !t.solid.IsTrunk && !t.solid.IsCanopy && t.solid.Extents.Y > 0.5f && (t.solid.Center + t.offset).DistanceTo(muzzle) < 25f).ToList();
-        if (rocks.Count == 0) GD.Print("  (no boulder within 25 m of the raider here: that case not judged)");
-        foreach (var (rock, roff) in rocks.Take(1))
-        {
-            Vector3 r = rock.Center + roff, beyond = new Vector3(r.X - muzzle.X, 0f, r.Z - muzzle.Z).Normalized();
-            var hid = Judge(r + beyond * (MathF.Max(rock.Extents.X, rock.Extents.Z) + 1f));
-            bool hits = Enumerable.Range(1, 99).Select(k => hid.from.Lerp(hid.to, k / 100f)).Any(p => rock.Contains(p - roff));
-            if (hits) Check(!hid.raiderSees && !hid.townSees && !hid.raiderFires && !hid.townFires, $"behind a boulder (at {r}) both lose sight and both hold fire: {Said(hid)}");
-            else GD.Print($"  (the line past the boulder at {r} misses it, so not judged: {Said(hid)})");
-        }
+        var clear = Judge(Ground(muzzle - flat * 8f) + Vector3.Up * 1.3f);
+        bool Empty() => space.IntersectRay(PhysicsRayQueryParameters3D.Create(clear.from, clear.to, uint.MaxValue)).Count == 0;
+        for (int turn = 1; turn < 12 && !Empty(); turn++) clear = Judge(Ground(muzzle - flat.Rotated(Vector3.Up, turn * MathF.Tau / 12f) * 8f) + Vector3.Up * 1.3f);
+        bool empty = Empty();
+        Check(empty && clear.raiderSees && clear.townSees && clear.raiderFires && clear.townFires,
+            $"in the clear both see and both fire{(empty ? "" : " (no line 8 m out on 12 headings round the raider is clear)")}: {Said(clear)}");
         foreach (Creature q in band) q.Removed = true;
     }
 

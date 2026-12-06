@@ -54,13 +54,7 @@ public partial class IncidentalTest : Node
         string[] args = OS.GetCmdlineUserArgs();
         int random = WorldsPerRun;
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
-        var worlds = new List<WorldChoice>();
-        if (WorldChoice.FromArgs(args) is WorldChoice only) worlds.Add(only);
-        else
-        {
-            for (int i = 0; i < random; i++) worlds.Add(WorldChoice.Fresh("random"));
-            worlds.Add(WorldChoice.Fresh("temperate"));
-        }
+        List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList(); // the run's world and more of its kind
         foreach (WorldChoice w in worlds)
             foreach (int x in OneWorld(w)) yield return x;
         Check(_withTown > 0, $"some world had a town with an underground to look at ({_withTown} of {worlds.Count}: {string.Join("; ", worlds)})");

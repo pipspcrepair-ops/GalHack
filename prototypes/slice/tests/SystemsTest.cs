@@ -65,15 +65,14 @@ public partial class SystemsTest : Node
     {
         var systems = new List<StarSystem>();
         var daySeconds = new List<double>();
-        for (int i = 0; i < Systems; i++)
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(Systems)) // the run's start and more of its kind
         {
-            WorldChoice world = WorldChoice.Fresh(WorldChoice.Types[i % WorldChoice.Types.Count].Key);
             StarSystem system = Starts.SystemOf(world);
             systems.Add(system);
             Sets[system] = world.Set;
             daySeconds.Add(system.DayMinutes * 60.0);
         }
-        GD.Print($"({systems.Count} fresh systems, {systems.Sum(s => Landable(s).Count())} worlds with ground; maps for the first {Mapped})");
+        GD.Print($"({systems.Count} systems, {systems.Sum(s => Landable(s).Count())} worlds with ground; maps for the first {Mapped})");
         MoonSpeeds(systems, daySeconds);
         Gravity(systems);
         Vacuum(systems);

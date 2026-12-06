@@ -23,9 +23,9 @@ namespace Slice.Tests;
 /// height over sea level and fading to none just under the air's ceiling, never above the figure; free breathing at the suit's
 /// breathable figure and up, short of breath below it down to the floor, where the helmet seals itself; toxic air never breathed
 /// at all; extreme cold and heat short of breath too, adding up with thin air. Every world's climate is pinned comfortable unless
-/// a check sets the temperature it's about. Worlds of each size roll their own thickness. Every world is fresh and every staged value rolled from the run's seed
-/// (<c>--seed N</c> replays a run): a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air staged
-/// in turn, and made again with its air staged 1.4 and 0.5 thick (thickness is the world's record's); a medium world that rolled thin air; a swamp, an ice and a lava world as they roll; and two worlds
+/// a check sets the temperature it's about. Worlds of each size roll their own thickness. The run's world and more of its kind, every staged value rolled from the run's seed
+/// (<c>--seed=N --type=K</c> replays a run): a normal world (21%, its thickness staged at 1) with the sleeper held at heights, its air staged
+/// in turn, and made again with its air staged 1.4 and 0.5 thick (thickness is the world's record's); a medium world that rolled thin air; a swamp, an ice and a lava world as they roll (rules about those kinds); and two worlds
 /// whose air is staged just over and just under the floor before they're made.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/AirTest.tscn
@@ -76,7 +76,7 @@ public partial class AirTest : Node
 
     IEnumerable<int> Scenario()
     {
-        WorldChoice run = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh("temperate"));
+        WorldChoice run = WorldChoice.Tested;
         Random rng = Rolls.From(run.Seed);
         Dictionary<AirKind, double> figures = GameData.Shared.Rules.Climate.OxygenByAir;
         var figuresWere = new Dictionary<AirKind, double>(figures);
@@ -97,7 +97,7 @@ public partial class AirTest : Node
 
         // ---- A normal world: 21% air, its thickness staged at 1 ----
         Thick(1f);
-        foreach (int x in Play(WorldChoice.Fresh("temperate", run.Seed), "a normal world, its air's thickness staged at 1")) yield return x;
+        foreach (int x in Play(run, "a normal world, its air's thickness staged at 1")) yield return x;
         foreach (int x in StepsOut("a normal world")) yield return x;
 
         // Short of breath from 600 m (owner).
@@ -215,7 +215,7 @@ public partial class AirTest : Node
         // ---- The same world made again, its air's thickness staged before it's made (thickness is its record's) ----
         // Thick air breathes freely higher up.
         Thick(1.4f);
-        foreach (int x in Play(WorldChoice.Fresh("temperate", run.Seed), "the same world, its air's thickness staged at 1.4")) yield return x;
+        foreach (int x in Play(run, "the same world, its air's thickness staged at 1.4")) yield return x;
         foreach (int x in Ready()) yield return x;
         foreach (int x in HeadAt(900f)) yield return x;
         Check(short900 > 0 && Shortness == 0 && !Sealed,
@@ -223,7 +223,7 @@ public partial class AirTest : Node
 
         // Half-thick air: short of breath on the ground; the helmet seals itself about 900 m up.
         Thick(0.5f);
-        foreach (int x in Play(WorldChoice.Fresh("temperate", run.Seed), "the same world, its air's thickness staged at 0.5")) yield return x;
+        foreach (int x in Play(run, "the same world, its air's thickness staged at 0.5")) yield return x;
         foreach (int x in Ready()) yield return x;
         foreach (int x in HeadAt(_low.Y + 3f)) yield return x;
         double low = Reading, shortLow = Shortness;
@@ -243,11 +243,11 @@ public partial class AirTest : Node
         WorldChoice thin = null;
         for (int i = 0; i < 64 && thin == null; i++)
         {
-            WorldChoice w = WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue));
+            WorldChoice w = run with { Seed = (ulong)rng.NextInt64(1, long.MaxValue) };
             if (w.Place().Body.Spec.Air.Thickness is >= 0.78f and <= 0.84f) thin = w;
         }
         if (thin == null)
-            Fail($"no 16 km start of 64 rolls air about 0.8 thick (they roll {string.Join(", ", Enumerable.Range(0, 6).Select(_ => WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)).Place().Body.Spec.Air.Thickness.ToString("F2")))}...)");
+            Fail($"no 16 km start of 64 rolls air about 0.8 thick (they roll {string.Join(", ", Enumerable.Range(0, 6).Select(_ => (run with { Seed = (ulong)rng.NextInt64(1, long.MaxValue) }).Place().Body.Spec.Air.Thickness.ToString("F2")))}...)");
         else
         {
             foreach (int x in Play(thin, $"a medium world that rolled thin air ({thin.Place().Body.Spec.Air.Thickness:F2} thick)")) yield return x;
@@ -281,7 +281,7 @@ public partial class AirTest : Node
         foreach (var (staged, isOver) in new[] { (over, true), (under, false) })
         {
             Air(staged);
-            foreach (int x in Play(WorldChoice.Fresh("temperate", (ulong)rng.NextInt64(1, long.MaxValue)), $"every kind of air staged at {staged}% oxygen before it's made")) yield return x;
+            foreach (int x in Play(run with { Seed = (ulong)rng.NextInt64(1, long.MaxValue) }, $"every kind of air staged at {staged}% oxygen before it's made")) yield return x;
             // The helmet opened in the bunker's air, then out over the low ground: under the floor it seals itself.
             if (Sealed) Suit.Sim.ToggleHelmet();
             foreach (int x in _drive.Wait(5)) yield return x;

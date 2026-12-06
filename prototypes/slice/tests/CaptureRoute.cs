@@ -18,12 +18,13 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Frame captures of the two flights where detail loads in (root-fix task T7.17, #814: "polygons flash across the screen for one
-/// frame"), for a vision check to read, and a sweep of framed shots. One fresh world every run (<c>--seed=N</c> replays one). Run
-/// windowed at the owner's settings through tools/capture.ps1, which records every frame with Godot's Movie Maker.
+/// frame"), for a vision check to read, and a sweep of framed shots. The run's world (<see cref="WorldChoice.Tested"/>: a new seed on
+/// the next kind; <c>--seed=N --type=K</c> replays one). Run windowed at the owner's settings through tools/capture.ps1, which records
+/// every frame with Godot's Movie Maker.
 ///   --route=place   in the Skiff low over the ground, a few km from the world's largest place, flown towards it and over it: its far
 ///                   drawing hands over to the built place, and the ground's far chunks swap to near ones on the way
-///   --route=world   in the start orbit, 8 km above a moon (the start world when it has none in its orbit world), flown towards it and
-///                   down to the crossing at its cap: the far look hands over to its own globe
+///   --route=world   in the start orbit, 8 km above a moon in its orbit world (the run's kind rolled again till one has it, 40 rolls at
+///                   most, then the route fails), flown towards it and down to the crossing at its cap: the far look hands over to its globe
 ///   --route=shots   --out=dir: three framed shots of the seed as <c>seed-foot.png</c>, <c>seed-bike.png</c> and <c>seed-orbit.png</c>
 /// A flight is the Skiff set down in the harness and then moved to its start (a printed setup shortcut); everything after is the
 /// pilot's controls. Movie Maker records from the first frame, so the scene prints the frames the flight spans (CAPTURE lines).
@@ -60,12 +61,8 @@ public partial class CaptureRoute : Node
         // The owner's settings, as Pacing and quietpop load them; the window's size is the command line's (--resolution), the game sets none in a test.
         string settings = _args.GetValueOrDefault("settings", ProjectSettings.GlobalizePath("res://../../tools/owner-settings.cfg"));
         ProcessPhysicsPriority = 100;
-        WorldChoice world = _route == "world" ? RollMoon() : WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested);
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = settings, World = world };
-        AddChild(_game);
-        _drive = new Driver(_game);
         Cover();
-        _run = Scenario().GetEnumerator();
+        _run = Scenario(settings).GetEnumerator();
     }
 
     public override void _Process(double delta)
@@ -92,8 +89,11 @@ public partial class CaptureRoute : Node
         Wildlife.Shutdown.Quit(this, code);
     }
 
-    IEnumerable<int> Scenario()
+    IEnumerable<int> Scenario(string settings)
     {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = settings, World = _route == "world" ? RollMoon() : WorldChoice.Tested };
+        AddChild(_game);
+        _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying(300)) yield return x;
         GD.Print($"CAPTURE route {_route}, {_game.World}, window {DisplayServer.WindowGetSize()}, root viewport {GetViewport().GetVisibleRect().Size} drawn {GetViewport().GetTexture().GetSize()}, content scale {GetWindow().ContentScaleMode} {GetWindow().ContentScaleSize}, screens {FramePacing.Screens()}, renderer {RenderingServer.GetCurrentRenderingMethod()}");
         IEnumerable<int> run = _route switch { "place" => PlaceRoute(), "world" => WorldRoute(), "shots" => Shots(), _ => throw new ArgumentException($"--route={_route}") };
@@ -125,7 +125,7 @@ public partial class CaptureRoute : Node
         for (int i = 0; i < 3; i++) yield return 0;
         _recording = true;
         _first = (long)Engine.GetFramesDrawn();
-        GD.Print($"CAPTURE start frame {_first} seed {_game.World.Seed}: {what}, window {DisplayServer.WindowGetSize()}");
+        GD.Print($"CAPTURE start frame {_first} seed {_game.World.Seed}, {_game.World.Kind}: {what}, window {DisplayServer.WindowGetSize()}");
     }
 
     void Stop(string what)
@@ -238,23 +238,22 @@ public partial class CaptureRoute : Node
         .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == m.Home && b.Spec is { HighGravity: false } && Spaceflight.Stays(OrbitRules.Shared, m.Home, b))
         .OrderBy(b => b.Orbit).FirstOrDefault();
 
-    /// <summary>A fresh world with such a moon (each seed rolled printed), or the one <c>--seed</c> pins, or the last rolled (its own world is flown to then).</summary>
-    WorldChoice RollMoon()
+    /// <summary>The run's world, or the first of its kind's rolls from it with such a moon (each roll printed); none in 40 fails the route.</summary>
+    static WorldChoice RollMoon()
     {
-        WorldChoice pinned = WorldChoice.FromArgs(OS.GetCmdlineUserArgs()), w = null;
-        for (int roll = 0; roll < 40; roll++)
+        foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Take(40))
         {
-            w = pinned ?? WorldChoice.Fresh();
-            GD.Print($"  seed {w.Seed}: {(MoonOf(w.Place().System) is { } m ? $"a moon at {m.Orbit / 1000:F1} km" : "no moon in its orbit world")}");
-            if (pinned != null || MoonOf(w.Place().System) != null) break;
+            Orbiter moon = MoonOf(w.Place().System);
+            GD.Print($"  seed {w.Seed}: {(moon != null ? $"a moon at {moon.Orbit / 1000:F1} km" : "no moon in its orbit world")}");
+            if (moon != null) return w;
         }
-        return w;
+        throw new InvalidOperationException($"no {WorldChoice.Tested.Kind} world in 40 rolls from seed {WorldChoice.Tested.Seed} has a moon in its orbit world");
     }
 
     IEnumerable<int> WorldRoute()
     {
         var model = _game.Surface.Planet.StarSystem;
-        Orbiter body = MoonOf(model) ?? model.Home;
+        Orbiter body = MoonOf(model);
         foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         _skiff = _game.Survivor.Seated;
         Celestial c = Spaceflight.CelestialOf(_game.Orbit, body) ?? throw new InvalidOperationException($"{body.Name} is not a body of {_game.Zone.Name}");
@@ -263,7 +262,7 @@ public partial class CaptureRoute : Node
         float cap = (float)body.Radius;
         Vector3 outward = (c.Centre - home.Centre).LengthSquared() > 1f ? (c.Centre - home.Centre).Normalized() : Vector3.Right;
         Vector3 at = c.Centre + outward * (cap + float.Parse(_args.GetValueOrDefault("from", WorldFrom.ToString(CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture));
-        GD.Print($"CAPTURE world: flown to {Charts.Tidy(body.Name)} ({(body == model.Home ? "the start world" : "a moon")}), {body.Radius / 1000:F1} km in radius, the Skiff put {at.DistanceTo(c.Centre) / 1000:F1} km from its centre, flown at it, {at.Length() / 1000:F1} km from the frame's");
+        GD.Print($"CAPTURE world: flown to {Charts.Tidy(body.Name)}, {body.Radius / 1000:F1} km in radius, the Skiff put {at.DistanceTo(c.Centre) / 1000:F1} km from its centre, flown at it, {at.Length() / 1000:F1} km from the frame's");
         Put(at);
         foreach (int x in _drive.Pilot.TurnTo(_skiff, c.Centre - at, UpFor(c.Centre - at), 3f, 20f)) yield return x;
         for (int i = 0; i < 180; i++) yield return 0; // its globe and the sky settled

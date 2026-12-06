@@ -32,6 +32,33 @@ $GodotConsole = Join-Path $GodotDir "Godot_v4.7.2-stable_mono_win64_console.exe"
 $queueState = Join-Path $tools "queue"
 New-Item -ItemType Directory -Force -Path $queueState | Out-Null
 
+# The kinds a run's world is one of (T1.15), in one fixed order, as WorldChoice.Kinds lists them: the world-layer types whose "arch"
+# names a variant the planet generator makes (poi-generator/data/world-layers.txt against planet-generator/src/Gen/Archetypes.cs), then
+# barren, an airless body's kind with no layer type of its own. A kind joins when its layer gains terrain; nothing else changes the list.
+function Get-Kinds {
+    $made = @(Select-String -Path (Join-Path $root "prototypes\planet-generator\src\Gen\Archetypes.cs") -Pattern 'Archetype = Archetype\.(\w+), Variant = \d+, VariantName = "([^"]+)"' |
+        ForEach-Object { "$($_.Matches[0].Groups[1].Value.ToLower()).$($_.Matches[0].Groups[2].Value -replace ' ', '_')" })
+    @(Get-Content (Join-Path $root "prototypes\poi-generator\data\world-layers.txt") | ForEach-Object { if ($_ -match '^type (\w+) \|.*\| arch ([\w.]+) \|' -and $made -contains $Matches[2]) { $Matches[1] } }) + "barren"
+}
+
+# The kinds' one counter (T1.15): this worktree's position in the list (.tools-local\kind), stepped under a lock so runs started together
+# each take their own. A run the queue gives a world takes one step (godot-q.ps1), so no kind repeats until all have run. A batch
+# (test-all.ps1) takes one step as it starts, a fresh cycle, and gives its runs the list in order from there: the next batch starts a kind
+# later, so every scene meets a new kind each batch (a batch started at the list's head would give each scene the same kind every time).
+function Step-Kinds {
+    $lock = New-Object System.Threading.Mutex($false, "Global\GalHackKind_$((Split-Path -Leaf $root) -replace '[^A-Za-z0-9_-]', '_')")
+    try { [void]$lock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+    try {
+        $file = Join-Path $root ".tools-local\kind"
+        $at = 0; if (Test-Path $file) { [void][int]::TryParse((Get-Content $file -Raw), [ref]$at) }
+        [IO.File]::WriteAllText($file, "$($at + 1)")
+    } finally { $lock.ReleaseMutex(); $lock.Dispose() }
+    $at
+}
+
+# A fresh seed for a run's world: one of about 9 quintillion, positive as a long (WorldChoice.FreshSeed's range).
+function New-Seed { $b = New-Object byte[] 8; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Math]::Max(1L, [BitConverter]::ToInt64($b, 0) -band [long]::MaxValue) }
+
 # Logs are UTF-8 (PowerShell's `*>` and `>` write UTF-16): run a command through this to echo it and append it to a log file.
 #   & $queue ... 2>&1 | Tee-Utf8 $log
 function Tee-Utf8([Parameter(Mandatory, Position = 0)][string]$Path, [Parameter(ValueFromPipeline)]$InputObject) {

@@ -162,9 +162,13 @@ public partial class DressSweep : Node
     static double Dist(PlanetWorld w, double ax, double az, double bx, double bz) =>
         Math.Sqrt(Math.Pow(Mathx.WrapDelta(ax - bx, w.Width), 2) + Math.Pow(Mathx.WrapDelta(az - bz, w.Height), 2));
 
-    PlanetWorld Build(WorldForce force, string type = "random")
+    /// <summary>The worlds the sweep builds: the run's, then more of its kind rolled from it.</summary>
+    readonly IEnumerator<WorldChoice> _worlds = WorldChoice.Tested.Rerolls().GetEnumerator();
+
+    PlanetWorld Build(WorldForce force)
     {
-        WorldChoice choice = WorldChoice.Fresh(type);
+        _worlds.MoveNext();
+        WorldChoice choice = _worlds.Current;
         PlanetSurface.World.StartPlace start = choice.Place();
         PlanetWorld w = PlanetWorld.Build(start.Body.Spec, Slice.Surface.SurfaceZone.PoiCatalog, start.Context(force));
         GD.Print($"  world {choice}: {w.Layers}");

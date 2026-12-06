@@ -132,10 +132,10 @@ public partial class Game : Node3D
         ProcessMode = ProcessModeEnum.Pausable;
         LoadSettings();
         // The command line pins the world and the mode: -- --seed 123 --type meadow --depth 0.7 --fall famine --creative (WorldChoice.FromArgs)
-        // A game started by NEW GAME pins nothing: it asks, as at launch.
+        // A game started by NEW GAME pins nothing: it asks, as at launch. A test's game plays the run's world (WorldChoice.Tested).
         string[] args = AskWorld ? Array.Empty<string>() : OS.GetCmdlineUserArgs();
         if (Array.IndexOf(args, "--creative") >= 0) Mode = GameMode.Creative;
-        World ??= WorldChoice.FromArgs(args);
+        World ??= Interactive || AskWorld ? WorldChoice.FromArgs(args) : WorldChoice.Tested;
         // The last game's world let go of (its streets' layouts forgotten, sound drained, shared caches released, collected) before this one is built.
         if (AskWorld) _settling = Settle();
         if (World == null && (Interactive || AskWorld))
@@ -154,7 +154,7 @@ public partial class Game : Node3D
             return;
         }
         // Where a test asked to start (--start): a vacuum start rolls an airless world, the rest the harness travels to.
-        World = (World ?? WorldChoice.Fresh()).StartingFrom(args);
+        World = World.StartingFrom(args);
         Begin();
     }
 

@@ -61,7 +61,7 @@ public partial class AttachTest : Node
 
     IEnumerable<int> Scenario()
     {
-        WorldChoice world = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh());
+        WorldChoice world = WorldChoice.Tested;
         GD.Print($"-- {world}, then to the thruster moon --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);

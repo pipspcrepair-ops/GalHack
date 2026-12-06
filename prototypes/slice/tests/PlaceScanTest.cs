@@ -54,7 +54,7 @@ public partial class PlaceScanTest : Node
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
-        _game = new Game.Game { Interactive = false, World = WorldChoice.FromArgs(args) ?? WorldChoice.Tested, SkipIntro = true };
+        _game = new Game.Game { Interactive = false, World = WorldChoice.Tested, SkipIntro = true };
         AddChild(_game);
         var drive = new Driver(_game);
         var play = new Playthrough(_game);

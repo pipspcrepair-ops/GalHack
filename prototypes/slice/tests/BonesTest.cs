@@ -22,7 +22,7 @@ namespace Slice.Tests;
 /// put down round the sleeper: every piece of every person as posed and drawn is finite with no axis gone to nothing, no swarm's
 /// or school's multimesh is physics-interpolated, and the engine logs none of those errors.
 ///
-/// -- --rounds=N worlds (default 2); --seeds=a:b:... rolls a failing run's worlds again (an A/B; never pinned).
+/// -- --rounds=N worlds (default 2); --seed=N --type=K rolls a run's worlds again (the run's and more of its kind).
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/BonesTest.tscn
 /// </summary>
 public partial class BonesTest : Node
@@ -33,7 +33,6 @@ public partial class BonesTest : Node
     Wanted _town, _swarm;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly System.Random _rng = new();
-    readonly ulong[] _seeds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seeds=")) is { } s ? s[8..].Split(':').Select(ulong.Parse).ToArray() : Array.Empty<ulong>();
     Game.Game _game;
     Driver _drive;
     /// <summary>Bad poses of all looked at, interpolated multimeshes of all looked at, and the first few told.</summary>
@@ -123,9 +122,7 @@ public partial class BonesTest : Node
     {
         const string family = "survivor_town";
         PlanetSurface.Poi.PoiSiting.ForceFamily = family;
-        ulong? seed = _seeds.Length > _round ? _seeds[_round] : null;
-        _round++;
-        WorldChoice world = WorldChoice.Fresh("temperate", seed);
+        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_round++);
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);

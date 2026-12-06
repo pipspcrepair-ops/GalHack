@@ -79,9 +79,9 @@ public partial class OccupantTest
             }
             case "generated":
             {
-                // The game's own ground: a world of a fresh type built as a new game builds it, round the steepest stretch
+                // The game's own ground: a world of the run's kind built as a new game builds it, round the steepest stretch
                 // within a kilometre of its landing (the most rise and fall over 80 m); top its highest point there, foot its lowest.
-                var wc = Slice.Game.WorldChoice.Fresh(Slice.Game.WorldChoice.Types[rng.Int(0, Slice.Game.WorldChoice.Types.Count - 1)].Key, (ulong)_rng.NextInt64(1, long.MaxValue));
+                var wc = Slice.Game.WorldChoice.Tested with { Seed = (ulong)_rng.NextInt64(1, long.MaxValue) };
                 var start = wc.Place();
                 var pw = PlanetSurface.World.PlanetWorld.Build(start.Body.Spec, Slice.Surface.SurfaceZone.PoiCatalog, start.Context());
                 double lx = pw.Landing.X, lz = pw.Landing.Y, bx = lx, bz = lz;

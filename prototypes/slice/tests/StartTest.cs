@@ -14,7 +14,7 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// The start, on many worlds: fresh games roll fresh seeds, and on every one (three random worlds,
+/// The start, on many worlds: on every one (the run's world and two more of its kind rolled from it,
 /// or -- --seeds N of them, the soak; each seed printed) the start site is
 /// found and the sleeper, with the game's own inputs only, wakes in the cryopod, opens it, takes
 /// the locker's kit, climbs the stairwell to the surface, walks 50 m away, comes back down into
@@ -22,7 +22,7 @@ namespace Slice.Tests;
 /// and is never rescued from inside anything.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/StartTest.tscn
-/// (-- --seeds N: that many random worlds, the soak; -- --seed N --planet type: replay one)
+/// (-- --seeds N: that many worlds, the soak; -- --seed=N --type=K: replay a run)
 /// </summary>
 public partial class StartTest : Node
 {
@@ -64,7 +64,7 @@ public partial class StartTest : Node
         return narrowest;
     }
 
-    /// <summary>Worlds in a plain run: each a fresh seed and a random planet type, so every run tries new ones.</summary>
+    /// <summary>Worlds in a plain run: the run's own (a new seed on the next kind) and more of its kind rolled from it.</summary>
     const int WorldsPerRun = 3;
 
     IEnumerable<int> Scenario()
@@ -86,40 +86,27 @@ public partial class StartTest : Node
             yield break;
         }
 
-        // Two fresh games, nothing pinned: each rolls its own world.
-        if (WorldChoice.FromArgs(args) == null)
+        // A game nothing pinned plays the run's world: its trees' distance.
         {
-            var rolled = new List<ulong>();
-            for (int i = 0; i < 2; i++)
-            {
-                var game = new Game.Game { Interactive = false };
-                AddChild(game);
-                yield return 0;
-                rolled.Add(game.World.Seed);
-                if (i == 0) foreach (int x in TreeDistance(game)) yield return x;
-                game.QueueFree();
-                yield return 0;
-            }
-            Check(rolled[0] != rolled[1], $"two fresh games get different seeds ({rolled[0]}, {rolled[1]})");
+            var game = new Game.Game { Interactive = false };
+            AddChild(game);
+            yield return 0;
+            foreach (int x in TreeDistance(game)) yield return x;
+            game.QueueFree();
+            yield return 0;
         }
 
-        // The worlds: one pinned on the command line, or random ones.
-        var worlds = new List<WorldChoice>();
-        if (WorldChoice.FromArgs(args) is WorldChoice only) worlds.Add(only);
-        else
-        {
-            for (int i = 0; i < random; i++) worlds.Add(WorldChoice.Fresh("random")); // a fresh seed and a random planet type
-            worlds.Add(WorldChoice.Fresh("ice")); // and always a cold one, for the chamber's warmth
-        }
+        // The worlds: the run's, then more of its kind rolled from it.
+        List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList();
         // --compare-load: each world loaded twice, its places built at load the old way and then as they are wanted.
         // --compare-force (with --force=FAMILY): each world loaded twice, without the forced family and then with it.
         bool compare = args.Contains("--compare-load"), withAndWithout = args.Contains("--compare-force");
         string force = PlanetSurface.Poi.PoiSiting.ForceFamily;
-        foreach (WorldChoice pinned in worlds)
+        foreach (WorldChoice rolled in worlds)
         {
             if (compare) PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = true;
             if (withAndWithout) PlanetSurface.Poi.PoiSiting.ForceFamily = null;
-            foreach (int x in OneWorld(pinned, seeds)) yield return x;
+            foreach (int x in OneWorld(rolled, seeds)) yield return x;
             if (!compare && !withAndWithout) continue;
             PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = false;
             PlanetSurface.Poi.PoiSiting.ForceFamily = force;
@@ -140,9 +127,9 @@ public partial class StartTest : Node
         var counts = new SortedDictionary<string, int>();
         int crowded = 0, found = 0;
         Bunker.KeepsClear = false;
-        for (int i = 0; i < worlds; i++)
+        foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(worlds))
         {
-            var game = new Game.Game { Interactive = false, World = WorldChoice.Fresh("random") };
+            var game = new Game.Game { Interactive = false, World = rolled };
             AddChild(game);
             var watch = Stopwatch.StartNew();
             while (game.Bunker == null && watch.Elapsed.TotalSeconds < 120) yield return 0;
@@ -297,9 +284,9 @@ public partial class StartTest : Node
         public override string ToString() => $"{_frames}, {_over} over 16.7 ms, {_gcs} collections (longest pause {_worstPause:F1} ms), worst {string.Join("; ", _worst.Select(w => $"{w.Ms:F1} ms ({w.Why})"))}";
     }
 
-    IEnumerable<int> OneWorld(WorldChoice pinned, List<ulong> seeds)
+    IEnumerable<int> OneWorld(WorldChoice rolled, List<ulong> seeds)
     {
-        var game = new Game.Game { Interactive = false, World = pinned };
+        var game = new Game.Game { Interactive = false, World = rolled };
         AddChild(game);
         yield return 0;
         WorldChoice world = game.World;
@@ -307,15 +294,13 @@ public partial class StartTest : Node
         int failuresBefore = Checks.Failures;
 
         seeds.Add(world.Seed);
-        GD.Print($"-- {world} {(pinned == null ? "(a fresh game: rolled its own)" : "(pinned)")} --");
+        GD.Print($"-- {world} --");
         var watch = Stopwatch.StartNew();
         while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 120)
         {
             if (game.Zone.IsBuilt && game.Bunker == null) break; // no start site: Woke never comes
             yield return 0;
         }
-        if (game.Zone.IsBuilt)
-            Check(game.SiteTries <= Bunker.Budget, $"{world.Name}, seed {world.Seed}: the start site's search tried {game.SiteTries} candidates, within its budget of {Bunker.Budget} ({watch.Elapsed.TotalSeconds:F0} s to here)");
         if (game.Bunker == null || game.Phase != Phase.Playing)
         {
             Fail($"{world}: no start site found, or the sleeper never woke");

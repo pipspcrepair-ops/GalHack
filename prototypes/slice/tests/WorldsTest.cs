@@ -76,7 +76,7 @@ public partial class WorldsTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
         AddChild(_game);
         Flight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "worlds-test-zones");
         _drive = new Driver(_game);

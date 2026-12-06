@@ -72,7 +72,7 @@ public partial class RulesTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _game.Spaceflight.LedgerFolder = Path.Combine(OS.GetUserDataDir(), "rules-test-zones");
         _drive = new Driver(_game);

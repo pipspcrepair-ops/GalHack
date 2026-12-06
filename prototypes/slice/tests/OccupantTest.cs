@@ -29,7 +29,7 @@ public partial class OccupantTest : Node
 {
     const int WatchdogMinutes = 10;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    static readonly int RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } sd ? int.Parse(sd[7..]) : System.Environment.TickCount;
+    static readonly int RunSeed = (int)(Slice.Game.WorldChoice.Tested.Seed % int.MaxValue); // the run's dice, from its world's seed
     readonly System.Random _rng = new(RunSeed);
     PoiLibrary _lib;
     WildlifeData _data;
@@ -37,7 +37,7 @@ public partial class OccupantTest : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
-        GD.Print($"(run seed {RunSeed}: --seed={RunSeed} rolls these worlds again)");
+        GD.Print($"(run seed {RunSeed}, from the run's world: --seed={Slice.Game.WorldChoice.Tested.Seed} --type={Slice.Game.WorldChoice.Tested.Kind} rolls these worlds again)");
         try
         {
             _lib = WorldChoice.Library;

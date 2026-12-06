@@ -94,7 +94,7 @@ public partial class BlueprintTest : Node
         foreach (var (file, plan, again) in plans) Standards(data, file, plan, again);
         if (OS.GetCmdlineUserArgs().Contains("--pure")) yield break; // the files and standards alone, quickly
 
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;

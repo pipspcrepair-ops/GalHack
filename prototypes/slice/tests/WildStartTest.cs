@@ -17,7 +17,7 @@ namespace Slice.Tests;
 /// inside it, never end a step in it.
 ///
 /// Split out of StartTest (it took about 100 s a world). Run: .	ools	est.ps1 -Project prototypes/slice -Scene res://tests/WildStartTest.tscn
-/// (-- --seeds N: that many random worlds; -- --seed N --planet type: replay one)
+/// (-- --seeds N: that many worlds of the run's kind; -- --seed=N --type=K: replay a run)
 /// </summary>
 public partial class WildStartTest : Node
 {
@@ -52,20 +52,14 @@ public partial class WildStartTest : Node
         string[] args = OS.GetCmdlineUserArgs();
         int random = WorldsPerRun;
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
-        var worlds = new List<WorldChoice>();
-        if (WorldChoice.FromArgs(args) is WorldChoice only) worlds.Add(only);
-        else
-        {
-            for (int i = 0; i < random; i++) worlds.Add(WorldChoice.Fresh("random"));
-            worlds.Add(WorldChoice.Fresh("ice"));
-        }
-        foreach (WorldChoice pinned in worlds)
-            foreach (int x in OneWorld(pinned)) yield return x;
+        List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList(); // the run's world and more of its kind
+        foreach (WorldChoice rolled in worlds)
+            foreach (int x in OneWorld(rolled)) yield return x;
     }
 
-    IEnumerable<int> OneWorld(WorldChoice pinned)
+    IEnumerable<int> OneWorld(WorldChoice rolled)
     {
-        var game = new Game.Game { Interactive = false, World = pinned };
+        var game = new Game.Game { Interactive = false, World = rolled };
         AddChild(game);
         yield return 0;
         WorldChoice world = game.World;

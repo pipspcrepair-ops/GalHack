@@ -135,7 +135,7 @@ public partial class PopRoute
         if (kind == "moon") zone.Make();
         else
         {
-            var choice = Game.WorldChoice.Fresh("random");
+            var choice = Game.WorldChoice.Tested.Rerolls().ElementAt(k); // another world of the run's kind
             var place = choice.Place();
             zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Data = _game.Zone.Data, Spec = place.Body.Spec, Context = place.Context(), Visible = false };
             _game.AddWorld(zone); // its _Ready starts the generator on a worker

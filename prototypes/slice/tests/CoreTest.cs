@@ -68,7 +68,7 @@ public partial class CoreTest : Node
         OldData();
 
         // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
-        _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         _play = new Playthrough(_game);

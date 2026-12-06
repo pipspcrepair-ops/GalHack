@@ -9,6 +9,8 @@
 # - user:// (APPDATA) is per slot held (.tools-local\appdata-s<n>): no two live runs share it.
 # - $env:GODOT_Q_TIMEOUT (seconds; gate.ps1 sets it): a run past it is abandoned, never killed. Its PIDs are printed for the owner
 #   and the exit code is 124. Without it a run is waited for as long as it takes.
+# - Every run plays a world the queue gives it (T1.15): a fresh --seed and the next --type of the kinds (env.ps1: Get-Kinds, Step-Kinds),
+#   each added only when the caller named none (a replay names both; test-all.ps1 names each run's kind).
 # Every lock is a named mutex, so one held by a process that dies is freed automatically.
 #   .\tools\godot-q.ps1 [-Console] [-Headless] [-Lead] [-After <test args>] <godot args...>
 param(
@@ -26,7 +28,10 @@ $exe = if ($Console) { $GodotConsole } else { $GodotEditor }
 $godotArgs = @("--audio-driver", "Dummy")
 if ($Headless) { $godotArgs += "--headless" }
 if ($Rest) { $godotArgs += $Rest }
-if ($After) { $godotArgs += @("--") + $After }
+if (-not @($After -match '^--seed(=|$)').Count) { $After += "--seed=$(New-Seed)" }
+if (-not @($After -match '^--(type|planet)(=|$)').Count) { $kinds = Get-Kinds; $After += "--type=$($kinds[(Step-Kinds) % $kinds.Count])" }
+Write-Host "queue: the run's world: $(@($After -match '^--(seed|type|planet)') -join ' ')"
+$godotArgs += @("--") + $After
 # Start-Process joins its arguments with spaces and quotes none, so a path with a space would reach Godot as two arguments
 # (a split --write-movie path once hung a run at startup): each argument with whitespace goes quoted, a trailing backslash doubled.
 $godotArgs = @($godotArgs | ForEach-Object { if ($_ -match '\s' -and $_ -notmatch '^".*"$') { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' } else { $_ } })

@@ -11,14 +11,13 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// Animals round the start of a real game: fresh worlds (two temperate, one meadow and one other
-/// type, each a fresh seed), each started as a played game starts it, and in its first minute
+/// Animals round the start of a real game: three worlds of the run's kind (its own, then two more rolled from its seed),
+/// each started as a played game starts it, and in its first minute
 /// of play the creatures living within 300 m of the sleeper are counted, alive and drawn. Nothing
 /// is spawned by the test. Each world prints what it rolled (its kinds, by body plan) and the
 /// counts every 10 s.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/WildlifeTest.tscn
-/// (-- --types temperate,meadow,arid: those types in turn)
 /// </summary>
 public partial class WildlifeTest : Node
 {
@@ -55,15 +54,13 @@ public partial class WildlifeTest : Node
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
-        string[] types = { "meadow", "temperate", "random" };
         for (int i = 0; i < args.Length - 1; i++)
         {
-            if (args[i] == "--types") types = args[i + 1].Split(',');
             if (args[i] == "--shots" && DisplayServer.GetName() != "headless") Shots = args[i + 1];
         }
         Walk = Array.IndexOf(args, "--no-walk") < 0;
-        foreach (string type in types)
-            foreach (int x in OneWorld(type)) yield return x;
+        foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(3))
+            foreach (int x in OneWorld(rolled)) yield return x;
     }
 
     /// <summary>Where a windowed run saves its look at an animal (-- --shots dir); none, no look.</summary>
@@ -80,13 +77,13 @@ public partial class WildlifeTest : Node
 
     static bool Animal(Creature c) => c.Species.Figure == null;
 
-    IEnumerable<int> OneWorld(string type)
+    IEnumerable<int> OneWorld(WorldChoice rolled)
     {
-        var game = new Game.Game { Interactive = false, World = WorldChoice.Fresh(type) };
+        var game = new Game.Game { Interactive = false, World = rolled };
         AddChild(game);
         yield return 0;
         WorldChoice world = game.World;
-        GD.Print($"-- {world} ({type}) --");
+        GD.Print($"-- {world} --");
         var watch = Stopwatch.StartNew();
         bool spawned = false;
         while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 150)

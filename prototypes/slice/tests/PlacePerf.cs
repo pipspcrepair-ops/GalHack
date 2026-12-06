@@ -18,7 +18,7 @@ namespace Slice.Tests;
 /// Frame times at a large place, as a player would see them. Run windowed, never headless: nothing
 /// else measures what a frame really costs. Vsync is off and the cap lifted, so a frame takes what
 /// it takes.
-///   godot --path prototypes/slice res://tests/PlacePerf.tscn -- --family=sewage_works [--seed=N] [--planet=temperate] [--variant=0]
+///   godot --path prototypes/slice res://tests/PlacePerf.tscn -- --family=sewage_works [--seed=N --type=K] [--variant=0]
 /// --as=airport: the forced family planned as that type. --fly=1: a typed place (an airfield) is held back from the builder until a craft at top speed flies in from where it
 /// first comes into view; --compare-force=1: then the same world without it, over the same routes. --fire=1: guns fired at each stop inside (PlacePerf.Fire).
 /// One PERF line per stage: far off, riding in from a kilometre out, at the gate, inside. Prints each
@@ -89,10 +89,9 @@ public partial class PlacePerf : Node
         }
         if (_args.TryGetValue("survey", out string survey))
         {
-            // Fresh start worlds, and how far each is from a large place: --survey=N.
-            for (int i = 0; i < int.Parse(survey); i++)
+            // Start worlds of the run's kind, and how far each is from a large place: --survey=N.
+            foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Take(int.Parse(survey)))
             {
-                WorldChoice w = WorldChoice.Fresh("temperate");
                 var start = w.Place();
                 var world = PlanetSurface.World.PlanetWorld.Build(start.Body.Spec, Slice.Surface.SurfaceZone.PoiCatalog, start.Context());
                 var grand = world.Pois.Where(s => s.Family.Tags.Contains("grand")).Select(s =>
@@ -107,7 +106,7 @@ public partial class PlacePerf : Node
                     foreach (var r in world.Infra.Routes) o.AppendLine($"R {r.Kind} {r.HalfWidth} " + string.Join(" ", Enumerable.Range(0, r.Count).Where(q => q % 3 == 0 || q == r.Count - 1).Select(q => FormattableString.Invariant($"{r.X[q]:F0},{r.Z[q]:F0}"))));
                     foreach (var q in world.Pois) o.AppendLine(FormattableString.Invariant($"P {q.Family.Id} {q.Center.X:F0} {q.Center.Z:F0}"));
                     o.AppendLine(FormattableString.Invariant($"L {world.Landing.X:F0} {world.Landing.Y:F0} {world.Width} {world.Height}"));
-                    System.IO.File.WriteAllText(path + i + ".txt", o.ToString());
+                    System.IO.File.WriteAllText(path + w.Seed + ".txt", o.ToString());
                 }
             }
             Wildlife.Shutdown.Quit(this, 0);
@@ -142,7 +141,7 @@ public partial class PlacePerf : Node
         // --places-at-load=1: every place built while the world loads, the old way. --compare-load=1: the old way, then the same world again with the place builder.
         // --compare-load=new: the builder's run first (the second game in a process runs on a bigger heap, so either order is worth a look).
         PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = _args.ContainsKey("places-at-load") || _args.ContainsKey("compare-load") && _args["compare-load"] != "new";
-        NewGame(WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested));
+        NewGame(WorldChoice.Tested);
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         AddChild(new TickEdge { Perf = this, Start = true, ProcessPhysicsPriority = -3_000_000, ProcessPriority = -3_000_000 });
         AddChild(new TickEdge { Perf = this, Start = false, ProcessPhysicsPriority = 3_000_000, ProcessPriority = 3_000_000 });

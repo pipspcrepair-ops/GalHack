@@ -10,7 +10,7 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// --airless: a fresh airless world started on (reached from the surface, never through orbit) reads as vacuum,
+/// An airless world started on (reached from the surface, never through orbit; the barren kind) reads as vacuum,
 /// as one landed on from orbit does (MoonTest): a black sky with no weather, no oxygen out of doors, the suit's
 /// helmet shut and the visor's vacuum icon lit.
 /// </summary>

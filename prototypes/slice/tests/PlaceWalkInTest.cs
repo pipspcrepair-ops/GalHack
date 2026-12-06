@@ -158,6 +158,7 @@ public partial class PlaceWalkInTest : FocusScene
             bool inside = layout.Occupied[out0.CellAt(f)];
             Check(ok && !inside && MathF.Abs(over) < 1.5f, $"and out of {seat.Site.Name}'s way in onto the open ground again ({f.DistanceTo(outward):F1} m short, {(inside ? "inside its footprint" : "outside it")}, {over:F1} m over the ground{(ok ? "" : $"; the walk to the way in stopped: {string.Join("; ", walk.Notes.TakeLast(2))}")})");
         }
+        else Fail($"walked out of the last place again: {(routes.Count == 0 ? "no place was walked into" : $"the sleeper is not in {routes[^1].Site.Name}, the last walked into")}");
         Check(rescues == 0 && worst < 1.5f, $"no teleports on any walk (the largest move in a tick {worst:F2} m), never rescued ({rescues})");
 
         stuck.AddRange(Wildlife.Interpenetration.Scan(game.Zone.Wildlife.Sim));

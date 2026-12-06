@@ -99,18 +99,16 @@ public partial class FarMoonTest : Node
         .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home && b.Spec is { HighGravity: false } && !Stays(model.Home, b) && Touches(model.Home, b))
         .OrderBy(b => b.Orbit).FirstOrDefault();
 
-    /// <summary>A fresh world with such a moon (each seed rolled printed), or the one <c>--seed</c> pins.</summary>
-    WorldChoice Rolled()
+    /// <summary>The run's world, or the first of its kind's rolls from it with such a moon (each roll printed); null when 80 have none.</summary>
+    static WorldChoice Rolled()
     {
-        WorldChoice pinned = WorldChoice.FromArgs(OS.GetCmdlineUserArgs());
-        for (int roll = 0; roll < 80; roll++)
+        foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Take(80))
         {
-            WorldChoice w = pinned ?? WorldChoice.Fresh();
             StarSystem model = w.Place().System;
             Orbiter far = FarMoon(model);
             string moons = string.Join(", ", model.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home).Select(b => $"{b.Orbit / 1000:F1} km{(b.Spec?.HighGravity == true ? " (heavy)" : "")}"));
             GD.Print($"  seed {w.Seed}: the start world's moons at {(moons == "" ? "none" : moons)}{(far != null ? $": {Charts.Tidy(far.Name)} at {far.Orbit / 1000:F1} km, flown to" : ": none past what stays in its world and within a flight, rolled again")}");
-            if (far != null || pinned != null) return w;
+            if (far != null) return w;
         }
         return null;
     }
@@ -118,7 +116,7 @@ public partial class FarMoonTest : Node
     IEnumerable<int> Scenario()
     {
         string only = _args.GetValueOrDefault("only"); // --only=wrap or --only=warp: that timing alone, on any world
-        WorldChoice world = Rolled();
+        WorldChoice world = only != null ? WorldChoice.Tested : Rolled();
         if (!Check(world != null && (only != null || FarMoon(world.Place().System) != null), $"a world with a moon too far to stay in its orbit world and near enough to fly to was rolled ({ZoneRadius / 1000:F0} km zones)")) yield break;
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
         AddChild(_game);

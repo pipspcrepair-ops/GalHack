@@ -70,7 +70,7 @@ public partial class GalaxyTest : Node
             GD.Print($"catalogue: {g.Stars.Length} stars in {makeMs:F0} ms, {catalogue / 1024} KB; sky baked in {bakeMs:F0} ms, {sky / 1024} KB on the heap ({view.StarTexels.Length / 4} list entries)");
         }
         catch (Exception e) { Check(false, $"threw: {e}"); }
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Fresh()) }; // -- --seed N replays the climb's world
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested }; // -- --seed N replays the climb's world
         AddChild(_game);
         GD.Print($"world: seed {_game.World.Seed}, {_game.World.Name}");
         _climb = new Staging(_game, new Dictionary<string, string>()).Run("galaxy-climb").GetEnumerator();
@@ -180,8 +180,8 @@ public partial class GalaxyTest : Node
     /// </summary>
     void Starts()
     {
-        var choices = WorldChoice.LayerTypes.Select(t => (Id: t.Id, Choice: WorldChoice.Fresh(t.Id)))
-            .Append((Id: "vacuum", Choice: WorldChoice.Fresh().StartingFrom(new[] { "--start", "vacuum" }))).ToList();
+        var choices = WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Select(c => (Id: c.Kind, Choice: c))
+            .Append((Id: "vacuum", Choice: WorldChoice.Tested.StartingFrom(new[] { "--start", "vacuum" }))).ToList();
         int wrong = 0, crashing = 0, drives = 0, derelicts = 0;
         string first = null, firstCrash = null, firstDrive = null;
         foreach (var (id, choice) in choices)

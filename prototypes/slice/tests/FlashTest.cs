@@ -47,7 +47,7 @@ public partial class FlashTest : Node
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
-        WorldChoice world = WorldChoice.FromArgs(args) ?? WorldChoice.Fresh();
+        WorldChoice world = WorldChoice.Tested;
         GD.Print($"-- flashes: {world}; replay: tools\\test.ps1 -Project prototypes\\slice -Scene res://tests/FlashTest.tscn -Extra --seed={world.Seed} --");
         var game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(game);

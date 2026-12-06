@@ -43,8 +43,6 @@ public partial class StartleTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly System.Random _rng = new();
-    /// <summary>--seeds=a:b:...: the rounds' worlds rolled again in order (an A/B of a failing run; never pinned), else fresh.</summary>
-    readonly ulong[] _seeds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seeds=")) is { } s ? s[8..].Split(':').Select(ulong.Parse).ToArray() : System.Array.Empty<ulong>();
     /// <summary>--notes=N: how many of each kind of fault are described (default 3).</summary>
     readonly int _notes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--notes=")) is { } n ? int.Parse(n[8..]) : 3;
     int _round;
@@ -109,8 +107,7 @@ public partial class StartleTest : Node
         // (A town with its people in its buildings as well as out in its streets: one under a roof, one in the open.)
         const string family = "survivor_town";
         PlanetSurface.Poi.PoiSiting.ForceFamily = family;
-        WorldChoice world = WorldChoice.Fresh("temperate", _seeds.Length > _round ? _seeds[_round] : null);
-        _round++;
+        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_round++); // the run's world, then more of its kind
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);

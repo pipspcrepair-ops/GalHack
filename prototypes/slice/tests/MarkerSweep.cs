@@ -44,7 +44,7 @@ public partial class MarkerSweep : Node
             GetTree().Quit(1);
             return;
         }
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         RenderingServer.Singleton.FramePostDraw += Sample;
         _run = Scenario().GetEnumerator();

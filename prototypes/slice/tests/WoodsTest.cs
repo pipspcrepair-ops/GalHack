@@ -58,16 +58,17 @@ public partial class WoodsTest : Node
     {
         bool before = Args.Contains("--before");
         WildlifePatch.NoWoods = before;
-        // A fresh temperate world and the thickest wood within a kilometre and a half of its start: the most trees within
-        // 20 m of a dry spot. A world with no wood near its start is passed over for another.
+        // The run's world and the thickest wood within a kilometre and a half of its start: the most trees within
+        // 20 m of a dry spot. A world with no wood near its start is passed over for another of its kind.
         Game.Game game = null;
         Vector3 Ground(Vector3 at) => game.Zone.GroundAt(at.X, at.Z);
         Vector3 start = default, wood = default;
         int most = -1;
-        for (int world = 0; world < 3 && most < 8; world++)
+        foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(3))
         {
+            if (most >= 8) break;
             if (game != null) { game.QueueFree(); yield return 0; }
-            game = new Game.Game { Interactive = false, World = WorldChoice.Fresh("temperate"), SkipIntro = true };
+            game = new Game.Game { Interactive = false, World = rolled, SkipIntro = true };
             AddChild(game);
             foreach (int x in new Driver(game).UntilPlaying()) yield return x;
             start = wood = game.Survivor.WorldFeet;
