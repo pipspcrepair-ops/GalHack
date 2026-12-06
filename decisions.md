@@ -151,6 +151,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ## Later
 
+- **More world kinds**: steppe, archipelago, highland and oasis (in the layer list, no generator variant) and the 25 layer types with no terrain yet (ocean, toxic, tundra, ice moon, cratered moon and others) join the test rotation when built; later. "later list. The priority now is the original intent of the fix list" (6 Dec) → root-fix-tasks.md T1.15
 - **Water scooping** (4 Dec, answer 28): a ship component scoops water for unrefined fuel → §13
 - **Speciality armour** (4 Dec, answer 41): cyber-module unlocks for high gravity, acid and similar → §9
 - **Laser drills** (4 Dec, answer 1): highly effective drills after the analog ones → §9
