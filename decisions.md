@@ -28,6 +28,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Tools, gathering and crafting
 
+- **Damaged blocks taken back** (Planning's option A, as the owner chose it): a damaged block of ours comes back as its components scaled by its health; only a whole block comes back as itself, into the pack. "Go with A" (6 Dec) → root-fix-tasks.md T7.31, DESIGN "Sleeper tool"
 - **Sleeper tool**: renamed from Survival tool; its function stays as is. "should not be changed" (4 Dec) → §9
 - **Who yields materials**: Sleeper tool now; chainsaw and harvester blades later extract from trees, animals and NPCs; drills mine ore and can kill but extract nothing from what they kill. Multi-tool retired (4 Dec) → §9
 - **Coreless blocks**: a block not attached to our core comes back as its construction components (4 Dec) → §9, §10, §16
