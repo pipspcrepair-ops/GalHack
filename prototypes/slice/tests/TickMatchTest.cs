@@ -35,7 +35,7 @@ namespace Slice.Tests;
 public partial class TickMatchTest : Node
 {
     const int WatchdogMinutes = 45;
-    const int WalkTicks = 40 * 60, BikeTicks = 20 * 60, FlightTicks = 20 * 60, ArriveTicks = 10 * 60;
+    const int WalkTicks = 40 * 60, BikeTicks = 20 * 60, FlightTicks = 20 * 60, ArriveTicks = 15 * 60;
     /// <summary>Column boundaries each route must cross, at the least.</summary>
     const int LeastCrossings = 10;
     const int MostOtherCauses = 3;
@@ -286,27 +286,35 @@ public partial class TickMatchTest : Node
         }
         foreach (int x in Recorded("flight", Board(), Fly(), FlightTicks)) yield return x;
 
-        // The fly-in: the Skiff arriving fast and low over ground nothing has been near (as from orbit), and flown on.
-        IEnumerable<int> Arrive()
+        // The fly-in: the Skiff set down landed on ground nothing has been near, left to settle as any set-down is, then flown off it
+        // flat out and low through a ruin (its ground, trees and the roads' ruins all come in ahead of it on the way).
+        Vector3 ruinAt = Vector3.Zero;
+        IEnumerable<int> SetDownFar()
         {
-            // SETUP SHORTCUT (printed): the Skiff put 2 km on, 40 m over the ground there, moving 60 m/s level.
-            Vector3 dir = new Vector3(-1f, 0f, -1f).Normalized();
-            Vector3 at = ship.Body.Position.ToGodot() + dir * 2000f;
-            at.Y = zone.GroundAt(at.X, at.Z).Y + 40f;
-            ship.Body.Position = at.ToNumerics();
-            ship.Body.Velocity = (dir * 60f).ToNumerics();
-            ship.Body.AngularVelocity = System.Numerics.Vector3.Zero;
-            ship.Controller?.Wake(ship.Body);
+            // SETUP SHORTCUT (printed): the Skiff set down landed 400 m short of a flavour ruin 1.5 to 4 km off (2 km on where none is).
+            Vector3 from = ship.Body.Position.ToGodot();
+            float Away(Vector3 c) => new Vector2(c.X - from.X, c.Z - from.Z).Length();
+            var ruins = (zone.Planet.Infra?.Ruins ?? new()).Select(r => zone.Planet.NearestCopy(new Vector3((float)r.Center.X, 0f, (float)r.Center.Z), from))
+                .Where(c => Away(c) > 1500f && Away(c) < 4000f).OrderBy(c => MathF.Abs(Away(c) - 2000f)).ToList();
+            ruinAt = ruins.Count > 0 ? ruins[0] : from + new Vector3(-1414f, 0f, -1414f);
+            Vector3 way = new Vector3(ruinAt.X - from.X, 0f, ruinAt.Z - from.Z).Normalized();
+            Vector3 pad = ruinAt - way * 400f;
+            ship.Controller.PlaceLanded(ship.Body, new System.Numerics.Vector3(pad.X, zone.GroundAt(pad.X, pad.Z).Y + ship.Body.Shape.FeetBelowOrigin + 0.02f, pad.Z), MathF.Atan2(-way.X, -way.Z));
             ship.Binding.Teleport();
-            GD.Print($"  (setup: the Skiff put 2 km on at {at}, moving 60 m/s)");
-            yield return 0;
+            GD.Print($"  (setup: the Skiff set down landed at {pad}, 400 m short of {(ruins.Count > 0 ? "a ruin" : "a point")} at {ruinAt}, and left to settle)");
+            // Settled as a set-down is: held (landed, frozen) till the ground, trees and ruins round it are in.
+            for (int i = 0; i < 1200 && !(streamer.CollisionAround(ship.Body.Position.ToGodot(), 2) && streamer.Arrivals.Pending == 0); i++) yield return 0;
         }
-        IEnumerable<int> FlyOn()
+        IEnumerable<int> FlyIn()
         {
-            Vector3 far = ship.Body.Position.ToGodot() + new Vector3(-3000f, 0f, -3000f);
-            foreach (int x in _drive.Pilot.FlyTo(ship, () => far with { Y = MathF.Max(zone.GroundAt(far.X, far.Z).Y, zone.GroundAt(ship.Body.Position.X, ship.Body.Position.Z).Y) + 45f }, 20f, ArriveTicks / 60f, through: true)) yield return x;
+            // Off its gear (a landed vessel is frozen till it lifts), then flat out 30 m up through the ruin and on.
+            for (int i = 0; i < 180 && ship.Controller is { Frozen: true }; i++) { _game.Controls.Hold(Key.Space); yield return 0; }
+            for (int i = 0; i < 40; i++) { _game.Controls.Hold(Key.Space); yield return 0; }
+            _game.Controls.Hold(Key.Space, false);
+            Vector3 beyond = ruinAt + new Vector3(ruinAt.X - ship.Body.Position.X, 0f, ruinAt.Z - ship.Body.Position.Z).Normalized() * 1500f;
+            foreach (int x in _drive.Pilot.FlyTo(ship, () => beyond with { Y = MathF.Max(zone.GroundAt(beyond.X, beyond.Z).Y, zone.GroundAt(ship.Body.Position.X, ship.Body.Position.Z).Y) + 30f }, 20f, ArriveTicks / 60f, through: true)) yield return x;
         }
-        foreach (int x in Recorded("fly-in", Arrive(), FlyOn(), ArriveTicks)) yield return x;
+        foreach (int x in Recorded("fly-in", SetDownFar(), FlyIn(), ArriveTicks)) yield return x;
 
         if (crossings != null) foreach (var (k, v) in crossed) crossings[k] = v;
         SolidQueue q = streamer.Arrivals;
