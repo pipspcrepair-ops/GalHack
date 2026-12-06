@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using GalHack.Physics.Engine;
 using Godot;
 
 namespace Slice.Surface;
@@ -229,7 +230,7 @@ void fragment() {
 
     // ---- The world as it comes in ---------------------------------------------------------------
 
-    /// <summary>Every real light in the world, for <see cref="SkyLight.LightAt"/>. Sun and moon aren't in it.</summary>
+    /// <summary>Every real light in play, every world's and the view's (<see cref="InPlay"/>), for <see cref="SkyLight.LightAt"/>. Sun and moon aren't in it.</summary>
     public static readonly HashSet<Light3D> Lights = new();
 
     static SceneTree _watching;
@@ -256,14 +257,22 @@ void fragment() {
         foreach (Node child in node.GetChildren()) Walk(child);
     }
 
+    /// <summary>
+    /// Whether the field reaches a node, by what it belongs to: a world in play (<see cref="OwnWorld"/>, a cabin nested in its
+    /// own included) or the view, outside every world (the head torch, the hands, the figure). An icon, a preview or any other
+    /// offscreen view holds a little scene of its own the field knows nothing of, so what is in one is left alone. The viewport a
+    /// node draws in is what it belongs to: its world (<see cref="OwnWorld.Of"/>), or the view's when it is in none.
+    /// </summary>
+    static bool InPlay(Node n) => n.GetViewport() is var v && (v is OwnWorld || v == n.GetTree().Root);
+
     static void Adopt(Node node)
     {
         if (node is Light3D light)
         {
-            if (light is not DirectionalLight3D && light.GetViewport() is not SubViewport) Lights.Add(light);
+            if (light is not DirectionalLight3D && InPlay(light)) Lights.Add(light);
             return;
         }
-        if (node is not GeometryInstance3D g || g.GetViewport() is SubViewport) return;
+        if (node is not GeometryInstance3D g || !InPlay(g)) return;
         if (g.GetParent() is DiegeticUi.Screens.WorldScreen) return; // its bezel lights up through its own material
         if (g.MaterialOverride != null)
         {

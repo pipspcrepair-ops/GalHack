@@ -39,10 +39,12 @@ public sealed partial class Staging
 
     Vector3 Gate(PoiSite site) => _game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), _game.Survivor.WorldFeet);
 
-    /// <summary>Walking up to the place in view: its door ahead, the land round it.</summary>
+    /// <summary>Walking up to the place in view: its door ahead, the land round it. --time=noon: the sun held at its highest there (one light for an A/B).</summary>
     IEnumerable<int> PlaceApproach()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        bool noon = _args.GetValueOrDefault("time") == "noon";
+        _game.Zone.Sky.TimeOfDay = noon ? HighSun(_game) : Num("time", 0.36);
+        _game.Zone.Sky.Paused = noon;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         Vector3 gate = Gate(site);
