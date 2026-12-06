@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -69,7 +70,7 @@ public partial class ClimateTest
         Building.Remove(s, doorCell, null);
         Building.Remove(s, doorCell + Int3.UnitY, null); // the door is two cells tall on the 1 m grid
         int rot = Orientations.Find(new Mat3(new Int3(0, 0, -1), Int3.UnitY, Int3.UnitX)); // its leaf across the wall, its face east
-        PlaceError placed = Building.Place(s, doorCell, Building.Make(s, s.Catalogue.Type("door"), null, rot));
+        PlaceError placed = Building.Place(s, doorCell, Building.Make(s, s.Catalogue.Type("door"), null, rot), Claim.None);
         room.ApplyEdits();
         Me.PlaceAboard(room, new N.Vector3(-2f * s.Grid.CellSize, s.Grid.CellSize * 0.5f + 0.05f, 0f));
         foreach (int x in _drive.UntilSettled()) yield return x;

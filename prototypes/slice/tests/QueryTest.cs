@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using GalHack.Arms;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -184,7 +185,7 @@ public partial class QueryTest : Node
         Vector3 ahead = _game.Survivor.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.8f;
         var items = new Bill();
         items.Add("stone", 1);
-        Lootable bag = _game.Zone.Loot.Bag(items, ahead + Vector3.Up * 0.3f, "Bag", Lootables.HideColour);
+        Lootable bag = _game.Zone.Loot.Bag(items, ahead + Vector3.Up * 0.3f, "Bag", Lootables.HideColour, Claim.None, null);
         foreach (int x in _drive.Wait(4)) yield return x;
         GD.Print($"  (staged: a bag at {bag.Position}, the replicator {_game.Suit.Sim.Replicators.Last().Position.X:F1},{_game.Suit.Sim.Replicators.Last().Position.Z:F1} at the feet)");
         foreach (int x in _drive.LookAt(bag.Position + bag.Up * 0.2f, 6)) yield return x;
@@ -424,7 +425,7 @@ public partial class QueryTest : Node
             // The bag a metre and a fifth out from the door, its sack just under the line from the eye to the door: the line runs
             // through its reach and on to the door.
             Vector3 up = Up(), at = Door() + Out() * 1.2f - up * 0.6f;
-            Lootable bag = _game.Zone.Loot.Bag(items, at, "Bag", Lootables.HideColour);
+            Lootable bag = _game.Zone.Loot.Bag(items, at, "Bag", Lootables.HideColour, Claim.None, null);
             bag.Flying = null;
             bag.Position = at;
             bag.Up = up;

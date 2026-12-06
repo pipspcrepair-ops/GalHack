@@ -14,5 +14,6 @@
     <!-- Building's structure core, compiled from where it lives. Never copied, never changed here. -->
     <Compile Include="..\building\src\Structures\**\*.cs" />
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
+    <Compile Include="..\..\shared\Factions\**\*.cs" />
   </ItemGroup>
 </Project>

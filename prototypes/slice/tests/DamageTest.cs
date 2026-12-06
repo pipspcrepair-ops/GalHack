@@ -184,7 +184,7 @@ public partial class DamageTest : Node
         s.Name = "Crasher";
         Playthrough.Clearing(Zone, Spot(30f, 0f).ToGodot(), 12f); // vessels collide with trunks and crowns: a crown would catch it
         // Low over the ground: the Skiff's flight assist brakes at over 100 m/s² on its 1 m grid thrusters, and from higher it sets down gently.
-        Vessel v = Vessel.Spawn(Zone, s, Spot(30f, 5f), 0f, landed: false);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), Spot(30f, 5f), 0f, landed: false);
         var (min, max) = s.Bounds();
         int total = s.Count;
         float hp0 = s.Blocks().Sum(b => b.block.Hp);
@@ -222,7 +222,7 @@ public partial class DamageTest : Node
         s.Name = "Rammer";
         float cell = wall.Structure.Grid.CellSize;
         N.Vector3 middle = at + new N.Vector3(8f * cell, 3f * cell, -14f);
-        Vessel v = Vessel.Spawn(Zone, s, middle, 0f, landed: false);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), middle, 0f, landed: false);
         v.Body.Velocity = new N.Vector3(0f, 0f, 45f);
         _impacts.Clear();
         ImpactInfo hit = null;
@@ -391,7 +391,7 @@ public partial class DamageTest : Node
     {
         Structure s = Zone.Data.Blueprint("starter.gbp");
         s.Name = "Seated";
-        Vessel v = Vessel.Spawn(Zone, s, Spot(-210f, 3f), 0f, landed: true);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), Spot(-210f, 3f), 0f, landed: true);
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(_game.Survivor.Sit(v), "the sleeper sits at the controls");
         foreach (int x in _drive.Wait(5)) yield return x;

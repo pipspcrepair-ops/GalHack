@@ -305,7 +305,7 @@ public partial class Staging
             var shelter = Blueprint.Load(text.ToString(), _game.Zone.Data.Catalogue, out List<string> errors);
             if (shelter == null) GD.Print($"shelter blueprint: {string.Join("; ", errors)}");
             Vector3 site = Clearing(_game.Survivor.WorldFeet);
-            var room = Slice.Vessels.Vessel.SpawnBase(_game.Zone, shelter, (site + Vector3.Up * 3f).ToNumerics(), 0f);
+            var room = Slice.Vessels.Vessel.SpawnBase(_game.Zone, TestRows.Ours(shelter), (site + Vector3.Up * 3f).ToNumerics(), 0f);
             Vector3 inside = room.ToWorld(new System.Numerics.Vector3(0f, 2.9f, -1.5f));
             Vector3 outside = room.ToWorld(new System.Numerics.Vector3(0f, 2.4f, 16f));
             // The sleeper stands in a back corner, out of the picture.

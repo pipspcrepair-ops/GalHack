@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Persistence;
 using Godot;
@@ -45,10 +46,10 @@ public partial class ZoneTest : Node
 
     static List<Holder> World(string shipZone) => new()
     {
-        new Holder(ZoneLedger.Sleeper, "sleeper", ZoneLedger.Cabin("skiff"), "skiff", "Sleeper", Bill.Of(("air-cell", 2), ("hull-plate", 7)), 0),
-        new Holder("skiff", "structure", shipZone, null, "Skiff", Bill.Of(("iron-bar", 3)), 174),
-        new Holder("bunker", "structure", ZoneLedger.Surface, null, "Cryo Bunker", Bill.Of(("trail-ration", 4)), 400),
-        new Holder("wreck-one", "structure", ZoneLedger.Orbit, null, "Derelict", Bill.Of(("circuit-board", 5)), 377),
+        new Holder(ZoneLedger.Sleeper, "sleeper", ZoneLedger.Cabin("skiff"), "skiff", "Sleeper", Bill.Of(("air-cell", 2), ("hull-plate", 7)), 0, Claim.Sleepers),
+        new Holder("skiff", "structure", shipZone, null, "Skiff", Bill.Of(("iron-bar", 3)), 174, Claim.Sleepers),
+        new Holder("bunker", "structure", ZoneLedger.Surface, null, "Cryo Bunker", Bill.Of(("trail-ration", 4)), 400, Claim.Sleepers),
+        new Holder("wreck-one", "structure", ZoneLedger.Orbit, null, "Derelict", Bill.Of(("circuit-board", 5)), 377, Claim.None),
     };
 
     string Fresh(string name)

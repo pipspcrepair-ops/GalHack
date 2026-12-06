@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -100,7 +101,7 @@ public sealed partial class Staging
             Vector3 at = _game.Zone.GroundAt(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z) + _game.Survivor.WorldLook() * 2.5f;
             at = _game.Zone.GroundAt(at.X, at.Z);
             int[] size = _game.Zone.Data.Rules.Containers.Corpse;
-            body = _game.Zone.Loot.Create(LootKind.Corpse, $"{prey.Species.CommonName} body", at, size[0], size[1], new GalHack.Items.Bill().Add("meat", 8).Add("hide", 2));
+            body = _game.Zone.Loot.Create(LootKind.Corpse, $"{prey.Species.CommonName} body", at, size[0], size[1], Claim.None, new GalHack.Items.Bill().Add("meat", 8).Add("hide", 2));
             GD.Print("STAGING: the hunt didn't land; a body set down to show the loot view");
         }
         foreach (int x in _drive.WalkTo(body.Position, 1.6f, 30f)) yield return x;

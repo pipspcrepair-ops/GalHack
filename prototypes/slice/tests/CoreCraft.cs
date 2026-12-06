@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -24,7 +25,7 @@ public static class CoreCraft
     }
 
     /// <summary>The Skiff: thrusters, a chair, gyro and legs, no hover plates. Its blueprint is old, so it loads in Flight Mode.</summary>
-    public static Structure Skiff(GameData data) => data.Blueprint(data.Rules.Build.StarterBlueprint);
+    public static Structure Skiff(GameData data) => TestRows.Ours(data.Blueprint(data.Rules.Build.StarterBlueprint)); // the sleeper's own, as built
 
     /// <summary>Fits hover plates under the outermost cells of a craft's belly: four of them, spread out, one block each.</summary>
     public static int FitPlates(Structure s, Catalogue blocks)
@@ -41,7 +42,7 @@ public static class CoreCraft
                 Int3 under = p + new Int3(0, -1, 0);
                 Block b = Building.Make(s, plate);
                 if (Building.Check(s, under, b) != PlaceError.None) continue;
-                Building.Place(s, under, b);
+                Building.Place(s, under, b, Claim.None);
                 done++;
                 break;
             }
@@ -55,7 +56,7 @@ public static class CoreCraft
         Structure s = Ship(zone.Data.Catalogue, false, _ => true);
         var cell = new Int3(2, 1, 2);
         foreach (var (at2, id) in new[] { (cell, "weather-forecast"), (new Int3(1, 1, 2), "container-t1") }) // the container: core storage, for its generator's fuel
-            if (Building.Place(s, at2, Building.Make(s, zone.Data.Catalogue.Type(id))) is var e && e != PlaceError.None)
+            if (Building.Place(s, at2, Building.Make(s, zone.Data.Catalogue.Type(id)), Claim.None) is var e && e != PlaceError.None)
                 throw new InvalidOperationException($"the forecast base's {id} can't go at {at2}: {e}");
         Vessel v = Vessel.Spawn(zone, s, (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Storage.Add("biofuel", 40);
@@ -70,13 +71,13 @@ public static class CoreCraft
     public static Structure Ship(Catalogue blocks, bool thrusters, Func<Structure, bool> enough)
     {
         var s = new Structure(blocks) { Name = "Test ship", Mode = CoreMode.Base, GravityOn = true };
-        Building.Place(s, Int3.Zero, Building.Make(s, blocks.CoreType));
+        Building.Place(s, Int3.Zero, Building.Make(s, blocks.CoreType), Claim.Sleepers);
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++)
-                if (x != 0 || z != 0) Building.Place(s, new Int3(x, 0, z), Building.Make(s, blocks.Type("steel")));
-        Building.Place(s, new Int3(0, 1, 0), Building.Make(s, blocks.Type("chair")));
-        Building.Place(s, new Int3(1, 1, 0), Building.Make(s, blocks.Type("generator")));
-        Building.Place(s, new Int3(-1, 1, 0), Building.Make(s, blocks.Type("gyro")));
+                if (x != 0 || z != 0) Building.Place(s, new Int3(x, 0, z), Building.Make(s, blocks.Type("steel")), Claim.None);
+        Building.Place(s, new Int3(0, 1, 0), Building.Make(s, blocks.Type("chair")), Claim.None);
+        Building.Place(s, new Int3(1, 1, 0), Building.Make(s, blocks.Type("generator")), Claim.None);
+        Building.Place(s, new Int3(-1, 1, 0), Building.Make(s, blocks.Type("gyro")), Claim.None);
         if (!thrusters) return s;
         int up = Lifting();
         var spots = new List<Int3>();
@@ -86,7 +87,7 @@ public static class CoreCraft
         foreach (Int3 p in spots)
         {
             if (enough(s)) break;
-            Building.Place(s, p, Building.Make(s, blocks.Type("thruster"), rot: up));
+            Building.Place(s, p, Building.Make(s, blocks.Type("thruster"), rot: up), Claim.None);
         }
         return s;
     }
@@ -100,7 +101,7 @@ public static class CoreCraft
     public static Structure HoverTank(Catalogue blocks, float tonnes, float gravity)
     {
         var s = new Structure(blocks) { Name = "Hover tank", Mode = CoreMode.Hover, GravityOn = true };
-        Building.Place(s, Int3.Zero, Building.Make(s, blocks.CoreType));
+        Building.Place(s, Int3.Zero, Building.Make(s, blocks.CoreType), Claim.Sleepers);
         BlockType steel = blocks.Type("steel");
         for (int y = 0; y > -8 && (y == 0 || StructureStats.Compute(s).Mass < tonnes); y--)
         {
@@ -110,19 +111,19 @@ public static class CoreCraft
                 grew = false;
                 for (int x = -3; x <= 3; x++)
                     for (int z = -5; z <= 5; z++)
-                        grew |= !s.Has(new Int3(x, y, z)) && Building.Place(s, new Int3(x, y, z), Building.Make(s, steel)) == PlaceError.None;
+                        grew |= !s.Has(new Int3(x, y, z)) && Building.Place(s, new Int3(x, y, z), Building.Make(s, steel), Claim.None) == PlaceError.None;
             }
         }
         var (low, _) = s.Bounds();
         int belly = low.Y - 1;
-        Building.Place(s, new Int3(0, 1, 0), Building.Make(s, blocks.Type("chair")));
-        Building.Place(s, new Int3(1, 1, 0), Building.Make(s, blocks.Type("generator")));
-        Building.Place(s, new Int3(-1, 1, 0), Building.Make(s, blocks.Type("gyro")));
+        Building.Place(s, new Int3(0, 1, 0), Building.Make(s, blocks.Type("chair")), Claim.None);
+        Building.Place(s, new Int3(1, 1, 0), Building.Make(s, blocks.Type("generator")), Claim.None);
+        Building.Place(s, new Int3(-1, 1, 0), Building.Make(s, blocks.Type("gyro")), Claim.None);
         int back = Facing(Dir.PosZ);
         foreach (int x in new[] { -2, 2 })
         {
-            Building.Place(s, new Int3(x, 1, -4), Building.Make(s, blocks.Type("thruster")));
-            Building.Place(s, new Int3(x, 1, 4), Building.Make(s, blocks.Type("thruster"), rot: back));
+            Building.Place(s, new Int3(x, 1, -4), Building.Make(s, blocks.Type("thruster")), Claim.None);
+            Building.Place(s, new Int3(x, 1, 4), Building.Make(s, blocks.Type("thruster"), rot: back), Claim.None);
         }
         BlockType plate = blocks.Type("hover");
         // The corners first, then the middles of the sides, then down the middle.
@@ -131,7 +132,7 @@ public static class CoreCraft
         {
             float lift = s.Blocks().Where(b => s.TypeOf(b.block).Function == "hover").Sum(b => s.TypeOf(b.block).Lift);
             if (i >= 4 && lift >= 1.5f * StructureStats.Compute(s).Mass * gravity) break;
-            Building.Place(s, new Int3(spots[i].x, belly, spots[i].z), Building.Make(s, plate));
+            Building.Place(s, new Int3(spots[i].x, belly, spots[i].z), Building.Make(s, plate), Claim.None);
         }
         return s;
     }

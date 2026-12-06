@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using GalHack.Arms;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -99,7 +100,7 @@ public partial class RulesTest : Node
         MachineDef def = zone.Data.Items.Machines.Get("survival");
         Vector3 at = near + new Vector3(45f, 0f, -40f);
         at.Y = world.GroundHeight(at.X, at.Z);
-        Device d = Device.Place(zone, def, "survival-constructor", at, 0f);
+        Device d = Device.Place(zone, def, "survival-constructor", at, 0f, Claim.Sleepers);
         ItemDef item = zone.Data.Items.Items.First(i => d.Constructor.Knows(i) && i.Recipe.Inputs.Count > 0);
         OrderResult order = d.Constructor.Order(item.Id);
         GD.Print($"  (setup: a survival constructor set down whole on {zone.Name} at {at}, an order for {item.Id} on it with its hopper empty: {order.Status})");
@@ -227,7 +228,7 @@ public partial class RulesTest : Node
         PlanetWorld w = ground.Planet;
         Vector3 at = new((float)w.Landing.X, 0f, (float)w.Landing.Y);
         at.Y = ground.GroundAt(at.X, at.Z).Y + 3f;
-        Vessel ship = Vessel.Spawn(ground, data.Blueprint(data.Rules.Build.StarterBlueprint), at.ToNumerics(), 0f, landed: true);
+        Vessel ship = Vessel.Spawn(ground, TestRows.Ours(data.Blueprint(data.Rules.Build.StarterBlueprint)), at.ToNumerics(), 0f, landed: true);
         Check(ship.Body.Core.Strength == Units.StandardGravity, $"a ship's core set down on {heavy.Name} gives {ship.Body.Core.Strength:F1} m/sÂ², 1 g, under the world's {g:F1}");
 
         Structure hull = data.Blueprint(data.Rules.Build.StarterBlueprint);

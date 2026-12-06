@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Physics;
@@ -287,7 +288,7 @@ public sealed partial class BuildTool
     bool FromStructure => _pack.OnRemoteBar;
 
     /// <summary>Can a structure's storage be drawn on from a point: is it a linkable structure, and the point in its area?</summary>
-    public bool CanDrawFrom(Vessel v, Vector3 at) => StructureArea.Linkable(v) && StructureArea.Contains(v, at, _rules.Area);
+    public bool CanDrawFrom(Vessel v, Vector3 at) => v.IsPlayers && StructureArea.Contains(v, at, _rules.Area);
 
     /// <summary>How many of the block item the chosen source holds: "12 in your stack", "340 in Base 1".</summary>
     public string Available(Vessel v, ItemDef item, int slotIndex)
@@ -380,7 +381,7 @@ public sealed partial class BuildTool
             {
                 bool climate = itemId == Device.ClimateItem;
                 MachineDef machine = climate ? null : Items.Machines.All.First(m => m.ItemId == itemId);
-                Device d = climate ? Device.PlaceClimate(_zone, at.Origin, _survivor.Yaw + YawOfFrame()) : Device.Place(_zone, machine, machine.ItemId, at.Origin, _survivor.Yaw + YawOfFrame());
+                Device d = climate ? Device.PlaceClimate(_zone, at.Origin, _survivor.Yaw + YawOfFrame(), Claim.Sleepers) : Device.Place(_zone, machine, machine.ItemId, at.Origin, _survivor.Yaw + YawOfFrame(), Claim.Sleepers);
                 _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
                 DeviceSet?.Invoke(d);
             }
@@ -439,7 +440,7 @@ public sealed partial class BuildTool
     {
         _structures++;
         var s = new Structure(_catalogue) { Name = $"Base {_structures}", Mode = CoreMode.Base, GravityOn = true };
-        Building.Place(s, Int3.Zero, Building.Make(s, _catalogue.CoreType));
+        Building.Place(s, Int3.Zero, Building.Make(s, _catalogue.CoreType), Claim.Sleepers);
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
         float heading = MathX.Heading(frame.Basis.GetRotationQuaternion().ToNumerics());
@@ -656,7 +657,7 @@ public sealed partial class BuildTool
         }
         _pack.Grid.Reconcile();
         Count(bill);
-        Building.Place(s, coreCell, core);
+        Building.Place(s, coreCell, core, Claim.Sleepers);
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
         float heading = MathX.Heading(frame.Basis.GetRotationQuaternion().ToNumerics());
@@ -744,7 +745,7 @@ public sealed partial class BuildTool
     void Set(Vessel v, Int3 cell, Block block)
     {
         Structure s = v.Structure;
-        Building.Place(s, cell, block);
+        Building.Place(s, cell, block, Claim.Sleepers);
         _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);

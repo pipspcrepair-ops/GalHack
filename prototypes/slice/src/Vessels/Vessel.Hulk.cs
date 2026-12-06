@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using CapitalBase.Core;
 using CapitalBase.World;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -79,9 +80,8 @@ public sealed partial class Vessel : ILiftHull
     {
         if (Structure.Core != null) return $"{Name} · HAS A CORE";
         Block core = Building.Make(Structure, Zone.Data.Catalogue.Type("core"));
-        PlaceError e = Building.Place(Structure, cell, core, null, Building.DefaultOwner);
+        PlaceError e = Building.Place(Structure, cell, core, Claim.Sleepers);
         if (e != PlaceError.None) return $"CORE WON'T SEAT · {e}";
-        Structure.Owner = Building.DefaultOwner;
         ApplyEdits();
         Claimed(inOrbit: false);
         return null;

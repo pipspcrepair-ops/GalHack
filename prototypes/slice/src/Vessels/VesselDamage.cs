@@ -192,7 +192,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         _v.Storage.CapacitySu = BuildingBridge.StorageCapacity(S);
         Bill overflow = _v.Storage.TakeOverflow();
         S.CargoSu = _v.Storage.UsedSu;
-        if (!overflow.IsEmpty) _v.Zone.Loot.Spill(overflow, new Vector3(at.X, MathF.Max(at.Y - 0.2f, _v.Zone.GroundAt(at.X, at.Z).Y), at.Z));
+        if (!overflow.IsEmpty) _v.Zone.Loot.Spill(overflow, new Vector3(at.X, MathF.Max(at.Y - 0.2f, _v.Zone.GroundAt(at.X, at.Z).Y), at.Z), S.Claim, null); // its cargo keeps its claim: a stranger's is never ours
 
         _v.ApplyEdits();
         if (S.Count == 0) _v.Zone.Remove(_v);

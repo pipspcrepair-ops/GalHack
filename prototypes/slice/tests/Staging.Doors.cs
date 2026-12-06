@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -153,7 +154,7 @@ public partial class Staging
         var foot = new Int3(-3, 0, -3);
         Building.Remove(s, foot, null);
         Orientations.TryParse("+y-x", out int rot);
-        PlaceError placed = Building.Place(s, foot, Building.Make(s, s.Catalogue.Type("door"), null, rot));
+        PlaceError placed = Building.Place(s, foot, Building.Make(s, s.Catalogue.Type("door"), null, rot), Claim.None);
         v.ApplyEdits();
         GD.Print($"(door block: {placed}, {s.TypeOf(s.Get(foot)).Id}, over it {(s.Has(foot + Int3.UnitY) ? s.TypeOf(s.Get(foot + Int3.UnitY)).Id : "nothing")})");
         foreach (int x in _drive.Wait(30)) yield return x;

@@ -1,3 +1,4 @@
+using GalHack.Claims;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
 using System;
@@ -472,9 +473,9 @@ public partial class ProductionTest : TestBase
     {
         // A core and one large container, set up directly (not part of the sequence under test).
         var s = new Structure(_blocks);
-        Building.Place(s, Int3.Zero, Building.Make(s, _blocks.CoreType));
+        Building.Place(s, Int3.Zero, Building.Make(s, _blocks.CoreType), Claim.Sleepers);
         container = new Int3(0, 1, 0);
-        Building.Place(s, container, Building.Make(s, _blocks.Type("container")));
+        Building.Place(s, container, Building.Make(s, _blocks.Type("container")), Claim.None);
         return s;
     }
 

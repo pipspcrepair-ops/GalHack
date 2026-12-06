@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -306,7 +307,7 @@ public partial class PhysicsTest : Node
         int roof = scratch.Structure.Bounds().max.Y;
         while (!scratch.Structure.TryGet(new SInt3(0, roof, 0), out _)) roof--;
         var cell = new SInt3(0, roof + 1, 0);
-        PlaceError placed = Building.Place(scratch.Structure, cell, Building.Make(scratch.Structure, scratch.Structure.Catalogue.Type("iron-plated")));
+        PlaceError placed = Building.Place(scratch.Structure, cell, Building.Make(scratch.Structure, scratch.Structure.Catalogue.Type("iron-plated")), Claim.None);
         var watch = Stopwatch.StartNew();
         scratch.ApplyEdits();
         double ms = watch.Elapsed.TotalMilliseconds;
@@ -2368,7 +2369,7 @@ public partial class PhysicsTest : Node
             if (Building.Check(s, cell, block) != PlaceError.None) continue;
             N.Vector3 centre = ship.Body.ToParent(StructureBridge.CellCenter(s, cell));
             Teleport(body, centre - N.Vector3.UnitY * 0.5f + N.Vector3.UnitY * (body.Kind == BodyKind.Crate ? 0.1f : 0f), notify: false);
-            Building.Place(s, cell, block);
+            Building.Place(s, cell, block, Claim.None);
             ship.ApplyEdits();
             return true;
         }

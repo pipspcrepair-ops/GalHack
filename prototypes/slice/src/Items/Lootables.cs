@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using Godot;
@@ -51,9 +52,9 @@ public sealed class Lootable
     public Node3D Node;
     public bool IsEmpty => Storage.IsEmpty;
 
-    /// <summary>A bag of the sleeper's own: marked on the compass and the map.</summary>
-    public bool Yours;
-    /// <summary>Whose bag or body it was (a creature, a townsperson; null: the sleeper's).</summary>
+    /// <summary>Who claims it (ARCHITECTURE.md 3): the Sleepers' bags and lockers are ours, marked on the compass and the map; a body, and what's left of one, is no one's.</summary>
+    public Claim Claim { get; init; }
+    /// <summary>Its label: whose things or body it was, of any kind (a sleeper, a person, a creature), or none. "Ours" never reads it.</summary>
     public object Owner;
     /// <summary>A bag in the air (tossed, or falling onto what is under it): how fast it goes; null once it rests.</summary>
     public Vector3? Flying;
@@ -98,12 +99,12 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>How fast things fall here, m/s²: the zone's own gravity (none in orbit; a bag made outside any zone, a test's, a start world's).</summary>
     float Fall => GetParent() is Slice.Surface.SurfaceZone zone ? zone.Physics.Zone.Strength : GalHack.Physics.Units.StandardGravity;
 
-    public Lootable Create(LootKind kind, string name, Vector3 at, int columns, int rows, Bill contents = null)
+    public Lootable Create(LootKind kind, string name, Vector3 at, int columns, int rows, Claim claim, Bill contents = null)
     {
         var storage = SharedStorage.Unbounded(Items, name);
         var loot = new Lootable
         {
-            Id = _nextId++, Kind = kind, Name = name, Position = at,
+            Id = _nextId++, Kind = kind, Name = name, Position = at, Claim = claim,
             Grid = new ItemGrid(storage, columns, rows, growable: true),
         };
         if (contents != null) storage.AddAll(contents);
@@ -116,43 +117,45 @@ public partial class Lootables : Node3D, ILookTargets
     }
 
     /// <summary>A bag set down on what is under a point, holding the items: its bottom flat on that face, upright to it.</summary>
-    public Lootable Bag(Bill items, Vector3 at, string name, Color colour, bool yours = false, object owner = null)
+    public Lootable Bag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner)
     {
-        Lootable bag = NewBag(items, at, name, colour, yours, owner);
+        Lootable bag = NewBag(items, at, name, colour, claim, owner);
         Rest(bag, at);
         return bag;
     }
 
     /// <summary>A bag thrown from a point (where it is held) to come down at another, on a real arc: a lob, up and down in well under a second; it rests where it first meets something under it.</summary>
-    public Lootable Toss(Bill items, Vector3 from, Vector3 to, string name, Color colour, object owner = null)
+    public Lootable Toss(Bill items, Vector3 from, Vector3 to, string name, Color colour, Claim claim, object owner)
     {
         Vector3 start = from + Vector3.Down * BagHeight * 0.5f; // (its bottom: held by its middle)
-        Lootable bag = NewBag(items, start, name, colour, false, owner);
+        Lootable bag = NewBag(items, start, name, colour, claim, owner);
         Vector3 flat = new(to.X - start.X, 0f, to.Z - start.Z);
         float time = Math.Clamp(0.35f + flat.Length() * 0.06f, 0.4f, 1f);
         bag.Flying = new Vector3(flat.X / time, (to.Y - start.Y) / time + 0.5f * Fall * time, flat.Z / time);
         return bag;
     }
 
-    /// <summary>What's left of a body once it's gone, in one bag set down where it lay (owner): nothing left, no bag.</summary>
-    public Lootable Leftovers(Bill items, Vector3 at, Color colour, object owner) =>
-        items.IsEmpty ? null : Bag(items, Settle != null ? Settle(at) : at, "Bag", colour, owner: owner);
+    /// <summary>What's left of a body once it's gone, in one bag set down where it lay (owner), with the body's claim: nothing left, no bag.</summary>
+    public Lootable Leftovers(Bill items, Vector3 at, Color colour, Claim claim, object owner) =>
+        items.IsEmpty ? null : Bag(items, Settle != null ? Settle(at) : at, "Bag", colour, claim, owner);
 
-    /// <summary>Puts the sleeper's things into their bag lying within 2.5 m of a spot, or a new one set down there.</summary>
-    public Lootable Spill(Bill items, Vector3 at)
+    /// <summary>
+    /// Puts things down with their claim and label: into a bag of the same claim and label lying within 2.5 m of a spot, or a new
+    /// one set down there. A stranger's cargo spills into a bag that is theirs, never ours.
+    /// </summary>
+    public Lootable Spill(Bill items, Vector3 at, Claim claim, object owner)
     {
         if (items == null || items.IsEmpty) return null;
-        Lootable near = All.Where(l => l.Kind == LootKind.Bag && l.Yours && l.Flying == null && l.Position.DistanceTo(at) < 2.5f).OrderBy(l => l.Position.DistanceTo(at)).FirstOrDefault();
-        if (near == null) return Bag(items, at, "Your bag", YourColour, yours: true);
+        Lootable near = All.Where(l => l.Kind == LootKind.Bag && l.Claim == claim && Equals(l.Owner, owner) && l.Flying == null && l.Position.DistanceTo(at) < 2.5f).OrderBy(l => l.Position.DistanceTo(at)).FirstOrDefault();
+        if (near == null) return claim.Ours ? Bag(items, at, "Your bag", YourColour, claim, owner) : Bag(items, at, "Bag", HideColour, claim, owner);
         near.Storage.AddAll(items);
         near.Grid.Reconcile();
         return near;
     }
 
-    Lootable NewBag(Bill items, Vector3 at, string name, Color colour, bool yours, object owner)
+    Lootable NewBag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner)
     {
-        Lootable bag = Create(LootKind.Bag, name, at, BagSize[0], BagSize[1], items);
-        bag.Yours = yours;
+        Lootable bag = Create(LootKind.Bag, name, at, BagSize[0], BagSize[1], claim, items);
         bag.Owner = owner;
         bag.Radius = BagRadius;
         bag.Node.GlobalBasis = new Basis(Vector3.Up, bag.Id * 2.4f); // (each lies its own way round)
@@ -254,7 +257,7 @@ public partial class Lootables : Node3D, ILookTargets
             if (l.Flying is Vector3 v) { Fly(l, v, dt); continue; }
             if (l.Gone?.Invoke() == true && l != Open)
             {
-                Leftovers(l.Storage.Contents, l.Position, l.Colour, l.Owner);
+                Leftovers(l.Storage.Contents, l.Position, l.Colour, l.Claim, l.Owner);
                 l.Node.QueueFree();
                 All.RemoveAt(i);
                 continue;

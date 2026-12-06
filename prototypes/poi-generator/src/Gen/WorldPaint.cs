@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Linq;
+using GalHack.Claims;
 
 namespace PoiGenerator.Gen;
 

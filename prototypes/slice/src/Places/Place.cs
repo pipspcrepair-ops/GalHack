@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator;
@@ -34,6 +35,12 @@ public partial class Place : Node3D
     public PlaceMemory Memory { get; private set; }
     public PoiSite Site => Memory.Site;
     public PoiInstance Inst => Memory.Inst;
+
+    /// <summary>Its core block still stands (a faction's place has one; shot out, it's gone).</summary>
+    public bool CoreStands => Inst.HasCore && Inst.Blocks.Get(Inst.CoreCell).Type == BlockType.Core;
+
+    /// <summary>Its claim, its core's (ARCHITECTURE.md 6, Wreck): its family's faction while its core stands, else no one's.</summary>
+    public Claim Claim => CoreStands ? Claim.Of(Inst.Family.Faction) : Claim.None;
     public PoiPlaces Places { get; private set; }
 
     /// <summary>Everything is in: the planet's far drawing of it is hidden and this one answers.</summary>

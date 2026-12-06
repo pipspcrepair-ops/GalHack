@@ -104,10 +104,10 @@ public static class Connectivity
         return wrecks;
     }
 
-    /// <summary>Moves blocks into a new unowned structure at the same grid coordinates, keeping damage, state and paint.</summary>
+    /// <summary>Moves blocks into a new structure (no core, so no claim) at the same grid coordinates, keeping damage, state and paint.</summary>
     public static Structure Extract(Structure s, IEnumerable<Int3> cells, string name)
     {
-        var wreck = new Structure(s.Catalogue) { Name = name, Owner = null, Mode = s.Mode, GravityOn = s.GravityOn };
+        var wreck = new Structure(s.Catalogue) { Name = name, Mode = s.Mode, GravityOn = s.GravityOn };
         foreach (Int3 p in cells)
         {
             // A block spanning several cells moves whole with its anchor: its fillers are written with it.

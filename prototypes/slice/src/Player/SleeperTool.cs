@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Terrain;
@@ -174,7 +175,7 @@ public sealed class SleeperTool
         Aim();
         // On a block of ours: outlined, with what comes back. Someone else's isn't ours to take down.
         OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown();
-        if (OnStructure && !Ours(Builder.TargetVessel)) { OnStructure = false; Builder.Hide(); }
+        if (OnStructure && !TakesWhole(Builder.TargetVessel)) { OnStructure = false; Builder.Hide(); }
         if (OnStructure) TargetLabel = Builder.Verdict;
         BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Bolt.Range);
         Firing = trigger && !_suit.Dead && Mode == ToolMode.Gather;
@@ -689,8 +690,11 @@ public sealed class SleeperTool
     /// <summary>The hit points of a deco piece (a piece with none stated takes 120).</summary>
     static float DecoHp(string piece) => Decor.Shared.Catalogue.Piece(piece).Hp is > 0 and var hp ? hp : 120f;
 
-    /// <summary>A sleeper's structure, or one with no core: its blocks are ours to take back whole.</summary>
-    public static bool Ours(Slice.Vessels.Vessel v) => v.Structure.Core == null || v.Structure.Owner == GalHack.Structures.Building.DefaultOwner;
+    /// <summary>
+    /// A structure whose blocks come back whole: one of ours, or one with no core, so no claim (owner, 4 Dec: a block not attached
+    /// to our core comes back as its construction components). Anyone else's core holds its blocks.
+    /// </summary>
+    public static bool TakesWhole(Slice.Vessels.Vessel v) => v.Structure.Claim == Claim.None || v.Structure.Claim.Ours;
 
     /// <summary>
     /// A structure's block: ours (a sleeper's core, or none), it comes away whole into the bag at once;
@@ -703,7 +707,7 @@ public sealed class SleeperTool
         if (!s.TryGetBlock(cell, out SInt3 anchor, out GalHack.Structures.Block b)) return;
         float size = s.Grid.CellSize;
         Vector3 centre = v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.BlockCenter(s, anchor, b));
-        if (Ours(v))
+        if (TakesWhole(v))
         {
             Strike(centre, Vector3.One * size * 0.5f, 3);
             int before = Builder.TakenDown, decos = v.Decos.Count;

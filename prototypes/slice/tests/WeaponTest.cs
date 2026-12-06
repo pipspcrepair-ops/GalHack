@@ -813,7 +813,7 @@ public partial class WeaponTest : Node
         s.Name = "MineCarrier";
         Vector3 side = Bearing(12f, 0f, dir);
         Vector3 g = Zone.GroundAt(Feet.X + side.X * 9f, Feet.Z + side.Z * 9f);
-        Vessel v = Vessel.Spawn(Zone, s, new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
         foreach (int x in _drive.Wait(90)) yield return x;
         placed = Arms.Placements;
         Vector3 aim = v.Body.Position.ToGodot();
@@ -890,7 +890,7 @@ public partial class WeaponTest : Node
             Structure s = Zone.Data.Blueprint("starter.gbp");
             s.Name = $"Target {d.Code}";
             Vector3 g = Zone.GroundAt(Feet.X + vd.X * 16f, Feet.Z + vd.Z * 16f);
-            Vessel ship = Vessel.Spawn(Zone, s, new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
+            Vessel ship = Vessel.Spawn(Zone, TestRows.Ours(s), new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in Ready(gun)) yield return x;
             float near = d.Cone != null ? 4f : d.Swarm != null ? 7f : 9f;

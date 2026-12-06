@@ -322,17 +322,13 @@ public partial class PoiPlaces : ILookTargets
             m.BlockDamage[h.Cell] = done;
             if (done >= BlockInfo.HitPoints(b))
             {
-                h.Place.Inst.Blocks.Set(h.Cell, Block.Air);
+                h.Place.Inst.Blocks.Set(h.Cell, Block.Air); // the place's claim goes with its core (Place.Claim)
                 Removed(h.Place, new List<Int3> { h.Cell });
-                CoreDestroyed?.Invoke(h.Place);
             }
             return false;
         }
         return h.Place.SecretAt(h.Cell) is SecretRoom s && Hurt(h.Place, s, damage);
     }
-
-    /// <summary>A faction's core was shot out (no start world has one): the place is nobody's now.</summary>
-    public event Action<Place> CoreDestroyed;
 
     /// <summary>
     /// A hazard went up: its heart (zone frame), its reach and its damage at the heart. The place's own

@@ -143,7 +143,7 @@ public partial class TabMenuTest : FocusScene
         Vector3 pad = Play.FlatSpot(_game.Survivor.WorldFeet, 20f, Rolled.Next(6), span: 10f);
         Playthrough.Clearing(_game.Zone, pad, 12f);
         GalHack.Structures.Structure plan = _game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint);
-        Vessel v = Vessel.Spawn(_game.Zone, plan, (pad + Vector3.Up * 2.5f).ToNumerics(), 0f, landed: true);
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(plan), (pad + Vector3.Up * 2.5f).ToNumerics(), 0f, landed: true);
         GD.Print($"  (set-up: the {v.Name} set down whole at {pad})");
         foreach (int x in StandAt(_game, pad + new Vector3(7f, 0f, 0f))) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;

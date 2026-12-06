@@ -1,4 +1,5 @@
 using System;
+using Slice.Player;
 using Godot;
 using PoiGenerator.Gen;
 using Wildlife;
@@ -202,7 +203,7 @@ public sealed partial class Town
     /// <summary>A place's walking grid with nobody living there yet, to walk people through it one by one (tests).</summary>
     public static Town Walking(PlaceMemory m)
     {
-        var town = new Town(m, new Townsfolk());
+        var town = new Town(m, new Townsfolk(), new FactionRecord()); // nobody lives there: no one's standing is read
         town._nav = Place.FootNavOf(m);
         town._parts = PlaceParts.Of(m);
         town._fixed = PlaceParts.Fixed(m);

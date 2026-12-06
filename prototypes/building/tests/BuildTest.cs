@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
@@ -138,7 +139,7 @@ public partial class BuildTest : Node
             "an empty structure only takes a core (the starter block)");
 
         Structure s = NewShip();
-        Check(s.Owner == Building.DefaultOwner && s.Core == Int3.Zero, "placing the core starts the structure and sets its owner");
+        Check(s.Claim == Claim.Sleepers && s.Core == Int3.Zero, "placing the core starts the structure and claims it for whoever placed it");
         Check(Place(s, 1, 0, 0, _steel) == PlaceError.None, "a block attaches to the core through a shared face");
         Check(Place(s, 1, 0, 0, _steel) == PlaceError.Occupied, "a second block in an occupied cell is rejected (no overlaps)");
         Check(Place(s, 5, 5, 5, _steel) == PlaceError.NotAttached, "a floating block is rejected (must attach)");
@@ -160,14 +161,14 @@ public partial class BuildTest : Node
         var sym = Symmetry.Through(Int3.Zero);
         sym.X = true;
 
-        var placed = Building.PlaceSymmetric(s, new Int3(1, 0, 0), Block(s, _steel), sym);
+        var placed = Building.PlaceSymmetric(s, new Int3(1, 0, 0), Block(s, _steel), sym, Claim.None);
         Check(placed.Count == 2 && placed.All(p => p.error == PlaceError.None) && s.Has(new Int3(-1, 0, 0)),
             "an X mirror places the copy on the far side");
 
         Orientations.TryParse("+y+x", out int facingRight);
         var slope = Block(s, _steel, "slope", facingRight);
         slope.Paint[Dir.PosX] = s.Palette.Intern(Paint.Solid(0xe85d04));
-        Building.PlaceSymmetric(s, new Int3(2, 0, 0), slope, sym);
+        Building.PlaceSymmetric(s, new Int3(2, 0, 0), slope, sym, Claim.None);
         Block a = s.Get(new Int3(2, 0, 0)), b = s.Get(new Int3(-2, 0, 0));
         Check(Orientations.Name(b.Rot) == "+y-x", $"a slope facing +x mirrors to one facing -x (got {Orientations.Name(b.Rot)})");
         bool facesMirror = Dirs.All.All(d => s.AttachCoverage(a, d) == s.AttachCoverage(b, d.Mirror(0)));
@@ -234,15 +235,17 @@ public partial class BuildTest : Node
         if (wreck == null) return;
         Check(s.Count + wreck.Count + report.Destroyed.Count == before,
             $"total block count is conserved ({s.Count} + {wreck.Count} + 1 destroyed = {before})");
-        Check(s.Owner == Building.DefaultOwner && s.Core == Int3.Zero, "the core side keeps its owner");
-        Check(wreck.Owner == null && wreck.Core == null && wreck.IsWreck, "the wreck is unowned and has no core");
+        Check(s.Claim == Claim.Sleepers && s.Core == Int3.Zero, "the core side keeps its claim");
+        Check(wreck.Claim == Claim.None && wreck.Core == null && wreck.IsWreck, "the wreck has no core, so no claim");
         Check(Math.Abs(s.CargoSu + wreck.CargoSu - 5000) < 1e-9 && wreck.CargoSu == 5000,
             "cargo is conserved: it went with the container that broke away");
         Check(Building.PaintOf(wreck, new Int3(4, 0, 0), Dir.PosX)?.Pattern == Pattern.Hazard, "the wreck keeps its paint");
         Check(!StructureStats.Compute(wreck).Flies, "the wreck's components stop working (no core)");
 
-        Check(Building.Place(wreck, new Int3(5, 0, 0), Block(wreck, _core), owner: "salvager") == PlaceError.None
-              && wreck.Owner == "salvager" && !wreck.IsWreck, "placing a core claims the wreck");
+        Check(Building.Place(wreck, new Int3(5, 0, 0), Block(wreck, _core), Claim.Of(Faction.Reavers)) == PlaceError.None
+              && wreck.Claim == Claim.Of(Faction.Reavers) && !wreck.IsWreck, "placing a core claims the wreck");
+        Damage.Hit(wreck, new Int3(5, 0, 0), DamageType.Kinetic, 100_000, new DamageReport());
+        Check(wreck.Core == null && wreck.Claim == Claim.None, $"its core shot out, the structure is nobody's again (claim {wreck.Claim})");
 
         // The multi-tool can cut too: the cut-off part becomes a wreck rather than vanishing.
         Structure t = NewShip();
@@ -638,6 +641,13 @@ public partial class BuildTest : Node
         string a = Blueprint.Save(s), b = Blueprint.Save(Blueprint.Load(a, _cat, out _));
         Check(a == b && a.Contains("open") && a.Contains("hp=") && a.Contains("cargo 1234.5"),
             "damage, open doors and cargo round-trip byte for byte");
+
+        // A core's claim rides in its blueprint (a structure's record): a crossing or a fold brings it back the same.
+        Structure theirs = Blueprint.Load(a.Replace("core claim=sleepers", "core claim=reavers"), _cat, out _);
+        Check(a.Contains("core claim=sleepers") && theirs?.Claim == Claim.Of(Faction.Reavers) && Blueprint.Save(theirs).Contains("core claim=reavers"),
+            $"a core's claim rides in its blueprint: ours stays ours, theirs stays theirs ({theirs?.Claim})");
+        Structure design = Blueprint.Load(a.Replace(" claim=sleepers", ""), _cat, out _);
+        Check(design != null && design.Core != null && design.Claim == Claim.None, $"a design's core says no claim, and it is nobody's ({design?.Claim})");
     }
 
     void TestValidator()
@@ -662,6 +672,8 @@ public partial class BuildTest : Node
             ("schema galhack.blueprint\nversion 1\ngrid 3m\nblock 0 0 0 core\n", "unknown grid", "an unknown grid"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated hp=99999\n", "outside", "hit points above the maximum"),
             (head + "block 0 0 0 core\nwibble\n", "unknown statement", "a junk line"),
+            (head + "block 0 0 0 core\nblock 1 0 0 iron-plated claim=sleepers\n", "only a core takes a claim", "a claim on a block that isn't a core"),
+            (head + "block 0 0 0 core claim=nobody\n", "bad claim", "a claim naming no faction"),
         };
         foreach (var (text, expect, what) in cases)
         {
@@ -718,7 +730,7 @@ public partial class BuildTest : Node
                 int rot = t.IsArmor || BlockType.Has(t.AttachFaces, Dir.NegY) ? 0 : backDown;
                 tried++;
                 var (lo, hi) = Footprint.Box(t, rot);
-                if (Building.Place(s, new Int3(x0 - lo.X, 1 - lo.Y, -lo.Z), Building.Make(s, t, shape, rot)) == PlaceError.None) placedOk++;
+                if (Building.Place(s, new Int3(x0 - lo.X, 1 - lo.Y, -lo.Z), Building.Make(s, t, shape, rot), Claim.None) == PlaceError.None) placedOk++;
                 x0 += hi.X - lo.X + 1;
             }
         }
@@ -790,7 +802,7 @@ public partial class BuildTest : Node
     Structure NewShip()
     {
         var s = new Structure(_cat);
-        Building.Place(s, Int3.Zero, Block(s, _core));
+        Building.Place(s, Int3.Zero, Block(s, _core), Claim.Sleepers);
         return s;
     }
 
@@ -824,7 +836,7 @@ public partial class BuildTest : Node
     {
         int o = 0;
         if (rot != null) Orientations.TryParse(rot, out o);
-        return Building.Place(s, new Int3(x, y, z), Block(s, t, shape, o));
+        return Building.Place(s, new Int3(x, y, z), Block(s, t, shape, o), Claim.None);
     }
 
     static bool Near(double a, double b, double eps = 1e-6) => Math.Abs(a - b) <= eps * Math.Max(1, Math.Abs(b));

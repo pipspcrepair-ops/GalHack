@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 
 namespace GalHack.Structures;
 
@@ -87,8 +88,6 @@ public sealed class Inventory
 /// </summary>
 public static class Building
 {
-    public const string DefaultOwner = "player";
-
     /// <summary>A new block at full health with no paint.</summary>
     public static Block Make(Structure s, BlockType type, ShapeDef shape = null, int rot = Orientations.Identity)
     {
@@ -139,17 +138,17 @@ public static class Building
     }
 
     /// <summary>
-    /// Places one block. Placing a core on an empty structure starts it; placing one on a wreck
-    /// claims the wreck for <paramref name="owner"/>.
+    /// Places one block for whoever places it (<paramref name="claim"/>, stated by every caller). Placing a core on an empty
+    /// structure starts it and claims it for them; placing one on a wreck claims the wreck. Any other block leaves the claim as it is.
     /// </summary>
-    public static PlaceError Place(Structure s, Int3 p, Block b, Inventory inventory = null, string owner = DefaultOwner)
+    public static PlaceError Place(Structure s, Int3 p, Block b, Claim claim, Inventory inventory = null)
     {
         PlaceError error = Check(s, p, b);
         if (error != PlaceError.None) return error;
         if (inventory != null && !inventory.TryTake(s.Catalogue.CostOf(b))) return PlaceError.NotEnoughMaterials;
         b.Hp = s.StatsOf(b).MaxHp;
-        s.Set(p, b);
-        if (s.TypeOf(b).IsCore) s.Owner = owner;
+        if (s.TypeOf(b).IsCore) s.SetCore(p, b, claim);
+        else s.Set(p, b);
         return PlaceError.None;
     }
 
@@ -192,11 +191,11 @@ public static class Building
     /// it can be, retrying so a copy may attach to another copy placed in the same action.
     /// </summary>
     public static List<(Placement copy, PlaceError error)> PlaceSymmetric(
-        Structure s, Int3 p, Block b, Symmetry sym, Inventory inventory = null, string owner = DefaultOwner)
+        Structure s, Int3 p, Block b, Symmetry sym, Claim claim, Inventory inventory = null)
     {
         List<Placement> copies = MirrorCopies(s, p, b, sym);
         var results = new List<(Placement, PlaceError)>();
-        PlaceError first = Place(s, copies[0].Pos, copies[0].Block, inventory, owner);
+        PlaceError first = Place(s, copies[0].Pos, copies[0].Block, claim, inventory);
         results.Add((copies[0], first));
         if (first != PlaceError.None) return results;
 
@@ -208,7 +207,7 @@ public static class Building
             progress = false;
             for (int i = pending.Count - 1; i >= 0; i--)
             {
-                PlaceError e = Place(s, pending[i].Pos, pending[i].Block, inventory, owner);
+                PlaceError e = Place(s, pending[i].Pos, pending[i].Block, claim, inventory);
                 if (e == PlaceError.None)
                 {
                     results.Add((pending[i], e));

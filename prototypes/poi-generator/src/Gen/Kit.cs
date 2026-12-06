@@ -3,32 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using GalHack.Claims;
 
 namespace PoiGenerator.Gen;
-
-/// <summary>
-/// The design's faction ids, the same ones the encounters prototype uses. None is for places
-/// nobody living built, such as Precursor ruins.
-/// </summary>
-public enum Faction : byte { None, Meridian, Exchange, Vharn, Kessari, Reavers, Freeholders, Hollow }
-
-public static class Factions
-{
-    /// <summary>The id in data files and saves: meridian, exchange, vharn, kessari, reavers, freeholders, hollow.</summary>
-    public static string Id(this Faction f) => f.ToString().ToLowerInvariant();
-
-    public static string DisplayName(this Faction f) => f switch
-    {
-        Faction.Meridian => "Meridian Combine",
-        Faction.Exchange => "Ledger Exchange",
-        Faction.Vharn => "Vharn Dominion",
-        Faction.Kessari => "Kessari Clans",
-        Faction.Reavers => "Carrion Reavers",
-        Faction.Freeholders => "Freeholders",
-        Faction.Hollow => "Hollow Bloom",
-        _ => "No one living",
-    };
-}
 
 public enum ModuleKind : byte { Entrance, Corridor, Room, Hall, Vault, Tower, Descent, Stair, Lift, Outdoor, Cave }
 
@@ -290,7 +267,7 @@ public static class KitParser
             {
                 case "kit": kit.Id = parts[1]; break;
                 case "name": kit.Name = string.Join(' ', parts.Skip(1)); break;
-                case "faction": kit.Faction = ParseEnum<Faction>(parts[1], Error); break;
+                case "faction": kit.Faction = Factions.TryData(parts[1], out Faction kf, out string kwhy) ? kf : throw Error(kwhy); break;
                 case "light": kit.Light = Rgb.Parse(parts[1]); break;
                 case "mood": kit.Mood = parts[1]; break;
                 case "palette": inPalette = true; break;

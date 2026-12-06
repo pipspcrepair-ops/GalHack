@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -112,7 +113,7 @@ public partial class ClimateTest : Node
         var shut = Blueprint.Load(text.ToString(), Zone.Data.Catalogue, out List<string> errors);
         Check(shut != null, $"the room's blueprint loads {string.Join("; ", errors)}");
         Vector3 site = Zone.GroundAt(feet.X + 30f, feet.Z);
-        Slice.Vessels.Vessel room = Slice.Vessels.Vessel.SpawnBase(Zone, shut, (site + Vector3.Up * 4f).ToNumerics(), 0f);
+        Slice.Vessels.Vessel room = Slice.Vessels.Vessel.SpawnBase(Zone, TestRows.Ours(shut), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         room.Storage.Add("biofuel", 20); // its generator's fuel, in its storage
         Vector3 inside = room.ToWorld(new N.Vector3(0f, 0.6f, 0f)); // on its floor
         Me.PlaceOutside(inside.ToNumerics());
@@ -218,7 +219,7 @@ public partial class ClimateTest : Node
         for (int k = 1; k <= 12 && Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count > 0; k++)
             at = Zone.GroundAt(Me.WorldFeet.X + MathF.Cos(k) * 30f * k, Me.WorldFeet.Z + MathF.Sin(k) * 30f * k);
         Check(Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count == 0, "set down with no structure anywhere near");
-        Slice.Vessels.Device node = Slice.Vessels.Device.PlaceClimate(Zone, at, 0f);
+        Slice.Vessels.Device node = Slice.Vessels.Device.PlaceClimate(Zone, at, 0f, Claim.Sleepers);
         var here = new Pos(at.X, at.Y + 0.1, at.Z);
         var far = new Pos(here.X + rules.Radius + 3, here.Y, here.Z);
         Exposure Now(Pos p) => _game.Suit.Exposure(p, _game.Suit.Sim.Time);

@@ -33,7 +33,7 @@ public partial class PhysicsTest
             N.Vector3 at = _w.Ground(-110f, -110f) + N.Vector3.UnitY * 40f; // where the stand-on yard stands, clear of everything
 
             // Down the flight: from the deck at its head, W toward its foot, looking the way it goes.
-            var s = new Structure(cat) { Name = "Flight", Mode = CoreMode.Base, Owner = Building.DefaultOwner, GravityOn = true };
+            var s = new Structure(cat) { Name = "Flight", Mode = CoreMode.Base, GravityOn = true };
             BlockType steel = cat.Type("iron-plated"), stairs = cat.Type("stairs");
             s.Set(new SInt3(-3, 0, 0), Building.Make(s, cat.CoreType));
             for (int x = -1; x <= 1; x++)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -157,7 +158,7 @@ public sealed partial class BuildTool
         Structure s = v.Structure;
         for (int i = 0; i < 4; i++)
         {
-            Building.Place(s, f.Corner(i), EmitterAt(s, f, i));
+            Building.Place(s, f.Corner(i), EmitterAt(s, f, i), Claim.Sleepers);
             if (v.IsBase) v.ClearGround(f.Corner(i));
         }
         f.Strength = FieldRules.TierOf(f.Tier)?.Strength ?? 0f;

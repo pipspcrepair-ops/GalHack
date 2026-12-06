@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using GalHack.Arms;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Physics.Engine;
@@ -223,7 +224,7 @@ public partial class SleeperToolTest : Node
 
     // ---- Blocks: ours whole into the bag, someone else's damaged for a share ---------------------
 
-    Vessel Row(string owner, bool core, float bearing, out S.Int3[] cells) => TestRows.Row(_game, owner, core, bearing, out cells);
+    Vessel Row(Claim claim, bool core, float bearing, out S.Int3[] cells) => TestRows.Row(_game, claim, core, bearing, out cells);
 
     float _bearing = float.NaN;
 
@@ -276,7 +277,7 @@ public partial class SleeperToolTest : Node
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
         foreach (var (label, core) in new[] { ("ours", true), ("no core", false) })
         {
-            Vessel v = Row(S.Building.DefaultOwner, core, NextBearing(), out S.Int3[] cells);
+            Vessel v = Row(Claim.Sleepers, core, NextBearing(), out S.Int3[] cells);
             foreach (int x in _drive.Wait(30)) yield return x;
             S.Int3 end = cells[3]; // the block stood on the first: up where the core can't be in front of it
             string item = BuildingBridge.ItemOf(items, v.Structure, v.Structure.Get(end)).Id;
@@ -284,12 +285,12 @@ public partial class SleeperToolTest : Node
             foreach (int x in _drive.LookAt(FaceOf(v, end), 6)) yield return x;
             string aimed = Aimed(v);
             foreach (int x in Blast(FaceOf(v, end))) yield return x;
-            Check(SleeperTool.Ours(v) && v.Structure.Count < count && _game.Pack[item] == bag + 1 && Tool.TakenWhole == whole + 1,
-                $"{label}: one blast and the block is back in the bag, whole (+{_game.Pack[item] - bag} {items.Item(item).Name}; core {(v.Structure.Core != null ? v.Structure.Owner : "none")}; {aimed})");
+            Check(SleeperTool.TakesWhole(v) && v.Structure.Count < count && _game.Pack[item] == bag + 1 && Tool.TakenWhole == whole + 1,
+                $"{label}: one blast and the block is back in the bag, whole (+{_game.Pack[item] - bag} {items.Item(item).Name}; core {(v.Structure.Core != null ? v.Structure.Claim : "none")}; {aimed})");
         }
 
         // Someone else's core: damaged a share at a time, arcs over it, a share of its bill as it goes.
-        Vessel theirs = Row("raiders", true, NextBearing(), out S.Int3[] row);
+        Vessel theirs = Row(Claim.Of(Faction.Reavers), true, NextBearing(), out S.Int3[] row);
         foreach (int x in _drive.Wait(30)) yield return x;
         // The first blast at the row's end: whichever of its blocks it meets first (from where you stand that may be another) is the one followed.
         S.Structure ts = theirs.Structure;
@@ -305,7 +306,7 @@ public partial class SleeperToolTest : Node
         string blockItem = BuildingBridge.ItemOf(items, ts, b).Id;
         var before = bill.ToDictionary(kv => kv.Key, kv => bag0.GetValueOrDefault(kv.Key));
         int whole0 = bag0.GetValueOrDefault(blockItem);
-        Check(!SleeperTool.Ours(theirs) && hurt.Count == 1 && Tool.Extracted == extracted + 1 && Fx.LightningArcs >= arcs + 3,
+        Check(!SleeperTool.TakesWhole(theirs) && hurt.Count == 1 && Tool.Extracted == extracted + 1 && Fx.LightningArcs >= arcs + 3,
             $"a raider core's block takes damage instead ({max:F0} to {hp:F0} hit points), the lightning arcing over it ({Fx.LightningArcs - arcs} arcs; {Aimed(theirs)}; on a block {Tool.OnBlock}, on a place {Tool.OnPlace}; the tool's look {(_game.Zone.Look(_game.Survivor, 10f, GalHack.Physics.Engine.Mask.Work, out LookHit lk) ? $"{lk.Vessel?.Name ?? (lk.Collider as Node)?.Name ?? "?"} at {lk.Distance:F2} m" : "nothing")}, hand {_game.Pack.Hand}, mode {Tool.Mode}, menu {_game.Menu.IsOpen}, screen {_game.MachineScreens?.Pointer?.Target != null})");
         foreach (int x in _drive.LookAt(FaceOf(theirs, cell), 6)) yield return x;
         foreach (int x in _drive.HoldPrimary(FaceOf(theirs, cell), 3000, () => !ts.Has(cell))) yield return x;
@@ -323,7 +324,7 @@ public partial class SleeperToolTest : Node
         GD.Print("-- wear: about 5 a second off blocks, deco pieces and doors on someone else's structure --");
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
         foreach (int x in MoveOn()) yield return x; // (clear of the earlier rows, none in the line of fire)
-        Vessel a = Row("raiders", true, NextBearing(), out S.Int3[] row);
+        Vessel a = Row(Claim.Of(Faction.Reavers), true, NextBearing(), out S.Int3[] row);
         foreach (int x in _drive.Wait(30)) yield return x;
         S.Structure s = a.Structure;
         float Total() => s.Blocks().Sum(x => x.block.Hp);
@@ -342,14 +343,14 @@ public partial class SleeperToolTest : Node
         var plan = _game.Builder.PlanDeco(a, panel, _game.Builder.TargetCell, _game.Builder.PlaceCell, 0);
         DecoPlaced placed = plan.Why == null ? a.AddDeco(panel.Id, _game.Builder.PlaceCell, 0, plan.Cells, plan.Local) : null;
         foreach (int x in _drive.HoldPrimary(top, 2400, () => placed == null || !a.Decos.Contains(placed))) yield return x;
-        Check(placed != null && placed.Worn > 0f && !a.Decos.Contains(placed) && SleeperTool.Ours(a) == false,
+        Check(placed != null && placed.Worn > 0f && !a.Decos.Contains(placed) && SleeperTool.TakesWhole(a) == false,
             $"a deco piece on someone else's structure is worn ({placed?.Worn ?? 0f:F0} hit points) and comes away ({plan.Why}; placed {placed != null}, pieces {a.Decos.Count}, cells {plan.Cells?.Count}, aimed {_game.Builder.AimedDeco() != null} on {_game.Builder.TargetCell}/{_game.Builder.PlaceCell}; block {a.Structure.Get(under).Hp:F0}; {Aimed(a)})");
 
         // A door.
-        Vessel d = Row("raiders", true, NextBearing(), out S.Int3[] cells);
+        Vessel d = Row(Claim.Of(Faction.Reavers), true, NextBearing(), out S.Int3[] cells);
         S.Catalogue cat = _game.Zone.Data.Catalogue;
         S.Int3 at = new(2, 1, 0);
-        var err = S.Building.Place(d.Structure, at, S.Building.Make(d.Structure, cat.Type("door-1x2x1")), null, "raiders");
+        var err = S.Building.Place(d.Structure, at, S.Building.Make(d.Structure, cat.Type("door-1x2x1")), Claim.None);
         d.ApplyEdits();
         foreach (int x in _drive.Wait(30)) yield return x;
         bool placedDoor = d.Structure.Has(at);
@@ -518,7 +519,7 @@ public partial class SleeperToolTest : Node
         GD.Print("-- repair: mends and restores with the ingredients, harmless --");
         ItemCatalogue items = _game.Zone.Data.Items;
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
-        Vessel v = TestRows.Row(_game, S.Building.DefaultOwner, true, NextBearing(), out S.Int3[] cells, off: 5f); // far enough that none of it stands at your feet
+        Vessel v = TestRows.Row(_game, Claim.Sleepers, true, NextBearing(), out S.Int3[] cells, off: 5f); // far enough that none of it stands at your feet
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in _drive.Tap(Key.Q)) yield return x;
         S.Structure s = v.Structure;
@@ -607,7 +608,7 @@ public partial class SleeperToolTest : Node
             $"with its bill in the bag, repair restores it where it stood: back at {first:F0} of {full:F0}, then filled whole (last: {Tool.LastMend})");
 
         // Harmless: a person and someone else's block in the cone come to no harm.
-        Vessel theirs = Row("raiders", true, NextBearing(), out S.Int3[] row);
+        Vessel theirs = Row(Claim.Of(Faction.Reavers), true, NextBearing(), out S.Int3[] row);
         foreach (int x in _drive.Wait(30)) yield return x;
         float blockHp = theirs.Structure.Get(row[^1]).Hp;
         foreach (int x in HoldRepair(FaceOf(theirs, row[^1]), 90)) yield return x;
@@ -637,7 +638,7 @@ public partial class SleeperToolTest : Node
     {
         foreach (int x in MoveOn()) yield return x;
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
-        Vessel theirs = Row("raiders", true, NextBearing(), out S.Int3[] row);
+        Vessel theirs = Row(Claim.Of(Faction.Reavers), true, NextBearing(), out S.Int3[] row);
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in _drive.LookAt(FaceOf(theirs, row[1]), 8)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;

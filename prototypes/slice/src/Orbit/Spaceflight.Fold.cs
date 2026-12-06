@@ -464,7 +464,7 @@ public partial class Spaceflight
     {
         if (a == null) return;
         foreach (SurfaceZone zone in a.Zones.ToList())
-        foreach (var (id, type, kept, items) in Ledger.KeptIn(ZoneName(zone)).ToList())
+        foreach (var (id, type, claim, kept, items) in Ledger.KeptIn(ZoneName(zone)).ToList())
         {
             if (_ids.ContainsValue(id)) continue; // there already
             // Its place and turn were kept in its zone's frame body's own (an orbit's world moves when it is entered again).
@@ -472,7 +472,7 @@ public partial class Spaceflight
             Vector3 at = (zone is OrbitZone o ? o.Home.ToWorld(kat) : kat).ToGodot();
             if (type == "structure" && kept.Blueprint != null)
             {
-                Structure s = Blueprint.Load(kept.Blueprint, zone.Data.Catalogue, out List<string> errors);
+                Structure s = Blueprint.Load(kept.Blueprint, zone.Data.Catalogue, out List<string> errors); // its core brings its claim back
                 if (s == null || errors.Count > 0) { GD.PrintErr($"fold: {id} didn't come back: {string.Join("; ", errors)}"); continue; }
                 Vessel w = Vessel.Spawn(zone, s, at.ToNumerics(), 0f, landed: false);
                 var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
@@ -481,7 +481,8 @@ public partial class Spaceflight
                 w.Storage.AddAll(items);
                 _ids[w] = id;
             }
-            else if (type == "container" && zone.Loot.Spill(items, at) is { } l) _ids[l] = id;
+            // A container comes back with its claim; its label (an object reference) is lost until T3.1a gives things IDs.
+            else if (type == "container" && zone.Loot.Spill(items, at, claim, null) is { } l) _ids[l] = id;
         }
     }
 

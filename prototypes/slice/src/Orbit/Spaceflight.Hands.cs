@@ -227,7 +227,7 @@ public partial class Spaceflight
         Int3 face = a.X >= a.Y && a.X >= a.Z ? new Int3(Math.Sign(n.X), 0, 0) : a.Y >= a.Z ? new Int3(0, Math.Sign(n.Y), 0) : new Int3(0, 0, Math.Sign(n.Z));
         Int3 cell = new(look.Cell.X + face.X, look.Cell.Y + face.Y, look.Cell.Z + face.Z);
         Block core = Building.Make(s, Game.Zone.Data.Catalogue.Type("core"));
-        PlaceError e = Building.Place(s, cell, core, null, Building.DefaultOwner);
+        PlaceError e = Building.Place(s, cell, core, GalHack.Claims.Claim.Sleepers);
         if (e != PlaceError.None)
         {
             Game.Say($"CORE WON'T SEAT · {e}", Tones.Caution);

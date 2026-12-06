@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Items.Production;
@@ -287,7 +288,7 @@ public partial class BuildTest : Node
             for (int rot = 0; rot < Orientations.Count; rot++)
             {
                 var s = new Structure(Blocks) { Mode = CoreMode.Flight };
-                Building.Place(s, Int3.Zero, Building.Make(s, Blocks.CoreType));
+                Building.Place(s, Int3.Zero, Building.Make(s, Blocks.CoreType), Claim.Sleepers);
                 Block b = Building.Make(s, type, null, rot);
                 Int3? cell = null;
                 foreach (Dir d in Dirs.All)
@@ -296,7 +297,7 @@ public partial class BuildTest : Node
                     if (Building.Check(s, at, b) == PlaceError.None) { cell = at; break; }
                 }
                 if (cell == null) { Fail($"{type.Id} in orientation {rot} attaches to no face of the core"); continue; }
-                Building.Place(s, cell.Value, b);
+                Building.Place(s, cell.Value, b, Claim.None);
                 placed++;
                 StructureStats st = StructureStats.Compute(s);
                 var spec = new StructureVessel(s, GameData.Shared.Handling);
@@ -313,15 +314,15 @@ public partial class BuildTest : Node
         Check(Checks.Failures == failed, $"{devices} device types in all {Orientations.Count} orientations: the same power, storage, crafting, control and torque; a thruster changes only its axis");
         // A chair gives no air: only a sealed room does.
         var room = new Structure(Blocks) { Mode = CoreMode.Flight };
-        Building.Place(room, new Int3(0, -1, 0), Building.Make(room, Blocks.CoreType));
+        Building.Place(room, new Int3(0, -1, 0), Building.Make(room, Blocks.CoreType), Claim.Sleepers);
         // The shell round a 1x2x3 chair: its cells are x 0, y 0..1, z 0..2.
         for (int x = -1; x <= 1; x++)
             for (int y = -1; y <= 2; y++)
                 for (int z = -1; z <= 3; z++)
                     if ((x != 0 || z is < 0 or > 2 || y is -1 or 2) && !(x == 0 && y == -1 && z == 0) && !room.Has(new Int3(x, y, z)))
-                        Building.Place(room, new Int3(x, y, z), Building.Make(room, Blocks.Type("steel")));
+                        Building.Place(room, new Int3(x, y, z), Building.Make(room, Blocks.Type("steel")), Claim.None);
         Int3 chair = new(0, 0, 0);
-        Check(Building.Place(room, chair, Building.Make(room, Blocks.Type("command-chair"))) == PlaceError.None, "a 1x2x3 command chair fits a 1 m wide, 2 m tall, 3 m deep space");
+        Check(Building.Place(room, chair, Building.Make(room, Blocks.Type("command-chair")), Claim.None) == PlaceError.None, "a 1x2x3 command chair fits a 1 m wide, 2 m tall, 3 m deep space");
         Check(Rooms.Detect(room).Sealed.Any(r => r.Cells.Contains(chair)), "a command chair inside a sealed shell sits in a sealed room");
         Building.Remove(room, new Int3(1, 1, 1), null);
         Check(!Rooms.Detect(room).Sealed.Any(r => r.Cells.Contains(chair)), "open a hole and the room leaks: the chair is no help");

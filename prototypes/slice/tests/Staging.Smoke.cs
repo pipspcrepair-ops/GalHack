@@ -98,7 +98,7 @@ public sealed partial class Staging
         foreach (int x in DamageSetting()) yield return x;
         Structure s = _game.Zone.Data.Blueprint("starter.gbp");
         s.Name = "Smoking";
-        Vessel v = Vessel.Spawn(_game.Zone, s, DamageSite(), 0.5f, landed: true);
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), DamageSite(), 0.5f, landed: true);
         foreach (int x in _drive.Wait(4)) yield return x;
         Vector3 at = SmokingDevice(v);
         Aim(at + new Vector3(1.8f, 1.2f, -2.6f), at + Vector3.Up * 0.8f);

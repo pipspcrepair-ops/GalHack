@@ -46,7 +46,7 @@ public partial class Game
         PlaceRules rules = PlaceRules.Shared;
         Places = new PoiPlaces
         {
-            Name = "Places", Zone = Zone, Focus = Focus,
+            Name = "Places", Zone = Zone, Focus = Focus, Sleepers = SleepersFaction,
             BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs, AheadSeconds = rules.AheadSeconds,
             Fauna = !Zone.HasLife || Zone.Wildlife.Life == null ? null : new PlaceFauna.Deep(Zone.Wildlife.Life, Zone.Planet, Zone.Wildlife.Livable) { Paths = Zone.Paths }, // no creatures on an airless world (its people are still planned)
         };

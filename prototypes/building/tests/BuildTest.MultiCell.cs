@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
@@ -38,7 +39,7 @@ public partial class BuildTest
     /// <summary>A core on a steel deck (-6..6, 0, -6..6): room to build on top in any direction.</summary>
     Structure MultiDeck()
     {
-        var s = new Structure(_cat) { Owner = Building.DefaultOwner };
+        var s = new Structure(_cat);
         for (int x = -6; x <= 6; x++)
             for (int z = -6; z <= 6; z++)
                 s.Set(new Int3(x, 0, z), Building.Make(s, x == 0 && z == 0 ? _cat.CoreType : _steel));
@@ -62,7 +63,7 @@ public partial class BuildTest
                 Block b = Building.Make(s, t, null, rot);
                 // Grown up from the deck, from the cell over (1, 0, 1).
                 Int3 anchor = Footprint.AnchorFor(t, rot, new Int3(1, 1, 1), Dir.PosY);
-                PlaceError e = Building.Place(s, anchor, b);
+                PlaceError e = Building.Place(s, anchor, b, Claim.None);
                 // A thruster turned with its nozzle (+z, not a mounting face) to the deck has nothing to attach by.
                 if (!Stands(t, rot))
                 {
@@ -134,7 +135,7 @@ public partial class BuildTest
             sym.Set(0, true, 0);
             Block b = Building.Make(s, _jet2, null, rot);
             Int3 anchor = Footprint.AnchorFor(_jet2, rot, new Int3(3, 1, 2), Dir.PosY);
-            var results = Building.PlaceSymmetric(s, anchor, b, sym);
+            var results = Building.PlaceSymmetric(s, anchor, b, sym, Claim.None);
             var cells = new HashSet<Int3>(Footprint.Cells(anchor, _jet2, rot));
             var mirrored = new HashSet<Int3>(cells.Select(c => sym.Mirror(c, 0)));
             var copyCells = results.Count == 2 ? new HashSet<Int3>(s.CellsOf(results[1].copy.Pos, s.Get(results[1].copy.Pos))) : new HashSet<Int3>();
@@ -147,7 +148,7 @@ public partial class BuildTest
         var between = Symmetry.Through(Int3.Zero);
         between.Set(0, true, 1); // the plane between x = 0 and x = 1
         Block door = Building.Make(st, _door2);
-        var placed = Building.PlaceSymmetric(st, new Int3(0, 1, 3), door, between);
+        var placed = Building.PlaceSymmetric(st, new Int3(0, 1, 3), door, between, Claim.None);
         Check(placed.Count == 1 && placed[0].error == PlaceError.None && st.Blocks().Count(x => x.block.Type == _door2.Index) == 1,
             $"a door across the plane is placed once ({placed.Count} copies)");
     }
@@ -157,7 +158,7 @@ public partial class BuildTest
     {
         Structure s = MultiDeck();
         var anchor = new Int3(2, 1, 2);
-        Building.Place(s, anchor, Building.Make(s, _box2));
+        Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         int cells = s.Count, blocks = s.BlockCount;
         int n = _box2.Cells;
         Int3 filler = anchor + Int3.UnitX;
@@ -169,11 +170,11 @@ public partial class BuildTest
         Check(one.All(kv => inv[kv.Key] == kv.Value) && inv.Total == one.Values.Sum(), $"one container's materials come back, not {n} ({inv.Total})");
 
         // Clearing any cell by hand clears all of it too: no half block is ever left.
-        Building.Place(s, anchor, Building.Make(s, _box2));
+        Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         s.Clear(anchor + Int3.UnitX);
         Check(s.Count == cells - n, "clearing one of its cells clears the whole block");
         // So does writing over one of its cells.
-        Building.Place(s, anchor, Building.Make(s, _box2));
+        Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         s.Set(anchor + Int3.UnitX, Building.Make(s, _steel));
         Check(s.Count == cells - n + 1 && !s.Has(anchor) && s.Has(anchor + Int3.UnitX), "a block written over one of its cells replaces the whole block");
     }
@@ -183,7 +184,7 @@ public partial class BuildTest
     {
         Structure s = MultiDeck();
         var anchor = new Int3(2, 1, 2);
-        Building.Place(s, anchor, Building.Make(s, _box2));
+        Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         float max = s.MaxHp(s.Get(anchor));
         var report = new DamageReport();
         Int3 filler = anchor + Int3.UnitX;
@@ -199,8 +200,8 @@ public partial class BuildTest
 
         // A blast over both its cells hits the block once, not twice.
         Structure a = MultiDeck(), b = MultiDeck();
-        Building.Place(a, anchor, Building.Make(a, _box2));
-        Building.Place(b, anchor, Building.Make(b, _container));
+        Building.Place(a, anchor, Building.Make(a, _box2), Claim.None);
+        Building.Place(b, anchor, Building.Make(b, _container), Claim.None);
         var centre = new System.Numerics.Vector3(2.5f, 1f, 2f);
         DamageReport ra = new(), rb = new();
         Damage.BlastInto(a, centre, 1.0f, DamageType.Explosive, 400f, ra);
@@ -210,7 +211,7 @@ public partial class BuildTest
 
         // A crash spread over it lands once, at the anchor.
         Structure c = MultiDeck();
-        Building.Place(c, anchor, Building.Make(c, _box2));
+        Building.Place(c, anchor, Building.Make(c, _box2), Claim.None);
         var crash = new DamageReport();
         Damage.Crash(c, new System.Numerics.Vector3(2.5f, 2.5f, 2f), -System.Numerics.Vector3.UnitY, 50f, crash);
         Check(c.RecentHits.Count(h => Footprint.Cells(anchor, _box2, 0).Contains(h.Cell)) == 1, "a crash over its top hits it once");
@@ -221,7 +222,7 @@ public partial class BuildTest
     {
         Structure s = MultiDeck();
         var anchor = new Int3(2, 1, 2);
-        Building.Place(s, anchor, Building.Make(s, _box2));
+        Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         int good = 0;
         foreach (Int3 c in Footprint.Cells(anchor, _box2, 0))
         {
@@ -239,7 +240,7 @@ public partial class BuildTest
 
         // An open door's cells pass air everywhere; a shut one seals all round.
         Structure t = MultiDeck();
-        Building.Place(t, anchor, Building.Make(t, _door2));
+        Building.Place(t, anchor, Building.Make(t, _door2), Claim.None);
         Check(Footprint.Cells(anchor, _door2, 0).All(c => _cat.SealMask(t.Get(c)) == 0x3f), "a shut 2x2x1 door is sealed in every cell");
         Building.Toggle(t, anchor + new Int3(1, 1, 0));
         Check(Footprint.Cells(anchor, _door2, 0).All(c => t.Get(c).Open && _cat.SealMask(t.Get(c)) == 0), "toggling it from a filler opens the whole door, every cell passing air");
@@ -263,7 +264,7 @@ public partial class BuildTest
         RoomReport r = Rooms.Detect(s);
         Check(!r.Sealed.Any() && r.LeakFaces.Count() == 4, $"the opening leaks at four faces ({r.LeakFaces.Count()})");
 
-        Check(Building.Place(s, new Int3(2, 1, 4), Building.Make(s, _door2)) == PlaceError.None, "the 2x2x1 door fits the opening");
+        Check(Building.Place(s, new Int3(2, 1, 4), Building.Make(s, _door2), Claim.None) == PlaceError.None, "the 2x2x1 door fits the opening");
         r = Rooms.Detect(s);
         Check(r.Sealed.Count() == 1 && !r.Leaking.Any() && r.Sealed.First().Cells.Count == 4 * 3 * 3,
             $"shut, it seals the room ({r.Sealed.Count()} sealed, {r.Leaking.Count()} leaking)");
@@ -282,7 +283,7 @@ public partial class BuildTest
         Structure s = MultiDeck();
         BlockType steel = _steel;
         var anchor = new Int3(2, 1, 2);
-        Building.Place(s, anchor, Building.Make(s, _box2));
+        Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         StructureStats st = StructureStats.Compute(s);
         Check(st.Containers == 1 && Near(st.StorageRaw, _box2.Storage) && st.Blocks == s.BlockCount && st.Blocks == 169 + 1,
             $"stats count it once: one container, {st.StorageRaw} SU, {st.Blocks} blocks");
@@ -378,11 +379,11 @@ public partial class BuildTest
     {
         Structure s = MultiDeck();
         Orientations.TryParse("+x-z", out int side);
-        Building.Place(s, new Int3(2, 1, 2), Building.Make(s, _box2));
+        Building.Place(s, new Int3(2, 1, 2), Building.Make(s, _box2), Claim.None);
         int jetRot = Enumerable.Range(0, Orientations.Count).First(o =>
             Building.Check(s, Footprint.AnchorFor(_jet2, o, new Int3(-2, 1, 3), Dir.PosY), Building.Make(s, _jet2, null, o)) == PlaceError.None && Footprint.WorldSize(_jet2, o).X == 2);
-        Check(Building.Place(s, Footprint.AnchorFor(_jet2, jetRot, new Int3(-2, 1, 3), Dir.PosY), Building.Make(s, _jet2, null, jetRot)) == PlaceError.None
-              && Building.Place(s, Footprint.AnchorFor(_door2, side, new Int3(-4, 1, -4), Dir.PosY), Building.Make(s, _door2, null, side)) == PlaceError.None,
+        Check(Building.Place(s, Footprint.AnchorFor(_jet2, jetRot, new Int3(-2, 1, 3), Dir.PosY), Building.Make(s, _jet2, null, jetRot), Claim.None) == PlaceError.None
+              && Building.Place(s, Footprint.AnchorFor(_door2, side, new Int3(-4, 1, -4), Dir.PosY), Building.Make(s, _door2, null, side), Claim.None) == PlaceError.None,
             $"a door on its side and a thruster lying along x ({Orientations.Name(jetRot)}) go down");
         Building.Toggle(s, s.Blocks().First(b => b.block.Type == _door2.Index).pos);
         string text = Blueprint.Save(s);
