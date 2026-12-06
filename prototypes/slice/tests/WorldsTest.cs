@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.View;
 using Godot;
@@ -11,6 +12,7 @@ using PlanetSurface;
 using Slice.Game;
 using Slice.Orbit;
 using Slice.Surface;
+using Slice.Ui;
 using Slice.Vessels;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -19,7 +21,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Each world in play is its own Godot world (root-fix task T2.2, slice 1). On a fresh world: the start surface, its orbit and
-/// its moon each have a World3D of their own, and the view draws the sleeper's; nothing physical sits outside a world; two
+/// its moon each have a World3D of their own, and the view draws the sleeper's; every world takes the sky's light, an inventory
+/// icon and the paperdoll never (T1.14); nothing physical sits outside a world; two
 /// running worlds never touch, nor see each other's bodies by a ray, with bodies staged at the same coordinates in each;
 /// parking a world pauses its space and nothing in it moves or ticks, while every body keeps its layers, masks, disable mode
 /// and space, and waking it resumes exactly, a rigid body in a cabin included; and through a climb, a descent stopped in its
@@ -98,6 +101,7 @@ public partial class WorldsTest : Node
         {
             NothingPhysicalOutsideAWorld();
             WorldsOfTheirOwn(surface, orbit, moon);
+            SkyLitByWorld(surface, orbit, moon);
             foreach (int x in TwoWorlds(surface, orbit)) yield return x;
             foreach (int x in TwoWorlds(surface, moon)) yield return x;
             PathsApart(surface, moon);
@@ -166,6 +170,68 @@ public partial class WorldsTest : Node
         Check(Viewer.Of(surface.Sky) == _game.Camera && Viewer.Of(orbit.Space) == null && Viewer.Of(moon.Sky) == null && Viewer.Of(_game.Figure) == _game.Camera,
             "the view's camera is for the drawn world's nodes and the view's own; a node of a world not drawn has none (no viewer)");
     }
+
+    // ---- The sky's light -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Every world takes the sky's light (T1.14): the start surface's, its orbit's, the moon's and the bunker's cabin's lights are
+    /// all among <see cref="SkyLit.Lights"/> and their meshes draw the sky field, a lamp and a plain block staged in each (a cabin
+    /// holds none of its own); an inventory icon and the paperdoll, offscreen views of their own, are left alone, the same lamp
+    /// and block staged in the icon too. Who decides is what a node belongs to, never the kind of viewport it sits in.
+    /// </summary>
+    void SkyLitByWorld(SurfaceZone surface, OrbitZone orbit, SurfaceZone moon)
+    {
+        ItemDef ore = _game.Zone.Data.Items.Items.First(i => i.Category == ItemCategory.Raw && _game.Icons.SourceOf(i) == ItemIcons.Source.StandIn);
+        SubViewport icon = _game.Icons.Render(ore);
+        var worlds = new (string Name, Node Holder)[] { ("surface", OwnWorld.Of(surface)), ("orbit", OwnWorld.Of(orbit)), ("moon", OwnWorld.Of(moon)), ("cabin", _game.Bunker.Ruin.Cabin) };
+        var staged = new List<Node>();
+        foreach (Node into in worlds.Select(w => w.Holder).Append(icon))
+            foreach (Node n in new Node[] { new OmniLight3D { Name = "StagedLamp", Visible = false }, new MeshInstance3D { Name = "StagedBlock", Mesh = new BoxMesh(), MaterialOverride = new StandardMaterial3D(), Visible = false } })
+            {
+                into.AddChild(n);
+                staged.Add(n);
+            }
+        string Seen(Node holder, bool taken)
+        {
+            List<Node> drawn = Drawn(holder).ToList();
+            int lights = drawn.Count(n => n is Light3D), meshes = drawn.Count - lights;
+            int lit = drawn.Count(n => n is Light3D l && SkyLit.Lights.Contains(l)), field = drawn.Count(n => n is GeometryInstance3D g && !MaterialsOf(g).Any(Plain));
+            bool ok = taken ? lit == lights && field == meshes : lit == 0 && field < meshes; // an icon's own model and its staged block plain
+            return $"{(ok ? "" : "NOT ")}{lit} of {lights} lights, {field} of {meshes} meshes";
+        }
+        var seen = worlds.Select(w => $"{w.Name} {Seen(w.Holder, true)}").ToList();
+        string iconSeen = Seen(icon, false), dollSeen = Seen(Paperdoll.Attach(_game), false);
+        Check(seen.Concat(new[] { iconSeen, dollSeen }).All(s => !s.StartsWith("NOT")) && SkyLit.Lights.Contains(_game.Torch),
+            $"every world takes the sky's light, each light among SkyLit's and each mesh drawing the field ({string.Join("; ", seen)}); an inventory icon's and the paperdoll's don't (icon {iconSeen}; paperdoll {dollSeen}); the view's head torch is lit {SkyLit.Lights.Contains(_game.Torch)}");
+        foreach (Node n in staged) n.Free();
+        icon.Free();
+    }
+
+    /// <summary>The lights (but suns) and meshes a viewport draws: a world's own and its cabins', never an offscreen view's held in it.</summary>
+    static IEnumerable<Node> Drawn(Node n, bool top = true)
+    {
+        if (!top && n is Viewport and not OwnWorld) yield break;
+        if (n is GeometryInstance3D or Light3D and not DirectionalLight3D) yield return n;
+        foreach (Node k in n.GetChildren())
+            foreach (Node d in Drawn(k, false)) yield return d;
+    }
+
+    /// <summary>The materials a mesh draws with.</summary>
+    static IEnumerable<Material> MaterialsOf(GeometryInstance3D g)
+    {
+        Mesh mesh = g is MeshInstance3D m ? m.Mesh : (g as MultiMeshInstance3D)?.Multimesh?.Mesh;
+        if (g.MaterialOverride != null) yield return g.MaterialOverride;
+        else if (mesh != null)
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+                yield return (g as MeshInstance3D)?.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i);
+    }
+
+    /// <summary>A plain lit StandardMaterial3D as it was made: what <see cref="SkyLit"/> swaps for one drawing the field.</summary>
+    static bool Plain(Material m) => m is BaseMaterial3D
+    {
+        ShadingMode: BaseMaterial3D.ShadingModeEnum.PerPixel, BillboardMode: BaseMaterial3D.BillboardModeEnum.Disabled, EmissionEnabled: false, NormalEnabled: false,
+        NoDepthTest: false, DistanceFadeMode: BaseMaterial3D.DistanceFadeModeEnum.Disabled, Transparency: BaseMaterial3D.TransparencyEnum.Disabled,
+    };
 
     // ---- Two worlds running at once ------------------------------------------------------------
 

@@ -105,9 +105,8 @@ public partial class ItemIcons : Node
         while (_waiting.Count > 0 && _active.Count < 4)
         {
             ItemDef item = _waiting.Dequeue();
-            Node3D model = ModelOf(item, out ModelSource? origin);
-            if (model == null) { _failed.Add(item.Id); continue; }
-            _active.Add((item, Render(model, origin), 0));
+            if (Render(item) is { } view) _active.Add((item, view, 0));
+            else _failed.Add(item.Id);
         }
     }
 
@@ -134,8 +133,10 @@ public partial class ItemIcons : Node
     /// </summary>
     static float TurnToward(ModelSource source) => source == ModelSource.Placed ? 40f : 22f;
 
-    SubViewport Render(Node3D model, ModelSource? source = null)
+    /// <summary>An item's icon set up to draw: its model in a tiny viewport of its own under this node (tests too), or null when it has none.</summary>
+    public SubViewport Render(ItemDef item)
     {
+        if (ModelOf(item, out ModelSource? source) is not { } model) return null;
         var view = new SubViewport
         {
             Size = new Vector2I(Size, Size), TransparentBg = true, OwnWorld3D = true,
