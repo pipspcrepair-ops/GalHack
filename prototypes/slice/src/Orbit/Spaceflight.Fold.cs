@@ -294,7 +294,7 @@ public partial class Spaceflight
             if (_away == null) flight.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
             flight.Restore(flight.Away);
             flight.Charts.Visited.Add(_star);
-            flight.Game.Progress.Discover("fold", 200, "folded to another star");
+            flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
             LeftMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             GD.Print($"[fold: the system left {(left != null ? "freed" : _away != null ? "parked" : "in play again")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
             (_away, _zone) = (null, null); // the jump's record keeps no hold on a system once it is let go of

@@ -112,7 +112,7 @@ public partial class FaultTest : Node
             object[] a = all.Select((c, k) => k == i ? null : c).ToArray();
             try
             {
-                _ = new SleeperTool(g.Zone, g.Survivor, g.Suit, g.Pack, (PoiPlaces)a[0], (PlanetSurface.Fx.Debris)a[1], (PlanetSurface.Fx.Sfx)a[2], (ShotFx)a[3], (Slice.Arms.ArmsHost)a[4], (Slice.Construction.BuildTool)a[5]);
+                _ = new SleeperTool(g.Zone, g.Local, (PoiPlaces)a[0], (PlanetSurface.Fx.Debris)a[1], (PlanetSurface.Fx.Sfx)a[2], (ShotFx)a[3], (Slice.Arms.ArmsHost)a[4], (Slice.Construction.BuildTool)a[5]);
                 let.Add($"made without its {names[i]}");
             }
             catch (ArgumentNullException e) when (e.ParamName == names[i]) { }

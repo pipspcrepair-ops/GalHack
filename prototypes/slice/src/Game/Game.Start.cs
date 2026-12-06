@@ -3,11 +3,14 @@ using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
+using Slice.Items;
 using Slice.Player;
+using Slice.Surface;
 using Slice.Start;
 using Slice.Ui;
 using SurvivalVitals.Model;
 using Survivor = Slice.Player.Survivor;
+using Progress = Slice.Items.Progress;
 using N = System.Numerics;
 
 namespace Slice.Game;
@@ -60,37 +63,82 @@ public partial class Game
         if (Mode == GameMode.Creative) StockArmoury(Bunker.MineLocker.Loot.Storage);
         Bunker.MineLocker.Loot.Grid.Reconcile();
 
-        N.Vector3 stand = Bunker.CryoStand.ToNumerics();
-        Survivor = Survivor.Spawn(Zone, stand);
+        Local = AddSleeper(Zone, Bunker.CryoStand);
         Vector3 outward = Bunker.CryoFront - Bunker.CryoStand;
-        Survivor.Yaw = MathF.Atan2(-outward.X, -outward.Z);
-        Survivor.Body.DamageSink = Suit = new Suit(Zone, Zone.Data.Survival(), (int)Zone.Spec.Seed);
-        Suit.Sheltered = () => Bunker.Inside(Survivor.WorldFeet, Zone);
-        Suit.ClosedPlace = feet => Places?.PlaceAt(feet) is Slice.Places.Place p && p.Ready && p.Closed(feet) ? p : null;
-        Suit.InPlace = feet => Places?.PlaceAt(feet);
-        Suit.Said += line => Say(line, Tones.Caution);
+        Local.Body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
         N.Vector3 front = Bunker.CryoFront.ToNumerics();
-        Suit.Sim.RespawnPoints.Add(new RespawnPoint
+        Suit suit = Local.Suit;
+        suit.Sim.RespawnPoints.Add(new RespawnPoint
         {
             Id = "bunker", Name = "Cryo bunker", Kind = RespawnKind.SurvivalTent,
             Position = new Pos(front.X, front.Y, front.Z), Stand = new Pos(front.X, front.Y, front.Z),
         });
         // The survival kit's "escape pod" rations are the locker's.
-        Suit.Sim.Pods[0].Position = new Pos(front.X, front.Y, front.Z);
+        suit.Sim.Pods[0].Position = new Pos(front.X, front.Y, front.Z);
         if (SkipIntro) Bunker.Mine.OpenLid();
     }
+
+    /// <summary>
+    /// A sleeper woken in a world at a point (ARCHITECTURE.md rule 4): their body (<see cref="Survivor.Spawn"/>, set outside there), their
+    /// suit, a pack holding the starting toolbar, and their progress; seen by the world's creatures (registered with its wildlife here,
+    /// as the one player was: T2.4 moves it into the world's Attach). Every sleeper is made here, the local one too.
+    /// </summary>
+    public Sleeper AddSleeper(SurfaceZone world, Vector3 at)
+    {
+        GameData data = world.Data;
+        Survivor body = Survivor.Spawn(world, at.ToNumerics());
+        body.Bikes = Bikes;
+        var suit = new Suit(world, data.Survival(), (int)world.Spec.Seed)
+        {
+            Sheltered = () => Bunker.Inside(body.WorldFeet, body.Zone),
+            ClosedPlace = feet => Places.PlaceAt(feet) is Slice.Places.Place p && p.Ready && p.Closed(feet) ? p : null,
+            InPlace = feet => Places.PlaceAt(feet),
+            UnderCover = () => UnderCover(body),
+        };
+        var pack = new PlayerInventory(data.Items);
+        for (int i = 0; i < data.Rules.Materials.Toolbar.Count && i < PlayerInventory.ToolbarSlots; i++)
+        {
+            pack.Storage.Add(data.Rules.Materials.Toolbar[i], 1);
+            pack.Grid[i].Item = data.Rules.Materials.Toolbar[i];
+            pack.Grid[i].Count = 1;
+        }
+        pack.Grid.Reconcile();
+        var sleeper = new Sleeper(body, suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), Sheltered);
+        _sleepers.Add(sleeper);
+        world.Wildlife.AddSleeper(sleeper.Target);
+        return sleeper;
+    }
+
+    /// <summary>The longest the loading screen holds the world for what is drawn round the start, seconds (the world doesn't tick meanwhile).</summary>
+    const double MostWait = 30;
+    System.Diagnostics.Stopwatch _waiting;
+
+    /// <summary>Tests: how long the loading screen held the world, once its solids were in, for the places, the roads' tiles and orbit, seconds.</summary>
+    public double WaitedPlaces, WaitedInfra, WaitedOrbit;
 
     /// <summary>Whether everything that stands round the start is drawn: a place's blocks, the roads' ruins, wrecks and bridges.</summary>
     public bool WorldStanding => Zone.Pois.Built && Zone.Infra.Planned && Zone.Infra.Built;
 
     /// <summary>
-    /// Playing on the tick the ground's collision round the sleeper is live (T1.11): when play starts is the seed's, in the world's ticks,
-    /// never the clock's. What is only drawn round the start (places, the roads' tiles, orbit) goes on coming in on the clock.
+    /// Playing once every streamed solid round the start is live (the ground, its trees and rocks, the roads' ruins: T1.11, on the
+    /// world's ticks, so a number of ticks the seed sets), and then what is only drawn round it stands (places, the roads' tiles, orbit):
+    /// nothing appears after you've come up the stairs. While the drawing is awaited the world is held, not ticking (<see cref="Surface.SurfaceZone.HoldForDrawing"/>),
+    /// so play starts on the same tick on every machine and the wait is only the loading screen's.
     /// </summary>
     void Waking()
     {
-        if (Survivor == null || !Zone.Streamer.ReadyAround(Survivor.WorldFeet, 1, needCollision: true)) return;
-        Spaceflight.LoadOrbit(); // begun now; it comes in on its own from here
+        if (Local == null || !Zone.Streamer.ReadyAround(Local.Body.WorldFeet, 1, needCollision: true) || Zone.Streamer.Arrivals.Pending > 0) return;
+        _waiting ??= System.Diagnostics.Stopwatch.StartNew();
+        Zone.Infra.Hurry = !WorldStanding;
+        bool orbit = Spaceflight.LoadOrbit();
+        double tick = 1.0 / Engine.PhysicsTicksPerSecond;
+        if (!Zone.Pois.Built) WaitedPlaces += tick;
+        if (!(Zone.Infra.Planned && Zone.Infra.Built)) WaitedInfra += tick;
+        if (!orbit) WaitedOrbit += tick;
+        bool waiting = (Zone.Infra.Hurry || !orbit) && _waiting.Elapsed.TotalSeconds < MostWait;
+        Zone.HoldForDrawing(waiting);
+        if (waiting) return;
+        Zone.Infra.Hurry = false;
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
         Zone.Planet.Context.Load.End();   // the rest of the places are built from here on, nearest first (PoiBuilds)
         Phase = Phase.Playing;
@@ -101,7 +149,7 @@ public partial class Game
     bool OpenCryopod()
     {
         if (Bunker?.Mine is not CryoPod pod || pod.Open) return false;
-        if (Survivor.WorldFeet.DistanceTo(Bunker.CryoStand) > 1.5f) return false;
+        if (Local.Body.WorldFeet.DistanceTo(Bunker.CryoStand) > 1.5f) return false;
         pod.OpenLid();
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Bunker.CryoStand + Vector3.Up * 1.5f, 0.6f, -10f);
         return true;
@@ -110,9 +158,9 @@ public partial class Game
     /// <summary>Back in the bunker after dying: out of the cryopod, standing.</summary>
     void WakeAgain()
     {
-        Survivor.PlaceOutside(Bunker.CryoFront.ToNumerics());
+        Local.Body.PlaceOutside(Bunker.CryoFront.ToNumerics());
         Vector3 outward = Bunker.CryoFront - Bunker.CryoStand;
-        Survivor.Yaw = MathF.Atan2(-outward.X, -outward.Z);
+        Local.Body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
     }
 
     /// <summary>The sleeper is awake and can move (fires once).</summary>

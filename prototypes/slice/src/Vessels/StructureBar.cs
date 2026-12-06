@@ -210,9 +210,9 @@ public sealed class StructureBar
 
     /// <summary>
     /// One tick of the pilot's trigger: every gun of a picked slot fires along its block's facing from its muzzle, carried
-    /// at the structure's own velocity, through shared/Arms' shots; the others only finish their reloads.
+    /// at the structure's own velocity, through shared/Arms' shots (theirs); the others only finish their reloads.
     /// </summary>
-    public void Fire(Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed)
+    public void Fire(Slice.Player.Sleeper pilot, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed)
     {
         _ = Functions;
         if (_guns.Count == 0) return;
@@ -229,7 +229,7 @@ public sealed class StructureBar
             float cell = s.Grid.CellSize;
             N.Vector3 muzzle = s.PointOf(at, b, new N.Vector3(0f, 0f, -0.6f)) * cell, back = s.PointOf(at, b, N.Vector3.Zero) * cell;
             Vector3 from = _v.ToWorld(muzzle), dir = (from - _v.ToWorld(back)).Normalized();
-            for (int k = 0; k < shots; k++) arms.FireMounted(def, from, dir, _v.Body.Velocity.ToGodot(), _v);
+            for (int k = 0; k < shots; k++) arms.FireMounted(def, from, dir, _v.Body.Velocity.ToGodot(), _v, pilot);
         }
     }
 

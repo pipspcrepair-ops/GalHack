@@ -63,6 +63,10 @@ public partial class InfraLayer : Node3D
     const float LeadSeconds = 4f, LeadMost = 600f;
     /// <summary>The camera's own speed and way, m/s (a game sets it): tiles load ahead of it.</summary>
     public Vector3 Heading;
+    /// <summary>The same with nobody watching: the game holds its loading screen (and its world) until everything near the start stands.</summary>
+    public const double HurryBudgetMs = 14;
+    /// <summary>Behind a loading screen: tiles take what they need.</summary>
+    public bool Hurry;
     /// <summary>The slowest frame of this layer's own main-thread work, ms, and the most it made in one frame (tests).</summary>
     public double WorstMainMs;
     /// <summary>Unfinished tiles (with something in them) and how close the nearest is, m (infinity: none); each finished tile's seconds from start to standing and how far off it was by then. Measurements read these.</summary>
@@ -198,7 +202,7 @@ public partial class InfraLayer : Node3D
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var drop = new List<long>();
         int steps = 0;
-        double budget = FrameBudgetMs;
+        double budget = Hurry ? HurryBudgetMs : FrameBudgetMs;
         TilesBehind = 0;
         NearestBehind = double.PositiveInfinity;
         _byReach.Clear();

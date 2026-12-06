@@ -176,27 +176,28 @@ public sealed partial class Town
 
     public bool Kin(ITarget t) => Of(t)?.Town == this || t is CreatureTarget { Creature.Keeper: var k } && k == this;
 
-    /// <summary>What they fight now, as a sim sees it: a creature one of them has taken on, or you, in a place turned on you.</summary>
+    /// <summary>What they fight now, as a sim sees it: a creature one of them has taken on, or, in a place turned on the Sleepers, the sleeper nearest where it last saw one.</summary>
     public ITarget Foe(WildSim w)
     {
         Slice.Surface.WildlifePatch patch = _places?.Zone.Wildlife;
         if (patch == null) return null;
         foreach (Person p in People)
             if (!p.Dead && p.Engaged && p.Facing > 0f && p.Threat is { Dead: false, Removed: false } c && w.Creatures.Contains(c)) return c.AsTarget;
-        return Memory.Mood == Mood.Hostile && _alert && !YouDown ? w == patch.Sim ? patch.Player : patch.SiteOf(w)?.Player : null;
+        if (Memory.Mood != Mood.Hostile || !_alert || Nearest(_seenAt, fought: true, out _) is not { } you) return null;
+        return w == patch.Sim ? you : patch.SiteOf(w)?.FrameOf(you);
     }
 
-    /// <summary>One of their beasts hurt: by you, as if you had hurt one of them (the place turns on you); by a creature, it is met as a danger.</summary>
+    /// <summary>One of their beasts hurt: by a sleeper, as if they had hurt one of them (the place turns on the Sleepers); by a creature, it is met as a danger.</summary>
     public void Wronged(WildSim w, Creature beast, ITarget by)
     {
         Slice.Surface.WildlifePatch patch = _places?.Zone.Wildlife;
         if (patch == null || _place == null) return;
         if (by is CreatureTarget { Creature: var c }) Harmed(c);
-        else if (by == patch.Player || by == patch.SiteOf(w)?.Player)
+        else if (Slice.Player.SleeperTarget.Of(by) is { } s)
         {
-            Did(Deed.Harm);
-            Provoked();
-            Alert(Local(patch.PlayerWorld()));
+            Did(Deed.Harm, s.Body.WorldFeet);
+            Provoked(s.Body.WorldFeet);
+            Alert(Local(s.Body.WorldFeet));
         }
     }
 

@@ -74,7 +74,7 @@ public sealed partial class Town
             p.Bank = Shore.Nearest(p.Pos, (x, z) => Surface(new Vector3(x, 0f, z)), (x, z) => LandAt(new Vector3(x, 0f, z)), BankClimb(p), p.BankReach);
         }
         // Frightened, away from what frightened them first; then for the bank (none in reach: treading where they are).
-        Vector3 danger = _clock - p.FleeAt < 4f ? p.FleeFrom : _you;
+        Vector3 danger = _clock - p.FleeAt < 4f || Nearest(p.Pos, fought: false, out Vector3 you) == null ? p.FleeFrom : you;
         Vector3 to = p.ScaredFor > 0f && p.InWaterFor < 3f ? p.Pos - danger : p.Bank is { } bank ? bank - p.Pos : Vector3.Zero;
         to.Y = 0f;
         float pace = p.Swimming ? _places.Zone.Physics.Rules.Water.SwimSpeed : p.Speed * 0.5f;

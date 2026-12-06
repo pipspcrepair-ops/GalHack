@@ -86,7 +86,7 @@ public partial class InsideTest
             Creature c = e.Creature;
             log.Blows++;
             DeepSite site = patch.Sites.FirstOrDefault(d => d.Sim.Creatures.Contains(c));
-            patch.SimOf(c, out Vector3 origin, out _);
+            patch.SimOf(c, out Vector3 origin);
             CreatureView view = site != null ? site.ViewOf(c) : patch.View.ViewOf(c);
             Vector3 feet = game.Survivor.WorldFeet, chest = feet + Vector3.Up * (game.Survivor.Crouched ? 0.6f : 0.95f), eye = game.Survivor.WorldEye();
             Vector3 body = origin + Interpenetration.Middle(c), part = origin + e.Part;
@@ -210,7 +210,7 @@ public partial class InsideTest
         {
             Vector3 p = origin + (c.Rig is { HitCount: > 0 } rig ? new Vector3(rig.Hits[i].X, rig.Hits[i].Y, rig.Hits[i].Z) : Interpenetration.Middle(c));
             Vector3 to = p + (p - eye).Normalized() * 0.5f;
-            if (!game.Arms.Sweep(eye.ToNumerics(), to.ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out ShotHit hit)) continue;
+            if (!game.Arms.Sweep(eye.ToNumerics(), to.ToNumerics(), game.Local, game.Local, 0f, out ShotHit hit)) continue;
             if (hit.Thing == c || hit.Kind is HitKind.Creature or HitKind.Person) return true; // (another body in the way is no wall)
             met = $"{hit.Kind} {hit.Distance:F1} m out ({(p - eye).Length():F1} m to it)";
         }

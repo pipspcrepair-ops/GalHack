@@ -144,7 +144,7 @@ public partial class Spaceflight : Node
     /// <summary>What crosses with you: the vessel you sit in or ride in its cabin (null: you alone).</summary>
     Vessel Carrier()
     {
-        Survivor s = Game.Survivor;
+        Survivor s = Game.Local.Body;
         if (s.Seated != null) return s.Seated;
         Vessel aboard = s.Aboard;
         return aboard != null && !aboard.IsDerelict && aboard.Flight != null ? aboard : null;
@@ -153,15 +153,15 @@ public partial class Spaceflight : Node
     public override void _PhysicsProcess(double delta)
     {
         GameNode g = Game;
-        if (g.Phase != Phase.Playing || g.Survivor == null) return;
+        if (g.Phase != Phase.Playing || g.Local == null) return;
         OrbitComing();
         long aloft = Stopwatch.GetTimestamp();
         WeatherAloft(delta);
         if (g.InOrbit) SpentInOrbit["weather aloft (a tick)"] = SpentInOrbit.GetValueOrDefault("weather aloft (a tick)") + Stopwatch.GetElapsedTime(aloft).TotalMilliseconds;
-        if (g.Suit.Dead) return;
+        if (g.Local.Suit.Dead) return;
         if (++_chartTick % 30 == 0) Chart();
         // Afloat in a structure you right yourself with its decks, so a door in a tilted hull fits you.
-        Survivor s = g.Survivor;
+        Survivor s = g.Local.Body;
         if (s.Seated == null && s.Body.Frame != null && s.Legs.Floating) Riding.SetUp(s.Body, N.Vector3.UnitY);
         JetpackInZeroG(s);
         TickJump(delta);
@@ -222,7 +222,7 @@ public partial class Spaceflight : Node
     void Chart()
     {
         GameNode g = Game;
-        Vector3 at = g.Survivor.WorldFeet;
+        Vector3 at = g.Local.Body.WorldFeet;
         // Where you are is charted, and with it everything a jump away.
         if (Stars is { Here: >= 0 } stars) Charts.Visited.Add(stars.Here);
         if (g.InOrbit)
@@ -310,7 +310,7 @@ public partial class Spaceflight : Node
     void WatchSurface()
     {
         Vessel carrier = Carrier();
-        float y = carrier != null ? carrier.Body.Position.Y : Game.Survivor.WorldFeet.Y;
+        float y = carrier != null ? carrier.Body.Position.Y : Game.Local.Body.WorldFeet.Y;
         if (y > Ceiling * Rules.Crossing.PreloadAt) StartOrbit();
         if (y < Ceiling)
         {
@@ -331,11 +331,11 @@ public partial class Spaceflight : Node
     /// </summary>
     void HoldAtCap(Vessel carrier)
     {
-        Body b = carrier?.Body ?? Game.Survivor.Body;
+        Body b = carrier?.Body ?? Game.Local.Body.Body;
         if (Game.InOrbit ? HeldUnderCap(b) : b.Position.Y > Ceiling)
         {
             if (!Game.InOrbit) b.Position = b.Position with { Y = Ceiling };
-            (carrier?.Binding as BodyBinding ?? Game.Survivor.Binding).Teleport();
+            (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
         }
         if (!Game.InOrbit) HighestInAir = MathF.Max(HighestInAir, b.Position.Y);
     }
@@ -391,7 +391,7 @@ public partial class Spaceflight : Node
         GameNode g = Game;
         var watch = Stopwatch.StartNew();
         SurfaceZone from = g.Zone;
-        Survivor s = g.Survivor;
+        Survivor s = g.Local.Body;
         Body b = carrier?.Body ?? s.Body;
         var totals = ZoneLedger.Totals(Holders());
         bool up = from is not OrbitZone, down = to is not OrbitZone;
@@ -421,23 +421,23 @@ public partial class Spaceflight : Node
         if (up)
         {
             _surfaceFar = g.Camera.Far;
-            if (from == g.Surface) _surfaceAir ??= g.Suit.Sim.Environment;
-            g.Suit.Sim.Environment = Vacuum;
-            g.Suit.Beyond = Space;
-            g.Progress.Discover("orbit", 60, "reached orbit");
+            if (from == g.Surface) _surfaceAir ??= g.Local.Suit.Sim.Environment;
+            g.Local.Suit.Sim.Environment = Vacuum;
+            g.Local.Suit.Beyond = Space;
+            g.Local.Progress.Discover("orbit", 60, "reached orbit");
         }
         else if (!down) InOrbitOf((OrbitZone)to);
         else if (to == g.Surface)
         {
-            if (_surfaceAir != null) g.Suit.Sim.Environment = _surfaceAir;
-            g.Suit.Beyond = null;
+            if (_surfaceAir != null) g.Local.Suit.Sim.Environment = _surfaceAir;
+            g.Local.Suit.Beyond = null;
         }
         else
         {
             // A world with no air is space at your feet: the suit's own oxygen, as up there.
-            g.Suit.Sim.Environment = Vacuum;
-            g.Suit.Beyond = to.Planet.Sky.Density < SurfaceWeather.NoAir ? Space : null;
-            g.Progress.Discover("moon", 120, "landed on the moon");
+            g.Local.Suit.Sim.Environment = Vacuum;
+            g.Local.Suit.Beyond = to.Planet.Sky.Density < SurfaceWeather.NoAir ? Space : null;
+            g.Local.Progress.Discover("moon", 120, "landed on the moon");
         }
         N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
         Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Ledger.Audit(Holders(), totals)));
@@ -449,8 +449,8 @@ public partial class Spaceflight : Node
     void WatchOrbit()
     {
         Vessel carrier = Carrier();
-        Body b = carrier?.Body ?? Game.Survivor.Body;
-        Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Survivor.WorldFeet;
+        Body b = carrier?.Body ?? Game.Local.Body.Body;
+        Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Local.Body.WorldFeet;
         Vector3 v = (carrier != null ? b.Velocity : b.WorldVelocity).ToGodot();
         // Out of one orbit world into the one it touches, across the seam between them.
         if (_band >= 1f && Neighbour(at) is { } next)
@@ -473,7 +473,7 @@ public partial class Spaceflight : Node
         }
         // The ground isn't there yet: the crossing waits at the cap until it is.
         b.Velocity -= (up * inwards).ToNumerics();
-        (carrier?.Binding as BodyBinding ?? Game.Survivor.Binding).Teleport();
+        (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
     }
 
     /// <summary>
@@ -547,10 +547,10 @@ public partial class Spaceflight : Node
     public IEnumerable<Holder> Holders()
     {
         GameNode g = Game;
-        Survivor s = g.Survivor;
+        Survivor s = g.Local.Body;
         Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
         string sleeperZone = aboard != null ? ZoneLedger.Cabin(IdOf(aboard)) : ZoneName(s.Zone);
-        yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? IdOf(aboard) : null, "Sleeper", g.Pack.Storage.Contents, 0);
+        yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? IdOf(aboard) : null, "Sleeper", g.Local.Pack.Storage.Contents, 0);
         foreach (SurfaceZone zone in AllZones())
         {
             if (zone == null || !zone.IsNodeReady()) continue; // not set up yet: nothing in it
@@ -634,7 +634,7 @@ public partial class Spaceflight : Node
     /// structure's power, as on the surface), with <see cref="Space"/> outside. A chair in an open
     /// hull is still in vacuum.
     /// </summary>
-    Exposure Vacuum(Pos p, double time) => Game.Suit.Exposure(p, time);
+    Exposure Vacuum(Pos p, double time) => Game.Local.Suit.Exposure(p, time);
 
     /// <summary>Space itself: no air (the helmet seals, the suit's oxygen runs down), a sealed suit's slow chill, background radiation.</summary>
     public Exposure Space(Pos p, double time) => new(Rules.Space.VacuumC, 0, Rules.Space.Radiation, null, "Space", double.PositiveInfinity);

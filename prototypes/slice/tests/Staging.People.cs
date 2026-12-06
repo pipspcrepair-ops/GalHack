@@ -305,7 +305,7 @@ public sealed partial class Staging
         _game.Visor.Visible = false;
         Look(eye, at + Vector3.Up);
         foreach (int x in _drive.Wait(60)) yield return x;
-        town.Struck(busy, 9999f, GalHack.Arms.DamageClass.Explosive, byPlayer: true);
+        town.Struck(busy, 9999f, GalHack.Arms.DamageClass.Explosive, _game.Local);
         for (int i = 0; i < 10; i++)
         {
             foreach (int x in _drive.Wait(12)) yield return x;

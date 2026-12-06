@@ -22,7 +22,7 @@ namespace Slice.Player;
 /// movement supplies how hard it is working. Every hit the physics module deals arrives here in
 /// full; a fall can only hurt once the visor has flashed IMPACT.
 /// </summary>
-public sealed class Suit : IDamageSink
+public sealed class Suit
 {
     public readonly SurvivalSim Sim;
     readonly SurfaceZone _zone;
@@ -393,21 +393,10 @@ public sealed class Suit : IDamageSink
 
     // ---- Damage --------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The physics module's damage (the one formula, uncapped), as a share of the body's
-    /// toughness, taken from health in full. Landing from a fall the visor flashed for is a fall
-    /// (suit armor and boots soften it, survival's own rule); anything else is a hit.
-    /// </summary>
-    public float Take(Body body, float raw)
-    {
-        if (raw <= 0f || Dead) return 0f;
-        bool fall = (Last.Warnings & Alert.Fall) != 0; // the visor was flashing IMPACT
-        double health = raw / body.Integrity * Sim.Data.Vitals.Health.Max;
-        double lost = Hit(health, fall ? DamageKind.Fall : DamageKind.Hit);
-        return (float)(lost / Sim.Data.Vitals.Health.Max * body.Integrity);
-    }
+    /// <summary>The visor is flashing IMPACT: a landing now is a fall (<see cref="Sleeper.Take"/>).</summary>
+    public bool Falling => (Last.Warnings & Alert.Fall) != 0;
 
-    /// <summary>Health lost to a hit of some kind (a creature's bite, a strike), armor applied.</summary>
+    /// <summary>Health lost to a hit of some kind (a creature's bite, a strike), armor applied: only ever through <see cref="Sleeper.Hurt"/>.</summary>
     public double Hit(double amount, DamageKind kind)
     {
         if (Dead) return 0;

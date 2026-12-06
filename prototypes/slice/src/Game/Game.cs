@@ -30,9 +30,9 @@ public enum Phase { Generating, Playing }
 
 /// <summary>
 /// The playable slice: wake in a buried cryopod bunker, survive, gather, craft, build a base and
-/// machines, build a vessel and fly it. It owns the surface zone and the sleeper (body, suit,
-/// inventory, tools and progress), turns one tick's <see cref="Controls"/> into what they do, and
-/// places the camera. Tests and screenshots run this same node and drive it through
+/// machines, build a vessel and fly it. It owns the surface zone and the sleepers (<see cref="Sleepers"/>:
+/// each one's body, suit, pack and progress; the local one's tools), turns one tick's <see cref="Controls"/>
+/// into what the local sleeper does, and places the camera. Tests and screenshots run this same node and drive it through
 /// <see cref="Controls"/>.
 /// </summary>
 public partial class Game : Node3D
@@ -67,14 +67,22 @@ public partial class Game : Node3D
     public SurfaceZone Zone { get; private set; }
     public Camera3D Camera { get; private set; }
     public Phase Phase { get; private set; } = Phase.Generating;
-    public Survivor Survivor { get; private set; }
-    public Suit Suit { get; private set; }
-    public PlayerInventory Pack { get; private set; }
-    public Progress Progress { get; private set; }
+
+    /// <summary>Every sleeper in the game (ARCHITECTURE.md rule 4), made by <see cref="AddSleeper"/>, the local one first.</summary>
+    public IReadOnlyList<Sleeper> Sleepers => _sleepers;
+    readonly List<Sleeper> _sleepers = new();
+
+    /// <summary>The sleeper this machine's player is (null till they wake): input drives only them, and the view shows their world.</summary>
+    public Sleeper Local { get; private set; }
+
+    // The view's read of the local sleeper (camera, visor, menus, sound; and tests). Simulation never reads these: it takes the sleeper it acts for.
+    public Survivor Survivor => Local?.Body;
+    public Suit Suit => Local?.Suit;
+    public PlayerInventory Pack => Local?.Pack;
+    public Progress Progress => Local?.Progress;
     public SleeperTool Tool { get; private set; }
     public BuildTool Builder { get; private set; }
     public ShotFx Shots { get; private set; }
-    public PlayerTarget Target { get; private set; }
     public Visor Visor { get; private set; }
 
     /// <summary>Hazards and attacks as symbols, over every menu.</summary>
@@ -279,16 +287,16 @@ public partial class Game : Node3D
 
     Vector3 Focus()
     {
-        if (Survivor == null) return Zone.IsBuilt ? Start : Vector3.Zero;
-        if (Survivor.OnBike is HoverBike bike) return bike.Position + new Vector3(bike.Velocity.X, 0f, bike.Velocity.Z).LimitLength(48f) * 0.5f;
-        if (Survivor.Seated is Vessel v)
+        if (Local == null) return Zone.IsBuilt ? Start : Vector3.Zero;
+        if (Local.Body.OnBike is HoverBike bike) return bike.Position + new Vector3(bike.Velocity.X, 0f, bike.Velocity.Z).LimitLength(48f) * 0.5f;
+        if (Local.Body.Seated is Vessel v)
         {
             // Streaming leads a flying vessel a little, so the ground ahead has collision when it gets there.
             Vector3 lead = v.Body.Velocity.ToGodot() * 0.5f;
             lead.Y = 0f;
             return v.Body.Position.ToGodot() + lead.LimitLength(32f);
         }
-        return Survivor.WorldFeet;
+        return Local.Body.WorldFeet;
     }
 
     /// <summary>
@@ -314,66 +322,52 @@ public partial class Game : Node3D
 
     void OnPlanetBuilt()
     {
-        SliceRules.PlanetRules rules = Zone.Data.Rules.Planet;
         GameData data = Zone.Data;
-        WakeInBunker();
-
-        Pack = new PlayerInventory(data.Items);
-        for (int i = 0; i < data.Rules.Materials.Toolbar.Count && i < PlayerInventory.ToolbarSlots; i++)
-        {
-            Pack.Storage.Add(data.Rules.Materials.Toolbar[i], 1);
-            Pack.Grid[i].Item = data.Rules.Materials.Toolbar[i];
-            Pack.Grid[i].Count = 1;
-        }
-        Pack.Grid.Reconcile();
-        Pack.Storage.Changed += (id, n) => Notices.Item(id, data.Items.Item(id).Name, n); // every gain and use from here on
-        Slice.Items.ItemViews.Reset();
-        Icons = new Slice.Ui.ItemIcons { Name = "Icons" };
-        AddChild(Icons);
-        Icons.Setup(data.Items, data.Catalogue);
-        Slice.Ui.ItemIcons.Shared = Icons;
-        Progress = new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules);
-        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Pack.Storage, Settings.Rules);
-
         Shots = new ShotFx { Name = "Shots" };
         Zone.AddChild(Shots);
         Arms = new Slice.Arms.ArmsHost { Name = "Arms", Game = this };
-        Survivor.Wrapped += Arms.Shift; // the shots fly where the sleeper is, round the map with them
         Zone.AddChild(Arms);
         var debris = new PlanetSurface.Fx.Debris
         {
-            Name = "Debris", Collector = () => Survivor.WorldEye() + Vector3.Down * 0.5f,
+            Name = "Debris", Collector = () => Local.Body.WorldEye() + Vector3.Down * 0.5f,
             ColorOf = (material, at) => Zone.ChipColor(material, at),
         };
         Zone.AddChild(debris);
         Zone.Dust = debris;
         Bikes = new HoverBikes(Zone) { Puff = (at, colour, size) => debris.Puff(at, colour, size) };
         Bikes.Bumped += at => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.8f, -6f);
-        Bikes.TornOff = bike => { if (Survivor.OnBike == bike) Survivor.Dismount(); };
+        Bikes.TornOff = bike => { foreach (Sleeper s in _sleepers) if (s.Body.OnBike == bike) s.Body.Dismount(); };
         Zone.AddChild(Bikes);
-        Survivor.Bikes = Bikes;
-        Builder = new BuildTool(Zone, Survivor, Pack, Progress);
+        WakeInBunker();
+        // The view's: the local sleeper's harm, the suit's lines and every gain and use from here on.
+        Local.Hurts += OnHurt;
+        Local.Suit.Said += line => Say(line, Tones.Caution);
+        Local.Pack.Storage.Changed += (id, n) => Notices.Item(id, data.Items.Item(id).Name, n);
+        Slice.Items.ItemViews.Reset();
+        Icons = new Slice.Ui.ItemIcons { Name = "Icons" };
+        AddChild(Icons);
+        Icons.Setup(data.Items, data.Catalogue);
+        Slice.Ui.ItemIcons.Shared = Icons;
+        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules);
+        Builder = new BuildTool(Zone, Local.Body, Local.Pack, Local.Progress);
         Builder.Said += Say;
         Builder.Spilled += SetDown;
         SetUpPlaces();
-        Tool = new SleeperTool(Zone, Survivor, Suit, Pack, Places, debris, Zone.Sfx, Shots, Arms, Builder);
+        Tool = new SleeperTool(Zone, Local, Places, debris, Zone.Sfx, Shots, Arms, Builder);
         Tool.Said += Say;
-        Tool.Overflowed += left => SetDown(left, Survivor.WorldFeet);
-        Tool.CreatureHit += c => Arms.Confirm(c.Dead);
+        Tool.Overflowed += left => SetDown(left, Local.Body.WorldFeet);
+        Tool.CreatureHit += c => Arms.Confirm(Local, c.Dead);
         Tool.CreatureStruck += OnCreatureStruck;
-        Tool.Salvaged += () => Progress.Earn(2, "salvage");
+        Tool.Salvaged += () => Local.Progress.Earn(2, "salvage");
         WireProgress();
 
-        Target = new PlayerTarget(this);
-        Zone.Wildlife.SetPlayer(Target);
         SetUpHusks();
         SetUpBodies();
         SetUpAftermath();
-        Zone.Weather.Observer = () => Survivor.WorldFeet;
+        Zone.Weather.Observer = () => Local.Body.WorldFeet;
         Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
-        Suit.UnderCover = UnderCover;
-        Zone.Weather.Enclosed = () => Survivor.Aboard is { } ship && !Survivor.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
+        Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
 
         Console = new CockpitConsole { Name = "Console", Game = this };
         Zone.AddChild(Console);
@@ -391,9 +385,9 @@ public partial class Game : Node3D
         Paperdoll.Attach(this);
         Audio = new SliceAudio { Name = "Audio", Game = this };
         AddChild(Audio);
-        Howl = new WindHowl { Name = "Howl", Zone = Zone, Eye = () => Survivor.WorldEye(), Quiet = () => Spaceflight.AirGone > 0.5f };
+        Howl = new WindHowl { Name = "Howl", Zone = Zone, Eye = () => Local.Body.WorldEye(), Quiet = () => Spaceflight.AirGone > 0.5f };
         Zone.AddChild(Howl);
-        Exposure = new AmbientExposure { Name = "Exposure", Zone = Zone, Eye = () => Survivor.WorldEye() };
+        Exposure = new AmbientExposure { Name = "Exposure", Zone = Zone, Eye = () => Local.Body.WorldEye() };
         Zone.AddChild(Exposure);
         // The sleeper seen from outside (third person and screenshots); the first-person camera leaves it out.
         Figure = CharacterModel.Build();
@@ -440,8 +434,9 @@ public partial class Game : Node3D
         a.OnDetach(() => life.Turned -= OnTurned);
         world.Wildlife.Loud += OnLoud;
         a.OnDetach(() => life.Loud -= OnLoud);
-        world.Weather.Happened += OnWeather;
-        a.OnDetach(() => world.Weather.Happened -= OnWeather);
+        Action<WeatherEvent> weather = e => OnWeather(world, e);
+        world.Weather.Happened += weather;
+        a.OnDetach(() => world.Weather.Happened -= weather);
         world.Infra.WreckSolid += Places.WreckSolid;
         a.OnDetach(() => world.Infra.WreckSolid -= Places.WreckSolid);
         world.Edits.Edited += OnDug;
@@ -449,9 +444,10 @@ public partial class Game : Node3D
         return a;
     }
 
-    /// <summary>A creature winds up at the sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
+    /// <summary>A creature winds up at the local sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
     void OnTelegraphed(AttackEvent e)
     {
+        if (SleeperTarget.Of(e.Target) != Local) return;
         Vector3 from = Zone.Wildlife.WorldOf(e.Creature);
         Visor.Threat(from);
         if (!e.Creature.Species.Husk) Alerts.Attack(Alerts.SignFor(e.Creature.Species), from);
@@ -509,25 +505,25 @@ public partial class Game : Node3D
         if (c.KeyWasPressed(Key.Slash) && Menu.IsOpen && Slice.Items.ItemViews.Focused == null) Menu.FocusFilter();
         if (Menu.IsOpen && c.KeyWasPressed(Key.A) && c.ModifierHeld(Key.Ctrl) && Slice.Items.ItemViews.Focused == null) Slice.Ui.Slots.SelectAll();
         if (Menu.IsOpen) Menu.Input(c);
-        if (Survivor?.Seated != _viewSeat) ThirdPerson = (_viewSeat = Survivor?.Seated) != null;
+        if (Local?.Body.Seated != _viewSeat) ThirdPerson = (_viewSeat = Local?.Body.Seated) != null;
         if (c.WasPressed(Key.V) && !Menu.IsOpen) ThirdPerson = !ThirdPerson;
         StepOrbit(c, (float)delta);
         if (c.WasPressed(Key.L)) ToggleTorch();
         if (!Menu.IsOpen) StepGestures(c);
-        Survivor.WantCrouch = false; // only the walk below asks for it
+        Local.Body.WantCrouch = false; // only the walk below asks for it
         StepWrongness((float)delta);
-        if (Suit.Dead)
+        if (Local.Suit.Dead)
         {
-            Survivor.Dismount();
+            Local.Body.Dismount();
             if (c.WasPressed(Key.R)) Respawn();
-            Survivor.Legs.Move = default;
-            Survivor.Legs.Jump = Survivor.Legs.Jetpack = false;
+            Local.Body.Legs.Move = default;
+            Local.Body.Legs.Jump = Local.Body.Legs.Jetpack = false;
             return;
         }
         // Seized by a Husk: the hold has the body until it ends.
-        if (Held(c, (float)delta)) return;
-        if (Survivor.OnBike is HoverBike bike) Ride(bike, c, (float)delta);
-        else if (Survivor.Seated is Vessel vessel) Fly(vessel, c);
+        if (Held(Local, c, (float)delta)) return;
+        if (Local.Body.OnBike is HoverBike bike) Ride(bike, c, (float)delta);
+        else if (Local.Body.Seated is Vessel vessel) Fly(vessel, c);
         else Walk(c);
     }
 
@@ -541,7 +537,7 @@ public partial class Game : Node3D
     /// </summary>
     void Ride(HoverBike bike, Controls c, float dt)
     {
-        Survivor s = Survivor;
+        Survivor s = Local.Body;
         s.Legs.Move = default;
         s.Legs.Jump = s.Legs.Jetpack = false;
         s.Legs.Vertical = 0f;
@@ -568,27 +564,27 @@ public partial class Game : Node3D
     /// <summary>Sets the hover bike in hand down on the ground in front of you.</summary>
     void PlaceBike()
     {
-        if (!Zone.Look(Survivor, 9f, Mask.Solid, out LookHit look) || look.Normal.Y < 0.5f)
+        if (!Zone.Look(Local.Body, 9f, Mask.Solid, out LookHit look) || look.Normal.Y < 0.5f)
         {
             Say("NEEDS OPEN GROUND", Tones.Caution);
             return;
         }
-        if (Pack.Remove("hover-bike", 1) < 1) return;
-        Pack.Grid.Reconcile();
-        Bikes.Place(look.Point, Survivor.Yaw);
+        if (Local.Pack.Remove("hover-bike", 1) < 1) return;
+        Local.Pack.Grid.Reconcile();
+        Bikes.Place(look.Point, Local.Body.Yaw);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
     void PickUp(HoverBike bike)
     {
-        Bill left = Pack.Add("hover-bike", 1);
+        Bill left = Local.Pack.Add("hover-bike", 1);
         if (!left.IsEmpty) SetDown(left, bike.Position);
         Bikes.Remove(bike);
     }
 
     void Walk(Controls c)
     {
-        Survivor s = Survivor;
+        Survivor s = Local.Body;
         // The menu takes the mouse (the game doesn't pause: you can still walk with it open).
         if (!Menu.IsOpen) Turn(s, c);
         // Typing into a filter box doesn't move you.
@@ -599,7 +595,7 @@ public partial class Game : Node3D
         s.Legs.Jump = !typing && c.IsHeld(Key.Space);
         s.Legs.Jetpack = !typing && c.IsHeld(Key.Space);
         s.Legs.Vertical = typing ? 0f : c.Axis(Key.Space, Key.Ctrl);
-        Tangled(s);
+        Tangled(Local);
         Climb(c); // a ladder or a lift shaft at the feet
         if (Menu.IsOpen) return;
 
@@ -608,7 +604,7 @@ public partial class Game : Node3D
         for (int i = 0; i < PlayerInventory.ToolbarSlots; i++)
             if (c.WasPressed(Key.Key1 + i))
             {
-                bool twice = i == Pack.Selected && Stats.Seconds - _numberAt < DoubleTap;
+                bool twice = i == Local.Pack.Selected && Stats.Seconds - _numberAt < DoubleTap;
                 _numberAt = Stats.Seconds;
                 if (twice) SwitchBar();
                 else Select(i);
@@ -616,9 +612,9 @@ public partial class Game : Node3D
         if (c.WasPressed(Key.Y)) SwitchBar();
         if (c.WasPressed(Key.F) && !OpenCryopod() && !PickUpPod()) TrySit();
         if (c.WasPressed(Key.E)) Use();
-        if (c.WasPressed(Key.B)) Report(Suit.Sim.DeployOrPack(FeetPos()));
-        if (c.WasPressed(Key.H)) Report(Suit.Sim.ToggleHelmet());
-        HandKind hand = Pack.Hand;
+        if (c.WasPressed(Key.B)) Report(Local.Suit.Sim.DeployOrPack(FeetPos()));
+        if (c.WasPressed(Key.H)) Report(Local.Suit.Sim.ToggleHelmet());
+        HandKind hand = Local.Pack.Hand;
         if (hand == HandKind.Weapon)
         {
             if (c.WasPressed(Key.Q)) Arms.NextMode();   // fire mode or shell type
@@ -629,7 +625,7 @@ public partial class Game : Node3D
         if (plating && c.Wheel != 0) Builder.NextPlating(c.Wheel);
         if (hand is HandKind.Block or HandKind.Core or HandKind.Blueprint)
         {
-            bool decoInHand = hand == HandKind.Block && Pack.HandItem == GalHack.Items.DecoCatalogue.UniversalItem;
+            bool decoInHand = hand == HandKind.Block && Local.Pack.HandItem == GalHack.Items.DecoCatalogue.UniversalItem;
             if (c.Wheel != 0 && hand == HandKind.Block)
             {
                 if (decoInHand) Builder.NextPiece(c.Wheel);
@@ -644,7 +640,7 @@ public partial class Game : Node3D
                 Builder.MirrorX = !Builder.MirrorX;
             }
         }
-        else if (c.Wheel != 0 && !plating) Select((Pack.Selected + Math.Sign(c.Wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
+        else if (c.Wheel != 0 && !plating) Select((Local.Pack.Selected + Math.Sign(c.Wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
     }
 
     /// <summary>How soon a number pressed again counts as a double tap, seconds.</summary>
@@ -660,15 +656,15 @@ public partial class Game : Node3D
     /// <summary>Puts a toolbar slot in your hands.</summary>
     public void Select(int slot)
     {
-        if (slot == Pack.Selected) return;
-        Pack.Selected = slot;
+        if (slot == Local.Pack.Selected) return;
+        Local.Pack.Selected = slot;
         Builder.Hide();
     }
 
     /// <summary>Switches between your own toolbar and the remote one (an empty remote bar can't be opened).</summary>
     public void SwitchBar()
     {
-        string refused = Pack.ToggleBar();
+        string refused = Local.Pack.ToggleBar();
         if (refused != null)
         {
             Say(refused, Tones.Caution);
@@ -687,15 +683,15 @@ public partial class Game : Node3D
     public void LinkStructure()
     {
         var rules = Zone.Data.Rules.Build.Area;
-        Vessel v = Slice.Construction.StructureArea.Linked(Zone, Survivor.WorldFeet, rules, Builder.TargetVessel, Survivor.Seated, Survivor.Aboard);
+        Vessel v = Slice.Construction.StructureArea.Linked(Zone, Local.Body.WorldFeet, rules, Builder.TargetVessel, Local.Body.Seated, Local.Body.Aboard);
         LinkedStructure = v;
-        Pack.Link(v?.Storage, v?.Name);
-        var reach = Slice.Construction.StructureArea.Around(Zone, Survivor.WorldFeet, rules);
+        Local.Pack.Link(v?.Storage, v?.Name);
+        var reach = Slice.Construction.StructureArea.Around(Zone, Local.Body.WorldFeet, rules);
         // A structure you are aboard or seated in counts even when its area test misses (a hull far from its blocks' box).
-        foreach (Vessel p in new[] { Survivor.Seated as Vessel, Survivor.Aboard })
+        foreach (Vessel p in new[] { Local.Body.Seated as Vessel, Local.Body.Aboard })
             if (p != null && Slice.Construction.StructureArea.Linkable(p) && !reach.Contains(p)) reach.Add(p);
         CoresInReach = reach;
-        Pack.InRange = s => reach.Any(r => r.Storage == s);
+        Local.Pack.InRange = s => reach.Any(r => r.Storage == s);
     }
 
     void Fly(Vessel vessel, Controls c)
@@ -705,7 +701,7 @@ public partial class Game : Node3D
         if (_stick.LengthSquared() < 1e-8f) _stick = Vector2.Zero; // recentred means centred: the decay alone never reaches zero
         if (c.WasPressed(Key.F) && !Menu.IsOpen)
         {
-            Survivor.StandUp();
+            Local.Body.StandUp();
             _stick = Vector2.Zero;
             return;
         }
@@ -723,14 +719,14 @@ public partial class Game : Node3D
 
     void ToggleTorch()
     {
-        Torch.Visible = !Torch.Visible;
+        Torch.Visible = Local.Lamp = !Torch.Visible;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Camera.GlobalPosition, Torch.Visible ? 2.2f : 1.8f, -18f);
     }
 
     /// <summary>F on foot: the nearest command chair within reach.</summary>
     void TrySit()
     {
-        Vector3 eye = Survivor.WorldEye();
+        Vector3 eye = Local.Body.WorldEye();
         Vessel best = null;
         float bestDistance = 3.2f;
         foreach (Vessel v in Zone.Vessels)
@@ -740,18 +736,18 @@ public partial class Game : Node3D
             if (d < bestDistance) { best = v; bestDistance = d; }
         }
         HoverBike bike = Bikes.Nearest(eye, bestDistance, out _);
-        if (bike != null && Survivor.Mount(bike))
+        if (bike != null && Local.Body.Mount(bike))
         {
             return;
         }
-        if (best != null && TakeNearestChair(best, eye)) Survivor.Sit(best);
+        if (best != null && TakeNearestChair(best, eye)) Local.Body.Sit(best);
     }
 
     void Report(Outcome o) { if (!o.Ok) Say(o.Message, Tones.Caution); } // what worked shows for itself
 
     Pos FeetPos()
     {
-        N.Vector3 p = Survivor.Body.WorldPosition;
+        N.Vector3 p = Local.Body.Body.WorldPosition;
         return new Pos(p.X, p.Y, p.Z);
     }
 
@@ -766,18 +762,23 @@ public partial class Game : Node3D
             return;
         }
         Bikes.Tick(dt);
-        if (Survivor.OnBike is HoverBike ridden) Survivor.Yaw += ridden.LastTurn;
-        Survivor.AfterPhysics(dt);
-        Suit.Tick(dt, Survivor);
-        Target.Sync();
-        Zone.Wildlife.Follow(Survivor.WorldFeet, onFoot: Survivor.Body.Frame == null);
+        if (Local.Body.OnBike is HoverBike ridden) Local.Body.Yaw += ridden.LastTurn;
+        // Every sleeper's body, suit and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
+        foreach (Sleeper s in _sleepers)
+        {
+            s.Body.AfterPhysics(dt);
+            s.Suit.Tick(dt, s.Body);
+            s.Target.Sync();
+            if (s != Local) Held(s, null, dt);
+        }
+        Zone.Wildlife.Follow(Local.Body.WorldFeet, onFoot: Local.Body.Body.Frame == null);
         Bodies.KeepOff();
-        Pack.Grid.Reconcile();
+        Local.Pack.Grid.Reconcile();
         LinkStructure();
-        HandKind hand = Pack.Hand;
-        Pack.Tick(); // an emptied remote toolbar hands back to your own: the bar's name shows it
+        HandKind hand = Local.Pack.Hand;
+        Local.Pack.Tick(); // an emptied remote toolbar hands back to your own: the bar's name shows it
         // A remote slot out of its origin's range stays in the hand, greyed, and does nothing.
-        bool hands = !Suit.Dead && Survivor.Seated == null && Survivor.OnBike == null && !Menu.IsOpen && Pack.HandUsable;
+        bool hands = !Local.Suit.Dead && Local.Body.Seated == null && Local.Body.OnBike == null && !Menu.IsOpen && Local.Pack.HandUsable;
         // Aim on an in-world screen within reach: the buttons click it, and nothing else fires.
         if (hands && MachineScreens.Use(Controls)) hands = false;
         bool primary = hands && Controls.Primary, pressed = hands && Controls.PrimaryPressed;
@@ -785,18 +786,18 @@ public partial class Game : Node3D
         if (hands && Spaceflight.TakeHands(dt, hand, primary, pressed)) hands = false; // in space: salvage, claiming
         bool plating = hand == HandKind.Plater;
         bool building = Builder.Projecting || hand is HandKind.Block or HandKind.Core or HandKind.Device or HandKind.Blueprint;
-        if (hands && Builder.Projecting) Builder.Tick(dt, HandKind.Blueprint, Pack.InHand, Pack.Selected, primary, pressed, Controls.SecondaryPressed);
+        if (hands && Builder.Projecting) Builder.Tick(dt, HandKind.Blueprint, Local.Pack.InHand, Local.Pack.Selected, primary, pressed, Controls.SecondaryPressed);
         else if (hands && plating)
         {
             Builder.TickPlate(pressed, Controls.SecondaryPressed);
             if (primary && Builder.HasTarget && Builder.TargetVessel is Vessel pv)
                 Tool.ShowBeam(pv.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(pv.Structure, Builder.TargetCell)));
         }
-        else if (hands && hand == HandKind.Tool) { Tool.ItemId = Pack.HandItem; Tool.Tick(dt, primary); }
-        else if (hands && hand == HandKind.Weapon) Arms.Hold(dt, Pack.HandItem, primary, pressed);
+        else if (hands && hand == HandKind.Tool) { Tool.ItemId = Local.Pack.HandItem; Tool.Tick(dt, primary); }
+        else if (hands && hand == HandKind.Weapon) Arms.Hold(dt, Local.Pack.HandItem, primary, pressed);
         else if (hands && building)
-            Builder.Tick(dt, hand, Pack.InHand, Pack.Selected, primary, pressed, hands && Controls.SecondaryPressed);
-        else if (hands && hand == HandKind.Consumable && pressed) Consume(Pack.Selected);
+            Builder.Tick(dt, hand, Local.Pack.InHand, Local.Pack.Selected, primary, pressed, hands && Controls.SecondaryPressed);
+        else if (hands && hand == HandKind.Consumable && pressed) Consume(Local.Pack.Selected);
         else if (hands && hand == HandKind.Vehicle && pressed) PlaceBike();
         else if (hands && hand == HandKind.Scanner && pressed) Scan();
         TickPings();
@@ -811,25 +812,34 @@ public partial class Game : Node3D
         Controls.EndTick();
     }
 
+    /// <summary>A creature's blow at a sleeper (the one it went for) lands: it hurts them, from where it struck, and throws them by its mass.</summary>
     void OnBitten(AttackEvent e)
     {
+        Sleeper s = SleeperTarget.Of(e.Target);
+        Survivor body = s.Body;
         // A lunge that meets a wall on the way lands on the wall.
-        if (Slice.Vessels.VesselDamage.Struck(Zone, e.Creature, Survivor.WorldEye())) return;
+        if (Slice.Vessels.VesselDamage.Struck(body.Zone, e.Creature, body.WorldEye())) return;
         if (!e.Hit || e.Damage <= 0f) return;
-        HurtBy(e.Creature);
-        double lost = Suit.Hit(e.Damage / 100.0 * Suit.Sim.Data.Vitals.Health.Max, DamageKind.Hit);
-        Vector3 from = Zone.Wildlife.WorldOf(e.Creature);
+        s.HurtBy = e.Creature;
+        s.HurtAt = Engine.GetPhysicsFrames();
+        s.Hurt(e.Damage / 100.0 * s.Suit.Sim.Data.Vitals.Health.Max, DamageKind.Hit, body.Zone.Wildlife.WorldOf(e.Creature), Alerts.SignFor(e.Creature.Species));
+        body.Knock(e.Push); // thrown by the blow, by the striker's mass
+    }
+
+    /// <summary>The local sleeper hurt from somewhere: the visor flashes on that side, the view jolts, their grunt, and the hazard's sign if it has one.</summary>
+    void OnHurt(Sleeper.Harm h)
+    {
+        if (h.From is not Vector3 from) return;
         Visor.Hurt(from);
-        Hands?.Jolt(from, MathF.Min(1f, e.Damage / 20f));
-        Survivor.Knock(e.Push); // thrown by the blow, by the striker's mass
-        Zone.Wildlife.Audio.PlayUi("hurt", -6f); // the blow landing, not an alert
-        Alerts.Attack(Alerts.SignFor(e.Creature.Species), from);
+        Hands?.Jolt(from, MathF.Min(1f, (float)h.Share * 4f));
+        Zone.Wildlife.Audio.PlayUi("hurt", -4f);
+        if (h.Sign != null) Alerts.Attack(h.Sign, from);
     }
 
     /// <summary>The ground shakes under a stomp or a heavy charge: the view shakes, harder close in, and a stomp kicks up dust round the foot.</summary>
     void OnQuake(QuakeEvent e)
     {
-        float near = Survivor.WorldFeet.DistanceTo(e.Position);
+        float near = Local.Body.WorldFeet.DistanceTo(e.Position);
         if (near < e.Reach) Hands?.Shake(e.Strength * (1f - near / e.Reach));
         if (e.Stomp) Zone.Dust?.Puff(e.Position, Zone.Grit(e.Position), 1.2f + 3f * e.Strength);
     }
@@ -845,7 +855,7 @@ public partial class Game : Node3D
     {
         Species s = c.Species;
         bool swarm = s.Rig == RigKind.Swarm;
-        Zone.Wildlife.SimOf(c, out Vector3 origin, out _);
+        Zone.Wildlife.SimOf(c, out Vector3 origin);
         c.Struck(point - origin, dir); // the struck part snaps away from where it landed
         float pitch = Math.Clamp(1.2f / MathF.Sqrt(MathF.Max(0.3f, s.Body.Size)), 0.6f, 1.6f);
         Zone.Wildlife.Sound(origin, a => a.Play(swarm ? "pop" : "hit", c.Position + Vector3.Up * 0.5f, pitch, -2f));
@@ -859,27 +869,24 @@ public partial class Game : Node3D
         else Zone.Blood.Hit(point, dir, s.Blood, s.Body.Size);
     }
 
-    void OnWeather(WeatherEvent e)
+    /// <summary>Lightning or flung debris lands in a world: the thunder, and every sleeper there in its reach and out of cover hurt by it.</summary>
+    void OnWeather(SurfaceZone world, WeatherEvent e)
     {
-        Vector3 feet = Survivor.WorldFeet;
         if (e.Kind is not (WeatherEventKind.LightningStrike or WeatherEventKind.DebrisImpact)) return;
-        if (e.Kind == WeatherEventKind.LightningStrike) Zone.Weather.Thunder(e.Position);
-        if (feet.DistanceTo(e.Position) < e.DamageRadius && !UnderCover())
-        {
-            Suit.Hit(e.Damage, DamageKind.Hit);
-            Visor.Hurt(e.Position);
-            Alerts.Attack("storm", e.Position);
-        }
+        if (e.Kind == WeatherEventKind.LightningStrike) world.Weather.Thunder(e.Position);
+        foreach (Sleeper s in _sleepers)
+            if (s.Body.Zone == world && s.Body.WorldFeet.DistanceTo(e.Position) < e.DamageRadius && !UnderCover(s.Body))
+                s.Hurt(e.Damage, DamageKind.Hit, e.Position, "storm");
     }
 
     /// <summary>Whether a working forecast block reaches you: on a core structure whose broadcast holds you, or on the structure whose chair you are seated in.</summary>
-    public bool ForecastReaches => Survivor?.Seated?.Forecasting == true || CoresInReach.Any(v => v.Forecasting);
+    public bool ForecastReaches => Local?.Body.Seated?.Forecasting == true || CoresInReach.Any(v => v.Forecasting);
 
     /// <summary>The weather's warnings for the visor, nearest first; none at all without a forecast reaching you.</summary>
     public IReadOnlyList<WarningEntry> WeatherWarnings()
     {
         _warnings.Clear();
-        if (ForecastReaches) Zone.Weather.Sim.GetWarnings(_warnings, Survivor?.WorldFeet ?? Vector3.Zero);
+        if (ForecastReaches) Zone.Weather.Sim.GetWarnings(_warnings, Local?.Body.WorldFeet ?? Vector3.Zero);
         return _warnings;
     }
 
@@ -964,7 +971,7 @@ public partial class Game : Node3D
     {
         if (Zone == null) return; // the start screen is up
         KeepSettingsApplied();
-        if (Suit != null) SyncReplicators();
+        if (Local != null) SyncReplicators();
         if (Interactive)
         {
             var want = Menu.IsOpen ? Input.MouseModeEnum.Visible : _menuWasOpen ? Input.MouseModeEnum.Captured : Input.MouseMode;
@@ -972,13 +979,13 @@ public partial class Game : Node3D
             if (Input.MouseMode != want) Input.MouseMode = want;
         }
         if (Zone.IsBuilt) Zone.Streamer.UploadBudgetMs = Pacer.Room; // what the frame's pace leaves room for (the drawing's: collision arrives on ticks)
-        if (Survivor == null) return;
+        if (Local == null) return;
         LoadAhead(delta);
-        Survivor.ViewLead = ViewLead();
+        Local.Body.ViewLead = ViewLead();
         PoseFigure(delta);
         // Seen from outside, the whole figure; in first person only seated (its lap under the view), and never the head the eye is in.
         bool outside = ThirdPerson || FixedCamera != null;
-        Camera.SetCullMaskValue(Slice.Player.CharacterModel.BodyLayer, outside || Survivor.Seated != null);
+        Camera.SetCullMaskValue(Slice.Player.CharacterModel.BodyLayer, outside || Local.Body.Seated != null);
         Camera.SetCullMaskValue(Slice.Player.CharacterModel.HeadLayer, outside);
         Camera.GlobalTransform = FixedCamera ?? View((float)delta);
     }
@@ -1012,7 +1019,7 @@ public partial class Game : Node3D
     void SyncReplicators()
     {
         var seen = new HashSet<int>();
-        foreach (Replicator r in Suit.Sim.Replicators)
+        foreach (Replicator r in Local.Suit.Sim.Replicators)
         {
             seen.Add(r.Id);
             if (_replicators.ContainsKey(r.Id)) continue;
@@ -1043,34 +1050,5 @@ public partial class Game : Node3D
         public Game Game;
         public override void _Ready() => ProcessPhysicsPriority = 5;
         public override void _PhysicsProcess(double delta) => Game.AfterPhysics((float)delta);
-    }
-}
-
-/// <summary>The survivor as wildlife sees them: where they stand, where they look, how hurt they are.</summary>
-public sealed class PlayerTarget : ITarget
-{
-    readonly Game _game;
-    public PlayerTarget(Game game) => _game = game;
-
-    public string Name => "Sleeper";
-    public Vector3 Position => _game.Zone.Wildlife.PatchLocal(_game.Survivor.WorldFeet);
-    public Vector3 Forward => _game.Survivor.WorldLook();
-    public bool Crouched => _game.Survivor.Crouched && OnFoot;
-    public float Lamp => _game.Torch is { Visible: true } ? 1f : 0f;
-    /// <summary>A weapon in your hands (not bare fists): people read it, aimed at them, as a threat.</summary>
-    public bool Drawn => OnFoot && _game.Arms?.InHand is { } g && g.Def.Id != Weapons.Fists;
-    public Health Health { get; } = new(100f);
-
-    /// <summary>On foot and alive; aboard a vessel nothing can bite you, and nothing on the surface can reach you underground or under a place's roof.</summary>
-    public bool Attackable => OnFoot && !_game.Sheltered();
-
-    /// <summary>On foot and alive: fair game for whatever lives where you are.</summary>
-    public bool OnFoot => !_game.Suit.Dead && _game.Survivor.Body.Frame == null;
-    public float ThreatScale => _game.Survivor.Seated != null ? 2f : 1f;
-
-    /// <summary>Wildlife keeps its own health scale (100); the suit's is the real one.</summary>
-    public void Sync()
-    {
-        Health.Current = (float)(_game.Suit.HealthShare * Health.Max);
     }
 }

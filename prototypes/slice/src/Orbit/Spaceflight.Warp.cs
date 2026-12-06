@@ -63,7 +63,7 @@ public partial class Spaceflight
     public WarpRules Warping = WarpRules.Shared;
 
     /// <summary>The structure a warp would carry: the Flight structure you pilot, or null.</summary>
-    Vessel WarpCarrier => Game.Survivor?.Seated is { Flight: not null, IsDerelict: false } v ? v : null;
+    Vessel WarpCarrier => Game.Local?.Body.Seated is { Flight: not null, IsDerelict: false } v ? v : null;
 
     /// <summary>Where you are in the system's frame: your eye in orbit, else the body you are on.</summary>
     D3 HereInSystem()

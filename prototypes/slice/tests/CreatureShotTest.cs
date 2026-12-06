@@ -268,7 +268,7 @@ public partial class CreatureShotTest : FocusScene
         hunter.Facing = SpaceMath.Frame(new Vector3(here.X + 0.5f, cell.Y, here.Z + 0.5f) - hunter.Position, Vector3.Up);
         int tells = 0, bites = 0, untold = 0;
         var warned = new HashSet<Creature>();
-        s.Told += e => { if (e.Target == s.Player) { tells++; warned.Add(e.Creature); } };
+        s.Told += e => { if (e.Target == s.FrameOf(_game.Local.Target)) { tells++; warned.Add(e.Creature); } };
         W.Telegraphed += e => warned.Add(e.Creature);
         W.Attacked += e => { if (e.Hit) { bites++; if (!warned.Contains(e.Creature)) untold++; } };
         float jolt = _game.Hands.PeakJolt;

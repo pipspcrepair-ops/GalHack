@@ -78,7 +78,7 @@ public partial class PopTest
         var clock = Stopwatch.StartNew();
         int Past()
         {
-            Vector3 you = patch.Player.Position;
+            Vector3 you = _game.Local.Target.Position;
             return patch.Sim.Creatures.Count(c => !c.Removed && !c.Dead && patch.View.Drawn(c) && WildSim.Flat(c.Position - you).Length() > GameSettings.SpawnOld + 10f);
         }
         while (clock.Elapsed.TotalSeconds < 15 && Past() == 0) yield return 0;

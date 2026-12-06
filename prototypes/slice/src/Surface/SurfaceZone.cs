@@ -192,6 +192,13 @@ public partial class SurfaceZone : Node3D
     /// <summary>The colour of a chip knocked off a material at a point: its ground's.</summary>
     public virtual Color ChipColor(TerrainDigging.Terrain.CellMaterial material, Vector3 at) => Planet.ChipColor(material, at);
 
+    /// <summary>
+    /// The shots in this world, in flight, stuck or set down (ARCHITECTURE.md 1: a shot is held by the world it is in). They are in
+    /// the frame of what they hit (the ground's collision, places, wildlife, blood: <see cref="Wrap"/>), so they go round the map with
+    /// the focus, never with whoever fired them.
+    /// </summary>
+    public readonly GalHack.Arms.ShotPool Shots = new(256);
+
     /// <summary>Containers on the ground: creature bodies and bags.</summary>
     public Slice.Items.Lootables Loot { get => Has(_loot, "loot"); protected set => _loot = value; }
 
@@ -645,11 +652,6 @@ public partial class SurfaceZone : Node3D
         Topple();
         Vector3 focus = Focus();
         Streamer.SetFocus(focus);
-        float latitude = (float)(Mathx.Wrap(focus.Z, Planet.Height) / Planet.Height * 2.0 - 1.0);
-        // The sky is the system's, seen from where you stand: the sun goes down as you go east.
-        double east = Mathx.WrapDelta(focus.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn;
-        Sky.Stand(PlanetSurface.Skies.StarSystem.NoonLongitude + east, GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(focus.Z, Planet.Height), Planet.Height), focus.Y);
-        Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
         UpdateValleyFog(delta, focus);
         Vector3 eye = Camera?.GlobalPosition ?? focus;
         PlaceSea(eye);
@@ -670,6 +672,36 @@ public partial class SurfaceZone : Node3D
         if (Planet != null) Wrap();
         if (Streamer != null) HoldLoose();
         TakeBroken();
+        if (Arrived) AdvanceSky(delta);
+    }
+
+    /// <summary>
+    /// The world's clock, on its tick (T1.11): the time of day is the simulation's (vitals read its heat, creatures its light), so it runs
+    /// on by the tick's fixed delta, never the frame's. The sky is the system's, seen from where you stand: the sun goes down as you go
+    /// east. Each frame draws it as it stands.
+    /// </summary>
+    void AdvanceSky(double delta)
+    {
+        Vector3 focus = Focus();
+        float latitude = (float)(Mathx.Wrap(focus.Z, Planet.Height) / Planet.Height * 2.0 - 1.0);
+        double east = Mathx.WrapDelta(focus.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn;
+        Sky.Stand(PlanetSurface.Skies.StarSystem.NoonLongitude + east, GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(focus.Z, Planet.Height), Planet.Height), focus.Y);
+        Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
+    }
+
+    bool _held;
+
+    /// <summary>
+    /// The world held while what is only drawn round the start comes in (<see cref="Slice.Game.Game"/>'s waking): parked, so nothing in it
+    /// ticks, while its ground, far rings, roads' tiles and places go on being drawn on the clock.
+    /// </summary>
+    public void HoldForDrawing(bool on)
+    {
+        if (on == _held) return;
+        _held = on;
+        if (on) OwnWorld.Of(this).Park();
+        else OwnWorld.Of(this).Run();
+        foreach (Node drawing in new Node[] { Streamer, Infra, Pois }) drawing.ProcessMode = on ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
     }
 
     /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
@@ -750,7 +782,7 @@ public partial class SurfaceZone : Node3D
     /// The map wraps per thing, never everything at once (ARCHITECTURE.md 2, "Frames": the frame is the map's own, fixed for
     /// good): each free body, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
     /// else is near it, riders with what they ride. What streams and lives round the focus (the ground, the wildlife patch, the
-    /// blood, the light's samples) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
+    /// blood, the light's samples, the shots) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
     /// copy nearest the eye (T2.7), a thing just across the edge from you shows only once you cross.
     /// </summary>
     public void Wrap()
@@ -778,5 +810,8 @@ public partial class SurfaceZone : Node3D
         Wildlife.Shift(shift);
         Blood.Shift(shift);
         Light.Shift(shift);
+        // The shots go with what they meet (T2.2 slice 3's rule). T2.7, which draws every thing at its copy nearest the eye, moves them
+        // to the per-thing rule above, each at its own true place, with the ground, wildlife and places.
+        Shots.Shift(shift.ToNumerics());
     }
 }

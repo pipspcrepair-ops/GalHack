@@ -182,7 +182,7 @@ public partial class JetpackAlertTest : FocusScene
         foreach (int x in WildlifeHere(_game)) yield return x;
         Creature g = SpawnNear(w, hunter, _game.Survivor.WorldFeet, 8f);
         if (g == null) { Fail($"a {hunter.CommonName} set down 8 m from the sleeper"); yield break; }
-        g.ProvokedBy = w.Player;
+        g.ProvokedBy = _game.Local.Target;
         g.ProvokedAt = w.Sim.Time;
         GD.Print($"  (set-up: a {hunter.CommonName} set down 8 m off, provoked; creatures let go)");
         w.Frozen = false;
@@ -194,7 +194,7 @@ public partial class JetpackAlertTest : FocusScene
             yield return 0;
         }
         w.Frozen = true;
-        if (!g.Dead) w.Sim.Kill(g, w.Player);
+        if (!g.Dead) w.Sim.Kill(g, _game.Local.Target);
         Check(threatAt >= 0 && hurtAt > threatAt,
             $"a {hunter.CommonName}'s attack: THREAT on the visor {(threatAt < 0 ? "never" : $"at {threatAt / 60.0:F1} s")}, its bite {(hurtAt < 0 ? "never in 25 s" : $"at {hurtAt / 60.0:F1} s, {health - _game.Suit.Vitals.Health:F0} health")}");
     }

@@ -153,9 +153,9 @@ public partial class WoodsTest : Node
             Creature c = sim.Spawn(p, patch.PatchLocal(Ground(Open(wood - east * 40f + new Vector3(0f, 0f, i * 2f - 3f), 0f, Locomotion.Footprint(p)))));
             band.Add(c);
             watched.Add(c);
-            sim.Damage(c, 0.01f, patch.Player); // set on: the band comes for you through the wood
+            sim.Damage(c, 0.01f, game.Local.Target); // set on: the band comes for you through the wood
         }
-        foreach (Creature c in watched) c.Noticed = patch.Player;
+        foreach (Creature c in watched) c.Noticed = game.Local.Target;
 
         // Three minutes, every body's footprint against every trunk and rock: a frame a body is into one counts once.
         var log = new List<string>();

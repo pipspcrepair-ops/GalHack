@@ -497,8 +497,8 @@ public sealed partial class Town
         p.Spot = Gate;
         p.ProgressAt = p.Pos;
         // Robbed or shot at out there: now the town knows.
-        if (r.Robbed) { Did(Deed.Rob); Learn(p); }
-        if (r.Wronged) Did(Deed.Harm);
+        if (r.Robbed) { Did(Deed.Rob, World(p.Pos)); Learn(p); }
+        if (r.Wronged) Did(Deed.Harm, World(p.Pos));
     }
 
     /// <summary>Along the way walked now, as anyone walks (easing into their pace and out of it at the end), on the ground under them; true at its end.</summary>

@@ -45,9 +45,11 @@ public sealed class SleeperTool
 
     /// <summary>The world it acts on (tests' world probe reads it).</summary>
     public SurfaceZone Zone => _zone;
-    readonly Survivor _survivor;
-    readonly Suit _suit;
-    readonly PlayerInventory _pack;
+    /// <summary>The sleeper using it: its blasts and blows are theirs (T2.5 gives every sleeper their own tools).</summary>
+    readonly Sleeper _user;
+    Survivor _survivor => _user.Body;
+    Suit _suit => _user.Suit;
+    PlayerInventory _pack => _user.Pack;
     readonly SliceRules.ToolRules _rules;
     readonly SliceRules.MaterialRules _yields;
 
@@ -147,14 +149,12 @@ public sealed class SleeperTool
     float _cooldown;
     double _thunderAt = -10;
 
-    public SleeperTool(SurfaceZone zone, Survivor survivor, Suit suit, PlayerInventory pack,
+    public SleeperTool(SurfaceZone zone, Sleeper user,
         PoiPlaces places, Debris debris, Sfx sfx, ShotFx fx, Slice.Arms.ArmsHost arms, Slice.Construction.BuildTool builder)
     {
         static T Given<T>(T it, string name) where T : class => it ?? throw new ArgumentNullException(name, $"a sleeper tool is made with its {name}");
         _zone = Given(zone, nameof(zone));
-        _survivor = Given(survivor, nameof(survivor));
-        _suit = Given(suit, nameof(suit));
-        _pack = Given(pack, nameof(pack));
+        _user = Given(user, nameof(user));
         Places = Given(places, nameof(places));
         Debris = Given(debris, nameof(debris));
         Sfx = Given(sfx, nameof(sfx));
@@ -481,11 +481,13 @@ public sealed class SleeperTool
     // ---- Gather: the blast -----------------------------------------------------------------------
 
     /// <summary>Where the blast leaves the tool: the held tool's barrel tip, else low and to the right of the eye, out along the look.</summary>
-    public Vector3 Muzzle()
+    public Vector3 Muzzle() => HeldMuzzle?.Invoke() ?? MuzzleOf(_survivor);
+
+    /// <summary>Where a blast or a shot leaves a sleeper's hands with nothing drawn there: low and to the right of the eye, out along the look.</summary>
+    public static Vector3 MuzzleOf(Survivor body)
     {
-        if (HeldMuzzle?.Invoke() is Vector3 tip) return tip;
-        Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
-        Vector3 right = dir.Cross(_survivor.WorldUp());
+        Vector3 eye = body.WorldEye(), dir = body.WorldLook();
+        Vector3 right = dir.Cross(body.WorldUp());
         right = right.LengthSquared() < 1e-6f ? Vector3.Right : right.Normalized();
         Vector3 viewUp = right.Cross(dir).Normalized();
         return eye + dir * 0.55f + right * 0.17f - viewUp * 0.15f;
@@ -518,7 +520,7 @@ public sealed class SleeperTool
             return;
         }
         ShotHit hit = default;
-        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), Slice.Arms.ArmsHost.PlayerThing, 0, 0f, out hit);
+        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _user, _user, 0f, out hit);
         Vector3 at = met ? hit.Point.ToGodot() : eye + dir * Bolt.Range;
         if (Harvest(eye, dir, met ? hit.Distance : Bolt.Range)) return;
         switch (met ? hit.Kind : HitKind.Ground)
@@ -594,7 +596,7 @@ public sealed class SleeperTool
             // Into the air, or ground beyond the tool's reach: lightning and nothing else. In a town that's noticed.
             if (met) Fx.Impact(at, hit.Normal.ToGodot(), ImpactKind.Ground, lit: false);
             Strike(at, Vector3.One * 0.25f, met ? 2 : 0, attack: true);
-            (Places.TownAt(eye) ?? Places.TownAt(at))?.Provoked();
+            (Places.TownAt(eye) ?? Places.TownAt(at))?.Provoked(_survivor.WorldFeet);
         }
     }
 
@@ -608,10 +610,10 @@ public sealed class SleeperTool
         Zapped++;
         t.Hit(p, at, dir, 0.7f, BodyEnd.Fall);
         float was = p.Health.Current;
-        t.Struck(p, Bolt.PersonDamage, GalHack.Arms.DamageClass.Energy, byPlayer: true);
+        t.Struck(p, Bolt.PersonDamage, GalHack.Arms.DamageClass.Energy, _user);
         if (p.Health.Current < was) Bio();
         if (t.Stun(p, Bolt.StunSeconds, Bolt.RestunSeconds)) Stunned++;
-        Arms.Confirm(p.Dead);
+        Arms.Confirm(_user, p.Dead);
         Arms.Sounds.Play(CombatSound.Flesh, at, 1.1f, -4f);
         Fx.Impact(at, -dir, ImpactKind.Creature, lit: false);
         Strike(at, new Vector3(0.22f, 0.45f, 0.22f), 4, attack: true);
@@ -668,7 +670,7 @@ public sealed class SleeperTool
     void Hurt(Creature c, float amount)
     {
         float was = c.Health;
-        _zone.Wildlife.Damage(c, amount);
+        _zone.Wildlife.Damage(c, amount, _user);
         if (c.Health < was) Bio();
     }
 

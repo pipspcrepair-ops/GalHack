@@ -48,11 +48,11 @@ public static class Carriers
     }
 
     /// <summary>
-    /// A moment of the settlement: which carriers rise (alone with you, or all of them once the
+    /// A moment of the settlement: which carriers rise (alone with a player, or all of them once the
     /// act is over) into <paramref name="rise"/>, and the worms passed quietly to whoever a carrier
-    /// has been alone with long enough. <paramref name="you"/> is the player, if near.
+    /// has been alone with long enough. <paramref name="players"/> are where every player who can be reached stands.
     /// </summary>
-    public static void Step(HuskRules r, IReadOnlyList<Carried> people, Vector3? you, float dt, List<int> rise)
+    public static void Step(HuskRules r, IReadOnlyList<Carried> people, IReadOnlyList<Vector3> players, float dt, List<int> rise)
     {
         bool open = Open(r, people);
         for (int i = 0; i < people.Count; i++)
@@ -60,13 +60,14 @@ public static class Carriers
             Carried c = people[i];
             if (!c.Carrier || !c.Out) continue;
             if (open) { rise.Add(i); continue; }
-            // With you, and nobody of theirs near enough to see.
-            if (you is Vector3 y && WildSim.Flat(y - c.At).Length() <= r.CarrierReach && Witnesses(r, people, i, -1) == 0)
+            // With a player, and nobody of theirs near enough to see.
+            float you = Nearest(players, c.At);
+            if (you <= r.CarrierReach && Witnesses(r, people, i, -1) == 0)
             {
                 rise.Add(i);
                 continue;
             }
-            // With one of their own, the two of them alone (you nowhere near): the worms pass, given time.
+            // With one of their own, the two of them alone (no player near): the worms pass, given time.
             int with = -1;
             float nearest = r.CarrierReach;
             for (int j = 0; j < people.Count; j++)
@@ -76,7 +77,7 @@ public static class Carriers
                 float d = WildSim.Flat(o.At - c.At).Length();
                 if (d <= nearest) { nearest = d; with = j; }
             }
-            bool alone = with >= 0 && Witnesses(r, people, i, with) == 0 && (you is not Vector3 v || WildSim.Flat(v - c.At).Length() > r.CarrierAlone);
+            bool alone = with >= 0 && Witnesses(r, people, i, with) == 0 && you > r.CarrierAlone;
             c.With = alone ? c.With + dt : 0f;
             if (c.With >= r.CarrierPass)
             {
@@ -84,6 +85,14 @@ public static class Carriers
                 c.With = 0f;
             }
         }
+    }
+
+    /// <summary>How far the nearest player is from a point, flat (none: endlessly far).</summary>
+    static float Nearest(IReadOnlyList<Vector3> players, Vector3 at)
+    {
+        float near = float.MaxValue;
+        foreach (Vector3 p in players) near = MathF.Min(near, WildSim.Flat(p - at).Length());
+        return near;
     }
 
     /// <summary>How many of the settlement's own people (carriers aside, and the one it is with) are near enough to see a carrier.</summary>

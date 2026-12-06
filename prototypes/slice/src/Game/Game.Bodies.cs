@@ -92,7 +92,7 @@ public partial class Game
     {
         at = default;
         if (c.End == BodyEnd.Fall || c.Rig == null || c.Species.Rig == RigKind.Swarm) return false;
-        Zone.Wildlife.SimOf(c, out Vector3 origin, out _);
+        Zone.Wildlife.SimOf(c, out Vector3 origin);
         at = EndBody(c.Species, c.Rig, origin, c.End, c.HitDir);
         c.Removed = true;
         return true;

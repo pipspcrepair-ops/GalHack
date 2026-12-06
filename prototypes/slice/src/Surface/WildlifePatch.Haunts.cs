@@ -94,12 +94,12 @@ public partial class WildlifePatch
     /// </summary>
     void Haunting(float dt)
     {
-        if (_frozen || Player == null) return;
+        if (_frozen || _sleepers.Count == 0) return;
         if ((_hauntClock += dt) < 4f) return;
         _hauntClock = 0f;
         MakeHaunts();
         if (_haunts.Count == 0) return;
-        Vector3 you = Player.Position, youZone = FromPatch(you);
+        Vector3 you = Around, youZone = FromPatch(you);
         float edge = Sim.Terrain.HalfSize - 20f;
         foreach (Haunt h in _haunts)
         {

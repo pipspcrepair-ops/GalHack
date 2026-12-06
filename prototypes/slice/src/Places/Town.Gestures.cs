@@ -81,7 +81,7 @@ public sealed partial class Town
         if (heard == 0) return;
         Answered++;
         // A threat costs the place's goodwill; thanks after a trade earns a little.
-        if (g == PlayerGesture.Threaten) Shift(-4f, Deed.Threat);
-        if (g == PlayerGesture.Thanks) Shift(1f, Deed.Thanks);
+        if (g == PlayerGesture.Threaten) Shift(-4f, Deed.Threat, eyeWorld);
+        if (g == PlayerGesture.Thanks) Shift(1f, Deed.Thanks, eyeWorld);
     }
 }

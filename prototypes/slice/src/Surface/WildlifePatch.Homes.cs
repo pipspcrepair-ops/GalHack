@@ -99,7 +99,7 @@ public partial class WildlifePatch
         _anchors ??= MakeAnchors();
         var cast = Life.RuinCast;
         if (cast.Count == 0 || _anchors.Ruins.Count == 0) return;
-        Vector3 you = Player.Position, youZone = FromPatch(you);
+        Vector3 you = Around, youZone = FromPatch(you);
         float edge = Sim.Terrain.HalfSize - 20f, total = 0f;
         foreach (var c in cast) total += c.Weight;
         int near = 0, made = 0;
@@ -133,7 +133,7 @@ public partial class WildlifePatch
     {
         MakeHomes();
         if (_homes.Count == 0 || HomesLived == 0 || Life.Settlers is not { } settlers) return;
-        Vector3 you = Player.Position, youZone = FromPatch(you);
+        Vector3 you = Around, youZone = FromPatch(you);
         float edge = Sim.Terrain.HalfSize - 20f;
         var rng = Rng.For(Life.Seed, "homes", ++_ownRolls);
         int filled = 0;

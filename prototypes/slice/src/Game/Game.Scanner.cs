@@ -42,12 +42,12 @@ public partial class Game
 
     /// <summary>How far the held scanner's scan marks places, m (0: none held).</summary>
     public float PlaceScanRange =>
-        Pack.Hand == HandKind.Scanner && Zone?.Data?.Items.TryGet(Pack.HandItem, out var item) == true ? item.Scan : 0f;
+        Local.Pack.Hand == HandKind.Scanner && Zone.Data.Items.TryGet(Local.Pack.HandItem, out var item) == true ? item.Scan : 0f;
 
     /// <summary>The handheld's click: the scan from your feet at its range, and every ore's nearest deposit on the compass for a while.</summary>
     public bool Scan()
     {
-        Vector3 feet = Survivor.WorldFeet;
+        Vector3 feet = Local.Body.WorldFeet;
         if (!Scan(feet, PlaceScanRange)) return false;
         foreach (var kind in DepositFinder.Kinds)
             if (DepositFinder.Nearest(Zone, kind, feet, ScanRange) is Vector3 at)
@@ -66,7 +66,7 @@ public partial class Game
         _scanReady = Stats.Seconds + ScanCooldown;
         _pings.Clear();
         _pings.AddRange(PlacesInScan(from, range, Stats.Seconds + MarkSeconds));
-        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Survivor.WorldEye(), 1.4f, -10f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Local.Body.WorldEye(), 1.4f, -10f);
         return true;
     }
 

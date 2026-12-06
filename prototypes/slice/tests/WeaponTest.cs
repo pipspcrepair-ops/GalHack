@@ -141,7 +141,7 @@ public partial class WeaponTest : Node
     /// <summary>Where to aim at a creature: the middle of its biggest hit sphere (its body, not the gap under it).</summary>
     Vector3 Centre(Creature c)
     {
-        Wild.SimOf(c, out Vector3 origin, out _);
+        Wild.SimOf(c, out Vector3 origin);
         int best = -1;
         for (int i = 0; i < c.Rig.HitCount; i++)
             if (best < 0 || c.Rig.Hits[i].W > c.Rig.Hits[best].W) best = i;
@@ -150,7 +150,7 @@ public partial class WeaponTest : Node
         return new Vector3(s.X, s.Y, s.Z) + origin;
     }
 
-    void Gone(Creature c) => Wild.SimOf(c, out _, out _)?.Remove(c);
+    void Gone(Creature c) => Wild.SimOf(c, out _)?.Remove(c);
 
     Vessel Wall(Vector3 at, int width = 5, int height = 5)
     {
@@ -260,7 +260,7 @@ public partial class WeaponTest : Node
     string Where(Creature c, Vector3 dir)
     {
         Vector3 to = Centre(c) - Eye;
-        Wild.SimOf(c, out Vector3 o, out _);
+        Wild.SimOf(c, out Vector3 o);
         Vector3 rb = (c.Rig?.BoundsCenter ?? Vector3.Zero) + o - Eye;
         float deg(Vector3 v) => Mathf.RadToDeg(MathF.Acos(Math.Clamp(v.Normalized().Dot(dir.Normalized()), -1f, 1f)));
         return $"{to.Length():F1} m at {deg(to):F0} deg (rig bounds {rb.Length():F1} m at {deg(rb):F0} deg, r {c.Rig?.BoundsRadius:F2}, {c.Rig?.HitCount} spheres)";
@@ -568,7 +568,7 @@ public partial class WeaponTest : Node
         foreach (int x in Until(() => Arms.Blasts > blasts, 120)) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
         Check(speed is > 40f and < 90f && Arms.Blasts > blasts && DealtTo(front) >= 100f, $"a slow rocket ({speed:F0} m/s) with a smoke trail bursts on the creature ({DealtTo(front):F0} damage)");
-        Check(DealtTo(behind) > 0f, $"the backblast hurts what stands behind the tube ({DealtTo(behind):F0}; {Arms.Probe(_game.Arms.Muzzle(), Centre(behind))})");
+        Check(DealtTo(behind) > 0f, $"the backblast hurts what stands behind the tube ({DealtTo(behind):F0}; {Arms.Probe(_game.Arms.Muzzle(_game.Local), Centre(behind))})");
         Gone(front);
         Gone(behind);
     }
@@ -664,7 +664,7 @@ public partial class WeaponTest : Node
                 foreach (Creature w in site.Sim.Creatures.ToList()) if ((w.Position + site.GlobalPosition).DistanceTo(Feet) < 50f) site.Sim.Remove(w);
         foreach (int x in _drive.Wait(30)) yield return x;
         var before = Arms.Pool.Shots.Where(s => s.Live && s.Def.Base.Id == d.Id).Select(s => s.Id).ToHashSet();
-        Arms.Fire(d, 8);
+        Arms.Fire(_game.Local, d, 8);
         var hornets = Arms.Pool.Shots.Where(s => s.Live && s.Def.Base.Id == d.Id && !before.Contains(s.Id)).Select(s => s.Id).ToList();
         float Spread()
         {
@@ -736,7 +736,7 @@ public partial class WeaponTest : Node
         // ...a bend round aimed off curves in.
         WeaponDef d = Arm("bend-rounds");
         foreach (int x in _drive.LookAt(off, 8)) yield return x;
-        N.Vector3 v0 = (off - Arms.Muzzle()).ToNumerics(); // the way it leaves the muzzle: at the crosshair
+        N.Vector3 v0 = (off - Arms.Muzzle(_game.Local)).ToNumerics(); // the way it leaves the muzzle: at the crosshair
         foreach (int x in Shoot(d, off, 1)) yield return x;
         int slot = Array.FindIndex(Arms.Pool.Shots, s => s.Live && s.Def.Base.Id == d.Id);
         float turned = 0f;
@@ -761,7 +761,7 @@ public partial class WeaponTest : Node
         foreach (int x in _drive.Wait(6)) yield return x;
         int cone = Arms.ConeHits;
         foreach (int x in Shoot(d, Centre(inside), 45)) yield return x;
-        Check(DealtTo(inside) > 0f && DealtTo(outside) == 0f && Arms.ConeHits > cone, $"the flame hits only inside its arc: {DealtTo(inside):F0} to the one ahead, {DealtTo(outside):F0} to the one 60 degrees off (muzzle to it: {Arms.Probe(Arms.Muzzle(), Centre(inside))}, {Arms.Muzzle().DistanceTo(Centre(inside)):F1} m; look {_game.Survivor.WorldLook().Dot(dir):F2} along the heading; inside {Where(inside, _game.Survivor.WorldLook())}, outside {Where(outside, _game.Survivor.WorldLook())})");
+        Check(DealtTo(inside) > 0f && DealtTo(outside) == 0f && Arms.ConeHits > cone, $"the flame hits only inside its arc: {DealtTo(inside):F0} to the one ahead, {DealtTo(outside):F0} to the one 60 degrees off (muzzle to it: {Arms.Probe(Arms.Muzzle(_game.Local), Centre(inside))}, {Arms.Muzzle(_game.Local).DistanceTo(Centre(inside)):F1} m; look {_game.Survivor.WorldLook().Dot(dir):F2} along the heading; inside {Where(inside, _game.Survivor.WorldLook())}, outside {Where(outside, _game.Survivor.WorldLook())})");
         Check(Arms.Sounds.Played[(int)VoiceKind.Hold] > 0, "with its roar held while it burns");
         float burnt = DealtTo(inside);
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -988,13 +988,13 @@ public partial class WeaponTest : Node
         WeaponDef rifle = Arm("line-rifle");
         WeaponDef hive = Arm("hornet-hive");
         // A first volley warms every path up (first calls set up statics); the second is timed.
-        Arms.Fire(rifle, 20);
-        Arms.Fire(hive, 8);
+        Arms.Fire(_game.Local, rifle, 20);
+        Arms.Fire(_game.Local, hive, 8);
         foreach (int x in _drive.Wait(90)) yield return x;
         Arms.Pool.Clear();
-        Arms.Fire(rifle, 20);
+        Arms.Fire(_game.Local, rifle, 20);
         int rounds = Arms.Pool.Live;
-        Arms.Fire(hive, 8);
+        Arms.Fire(_game.Local, hive, 8);
         int fired = Arms.Pool.Live;
         foreach (int x in _drive.Wait(4)) yield return x;
         int live = Arms.Pool.Live;

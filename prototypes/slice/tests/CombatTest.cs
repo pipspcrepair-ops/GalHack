@@ -309,7 +309,7 @@ public partial class CombatTest : Node
         GD.Print($"  ({armed.Count} of {town.People.Count} armed: {string.Join(", ", armed.Select(p => p.Figure.Prop).GroupBy(x => x).Select(g => $"{g.Count()} {g.Key}"))})");
         if (armed.Count == 0) { GD.Print("  (nobody armed here this time)"); yield break; }
         // Each one's weapon is the item for what they carry, held as the player's own model.
-        foreach (Town.Person p in armed) if (p.Kit == null) { town.Provoked(); break; }
+        foreach (Town.Person p in armed) if (p.Kit == null) { town.Provoked(game.Survivor.WorldFeet); break; }
         yield return 0;
         // (A weapon is hung in the hand a frame after its body is made: a moment for the last body's.)
         for (int i = 0; i < 120 && armed.Any(p => p.View != null && p.Figure.Prop != "bow" && p.Model == null); i++) { game.Suit.Vitals.Health = max; yield return 0; }
@@ -366,7 +366,7 @@ public partial class CombatTest : Node
         int rounds = armed.Sum(p => p.Kit?.Rounds ?? 0);
         // Among them at their camp, and they know you're there.
         game.Survivor.PlaceOutside(Local(camp.Cell).ToNumerics() + System.Numerics.Vector3.UnitY * 0.2f);
-        town.Provoked();
+        town.Provoked(game.Survivor.WorldFeet);
         for (int i = 0; i < 60 * 40 && shots.Count(s => s.Def.Delivery != Delivery.Strike) < 4; i++)
         {
             game.Suit.Vitals.Health = max;
@@ -394,7 +394,7 @@ public partial class CombatTest : Node
         if (victim != null)
         {
             string item = victim.Kit.Def.Item;
-            town.Struck(victim, 9999f, DamageClass.Kinetic, byPlayer: true);
+            town.Struck(victim, 9999f, DamageClass.Kinetic, game.Local);
             yield return 0;
             var body = game.Zone.Loot.All.FirstOrDefault(l => l.Owner == victim);
             Check(body is { Kind: Items.LootKind.Corpse } && body.Storage.Count(item) == 1, $"one killed keeps their {item} on the body ({body?.Storage.Count(item)}) and its ammo ({(victim.Kit.Def.Ammo == "" ? "none needed" : $"{body?.Storage.Count(victim.Kit.Def.Ammo)} {victim.Kit.Def.Ammo}")})");
@@ -404,7 +404,7 @@ public partial class CombatTest : Node
         Town.Person unarmed = town.People.FirstOrDefault(p => !p.Dead && p.Looks != null && !Weapons.Armed(p.Figure.Prop) && !p.Engaged);
         if (unarmed != null)
         {
-            town.Struck(unarmed, 1f, DamageClass.Kinetic, byPlayer: true);
+            town.Struck(unarmed, 1f, DamageClass.Kinetic, game.Local);
             for (int i = 0; i < 90; i++) { game.Suit.Vitals.Health = max; yield return 0; }
             Check(unarmed.Fleeing || unarmed.Engaged, $"an unarmed one hit runs for it, or (a raider with the nerve) goes in with their fists ({(unarmed.Engaged ? $"fists, {unarmed.Part}" : unarmed.Fleeing ? "fleeing" : "stood")})");
         }
@@ -439,7 +439,7 @@ public partial class CombatTest : Node
             Vector3 open = start + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * far;
             game.Survivor.PlaceOutside((game.Zone.GroundAt(open.X, open.Z) + Vector3.Up * 0.3f).ToNumerics());
             for (int i = 0; i < 60; i++) { game.Suit.Vitals.Health = max; yield return 0; }
-            if (!game.Sheltered()) break;
+            if (!game.Sheltered(game.Survivor.WorldFeet)) break;
         }
         // A long move swaps the patch's sim: wait for the one round you now to settle.
         WildSim sim = patch.Sim;
@@ -462,7 +462,7 @@ public partial class CombatTest : Node
         int shotsBefore = game.Arms.People.Shots, fired = game.Arms.OthersFired;
         var rifle = sim.Spawn(Raider("rifle"), patch.PatchLocal(Ground(feet + new Vector3(14f, 0f, 0f))));
         rifle.Nerve = 1f; // (one with the nerve to fight you: hurt, a timid one runs)
-        sim.Damage(rifle, 1f, patch.Player);
+        sim.Damage(rifle, 1f, game.Local.Target);
         var muzzles = new List<float>();
         for (int i = 0; i < 60 * 20 && game.Arms.People.Shots - shotsBefore < 3; i++)
         {
@@ -472,14 +472,14 @@ public partial class CombatTest : Node
             yield return 0;
         }
         SimArms.Kit kit = game.Arms.People.KitOf(rifle);
-        GD.Print($"  (the raider: {rifle.State}, you attackable {patch.Player.Attackable} (dead {game.Suit.Dead}, sheltered {game.Sheltered()}, aboard {game.Survivor.Body.Frame != null}), its gun reaches {Arming.ShootReach(rifle, patch.Player):F0} m)");
+        GD.Print($"  (the raider: {rifle.State}, you attackable {game.Local.Target.Attackable} (dead {game.Suit.Dead}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, aboard {game.Survivor.Body.Frame != null}), its gun reaches {Arming.ShootReach(rifle, game.Local.Target):F0} m)");
         Check(kit?.Clip.Def.Id == "line-rifle", $"a raider with a rifle carries the line rifle ({kit?.Clip.Def.Id})");
-        Check(game.Arms.People.Shots - shotsBefore >= 1 && game.Arms.OthersFired > fired, $"it shoots you from range rather than closing in ({game.Arms.People.Shots - shotsBefore} rounds, at {rifle.Position.DistanceTo(patch.Player.Position):F1} m)");
+        Check(game.Arms.People.Shots - shotsBefore >= 1 && game.Arms.OthersFired > fired, $"it shoots you from range rather than closing in ({game.Arms.People.Shots - shotsBefore} rounds, at {rifle.Position.DistanceTo(game.Local.Target.Position):F1} m)");
         Check(kit?.Model != null, $"its rifle is drawn in its hands ({game.Arms.People.Drawn} weapons drawn on the wild's people)");
         Check(muzzles.Count == 0 || muzzles.Max() < 0.05f, $"from the muzzle of the model ({(muzzles.Count > 0 ? muzzles.Max() : 0f):F2} m off)");
         Check(kit != null && kit.Clip.Fired > 0, $"using up its rounds ({kit?.Clip.Fired} fired, {kit?.Clip.Rounds} left)");
         // Killed: the rifle and what's left of its rounds on its body.
-        sim.Damage(rifle, 9999f, patch.Player);
+        sim.Damage(rifle, 9999f, game.Local.Target);
         for (int i = 0; i < 10; i++) yield return 0;
         var corpse = game.Zone.Loot.All.FirstOrDefault(l => l.Owner == rifle);
         Check(corpse != null && corpse.Storage.Count("line-rifle") == 1, $"it dies and leaves the rifle ({corpse?.Storage.Count("line-rifle")}) and its rounds ({corpse?.Storage.Count("rifle-rounds")})");
@@ -489,8 +489,8 @@ public partial class CombatTest : Node
         for (int i = 0; i < 3; i++) band.Add(sim.Spawn(Raider(i == 0 ? "club" : "rifle"), patch.PatchLocal(Ground(feet + new Vector3(-30f, 0f, i * 8f - 8f)))));
         yield return 0;
         int rallied = sim.Rallied;
-        sim.Damage(band[0], 1f, patch.Player);
-        Check(band.Skip(1).All(c => c.ProvokedBy == patch.Player), $"one of a band set on, the rest turn on you too ({sim.Rallied - rallied} rallied; {string.Join(", ", band.Select(c => $"{c.Species.CommonName} {(c.Dead ? "dead" : c.Removed ? "gone" : "")} {c.Position.DistanceTo(band[0].Position):F0} m {(c.ProvokedBy == patch.Player ? "on you" : "")}"))})");
+        sim.Damage(band[0], 1f, game.Local.Target);
+        Check(band.Skip(1).All(c => c.ProvokedBy == game.Local.Target), $"one of a band set on, the rest turn on you too ({sim.Rallied - rallied} rallied; {string.Join(", ", band.Select(c => $"{c.Species.CommonName} {(c.Dead ? "dead" : c.Removed ? "gone" : "")} {c.Position.DistanceTo(band[0].Position):F0} m {(c.ProvokedBy == game.Local.Target ? "on you" : "")}"))})");
         Check(MathF.Abs(Attacks.BlowOf(band[0]) - game.Zone.Data.Arms.OfItem("spiked-club").Damage) < 0.01f, $"a club's blow deals the club's damage ({Attacks.BlowOf(band[0]):F0})");
         Species fists = Raider("");
         var bare = sim.Spawn(fists, patch.PatchLocal(Ground(feet + new Vector3(-40f, 0f, 20f))));
@@ -512,7 +512,7 @@ public partial class CombatTest : Node
         Check(robot.Mount == "line-rifle", $"a mid-tech machine has a mounted gun ({robot.Mount})");
         int before = game.Arms.People.Shots;
         var machine = sim.Spawn(robot, patch.PatchLocal(Ground(feet + new Vector3(0f, 0f, 16f))));
-        sim.Damage(machine, 1f, patch.Player);
+        sim.Damage(machine, 1f, game.Local.Target);
         for (int i = 0; i < 60 * 20 && game.Arms.People.Shots - before < 1; i++) { game.Suit.Vitals.Health = max; yield return 0; }
         SimArms.Kit mount = game.Arms.People.KitOf(machine);
         Check(game.Arms.People.Shots > before && mount is { Mounted: true }, $"it fires its mount ({game.Arms.People.Shots - before} rounds, drawn {(mount?.Model != null ? "on its arm" : "not yet")})");

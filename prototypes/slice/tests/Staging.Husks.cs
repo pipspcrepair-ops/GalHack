@@ -51,9 +51,9 @@ public sealed partial class Staging
         c.Rig.Reset(patch.Sim, c);
         _game.Visor.Visible = false;
         foreach (int x in _drive.Wait(10)) yield return x;
-        Seizing.Begin(patch.Sim, c, patch.Player);
+        Seizing.Begin(patch.Sim, c, _game.Local.Target);
         foreach (int x in _drive.Wait(55)) yield return x;
-        GD.Print($"(held by a husk: {_game.HeldBy != null}, close-up {_game.CloseUp:F2}, struggle {_game.Struggle:F2}, health {_game.Suit.HealthShare * 100:F0}%)");
+        GD.Print($"(held by a husk: {_game.Local.HeldBy != null}, close-up {_game.CloseUp:F2}, struggle {_game.Local.Struggle:F2}, health {_game.Suit.HealthShare * 100:F0}%)");
         foreach (int x in Shot(Path.Combine(dir, "grab.png"))) yield return x;
         // One shot: it can't miss, and it breaks the hold.
         _game.Controls.Primary = true;
@@ -62,7 +62,7 @@ public sealed partial class Staging
         _game.Controls.Primary = false;
         foreach (int x in Shot(Path.Combine(dir, "shot.png"))) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
-        GD.Print($"(after the shot: held {_game.HeldBy != null}, holds shot off {_game.ShotsFree}, the husk {WildSim.Flat(patch.WorldOf(c) - _game.Survivor.WorldFeet).Length():F1} m off, its health {c.Health:F0})");
+        GD.Print($"(after the shot: held {_game.Local.HeldBy != null}, holds shot off {_game.ShotsFree}, the husk {WildSim.Flat(patch.WorldOf(c) - _game.Survivor.WorldFeet).Length():F1} m off, its health {c.Health:F0})");
         foreach (int x in Shot(Path.Combine(dir, "after.png"))) yield return x;
     }
 

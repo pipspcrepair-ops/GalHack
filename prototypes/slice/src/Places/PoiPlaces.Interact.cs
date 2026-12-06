@@ -168,7 +168,7 @@ public partial class PoiPlaces : ILookTargets
         PlaceMemory m = h.Place.Memory;
         if (m.Town != null && m.Town.Covers(h.Place.WorldOf(h.Cell)) && m.Mood != Mood.Hostile)
         {
-            m.Town.Provoked();
+            m.Town.Provoked(h.Place.WorldOf(h.Cell));
             return (null, "TOWN · PROVOKED");
         }
         if (h.Place.SecretAt(h.Cell) is SecretRoom secret)
