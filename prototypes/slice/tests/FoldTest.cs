@@ -261,7 +261,9 @@ public partial class FoldTest : Node
         Levels back = Measure("back in the start world's orbit");
         Level(baseline, back, "home, A, B, A again and home");
 
-        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along.
+        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along. (Since T2.4 slice 1a it
+        // comes after home and the start world, two folds and a warp later than it was, so the suit is topped up for it.)
+        TopUpAir("for A's world, now after home and the start world");
         foreach (int x in FoldTo(a)) yield return x;
         if (Flight.StarHere != a) yield break;
         foreach (int x in AbroadWorld()) yield return x;
@@ -273,8 +275,7 @@ public partial class FoldTest : Node
 
         // A second sleeper left at A as the local sleeper folds home: A stays in play (checked as the fold arrives). What follows
         // runs at home as it always has.
-        _game.Suit.Vitals.Oxygen = _game.Suit.Sim.OxygenCapacity; // the suit's air lasts the trip as it was, not these two folds more
-        GD.Print("  (set-up: the suit's air topped up for the two folds more)");
+        TopUpAir("for the two folds more");
         foreach (int x in FoldTo(a)) yield return x;
         if (Flight.StarHere != a) yield break;
         foreach (int x in _drive.Harness.AddSleeper(Worlds.WorldKeyOf(_game.Orbit), _ship.Body.Position.ToGodot() + new Vector3(0f, 20f, 40f), _ => { })) yield return x;
@@ -294,6 +295,13 @@ public partial class FoldTest : Node
         _game.Menu.Close();
         Check(_ship.Power.Range(Spaceflight.FoldDrive) == null && heard.LastOrDefault() == "NOT FITTED" && Flight.Jumping?.Running != true,
             $"J with the fold drive taken out: the readout says NOT FITTED ({(heard.Count == 0 ? $"nothing said; seated {_game.Survivor.Seated == _ship}, dead {_game.Suit.Dead}, pilot {_ship.Roles.Pilot ?? "none"}, flight {_ship.Flight != null}" : string.Join(" | ", heard))})");
+    }
+
+    /// <summary>A printed set-up: the suit's air full again, so a leg added to the trip doesn't run it out.</summary>
+    void TopUpAir(string why)
+    {
+        _game.Suit.Vitals.Oxygen = _game.Suit.Sim.OxygenCapacity;
+        GD.Print($"  (set-up: the suit's air topped up {why})");
     }
 
     // ---- A world out among the stars -------------------------------------------------------------
