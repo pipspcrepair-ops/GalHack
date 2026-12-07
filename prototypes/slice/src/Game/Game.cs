@@ -261,6 +261,7 @@ public partial class Game : Node3D
         AddChild(Camera);
         Zone.Camera = Camera;
         Zone.Focus = Focus;
+        Zone.Interests = Interests;
         Pacer.Deferred = () => Zone.IsBuilt ? Zone.Streamer.LastFrameMs : 0;
         Zone.Built += OnPlanetBuilt;
         StartZones();
@@ -304,6 +305,21 @@ public partial class Game : Node3D
             return v.Body.Position.ToGodot() + lead.LimitLength(32f);
         }
         return Local.Body.WorldFeet;
+    }
+
+    /// <summary>
+    /// Where collision streams round, on each tick: the sleeper, or what they ride, where it is in the simulation, how it moves
+    /// (the streamer reaches ahead along it), and whether they are held still (before play, at a set-down till the ground round them is
+    /// in, or in a vessel landed and frozen) (ARCHITECTURE.md 2: today the one sleeper; T2.4 adds every interest point).
+    /// </summary>
+    IReadOnlyList<PlanetSurface.Terrain.TerrainStreamer.Interest> Interests()
+    {
+        if (Local == null) return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(Focus(), 2) };
+        Vector3 at = Local.Body.WorldFeet, moving = Local.Body.Body.Velocity.ToGodot();
+        if (Local.Body.OnBike is HoverBike bike) (at, moving) = (bike.Position, bike.Velocity);
+        else if (Local.Body.Seated is Vessel v) (at, moving) = (v.Body.Position.ToGodot(), v.Body.Velocity.ToGodot());
+        bool still = Phase != Phase.Playing || Local.Body.HeldAt != null || Local.Body.Seated?.Controller?.Frozen == true;
+        return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(at, 2, moving, still) };
     }
 
     public void Say(string text, Color colour) => Said?.Invoke(text, colour);
@@ -435,8 +451,8 @@ public partial class Game : Node3D
         Action<WeatherEvent> weather = e => OnWeather(world, e);
         world.Weather.Happened += weather;
         a.OnDetach(() => world.Weather.Happened -= weather);
-        world.Infra.WreckStood += Places.WreckStood;
-        a.OnDetach(() => world.Infra.WreckStood -= Places.WreckStood);
+        world.Infra.WreckSolid += Places.WreckSolid;
+        a.OnDetach(() => world.Infra.WreckSolid -= Places.WreckSolid);
         world.Edits.Edited += OnDug;
         a.OnDetach(() => world.Edits.Edited -= OnDug);
         return a;
@@ -970,9 +986,7 @@ public partial class Game : Node3D
             _menuWasOpen = Menu.IsOpen; // the moment the menu closes, by any means, aim is back
             if (Input.MouseMode != want) Input.MouseMode = want;
         }
-        // A vessel in flight gets collision a column further out than someone on foot.
-        if (Zone.IsBuilt) Zone.Streamer.UploadBudgetMs = Pacer.Room; // what the frame's pace leaves room for
-        if (Zone.IsBuilt) Zone.Streamer.CollisionRadius = (Local?.Body.Seated?.Flight != null && Local.Body.Seated.Controller?.Frozen == false) || Local?.Body.OnBike != null ? 3 : 2;
+        if (Zone.IsBuilt) Zone.Streamer.UploadBudgetMs = Pacer.Room; // what the frame's pace leaves room for (the drawing's: collision arrives on ticks)
         if (Local == null) return;
         LoadAhead(delta);
         Local.Body.ViewLead = ViewLead();

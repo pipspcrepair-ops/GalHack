@@ -54,6 +54,7 @@ public partial class Game
             if (n != null && n.GetParent() is SurfaceZone && n.GetParent() != zone) n.Reparent(zone, false);
         zone.Camera = Camera;
         zone.Focus = Focus;
+        zone.Interests = Interests;
         Zone = zone;
         Draw(zone);
         // The view goes with the sleeper at once, in the frame of the world entered: nothing later in this tick reads the camera

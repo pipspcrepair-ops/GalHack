@@ -90,11 +90,14 @@ public partial class Main : Node3D
         Sky = new SkyRig { Name = "Sky" };
         AddChild(Sky);
         Streamer = new TerrainStreamer { Name = "Terrain" };
+        // Collision streams round the player, read on each tick (the free-fly camera turns it off: CollisionEnabled).
+        Streamer.Interests = () => new[] { new TerrainStreamer.Interest(Player.GlobalPosition, Streamer.CollisionRadius) };
         AddChild(Streamer);
         Pois = new PoiLayer { Name = "Pois", Sky = Sky };
         AddChild(Pois);
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
+        Streamer.AddSolidSource(points => Infra.WantSolids(Streamer.Arrivals, points)); // its solids on the world's ticks, after the ground's
         Structures = new StructureView { Name = "Structures" };
         AddChild(Structures);
 

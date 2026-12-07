@@ -391,8 +391,7 @@ public partial class Spaceflight
         if (on != _streaming)
         {
             _streaming = on;
-            s.Streamer.ProcessMode = on ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
-            if (on) s.Streamer.CollisionRadius = 0; // the view only: collision comes with the crossing
+            s.Streamer.ProcessMode = on ? ProcessModeEnum.Always : ProcessModeEnum.Inherit; // drawn only: a parked world has no ticks, so no collision
         }
         if (on) s.Streamer.SetFocus(focus);
     }

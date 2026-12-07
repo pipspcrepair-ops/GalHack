@@ -77,7 +77,7 @@ public sealed class PlanetEdits : ITerrainEditor
                 StructureVolume v = self ? volume : volume.Offset(new N.Vector3(a * Terrain.Width, 0f, b * Terrain.Height));
                 CellBox box = v.CellBounds;
                 if (!self && !Terrain.InFrame(box.Min) && !Terrain.InFrame(box.Max - Int3.One)) continue;
-                dirty.UnionWith(Terrain.Store.AddVolume(key.AsCopy(self ? 0 : ++copy), v));
+                dirty.UnionWith(Terrain.AddVolume(key.AsCopy(self ? 0 : ++copy), v));
             }
             cells.AddRange(volume.CellsInside());
         }

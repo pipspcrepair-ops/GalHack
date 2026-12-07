@@ -64,6 +64,9 @@ public partial class SurfaceZone : Node3D
     /// <summary>Where streaming centres: the player, or the vessel they fly.</summary>
     public Func<Vector3> Focus = () => Vector3.Zero;
 
+    /// <summary>Where collision streams round (ARCHITECTURE.md 2, interest points), read on each tick from simulation positions. Set by whoever owns the world.</summary>
+    public Func<IReadOnlyList<TerrainStreamer.Interest>> Interests = () => Array.Empty<TerrainStreamer.Interest>();
+
     /// <summary>The camera that draws this zone (weather effects face it). Set by whoever owns it.</summary>
     public Camera3D Camera;
 
@@ -257,7 +260,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
-        Streamer = new TerrainStreamer { Name = "Terrain" };
+        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Interests() };
         Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
         Sea = new MeshInstance3D
@@ -297,6 +300,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Pois);
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
+        Streamer.AddSolidSource(points => Infra.WantSolids(Streamer.Arrivals, points)); // its solids on the world's ticks, after the ground's
         PlanetSpec spec = Spec;
         if (IsOtherBody)
         {
@@ -651,11 +655,6 @@ public partial class SurfaceZone : Node3D
         Topple();
         Vector3 focus = Focus();
         Streamer.SetFocus(focus);
-        float latitude = (float)(Mathx.Wrap(focus.Z, Planet.Height) / Planet.Height * 2.0 - 1.0);
-        // The sky is the system's, seen from where you stand: the sun goes down as you go east.
-        double east = Mathx.WrapDelta(focus.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn;
-        Sky.Stand(PlanetSurface.Skies.StarSystem.NoonLongitude + east, GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(focus.Z, Planet.Height), Planet.Height), focus.Y);
-        Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
         UpdateValleyFog(delta, focus);
         Vector3 eye = Camera?.GlobalPosition ?? focus;
         PlaceSea(eye);
@@ -676,6 +675,36 @@ public partial class SurfaceZone : Node3D
         if (Planet != null) Wrap();
         if (Streamer != null) HoldLoose();
         TakeBroken();
+        if (Arrived) AdvanceSky(delta);
+    }
+
+    /// <summary>
+    /// The world's clock, on its tick (T1.11): the time of day is the simulation's (vitals read its heat, creatures its light), so it runs
+    /// on by the tick's fixed delta, never the frame's. The sky is the system's, seen from where you stand: the sun goes down as you go
+    /// east. Each frame draws it as it stands.
+    /// </summary>
+    void AdvanceSky(double delta)
+    {
+        Vector3 focus = Focus();
+        float latitude = (float)(Mathx.Wrap(focus.Z, Planet.Height) / Planet.Height * 2.0 - 1.0);
+        double east = Mathx.WrapDelta(focus.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn;
+        Sky.Stand(PlanetSurface.Skies.StarSystem.NoonLongitude + east, GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(focus.Z, Planet.Height), Planet.Height), focus.Y);
+        Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
+    }
+
+    bool _held;
+
+    /// <summary>
+    /// The world held while what is only drawn round the start comes in (<see cref="Slice.Game.Game"/>'s waking): parked, so nothing in it
+    /// ticks, while its ground, far rings, roads' tiles and places go on being drawn on the clock.
+    /// </summary>
+    public void HoldForDrawing(bool on)
+    {
+        if (on == _held) return;
+        _held = on;
+        if (on) OwnWorld.Of(this).Park();
+        else OwnWorld.Of(this).Run();
+        foreach (Node drawing in new Node[] { Streamer, Infra, Pois }) drawing.ProcessMode = on ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
     }
 
     /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>

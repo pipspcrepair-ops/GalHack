@@ -11,7 +11,6 @@ using Planets.Look;
 using Planets.Surface;
 using PlanetSurface.World;
 using TerrainDigging.Terrain;
-using Layers = GalHack.Physics.Layers;
 
 namespace PlanetSurface.Terrain;
 
@@ -19,8 +18,8 @@ namespace PlanetSurface.Terrain;
 /// Streams the planet around a focus point (the player, or the free-fly camera):
 /// - <b>Near:</b> diggable 1 m voxel chunks (terrain-digging's Surface Nets) in a square of
 ///   columns around the focus. Column heights are computed on a worker, then each chunk is
-///   meshed on a worker from an immutable snapshot of the store. Collision exists only close to
-///   the player, where something can touch it.
+///   meshed on a worker from an immutable snapshot of the store. Collision is apart from the
+///   drawing: it arrives on the world's ticks round its interest points (TerrainStreamer.Collision.cs).
 /// - <b>Far:</b> the GPU rings (<see cref="ClipGround"/>): the same source's ground at 2, 4, 8 and 16 m out to a few
 ///   kilometres, shaped on the graphics card from textures the workers fill as the focus moves; then a horizon mesh
 ///   straight from the planet generator's world map. Far chunks (128 m) carry the flora and river water.
@@ -54,8 +53,11 @@ public partial class TerrainStreamer : Node3D
         }
     }
     int _voxelRadius = 5;
+    /// <summary>The columns each way round the focus a world with no interest points of its own streams collision in (planet-surface's viewer).</summary>
     public int CollisionRadius = 2;
     public bool CollisionEnabled = true;
+
+    /// <summary>Main-thread time a frame may spend putting finished meshes in, ms: the drawing's only (collision arrives on ticks).</summary>
     public double UploadBudgetMs = 3.0;
     /// <summary>The far rings, in 128 m chunks each way, and the last ring of levels 0 and 1: as far as the detail distance (<see cref="DetailReach"/>).</summary>
     public static int FarRadius => DetailReach.FarRadius;
@@ -135,11 +137,7 @@ public partial class TerrainStreamer : Node3D
         public int Version, BuiltVersion = -1;
         public bool InFlight, Queued, Urgent;
         public MeshInstance3D Mesh;
-        public StaticBody3D Body;
-        public CollisionShape3D Shape;
-        public Vector3[] Faces;   // collision triangles: built only for chunks near the player
-        public bool HasTriangles;
-        public ulong Hash, ShapeHash;
+        public ulong Hash;
         public int Triangles;
     }
 
@@ -173,13 +171,11 @@ public partial class TerrainStreamer : Node3D
         public int Version;
         public Node3D Node;
         public List<FloraBatch> Flora;
-
-        /// <summary>Level 0: its solid flora (trunks, boulders), in planet coordinates. Null otherwise.</summary>
-        public List<FloraSolid> Solids;
     }
 
     readonly Dictionary<(int, int), FarChunk> _far = new();
-    readonly ConcurrentQueue<FarJob> _farDone = new();
+    /// <summary>Far builds finished, with the chunk's version each was asked for at (a finest level is shared, <see cref="Lod0Of"/>).</summary>
+    readonly ConcurrentQueue<(FarJob Job, int Version)> _farDone = new();
     readonly List<(int fx, int fz, int lod, int d, float rank)> _farWanted = new();
     readonly HashSet<(int, int)> _farKeep = new();
     int _farInFlight, _farWaited;
@@ -203,15 +199,14 @@ public partial class TerrainStreamer : Node3D
 
     /// <summary>Where the worst frame's time went, section by section.</summary>
     public string WorstBreakdown { get; private set; } = "";
-    readonly double[] _sections = new double[5];
+    readonly double[] _sections = new double[4];
     long _frameStart;
-    public static readonly string[] SectionNames = { "voxels", "far", "horizon", "evict", "collision" };
+    public static readonly string[] SectionNames = { "voxels", "far", "horizon", "evict" };
 
     /// <summary>Each section's main-thread time since the game began, ms (measurements read the difference over a stretch).</summary>
-    public readonly double[] SectionTotals = new double[5];
+    public readonly double[] SectionTotals = new double[4];
     public int MeshedChunks => _chunks.Count;
     public int Triangles { get; private set; }
-    public int CollisionBodies { get; private set; }
     public int FarChunks => _far.Count;
     public int CompleteRadius => _completeRadius;
 
@@ -232,6 +227,7 @@ public partial class TerrainStreamer : Node3D
 
     public override void _Ready()
     {
+        ProcessPhysicsPriority = -15; // the tick's solids, after the tick's input (-20) and before the physics host (-10) moves anything
         _floraMeshes = FloraMeshes.BuildAll();
         var sizes = new Dictionary<Flora, (float, float)>();
         foreach (var (kind, mesh) in _floraMeshes)
@@ -308,6 +304,8 @@ public partial class TerrainStreamer : Node3D
         _floraMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/flora.gdshader") };
         BuildPlantMeshes();
         yield return "plants";
+        MakeCanopyShapes();
+        yield return "crowns' shapes";
     }
 
     /// <summary>The roads the terrain shader paints, for the planet being streamed.</summary>
@@ -396,7 +394,7 @@ public partial class TerrainStreamer : Node3D
         var queued = new List<(Int3, int)>();
         while (_queue.TryDequeue(out Int3 key, out int priority)) queued.Add((new Int3(key.X + dcx, key.Y, key.Z + dcz), priority));
         foreach (var (key, priority) in queued) _queue.Enqueue(key, priority);
-        ShiftSolids(dcx, dcz);
+        RekeyColumns(dcx, dcz);
         Clip.Shift(dcx * S, dcz * S);
     }
 
@@ -404,37 +402,38 @@ public partial class TerrainStreamer : Node3D
     {
         var offset = new Vector3((c.Key.X - c.BuiltKey.X) * S, 0, (c.Key.Z - c.BuiltKey.Z) * S);
         if (c.Mesh != null) c.Mesh.Position = offset;
-        if (c.Body != null) c.Body.Position = offset;
     }
 
-    /// <summary>Edits changed these chunks (frame keys, copies included): rebuild the loaded ones first.</summary>
-    public void MarkDirty(IEnumerable<Int3> chunks)
+    /// <summary>An edited chunk drawn again, before the rest (a loaded one; below a loaded column's meshed range, a deep shaft, meshed now).</summary>
+    void RemeshDrawn(Int3 key)
     {
-        foreach (Int3 key in chunks)
+        if (!_chunks.TryGetValue(key, out VChunk c))
         {
-            if (!_chunks.TryGetValue(key, out VChunk c))
-            {
-                // An edit below the meshed range of a loaded column (a deep shaft): mesh it now.
-                if (!_columns.TryGetValue((key.X, key.Z), out Column column) || !column.Planned) continue;
-                c = new VChunk { Key = key, BuiltKey = key };
-                _chunks[key] = c;
-                column.Chunks.Add(c);
-            }
-            c.Version++;
-            Enqueue(c, urgent: true);
+            if (!_columns.TryGetValue((key.X, key.Z), out Column column) || !column.Planned) return;
+            c = new VChunk { Key = key, BuiltKey = key };
+            _chunks[key] = c;
+            column.Chunks.Add(c);
         }
+        c.Version++;
+        Enqueue(c, urgent: true);
     }
 
-    /// <summary>The surface was dug in these cells: flora standing there must go.</summary>
+    /// <summary>The surface was dug in these cells: flora standing there goes, its colliders on this tick and its drawing after.</summary>
     public void MarkDug(IEnumerable<RemovedCell> cells)
     {
+        var farChunks = new HashSet<(int, int)>();
+        var dug = new List<(int, int)>();
         foreach (RemovedCell r in cells)
         {
             int x = Mod(r.Cell.X, World.Terrain.Width), z = Mod(r.Cell.Z, World.Terrain.Height);
             float surface = World.Source.SurfaceHeight(x + 0.5, z + 0.5);
             if (r.Cell.Y < surface - 2.5f) continue; // only the topsoil holds roots
-            if (_dug.Add(FarBuilder.Key(x, z))) _floraDirty.Add((x / FarBuilder.Size, z / FarBuilder.Size));
+            if (!_dug.Add(FarBuilder.Key(x, z))) continue;
+            _floraDirty.Add((x / FarBuilder.Size, z / FarBuilder.Size));
+            farChunks.Add((x / FarBuilder.Size, z / FarBuilder.Size));
+            dug.Add((x, z));
         }
+        if (dug.Count > 0) DugSolids(farChunks, dug);
     }
 
     void Enqueue(VChunk c, bool urgent)
@@ -492,9 +491,10 @@ public partial class TerrainStreamer : Node3D
         PopMs = 0;
 
         StreamVoxels();
-        _sections[0] = Stopwatch.GetElapsedTime(start).TotalMilliseconds - _sections[4];
+        _sections[0] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         long t = Stopwatch.GetTimestamp();
         StreamFar();
+        EvictLod0(); // (here, not on the ticks: a parked world streamed for the view only has none)
         StepSwaps((float)Math.Min(delta, 0.1));
         StreamCover();
         _sections[1] = Stopwatch.GetElapsedTime(t).TotalMilliseconds - _sections[2] - PopMs;
@@ -603,8 +603,7 @@ public partial class TerrainStreamer : Node3D
             if (c.InFlight) continue; // picked up again when the running job lands
             c.InFlight = true;
             _voxelInFlight++;
-            bool near = CollisionEnabled && Math.Max(Math.Abs(next.X - fcx), Math.Abs(next.Z - fcz)) <= CollisionRadius + 2;
-            var job = new VoxelJob { Key = next, Version = c.Version, Hood = World.Terrain.Store.CaptureNeighborhood(next), NeedFaces = near, Of = _world.Now };
+            var job = new VoxelJob { Key = next, Version = c.Version, Hood = World.Terrain.Store.CaptureNeighborhood(next), Of = _world.Now };
             GroundPalette palette = World.Palette;
             double w = World.Terrain.Width, h = World.Terrain.Height;
             Task.Run(() => GalHack.Testing.AllocMeter.Measure("voxels", () =>
@@ -636,12 +635,6 @@ public partial class TerrainStreamer : Node3D
             if (c.Version != done.job.Version) Enqueue(c, urgent: true); // edited again meanwhile
         }
 
-        long collisionStart = Stopwatch.GetTimestamp();
-        UpdateCollision(fcx, fcz, start);
-        long solidsStart = Stopwatch.GetTimestamp();
-        UpdateSolids(fcx, fcz, start);
-        SolidsTotalMs += Stopwatch.GetElapsedTime(solidsStart).TotalMilliseconds;
-        _sections[4] = Stopwatch.GetElapsedTime(collisionStart).TotalMilliseconds;
         Unload(fcx, fcz);
         UpdateVisibility(fcx, fcz);
     }
@@ -662,8 +655,6 @@ public partial class TerrainStreamer : Node3D
         Triangles -= c.Triangles;
         c.Triangles = job.IsEmpty ? 0 : job.Indices.Length / 3;
         Triangles += c.Triangles;
-        c.Faces = job.Faces;
-        c.HasTriangles = !job.IsEmpty;
         if (job.IsEmpty)
         {
             if (c.Mesh != null) c.Mesh.Mesh = null;
@@ -692,18 +683,6 @@ public partial class TerrainStreamer : Node3D
             }
             c.Mesh.Mesh = mesh;
         }
-        // An existing body gets its new shape right away: the ground the player stands on changed.
-        // (Without triangles yet, collision picks the chunk up again below and builds them.)
-        if (c.Body != null)
-        {
-            if (c.Faces != null) SetShape(c);
-            else
-            {
-                c.ShapeHash = 0;
-                // Nothing left in the chunk (its last ground dug away): its old shape must go with the mesh, or it stands there unseen.
-                if (job.IsEmpty) c.Shape.Disabled = true;
-            }
-        }
         PlaceChunkNodes(c);
         ChunkApplied?.Invoke(c.Key);
     }
@@ -715,49 +694,6 @@ public partial class TerrainStreamer : Node3D
         c.Mesh.Visible = false;
         _spareMeshes.Push(c.Mesh);
         c.Mesh = null;
-    }
-
-    void UpdateCollision(int fcx, int fcz, long frameStart)
-    {
-        int bodies = 0;
-        foreach (VChunk c in _chunks.Values)
-        {
-            int d = Math.Max(Math.Abs(c.Key.X - fcx), Math.Abs(c.Key.Z - fcz));
-            bool want = CollisionEnabled && d <= CollisionRadius && c.BuiltVersion >= 0;
-            if (want && c.Faces == null && c.HasTriangles && !c.InFlight)
-            {
-                // Meshed while it was too far away to need collision: mesh it again, with triangles.
-                // (Keeping every chunk's arrays just in case made the garbage collector stall frames.)
-                Enqueue(c, urgent: true);
-            }
-            if (want && c.Body == null && c.Faces != null)
-            {
-                if (Stopwatch.GetElapsedTime(frameStart).TotalMilliseconds > UploadBudgetMs * 1.5) { bodies++; continue; }
-                c.Shape = new CollisionShape3D { Shape = new ConcavePolygonShape3D() };
-                c.Body = new StaticBody3D { Name = $"Ground {c.Key.X} {c.Key.Y} {c.Key.Z}", CollisionLayer = Layers.World, CollisionMask = 0 };
-                c.Body.AddChild(c.Shape);
-                AddChild(c.Body);
-                SetShape(c);
-                PlaceChunkNodes(c);
-            }
-            else if (c.Body != null && (!CollisionEnabled || d > CollisionRadius + 1))
-            {
-                c.Body.QueueFree();
-                c.Body = null;
-                c.Shape = null;
-                c.ShapeHash = 0;
-            }
-            if (c.Body != null) bodies++;
-        }
-        CollisionBodies = bodies;
-    }
-
-    void SetShape(VChunk c)
-    {
-        if (c.ShapeHash == c.Hash && c.ShapeHash != 0) return;
-        c.ShapeHash = c.Hash;
-        ((ConcavePolygonShape3D)c.Shape.Shape).Data = c.Faces ?? Array.Empty<Vector3>();
-        c.Shape.Disabled = c.Faces == null || c.Faces.Length == 0;
     }
 
     void Unload(int fcx, int fcz)
@@ -775,7 +711,6 @@ public partial class TerrainStreamer : Node3D
             foreach (VChunk c in _columns[key].Chunks)
             {
                 Recycle(c);
-                c.Body?.QueueFree();
                 Triangles -= c.Triangles;
                 _chunks.Remove(c.Key);
             }
@@ -820,9 +755,20 @@ public partial class TerrainStreamer : Node3D
 
     // ---- Far rings ------------------------------------------------------------------------
 
-    /// <summary>A far chunk built on a worker. (Its own method: a lambda in the wanted list's loop made a closure for every chunk every frame.)</summary>
+    /// <summary>
+    /// A far chunk built on a worker. (Its own method: a lambda in the wanted list's loop made a closure for every chunk every frame.) The
+    /// finest level is the one build the simulation's solids read too (<see cref="Lod0Of"/>), with its own heights: trees are drawn exactly
+    /// where they collide. Coarser levels take the GPU ring's samples where it holds them.
+    /// </summary>
     void BuildFar(FarJob job)
     {
+        if (job.Lod == 0)
+        {
+            Lod0 lod0 = Lod0Of(job.Fx, job.Fz);
+            int version = job.Version;
+            lod0.Task.ContinueWith(_ => _farDone.Enqueue((lod0.Job, version)), TaskContinuationOptions.ExecuteSynchronously);
+            return;
+        }
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
         HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
@@ -830,7 +776,7 @@ public partial class TerrainStreamer : Node3D
         Task.Run(() => GalHack.Testing.AllocMeter.Measure("far chunks", () =>
         {
             FarBuilder.Build(job, source, palette, dug, felled);
-            _farDone.Enqueue(job);
+            _farDone.Enqueue((job, job.Version));
         }));
     }
 
@@ -910,10 +856,10 @@ public partial class TerrainStreamer : Node3D
                 Fx = fx, Fz = fz, Lod = lod, Version = f.Version,
                 SpanX = FarBuilder.Span(fx, World.Terrain.Width), SpanZ = FarBuilder.Span(fz, World.Terrain.Height),
             };
-            // The GPU ring at its spacing holds its ground already, most often: the chunk takes it from there.
+            // The GPU ring at its spacing holds its ground already, most often: a coarser chunk takes it from there.
             float step = FarBuilder.Step(lod);
             var origin = new Vector2((float)NearestCopy(fx * FarBuilder.Size, FarBuilder.Size, Focus.X, w), (float)NearestCopy(fz * FarBuilder.Size, FarBuilder.Size, Focus.Z, h));
-            if (Clip.Samples(lod, origin, (int)(job.SpanX / step) + 1, (int)(job.SpanZ / step) + 1, out float[] heights, out float[] levels, out bool[] river))
+            if (lod > 0 && Clip.Samples(lod, origin, (int)(job.SpanX / step) + 1, (int)(job.SpanZ / step) + 1, out float[] heights, out float[] levels, out bool[] river))
                 (job.Height, job.RiverLevel, job.River) = (heights, levels, river);
             BuildFar(job);
         }
@@ -927,7 +873,8 @@ public partial class TerrainStreamer : Node3D
         {
             if (applied > 0 || Stopwatch.GetElapsedTime(_frameStart).TotalMilliseconds > UploadBudgetMs && _farWaited < FarPatience) break;
             _farWaited = 0;
-            _farDone.TryDequeue(out FarJob job);
+            _farDone.TryDequeue(out var done);
+            FarJob job = done.Job;
             if (!job.Of.Current) continue; // the world before's
             _farInFlight--;
             applied++;
@@ -940,7 +887,7 @@ public partial class TerrainStreamer : Node3D
             }
             FarBuildMs[job.Lod] += job.Milliseconds;
             FarBuilds[job.Lod]++;
-            if (job.Version != f.Version) continue; // flora went stale: it is requested again
+            if (done.Version != f.Version) continue; // flora went stale: it is requested again
             NotePops(f, job);
             Node3D old = f.Node;
             long nodeStart = Stopwatch.GetTimestamp();
@@ -955,8 +902,6 @@ public partial class TerrainStreamer : Node3D
                 WorstFarNode = $"lod {job.Lod}, {job.Flora.Count} flora kinds with {flora} instances, water {job.WaterVertices?.Length ?? 0}";
             }
             f.Lod = job.Lod;
-            f.Solids = job.Solids;
-            if (job.Lod == 0) SolidsChanged(job.Fx, job.Fz);
             AddChild(f.Node);
             BeginSwap(job.Fx, job.Fz, old, f.Node);
             FarApplied?.Invoke(job.Fx, job.Fz, job.Lod, f.Node);
@@ -1264,15 +1209,12 @@ public partial class TerrainStreamer : Node3D
     public void Clear()
     {
         _world.Next(); // what is still in flight belongs to the world before: dropped as it lands
-        foreach (VChunk c in _chunks.Values)
-        {
-            c.Mesh?.QueueFree();
-            c.Body?.QueueFree();
-        }
+        foreach (VChunk c in _chunks.Values) c.Mesh?.QueueFree();
         foreach (FarChunk f in _far.Values) f.Node?.QueueFree();
         Clip?.Clear();
         ClearSwaps();
-        if (World != null) ClearSolids();
+        ClearColumns();
+        ClearSolids();
         ClearCover();
         _chunks.Clear();
         _columns.Clear();
@@ -1295,19 +1237,17 @@ public partial class TerrainStreamer : Node3D
 
     // ---- Queries --------------------------------------------------------------------------
 
-    /// <summary>Whether every chunk within <paramref name="columns"/> of a point is meshed, with collision if wanted.</summary>
+    /// <summary>
+    /// Whether every column within <paramref name="columns"/> of a point is in: with collision wanted, its collision live (the simulation's
+    /// question, answered on its ticks); without, its chunks drawn (the view's).
+    /// </summary>
     public bool ReadyAround(Vector3 p, int columns, bool needCollision)
     {
+        if (needCollision) return CollisionAround(p, columns);
         int cx = (int)MathF.Floor(p.X / S), cz = (int)MathF.Floor(p.Z / S);
         for (int dz = -columns; dz <= columns; dz++)
         for (int dx = -columns; dx <= columns; dx++)
-        {
             if (!_columns.TryGetValue((cx + dx, cz + dz), out Column c) || !c.Built) return false;
-            if (!needCollision) continue;
-            foreach (VChunk chunk in c.Chunks)
-                if (chunk.HasTriangles && (chunk.Body == null || chunk.Faces == null || chunk.ShapeHash != chunk.Hash))
-                    return false;
-        }
         return true;
     }
 
@@ -1324,21 +1264,6 @@ public partial class TerrainStreamer : Node3D
     }
 
     public bool IsLoaded(Int3 key) => _chunks.ContainsKey(key);
-
-    /// <summary>
-    /// Whether the ground at a point has collision to land on: its column is built and every chunk in it that has a surface has a
-    /// live shape. Beyond the collision radius it hasn't, and a loose body there would fall through the world.
-    /// </summary>
-    public bool CollidesAt(Vector3 p)
-    {
-        if (!_columns.TryGetValue(((int)MathF.Floor(p.X / S), (int)MathF.Floor(p.Z / S)), out Column c) || !c.Built) return false;
-        foreach (VChunk chunk in c.Chunks)
-            if (chunk.HasTriangles && (chunk.Shape == null || chunk.Shape.Disabled)) return false;
-        return true;
-    }
-
-    /// <summary>Whether a loaded chunk has live collision (tests).</summary>
-    public bool Collides(Int3 key) => _chunks.TryGetValue(key, out VChunk c) && c.Shape != null && !c.Shape.Disabled;
 
     /// <summary>
     /// Whether a chunk has been meshed in the current frame, so its cells (and its neighbours') are

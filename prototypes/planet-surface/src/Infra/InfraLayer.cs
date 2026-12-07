@@ -19,7 +19,8 @@ namespace PlanetSurface.Infra;
 /// (some tunnels flooded), railway track on its ballast, and maglev guideways on their pylons. The
 /// planet is cut into 256 m tiles; the tiles near the camera are built on workers (plain mesh data
 /// and collision triangles) and turned into nodes one per frame, at the copy of the planet nearest
-/// the camera, as the POI layer does. Deterministic: the same planet draws the same pieces.
+/// the camera, as the POI layer does. Deterministic: the same planet draws the same pieces. What of them is solid arrives
+/// apart from the drawing, on the world's ticks (InfraLayer.Solids.cs).
 /// </summary>
 public partial class InfraLayer : Node3D
 {
@@ -44,13 +45,9 @@ public partial class InfraLayer : Node3D
         public Node3D Node;
         /// <summary>Its build on a worker, let go once its steps are taken (the builder's mesh data isn't held by a standing tile).</summary>
         public Task<TileBuilder> Building;
-        /// <summary>What is still to be made of it on the main thread: its mesh, its collision, each extra (a wreck site, a ruin).</summary>
+        /// <summary>What is still to be made of it on the main thread: its mesh, each extra (a wreck site, a ruin).</summary>
         public Queue<Func<Node3D>> Steps;
-        /// <summary>Its colliders, made only once something could touch them.</summary>
-        public Queue<Action> Solids;
         public bool Done => Node != null && Steps != null && Steps.Count == 0;
-        /// <summary>It's close enough to touch, and its colliders aren't all in.</summary>
-        public bool SolidsDue;
         /// <summary>A tell here was broken: its rocks are built again, and this is that job.</summary>
         public bool TellsStale;
         public Task<TileBuilder> TellJob;
@@ -62,13 +59,11 @@ public partial class InfraLayer : Node3D
     /// <summary>The same with an unfinished tile close enough to see into, and how close that is: one step a frame there is seconds of buildings arriving in view.</summary>
     public static double NearBudgetMs = 6;
     public const float NearTiles = 600f;
-    /// <summary>Tiles this close (or as close in <see cref="SolidSeconds"/> at the speed the camera is going) have their colliders; nothing further can touch them.</summary>
-    public const float SolidTiles = 500f, SolidSeconds = 6f;
     /// <summary>How long ahead of a moving camera tiles are started, s, and the most that comes to, m.</summary>
     const float LeadSeconds = 4f, LeadMost = 600f;
     /// <summary>The camera's own speed and way, m/s (a game sets it): tiles load ahead of it.</summary>
     public Vector3 Heading;
-    /// <summary>The same with nobody watching: the game holds its loading screen until everything near the start stands.</summary>
+    /// <summary>The same with nobody watching: the game holds its loading screen (and its world) until everything near the start stands.</summary>
     public const double HurryBudgetMs = 14;
     /// <summary>Behind a loading screen: tiles take what they need.</summary>
     public bool Hurry;
@@ -93,6 +88,9 @@ public partial class InfraLayer : Node3D
 
     public bool Planned => _pieces != null;
 
+    /// <summary>Every planned piece by tile: the plan's worker is waited for if it isn't done (the world's ticks read it as soon as they run).</summary>
+    Dictionary<long, List<Piece>> Pieces => _pieces ??= _planning.Result;
+
     /// <summary>
     /// Whether any planned piece (a pole, a wreck site, a ruin, an ore tell) is drawn round a point within a reach of
     /// this one (canonical x, z), whether or not its tile stands: what a hull setting down keeps clear of. Before the
@@ -115,13 +113,14 @@ public partial class InfraLayer : Node3D
     }
     public int TileCount => _tiles.Count;
     public int PieceCount => _pieces?.Values.Sum(l => l.Count) ?? 0;
-    public bool Built => _pieces != null && _tiles.Values.All(t => t.Done && !t.SolidsDue);
+    public bool Built => _pieces != null && _tiles.Values.All(t => t.Done);
 
     public void Build(PlanetWorld world)
     {
         Clear();
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // nothing here moves but by whole planets at a seam
         _world = world;
+        (_worldName, _worldSeed) = (GetParent()?.Name ?? Name, world.Spec.Seed);
         _tilesX = (int)Math.Ceiling(world.Width / TileSize);
         _tilesZ = (int)Math.Ceiling(world.Height / TileSize);
         _planning = Task.Run(() => Plan(world));
@@ -131,6 +130,7 @@ public partial class InfraLayer : Node3D
     {
         foreach (Tile t in _tiles.Values) t.Node?.QueueFree();
         _tiles.Clear();
+        ClearSolids();
         _pieces = null;
         _planning = null;
         _world = null;
@@ -158,29 +158,26 @@ public partial class InfraLayer : Node3D
     /// <summary>The tiles, nearest first, each frame (kept, so sorting them allocates nothing).</summary>
     readonly List<(double Reach, long Key, Tile Tile)> _byReach = new();
 
-    /// <summary>A tile built on a worker. (Its own method: a lambda in the frame's loop over the tiles round the camera made a closure for each of them every frame.)</summary>
-    Tile StartTile(int ix, int iz, List<Piece> list)
+    /// <summary>A tile's pieces emitted on a worker, its drawing cut against the ground (<paramref name="cut"/>) or its collision only (the world's ticks).</summary>
+    Task<TileBuilder> Emit(int ix, int iz, List<Piece> list, bool cut)
     {
-        var tile = new Tile { Ix = ix, Iz = iz };
         double ox = ix * TileSize, oz = iz * TileSize;
         PlanetWorld world = _world;
-        tile.Building = Task.Run(() => GalHack.Testing.AllocMeter.Measure("roads and ruins", () =>
+        return Task.Run(() => GalHack.Testing.AllocMeter.Measure("roads and ruins", () =>
         {
             var b = new TileBuilder(world, ox, oz);
             foreach (Piece p in list) p.Emit(b);
-            return b.Cut();
+            return cut ? b.Cut() : b;
         }));
-        return tile;
     }
+
+    Tile StartTile(int ix, int iz, List<Piece> list) => new() { Ix = ix, Iz = iz, Building = Emit(ix, iz, list, cut: true) };
 
     public override void _Process(double delta)
     {
         if (_world == null) return;
-        if (_pieces == null)
-        {
-            if (_planning == null || !_planning.IsCompleted) return;
-            _pieces = _planning.Result;
-        }
+        if (_pieces == null && (_planning == null || !_planning.IsCompleted)) return;
+        Dictionary<long, List<Piece>> pieces = Pieces;
         if (GalHack.View.Viewer.Of(this) is not { } eye) return; // no viewer: nothing to stand round
         Vector3 camera = eye.GlobalPosition;
         double cx = Mathx.WrapX(camera.X, _world.Width), cz = Mathx.Wrap(camera.Z, _world.Height);
@@ -189,7 +186,6 @@ public partial class InfraLayer : Node3D
         lead = lead.LimitLength(LeadMost);
         double ax = Mathx.WrapX(cx + lead.X, _world.Width), az = Mathx.Wrap(cz + lead.Z, _world.Height);
         double Reach(Tile t) => Math.Min(TileDistance(t.Ix, t.Iz, cx, cz), TileDistance(t.Ix, t.Iz, ax, az));
-        float solidReach = MathF.Max(SolidTiles, MathF.Min(Heading.Length() * SolidSeconds, Radius));
         int r = (int)Math.Ceiling((Radius + lead.Length()) / TileSize) + 1;
         int ci = (int)(cx / TileSize), cj = (int)(cz / TileSize);
         // Start the tiles in reach that have something in them.
@@ -198,12 +194,12 @@ public partial class InfraLayer : Node3D
         {
             int ix = ((ci + di) % _tilesX + _tilesX) % _tilesX, iz = ((cj + dj) % _tilesZ + _tilesZ) % _tilesZ;
             long key = Key(ix, iz);
-            if (_tiles.ContainsKey(key) || !_pieces.TryGetValue(key, out var list)) continue;
+            if (_tiles.ContainsKey(key) || !pieces.TryGetValue(key, out var list)) continue;
             if (Math.Min(TileDistance(ix, iz, cx, cz), TileDistance(ix, iz, ax, az)) > Radius) continue;
             _tiles[key] = StartTile(ix, iz, list);
         }
-        // Finished tiles become nodes a step at a time (the mesh, the collision, each wreck site or
-        // ruin), within a small budget a frame, nearest first; tiles far out are freed.
+        // Finished tiles become nodes a step at a time (the mesh, each wreck site or ruin), within a
+        // small budget a frame, nearest first; tiles far out are freed.
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var drop = new List<long>();
         int steps = 0;
@@ -234,7 +230,6 @@ public partial class InfraLayer : Node3D
                 {
                     tile.Node = new Node3D { Name = $"Infra {tile.Ix},{tile.Iz}" };
                     tile.Steps = tile.Building.Result.Steps();
-                    tile.Solids = tile.Building.Result.SolidSteps();
                     tile.Building = null;
                     AddChild(tile.Node);
                 }
@@ -253,27 +248,9 @@ public partial class InfraLayer : Node3D
                     {
                         foreach (DecoNode gone in wreck.Nodes.Where(n => !n.Visible)) gone.QueueFree();
                         wreck.Nodes.RemoveAll(n => !n.Visible);
-                        WreckStood?.Invoke(_world.Infra.Wrecks[(int)wreck.GetMeta("wreck")], wreck);
                     }
                     steps++;
                 }
-            }
-            tile.SolidsDue = tile.Solids is { Count: > 0 } && seen < solidReach;
-            if (tile.SolidsDue && tile.Done)
-            {
-                while (tile.Solids.Count > 0 && (steps == 0 || watch.Elapsed.TotalMilliseconds < budget))
-                {
-                    long stepStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                    tile.Solids.Dequeue()();
-                    double stepMs = System.Diagnostics.Stopwatch.GetElapsedTime(stepStart).TotalMilliseconds;
-                    if (stepMs > WorstStepMs)
-                    {
-                        WorstStepMs = stepMs;
-                        WorstStep = "a collider";
-                    }
-                    steps++;
-                }
-                tile.SolidsDue = tile.Solids.Count > 0;
             }
             if (waiting && tile.Done && TileLog.Count < 4096) TileLog.Add((tile.Clock.Elapsed.TotalSeconds, TileDistance(tile.Ix, tile.Iz, cx, cz)));
             if (tile.Done) UpdateTells(tile, key);
@@ -308,7 +285,7 @@ public partial class InfraLayer : Node3D
             }
             if (built.HasContent) tile.Node.AddChild(built.ToNode("Tells"));
         }
-        if (!tile.TellsStale || tile.TellJob != null || !_pieces.TryGetValue(key, out var pieces)) return;
+        if (!tile.TellsStale || tile.TellJob != null || !Pieces.TryGetValue(key, out var pieces)) return;
         tile.TellsStale = false;
         tile.TellJob = Task.Run(() => TellsOf(tile, pieces));
     }
@@ -912,11 +889,21 @@ public sealed partial class TileBuilder
     public readonly List<Vector3> Collision = new();
     /// <summary>Godot nodes a piece wants added as they are (deco placements and the like): made on the main thread.</summary>
     public readonly List<Func<Node3D>> Extra = new();
-    /// <summary>Colliders a piece wants added (made on the main thread, when something comes near enough to touch them).</summary>
-    public readonly List<Action> Solid = new();
+
+    /// <summary>What the faces being added now go with (a tell's id: it can be broken away), or 0 for the tile's own <see cref="Collision"/>.</summary>
+    public long Part;
+    /// <summary>Collision faces that go with something that can be taken away, by its id (tile's frame).</summary>
+    public readonly Dictionary<long, List<Vector3>> PartFaces = new();
+    /// <summary>Block chunks' collision, each where its blocks stand (tile's frame).</summary>
+    public readonly List<(Vector3 At, PoiGenerator.Gen.ChunkMesh Chunk)> BlockSolids = new();
+    /// <summary>Wrecked vehicles, each a body of its own (the tool takes them apart): its id, site and place in the plan, its look and mesh (its boxes collide), and where it stands (tile's frame).</summary>
+    public readonly List<(long Id, WreckSite Site, int Index, GalHack.Deco.DecoLook Look, GalHack.Deco.DecoMeshData Mesh, Transform3D At)> Wrecks = new();
+
+    /// <summary>The list faces go into now (<see cref="Part"/>).</summary>
+    List<Vector3> Faces => Part == 0 ? Collision : PartFaces.TryGetValue(Part, out var held) ? held : PartFaces[Part] = new List<Vector3>();
     /// <summary>The tile's ore tells, on their own: a broken one takes its rock and collider with it, and the rest of the tile stands.</summary>
     public TileBuilder Tells;
-    public bool HasContent => Mesh.Triangles > 0 || Collision.Count > 0;
+    public bool HasContent => Mesh.Triangles > 0;
 
     /// <summary>
     /// What the tile lays on what (markings on roads, plates on pads, a tell's rocks on each other) cut into it, its tells' too, and
@@ -1091,7 +1078,7 @@ public sealed partial class TileBuilder
             foreach (int k in new[] { 0, 1, 2, 0, 2, 3 })
             {
                 NV p = v[faces[f * 4 + k]];
-                Collision.Add(new Vector3(p.X, p.Y, p.Z));
+                Faces.Add(new Vector3(p.X, p.Y, p.Z));
             }
     }
 
@@ -1118,25 +1105,22 @@ public sealed partial class TileBuilder
         Mesh.AddTriangle(surface, a, c, d, color, alpha);
         if (!collide) return;
         // Godot's collision faces wind the other way round from the deco mesh (it swaps them for drawing).
-        foreach (NV p in new[] { a, c, b, a, d, c }) Collision.Add(new Vector3(p.X, p.Y, p.Z));
+        foreach (NV p in new[] { a, c, b, a, d, c }) Faces.Add(new Vector3(p.X, p.Y, p.Z));
     }
 
     /// <summary>
     /// Block meshes as a node of their own: one mesh for the whole structure, a draw a material (a mesh a chunk was a
     /// draw a chunk and material, and the roads' ruins were most of what the renderer had to draw), its arrays merged
-    /// here off the main thread and handed over a material to a step there; their colliders a chunk to a step with <see cref="Solid"/>.
+    /// here off the main thread and handed over a material to a step there; their colliders a chunk each in <see cref="BlockSolids"/>.
     /// </summary>
     public void Blocks(string name, Vector3 at, List<PoiGenerator.Gen.ChunkMesh> meshes, Func<Godot.Material[]> materials)
     {
         Node3D node = null;
-        StaticBody3D body = null;
         ArrayMesh mesh = null;
         PoiGenerator.MeshBuild.Surface[] surfaces = PoiGenerator.MeshBuild.Merge(meshes);
         Extra.Add(() =>
         {
             node = new Node3D { Name = name, Position = at };
-            body = new StaticBody3D { Name = "Collision", CollisionLayer = PlanetSurface.Poi.PoiLayer.PlaceLayer, CollisionMask = 0 };
-            node.AddChild(body);
             node.AddChild(new MeshInstance3D { Name = "Blocks", Mesh = mesh = new ArrayMesh() });
             return node;
         });
@@ -1151,53 +1135,25 @@ public sealed partial class TileBuilder
             });
         }
         foreach (PoiGenerator.Gen.ChunkMesh chunk in meshes)
-            if (chunk.Collision.Count > 0) Solid.Add(() => body.AddChild(new CollisionShape3D { Shape = PoiGenerator.MeshBuild.ToShape(chunk) }));
+            if (chunk.Collision.Count > 0) BlockSolids.Add((at, chunk));
     }
 
-    /// <summary>The tile's nodes as steps for the main thread: its mesh, its collision's body, then each extra. A step may return nothing (it added to a node of its own).</summary>
+    /// <summary>The tile's nodes as steps for the main thread: its mesh, then each extra. A step may return nothing (it added to a node of its own). Drawing only: its solids arrive on the world's ticks.</summary>
     public Queue<Func<Node3D>> Steps()
     {
         var steps = new Queue<Func<Node3D>>();
-        var body = _body;
         if (Mesh.Triangles > 0) steps.Enqueue(() => new MeshInstance3D { Mesh = DecoGodot.ToMesh(Mesh), Name = "Mesh" });
-        if (Collision.Count > 0) steps.Enqueue(() => body.Value = new StaticBody3D { Name = "Collision", CollisionLayer = PlanetSurface.Poi.PoiLayer.PlaceLayer, CollisionMask = 0 });
         if (Tells is { HasContent: true }) steps.Enqueue(() => Tells.ToNode("Tells"));
         foreach (var make in Extra) steps.Enqueue(make);
         return steps;
     }
 
-    /// <summary>
-    /// The tile's collision body, made by a step: held apart from the builder, so a tile whose colliders wait (nothing near
-    /// enough to touch it yet) keeps only its faces, never the builder's mesh data (T1.8).
-    /// </summary>
-    readonly System.Runtime.CompilerServices.StrongBox<StaticBody3D> _body = new();
-
-    /// <summary>The tile's colliders as steps for the main thread, after <see cref="Steps"/>.</summary>
-    public Queue<Action> SolidSteps()
-    {
-        var steps = new Queue<Action>();
-        if (Collision.Count > 0)
-        {
-            Vector3[] faces = Collision.ToArray();
-            var body = _body;
-            steps.Enqueue(() =>
-            {
-                var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
-                shape.SetFaces(faces);
-                body.Value.AddChild(new CollisionShape3D { Shape = shape });
-            });
-        }
-        foreach (Action make in Solid) steps.Enqueue(make);
-        return steps;
-    }
-
-    /// <summary>The whole tile as one node at once (screenshots and tests).</summary>
+    /// <summary>The whole tile's drawing as one node at once (screenshots and tests).</summary>
     public Node3D ToNode(string name)
     {
         var node = new Node3D { Name = name };
         foreach (var make in Steps())
             if (make() is Node3D part && part.GetParent() == null) node.AddChild(part);
-        foreach (Action make in SolidSteps()) make();
         return node;
     }
 }

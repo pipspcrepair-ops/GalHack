@@ -129,20 +129,25 @@ public partial class Game
     /// <summary>A sleeper's start pod.</summary>
     public CryoPod PodOf(Sleeper s) => Pod(s.Respawn.Start);
 
-    /// <summary>The longest the loading screen waits for what stands round the start, seconds.</summary>
+    /// <summary>The longest the loading screen holds the world for what is drawn round the start, seconds (the world doesn't tick meanwhile).</summary>
     const double MostWait = 30;
     System.Diagnostics.Stopwatch _waiting;
 
-    /// <summary>Tests: how long the loading screen waited, once the ground was in, on the places, the roads' tiles and orbit, seconds.</summary>
+    /// <summary>Tests: how long the loading screen held the world, once its solids were in, for the places, the roads' tiles and orbit, seconds.</summary>
     public double WaitedPlaces, WaitedInfra, WaitedOrbit;
 
-    /// <summary>Whether everything that stands round the start is in: a place's blocks, the roads' ruins, wrecks and bridges.</summary>
+    /// <summary>Whether everything that stands round the start is drawn: a place's blocks, the roads' ruins, wrecks and bridges.</summary>
     public bool WorldStanding => Zone.Pois.Built && Zone.Infra.Planned && Zone.Infra.Built;
 
-    /// <summary>Playing once the ground round the sleeper is in, and what stands on it: nothing appears after you've come up the stairs.</summary>
+    /// <summary>
+    /// Playing once every streamed solid round the start is live (the ground, its trees and rocks, the roads' ruins: T1.11, on the
+    /// world's ticks, so a number of ticks the seed sets), and then what is only drawn round it stands (places, the roads' tiles, orbit):
+    /// nothing appears after you've come up the stairs. While the drawing is awaited the world is held, not ticking (<see cref="Surface.SurfaceZone.HoldForDrawing"/>),
+    /// so play starts on the same tick on every machine and the wait is only the loading screen's.
+    /// </summary>
     void Waking()
     {
-        if (Local == null || !Zone.Streamer.ReadyAround(Local.Body.WorldFeet, 1, needCollision: true)) return;
+        if (Local == null || !Zone.Streamer.ReadyAround(Local.Body.WorldFeet, 1, needCollision: true) || Zone.Streamer.Arrivals.Pending > 0) return;
         _waiting ??= System.Diagnostics.Stopwatch.StartNew();
         Zone.Infra.Hurry = !WorldStanding;
         bool orbit = Spaceflight.LoadOrbit();
@@ -150,7 +155,9 @@ public partial class Game
         if (!Zone.Pois.Built) WaitedPlaces += tick;
         if (!(Zone.Infra.Planned && Zone.Infra.Built)) WaitedInfra += tick;
         if (!orbit) WaitedOrbit += tick;
-        if ((Zone.Infra.Hurry || !orbit) && _waiting.Elapsed.TotalSeconds < MostWait) return;
+        bool waiting = (Zone.Infra.Hurry || !orbit) && _waiting.Elapsed.TotalSeconds < MostWait;
+        Zone.HoldForDrawing(waiting);
+        if (waiting) return;
         Zone.Infra.Hurry = false;
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
         Zone.Planet.Context.Load.End();   // the rest of the places are built from here on, nearest first (PoiBuilds)

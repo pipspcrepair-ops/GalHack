@@ -231,6 +231,7 @@ public partial class VehicleGroundTest
                     for (int t = 0; t < 600 && pressed < 60; t++)
                     {
                         foreach (int x in ObserveHull(v, hit, 1)) yield return x;
+                        if (v.Controller == null) break; // broken to a wreck in the crash: Operable says so
                         fastest = MathF.Max(fastest, v.Body.Velocity.Length());
                         if (pressed > 0 || v.AboveGround < feet + 0.6f || v.Controller.Frozen) pressed++;
                     }
@@ -278,6 +279,7 @@ public partial class VehicleGroundTest
                 Put(v, top.ToNumerics() + N.Vector3.UnitY * (feet + 3f), level, N.Vector3.Zero);
                 foreach (int x in ObserveHull(v, w, 600, () => Resting(v))) yield return x;
                 foreach (int x in Operable(v, mode, "dropped 3 m onto a place's blocks", w)) yield return x;
+                if (v.Controller == null) goto wrecked;
                 w = Mend(v, e.Plan);
                 v.Controller.PlaceLanded(v.Body, top.ToNumerics() + N.Vector3.UnitY * (feet - 0.4f), MathX.Heading(v.Body.Rotation));
                 v.Binding.Teleport();

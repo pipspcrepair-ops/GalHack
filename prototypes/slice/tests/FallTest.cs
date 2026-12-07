@@ -252,7 +252,8 @@ public partial class FallTest : Node
             if (t % 30 == 0 && town.People.Where(fits).Where(p => MathF.Abs(p.Pos.Y - MathF.Round(p.Pos.Y)) < 0.02f && Under(place, p.Pos) && DropUnder(town, p.Pos) >= room).OrderByDescending(p => MathF.Min(DropUnder(town, p.Pos), 6f)).FirstOrDefault() is { } pick)
             {
                 Stand(town, pick);
-                for (int i = 0; i < 30; i++) { TopUp(); _drive.Face(town.World(pick.Pos + Vector3.Up)); yield return 0; }
+                // (Held where they are set down till the ground's collision round them is in, on the world's ticks: then a moment more.)
+                for (int i = 0; i < 30 || _game.Survivor.HeldAt != null && i < 600; i++) { TopUp(); _drive.Face(town.World(pick.Pos + Vector3.Up)); yield return 0; }
                 if (fits(pick) && Under(place, pick.Pos) && DropUnder(town, pick.Pos) >= room) who = pick;
             }
             yield return 0;
@@ -592,7 +593,7 @@ public partial class FallTest : Node
             if (pick == null) break;
             tried.Add(pick);
             Stand(town, pick);
-            for (int i = 0; i < 30; i++) { TopUp(); yield return 0; }
+            for (int i = 0; i < 30 || _game.Survivor.HeldAt != null && i < 600; i++) { TopUp(); yield return 0; }
             if (!pick.Dead && town.CanStand(pick.Pos) && Open(pick)) who = pick;
         }
         if (who == null) { GD.Print($"  (nobody with open sky over them to set {height:F0} m up: not tried here)"); yield break; }

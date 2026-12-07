@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
 using GalHack.Plants;
+using GalHack.Terrain;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using Planets.Gen;
 using Planets.Look;
@@ -14,132 +14,208 @@ using Layers = GalHack.Physics.Layers;
 namespace PlanetSurface.Terrain;
 
 /// <summary>
-/// Solid flora: tree trunks, boulders and crowns get colliders in the near rings only, exactly where the
-/// ground has collision (<see cref="CollisionRadius"/> columns round the player). The level-0 far
-/// chunks list their solid instances on the workers (<see cref="FarJob.Solids"/>); here each near
-/// 16 m column gets one static physics body holding a cylinder or a box per trunk and boulder (the
-/// flora layer), and one holding its crowns' hulls (the canopy layer, seen through: owner, 2 Dec),
-/// added and dropped with the column. Shapes are shared between instances of one size. Felled trees lose
-/// their collider in the frame they are felled, and stay gone (<see cref="PlanetWorld.Felled"/>).
+/// Solid flora: tree trunks, boulders and crowns, on the world's ticks with the ground they stand on (T1.11). A far chunk's finest level
+/// (<see cref="Lod0Of"/>) is one build that both the drawing and the simulation read, so every tree stands exactly on its collider. On the
+/// ticks, the far chunks round each interest point are asked for and become known (<see cref="SolidsNear"/>); a live column
+/// (<see cref="LiveColumn"/>) gets one static physics body holding a cylinder or a box per trunk and boulder standing in it (the flora layer),
+/// and one holding its crowns' hulls (the canopy layer, seen through: owner, 2 Dec). Shapes are shared between instances of one size.
+/// Felled trees, and trees whose ground is dug away, lose their colliders on the tick it happens, and stay gone.
 /// </summary>
 public partial class TerrainStreamer
 {
-    sealed class SolidColumn
+    /// <summary>A far chunk's finest level, built once on a worker for whoever asks first: the drawing, the simulation's ticks or a lookup.</summary>
+    sealed class Lod0
     {
-        public int Cx, Cz;
-        /// <summary>Its trunks and boulders (each the shape of its index there), and its crowns.</summary>
-        public Rid Body, Crowns;
-        public readonly List<FloraSolid> Solids = new(), CrownSolids = new();
+        public FarJob Job;
+        public Task Task;
+        public SolidQueue.Work Work;
     }
 
-    readonly Dictionary<(int, int), SolidColumn> _solidColumns = new();
-    /// <summary>The shapes the near columns' solids share, by size, with how many solids use each: one goes with its last user.</summary>
+    readonly Dictionary<(int, int), Lod0> _lod0 = new();
+
+    /// <summary>Far chunks (canonical) whose solids the simulation knows: live on a tick. And those asked for.</summary>
+    readonly Dictionary<(int, int), FarJob> _known = new();
+    readonly Dictionary<(int, int), KnownArrival> _knowing = new();
+
+    sealed class KnownArrival : SolidQueue.Item
+    {
+        public TerrainStreamer Streamer;
+        public (int, int) Key;
+        public FarJob Job;
+        public override bool Apply() { Streamer.Know(this); return true; }
+        public override void Failed() => Streamer.Unknown(this);
+        protected internal override Exception BuildError => Job.Error;
+        public override string ToString() => $"far chunk {Key}";
+    }
+
+    /// <summary>How far a plant's parts reach from where it roots, at most, m: a column's solids are read from every far chunk this near it.</summary>
+    const float TreeMargin = FarBuilder.Size / 2;
+
+    /// <summary>The shapes the live columns' solids share, by size, with how many solids use each: one goes with its last user.</summary>
     readonly Dictionary<(bool, int, int, int), (Rid Shape, int Users)> _solidShapes = new();
     HashSet<long> _felledSnapshot = new();
 
-    /// <summary>Solid colliders (trunks and boulders) in the near columns right now.</summary>
+    /// <summary>Solid colliders (trunks, boulders, crowns) in the live columns right now, the columns holding any, and the farthest of them from the first point (columns).</summary>
     public int SolidColliders { get; private set; }
-
-    /// <summary>Main-thread time spent on the solid flora's bodies since the game began, ms (tests read the difference over a stretch of frames).</summary>
-    public double SolidsTotalMs { get; private set; }
-
-    /// <summary>Near columns with a solid-flora body, and the farthest of them from the focus (columns).</summary>
     public int SolidBodies { get; private set; }
     public int SolidReach { get; private set; }
 
-    /// <summary>Every column within collision reach of the focus has its solid flora in (bodies built, or none to build).</summary>
+    /// <summary>Main-thread time spent on the solids' ticks since the game began, ms (tests read the difference over a stretch).</summary>
+    public double SolidsTotalMs { get; private set; }
+
+    /// <summary>Every column within reach of every interest point is live (its ground, trees and rocks in).</summary>
     public bool SolidsReady { get; private set; }
 
-    /// <summary>The focus column (frame coordinates) <see cref="SolidsReady"/> was last worked out for.</summary>
+    /// <summary>The first interest point's column (frame coordinates) <see cref="SolidsReady"/> was last worked out for.</summary>
     public (int x, int z) SolidsFocus { get; private set; }
 
-    void UpdateSolids(int fcx, int fcz, long frameStart)
+    /// <summary>A far chunk's finest level: the one already built or building, else begun now.</summary>
+    Lod0 Lod0Of(int fx, int fz)
     {
-        // Out of reach: dropped, with a column of slack as the ground's collision has.
+        if (_lod0.TryGetValue((fx, fz), out Lod0 held)) return held;
+        PlanetTerrainSource source = World.Source;
+        GroundPalette palette = World.Palette;
+        HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
+        var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, World.Terrain.Width), SpanZ = FarBuilder.Span(fz, World.Terrain.Height), Of = _world.Now };
+        var work = new SolidQueue.Work(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled)));
+        Task.Run(() => work.Run());
+        var lod0 = new Lod0 { Job = job, Task = work.Task, Work = work };
+        return _lod0[(fx, fz)] = lod0;
+    }
+
+    /// <summary>A far chunk's finest level not wanted by the drawing or the simulation any more is let go.</summary>
+    void EvictLod0()
+    {
         List<(int, int)> gone = null;
-        foreach (var (key, c) in _solidColumns)
-            if (!CollisionEnabled || Mathf.Max(Mathf.Abs(c.Cx - fcx), Mathf.Abs(c.Cz - fcz)) > CollisionRadius + 1)
-                (gone ??= new List<(int, int)>()).Add(key);
+        foreach (var key in _lod0.Keys)
+            if (!_known.ContainsKey(key) && !_knowing.ContainsKey(key) && !(_far.TryGetValue(key, out FarChunk f) && (f.Lod == 0 || f.WantedLod == 0)))
+                (gone ??= new()).Add(key);
+        if (gone != null) foreach (var key in gone) _lod0.Remove(key);
+    }
+
+    /// <summary>The far chunks (canonical) a point's collision reads, and those it lets go of: every one within its columns' reach and a plant's, a far chunk each way at least.</summary>
+    void FarRange(Interest p, float slack, Action<(int, int)> each)
+    {
+        int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
+        double x = Mod(p.At.X, World.Terrain.Width), z = Mod(p.At.Z, World.Terrain.Height);
+        float half = MathF.Max(FarBuilder.Size, (p.Radius + 1) * S + TreeMargin + p.AheadBy) + slack;
+        for (int fz = (int)Math.Floor((z - half) / FarBuilder.Size); fz <= (int)Math.Floor((z + half) / FarBuilder.Size); fz++)
+        for (int fx = (int)Math.Floor((x - half) / FarBuilder.Size); fx <= (int)Math.Floor((x + half) / FarBuilder.Size); fx++)
+            each((Mod(fx, nx), Mod(fz, nz)));
+    }
+
+    readonly HashSet<(int, int)> _keepKnown = new();
+
+    /// <summary>Far chunks out of every point's range (a far chunk of slack) are forgotten; those in range and not yet known are asked for, before any column that reads them.</summary>
+    void WantKnown(IReadOnlyList<Interest> points)
+    {
+        _keepKnown.Clear();
+        foreach (Interest p in points) FarRange(p, FarBuilder.Size, k => _keepKnown.Add(k));
+        List<(int, int)> gone = null;
+        foreach (var key in _known.Keys) if (!_keepKnown.Contains(key)) (gone ??= new()).Add(key);
+        foreach (var key in _knowing.Keys) if (!_keepKnown.Contains(key)) (gone ??= new()).Add(key);
         if (gone != null)
             foreach (var key in gone)
             {
-                FreeSolids(_solidColumns[key]);
-                _solidColumns.Remove(key);
+                _known.Remove(key);
+                if (_knowing.Remove(key, out KnownArrival a)) a.Dropped = true;
             }
-        if (!CollisionEnabled)
-        {
-            SolidsReady = false;
-            return;
-        }
-
-        // In reach: built from the level-0 far chunk's list once it is in, a few per frame within budget.
-        bool ready = true;
-        for (int dz = -CollisionRadius; dz <= CollisionRadius; dz++)
-        for (int dx = -CollisionRadius; dx <= CollisionRadius; dx++)
-        {
-            var key = (fcx + dx, fcz + dz);
-            if (_solidColumns.ContainsKey(key)) continue;
-            ready = false;
-            if (Stopwatch.GetElapsedTime(frameStart).TotalMilliseconds > UploadBudgetMs * 1.5) continue;
-            if (!SolidsOfColumn(key.Item1, key.Item2, out List<FloraSolid> list)) continue;
-            var column = new SolidColumn { Cx = key.Item1, Cz = key.Item2 };
-            Build(column, list);
-            _solidColumns[key] = column;
-        }
-
-        int colliders = 0, bodies = 0, reach = 0;
-        foreach (SolidColumn c in _solidColumns.Values)
-        {
-            if (!c.Body.IsValid && !c.Crowns.IsValid) continue;
-            bodies++;
-            colliders += c.Solids.Count + c.CrownSolids.Count;
-            reach = Mathf.Max(reach, Mathf.Max(Mathf.Abs(c.Cx - fcx), Mathf.Abs(c.Cz - fcz)));
-        }
-        SolidColliders = colliders;
-        SolidBodies = bodies;
-        SolidReach = reach;
-        SolidsReady = ready;
-        SolidsFocus = (fcx, fcz);
+        foreach (Interest p in points)
+            FarRange(p, 0f, key =>
+            {
+                if (_known.ContainsKey(key) || _knowing.ContainsKey(key)) return;
+                Lod0 lod0 = Lod0Of(key.Item1, key.Item2);
+                var a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work, Of = lod0.Job.Of };
+                _knowing[key] = a;
+                Arrivals.Request(a);
+            });
     }
 
-    /// <summary>
-    /// The solids standing in a column (frame key), if its level-0 far chunk is in: from that chunk and its neighbours,
-    /// since a tree's limb can reach over the edge of the chunk that rolled the tree (its middle in the next one).
-    /// </summary>
-    bool SolidsOfColumn(int cx, int cz, out List<FloraSolid> list)
+    void Know(KnownArrival a)
     {
-        list = null;
-        int ccx = Mod(cx, World.Terrain.ChunksX), ccz = Mod(cz, World.Terrain.ChunksZ);
-        int per = FarBuilder.Size / S;
-        int fx = ccx / per, fz = ccz / per; // the far grid tiles the planet, a chunk cut short before a seam included
-        if (!_far.TryGetValue((fx, fz), out FarChunk home) || home.Lod != 0 || home.Solids == null) return false;
-        list = new List<FloraSolid>();
-        float x0 = ccx * S, z0 = ccz * S;
-        int farX = (World.Terrain.ChunksX + per - 1) / per, farZ = (World.Terrain.ChunksZ + per - 1) / per;
-        var seen = new HashSet<(int, int)>();
-        for (int dz = -1; dz <= 1; dz++)
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                var key = (Mod(fx + dx, farX), Mod(fz + dz, farZ));
-                if (!seen.Add(key) || !_far.TryGetValue(key, out FarChunk f) || f.Lod != 0 || f.Solids == null) continue;
-                foreach (FloraSolid s in f.Solids)
-                    if (s.Center.X >= x0 && s.Center.X < x0 + S && s.Center.Z >= z0 && s.Center.Z < z0 + S && !World.Felled.Contains(s.Id))
-                        list.Add(s);
-            }
+        Forget(a);
+        _known[a.Key] = a.Job;
+    }
+
+    /// <summary>A far chunk passed over on its tick (its world gone, or its build faulted: reported, and its build let go so it is made again): forgotten, so it is asked for again.</summary>
+    void Unknown(KnownArrival a)
+    {
+        Forget(a);
+        if (a.Error == null || !a.Of.Current) return;
+        Fault($"the solids of far chunk {a.Key}", a.Error);
+        if (_lod0.TryGetValue(a.Key, out Lod0 held) && held.Job == a.Job) _lod0.Remove(a.Key);
+    }
+
+    void Forget(KnownArrival a)
+    {
+        if (_knowing.TryGetValue(a.Key, out KnownArrival held) && held == a) _knowing.Remove(a.Key);
+    }
+
+    /// <summary>Whether every far chunk a column's trees are read from is known.</summary>
+    bool FarChunksKnown(int cx, int cz)
+    {
+        foreach (var key in FarChunksOf(cx, cz)) if (!_known.ContainsKey(key)) return false;
         return true;
     }
 
-    /// <summary>A column's static bodies, placed at its copy in the frame: one for its trunks and boulders, one for its crowns.</summary>
-    void Build(SolidColumn c, List<FloraSolid> solids)
+    /// <summary>A solid that stands: not felled, and its plant's ground not dug from under it.</summary>
+    bool Stands(in FloraSolid s) => !World.Felled.Contains(s.Id) && !FarBuilder.Dug(_dug, s.RootX, s.RootZ);
+
+    /// <summary>
+    /// The solids standing in a column (frame key), from the known far chunks it lies in and near (a plant's limb can reach over the edge of
+    /// the chunk that rolled it). They are always known by its tick: a far chunk is asked for before any column that reads it.
+    /// </summary>
+    List<FloraSolid> SolidsInColumn(int cx, int cz)
     {
-        c.Solids.Clear();
-        c.CrownSolids.Clear();
-        foreach (FloraSolid s in solids) (s.IsCanopy ? c.CrownSolids : c.Solids).Add(s);
+        float x0 = Mod(cx, World.Terrain.ChunksX) * S, z0 = Mod(cz, World.Terrain.ChunksZ) * S;
+        var list = new List<FloraSolid>();
+        foreach (var key in FarChunksOf(cx, cz))
+        {
+            if (!_known.TryGetValue(key, out FarJob f)) throw new InvalidOperationException($"column {cx},{cz} went live before far chunk {key} was known");
+            foreach (FloraSolid s in f.Solids)
+                if (s.Center.X >= x0 && s.Center.X < x0 + S && s.Center.Z >= z0 && s.Center.Z < z0 + S && Stands(s))
+                    list.Add(s);
+        }
+        return list;
+    }
+
+    /// <summary>The far chunks (canonical) a column's solids are read from: the ones it lies in and near, a plant's reach each way.</summary>
+    HashSet<(int, int)> FarChunksOf(int cx, int cz)
+    {
+        int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
+        float x0 = Mod(cx, World.Terrain.ChunksX) * S, z0 = Mod(cz, World.Terrain.ChunksZ) * S;
+        var keys = new HashSet<(int, int)>();
+        for (int fz = (int)MathF.Floor((z0 - TreeMargin) / FarBuilder.Size); fz <= (int)MathF.Floor((z0 + S + TreeMargin) / FarBuilder.Size); fz++)
+        for (int fx = (int)MathF.Floor((x0 - TreeMargin) / FarBuilder.Size); fx <= (int)MathF.Floor((x0 + S + TreeMargin) / FarBuilder.Size); fx++)
+            keys.Add((Mod(fx, nx), Mod(fz, nz)));
+        return keys;
+    }
+
+    /// <summary>A column's far chunks known now, ahead of their tick (a column put live now needs its trees): one still coming is put live now.</summary>
+    void KnowNow(int cx, int cz)
+    {
+        foreach (var key in FarChunksOf(cx, cz))
+        {
+            if (_known.ContainsKey(key)) continue;
+            if (!_knowing.TryGetValue(key, out KnownArrival a))
+            {
+                Lod0 lod0 = Lod0Of(key.Item1, key.Item2);
+                _knowing[key] = a = new KnownArrival { Streamer = this, Key = key, Job = lod0.Job, Building = lod0.Task, Work = lod0.Work, Of = lod0.Job.Of };
+            }
+            Arrivals.Now(a);
+        }
+    }
+
+    /// <summary>A live column's trees and rocks, as they stand now.</summary>
+    void PlantColumn(LiveColumn c)
+    {
+        FreeSolids(c);
+        foreach (FloraSolid s in SolidsInColumn(c.Cx, c.Cz)) (s.IsCanopy ? c.CrownSolids : c.Solids).Add(s);
         c.Body = Body(c, c.Solids, Layers.Flora);
         c.Crowns = Body(c, c.CrownSolids, Layers.Canopy);
     }
 
-    Rid Body(SolidColumn c, List<FloraSolid> solids, uint layer)
+    Rid Body(LiveColumn c, List<FloraSolid> solids, uint layer)
     {
         if (solids.Count == 0) return default;
         Rid body = PhysicsServer3D.BodyCreate();
@@ -153,8 +229,15 @@ public partial class TerrainStreamer
     }
 
     /// <summary>Solids are kept in planet coordinates; a column's copy in the frame is whole planets away.</summary>
-    Vector3 ColumnOffset(SolidColumn c) => new(
+    Vector3 ColumnOffset(LiveColumn c) => new(
         (c.Cx - Mod(c.Cx, World.Terrain.ChunksX)) * S, 0f, (c.Cz - Mod(c.Cz, World.Terrain.ChunksZ)) * S);
+
+    void PlaceSolids(LiveColumn c)
+    {
+        var at = new Transform3D(Basis.Identity, ColumnOffset(c));
+        if (c.Body.IsValid) PhysicsServer3D.BodySetState(c.Body, PhysicsServer3D.BodyState.Transform, at);
+        if (c.Crowns.IsValid) PhysicsServer3D.BodySetState(c.Crowns, PhysicsServer3D.BodyState.Transform, at);
+    }
 
     readonly Dictionary<(int, int, int), Rid> _canopyShapes = new();
 
@@ -164,6 +247,21 @@ public partial class TerrainStreamer
         var shape = PhysicsServer3D.ConvexPolygonShapeCreate();
         PhysicsServer3D.ShapeSetData(shape, plant.Canopy[variant][part].Select(p => new Vector3(p.X, p.Y, p.Z)).ToArray());
         return shape;
+    }
+
+    /// <summary>
+    /// Every crown's convex shape of the world's species, made with the world (a bounded set): a hull is worked out from its points as it
+    /// is made, so made as a column goes live it cost a tick up to 7.5 ms in a rainforest.
+    /// </summary>
+    void MakeCanopyShapes()
+    {
+        foreach (Plant plant in World.Flora.Book.Plants)
+        {
+            if (plant.Canopy == null) continue;
+            for (int v = 0; v < plant.Canopy.Length; v++)
+                for (int part = 0; part < (plant.Canopy[v]?.Length ?? 0); part++)
+                    _canopyShapes[(plant.Index, v, part)] = MakeCanopyShape(plant, v, part);
+        }
     }
 
     /// <summary>Shared by every tree of the species and mesh.</summary>
@@ -207,10 +305,10 @@ public partial class TerrainStreamer
         (s.IsTrunk, Mathf.RoundToInt(s.Extents.X * 25f), Mathf.RoundToInt(s.Extents.Y * 5f), Mathf.RoundToInt(s.Extents.Z * 25f));
 
     /// <summary>
-    /// A column's body goes, and with it its hold on the shared shapes: one no column uses any more is freed (kept, every
+    /// A column's bodies go, and with them their hold on the shared shapes: one no column uses any more is freed (kept, every
     /// size met over the ground flown or walked stayed for good: 56, 497, 542 shapes over a warp test's three loops).
     /// </summary>
-    void FreeSolids(SolidColumn c)
+    void FreeSolids(LiveColumn c)
     {
         if (c.Crowns.IsValid) PhysicsServer3D.FreeRid(c.Crowns);
         if (c.Body.IsValid)
@@ -232,40 +330,11 @@ public partial class TerrainStreamer
         c.CrownSolids.Clear();
     }
 
-    /// <summary>A level-0 far chunk's flora was rebuilt (dug ground, a felled tree): its near columns, and its neighbours', take the new list at once.</summary>
-    void SolidsChanged(int fx, int fz)
-    {
-        int per = FarBuilder.Size / S;
-        int farX = (World.Terrain.ChunksX + per - 1) / per, farZ = (World.Terrain.ChunksZ + per - 1) / per;
-        foreach (SolidColumn c in _solidColumns.Values)
-        {
-            // Its own columns, and its neighbours' (its trees' limbs can reach into them).
-            int ox = Mod(Mod(c.Cx, World.Terrain.ChunksX) / per - fx + 1, farX), oz = Mod(Mod(c.Cz, World.Terrain.ChunksZ) / per - fz + 1, farZ);
-            if (ox > 2 || oz > 2) continue;
-            FreeSolids(c);
-            if (SolidsOfColumn(c.Cx, c.Cz, out List<FloraSolid> list)) Build(c, list);
-        }
-    }
-
-    void ShiftSolids(int dcx, int dcz)
-    {
-        var columns = new List<SolidColumn>(_solidColumns.Values);
-        _solidColumns.Clear();
-        foreach (SolidColumn c in columns)
-        {
-            c.Cx += dcx;
-            c.Cz += dcz;
-            _solidColumns[(c.Cx, c.Cz)] = c;
-            var at = new Transform3D(Basis.Identity, ColumnOffset(c));
-            if (c.Body.IsValid) PhysicsServer3D.BodySetState(c.Body, PhysicsServer3D.BodyState.Transform, at);
-            if (c.Crowns.IsValid) PhysicsServer3D.BodySetState(c.Crowns, PhysicsServer3D.BodyState.Transform, at);
-        }
-    }
-
     void ClearSolids()
     {
-        foreach (SolidColumn c in _solidColumns.Values) FreeSolids(c);
-        _solidColumns.Clear();
+        _known.Clear();
+        _knowing.Clear();
+        _lod0.Clear();
         _felledSnapshot = new HashSet<long>();
         foreach (Rid shape in _canopyShapes.Values) PhysicsServer3D.FreeRid(shape);
         _canopyShapes.Clear();
@@ -273,25 +342,25 @@ public partial class TerrainStreamer
         SolidsReady = false;
     }
 
+    /// <summary>The server-side bodies and shapes go with it (its nodes go as its children).</summary>
     public override void _ExitTree()
     {
-        if (World != null) ClearSolids();
+        foreach (LiveColumn c in _live.Values) FreeSolids(c);
+        _live.Clear();
+        ClearSolids();
         foreach (var (shape, _) in _solidShapes.Values) PhysicsServer3D.FreeRid(shape);
         _solidShapes.Clear();
-        foreach (Rid shape in _canopyShapes.Values) PhysicsServer3D.FreeRid(shape);
-        _canopyShapes.Clear();
     }
 
-    // ---- Felling, hits and queries ----------------------------------------------------------
+    // ---- Felling, digging, hits and queries -------------------------------------------------
 
     /// <summary>
-    /// Trees were felled (their ids are already in <see cref="PlanetWorld.Felled"/>): their colliders go
-    /// this frame, and their far chunks are rebuilt without them (the mesh, at every level of detail).
-    /// Many at once in one call: the columns are walked and the felled set copied once, however many.
+    /// Trees were felled (their ids are already in <see cref="PlanetWorld.Felled"/>): their colliders go on this tick, and their
+    /// far chunks are drawn again without them. Many at once in one call: the columns are walked and the felled set copied once.
     /// </summary>
     public void Fell(params ReadOnlySpan<long> ids)
     {
-        foreach (SolidColumn c in _solidColumns.Values)
+        foreach (LiveColumn c in _live.Values)
         {
             for (int i = 0; i < c.Solids.Count; i++)
                 if (ids.Contains(c.Solids[i].Id)) PhysicsServer3D.BodySetShapeDisabled(c.Body, i, true);
@@ -301,38 +370,50 @@ public partial class TerrainStreamer
         _felledSnapshot = new HashSet<long>(World.Felled);
         foreach (long id in ids)
         {
-            var (fx, fz) = FarBuilder.ChunkOfScatter(id);
-            if (_far.TryGetValue((fx, fz), out FarChunk f))
+            var key = FarBuilder.ChunkOfScatter(id);
+            _lod0.Remove(key);
+            if (_far.TryGetValue(key, out FarChunk f))
             {
-                f.Solids?.RemoveAll(s => s.Id == id);
                 f.Lod = -1;
                 f.Version++;
             }
         }
     }
 
-    /// <summary>Everything felled changed at once (a load): every far chunk's flora is rebuilt.</summary>
+    /// <summary>Everything felled changed at once (a load): every far chunk is drawn again, and every live column's trees stand as the record has them, on this tick.</summary>
     public void RefreshFelled()
     {
         _felledSnapshot = new HashSet<long>(World.Felled);
+        _lod0.Clear();
         foreach (FarChunk f in _far.Values)
         {
             f.Lod = -1;
             f.Version++;
-            f.Solids?.RemoveAll(s => World.Felled.Contains(s.Id));
         }
-        foreach (SolidColumn c in _solidColumns.Values) FreeSolids(c);
-        _solidColumns.Clear();
-        // Every column builds again: not ready until a pass has built them, so nobody reads the
-        // last pass's "ready" for columns that are gone.
-        SolidsReady = false;
+        foreach (LiveColumn c in _live.Values) PlantColumn(c);
+    }
+
+    /// <summary>Ground was dug from under plants (canonical cells, in <see cref="_dug"/> already): the live columns round it stand again without them, on this tick.</summary>
+    void DugSolids(HashSet<(int, int)> farChunks, List<(int, int)> cells)
+    {
+        foreach (var key in farChunks) _lod0.Remove(key);
+        int nx = World.Terrain.ChunksX, nz = World.Terrain.ChunksZ, reach = (int)(TreeMargin / S);
+        foreach (LiveColumn c in _live.Values)
+            foreach (var (x, z) in cells)
+            {
+                // (Columns apart, the short way round the map.)
+                int dx = Mod(x / S - c.Cx, nx), dz = Mod(z / S - c.Cz, nz);
+                if (Math.Min(dx, nx - dx) > reach || Math.Min(dz, nz - dz) > reach) continue;
+                PlantColumn(c);
+                break;
+            }
     }
 
     /// <summary>The solid a ray hit (by the body and shape index the physics server reports), if it is one.</summary>
     public bool SolidHit(Rid body, int shape, out FloraSolid solid)
     {
         solid = default;
-        foreach (SolidColumn c in _solidColumns.Values)
+        foreach (LiveColumn c in _live.Values)
         {
             List<FloraSolid> list = body == c.Body ? c.Solids : body == c.Crowns ? c.CrownSolids : null;
             if (list == null || shape < 0 || shape >= list.Count) continue;
@@ -346,41 +427,33 @@ public partial class TerrainStreamer
     }
 
     /// <summary>
-    /// The trunks, boulders and other solids the scatter puts in one far chunk (canonical chunk coordinates), worked out on a
-    /// worker exactly as the chunk's finest level builds them, felled trees and dug ground left out, without streaming it
-    /// in: for anything that must know what stands on ground nobody is near. Their centres are canonical.
+    /// The trunks, boulders and other solids the scatter puts in one far chunk (canonical chunk coordinates), as its finest level builds
+    /// them (the same build), without streaming it in: for anything that must know what stands on ground nobody is near. Their centres
+    /// are canonical; felled and dug ones are left out as of when it was begun.
     /// </summary>
     public Task<List<FloraSolid>> SolidsOfChunk(int fx, int fz)
     {
-        var source = World.Source;
-        GroundPalette palette = World.Palette;
-        HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
-        var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, World.Terrain.Width), SpanZ = FarBuilder.Span(fz, World.Terrain.Height) };
-        return Task.Run(() =>
-        {
-            FarBuilder.Build(job, source, palette, dug, felled);
-            if (job.Error != null) throw job.Error;
-            return job.Solids ?? new List<FloraSolid>();
-        });
+        Lod0 lod0 = Lod0Of(fx, fz);
+        FarJob job = lod0.Job;
+        return lod0.Task.ContinueWith(_ => job.Error != null ? throw job.Error : job.Solids ?? new List<FloraSolid>());
     }
 
-    /// <summary>The loaded solids near a point (frame coordinates, returned in the frame), for tests and stuck-safety.</summary>
+    /// <summary>The known solids near a point (frame coordinates, returned in the frame), for tests and stuck-safety: what the ticks have made known, standing.</summary>
     public IEnumerable<(FloraSolid solid, Vector3 offset)> SolidsNear(Vector3 p, float radius, bool canopies = false)
     {
         double w = World.Terrain.Width, h = World.Terrain.Height;
-        foreach (FarChunk f in _far.Values)
+        foreach (var ((fx, fz), f) in _known)
         {
-            if (f.Lod != 0 || f.Solids == null) continue;
             var offset = new Vector3(
-                (float)(NearestCopy(f.Fx * FarBuilder.Size, FarBuilder.Size, p.X, w) - f.Fx * FarBuilder.Size), 0f,
-                (float)(NearestCopy(f.Fz * FarBuilder.Size, FarBuilder.Size, p.Z, h) - f.Fz * FarBuilder.Size));
-            // A chunk wholly out of reach is passed over without reading its solids (their centres lie inside it).
-            float x0 = f.Fx * FarBuilder.Size + offset.X, z0 = f.Fz * FarBuilder.Size + offset.Z;
-            if (p.X + radius < x0 || p.X - radius > x0 + FarBuilder.Size || p.Z + radius < z0 || p.Z - radius > z0 + FarBuilder.Size) continue;
+                (float)(NearestCopy(fx * FarBuilder.Size, FarBuilder.Size, p.X, w) - fx * FarBuilder.Size), 0f,
+                (float)(NearestCopy(fz * FarBuilder.Size, FarBuilder.Size, p.Z, h) - fz * FarBuilder.Size));
+            // A chunk wholly out of reach is passed over without reading its solids (their centres lie within a plant's reach of it).
+            float x0 = fx * FarBuilder.Size + offset.X, z0 = fz * FarBuilder.Size + offset.Z;
+            if (p.X + radius < x0 - TreeMargin || p.X - radius > x0 + FarBuilder.Size + TreeMargin || p.Z + radius < z0 - TreeMargin || p.Z - radius > z0 + FarBuilder.Size + TreeMargin) continue;
             foreach (FloraSolid s in f.Solids)
             {
                 Vector3 c = s.Center + offset;
-                if (s.IsCanopy && !canopies || Mathf.Abs(c.X - p.X) > radius || Mathf.Abs(c.Z - p.Z) > radius || World.Felled.Contains(s.Id)) continue;
+                if (s.IsCanopy && !canopies || Mathf.Abs(c.X - p.X) > radius || Mathf.Abs(c.Z - p.Z) > radius || !Stands(s)) continue;
                 yield return (s, offset);
             }
         }
@@ -389,7 +462,7 @@ public partial class TerrainStreamer
     /// <summary>
     /// Whether a trunk or a boulder stands within <paramref name="clearance"/> of a point (frame
     /// coordinates): what a navigation grid marks blocked, so walkers path round them. Answers from
-    /// the finest far rings' data, so it reaches beyond the colliders.
+    /// the known far chunks, so it reaches beyond the colliders.
     /// </summary>
     public bool BlockedAt(Vector3 p, float clearance)
     {

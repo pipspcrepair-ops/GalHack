@@ -212,6 +212,17 @@ public sealed class PlanetTerrain
     }
 
     /// <summary>
+    /// A structure's volume set into the ground (a base's block, a landed hull's cell): the chunks it changes, which are touched, as an
+    /// edit's are, so everything that builds the ground from what stands (the drawing, the collision on the world's ticks) captures them.
+    /// </summary>
+    public HashSet<Int3> AddVolume(VolumeKey key, StructureVolume volume)
+    {
+        HashSet<Int3> dirty = Store.AddVolume(key, volume);
+        Touch(dirty);
+        return dirty;
+    }
+
+    /// <summary>
     /// Places a building block (terrain-digging's rules 3 and 4) and gives each of its copies
     /// across a seam the same cleared cells and anchors. Copies get negative ids so they never
     /// collide with real structures, and are saved and audited like any other structure.

@@ -1,0 +1,442 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using GalHack.Physics.Engine;
+using GalHack.Terrain;
+using Godot;
+using PlanetSurface.World;
+using TerrainDigging.Terrain;
+using Layers = GalHack.Physics.Layers;
+
+namespace PlanetSurface.Terrain;
+
+/// <summary>
+/// The ground's collision, on the world's ticks (T1.11): what the simulation touches comes in on ticks; only what is drawn comes in on
+/// the clock. Each tick, round every interest point's simulation position, the 16 m columns in its reach are asked for; each is built on
+/// a worker (its chunks' triangles, from what stood on the tick it was asked for) and goes live on its tick in <see cref="Arrivals"/>, its
+/// trees and rocks with it (<see cref="PlantColumn"/>). Columns out of reach go on the tick they leave it. An edit to live collision (a
+/// dig) is no arrival: the chunks it touched are built again at once, on the tick of the edit (<see cref="MarkDirty"/>).
+/// </summary>
+public partial class TerrainStreamer
+{
+    /// <summary>
+    /// A point collision streams round, how many columns each way must stand round it, how it moves across the ground (m/s), and whether
+    /// it is held still (asleep in the cryopod before play, held at a set-down till the ground round them is in): nothing moves there.
+    /// </summary>
+    public readonly record struct Interest(Vector3 At, int Radius, Vector3 Moving = default, bool Still = false)
+    {
+        /// <summary>How far ahead it is streamed, s: two columns' leads, so a backlog as long as the lead itself still has it in time.</summary>
+        public static float LookAhead => 2f * SolidQueue.Lead / Engine.PhysicsTicksPerSecond;
+
+        /// <summary>Where it will be a <see cref="LookAhead"/> on at this speed: its columns are asked for round here too.</summary>
+        public Vector3 Ahead => At + new Vector3(Moving.X, 0f, Moving.Z) * LookAhead;
+
+        /// <summary>How far <see cref="Ahead"/> is from it, m.</summary>
+        public float AheadBy => new Vector2(Moving.X, Moving.Z).Length() * LookAhead;
+    }
+
+    /// <summary>Where collision streams round, read on each of the world's ticks from simulation positions (ARCHITECTURE.md 2: every interest point). Set by whoever owns the world.</summary>
+    public Func<IReadOnlyList<Interest>> Interests;
+
+    /// <summary>The world's streamed solids, on its ticks.</summary>
+    public readonly SolidQueue Arrivals = new();
+
+    /// <summary>Others' streamed solids (the roads' ruins, wrecks and bridges): asked for on each tick after the ground's, in the order added.</summary>
+    readonly List<Action<IReadOnlyList<Interest>>> _sources = new();
+
+    public void AddSolidSource(Action<IReadOnlyList<Interest>> want) => _sources.Add(want);
+
+    /// <summary>A live column: one static body holding a shape a chunk, in the frame its chunks were built in; and its trees and rocks.</summary>
+    sealed class LiveColumn
+    {
+        public int Cx, Cz, BuiltX, BuiltZ;
+        public StaticBody3D Ground;
+        public readonly Dictionary<int, (CollisionShape3D Shape, ulong Hash)> Chunks = new();
+        /// <summary>Its trunks and boulders (each the shape of its index there), and its crowns.</summary>
+        public Rid Body, Crowns;
+        public readonly List<FloraSolid> Solids = new(), CrownSolids = new();
+    }
+
+    /// <summary>A column asked for: its chunks' triangles, built on a worker.</summary>
+    sealed class ColumnArrival : SolidQueue.Item
+    {
+        public TerrainStreamer Streamer;
+        public int Cx, Cz, BuiltX, BuiltZ;
+        public (int Y, Vector3[] Faces, ulong Hash)[] Chunks;
+        /// <summary>Its build's time on the builder thread, ms (measurements).</summary>
+        public double BuildMs;
+        /// <summary>Its chunks edited after it was asked for: built again as it goes live.</summary>
+        public readonly HashSet<int> Redo = new();
+        public override bool Apply() { Streamer.Arrive(this); return true; }
+        public override void Failed() => Streamer.Lost(this);
+        public override string ToString() => $"column {BuiltX},{BuiltZ}";
+    }
+
+    readonly Dictionary<(int, int), LiveColumn> _live = new();
+    readonly Dictionary<(int, int), ColumnArrival> _coming = new();
+    readonly Dictionary<int, (int dx, int dz)[]> _rings = new();
+    static readonly IReadOnlyList<Interest> NoInterests = Array.Empty<Interest>();
+
+    /// <summary>The interest points of this tick (none while collision is off).</summary>
+    IReadOnlyList<Interest> _points = NoInterests;
+
+    /// <summary>Columns live now (tests: each is one body in the space).</summary>
+    public int LiveColumnCount => _live.Count;
+
+    /// <summary>Ground shapes live now.</summary>
+    public int CollisionBodies { get; private set; }
+
+    /// <summary>The builder thread's time on this world's columns since it began, ms (measurements read its share of a stretch).</summary>
+    public double ColumnBuildMs { get; private set; }
+
+    /// <summary>On-tick rebuilds of edited chunks (digs): how many, the worst and the total main-thread time, ms.</summary>
+    public int Redone { get; private set; }
+    public double RedoWorstMs { get; private set; }
+    public double RedoTotalMs { get; private set; }
+
+    /// <summary>Edits (a dig, a base's blocks set into the ground): how many, and their whole on-tick cost, the worst and the total, ms.</summary>
+    public int Edits { get; private set; }
+    public double EditWorstMs { get; private set; }
+    public double EditTotalMs { get; private set; }
+
+    /// <summary>Each of the world's ticks begins with its solids (before the physics host, -10, moves anything).</summary>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (World == null || OwnWorld.Of(this) is { Stepping: false }) return; // a parked world streamed for the view only: it has no ticks
+        long start = Stopwatch.GetTimestamp();
+        Arrivals.Step();
+        _points = CollisionEnabled ? Interests() : NoInterests;
+        WantKnown(_points);
+        WantColumns(_points);
+        UnderFoot(_points);
+        foreach (var want in _sources) want(_points);
+        CountSolids();
+        SolidsTotalMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+
+    /// <summary>The column offsets of a reach, nearest first, then by row and column: one fixed order.</summary>
+    (int dx, int dz)[] Ring(int radius)
+    {
+        if (_rings.TryGetValue(radius, out var ring)) return ring;
+        var list = new List<(int, int)>();
+        for (int dz = -radius; dz <= radius; dz++)
+        for (int dx = -radius; dx <= radius; dx++)
+            list.Add((dx, dz));
+        list.Sort(static (a, b) => (a.Item1 * a.Item1 + a.Item2 * a.Item2, a.Item2, a.Item1).CompareTo((b.Item1 * b.Item1 + b.Item2 * b.Item2, b.Item2, b.Item1)));
+        return _rings[radius] = list.ToArray();
+    }
+
+    static (int, int) ColumnOf(Vector3 p) => ((int)MathF.Floor(p.X / S), (int)MathF.Floor(p.Z / S));
+
+    /// <summary>Whether a column is within some point's reach (round it, or round where it will be: <see cref="Interest.Ahead"/>), and so many more columns.</summary>
+    static bool InReach(int cx, int cz, IReadOnlyList<Interest> points, int slack)
+    {
+        foreach (Interest p in points)
+            if (Within(cx, cz, p.At, p.Radius + slack) || Within(cx, cz, p.Ahead, p.Radius + slack)) return true;
+        return false;
+    }
+
+    static bool Within(int cx, int cz, Vector3 at, int columns)
+    {
+        var (pcx, pcz) = ColumnOf(at);
+        return Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) <= columns;
+    }
+
+    /// <summary>Columns out of every reach (with a column of slack, so hovering on a border never thrashes) go; those in reach and not yet live are asked for.</summary>
+    void WantColumns(IReadOnlyList<Interest> points)
+    {
+        List<(int, int)> gone = null;
+        foreach (var (key, c) in _live)
+            if (!InReach(c.Cx, c.Cz, points, 1)) (gone ??= new()).Add(key);
+        foreach (var (key, a) in _coming)
+            if (!InReach(a.Cx, a.Cz, points, 1)) (gone ??= new()).Add(key);
+        if (gone != null)
+            foreach (var key in gone)
+            {
+                if (_live.Remove(key, out LiveColumn c)) FreeColumn(c);
+                if (_coming.Remove(key, out ColumnArrival a)) a.Dropped = true;
+            }
+        foreach (Interest p in points)
+        for (int ahead = 0; ahead < 2; ahead++)
+        {
+            var (pcx, pcz) = ColumnOf(ahead == 0 ? p.At : p.Ahead);
+            foreach (var (dx, dz) in Ring(p.Radius))
+            {
+                var key = (pcx + dx, pcz + dz);
+                if (!_live.ContainsKey(key) && !_coming.ContainsKey(key)) RequestColumn(key.Item1, key.Item2);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Nothing enters a column before its collision is live, at any speed: the columns round each moving point's own (one each way, more
+    /// than any body crosses in a tick) are live before anything moves on this tick (a point held still waits for them on their tick).
+    /// One still coming is put live now (<see cref="SolidQueue.Now"/>); one not yet asked for is asked for and put live now. Its reach
+    /// ahead (<see cref="Interest.Ahead"/>) keeps this to a jump's, a backlog's or a hold-up's rare case.
+    /// </summary>
+    void UnderFoot(IReadOnlyList<Interest> points)
+    {
+        foreach (Interest p in points)
+        {
+            if (p.Still) continue;
+            var (pcx, pcz) = ColumnOf(p.At);
+            foreach (var (dx, dz) in Ring(1))
+            {
+                var key = (pcx + dx, pcz + dz);
+                if (_live.ContainsKey(key)) continue;
+                KnowNow(key.Item1, key.Item2);
+                if (!_coming.TryGetValue(key, out ColumnArrival a))
+                {
+                    RequestColumn(key.Item1, key.Item2);
+                    a = _coming[key];
+                }
+                Arrivals.Now(a);
+            }
+        }
+        foreach (Interest p in points)
+            if (!p.Still && !CollisionAround(p.At, 1)) { EnteredUnlive++; break; }
+    }
+
+    /// <summary>Ticks something was let move with a column round it not live (a column that faulted: asked for again; tests hold it at none).</summary>
+    public int EnteredUnlive { get; private set; }
+
+    /// <summary>
+    /// A column asked for on this tick: the chunks edits have touched are captured now, as they stand; the rest are the generated ground,
+    /// read on the worker. Which chunks it holds (its heights' range and the touched ones) is worked out there too.
+    /// </summary>
+    void RequestColumn(int cx, int cz)
+    {
+        var a = new ColumnArrival { Streamer = this, Cx = cx, Cz = cz, BuiltX = cx, BuiltZ = cz, Of = _world.Now };
+        ChunkStore store = World.Terrain.Store;
+        SortedSet<int> touched = World.Terrain.TouchedYs(cx, cz);
+        var captured = new Dictionary<int, ChunkNeighborhood>();
+        if (touched != null) foreach (int y in touched) captured[y] = store.CaptureNeighborhood(new Int3(cx, y, cz));
+        PlanetTerrainSource source = World.Source;
+        BaseCache ground = store.Base;
+        a.Work = SolidQueue.Build(() => BuildColumn(a, source, ground, captured));
+        a.Building = a.Work.Task;
+        _coming[(cx, cz)] = a;
+        Arrivals.Request(a);
+    }
+
+    static void BuildColumn(ColumnArrival a, PlanetTerrainSource source, BaseCache ground, Dictionary<int, ChunkNeighborhood> captured)
+    {
+        long start = Stopwatch.GetTimestamp();
+        try
+        {
+            var (lo, hi) = source.MeshRange(a.Cx, a.Cz);
+            foreach (int y in captured.Keys)
+            {
+                lo = Math.Min(lo, y);
+                hi = Math.Max(hi, y);
+            }
+            var chunks = new List<(int, Vector3[], ulong)>();
+            for (int y = lo; y <= hi; y++)
+            {
+                var key = new Int3(a.Cx, y, a.Cz);
+                Vector3[] faces = VoxelMeshing.GroundFaces(captured.TryGetValue(y, out ChunkNeighborhood hood) ? hood : VoxelMeshing.UndugHood(ground, key), out ulong hash);
+                if (faces is { Length: > 0 }) chunks.Add((y, faces, hash));
+            }
+            a.Chunks = chunks.ToArray();
+        }
+        finally
+        {
+            a.BuildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds; // (a fault is told on its tick: SolidQueue.Put)
+        }
+    }
+
+    /// <summary>A column goes live on its tick: its ground's shapes, the chunks edited since it was asked for built again, and its trees.</summary>
+    void Arrive(ColumnArrival a)
+    {
+        Forget(a);
+        ColumnBuildMs += a.BuildMs;
+        // Its trees are read from the far chunks round it: known by its tick (asked for first), else put live now; one that can't be (its
+        // build faulted) holds the column back whole, asked for again on a later tick, so nothing of it is ever half live.
+        KnowNow(a.Cx, a.Cz);
+        if (!FarChunksKnown(a.Cx, a.Cz)) return;
+        var c = new LiveColumn { Cx = a.Cx, Cz = a.Cz, BuiltX = a.BuiltX, BuiltZ = a.BuiltZ };
+        c.Ground = new StaticBody3D { Name = $"Ground {a.BuiltX} {a.BuiltZ}", CollisionLayer = Layers.World, CollisionMask = 0 };
+        foreach (var (y, faces, hash) in a.Chunks) SetChunk(c, y, faces, hash);
+        PlaceColumn(c);
+        AddChild(c.Ground); // whole, into the space at once (a shape added to a body already in it rebuilds the body's shape each time)
+        _live[(c.Cx, c.Cz)] = c;
+        foreach (int y in a.Redo) Redo(c, y);
+        PlantColumn(c);
+    }
+
+    /// <summary>A column passed over on its tick (its world gone, or its build faulted: reported): forgotten, so it is asked for again.</summary>
+    void Lost(ColumnArrival a)
+    {
+        Forget(a);
+        if (a.Error != null && a.Of.Current) Fault($"the collision of column {a.Cx},{a.Cz}", a.Error);
+    }
+
+    void Forget(ColumnArrival a)
+    {
+        if (_coming.TryGetValue((a.Cx, a.Cz), out ColumnArrival held) && held == a) _coming.Remove((a.Cx, a.Cz));
+    }
+
+    void SetChunk(LiveColumn c, int y, Vector3[] faces, ulong hash)
+    {
+        if (faces is not { Length: > 0 })
+        {
+            if (c.Chunks.Remove(y, out var gone)) { c.Ground.RemoveChild(gone.Shape); gone.Shape.QueueFree(); }
+            return;
+        }
+        if (c.Chunks.TryGetValue(y, out var held))
+        {
+            ((ConcavePolygonShape3D)held.Shape.Shape).Data = faces;
+            c.Chunks[y] = (held.Shape, hash);
+            return;
+        }
+        var shape = new CollisionShape3D { Name = $"y{y}", Shape = new ConcavePolygonShape3D { Data = faces } };
+        c.Ground.AddChild(shape);
+        c.Chunks[y] = (shape, hash);
+    }
+
+    /// <summary>Its body at its copy in the frame: whole planets from the frame its shapes were built in.</summary>
+    void PlaceColumn(LiveColumn c) => c.Ground.Position = new Vector3((c.Cx - c.BuiltX) * S, 0, (c.Cz - c.BuiltZ) * S);
+
+    /// <summary>
+    /// Taken out of the space at once (a node only queued to be freed would stay solid through the rest of the frame's ticks).
+    /// </summary>
+    void FreeColumn(LiveColumn c)
+    {
+        RemoveChild(c.Ground);
+        c.Ground.QueueFree();
+        FreeSolids(c);
+    }
+
+    /// <summary>
+    /// Edits changed these chunks (frame keys, copies included). The drawing remeshes them on the clock; their collision is built again
+    /// now, on the tick of the edit: a live column's at once, a column still to arrive as it arrives.
+    /// </summary>
+    public void MarkDirty(IEnumerable<Int3> chunks)
+    {
+        long start = Stopwatch.GetTimestamp();
+        foreach (Int3 key in chunks)
+        {
+            if (_live.TryGetValue((key.X, key.Z), out LiveColumn live)) Redo(live, key.Y);
+            else if (_coming.TryGetValue((key.X, key.Z), out ColumnArrival coming)) coming.Redo.Add(key.Y);
+            RemeshDrawn(key);
+        }
+        double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        Edits++;
+        EditTotalMs += ms;
+        EditWorstMs = Math.Max(EditWorstMs, ms);
+    }
+
+    /// <summary>One chunk of a live column built again from the store as it stands, on the main thread (in the frame its column was built in).</summary>
+    void Redo(LiveColumn c, int y)
+    {
+        long start = Stopwatch.GetTimestamp();
+        Vector3[] faces = VoxelMeshing.GroundFaces(World.Terrain.Store.CaptureNeighborhood(new Int3(c.BuiltX, y, c.BuiltZ)), out ulong hash);
+        SetChunk(c, y, faces, hash);
+        double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        Redone++;
+        RedoTotalMs += ms;
+        RedoWorstMs = Math.Max(RedoWorstMs, ms);
+    }
+
+    /// <summary>The whole planets the focus moved by: live and coming columns re-keyed and moved with it.</summary>
+    void RekeyColumns(int dcx, int dcz)
+    {
+        var live = new List<LiveColumn>(_live.Values);
+        _live.Clear();
+        foreach (LiveColumn c in live)
+        {
+            c.Cx += dcx;
+            c.Cz += dcz;
+            _live[(c.Cx, c.Cz)] = c;
+            PlaceColumn(c);
+            PlaceSolids(c);
+        }
+        var coming = new List<ColumnArrival>(_coming.Values);
+        _coming.Clear();
+        foreach (ColumnArrival a in coming)
+        {
+            a.Cx += dcx;
+            a.Cz += dcz;
+            _coming[(a.Cx, a.Cz)] = a;
+        }
+    }
+
+    void ClearColumns()
+    {
+        foreach (LiveColumn c in _live.Values) FreeColumn(c);
+        _live.Clear();
+        _coming.Clear();
+        Arrivals.Clear();
+        _points = NoInterests;
+    }
+
+    void CountSolids()
+    {
+        int shapes = 0, colliders = 0, bodies = 0, reach = 0;
+        var (fcx, fcz) = _points.Count > 0 ? ColumnOf(_points[0].At) : (0, 0);
+        foreach (LiveColumn c in _live.Values)
+        {
+            shapes += c.Chunks.Count;
+            if (!c.Body.IsValid && !c.Crowns.IsValid) continue;
+            bodies++;
+            colliders += c.Solids.Count + c.CrownSolids.Count;
+            reach = Math.Max(reach, Math.Max(Math.Abs(c.Cx - fcx), Math.Abs(c.Cz - fcz)));
+        }
+        CollisionBodies = shapes;
+        SolidColliders = colliders;
+        SolidBodies = bodies;
+        SolidReach = reach;
+        SolidsFocus = (fcx, fcz);
+        bool ready = _points.Count > 0;
+        foreach (Interest p in _points)
+        {
+            var (pcx, pcz) = ColumnOf(p.At);
+            foreach (var (dx, dz) in Ring(p.Radius)) ready &= _live.ContainsKey((pcx + dx, pcz + dz));
+        }
+        SolidsReady = ready;
+    }
+
+    // ---- Questions the simulation asks (tick-side: what is live) ------------------------------------
+
+    /// <summary>Whether every column within <paramref name="columns"/> of a point has its collision live (none has while collision is off: it goes on the next tick).</summary>
+    public bool CollisionAround(Vector3 p, int columns)
+    {
+        if (!CollisionEnabled) return false;
+        var (cx, cz) = ColumnOf(p);
+        for (int dz = -columns; dz <= columns; dz++)
+        for (int dx = -columns; dx <= columns; dx++)
+            if (!_live.ContainsKey((cx + dx, cz + dz))) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the ground at a point has collision to land on: its column is live. Beyond the collision's reach it hasn't, and a loose
+    /// body there would fall through the world.
+    /// </summary>
+    public bool CollidesAt(Vector3 p) => CollisionEnabled && _live.ContainsKey(ColumnOf(p));
+
+    /// <summary>Whether a chunk has live collision (tests).</summary>
+    public bool Collides(Int3 key) => _live.TryGetValue((key.X, key.Z), out LiveColumn c) && c.Chunks.ContainsKey(key.Y);
+
+    /// <summary>
+    /// Every live solid of the ground, in a fixed order, each with a hash of its shapes: its chunks, and each column's trees and rocks (a
+    /// test's fingerprint of what collides; the other sources tell their own).
+    /// </summary>
+    public IEnumerable<(string What, ulong Hash)> LiveSolids()
+    {
+        var keys = new List<(int, int)>(_live.Keys);
+        keys.Sort();
+        foreach (var key in keys)
+        {
+            LiveColumn c = _live[key];
+            var ys = new List<int>(c.Chunks.Keys);
+            ys.Sort();
+            foreach (int y in ys) yield return ($"ground {c.Cx},{y},{c.Cz}", c.Chunks[y].Hash);
+            ulong trees = 1469598103934665603UL;
+            foreach (FloraSolid s in c.Solids) trees = (trees ^ (ulong)s.Id) * 1099511628211UL;
+            foreach (FloraSolid s in c.CrownSolids) trees = (trees ^ (ulong)s.Id ^ (ulong)s.Part) * 1099511628211UL;
+            yield return ($"trees {c.Cx},{c.Cz} ({c.Solids.Count}+{c.CrownSolids.Count})", trees);
+        }
+    }
+}
