@@ -104,7 +104,7 @@ public partial class StartTest : Node
         {
             var game = new Game.Game { Interactive = false };
             AddChild(game);
-            yield return 0;
+            do yield return 0; while (game.Zone == null); // its world made once the start is found (on a worker)
             foreach (int x in TreeDistance(game)) yield return x;
             game.QueueFree();
             yield return 0;
@@ -301,8 +301,19 @@ public partial class StartTest : Node
     IEnumerable<int> OneWorld(WorldChoice rolled, List<ulong> seeds)
     {
         var game = new Game.Game { Interactive = false, World = rolled };
+        // The start is found on a worker (T2.4): neither adding the game nor any tick till its world is made holds the main thread
+        // past T2.9 slice 3's 50 ms (the search itself took 50 to 650 ms; the game prints how long, its "found in" line).
+        var adding = Stopwatch.StartNew();
         AddChild(game);
-        yield return 0;
+        double addMs = adding.Elapsed.TotalMilliseconds, worstTickMs = 0;
+        var tick = new Stopwatch();
+        do
+        {
+            tick.Restart();
+            yield return 0;
+            worstTickMs = Math.Max(worstTickMs, tick.Elapsed.TotalMilliseconds);
+        } while (game.Zone == null && adding.Elapsed.TotalSeconds < 60);
+        Check(addMs < 50 && worstTickMs < 50, $"{game.World}: the start is found off the main thread: adding the game took {addMs:F0} ms, the longest tick till its world was made {worstTickMs:F0} ms (both under 50 ms)");
         WorldChoice world = game.World;
         _lastWorld = world;
         int failuresBefore = Checks.Failures;

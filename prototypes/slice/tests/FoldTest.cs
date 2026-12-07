@@ -23,14 +23,15 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The fold drive, through the real game on a fresh world and a fresh stretch of galaxy every run: a Flight structure
-/// with a fold drive and fold crystal climbs to orbit, then folds home → A → B → home (A and B picked at random among
-/// the stars in reach), and on to A again. Each arrival: the right star, its system the catalogue star's own (built
-/// again from its seed, the same), at the star's high orbit facing it, the worlds drawn where the model has them, the
-/// star left behind a point at its true bearing, fold crystal spent one a light year, the sleeper and the ship's hold
-/// come along, nothing of the old system left (light, sky, gravity, weather, sound, the controls), the zone left freed
-/// and the counts (nodes, objects, physics bodies, memory, textures) level. Back home, all that was left there is as it
-/// was; back at A, what was left at A is put back. Then a warp to one of A's own worlds, landed on (its ground, gravity, air
-/// and life its own, nothing of home's world showing), lifted off, a warp back to A's star, and a fold home: level again.
+/// with a fold drive and fold crystal climbs to orbit, then folds home → A → B → A → home (A and B picked at random among
+/// the stars in reach). Each arrival: the right star, its system the catalogue star's own (built again from its seed, the
+/// same), at the star's high orbit facing it, the worlds drawn where the model has them, the star left behind a point at its
+/// true bearing, fold crystal spent one a light year, the sleeper and the ship's hold come along, nothing of the old system
+/// left (light, sky, gravity, weather, sound, the controls), the zone left freed and the counts (nodes, objects, physics
+/// bodies, memory, textures) level. Back at A, come from B's side, what was left at A is put back, in a zone with the same
+/// frame as before (T2.4: a zone's frame is its world's alone). Then a warp to one of A's own worlds, landed on (its ground,
+/// gravity, air and life its own, nothing of home's world showing), lifted off, a warp back to A's star, and a fold home:
+/// level again, and all that was left at home as it was; then the warp on to the start world.
 ///
 /// The one shortcut is the setup, printed: the ship is set down whole, crystal in its hold, in Creative's free power.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/FoldTest.tscn   (-- --minspec=1: 4 cores, lowest settings)
@@ -207,7 +208,8 @@ public partial class FoldTest : Node
         // Something left at A: a crate set adrift beside the ship.
         Vector3 crateAt = _ship.Body.Position.ToGodot() + new Vector3(40f, 6f, 0f);
         _game.Orbit.Loot.Spill(Bill.Of(("iron-ore", 7), ("stone", 3)), crateAt, Claim.Sleepers, _game.Local);
-        N.Vector3 crateOnStar = _game.Orbit.Home.ToGlobe(crateAt.ToNumerics()); // where it is in the star's own frame: the zone is laid out afresh each visit
+        N.Vector3 crateOnStar = _game.Orbit.Home.ToGlobe(crateAt.ToNumerics()); // where it is in the star's own frame
+        N.Vector3 starInZone = _game.Orbit.Home.Shift; // where the star stands in its zone's frame: the frame is the world's alone (T2.4)
         foreach (int x in Settle()) yield return x;
         Levels atA = Measure($"at {Catalogue.Name(a)}");
         // And a stranger's craft adrift there, claimed by the Freeholders (set down directly, after A's levels: it goes with A's zone).
@@ -225,11 +227,29 @@ public partial class FoldTest : Node
         var crateRecord = Flight.Ledger.Table.All.FirstOrDefault(r => r.ZoneId.StartsWith(ZoneLedger.StarZoneOf(a) + "/") && r.Type == "container");
         Check(crateRecord != null && crateRecord.Items == 10, $"what was left at A waits in the ledger, in A's zone, with its place ({crateRecord?.Id ?? "no record"} in {crateRecord?.ZoneId})");
 
+        // Back to A from B: from another side than the first time, into the same frame.
+        foreach (int x in FoldTo(a)) yield return x;
+        if (Flight.StarHere != a) yield break;
+        Lootable crate = _game.Orbit.Loot.All.FirstOrDefault(l => l.Storage.Contents["iron-ore"] == 7);
+        float off = crate == null ? float.MaxValue : N.Vector3.Distance(_game.Orbit.Home.ToGlobe(crate.Position.ToNumerics()), crateOnStar);
+        Check(crate != null && off < 0.5f && crate.Storage.Contents["stone"] == 3,
+            $"back at A, the crate left there is put back where it was with what it held ({(crate == null ? "missing" : $"{off:F2} m off")})");
+        float moved = N.Vector3.Distance(_game.Orbit.Home.Shift, starInZone), inZone = crate == null ? float.MaxValue : crate.Position.DistanceTo(crateAt);
+        Check(crate != null && moved < 1f && inZone < 0.5f,
+            $"back at A from B's side, its zone kept its frame: the star {moved:F0} m from where it stood in it, the crate {(crate == null ? "missing" : $"{inZone:F2} m")} from where it was left in it");
+        Vessel theirs = _game.Orbit.Vessels.FirstOrDefault(v => v.Name == "Freeholder drifter");
+        bool marked = theirs != null && _game.Visor.Markers().Any(m => m.Kind is "base" or "vessel" && m.Tag == theirs.Name.ToUpperInvariant());
+        Check(theirs != null && !marked,
+            $"back at A, the Freeholders' craft left there is put back still theirs: the visor doesn't mark it as yours ({(theirs == null ? "missing" : $"claim {theirs.Structure.Claim}")})");
+
+        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A or B comes along.
+        foreach (int x in AbroadWorld()) yield return x;
+        if (Flight.StarHere != a || _game.Orbit.Home.Body != Flight.SystemHere.Star) yield break;
         foreach (int x in FoldTo(home)) yield return x;
         if (Flight.StarHere != home) yield break;
         foreach (int x in Settle()) yield return x;
         Levels atHome = Measure($"round home's star, {Catalogue.Name(home)}");
-        Level(atB, atHome, "B to home's star");
+        Level(atB, atHome, "B, A again and A's world, then home's star");
         bool same = SameAsLeft(homeLeft, out string changed);
         Check(same, $"home waited as it was left: {homeLeft.Count} holders, the same items and blocks in the same zones{changed}");
 
@@ -241,26 +261,7 @@ public partial class FoldTest : Node
         foreach (int x in NoGlare("in the start world's orbit, warped to from home's star")) yield return x;
         Check(SameAsLeft(homeLeft, out changed), $"and everything left at home is there{changed}");
         Levels back = Measure("back in the start world's orbit");
-        Level(baseline, back, "home, A, B and home again");
-
-        foreach (int x in FoldTo(a)) yield return x;
-        if (Flight.StarHere != a) yield break;
-        Lootable crate = _game.Orbit.Loot.All.FirstOrDefault(l => l.Storage.Contents["iron-ore"] == 7);
-        float off = crate == null ? float.MaxValue : N.Vector3.Distance(_game.Orbit.Home.ToGlobe(crate.Position.ToNumerics()), crateOnStar);
-        Check(crate != null && off < 0.5f && crate.Storage.Contents["stone"] == 3,
-            $"back at A, the crate left there is put back where it was with what it held ({(crate == null ? "missing" : $"{off:F2} m off")})");
-        Vessel theirs = _game.Orbit.Vessels.FirstOrDefault(v => v.Name == "Freeholder drifter");
-        bool marked = theirs != null && _game.Visor.Markers().Any(m => m.Kind is "base" or "vessel" && m.Tag == theirs.Name.ToUpperInvariant());
-        Check(theirs != null && !marked,
-            $"back at A, the Freeholders' craft left there is put back still theirs: the visor doesn't mark it as yours ({(theirs == null ? "missing" : $"claim {theirs.Structure.Claim}")})");
-
-        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along.
-        foreach (int x in AbroadWorld()) yield return x;
-        if (Flight.StarHere != a || _game.Orbit.Home.Body != Flight.SystemHere.Star) yield break;
-        foreach (int x in FoldTo(home)) yield return x;
-        if (Flight.StarHere != home) yield break;
-        foreach (int x in Settle()) yield return x;
-        Level(atHome, Measure($"round home's star again, {Catalogue.Name(home)}"), "A's world, then home's star again");
+        Level(baseline, back, "home, A, B, A again and home");
 
         // The fold drive taken out, a star targeted, J: the readout says NOT FITTED.
         Int3 drive = _ship.Structure.Cells().First(c => _ship.Structure.TypeOf(c.block).Id == "fold-drive-t1").pos;
