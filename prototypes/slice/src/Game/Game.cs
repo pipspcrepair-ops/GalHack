@@ -251,13 +251,28 @@ public partial class Game : Node3D
     /// </summary>
     public PlanetSurface.World.StartPlace Place { get; private set; }
 
-    /// <summary>The world chosen: its start found (<see cref="Place"/>), then its world generated there, and everything that lives in it.</summary>
+    /// <summary>The start being found, on a worker, till it lands (<see cref="Made"/>), or null.</summary>
+    System.Threading.Tasks.Task<PlanetSurface.World.StartPlace> _finding;
+    System.Diagnostics.Stopwatch _findingFor;
+
+    /// <summary>
+    /// The world chosen: its start found on a worker (the galaxy, the search, the system: 50 to 650 ms, root-fix task T2.4), the game
+    /// generating meanwhile; the tick it lands, its world is made there (<see cref="Made"/>).
+    /// </summary>
     void Begin()
     {
         GD.Print($"world: {World}");
-        var finding = System.Diagnostics.Stopwatch.StartNew();
-        Place = World.Place();
-        GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {finding.Elapsed.TotalMilliseconds:F0} ms");
+        WorldChoice world = World;
+        _findingFor = System.Diagnostics.Stopwatch.StartNew();
+        _finding = System.Threading.Tasks.Task.Run(world.Place);
+    }
+
+    /// <summary>The start found (<see cref="Place"/>): its world generated there, and everything that lives in it.</summary>
+    void Made()
+    {
+        Place = _finding.GetAwaiter().GetResult(); // a search that failed throws here, as it would have on the main thread
+        _finding = null;
+        GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
         Worlds.AddStart(Zone);
@@ -497,7 +512,11 @@ public partial class Game : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone == null) return; // the start screen is up
+        if (Zone == null)
+        {
+            if (_finding is { IsCompleted: true }) Made(); // else the start screen is up, or the start is still being found
+            return;
+        }
         if (Interactive || Keyboard) PollKeyboard();
         // Esc with no menu open: the escape menu, and the world stops (with the Tab menu open, Esc is the Tab menu's, below).
         if (Controls.KeyWasPressed(Key.Escape) && !Menu.IsOpen)

@@ -71,9 +71,9 @@ public partial class IncidentalTest : Node
         WorldChoice world = game.World;
         GD.Print($"-- {world} --");
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (!game.Zone.IsBuilt && watch.Elapsed.TotalSeconds < 180) yield return 0;
+        while ((game.Zone == null || !game.Zone.IsBuilt) && watch.Elapsed.TotalSeconds < 180) yield return 0; // (no world till the start is found, on a worker)
         string tag = $"{world.Name}, seed {world.Seed}";
-        if (!game.Zone.IsBuilt) { Check(false, $"{tag}: the world never built"); game.QueueFree(); yield return 0; yield break; }
+        if (game.Zone == null || !game.Zone.IsBuilt) { Check(false, $"{tag}: the world never built"); game.QueueFree(); yield return 0; yield break; }
         var planet = game.Zone.Planet;
         game.Zone.Wildlife.Frozen = false;
         UnderBuilt built = planet.StartTown?.Under?.Built;

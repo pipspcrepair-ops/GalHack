@@ -93,7 +93,7 @@ public partial class WildlifeTest : Node
                 spawned = true;
                 GD.Print($"  the patch spawned: {first.Creatures.Count} creatures ({first.Creatures.Count(c => Animal(c) && !c.Species.Flies)} ground animals, {first.Creatures.Count(c => c.Species.Flies)} fliers, {first.Creatures.Count(c => !Animal(c))} people), {first.Creatures.Count(c => c.Dead)} dead");
             }
-            if (game.Zone.IsBuilt && game.Bunker == null) break;
+            if (game.Zone != null && game.Zone.IsBuilt && game.Bunker == null) break; // (no world till the start is found, on a worker)
             yield return 0;
         }
         if (game.Zone?.Wildlife?.Sim is WildSim woke)
