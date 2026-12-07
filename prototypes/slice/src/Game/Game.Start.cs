@@ -146,7 +146,7 @@ public partial class Game
     /// <summary>
     /// Playing once every streamed solid round the start is live (the ground, its trees and rocks, the roads' ruins: T1.11, on the
     /// world's ticks, so a number of ticks the seed sets), and then what is only drawn round it stands (places, the roads' tiles, orbit):
-    /// nothing appears after you've come up the stairs. While the drawing is awaited the world is held, not ticking (<see cref="Surface.SurfaceZone.HoldForDrawing"/>),
+    /// nothing appears after you've come up the stairs. While the drawing is awaited the world is held, prepared, not ticking (<see cref="Holding"/>),
     /// so play starts on the same tick on every machine and the wait is only the loading screen's.
     /// </summary>
     void Waking()
@@ -160,7 +160,7 @@ public partial class Game
         if (!(Zone.Infra.Planned && Zone.Infra.Built)) WaitedInfra += tick;
         if (!orbit) WaitedOrbit += tick;
         bool waiting = (Zone.Infra.Hurry || !orbit) && _waiting.Elapsed.TotalSeconds < MostWait;
-        Zone.HoldForDrawing(waiting);
+        Holding = waiting;
         if (waiting) return;
         Zone.Infra.Hurry = false;
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
@@ -188,6 +188,9 @@ public partial class Game
         Local.Body.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, pod.Stand + Vector3.Up * 1.5f, 0.6f, -10f);
         return true;
     }
+
+    /// <summary>The start world is held while what is only drawn round the start comes in: the start's load is its preparation (<see cref="Slice.Worlds.WorldManager.Settle"/>).</summary>
+    public bool Holding { get; private set; }
 
     /// <summary>The sleeper is awake and can move (fires once).</summary>
     public event Action Woke;

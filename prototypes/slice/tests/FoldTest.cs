@@ -261,7 +261,9 @@ public partial class FoldTest : Node
         Levels back = Measure("back in the start world's orbit");
         Level(baseline, back, "home, A, B, A again and home");
 
-        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along.
+        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along. (Since T2.4 slice 1a it
+        // comes after home and the start world, two folds and a warp later than it was, so the suit is topped up for it.)
+        TopUpAir("for A's world, now after home and the start world");
         foreach (int x in FoldTo(a)) yield return x;
         if (Flight.StarHere != a) yield break;
         foreach (int x in AbroadWorld()) yield return x;
@@ -270,6 +272,15 @@ public partial class FoldTest : Node
         if (Flight.StarHere != home) yield break;
         foreach (int x in Settle()) yield return x;
         Level(atHome, Measure($"round home's star again, {Catalogue.Name(home)}"), "A's world, then home's star again");
+
+        // A second sleeper left at A as the local sleeper folds home: A stays in play (checked as the fold arrives). What follows
+        // runs at home as it always has.
+        TopUpAir("for the two folds more");
+        foreach (int x in FoldTo(a)) yield return x;
+        if (Flight.StarHere != a) yield break;
+        foreach (int x in _drive.Harness.AddSleeper(Worlds.WorldKeyOf(_game.Orbit), _ship.Body.Position.ToGodot() + new Vector3(0f, 20f, 40f), _ => { })) yield return x;
+        foreach (int x in FoldTo(home)) yield return x;
+        if (Flight.StarHere != home) yield break;
 
         // The fold drive taken out, a star targeted, J: the readout says NOT FITTED.
         Int3 drive = _ship.Structure.Cells().First(c => _ship.Structure.TypeOf(c.block).Id == "fold-drive-t1").pos;
@@ -283,7 +294,14 @@ public partial class FoldTest : Node
         _game.Said -= Heard;
         _game.Menu.Close();
         Check(_ship.Power.Range(Spaceflight.FoldDrive) == null && heard.LastOrDefault() == "NOT FITTED" && Flight.Jumping?.Running != true,
-            $"J with the fold drive taken out: the readout says NOT FITTED ({(heard.Count == 0 ? "nothing said" : string.Join(" | ", heard))})");
+            $"J with the fold drive taken out: the readout says NOT FITTED ({(heard.Count == 0 ? $"nothing said; seated {_game.Survivor.Seated == _ship}, dead {_game.Suit.Dead}, pilot {_ship.Roles.Pilot ?? "none"}, flight {_ship.Flight != null}" : string.Join(" | ", heard))})");
+    }
+
+    /// <summary>A printed set-up: the suit's air full again, so a leg added to the trip doesn't run it out.</summary>
+    void TopUpAir(string why)
+    {
+        _game.Suit.Vitals.Oxygen = _game.Suit.Sim.OxygenCapacity;
+        GD.Print($"  (set-up: the suit's air topped up {why})");
     }
 
     // ---- A world out among the stars -------------------------------------------------------------
@@ -445,6 +463,9 @@ public partial class FoldTest : Node
         SurfaceZone left = _game.Zone;
         bool leftAbroad = Flight.YourSystem != Worlds.Home;
         var leftZones = leftAbroad ? Flight.YourSystem.Zones.ToList() : new List<SurfaceZone>();
+        // Another connected sleeper's world among them, found before the fold (freed, it couldn't be asked after).
+        SurfaceZone held = _game.Sleepers.Where(s => s != _game.Local && s.Connected).Select(s => s.Body.Zone).FirstOrDefault(leftZones.Contains);
+        string heldName = held == null ? "" : held.Name;
         float ly = Flight.LightYearsTo(star);
         int crystal = _ship.Storage.Count("fold-crystal");
         Bill hold = _ship.Storage.Contents.Clone();
@@ -538,7 +559,14 @@ public partial class FoldTest : Node
         Check(made.Audit.Count == 0, $"the ledger's audit of the fold is clean{(made.Audit.Count > 0 ? ": " + string.Join("; ", made.Audit) : "")}");
 
         // Nothing of the old system carries over.
-        if (leftAbroad) Check(leftZones.All(z => !IsInstanceValid(z) || !z.IsInsideTree()), $"the system left is freed: its {leftZones.Count} zones out of the scene");
+        if (held != null)
+        {
+            int kept = leftZones.Count(z => IsInstanceValid(z) && z.IsInsideTree());
+            bool running = IsInstanceValid(held) && Worlds.Systems.Any(s => s.Zones.Contains(held)) && !Driver.Parked(held);
+            Check(kept == leftZones.Count && running,
+                $"a sleeper left at the star folded from keeps its system in play: {kept} of its {leftZones.Count} zones kept, their world {heldName} {(running ? "running" : "not running")}");
+        }
+        else if (leftAbroad) Check(leftZones.All(z => !IsInstanceValid(z) || !z.IsInsideTree()), $"the system left is freed: its {leftZones.Count} zones out of the scene");
         else Check(Driver.Parked(left) && !left.Visible && Worlds.HomeParked == (star != Worlds.HomeStar), "the start system waits parked: out of processing, hidden");
         OnlyHere(here, $"round {Catalogue.Name(star)}");
         Check(here.Physics.Zone.Strength == 0f && (Vector4)RenderingServer.GlobalShaderParameterGet("weather_wind") == Vector4.Zero, "no gravity and no wind out here");

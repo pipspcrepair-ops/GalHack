@@ -75,7 +75,7 @@ public partial class OrbitZone
         c.Sphere = new Node3D { Name = c.Name.Replace(" ", "") + "Sphere" };
         AddChild(c.Sphere);
         Shell(c);
-        c.Globe = new Globe { Name = c.Name.Replace(" ", "") + "Globe" };
+        c.Globe = new Globe { Name = c.Name.Replace(" ", "") + "Globe", Work = Generation };
         _apart.AddChild(c.Globe);
         Placed(c);
     }
@@ -131,11 +131,11 @@ public partial class OrbitZone
                 c.World = w;
                 var rules = Rules.Globe;
                 bool clear = w.Sky.Density < SurfaceWeather.NoAir;
-                c.Painting = Task.Factory.StartNew(() => GlobePaint.Make(w.Spec, w.Map, rules, clear ? (_, _) => 0f : null, (x, z) => w.Palette.FarGround(x, z, 64f)),
-                    System.Threading.CancellationToken.None, TaskCreationOptions.None, PlanetSurface.Skies.BodySurfaces.Painters); // in play: a share of the cores
+                c.Painting = Generation.Run(_ => GlobePaint.Make(w.Spec, w.Map, rules, clear ? (_, _) => 0f : null, (x, z) => w.Palette.FarGround(x, z, 64f)),
+                    PlanetSurface.Skies.BodySurfaces.Painters); // in play: a share of the cores
                 continue;
             }
-            if (!c.Painting.IsCompleted) continue;
+            if (!c.Painting.IsCompleted || c.Painting.IsCanceled) continue; // (cancelled: the world is going)
             if (c.Painting.IsFaulted) throw new InvalidOperationException($"{c.Name}'s globe failed to paint", c.Painting.Exception);
             c.SettingUp ??= c.Globe.Setup(c.Painting.Result, c.Body.Ring, c.GlobeRadius, c.AtmosphereRadius, Rules.Globe, new Vector2((float)c.Map.Width, (float)c.Map.Height)).GetEnumerator();
             if (!c.SettingUp.MoveNext())

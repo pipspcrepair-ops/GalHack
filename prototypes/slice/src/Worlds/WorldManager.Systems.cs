@@ -84,6 +84,17 @@ public partial class WorldManager
     /// <summary>The start system's zones wait parked while you are out among the stars.</summary>
     public bool HomeParked { get; internal set; }
 
+    /// <summary>
+    /// Every system out among the stars that no point holds (no sleeper on any of its worlds, no crossing bound for one), freed
+    /// whole; one still being made is a fold's, and stays. Until root-fix task T3.4 the start system is only ever parked.
+    /// </summary>
+    internal void FreeUnheld()
+    {
+        Settle(); // the points as they are now
+        for (int i = _systems.Count - 1; i > 0; i--)
+            if (_systems[i].Arrived && !_systems[i].Zones.Any(Held)) FreeSystem(_systems[i]);
+    }
+
     /// <summary>A system let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
     internal void FreeSystem(SystemInPlay a)
     {

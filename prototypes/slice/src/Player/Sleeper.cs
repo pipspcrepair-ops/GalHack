@@ -41,6 +41,12 @@ public sealed class Sleeper : IDamageSink
     /// <summary>The star they picked on the galaxy map, marked in their sky by the visor, or -1.</summary>
     public int ChosenStar = -1;
 
+    /// <summary>
+    /// Connected to the game: an interest point, keeping the world they are in in play (ARCHITECTURE.md 2). True for every sleeper
+    /// until root-fix task T3.3b builds logging off; one not connected holds no world.
+    /// </summary>
+    public bool Connected = true;
+
     public Sleeper(Survivor body, Suit suit, PlayerInventory pack, Progress progress, RespawnChoices respawn, Func<Vector3, bool> sheltered)
     {
         Suit = suit;

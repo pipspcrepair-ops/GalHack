@@ -150,7 +150,7 @@ public partial class Spaceflight
         return (float)r;
     }
 
-    /// <summary>The warp parks the orbit it left as it was (its environment and sun off), to come back to.</summary>
+    /// <summary>The orbit a warp left, parked by its points as it was, hidden (its environment and sun off), to come back to.</summary>
     void LeaveOrbit(SurfaceZone from)
     {
         if (from is OrbitZone o)
@@ -160,7 +160,6 @@ public partial class Spaceflight
             foreach (Celestial c in o.Bodies.Concat(o.Neighbours))
                 if (c.Globe != null) c.Globe.Visible = false; // its globes hang outside the zone (the far land from its surfaces): none stays in another orbit's view
         }
-        OwnWorld.Of(from).Park();
         from.Visible = false;
     }
 

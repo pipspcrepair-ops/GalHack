@@ -370,7 +370,7 @@ public partial class Place : Node3D
         BlockGrid blocks = Inst.Blocks;
         CellMask occupied = Inst.Layout.Occupied;
         _rebuilt = job;
-        _rebuilding = Task.Run(() => GalHack.Testing.AllocMeter.Measure("place rebuild", () =>
+        _rebuilding = Places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("place rebuild", () =>
         {
             for (int i = 0; i < job.Cubes.Count; i++)
             {
@@ -511,7 +511,7 @@ public partial class Place : Node3D
         _meshing++;
         bool merge = !g.Modified && MergeCubes;
         g.Merging = null;
-        g.Meshing = Task.Run(() => GalHack.Testing.AllocMeter.Measure("place cubes", () =>
+        g.Meshing = Places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("place cubes", () =>
         {
             List<ChunkMesh> built = Mesher.Build(new ChunkWindow(blocks, min, GroupSize), occupied, Options(min, collision: false));
             if (merge) g.Merging = Parts(built);

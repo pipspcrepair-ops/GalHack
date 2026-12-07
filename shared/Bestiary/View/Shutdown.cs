@@ -32,12 +32,28 @@ public static class Shutdown
     /// <summary>The longest to wait for the finalizer thread before going on without it, seconds.</summary>
     const double FinalizerSeconds = 5;
 
-    /// <summary>Stops all sound, waits for the mixer to let go, and releases shared resources.</summary>
+    /// <summary>The longest to wait for the worlds' worker jobs to end, seconds.</summary>
+    const double WorkSeconds = 10;
+
+    /// <summary>A node whose worker jobs must be over before the engine goes: stopped at the quit, and waited for.</summary>
+    public interface IWorkers
+    {
+        void StopWork();
+        bool WorkDone { get; }
+    }
+
+    /// <summary>Stops all sound and every world's worker jobs, waits for the mixer and the jobs to let go, and releases shared resources.</summary>
     public static async Task Quiet(Node anyNode)
     {
         SceneTree tree = anyNode.GetTree();
+        var working = new System.Collections.Generic.List<IWorkers>();
         foreach (Node n in tree.Root.FindChildren("*", "", true, false))
         {
+            if (n is IWorkers w)
+            {
+                w.StopWork();
+                working.Add(w);
+            }
             switch (n)
             {
                 case AudioStreamPlayer p: p.Stop(); break;
@@ -52,6 +68,10 @@ public static class Shutdown
         // Real time, not frames: headless frames can pass faster than the mixer steps.
         await anyNode.ToSignal(tree.CreateTimer(AudioDrainSeconds, true, false, true), SceneTreeTimer.SignalName.Timeout);
         Backstop.Stage("audio drained");
+        long workFrom = Stopwatch.GetTimestamp();
+        while (working.Exists(w => !w.WorkDone) && Stopwatch.GetElapsedTime(workFrom).TotalSeconds < WorkSeconds)
+            await anyNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        Backstop.Stage(working.Exists(w => !w.WorkDone) ? "worker jobs still running" : "worker jobs over");
         await anyNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         // Nothing runs on with the shared materials once they are gone (the wildlife's fades touched freed ones in the frames waited
         // out below): the tree is held while they go and the runtime collects, as it was after.

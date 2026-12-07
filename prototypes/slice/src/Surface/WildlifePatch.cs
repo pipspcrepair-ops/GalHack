@@ -169,11 +169,11 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         if (_life != null) return;
         _ahead = (planet, Zone.Generation.Now);
-        Task<WorldLife> rolling = _rollingAhead = Task.Run(() => RollLife(planet));
+        Task<WorldLife> rolling = _rollingAhead = Zone.Generation.Run(_ => RollLife(planet));
         _life = new Lazy<WorldLife>(() => rolling.Result);
         Vector3 at = Snapped(new Vector3((float)planet.Landing.X, 0f, (float)planet.Landing.Y));
         float half = PatchHalf;
-        _bakingAhead = Task.Run(() => Bake(planet, at, half, null));
+        _bakingAhead = Zone.Generation.Run(_ => Bake(planet, at, half, null));
     }
 
     /// <summary>Any life rolled ahead, and its first patch, are ready.</summary>
@@ -633,7 +633,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         Vector3 next = Snapped(at);
         _bakingFrom = at;
         var woods = NoWoods ? null : Zone.Scatter.Later(next.ToNumerics(), half);
-        _baking = Task.Run(() => GalHack.Testing.AllocMeter.Measure("wildlife bake", () => Bake(planet, next, half, woods)));
+        _baking = Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("wildlife bake", () => Bake(planet, next, half, woods)));
     }
 
     /// <summary>Waits for a patch being baked and swaps it in now (tests).</summary>
