@@ -87,11 +87,16 @@ public partial class PlacementTest : FocusScene
 
     // ---- Set-ups -----------------------------------------------------------------------------------------------------------------
 
-    /// <summary>A post of steel blocks, so many high, standing on a floor at a point (its foot there): a base, nobody's.</summary>
+    /// <summary>A post, so many blocks high (a core, then steel), standing on a floor at a point (its foot there): a base, nobody's.</summary>
     Vessel Post(Vector3 foot, int high, string name)
     {
-        var s = new Structure(Zone.Data.Catalogue) { Name = name, Mode = CoreMode.Base };
-        for (int y = 0; y < high; y++) Building.Place(s, new Int3(0, y, 0), Building.Make(s, Zone.Data.Catalogue.Type("steel")), Claim.None);
+        Catalogue cat = Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = name, Mode = CoreMode.Base };
+        for (int y = 0; y < high; y++)
+        {
+            PlaceError e = Building.Place(s, new Int3(0, y, 0), Building.Make(s, y == 0 ? cat.CoreType : cat.Type("steel")), Claim.None);
+            if (e != PlaceError.None) Fail($"set-up: {name}'s block {y} wasn't placed ({e})");
+        }
         s.DirtyChunks.Clear();
         Vessel v = Vessel.SpawnBase(Zone, s, (foot + Vector3.Up * (s.Grid.CellSize * 0.5f)).ToNumerics(), 0f);
         GD.Print($"  (set-up: {name}, {high} block(s) of steel standing at {foot.X:F1}, {foot.Y:F2}, {foot.Z:F1})");
