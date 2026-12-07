@@ -62,6 +62,12 @@ public partial class Game : Node3D
     /// </summary>
     public bool FreePower;
 
+    /// <summary>Where the ledger's files go (tests point it at their own folder; null: the game's own, by its seed). Set before the game enters the tree.</summary>
+    public string LedgerFolder;
+
+    /// <summary>The worlds: made, parked, freed and recorded (ARCHITECTURE.md 2).</summary>
+    public Slice.Worlds.WorldManager Worlds { get; private set; }
+
     public readonly Controls Controls = new();
 
     public SurfaceZone Zone { get; private set; }
@@ -147,6 +153,7 @@ public partial class Game : Node3D
         // The world stops with the escape menu open, whatever runs it (a test's or the screenshots' node runs on through a pause).
         ProcessMode = ProcessModeEnum.Pausable;
         LoadSettings();
+        AddChild(Worlds = new Slice.Worlds.WorldManager { Name = "Worlds", Game = this }); // before the start is found: it makes the worlds
         // The command line pins the world and the mode: -- --seed 123 --type meadow --depth 0.7 --fall famine --creative (WorldChoice.FromArgs)
         // A game started by NEW GAME pins nothing: it asks, as at launch. A test's game plays the run's world (WorldChoice.Tested).
         string[] args = AskWorld ? Array.Empty<string>() : OS.GetCmdlineUserArgs();
@@ -253,7 +260,7 @@ public partial class Game : Node3D
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {finding.Elapsed.TotalMilliseconds:F0} ms");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
-        AddWorld(Zone, parked: false);
+        Worlds.AddWorld(Zone, parked: false);
         Draw(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         // Placed every frame from interpolated transforms, so it is not interpolated itself. The view's: outside every world.

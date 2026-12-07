@@ -2,16 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Stars;
 using GalHack.Structures;
 using Godot;
 using PlanetSurface.Skies;
 using PlanetSurface.World;
-using Slice.Items;
 using Slice.Surface;
 using Slice.Vessels;
+using Slice.Worlds;
 using N = System.Numerics;
 
 namespace Slice.Orbit;
@@ -41,59 +40,11 @@ public partial class Spaceflight
     /// <summary>The fold drive's function (power.json's drives, the blocks' function).</summary>
     public const string FoldDrive = "fold-drive";
 
-    /// <summary>A system out among the stars (not the start's): its star, model, light, sky and the zones made in it.</summary>
-    public sealed class Abroad
-    {
-        public int Star;
-        public StarSystem System;
-        public SkySystem Light;
-        public SystemShare Share;
-        public GalaxySky Stars;
-        public BodySurfaces Surfaces;
-        public readonly List<OrbitZone> Orbits = new();
-
-        /// <summary>Every zone of it: its orbits and the surfaces in them.</summary>
-        public IEnumerable<SurfaceZone> Zones => Orbits.SelectMany(o => o.Bodies.Select(c => c.Surface).Where(s => s != null).Prepend<SurfaceZone>(o));
-    }
-
-    /// <summary>The system you are in when it isn't the start's, or null at home.</summary>
-    public Abroad Away { get; private set; }
-
-    /// <summary>The system a fold under way is making, till it arrives or is called off.</summary>
-    Abroad _coming;
-
     /// <summary>The galaxy's sky as it stands from where you are: the start world's at home, the star's own out there.</summary>
-    public GalaxySky Stars => Away?.Stars ?? Game.Surface?.Sky?.Stars;
-
-    /// <summary>The start's star in the catalogue.</summary>
-    public int HomeStar => Game.Place.Star;
-
-    /// <summary>The start system: the one its star's search found, carrying the start's set.</summary>
-    public StarSystem HomeSystem => Game.Place.System;
-
-    /// <summary>What every star of the galaxy holds, the start's system among them: the one way any star's system is had.</summary>
-    public StarProfile Profile => _profile ??= new StarProfile(Game.Place);
-    StarProfile _profile;
-
-    /// <summary>The star whose system you are in.</summary>
-    public int StarHere => Away?.Star ?? HomeStar;
-
-    /// <summary>The system you are in.</summary>
-    public StarSystem SystemHere => Away?.System ?? HomeSystem;
-
-    /// <summary>What the system you are in gives a body of it made as a world, and the far looks its skies share.</summary>
-    SystemShare ShareFor(Orbiter body) => Away != null ? Away.Share with { Body = body } : Game.Place.Share(body);
-    BodySurfaces SurfacesHere => Away != null ? Away.Surfaces : Game.Surface.Sky.Surfaces;
-
-    /// <summary>The start system's zones wait parked while you are out among the stars.</summary>
-    public bool HomeParked { get; private set; }
-
-    /// <summary>Whether a zone is one of a system out among the stars (freed when that system is left).</summary>
-    public bool IsAbroad(SurfaceZone z) => Away != null && Away.Zones.Contains(z);
-
+    public GalaxySky Stars => Worlds.Away?.Stars ?? Game.Surface?.Sky?.Stars;
 
     /// <summary>A star's distance from where you are, LY.</summary>
-    public float LightYearsTo(int star) => N.Vector3.Distance(Stars.Galaxy.Stars[star].Position, Stars.Galaxy.Stars[StarHere].Position);
+    public float LightYearsTo(int star) => N.Vector3.Distance(Stars.Galaxy.Stars[star].Position, Stars.Galaxy.Stars[Worlds.StarHere].Position);
 
     /// <summary>The fold crystal a jump to a star burns (whole crystals, about one a light year).</summary>
     public int CrystalTo(int star) => Game.Zone.Data.Power.Drives[FoldDrive].Burn(LightYearsTo(star));
@@ -112,7 +63,7 @@ public partial class Spaceflight
         if (v.Power.Range(FoldDrive) is not { } range) return "NOT FITTED";
         if (v.Structure.Mode != CoreMode.Flight) return "NOT IN FLIGHT";
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
-        if (star < 0 || star == StarHere) return "HERE";
+        if (star < 0 || star == Worlds.StarHere) return "HERE";
         if (v.Power.ShieldUp) return "SHIELDS UP";
         float ly = LightYearsTo(star);
         if (v.Power.JumpReach(FoldDrive) < ly) return "OUT OF RANGE";
@@ -142,7 +93,7 @@ public partial class Spaceflight
         readonly Spaceflight _f;
         readonly int _star, _from;
         Task<StarSystem> _system;
-        Abroad _away;
+        WorldManager.Abroad _away;
         OrbitZone _zone;
         bool _arrived, _made, _warmed;
 
@@ -150,7 +101,7 @@ public partial class Spaceflight
         {
             _f = flight;
             _star = star;
-            _from = flight.StarHere;
+            _from = flight.Worlds.StarHere;
         }
 
         public string Name => _f.Stars.Galaxy.Name(_star);
@@ -162,7 +113,7 @@ public partial class Spaceflight
 
         public void Begin(Spaceflight flight)
         {
-            StarProfile profile = flight.Profile;
+            StarProfile profile = flight.Worlds.Profile;
             int star = _star;
             _system = Task.Run(() => profile.System(star));
         }
@@ -207,7 +158,7 @@ public partial class Spaceflight
             {
                 if (!_zone.Prepared) return false;
                 stage = "into the scene";
-                flight.Game.AddWorld(_zone);
+                flight.Worlds.AddWorld(_zone);
                 flight._laidOut.Add(_zone); // arrived in over the band: its wrecks as they are
                 return false;
             }
@@ -231,13 +182,14 @@ public partial class Spaceflight
         /// <summary>The space round the star: at home the start system's own (a warp's to the star), out there a new system's.</summary>
         void MakeSpace(Spaceflight flight, StarSystem system)
         {
-            if (_star == flight.HomeStar)
+            WorldManager worlds = flight.Worlds;
+            if (_star == worlds.HomeStar)
             {
-                _zone = flight.OrbitOf(system.Star);
+                _zone = worlds.OrbitOf(system.Star);
                 if (_zone == null)
                 {
                     _made = true;
-                    _zone = flight.StarSpace(system.Star, null, Facing(flight, system));
+                    _zone = worlds.StarSpace(system.Star, null, Facing(flight, system));
                 }
                 return;
             }
@@ -245,12 +197,12 @@ public partial class Spaceflight
             if (_away == null)
             {
                 SkySystem light = SkySystem.For(system.Home.Spec);
-                _away = new Abroad
+                _away = new WorldManager.Abroad
                 {
-                    Star = _star, System = system, Light = light, Share = new SystemShare(galaxy, _star, system, system.Home, flight.Profile.Carried(_star)),
+                    Star = _star, System = system, Light = light, Share = new SystemShare(galaxy, _star, system, system.Home, worlds.Profile.Carried(_star)),
                     Stars = new GalaxySky(galaxy, _star, galaxy.SystemSeed(_star)), // baked on a worker from now
                 };
-                flight._coming = _away;
+                worlds.Coming = _away;
                 return;
             }
             if (_away.Surfaces == null)
@@ -258,7 +210,7 @@ public partial class Spaceflight
                 _away.Surfaces = new BodySurfaces(system.SeenFrom(system.Star), new D3(0, system.Star.Radius * 3.0, 0));
                 return;
             }
-            _zone = flight.StarSpace(system.Star, _away, Facing(flight, system));
+            _zone = worlds.StarSpace(system.Star, _away, Facing(flight, system));
         }
 
         /// <summary>A point of the system's frame far out on the side facing the star it came from: its direction in the catalogue, turned into this system's frame.</summary>
@@ -286,13 +238,14 @@ public partial class Spaceflight
         {
             _arrived = true;
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            Abroad left = flight.Away;
-            flight.Away = _away;
-            flight._coming = null;
-            if (left != null) flight.FreeAbroad(left); // a star's system out there: freed whole
+            WorldManager worlds = flight.Worlds;
+            WorldManager.Abroad left = worlds.Away;
+            worlds.Away = _away;
+            worlds.Coming = null;
+            if (left != null) worlds.FreeAbroad(left); // a star's system out there: freed whole
             if (left == null) flight.ParkHome(); // the start system: parked as it was
-            if (_away == null) flight.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
-            flight.Restore(flight.Away);
+            if (_away == null) worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
+            worlds.Restore(worlds.Away);
             flight.Game.SleepersFaction.Charts.Visited.Add(_star);
             flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
             LeftMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -303,39 +256,16 @@ public partial class Spaceflight
         public void Dropped(Spaceflight flight)
         {
             if (_arrived) return;
-            flight._coming = null;
-            if (_away != null) flight.FreeAbroad(_away);
-            else if (_made) flight.Unmake(_zone, null);
+            WorldManager worlds = flight.Worlds;
+            worlds.Coming = null;
+            if (_away != null) worlds.FreeAbroad(_away);
+            else if (_made) worlds.Unmake(_zone, null);
             (_away, _zone) = (null, null);
         }
     }
 
     /// <summary>The seed the system's frame stands against the galaxy by (<see cref="SkyFrame.Tilt"/>): the start world's at home, the star's own elsewhere.</summary>
     public ulong FrameSeed(int star) => Stars.Galaxy.SystemSeed(star);
-
-    /// <summary>
-    /// The space round a body with no ground (a giant, the star, a belt) of the start system, or of a system out among the
-    /// stars (<paramref name="away"/>): made to enter once it is set up, waiting parked till then. Its fixed centre is its high
-    /// orbit (<see cref="HighOrbitOf"/>) on the side toward <paramref name="from"/>, a point of the system's frame: where it is arrived at.
-    /// </summary>
-    internal OrbitZone StarSpace(Orbiter body, Abroad away, D3 from)
-    {
-        StarSystem seen = (away?.System ?? HomeSystem).SeenFrom(body);
-        double days = Below.Sky.Days;
-        D3 toward = (from - seen.Position(body, days)).Normalized, inGlobe = seen.Orient(days).ToGlobe(toward);
-        float high = body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(body, Warping) : 0f;
-        var orbit = new OrbitZone(body, away?.System ?? HomeSystem, away?.Light ?? Game.Surface.Planet.Sky, Game.Surface.Data, Rules)
-        {
-            Centre = new N.Vector3((float)inGlobe.X, (float)inGlobe.Y, (float)inGlobe.Z) * high,
-            Name = "Orbit" + (away == null ? "" : $"Star{away.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
-            View = Game, Visible = false, Surfaces = away?.Surfaces ?? Game.Surface.Sky.Surfaces,
-        };
-        orbit.Days = () => Below.Sky.Days;
-        if (_orbits.Count == 0) _orbits.Add(Orbit); // the start world's first, before the orbit you fly in is ever another
-        if (away != null) away.Orbits.Add(orbit);
-        else _orbits.Add(orbit);
-        return orbit;
-    }
 
     // ---- The system left ---------------------------------------------------------------------
 
@@ -351,7 +281,7 @@ public partial class Spaceflight
     /// <summary>Every zone of the start system out of play: as a world's surface waits under its orbit, its orbits and moons too.</summary>
     void ParkHome()
     {
-        HomeParked = true;
+        Worlds.HomeParked = true;
         // No weather out there: the start world's wind and rain on every material stop (its weather sets them again once you are down).
         foreach (string w in new[] { "weather_wind", "weather_ground", "weather_flash" }) RenderingServer.GlobalShaderParameterSet(w, Vector4.Zero);
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -367,7 +297,7 @@ public partial class Spaceflight
                     if (c.Globe != null) c.Globe.Visible = false;
             }
             PutAway(z);
-            if (z is not OrbitZone) Mute(z); // a surface's sky and light off (an orbit's are its space sky's, off above)
+            if (z is not OrbitZone) WorldManager.Mute(z); // a surface's sky and light off (an orbit's are its space sky's, off above)
             Silence(z);
             took.Append($"{z.Name} {watch.Elapsed.TotalMilliseconds:F1}, ");
             watch.Restart();
@@ -379,32 +309,13 @@ public partial class Spaceflight
     IEnumerable<SurfaceZone> HomeZones()
     {
         yield return Game.Surface;
-        foreach (OrbitZone o in Orbits)
+        foreach (OrbitZone o in Worlds.Orbits)
         {
-            if (Away != null && Away.Orbits.Contains(o)) continue;
+            if (Worlds.Away != null && Worlds.Away.Orbits.Contains(o)) continue;
             yield return o;
             foreach (Celestial c in o.Bodies)
                 if (c.Surface != null && c.Surface != Game.Surface) yield return c.Surface;
         }
-    }
-
-    /// <summary>A system out among the stars, let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
-    void FreeAbroad(Abroad a)
-    {
-        foreach (Celestial c in a.Orbits.SelectMany(o => o.Bodies)) _leftAt.Remove(c); // where a world of it was left from holds it
-        foreach (SurfaceZone z in a.Zones.ToList())
-        {
-            if (z is OrbitZone o && o.Space != null)
-            {
-                o.Space.Show(false, 0f);
-                o.Space.Release();
-            }
-            foreach (object dead in _ids.Keys.Where(k => k is Vessel w && w.Zone == z || k is Lootable l && z.IsNodeReady() && z.Loot.All.Contains(l)).ToList()) _ids.Remove(dead);
-            Free(z);
-        }
-        a.Orbits.Clear();
-        a.Stars.Release();
-        a.Surfaces?.Release();
     }
 
     /// <summary>
@@ -436,76 +347,4 @@ public partial class Spaceflight
 
     /// <summary>The zones left are still being looked through for sounds to stop (tests wait on it).</summary>
     public bool Hushing => _hush.Count > 0;
-
-    // ---- What was left out among the stars --------------------------------------------------------
-
-    /// <summary>Whether a ledger zone is one of a system out among the stars.</summary>
-    public static bool IsStarZone(string zone) => zone != null && zone.StartsWith(ZoneLedger.Star, StringComparison.Ordinal);
-
-    /// <summary>The ledger's zone name prefix for a system out among the stars.</summary>
-    static string AbroadPrefix(int star) => ZoneLedger.StarZoneOf(star) + "/";
-
-    /// <summary>The ledger keeps the records of every system out among the stars but the one you are in.</summary>
-    bool KeptInLedger(string zone) => IsStarZone(zone) && (Away == null || !zone.StartsWith(AbroadPrefix(Away.Star), StringComparison.Ordinal));
-
-    /// <summary>The totals of what is held: in play now, and kept in the ledger for systems out of play.</summary>
-    (int Items, int Blocks) TotalsKept()
-    {
-        var (items, blocks) = ZoneLedger.Totals(Holders());
-        var (keptItems, keptBlocks) = Ledger.KeptTotals();
-        return (items + keptItems, blocks + keptBlocks);
-    }
-
-    /// <summary>
-    /// What the ledger kept of a system's zones put back where it was, in each zone made so far: each structure from its
-    /// blueprint at its place and turn with what it held and its rooms' air, each container with its contents, each under its record's id.
-    /// </summary>
-    void Restore(Abroad a)
-    {
-        if (a == null) return;
-        foreach (SurfaceZone zone in a.Zones.ToList())
-        foreach (var (id, type, claim, kept, items) in Ledger.KeptIn(ZoneName(zone)).ToList())
-        {
-            if (_ids.ContainsValue(id)) continue; // there already
-            // Its place and turn were kept in its zone's frame body's own (an orbit's world moves when it is entered again).
-            N.Vector3 kat = new(kept.At[0], kept.At[1], kept.At[2]);
-            Vector3 at = (zone is OrbitZone o ? o.Home.ToWorld(kat) : kat).ToGodot();
-            if (type == "structure" && kept.Blueprint != null)
-            {
-                Structure s = Blueprint.Load(kept.Blueprint, zone.Data.Catalogue, out List<string> errors); // its core brings its claim back
-                if (s == null || errors.Count > 0) { GD.PrintErr($"fold: {id} didn't come back: {string.Join("; ", errors)}"); continue; }
-                Vessel w = Vessel.Spawn(zone, s, at.ToNumerics(), 0f, landed: false);
-                var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
-                w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
-                w.Binding.Teleport();
-                w.Storage.AddAll(items);
-                w.Restore(kept.Air, Game.Clock);
-                _ids[w] = id;
-            }
-            // A container comes back with its claim; its label (an object reference) is lost until T3.1a gives things IDs.
-            else if (type == "container" && zone.Loot.Spill(items, at, claim, null) is { } l) _ids[l] = id;
-        }
-    }
-
-    /// <summary>
-    /// Where a holder in a system out among the stars is, to be put back there: a structure's blueprint and turn, a
-    /// container's place; in an orbit, in its own body's frame (the zone's fixed frame). A
-    /// wreck of the orbit's own comes back from its plan, under the same id: none (its blueprint, saved at every commit
-    /// out there, was 140 ms a fold).
-    /// </summary>
-    static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone)
-    {
-        OrbitZone o = zone as OrbitZone;
-        N.Vector3 Here(N.Vector3 p) => o != null ? o.Home.ToGlobe(p) : p;
-        N.Quaternion Turned(N.Quaternion q) => o != null ? N.Quaternion.Normalize(N.Quaternion.Conjugate(o.Home.Turn) * q) : q;
-        return thing switch
-        {
-            Vessel { Derelict: not null } => null,
-            Vessel v when Turned(v.Body.Rotation) is var t => new ZoneLedger.Placing(Blueprint.Save(v.Structure), Floats(Here(v.Body.Position)), new[] { t.X, t.Y, t.Z, t.W }, v.AirRecords()),
-            Lootable l => new ZoneLedger.Placing(null, Floats(Here(l.Position.ToNumerics())), null),
-            _ => null,
-        };
-    }
-
-    static float[] Floats(N.Vector3 p) => new[] { p.X, p.Y, p.Z };
 }

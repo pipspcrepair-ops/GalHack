@@ -44,32 +44,6 @@ public partial class Spaceflight
     readonly Dictionary<SurfaceZone, float> _highest = new();
 
     /// <summary>
-    /// Every moon near enough to be in the start world's orbit world (the start world's own, and on a giant's moon a sister
-    /// sharing her orbit), each with a surface of its own made from its own spec by the world's generator on worker threads:
-    /// the thruster moon's from the first moment, every other one's once you come within <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/>
-    /// of it (<see cref="MoonComing"/>). Each waits parked (out of the physics and hidden) until you land on it; its
-    /// sky is the system's seen from it, its gravity its own, its crossing the same hard cap as every world's. A moon farther
-    /// out is an orbit world of its own (<see cref="Neighbour"/>).
-    /// </summary>
-    void MakeMoons()
-    {
-        SurfaceZone home = Game.Surface;
-        StarSystem model = home.Planet.StarSystem;
-        if (Orbit.Moon != null) return;
-        float ceiling = Rules.OrbitAltitude("default");
-        foreach (Orbiter moon in model.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b != model.Home && b.Spec != null && Stays(Rules, model.Home, b))
-                     .OrderBy(b => b != model.FuelMoon))
-            Orbit.AddMoon(moon, BodyZone(moon, now: moon == model.FuelMoon), ceiling);
-    }
-
-    /// <summary>A parked surface draws and lights nothing: its sky's environment and its light field are off.</summary>
-    static void Mute(SurfaceZone zone)
-    {
-        foreach (WorldEnvironment w in zone.Sky.GetChildren().OfType<WorldEnvironment>()) w.Environment = null;
-        if (zone.Light != null) zone.Light.Active = false;
-    }
-
-    /// <summary>
     /// In orbit: a moon's surface starts being made as you come within reach of it (and at once, if it is the frame
     /// already), and it finishes arriving while you are out in its reach, ahead of the descent.
     /// </summary>
@@ -78,7 +52,7 @@ public partial class Spaceflight
         Vector3 eye = Game.Camera.GlobalPosition;
         foreach (Celestial c in Orbit.Moons)
             if (!c.Surface.Making && (c == Here || eye.DistanceTo(c.Centre) - c.GlobeRadius < Rules.Space.MakeMoonWithin)) c.Surface.Make();
-        WorldsComing(eye);
+        Worlds.WorldsComing(Orbit, eye);
         SurfaceZone m = Below;
         if (Here.IsHome || m.Arrived) return;
         if (!m.TryArrive()) return;
@@ -106,7 +80,7 @@ public partial class Spaceflight
     {
         if (Orbit == null) return;
         SurfaceZone s = Below;
-        foreach (SurfaceZone other in AllSurfaces())
+        foreach (SurfaceZone other in Worlds.AllSurfaces())
             if (other.Sky != null && other != s) other.Sky.Days = s.Sky.Days;
     }
 

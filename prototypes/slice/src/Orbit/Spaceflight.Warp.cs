@@ -11,6 +11,7 @@ using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Surface;
 using Slice.Vessels;
+using Slice.Worlds;
 using N = System.Numerics;
 
 namespace Slice.Orbit;
@@ -85,7 +86,7 @@ public partial class Spaceflight
         StarSystem model = Game.Surface.Planet.StarSystem;
         double days = Game.Surface.Sky.Days;
         bool inOrbit = Game.InOrbit;
-        bool isShort = wreck != null || inOrbit && Circling(body) == Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in
+        bool isShort = wreck != null || inOrbit && WorldManager.Circling(body) == WorldManager.Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in
         D3 at = wreck != null ? ToSystem(Orbit, wreck.Body.Position) : model.Position(body, days);
         double au = (at - HereInSystem()).Length / StarSystem.AuMetres;
         DriveFuel fuel = v?.Power.Rules.Drives.GetValueOrDefault(WarpDrive);
@@ -190,15 +191,15 @@ public partial class Spaceflight
         public void Begin(Spaceflight flight)
         {
             if (_route.Wreck != null) _zone = (OrbitZone)_route.Wreck.Zone;
-            else _zone = flight.OrbitOf(_route.Body);
+            else _zone = flight.Worlds.OrbitOf(_route.Body);
             if (_zone != null)
             {
                 // A moon's surface starts being made now, so it is there when you come down.
-                if (CelestialOf(_zone, _route.Body)?.Surface is { Making: false } s) s.Make();
+                if (WorldManager.CelestialOf(_zone, _route.Body)?.Surface is { Making: false } s) s.Make();
                 return;
             }
             _made = true;
-            _making = flight.MakeOrbit(flight.RootOf(_route.Body), _route.Body, _from, (o, h) => (_zone, _home) = (o, h)).GetEnumerator();
+            _making = flight.Worlds.MakeOrbit(flight.Worlds.RootOf(_route.Body), _route.Body, _from, (o, h) => (_zone, _home) = (o, h)).GetEnumerator();
         }
 
         public bool Step(Spaceflight flight)
@@ -213,7 +214,7 @@ public partial class Spaceflight
             o.Move(); // its bodies where the clock has them now
             StarSystem model = o.Home.Seen;
             double days = o.Days();
-            Celestial c = _route.Wreck != null ? null : CelestialOf(o, _route.Body);
+            Celestial c = _route.Wreck != null ? null : WorldManager.CelestialOf(o, _route.Body);
             N.Vector3 centre = _route.Wreck != null ? _route.Wreck.Body.Position : c?.Centre.ToNumerics() ?? FromSystem(o, model.Position(_route.Body, days));
             float radius = _route.Wreck != null ? flight.Warping.WreckStandOff : flight.HighOrbit(o, c);
             N.Quaternion toWorld = N.Quaternion.Conjugate(WorldToSystem(o));
@@ -239,7 +240,7 @@ public partial class Spaceflight
         public void Dropped(Spaceflight flight)
         {
             _making?.Dispose();
-            if (_made) flight.Unmake(_zone, _home);
+            if (_made) flight.Worlds.Unmake(_zone, _home);
             LetGo();
         }
 

@@ -323,7 +323,7 @@ public partial class Game
     {
         if (!s.Down) return false;
         CryoPod pod = Pod(s.Respawn.Wake);
-        if (pod == null || !Spaceflight.InSystemHere(pod.World))
+        if (pod == null || !Worlds.InSystemHere(pod.World))
         {
             GD.PushError($"{s.Respawn.Wake}: not in the system you are in ({(pod == null ? "its world is out of play" : pod.World.Name)}): waking there is a jump (T2.8a)");
             return false;

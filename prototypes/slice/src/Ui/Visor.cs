@@ -420,7 +420,7 @@ public partial class Visor : CanvasLayer
             if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.Position, C.Danger, 1f, "bag"));
         // Your map marks on the body you're on.
         if (!Game.InOrbit && Game.Zone.Planet != null)
-            foreach (Slice.Orbit.ChartMark m in Game.SleepersFaction.Charts.OfKind("mark", Game.Spaceflight.WorldKeyOf(Game.Zone)))
+            foreach (Slice.Orbit.ChartMark m in Game.SleepersFaction.Charts.OfKind("mark", Game.Worlds.WorldKeyOf(Game.Zone)))
                 marks.Add(new(m.Label.ToUpperInvariant(), Ground(Game.Zone.Planet.NearestCopy(new Vector3((float)m.X, feet.Y, (float)m.Z), feet), 2f), C.Danger, 1f, "mark"));
         // The scan's marks: an ore by name, a place by its icon and distance alone.
         foreach (Game.Game.Ping p in Game.Pings)

@@ -120,10 +120,10 @@ public partial class Spaceflight
         long started = Stopwatch.GetTimestamp();
         if (!j.Ready)
         {
-            Doing = null;
+            Worlds.Doing = null;
             j.Ready = j.To.Step(this);
             double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            if (ms > j.LongestStepMs) (j.LongestStepMs, j.LongestStep) = (ms, Doing ?? "");
+            if (ms > j.LongestStepMs) (j.LongestStepMs, j.LongestStep) = (ms, Worlds.Doing ?? "");
         }
         StructurePower p = j.Carrier.Power;
         switch (j.Now)
@@ -164,7 +164,7 @@ public partial class Spaceflight
                 break;
             case Jump.Stage.Arriving:
                 Hold(j);
-                if (!Ledger.Committing) FinishArrival(j);
+                if (!Worlds.Ledger.Committing) FinishArrival(j);
                 break;
         }
         WorstArrivalMs = Math.Max(WorstArrivalMs, j.Holding || j.Now == Jump.Stage.Done ? Stopwatch.GetElapsedTime(started).TotalMilliseconds : 0);
@@ -191,8 +191,8 @@ public partial class Spaceflight
             Arrive(j, a);
             return;
         }
-        _jumpTotals = TotalsKept();
-        if (!Ledger.Begin(Holders(), IdOf(j.Carrier), ZoneName(a.Zone)))
+        _jumpTotals = Worlds.TotalsKept();
+        if (!Worlds.Ledger.Begin(Worlds.Holders(), Worlds.IdOf(j.Carrier), Worlds.NameOf(a.Zone)))
         {
             Refused();
             Stop(j, "REFUSED");
@@ -203,7 +203,7 @@ public partial class Spaceflight
 
     void FinishArrival(Jump j)
     {
-        if (!Ledger.Finish())
+        if (!Worlds.Ledger.Finish())
         {
             Refused();
             Stop(j, "REFUSED");
@@ -250,7 +250,7 @@ public partial class Spaceflight
         if (to != from)
         {
             _leaving = (j, from);
-            j.Audit = Ledger.Audit(Holders(), _jumpTotals, TotalsKept());
+            j.Audit = Worlds.Ledger.Audit(Worlds.Holders(), _jumpTotals, Worlds.TotalsKept());
             foreach (string problem in j.Audit) GD.PrintErr($"jump audit: {problem}");
         }
         GD.Print($"[jump: arrived at {j.To.Name} in {to.Name} after {j.InTunnel:F1} s in the tunnel, {watch.Elapsed.TotalMilliseconds:F1} ms: {_arrivalLaps}; the slowest piece of making it {j.LongestStepMs:F1} ms, {j.LongestStep}]");
@@ -268,7 +268,7 @@ public partial class Spaceflight
         _band = 0f; // the next frame lays it all out as space (AllSpace)
         _wreckNext = 0; // its wrecks fade by their own records
         _sky = null;
-        foreach (SurfaceZone z in AllSurfaces())
+        foreach (SurfaceZone z in Worlds.AllSurfaces())
             if (z.Sky != null) z.Sky.Days = days;
         Game.Camera.Far = Rules.Space.CameraFar;
     }

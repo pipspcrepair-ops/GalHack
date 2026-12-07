@@ -216,7 +216,7 @@ public partial class WarpTest
         _split ??= new FrameSplit(GetTree().Root, GetViewport().GetViewportRid()) { HitchMs = 50 };
         _systems ??= new SystemSplit(_game) { Deeper = n => n is SurfaceZone };
         _split.Systems = _systems;
-        _split.Doing = () => $"{Flight.Jumping?.Now}: {Flight.Doing}";
+        _split.Doing = () => $"{Flight.Jumping?.Now}: {Worlds.Doing}";
         _systems.Reset();
         _split.Reset();
         _cpuAt = Process.GetCurrentProcess().TotalProcessorTime;

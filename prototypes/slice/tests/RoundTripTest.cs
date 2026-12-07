@@ -232,9 +232,8 @@ public partial class RoundTripTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "round-trip-zones") };
         AddChild(_game);
-        _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "round-trip-zones");
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;

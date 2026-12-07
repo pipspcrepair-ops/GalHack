@@ -11,6 +11,7 @@ using PlanetSurface.Skies;
 using ShipHandling.Handling;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -103,6 +104,7 @@ public partial class WarpTest : Node
 
 
     Spaceflight Flight => _game.Spaceflight;
+    WorldManager Worlds => _game.Worlds;
     StarSystem Model => _game.Surface.Planet.StarSystem;
 
     IEnumerable<int> Scenario()
@@ -111,9 +113,9 @@ public partial class WarpTest : Node
         {
             Interactive = false, SkipIntro = true, World = WorldChoice.Tested,
             SettingsPath = _args.ContainsKey("minspec") ? "res://tests/minspec.cfg" : null,
+            LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "warp-test-zones"),
         };
         AddChild(_game);
-        _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "warp-test-zones");
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -309,7 +311,7 @@ public partial class WarpTest : Node
             return b;
         }
         var taken = trip.Where(b => b != null).Select(Root).Append(Model.Home).ToHashSet();
-        Orbiter fresh = Model.Bodies.FirstOrDefault(b => b.Parent == Model.Star && b.Spec != null && !taken.Contains(b) && Flight.OrbitOf(b) == null);
+        Orbiter fresh = Model.Bodies.FirstOrDefault(b => b.Parent == Model.Star && b.Spec != null && !taken.Contains(b) && Worlds.OrbitOf(b) == null);
         if (fresh == null) { new Wanted("world left out of the trip to call a warp off on").Lacked(_game.World.ToString()); yield break; }
         List<ulong> before = _drive.Zones.Select(z => z.GetInstanceId()).ToList();
         int cells = _ship.Storage.Count("warp-cell");
@@ -478,9 +480,9 @@ public partial class WarpTest : Node
     {
         Orbiter target = route.Body;
         var o = _game.Zone as OrbitZone;
-        Check(o != null && Flight.OrbitOf(target) == o || o?.Home.Body == target, $"it arrived in the orbit {Charts.Tidy(target.Name)} is in ({_game.Zone.Name})");
+        Check(o != null && Worlds.OrbitOf(target) == o || o?.Home.Body == target, $"it arrived in the orbit {Charts.Tidy(target.Name)} is in ({_game.Zone.Name})");
         if (o == null) { _ok = false; return; }
-        Celestial c = Spaceflight.CelestialOf(o, target);
+        Celestial c = WorldManager.CelestialOf(o, target);
         N.Vector3 p = _ship.Body.Position;
         N.Vector3 centre = c.Centre.ToNumerics();
         float edge = Flight.HighOrbit(o, c), off = N.Vector3.Distance(p, centre);
@@ -504,7 +506,7 @@ public partial class WarpTest : Node
         Check(burnt == route.Cells && j.Burnt == route.Cells, $"{burnt} warp cells burnt, as routed ({route.Cells}{(route.Short ? ", a short-range warp is free" : "")})");
         var s = _game.Survivor;
         int ridersNow = o.Physics.Bodies.Count(b => b.Frame == _ship.Body);
-        Check(s.Seated == _ship && s.Zone == o && _ship.Zone == o && ridersNow == riders && Handover.WorldsHolding(_ship.Body, Flight.AllZones().ToArray()) == 1,
+        Check(s.Seated == _ship && s.Zone == o && _ship.Zone == o && ridersNow == riders && Handover.WorldsHolding(_ship.Body, Worlds.AllZones().ToArray()) == 1,
             $"the sleeper and everyone aboard came along: seated, {ridersNow} riding the hull (was {riders}), the hull in one zone's world");
         Check(j.Audit.Count == 0, $"the ledger: nothing lost, doubled or misplaced ({string.Join("; ", j.Audit)})");
         Leftovers($"after the warp to {route.Name}");
@@ -513,7 +515,7 @@ public partial class WarpTest : Node
     /// <summary>The zone left parks (its world paused whole by one call: OwnWorld.Park).</summary>
     IEnumerable<int> UntilParked()
     {
-        for (int i = 0; i < 600 && Flight.AllZones().Any(z => z != _game.Zone && z.IsInsideTree() && !Driver.Parked(z)); i++) yield return 0;
+        for (int i = 0; i < 600 && Worlds.AllZones().Any(z => z != _game.Zone && z.IsInsideTree() && !Driver.Parked(z)); i++) yield return 0;
     }
 
     /// <summary>Nothing of a zone you are not in shows: its sky, its light, its sound, its globes; gravity and the camera are the zone's own.</summary>
@@ -549,12 +551,12 @@ public partial class WarpTest : Node
             }
         }
         // Each orbit's globes hang in the view, outside every world: drawn in whichever is.
-        foreach (OrbitZone oz in Flight.Orbits.Concat(Flight.Away?.Orbits ?? new List<OrbitZone>()))
+        foreach (OrbitZone oz in Worlds.Orbits.Concat(Worlds.Away?.Orbits ?? new List<OrbitZone>()))
             foreach (Celestial c in oz.Bodies)
                 if (c.Globe is { } g && IsInstanceValid(g) && g.IsVisibleInTree() && (here is OrbitZone ? oz != here : oz.Bodies.All(b => b.Surface != here)))
                     problems.Add($"{oz.Name}'s globe {g.Name} still shows");
         if (skies.Count != 1) problems.Add($"{skies.Count} skies set: {string.Join(", ", skies)}");
-        foreach (SurfaceZone z in Flight.AllZones())
+        foreach (SurfaceZone z in Worlds.AllZones())
             if (z != here && z.IsInsideTree() && !Driver.Parked(z)) problems.Add($"{z.Name} still runs");
         float g0 = here is OrbitZone ? 0f : here.Spec.GravityScale * _game.Surface.Physics.Zone.Strength / _game.Surface.Spec.GravityScale;
         if (MathF.Abs(here.Physics.Zone.Strength - g0) > 0.01f) problems.Add($"gravity {here.Physics.Zone.Strength:F2} m/s² where it should be {g0:F2}");
@@ -582,7 +584,7 @@ public partial class WarpTest : Node
     IEnumerable<int> Down(Orbiter target)
     {
         OrbitZone o = _game.Orbit;
-        Celestial c = Spaceflight.CelestialOf(o, target);
+        Celestial c = WorldManager.CelestialOf(o, target);
         string name = Charts.Tidy(target.Name);
         foreach (int x in _drive.Harness.UntilUp(o, c)) yield return x;
         Check(_game.Spaceflight.Here == c && c.Ready && c.Surface.Arrived, $"{name} is the body below, its globe painted from its own surface, made from its seed ({c.Surface.Made?.Spec})");
@@ -677,7 +679,7 @@ public partial class WarpTest : Node
             foreach (Node k in n.GetChildren()) Walk(k);
         }
         Walk(_game);
-        var zones = Flight.AllZones().ToList();
+        var zones = Worlds.AllZones().ToList();
         return new Level((int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount) - marks - streamed, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount) - marks - streamed,
             (int)Performance.GetMonitor(Performance.Monitor.ObjectResourceCount), zones.Sum(z => z.Physics?.Bodies.Count ?? 0), colliders, drawn,
             GC.GetTotalMemory(false) / 1048576.0, OS.GetStaticMemoryUsage() / 1048576.0, zones.Count, streamed);

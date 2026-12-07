@@ -12,6 +12,7 @@ using Godot;
 using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Surface;
 using Slice.Vessels;
 using Direction = ShipHandling.Handling.Direction;
@@ -43,6 +44,7 @@ public sealed class Harness
 
     Game.Game Game => _drive.Game;
     Spaceflight Flight => Game.Spaceflight;
+    WorldManager Worlds => Game.Worlds;
 
     /// <summary>Once the start world is up: to the start the world choice names, if any, and the probe of the world arrived on.</summary>
     public IEnumerable<int> Start()
@@ -68,9 +70,9 @@ public sealed class Harness
         Game.FreePower = true;
         AirCells.Give(Game);
         GD.Print("  (setup: free power for the ship's generators, as in Creative)");
-        if (key.Star != Flight.StarHere) foreach (int x in FoldTo(key.Star)) yield return x;
-        Orbiter body = Flight.SystemHere.Bodies[key.Body];
-        if (key.Layer == Layer.Orbit && body != Flight.SystemHere.Home) throw new InvalidOperationException($"harness: no travel to another body's orbit ({key})");
+        if (key.Star != Worlds.StarHere) foreach (int x in FoldTo(key.Star)) yield return x;
+        Orbiter body = Worlds.SystemHere.Bodies[key.Body];
+        if (key.Layer == Layer.Orbit && body != Worlds.SystemHere.Home) throw new InvalidOperationException($"harness: no travel to another body's orbit ({key})");
         IEnumerable<int> trip = key.Layer == Layer.Orbit ? ToOrbit() : Arrive(body);
         foreach (int x in trip) yield return x;
     }
@@ -78,7 +80,7 @@ public sealed class Harness
     /// <summary>The world the sleeper is in, as its key.</summary>
     public WorldKey Here()
     {
-        return Flight.WorldKeyOf(Game.Zone);
+        return Worlds.WorldKeyOf(Game.Zone);
     }
 
     // ---- Travel ---------------------------------------------------------------------------------------------------------------
@@ -184,7 +186,7 @@ public sealed class Harness
         Flight.Target = JumpTarget.ToStar(star);
         // The fold drive's own entry: null once it spools, else what stops it.
         foreach (int x in Through(Flight.FoldTo(star), $"the fold to {galaxy.Name(star)}")) yield return x;
-        if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
+        if (Worlds.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Worlds.StarHere}, not {star}");
     }
 
     /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, set down on its ground (<see cref="SetDown"/>), and out onto it beside the ship.</summary>
@@ -195,7 +197,7 @@ public sealed class Harness
         foreach (int x in Through(Flight.Warp(body), $"the warp to {Charts.Tidy(body.Name)}")) yield return x;
         Game.Controls.ReleaseAll();
         OrbitZone o = Game.Orbit;
-        Celestial c = Spaceflight.CelestialOf(o, body) ?? throw new InvalidOperationException($"harness: the warp to {Charts.Tidy(body.Name)} arrived in {Game.Zone.Name}, which doesn't hold it");
+        Celestial c = WorldManager.CelestialOf(o, body) ?? throw new InvalidOperationException($"harness: the warp to {Charts.Tidy(body.Name)} arrived in {Game.Zone.Name}, which doesn't hold it");
         foreach (int x in UntilUp(o, c)) yield return x;
         if (Flight.Here != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
         foreach (int x in Descend(c, _ship)) yield return x;

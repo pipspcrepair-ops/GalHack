@@ -56,7 +56,7 @@ public sealed partial class MapLevels
         {
             Galaxy g = Catalogue;
             if (g == null) return null;
-            return _game.Spaceflight.Profile;
+            return _game.Worlds.Profile;
         }
     }
     Galaxy Catalogue => Stars?.Galaxy;
@@ -226,7 +226,7 @@ public sealed partial class MapLevels
     {
         if (_game.InOrbit) return;
         Charts charts = _game.SleepersFaction.Charts;
-        WorldKey here = _game.Spaceflight.WorldKeyOf(_game.Zone); // the local map is the map of the world you're on
+        WorldKey here = _game.Worlds.WorldKeyOf(_game.Zone); // the local map is the map of the world you're on
         ChartMark hit = charts.OfKind("mark", here).FirstOrDefault(m => project(NearYou(m.X, m.Z)).DistanceTo(mouse) <= MarkHit);
         if (hit != null) { charts.Unmark(hit); return; }
         Vector3 at = unproject(mouse);
@@ -257,7 +257,7 @@ public sealed partial class MapLevels
     void World(Gui g, Rect2 panel, Rect2 side)
     {
         var planet = _game.Surface.Planet;
-        WorldKey shownWorld = _game.Spaceflight.WorldKeyOf(_game.Surface); // the world map's world: its chart's marks only
+        WorldKey shownWorld = _game.Worlds.WorldKeyOf(_game.Surface); // the world map's world: its chart's marks only
         Paint();
         if (View == null)
         {
@@ -395,9 +395,9 @@ public sealed partial class MapLevels
         }
         Charts charts = _game.SleepersFaction.Charts;
         // Your world and its wrecks are marked only in its own system, and only while you are by it (not out at a star).
-        bool yours = Trail.AtYourStar && _game.Spaceflight.Away == null;
+        bool yours = Trail.AtYourStar && _game.Worlds.Away == null;
         string star = Catalogue != null && Trail.Star >= 0 ? Catalogue.Name(Trail.Star) : "Star";
-        PlanetSurface.Skies.StarSystem sysModel = Trail.AtYourStar ? _game.Spaceflight.SystemHere : Profile.System(Trail.Star);
+        PlanetSurface.Skies.StarSystem sysModel = Trail.AtYourStar ? _game.Worlds.SystemHere : Profile.System(Trail.Star);
         List<SystemEntry> bodies = Charts.Bodies(sysModel, yours ? "Your world" : "Inner world", _game.Spaceflight.Below.Sky.Days, star);
         Vector2 c = panel.GetCenter() + _sysPan;
         float unit = panel.Size.Y * 0.49f * _sysZoom;

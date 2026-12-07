@@ -156,9 +156,8 @@ public partial class OrbitTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldWithAShip() };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldWithAShip(), LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "orbit-test-zones") };
         AddChild(_game);
-        _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "orbit-test-zones");
         _drive = new Driver(_game);
         _pilot = new Pilot(_game, _drive);
         _game.Said += (text, _) => _said = text;
@@ -224,7 +223,7 @@ public partial class OrbitTest : Node
         foreach (int x in _pilot.Board(v)) yield return x;
         Check(_game.Survivor.Seated == v, "F at the seat: at the Skiff's controls");
         HoldSkyForTheClimb();
-        _left = _game.Spaceflight.Holders().ToList();
+        _left = _game.Worlds.Holders().ToList();
         float ceiling = _game.Surface.Physics.Zone.Ceiling;
         Vector3 start = v.Body.Position.ToGodot();
         double heading = GlobeMap.HeadingDegrees(v.Body.Rotation);
@@ -285,8 +284,8 @@ public partial class OrbitTest : Node
         double after = GlobeMap.HeadingDegrees(local);
         Check(HeadingError(after, heading) < 1.0, $"its heading over the globe is the heading it climbed with: {after:F1}° (was {heading:F1}°; north stays north)");
         Check(up.Audit.Count == 0, $"the crossing lost and doubled nothing: the ledger's totals and zones match the game's ({string.Join("; ", up.Audit)})");
-        Check(_game.Spaceflight.Ledger.ZoneOf("sleeper")?.StartsWith("cabin/") == true && _game.Spaceflight.Ledger.ZoneOf(IdOf(v)) == ZoneLedger.Orbit,
-            $"on disk the Skiff is in orbit and the sleeper in its cabin (crossing committed before anything moved: {_game.Spaceflight.Ledger.LastCommit?.Written} record written)");
+        Check(_game.Worlds.Ledger.ZoneOf("sleeper")?.StartsWith("cabin/") == true && _game.Worlds.Ledger.ZoneOf(IdOf(v)) == ZoneLedger.Orbit,
+            $"on disk the Skiff is in orbit and the sleeper in its cabin (crossing committed before anything moved: {_game.Worlds.Ledger.LastCommit?.Written} record written)");
         // A zone is parked whole by one call (its world paused: OwnWorld.Park).
         Check(Driver.Parked(_game.Surface) && _game.Surface.Vessels.Contains(_game.Bunker.Ruin),
             "the surface waits, frozen, everything on it as it was left (the bunker among it)");
@@ -372,7 +371,7 @@ public partial class OrbitTest : Node
         Vessel v = _skiff;
         Check(orbit.Wrecks.Count() >= 8, $"the start system has wrecks round the world: {orbit.Wrecks.Count()} pieces from {orbit.Plans.Select(p => p.Site.Id).Distinct().Count()} kinds of place ({string.Join(", ", orbit.Plans.Select(p => p.Site.Id).Distinct())})");
         Check(orbit.Wrecks.All(w => w.IsDerelict && w.Structure.Core == null && w.Body.Core == null), "none of them has a core or any gravity");
-        PlanetSurface.Skies.StarSystem system = _game.Spaceflight.HomeSystem;
+        PlanetSurface.Skies.StarSystem system = _game.Worlds.HomeSystem;
         ulong own = OrbitZone.OrbitSeed(system, system.Home);
         var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, _game.Place.Set.SalvageTheme, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
         Check(planned.Select(p => p.Id).SequenceEqual(orbit.Plans.Select(p => p.Id)), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
@@ -612,7 +611,7 @@ public partial class OrbitTest : Node
     {
         GD.Print("-- everything where it was --");
         if (_left == null) yield break;
-        var now = _game.Spaceflight.Holders().ToList();
+        var now = _game.Worlds.Holders().ToList();
         var missing = new List<string>();
         foreach (Holder h in _left.Where(h => h.Zone == ZoneLedger.Surface && h.Id != "sleeper"))
         {
@@ -679,7 +678,7 @@ public partial class OrbitTest : Node
             $"all {_game.Spaceflight.Crossings.Count} crossings carried everything straight across");
     }
 
-    string IdOf(Vessel v) => _game.Spaceflight.Holders().First(h => h.Name == v.Name && h.Type == "structure").Id;
+    string IdOf(Vessel v) => _game.Worlds.Holders().First(h => h.Name == v.Name && h.Type == "structure").Id;
 
     static double HeadingError(double a, double b)
     {

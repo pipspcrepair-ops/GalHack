@@ -59,7 +59,7 @@ public sealed partial class Staging
         for (int k = -2; k <= 2; k++)
         {
             Vector3 w = eye + flat.Rotated(Vector3.Up, k * 0.1f) * (35f + 5f * System.Math.Abs(k));
-            _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), w.X, w.Z);
+            _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), w.X, w.Z);
         }
         _game.Scan();
         foreach (int x in _drive.Wait(150)) yield return x;

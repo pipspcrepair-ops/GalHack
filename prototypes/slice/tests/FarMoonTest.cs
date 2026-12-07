@@ -11,6 +11,7 @@ using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Items;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -20,7 +21,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// One fixed frame per world (root-fix task T2.2, slice 3; #7). A moon too far from the start world to stay in its orbit world,
-/// but whose own world touches it (the rules' one radius: <see cref="Spaceflight.Stays"/>, <see cref="Spaceflight.Touches"/>), is an
+/// but whose own world touches it (the rules' one radius: <see cref="WorldManager.Stays"/>, <see cref="WorldManager.Touches"/>), is an
 /// orbit world of its own: the Skiff, flown out from the start orbit by the game's own controls, crosses into that world with no
 /// jump in where it is or in where the moon stands in its pilot's view, and comes down onto the moon and lands. Nothing in any
 /// orbit world stands farther from its frame's centre than the radius, in the start orbit and all the way. Before the climb it
@@ -54,6 +55,7 @@ public partial class FarMoonTest : Node
     Vessel _skiff;
     bool Windowed => DisplayServer.GetName() != "headless";
     Spaceflight Flight => _game.Spaceflight;
+    WorldManager Worlds => _game.Worlds;
 
     public override void _Ready()
     {
@@ -118,9 +120,8 @@ public partial class FarMoonTest : Node
         string only = _args.GetValueOrDefault("only"); // --only=wrap or --only=warp: that timing alone, on any world
         WorldChoice world = only != null ? WorldChoice.Tested : Rolled();
         if (!Check(world != null && (only != null || FarMoon(world.Place().System) != null), $"a world with a moon too far to stay in its orbit world and near enough to fly to was rolled ({ZoneRadius / 1000:F0} km zones)")) yield break;
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "far-moon-test-zones") };
         AddChild(_game);
-        Flight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "far-moon-test-zones");
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
@@ -244,7 +245,7 @@ public partial class FarMoonTest : Node
         GD.Print($"-- a warp to {Charts.Tidy(_moon.Name)} while its world is being made ahead --");
         Vessel v = _skiff;
         Celestial home = _game.Orbit.Home;
-        bool BeingMade() => WorldsOf(_moon).Count > 0 && Flight.OrbitOf(_moon) == null;
+        bool BeingMade() => WorldsOf(_moon).Count > 0 && Worlds.OrbitOf(_moon) == null;
         Vector3 side = home.Centre + (MoonAt() - home.Centre).Normalized() * (home.ShellRadius + 2500f);
         bool making = BeingMade();
         foreach (Vector3 way in OrbitTest.RoundTheGlobe(home, v.Body.Position.ToGodot(), side))
@@ -356,7 +357,7 @@ public partial class FarMoonTest : Node
     IEnumerable<int> DownOntoIt()
     {
         Vessel v = _skiff;
-        Celestial c = Spaceflight.CelestialOf(_game.Orbit, _moon);
+        Celestial c = WorldManager.CelestialOf(_game.Orbit, _moon);
         if (!Check(c != null, $"the moon is a body of the world the Skiff is in ({_game.Zone.Name})")) yield break;
         foreach (int x in _drive.Harness.UntilUp(_game.Orbit, c)) yield return x;
         if (!Check(Flight.Here == c && c.Ready && c.Surface.Arrived, $"the moon is the body below, its globe painted and its ground arrived ({Flight.Here?.Name})")) yield break;
@@ -400,7 +401,7 @@ public partial class FarMoonTest : Node
         if (_game.Zone != was) _frames.Mark("the warp's arrival");
         _game.Controls.ReleaseAll();
         for (int i = 0; i < 60 * 3; i++) { Zones("after the warp"); yield return 0; }
-        Check(j.Now == Slice.Orbit.Jump.Stage.Done && Spaceflight.CelestialOf(_game.Orbit, to) != null, $"the warp arrived in the orbit world {Charts.Tidy(to.Name)} is in ({j.Now}, in {_game.Zone.Name}; the arrival's own ticks at most {Flight.WorstArrivalMs:F1} ms)");
+        Check(j.Now == Slice.Orbit.Jump.Stage.Done && WorldManager.CelestialOf(_game.Orbit, to) != null, $"the warp arrived in the orbit world {Charts.Tidy(to.Name)} is in ({j.Now}, in {_game.Zone.Name}; the arrival's own ticks at most {Flight.WorstArrivalMs:F1} ms)");
     }
 
     // ---- 32 km -----------------------------------------------------------------------------------------------------------------
@@ -411,7 +412,7 @@ public partial class FarMoonTest : Node
     /// <summary>The farthest anything in any orbit world stands from its frame's centre (every body, loose thing and moon in it), kept over the run.</summary>
     void Zones(string when)
     {
-        foreach (OrbitZone o in Flight.Orbits)
+        foreach (OrbitZone o in Worlds.Orbits)
         {
             if (!o.IsNodeReady() || !o.Ready) continue; // (a giant's or the star's own body stands out of its zone: it is only the frame's reference)
             foreach (Body b in o.Physics.Bodies)
@@ -430,9 +431,9 @@ public partial class FarMoonTest : Node
 
     static float ZoneRadius => OrbitRules.Shared.Space.ZoneRadius;
 
-    static bool Stays(Orbiter world, Orbiter b) => Spaceflight.Stays(OrbitRules.Shared, world, b);
+    static bool Stays(Orbiter world, Orbiter b) => WorldManager.Stays(OrbitRules.Shared, world, b);
 
-    static bool Touches(Orbiter a, Orbiter b) => Spaceflight.Touches(OrbitRules.Shared, a, b);
+    static bool Touches(Orbiter a, Orbiter b) => WorldManager.Touches(OrbitRules.Shared, a, b);
 
     /// <summary>Things on a surface gone round its map so far.</summary>
     static int WrapsOn(SurfaceZone s) => s.Wraps;

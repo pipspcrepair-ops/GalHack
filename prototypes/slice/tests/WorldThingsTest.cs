@@ -400,7 +400,7 @@ public partial class WorldThingsTest : FocusScene
         ChartMark made = charts.Marks.LastOrDefault();
         foreach (int x in Ticks(3)) yield return x;
         List<Visor.Marker> shown = _game.Visor.Markers().Where(m => m.Kind == "mark").ToList();
-        WorldKey onMoon = _game.Spaceflight.WorldKeyOf(moon), onStart = _game.Spaceflight.WorldKeyOf(start);
+        WorldKey onMoon = _game.Worlds.WorldKeyOf(moon), onStart = _game.Worlds.WorldKeyOf(start);
         Check(made != null && made != home && made.World == onMoon && shown.Count == 1 && shown[0].Tag == made.Label.ToUpperInvariant(),
             $"made on the moon's local map, the mark is on the moon's chart and the visor shows it there, alone ({string.Join(", ", shown.Select(m => m.Tag))}; made on {made?.World})");
         Check(!charts.On(onStart).Contains(made) && charts.On(onStart).Contains(home) && !charts.On(onMoon).Contains(home),

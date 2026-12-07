@@ -99,7 +99,7 @@ public sealed partial class Staging
         }
         else
         {
-            _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), _game.Start.X + 900, _game.Start.Z - 500);
+            _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), _game.Start.X + 900, _game.Start.Z - 500);
             for (int i = 0; i < 70; i++) yield return 0;
         }
         foreach (int x in _drive.Tap(Key.Tab)) yield return x;

@@ -124,7 +124,7 @@ public partial class Game
     /// <summary>A pod by its ID, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
     public CryoPod Pod(PodId id)
     {
-        foreach (SurfaceZone z in Spaceflight.AllZones())
+        foreach (SurfaceZone z in Worlds.AllZones())
             foreach (CryoPod p in z.Pods)
                 if (p.Id == id) return p;
         return null;
