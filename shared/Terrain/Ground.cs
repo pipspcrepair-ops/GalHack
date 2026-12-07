@@ -116,6 +116,9 @@ public sealed class Ground
     const float Step = 0.5f;
     const int Halvings = 7;
 
+    /// <summary>Steps walked down from a height asked before the walk is cut to the undug surface's reach.</summary>
+    const int UncappedSteps = 8;
+
     /// <summary>The most a column is climbed from inside its ground to its face, m.</summary>
     const float MostClimb = 64f;
 
@@ -127,10 +130,17 @@ public sealed class Ground
     public float Top(double x, double z, float from = float.PositiveInfinity)
     {
         float cx = Wrap(x, Width), cz = Wrap(z, Height);
-        float y = MathF.Min(from, Natural(cx, cz) + OverNatural);
+        // From the height asked, or the undug surface's reach over it: read only when the walk would be long, as it costs more than a step.
+        bool capped = float.IsPositiveInfinity(from);
+        float y = capped ? Natural(cx, cz) + OverNatural : from;
         for (float climbed = 0f; climbed < MostClimb && Solid(new Vector3(cx, y, cz)); climbed += 1f) y += 1f;
-        for (float floor = MinChunkY * S; y > floor; y -= Step)
+        for (int steps = 0; y > MinChunkY * S; y -= Step, steps++)
         {
+            if (!capped && steps == UncappedSteps)
+            {
+                capped = true;
+                y = MathF.Min(y, Natural(cx, cz) + OverNatural);
+            }
             if (!Solid(new Vector3(cx, y - Step, cz))) continue;
             float inside = y - Step, outside = y;
             for (int i = 0; i < Halvings; i++)

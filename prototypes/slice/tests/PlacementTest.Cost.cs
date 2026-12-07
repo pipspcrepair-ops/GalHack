@@ -35,6 +35,8 @@ public partial class PlacementTest
         var columns = new List<Vector2>();
         for (int i = 0; i < 400; i++) columns.Add(new Vector2(feet.X + (float)(rng.NextDouble() * 24 - 12), feet.Z + (float)(rng.NextDouble() * 24 - 12)));
         double w = ground.Width, hgt = ground.Height;
+        var under = new Dictionary<Vector2, float>();
+        foreach (Vector2 c in columns) under[c] = ground.Source.SurfaceHeight(Mathx.WrapX(c.X, w), Mathx.Wrap(c.Y, hgt));
 
         float OldNatural(float x, float z) => ground.Source.SurfaceHeight(Mathx.WrapX(x, w), Mathx.Wrap(z, hgt));
         float OldCollisionTop(float x, float z)
@@ -83,7 +85,7 @@ public partial class PlacementTest
         void Row(string what, string callers, Func<Vector2, float> before, Func<Vector2, float> after) =>
             GD.Print($"  cost: {what} ({callers}): {Per(before):F2} us a call before, {Per(after):F2} us after");
 
-        float Over(Vector2 c) => OldNatural(c.X, c.Y) + 2.4f;
+        float Over(Vector2 c) => under[c] + 2.4f;
         Row("the undug ground (GroundAt, GroundHeight -> Natural)", "per frame: the visor's marks, ambient exposure, the music; per tick: a vessel's height, a shot's sweep",
             c => OldNatural(c.X, c.Y), c => Zone.Grounds.Natural(c.X, c.Y));
         Row("the ground's top (GroundTop's ray -> Top)", "per frame: the build tool's ghost, 9 columns; per tick: sky traffic set down",
@@ -93,9 +95,9 @@ public partial class PlacementTest
         Row("the bike's ride height, its ground part (its density walk -> Top)", "per tick per bike",
             c => OldRideWalk(c.X, c.Y, Over(c)), c => Zone.Grounds.Top(c.X, c.Y, Over(c)));
         Row("the density at a point (store -> Solid)", "per tick per body: the stuck guard",
-            c => store.SampleDensity(new N.Vector3(c.X, OldNatural(c.X, c.Y) - 0.3f, c.Y)), c => Zone.Grounds.Density(new Vector3(c.X, OldNatural(c.X, c.Y) - 0.3f, c.Y)));
+            c => store.SampleDensity(new N.Vector3(c.X, under[c] - 0.3f, c.Y)), c => Zone.Grounds.Density(new Vector3(c.X, under[c] - 0.3f, c.Y)));
         Row("a cell's material (store -> Material)", "per tick: a mine's anchor; per dig: the tool",
-            c => (float)store.MaterialAt(Int3.Floor(new N.Vector3(c.X, OldNatural(c.X, c.Y) - 0.5f, c.Y))), c => (float)Zone.Grounds.Material(new Vector3(c.X, OldNatural(c.X, c.Y) - 0.5f, c.Y)));
+            c => (float)store.MaterialAt(Int3.Floor(new N.Vector3(c.X, under[c] - 0.5f, c.Y))), c => (float)Zone.Grounds.Material(new Vector3(c.X, under[c] - 0.5f, c.Y)));
         var clock = Stopwatch.StartNew();
         int spots = 0;
         foreach (Vector2 c in columns.GetRange(0, 40)) { Zone.Placement.Spot(Zone.Grounds.NaturalAt(c.X, c.Y), null, Body); spots++; }

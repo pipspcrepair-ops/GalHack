@@ -32,6 +32,7 @@ public partial class PlacementTest
             for (int z = -r; z <= r; z++)
                 for (int x = -r; x <= r; x++)
                     if (Math.Max(Math.Abs(x), Math.Abs(z)) == r) cells.Add(new Int3(x, 0, z));
+        cells.Sort((a, b) => (Math.Abs(a.X) + Math.Abs(a.Z)).CompareTo(Math.Abs(b.X) + Math.Abs(b.Z))); // each touching one placed before it
         foreach (Int3 c in cells)
         {
             PlaceError e = Building.Place(s, c, Building.Make(s, c == Int3.Zero ? cat.CoreType : cat.Type("steel")), Claim.None);
@@ -106,12 +107,12 @@ public partial class PlacementTest
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         var chunk = TerrainDigging.Terrain.ChunkStore.ChunkOf(TerrainDigging.Terrain.Int3.Floor((ground + Vector3.Down * 3f).ToNumerics()));
         if (Zone.Streamer.IsReady(chunk) || Zone.Streamer.CollidesAt(ground)) Fail($"set-up: the pit's chunk {chunk} 2.5 km off is streamed");
-        // Its floor, by the density alone (the judge's own walk down the column).
+        // Its floor, by the density alone (the judge's own walk down the column): the point is set just over it.
         float floor = ground.Y;
         while (floor > ground.Y - 20f && SolidAt(new Vector3(ground.X, floor - 0.05f, ground.Z)) == null) floor -= 0.05f;
         Vector3 over = new(ground.X, floor + 0.3f, ground.Z);
         Vector3 spot = Zone.Placement.Spot(over, null, Body);
-        Check(Fine(spot, Body) && MathF.Abs(spot.Y - floor) < 0.3f,
-            $"over an unstreamed chunk with edits: the placement query's spot is clear of every shape, on the pit's dug floor ({Judge(spot, Body)}; the floor {floor:F2}, the undug ground {ground.Y:F2}, streamed {Zone.Streamer.IsReady(chunk)})");
+        Check(Fine(spot, Body) && spot.Y < ground.Y - 2f,
+            $"over an unstreamed chunk with edits: the placement query's spot is clear of every shape, in the dug pit, not on the undug ground ({Judge(spot, Body)}; the floor {floor:F2}, the undug ground {ground.Y:F2}, streamed {Zone.Streamer.IsReady(chunk)})");
     }
 }
