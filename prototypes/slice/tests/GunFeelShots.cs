@@ -62,7 +62,7 @@ public partial class GunFeelShots : Node
         foreach (int x in drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = _light == "torch" ? 0.0 : 0.33;
+        Harness.TimeOfDay(_game.Zone, _light == "torch" ? 0.0 : 0.33);
         if (_light == "torch") _game.Torch.Visible = true;
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _play.WakeAndLeave((_, _) => { })) yield return x;

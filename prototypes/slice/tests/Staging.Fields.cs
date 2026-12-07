@@ -20,7 +20,7 @@ public partial class Staging
     IEnumerable<int> FieldViews()
     {
         string dir = _args.GetValueOrDefault("dir", "user://fields");
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         FieldRig rig = FieldRig.Build(_game, FlatSpot(_game.Survivor.WorldFeet, 30f));
         Vessel v = rig.Room;

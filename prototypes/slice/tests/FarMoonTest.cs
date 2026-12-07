@@ -228,7 +228,7 @@ public partial class FarMoonTest : Node
     // ---- Out to the moon -------------------------------------------------------------------------------------------------------
 
     /// <summary>The moon's centre in the world the Skiff is in, where the system has it now.</summary>
-    Vector3 MoonAt() => Spaceflight.FromSystem(_game.Orbit, _model.Position(_moon, _game.Orbit.Days())).ToGodot();
+    Vector3 MoonAt() => Spaceflight.FromSystem(_game.Orbit, _model.Position(_moon, _game.Orbit.Days)).ToGodot();
 
     /// <summary>Over the moon on the Skiff's side, clear of its band: where the flight out stops.</summary>
     Vector3 OverTheMoon()
@@ -260,7 +260,7 @@ public partial class FarMoonTest : Node
             if (_game.Zone != was && _game.Zone is OrbitZone into && into.Home.Body == _moon && Flight.Crossings.Count > 0)
             {
                 Crossing c = Flight.Crossings[^1];
-                D3 moon = _model.Position(_moon, into.Days());
+                D3 moon = _model.Position(_moon, into.Days);
                 placeJump = (float)(Spaceflight.ToSystem(was, c.PositionBefore) - Spaceflight.ToSystem(into, c.PositionAfter)).Length;
                 N.Vector3 Seat(OrbitZone o, N.Vector3 at, N.Quaternion turn) => N.Vector3.Transform(N.Vector3.Normalize(Spaceflight.FromSystem(o, moon) - at), N.Quaternion.Conjugate(turn));
                 viewJump = Mathf.RadToDeg(Seat(was, c.PositionBefore, c.RotationBefore).ToGodot().AngleTo(Seat(into, c.PositionAfter, c.RotationAfter).ToGodot()));

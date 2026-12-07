@@ -22,7 +22,7 @@ public sealed partial class Staging
         foreach (int x in Seated()) yield return x;
         Vessel v = Skiff;
         _game.Visor.Visible = false;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         float pitch = (float)Num("pitch", 2) * Mathf.Pi / 180f;
         float[] yaws = Floats("yaws", "0,90,180,270");
         float[] heights = Floats("heights", "320,700,1000");
@@ -144,7 +144,7 @@ public sealed partial class Staging
                     Vector3 ahead = flat * MathF.Cos(p) + Vector3.Down * MathF.Sin(p);
                     for (int i = 0; i < 8; i++)
                     {
-                        _game.Zone.Sky.TimeOfDay = time;
+                        Harness.TimeOfDay(_game.Zone, time);
                         if (_game.Orbit?.Globe is { } globe)
                         {
                             globe.GetNode<Node3D>("Ground").Visible = !hide.Contains("sheet");

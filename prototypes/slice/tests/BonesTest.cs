@@ -130,7 +130,7 @@ public partial class BonesTest : Node
         PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         GD.Print($"-- {world} --");
         HeldAim(_game.Zone.Wildlife.Life);
         foreach (int x in Settlement(family)) yield return x;

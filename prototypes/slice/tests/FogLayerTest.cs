@@ -84,8 +84,8 @@ public partial class FogLayerTest : Node
         var zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;
         zone.Wildlife.Frozen = true;
-        zone.Sky.Paused = true;
-        zone.Sky.TimeOfDay = 0.45;
+        zone.Game.ClockScale = 0;
+        Harness.TimeOfDay(zone, 0.45);
         var env = zone.Sky.Environment;
         var sim = zone.Weather.Sim;
         var sky = _game.Surface.Planet.Sky;

@@ -78,7 +78,7 @@ public partial class DarkTest : Node
 
     float At(Vector3 p, double time)
     {
-        _game.Zone.Sky.TimeOfDay = time;
+        Harness.TimeOfDay(_game.Zone, time);
         _game.Zone.Sky.Apply();
         return Light.LightAt(p);
     }
@@ -109,7 +109,7 @@ public partial class DarkTest : Node
         zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim.Snap(WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
-        zone.Sky.Paused = true;
+        zone.Game.ClockScale = 0;
 
         // The open ground, by day and by night.
         Vector3 outside = _game.Bunker.Ahead(8f);

@@ -115,7 +115,7 @@ public partial class StartleTest : Node
         PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         if (_folk.Again) WildFolkRunUpright(_game.Zone.Wildlife.Life);
         GD.Print($"-- a settlement, {(runs ? "the way in, watched" : night ? "a night by their homes" : inside ? "in a building" : "in the open")}, {world} --");
@@ -224,7 +224,7 @@ public partial class StartleTest : Node
         GD.Print($"  ({town.People.Count} people, {homes[0].Count()} of them at home by the sleeper, {(place.Roofed(town.World(home + Vector3.Up)) ? "under a roof" : "in the open")})");
         foreach (var (time, name) in new[] { (0.82, "evening"), (0.02, "midnight"), (0.3, "morning") })
         {
-            _game.Zone.Sky.TimeOfDay = time;
+            Harness.TimeOfDay(_game.Zone, time);
             foreach (int x in Watch(town, place, $"the {name}", null, 40, home)) yield return x;
         }
     }

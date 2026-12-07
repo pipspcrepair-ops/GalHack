@@ -50,8 +50,8 @@ public partial class PopRoute
     IEnumerable<int> Turn(Vector3 over, bool storm = false)
     {
         var zone = _game.Zone;
-        zone.Sky.TimeScale = 0f;
-        zone.Sky.TimeOfDay = _day;
+        zone.Game.ClockScale = 0;
+        Harness.TimeOfDay(zone, _day);
         // The HUD turns with the view (compass, markers): only the world is compared.
         var huds = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(c => c.Visible).ToList();
         foreach (CanvasLayer c in huds) c.Visible = false;
@@ -103,7 +103,7 @@ public partial class PopRoute
             }
         }
         foreach (CanvasLayer c in huds) c.Visible = true;
-        zone.Sky.TimeScale = 1f;
+        zone.Game.ClockScale = 1;
     }
 
     /// <summary>

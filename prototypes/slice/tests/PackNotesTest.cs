@@ -91,7 +91,7 @@ public partial class PackNotesTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
-        _game.Zone.Sky.TimeOfDay = 0.4;
+        Harness.TimeOfDay(_game.Zone, 0.4);
         Vector3 site = _play.FlatSpot(_game.Start, 40f, span: 12f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;

@@ -239,7 +239,7 @@ public partial class DeepSite : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        Sim.Clock.Time01 = (float)Patch.Zone.Sky.TimeOfDay;
+        Sim.Clock.Time01 = (float)Patch.Zone.TimeOfDay;
         Sim.Frozen = Patch.Frozen;
         _at = GlobalPosition;
         SeePeople();

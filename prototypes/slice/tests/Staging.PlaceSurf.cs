@@ -233,7 +233,7 @@ public sealed partial class Staging
         _game.Survivor.PlaceOutside(stand.ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(600)) yield return x;
-        _game.Zone.Sky.TimeOfDay = LocalDay();
+        Harness.TimeOfDay(_game.Zone, LocalDay());
         stand = _game.Survivor.WorldFeet;
         int ahead = Math.Clamp(near + 6, 0, road.Count - 1);
         Vector3 look = planet.NearestCopy(new Vector3((float)road.X[ahead], road.Y[ahead] + 2.5f, (float)road.Z[ahead]), stand)
@@ -320,7 +320,7 @@ public sealed partial class Staging
         // Seen as the player sees it, standing in the corner with the torch on.
         _game.Survivor.PlaceOutside((eye + Vector3.Down * 1.6f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
-        _game.Zone.Sky.TimeOfDay = LocalDay();
+        Harness.TimeOfDay(_game.Zone, LocalDay());
         _game.Torch.Visible = true;
         foreach (int x in _drive.LookAt(look, 30)) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -373,7 +373,7 @@ public sealed partial class Staging
         _game.Survivor.PlaceOutside(feet.ToNumerics());
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(settle)) yield return x;
-        _game.Zone.Sky.TimeOfDay = LocalDay();
+        Harness.TimeOfDay(_game.Zone, LocalDay());
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in Shot(file)) yield return x;

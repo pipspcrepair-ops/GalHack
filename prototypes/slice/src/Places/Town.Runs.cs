@@ -103,8 +103,8 @@ public sealed partial class Town
         }
         if (_planning != null || p.Looks == null || _places?.Zone.Planet is not PlanetWorld planet) return false;
         // Only with the day to get there, search and get home in, with time to spare.
-        float time = (float)_places.Zone.Sky.TimeOfDay, end = MathF.Min(p.Figure.Routine?.Out is { Length: 2 } o && o[1] > o[0] ? o[1] : 0.78f, 0.78f);
-        float seconds = (end - time) * _places.Zone.Sky.System.DayMinutes * 60f / MathF.Max(0.01f, _places.Zone.Sky.TimeScale);
+        float time = (float)_places.Zone.TimeOfDay, end = MathF.Min(p.Figure.Routine?.Out is { Length: 2 } o && o[1] > o[0] ? o[1] : 0.78f, 0.78f);
+        float seconds = (end - time) * _places.Zone.Sky.System.DayMinutes * 60f / MathF.Max(0.01f, (float)_places.Zone.Game.ClockScale);
         if (seconds < 120f) return false;
         Vector3 gate = At(Gate);
         var ask = new Ask
@@ -464,7 +464,7 @@ public sealed partial class Town
     bool Late(Person p)
     {
         float end = MathF.Min(p.Figure.Routine?.Out is { Length: 2 } o && o[1] > o[0] ? o[1] : 0.78f, 0.78f);
-        float left = (end - (float)_places.Zone.Sky.TimeOfDay) * _places.Zone.Sky.System.DayMinutes * 60f / MathF.Max(0.01f, _places.Zone.Sky.TimeScale);
+        float left = (end - (float)_places.Zone.TimeOfDay) * _places.Zone.Sky.System.DayMinutes * 60f / MathF.Max(0.01f, (float)_places.Zone.Game.ClockScale);
         return left < Flat(p.Pos - At(Gate)) * 1.5f / MathF.Max(0.5f, p.Speed) + 30f;
     }
 

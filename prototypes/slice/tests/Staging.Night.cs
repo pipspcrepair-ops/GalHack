@@ -132,7 +132,7 @@ public sealed partial class Staging
         _game.FixedCamera = null;
         _game.Survivor.PlaceOutside(from.ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
-        _game.Zone.Sky.TimeOfDay = MidnightAt();
+        Harness.TimeOfDay(_game.Zone, MidnightAt());
         foreach (int x in ToOrbit()) yield return x;
         if (!_game.InOrbit) yield break;
         // On up a while, for the world below to fit the view.
@@ -219,7 +219,7 @@ public sealed partial class Staging
         {
             _game.FixedCamera = new Transform3D(Basis.LookingAt((look - eye).Normalized(), Vector3.Up), eye);
             if (i % 60 == 2) night = MidnightAt(); // the sky is the real one: midnight where the eye stands now
-            _game.Zone.Sky.TimeOfDay = night;
+            Harness.TimeOfDay(_game.Zone, night);
             yield return 0;
             if (i > 120 && _game.Zone.Streamer.Settled && ready()) break;
         }

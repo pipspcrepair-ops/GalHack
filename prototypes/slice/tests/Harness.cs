@@ -77,6 +77,20 @@ public sealed class Harness
         foreach (int x in trip) yield return x;
     }
 
+    /// <summary>
+    /// TEST SHORTCUT (printed): the galaxy clock's start (<see cref="Game.Game.StartTimeOfDay"/>) moved so <paramref name="world"/>
+    /// reads the hour <paramref name="t"/> now, its whole days kept (<see cref="Days"/> for a moment days away). It is one clock, so
+    /// every world's sky moves with it. Holding the time is <see cref="Game.Game.ClockScale"/> 0.
+    /// </summary>
+    public static void TimeOfDay(SurfaceZone world, double t) => Days(world, Math.Floor(world.Days) + t);
+
+    /// <summary>The same shortcut to a moment in days on its system's clock (printed).</summary>
+    public static void Days(SurfaceZone world, double days)
+    {
+        world.Game.StartTimeOfDay += days - world.Days;
+        GD.Print($"  (setup: {world.Name}'s sky set to day {days:F3} on the game's one clock)");
+    }
+
     /// <summary>The world the sleeper is in, as its key.</summary>
     public WorldKey Here()
     {

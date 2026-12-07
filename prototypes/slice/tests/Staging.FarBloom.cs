@@ -39,7 +39,7 @@ public sealed partial class Staging
         var env = sky.Environment;
         var world = _game.Zone.Planet;
         FarLights far = _game.Zone.Pois.Far;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -54,11 +54,11 @@ public sealed partial class Staging
             var up = new float[1000];
             for (int k = 0; k < up.Length; k++)
             {
-                sky.TimeOfDay = k / 1000.0;
+                Harness.TimeOfDay(_game.Zone, k / 1000.0);
                 sky.Track();
                 up[k] = sky.ToSun.Y;
             }
-            sky.TimeOfDay = was;
+            Harness.TimeOfDay(_game.Zone, was);
             int noon = Array.IndexOf(up, up.Max());
             if (when == "day") return noon / 1000.0;
             if (when == "night") return Array.IndexOf(up, up.Min()) / 1000.0;
@@ -81,7 +81,7 @@ public sealed partial class Staging
             _game.Survivor.PlaceOutside(((eye with { Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 0.3f }) + back.Normalized() * 3f).ToNumerics());
             for (int i = 0; i < settle || !_game.Zone.Streamer.Settled && i < 1800; i++)
             {
-                if (i % 60 == 2) sky.TimeOfDay = TimeFor(when);
+                if (i % 60 == 2) Harness.TimeOfDay(_game.Zone, TimeFor(when));
                 Look(eye, look);
                 yield return 0;
             }
@@ -98,7 +98,7 @@ public sealed partial class Staging
         foreach (int x in At(meadow, Ground(Ahead(start, 0.6f, 80f)) + Vector3.Up * 1f, "day")) yield return x;
         foreach (int x in Snap("meadow-day")) yield return x;
         // The sun's sky, the sun 15 degrees up (its disc is meant to be the brightest thing in sight).
-        sky.TimeOfDay = TimeFor("morning");
+        Harness.TimeOfDay(_game.Zone, TimeFor("morning"));
         sky.Track();
         Vector3 sun = sky.ToSun;
         foreach (int x in At(meadow, meadow + (sun with { Y = sun.Y * 0.6f }) * 100f, "morning")) yield return x;

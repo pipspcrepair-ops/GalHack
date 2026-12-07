@@ -181,6 +181,43 @@ public partial class ClimateTest
         _game.ClockScale = 1;
     }
 
+    /// <summary>
+    /// The same shut room set in the start world's orbit, a world kept running by a second sleeper there and not drawn (the local
+    /// sleeper stays on the ground): its power and fuel and its rooms' air tick on that world's own tick, against the galaxy clock
+    /// (root-fix task T2.4 slice 1c). A second of it is made from the blueprint; its air starts cold (STAGING) and its generator has fuel to burn.
+    /// </summary>
+    IEnumerable<int> Undrawn(string blueprint)
+    {
+        var climate = Zone.Data.Rules.Climate;
+        var band = Zone.Data.Rules.ClimateNode;
+        for (int i = 0; i < 60 * 120 && !_game.Spaceflight.LoadOrbit(); i++) yield return 0;
+        Slice.Orbit.OrbitZone orbit = _game.Orbit;
+        if (!Check(orbit is { Ready: true }, "the start world's orbit is made, to set a room in")) yield break;
+        // Open space over its shell, toward the zone's centre.
+        N.Vector3 o = orbit.ToGlobe(N.Vector3.Zero);
+        N.Vector3 up = o.LengthSquared() > 1f ? N.Vector3.Normalize(o) : N.Vector3.UnitY;
+        Vector3 at = orbit.ToWorld(up * MathF.Max(o.Length(), orbit.ShellRadius + 3000f)).ToGodot();
+        Slice.Player.Sleeper second = null;
+        foreach (int x in _drive.Harness.AddSleeper(_game.Worlds.WorldKeyOf(orbit), at, s => second = s)) yield return x;
+        Vessel room = Vessel.SpawnBase(orbit, TestRows.Ours(Blueprint.Load(blueprint, Zone.Data.Catalogue, out _)), (at + new Vector3(30f, 0f, 0f)).ToNumerics(), 0f);
+        room.Storage.Add("biofuel", 20);
+        foreach (int x in _drive.Wait(2)) yield return x;
+        int sealedRooms = 0;
+        foreach (Room r in room.Rooms.Rooms)
+            if (room.AirOf(r) is { } air) { air.Temperature = -60; sealedRooms++; } // STAGING: as if it had stood a long while unpowered
+        double fuel = room.Storage.Count("biofuel") + room.Power.BurningUnits, clock = _game.Clock;
+        _game.ClockScale = AirSpeedUp;
+        for (int i = 0; i < 60 * 30 && !(room.AirOf(room.Rooms.Rooms.First(r => r.Sealed)) is { } a && a.Temperature >= band.LowC); i++) yield return 0;
+        _game.ClockScale = 1;
+        var warmed = room.AirOf(room.Rooms.Rooms.First(r => r.Sealed));
+        double burnt = fuel - (room.Storage.Count("biofuel") + room.Power.BurningUnits);
+        Check(_game.Zone != orbit && !Driver.Parked(orbit) && sealedRooms > 0 && room.Powered && burnt > 0 && warmed.Temperature >= band.LowC,
+            $"on a running world that isn't drawn ({orbit.Name}, a second sleeper in it; {_game.Zone.Name} drawn), a room's power ticks (powered {room.Powered}, {burnt:F3} fuel burnt) "
+            + $"and its air with it: from -60 to {warmed.Temperature:F0} °C (comfortable {band.LowC:F0}) in {_game.Clock - clock:F0} s of the clock");
+        second.Connected = false; // the orbit parks again
+        foreach (int x in _drive.Wait(2)) yield return x;
+    }
+
     /// <summary>A shut room in a place in a blizzard: warmer than out there, not comfortable; its door open, it is out there.</summary>
     IEnumerable<int> PlaceRoom()
     {

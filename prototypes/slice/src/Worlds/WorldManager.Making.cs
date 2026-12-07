@@ -61,12 +61,11 @@ public partial class WorldManager
         Func<float, float, float> coverage = clouds == null ? null : (u, v) => clouds.Coverage(u * w, v * h, cover, drift, scale);
         var orbit = new OrbitZone(s.Planet, s.Data, Rules, s.Physics.Zone.Ceiling, coverage)
         {
-            Settings = Game.Settings, View = Game, Visible = false, Surfaces = s.Sky.Surfaces,
+            Settings = Game.Settings, Game = Game, Visible = false, Surfaces = s.Sky.Surfaces,
         };
         Home.Orbits.Add(orbit);
         Ledger = new ZoneLedger(Game.LedgerFolder ?? System.IO.Path.Combine(OS.GetUserDataDir(), "zones", $"{Game.World.Seed}")) { Kept = KeptInLedger };
         orbit.Home.Surface = s;
-        orbit.Days = () => Days();
         LightBodies(s);
         MakeMoons(orbit);
         return orbit;
@@ -182,7 +181,7 @@ public partial class WorldManager
         {
             if (b.Spec == null || b == o.Home.Body || OrbitOf(b) != null) continue;
             if (Stays(Rules, o.Home.Body, b) || !Touches(Rules, o.Home.Body, b)) continue;
-            if (Spaceflight.FromSystem(o, model.Position(b, o.Days())).ToGodot().DistanceTo(eye) - b.Radius > Rules.Space.MakeMoonWithin) continue;
+            if (Spaceflight.FromSystem(o, model.Position(b, o.Days)).ToGodot().DistanceTo(eye) - b.Radius > Rules.Space.MakeMoonWithin) continue;
             Make(b, out bool started);
             if (started) GD.Print($"[{Charts.Tidy(b.Name)}'s orbit world is being made: {Apart(o.Home.Body, b) / 1000:F1} km from {o.Home.Name}]");
         }
@@ -212,7 +211,7 @@ public partial class WorldManager
         float ceiling = Rules.OrbitAltitude("default");
         var zone = new SurfaceZone
         {
-            Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Data = home.Data, Spec = body.Spec, Context = new BuildContext { Share = system.ShareFor(body) }, SkySurfaces = system.Surfaces, Body = body,
+            Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Game = Game, Data = home.Data, Spec = body.Spec, Context = new BuildContext { Share = system.ShareFor(body) }, SkySurfaces = system.Surfaces, Body = body,
             MakeLater = !now, Visible = false,
         };
         AddWorld(zone);
@@ -258,10 +257,9 @@ public partial class WorldManager
             bool clear = w.Sky.Density < SurfaceWeather.NoAir;
             orbit = new OrbitZone(w, start.Data, Rules, ceiling, clear ? (_, _) => 0f : null)
             {
-                Name = "Orbit" + home.Name, Settings = Game.Settings, View = Game, Visible = false, Surfaces = system.Surfaces, DrawLater = true,
+                Name = "Orbit" + home.Name, Settings = Game.Settings, Game = Game, Visible = false, Surfaces = system.Surfaces, DrawLater = true,
             };
             orbit.Home.Surface = home;
-            orbit.Days = () => Days();
             system.Orbits.Add(orbit);
         }
         else orbit = StarSpace(root, system);
@@ -325,9 +323,8 @@ public partial class WorldManager
         {
             Centre = SideOf(system.System, body) * high,
             Name = "Orbit" + (system == Home ? "" : $"Star{system.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
-            View = Game, Visible = false, Surfaces = system.Surfaces,
+            Game = Game, Visible = false, Surfaces = system.Surfaces,
         };
-        orbit.Days = () => Days();
         system.Orbits.Add(orbit);
         return orbit;
     }

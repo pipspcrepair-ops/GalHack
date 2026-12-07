@@ -58,12 +58,12 @@ public partial class PopRoute
         foreach (CanvasLayer l in layers) l.Visible = false;
         string dir = _args.GetValueOrDefault("out-dir", ProjectSettings.GlobalizePath("user://pinholes"));
         DirAccess.MakeDirRecursiveAbsolute(dir);
-        zone.Sky.TimeScale = 0f;
+        zone.Game.ClockScale = 0;
         env.BackgroundColor = new Color(1f, 0f, 1f); // the flat sky's, shown only while it stands in for the sky
         var cases = bisect ? PinLayers.Select(l => "-" + l.Name).Prepend("all").Append("-shadows").Append("flat sky").Append("no msaa").ToList() : new List<string> { "all", "-cover", "flat sky" };
         foreach (var (hour, label) in bisect ? new[] { (Staging.HighSun(_game, false), "night"), (Staging.HighSun(_game), "day") } : new[] { (Staging.HighSun(_game, false), "night") })
         {
-            zone.Sky.TimeOfDay = hour;
+            Harness.TimeOfDay(zone, hour);
             var views = new[] { ("standing", 1.7f, -4f, 0.02f, false), ("back", 1.7f, -4f, 0.02f, true), ("low", 12f, -8f, 0.4f, false), ("flying", 60f, -14f, 1.2f, false) };
             foreach (var (view, up, pitch, move, back) in bisect ? views : views[..3])
             {
@@ -122,7 +122,7 @@ public partial class PopRoute
             }
         }
         _game.FixedCamera = null;
-        zone.Sky.TimeScale = 1f;
+        zone.Game.ClockScale = 1;
         foreach (CanvasLayer l in layers) l.Visible = true;
     }
 

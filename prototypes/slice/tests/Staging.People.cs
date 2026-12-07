@@ -64,7 +64,7 @@ public sealed partial class Staging
 
     IEnumerable<int> FolkView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = Folder("folk");
         foreach (int x in _drive.UntilSettled()) yield return x;
@@ -208,7 +208,7 @@ public sealed partial class Staging
 
     IEnumerable<int> CrowdView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = Folder("crowd");
         Vector3 from = _game.Survivor.WorldFeet;
@@ -222,12 +222,12 @@ public sealed partial class Staging
         double noon = 0.5, brightest = -1;
         for (int k = 0; k < 24; k++)
         {
-            _game.Zone.Sky.TimeOfDay = k / 24.0;
+            Harness.TimeOfDay(_game.Zone, k / 24.0);
             yield return 0;
             yield return 0;
             if (_game.Zone.Sky.ToSun.Y > brightest) { brightest = _game.Zone.Sky.ToSun.Y; noon = k / 24.0; }
         }
-        _game.Zone.Sky.TimeOfDay = noon - 0.06;
+        Harness.TimeOfDay(_game.Zone, noon - 0.06);
         foreach (int x in _drive.Wait(300)) yield return x;
         Town town = p.Memory.Town;
         var people = town.People.Where(q => !q.Dead && !p.Roofed(p.ToWorld(q.Pos) + Vector3.Up * 0.1f)).ToList();
@@ -289,7 +289,7 @@ public sealed partial class Staging
             .ThenByDescending(s => s.Instance.Townsfolk.People.Count).ThenBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)).FirstOrDefault();
         if (site == null) { GD.Print("(no town on this world)"); yield break; }
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.Wait(300)) yield return x;
         Place p = _game.Places.PlaceOf(site);
@@ -332,7 +332,7 @@ public sealed partial class Staging
 
     IEnumerable<int> FaunaView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = Folder("fauna");
         // --bodies=pieces: drawn the old way, a node a rig piece (to compare with the one skinned body).
@@ -343,7 +343,7 @@ public sealed partial class Staging
         WildlifePatch patch = _game.Zone.Wildlife;
         patch.Frozen = true;
         Vector3 spot = Ground(Play.FlatSpot(_game.Survivor.WorldFeet, 30f, span: 16f));
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42); // the climb took the day
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42)); // the climb took the day
         var everyone = life.Moving.Where(s => !s.Flies && s.Plan != BodyPlan.Giant).Take(7).ToList();
         Species giant = life.Moving.FirstOrDefault(s => s.Plan == BodyPlan.Giant);
         GD.Print($"({life.World.Climate} {life.World.TempC:F0} C, vacuum {life.World.Vacuum}: {life.Moving.Count()} kinds)");
@@ -386,7 +386,7 @@ public sealed partial class Staging
     /// </summary>
     IEnumerable<int> PeoplePerf()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;

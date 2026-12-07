@@ -78,11 +78,11 @@ public sealed partial class Staging
         double noon = 0.5, brightest = -1;
         for (int k = 0; k < 24; k++)
         {
-            _game.Zone.Sky.TimeOfDay = k / 24.0;
+            Harness.TimeOfDay(_game.Zone, k / 24.0);
             yield return 0;
             if (_game.Zone.Sky.ToSun.Y > brightest) { brightest = _game.Zone.Sky.ToSun.Y; noon = k / 24.0; }
         }
-        _game.Zone.Sky.TimeOfDay = noon - 0.04;
+        Harness.TimeOfDay(_game.Zone, noon - 0.04);
     }
 
     IEnumerable<int> PeoplesView()
@@ -250,7 +250,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(30)) yield return x;
         GD.Print($"  by day: {town.People.Count(q => !town.AtNight(q))} of {town.People.Count} out");
         foreach (int x in Shot(Path.Combine(dir, "day.png"))) yield return x;
-        _game.Zone.Sky.TimeOfDay = Num("night", 0.86);
+        Harness.TimeOfDay(_game.Zone, Num("night", 0.86));
         foreach (int x in _drive.Wait(1500)) yield return x;
         Look(eye, c + Vector3.Up * 1f);
         GD.Print($"  at night: {town.People.Count(town.AtNight)} of {town.People.Count} at home for the night, {town.People.Count(q => !town.AtNight(q) && q.Role == "guard")} guards out");

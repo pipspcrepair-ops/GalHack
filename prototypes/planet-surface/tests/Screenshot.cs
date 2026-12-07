@@ -681,7 +681,7 @@ public partial class Screenshot : Node
                 _main.Fly.Begin(pos, -Mathf.DegToRad(heading), Mathf.DegToRad(pitch));
                 _main.Player.ProcessMode = ProcessModeEnum.Disabled;
                 _main.Sky.TimeOfDay = _spec.TimeFor?.Invoke(_main) ?? _spec.Time;
-                _main.Sky.Paused = true;
+                _main.Paused = true;
                 if (_spec.Weather is WeatherKind kind) _main.Weather.Snap(kind, _spec.Ground);
                 if (!_args.TryGetValue("hud", out string hud) || hud != "1") _main.Hud.HideAll();
                 if (_args.TryGetValue("debug", out string debug)) _main.Sky.DebugView(int.Parse(debug));

@@ -50,8 +50,8 @@ public sealed partial class Staging
     IEnumerable<int> Midnight()
     {
         Stars.Finish();
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.0);
-        _game.Zone.Sky.Paused = true;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.0));
+        _game.ClockScale = 0;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.Wait(30)) yield return x;
     }
@@ -254,21 +254,21 @@ public sealed partial class Staging
         if (space) foreach (int x in Seated()) yield return x;
         Stars.Finish();
         PlanetSurface.Skies.SkyRig sky = _game.Surface.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         double best = 0.0;
         float bestScore = float.MaxValue;
         for (int k = 0; k < 288; k++)
         {
             double t = k / 288.0;
-            sky.TimeOfDay = t;
+            Harness.TimeOfDay(_game.Surface, t);
             sky.Track();
             float up = Mathf.RadToDeg(MathF.Asin(Math.Clamp(_game.Spaceflight.LookAlong(Stars.ToHole).Y, -1f, 1f)));
             float sun = sky.SunAt(t).Y;
             float score = MathF.Abs(up - 30f) + (sun < -0.3f ? 0f : 200f + sun * 100f);
             if (score < bestScore) (bestScore, best) = (score, t);
         }
-        sky.TimeOfDay = Num("time", best);
+        Harness.TimeOfDay(_game.Surface, Num("time", best));
         sky.Track();
         foreach (int x in _drive.Wait(30)) yield return x;
         Galaxy g = Stars.Galaxy;
@@ -308,8 +308,8 @@ public sealed partial class Staging
         foreach (int x in Seated()) yield return x;
         Vessel v = Skiff;
         PlanetSurface.Skies.SkyRig sky = _game.Surface.Sky;
-        sky.TimeOfDay = Num("time", 0.40);
-        sky.Paused = true;
+        Harness.TimeOfDay(_game.Surface, Num("time", 0.40));
+        _game.ClockScale = 0;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         float zoom = (float)Num("fov", 8), wide = _game.Settings.Fov;
@@ -361,7 +361,7 @@ public sealed partial class Staging
         _game.Controls.ReleaseAll();
         _game.Visor.Visible = false;
         PlanetSurface.Skies.SkyRig sky = _game.Surface.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         OrbitZone o = _game.Orbit;
         PlanetSurface.Skies.StarSystem model = _game.Surface.Planet.StarSystem;
         double days = sky.Days;
@@ -420,13 +420,13 @@ public sealed partial class Staging
     IEnumerable<int> SunLook()
     {
         PlanetSurface.Skies.SkyRig sky = _game.Surface.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         float want = Mathf.DegToRad((float)Num("up", 12));
         double best = 0.3;
         for (double t = 0.15; t < 0.5; t += 0.0025)
             if (MathF.Abs(MathF.Asin(sky.SunAt(t).Y) - want) < MathF.Abs(MathF.Asin(sky.SunAt(best).Y) - want)) best = t;
-        sky.TimeOfDay = best;
+        Harness.TimeOfDay(_game.Surface, best);
         sky.Track();
         foreach (int x in _drive.Wait(30)) yield return x;
         _game.Visor.Visible = false;
@@ -453,7 +453,7 @@ public sealed partial class Staging
     IEnumerable<int> EclipseView()
     {
         PlanetSurface.Skies.SkyRig sky = _game.Surface.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         PlanetSurface.Skies.StarSystem model = _game.Surface.Planet.StarSystem;
@@ -471,7 +471,7 @@ public sealed partial class Staging
         float zoom = (float)Num("fov", 40), wide = _game.Settings.Fov;
         foreach (var (tag, at) in new[] { ("a-before", When(0.0) - 0.01), ("b-half", When(0.5)), ("c-nine-tenths", When(0.9)), ("d-deepest", peak) })
         {
-            sky.Days = at;
+            Harness.Days(_game.Surface, at);
             foreach (int x in _drive.Wait(8)) yield return x;
             _game.FixedCamera = null;
             foreach (int x in _drive.Wait(2)) yield return x;
@@ -487,7 +487,7 @@ public sealed partial class Staging
         _game.Settings.Fov = wide;
         _game.Camera.Fov = wide;
         foreach (int x in Seated()) yield return x;
-        sky.Days = peak;
+        Harness.Days(_game.Surface, peak);
         foreach (int x in UpAndOut()) yield return x;
         // From up here, down at the globe: the moon's shadow on it.
         Vector3 centre = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), eye = _game.Camera.GlobalPosition;

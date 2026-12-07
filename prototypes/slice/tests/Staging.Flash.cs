@@ -42,7 +42,7 @@ public sealed partial class Staging
         var sky = _game.Zone.Sky;
         var m = (ShaderMaterial)sky.Environment.Sky.SkyMaterial;
         for (int i = 0; i < 1200 && !m.GetShaderParameter("galaxy_on").AsBool(); i++) yield return 0;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         // The heart's way in the sky: the sky looks the galaxy up in its catalogue's frame (star_turn).
         Vector3 Heart() => (m.GetShaderParameter("star_turn").AsBasis().Transposed() * m.GetShaderParameter("galaxy_hole").AsVector3()).Normalized();
         double hour = Num("time", -1);
@@ -55,14 +55,14 @@ public sealed partial class Staging
             {
                 for (int k = 0; k < 400; k++)
                 {
-                    sky.TimeOfDay = k / 400.0;
+                    Harness.TimeOfDay(_game.Zone, k / 400.0);
                     sky.Track();
                     if (sky.ToSun.Y < under && Heart().Y > best) (best, hour) = (Heart().Y, k / 400.0);
                 }
                 if (best > 0.05f) break;
             }
         }
-        sky.TimeOfDay = hour;
+        Harness.TimeOfDay(_game.Zone, hour);
         sky.Track();
         Vector3 sun = sky.ToSun, heart = Heart();
         float hole = m.GetShaderParameter("galaxy_hole_size").AsVector4().Z / m.GetShaderParameter("galaxy_hole").AsVector3().Length();
@@ -138,14 +138,14 @@ public sealed partial class Staging
             {
                 for (int k = 0; k < 200; k++)
                 {
-                    sky.TimeOfDay = k / 200.0;
+                    Harness.TimeOfDay(_game.Zone, k / 200.0);
                     sky.Track();
                     if (sky.ToSun.Y < under && sky.Drawn.FirstOrDefault(d => d.Body == target) is { Body: not null } seenThere && seenThere.Direction.Y > best.Up)
                         best = (k / 200.0, seenThere.Direction.Y);
                 }
                 if (best.Up > 0.05f) break;
             }
-            sky.TimeOfDay = best.At;
+            Harness.TimeOfDay(_game.Zone, best.At);
             sky.Track();
             if (best.Up <= 0.05f || sky.Drawn.FirstOrDefault(d => d.Body == target) is not { Body: not null } shown) continue;
             m.SetShaderParameter("galaxy_on", false);
@@ -155,7 +155,7 @@ public sealed partial class Staging
                 foreach (int x in Pass(System.FormattableString.Invariant($"facing {target.Name} at {best.At:F3}, its disc {px} px"), high, 40, f => Near(shown.Direction, f))) yield return x;
             }
         }
-        sky.TimeOfDay = hour;
+        Harness.TimeOfDay(_game.Zone, hour);
         sky.Track();
         m.SetShaderParameter("galaxy_on", true);
         Zoom(wide);
@@ -198,7 +198,7 @@ public sealed partial class Staging
                 _game.Zone.Weather.Sim.Snap(weather);
                 foreach (var (time, at) in times)
                 {
-                    sky.TimeOfDay = at;
+                    Harness.TimeOfDay(_game.Zone, at);
                     sky.Track();
                     when = System.FormattableString.Invariant($"at {time}, {at:F3} of the day (the sun {Mathf.RadToDeg(MathF.Asin(sky.ToSun.Y)):F1} degrees up), in {weather}");
                     Func<int, Vector3> look = time == "noon" ? f => Near(way.Rotated(Vector3.Up, 0.5f * MathF.Sin(f * MathF.Tau / 300f)) + Vector3.Down * 0.01f, f)

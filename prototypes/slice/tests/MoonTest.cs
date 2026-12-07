@@ -152,7 +152,7 @@ public partial class MoonTest : Node
         StarSystem m = sky.Model;
         var mat = (ShaderMaterial)sky.Environment.Sky.SkyMaterial;
         double now = sky.Days;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         sky.Track();
         int count = (int)mat.GetShaderParameter("moon_count"), near = 0;
         Vector3[] dirs = mat.GetShaderParameter("moon_dir").AsVector3Array(), lights = mat.GetShaderParameter("moon_light").AsVector3Array();
@@ -192,8 +192,8 @@ public partial class MoonTest : Node
         if (dark == null)
         {
             Fail("no body in the sky passes through a shadow in 40 days");
-            sky.Days = now;
-            sky.Paused = false;
+            Harness.Days(_game.Surface, now);
+            _game.ClockScale = 1;
             return;
         }
         // Its deepest: the middle of the time it is all in shadow (its first moment is the umbra's very edge).
@@ -202,7 +202,7 @@ public partial class MoonTest : Node
         double deep = (full + over) / 2;
         (double Mid, double Centre, double Least, double Most) Across(double t)
         {
-            sky.Days = t;
+            Harness.Days(_game.Surface, t);
             sky.Track();
             Vector3[] d = mat.GetShaderParameter("moon_dir").AsVector3Array(), l = mat.GetShaderParameter("moon_light").AsVector3Array();
             Vector4[] c = mat.GetShaderParameter("moon_caster").AsVector4Array();
@@ -228,8 +228,8 @@ public partial class MoonTest : Node
         double offDeep = Math.Abs(inside.Centre - Covered(dark, deep)), offEdge = Math.Abs(edge.Centre - Covered(dark, partial));
         Check(inside.Mid > 0.9 && edge.Most - edge.Least > 0.1 && edge.Least < edge.Centre && edge.Centre < edge.Most && offDeep < 0.03 && offEdge < 0.03,
             $"{Charts.Tidy(dark.Name)} goes dark in {Charts.Tidy(m.EclipseAt(deep, m.Position(dark, deep), dark).By?.Name ?? "nothing")}'s shadow {deep - now:F2} days on, drawn point by point: {inside.Mid:P0} of the sun hidden at its middle at the deepest; as the edge crosses it, {edge.Least:P0} to {edge.Most:P0} across the disc (umbra and penumbra); at its centre the sky's shadow and the system's agree within {Math.Max(offDeep, offEdge):P1}");
-        sky.Days = now;
-        sky.Paused = false;
+        Harness.Days(_game.Surface, now);
+        _game.ClockScale = 1;
         sky.Track();
         GD.Print($"  (tracking the ground's sky: {TrackCost(sky.Track)})");
     }

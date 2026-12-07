@@ -151,6 +151,9 @@ public partial class SurfaceZone : Node3D
     /// <summary>The game's one settings object (its mode, the host's simulation), the same for every world; set by whoever makes the world, read when acting.</summary>
     public GameSettings Settings;
 
+    /// <summary>The game it is in, set by whoever makes the world: its galaxy clock (<see cref="Slice.Game.Game.DaysIn"/>) is read through it, as its settings are.</summary>
+    public Slice.Game.Game Game;
+
     /// <summary>This world's own rules, from its spec: its gravity and its temperature range.</summary>
     public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate);
     WorldRules _rules;
@@ -188,8 +191,14 @@ public partial class SurfaceZone : Node3D
     public virtual bool HasWater => _hasWater ??= Array.Exists(Made.Map.Flags, f => (f & (CellFlags.Water | CellFlags.River)) != 0);
     bool? _hasWater;
 
-    /// <summary>The hour of its day, 0 to 1: what its creatures keep their hours by.</summary>
-    public virtual double TimeOfDay => Sky.TimeOfDay;
+    /// <summary>Its system, seen from it: what its sky shows, its days counted in its system's.</summary>
+    public virtual StarSystem Seen => Planet.StarSystem;
+
+    /// <summary>The galaxy clock in its system's days (<see cref="Slice.Game.Game.DaysIn"/>): the same on every world of the system, run or parked.</summary>
+    public double Days => Game.DaysIn(Seen);
+
+    /// <summary>The hour of its day, 0 to 1, on the galaxy clock: what its creatures and people keep their hours by.</summary>
+    public double TimeOfDay => Days - Math.Floor(Days);
 
     /// <summary>The copy of a frame point nearest another: its ground wraps round the world.</summary>
     public virtual Vector3 NearestCopy(Vector3 p, Vector3 to) => Planet.NearestCopy(p, to);
@@ -251,8 +260,7 @@ public partial class SurfaceZone : Node3D
         ProcessPhysicsPriority = 50; // after the physics host (-10) and game logic (0): the wrap round the map sees where things ended up
         StandStill();
         Data ??= GameData.Shared;
-        if (Settings == null) throw new InvalidOperationException($"{Name} was made without the game's settings");
-        SliceRules.PlanetRules p = Data.Rules.Planet;
+        if (Settings == null || Game == null) throw new InvalidOperationException($"{Name} was made without the game or its settings");
         // A zone made without a world (a tool, a probe): the start of the world the slice's tests are tuned on.
         if (Spec == null)
         {
@@ -264,7 +272,7 @@ public partial class SurfaceZone : Node3D
         PlanetSurface.Terrain.FarBuilder.Solids ??= PlanetSurface.Terrain.FloraSolidRules.Load(GameData.Proto("planet-surface", "data", "flora-solids.json"));
 
         SkyLit.Watch(GetTree());
-        Sky = new SkyRig { Name = "Sky", TimeOfDay = p.StartTimeOfDay };
+        Sky = new SkyRig { Name = "Sky", Clock = () => Days }; // the galaxy clock, read: it keeps none
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
@@ -283,7 +291,7 @@ public partial class SurfaceZone : Node3D
 
         Physics = new PhysicsWorld(Data.Physics);
         Physics.Zone.Strength = WorldRules.Gravity;
-        Physics.Zone.Ceiling = p.Ceiling;
+        Physics.Zone.Ceiling = Data.Rules.Planet.Ceiling;
         Host = new PhysicsHost(Physics);
         AddChild(Host);
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
@@ -654,13 +662,29 @@ public partial class SurfaceZone : Node3D
         if (Planet != null) Wrap();
         if (Streamer != null) HoldLoose();
         TakeBroken();
-        if (Arrived) AdvanceSky(delta);
+        if (!Arrived) return;
+        AdvanceSky(delta);
+        TickHolders();
     }
 
     /// <summary>
-    /// The world's clock, on its tick (T1.11): the time of day is the simulation's (vitals read its heat, creatures its light), so it runs
-    /// on by the tick's fixed delta, never the frame's. The sky is the system's, seen from where you stand: the sun goes down as you go
-    /// east. Each frame draws it as it stands.
+    /// Its holders on its own tick, against the galaxy clock, whether it is drawn or not: each structure's power and fuel, then its rooms'
+    /// air, each by the clock's step since its last tick in one step (a parked world's gap too, till T3.2's segments).
+    /// </summary>
+    protected void TickHolders()
+    {
+        double clock = Game.Clock;
+        foreach (Vessel v in Vessels)
+        {
+            v.TickPower(clock, (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers); // Creative's free power is the player's own: others burn theirs
+            v.TickAir(clock);
+        }
+    }
+
+    /// <summary>
+    /// Its sky on its tick (T1.11), at the galaxy clock's hour (its <see cref="SkyRig.Clock"/>), which the simulation reads too (vitals
+    /// its heat, creatures its light). The sky is the system's, seen from where you stand: the sun goes down as you go east. Each frame
+    /// draws it as it stands.
     /// </summary>
     void AdvanceSky(double delta)
     {

@@ -18,7 +18,7 @@ public sealed partial class Staging
     /// </summary>
     IEnumerable<int> StompView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.5);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.5));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = Folder("stomp");
         WildlifePatch patch = _game.Zone.Wildlife;

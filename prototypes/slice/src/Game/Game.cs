@@ -87,8 +87,17 @@ public partial class Game : Node3D
     /// <summary>The game's one clock (ARCHITECTURE.md 2: one per game), s of play since the start: what records note their time by.</summary>
     public double Clock { get; private set; }
 
-    /// <summary>STAGING: tests' marked speed-up of the game clock, so rooms' air passes minutes in seconds of a run (1 in play).</summary>
+    /// <summary>STAGING: tests' marked speed-up of the game clock (rooms' air, power and fuel, every sky), 1 in play; 0 holds the time.</summary>
     public double ClockScale = 1;
+
+    /// <summary>The hour the galaxy clock started at, 0 to 1: the start world's data's (a test sets it by its printed <c>Harness.TimeOfDay</c>).</summary>
+    public double StartTimeOfDay;
+
+    /// <summary>
+    /// The galaxy clock in a system's days (ARCHITECTURE.md 2: one clock per game): days since its day 0, the fraction its hour. Every
+    /// world's sky and every orbit read it, so every world in a system tells the same day, whether it ran or sat parked.
+    /// </summary>
+    public double DaysIn(PlanetSurface.Skies.StarSystem system) => StartTimeOfDay + Clock / (system.DayMinutes * 60.0);
 
     // The view's read of the local sleeper (camera, visor, menus, sound; and tests). Simulation never reads these: it takes the sleeper it acts for.
     public Survivor Survivor => Local?.Body;
@@ -274,8 +283,9 @@ public partial class Game : Node3D
         _finding = null;
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
-        Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
+        Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Game = this, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
         Worlds.AddStart(Zone);
+        StartTimeOfDay = Zone.Data.Rules.Planet.StartTimeOfDay;
         Draw(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         // Placed every frame from interpolated transforms, so it is not interpolated itself. The view's: outside every world.

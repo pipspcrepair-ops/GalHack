@@ -14,7 +14,7 @@ public sealed partial class Staging
 {
     IEnumerable<int> SleeperView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         string dir = _args.GetValueOrDefault("out", "sleeper");
         Directory.CreateDirectory(dir);
         Slice.Player.Survivor s = _game.Survivor;

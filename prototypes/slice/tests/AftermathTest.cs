@@ -99,7 +99,7 @@ public partial class AftermathTest : Node
         PlanetSurface.Poi.PoiSiting.ForceOccupancy = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         _game.Died += (s, corpse, bag) => { if (s == _game.Local) (_deaths, _corpse, _bag) = (_deaths + 1, corpse, bag); };
         _game.Zone.Loot.Landed += l => { if (!_bags.Contains(l)) _bags.Add(l); };

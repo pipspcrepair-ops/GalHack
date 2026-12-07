@@ -122,12 +122,12 @@ public sealed partial class Staging
         StarSystem m = sky.Model;
         Orbiter moon = m.FuelMoon;
         var mat = (ShaderMaterial)sky.Environment.Sky.SkyMaterial;
-        sky.Paused = true;
+        zone.Game.ClockScale = 0;
         double now = sky.Days;
         // Where the moon stands at a moment, its true lit share, and the share of the sun hidden from it.
         (Vector3 Dir, float Angular, float Phase, double Dark) At(double t)
         {
-            sky.Days = t;
+            Harness.Days(zone, t);
             sky.Track();
             var d = sky.Drawn.First(x => x.Body == moon);
             Vector3[] dirs = mat.GetShaderParameter("moon_dir").AsVector3Array(), lights = mat.GetShaderParameter("moon_light").AsVector3Array();
@@ -163,7 +163,7 @@ public sealed partial class Staging
             _game.FixedCamera = new Transform3D(Basis.LookingAt(a.Dir, MathF.Abs(a.Dir.Y) > 0.95f ? Vector3.Forward : Vector3.Up), eye);
             for (int i = 0; i < 12; i++)
             {
-                sky.Days = when;
+                Harness.Days(zone, when);
                 sky.Track();
                 yield return 0;
             }
@@ -173,8 +173,8 @@ public sealed partial class Staging
             GD.Print($"(moon light {tag}: day {when - now:F2} on, {Mathf.RadToDeg(MathF.Asin(a.Dir.Y)):F0} degrees up, sun {Mathf.RadToDeg(MathF.Asin(sky.ToSun.Y)):F0} degrees; true lit share {a.Phase:P1}, measured {disc.Lit:P1}; the sun hidden from it {a.Dark:P0}; mean brightness {disc.Mean:F3}{(tag == "eclipse" && fullMean > 0f ? $", {disc.Mean / fullMean:P0} of the full moon's" : "")})");
         }
         _game.FixedCamera = null;
-        sky.Days = now;
-        sky.Paused = false;
+        Harness.Days(zone, now);
+        zone.Game.ClockScale = 1;
     }
 
     /// <summary>

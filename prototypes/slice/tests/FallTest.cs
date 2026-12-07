@@ -121,7 +121,7 @@ public partial class FallTest : Node
         PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         GD.Print($"-- a settlement, {world}, gravity {G:F1} m/s² --");
         _tried.Add(world.ToString());
@@ -213,9 +213,9 @@ public partial class FallTest : Node
         foreach (int x in Floor(town, place, "standing", p => Free(p) && p.Now < 0.05f && !p.Sitting && !p.Asleep, used, shots && _shots != null)) yield return x;
         foreach (int x in Floor(town, place, "walking", p => Free(p) && p.Now > 0.5f && p.Path != null, used, false)) yield return x;
         foreach (int x in Floor(town, place, "sitting", p => Free(p) && p.Sitting && p.Seated > 0.5f, used, false, 120)) yield return x;
-        _game.Zone.Sky.TimeOfDay = 0.02;
+        Harness.TimeOfDay(_game.Zone, 0.02);
         foreach (int x in Floor(town, place, "asleep in bed", p => !p.Dead && !p.Gone && p.View != null && p.Asleep && !used.Contains(p), used, false, 150, 1f)) yield return x;
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         foreach (int x in Land(town, place, used)) yield return x;
         foreach (int x in Water(town, used, deep: true)) yield return x;
         foreach (int x in Water(town, used, deep: false)) yield return x;

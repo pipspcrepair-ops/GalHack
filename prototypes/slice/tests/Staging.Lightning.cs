@@ -20,8 +20,8 @@ public partial class Staging
     IEnumerable<int> LightningShot()
     {
         var sky = _game.Zone.Sky;
-        sky.Paused = true;
-        sky.TimeOfDay = Num("time", 0.8);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.8));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         var weather = _game.Zone.Weather;

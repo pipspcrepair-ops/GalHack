@@ -178,7 +178,7 @@ public partial class WeaponShots : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         // Out into the open, away from the bunker, where the eye is well clear of everything.

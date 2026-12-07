@@ -132,6 +132,7 @@ public partial class ClimateTest : Node
         Check(health - _game.Suit.Vitals.Health < 1, $"a blizzard outside takes nothing from anyone in there ({health - _game.Suit.Vitals.Health:F1} in 3 s)");
         sky.Snap(WeatherKind.Clear);
         foreach (int x in RoomAir(room)) yield return x;
+        foreach (int x in Undrawn(text.ToString())) yield return x;
         Me.PlaceOutside((feet + Vector3.Up * 0.5f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
     }

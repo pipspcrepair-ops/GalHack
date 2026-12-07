@@ -37,7 +37,7 @@ public sealed partial class Staging
     IEnumerable<int> CoresView()
     {
         string dir = _args.TryGetValue("dir", out string d) ? d : "user://cores";
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;

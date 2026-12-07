@@ -29,7 +29,7 @@ public sealed partial class Staging
         _game.Visor.Visible = false;
         _game.ThirdPerson = false;
         _game.Zone.Wildlife.Frozen = true;
-        _game.Zone.Sky.Paused = true;
+        _game.ClockScale = 0;
         GD.Print($"BARREN world {_game.World}: {planet.Spec}, star {planet.Sky.Star}, air density {planet.Sky.Density:F2}");
         Vector3 start = _game.Survivor.WorldFeet;
         Biome At(Vector3 p) => planet.Palette.BiomeAt(Mathx.WrapX(p.X, planet.Width), Mathx.Wrap(p.Z, planet.Height));
@@ -113,7 +113,7 @@ public sealed partial class Staging
         double best = sky.Days, score = double.MinValue, from = Math.Floor(sky.Days);
         for (double t = from; t < from + (body ? 6.0 : 1.0); t += 0.002)
         {
-            sky.Days = t;
+            Harness.Days(_game.Zone, t);
             sky.Track();
             float sun = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(sky.Sun.GlobalTransform.Basis.Z.Y, -1f, 1f)));
             if (sun < 12f || sun > 30f) continue;
@@ -121,7 +121,7 @@ public sealed partial class Staging
             double s = (body && sky.Drawn.Count > 0 ? -Math.Abs(Mathf.RadToDeg(Mathf.Asin(sky.Drawn.MaxBy(d => d.Angular).Direction.Y)) - 25f) * 0.05 : 0.0) - Math.Abs(sun - 20f) * 0.01;
             if (s > score) (score, best) = (s, t);
         }
-        sky.Days = best;
+        Harness.Days(_game.Zone, best);
         sky.Track();
         if (tag == null) yield break;
         foreach (int x in _drive.Wait(10)) yield return x;

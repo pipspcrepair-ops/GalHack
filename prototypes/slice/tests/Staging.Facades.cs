@@ -19,7 +19,7 @@ public sealed partial class Staging
 {
     IEnumerable<int> FacadeView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.5);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.5));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         string dir = _args.GetValueOrDefault("dir", "."), tag = _args.GetValueOrDefault("tag", "shot");

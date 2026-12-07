@@ -18,9 +18,9 @@ public sealed partial class Staging
 {
     IEnumerable<int> SeatedView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.Zone.Sky.Paused = true;
+        _game.ClockScale = 0;
         string dir = _args.GetValueOrDefault("dir", "seated");
         Directory.CreateDirectory(dir);
         Vector3 site = Play.FlatSpot(_game.Survivor.WorldFeet, 30f, span: 14f);

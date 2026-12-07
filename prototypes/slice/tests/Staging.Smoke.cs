@@ -45,7 +45,7 @@ public sealed partial class Staging
         _game.Controls.ReleaseAll();
         _game.Visor.Visible = false;
         var sky = _game.Surface.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         OrbitZone o = _game.Orbit;
         o.Globe.Hidden = true;
         var model = _game.Surface.Planet.StarSystem;

@@ -17,7 +17,7 @@ public sealed partial class Staging
 {
     IEnumerable<int> DamageSetting()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.38);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.Wait(30)) yield return x;
     }

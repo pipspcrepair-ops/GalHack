@@ -243,10 +243,10 @@ public partial class SkyshipTest : Node
         var skyRig = _game.Zone.Sky;
         double noon = Staging.HighSun(_game), night = Staging.HighSun(_game, highest: false);
         int Lit() => s.Blocks().Count(b => s.TypeOf(b.block).IsLight && !b.block.Off);
-        skyRig.TimeOfDay = night;
+        Harness.TimeOfDay(_game.Zone, night);
         for (int i = 0; i < 240 && !v.LightsOn; i++) yield return 0;
         Check(v.LightsOn && Lit() >= 4, $"its lights come on at night ({Lit()} lit, daylight {skyRig.Daylight:F2})");
-        skyRig.TimeOfDay = noon;
+        Harness.TimeOfDay(_game.Zone, noon);
         for (int i = 0; i < 240 && v.LightsOn; i++) yield return 0;
         Check(!v.LightsOn && Lit() == 0, $"and go off by day (daylight {skyRig.Daylight:F2})");
 

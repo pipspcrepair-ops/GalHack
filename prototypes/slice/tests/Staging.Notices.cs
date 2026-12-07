@@ -18,7 +18,7 @@ public sealed partial class Staging
     IEnumerable<int> NoticesShots()
     {
         string dir = _args.GetValueOrDefault("dir", "user://");
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _drive.Wait(30)) yield return x;

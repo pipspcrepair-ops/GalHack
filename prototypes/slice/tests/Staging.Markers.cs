@@ -16,7 +16,7 @@ public sealed partial class Staging
     IEnumerable<int> MarkersShot()
     {
         if (_args.GetValueOrDefault("markers", "world") == "compass") { _game.Settings.MarkersInWorld = false; _game.Settings.Changed(); } // --markers=compass: the old marks and labels on the compass strip
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -69,11 +69,11 @@ public sealed partial class Staging
         double day = 0, high = -2;
         for (double t = 0; t < 1; t += 0.02)
         {
-            _game.Zone.Sky.TimeOfDay = t;
+            Harness.TimeOfDay(_game.Zone, t);
             yield return 0;
             if (_game.Zone.Sky.ToSun.Y > high) (high, day) = (_game.Zone.Sky.ToSun.Y, t);
         }
-        _game.Zone.Sky.TimeOfDay = day - 0.08;
+        Harness.TimeOfDay(_game.Zone, day - 0.08);
         foreach (int x in _drive.Wait(60)) yield return x;
         _game.Scan();
         foreach (int x in _drive.Wait(2)) yield return x;

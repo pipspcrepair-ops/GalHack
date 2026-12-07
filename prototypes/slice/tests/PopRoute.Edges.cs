@@ -64,7 +64,7 @@ public partial class PopRoute
             foreach (int x in EdgeViews(start, rough, trees, variant, dir)) yield return x;
         }
         foreach (var (g, cast) in figure) if (IsInstanceValid(g)) g.CastShadow = cast;
-        zone.Sky.TimeScale = 1f;
+        zone.Game.ClockScale = 1;
         _game.FixedCamera = null;
         foreach (CanvasLayer l in layers) l.Visible = true;
     }
@@ -96,7 +96,7 @@ public partial class PopRoute
         var zone = _game.Zone;
         var sky = zone.Sky;
         DirectionalLight3D sun = sky.Sun;
-        sky.TimeScale = 0f;
+        zone.Game.ClockScale = 0;
         double frame = 1.0 / (sky.System.DayMinutes * 60.0 * 60.0); // a frame of the day at 60 frames a second
         var sums = new Dictionary<string, List<double>> { ["still"] = new(), ["sun"] = new(), ["move"] = new(), ["steps"] = new() };
         foreach (float want in new[] { 6f, 25f })
@@ -104,7 +104,7 @@ public partial class PopRoute
             double t0 = 0.15;
             for (double t = 0.15; t < 0.5; t += 0.001)
             {
-                sky.TimeOfDay = t0 = t;
+                Harness.TimeOfDay(zone, t0 = t);
                 sky.Apply();
                 if (MathF.Asin(sun.GlobalBasis.Z.Y) * 180f / MathF.PI >= want) break;
             }
@@ -127,7 +127,7 @@ public partial class PopRoute
                 {
                     Stand(pose);
                     _game.FixedCamera = pose;
-                    sky.TimeOfDay = t0;
+                    Harness.TimeOfDay(zone, t0);
                     yield return 0;
                 }
                 float[] shot = null;
@@ -217,7 +217,7 @@ public partial class PopRoute
                         int n = sunMoves ? 90 : 20, from = _gpu.Count;
                         for (int k = 0; k <= n; k++)
                         {
-                            sky.TimeOfDay = t0 + (sunMoves ? k * frame : 0.0);
+                            Harness.TimeOfDay(zone, t0 + (sunMoves ? k * frame : 0.0));
                             foreach (int x in Shoot(pose, pass == 0)) yield return x;
                             if (last != null)
                             {
@@ -234,7 +234,7 @@ public partial class PopRoute
                         if (pass == 0 && sunMoves) gpu = _gpu.Skip(from).Average(); // the frame's GPU time with the shadows, ms
                     }
                 }
-                sky.TimeOfDay = t0;
+                Harness.TimeOfDay(zone, t0);
                 // Away and straight back.
                 Basis Turn(float yaw, float down) => pose.Basis.Rotated(Vector3.Up, Mathf.DegToRad(yaw)).Rotated(side, Mathf.DegToRad(down));
                 var aways = new (string Name, Transform3D At)[]

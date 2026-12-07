@@ -49,12 +49,6 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>What every other body looks like from afar: the surface's sky paints them, and both skies show them.</summary>
     public PlanetSurface.Skies.BodySurfaces Surfaces { get; init; }
 
-    /// <summary>
-    /// The view its globes hang in, outside every world (ARCHITECTURE.md rule 12): a globe is the far land every surface under
-    /// this orbit shows as well as the body seen from it, so it is drawn in whichever world is drawn.
-    /// </summary>
-    public Node View { get; init; }
-
     /// <summary>The start world as a body of this zone: its globe, its frame, its surface.</summary>
     public Celestial Home { get; }
 
@@ -94,9 +88,6 @@ public partial class OrbitZone : SurfaceZone
 
     public N.Vector3 ToWorld(N.Vector3 globe) => Home.ToWorld(globe);
     public N.Vector3 ToGlobe(N.Vector3 world) => Home.ToGlobe(world);
-
-    /// <summary>The clock (days on the system's one clock, the surface's sky's): set by whoever runs the zone.</summary>
-    public Func<double> Days = () => 0.0;
 
     /// <summary>The wrecks adrift here: its structures with no core that came as wrecks (none of them a list of its own, so one freed or flown away is gone).</summary>
     public IEnumerable<Vessel> Wrecks => Vessels.Where(v => v.IsDerelict);
@@ -167,7 +158,7 @@ public partial class OrbitZone : SurfaceZone
     {
         ProcessPhysicsPriority = 50;
         StandStill();
-        if (Settings == null) throw new InvalidOperationException($"{Name} was made without the game's settings");
+        if (Settings == null || Game == null) throw new InvalidOperationException($"{Name} was made without the game or its settings");
         if (_preparing.IsFaulted) throw new InvalidOperationException("the orbit failed to build", _preparing.Exception);
         Physics = new PhysicsWorld(Data.Physics);
         // No weight anywhere and never in the atmosphere: the handling model flies by its space rules.
@@ -199,9 +190,8 @@ public partial class OrbitZone : SurfaceZone
         Space = new SpaceSky { Name = "Sky" };
         AddChild(Space);
         // In the view, outside every world, under a plain node so this zone's own hiding doesn't hide them: the far land from its surfaces too.
-        if (View == null) throw new InvalidOperationException($"{Name} was made without the view its globes hang in");
         _apart = new Node { Name = Name + "Globes" };
-        View.AddChild(_apart);
+        Game.AddChild(_apart); // the view: the game (ARCHITECTURE.md rule 12)
         Home.Globe = new Globe { Name = "Globe", Work = Generation };
         _apart.AddChild(Home.Globe);
         Placed(Home); // where it stands for good: the frame's own
@@ -254,7 +244,7 @@ public partial class OrbitZone : SurfaceZone
         }
     }
 
-    /// <summary>Its globes, in the view (<see cref="View"/>): they go with it.</summary>
+    /// <summary>Its globes, in the view (the game): they go with it.</summary>
     Node _apart;
 
     public override void _ExitTree()
@@ -276,6 +266,7 @@ public partial class OrbitZone : SurfaceZone
     {
         Move(); // no seams to wrap in space: the bodies move instead
         HoldAtEdge();
+        if (Arrived) TickHolders();
     }
 
     /// <summary>

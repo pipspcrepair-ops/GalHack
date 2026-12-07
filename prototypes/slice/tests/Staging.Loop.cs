@@ -35,7 +35,7 @@ public sealed partial class Staging
     /// <summary>The Tab menu on one tab (--tab=you|tech|stats|core|map), by the pod with a survival constructor set down and working.</summary>
     IEnumerable<int> Menu()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.33);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Hand(("iron-ore", 160), ("copper-ore", 80), ("carbon-ore", 70), ("silicon-ore", 30), ("biomass", 14), ("stone", 22), ("ice", 12), ("meat", 6), ("hide", 2));
         _game.Progress.Earn(420, "staging", false);
@@ -74,7 +74,7 @@ public sealed partial class Staging
     /// <summary>A creature brought down with the tool and its body opened beside the bag.</summary>
     IEnumerable<int> Loot()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.34);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.34));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         var w = _game.Zone.Wildlife;
         Vector3 feet = _game.Survivor.WorldFeet;
@@ -113,7 +113,7 @@ public sealed partial class Staging
     /// <summary>A shot in flight from the tool's muzzle, beside the sparks and scorches of the two before it.</summary>
     IEnumerable<int> Bolt()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clouds);
         Vector3 feet = _game.Survivor.WorldFeet;
         Vector3 rock = _game.Zone.Grounds.NaturalAt(feet.X + 14f, feet.Z - 8f);
@@ -130,7 +130,7 @@ public sealed partial class Staging
     /// <summary>Inside the bunker, a shot at its wall: the bolt, and the scorch on the wall.</summary>
     IEnumerable<int> BunkerShot()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         foreach (int x in _drive.WalkTo(_game.Bunker.At(new Vector3(-1.5f, 0.25f, -0.5f)), 0.4f, 15f)) yield return x;
         Vector3 wall = _game.Bunker.At(new Vector3(3.25f, 1.3f, -0.6f));
         foreach (int x in Play.ShootAt(() => wall)) yield return x;
@@ -145,7 +145,7 @@ public sealed partial class Staging
     /// <summary>Night, the head torch on, out by the bunker's stairs.</summary>
     IEnumerable<int> Torch()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.02);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.02));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 out1 = _game.Bunker.Ahead(6f, 3f);
         foreach (int x in _drive.WalkTo(out1, 1f, 30f)) yield return x;
@@ -171,7 +171,7 @@ public sealed partial class Staging
     /// <summary>A base built by hand: its core, a container, a generator, a small constructor, steel and glass, the survival constructor beside it. With survival, from carried block stacks.</summary>
     IEnumerable<int> BaseView(bool survival = false)
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         if (!survival) _game.Mode = GameMode.Creative; // STAGING: free blocks, everything unlocked
         else Hand((Play.BlockItem("container"), 3), (Play.BlockItem("generator"), 2), (Play.BlockItem("smallfab"), 2), (Play.BlockItem("steel"), 40), (Play.BlockItem("glass"), 12));
@@ -222,7 +222,7 @@ public sealed partial class Staging
     /// <summary>A small vessel built by hand on its core, lifting off.</summary>
     IEnumerable<int> VesselTakeoff()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.37);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.37));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Mode = GameMode.Creative; // STAGING: free blocks, everything unlocked
         Hand(("core", 1));

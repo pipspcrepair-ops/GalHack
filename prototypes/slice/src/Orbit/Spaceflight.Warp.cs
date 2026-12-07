@@ -71,7 +71,7 @@ public partial class Spaceflight
     {
         StarSystem model = Game.Surface.Planet.StarSystem;
         if (Game.InOrbit) return ToSystem(Orbit, Game.Camera.GlobalPosition.ToNumerics());
-        return model.Position(Game.Zone.Body ?? model.Home, Game.Surface.Sky.Days);
+        return model.Position(Game.Zone.Body ?? model.Home, Game.DaysIn(model));
     }
 
     /// <summary>A warp's route to a body of the system from where you are now.</summary>
@@ -84,7 +84,7 @@ public partial class Spaceflight
     {
         Vessel v = WarpCarrier;
         StarSystem model = Game.Surface.Planet.StarSystem;
-        double days = Game.Surface.Sky.Days;
+        double days = Game.DaysIn(model);
         bool inOrbit = Game.InOrbit;
         bool isShort = wreck != null || inOrbit && WorldManager.Circling(body) == WorldManager.Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in
         D3 at = wreck != null ? ToSystem(Orbit, wreck.Body.Position) : model.Position(body, days);
@@ -219,7 +219,7 @@ public partial class Spaceflight
             OrbitZone o = _zone;
             o.Move(); // its bodies where the clock has them now
             StarSystem model = o.Home.Seen;
-            double days = o.Days();
+            double days = o.Days;
             Celestial c = _route.Wreck != null ? null : WorldManager.CelestialOf(o, _route.Body);
             N.Vector3 centre = _route.Wreck != null ? _route.Wreck.Body.Position : c?.Centre.ToNumerics() ?? FromSystem(o, model.Position(_route.Body, days));
             float radius = _route.Wreck != null ? flight.Warping.WreckStandOff : flight.HighOrbit(o, c);

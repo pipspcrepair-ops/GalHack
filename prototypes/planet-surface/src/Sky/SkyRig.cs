@@ -18,27 +18,29 @@ namespace PlanetSurface.Skies;
 /// </summary>
 public partial class SkyRig : Node3D
 {
-    /// <summary>0 midnight, 0.25 sunrise-ish, 0.5 noon, 0.75 sunset-ish.</summary>
-    public double TimeOfDay = 0.3;
-
-    /// <summary>Speed-up for the day cycle (T key).</summary>
-    public float TimeScale = 1f;
-    public bool Paused;
+    /// <summary>
+    /// Where its days come from: a game's galaxy clock in its system's days, read, never kept (the slice's worlds). Unset, the sky
+    /// keeps its own, set through <see cref="Days"/> by whoever runs it (planet-surface's viewer and tools).
+    /// </summary>
+    public Func<double> Clock;
 
     public SkySystem System { get; private set; }
 
     /// <summary>The system this sky looks out at.</summary>
     public StarSystem Model => _world?.StarSystem;
 
-    /// <summary>The one clock: days since the system's day 0, its fraction the time of day. A save holds this.</summary>
+    /// <summary>Days since the system's day 0, its fraction the time of day: its <see cref="Clock"/>'s, or its own.</summary>
     public double Days
     {
-        get => _wholeDays + TimeOfDay;
-        set
-        {
-            _wholeDays = Math.Floor(value);
-            TimeOfDay = value - _wholeDays;
-        }
+        get => Clock?.Invoke() ?? _days;
+        set => _days = Clock == null ? value : throw new InvalidOperationException("this sky reads its game's clock: set the clock, not the sky");
+    }
+
+    /// <summary>0 midnight, 0.25 sunrise-ish, 0.5 noon, 0.75 sunset-ish: <see cref="Days"/>' fraction.</summary>
+    public double TimeOfDay
+    {
+        get => Days - Math.Floor(Days);
+        set => Days = Math.Floor(Days) + value;
     }
 
     /// <summary>Takes this sky's directions (the world's, which at a point on the ground are east, up, south) to the star field's frame.</summary>
@@ -169,7 +171,7 @@ public partial class SkyRig : Node3D
 
     ShaderMaterial _sky;
     NoiseTexture2D _noise;
-    double _wholeDays;
+    double _days = 0.3;
     Basis _skyToGlobe = Basis.Identity;
     D3 _eye = new(0, 1, 0);
     bool _stood;
@@ -480,26 +482,15 @@ public partial class SkyRig : Node3D
     /// <summary>Screenshots: 1 shows cloud coverage, 2 cloud colour, 0 the normal sky.</summary>
     public void DebugView(int view) => _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("debug_view"), view);
 
-    /// <summary>Sets the time and the weather's air for this frame. <paramref name="latitude"/> is -1 (one pole) to 1 (the other): where you stand, unless <see cref="Stand"/> has said better.</summary>
+    /// <summary>Draws it at its <see cref="Days"/> with the weather's air for this frame (it keeps no clock: see <see cref="Clock"/>). <paramref name="latitude"/> is -1 (one pole) to 1 (the other): where you stand, unless <see cref="Stand"/> has said better.</summary>
     public void Advance(double delta, float latitude, AtmosphereState air, Vector2 wind)
     {
         if (System == null) return;
         if (!_stood) Stand(StarSystem.NoonLongitude, (latitude + 1f) * 0.5 * Math.PI, 0.0);
         Air = air;
-        RunClock(delta);
         _cloudDrift += wind * (float)delta * 1.8f;
         if (wind.LengthSquared() > 0.01f) _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("storm_wind"), wind.Normalized());
         Apply();
-    }
-
-    /// <summary>Runs the clock on: it never stops, whichever zone you are in.</summary>
-    public void RunClock(double delta)
-    {
-        if (Paused || System == null) return;
-        double t = TimeOfDay + delta * TimeScale / (System.DayMinutes * 60.0);
-        double whole = Math.Floor(t);
-        _wholeDays += whole;
-        TimeOfDay = t - whole;
     }
 
     /// <summary>Where this sky is seen from: a point of the map at a height over it, so east, up and south are the ground's there.</summary>
@@ -525,7 +516,7 @@ public partial class SkyRig : Node3D
     Vector3 InSky(D3 globe) => (_skyToGlobe.Inverse() * V(globe)).Normalized();
 
     /// <summary>The direction to the sun at a time of day (0 midnight, 0.5 noon) from where you stand.</summary>
-    public Vector3 SunAt(double timeOfDay) => InSky(Model.ToStar(_wholeDays + timeOfDay, _eye));
+    public Vector3 SunAt(double timeOfDay) => InSky(Model.ToStar(Math.Floor(Days) + timeOfDay, _eye));
 
     /// <summary>Puts the sun, the moons, the giant and the stars where the system has them this moment, from where you stand.</summary>
     public void Track()

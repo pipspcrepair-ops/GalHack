@@ -21,9 +21,9 @@ public sealed partial class Staging
 {
     IEnumerable<int> ShipBarView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.Zone.Sky.Paused = true;
+        _game.ClockScale = 0;
         string dir = _args.GetValueOrDefault("dir", "shipbar");
         Directory.CreateDirectory(dir);
         Vector3 site = Play.FlatSpot(_game.Survivor.WorldFeet, 40f, span: 34f);

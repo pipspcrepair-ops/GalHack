@@ -32,7 +32,7 @@ public partial class PlacePerf
         var zone = _game.Zone;
         var places = _game.Places;
         zone.Weather.Bridge.Calm = true;
-        zone.Sky.TimeOfDay = 0.4;
+        Harness.TimeOfDay(zone, 0.4);
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
         PoiBuilds builds = zone.Pois.Builds;

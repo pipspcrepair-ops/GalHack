@@ -192,10 +192,10 @@ public partial class PlacePerf
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         for (int i = 0; i < 60; i++)
         {
-            sky.TimeOfDay = noon;
+            Harness.TimeOfDay(_game.Zone, noon);
             yield return 0;
         }
-        Image Shot() { sky.TimeOfDay = noon; return GetViewport().GetTexture().GetImage(); }
+        Image Shot() { Harness.TimeOfDay(_game.Zone, noon); return GetViewport().GetTexture().GetImage(); }
         GetViewport().UseOcclusionCulling = false;
         foreach (int x in _drive.Wait(10)) yield return x;
         Image off1 = Shot();

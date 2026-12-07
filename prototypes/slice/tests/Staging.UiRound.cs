@@ -24,7 +24,7 @@ public sealed partial class Staging
     IEnumerable<int> UiRoundShots()
     {
         string dir = _args.GetValueOrDefault("dir", "user://");
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
         Hand(("iron-ore", 160), ("copper-ore", 80), ("carbon-ore", 70), ("silicon-ore", 30), ("biomass", 14), ("stone", 22), ("ice", 12), ("meat", 6), ("hide", 2));
@@ -147,7 +147,7 @@ public sealed partial class Staging
     IEnumerable<int> FabIconShots()
     {
         string dir = _args.GetValueOrDefault("dir", "user://");
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
         Hand(("iron-ore", 60), ("copper-ore", 30), ("carbon-ore", 20), ("silicon-ore", 6), ("stone", 8), ("ice", 2));

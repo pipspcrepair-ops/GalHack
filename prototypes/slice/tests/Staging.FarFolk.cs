@@ -42,12 +42,12 @@ public sealed partial class Staging
         double noon = 0.5, brightest = -1;
         for (int k = 0; k < 24; k++)
         {
-            _game.Zone.Sky.TimeOfDay = k / 24.0;
+            Harness.TimeOfDay(_game.Zone, k / 24.0);
             yield return 0;
             yield return 0;
             if (_game.Zone.Sky.ToSun.Y > brightest) { brightest = _game.Zone.Sky.ToSun.Y; noon = k / 24.0; }
         }
-        _game.Zone.Sky.TimeOfDay = noon - 0.06;
+        Harness.TimeOfDay(_game.Zone, noon - 0.06);
         yield return 0;
         Vector3 sun = _game.Zone.Sky.ToSun;
 

@@ -19,7 +19,7 @@ public sealed partial class Staging
     /// <summary>Every tool and what else has a model of its own, two of each: one on the toolbar by the real drag, one left in the bag.</summary>
     IEnumerable<int> IconBagView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.33);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string[] own = { "scanner", "mining-drill", "plasma-drill", "hover-bike", "survival-constructor", "survival-climate-pod" };
         foreach (string id in own) Hand((id, 2));
@@ -41,7 +41,7 @@ public sealed partial class Staging
     /// </summary>
     IEnumerable<int> IconHandsView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string[] own = { "scanner", "mining-drill", "plasma-drill" };
         foreach (string id in own) Hand((id, 1));

@@ -64,7 +64,7 @@ public sealed partial class Staging
         var sky = _game.Zone.Sky;
         var s = _game.Zone.Streamer;
         for (int i = 0; i < 60 * 40 && !(s.FarComplete && s.FarBehind == 0); i++) yield return 0;
-        sky.TimeOfDay = best;
+        Harness.TimeOfDay(_game.Zone, best);
         Vector3 sun = sky.Sun.GlobalBasis.Z.Normalized();
         Vector3 across = new Vector3(-sun.Z, 0f, sun.X).Normalized();
         Vector3 feet = _game.Survivor.WorldFeet;
@@ -75,7 +75,7 @@ public sealed partial class Staging
         GD.Print($"SHADOW world {_game.World}; hill {top:F0} m ({score:F0} m over the land round it) at {hill.X:F0}, {hill.Z:F0}; sun {Num("elev", 8):F0} degrees up at time {best:F3}; looking across it");
         for (int i = 0; i < 180; i++)
         {
-            sky.TimeOfDay = best;
+            Harness.TimeOfDay(_game.Zone, best);
             _game.FixedCamera = new Transform3D(Basis.LookingAt(across + Vector3.Down * 0.12f, Vector3.Up), eye);
             yield return 0;
         }
@@ -95,13 +95,13 @@ public sealed partial class Staging
         _sunTime = 0.3;
         for (double t = 0.0; t < 1.0; t += 0.005)
         {
-            sky.TimeOfDay = t;
+            Harness.TimeOfDay(_game.Zone, t);
             yield return 0;
             yield return 0;
             float e = MathF.Asin(Math.Clamp(sky.Sun.GlobalBasis.Z.Normalized().Y, -1f, 1f));
             if (MathF.Abs(e - want) < err) { err = MathF.Abs(e - want); _sunTime = t; }
         }
-        sky.TimeOfDay = _sunTime;
+        Harness.TimeOfDay(_game.Zone, _sunTime);
     }
 
     /// <summary>
@@ -123,7 +123,7 @@ public sealed partial class Staging
         var s = _game.Zone.Streamer;
         for (int i = 0; i < 60 * 40 && !(s.FarComplete && s.FarBehind == 0); i++) yield return 0;
         var sky = _game.Zone.Sky;
-        sky.TimeOfDay = _sunTime;
+        Harness.TimeOfDay(_game.Zone, _sunTime);
         yield return 0;
         yield return 0;
         Vector3 sun = sky.Sun.GlobalBasis.Z.Normalized();
@@ -148,7 +148,7 @@ public sealed partial class Staging
             Vector3 eye = Feet(from) + Vector3.Up * 2.5f, look = plant.Root + Vector3.Up * (plant.Scale + 0.5f);
             for (int i = 0; i < 90; i++)
             {
-                sky.TimeOfDay = _sunTime;
+                Harness.TimeOfDay(_game.Zone, _sunTime);
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
                 yield return 0;
             }
@@ -180,7 +180,7 @@ public sealed partial class Staging
         var s = _game.Zone.Streamer;
         for (int i = 0; i < 60 * 40 && !(s.FarComplete && s.FarBehind == 0); i++) yield return 0;
         var sky = _game.Zone.Sky;
-        sky.TimeOfDay = _sunTime;
+        Harness.TimeOfDay(_game.Zone, _sunTime);
         yield return 0;
         yield return 0;
         Vector3 sun = sky.Sun.GlobalBasis.Z.Normalized();
@@ -201,7 +201,7 @@ public sealed partial class Staging
         if (site is Vector3 level) foreach (int x in Arrive(level)) yield return x;
         foreach (int x in SunAt((float)Num("elev", 7))) yield return x;
         for (int i = 0; i < 60 * 40 && !(s.FarComplete && s.FarBehind == 0); i++) yield return 0;
-        sky.TimeOfDay = _sunTime;
+        Harness.TimeOfDay(_game.Zone, _sunTime);
         yield return 0;
         yield return 0;
         Vector3 feet = _game.Survivor.WorldFeet;
@@ -250,7 +250,7 @@ public sealed partial class Staging
             Vector3 eyeAt = Feet(feet) + Vector3.Up * 4f;
             for (int i = 0; i < 90; i++)
             {
-                sky.TimeOfDay = _sunTime;
+                Harness.TimeOfDay(_game.Zone, _sunTime);
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(across + Vector3.Down * 0.08f, Vector3.Up), eyeAt);
                 yield return 0;
             }
@@ -272,7 +272,7 @@ public sealed partial class Staging
                 MultiMeshInstance3D m = Draw(mesh, l);
                 for (int i = 0; i < 20; i++)
                 {
-                    sky.TimeOfDay = _sunTime;
+                    Harness.TimeOfDay(_game.Zone, _sunTime);
                     _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
                     yield return 0;
                 }

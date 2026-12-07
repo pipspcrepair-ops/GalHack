@@ -22,12 +22,19 @@ public sealed partial class Vessel
 
     System.Func<PowerState, Int3, Block, double> _doing;
 
+    /// <summary>The galaxy clock at its last power tick (NaN till its first: a structure starts with no time behind it).</summary>
+    double _powerAt = double.NaN;
+
     /// <summary>
-    /// One tick of its power, in real time (<paramref name="free"/>: Creative's rule, its generators burn nothing). The share
-    /// it met is what its flight gets; its core's gravity holds only while it has power.
+    /// One tick of its power at <paramref name="clock"/> (the galaxy clock), by its holder's tick: what its devices draw and its generators
+    /// burn over the clock's step since the last, in one step, as though they stood as they do now (T3.2 orders a long gap's events)
+    /// (<paramref name="free"/>: Creative's rule, its generators burn nothing). The share it met is what its flight gets; its core's
+    /// gravity holds only while it has power.
     /// </summary>
-    public void TickPower(double dt, bool free)
+    public void TickPower(double clock, bool free)
     {
+        double dt = double.IsNaN(_powerAt) ? 0 : System.Math.Max(0, clock - _powerAt);
+        _powerAt = clock;
         _doing ??= Doing;
         Power.Sun = SunOnPanels();
         Power.ShieldsOn = SystemOn(StructureBar.Shields);

@@ -256,18 +256,15 @@ public partial class Spaceflight
 
     /// <summary>
     /// The orbit you fly in is now this one: the seam starts over in its terms, its own body the one below till you are in a
-    /// moon's reach (<see cref="Near"/>), every sky on the one clock.
+    /// moon's reach (<see cref="Near"/>).
     /// </summary>
     void InOrbitOf(OrbitZone orbit)
     {
-        double days = Below.Sky.Days;
         Orbit = orbit;
         _here = orbit.Home;
         _band = 0f; // the next frame lays it all out as space (AllSpace)
         _wreckNext = 0; // its wrecks fade by their own records
         _sky = null;
-        foreach (SurfaceZone z in Worlds.AllSurfaces())
-            if (z.Sky != null) z.Sky.Days = days;
         Game.Camera.Far = Rules.Space.CameraFar;
     }
 }

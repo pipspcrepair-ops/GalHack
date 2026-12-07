@@ -93,7 +93,6 @@ public partial class Spaceflight : Node
         ProcessPhysicsPriority = 6; // after the game's own after-physics step (5): positions are final
         ProcessPriority = 100;      // after the zones and the game have placed everything this frame
         // What the seam keeps for each world: set as the world manager adds one, let go of as it frees one.
-        Worlds.Days = () => Below.Sky.Days;
         Worlds.BodyAdded += z => (_surfaceShownOf[z], _groundShownOf[z]) = (false, true);
         Worlds.ArrivedOverBand += o => _laidOut.Add(o);
         Worlds.Freeing += Forget;

@@ -21,9 +21,6 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     public Game.Game Game;
     public readonly OrbitRules Rules = OrbitRules.Shared;
 
-    /// <summary>The system's clock as the worlds read it, in days (the view's body below, until the galaxy clock: root-fix task T2.4 slice 1c).</summary>
-    internal Func<double> Days = () => 0.0;
-
     /// <summary>A world made for a body other than the start world, its surface set to wait parked (the seam lays it out from there).</summary>
     public event Action<SurfaceZone> BodyAdded;
 

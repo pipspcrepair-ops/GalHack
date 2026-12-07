@@ -110,9 +110,9 @@ public sealed partial class Staging
     {
         var zone = _game.Zone;
         zone.Weather.Sim.Snap(WeatherKind.Clear);
-        zone.Sky.Paused = true;
+        zone.Game.ClockScale = 0;
         GD.Print($"DARK world {_game.World}");
-        zone.Sky.TimeOfDay = HighSun(_game);
+        Harness.TimeOfDay(zone, HighSun(_game));
         string only = _args.GetValueOrDefault("only", "");
 
         if (only is "" or "cave" && NearestCave(_game) is { } cave)
@@ -124,7 +124,7 @@ public sealed partial class Staging
             Vector3 outside = cave.Mouth + way * 9f;
             outside = outside with { Y = zone.Grounds.Natural(outside.X, outside.Z) + 1.7f };
             foreach (int x in DarkAt(outside, Eye(line.Length / 3))) yield return x;
-            zone.Sky.TimeOfDay = HighSun(_game);
+            Harness.TimeOfDay(zone, HighSun(_game));
             foreach (int x in _drive.Wait(30)) yield return x;
             DarkShot("cave-from-outside");
             int steps = line.Length - 1;
@@ -142,11 +142,11 @@ public sealed partial class Staging
             _game.Torch.Visible = false;
             foreach (int x in DarkAt(Eye(steps / 3), Eye(0))) yield return x;
             DarkShot("cave-looking-out");
-            zone.Sky.TimeOfDay = HighSun(_game, highest: false);
+            Harness.TimeOfDay(zone, HighSun(_game, highest: false));
             foreach (int x in _drive.Wait(30)) yield return x;
             foreach (int x in DarkAt(Eye(steps - 1), Eye(steps))) yield return x;
             DarkShot("cave-deep-midnight");
-            zone.Sky.TimeOfDay = HighSun(_game);
+            Harness.TimeOfDay(zone, HighSun(_game));
         }
         else GD.Print("DARK no cave mouth on this world");
 
@@ -188,10 +188,10 @@ public sealed partial class Staging
         open.Y = zone.Grounds.Natural(open.X, open.Z) + 1.7f;
         foreach (int x in DarkAt(open, _game.Bunker.Ahead(90f) + Vector3.Up * 2f)) yield return x;
         DarkShot("open-noon");
-        zone.Sky.TimeOfDay = HighSun(_game, highest: false);
+        Harness.TimeOfDay(zone, HighSun(_game, highest: false));
         foreach (int x in DarkAt(open, _game.Bunker.Ahead(90f) + Vector3.Up * 2f)) yield return x;
         DarkShot("open-midnight");
-        zone.Sky.TimeOfDay = HighSun(_game);
+        Harness.TimeOfDay(zone, HighSun(_game));
 
         _game.FixedCamera = null;
 
@@ -246,7 +246,7 @@ public sealed partial class Staging
         // The start.
         Vector3 room = _game.Bunker.RoomCentre + Vector3.Up * 1.55f;
         foreach (int x in DarkAt(room, _game.PodOf(_game.Local).Stand + Vector3.Up * 1.2f)) yield return x;
-        zone.Sky.TimeOfDay = HighSun(_game);
+        Harness.TimeOfDay(zone, HighSun(_game));
         foreach (int x in _drive.Wait(90)) yield return x;
         GD.Print($"DARK bunker lights: {string.Join(", ", SkyLit.Lights.Where(l => l.GlobalPosition.DistanceTo(room) < 12f).Select(l => $"{l.Name} {l.Visible} {l.LightEnergy:F1}"))}");
         DarkShot("bunker");

@@ -58,14 +58,14 @@ public partial class Staging
         if (_args.GetValueOrDefault("hud") == "0") _game.Visor.Visible = false;
         // Daylight where the door is: the clock tells the map middle's solar time, and the hour runs with the longitude.
         double lon = ((foot.X / _game.Zone.Planet.Width) % 1.0 + 1.0) % 1.0;
-        _game.Zone.Sky.TimeOfDay = ((Num("time", 0.45) - Num("lonsign", 1) * (lon - 0.5)) % 1.0 + 1.0) % 1.0;
+        Harness.TimeOfDay(_game.Zone, ((Num("time", 0.45) - Num("lonsign", 1) * (lon - 0.5)) % 1.0 + 1.0) % 1.0);
         foreach (int x in _drive.Wait(90)) yield return x;
     }
 
     /// <summary>A place's way in by day, a figure at its door; --ruin=shop (or wayside, shed...) a small roadside ruin's instead.</summary>
     IEnumerable<int> Doorway()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         if (_args.TryGetValue("ruin", out string what))
         {
@@ -125,7 +125,7 @@ public partial class Staging
     /// </summary>
     IEnumerable<int> DoorBlock()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Mode = GameMode.Creative; // STAGING: free blocks
         BlueprintsSection tab = _game.Menu.Root.Blueprints;
