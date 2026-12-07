@@ -173,7 +173,7 @@ public sealed class MapSection : IMenuSection
             if (!c.Removed && !c.Dead) Mark(_game.Zone.Wildlife.FromPatch(c.Position), null, new Color(C.Warn, 0.7f), 3f);
         // Deposits you have been near, and the scanner's pings while they last.
         if (!_game.InOrbit)
-            foreach (ChartMark m in _game.SleepersFaction.Charts.OfKind("deposit", _game.Spaceflight.WorldKeyOf(_game.Zone))) Mark(Levels.NearYou(m.X, m.Z), m.Label.ToUpperInvariant(), C.Holo, 6f, 6);
+            foreach (ChartMark m in _game.SleepersFaction.Charts.OfKind("deposit", _game.Worlds.WorldKeyOf(_game.Zone))) Mark(Levels.NearYou(m.X, m.Z), m.Label.ToUpperInvariant(), C.Holo, 6f, 6);
         foreach (Game.Game.Ping p in _game.Pings) Mark(p.At, p.Place != null ? "?" : p.Label.ToUpperInvariant(), new Color(p.Place != null ? C.Accent : C.Holo, _game.PingAlpha(p)), 5f, 7);
         foreach (Lootable l in _game.Zone.Loot.All)
             if (l.Kind != LootKind.Cache) // a place's caches are found by going in, not from the map
@@ -185,7 +185,7 @@ public sealed class MapSection : IMenuSection
         // Places you have found, and your own marks.
         if (!_game.InOrbit)
         {
-            foreach (ChartMark m in _game.SleepersFaction.Charts.On(_game.Spaceflight.WorldKeyOf(_game.Zone)))
+            foreach (ChartMark m in _game.SleepersFaction.Charts.On(_game.Worlds.WorldKeyOf(_game.Zone)))
                 if (m.Kind == "place") Mark(Levels.NearYou(m.X, m.Z), m.Label.ToUpperInvariant(), C.Accent2, 7, 3);
                 else if (m.Kind == "mark") Mark(Levels.NearYou(m.X, m.Z), m.Label, C.Danger, 6, 3);
         }

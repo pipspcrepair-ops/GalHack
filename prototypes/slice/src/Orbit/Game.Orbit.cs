@@ -31,7 +31,7 @@ public partial class Game
         Spaceflight = new Spaceflight { Name = "Spaceflight", Game = this };
         AddChild(Spaceflight);
         AddChild(new JumpView { Name = "Jump", Flight = Spaceflight }); // in from the start: its shader is ready before any spool
-        Zone.Built += Spaceflight.PlanetBuilt;
+        Zone.Built += Worlds.PlanetBuilt;
     }
 
     /// <summary>Sets the chair within reach as the one to sit in.</summary>
@@ -64,19 +64,7 @@ public partial class Game
         CloseContainer();
     }
 
-    // ---- Worlds of their own, and the one drawn ---------------------------------------------
-
-    /// <summary>
-    /// A zone into play in a Godot world of its own (ARCHITECTURE.md rule 2): its own World3D, physics space and scene root,
-    /// under the game beside the view, parked till it is entered unless it is the one the game starts in.
-    /// </summary>
-    internal void AddWorld(SurfaceZone zone, bool parked = true)
-    {
-        var world = new OwnWorld { Name = "World" + zone.Name };
-        if (parked) world.Park();
-        AddChild(world);
-        world.AddChild(zone);
-    }
+    // ---- The world drawn ---------------------------------------------------------------------
 
     /// <summary>
     /// The world this machine draws (ARCHITECTURE.md rule 12): the sleeper's, from the moment they enter it. The view takes its

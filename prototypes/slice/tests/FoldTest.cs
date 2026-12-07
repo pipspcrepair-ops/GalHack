@@ -13,6 +13,7 @@ using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Items;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -23,14 +24,15 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The fold drive, through the real game on a fresh world and a fresh stretch of galaxy every run: a Flight structure
-/// with a fold drive and fold crystal climbs to orbit, then folds home → A → B → home (A and B picked at random among
-/// the stars in reach), and on to A again. Each arrival: the right star, its system the catalogue star's own (built
-/// again from its seed, the same), at the star's high orbit facing it, the worlds drawn where the model has them, the
-/// star left behind a point at its true bearing, fold crystal spent one a light year, the sleeper and the ship's hold
-/// come along, nothing of the old system left (light, sky, gravity, weather, sound, the controls), the zone left freed
-/// and the counts (nodes, objects, physics bodies, memory, textures) level. Back home, all that was left there is as it
-/// was; back at A, what was left at A is put back. Then a warp to one of A's own worlds, landed on (its ground, gravity, air
-/// and life its own, nothing of home's world showing), lifted off, a warp back to A's star, and a fold home: level again.
+/// with a fold drive and fold crystal climbs to orbit, then folds home → A → B → A → home (A and B picked at random among
+/// the stars in reach). Each arrival: the right star, its system the catalogue star's own (built again from its seed, the
+/// same), at the star's high orbit facing it, the worlds drawn where the model has them, the star left behind a point at its
+/// true bearing, fold crystal spent one a light year, the sleeper and the ship's hold come along, nothing of the old system
+/// left (light, sky, gravity, weather, sound, the controls), the zone left freed and the counts (nodes, objects, physics
+/// bodies, memory, textures) level. Back at A, come from B's side, what was left at A is put back, in a zone with the same
+/// frame as before (T2.4: a zone's frame is its world's alone). Back home, all that was left there is as it was, and on to the
+/// start world: level with the start. Then a fold to A again, a warp to one of A's own worlds, landed on (its ground, gravity,
+/// air and life its own, nothing of home's world showing), lifted off, a warp back to A's star, and a fold home: level again.
 ///
 /// The one shortcut is the setup, printed: the ship is set down whole, crystal in its hold, in Creative's free power.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/FoldTest.tscn   (-- --minspec=1: 4 cores, lowest settings)
@@ -116,15 +118,15 @@ public partial class FoldTest : Node
 
 
     Spaceflight Flight => _game.Spaceflight;
+    WorldManager Worlds => _game.Worlds;
     Galaxy Catalogue => Flight.Stars.Galaxy;
 
     IEnumerable<int> Scenario()
     {
         // The min-spec stand-in plays at the stand-in's own settings (tests/minspec.cfg: the lowest, 1080p, vsync), as PopRoute's.
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested, SettingsPath = _args.GetValueOrDefault("settings") };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested, SettingsPath = _args.GetValueOrDefault("settings"), LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "fold-test-zones") };
         _rng = Rolls.From(_game.World.Seed);
         AddChild(_game);
-        _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "fold-test-zones");
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -142,7 +144,7 @@ public partial class FoldTest : Node
         // What is left at home: the bunker, the ground's bags and boxes, a bag of our own by the bunker, the wrecks in orbit.
         _game.Local.ChosenStar = -1;
         var homeLeft = Left();
-        int home = Flight.HomeStar;
+        int home = Worlds.HomeStar;
         Check(Flight.FrameSeed(home) == Catalogue.SystemSeed(home), $"the start star's galaxy frame is its system's seed, as every star's is ({Flight.FrameSeed(home)}, its system's {Catalogue.SystemSeed(home)})");
         StartTiming(); // its markers in the scene before the counts are first taken
         foreach (int x in Settle()) yield return x;
@@ -207,7 +209,8 @@ public partial class FoldTest : Node
         // Something left at A: a crate set adrift beside the ship.
         Vector3 crateAt = _ship.Body.Position.ToGodot() + new Vector3(40f, 6f, 0f);
         _game.Orbit.Loot.Spill(Bill.Of(("iron-ore", 7), ("stone", 3)), crateAt, Claim.Sleepers, _game.Local);
-        N.Vector3 crateOnStar = _game.Orbit.Home.ToGlobe(crateAt.ToNumerics()); // where it is in the star's own frame: the zone is laid out afresh each visit
+        N.Vector3 crateOnStar = _game.Orbit.Home.ToGlobe(crateAt.ToNumerics()); // where it is in the star's own frame
+        N.Vector3 starInZone = _game.Orbit.Home.Shift; // where the star stands in its zone's frame: the frame is the world's alone (T2.4)
         foreach (int x in Settle()) yield return x;
         Levels atA = Measure($"at {Catalogue.Name(a)}");
         // And a stranger's craft adrift there, claimed by the Freeholders (set down directly, after A's levels: it goes with A's zone).
@@ -222,39 +225,45 @@ public partial class FoldTest : Node
         foreach (int x in Settle()) yield return x;
         Levels atB = Measure($"at {Catalogue.Name(b)}");
         Level(atA, atB, "A to B");
-        var crateRecord = Flight.Ledger.Table.All.FirstOrDefault(r => r.ZoneId.StartsWith(ZoneLedger.StarZoneOf(a) + "/") && r.Type == "container");
+        var crateRecord = Worlds.Ledger.Table.All.FirstOrDefault(r => r.ZoneId.StartsWith(ZoneLedger.StarZoneOf(a) + "/") && r.Type == "container");
         Check(crateRecord != null && crateRecord.Items == 10, $"what was left at A waits in the ledger, in A's zone, with its place ({crateRecord?.Id ?? "no record"} in {crateRecord?.ZoneId})");
 
-        foreach (int x in FoldTo(home)) yield return x;
-        if (Flight.StarHere != home) yield break;
-        foreach (int x in Settle()) yield return x;
-        Levels atHome = Measure($"round home's star, {Catalogue.Name(home)}");
-        Level(atB, atHome, "B to home's star");
-        bool same = SameAsLeft(homeLeft, out string changed);
-        Check(same, $"home waited as it was left: {homeLeft.Count} holders, the same items and blocks in the same zones{changed}");
-
-        // The warp on to the start world: its high orbit, its zones waking as they were.
-        foreach (int x in Warp(Flight.HomeSystem.Home)) yield return x;
-        foreach (int x in Settle()) yield return x;
-        Check(_game.Orbit == Flight.FirstOrbit && _ship.Zone == _game.Orbit && _game.Survivor.Seated == _ship, "back in the start world's orbit, at the ship's controls");
-        Check(OnlySky(_game.Orbit) && _game.Orbit.Space.Sun.Visible, "the orbit's own sky and sun are the ones shown again");
-        foreach (int x in NoGlare("in the start world's orbit, warped to from home's star")) yield return x;
-        Check(SameAsLeft(homeLeft, out changed), $"and everything left at home is there{changed}");
-        Levels back = Measure("back in the start world's orbit");
-        Level(baseline, back, "home, A, B and home again");
-
+        // Back to A from B: from another side than the first time, into the same frame.
         foreach (int x in FoldTo(a)) yield return x;
         if (Flight.StarHere != a) yield break;
         Lootable crate = _game.Orbit.Loot.All.FirstOrDefault(l => l.Storage.Contents["iron-ore"] == 7);
         float off = crate == null ? float.MaxValue : N.Vector3.Distance(_game.Orbit.Home.ToGlobe(crate.Position.ToNumerics()), crateOnStar);
         Check(crate != null && off < 0.5f && crate.Storage.Contents["stone"] == 3,
             $"back at A, the crate left there is put back where it was with what it held ({(crate == null ? "missing" : $"{off:F2} m off")})");
+        float moved = N.Vector3.Distance(_game.Orbit.Home.Shift, starInZone), inZone = crate == null ? float.MaxValue : crate.Position.DistanceTo(crateAt);
+        Check(crate != null && moved < 1f && inZone < 0.5f,
+            $"back at A from B's side, its zone kept its frame: the star {moved:F0} m from where it stood in it, the crate {(crate == null ? "missing" : $"{inZone:F2} m")} from where it was left in it");
         Vessel theirs = _game.Orbit.Vessels.FirstOrDefault(v => v.Name == "Freeholder drifter");
         bool marked = theirs != null && _game.Visor.Markers().Any(m => m.Kind is "base" or "vessel" && m.Tag == theirs.Name.ToUpperInvariant());
         Check(theirs != null && !marked,
             $"back at A, the Freeholders' craft left there is put back still theirs: the visor doesn't mark it as yours ({(theirs == null ? "missing" : $"claim {theirs.Structure.Claim}")})");
 
+        foreach (int x in FoldTo(home)) yield return x;
+        if (Flight.StarHere != home) yield break;
+        foreach (int x in Settle()) yield return x;
+        Levels atHome = Measure($"round home's star, {Catalogue.Name(home)}");
+        Level(atB, atHome, "B, A again, then home's star");
+        bool same = SameAsLeft(homeLeft, out string changed);
+        Check(same, $"home waited as it was left: {homeLeft.Count} holders, the same items and blocks in the same zones{changed}");
+
+        // The warp on to the start world: its high orbit, its zones waking as they were.
+        foreach (int x in Warp(Worlds.HomeSystem.Home)) yield return x;
+        foreach (int x in Settle()) yield return x;
+        Check(_game.Orbit == Worlds.FirstOrbit && _ship.Zone == _game.Orbit && _game.Survivor.Seated == _ship, "back in the start world's orbit, at the ship's controls");
+        Check(OnlySky(_game.Orbit) && _game.Orbit.Space.Sun.Visible, "the orbit's own sky and sun are the ones shown again");
+        foreach (int x in NoGlare("in the start world's orbit, warped to from home's star")) yield return x;
+        Check(SameAsLeft(homeLeft, out changed), $"and everything left at home is there{changed}");
+        Levels back = Measure("back in the start world's orbit");
+        Level(baseline, back, "home, A, B, A again and home");
+
         // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along.
+        foreach (int x in FoldTo(a)) yield return x;
+        if (Flight.StarHere != a) yield break;
         foreach (int x in AbroadWorld()) yield return x;
         if (Flight.StarHere != a || _game.Orbit.Home.Body != Flight.SystemHere.Star) yield break;
         foreach (int x in FoldTo(home)) yield return x;
@@ -286,7 +295,7 @@ public partial class FoldTest : Node
     IEnumerable<int> AbroadWorld()
     {
         StarSystem system = Flight.SystemHere;
-        Spaceflight.Abroad away = Flight.Away;
+        WorldManager.SystemInPlay away = Flight.YourSystem;
         string star = Catalogue.Name(Flight.StarHere);
         // Light enough to lift off with the Skiff's jets, and near: a rocky world first, a moon if there is none.
         bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= _game.Surface.Spec.GravityScale * 1.05f;
@@ -297,8 +306,8 @@ public partial class FoldTest : Node
         GD.Print($"-- warp to {name}, a world of {star}: {world.Kind}, {world.Spec.Archetype}, {world.Spec.WidthMeters / 1000:F0} km, {world.Spec.GravityScale:F2} g, {(world.Spec.Airless ? "airless" : "air")} --");
         foreach (int x in Warp(world)) yield return x;
         OrbitZone orbit = _game.Orbit;
-        Celestial c = Spaceflight.CelestialOf(orbit, world);
-        if (!Check(orbit == Flight.OrbitOf(world) && c != null && away.Orbits.Contains(orbit) && Flight.Away == away,
+        Celestial c = WorldManager.CelestialOf(orbit, world);
+        if (!Check(orbit == Worlds.OrbitOf(world) && c != null && away.Orbits.Contains(orbit) && Flight.YourSystem == away,
                 $"arrived in {name}'s orbit, a zone of {star}'s system ({orbit.Name})")) yield break;
         foreach (int x in NoGlare($"in {name}'s orbit, warped to from {star}'s high orbit")) yield return x;
         foreach (int x in _drive.Harness.UntilUp(orbit, c)) yield return x;
@@ -328,7 +337,7 @@ public partial class FoldTest : Node
         bool barren = here.Flora?.Book?.Barren ?? true;
         Check(here.Flora != start.Flora && (!airless || barren && creatures == 0),
             $"{(barren ? "barren" : "alive")} by its own rules: {creatures} creatures{(airless ? ", none on a world with no air" : "")}");
-        Check(!_game.Surface.Visible && Driver.Parked(_game.Surface) && Flight.HomeParked, "the start world waits parked: out of processing, hidden");
+        Check(!_game.Surface.Visible && Driver.Parked(_game.Surface) && Worlds.HomeParked, "the start world waits parked: out of processing, hidden");
         OnlyHere(surface, $"on {name}");
         if (Shooting) Shot("fold-5-foreign-landed");
 
@@ -336,7 +345,7 @@ public partial class FoldTest : Node
         foreach (int x in Climb()) yield return x;
         if (!Check(_game.Orbit == orbit && Flight.Band >= 1f, $"up off {name} into its orbit, clear of the band")) yield break;
         foreach (int x in Warp(system.Star)) yield return x;
-        Check(_game.Orbit.Home.Body == system.Star && Flight.Away == away && away.Orbits.Contains(_game.Orbit), $"back round {star}'s star, in its own zone ({_game.Orbit.Name})");
+        Check(_game.Orbit.Home.Body == system.Star && Flight.YourSystem == away && away.Orbits.Contains(_game.Orbit), $"back round {star}'s star, in its own zone ({_game.Orbit.Name})");
     }
 
     /// <summary>
@@ -358,7 +367,7 @@ public partial class FoldTest : Node
         Image frame = GetViewport().GetTexture().GetImage();
         float lit = Enumerable.Range(1, 5).Average(k => frame.GetPixel(frame.GetWidth() * k / 6, frame.GetHeight() / 4).Luminance);
         Check(lit < 0.3f, $"{where}: space side-on to the sun is dark, no glare carried over ({lit:F2} bright across the view)");
-        Shot($"fold-6-no-glare-{(here == Flight.FirstOrbit ? "home" : "abroad")}");
+        Shot($"fold-6-no-glare-{(here == Worlds.FirstOrbit ? "home" : "abroad")}");
     }
 
     /// <summary>The ship's fuel as the console has it: generator fuel, the capacitor, the jump fuels.</summary>
@@ -434,8 +443,8 @@ public partial class FoldTest : Node
     {
         int from = Flight.StarHere;
         SurfaceZone left = _game.Zone;
-        bool leftAbroad = Flight.Away != null;
-        var leftZones = leftAbroad ? Flight.Away.Zones.ToList() : new List<SurfaceZone>();
+        bool leftAbroad = Flight.YourSystem != Worlds.Home;
+        var leftZones = leftAbroad ? Flight.YourSystem.Zones.ToList() : new List<SurfaceZone>();
         float ly = Flight.LightYearsTo(star);
         int crystal = _ship.Storage.Count("fold-crystal");
         Bill hold = _ship.Storage.Contents.Clone();
@@ -478,7 +487,7 @@ public partial class FoldTest : Node
         // The right star, and its own system.
         Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(star),
             $"arrived round {Catalogue.Name(star)}: the space round its star, its sky and the charts agree");
-        StarSystem catalogue = StarSystem.Of(Catalogue, star, Flight.Profile.Carried(star));
+        StarSystem catalogue = StarSystem.Of(Catalogue, star, Worlds.Profile.Carried(star));
         Check(system.StarKey == Catalogue.SystemSeed(star) && Same(system, catalogue), $"its system is the catalogue star's own, built again from its seed the same: {Describe(system)}");
         Check(system.Bodies.Count(o => o.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8
               && system.Bodies.Any(o => o.Spec is { HighGravity: true } && Planets.Gen.DepositField.DriveKinds(o.Spec).Contains(Planets.Gen.DepositKind.Crystal)),
@@ -530,11 +539,11 @@ public partial class FoldTest : Node
 
         // Nothing of the old system carries over.
         if (leftAbroad) Check(leftZones.All(z => !IsInstanceValid(z) || !z.IsInsideTree()), $"the system left is freed: its {leftZones.Count} zones out of the scene");
-        else Check(Driver.Parked(left) && !left.Visible && Flight.HomeParked == (star != Flight.HomeStar), "the start system waits parked: out of processing, hidden");
+        else Check(Driver.Parked(left) && !left.Visible && Worlds.HomeParked == (star != Worlds.HomeStar), "the start system waits parked: out of processing, hidden");
         OnlyHere(here, $"round {Catalogue.Name(star)}");
         Check(here.Physics.Zone.Strength == 0f && (Vector4)RenderingServer.GlobalShaderParameterGet("weather_wind") == Vector4.Zero, "no gravity and no wind out here");
         string readout = Flight.FlightLine(_ship);
-        Check(!readout.Contains("THIS WORLD") && (star == Flight.HomeStar || !readout.Contains("YOUR WORLD")), $"the flight readout names what is near by this system's names: {readout}");
+        Check(!readout.Contains("THIS WORLD") && (star == Worlds.HomeStar || !readout.Contains("YOUR WORLD")), $"the flight readout names what is near by this system's names: {readout}");
         N.Vector3 v0 = _ship.Body.Velocity;
         _game.Controls.Hold(Key.W);
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -585,11 +594,11 @@ public partial class FoldTest : Node
         return Home();
     }
 
-    Dictionary<string, (string Zone, int Items, int Blocks)> Home() => Flight.Holders()
-        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && !Spaceflight.IsStarZone(h.Zone) && !h.Zone.StartsWith("cabin/") && h.Id != IdOfShip())
+    Dictionary<string, (string Zone, int Items, int Blocks)> Home() => Worlds.Holders()
+        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && !WorldManager.IsStarZone(h.Zone) && !h.Zone.StartsWith("cabin/") && h.Id != IdOfShip())
         .ToDictionary(h => h.Id, h => (h.Zone, h.Items.Total, h.Blocks));
 
-    string IdOfShip() => Flight.Holders().FirstOrDefault(h => h.Type == "structure" && h.Name == _ship.Name && h.Blocks == _ship.Structure.Count).Id;
+    string IdOfShip() => Worlds.Holders().FirstOrDefault(h => h.Type == "structure" && h.Name == _ship.Name && h.Blocks == _ship.Structure.Count).Id;
 
     bool SameAsLeft(Dictionary<string, (string Zone, int Items, int Blocks)> left, out string changed)
     {

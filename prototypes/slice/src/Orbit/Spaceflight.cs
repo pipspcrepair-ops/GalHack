@@ -15,6 +15,7 @@ using Slice.Items;
 using Slice.Player;
 using Slice.Surface;
 using Slice.Vessels;
+using Slice.Worlds;
 using SurvivalVitals.Model;
 using N = System.Numerics;
 using Survivor = Slice.Player.Survivor;
@@ -67,20 +68,17 @@ public partial class Spaceflight : Node
     public Game.Game Game;
     public OrbitRules Rules = OrbitRules.Shared;
 
-    /// <summary>The orbit round the planet, once a climb out has started it.</summary>
+    /// <summary>The orbit the local sleeper flies in, or is under (the view's: the seam is laid out in its terms), once a climb out has started it.</summary>
     public OrbitZone Orbit { get; private set; }
 
-    /// <summary>Where everything is, on disk (saves' persistence core), committed before each crossing.</summary>
-    public ZoneLedger Ledger { get; private set; }
+    /// <summary>The worlds this travels between: made, parked, freed and recorded by the world manager (ARCHITECTURE.md 2).</summary>
+    WorldManager Worlds => Game.Worlds;
 
     /// <summary>What the Sleepers have discovered, on every map level: their faction record's (ARCHITECTURE.md 3).</summary>
     Charts Charts => Game.SleepersFaction.Charts;
 
     /// <summary>Every crossing so far, in order.</summary>
     public readonly List<Crossing> Crossings = new();
-
-    /// <summary>Where the ledger's files go (tests point it at their own folder).</summary>
-    public string LedgerFolder;
 
     /// <summary>The crossing waiting for its record to land (the vessel flies on meanwhile), or null.</summary>
     sealed record Pending(Vessel Carrier, SurfaceZone To);
@@ -89,20 +87,22 @@ public partial class Spaceflight : Node
 
     float _surfaceFar = 12000f;
     Func<Pos, double, Exposure> _surfaceAir;
-    readonly Dictionary<object, string> _ids = new(ReferenceEqualityComparer.Instance);
-    int _nextId;
 
     public override void _Ready()
     {
         ProcessPhysicsPriority = 6; // after the game's own after-physics step (5): positions are final
         ProcessPriority = 100;      // after the zones and the game have placed everything this frame
+        // What the seam keeps for each world: set as the world manager adds one, let go of as it frees one.
+        Worlds.Days = () => Below.Sky.Days;
+        Worlds.BodyAdded += z => (_surfaceShownOf[z], _groundShownOf[z]) = (false, true);
+        Worlds.ArrivedOverBand += o => _laidOut.Add(o);
+        Worlds.Freeing += Forget;
     }
 
-    /// <summary>A zone waiting out of the scene is freed with the game (a made orbit that never entered it), and anything lent given back.</summary>
+    /// <summary>Anything lent given back as the game goes.</summary>
     public override void _Notification(int what)
     {
         if (what != NotificationPredelete) return;
-        FreeLoose();
         foreach (var (n, _) in Lent.Nodes.ToList()) Lent.Return(n);
     }
 
@@ -126,20 +126,6 @@ public partial class Spaceflight : Node
 
     /// <summary>Ticks spent waiting at the cap for the orbit to be ready (tests read this).</summary>
     public int TicksHeldAtCap { get; private set; }
-
-    /// <summary>
-    /// The planet is made: orbit starts just over its cloud tops. This is the physics' one altitude
-    /// switch, so weight, the air and the handling model's space rules end where the crossing is.
-    /// </summary>
-    internal void PlanetBuilt()
-    {
-        SurfaceZone s = Game.Surface;
-        _highest[s] = s.Planet.Map.Elevation.Max();
-        float altitude = Rules.OrbitAltitude(s.Planet.Sky.Air.Kind.ToString());
-        s.Physics.Zone.Ceiling = altitude;
-        s.Stuck.Ceiling = altitude;
-        GD.Print($"orbit starts at {altitude:F0} m on this world ({s.Planet.Sky.Air.Kind} air, highest ground {Highest:F0} m)");
-    }
 
     /// <summary>What crosses with you: the vessel you sit in or ride in its cabin (null: you alone).</summary>
     Vessel Carrier()
@@ -168,7 +154,7 @@ public partial class Spaceflight : Node
         if (Jumping?.Holding == true) { } // held in the tunnel: no crossing
         else if (_pending != null)
         {
-            if (Ledger.Committing) HoldAtSeam(_pending);
+            if (Worlds.Ledger.Committing) HoldAtSeam(_pending);
             else FinishCrossing();
         }
         else if (g.InOrbit) WatchOrbit();
@@ -182,7 +168,7 @@ public partial class Spaceflight : Node
         if (Orbit == null) return;
         if (!Orbit.IsInsideTree())
         {
-            if (Orbit.Prepared) Game.AddWorld(Orbit);
+            if (Orbit.Prepared) Worlds.AddWorld(Orbit);
             return;
         }
         Orbit.BuildStep();
@@ -213,7 +199,7 @@ public partial class Spaceflight : Node
         for (int i = 0; i < planet.Pois.Count; i++)
             if (planet.Pois[i] == seen)
             {
-                 Charts.Find(WorldKeyOf(world), $"poi{i}", seen.Name, seen.Origin.X, seen.Origin.Z, "place");
+                 Charts.Find(Worlds.WorldKeyOf(world), $"poi{i}", seen.Name, seen.Origin.X, seen.Origin.Z, "place");
                 StartPlaceKey = $"poi{i}";
                 return;
             }
@@ -229,7 +215,7 @@ public partial class Spaceflight : Node
         if (g.InOrbit)
         {
             OrbitZone o = Orbit;
-            if (o != FirstOrbit) return; // the map charts the start world's wrecks round it; another world's wait for their own chart
+            if (o != Worlds.FirstOrbit) return; // the map charts the start world's wrecks round it; another world's wait for their own chart
             foreach (Vessel w in o.Wrecks)
             {
                 Vector3 p = w.Body.Position.ToGodot();
@@ -242,7 +228,7 @@ public partial class Spaceflight : Node
         SurfaceZone zone = g.Zone;
         var planet = zone.Planet;
         if (planet == null) return;
-        WorldKey on = WorldKeyOf(zone);
+        WorldKey on = Worlds.WorldKeyOf(zone);
         double x = Mathx.WrapX(at.X, planet.Width), z = Mathx.Wrap(at.Z, planet.Height);
         Charts.LookAround(on, planet.Pois.Select((p, i) => ($"poi{i}", p.Name, (double)p.Origin.X, (double)p.Origin.Z)), x, z, planet.Width, planet.Height);
         // The place in view from the bunker's way out is known from the first moment; every other place waits to be come near (or pinged).
@@ -251,18 +237,6 @@ public partial class Spaceflight : Node
         float near = zone.Data.Progress.Xp.DepositRadius;
         foreach (var (kind, d) in _deposits.Near(zone, at))
             if (new Vector2(d.X - at.X, d.Z - at.Z).Length() <= near) Charts.Find(on, $"deposit:{Mathf.RoundToInt(d.X)},{Mathf.RoundToInt(d.Z)}", kind, Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Z, planet.Height), "deposit");
-    }
-
-    /// <summary>
-    /// A world's key (ARCHITECTURE.md 4): the game's seed, the star whose system holds it, its body there and its layer. A world with
-    /// no body of its own is its system's home world.
-    /// </summary>
-    public WorldKey WorldKeyOf(SurfaceZone z)
-    {
-        Abroad of = new[] { Away, _coming }.FirstOrDefault(a => a != null && a.Zones.Contains(z));
-        PlanetSurface.Skies.StarSystem system = of == null ? HomeSystem : of.System;
-        PlanetSurface.Skies.Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? system.Home;
-        return WorldKey.At(Game.World.Seed, of == null ? HomeStar : of.Star, IndexOf(system, body), z is OrbitZone ? Layer.Orbit : Layer.Surface);
     }
 
     /// <summary>
@@ -279,26 +253,8 @@ public partial class Spaceflight : Node
     /// <summary>Starts making the orbit now, if it isn't already.</summary>
     public void StartOrbit()
     {
-        if (Orbit != null) return;
-        // The globe's clouds are the sky's: the same coverage over the map, as it stands now.
-        SurfaceZone s = Game.Surface;
-        PlanetSurface.Skies.CloudCoverage clouds = s.Sky.Clouds;
-        float cover = MathF.Max(s.Sky.Air.CloudCover, (float)Rules.Globe.CloudCoverAtLeast), w = (float)s.Planet.Width, h = (float)s.Planet.Height;
-        Vector2 drift = s.Sky.CloudDrift, scale = s.Sky.CloudScale;
-        Func<float, float, float> coverage = clouds == null ? null : (u, v) => clouds.Coverage(u * w, v * h, cover, drift, scale);
-        Orbit = new OrbitZone(s.Planet, s.Data, Rules, Ceiling, coverage)
-        {
-            Settings = Game.Settings, View = Game, Visible = false, Surfaces = s.Sky.Surfaces,
-        };
-        Ledger = new ZoneLedger(LedgerFolder ?? System.IO.Path.Combine(OS.GetUserDataDir(), "zones", $"{Game.World.Seed}")) { Kept = KeptInLedger };
-        Orbit.Home.Surface = s;
-        Orbit.Days = () => Below.Sky.Days;
-        LightBodies(s);
-        MakeMoons();
+        if (Orbit == null) Orbit = Worlds.MakeStartOrbit();
     }
-
-    /// <summary>A surface's sky lights the other bodies in it as space lights their globes up close: no pop as one hands over to the other.</summary>
-    void LightBodies(SurfaceZone s) => s.Sky.LightBodies(Rules.Space.SunEnergy, new Color(Rules.Space.Ambient[0], Rules.Space.Ambient[1], Rules.Space.Ambient[2]));
 
     /// <summary>The jetpack firing in zero g: floating free and pushing in some direction (its hiss, the figure's pose).</summary>
     public bool EvaThrusting { get; private set; }
@@ -366,7 +322,7 @@ public partial class Spaceflight : Node
     void Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity)
     {
         Handover.Move(from, to, s, carrier, at, rotation, velocity);
-        Ledger.Moved(carrier != null ? IdOf(carrier) : ZoneLedger.Sleeper, ZoneName(to));
+        Worlds.Ledger.Moved(carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper, Worlds.NameOf(to));
         Game.EnterZone(to);
     }
 
@@ -403,7 +359,7 @@ public partial class Spaceflight : Node
         SurfaceZone from = g.Zone;
         Survivor s = g.Local.Body;
         Body b = carrier?.Body ?? s.Body;
-        var totals = ZoneLedger.Totals(Holders());
+        var totals = ZoneLedger.Totals(Worlds.Holders());
         bool up = from is not OrbitZone, down = to is not OrbitZone;
         var (at, turn, x, z) = Mapped(from, to, b);
         N.Vector3 p = b.Position, v = b.Velocity;
@@ -414,7 +370,7 @@ public partial class Spaceflight : Node
         if (up) g.Local.Progress.Discover("orbit", 60, "reached orbit");
         else if (down && to != g.Surface) g.Local.Progress.Discover("moon", 120, "landed on the moon");
         N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
-        Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Ledger.Audit(Holders(), totals)));
+        Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Worlds.Ledger.Audit(Worlds.Holders(), totals)));
         Report();
     }
 
@@ -459,7 +415,7 @@ public partial class Spaceflight : Node
     void Toward(SurfaceZone to)
     {
         ShowSurface(false);
-        OrbitZone o = OrbitsHere.First(z => z.Bodies.Exists(c => c.Surface == to));
+        OrbitZone o = Worlds.SystemOf(to).Orbits.First(z => z.Bodies.Exists(c => c.Surface == to));
         if (o != Orbit) InOrbitOf(o);
         _here = o.Bodies.Find(c => c.Surface == to);
         _sky = null;
@@ -485,9 +441,6 @@ public partial class Spaceflight : Node
         }
     }
 
-    /// <summary>Whether a world is in the system you are in (the start system's, or the star's you folded to).</summary>
-    public bool InSystemHere(SurfaceZone world) => IsAbroad(world) == (Away != null);
-
     /// <summary>
     /// The local sleeper wakes again in a pod on another world of this system (<see cref="Game.Game.Respawn"/>): <paramref name="wake"/>
     /// gives them their new body there, their record's world is that one, and the view goes with them.
@@ -495,7 +448,7 @@ public partial class Spaceflight : Node
     internal void WakeIn(SurfaceZone from, SurfaceZone to, Action wake) => Enter(from, to, () =>
     {
         wake();
-        Ledger.Moved(ZoneLedger.Sleeper, ZoneName(to));
+        Worlds.Ledger.Moved(ZoneLedger.Sleeper, Worlds.NameOf(to));
         Game.EnterZone(to);
     });
 
@@ -543,7 +496,7 @@ public partial class Spaceflight : Node
         float own = float.MaxValue;
         foreach (Celestial c in o.Bodies) own = MathF.Min(own, at.DistanceTo(c.Centre));
         foreach (Celestial n in o.Neighbours)
-            if (at.DistanceTo(n.Centre) < own - Rules.Space.SeamSlack) return OrbitOf(n.Body);
+            if (at.DistanceTo(n.Centre) < own - Rules.Space.SeamSlack) return Worlds.OrbitOf(n.Body);
         return null;
     }
 
@@ -561,8 +514,8 @@ public partial class Spaceflight : Node
     /// <summary>Everything's record and the crosser's new zone start for the disk; the crossing happens once they've landed.</summary>
     void BeginCrossing(Vessel carrier, SurfaceZone to)
     {
-        string id = carrier != null ? IdOf(carrier) : ZoneLedger.Sleeper;
-        if (Ledger.Begin(Holders(), id, ZoneName(to))) _pending = new Pending(carrier, to);
+        string id = carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper;
+        if (Worlds.Ledger.Begin(Worlds.Holders(), id, Worlds.NameOf(to))) _pending = new Pending(carrier, to);
         else Refused();
     }
 
@@ -570,7 +523,7 @@ public partial class Spaceflight : Node
     {
         Pending p = _pending;
         _pending = null;
-        if (!Ledger.Finish())
+        if (!Worlds.Ledger.Finish())
         {
             Refused();
             return;
@@ -589,67 +542,13 @@ public partial class Spaceflight : Node
 
     void Refused()
     {
-        Game.Say($"CROSSING REFUSED · {Ledger.Trouble}", Tones.Warning);
-        GD.PrintErr($"crossing refused: {Ledger.Trouble}");
+        Game.Say($"CROSSING REFUSED · {Worlds.Ledger.Trouble}", Tones.Warning);
+        GD.PrintErr($"crossing refused: {Worlds.Ledger.Trouble}");
     }
 
     void Report()
     {
         foreach (string problem in Crossings[^1].Audit) GD.PrintErr($"crossing audit: {problem}");
-    }
-
-    /// <summary>Everything that holds items or blocks, in both zones, with where it is (the ledger's view).</summary>
-    public IEnumerable<Holder> Holders()
-    {
-        GameNode g = Game;
-        Survivor s = g.Local.Body;
-        Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
-        string sleeperZone = aboard != null ? ZoneLedger.Cabin(IdOf(aboard)) : ZoneName(s.Zone);
-        yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? IdOf(aboard) : null, "Sleeper", g.Local.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers);
-        foreach (SurfaceZone zone in AllZones())
-        {
-            if (zone == null || !zone.IsNodeReady()) continue; // not set up yet: nothing in it
-            string name = ZoneName(zone);
-            bool freed = IsAbroad(zone); // freed when its system is left: where each thing is goes in its record, to be put back
-            foreach (Vessel v in zone.Vessels)
-            {
-                Bill items = v.Storage.Contents;
-                foreach (var c in v.Machines.Values) Add(items, c.Tray);
-                yield return new Holder(IdOf(v), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed ? PlacingOf(v, zone) : null);
-            }
-            foreach (Lootable l in zone.Loot.All)
-                yield return new Holder(IdOf(l), "container", name, null, l.Name, l.Storage.Contents, 0, l.Claim, freed ? PlacingOf(l, zone) : null);
-            foreach (Device d in zone.Devices)
-            {
-                Bill items = d.Storage?.Contents ?? new Bill();
-                if (d.Constructor != null) Add(items, d.Constructor.Tray);
-                yield return new Holder(IdOf(d), "device", name, null, d.Label, items, 0, d.Claim);
-            }
-        }
-    }
-
-    static void Add(Bill to, Bill from)
-    {
-        foreach (var (id, n) in from) to.Add(id, n);
-    }
-
-    string ZoneName(SurfaceZone z) => NameOf(z);
-
-    /// <summary>A record id that stays with a thing for the game.</summary>
-    string IdOf(object thing)
-    {
-        if (_ids.TryGetValue(thing, out string id)) return id;
-        id = thing switch
-        {
-            Vessel v when v == Game.Bunker?.Ruin => "bunker",
-            Vessel { Derelict: not null } v => ("wreck-" + WreckPrefix(v) + v.Derelict.Id) is var w ? w[..Math.Min(64, w.Length)] : null,
-            Vessel => $"structure-{++_nextId}",
-            Lootable => $"container-{++_nextId}",
-            Device => $"device-{++_nextId}",
-            _ => $"thing-{++_nextId}",
-        };
-        _ids[thing] = id;
-        return id;
     }
 
     // ---- Edges ---------------------------------------------------------------------------------

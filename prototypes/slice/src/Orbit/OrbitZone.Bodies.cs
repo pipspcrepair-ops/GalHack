@@ -13,7 +13,7 @@ namespace Slice.Orbit;
 
 /// <summary>
 /// The bodies with ground in the orbit zone: its own body (<see cref="Home"/>, the frame, holding still) and the moons near
-/// enough to be in its world (<see cref="Spaceflight.Stays"/>), each where the system has it this moment, from
+/// enough to be in its world (<see cref="Slice.Worlds.WorldManager.Stays"/>), each where the system has it this moment, from
 /// the one model on the one clock (nothing is placed by a crossing). What is within a moon's reach is carried along with it,
 /// so a ship waiting by the moon stays by the moon.
 /// </summary>
@@ -52,7 +52,7 @@ public partial class OrbitZone
     }
 
     /// <summary>
-    /// The anchor of an orbit world this one touches (<see cref="Spaceflight.Touches"/>), seen from here: its one
+    /// The anchor of an orbit world this one touches (<see cref="Slice.Worlds.WorldManager.Touches"/>), seen from here: its one
     /// globe drawn whole where the system has it, so it looks the same from either side of the seam between them. Not solid
     /// here and never landed on from here: flying to it crosses into its own world first.
     /// </summary>

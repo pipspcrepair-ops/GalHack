@@ -11,6 +11,7 @@ using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Surface;
 using Slice.Vessels;
+using Slice.Worlds;
 using N = System.Numerics;
 
 namespace Slice.Orbit;
@@ -85,7 +86,7 @@ public partial class Spaceflight
         StarSystem model = Game.Surface.Planet.StarSystem;
         double days = Game.Surface.Sky.Days;
         bool inOrbit = Game.InOrbit;
-        bool isShort = wreck != null || inOrbit && Circling(body) == Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in
+        bool isShort = wreck != null || inOrbit && WorldManager.Circling(body) == WorldManager.Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in
         D3 at = wreck != null ? ToSystem(Orbit, wreck.Body.Position) : model.Position(body, days);
         double au = (at - HereInSystem()).Length / StarSystem.AuMetres;
         DriveFuel fuel = v?.Power.Rules.Drives.GetValueOrDefault(WarpDrive);
@@ -163,15 +164,14 @@ public partial class Spaceflight
         from.Visible = false;
     }
 
-    /// <summary>A warp's destination: the orbit holding the body (made for the jump if there is none yet) and the point in its highest orbit.</summary>
+    /// <summary>A warp's destination: the orbit holding the body (its one making waited on, if it is still being made) and the point in its highest orbit.</summary>
     sealed class WarpTo : IJumpDestination
     {
         readonly Spaceflight _f;
         WarpRoute _route;
         readonly D3 _from;
         OrbitZone _zone;
-        SurfaceZone _home;
-        IEnumerator<bool> _making;
+        Making _making;
         bool _made;
 
         public WarpTo(Spaceflight flight, WarpRoute route, D3 from)
@@ -184,27 +184,35 @@ public partial class Spaceflight
         public string Name => _route.Name;
 
         /// <summary>The orbit it arrives in (once known).</summary>
-        public OrbitZone Zone => _zone;
-        SurfaceZone IJumpDestination.Zone => _zone;
+        public OrbitZone Zone => _zone ?? _making?.Orbit;
+        SurfaceZone IJumpDestination.Zone => Zone;
 
         public void Begin(Spaceflight flight)
         {
-            if (_route.Wreck != null) _zone = (OrbitZone)_route.Wreck.Zone;
-            else _zone = flight.OrbitOf(_route.Body);
-            if (_zone != null)
+            if (_route.Wreck != null)
             {
-                // A moon's surface starts being made now, so it is there when you come down.
-                if (CelestialOf(_zone, _route.Body)?.Surface is { Making: false } s) s.Make();
+                _zone = (OrbitZone)_route.Wreck.Zone;
                 return;
             }
-            _made = true;
-            _making = flight.MakeOrbit(flight.RootOf(_route.Body), _route.Body, _from, (o, h) => (_zone, _home) = (o, h)).GetEnumerator();
+            _making = flight.Worlds.Make(_route.Body, out _made); // the one making of its world, whoever started it (none once it is made)
+            if (_making == null) Found(flight.Worlds.OrbitOf(_route.Body));
+        }
+
+        /// <summary>The orbit holding the body: a moon's surface starts being made now, so it is there when you come down.</summary>
+        void Found(OrbitZone zone)
+        {
+            _zone = zone;
+            if (WorldManager.CelestialOf(zone, _route.Body)?.Surface is { Making: false } s) s.Make();
         }
 
         public bool Step(Spaceflight flight)
         {
-            if (_making == null) return _zone.Ready;
-            return _making.MoveNext() && _making.Current;
+            if (_zone == null)
+            {
+                if (!_making.Step()) return false;
+                Found(_making.Orbit);
+            }
+            return _zone.Ready;
         }
 
         public JumpArrival Arrival(Spaceflight flight, Vessel carrier)
@@ -213,7 +221,7 @@ public partial class Spaceflight
             o.Move(); // its bodies where the clock has them now
             StarSystem model = o.Home.Seen;
             double days = o.Days();
-            Celestial c = _route.Wreck != null ? null : CelestialOf(o, _route.Body);
+            Celestial c = _route.Wreck != null ? null : WorldManager.CelestialOf(o, _route.Body);
             N.Vector3 centre = _route.Wreck != null ? _route.Wreck.Body.Position : c?.Centre.ToNumerics() ?? FromSystem(o, model.Position(_route.Body, days));
             float radius = _route.Wreck != null ? flight.Warping.WreckStandOff : flight.HighOrbit(o, c);
             N.Quaternion toWorld = N.Quaternion.Conjugate(WorldToSystem(o));
@@ -238,15 +246,14 @@ public partial class Spaceflight
 
         public void Dropped(Spaceflight flight)
         {
-            _making?.Dispose();
-            if (_made) flight.Unmake(_zone, _home);
+            if (_made) flight.Worlds.Unmake(_making); // started for this warp: it goes with it (a flight near it starts it again)
             LetGo();
         }
 
         /// <summary>Done with: the jump's record keeps its name and no hold on a zone, a wreck or the system's model.</summary>
         void LetGo()
         {
-            (_zone, _home, _making) = (null, null, null);
+            (_zone, _making) = (null, null);
             _route = _route with { Body = null, Wreck = null };
         }
     }

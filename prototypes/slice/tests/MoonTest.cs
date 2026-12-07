@@ -10,6 +10,7 @@ using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Items;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Surface;
 using Slice.Ui;
 using Slice.Vessels;
@@ -77,9 +78,8 @@ public partial class MoonTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "moon-test-zones") };
         AddChild(_game);
-        _game.Spaceflight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "moon-test-zones");
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -417,7 +417,7 @@ public partial class MoonTest : Node
     {
         StarSystem model = _game.Surface.Planet.StarSystem;
         int inReach = model.Bodies.Count(b => b.Kind == OrbiterKind.Moon && b != model.Home && (b.Parent == model.Home || b.Parent == model.Neighbour)
-                                              && Spaceflight.Stays(OrbitRules.Shared, model.Home, b));
+                                              && WorldManager.Stays(OrbitRules.Shared, model.Home, b));
         List<Celestial> moons = _game.Orbit.Moons.ToList();
         string Of(Celestial c) => $"{c.Name}: {c.Body.Spec.Archetype}{(c.Body.Spec.Airless ? ", cratered, no air" : ", air")}, {c.Body.Spec.WidthKm} km, {c.Surface.Physics.Zone.Strength:F1} m/s²{(c.Surface.Making ? "" : ", not made yet")}";
         Check(moons.Count == inReach && moons[0] == _game.Orbit.Moon && moons.All(c => c.Surface is { IsOtherBody: true } s && s.Spec == c.Body.Spec && s.MakeLater == (c != moons[0])),
@@ -537,7 +537,7 @@ public partial class MoonTest : Node
         Check(v.Controller?.Frozen == true && v.Body.Damage == hurtBefore && !_game.Suit.Dead, $"landed on {moon.Name} on its gear, undamaged, the sleeper alive at the controls (settled {v.Controller?.Frozen}, {v.AboveGround:F1} m up, damage {v.Body.Damage - hurtBefore:F2}, the suit's air at {_game.Suit.OxygenShare:P0})");
         var tilt = surface.Sky.Stars.Tilt;
         double apart = GlobeChecks.AngleBetween(tilt, _game.Surface.Sky.Stars.Tilt);
-        double fromOrbit = GlobeChecks.AngleBetween(tilt, GalHack.Stars.SkyFrame.Tilt(_game.Spaceflight.FrameSeed(_game.Spaceflight.HomeStar)));
+        double fromOrbit = GlobeChecks.AngleBetween(tilt, GalHack.Stars.SkyFrame.Tilt(_game.Spaceflight.FrameSeed(_game.Worlds.HomeStar)));
         Check(apart < 0.01f && fromOrbit < 0.01f, $"on {moon.Name} the galaxy stands as it does from the start world and its orbit: {apart:F2} and {fromOrbit:F2} degrees off");
         float g = surface.Physics.Zone.Strength, home = _game.Surface.Physics.Zone.Strength;
         float sized = home * surface.Spec.GravityScale / _game.Surface.Spec.GravityScale; // the owner's ladder by size (22 Nov): 0.2 g at 8 km
@@ -610,7 +610,7 @@ public partial class MoonTest : Node
     /// <summary>On a moon the visor marks what is the moon's own (its places and deposits found there, the Skiff): none of the start world's.</summary>
     void MarkedHere(Celestial moon)
     {
-        Slice.Game.WorldKey on = _game.Spaceflight.WorldKeyOf(moon.Surface), start = _game.Spaceflight.WorldKeyOf(_game.Surface);
+        Slice.Game.WorldKey on = _game.Worlds.WorldKeyOf(moon.Surface), start = _game.Worlds.WorldKeyOf(_game.Surface);
         Charts charts = _game.SleepersFaction.Charts;
         HashSet<string> own = charts.On(on).Select(m => m.Label.ToUpperInvariant()).ToHashSet();
         List<Visor.Marker> marks = _game.Visor.Markers();

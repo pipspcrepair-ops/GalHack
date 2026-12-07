@@ -62,6 +62,12 @@ public partial class Game : Node3D
     /// </summary>
     public bool FreePower;
 
+    /// <summary>Where the ledger's files go (tests point it at their own folder; null: the game's own, by its seed). Set before the game enters the tree.</summary>
+    public string LedgerFolder;
+
+    /// <summary>The worlds: made, parked, freed and recorded (ARCHITECTURE.md 2).</summary>
+    public Slice.Worlds.WorldManager Worlds { get; private set; }
+
     public readonly Controls Controls = new();
 
     public SurfaceZone Zone { get; private set; }
@@ -147,6 +153,7 @@ public partial class Game : Node3D
         // The world stops with the escape menu open, whatever runs it (a test's or the screenshots' node runs on through a pause).
         ProcessMode = ProcessModeEnum.Pausable;
         LoadSettings();
+        AddChild(Worlds = new Slice.Worlds.WorldManager { Name = "Worlds", Game = this }); // before the start is found: it makes the worlds
         // The command line pins the world and the mode: -- --seed 123 --type meadow --depth 0.7 --fall famine --creative (WorldChoice.FromArgs)
         // A game started by NEW GAME pins nothing: it asks, as at launch. A test's game plays the run's world (WorldChoice.Tested).
         string[] args = AskWorld ? Array.Empty<string>() : OS.GetCmdlineUserArgs();
@@ -244,16 +251,31 @@ public partial class Game : Node3D
     /// </summary>
     public PlanetSurface.World.StartPlace Place { get; private set; }
 
-    /// <summary>The world chosen: its start found (<see cref="Place"/>), then its world generated there, and everything that lives in it.</summary>
+    /// <summary>The start being found, on a worker, till it lands (<see cref="Made"/>), or null.</summary>
+    System.Threading.Tasks.Task<PlanetSurface.World.StartPlace> _finding;
+    System.Diagnostics.Stopwatch _findingFor;
+
+    /// <summary>
+    /// The world chosen: its start found on a worker (the galaxy, the search, the system: 50 to 650 ms, root-fix task T2.4), the game
+    /// generating meanwhile; the tick it lands, its world is made there (<see cref="Made"/>).
+    /// </summary>
     void Begin()
     {
         GD.Print($"world: {World}");
-        var finding = System.Diagnostics.Stopwatch.StartNew();
-        Place = World.Place();
-        GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {finding.Elapsed.TotalMilliseconds:F0} ms");
+        WorldChoice world = World;
+        _findingFor = System.Diagnostics.Stopwatch.StartNew();
+        _finding = System.Threading.Tasks.Task.Run(world.Place);
+    }
+
+    /// <summary>The start found (<see cref="Place"/>): its world generated there, and everything that lives in it.</summary>
+    void Made()
+    {
+        Place = _finding.GetAwaiter().GetResult(); // a search that failed throws here, as it would have on the main thread
+        _finding = null;
+        GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
-        AddWorld(Zone, parked: false);
+        Worlds.AddStart(Zone);
         Draw(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         // Placed every frame from interpolated transforms, so it is not interpolated itself. The view's: outside every world.
@@ -490,7 +512,11 @@ public partial class Game : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Zone == null) return; // the start screen is up
+        if (Zone == null)
+        {
+            if (_finding is { IsCompleted: true }) Made(); // else the start screen is up, or the start is still being found
+            return;
+        }
         if (Interactive || Keyboard) PollKeyboard();
         // Esc with no menu open: the escape menu, and the world stops (with the Tab menu open, Esc is the Tab menu's, below).
         if (Controls.KeyWasPressed(Key.Escape) && !Menu.IsOpen)

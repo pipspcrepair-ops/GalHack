@@ -67,7 +67,7 @@ public partial class WildStartTest : Node
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 120)
         {
-            if (game.Zone.IsBuilt && game.Bunker == null) break;
+            if (game.Zone != null && game.Zone.IsBuilt && game.Bunker == null) break; // (no world till the start is found, on a worker)
             yield return 0;
         }
         if (game.Bunker == null || game.Phase != Phase.Playing)

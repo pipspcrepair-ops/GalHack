@@ -18,6 +18,7 @@ using PlanetSurface.Skies;
 using PlanetSurface.World;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -47,6 +48,7 @@ public partial class RulesTest : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     Spaceflight Flight => _game.Spaceflight;
+    WorldManager Worlds => _game.Worlds;
     Harness Harness => _drive.Harness;
 
     public override void _Ready()
@@ -73,9 +75,8 @@ public partial class RulesTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested, LedgerFolder = Path.Combine(OS.GetUserDataDir(), "rules-test-zones") };
         AddChild(_game);
-        _game.Spaceflight.LedgerFolder = Path.Combine(OS.GetUserDataDir(), "rules-test-zones");
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying(600)) yield return x;
         GD.Print($"world: {_game.World}");
@@ -120,8 +121,8 @@ public partial class RulesTest : Node
         if (!_game.InOrbit) yield break;
         Harness.Probe(_game.Zone);
         ShotsStepInOrbit();
-        Orbiter moonBody = Flight.HomeSystem.FuelMoon;
-        SurfaceZone moon = Spaceflight.CelestialOf(_game.Orbit, moonBody)?.Surface;
+        Orbiter moonBody = Worlds.HomeSystem.FuelMoon;
+        SurfaceZone moon = WorldManager.CelestialOf(_game.Orbit, moonBody)?.Surface;
         if (moon == null) { Fail($"the fuel moon {moonBody.Name} has no surface zone once in orbit"); yield break; }
         if (!moon.Making) moon.Make();
         for (int i = 0; i < 60 * 120 && moon.Made == null; i++) yield return 0;
@@ -193,7 +194,7 @@ public partial class RulesTest : Node
         GD.Print("-- a frozen moon's own rules --");
         var found = new Wanted("frozen moon in the start system or its four nearest stars' systems");
         Galaxy galaxy = Flight.Stars.Galaxy;
-        IEnumerable<StarSystem> systems = new[] { Flight.HomeSystem }.Concat(galaxy.Neighbours(Flight.HomeStar, 60f).Take(4).Select(s => Flight.Profile.System(s)));
+        IEnumerable<StarSystem> systems = new[] { Worlds.HomeSystem }.Concat(galaxy.Neighbours(Worlds.HomeStar, 60f).Take(4).Select(s => Worlds.Profile.System(s)));
         Orbiter moon = systems.SelectMany(s => s.Bodies).FirstOrDefault(b => b.Kind == OrbiterKind.Moon && b.Spec != null && Frozen(b.Spec));
         if (moon == null) { found.Lacked(_game.World.ToString()); return; }
         found.Have();
@@ -208,7 +209,7 @@ public partial class RulesTest : Node
     {
         GD.Print("-- a core on a high-g world --");
         // A heavy world every system (StarSystem: a rock round the star, or a giant's moon): a planet first.
-        Orbiter heavy = Flight.HomeSystem.Bodies.Where(b => b != Flight.HomeSystem.Home && b.Spec is { HighGravity: true }).OrderBy(b => b.Kind != OrbiterKind.Planet).FirstOrDefault();
+        Orbiter heavy = Worlds.HomeSystem.Bodies.Where(b => b != Worlds.HomeSystem.Home && b.Spec is { HighGravity: true }).OrderBy(b => b.Kind != OrbiterKind.Planet).FirstOrDefault();
         if (heavy == null) { Fail("the start system has no high-g world (every system holds one)"); yield break; }
         foreach (int x in Harness.ToOrbit()) yield return x;
         if (!_game.InOrbit) yield break;
@@ -216,7 +217,7 @@ public partial class RulesTest : Node
         if (refused != null) { Fail($"the warp to {heavy.Name} won't spool: {refused}"); yield break; }
         foreach (int x in Harness.UntilJumped()) yield return x;
         OrbitZone o = _game.Orbit;
-        Celestial c = Spaceflight.CelestialOf(o, heavy);
+        Celestial c = WorldManager.CelestialOf(o, heavy);
         if (c == null) { Fail($"the warp to {heavy.Name} arrived in {_game.Zone.Name}, which doesn't hold it"); yield break; }
         foreach (int x in Harness.UntilUp(o, c)) yield return x;
         SurfaceZone ground = c.Surface;
@@ -248,7 +249,7 @@ public partial class RulesTest : Node
         GD.Print("-- gravity at another star --");
         StarSystem system = Flight.SystemHere;
         GD.Print($"  at {Flight.Stars.Galaxy.Name(Flight.StarHere)}: its system's first world {system.Home.Spec}");
-        foreach (SurfaceZone z in Flight.AllZones().Where(z => z is not OrbitZone && z.Body != null && system.Bodies.Contains(z.Body)))
+        foreach (SurfaceZone z in Worlds.AllZones().Where(z => z is not OrbitZone && z.Body != null && system.Bodies.Contains(z.Body)))
         {
             float want = Units.StandardGravity * z.Spec.GravityScale;
             Check(Mathf.IsEqualApprox(z.Physics.Zone.Strength, want), $"{z.Name} ({z.Spec}) pulls {z.Physics.Zone.Strength:F2} m/sÂ²: standard g Ã— its scale {z.Spec.GravityScale} is {want:F2}");

@@ -9,6 +9,7 @@ using Godot;
 using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Player;
 using Slice.Surface;
 using Slice.Vessels;
@@ -235,7 +236,7 @@ public partial class CaptureRoute : Node
 
     /// <summary>The moon of the start world that stays in its orbit world (the nearest with ground), or null.</summary>
     static Orbiter MoonOf(StarSystem m) => m.Bodies
-        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == m.Home && b.Spec is { HighGravity: false } && Spaceflight.Stays(OrbitRules.Shared, m.Home, b))
+        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == m.Home && b.Spec is { HighGravity: false } && WorldManager.Stays(OrbitRules.Shared, m.Home, b))
         .OrderBy(b => b.Orbit).FirstOrDefault();
 
     /// <summary>The run's world, or the first of its kind's rolls from it with such a moon (each roll printed); none in 40 fails the route.</summary>
@@ -256,7 +257,7 @@ public partial class CaptureRoute : Node
         Orbiter body = MoonOf(model);
         foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         _skiff = _game.Survivor.Seated;
-        Celestial c = Spaceflight.CelestialOf(_game.Orbit, body) ?? throw new InvalidOperationException($"{body.Name} is not a body of {_game.Zone.Name}");
+        Celestial c = WorldManager.CelestialOf(_game.Orbit, body) ?? throw new InvalidOperationException($"{body.Name} is not a body of {_game.Zone.Name}");
         Celestial home = _game.Orbit.Home;
         // On the side of the body away from the world's centre, this far out of its sky.
         float cap = (float)body.Radius;
@@ -270,7 +271,7 @@ public partial class CaptureRoute : Node
         Vector3 begin = _skiff.Body.Position.ToGodot();
         // Nose on the body's middle at the Skiff's top speed, down to the crossing at its cap (the flight ends a moment after it).
         // (A moon's own orbit world takes the Skiff over part way: the body is looked up again in whichever it is in.)
-        foreach (int x in Limited(_drive.Pilot.FlyTo(_skiff, () => (_game.InOrbit ? Spaceflight.CelestialOf(_game.Orbit, body) ?? c : c).Centre, 100f, 120f, through: true)))
+        foreach (int x in Limited(_drive.Pilot.FlyTo(_skiff, () => (_game.InOrbit ? WorldManager.CelestialOf(_game.Orbit, body) ?? c : c).Centre, 100f, 120f, through: true)))
         {
             if (!_game.InOrbit) break;
             yield return x;

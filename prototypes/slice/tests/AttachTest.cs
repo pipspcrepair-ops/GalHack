@@ -140,7 +140,7 @@ public partial class AttachTest : Node
     void FreedInOrbit()
     {
         var wanted = new Wanted("orbit with a wreck adrift");
-        OrbitZone orbit = _game.Spaceflight.AllZones().OfType<OrbitZone>().FirstOrDefault(o => o.Wrecks.Any());
+        OrbitZone orbit = _game.Worlds.AllZones().OfType<OrbitZone>().FirstOrDefault(o => o.Wrecks.Any());
         if (orbit == null)
         {
             wanted.Lacked(_game.World.ToString());

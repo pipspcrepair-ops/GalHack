@@ -11,6 +11,7 @@ using Godot;
 using PlanetSurface;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Worlds;
 using Slice.Surface;
 using Slice.Ui;
 using Slice.Vessels;
@@ -45,6 +46,7 @@ public partial class WorldsTest : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
     bool Windowed => DisplayServer.GetName() != "headless";
     Spaceflight Flight => _game.Spaceflight;
+    WorldManager Worlds => _game.Worlds;
 
     public override void _Ready()
     {
@@ -79,9 +81,8 @@ public partial class WorldsTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "worlds-test-zones") };
         AddChild(_game);
-        Flight.LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "worlds-test-zones");
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
@@ -145,7 +146,7 @@ public partial class WorldsTest : Node
     void NothingPhysicalOutsideAWorld()
     {
         var moved = new HashSet<Node>();
-        foreach (SurfaceZone z in Flight.AllZones())
+        foreach (SurfaceZone z in Worlds.AllZones())
             if (z.IsNodeReady())
                 foreach (BodyBinding b in z.Host.Bindings) moved.Add(b.Node);
         var outside = new List<string>();

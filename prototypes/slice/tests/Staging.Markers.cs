@@ -26,12 +26,12 @@ public sealed partial class Staging
         Vector3 flat = new Vector3(toward.X - eye.X, 0f, toward.Z - eye.Z).Normalized();
         Vector3 side = new(-flat.Z, 0f, flat.X);
         Vector3 mark = eye + flat * 80f + side * 35f;
-        _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), mark.X, mark.Z);
+        _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), mark.X, mark.Z);
         // More marks ahead, at different distances and bearings, so the view has several to show.
         foreach (var (turn, range) in new[] { (-0.5f, 45f), (-0.2f, 120f), (0.15f, 70f), (0.45f, 200f), (0.7f, 35f) })
         {
             Vector3 way = flat.Rotated(Vector3.Up, turn) * range;
-            _game.SleepersFaction.Charts.Mark(_game.Spaceflight.WorldKeyOf(_game.Zone), eye.X + way.X, eye.Z + way.Z);
+            _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), eye.X + way.X, eye.Z + way.Z);
         }
         _game.Scan();
         // Toward the middle of what is marked out there, so most of it is in view.
