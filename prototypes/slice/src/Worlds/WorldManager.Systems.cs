@@ -87,6 +87,9 @@ public partial class WorldManager
     /// <summary>A system let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
     internal void FreeSystem(SystemInPlay a)
     {
+        foreach (Making m in _making.Values.Where(m => IndexOf(a.System, m.Root) >= 0).ToList())
+            if (m.Ready) _making.Remove(m.Root); // made: its world goes with the rest below
+            else Unmake(m); // still being made: it goes, made so far
         foreach (SurfaceZone z in a.Zones.ToList())
         {
             if (z is OrbitZone o && o.Space != null)

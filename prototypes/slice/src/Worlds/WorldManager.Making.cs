@@ -145,31 +145,49 @@ public partial class WorldManager
         return double.PositiveInfinity;
     }
 
-    /// <summary>The worlds being made ahead of a flight that may cross into them, each a piece a tick.</summary>
-    readonly Dictionary<Orbiter, IEnumerator<bool>> _makingAhead = new();
+    /// <summary>The worlds being made, one making a world, by the body whose orbit world it is (<see cref="RootOf"/>).</summary>
+    readonly Dictionary<Orbiter, Making> _making = new();
+
+    /// <summary>
+    /// The one making of the orbit world a body is in (root-fix task T2.4, "One path makes a world"): the one under way, whoever
+    /// started it, or a new one if no world holds the body yet (<paramref name="started"/> then); null once its world is made.
+    /// Every asker steps it (<see cref="Making.Step"/>) and waits on it.
+    /// </summary>
+    public Making Make(Orbiter body, out bool started)
+    {
+        started = false;
+        Orbiter root = RootOf(body);
+        if (_making.TryGetValue(root, out Making m))
+        {
+            if (!m.Ready) return m;
+            _making.Remove(root);
+        }
+        if (OrbitOf(body) != null) return null;
+        m = new Making(root);
+        m.Steps = MakeOrbit(m, body).GetEnumerator();
+        _making[root] = m;
+        started = true;
+        return m;
+    }
 
     /// <summary>
     /// In orbit: the orbit world of each body whose own world touches the one you are in starts being made as you come within
-    /// <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/> of its ground, a piece a tick, so it is there before the seam.
+    /// <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/> of its ground, so it is there before the seam; every making under way
+    /// goes on a piece.
     /// </summary>
     internal void WorldsComing(OrbitZone o, Vector3 eye)
     {
         StarSystem model = o.Home.Seen;
         foreach (Orbiter b in model.Bodies)
         {
-            if (b.Spec == null || b == o.Home.Body || _makingAhead.ContainsKey(b) || OrbitOf(b) != null) continue;
+            if (b.Spec == null || b == o.Home.Body || OrbitOf(b) != null) continue;
             if (Stays(Rules, o.Home.Body, b) || !Touches(Rules, o.Home.Body, b)) continue;
-            double apart = Apart(o.Home.Body, b);
             if (Spaceflight.FromSystem(o, model.Position(b, o.Days())).ToGodot().DistanceTo(eye) - b.Radius > Rules.Space.MakeMoonWithin) continue;
-            GD.Print($"[{Charts.Tidy(b.Name)}'s orbit world is being made: {apart / 1000:F1} km from {o.Home.Name}]");
-            _makingAhead[b] = MakeOrbit(b, b, (_, _) => { }).GetEnumerator();
+            Make(b, out bool started);
+            if (started) GD.Print($"[{Charts.Tidy(b.Name)}'s orbit world is being made: {Apart(o.Home.Body, b) / 1000:F1} km from {o.Home.Name}]");
         }
-        foreach (var (b, making) in _makingAhead)
-        {
-            if (making.MoveNext() && !making.Current) continue;
-            _makingAhead.Remove(b);
-            return; // one finished a tick
-        }
+        foreach (Making m in _making.Values.ToList())
+            if (m.Step()) _making.Remove(m.Root); // made: what holds it is its world from now
     }
 
     /// <summary>Every orbit world of the system this one touches sees its body, and is seen by it: drawn whole either side of the seam between them.</summary>
@@ -212,15 +230,16 @@ public partial class WorldManager
     }
 
     /// <summary>
-    /// Makes the orbit a body is in, a piece a call (false until it is ready to enter): for a world with ground its surface
+    /// A making's steps (<see cref="Make"/>), a piece a call (false until it is ready to enter): for a world with ground its surface
     /// first (worker threads), then its orbit painted from it (worker threads), entering the scene parked and set up a piece
     /// a tick, then its surface arrived a piece a tick; for a giant, the star or a belt the space round it, centred on its
     /// high orbit on the side its world's seed picks (<see cref="StarSpace"/>). Its near moons get surfaces of
     /// their own, made as you come near (<paramref name="target"/>'s at once). Once made it touches its neighbours (<see cref="Touch"/>).
     /// </summary>
-    internal IEnumerable<bool> MakeOrbit(Orbiter root, Orbiter target, Action<OrbitZone, SurfaceZone> made)
+    IEnumerable<bool> MakeOrbit(Making making, Orbiter target)
     {
         SurfaceZone start = Game.Surface;
+        Orbiter root = making.Root;
         SystemInPlay system = SystemOf(root);
         StarSystem model = system.System;
         float ceiling = Rules.OrbitAltitude("default");
@@ -229,7 +248,7 @@ public partial class WorldManager
         {
             Doing = "its surface zone";
             SurfaceZone home = BodyZone(root, system, now: true);
-            made(null, home);
+            making.Surface = home;
             yield return false;
             Doing = "waiting on its world";
             while (home.Made == null) yield return false;
@@ -246,7 +265,7 @@ public partial class WorldManager
             system.Orbits.Add(orbit);
         }
         else orbit = StarSpace(root, system);
-        made(orbit, orbit.Home.Surface);
+        making.Orbit = orbit;
         // A world's or a giant's near moons (and theirs); the star's planets, a belt's rocks and far moons are orbits of their own.
         foreach (Orbiter m in root.Kind is OrbiterKind.Star or OrbiterKind.Belt ? Enumerable.Empty<Orbiter>() : Under(model, root).ToList())
             if (m.Spec != null && OrbitOf(m) == null && Stays(Rules, root, m))
@@ -321,16 +340,18 @@ public partial class WorldManager
         return new N.Vector3(across * MathF.Cos(round), y, across * MathF.Sin(round));
     }
 
-    /// <summary>Lets an orbit go that was made for a jump and never entered: it, its surfaces and their worlds.</summary>
-    internal void Unmake(OrbitZone orbit, SurfaceZone home)
+    /// <summary>Lets a world go that was made for a jump and never entered, made or still making: its orbit, its surfaces and their worlds.</summary>
+    internal void Unmake(Making m)
     {
-        if (orbit != null)
+        m.Steps.Dispose();
+        _making.Remove(m.Root);
+        if (m.Orbit is { } orbit)
         {
             foreach (SystemInPlay s in _systems) s.Orbits.Remove(orbit);
             foreach (Celestial c in orbit.Bodies)
                 if (c.Surface != null) Free(c.Surface);
             Free(orbit);
         }
-        else if (home != null) Free(home);
+        else if (m.Surface != null) Free(m.Surface);
     }
 }

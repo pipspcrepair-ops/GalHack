@@ -103,8 +103,9 @@ public partial class Spaceflight
         readonly int _star;
         Task<StarSystem> _system;
         WorldManager.SystemInPlay _away;
+        Making _making;
         OrbitZone _zone;
-        bool _arrived, _made, _warmed;
+        bool _arrived, _asked, _made, _warmed;
 
         public FoldDestination(Spaceflight flight, int star)
         {
@@ -114,7 +115,7 @@ public partial class Spaceflight
 
         public string Name => _f.Stars.Galaxy.Name(_star);
 
-        public SurfaceZone Zone => _zone;
+        public SurfaceZone Zone => _zone ?? _making?.Orbit;
 
         /// <summary>What letting go of the system left took on the main thread, ms (tests read it).</summary>
         public double LeftMs { get; private set; }
@@ -144,12 +145,12 @@ public partial class Spaceflight
 
         bool StepOnce(Spaceflight flight, ref string stage)
         {
-            if (_zone == null)
+            if (!_asked)
             {
                 if (!_system.IsCompleted) return false;
                 if (_system.IsFaulted) throw new InvalidOperationException($"{Name}'s system failed to build", _system.Exception);
                 stage = _away == null ? "its sky and light" : _away.Surfaces == null ? "its far looks' array" : "its zone";
-                MakeSpace(flight, _system.Result); // a piece a tick: its sky, its far looks' array, its zone
+                MakeSpace(flight, _system.Result); // a piece a tick: its sky, its far looks' array, then the star's zone asked for
                 return false;
             }
             // One thing a tick: the sky's textures go up one a tick, and nothing else rides on that tick.
@@ -162,19 +163,12 @@ public partial class Spaceflight
             }
             stage = "a far look";
             _away?.Surfaces?.Pump();
-            if (!_zone.IsInsideTree())
+            if (_zone == null)
             {
-                if (!_zone.Prepared) return false;
-                stage = "into the scene";
-                flight.Worlds.AddWorld(_zone);
-                flight._laidOut.Add(_zone); // arrived in over the band: its wrecks as they are
-                return false;
-            }
-            if (!_zone.Ready)
-            {
-                stage = "setting up";
-                _zone.BuildStep();
-                return false;
+                bool made = _making.Step();
+                stage = flight.Worlds.Doing ?? "its zone";
+                if (!made) return false;
+                _zone = _making.Orbit;
             }
             if (!_warmed && flight.Jumping is { Holding: true, InTunnel: >= CoverFrom })
             {
@@ -187,23 +181,17 @@ public partial class Spaceflight
             return (_away?.Stars.Ready ?? true) && _warmed;
         }
 
-        /// <summary>The space round the star: a system in play's own (the start system's, a warp's to the star), else a new system's.</summary>
+        /// <summary>
+        /// The space round the star, by the world manager's one making of it: a system in play's (the start system's, a warp's to the
+        /// star), else a new system's, made a piece a tick (its sky and light, its far looks' array) and into play first.
+        /// </summary>
         void MakeSpace(Spaceflight flight, StarSystem system)
         {
             WorldManager worlds = flight.Worlds;
-            if (_away == null && worlds.SystemAt(_star) is { } inPlay)
+            WorldManager.SystemInPlay inPlay = _away ?? worlds.SystemAt(_star);
+            if (inPlay == null)
             {
-                _zone = worlds.OrbitOf(inPlay.System.Star);
-                if (_zone == null)
-                {
-                    _made = true;
-                    _zone = worlds.StarSpace(inPlay.System.Star, inPlay);
-                }
-                return;
-            }
-            Galaxy galaxy = flight.Stars.Galaxy;
-            if (_away == null)
-            {
+                Galaxy galaxy = flight.Stars.Galaxy;
                 SkySystem light = SkySystem.For(system.Home.Spec);
                 _away = new WorldManager.SystemInPlay
                 {
@@ -213,12 +201,14 @@ public partial class Spaceflight
                 worlds.Add(_away); // in play from now, its things put back once the fold arrives
                 return;
             }
-            if (_away.Surfaces == null)
+            if (_away is { Surfaces: null })
             {
                 _away.Surfaces = new BodySurfaces(system.SeenFrom(system.Star), new D3(0, system.Star.Radius * 3.0, 0));
                 return;
             }
-            _zone = worlds.StarSpace(system.Star, _away);
+            _asked = true;
+            _making = worlds.Make(inPlay.System.Star, out _made);
+            if (_making == null) _zone = worlds.OrbitOf(inPlay.System.Star);
         }
 
         /// <summary>In the star's high orbit, at its zone's centre (on the side of it its world's seed picks), facing the star.</summary>
@@ -249,16 +239,16 @@ public partial class Spaceflight
             flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
             LeftMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             GD.Print($"[fold: the system left {(!home ? "freed" : here != worlds.Home ? "parked" : "in play again")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
-            (_away, _zone) = (null, null); // the jump's record keeps no hold on a system once it is let go of
+            (_away, _making, _zone) = (null, null, null); // the jump's record keeps no hold on a system once it is let go of
         }
 
         public void Dropped(Spaceflight flight)
         {
             if (_arrived) return;
             WorldManager worlds = flight.Worlds;
-            if (_away != null) worlds.FreeSystem(_away);
-            else if (_made) worlds.Unmake(_zone, null);
-            (_away, _zone) = (null, null);
+            if (_away != null) worlds.FreeSystem(_away); // a new system: it goes whole, what was still being made with it too
+            else if (_made) worlds.Unmake(_making); // the star's zone started for this fold: it goes with it
+            (_away, _making, _zone) = (null, null, null);
         }
     }
 
