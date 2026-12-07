@@ -160,3 +160,8 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Taking our blocks back: "If we pick up any blocks that belong to with our sleeper tool, the component doesn't return to our inventory. I think there's two things here: We should have that part go into our inventory. And there is no way to distinguish damaged blocks from fully intact blocks in our inventory"; then "Go with A". [Planning's note: option A was a damaged block coming back as its components, scaled by health.]
 - Harvesting trees: "it doesn't appear that we can harvest trees or bushes with the gather mode of the sleeper tool for it's materials. The tree takes no damage, and no material goes to our pocket. It doesn't appear that trees have any hp"
 - Bags and the corpse's world: "Keep in mind the sleepers back, or any bag for that matter, should disappear once emptied of its contents. I assume when you say sleepers own world, you mean any world they're currently in, including cabin world"
+
+## 7 Dec
+
+- Tracker: "Put off-path issues in a later milestone" (7 Dec, after the project review).
+- Working rules, 7 Dec, on Planning's four pairs: (1) idle vs journey path: "Agreed. Though, based on how much of the quota we tear through, idling isn't so bad." (2) agents: "I'd actually cap it to two agents rather than four. The quota is a cap, and it gives me opportunities through the week to test and report issues to you while quota is still resent." (3) do-what-is-asked: "I think this was a fault on my part, the demanding approach is harmful to the project. Hence, why I have you queuing and ordering work." (4) screenshots from the test build: "Okay."

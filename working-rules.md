@@ -8,11 +8,11 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 - **Check answers before asking**: a finding becomes a question only after a search of the docs and the saved owner answers shows no answer. Owner: "These have been particularly bad questions as these have already been answered" (4 Dec 2026). Apply the old answer and say it was settled.
 - **Record answers the same day**: an answer given in chat goes into the docs that day (4 Dec 2026).
 - **Audit flags are not asks**: a finding or an old DESIGN.md idea is a question for the owner, never a task. Owner: "A tutorial is not on the to do list" (1 Dec 2026). Ask each new item on its own line.
-- **Do what is asked now**: carry the owner's exact words and the concrete behaviour. Owner: "just fucking do what I ask now, don't waste time looking up past logs" (14 Nov 2026). It still goes to Planning to be placed first.
+- **Owner asks are queued, not rushed**: an ask goes to Planning with the owner's exact words and the concrete behaviour, and is placed in the fix-list order like any other item. This replaces 14 Nov's "just fucking do what I ask now"; owner, 7 Dec: "I think this was a fault on my part, the demanding approach is harmful to the project. Hence, why I have you queuing and ordering work."
 - **Don't bury owner asks**: a small ask gets its own line and its own small job, never folded into a big job that can stall (8 Nov 2026). A repeated ask is overdue.
 - **Ask how Empyrion did it**: when the design doc is silent, check Empyrion's wiki or configs first, then use our own names and numbers. Owner: "our design doc is god" (Nov 2026). Unlock levels and costs count (14 Nov 2026).
 - **Don't over-generalise**: apply only the specific ask. Owner: "you've taken it too far" (Nov 2026).
-- **Never idle**: when jobs finish, start the next open item. Owner: "I would have preferred you hadn't stopped" (15 Nov 2026). Ask only real decisions and keep working meanwhile.
+- **Idle rather than wander**: when a job finishes, start the next unfinished task on the journey path, never off-path work to fill time; with none ready, idling is acceptable (owner, 7 Dec 2026: "based on how much of the quota we tear through, idling isn't so bad"; replaces 15 Nov's "never idle"). Ask only real decisions.
 
 ## Planning and the fix list
 
@@ -28,6 +28,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 - **Status tags**: every list entry carries a status (FIXED, PARTLY, OPEN, SUPERSEDED, UNSURE) with the task and evidence. Work is flagged from the moment it starts (1 Dec 2026).
 - **Flag tasks done**: mark each root-fix task DONE with date and sha as part of the merge. Owner: "Don't forget to flag entries as done" (29 Nov 2026).
 - **GitHub Issues is the tracker**: each open task has an issue; status lives there, not in the frozen lists (1 Dec 2026).
+- **Off-path issues are parked in the Later milestone** (Planning's name for it: Later: off the journey path) (owner, 7 Dec 2026: "Put off-path issues in a later milestone"): every open issue not linked from a core task (root-fix-tasks.md Tiers 0-6) or from a playtest entry a core task owns. Tier 7, the climb and descent, U1 and Bands 1-5 file their new issues there; an issue joins the queue when the owner pulls it forward or its task moves into the core.
 - **Playtest list is sorted**: every report goes under its category beside similar entries, with priority and dependency (10 Nov 2026). Now frozen; see the tracker.
 - **Dead code can go**: anything the test build no longer uses may be deleted. Owner: "Anything no longer need by test can be deleted" (2 Dec 2026). Rehome tests of live code first, archive with a tag first.
 
@@ -35,7 +36,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 
 - **Brief the point as a requirement**: find what the feature is for and make that a hard requirement with a proving check. "Where it can" lets agents skip the point (9 Nov 2026).
 - **Agent effort**: low effort or a cheaper model for mechanical jobs, high for core systems and creative work. Owner: "the agent should be thinking deeper" (6 and 7 Nov 2026).
-- **Agent count**: no cap on agents, only on game runs and overlapping edits. Owner: "There's no caps on how many agents we can run" (8 Nov 2026). Never let two agents edit the same files.
+- **Two agents at once**: at most two agents run at a time, so the week's quota lasts and the owner can test and report through the week (owner, 7 Dec 2026: "I'd actually cap it to two agents rather than four. The quota is a cap"; replaces 8 Nov's "no caps"). Never let two agents edit the same files.
 - **Token budget**: run only the scenes a change touches, once per change, no polling loops, short reports, narrow fresh agents, one gate per batch (6 Nov 2026).
 - **Stale windows**: the owner judges from whatever window is on screen. After a fix merges, tell running agents to merge test-build before the next windowed run (8 Nov 2026).
 - **House rules in every brief**: scratch files in your own scratch folder, absolute paths everywhere, never run a script you did not write, stop and report if a permission check refuses something (6 Nov 2026).
@@ -77,7 +78,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 - **Moving-picture check**: pop-in, shadow flicker and frame time are checked against the last build the owner called good, with the owner's settings. Owner: "IT looks like shit taken as a whole" (14 Nov 2026).
 - **Full gate on the owner's word**: merges get only the quick gate with the task's own scenes. Owner: "Merge gates should only be 10 to 15 minutes long" and "only when I tell you" (29 Nov 2026).
 - **Pause when the owner plays**: pause the run queue and hold merges while they judge performance (14 and 25 Nov 2026).
-- **Screenshots from main**: send shots from the main checkout, never from a worktree that will be deleted (6 Nov 2026).
+- **Screenshots from the test build**: send shots taken from the test build (the try folder, saved to the capture drive), never from the main checkout, which is an older build agents don't touch, nor from a worktree that will be deleted (owner, 7 Dec 2026: "Okay"; replaces 6 Nov's "from main").
 
 ## Docs and pushing
 
