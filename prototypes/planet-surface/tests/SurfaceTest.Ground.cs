@@ -72,7 +72,7 @@ public partial class SurfaceTest
                     if (!t.Painted) { unpainted++; Note($"{p.Name}'s pad not painted"); continue; }
                     // The ground at its way in: inside some patch, at its height.
                     double ex = p.Entrance.X + 0.5, ez = p.Entrance.Z + 0.5;
-                    float ey = w.GroundHeight(ex, ez);
+                    float ey = w.Terrain.Natural(ex, ez);
                     if (!MadeGrounds.Probe(w.Source.Grounds, ex, ez, ey, w.Width, w.Height).Any(s => s.Contains(" d -")))
                     {
                         bareDoor++;

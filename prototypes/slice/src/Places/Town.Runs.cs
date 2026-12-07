@@ -222,7 +222,7 @@ public sealed partial class Town
     static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
 
     /// <summary>The ground's height at a world point (its own land, roads laid in it).</summary>
-    static float Height(PlanetWorld planet, Vector3 w) => planet.GroundHeight(Mathx.WrapX(w.X, planet.Width), Mathx.Wrap(w.Z, planet.Height));
+    static float Height(PlanetWorld planet, Vector3 w) => planet.Terrain.Natural(w.X, w.Z);
 
     static bool Wet(PlanetWorld planet, Vector3 w) => planet.Source.WaterSurfaceAt(Mathx.WrapX(w.X, planet.Width), Mathx.Wrap(w.Z, planet.Height), out _);
 

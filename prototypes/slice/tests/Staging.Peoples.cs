@@ -63,7 +63,7 @@ public sealed partial class Staging
                 Vector3 to = Ground(s + new Vector3(x, 0f, 0f)) + Vector3.Up * 1.2f;
                 var q = PhysicsRayQueryParameters3D.Create(eye, to);
                 if (space.IntersectRay(q).Count > 0) hits++;
-                float rise = _game.Zone.GroundAt(s.X + x, s.Z).Y - s.Y;
+                float rise = _game.Zone.Grounds.Natural(s.X + x, s.Z) - s.Y;
                 if (MathF.Abs(rise) > 0.5f) hits++;
             }
             if (hits < fewest) { fewest = hits; best = s; }
@@ -241,9 +241,9 @@ public sealed partial class Staging
         foreach (int x in NoonLight()) yield return x;
         foreach (int x in _drive.Wait(300)) yield return x;
         Vector3 c = p.ToWorld(new Vector3(town.Data.AreaCenter.X, 0f, town.Data.AreaCenter.Z));
-        c.Y = _game.Zone.GroundAt(c.X, c.Z).Y;
+        c.Y = _game.Zone.Grounds.Natural(c.X, c.Z);
         Vector3 eye = c + new Vector3(town.Data.AreaRadius * 0.7f, 6f, town.Data.AreaRadius * 0.7f);
-        eye.Y = MathF.Max(eye.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y + 6f);
+        eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z) + 6f);
         _game.Survivor.PlaceOutside(Ground(eye + (eye - c).Normalized() * 3f).ToNumerics());
         _game.Visor.Visible = false;
         Look(eye, c + Vector3.Up * 1f);
@@ -322,7 +322,7 @@ public sealed partial class Staging
         // From the side, both in frame: the sleeper on one side of the wheel, the one answering on the other.
         Vector3 mid = (stand + at) * 0.5f, side = new Vector3(-toward.Z, 0f, toward.X);
         Vector3 eye = mid + side * 4.6f;
-        eye.Y = MathF.Max(_game.Zone.GroundAt(eye.X, eye.Z).Y, mid.Y) + 1.6f;
+        eye.Y = MathF.Max(_game.Zone.Grounds.Natural(eye.X, eye.Z), mid.Y) + 1.6f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(mid + Vector3.Up * 1.0f - eye, Vector3.Up), eye);
         void Z(bool down) => Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Z, Keycode = Key.Z, Pressed = down });
         _game.Keyboard = true;

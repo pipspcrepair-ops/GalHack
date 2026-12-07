@@ -260,7 +260,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         float ox = origin.X, oz = origin.Z;
         // The ground itself, under water too: what is in water swims, wades or sinks (Locomotion.Swim). Pure generator reads: safe on a worker.
-        float Height(float x, float z) => planet.GroundHeight(Mathx.WrapX(ox + x, planet.Width), Mathx.Wrap(oz + z, planet.Height));
+        float Height(float x, float z) => planet.Terrain.Natural(ox + x, oz + z);
         var terrain = new Terrain(Height, halfSize);
         var nav = new NavGrid(terrain.HalfSize, 3f);
         // Creatures keep out of the sea and the rivers, coming no nearer than the edge to drink.
@@ -711,9 +711,9 @@ public partial class WildlifePatch : Node3D, ILookTargets
         for (int z = (int)MathF.Floor(lo.Z); z < (int)MathF.Ceiling(hi.Z); z++)
             for (int x = (int)MathF.Floor(lo.X); x < (int)MathF.Ceiling(hi.X); x++)
             {
-                double wx = Mathx.WrapX(ox + x + 0.5f, _planet.Width), wz = Mathx.Wrap(oz + z + 0.5f, _planet.Height);
-                float ground = _planet.Terrain.GroundNow(wx, wz);
-                if (ground >= _planet.Source.SurfaceHeight(wx, wz) - 0.05f) continue;
+                float wx = ox + x + 0.5f, wz = oz + z + 0.5f;
+                float ground = _planet.Terrain.Top(wx, wz);
+                if (ground >= _planet.Terrain.Natural(wx, wz) - 0.05f) continue;
                 dug.Add((x, z, ground));
             }
         if (dug.Count > 0) Sim.Terrain.Dug(dug);

@@ -112,7 +112,7 @@ public partial class ClimateTest : Node
         text.Append("block 4 1 4 core\nblock -4 1 -4 generator-t1\nblock -4 1 4 container-t1\nblock 3 1 4 life-support-pod\n");
         var shut = Blueprint.Load(text.ToString(), Zone.Data.Catalogue, out List<string> errors);
         Check(shut != null, $"the room's blueprint loads {string.Join("; ", errors)}");
-        Vector3 site = Zone.GroundAt(feet.X + 30f, feet.Z);
+        Vector3 site = Zone.Grounds.NaturalAt(feet.X + 30f, feet.Z);
         Slice.Vessels.Vessel room = Slice.Vessels.Vessel.SpawnBase(Zone, TestRows.Ours(shut), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         room.Storage.Add("biofuel", 20); // its generator's fuel, in its storage
         Vector3 inside = room.ToWorld(new N.Vector3(0f, 0.6f, 0f)); // on its floor
@@ -217,7 +217,7 @@ public partial class ClimateTest : Node
         // Open ground out of every structure's reach.
         Vector3 at = Me.WorldFeet + Vector3.Right * 2f;
         for (int k = 1; k <= 12 && Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count > 0; k++)
-            at = Zone.GroundAt(Me.WorldFeet.X + MathF.Cos(k) * 30f * k, Me.WorldFeet.Z + MathF.Sin(k) * 30f * k);
+            at = Zone.Grounds.NaturalAt(Me.WorldFeet.X + MathF.Cos(k) * 30f * k, Me.WorldFeet.Z + MathF.Sin(k) * 30f * k);
         Check(Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count == 0, "set down with no structure anywhere near");
         Slice.Vessels.Device node = Slice.Vessels.Device.PlaceKit(Zone, Zone.Data.Items.Item(pod), at, 0f, Claim.Sleepers);
         var here = new Pos(at.X, at.Y + 0.1, at.Z);
@@ -272,7 +272,7 @@ public partial class ClimateTest : Node
             {
                 Vector3 p = new(x + dir.X * out1, 0f, z + dir.Z * out1);
                 if (Zone.Water.LiquidAt(p.X, p.Z, out _)) continue;
-                float g = Zone.GroundAt(p.X, p.Z).Y;
+                float g = Zone.Grounds.Natural(p.X, p.Z);
                 if (g > surface + 3f) break;
                 shore = new Vector3(p.X, g, p.Z);
                 inside = new Vector3(x, surface, z);
@@ -333,10 +333,10 @@ public partial class ClimateTest : Node
         for (float r = 0f; r < 400f; r += 12f)
         for (int i = 0; i < 16; i++)
         {
-            Vector3 g = zone.GroundAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
+            Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
             if (g.Y > 1.5f && !zone.Water.LiquidAt(g.X, g.Z, out _) && game.Places?.PlaceAt(g) == null) return g;
         }
-        return zone.GroundAt(near.X, near.Z);
+        return zone.Grounds.NaturalAt(near.X, near.Z);
     }
 
     IEnumerable<int> Storms()
@@ -373,7 +373,7 @@ public partial class ClimateTest : Node
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(90)) yield return x;
         Vector3 bottom = Me.WorldFeet;
-        Check(_game.Sheltered(_game.Survivor.WorldFeet), $"down a hole {Zone.GroundAt(top.X, top.Z).Y - bottom.Y:F1} m deep counts as shelter");
+        Check(_game.Sheltered(_game.Survivor.WorldFeet), $"down a hole {Zone.Grounds.Natural(top.X, top.Z) - bottom.Y:F1} m deep counts as shelter");
         _game.Suit.Vitals.Health = max;
         _game.Suit.Vitals.Normalise();
         sky.Snap(WeatherKind.Blizzard);

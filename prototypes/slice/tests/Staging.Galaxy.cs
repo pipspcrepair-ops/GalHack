@@ -522,7 +522,7 @@ public sealed partial class Staging
         (string tag, double z)[] rows = { ("a-300-before", 300), ("b-120-before", 120), ("c-10-before", 10), ("d-10-after", H - 10), ("e-120-after", H - 120), ("f-300-after", H - 300) };
         foreach (var (tag, z) in rows)
         {
-            var feet = _game.Zone.GroundAt(px, (float)z);
+            var feet = _game.Zone.Grounds.NaturalAt(px, (float)z);
             _game.Survivor.PlaceOutside(new N.Vector3(px, MathF.Max(feet.Y, 0f) + 1f, (float)z));
             foreach (int x in _drive.Wait(30)) yield return x;
             Vector3 eye = _game.Survivor.WorldEye();

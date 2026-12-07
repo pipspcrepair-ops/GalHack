@@ -258,10 +258,10 @@ public partial class SoundTest : Node
         for (float r = 0f; r < 400f; r += 12f)
         for (int i = 0; i < 16; i++)
         {
-            Vector3 g = Zone.GroundAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
+            Vector3 g = Zone.Grounds.NaturalAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
             if (g.Y > 1.5f && !Zone.Water.LiquidAt(g.X, g.Z, out _) && _game.Places?.PlaceAt(g) == null) return g;
         }
-        return Zone.GroundAt(near.X, near.Z);
+        return Zone.Grounds.NaturalAt(near.X, near.Z);
     }
 
     /// <summary>A shut steel room in a monsoon and a gale: nothing is heard. Then a gap in its wall: the wind howls there, only when it blows.</summary>
@@ -282,7 +282,7 @@ public partial class SoundTest : Node
             text.Append($"block {half - 1} 1 {half - 1} core{Nl}block {1 - half} 1 {1 - half} generator{Nl}");
             var bp = Blueprint.Load(text.ToString(), Zone.Data.Catalogue, out List<string> errors);
             Check(bp != null, $"the room's blueprint loads {string.Join("; ", errors)}");
-            Vector3 site = Zone.GroundAt(feet.X + (gap ? 80f : 30f), feet.Z);
+            Vector3 site = Zone.Grounds.NaturalAt(feet.X + (gap ? 80f : 30f), feet.Z);
             Slice.Vessels.Vessel room = Slice.Vessels.Vessel.SpawnBase(Zone, TestRows.Ours(bp), (site + Vector3.Up * 4f).ToNumerics(), 0f);
             Me.PlaceOutside(room.ToWorld(new N.Vector3(0f, 3f, 0f)).ToNumerics());
             Zone.Light.Touch();

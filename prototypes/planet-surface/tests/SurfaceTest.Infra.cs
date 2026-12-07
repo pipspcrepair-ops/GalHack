@@ -68,7 +68,7 @@ public partial class SurfaceTest
         {
             ulong seed = (ulong)rand.NextInt64();
             PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(seed, kind, 0), Main.Catalog);
-            float Ground(double x, double z) => w.GroundHeight(Mathx.WrapX(x, w.Width), Mathx.Wrap(z, w.Height));
+            float Ground(double x, double z) => w.Terrain.Natural(x, z);
             void Blocks(PoiInstance inst, double ox, int oy, double oz, string name)
             {
                 foreach (var (c, b) in inst.Blocks.Blocks())
@@ -1169,11 +1169,11 @@ public partial class SurfaceTest
                 {
                     double ang = d * Math.PI / 4;
                     bool ok = true;
-                    float prev = w.GroundHeight(town.EdgeX, town.EdgeZ);
+                    float prev = w.Terrain.Natural(town.EdgeX, town.EdgeZ);
                     for (double s = 2; s <= 60 && ok; s += 2)
                     {
                         double x = Mathx.WrapX(town.EdgeX + Math.Cos(ang) * s, w.Width), z = Mathx.Wrap(town.EdgeZ + Math.Sin(ang) * s, w.Height);
-                        float g = w.GroundHeight(x, z);
+                        float g = w.Terrain.Natural(x, z);
                         ok = Math.Abs(g - prev) <= 1.2f && g > 1.5f && !w.Source.WaterSurfaceAt(x, z, out _);
                         prev = g;
                     }
@@ -1233,7 +1233,7 @@ public partial class SurfaceTest
             foreach (LandingSpot l in net.LandingSpots)
             {
                 spots++;
-                if (Math.Abs(w.GroundHeight(Mathx.WrapX(l.X, w.Width), Mathx.Wrap(l.Z, w.Height)) - l.Y) < 1.5f) spotsOnGround++;
+                if (Math.Abs(w.Terrain.Natural(l.X, l.Z) - l.Y) < 1.5f) spotsOnGround++;
             }
             if (w.Profile.Exodus)
             {

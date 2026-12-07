@@ -336,7 +336,7 @@ public partial class BuildTest : Node
     /// <summary>The ground as it stands (the natural height, or lower where the site was levelled).</summary>
     Vector3 Ground(Vector3 at)
     {
-        Vector3 natural = _game.Zone.GroundAt(at.X, at.Z);
+        Vector3 natural = _game.Zone.Grounds.NaturalAt(at.X, at.Z);
         var hit = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(natural + Vector3.Up * 1f, natural + Vector3.Down * 30f, GalHack.Physics.Layers.World));
         return (hit.Count > 0 ? (Vector3)hit["position"] : natural) + Vector3.Up * 0.1f;
     }
@@ -350,7 +350,7 @@ public partial class BuildTest : Node
         for (int dz = -r; dz <= r; dz++)
         {
             int x = (int)MathF.Floor(_site.X) + dx, z = (int)MathF.Floor(_site.Z) + dz;
-            int top = (int)MathF.Ceiling(_game.Zone.GroundAt(x + 0.5f, z + 0.5f).Y);
+            int top = (int)MathF.Ceiling(_game.Zone.Grounds.Natural(x + 0.5f, z + 0.5f));
             for (int y = y0; y <= top; y++) cells.Add(new TerrainDigging.Terrain.Int3(x, y, z));
         }
         _game.Zone.Edits.DigCells(cells);
@@ -442,7 +442,7 @@ public partial class BuildTest : Node
                  })
         {
             // The first craft right beside the base, inside its area (a flat spot keeps 14 m from every structure).
-            Vector3 spot = slot == 5 ? _game.Zone.GroundAt(_site.X + offset.X, _site.Z + offset.Z) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
+            Vector3 spot = slot == 5 ? _game.Zone.Grounds.NaturalAt(_site.X + offset.X, _site.Z + offset.Z) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
             foreach (int x in StandAt(spot + new Vector3(5, 0, 0))) yield return x;
             var before = _game.Zone.Vessels.ToList();
             foreach (int x in Carry(core, 1, slot)) yield return x;

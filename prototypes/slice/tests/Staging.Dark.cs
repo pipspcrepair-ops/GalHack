@@ -122,7 +122,7 @@ public sealed partial class Staging
             way = way.Normalized();
             Vector3 Eye(int i) => line[i] + Vector3.Up * 1.2f;
             Vector3 outside = cave.Mouth + way * 9f;
-            outside = outside with { Y = zone.GroundAt(outside.X, outside.Z).Y + 1.7f };
+            outside = outside with { Y = zone.Grounds.Natural(outside.X, outside.Z) + 1.7f };
             foreach (int x in DarkAt(outside, Eye(line.Length / 3))) yield return x;
             zone.Sky.TimeOfDay = HighSun(_game);
             foreach (int x in _drive.Wait(30)) yield return x;
@@ -185,7 +185,7 @@ public sealed partial class Staging
 
         if (only == "room") yield break;
         Vector3 open = _game.Bunker.Ahead(10f);
-        open.Y = zone.GroundAt(open.X, open.Z).Y + 1.7f;
+        open.Y = zone.Grounds.Natural(open.X, open.Z) + 1.7f;
         foreach (int x in DarkAt(open, _game.Bunker.Ahead(90f) + Vector3.Up * 2f)) yield return x;
         DarkShot("open-noon");
         zone.Sky.TimeOfDay = HighSun(_game, highest: false);
@@ -197,7 +197,7 @@ public sealed partial class Staging
 
         // A tunnel dug into the ground, slanting down from where the land is level, looking along it.
         Vector3 start = _game.Bunker.Ahead(14f);
-        start.Y = zone.GroundAt(start.X, start.Z).Y;
+        start.Y = zone.Grounds.Natural(start.X, start.Z);
         Vector3 down = (_game.Bunker.Ahead(15f) - _game.Bunker.Ahead(14f)).Normalized() + Vector3.Down * 0.55f;
         down = down.Normalized();
         foreach (int x in DarkAt(start + Vector3.Up * 1.7f, start + down * 6f)) yield return x;
@@ -219,7 +219,7 @@ public sealed partial class Staging
 
         // A vessel's own dark, with the field off as it is in orbit: the same sealed box, lit by its own bake or not at all.
         Vector3 shell = _game.Bunker.Ahead(34f);
-        shell.Y = zone.GroundAt(shell.X, shell.Z).Y + 8f;
+        shell.Y = zone.Grounds.Natural(shell.X, shell.Z) + 8f;
         var plan = new System.Text.StringBuilder("schema galhack.blueprint\nversion 1\nname \"Shell\"\ngrid 1m\nmode base\ngravity off\n");
         for (int y = 0; y <= 4; y++)
         for (int z = -3; z <= 3; z++)

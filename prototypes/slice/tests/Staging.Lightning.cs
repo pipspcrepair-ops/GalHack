@@ -35,7 +35,7 @@ public partial class Staging
         Vector3 eye = Lookout(_game.Survivor.WorldFeet, toward, 24f);
         _game.Survivor.PlaceOutside((eye + Vector3.Up).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 24f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 24f;
         Front f = sim.StartFront(FrontKind.Storm, eye, (float)Num("dist", 6000), wind, null);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(toward * MathF.Cos(0.12f) + Vector3.Up * MathF.Sin(0.12f), Vector3.Up), eye);
         foreach (int x in _drive.Wait(120)) yield return x;
@@ -50,7 +50,7 @@ public partial class Staging
         // Far: under the storm's edge, off to the right of the view.
         Vector3 right = toward.Cross(Vector3.Up).Normalized();
         Vector3 under = f.EdgeAt(f.Along(eye) + 1600f, eye) - new Vector3(f.Heading.X, 0f, f.Heading.Y) * 600f;
-        Vector3 farAt = _game.Zone.GroundAt(under.X, under.Z);
+        Vector3 farAt = _game.Zone.Grounds.NaturalAt(under.X, under.Z);
         fx.Closed = false;
         weather.StrikeAt(farAt);
         fx.Closed = fx.Held = true;
@@ -67,7 +67,7 @@ public partial class Staging
         foreach (int x in _drive.Wait(120)) yield return x;
 
         // Near: 90 m ahead.
-        Vector3 nearAt = _game.Zone.GroundAt(eye.X + toward.X * 90f + right.X * 20f, eye.Z + toward.Z * 90f + right.Z * 20f);
+        Vector3 nearAt = _game.Zone.Grounds.NaturalAt(eye.X + toward.X * 90f + right.X * 20f, eye.Z + toward.Z * 90f + right.Z * 20f);
         Image calm2 = Shrunk();
         fx.Closed = false;
         weather.StrikeAt(nearAt);

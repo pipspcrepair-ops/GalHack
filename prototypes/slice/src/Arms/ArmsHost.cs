@@ -573,7 +573,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         // cube's corner stands proud of the drawn ground, so where the drawn ground has its collider
         // under that point, the collider has had the say and the cube is only a corner.
         Vector3 end = a + dir * len;
-        float groundA = Zone.GroundAt(a.X, a.Z).Y, groundEnd = Zone.GroundAt(end.X, end.Z).Y;
+        float groundA = Zone.Grounds.Natural(a.X, a.Z), groundEnd = Zone.Grounds.Natural(end.X, end.Z);
         if (MathF.Min(a.Y, end.Y) > MathF.Max(groundA, groundEnd) + 4f) return false; // well up in the air: no ground to meet
         // Over the land and out past its collision, the ground is the height map's surface (the voxel ground there is that
         // surface in cells): walking the voxel grid instead built far chunks every tick for every round flying on (11 ms a tick).
@@ -1078,17 +1078,12 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     }
 
     /// <summary>Is there still ground under a point on it: a collider just behind its face, or solid voxels where none is loaded?</summary>
-    // A contact probe, not a ground lookup: it stays on physics when the Ground service comes (Director, 6 Dec, T2.3 slice 3).
+    // A contact probe (Director, 6 Dec, T2.3 slice 3): the collider stays on physics; the voxels behind it are the Ground service's (none in space).
     bool GroundUnder(Vector3 at, Vector3 normal)
     {
         if (!Zone.Query.Clear(at + normal * 0.2f, at - normal * 0.35f, Mask.ShotStop)) return true;
-        if (!Zone.HasGround) return false; // space: nothing but colliders to stand in
-        var store = Zone.Planet.Terrain.Store;
         foreach (float depth in Depths)
-        {
-            Vector3 q = at - normal * depth;
-            if (store.MaterialAt(new TerrainDigging.Terrain.Int3((int)MathF.Floor(q.X), (int)MathF.Floor(q.Y), (int)MathF.Floor(q.Z))) != TerrainDigging.Terrain.CellMaterial.Air) return true;
-        }
+            if (Zone.Grounds.Material(at - normal * depth) != TerrainDigging.Terrain.CellMaterial.Air) return true;
         return false;
     }
 

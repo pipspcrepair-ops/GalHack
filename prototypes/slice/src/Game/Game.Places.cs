@@ -72,6 +72,7 @@ public partial class Game
         Fields = new ForceFields { Name = "ForceFields", ZoneOf = () => Zone, Feet = () => Local.Body.WorldFeet, Doors = Doors };
         AddChild(Fields);
         Zone.Wildlife.SolidAt = Places.SolidAt;
+        Zone.Placement.Places = Places.SolidAt;
         Zone.Wildlife.StandingAt = p => Places.TownHolding(p, BandReach)?.Standing ?? 0f;
         Zone.Light.Places = () => Places.Standing;
         Places.WallBroken += (p, s) => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, p.WorldOf(s.WallCells[0], 1f), 0.5f, -2f);
@@ -158,7 +159,7 @@ public partial class Game
     /// </summary>
     public bool Sheltered(Vector3 feet)
     {
-        if (feet.Y < Zone.GroundAt(feet.X, feet.Z).Y - 2.5f) return true;
+        if (feet.Y < Zone.Grounds.Natural(feet.X, feet.Z) - 2.5f) return true;
         return Places?.PlaceAt(feet) is Place p && p.Roofed(feet);
     }
 

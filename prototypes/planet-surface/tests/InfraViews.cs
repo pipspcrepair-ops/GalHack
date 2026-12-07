@@ -35,8 +35,8 @@ public static class InfraViews
             {
                 var w = m.World;
                 double vx = px + Mathf.Sin(Mathf.DegToRad(bearing)) * back, vz = pz + Mathf.Cos(Mathf.DegToRad(bearing)) * back;
-                float target = w.GroundHeight(Mathx.WrapX(px, w.Width), Mathx.Wrap(pz, w.Height));
-                float eye = Math.Max(target + up, w.GroundHeight(Mathx.WrapX(vx, w.Width), Mathx.Wrap(vz, w.Height)) + 3f);
+                float target = w.Terrain.Natural(px, pz);
+                float eye = Math.Max(target + up, w.Terrain.Natural(vx, vz) + 3f);
                 return Look(w, vx, vz, eye, px, pz, target);
             }, 0.4, WeatherKind.Clear, World: a.Length > 9 ? Start(at) : null);
         }
@@ -93,7 +93,7 @@ public static class InfraViews
             {
                 GalHack.Terrain.CaveMouth c = mouths[0];
                 double vx = c.X - c.DirX * 28 + c.DirZ * 9, vz = c.Z - c.DirZ * 28 - c.DirX * 9;
-                return Look(w, vx, vz, Math.Max(c.Y + 7f, w.GroundHeight(Mathx.WrapX(vx, w.Width), Mathx.Wrap(vz, w.Height)) + 3f), c.X + c.DirX * 3, c.Z + c.DirZ * 3, c.Y + 1f);
+                return Look(w, vx, vz, Math.Max(c.Y + 7f, w.Terrain.Natural(vx, vz) + 3f), c.X + c.DirX * 3, c.Z + c.DirZ * 3, c.Y + 1f);
             }
         }
         // A close look at a vehicle in a jam.
@@ -104,7 +104,7 @@ public static class InfraViews
             var car = plan.Placements.First(p => p.Piece is "sedan" or "hatchback" or "pickup" or "van" or "old-truck");
             var (cx, cz) = site.World(car.X, car.Z);
             double vx = cx + site.DirZ * 5.5 + site.DirX * 2.5, vz = cz - site.DirX * 5.5 + site.DirZ * 2.5;
-            float gy = w.GroundHeight(Mathx.WrapX(cx, w.Width), Mathx.Wrap(cz, w.Height));
+            float gy = w.Terrain.Natural(cx, cz);
             return Look(w, vx, vz, gy + 1.6f, cx, cz, gy + 0.6f);
         }
         // A wreck site: evacuation-jam, pile-up, roadblock, car-park, derelict-train, derailed-train, airliner-crash.
@@ -113,8 +113,8 @@ public static class InfraViews
             WreckSite site = net.Wrecks.Where(wk => wk.Site == what).OrderBy(wk => Away(wk.X, wk.Z)).First();
             var (sx, sz) = site.World(site.LaneX - 2f, -18f);
             var (tx, tz) = site.World(site.Width / 2, site.Length * 0.55f);
-            float eye = w.GroundHeight(Mathx.WrapX(sx, w.Width), Mathx.Wrap(sz, w.Height)) + (what == "airliner-crash" ? 14f : 6f);
-            return Look(w, sx, sz, eye, tx, tz, w.GroundHeight(Mathx.WrapX(tx, w.Width), Mathx.Wrap(tz, w.Height)) + 1f);
+            float eye = w.Terrain.Natural(sx, sz) + (what == "airliner-crash" ? 14f : 6f);
+            return Look(w, sx, sz, eye, tx, tz, w.Terrain.Natural(tx, tz) + 1f);
         }
         // A flavour ruin: house, farmstead, shed or wayside, from 30 m off.
         if (what is "house" or "farmstead" or "shed" or "wayside" or "shop")
@@ -125,7 +125,7 @@ public static class InfraViews
                 var (rx, rz) = ruin.Center;
                 double back = Math.Max(ruin.Stamp.MaxX - ruin.Stamp.MinX, ruin.Stamp.MaxZ - ruin.Stamp.MinZ) * 1.1 + 14;
                 double vx = rx + back * 0.7, vz = rz + back * 0.7;
-                return Look(w, vx, vz, w.GroundHeight(Mathx.WrapX(vx, w.Width), Mathx.Wrap(vz, w.Height)) + 4f, rx, rz, ruin.OriginY + 3f);
+                return Look(w, vx, vz, w.Terrain.Natural(vx, vz) + 4f, rx, rz, ruin.OriginY + 3f);
             }
         }
         // An ore outcrop: the nearest deposit breaking the surface, from a few metres off.
@@ -134,7 +134,7 @@ public static class InfraViews
             var d = w.Map.Deposits.InRect(0, 0, w.Width, w.Height).Where(dp => dp.Depth <= 0.01f && w.Source.StampWeight(dp.X, dp.Y) <= 0f)
                 .OrderBy(dp => Away(dp.X, dp.Y)).FirstOrDefault();
             double vx = d.X + 5, vz = d.Y + 5;
-            return Look(w, vx, vz, w.GroundHeight(Mathx.WrapX(vx, w.Width), Mathx.Wrap(vz, w.Height)) + 1.8f, d.X, d.Y, w.GroundHeight(d.X, d.Y) + 0.5f);
+            return Look(w, vx, vz, w.Terrain.Natural(vx, vz) + 1.8f, d.X, d.Y, w.Terrain.Natural(d.X, d.Y) + 0.5f);
         }
         // Water beside what's built on the land: a road crossing a river, a place's pad beside water.
         if (what == "crossing")
@@ -180,7 +180,7 @@ public static class InfraViews
             if (what == "town")
             {
                 // Standing at the edge, looking back down the main street into the town.
-                return Look(w, town.EdgeX, town.EdgeZ, w.GroundHeight(town.EdgeX, town.EdgeZ) + 2.2f, town.CenterX, town.CenterZ, w.GroundHeight(Mathx.WrapX(town.CenterX, w.Width), Mathx.Wrap(town.CenterZ, w.Height)) + 3f);
+                return Look(w, town.EdgeX, town.EdgeZ, w.Terrain.Natural(town.EdgeX, town.EdgeZ) + 2.2f, town.CenterX, town.CenterZ, w.Terrain.Natural(town.CenterX, town.CenterZ) + 3f);
             }
             if (under != null && what == "sewer" && under.Scheme.Rooms.FirstOrDefault(r => r.Kind == UnderSpaceKind.Junction && r.Network == UnderKind.Sewer) is UnderRoom room)
             {
@@ -220,7 +220,7 @@ public static class InfraViews
             {
                 double a = r * 0.11, x = lx + Math.Cos(a) * r, z = lz + Math.Sin(a) * r;
                 double cx = Mathx.WrapX(x, w.Width), cz = Mathx.Wrap(z, w.Height);
-                float g = w.GroundHeight(cx, cz);
+                float g = w.Terrain.Natural(cx, cz);
                 if (g < 3f || w.Source.StampWeight(cx, cz) > 0f) continue;
                 // Open a couple of metres under the surface, and more below that: a mouth, not a pit in a wall.
                 if (w.Source.CellDensity((int)cx, (int)g - 2, (int)cz) >= 0f || w.Source.CellDensity((int)cx, (int)g - 5, (int)cz) >= 0f) continue;
@@ -228,7 +228,7 @@ public static class InfraViews
                 foreach (int k in Enumerable.Range(0, 8))
                 {
                     double b = k * Math.PI / 4, vx = cx + Math.Cos(b) * back, vz = cz + Math.Sin(b) * back;
-                    float eye = w.GroundHeight(Mathx.WrapX(vx, w.Width), Mathx.Wrap(vz, w.Height));
+                    float eye = w.Terrain.Natural(vx, vz);
                     // From a spot about level with it or above, so the mouth faces the camera.
                     if (eye < g - 2f || (what == "cave" && eye > g + 6f)) continue;
                     return Look(w, vx, vz, eye + (what == "cave" ? 2.5f : 30f), cx, cz, g - 2f);
@@ -243,7 +243,7 @@ public static class InfraViews
                 {
                     InfraRoute r = m.Item1.Route;
                     double dx = r.X[m.Item3] - r.X[m.Item2], dz = r.Z[m.Item3] - r.Z[m.Item2], len = Math.Max(1e-6, Math.Sqrt(dx * dx + dz * dz));
-                    float rise = w.GroundHeight(Mathx.WrapX(r.X[m.Item2] + dx / len * 40, w.Width), Mathx.Wrap(r.Z[m.Item2] + dz / len * 40, w.Height)) - r.Y[m.Item2];
+                    float rise = w.Terrain.Natural(r.X[m.Item2] + dx / len * 40, r.Z[m.Item2] + dz / len * 40) - r.Y[m.Item2];
                     return (r, at: m.Item2, ix: dx / len, iz: dz / len, rise);
                 }).OrderByDescending(m => m.rise - Away(m.r.X[m.at], m.r.Z[m.at]) * 0.002).ToList();
             if (mouths.Count > 0)
@@ -254,7 +254,7 @@ public static class InfraViews
                 int from = Math.Clamp(at + (r.Span[Math.Min(at, r.Span.Length - 1)] == RoadSpan.Tunnel ? -7 : 7), 0, r.Count - 1);
                 if (what == "portal") return Look(w, r.X[from], r.Z[from], r.Y[from] + 3.2f, r.X[at], r.Z[at], deck + 3.5f);
                 double vx = r.X[at] - ix * 260 - iz * 150, vz = r.Z[at] - iz * 260 + ix * 150;
-                float eye = Math.Max(deck + 40f, w.GroundHeight(Mathx.WrapX(vx, w.Width), Mathx.Wrap(vz, w.Height)) + 12f);
+                float eye = Math.Max(deck + 40f, w.Terrain.Natural(vx, vz) + 12f);
                 return Look(w, vx, vz, eye, r.X[at], r.Z[at], deck + 6f);
             }
         }
@@ -279,7 +279,7 @@ public static class InfraViews
                 double len = Math.Max(1e-6, Math.Sqrt(dx * dx + dz * dz));
                 double back = Math.Clamp(s.Length * 0.8, 60, 260);
                 double cx = r.X[mid] - dz / len * back, cz = r.Z[mid] + dx / len * back;
-                float eye = Math.Max(w.GroundHeight(Mathx.WrapX(cx, w.Width), Mathx.Wrap(cz, w.Height)) + 2f, r.Y[mid] - 2f);
+                float eye = Math.Max(w.Terrain.Natural(cx, cz) + 2f, r.Y[mid] - 2f);
                 return Look(w, cx, cz, eye, r.X[mid], r.Z[mid], r.Y[mid] - 4f);
             }
         }
@@ -295,7 +295,7 @@ public static class InfraViews
                 double d = Away(r.X[i], r.Z[i]);
                 if (d < bestD) { bestD = d; best = r; bestI = i; }
             }
-        if (best == null) return (new Vector3((float)lx, w.GroundHeight(lx, lz) + 20f, (float)lz), 0f, -8f);
+        if (best == null) return (new Vector3((float)lx, w.Terrain.Natural(lx, lz) + 20f, (float)lz), 0f, -8f);
         int ahead = Math.Min(best.Count - 1, bestI + 14);
         return Look(w, best.X[bestI], best.Z[bestI], best.Y[bestI] + 2.2f, best.X[ahead], best.Z[ahead], best.Y[ahead] + 1f);
     }
@@ -308,7 +308,7 @@ public static class InfraViews
     {
         var w = m.World;
         var shots = new System.Collections.Generic.List<Screenshot.Shot>();
-        float G(double x, double z) => w.GroundHeight(Mathx.WrapX(x, w.Width), Mathx.Wrap(z, w.Height));
+        float G(double x, double z) => w.Terrain.Natural(x, z);
         void Add(string name, double x, double z, float y, double tx, double tz, float ty)
         {
             var (p, h, pitch) = Look(w, x, z, Math.Max(y, G(x, z) + 1.7f), tx, tz, ty);
@@ -442,7 +442,7 @@ public static class InfraViews
     {
         var w = m.World;
         var shots = new System.Collections.Generic.List<Screenshot.Shot>();
-        float G(double x, double z) => w.GroundHeight(Mathx.WrapX(x, w.Width), Mathx.Wrap(z, w.Height));
+        float G(double x, double z) => w.Terrain.Natural(x, z);
         void Add(string name, double x, double z, float y, double tx, double tz, float ty)
         {
             var (p, h, pitch) = Look(w, x, z, Math.Max(y, G(x, z) + 1.7f), tx, tz, ty);
@@ -487,7 +487,7 @@ public static class InfraViews
         var j = Junctions.Find(w).OrderBy(q => Math.Pow(Mathx.WrapDelta(q.X - w.Landing.X, w.Width), 2) + Math.Pow(Mathx.WrapDelta(q.Z - w.Landing.Y, w.Height), 2)).FirstOrDefault();
         if (j == null) { GD.Print("JUNCTION: none found"); return shots; }
         GD.Print($"JUNCTION: track meets {j.Road.Kind} at {j.X:F0}, {j.Z:F0}");
-        float G(double x, double z) => w.GroundHeight(Mathx.WrapX(x, w.Width), Mathx.Wrap(z, w.Height));
+        float G(double x, double z) => w.Terrain.Natural(x, z);
         void Add(string name, double x, double z, float y, double tx, double tz)
         {
             var (p, h, pitch) = Look(w, x, z, Math.Max(y, G(x, z) + 1.7f), tx, tz, G(tx, tz));
@@ -505,7 +505,7 @@ public static class InfraViews
         var w = m.World;
         var shots = new System.Collections.Generic.List<Screenshot.Shot>();
         PowerLines power = w.Infra.Power;
-        float G(double x, double z) => w.GroundHeight(Mathx.WrapX(x, w.Width), Mathx.Wrap(z, w.Height));
+        float G(double x, double z) => w.Terrain.Natural(x, z);
         double Away(double x, double z) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(x - w.Landing.X, w.Width), 2) + Math.Pow(Mathx.WrapDelta(z - w.Landing.Y, w.Height), 2));
         void Add(string name, double x, double z, float y, double tx, double tz, float ty)
         {

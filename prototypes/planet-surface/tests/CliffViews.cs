@@ -106,7 +106,7 @@ public static class CliffViews
             for (float t = 0.04f; t < 0.88f; t += 0.02f)
             {
                 Vector3 p = eye.Lerp(to, t);
-                if (w.GroundHeight(p.X, p.Z) > p.Y - 0.4f) return false;
+                if (w.Terrain.Natural(p.X, p.Z) > p.Y - 0.4f) return false;
             }
             return true;
         }
@@ -124,7 +124,7 @@ public static class CliffViews
                 Vector3 dir = o * Mathf.Cos(a) + side * Mathf.Sin(a);
                 Vector3 p = face + dir * d;
                 // Never below the face's own foot: where the land falls on past it, the eye hovers at its level.
-                float ground = w.GroundHeight(p.X, p.Z), g = Mathf.Max(ground, f.Foot.Y);
+                float ground = w.Terrain.Natural(p.X, p.Z), g = Mathf.Max(ground, f.Foot.Y);
                 if (sea || g < 0f) g = Mathf.Max(g, 0f);
                 var at = new Vector3(p.X, g + eye + lift, p.Z);
                 if (best == default) best = at;

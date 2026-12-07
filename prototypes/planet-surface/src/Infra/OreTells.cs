@@ -75,7 +75,7 @@ public partial class InfraLayer
         foreach (Deposit d in _world.Map.Deposits.InRect(wx, wz, wx + x1 - x0 + 2 * Reach, wz + z1 - z0 + 2 * Reach))
         {
             if (_world.Felled.Contains(TellId(d))) continue;
-            float radius = GTerrain.PlanetTerrainSource.OreRadius(d) * 0.6f, ground = _world.GroundHeight(d.X, d.Y);
+            float radius = GTerrain.PlanetTerrainSource.OreRadius(d) * 0.6f, ground = _world.Terrain.Natural(d.X, d.Y);
             foreach (RemovedCell c in cells)
             {
                 double dx = Mathx.WrapDelta(c.Cell.X + 0.5 - d.X, _world.Width), dz = Mathx.WrapDelta(c.Cell.Z + 0.5 - d.Y, _world.Height);

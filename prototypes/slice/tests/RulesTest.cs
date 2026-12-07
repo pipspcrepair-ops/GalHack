@@ -99,7 +99,7 @@ public partial class RulesTest : Node
     {
         MachineDef def = zone.Data.Items.Machines.Get("survival");
         Vector3 at = near + new Vector3(45f, 0f, -40f);
-        at.Y = world.GroundHeight(at.X, at.Z);
+        at.Y = world.Terrain.Natural(at.X, at.Z);
         Device d = Device.Place(zone, def, "survival-constructor", at, 0f, Claim.Sleepers);
         ItemDef item = zone.Data.Items.Items.First(i => d.Constructor.Knows(i) && i.Recipe.Inputs.Count > 0);
         OrderResult order = d.Constructor.Order(item.Id);
@@ -227,7 +227,7 @@ public partial class RulesTest : Node
         GameData data = ground.Data;
         PlanetWorld w = ground.Planet;
         Vector3 at = new((float)w.Landing.X, 0f, (float)w.Landing.Y);
-        at.Y = ground.GroundAt(at.X, at.Z).Y + 3f;
+        at.Y = ground.Grounds.Natural(at.X, at.Z) + 3f;
         Vessel ship = Vessel.Spawn(ground, TestRows.Ours(data.Blueprint(data.Rules.Build.StarterBlueprint)), at.ToNumerics(), 0f, landed: true);
         Check(ship.Body.Core.Strength == Units.StandardGravity, $"a ship's core set down on {heavy.Name} gives {ship.Body.Core.Strength:F1} m/sÂ², 1 g, under the world's {g:F1}");
 
@@ -235,7 +235,7 @@ public partial class RulesTest : Node
         Int3 cell = hull.Core.Value;
         hull.Clear(cell); // its core shot out: a wreck
         Vector3 beside = at + new Vector3(30f, 0f, 0f);
-        beside.Y = ground.GroundAt(beside.X, beside.Z).Y + 3f;
+        beside.Y = ground.Grounds.Natural(beside.X, beside.Z) + 3f;
         Vessel wreck = Vessel.Spawn(ground, hull, beside.ToNumerics(), 0f, landed: true);
         GD.Print($"  (setup: the Skiff set down whole on {heavy.Name}, and one with its core taken out beside it)");
         string why = wreck.ClaimWith(cell);

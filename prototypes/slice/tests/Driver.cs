@@ -171,7 +171,7 @@ public sealed class Driver
             digging = canDig && noProgress > 2f;
             // Nose to a tree or wedged under a parked hull, with nothing to dig with, or hopped up into a tree's limbs (digging
             // can't help up there): back off and sidestep, further each time, as a player would.
-            bool upATree = feet.Y - Game.Zone.GroundAt(feet.X, feet.Z).Y > 1.5f && !Game.Survivor.Body.OnFloor;
+            bool upATree = feet.Y - Game.Zone.Grounds.Natural(feet.X, feet.Z) > 1.5f && !Game.Survivor.Body.OnFloor;
             if ((!canDig || upATree) && !_following && noProgress > 1.5f && side <= 0f)
             {
                 sideFor += 0.8f;
@@ -225,7 +225,7 @@ public sealed class Driver
     public float Below()
     {
         Vector3 feet = Game.Survivor.WorldFeet;
-        return Game.Zone.GroundAt(feet.X, feet.Z).Y - feet.Y;
+        return Game.Zone.Grounds.Natural(feet.X, feet.Z) - feet.Y;
     }
 
     /// <summary>
@@ -243,7 +243,7 @@ public sealed class Driver
         for (int k = 0; k < 8; k++)
         {
             var d = Vector2.FromAngle(k * MathF.PI / 4f);
-            float h = Game.Zone.GroundAt(start.X + d.X * 6f, start.Z + d.Y * 6f).Y - 0.5f * d.Dot(to);
+            float h = Game.Zone.Grounds.Natural(start.X + d.X * 6f, start.Z + d.Y * 6f) - 0.5f * d.Dot(to);
             if (h < lowest) { lowest = h; ahead = new Vector3(d.X, 0f, d.Y); }
         }
         for (int i = 0; i < seconds * Engine.PhysicsTicksPerSecond && Below() > 1.5f && !Game.Suit.Dead; i++)
@@ -523,7 +523,7 @@ public sealed class Driver
         Vector3 q = feet + look * 0.6f;
         var store = Game.Zone.Planet.Terrain.Store;
         string column = string.Join("", Enumerable.Range(-2, 5).Select(dy => store.MaterialAt(new TerrainDigging.Terrain.Int3((int)MathF.Floor(q.X), (int)MathF.Floor(feet.Y) + dy, (int)MathF.Floor(q.Z))) == TerrainDigging.Terrain.CellMaterial.Air ? "." : "#"));
-        return $"natural ground 0.6 m ahead {Game.Zone.GroundAt(q.X, q.Z).Y - feet.Y:+0.00;-0.00}, cells there from {(int)MathF.Floor(feet.Y) - 2} up: {column}; down {Hit(feet + Vector3.Up * 0.5f, feet + Vector3.Down * 1f)}; ahead at 0.1 m {Hit(feet + Vector3.Up * 0.1f, feet + Vector3.Up * 0.1f + look * 0.8f)}, at 0.4 m {Hit(feet + Vector3.Up * 0.4f, feet + Vector3.Up * 0.4f + look * 0.8f)}, at 0.7 m {Hit(feet + Vector3.Up * 0.7f, feet + Vector3.Up * 0.7f + look * 0.8f)}; ground 0.6 m ahead {Hit(feet + look * 0.6f + Vector3.Up * 1.5f, feet + look * 0.6f + Vector3.Down * 1f)}";
+        return $"natural ground 0.6 m ahead {Game.Zone.Grounds.Natural(q.X, q.Z) - feet.Y:+0.00;-0.00}, cells there from {(int)MathF.Floor(feet.Y) - 2} up: {column}; down {Hit(feet + Vector3.Up * 0.5f, feet + Vector3.Down * 1f)}; ahead at 0.1 m {Hit(feet + Vector3.Up * 0.1f, feet + Vector3.Up * 0.1f + look * 0.8f)}, at 0.4 m {Hit(feet + Vector3.Up * 0.4f, feet + Vector3.Up * 0.4f + look * 0.8f)}, at 0.7 m {Hit(feet + Vector3.Up * 0.7f, feet + Vector3.Up * 0.7f + look * 0.8f)}; ground 0.6 m ahead {Hit(feet + look * 0.6f + Vector3.Up * 1.5f, feet + look * 0.6f + Vector3.Down * 1f)}";
     }
 
     IEnumerable<int> Follow(IReadOnlyList<Vector3> way, string what)
@@ -552,7 +552,7 @@ public sealed class Driver
     }
 
     /// <summary>On the open ground (not down in the bunker).</summary>
-    public bool OnSurface => Game.Survivor.WorldFeet.Y > Game.Zone.GroundAt(Game.Survivor.WorldFeet.X, Game.Survivor.WorldFeet.Z).Y - 1.0f;
+    public bool OnSurface => Game.Survivor.WorldFeet.Y > Game.Zone.Grounds.Natural(Game.Survivor.WorldFeet.X, Game.Survivor.WorldFeet.Z) - 1.0f;
 
     /// <summary>What stands in the way of the feet, ankle and chest high, along the look.</summary>
     IEnumerable<string> Blockers()
@@ -587,7 +587,7 @@ public sealed class Driver
             foreach (int x in LookAt(seat, 4)) yield return x;
         }
         foreach (int x in Up()) yield return x;
-        if (Reach() > 3.2f) GD.Print($"  (boarding the {v.Name}: the eye at {Game.Survivor.WorldEye()} is {Reach():F1} m from its chair at {seat}; feet {Game.Survivor.WorldFeet}, ground {Game.Zone.GroundAt(Game.Survivor.WorldFeet.X, Game.Survivor.WorldFeet.Z).Y:F2}, on the floor {Game.Survivor.Body.OnFloor}, bike {Game.Survivor.OnBike != null}, seated {Game.Survivor.Seated?.Name}, menu {Game.Menu.IsOpen}, dead {Game.Suit.Dead}, hit {string.Join(" / ", Blockers())})");
+        if (Reach() > 3.2f) GD.Print($"  (boarding the {v.Name}: the eye at {Game.Survivor.WorldEye()} is {Reach():F1} m from its chair at {seat}; feet {Game.Survivor.WorldFeet}, ground {Game.Zone.Grounds.Natural(Game.Survivor.WorldFeet.X, Game.Survivor.WorldFeet.Z):F2}, on the floor {Game.Survivor.Body.OnFloor}, bike {Game.Survivor.OnBike != null}, seated {Game.Survivor.Seated?.Name}, menu {Game.Menu.IsOpen}, dead {Game.Suit.Dead}, hit {string.Join(" / ", Blockers())})");
         foreach (int x in Tap(Key.F)) yield return x;
         for (int i = 0; i < 5; i++) yield return 0;
         // The walk ended out of reach (on a hull or a ruin, or walled off from the seat): back down beside
@@ -597,7 +597,7 @@ public sealed class Driver
             seat = v.ToWorld(v.Seat.Value);
             Vector3 side = MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * (attempt % 2 == 0 ? 1f : -1f);
             Vector3 beside = seat + side * 2.2f;
-            beside.Y = Game.Zone.GroundAt(beside.X, beside.Z).Y;
+            beside.Y = Game.Zone.Grounds.Natural(beside.X, beside.Z);
             foreach (int x in WalkTo(beside, 0.5f, 20f, sprint: false, dig: false)) yield return x;
             foreach (int x in Up()) yield return x;
             foreach (int x in Tap(Key.F)) yield return x;

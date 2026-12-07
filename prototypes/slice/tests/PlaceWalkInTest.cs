@@ -157,7 +157,7 @@ public partial class PlaceWalkInTest : FocusScene
             foreach (int x in seat.Drive.WalkTo(outward, 1.5f, 30f, sprint: false, dig: false, hop: false)) yield return x;
             walking = false;
             Vector3 f = game.Survivor.WorldFeet;
-            float over = f.Y - game.Zone.GroundAt(f.X, f.Z).Y;
+            float over = f.Y - game.Zone.Grounds.Natural(f.X, f.Z);
             bool inside = layout.Occupied[out0.CellAt(f)];
             Check(ok && !inside && MathF.Abs(over) < 1.5f, $"and out of {seat.Site.Name}'s way in onto the open ground again ({f.DistanceTo(outward):F1} m short, {(inside ? "inside its footprint" : "outside it")}, {over:F1} m over the ground{(ok ? "" : $"; the walk to the way in stopped: {string.Join("; ", walk.Notes.TakeLast(2))}")})");
         }
@@ -272,14 +272,14 @@ public partial class PlaceWalkInTest : FocusScene
                 float low = float.MaxValue, high = float.MinValue;
                 for (float k = -7f; k <= 8f; k += 1f)
                 {
-                    float g = game.Zone.GroundAt(p.X + through.X * k, p.Z + through.Z * k).Y;
+                    float g = game.Zone.Grounds.Natural(p.X + through.X * k, p.Z + through.Z * k);
                     low = MathF.Min(low, g);
                     high = MathF.Max(high, g);
                 }
                 if (high - low < rise) { rise = high - low; ahead = p; }
             }
         GD.Print($"  (the gate stands where the ground rises {rise:F2} m along the way through)");
-        ahead.Y = game.Zone.GroundAt(ahead.X, ahead.Z).Y + 0.5f; // its lowest cells' feet on the ground
+        ahead.Y = game.Zone.Grounds.Natural(ahead.X, ahead.Z) + 0.5f; // its lowest cells' feet on the ground
         string plan = "schema galhack.blueprint\nversion 1\nname \"Gate\"\ngrid 1m\nmode base\ngravity off\nblock -3..-1 0..1 0 iron-plated\nblock 1..3 0..1 0 iron-plated\nblock -3..3 2 0 iron-plated\nblock 0 0 0 door-1x2x1\nblock 4 0 0 core\n";
         var s = GalHack.Structures.Blueprint.Load(plan, game.Zone.Data.Catalogue, out List<string> errors);
         Check(s != null && errors.Count == 0, $"the gate's blueprint loads {string.Join("; ", errors)}");

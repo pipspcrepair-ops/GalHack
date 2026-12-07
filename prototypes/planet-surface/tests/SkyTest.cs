@@ -407,7 +407,7 @@ public partial class SkyTest : Node
             if (!await Until(() => main.World != null, 120)) { Fail($"{place}: the planet never built"); continue; }
             PlanetWorld w = main.World;
             var at = new Vector3((float)w.Landing.X, 0f, (float)w.Landing.Y);
-            at.Y = MathF.Max(w.GroundHeight(at.X, at.Z), 0f) + 8f;
+            at.Y = MathF.Max(w.Terrain.Natural(at.X, at.Z), 0f) + 8f;
             main.Player.ProcessMode = ProcessModeEnum.Disabled;
             main.Hud.HideAll();
             main.Sky.Paused = true;

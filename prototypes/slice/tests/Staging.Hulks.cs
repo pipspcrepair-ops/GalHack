@@ -41,7 +41,7 @@ public sealed partial class Staging
         Vector3 Local(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z));
         Vector3 mid = Local((lo.X + hi.X) * 0.5f, (lo.Y + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
         float span = hi.Z - lo.Z;
-        Vector3 Ground(Vector3 p, float up) => p with { Y = _game.Zone.GroundAt(p.X, p.Z).Y + up };
+        Vector3 Ground(Vector3 p, float up) => p with { Y = _game.Zone.Grounds.Natural(p.X, p.Z) + up };
         float sea = _game.Zone.Planet.Source.WaterLevel;
 
         // From a rise off its bow quarter, three-quarters on (the taper, the shoulders, the tower and the engines read best), dry land, the hull in sight.
@@ -59,7 +59,7 @@ public sealed partial class Staging
                 for (float s = 0.05f; s < 0.7f && !hidden; s += 0.05f)
                 {
                     Vector3 q = c.Lerp(mid, s);
-                    hidden = _game.Zone.GroundAt(q.X, q.Z).Y > q.Y - 0.5f;
+                    hidden = _game.Zone.Grounds.Natural(q.X, q.Z) > q.Y - 0.5f;
                 }
                 if (hidden) continue;
                 float score = MathF.Abs(MathF.Cos(a)) - MathF.Abs(MathF.Sin(a) + 0.5f) - r;

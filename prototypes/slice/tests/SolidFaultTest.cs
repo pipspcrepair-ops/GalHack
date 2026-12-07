@@ -118,7 +118,7 @@ public partial class SolidFaultTest : Node
                 if (!list.Contains(name)) list.Add(name);
                 return true;
             };
-            spot.Y = zone.GroundAt(spot.X, spot.Z).Y + 0.2f;
+            spot.Y = zone.Grounds.Natural(spot.X, spot.Z) + 0.2f;
             _game.Survivor.PlaceOutside(spot.ToNumerics());
             for (int i = 0; i < ticks; i++) yield return 0;
             streamer.Arrivals.FaultBuild = null;

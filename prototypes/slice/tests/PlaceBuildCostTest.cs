@@ -55,7 +55,7 @@ public partial class PlaceBuildCostTest : FocusScene
         Wildlife.Species big = CreatureShotTest.Biggest(CreatureShotTest.FaunaOf(game));
         Vector3 ahead = game.Bunker.Ahead(8f);
         GD.Print($"  (set-up: a {big.CommonName} set down 8 m from the sleeper, held still)");
-        Wildlife.Creature giant = w.Sim.Spawn(big, w.PatchLocal(game.Zone.GroundAt(ahead.X, ahead.Z)));
+        Wildlife.Creature giant = w.Sim.Spawn(big, w.PatchLocal(game.Zone.Grounds.NaturalAt(ahead.X, ahead.Z)));
         foreach (int x in drive.Wait(10)) yield return x;
         game.Bodies.ResetWorst(); // (measured with it there: the world's loading before is not theirs)
         foreach (int x in drive.Wait(110)) yield return x;
@@ -71,7 +71,7 @@ public partial class PlaceBuildCostTest : FocusScene
         float from = reach + 40f;
         while (places.DistanceTo(site, centre + away * from) < reach + 40f) from += 10f;
         Vector3 stand = centre + away * from;
-        game.Survivor.PlaceOutside((stand with { Y = game.Zone.GroundAt(stand.X, stand.Z).Y + 0.3f }).ToNumerics());
+        game.Survivor.PlaceOutside((stand with { Y = game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.3f }).ToNumerics());
         foreach (int x in drive.UntilSettled()) yield return x;
         // Stood already (seated within reach of the start), a place stays up out to where it is dropped: out past that first.
         if (places.PlaceOf(site) != null)
@@ -80,9 +80,9 @@ public partial class PlaceBuildCostTest : FocusScene
             while (places.DistanceTo(site, centre + away * gone) < drop) gone += 10f;
             GD.Print($"  (TEST: the {family} stood already; out to {gone:F0} m until it is taken down, and back)");
             Vector3 beyond = centre + away * gone;
-            game.Survivor.PlaceOutside((beyond with { Y = game.Zone.GroundAt(beyond.X, beyond.Z).Y + 0.3f }).ToNumerics());
+            game.Survivor.PlaceOutside((beyond with { Y = game.Zone.Grounds.Natural(beyond.X, beyond.Z) + 0.3f }).ToNumerics());
             for (int i = 0; i < 600 && places.PlaceOf(site) != null; i++) yield return 0;
-            game.Survivor.PlaceOutside((stand with { Y = game.Zone.GroundAt(stand.X, stand.Z).Y + 0.3f }).ToNumerics());
+            game.Survivor.PlaceOutside((stand with { Y = game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.3f }).ToNumerics());
             foreach (int x in drive.UntilSettled()) yield return x;
         }
         Node3D far = null;

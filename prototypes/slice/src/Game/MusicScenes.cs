@@ -122,7 +122,7 @@ public static class MusicScenes
         else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;
         else if (g.Places.TownAt(eye) != null) place = MusicPlace.Town;
-        else if (eye.Y < planet.GroundHeight(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;
+        else if (eye.Y < planet.Terrain.Natural(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;
         return new MusicScene(place, ground, day, hollow);
     }
 

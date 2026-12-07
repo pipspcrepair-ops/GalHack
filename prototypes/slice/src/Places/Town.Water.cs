@@ -27,7 +27,7 @@ public sealed partial class Town
     float? Surface(Vector3 local) => _places?.Zone.Planet?.WaterSurfaceAt(World(local)) is float s ? s - _origin.Y : null;
 
     /// <summary>The land's top under a point as the planet has it, dug or not (the place's frame): cheap, for looking for a bank.</summary>
-    float LandAt(Vector3 local) => _places?.Zone.Planet is { } planet && World(local) is var w ? planet.Terrain.GroundNow(w.X, w.Z) - _origin.Y : local.Y;
+    float LandAt(Vector3 local) => _places?.Zone.Planet is { } planet && World(local) is var w ? planet.Terrain.Top(w.X, w.Z) - _origin.Y : local.Y;
 
     /// <summary>The ground under a point as it is built (the place's frame): under water, the bed a river has cut, by its collider where there is one.</summary>
     float Bottom(Vector3 local) => Top(local with { Y = Surface(local) ?? local.Y + 0.5f }, 0.5f, 60f) ?? LandAt(local);

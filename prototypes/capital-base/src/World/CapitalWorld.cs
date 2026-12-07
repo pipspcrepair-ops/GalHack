@@ -95,7 +95,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
         WeatherData weather = WeatherData.Parse(File.ReadAllText(Paths.Repo("prototypes", "weather", "data", "weather.json")));
 
         // The planet, built the way planet-surface builds it (no POIs here: nothing anchors the ground).
-        PlanetTerrain.ConfigureWorldBounds();
+        GalHack.Terrain.Ground.ConfigureWorldBounds();
         CapitalRules.PlanetData p = Rules.Planet;
         var spec = PlanetSpec.Roll(p.Seed, Enum.Parse<Planets.Gen.Archetype>(p.Archetype), p.Variant, p.WidthKm);
         var watch = System.Diagnostics.Stopwatch.StartNew();

@@ -99,7 +99,15 @@ public partial class SurfaceZone : Node3D
     /// <summary>A fault in work done for this world (a place, a hulk, a mesh, a route), from any thread: reported once through the one fault path, naming this world and its seed.</summary>
     public void Fault(string what, Exception e) => GalHack.Testing.Checks.Fault(Name, Spec.Seed, what, e);
     public PlanetEdits Edits { get; private set; }
-    public PlanetGround Ground { get; private set; }
+    /// <summary>Its diggable bodies' ground (one on a world's surface, none in space): every ground lookup here asks it.</summary>
+    public readonly Grounds Grounds = new();
+
+    /// <summary>The one placement query: where every spawn, restore and fallback here is set down.</summary>
+    public Placement Placement => _placement ??= new Placement(this);
+    Placement _placement;
+
+    /// <summary>Keeps bodies out of its ground.</summary>
+    public Stuck Stuck { get; private set; }
 
     /// <summary>What daylight reaches, and how lit any spot is.</summary>
     public SkyLight Light { get; private set; }
@@ -251,7 +259,7 @@ public partial class SurfaceZone : Node3D
             PlanetSurface.World.StartPlace place = Slice.Game.WorldChoice.Tested.Place();
             (Spec, Context) = (place.Body.Spec, new PlanetSurface.World.BuildContext { Share = place.Share(place.Body) });
         }
-        PlanetTerrain.ConfigureWorldBounds();
+        GalHack.Terrain.Ground.ConfigureWorldBounds();
         // Trunks and boulders are solid (planet-surface's rules): colliders in the near rings.
         PlanetSurface.Terrain.FarBuilder.Solids ??= PlanetSurface.Terrain.FloraSolidRules.Load(GameData.Proto("planet-surface", "data", "flora-solids.json"));
 
@@ -289,7 +297,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Blood);
         Underwater = new UnderwaterView { Name = "Underwater", Zone = this };
         AddChild(Underwater);
-        Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), Settle = FloorUnder, DrawnOf = DrawnOf };
+        Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
 
         // Places collide on the world layer: walkers, vessels, E and the tool meet them (planet-surface's own layer is its own).
@@ -363,8 +371,9 @@ public partial class SurfaceZone : Node3D
         Edits.Edited += edit => Wildlife.Dug(edit.Removed); // what stood over it falls in
         Edits.Edited += _ => Light.Touch();
         Physics.Terrain = Edits;
-        Ground = new PlanetGround(Planet, Streamer) { Ceiling = Physics.Zone.Ceiling };
-        Physics.StuckFields.Add(Ground);
+        Grounds.Add(Planet.Terrain);
+        Stuck = new Stuck(Planet.Terrain, Streamer, Placement) { Ceiling = Physics.Zone.Ceiling };
+        Physics.StuckFields.Add(Stuck);
         Water = new PlanetWater(Planet);
         Physics.Water = Water;
         Physics.Flora = this;
@@ -458,45 +467,14 @@ public partial class SurfaceZone : Node3D
     public Vector3 Start { get; private set; }
 
     /// <summary>The generator's landing site, on the ground.</summary>
-    public Vector3 LandingSite => GroundAt((float)Planet.Landing.X, (float)Planet.Landing.Y);
+    public Vector3 LandingSite => Grounds.NaturalAt((float)Planet.Landing.X, (float)Planet.Landing.Y);
 
-    /// <summary>
-    /// The first floor at or below a point that someone on foot stands on (a place's floor, a deck,
-    /// the dug ground), and never above the point: a thing left inside a ceiling or on a ledge out of
-    /// reach comes down to it. With nothing below in reach, the natural ground.
-    /// </summary>
     /// <summary>A creature's drawn body, in whichever sim's view it is (the patch's, or a cave's or place's).</summary>
     public Node3D DrawnOf(global::Wildlife.Creature c)
     {
         if (Wildlife.View.ViewOf(c) is { } v) return v;
         foreach (DeepSite s in Wildlife.Sites) if (s.ViewOf(c) is { } d) return d;
         return null;
-    }
-
-    public Vector3 FloorUnder(Vector3 p)
-    {
-        if (Query.Ray(p + Vector3.Up * 0.3f, p + Vector3.Down * 80f, Mask.Solid, out QueryHit hit)) return hit.Point;
-        Vector3 ground = GroundAt(p.X, p.Z);
-        return float.IsFinite(ground.Y) ? ground : p;
-    }
-
-    /// <summary>The natural ground (before digging) under a frame position.</summary>
-    public virtual Vector3 GroundAt(float x, float z) => new(x, Planet.GroundHeight(Mathx.WrapX(x, Planet.Width), Mathx.Wrap(z, Planet.Height)), z);
-
-    /// <summary>How far above and below the natural ground its collision is looked for, m: dug ground, a road's bed, a face between its corners.</summary>
-    const float GroundReach = 3f;
-
-
-    /// <summary>
-    /// The height of the ground's own collision at a column, what a foot or a hull set down there meets (the natural
-    /// ground's height is off it between its faces' corners, and wherever it was dug); the natural ground where no
-    /// collision stands near it (not streamed in yet).
-    /// </summary>
-    public float GroundTop(float x, float z)
-    {
-        float natural = GroundAt(x, z).Y;
-        if (!float.IsFinite(natural)) return natural;
-        return Query.Ray(new Vector3(x, natural + GroundReach, z), new Vector3(x, natural - GroundReach, z), Mask.Ground, out QueryHit hit) ? hit.Point.Y : natural;
     }
 
     ImageTexture _seaMap;
@@ -728,11 +706,10 @@ public partial class SurfaceZone : Node3D
                 if (Held.Remove(b)) free.Wake();
                 continue;
             }
-            Vector3 ground = GroundAt(at.X, at.Z);
             if (!Held.Contains(b))
             {
-                if (at.Y - ground.Y > 3f) continue; // still in the air: it may yet come down on ground that collides
-                float dy = v.DepthBelow((x, z) => GroundAt(x, z).Y); // its lowest corner on the ground, none below it
+                if (at.Y - Grounds.Top(at.X, at.Z) > 3f) continue; // still in the air: it may yet come down on ground that collides
+                float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
                 b.Position += System.Numerics.Vector3.UnitY * dy;
                 Held.Add(b);
                 free.Teleport();
@@ -762,7 +739,7 @@ public partial class SurfaceZone : Node3D
                 heights.Add(Math.Max(sea, Planet.Map.Sample(Planet.Map.Elevation,
                     Mathx.WrapX(focus.X + Math.Cos(angle) * r * 350, Planet.Width), Mathx.Wrap(focus.Z + Math.Sin(angle) * r * 350, Planet.Height))));
             }
-            heights.Add(Math.Max(sea, Planet.GroundHeight(Mathx.WrapX(focus.X, Planet.Width), Mathx.Wrap(focus.Z, Planet.Height))));
+            heights.Add(Math.Max(sea, Grounds.Natural(focus.X, focus.Z)));
             heights.Sort();
             _valleyFloor = heights[heights.Count / 6];
         }

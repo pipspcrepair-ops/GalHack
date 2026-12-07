@@ -61,7 +61,7 @@ public partial class WoodsTest : Node
         // The run's world and the thickest wood within a kilometre and a half of its start: the most trees within
         // 20 m of a dry spot. A world with no wood near its start is passed over for another of its kind.
         Game.Game game = null;
-        Vector3 Ground(Vector3 at) => game.Zone.GroundAt(at.X, at.Z);
+        Vector3 Ground(Vector3 at) => game.Zone.Grounds.NaturalAt(at.X, at.Z);
         Vector3 start = default, wood = default;
         int most = -1;
         foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(3))

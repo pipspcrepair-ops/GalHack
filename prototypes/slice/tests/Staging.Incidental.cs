@@ -48,7 +48,7 @@ public sealed partial class Staging
             {
                 var (rx, rz) = ruin.Center;
                 var c = new Vector3((float)rx, 0f, (float)rz);
-                c.Y = world.GroundHeight(Planets.Gen.Mathx.WrapX(c.X, world.Width), Planets.Gen.Mathx.Wrap(c.Z, world.Height)) + 3f;
+                c.Y = world.Terrain.Natural(c.X, c.Z) + 3f;
                 spots.Add((c, new Vector3(1f, 0f, 0.4f).Normalized()));
             }
         }
@@ -59,7 +59,7 @@ public sealed partial class Staging
             {
                 var (px, pz) = site.Center;
                 var c = new Vector3((float)px, 0f, (float)pz);
-                c.Y = world.GroundHeight(Planets.Gen.Mathx.WrapX(c.X, world.Width), Planets.Gen.Mathx.Wrap(c.Z, world.Height)) + 3f;
+                c.Y = world.Terrain.Natural(c.X, c.Z) + 3f;
                 spots.Add((c, new Vector3(1f, 0f, 0.4f).Normalized()));
             }
         }
@@ -73,7 +73,7 @@ public sealed partial class Staging
         {
             Vector3 centre = world.NearestCopy(s.target, _game.Survivor.WorldFeet);
             Vector3 feet = centre + s.dir * back - (what == "sewer" ? Vector3.Zero : Vector3.Zero);
-            if (what != "sewer") feet.Y = world.GroundHeight(Planets.Gen.Mathx.WrapX(feet.X, world.Width), Planets.Gen.Mathx.Wrap(feet.Z, world.Height));
+            if (what != "sewer") feet.Y = world.Terrain.Natural(feet.X, feet.Z);
             else feet.Y = centre.Y - 1f;
             Vector3 eye = feet + Vector3.Up * 1.7f;
             Vector3 look = centre + (what == "sewer" ? Vector3.Up * 0.6f : Vector3.Up * 2.5f);
@@ -95,7 +95,7 @@ public sealed partial class Staging
                 if (i > 200 && _game.Zone.Streamer.Settled && !_game.Zone.Pois.MidPending) break;
             }
             // Anything round it drawn without paint, or standing off the ground with nothing under it (a stand-in block, a flat face, a stray piece).
-            var faults = Unpainted.Near(_game, eye, (float)Num("audit", 300), (x, z) => _game.Zone.GroundAt(x, z).Y);
+            var faults = Unpainted.Near(_game, eye, (float)Num("audit", 300), (x, z) => _game.Zone.Grounds.Natural(x, z));
             Faults += faults.Count;
             Unpainted.Print($"world seed {_game.World.Seed}, {what} {shot} {name}, eye {eye.Round()}", faults);
             Snap($"{what}{(spots.Count > 1 ? shot.ToString() : "")}-{name}");

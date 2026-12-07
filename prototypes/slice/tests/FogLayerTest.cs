@@ -99,7 +99,7 @@ public partial class FogLayerTest : Node
         for (float dz = -3000f; dz <= 3000f; dz += 150f)
         {
             Vector3 p = feet + new Vector3(dx, 0f, dz);
-            p.Y = MathF.Max(zone.GroundAt(p.X, p.Z).Y, 0f) + Up;
+            p.Y = MathF.Max(zone.Grounds.Natural(p.X, p.Z), 0f) + Up;
             AtmosphereState a = Atmosphere.Compute(sky, Surface.SurfaceWeather.AirAt(sim, p), 0.5f);
             most = MathF.Max(most, a.AirFog);
             if (a.GroundFog > 0.05f && MathF.Abs(a.GroundFog - 0.5f) < mixed) (mixed, worst) = (MathF.Abs(a.GroundFog - 0.5f), p);
@@ -123,7 +123,7 @@ public partial class FogLayerTest : Node
             yield break;
         }
         fog.Have();
-        float ground = MathF.Max(zone.GroundAt(worst.X, worst.Z).Y, 0f);
+        float ground = MathF.Max(zone.Grounds.Natural(worst.X, worst.Z), 0f);
         foreach (int x in Hold(WeatherKind.Fog, new Vector3(worst.X, ground + Up, worst.Z))) yield return x;
         float top = env.FogHeight, floor = top - zone.Sky.Air.ValleyFogDepth; // the layer as it lies round the focus
         GD.Print($"  (the eye over a place with ground fog {zone.Sky.Air.GroundFog:F2}, its ground {ground:F0} m, the layer {floor:F0} to {top:F0} m)");

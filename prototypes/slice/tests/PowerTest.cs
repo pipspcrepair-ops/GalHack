@@ -267,7 +267,7 @@ public partial class PowerTest : Node
         return v;
     }
 
-    float Height(Vessel v) => v.Body.Position.Y - _game.Zone.GroundAt(v.Body.Position.X, v.Body.Position.Z).Y;
+    float Height(Vessel v) => v.Body.Position.Y - _game.Zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z);
 
     /// <summary>The draw, averaged over some ticks.</summary>
     IEnumerable<int> Average(Vessel v, int ticks, Action<double> got)

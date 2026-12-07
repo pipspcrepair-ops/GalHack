@@ -146,7 +146,7 @@ public static class CoreCraft
     }
 
     /// <summary>The ground under a point, whatever has been built near it.</summary>
-    public static float GroundY(Slice.Surface.SurfaceZone zone, Vector3 at) => zone.GroundAt(at.X, at.Z).Y;
+    public static float GroundY(Slice.Surface.SurfaceZone zone, Vector3 at) => zone.Grounds.Natural(at.X, at.Z);
 
     /// <summary>Every block of a structure, for checking that a switch rebuilt nothing.</summary>
     public static Dictionary<Int3, Block> Blocks(Structure s) => s.Blocks().ToDictionary(b => b.pos, b => b.block);

@@ -143,7 +143,7 @@ public abstract partial class FocusScene : Node
     {
         for (int k = 0; k < 12; k++)
         {
-            Vector3 at = w.Zone.GroundAt(feet.X + MathF.Cos(k * 0.52f) * distance, feet.Z + MathF.Sin(k * 0.52f) * distance);
+            Vector3 at = w.Zone.Grounds.NaturalAt(feet.X + MathF.Cos(k * 0.52f) * distance, feet.Z + MathF.Sin(k * 0.52f) * distance);
             if (w.Sim.SpawnGroup(s, w.PatchLocal(at), 1).FirstOrDefault() is Wildlife.Creature c) return c;
         }
         return null;
@@ -156,7 +156,7 @@ public abstract partial class FocusScene : Node
     /// </summary>
     protected static IEnumerable<int> StandAt(Game.Game game, Vector3 at)
     {
-        Vector3 feet = game.Zone.GroundAt(at.X, at.Z) + Vector3.Up * 0.2f;
+        Vector3 feet = game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.2f;
         game.Survivor.PlaceOutside(feet.ToNumerics());
         var clock = Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < 60 && !game.Zone.Streamer.ReadyAround(feet, 1, needCollision: true))

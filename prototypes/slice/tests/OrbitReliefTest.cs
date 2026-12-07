@@ -122,7 +122,7 @@ public partial class OrbitReliefTest : Node
         {
             float under = o.Height(hit.Point.ToGodot());
             var (x, z) = o.Map.MapPoint(o.ToGlobe(hit.Point));
-            float ground = MathF.Max(_game.Surface.Planet.GroundHeight(x, z), 0f); // the land's own height there, as its mesh is made
+            float ground = MathF.Max(_game.Surface.Planet.Terrain.Natural(x, z), 0f); // the land's own height there, as its mesh is made
             _worstOver = MathF.Max(_worstOver, under - ground);
             if (under > ground + 10f || h - under < 50f)
             {

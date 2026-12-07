@@ -328,13 +328,13 @@ public partial class SkyTraffic : Node
         if (Zone.Infra == null || Zone.Infra.PieceNear(cx, cz, r + 14f)) return null;
         foreach (Vessel v in Zone.Vessels)
             if (v != self && !v.IsWreck && MathX.Flat(v.Body.Position - p).Length() < r + 25f) return null;
-        float h0 = Zone.GroundAt(p.X, p.Z).Y;
+        float h0 = Zone.Grounds.Natural(p.X, p.Z);
         if (!float.IsFinite(h0) || h0 < planet.Source.WaterLevel + 1f) return null;
         for (int k = 0; k < 8; k++)
         {
             float b = k * MathF.Tau / 8f;
             foreach (float d in new[] { r, r * 0.5f })
-                if (MathF.Abs(Zone.GroundAt(p.X + MathF.Cos(b) * d, p.Z + MathF.Sin(b) * d).Y - h0) > 0.9f) return null;
+                if (MathF.Abs(Zone.Grounds.Natural(p.X + MathF.Cos(b) * d, p.Z + MathF.Sin(b) * d) - h0) > 0.9f) return null;
         }
         return h0;
     }
@@ -372,7 +372,7 @@ public partial class SkyTraffic : Node
         for (float d = 0f; d <= ahead + 1f; d += 40f)
         {
             N.Vector3 q = from + dir * d;
-            top = MathF.Max(top, MathF.Max(Zone.GroundAt(q.X, q.Z).Y, sea));
+            top = MathF.Max(top, MathF.Max(Zone.Grounds.Natural(q.X, q.Z), sea));
         }
         var planet = Zone.Planet;
         double fx = Mathx.WrapX(from.X, planet.Width), fz = Mathx.Wrap(from.Z, planet.Height);
@@ -394,8 +394,8 @@ public partial class SkyTraffic : Node
     /// <summary>The height a place's buildings may reach over its pad, m: a city's towers stand tall.</summary>
     static float Buildings(PoiSite s) => s.Tier >= PoiTier.City ? 90f : s.Tier >= PoiTier.Town ? 40f : 25f;
 
-    /// <summary>The ground's height under a point: its collision where that has streamed in, else the ground's own.</summary>
-    public float GroundUnder(N.Vector3 p) => Collides(p) ? Zone.GroundTop(p.X, p.Z) : Zone.GroundAt(p.X, p.Z).Y;
+    /// <summary>The ground's height under a point as it stands (seed and edits), collision or none.</summary>
+    public float GroundUnder(N.Vector3 p) => Zone.Grounds.Top(p.X, p.Z);
 
     public bool Collides(N.Vector3 p) => Zone.Streamer.CollidesAt(p.ToGodot());
 }

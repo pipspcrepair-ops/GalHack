@@ -191,13 +191,13 @@ public partial class CaptureRoute : Node
         {
             var d = new Vector3(MathF.Cos(turn + k * MathF.Tau / 24), 0f, MathF.Sin(turn + k * MathF.Tau / 24));
             Vector3 s = mid + d * from;
-            if (s.X > 300f && s.X < w - 300f && s.Z > 300f && s.Z < h - 300f && zone.GroundAt(s.X, s.Z).Y > 1f) (away, start) = (d, s);
+            if (s.X > 300f && s.X < w - 300f && s.Z > 300f && s.Z < h - 300f && zone.Grounds.Natural(s.X, s.Z) > 1f) (away, start) = (d, s);
         }
         if (away == Vector3.Zero) throw new InvalidOperationException($"no way in over land to {what} at {mid}");
         GD.Print($"CAPTURE place: {what}, radius {radius:F0} m, at {mid}");
         foreach (int x in _drive.Harness.Aboard()) yield return x;
         _skiff = _game.Survivor.Seated;
-        float Ground(Vector3 p) => zone.GroundAt(p.X, p.Z).Y;
+        float Ground(Vector3 p) => zone.Grounds.Natural(p.X, p.Z);
         float Ahead() { Vector3 p = _skiff.Body.Position.ToGodot(), to = (mid - p) with { Y = 0f }; return MathF.Max(Ground(p), Ground(p + to.Normalized() * MathF.Min(300f, to.Length()))) + Clearance; }
         var at = start with { Y = Ground(start) + Clearance };
         GD.Print($"CAPTURE setup shortcut: the Skiff put at {at}, {from:F0} m from the place, held till the ground round it has streamed in");
@@ -306,12 +306,12 @@ public partial class CaptureRoute : Node
         SurfaceZone zone = _game.Zone;
         var (mid, radius, what) = APlace();
         GD.Print($"CAPTURE shots: {what}, radius {radius:F0} m, at {mid}");
-        Vector3 Eye(Vector3 p) => p with { Y = zone.GroundAt(p.X, p.Z).Y + 1.6f };
+        Vector3 Eye(Vector3 p) => p with { Y = zone.Grounds.Natural(p.X, p.Z) + 1.6f };
         zone.Sky.TimeScale = 0f; // noon, held: shots of a place in the dark show nothing
         zone.Sky.TimeOfDay = 0.5;
         // On foot just outside the place's edge, looking at its middle.
         Vector3 street = mid - Vector3.Right * (radius + 60f);
-        _game.Survivor.PlaceOutside((street with { Y = zone.GroundAt(street.X, street.Z).Y + 0.5f }).ToNumerics());
+        _game.Survivor.PlaceOutside((street with { Y = zone.Grounds.Natural(street.X, street.Z) + 0.5f }).ToNumerics());
         foreach (int x in Standing(street)) yield return x;
         foreach (int x in _drive.LookAt(Eye(mid), 10)) yield return x;
         _drive.Controls.Look = Vector2.Zero;

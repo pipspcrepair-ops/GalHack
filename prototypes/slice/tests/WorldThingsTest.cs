@@ -160,7 +160,7 @@ public partial class WorldThingsTest : FocusScene
             bool dry = true;
             foreach (float x in new[] { Width - 2f, Width + 5f, Width + 10f, Width + 12f })
             {
-                float y = Z.GroundAt(x, z).Y;
+                float y = Z.Grounds.Natural(x, z);
                 dry &= !Z.Planet.Source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(x, Z.Planet.Width), z, out float sea) || sea < y - 0.5f;
                 (lo, hi) = (MathF.Min(lo, y), MathF.Max(hi, y));
             }
@@ -181,7 +181,7 @@ public partial class WorldThingsTest : FocusScene
         _game.Progress.AllOpen = true;
         Vector3 site = _play.FlatSpot(A.Body.WorldFeet, 10f, Rolled.Next(6), span: 6f);
         foreach (int x in StandAt(_game, site)) yield return x;
-        Device fab = Device.Place(Z, items.Machines.All.First(m => m.ItemId == "survival-constructor"), "survival-constructor", Z.GroundAt(site.X + 3f, site.Z), 0f, GalHack.Claims.Claim.Sleepers);
+        Device fab = Device.Place(Z, items.Machines.All.First(m => m.ItemId == "survival-constructor"), "survival-constructor", Z.Grounds.NaturalAt(site.X + 3f, site.Z), 0f, GalHack.Claims.Claim.Sleepers);
         foreach (var (input, n) in item.Recipe.Inputs) fab.Storage.Add(input.Id, n);
         GD.Print($"  (set-up: every unlock open, a survival constructor set down at {fab.GlobalPosition} with {string.Join(", ", item.Recipe.Inputs.Select(i => $"{i.Count} {i.Item.Id}"))} in its hopper)");
         foreach (int x in Ticks(5)) yield return x;
@@ -195,7 +195,7 @@ public partial class WorldThingsTest : FocusScene
         fab.QueueFree();
 
         Device rep = null;
-        foreach (int x in SetDown(Z.GroundAt(site.X - 3f, site.Z), d => rep = d)) yield return x;
+        foreach (int x in SetDown(Z.Grounds.NaturalAt(site.X - 3f, site.Z), d => rep = d)) yield return x;
         Check(rep is { Kit: DeviceKit.Replicator } && A.Pack[Replicator] == 0 && rep.FuelLeft == 0,
             $"set down from toolbar slot {Bar + 1}, it stands in the world, held by it, with an empty fuel slot ('{_game.Builder.Verdict}'; {(rep == null ? "nothing went down" : $"{rep.Label}, fuel {rep.FuelLeft}")})");
         if (rep == null) yield break;
@@ -230,7 +230,7 @@ public partial class WorldThingsTest : FocusScene
             $"the Sleeper tool's take-down packs it up: gone from the world, the replicator and its slot's {fuelPacks} fuel pack(s) back in the pack ({A.Pack[Replicator]} replicator, {A.Pack[Fuel] - had} fuel)");
         Give(A, (Device.ClimateItem, 1), (Fuel, 2)); // a pod lights one at once: the other stays in its slot
         Device pod = null;
-        foreach (int x in SetDown(Z.GroundAt(site.X - 3f, site.Z + 2f), d => pod = d, Device.ClimateItem)) yield return x;
+        foreach (int x in SetDown(Z.Grounds.NaturalAt(site.X - 3f, site.Z + 2f), d => pod = d, Device.ClimateItem)) yield return x;
         if (pod == null) { Fail($"set-up: a climate pod set down from the toolbar ('{_game.Builder.Verdict}')"); yield break; }
         foreach (int x in Facing(pod)) yield return x;
         foreach (int x in _play.OpenMenu(MenuTab.You)) yield return x;
@@ -255,7 +255,7 @@ public partial class WorldThingsTest : FocusScene
         if (_b == null || _b.Body.Zone != A.Body.Zone) { Fail("set-up: a second sleeper, B, on A's world"); yield break; }
         if (A.Pack[Replicator] == 0) Give(A, (Replicator, 1));
         Device rep = null;
-        foreach (int x in SetDown(Z.GroundAt(A.Body.WorldFeet.X - 3f, A.Body.WorldFeet.Z), d => rep = d)) yield return x;
+        foreach (int x in SetDown(Z.Grounds.NaturalAt(A.Body.WorldFeet.X - 3f, A.Body.WorldFeet.Z), d => rep = d)) yield return x;
         if (rep == null) { Fail($"set-up: A sets a replicator down ('{_game.Builder.Verdict}')"); yield break; }
         rep.Storage.Add(Fuel, 1);
         Give(_b, ("biomass", 30));
@@ -271,7 +271,7 @@ public partial class WorldThingsTest : FocusScene
         foreach (int x in PackUp(rep, _ => { })) yield return x;
         Check(!_b.Body.Zone.Devices.Contains(rep) && Replicators(_b.Body.Zone).Count == 0 && A.Pack[Replicator] == 1,
             "A packs it up: it is gone for B, no replicator left in B's world");
-        foreach (int x in SetDown(Z.GroundAt(A.Body.WorldFeet.X - 3f, A.Body.WorldFeet.Z + 2f), d => _shared = d)) yield return x;
+        foreach (int x in SetDown(Z.Grounds.NaturalAt(A.Body.WorldFeet.X - 3f, A.Body.WorldFeet.Z + 2f), d => _shared = d)) yield return x;
         if (_shared != null) _shared.Storage.Add(Fuel, 1);
     }
 
@@ -357,7 +357,7 @@ public partial class WorldThingsTest : FocusScene
         foreach (int x in StandAt(_game, new Vector3(Width + 5f, 0f, z))) yield return x;
         if (A.Pack[Replicator] == 0) Give(A, (Replicator, 1));
         Device rep = null;
-        Vector3 past = Z.GroundAt(Width + 10f, z);
+        Vector3 past = Z.Grounds.NaturalAt(Width + 10f, z);
         foreach (int x in SetDown(past, d => rep = d)) yield return x;
         if (rep == null) { Fail($"set-up: A, {A.Body.WorldFeet.X - Width:F1} m past the east edge, sets a replicator down 10 m past it ('{_game.Builder.Verdict}')"); yield break; }
         rep.Storage.Add(Fuel, 1);

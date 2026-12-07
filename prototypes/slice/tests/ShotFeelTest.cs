@@ -188,7 +188,7 @@ public partial class ShotFeelTest : Node
             float turn = tries * 2.4f, far = 150f + tries * 30f;
             Vector3 open = start + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * far;
             if (game.Zone.Water.LiquidAt(open.X, open.Z, out _)) continue; // dry land
-            game.Survivor.PlaceOutside((game.Zone.GroundAt(open.X, open.Z) + Vector3.Up * 0.3f).ToNumerics());
+            game.Survivor.PlaceOutside((game.Zone.Grounds.NaturalAt(open.X, open.Z) + Vector3.Up * 0.3f).ToNumerics());
             for (int i = 0; i < 60; i++) { game.Suit.Vitals.Health = max; yield return 0; }
             if (!game.Sheltered(game.Survivor.WorldFeet)) break;
         }
@@ -210,7 +210,7 @@ public partial class ShotFeelTest : Node
         return s;
     }
 
-    Vector3 Ground(Vector3 at) => _game.Zone.GroundAt(at.X, at.Z);
+    Vector3 Ground(Vector3 at) => _game.Zone.Grounds.NaturalAt(at.X, at.Z);
 
     /// <summary>Ground so far from the sleeper with a clear line from the eye to a body standing there (the first of a turn of bearings from the one given; else that one).</summary>
     Vector3 Clear(float far, float bearing)

@@ -27,7 +27,7 @@ namespace PlanetSurface.Terrain;
 /// under the finer one's edge, so no gap between them can show the sky or what lies past them.
 ///
 /// The main thread only takes snapshots and swaps finished meshes in, under a per-frame time
-/// budget. Voxel chunks live in the terrain's frame (see <see cref="PlanetTerrain"/>); when the
+/// budget. Voxel chunks live in the terrain's frame (see <see cref="GalHack.Terrain.Ground"/>); when the
 /// player crosses a seam the frame shifts by a whole planet and the loaded chunks are re-keyed and
 /// moved, never rebuilt. Far chunks are keyed canonically and drawn at their copy nearest the focus.
 /// </summary>

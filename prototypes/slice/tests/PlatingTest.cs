@@ -71,7 +71,7 @@ public partial class PlatingTest : Node
         for (int x = 1; x <= 3; x++) s.Set(new S.Int3(x, 0, 0), S.Building.Make(s, bare));
         s.DirtyChunks.Clear();
         Vector3 site = play.FlatSpot(_game.Start, 30f, span: 8f);
-        Vector3 ground = _game.Zone.GroundAt(site.X, site.Z);
+        Vector3 ground = _game.Zone.Grounds.NaturalAt(site.X, site.Z);
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Up * (s.Grid.CellSize * 0.5f + 0.4f)).ToNumerics(), 0f);
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         var cell = new S.Int3(2, 0, 0);

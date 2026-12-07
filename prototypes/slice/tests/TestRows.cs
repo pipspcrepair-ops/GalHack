@@ -29,7 +29,7 @@ public static class TestRows
         // Clear of the ground all along it, however the land lies (a few blocks may stand a little off it).
         float top = float.MinValue;
         for (float dx = -4f; dx <= 4f; dx += 1f)
-            for (float dz = -4f; dz <= 4f; dz += 1f) top = MathF.Max(top, game.Zone.GroundAt(spot.X + dx, spot.Z + dz).Y);
+            for (float dz = -4f; dz <= 4f; dz += 1f) top = MathF.Max(top, game.Zone.Grounds.Natural(spot.X + dx, spot.Z + dz));
         N.Vector3 at = new(spot.X, top + s.Grid.CellSize * 0.5f + 0.3f, spot.Z);
         Vessel v = core ? Vessel.SpawnBase(game.Zone, s, at, bearing) : Vessel.SpawnGroundWreck(game.Zone, s, at, N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, -bearing));
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);

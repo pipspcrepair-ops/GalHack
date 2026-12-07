@@ -114,7 +114,7 @@ public sealed partial class Staging
             if (check) Check(bad.Count == 0, $"no NaN or Inf pixel {pass}, {_game.World} {when}: {bad.Count} of {frames} frames{first}");
         }
 
-        Vector3 high = start with { Y = _game.Zone.GroundAt(start.X, start.Z).Y + 40f };
+        Vector3 high = start with { Y = _game.Zone.Grounds.Natural(start.X, start.Z) + 40f };
         foreach (int x in Settle(high)) yield return x;
         if (heart.Y > 0.05f)
             foreach (float px in new[] { 0.5f, 2f, 4f, 8f, 24f, 0f })
@@ -162,7 +162,7 @@ public sealed partial class Staging
         Vector3 Turn(int f) => new(MathF.Sin(f * MathF.Tau / 480f), -0.05f, MathF.Cos(f * MathF.Tau / 480f));
         foreach (float up in new[] { 40f, 1.7f })
         {
-            Vector3 eye = start with { Y = _game.Zone.GroundAt(start.X, start.Z).Y + up };
+            Vector3 eye = start with { Y = _game.Zone.Grounds.Natural(start.X, start.Z) + up };
             foreach (int x in Settle(eye)) yield return x;
             foreach (int x in Pass($"turning {up:F1} m up", eye, 480, Turn)) yield return x;
         }
@@ -178,7 +178,7 @@ public sealed partial class Staging
         float Rise(Vector3 eye, Vector3 way, float d)
         {
             Vector3 p = planet.Canonical(eye + way * d);
-            return (MathF.Max(planet.GroundHeight(p.X, p.Z), sea) - PlanetSurface.Terrain.TerrainStreamer.RoundSink(d) - eye.Y) / d;
+            return (MathF.Max(planet.Terrain.Natural(p.X, p.Z), sea) - PlanetSurface.Terrain.TerrainStreamer.RoundSink(d) - eye.Y) / d;
         }
         // The horizon shows along a way when nothing nearer than where the land starts sinking stands as high in the view.
         bool Shows(Vector3 eye, Vector3 way) => Enumerable.Range(1, 39).Max(k => Rise(eye, way, k * 50f))

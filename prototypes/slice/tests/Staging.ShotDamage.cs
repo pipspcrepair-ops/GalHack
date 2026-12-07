@@ -24,7 +24,7 @@ public sealed partial class Staging
             .OrderBy(s => _game.Zone.Planet.NearestCopy(new Vector3(s.Entrance.X, s.Entrance.Y, s.Entrance.Z), from).DistanceTo(from)).FirstOrDefault();
         if (site == null) { GD.Print("(shotdamage: no place on this world)"); yield break; }
         Vector3 gate = _game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), from);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(gate.X + 20f, gate.Z) + Vector3.Up).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(gate.X + 20f, gate.Z) + Vector3.Up).ToNumerics());
         for (int i = 0; i < 3600 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
         Place place = _game.Places.PlaceOf(site);
         if (place == null || !WorldFire.Wall(place, rng, out Int3 cell, out Int3 o)) { GD.Print($"(shotdamage: {site.Name} has no outside wall to fire at)"); yield break; }
@@ -42,7 +42,7 @@ public sealed partial class Staging
             WorldFire.Fire(_game, rocket, face + outward * 7f, face + Vector3.Up * 0.5f * i);
             foreach (int x in _drive.Wait(50)) yield return x;
         }
-        Vector3 spot = _game.Zone.GroundAt(face.X + outward.X * 24f + across.X * 10f, face.Z + outward.Z * 24f + across.Z * 10f);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(face.X + outward.X * 24f + across.X * 10f, face.Z + outward.Z * 24f + across.Z * 10f);
         WorldFire.Fire(_game, rocket, spot + new Vector3(2f, 6f, 1f), spot);
         foreach (int x in _drive.Wait(60)) yield return x;
         GD.Print($"(shotdamage: {site.Name}, wall {place.Inst.Blocks.Get(cell).Material}; {_game.Places.BlocksBroken} blocks broken, {_game.Places.BlocksFallen} fallen; craters {_game.Arms.Craters})");

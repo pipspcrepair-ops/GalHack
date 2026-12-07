@@ -113,7 +113,7 @@ public partial class WildStartTest : Node
             float lx = d.X * c + d.Z * s, lz = -d.X * s + d.Z * c;
             return new Vector2(MathF.Max(MathF.Abs(lx) - hx, 0f), MathF.Max(MathF.Abs(lz) - hz, 0f)).Length();
         }
-        bool InWalls(Vector3 p) => b.Over(p, 0.2f) && p.Y < game.Zone.GroundAt(p.X, p.Z).Y + 0.1f;
+        bool InWalls(Vector3 p) => b.Over(p, 0.2f) && p.Y < game.Zone.Grounds.Natural(p.X, p.Z) + 0.1f;
         void Watch(WildSim sim, Vector3 origin)
         {
             foreach (Creature c in sim.Creatures)
@@ -154,7 +154,7 @@ public partial class WildStartTest : Node
         {
             float side = i % 2 == 0 ? 1f : -1f, k = (i / 2 - 2.5f) * 0.9f;
             Vector3 w = i < 6 ? centre2 + aln * (side * (hx2 + 0.5f)) + across * (k * 2f) : centre2 + across * (side * (hz2 + 0.5f)) + aln * (k * 2f);
-            w.Y = game.Zone.GroundAt(w.X, w.Z).Y;
+            w.Y = game.Zone.Grounds.Natural(w.X, w.Z);
             Vector3 local = w - patch.Origin;
             Creature c = patch.Sim.Spawn(species[i % species.Count], local, null, null);
             put.Add(c);

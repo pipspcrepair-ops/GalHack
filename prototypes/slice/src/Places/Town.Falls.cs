@@ -239,7 +239,7 @@ public sealed partial class Town
         if (float.IsNegativeInfinity(ground) && under >= 3) ground = rest;
         // (Off the place's grid the land is under them as it stands, built to collide with or not.)
         if (!Memory.Inst.Blocks.InBounds(Cell(p.Pos)) && _places?.Zone.Planet is { } planet && World(p.Pos) is var w)
-            ground = MathF.Max(ground, planet.Terrain.GroundNow(w.X, w.Z) - _origin.Y);
+            ground = MathF.Max(ground, planet.Terrain.Top(w.X, w.Z) - _origin.Y);
         // Into water: down to where they swim, or to its floor where it is shallow enough to stand in; deep enough, it takes the blow.
         bool wet = false;
         if (Surface(p.Pos) is float water && water > ground)
@@ -342,11 +342,10 @@ public sealed partial class Town
             else p.Pos.Y = bed;
             return;
         }
-        GalHack.Terrain.PlanetTerrain t = _places.Zone.Planet.Terrain;
+        GalHack.Terrain.Ground t = _places.Zone.Planet.Terrain;
         Vector3 w = World(p.Pos);
-        var chunk = TerrainDigging.Terrain.ChunkStore.ChunkOf(t.Canonical(new TerrainDigging.Terrain.Int3((int)MathF.Floor(w.X), (int)MathF.Floor(w.Y), (int)MathF.Floor(w.Z))));
-        if (t.Store.RemovedMask(chunk) == null && t.Store.RemovedMask(new TerrainDigging.Terrain.Int3(chunk.X, chunk.Y - 1, chunk.Z)) == null) return;
-        float ground = t.GroundNow(w.X, w.Z) - _origin.Y;
+        if (!t.DugNear(w.ToNumerics())) return;
+        float ground = t.Top(w.X, w.Z) - _origin.Y;
         if (ground < was.Y - FootSlack)
         {
             p.Pos.Y = was.Y;

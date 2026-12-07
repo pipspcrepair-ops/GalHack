@@ -158,7 +158,7 @@ public partial class VehicleGroundTest
         if (!hover)
         {
             N.Vector3 p = v.Body.Position;
-            v.Controller.PlaceLanded(v.Body, new N.Vector3(p.X, _game.Zone.GroundAt(p.X, p.Z).Y + v.Body.Shape.FeetBelowOrigin + 1.5f, p.Z), MathX.Heading(v.Body.Rotation));
+            v.Controller.PlaceLanded(v.Body, new N.Vector3(p.X, _game.Zone.Grounds.Natural(p.X, p.Z) + v.Body.Shape.FeetBelowOrigin + 1.5f, p.Z), MathX.Heading(v.Body.Rotation));
             v.Binding.Teleport();
         }
         else
@@ -224,7 +224,7 @@ public partial class VehicleGroundTest
                     if (v.Controller == null) goto wrecked;
                     var hit = Mend(v, e.Plan);
                     N.Vector3 p = v.Body.Position;
-                    Put(v, new N.Vector3(p.X, _game.Zone.GroundAt(p.X, p.Z).Y + feet + up, p.Z), N.Quaternion.Normalize(level * MathX.AxisAngle(N.Vector3.UnitX, pitch)), N.Vector3.Zero);
+                    Put(v, new N.Vector3(p.X, _game.Zone.Grounds.Natural(p.X, p.Z) + feet + up, p.Z), N.Quaternion.Normalize(level * MathX.AxisAngle(N.Vector3.UnitX, pitch)), N.Vector3.Zero);
                     foreach (Key k in keys) _game.Controls.Hold(k);
                     float fastest = 0f;
                     int pressed = 0;
@@ -266,7 +266,7 @@ public partial class VehicleGroundTest
             if (v.Controller == null) goto wrecked;
             w = Mend(v, e.Plan);
             N.Vector3 at = v.Body.Position;
-            float ground = _game.Zone.GroundAt(at.X, at.Z).Y;
+            float ground = _game.Zone.Grounds.Natural(at.X, at.Z);
             v.Controller.PlaceLanded(v.Body, new N.Vector3(at.X, ground + feet - 1f, at.Z), MathX.Heading(v.Body.Rotation));
             v.Binding.Teleport();
             foreach (int x in ObserveHull(v, w, 30)) yield return x;
@@ -308,7 +308,7 @@ public partial class VehicleGroundTest
             float yaw = attempt * 0.9f;
             Vector3 ahead = new Basis(Vector3.Up, yaw) * Vector3.Forward;
             Vector3 stand = spot - ahead * (radius + 4f);
-            _game.Survivor.PlaceOutside((_game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
+            _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
             foreach (int x in _drive.UntilSettled(20)) yield return x;
             _game.Survivor.Yaw = yaw;
             _game.Survivor.Pitch = 0f;

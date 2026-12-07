@@ -460,7 +460,7 @@ public partial class PlacePerf : Node
         for (float along = 0f; along < length; along = FlySpeed * (float)clock.Elapsed.TotalSeconds)
         {
             Vector3 p = _flyFrom.Lerp(_flyTo, along / length);
-            p.Y = zone.GroundAt(p.X, p.Z).Y + FlyUp;
+            p.Y = zone.Grounds.Natural(p.X, p.Z) + FlyUp;
             _game.Survivor.PlaceOutside(p.ToNumerics());
             _drive.Face(_flyTo);
             if (whole != null && standAt < 0 && whole.Parts.All(zone.Pois.Standing)) standAt = clock.Elapsed.TotalSeconds;
@@ -488,7 +488,7 @@ public partial class PlacePerf : Node
         {
             along += Speed / Engine.PhysicsTicksPerSecond;
             Vector3 p = from.Lerp(to, along / length);
-            p.Y = zone.GroundAt(p.X, p.Z).Y + 1f;
+            p.Y = zone.Grounds.Natural(p.X, p.Z) + 1f;
             _game.Survivor.PlaceOutside(p.ToNumerics());
             _drive.Face(face);
             yield return 0;
@@ -537,7 +537,7 @@ public partial class PlacePerf : Node
         Vector3 Out(float metres)
         {
             Vector3 p = Gate() + outward * metres;
-            p.Y = zone.GroundAt(p.X, p.Z).Y + 0.3f;
+            p.Y = zone.Grounds.Natural(p.X, p.Z) + 0.3f;
             return p;
         }
 

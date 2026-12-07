@@ -15,7 +15,7 @@ namespace PlanetSurface.Player;
 /// The survival tool, with terrain-digging's feel: hold LMB to dig a small grid-aligned ball of
 /// cells under the crosshair, right click to place a 2 m building block. Aiming walks the cell
 /// grid (not the collision mesh), so the target is always the real terrain even mid-rebuild.
-/// Everything goes through <see cref="PlanetTerrain"/>, so digs on a seam land on both sides.
+/// Everything goes through <see cref="GalHack.Terrain.Ground"/>, so digs on a seam land on both sides.
 /// Ore is counted by the resource its deposit holds.
 /// </summary>
 public partial class SurvivalTool : Node
@@ -42,7 +42,7 @@ public partial class SurvivalTool : Node
     MeshInstance3D _cursor;
     StandardMaterial3D _cursorMaterial;
 
-    PlanetTerrain Terrain => Main.World.Terrain;
+    GalHack.Terrain.Ground Terrain => Main.World.Terrain;
     Walker Player => Main.Player;
 
     public override void _Ready()

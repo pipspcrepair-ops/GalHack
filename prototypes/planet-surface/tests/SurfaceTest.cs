@@ -504,7 +504,7 @@ public partial class SurfaceTest : Node
         // The ground round the player streamed in with its collision, and the player standing on it.
         await Until(() => _main.Streamer.ReadyAround(player.GlobalPosition, 1, needCollision: true) && player.IsOnFloor(), 60);
         Vector3 at = player.GlobalPosition + new Vector3(6, 0, 0);
-        var target = new TInt3((int)MathF.Floor(at.X), (int)MathF.Floor(w.GroundHeight(at.X, at.Z)) - 1, (int)MathF.Floor(at.Z));
+        var target = new TInt3((int)MathF.Floor(at.X), (int)MathF.Floor(w.Terrain.Natural(at.X, at.Z)) - 1, (int)MathF.Floor(at.Z));
         PlanetEdit edit = _main.Dig(target, 1.42f);
         TInt3 chunk = ChunkStore.ChunkOf(target);
         bool remeshed = await Until(() => _main.Streamer.TryGetHash(chunk, out _) , 10);
@@ -555,7 +555,7 @@ public partial class SurfaceTest : Node
         await Until(() => _main.Streamer.ReadyAround(player.GlobalPosition, 2, needCollision: true), 20);
         // The chunk up to the ground a little way off: dug out with a cell round it, nothing's left to draw in it.
         Vector3 at = player.GlobalPosition + new Vector3(24, 0, 0);
-        int gy = (int)MathF.Floor(w.GroundHeight(at.X, at.Z));
+        int gy = (int)MathF.Floor(w.Terrain.Natural(at.X, at.Z));
         TInt3 chunk = ChunkStore.ChunkOf(new TInt3((int)MathF.Floor(at.X), gy, (int)MathF.Floor(at.Z)));
         for (int k = 0; k < 2 && !_main.Streamer.Collides(chunk); k++) chunk = new TInt3(chunk.X, chunk.Y - 1, chunk.Z);
         bool before = _main.Streamer.Collides(chunk);
@@ -580,7 +580,7 @@ public partial class SurfaceTest : Node
             if (dist < best) { best = dist; near = d; }
         }
         if (near is not Planets.Gen.Deposit tell) { Fail("no outcrop to break"); return; }
-        var rockAt = w.NearestCopy(new Vector3((float)tell.X, w.GroundHeight(tell.X, tell.Y), (float)tell.Y), player.GlobalPosition);
+        var rockAt = w.NearestCopy(new Vector3((float)tell.X, w.Terrain.Natural(tell.X, tell.Y), (float)tell.Y), player.GlobalPosition);
         player.Teleport(rockAt + new Vector3(0, 12, 0));
         await Until(() => infra.Built, 30);
         await Frames(4);
@@ -617,13 +617,13 @@ public partial class SurfaceTest : Node
 
         // Buried by a teleport (a bad load, a network correction): out within a few ticks.
         Vector3 here = player.GlobalPosition;
-        player.Teleport(new Vector3(here.X, w.GroundHeight(here.X, here.Z) - 3f, here.Z));
+        player.Teleport(new Vector3(here.X, w.Terrain.Natural(here.X, here.Z) - 3f, here.Z));
         bool freed = await UntilTicks(() => !_main.Guard.IsInside(store), 4);
 
         // Standing in a dug hole when a load brings back an older terrain without it.
         _main.Save();
         Vector3 spot = player.GlobalPosition + new Vector3(3, 0, 3);
-        var floor = new TInt3((int)MathF.Floor(spot.X), (int)MathF.Floor(w.GroundHeight(spot.X, spot.Z)) - 2, (int)MathF.Floor(spot.Z));
+        var floor = new TInt3((int)MathF.Floor(spot.X), (int)MathF.Floor(w.Terrain.Natural(spot.X, spot.Z)) - 2, (int)MathF.Floor(spot.Z));
         int rescuesBefore = _main.Guard.Rescues;
         // A deeper pit than the tool digs in one go: dig it cell by cell.
         var pit = new List<TInt3>();
@@ -671,7 +671,7 @@ public partial class SurfaceTest : Node
                 for (float m = 0f; m <= 8f; m += 0.5f)
                 for (float side = -0.6f; side <= 0.6f; side += 0.6f)
                 {
-                    float h = w.GroundHeight(Mathx.WrapX(p.X + m, w.Width), Mathx.Wrap(p.Z + side, w.Height));
+                    float h = w.Terrain.Natural(p.X + m, p.Z + side);
                     lo = MathF.Min(lo, h);
                     hi = MathF.Max(hi, h);
                 }
@@ -737,21 +737,21 @@ public partial class SurfaceTest : Node
             {
                 double a = k * Math.Tau / steps;
                 var p = new Vector3((float)(near.X + Math.Cos(a) * r), 0f, (float)(near.Z + Math.Sin(a) * r));
-                if (w.WaterSurfaceAt(p) is not float surface || surface - w.GroundHeight(p.X, p.Z) < depth) continue;
+                if (w.WaterSurfaceAt(p) is not float surface || surface - w.Terrain.Natural(p.X, p.Z) < depth) continue;
                 for (int d = 0; d < 16; d++)
                 {
                     var dir = new Vector3(MathF.Cos(d * MathF.Tau / 16), 0f, MathF.Sin(d * MathF.Tau / 16));
-                    float prev = w.GroundHeight(p.X, p.Z);
+                    float prev = w.Terrain.Natural(p.X, p.Z);
                     for (int m = 1; m <= 30; m++)
                     {
                         Vector3 q = p + dir * m;
-                        float h = w.GroundHeight(q.X, q.Z);
+                        float h = w.Terrain.Natural(q.X, q.Z);
                         if (MathF.Abs(h - prev) > 0.6f || w.Source.StampWeight(q.X, q.Z) > 0f) break; // too steep to walk, or a pad
                         prev = h;
                         if (m < 6 || w.WaterSurfaceAt(q) != null || h < surface + 0.3f) continue;
                         Vector3 shore = q + dir * 2f;
-                        if (w.WaterSurfaceAt(shore) != null || MathF.Abs(w.GroundHeight(shore.X, shore.Z) - h) > 1.2f) break;
-                        return (new Vector3(shore.X, w.GroundHeight(shore.X, shore.Z) + 0.1f, shore.Z), new Vector3(p.X, surface, p.Z));
+                        if (w.WaterSurfaceAt(shore) != null || MathF.Abs(w.Terrain.Natural(shore.X, shore.Z) - h) > 1.2f) break;
+                        return (new Vector3(shore.X, w.Terrain.Natural(shore.X, shore.Z) + 0.1f, shore.Z), new Vector3(p.X, surface, p.Z));
                     }
                 }
             }
@@ -788,7 +788,7 @@ public partial class SurfaceTest : Node
         {
             everInside |= _main.Guard.IsInside(w.Terrain.Store);
             Vector3 p = player.GlobalPosition;
-            belowGround |= p.Y < w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height)) - 0.5f;
+            belowGround |= p.Y < w.Terrain.Natural(p.X, p.Z) - 0.5f;
         }
 
         // Walk in until the water is deep enough to swim, then swim on out over deep water.
@@ -803,7 +803,7 @@ public partial class SurfaceTest : Node
         float DepthHere()
         {
             Vector3 p = player.GlobalPosition;
-            return (w.WaterSurfaceAt(p) ?? float.NegativeInfinity) - w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+            return (w.WaterSurfaceAt(p) ?? float.NegativeInfinity) - w.Terrain.Natural(p.X, p.Z);
         }
         int swimOut = 0;
         while (DepthHere() < 3.5f && swimOut++ < 1800)
@@ -880,7 +880,7 @@ public partial class SurfaceTest : Node
                 bool deep = true;
                 for (int d = 0; d < 8 && deep; d++)
                     deep = want(w.Palette.BiomeAt(Mathx.WrapX(x + Math.Cos(d * Math.Tau / 8) * 60, w.Width), Mathx.Wrap(z + Math.Sin(d * Math.Tau / 8) * 60, w.Height)));
-                if (deep) return new Vector3((float)x, w.GroundHeight(x, z) + 0.3f, (float)z);
+                if (deep) return new Vector3((float)x, w.Terrain.Natural(x, z) + 0.3f, (float)z);
             }
         }
         return null;
@@ -902,7 +902,7 @@ public partial class SurfaceTest : Node
             for (float m = 0f; m <= distance + 2.5f && clear; m += 0.5f)
             {
                 Vector3 q = from - dir * m;
-                float h = w.GroundHeight(Mathx.WrapX(q.X, w.Width), Mathx.Wrap(q.Z, w.Height));
+                float h = w.Terrain.Natural(q.X, q.Z);
                 clear = float.IsNaN(prev) || MathF.Abs(h - prev) < 0.35f;
                 clear &= w.WaterSurfaceAt(q) == null;
                 prev = h;
@@ -917,7 +917,7 @@ public partial class SurfaceTest : Node
                 if (along > -1f && along < distance + 3f && across < 2f + other.Extents.X) clear = false;
             }
             if (!clear) continue;
-            from.Y = w.GroundHeight(Mathx.WrapX(from.X, w.Width), Mathx.Wrap(from.Z, w.Height)) + 0.1f;
+            from.Y = w.Terrain.Natural(from.X, from.Z) + 0.1f;
             return (from, MathF.Atan2(dir.X, dir.Z)); // facing -dir
         }
         return null;
@@ -989,7 +989,7 @@ public partial class SurfaceTest : Node
 
         // The landing site, where a player first spawns: never inside a trunk or a boulder.
         var landing = new Vector3((float)w.Landing.X, 0f, (float)w.Landing.Y);
-        landing.Y = w.GroundHeight(landing.X, landing.Z) + 0.3f;
+        landing.Y = w.Terrain.Natural(landing.X, landing.Z) + 0.3f;
         player.Teleport(_main.World.NearestCopy(landing, player.GlobalPosition));
         await Streamed();
         await SolidsIn();
@@ -1040,7 +1040,7 @@ public partial class SurfaceTest : Node
         path = null;
         bool FindBoulder(Vector3 at)
         {
-            var big = streamer.SolidsNear(at, 150f).Where(b => !b.solid.IsTrunk && b.solid.Center.Y + b.solid.Extents.Y - w.GroundHeight(Mathx.WrapX(b.solid.Center.X, w.Width), Mathx.Wrap(b.solid.Center.Z, w.Height)) > 1f)
+            var big = streamer.SolidsNear(at, 150f).Where(b => !b.solid.IsTrunk && b.solid.Center.Y + b.solid.Extents.Y - w.Terrain.Natural(b.solid.Center.X, b.solid.Center.Z) > 1f)
                 .OrderBy(b => (b.solid.Center + b.offset).DistanceTo(at));
             foreach (var b in big)
                 if ((path = Approach(w, b.solid, b.offset, 4f)) != null) { boulder = b; return true; }
@@ -1081,7 +1081,7 @@ public partial class SurfaceTest : Node
         {
             Vector3 dir = Vector3.Forward;
             Vector3 from = pebble.Origin - dir * 3f;
-            from.Y = w.GroundHeight(Mathx.WrapX(from.X, w.Width), Mathx.Wrap(from.Z, w.Height)) + 0.1f;
+            from.Y = w.Terrain.Natural(from.X, from.Z) + 0.1f;
             player.Teleport(from);
             player.SetLook(0f, 0f); // facing -z, over the pebble
             await SolidsIn();
@@ -1102,11 +1102,11 @@ public partial class SurfaceTest : Node
         async Task<(bool stopped, string what)> Sweep(Vector3 start, Vector3 dir, float length, float clearance, float? level = null)
         {
             // Riding the ground at a set clearance (and seeing only trunks and boulders: the ground is not the point here).
-            float GroundAt(Vector3 p) => w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+            float GroundAt(Vector3 p) => w.Terrain.Natural(p.X, p.Z);
             float Ride(Vector3 p) => (level ?? GroundAt(p)) + clearance + 0.75f;
             // Colliders live only near the player: stand them beside the middle of the sweep first.
             Vector3 middle = start + dir * (length * 0.5f) + new Vector3(-dir.Z, 0f, dir.X) * 8f;
-            await GoTo(middle with { Y = w.GroundHeight(Mathx.WrapX(middle.X, w.Width), Mathx.Wrap(middle.Z, w.Height)) + 0.3f });
+            await GoTo(middle with { Y = w.Terrain.Natural(middle.X, middle.Z) + 0.3f });
             hull.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), start with { Y = Ride(start) });
             // No settling wait: MoveAndCollide sweeps from the transform just set, and every step below waits its tick first.
             for (float gone = 0f; gone < length; gone += 0.5f)
@@ -1129,7 +1129,7 @@ public partial class SurfaceTest : Node
         {
             Vector3 b = boulder.solid.Center + boulder.offset;
             Vector3 toward = (b - path.Value.from) with { Y = 0 };
-            float boulderGround = w.GroundHeight(Mathx.WrapX(b.X, w.Width), Mathx.Wrap(b.Z, w.Height));
+            float boulderGround = w.Terrain.Natural(b.X, b.Z);
             (intoBoulder, boulderSweep) = await Sweep(b - toward.Normalized() * 9f, toward.Normalized(), 14f, 0.3f, boulderGround); // level, 0.3 m over the ground at the boulder
         }
         hull.GetParent().RemoveChild(hull);
@@ -1157,7 +1157,7 @@ public partial class SurfaceTest : Node
 
         // Unload it (walk 700 m away and stream there) and come back: still felled.
         Vector3 back = player.GlobalPosition;
-        player.Teleport(back + new Vector3(700f, 0f, 0f) with { Y = w.GroundHeight(Mathx.WrapX(back.X + 700f, w.Width), Mathx.Wrap(back.Z, w.Height)) + 0.5f });
+        player.Teleport(back + new Vector3(700f, 0f, 0f) with { Y = w.Terrain.Natural(back.X + 700f, back.Z) + 0.5f });
         await Streamed();
         bool unloaded = !streamer.SolidsNear(axis, 2f).Any();
         player.Teleport(stand.Value.from);
@@ -1187,7 +1187,7 @@ public partial class SurfaceTest : Node
         var standing = streamer.SolidsNear(player.GlobalPosition, 30f).FirstOrDefault(t => t.solid.IsTrunk && t.solid.Id != tree.solid.Id);
         int rescues = _main.Guard.Rescues;
         Vector3 inside = standing.solid.Center + standing.offset;
-        inside.Y = w.GroundHeight(Mathx.WrapX(inside.X, w.Width), Mathx.Wrap(inside.Z, w.Height)) + 0.05f;
+        inside.Y = w.Terrain.Natural(inside.X, inside.Z) + 0.05f;
         Vector3? guardSays = streamer.OutOfSolids(inside, Walker.StandHeight, Walker.Radius);
         player.Teleport(inside);
         await Until(() => _main.Guard.InsideSolid() == null, 5); // moved out (by the guard, or the character controller first)
@@ -1297,10 +1297,10 @@ public partial class SurfaceTest : Node
         for (double x = 400; x < w.Width - 400; x += 37)
         {
             bool good = true;
-            float prev = w.GroundHeight(x, w.Height - 40);
+            float prev = w.Terrain.Natural(x, w.Height - 40);
             for (double z = -40; z <= 40 && good; z += 2)
             {
-                float h = w.GroundHeight(x, Mathx.Wrap(z, w.Height));
+                float h = w.Terrain.Natural(x, z);
                 good = h > 2f && Math.Abs(h - prev) < 0.7f && w.Source.StampWeight(x, Mathx.Wrap(z, w.Height)) == 0f;
                 prev = h;
             }
@@ -1319,7 +1319,7 @@ public partial class SurfaceTest : Node
         if (!await Land(spec, spot)) return;
         await Streamed();
         PlanetWorld w = _main.World;
-        PlanetTerrain t = w.Terrain;
+        GalHack.Terrain.Ground t = w.Terrain;
 
         // Heights and normals across the seam and at the corner: a ghost chunk past the north edge
         // meshes exactly like its canonical twin at the south edge, moved by the planet's height.
@@ -1392,7 +1392,7 @@ public partial class SurfaceTest : Node
             $"and its flora is all there, {beyond} of {expected} scattered, beside {before} in the 64 m just past it");
 
         // An edit straddling the seam shows on both sides, and survives a save and load.
-        var centre = new TInt3((int)MathF.Floor(p.X) + 3, (int)MathF.Floor(w.GroundHeight(p.X + 3, 0)) - 1, 0);
+        var centre = new TInt3((int)MathF.Floor(p.X) + 3, (int)MathF.Floor(w.Terrain.Natural(p.X + 3, 0)) - 1, 0);
         PlanetEdit edit = _main.Dig(centre, 1.42f);
         var north = new TInt3(centre.X, centre.Y, -1);
         var twinNorth = new TInt3(centre.X, centre.Y, t.Height - 1);
@@ -1413,7 +1413,7 @@ public partial class SurfaceTest : Node
             $"meshes beyond and before the seam agree {sameShape}");
     }
 
-    static TerrainDigging.Terrain.ChunkMesh BuildChunk(PlanetTerrain t, TInt3 chunk) => new SurfaceNetsMesher().Build(t.Store.CaptureNeighborhood(chunk));
+    static TerrainDigging.Terrain.ChunkMesh BuildChunk(GalHack.Terrain.Ground t, TInt3 chunk) => new SurfaceNetsMesher().Build(t.Store.CaptureNeighborhood(chunk));
 
     // ---- 9. Walking across the north edge ---------------------------------------------------
 
@@ -1450,7 +1450,7 @@ public partial class SurfaceTest : Node
     async Task<(bool walked, double budget, string report)> WalkAcrossOnce(PlanetWorld w, double x)
     {
         Walker player = _main.Player;
-        player.Teleport(new Vector3((float)x, w.GroundHeight(x, 14) + 0.2f, 14f));
+        player.Teleport(new Vector3((float)x, w.Terrain.Natural(x, 14) + 0.2f, 14f));
         await Streamed();
         // A jump across the planet is an arrival: settle the heap as landing does (Main.BecomeReady),
         // so a full collection owed by the checks before this one doesn't fall inside the walk.
@@ -1482,7 +1482,7 @@ public partial class SurfaceTest : Node
                 foreach (TimeSpan pause in gcInfo.PauseDurations)
                     longestPause = Math.Max(longestPause, pause.TotalMilliseconds);
             Vector3 p = player.GlobalPosition;
-            float ground = w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+            float ground = w.Terrain.Natural(p.X, p.Z);
             lowest = Math.Min(lowest, p.Y - ground);
             // The first half second is getting into stride; after it, every frame counts.
             if (ticks == 30) probe.Reset();

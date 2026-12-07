@@ -25,7 +25,7 @@ public sealed partial class PlanetWorld
     public readonly WorldMap Map;
     public readonly GroundPalette Palette;
     public readonly PlanetTerrainSource Source;
-    public readonly PlanetTerrain Terrain;
+    public readonly GalHack.Terrain.Ground Terrain;
     public readonly LandingSite Landing;
     public readonly IReadOnlyList<PoiSite> Pois;
     public SkySystem Sky { get; private set; }
@@ -196,7 +196,7 @@ public sealed partial class PlanetWorld
         Pois = pois;
         Blasts = blasts ?? Array.Empty<PoiGenerator.Gen.Strike>();
         Source = source;
-        Terrain = new PlanetTerrain(source);
+        Terrain = new GalHack.Terrain.Ground(source);
         // Its sky from its record: its star's light through its air, black space where it has none.
         Sky = SkySystem.For(spec);
         // What grows here: the type's, as its layers have shaped it (overgrown, dead, swollen, fungal, burned, sparse, stranger).
@@ -347,8 +347,6 @@ public sealed partial class PlanetWorld
 
     /// <summary>A frame position wrapped onto the planet.</summary>
     public Vector3 Canonical(Vector3 p) => new((float)Mathx.WrapX(p.X, Width), p.Y, (float)Mathx.Wrap(p.Z, Height));
-
-    public float GroundHeight(double x, double z) => Source.SurfaceHeight(x, z);
 
     /// <summary>
     /// The water surface over a point's column (the sea, a river), or null on dry ground. Water is

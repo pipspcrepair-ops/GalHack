@@ -275,11 +275,11 @@ public sealed partial class BuildTool
                     wet = true;
                     return false;
                 }
-                float h = _zone.GroundAt(p.X, p.Z).Y;
+                float h = _zone.Grounds.Natural(p.X, p.Z);
                 top = MathF.Max(top, h);
                 low = MathF.Min(low, h);
                 if (top - low > tolerance) return false;
-                if (feet) stand = MathF.Max(stand, _zone.GroundTop(p.X, p.Z));
+                if (feet) stand = MathF.Max(stand, _zone.Grounds.Top(p.X, p.Z));
             }
         if (feet) top = stand;
         return true;

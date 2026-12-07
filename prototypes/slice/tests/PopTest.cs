@@ -150,7 +150,7 @@ public partial class PopTest : Node
         float angle = (float)(new Random().NextDouble() * Math.Tau);
         Vector3 way = new(MathF.Cos(angle), 0f, MathF.Sin(angle));
         Vector3 start = goal - way * from, end = goal - way * to;
-        float Ground(Vector3 p) => world.GroundHeight(Mathx.WrapX(p.X, world.Width), Mathx.Wrap(p.Z, world.Height));
+        float Ground(Vector3 p) => world.Terrain.Natural(p.X, p.Z);
         float pitch = height > 20f ? -0.22f : -0.06f;
         void Put(Vector3 p)
         {

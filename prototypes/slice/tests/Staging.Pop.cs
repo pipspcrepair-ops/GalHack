@@ -29,7 +29,7 @@ public sealed partial class Staging
         var world = _game.Surface.Planet;
         var streamer = _game.Zone.Streamer;
         Vector3 at = _game.Survivor.WorldFeet;
-        float Ground(Vector3 p) => MathF.Max(world.GroundHeight(Mathx.WrapX(p.X, world.Width), Mathx.Wrap(p.Z, world.Height)), 0f);
+        float Ground(Vector3 p) => MathF.Max(world.Terrain.Natural(p.X, p.Z), 0f);
         var rng = new Random();
         Vector3 goal = at;
         if (forest)

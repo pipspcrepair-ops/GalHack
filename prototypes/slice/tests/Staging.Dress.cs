@@ -70,7 +70,7 @@ public sealed partial class Staging
                     if (score > bestScore) { bestScore = score; stand = p; way = fwd; }
                 }
             }
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z);
         var seen = pieces.Where(p => ((p.At - stand) with { Y = 0f }).Dot(way) is > 2f and < 55f && ((p.At - stand) with { Y = 0f }).Length() < 60f).GroupBy(p => p.It.Part.Id).OrderByDescending(g => g.Count()).Select(g => $"{g.Key}:{g.Count()}");
         GD.Print($"DRESS street at {stand}, looking {way}, score {bestScore:F1}: {string.Join(" ", seen)}");
 
@@ -83,10 +83,10 @@ public sealed partial class Staging
         foreach (var (name, eye0, look) in shots)
         {
             Vector3 eye = eye0;
-            if (name == "street") eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f;
+            if (name == "street") eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;
             // The sleeper out of the shot, behind the eye: the ground and tiles round there come in.
             Vector3 feet = stand - way * (name == "street" ? 7f : 26f);
-            feet.Y = _game.Zone.GroundAt(feet.X, feet.Z).Y + 0.5f;
+            feet.Y = _game.Zone.Grounds.Natural(feet.X, feet.Z) + 0.5f;
             _game.Survivor.PlaceOutside(feet.ToNumerics());
             double day = LocalDay();
             for (int i = 0; i < 1500; i++)

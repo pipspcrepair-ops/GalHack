@@ -95,14 +95,14 @@ public partial class WeaponTest : Node
             for (float r = 2f; r <= distance + 4f; r += 2f)
             {
                 Vector3 p = Feet + d * r;
-                worst = MathF.Max(worst, MathF.Abs(Zone.GroundAt(p.X, p.Z).Y - Feet.Y));
+                worst = MathF.Max(worst, MathF.Abs(Zone.Grounds.Natural(p.X, p.Z) - Feet.Y));
             }
-            Vector3 end = Zone.GroundAt(Feet.X + d.X * distance, Feet.Z + d.Z * distance) + Vector3.Up * 1.2f;
+            Vector3 end = Zone.Grounds.NaturalAt(Feet.X + d.X * distance, Feet.Z + d.Z * distance) + Vector3.Up * 1.2f;
             bool blocked = Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block && h.Distance < Eye.DistanceTo(end) - 1f;
             float score = worst + (blocked ? 100f : 0f);
             if (both)
             {
-                Vector3 back = Zone.GroundAt(Feet.X - d.X * 4f, Feet.Z - d.Z * 4f) + Vector3.Up * 1.2f;
+                Vector3 back = Zone.Grounds.NaturalAt(Feet.X - d.X * 4f, Feet.Z - d.Z * 4f) + Vector3.Up * 1.2f;
                 if (Arms.Sweep(Eye.ToNumerics(), back.ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit hb) && hb.Kind is HitKind.Ground or HitKind.Block) score += 100f;
             }
             if (score < bestScore) { bestScore = score; best = d; }
@@ -116,7 +116,7 @@ public partial class WeaponTest : Node
     Creature Animal(Vector3 at, float health = 4000f)
     {
         _kind ??= MakeKind();
-        Creature c = Wild.Sim.Spawn(_kind, Wild.PatchLocal(Zone.GroundAt(at.X, at.Z)));
+        Creature c = Wild.Sim.Spawn(_kind, Wild.PatchLocal(Zone.Grounds.NaturalAt(at.X, at.Z)));
         c.Health = health;
         return c;
     }
@@ -160,7 +160,7 @@ public partial class WeaponTest : Node
             for (int y = 0; y < height; y++)
                 s.Set(new Int3(x, y, 0), Building.Make(s, cat.Type("steel")));
         s.DirtyChunks.Clear();
-        Vector3 g = Zone.GroundAt(at.X, at.Z);
+        Vector3 g = Zone.Grounds.NaturalAt(at.X, at.Z);
         return Vessel.SpawnBase(Zone, s, new N.Vector3(g.X, g.Y + 0.4f, g.Z), 0f);
     }
 
@@ -175,7 +175,7 @@ public partial class WeaponTest : Node
         {
             Vector3 p = v.ToWorld(StructureBridge.CellCenter(v.Structure, pos));
             float d = p.DistanceTo(Eye);
-            if (d < bestD && p.Y > Zone.GroundAt(p.X, p.Z).Y + 0.4f) { bestD = d; best = p; }
+            if (d < bestD && p.Y > Zone.Grounds.Natural(p.X, p.Z) + 0.4f) { bestD = d; best = p; }
         }
         return best;
     }
@@ -584,11 +584,11 @@ public partial class WeaponTest : Node
         foreach (int x in _drive.Wait(6)) yield return x;
         // The second stands on the line from the eye through the first, where that line meets its body's height.
         Vector3 c1 = Centre(first), line = (c1 - Eye).Normalized();
-        float lift = c1.Y - Zone.GroundAt(c1.X, c1.Z).Y, bestOff = float.MaxValue, bestAt = 14f;
+        float lift = c1.Y - Zone.Grounds.Natural(c1.X, c1.Z), bestOff = float.MaxValue, bestAt = 14f;
         for (float r = 12f; r <= 20f; r += 0.5f)
         {
             Vector3 p = Eye + line * (r / MathF.Max(0.2f, new Vector2(line.X, line.Z).Length()));
-            float off = MathF.Abs(p.Y - (Zone.GroundAt(p.X, p.Z).Y + lift));
+            float off = MathF.Abs(p.Y - (Zone.Grounds.Natural(p.X, p.Z) + lift));
             if (off < bestOff) { bestOff = off; bestAt = r; }
         }
         Vector3 flat = new Vector3(line.X, 0f, line.Z).Normalized();
@@ -787,7 +787,7 @@ public partial class WeaponTest : Node
         WeaponDef d = Arm("prox-mine", 6);
         int mines = _game.Pack[d.Item];
         Vector3 dir = Bearing(10f);
-        Vector3 spot = Zone.GroundAt(Feet.X + dir.X * 5f, Feet.Z + dir.Z * 5f);
+        Vector3 spot = Zone.Grounds.NaturalAt(Feet.X + dir.X * 5f, Feet.Z + dir.Z * 5f);
         int placed = Arms.Placements;
         foreach (int x in Shoot(d, spot + Vector3.Up * 0.8f)) yield return x;
         foreach (int x in Until(() => Arms.Placements > placed, 180)) yield return x;
@@ -812,7 +812,7 @@ public partial class WeaponTest : Node
         Structure s = Zone.Data.Blueprint("starter.gbp");
         s.Name = "MineCarrier";
         Vector3 side = Bearing(12f, 0f, dir);
-        Vector3 g = Zone.GroundAt(Feet.X + side.X * 9f, Feet.Z + side.Z * 9f);
+        Vector3 g = Zone.Grounds.NaturalAt(Feet.X + side.X * 9f, Feet.Z + side.Z * 9f);
         Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
         foreach (int x in _drive.Wait(90)) yield return x;
         placed = Arms.Placements;
@@ -889,7 +889,7 @@ public partial class WeaponTest : Node
             Vessel wall = Wall(Feet + wd * 9f);
             Structure s = Zone.Data.Blueprint("starter.gbp");
             s.Name = $"Target {d.Code}";
-            Vector3 g = Zone.GroundAt(Feet.X + vd.X * 16f, Feet.Z + vd.Z * 16f);
+            Vector3 g = Zone.Grounds.NaturalAt(Feet.X + vd.X * 16f, Feet.Z + vd.Z * 16f);
             Vessel ship = Vessel.Spawn(Zone, TestRows.Ours(s), new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in Ready(gun)) yield return x;
@@ -901,7 +901,7 @@ public partial class WeaponTest : Node
             if (d.Placed != null)
             {
                 // Thrown in front of it; once it is down, the animal steps up beside it.
-                Vector3 ground = Zone.GroundAt(Centre(c).X - cd.X * 1.4f, Centre(c).Z - cd.Z * 1.4f);
+                Vector3 ground = Zone.Grounds.NaturalAt(Centre(c).X - cd.X * 1.4f, Centre(c).Z - cd.Z * 1.4f);
                 int placed0 = Arms.Placements;
                 foreach (int x in Shoot(d, Lead(d, ground + Vector3.Up * 0.3f))) yield return x;
                 foreach (int x in Until(() => Arms.Placements > placed0, 180)) yield return x;
@@ -910,7 +910,7 @@ public partial class WeaponTest : Node
                 {
                     foreach (int x in _drive.Wait(60 * 3)) yield return x;
                     Vector3 mp = Arms.Pool.Shots[m].Pos.ToGodot() + cd * 1.2f;
-                    c.Position = Wild.PatchLocal(Zone.GroundAt(mp.X, mp.Z));
+                    c.Position = Wild.PatchLocal(Zone.Grounds.NaturalAt(mp.X, mp.Z));
                 }
             }
             else foreach (int x in Shoot(d, Lead(d, Centre(c)))) yield return x;
@@ -1031,7 +1031,7 @@ public partial class WeaponTest : Node
             // One hornet dropped onto the ground, stepped by hand: what does each tick around its bounce allocate?
             Arms.Pool.Clear();
             WeaponDef hv = Arms.Table.Get("hornet-hive");
-            Vector3 over = Zone.GroundAt(Feet.X + 3f, Feet.Z + 3f) + Vector3.Up * 1.5f;
+            Vector3 over = Zone.Grounds.NaturalAt(Feet.X + 3f, Feet.Z + 3f) + Vector3.Up * 1.5f;
             Arms.Pool.Spawn(hv, 0, over.ToNumerics(), new N.Vector3(0.5f, -13f, 0.3f), 6f);
             var log = new List<string>();
             for (int i = 0; i < 20; i++)

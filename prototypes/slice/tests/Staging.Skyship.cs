@@ -97,7 +97,7 @@ public sealed partial class Staging
                 for (float s = 0.05f; s < 0.95f && seen; s += 0.05f)
                 {
                     Vector3 on = q.Lerp(look, s);
-                    seen = _game.Zone.GroundAt(on.X, on.Z).Y < on.Y - 1f;
+                    seen = _game.Zone.Grounds.Natural(on.X, on.Z) < on.Y - 1f;
                 }
                 for (float d = 10f; seen && d < MathF.Min(200f, q.DistanceTo(look)); d += 12f)
                 {
@@ -109,7 +109,7 @@ public sealed partial class Staging
             }
     }
 
-    Vector3 SkyGround(Vector3 p, float up) => p with { Y = _game.Zone.GroundAt(p.X, p.Z).Y + up };
+    Vector3 SkyGround(Vector3 p, float up) => p with { Y = _game.Zone.Grounds.Natural(p.X, p.Z) + up };
 
     static Transform3D SkyLook(Vector3 eye, Vector3 at) => new(Basis.LookingAt((at - eye).Normalized(), Vector3.Up), eye);
 

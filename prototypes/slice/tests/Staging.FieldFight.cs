@@ -81,7 +81,7 @@ public sealed partial class Staging
             for (int i = 1; i < 64; i++)
             {
                 Vector3 p = eye.Lerp(at, i / 64f);
-                if (_game.Zone.GroundAt(p.X, p.Z).Y > p.Y - 0.3f) return false;
+                if (_game.Zone.Grounds.Natural(p.X, p.Z) > p.Y - 0.3f) return false;
             }
             return true;
         }

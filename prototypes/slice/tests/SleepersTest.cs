@@ -78,7 +78,7 @@ public partial class SleepersTest : FocusScene
         }
     }
 
-    Vector3 Ground(Vector3 p) => Z.GroundAt(p.X, p.Z);
+    Vector3 Ground(Vector3 p) => Z.Grounds.NaturalAt(p.X, p.Z);
 
     Creature Set(Species s, Vector3 at) => W.Sim.Spawn(s, W.PatchLocal(Ground(at)));
 

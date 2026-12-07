@@ -193,7 +193,7 @@ public partial class BonesTest : Node
         else _swarm.Lacked(_game.World.ToString());
         foreach (float far in new[] { 0f, 60f, 200f, 500f })
         {
-            Vector3 feet = _game.Zone.GroundAt(home.X + MathF.Sin(away) * far, home.Z + MathF.Cos(away) * far);
+            Vector3 feet = _game.Zone.Grounds.NaturalAt(home.X + MathF.Sin(away) * far, home.Z + MathF.Cos(away) * far);
             if (far > 0f) _game.Survivor.PlaceOutside((feet + Vector3.Up * 0.3f).ToNumerics());
             for (int i = 0; i < 60; i++) { _drive.Face(home + Vector3.Up); yield return 0; }
             Swarms();
@@ -211,7 +211,7 @@ public partial class BonesTest : Node
         foreach (Species s in kinds.Take(3))
         {
             float a = _rng.NextSingle() * MathF.Tau, r = 8f + 20f * _rng.NextSingle();
-            Vector3 at = _game.Zone.GroundAt(feet.X + MathF.Sin(a) * r, feet.Z + MathF.Cos(a) * r) + Vector3.Up * (s.Flies ? 3f : 0.2f);
+            Vector3 at = _game.Zone.Grounds.NaturalAt(feet.X + MathF.Sin(a) * r, feet.Z + MathF.Cos(a) * r) + Vector3.Up * (s.Flies ? 3f : 0.2f);
             patch.Sim.Spawn(s, patch.PatchLocal(at));
         }
     }

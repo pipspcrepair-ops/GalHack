@@ -42,7 +42,7 @@ public sealed partial class Staging
         Vector3 gate = Gate(site);
         Int3 f = site.Instance.Layout.EntranceFacing.Vec();
         Vector3 stand = gate + new Vector3(f.X, 0f, f.Z) * (float)Num("back", 40);
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y + 0.2f;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         foreach (int x in GoTo(site, stand)) yield return x;
         _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
         Vector3 eye = stand + Vector3.Up * (float)Num("up", 16);

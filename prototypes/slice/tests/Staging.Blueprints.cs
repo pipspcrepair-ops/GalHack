@@ -42,7 +42,7 @@ public sealed partial class Staging
                 float yaw = n * 0.9f;
                 Vector3 ahead = new Basis(Vector3.Up, yaw) * Vector3.Forward;
                 Vector3 stand = spot - ahead * (radius + 4f);
-                _game.Survivor.PlaceOutside((_game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
+                _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
                 foreach (int x in _drive.UntilSettled(20)) yield return x;
                 foreach (int x in _drive.Wait(30)) yield return x;
                 _game.Survivor.Yaw = yaw;
@@ -127,7 +127,7 @@ public sealed partial class Staging
             {
                 Vector3 spot = Play.FlatSpot(_game.Start, 110f + 60f * (n % 5), n * 1.3f, 0.5f + attempt * 0.5f, span: MathF.Max(14f, radius));
                 Vector3 stand = spot - Vector3.Forward * (radius + 4f);
-                _game.Survivor.PlaceOutside((_game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
+                _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
                 foreach (int x in _drive.UntilSettled(20)) yield return x;
                 foreach (int x in _drive.Wait(30)) yield return x;
                 WholePlacement job = _game.Builder.PlaceWhole(plan);
@@ -251,7 +251,7 @@ public sealed partial class Staging
             float a = Mathf.Pi * 0.25f * k + 0.6f;
             var local = mid + new N.Vector3(MathF.Sin(a) * fit * 0.92f, fit * 0.38f, -MathF.Cos(a) * fit * 0.92f);
             Vector3 eye = v.Body.ToParent(local).ToGodot();
-            eye.Y = MathF.Max(eye.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.8f);
+            eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.8f);
             List<long> ids = InTheWay(eye);
             if (blocking != null && ids.Count >= blocking.Count) continue;
             best = eye;

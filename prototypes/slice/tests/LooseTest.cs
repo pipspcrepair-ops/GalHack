@@ -96,17 +96,17 @@ public partial class LooseTest : Node
         {
             float a = k * 2.399f, r = MathF.Sqrt(k) * 2.5f;
             Vector3 p = from + new Vector3(MathF.Cos(a) * r, 0f, MathF.Sin(a) * r);
-            Vector3 g = Zone.GroundAt(p.X, p.Z);
+            Vector3 g = Zone.Grounds.NaturalAt(p.X, p.Z);
             bool level = true;
             foreach (Vector2 o in new[] { new Vector2(2.5f, 0f), new Vector2(-2.5f, 0f), new Vector2(0f, 2.5f), new Vector2(0f, -2.5f) })
-                level &= MathF.Abs(Zone.GroundAt(p.X + o.X, p.Z + o.Y).Y - g.Y) < 0.5f;
+                level &= MathF.Abs(Zone.Grounds.Natural(p.X + o.X, p.Z + o.Y) - g.Y) < 0.5f;
             if (level && !Zone.Water.LiquidAt(p.X, p.Z, out _) && !_used.Any(u => u.DistanceTo(g) < 4f))
             {
                 _used.Add(g);
                 return g;
             }
         }
-        return Zone.GroundAt(from.X, from.Z);
+        return Zone.Grounds.NaturalAt(from.X, from.Z);
     }
 
     readonly List<Vector3> _used = new();
@@ -159,7 +159,7 @@ public partial class LooseTest : Node
             foreach (Track t in new[] { tracks[0], tracks[3] })
             {
                 Vector3 w = t.V.ToWorld(N.Vector3.Zero);
-                GD.Print($"  t{i / 60f:F1}s {t.V.Name}: y {w.Y:F2} ground {Zone.GroundAt(w.X, w.Z).Y:F2} v {t.V.Body.Velocity.Length():F2} asleep {t.V.Body.Asleep} sink {Sinking(t.V) * 100f:F0} cm, {t.V.HullShapes.ShapeCount} shapes, f grav {t.V.Body.LastForce(ForceKind.Gravity).Y:F0} weather {t.V.Body.LastForce(ForceKind.Weather).Length():F1} contact {t.V.Body.LastForce(ForceKind.Contact).Length():F0} other {t.V.Body.LastForce(ForceKind.Other).Length():F0} water {t.V.Body.LastForce(ForceKind.Water).Length():F0} rot {t.V.Body.Rotation}");
+                GD.Print($"  t{i / 60f:F1}s {t.V.Name}: y {w.Y:F2} ground {Zone.Grounds.Natural(w.X, w.Z):F2} v {t.V.Body.Velocity.Length():F2} asleep {t.V.Body.Asleep} sink {Sinking(t.V) * 100f:F0} cm, {t.V.HullShapes.ShapeCount} shapes, f grav {t.V.Body.LastForce(ForceKind.Gravity).Y:F0} weather {t.V.Body.LastForce(ForceKind.Weather).Length():F1} contact {t.V.Body.LastForce(ForceKind.Contact).Length():F0} other {t.V.Body.LastForce(ForceKind.Other).Length():F0} water {t.V.Body.LastForce(ForceKind.Water).Length():F0} rot {t.V.Body.Rotation}");
             }
         }
 
@@ -171,7 +171,7 @@ public partial class LooseTest : Node
                 Track t = tracks[0];
                 Vector3 com = t.V.Body.CenterOfMassPosition.ToGodot();
                 var rg = ((FreeBinding)t.V.Binding).Rigid;
-                GD.Print($"  tr{i}: comY-ground {com.Y - Zone.GroundAt(com.X, com.Z).Y:F2} lowest {-Sinking(t.V) * 100f:F1} cm  vRig {rg.LinearVelocity.Length():F2} wRig {rg.AngularVelocity.Length():F2} sleepRig {rg.Sleeping} asleep {t.V.Body.Asleep} rescues {rescues}");
+                GD.Print($"  tr{i}: comY-ground {com.Y - Zone.Grounds.Natural(com.X, com.Z):F2} lowest {-Sinking(t.V) * 100f:F1} cm  vRig {rg.LinearVelocity.Length():F2} wRig {rg.AngularVelocity.Length():F2} sleepRig {rg.Sleeping} asleep {t.V.Body.Asleep} rescues {rescues}");
             }
 
         // Normal wind.
@@ -232,7 +232,7 @@ public partial class LooseTest : Node
                 if (depth > 0.05f && depth > t.Deepest && bad++ < 14)
                 {
                     Vector3 at = t.V.Body.WorldPosition.ToGodot();
-                    GD.Print($"  deep {depth * 100f:F1} cm: {t.V.Name} held {Zone.Held.Contains(t.V.Body)} collides {Zone.Streamer.CollidesAt(at)} above {at.Y - Zone.GroundAt(at.X, at.Z).Y:F2} m v {t.V.Body.Velocity.Length():F1} asleep {t.V.Body.Asleep}");
+                    GD.Print($"  deep {depth * 100f:F1} cm: {t.V.Name} held {Zone.Held.Contains(t.V.Body)} collides {Zone.Streamer.CollidesAt(at)} above {at.Y - Zone.Grounds.Natural(at.X, at.Z):F2} m v {t.V.Body.Velocity.Length():F1} asleep {t.V.Body.Asleep}");
                 }
                 t.Deepest = MathF.Max(t.Deepest, depth);
                 spin = MathF.Max(spin, t.V.Body.AngularVelocity.Length());

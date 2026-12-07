@@ -73,7 +73,7 @@ public partial class EdgeShotTest : FocusScene
         }
     }
 
-    Vector3 Ground(float x, float z) => Z.GroundAt(x, z);
+    Vector3 Ground(float x, float z) => Z.Grounds.NaturalAt(x, z);
 
     /// <summary>Where the NPC's rounds leave (beside the sleeper, at eye height) and the ship's (over its roof, set down 10 m short of the edge).</summary>
     Vector3 NpcMuzzle(float z) => Ground(Width - 3f, z - 4f) + Vector3.Up * 1.6f;

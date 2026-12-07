@@ -97,7 +97,7 @@ public partial class CoreScanTest : Node
 
         // Beyond the range for real: stood well away, nothing on the visor at that core.
         Vector3 far = stage.Core + away * (range + 60f);
-        game.Survivor.PlaceOutside((far with { Y = game.Zone.GroundAt(far.X, far.Z).Y + 0.3f }).ToNumerics());
+        game.Survivor.PlaceOutside((far with { Y = game.Zone.Grounds.Natural(far.X, far.Z) + 0.3f }).ToNumerics());
         foreach (int x in drive.Wait(30)) yield return x;
         Check(!visor.Markers().Any(m => m.Kind == "core" && m.At.DistanceTo(stage.Core) < 0.1f), "beyond the range, no marker on that core");
 

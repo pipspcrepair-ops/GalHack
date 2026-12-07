@@ -85,8 +85,8 @@ public partial class FallTest : Node
     /// <summary>Physics ticks since a frame count: the sim's own time, whatever the test does between (a shot taken).</summary>
     static int Frame(ulong from) => (int)(Engine.GetPhysicsFrames() - from);
 
-    /// <summary>The ground as it stands now, dug or not (read by name: a build from before the falls had only the undug ground).</summary>
-    float GroundNow(float x, float z) => _game.Zone.Planet.Terrain.GetType().GetMethod("GroundNow")?.Invoke(_game.Zone.Planet.Terrain, new object[] { (double)x, (double)z }) is float g ? g : _game.Zone.Planet.GroundHeight(x, z);
+    /// <summary>The ground as it stands now, dug or not.</summary>
+    float GroundNow(float x, float z) => _game.Zone.Grounds.Top(x, z);
 
     /// <summary>The sleeper's fall rule, as the physics module has it: the share of health a landing at this speed costs.</summary>
     float Share(float speed)
@@ -449,7 +449,7 @@ public partial class FallTest : Node
         Vector3 Ground(Vector3 local)
         {
             Vector3 w = town.World(local);
-            return local with { Y = _game.Zone.Planet.GroundHeight(w.X, w.Z) - town.World(Vector3.Zero).Y };
+            return local with { Y = _game.Zone.Planet.Terrain.Natural(w.X, w.Z) - town.World(Vector3.Zero).Y };
         }
         var way = Enumerable.Range(0, 20).Select(i => Ground(start + dir * (i * 2f))).ToList();
         if (_game.Zone.Planet.WaterSurfaceAt(town.World(way[0])) != null) { GD.Print("  (water past the place: no way out on the land here)"); yield break; }
@@ -500,7 +500,7 @@ public partial class FallTest : Node
         Town.Person who = town.People.Where(p => !p.Dead && !p.Gone && p.View != null && p.Run == null && !used.Contains(p) && !p.Asleep).FirstOrDefault();
         if (who == null) { Check(false, $"someone to drop {what}"); yield break; }
         used.Add(who);
-        _game.Survivor.PlaceOutside(((at + Vector3.Back * 8f) with { Y = MathF.Max(top, _game.Zone.Planet.GroundHeight(at.X, at.Z + 8f)) + 1f }).ToNumerics());
+        _game.Survivor.PlaceOutside(((at + Vector3.Back * 8f) with { Y = MathF.Max(top, _game.Zone.Planet.Terrain.Natural(at.X, at.Z + 8f)) + 1f }).ToNumerics());
         for (int i = 0; i < 120; i++) { TopUp(); yield return 0; }
         GD.Print($"  -- one dropped 4 m {what} ({who.Job}; {top - floor:F1} m deep) --");
         (who.Sitting, who.Asleep, who.Path) = (false, false, null);
@@ -544,7 +544,7 @@ public partial class FallTest : Node
     IEnumerable<int> WaterCreature(Town town)
     {
         if (WaterNear(town, deep: true) is not var (at, top, floor)) { GD.Print("  (no deep water within 800 m: no creature dropped in)"); yield break; }
-        _game.Survivor.PlaceOutside(((at + Vector3.Back * 8f) with { Y = MathF.Max(top, _game.Zone.Planet.GroundHeight(at.X, at.Z + 8f)) + 1f }).ToNumerics());
+        _game.Survivor.PlaceOutside(((at + Vector3.Back * 8f) with { Y = MathF.Max(top, _game.Zone.Planet.Terrain.Natural(at.X, at.Z + 8f)) + 1f }).ToNumerics());
         for (int i = 0; i < 240; i++) { TopUp(); yield return 0; }
         WildlifePatch patch = _game.Zone.Wildlife;
         for (int i = 0; i < 1800 && !patch.Sim.Terrain.Inside(patch.PatchLocal(at), 20f); i++) { TopUp(); yield return 0; } // (the creatures' patch baked round the water)
@@ -735,7 +735,7 @@ public partial class FallTest : Node
         }
         if (who == null) { GD.Print($"  ({what} on dry land near the sleeper: none here)"); yield break; }
         Vector3 at = patch.WorldOf(who);
-        _game.Survivor.PlaceOutside((at + new Vector3(8f + who.Species.BodyLength, 0f, 0f) with { Y = _game.Zone.Planet.GroundHeight(at.X + 8f + who.Species.BodyLength, at.Z) + 0.5f }).ToNumerics());
+        _game.Survivor.PlaceOutside((at + new Vector3(8f + who.Species.BodyLength, 0f, 0f) with { Y = _game.Zone.Planet.Terrain.Natural(at.X + 8f + who.Species.BodyLength, at.Z) + 0.5f }).ToNumerics());
         for (int i = 0; i < 120; i++) { TopUp(); yield return 0; }
         // (Moved near it, the patch may have been made again round the sleeper: the same one, as the patch now has it.)
         Species kind = who.Species;

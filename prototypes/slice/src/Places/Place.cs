@@ -860,7 +860,7 @@ public partial class Place
                 {
                     var c = new Int3(x, 0, z);
                     if (m.Inst.Layout.Occupied[c] || !g.Get(c).IsAir) continue;
-                    float land = planet.GroundHeight(Planets.Gen.Mathx.WrapX(o.X + x + 0.5, planet.Width), Planets.Gen.Mathx.Wrap(o.Z + z + 0.5, planet.Height)) - o.Y;
+                    float land = planet.Terrain.Natural(o.X + x + 0.5, o.Z + z + 0.5) - o.Y;
                     if (MathF.Abs(land) > 0.3f) blocked.Add(c);
                 }
         }

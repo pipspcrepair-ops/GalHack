@@ -95,7 +95,7 @@ public partial class SurfaceTest
                         double ox = -dz / l * r.WallSide, oz = dx / l * r.WallSide, reach = r.HalfWidth + GalHack.Terrain.TerrainStamp.WallStep;
                         points++;
                         if (Enumerable.Range(1, 12).Any(t => Wet(r.X[i] + ox * (reach + t * 3), r.Z[i] + oz * (reach + t * 3)))) facing++;
-                        if (w.GroundHeight(Mathx.WrapX(r.X[i] + ox * (reach + 2.5), width), Mathx.Wrap(r.Z[i] + oz * (reach + 2.5), height)) < r.Y[i] - 0.3f) dropping++;
+                        if (w.Terrain.Natural(Mathx.WrapX(r.X[i] + ox * (reach + 2.5), width), Mathx.Wrap(r.Z[i] + oz * (reach + 2.5), height)) < r.Y[i] - 0.3f) dropping++;
                     }
                     if (points > 0 && facing < points * 0.7) { wrongWalls++; Note($"a waterfront's wall faces the water at only {facing} of {points} points"); }
                     if (points > 0 && dropping < points * 0.7) { wrongWalls++; Note($"the land drops in front of a waterfront's wall at only {dropping} of {points} points"); }
@@ -123,7 +123,7 @@ public partial class SurfaceTest
                     }
                     if (near > 1.0) { offStreet++; Note($"a {lot.Kind}'s crossover is {near:F1} m off its street's centre line"); }
                     // On its pad: the ground at the lot's middle is the lot's.
-                    float g = w.GroundHeight(Mathx.WrapX((lot.X0 + lot.X1) / 2, width), Mathx.Wrap((lot.Z0 + lot.Z1) / 2, height));
+                    float g = w.Terrain.Natural(Mathx.WrapX((lot.X0 + lot.X1) / 2, width), Mathx.Wrap((lot.Z0 + lot.Z1) / 2, height));
                     if (Math.Abs(g - lot.Pad) > 1.0f) { offPad++; Note($"a {lot.Kind}'s ground is {g - lot.Pad:F1} m off its pad"); }
                     // Nothing on another road: no point of one inside the lot, short of its edges.
                     foreach (InfraRoute r in others)

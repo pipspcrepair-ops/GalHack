@@ -36,9 +36,9 @@ public sealed partial class Staging
     bool Standable(double x, double z)
     {
         var planet = _game.Zone.Planet;
-        float h = planet.GroundHeight(x, z);
+        float h = planet.Terrain.Natural(x, z);
         if (h < 2f || planet.Source.StampWeight(x, z) > 0f) return false;
-        float a = planet.GroundHeight(Mathx.WrapX(x + 12, planet.Width), z), b = planet.GroundHeight(x, Mathx.Wrap(z + 12, planet.Height));
+        float a = planet.Terrain.Natural(x + 12, z), b = planet.Terrain.Natural(x, z + 12);
         return MathF.Abs(a - h) < 3.5f && MathF.Abs(b - h) < 3.5f;
     }
 
@@ -263,7 +263,7 @@ public sealed partial class Staging
         {
             Plant p = picks[i];
             Vector3 at = origin + new Vector3(8f + i * 26f, 0f, 22f);
-            at.Y = _game.Zone.GroundAt(at.X, at.Z).Y;
+            at.Y = _game.Zone.Grounds.Natural(at.X, at.Z);
             roots.Add(at);
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = _game.Zone.Streamer.PlantMesh(p.Index, 0), InstanceCount = 1 };
             Rgb tint = planet.Flora.Tint(p, 0.8f, at.X, at.Z);
@@ -282,7 +282,7 @@ public sealed partial class Staging
             {
                 float a = v * MathF.Tau / views + 0.5f;
                 Vector3 eye = root + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * reach;
-                eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f + (v % 2) * h * 0.15f;
+                eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f + (v % 2) * h * 0.15f;
                 Vector3 target = root + Vector3.Up * h * 0.5f;
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(target - eye, Vector3.Up), eye);
                 foreach (int x in _drive.Wait(12)) yield return x;
@@ -292,7 +292,7 @@ public sealed partial class Staging
             {
                 // From under the crown, looking up the trunk into the foliage.
                 Vector3 under = root + new Vector3(p.CrownRadius * 0.55f, 0f, 0f);
-                under.Y = _game.Zone.GroundAt(under.X, under.Z).Y + 1.2f;
+                under.Y = _game.Zone.Grounds.Natural(under.X, under.Z) + 1.2f;
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(root + Vector3.Up * h * 0.55f - under, Vector3.Up), under);
                 foreach (int x in _drive.Wait(12)) yield return x;
                 FloraShot($"tree{i}-{p.Form}-under");

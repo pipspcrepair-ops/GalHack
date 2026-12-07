@@ -31,7 +31,7 @@ public sealed partial class Staging
         foreach (Int3 c in cells) big.Set(c, Building.Make(big, lamp));
         big.SetLight(cells[0], LightSettings.Make(0xff3322, LightAnim.Pulse, 0.5f));
         big.DirtyChunks.Clear();
-        Vessel b = Vessel.SpawnBase(_game.Zone, big, (_game.Zone.GroundAt(site.X, site.Z) + Vector3.Up * 1.4f).ToNumerics(), 0f);
+        Vessel b = Vessel.SpawnBase(_game.Zone, big, (_game.Zone.Grounds.NaturalAt(site.X, site.Z) + Vector3.Up * 1.4f).ToNumerics(), 0f);
         foreach (var (p, _) in big.Blocks().ToList()) b.ClearGround(p);
         foreach (int x in _drive.Wait(20)) yield return x;
         foreach (int x in _drive.Board(b)) yield return x;

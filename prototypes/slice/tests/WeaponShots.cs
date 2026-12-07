@@ -127,7 +127,7 @@ public partial class WeaponShots : Node
             _kind.Stats.Damage = 0f;
             _kind.Stats.Hunts = false;
         }
-        Creature c = wild.Sim.Spawn(_kind, wild.PatchLocal(_game.Zone.GroundAt(at.X, at.Z)));
+        Creature c = wild.Sim.Spawn(_kind, wild.PatchLocal(_game.Zone.Grounds.NaturalAt(at.X, at.Z)));
         c.Health = 5000f;
         return c;
     }
@@ -189,7 +189,7 @@ public partial class WeaponShots : Node
         {
             float turn = tries * 0.55f, dist = 14f + tries * 2f;
             Vector3 dir = away.Rotated(Vector3.Up, turn);
-            Vector3 g = _game.Zone.GroundAt(Feet.X + dir.X * dist, Feet.Z + dir.Z * dist);
+            Vector3 g = _game.Zone.Grounds.NaturalAt(Feet.X + dir.X * dist, Feet.Z + dir.Z * dist);
             _game.Survivor.PlaceOutside(new N.Vector3(g.X, g.Y + 0.2f, g.Z));
             foreach (int x in _drive.Wait(30)) yield return x;
             if (Clear() && !_game.Zone.Water.LiquidAt(g.X, g.Z, out _)) break;
@@ -214,7 +214,7 @@ public partial class WeaponShots : Node
             foreach (WeaponDef d in Arms.Table.All.Where(d => _game.Zone.Data.Items.Has(d.Item))) // (bare hands are no item)
             {
                 Arm(d.Id);
-                Vector3 look = _game.Zone.GroundAt(Feet.X + view.X * 14f, Feet.Z + view.Z * 14f) + Vector3.Up * 1.2f;
+                Vector3 look = _game.Zone.Grounds.NaturalAt(Feet.X + view.X * 14f, Feet.Z + view.Z * 14f) + Vector3.Up * 1.2f;
                 foreach (int x in _drive.LookAt(look, 40)) yield return x;
                 foreach (int x in Shot($"held-{d.Id}")) yield return x;
             }
@@ -232,7 +232,7 @@ public partial class WeaponShots : Node
         {
             var d = new Vector3(MathF.Sin(i * MathF.Tau / 16f), 0f, MathF.Cos(i * MathF.Tau / 16f));
             float worst = 0f;
-            for (float r = 2f; r < 20f; r += 2f) worst = MathF.Max(worst, MathF.Abs(_game.Zone.GroundAt(Feet.X + d.X * r, Feet.Z + d.Z * r).Y - Feet.Y));
+            for (float r = 2f; r < 20f; r += 2f) worst = MathF.Max(worst, MathF.Abs(_game.Zone.Grounds.Natural(Feet.X + d.X * r, Feet.Z + d.Z * r) - Feet.Y));
             Vector3 end = Eye + d * 18f;
             if (Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local, 0f, out _)) worst += 50f;
             if (worst < score) { score = worst; best = d; }
@@ -327,7 +327,7 @@ public partial class WeaponShots : Node
 
         // The mine: thrown, holding to the ground, its eye blinking; then something comes too close.
         WeaponDef mine = Arm("prox-mine");
-        Vector3 spot = _game.Zone.GroundAt(Feet.X + view.X * 2.8f, Feet.Z + view.Z * 2.8f);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(Feet.X + view.X * 2.8f, Feet.Z + view.Z * 2.8f);
         int placed = Arms.Placements;
         foreach (int x in Pull(spot + Vector3.Up * 0.8f, 1)) yield return x;
         for (int i = 0; i < 180 && Arms.Placements == placed; i++) yield return 0;
@@ -348,7 +348,7 @@ public partial class WeaponShots : Node
 
         // The charge: the stage rifle held to its fourth stage, rings lit; then the slug away.
         WeaponDef rail = Arm("stage-rifle");
-        Vector3 far = _game.Zone.GroundAt(Feet.X + view.X * 30f, Feet.Z + view.Z * 30f) + Vector3.Up * 1f;
+        Vector3 far = _game.Zone.Grounds.NaturalAt(Feet.X + view.X * 30f, Feet.Z + view.Z * 30f) + Vector3.Up * 1f;
         foreach (int x in _drive.LookAt(far, 10)) yield return x;
         _game.Controls.PrimaryPressed = true;
         for (int i = 0; i < 95; i++) { _drive.Face(far); _game.Controls.Primary = true; yield return 0; }

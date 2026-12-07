@@ -229,7 +229,7 @@ public partial class PlacePerf
     float Ground(Vector3 p)
     {
         var w = _game.Zone.Planet;
-        return w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+        return w.Terrain.Natural(p.X, p.Z);
     }
 
     Vector3 Middle(PoiSite s)

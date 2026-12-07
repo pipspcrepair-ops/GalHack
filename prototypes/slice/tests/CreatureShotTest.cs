@@ -65,7 +65,7 @@ public partial class CreatureShotTest : FocusScene
     Vector3 Feet => _game.Survivor.WorldFeet;
 
     /// <summary>A point on the ground this far ahead of the sleeper (and to the side), as the patch has it.</summary>
-    Vector3 Spot(Vector3 toward, float ahead, float side = 0f) => W.PatchLocal(_game.Zone.GroundAt(Feet.X + toward.X * ahead - toward.Z * side, Feet.Z + toward.Z * ahead + toward.X * side));
+    Vector3 Spot(Vector3 toward, float ahead, float side = 0f) => W.PatchLocal(_game.Zone.Grounds.NaturalAt(Feet.X + toward.X * ahead - toward.Z * side, Feet.Z + toward.Z * ahead + toward.X * side));
 
     /// <summary>Its rig posed where it is: its view poses it, a few creatures a frame.</summary>
     static bool Posed(Creature c) => c.Rig is { HitCount: > 0 } r && r.BoundsCenter.DistanceTo(c.Position) < r.BoundsRadius + 1f;
@@ -117,7 +117,7 @@ public partial class CreatureShotTest : FocusScene
         {
             Vector3 at = eye + new Vector3(MathF.Cos(a * MathF.Tau / 16f), 0f, MathF.Sin(a * MathF.Tau / 16f)) * 10f + Vector3.Up * 1.5f;
             bool open = space.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, at + (at - eye).Normalized() * 2f, Layers.World | Layers.Hull | Layers.Props)).Count == 0;
-            if (open && at.Y - _game.Zone.GroundAt(at.X, at.Z).Y > 2.5f) clear = at;
+            if (open && at.Y - _game.Zone.Grounds.Natural(at.X, at.Z) > 2.5f) clear = at;
         }
         if (clear is not Vector3 air) { new Wanted("way out from the eye with 10 m of clear air").Lacked(World.ToString()); yield break; }
         Creature flyer = W.Sim.Spawn(wing, W.PatchLocal(air));
@@ -177,7 +177,7 @@ public partial class CreatureShotTest : FocusScene
         Creature giant = W.Sim.Spawn(big, Spot(toward, 8f));
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in UntilPosed(giant)) yield return x;
-        float chest = giant.Rig.Hits[0].Y + W.Origin.Y - _game.Zone.GroundAt(W.FromPatch(giant.Position).X, W.FromPatch(giant.Position).Z).Y;
+        float chest = giant.Rig.Hits[0].Y + W.Origin.Y - _game.Zone.Grounds.Natural(W.FromPatch(giant.Position).X, W.FromPatch(giant.Position).Z);
         Check(_game.Bodies.InUse >= 3, $"a {big.CommonName} ({big.Body.Size:F1} m long) stands in {_game.Bodies.InUse} capsules from its own body, torso {chest:F1} m up");
         Vector3 torso = W.FromPatch(new Vector3(giant.Rig.Hits[0].X, giant.Rig.Hits[0].Y, giant.Rig.Hits[0].Z));
         var q = PhysicsRayQueryParameters3D.Create(torso - toward * 4f - Vector3.Right * 0.01f, torso + toward * 4f, Layers.Props);
@@ -293,7 +293,7 @@ public partial class CreatureShotTest : FocusScene
         for (float r = 20f; r < 900f && Living() == 0 && tried.Count < 8; r += 12f)
             for (int a = 0; a < 24 && Living() == 0 && tried.Count < 8; a++)
             {
-                float px = c0.X + MathF.Cos(a * MathF.Tau / 24f) * r, pz = c0.Z + MathF.Sin(a * MathF.Tau / 24f) * r, h = _game.Zone.GroundAt(px, pz).Y;
+                float px = c0.X + MathF.Cos(a * MathF.Tau / 24f) * r, pz = c0.Z + MathF.Sin(a * MathF.Tau / 24f) * r, h = _game.Zone.Grounds.Natural(px, pz);
                 int x = (int)MathF.Floor((float)Planets.Gen.Mathx.WrapX(px, _game.Zone.Planet.Width)), z = (int)MathF.Floor((float)Planets.Gen.Mathx.Wrap(pz, _game.Zone.Planet.Height));
                 for (float d = 6f; d < 34f; d += 1f)
                 {

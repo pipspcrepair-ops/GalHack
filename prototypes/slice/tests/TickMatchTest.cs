@@ -243,7 +243,7 @@ public partial class TickMatchTest : Node
             for (int k = 0; k < 5; k++)
             {
                 Vector3 at = _game.Survivor.WorldFeet + new Vector3(3f + k, 0f, 0f);
-                at.Y = zone.GroundAt(at.X, at.Z).Y - 0.6f;
+                at.Y = zone.Grounds.Natural(at.X, at.Z) - 0.6f;
                 zone.Edits.Dig(new TerrainDigging.Terrain.Int3((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z)), 1.5f);
                 foreach (int x in _drive.Wait(20)) yield return x;
             }
@@ -318,7 +318,7 @@ public partial class TickMatchTest : Node
         IEnumerable<int> Fly()
         {
             Vector3 far = ship.Body.Position.ToGodot() + new Vector3(-4000f, 0f, -4000f);
-            foreach (int x in _drive.Pilot.FlyTo(ship, () => far with { Y = MathF.Max(zone.GroundAt(far.X, far.Z).Y, zone.GroundAt(ship.Body.Position.X, ship.Body.Position.Z).Y) + 45f }, 20f, FlightTicks / 60f, through: true)) yield return x;
+            foreach (int x in _drive.Pilot.FlyTo(ship, () => far with { Y = MathF.Max(zone.Grounds.Natural(far.X, far.Z), zone.Grounds.Natural(ship.Body.Position.X, ship.Body.Position.Z)) + 45f }, 20f, FlightTicks / 60f, through: true)) yield return x;
         }
         foreach (int x in Recorded("flight", Board(), Fly(), FlightTicks)) yield return x;
 
@@ -337,7 +337,7 @@ public partial class TickMatchTest : Node
             ruinAt = ruins.Count > 0 ? ruins[0] : from + new Vector3(-1414f, 0f, -1414f);
             Vector3 way = new Vector3(ruinAt.X - from.X, 0f, ruinAt.Z - from.Z).Normalized();
             Vector3 pad = ruinAt - way * 400f;
-            ship.Controller.PlaceLanded(ship.Body, new System.Numerics.Vector3(pad.X, zone.GroundAt(pad.X, pad.Z).Y + ship.Body.Shape.FeetBelowOrigin + 0.02f, pad.Z), MathF.Atan2(-way.X, -way.Z));
+            ship.Controller.PlaceLanded(ship.Body, new System.Numerics.Vector3(pad.X, zone.Grounds.Natural(pad.X, pad.Z) + ship.Body.Shape.FeetBelowOrigin + 0.02f, pad.Z), MathF.Atan2(-way.X, -way.Z));
             ship.Binding.Teleport();
             GD.Print($"  (setup: the Skiff set down landed at {pad}, 400 m short of {(ruins.Count > 0 ? "a ruin" : "a point")} at {ruinAt}, and left to settle)");
             // Settled as a set-down is: held (landed, frozen) till the ground, trees and ruins round it are in.
@@ -350,7 +350,7 @@ public partial class TickMatchTest : Node
             for (int i = 0; i < 40; i++) { _game.Controls.Hold(Key.Space); yield return 0; }
             _game.Controls.Hold(Key.Space, false);
             Vector3 beyond = ruinAt + new Vector3(ruinAt.X - ship.Body.Position.X, 0f, ruinAt.Z - ship.Body.Position.Z).Normalized() * 1500f;
-            foreach (int x in _drive.Pilot.FlyTo(ship, () => beyond with { Y = MathF.Max(zone.GroundAt(beyond.X, beyond.Z).Y, zone.GroundAt(ship.Body.Position.X, ship.Body.Position.Z).Y) + 30f }, 20f, ArriveTicks / 60f, through: true)) yield return x;
+            foreach (int x in _drive.Pilot.FlyTo(ship, () => beyond with { Y = MathF.Max(zone.Grounds.Natural(beyond.X, beyond.Z), zone.Grounds.Natural(ship.Body.Position.X, ship.Body.Position.Z)) + 30f }, 20f, ArriveTicks / 60f, through: true)) yield return x;
         }
         foreach (int x in Recorded("fly-in", SetDownFar(), FlyIn(), ArriveTicks)) yield return x;
 

@@ -36,7 +36,7 @@ public sealed partial class Staging
         {
             Vector3 way = new Vector3(middle.X - at.X, 0f, middle.Z - at.Z);
             at += way.Normalized() * speed / 60f;
-            at.Y = world.GroundHeight(Planets.Gen.Mathx.WrapX(at.X, world.Width), Planets.Gen.Mathx.Wrap(at.Z, world.Height)) + 1.5f;
+            at.Y = world.Terrain.Natural(at.X, at.Z) + 1.5f;
             _game.Survivor.PlaceOutside(new System.Numerics.Vector3(at.X, at.Y, at.Z));
             Vector3 eye = at + Vector3.Up * 1.6f;
             _game.FixedCamera = new Transform3D(Basis.LookingAt(middle + Vector3.Up * 6f - eye, Vector3.Up), eye);

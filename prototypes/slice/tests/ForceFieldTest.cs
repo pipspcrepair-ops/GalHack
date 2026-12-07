@@ -264,7 +264,7 @@ public partial class ForceFieldTest : Node
         foreach (int x in _drive.Wait(3)) yield return x;
         // Along the opening's side, so the body runs through corner 0's upright arm.
         Vector3 start = rig.World(1.88f, 0f, -2.5f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(start.X, start.Z) + Vector3.Up * 0.1f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(start.X, start.Z) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         float widest = 0f;
         foreach (int x in _drive.WalkTo(rig.World(1.88f, 0.6f, 2.5f), 0.4f, 30f))
@@ -297,7 +297,7 @@ public partial class ForceFieldTest : Node
     void StandOutside(FieldRig rig)
     {
         Vector3 at = rig.World(4f, 0f, -6f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(at.X, at.Z) + Vector3.Up * 0.1f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.1f).ToNumerics());
     }
 
     /// <summary>

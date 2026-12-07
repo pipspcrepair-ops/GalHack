@@ -34,7 +34,7 @@ public sealed partial class Staging
             GD.Print("REACH no woods on this world");
             yield break;
         }
-        float woodY = planet.GroundHeight(wood.X, wood.Z);
+        float woodY = planet.Terrain.Natural(wood.X, wood.Z);
         // The highest open ground 400 to 1,200 m off the woods, the more of them under it the better.
         Vector3 hill = wood;
         float best = float.MinValue;
@@ -42,7 +42,7 @@ public sealed partial class Staging
         for (float d = 400f; d <= 1200f; d += 80f)
         {
             double x = Mathx.WrapX(wood.X + MathF.Cos(a * Mathf.Tau / 48f) * d, planet.Width), z = Mathx.Wrap(wood.Z + MathF.Sin(a * Mathf.Tau / 48f) * d, planet.Height);
-            float rise = planet.GroundHeight(x, z) - woodY;
+            float rise = planet.Terrain.Natural(x, z) - woodY;
             if (rise > best && Clear(x, z) && Standable(x, z))
             {
                 best = rise;

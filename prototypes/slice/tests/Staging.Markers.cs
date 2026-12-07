@@ -63,7 +63,7 @@ public sealed partial class Staging
         var sites = _game.PlacesInScan(Vector3.Zero, float.MaxValue, 0).Select(p => p.At with { Y = 0f }).ToList();
         Vector3 best = sites.OrderByDescending(a => sites.Count(b => planet.NearestCopy(b, a).DistanceTo(a) <= range * 0.8f)).First();
         Vector3 stand = best + new Vector3(350f, 0f, 0f); // beyond a place's reveal, so the marks are the scan's, not found places'
-        _game.Survivor.PlaceOutside(new System.Numerics.Vector3(stand.X, _game.Zone.GroundAt(stand.X, stand.Z).Y + 1f, stand.Z));
+        _game.Survivor.PlaceOutside(new System.Numerics.Vector3(stand.X, _game.Zone.Grounds.Natural(stand.X, stand.Z) + 1f, stand.Z));
         foreach (int x in _drive.UntilSettled()) yield return x;
         // The sun goes down as you go east: find the hour here with the sun well up.
         double day = 0, high = -2;

@@ -36,7 +36,7 @@ public partial class PlacePerf
             .Where(s => s is { Behaviour: Behaviour.Folk }).ToList();
         if (kinds.Count == 0) kinds.Add(life.People.Person(Wildlife.Rng.Mix(life.World.Seed, 901), PersonRole.Guard)); // (a world nobody lives on: some of its people anyway)
         Vector3 feet = _game.Survivor.WorldFeet;
-        Vector3 Ground(Vector3 at) => _game.Zone.GroundAt(at.X, at.Z);
+        Vector3 Ground(Vector3 at) => _game.Zone.Grounds.NaturalAt(at.X, at.Z);
         int n = int.Parse(_args["bands"]), people = 0;
         var parties = new List<Party>();
         for (int i = 0; i < n; i++)

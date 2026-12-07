@@ -38,7 +38,7 @@ public sealed class CrouchRig
         float top = float.MinValue;
         for (float dx = -6f; dx <= 6f; dx += 2f)
         for (float dz = -22f; dz <= 6f; dz += 2f)
-            top = MathF.Max(top, game.Zone.GroundAt(ground.X + dx, ground.Z + dz).Y);
+            top = MathF.Max(top, game.Zone.Grounds.Natural(ground.X + dx, ground.Z + dz));
         top += 0.05f;
         var rig = new CrouchRig(top, new Vector3(ground.X, top + 0.05f, ground.Z + 2f), ground.Z - 4f, ground.Z - 4f - Length);
 

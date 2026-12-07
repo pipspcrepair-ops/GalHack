@@ -128,7 +128,7 @@ public partial class AttachTest : Node
         for (int x = 0; x < 3; x++) s.Set(new Int3(x, 0, 0), Building.Make(s, moon.Data.Catalogue.Type("steel")));
         s.DirtyChunks.Clear();
         Vector3 at = _game.Survivor.WorldFeet + new Vector3(12f, 0f, 12f);
-        at.Y = moon.GroundAt(at.X, at.Z).Y + 0.5f;
+        at.Y = moon.Grounds.Natural(at.X, at.Z) + 0.5f;
         Vessel hulk = Vessel.SpawnGroundWreck(moon, s, at.ToNumerics(), N.Quaternion.Identity);
         foreach (int x in drive.Wait(3)) yield return x;
         Check(moon.Vessels.Contains(hulk) && moon.Weather.Hears(hulk.Hits), "a hulk set down on the moon joins its lists");

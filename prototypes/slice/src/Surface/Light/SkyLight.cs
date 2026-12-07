@@ -208,12 +208,10 @@ public partial class SkyLight : Node
         for (int z = 0; z < SkyField.SizeZ; z += Every)
         for (int x = 0; x < SkyField.SizeX; x += Every)
         {
-            if (s.World.GroundHeight(Wrap(f.MinX + x + Every * 0.5, s.World.Width), Wrap(f.MinZ + z + Every * 0.5, s.World.Height)) <= top + 1f) continue;
+            if (s.World.Terrain.Natural(f.MinX + x + Every * 0.5, f.MinZ + z + Every * 0.5) <= top + 1f) continue;
             for (int dz = 0; dz < Every; dz++) Array.Fill(f.Roofed, true, (z + dz) * SkyField.SizeX + x, Every);
         }
     }
-
-    static double Wrap(double v, double span) => (v % span + span) % span;
 
     static void FillTerrain(SkyField f, Snapshot s)
     {
@@ -365,7 +363,7 @@ public partial class SkyLight : Node
                 for (int s = 0; s < 5; s++)
                 {
                     double ax = s == 1 ? 8 : s == 2 ? -8 : 0, az = s == 3 ? 8 : s == 4 ? -8 : 0;
-                    low = MathF.Min(low, w.GroundHeight(Wrap(px + ax, w.Width), Wrap(pz + az, w.Height)));
+                    low = MathF.Min(low, w.Terrain.Natural(px + ax, pz + az));
                 }
                 heights[z * GroundTexels + x] = low;
             }
@@ -399,7 +397,7 @@ public partial class SkyLight : Node
     {
         if (Field?.At(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z)) is { } v) return v;
         PlanetSurface.World.PlanetWorld w = Zone?.Planet;
-        return w == null || p.Y >= w.GroundHeight(Wrap(p.X, w.Width), Wrap(p.Z, w.Height)) - 4f ? 1f : 0f;
+        return w == null || p.Y >= w.Terrain.Natural(p.X, p.Z) - 4f ? 1f : 0f;
     }
 
     /// <summary>What open sky is worth as light now: 1 at noon, a little at night.</summary>

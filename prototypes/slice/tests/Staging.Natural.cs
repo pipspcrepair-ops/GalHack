@@ -38,7 +38,7 @@ public sealed partial class Staging
         return s.Instance.Growth.Any(g => g.Cell.X == c.X && g.Cell.Z == c.Z);
     }
 
-    Vector3 Feet(Vector3 at) => at with { Y = _game.Zone.GroundAt(at.X, at.Z).Y + 0.2f };
+    Vector3 Feet(Vector3 at) => at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) + 0.2f };
 
     IEnumerable<int> Natural()
     {
@@ -152,7 +152,7 @@ public sealed partial class Staging
     /// <summary>Holds the tool on a point and snaps the moment a burst of chips is in the air.</summary>
     IEnumerable<int> Chips(Vector3 at, string name)
     {
-        at = at with { Y = _game.Zone.GroundAt(at.X, at.Z).Y - 0.3f };
+        at = at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.3f };
         var debris = _game.Tool.Debris;
         int before = debris.Bursts;
         foreach (int x in _drive.HoldPrimary(at, 300, () => debris.Bursts > before)) yield return x;

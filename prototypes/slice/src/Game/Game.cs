@@ -585,7 +585,7 @@ public partial class Game : Node3D
         }
         if (Local.Pack.Remove("hover-bike", 1) < 1) return;
         Local.Pack.Grid.Reconcile();
-        Bikes.Place(look.Point, Local.Body.Yaw);
+        Bikes.Place(Zone.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>

@@ -65,7 +65,7 @@ public partial class PlacePerf
         Vector3 target = Mid(goal);
         Vector3 back = new Vector3(eye.X - target.X, 0f, eye.Z - target.Z);
         back = back.LengthSquared() > 1f ? back.Normalized() : Vector3.Right;
-        Vector3 Up(Vector3 p) => p with { Y = zone.GroundAt(p.X, p.Z).Y + 60f };
+        Vector3 Up(Vector3 p) => p with { Y = zone.Grounds.Natural(p.X, p.Z) + 60f };
         Vector3 from = Up(target + back * 5000f);
         _game.Survivor.PlaceOutside(from.ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;

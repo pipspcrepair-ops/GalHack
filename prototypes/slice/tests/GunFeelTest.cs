@@ -169,7 +169,7 @@ public partial class GunFeelTest : Node
         // ---- Gathering: lightning to the ground with every pulse, gone when it stops ----
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
         Vector3 feet = _game.Survivor.WorldFeet;
-        foreach (int x in _drive.LookAt(_game.Zone.GroundAt(feet.X + 1.5f, feet.Z + 1.5f), 8)) yield return x;
+        foreach (int x in _drive.LookAt(_game.Zone.Grounds.NaturalAt(feet.X + 1.5f, feet.Z + 1.5f), 8)) yield return x;
         foreach (int x in _drive.Wait(20)) yield return x;
         Check(fx.SparksShowing == 0, "no lightning while the tool is idle");
         int boltsG = fx.LightningBolts;

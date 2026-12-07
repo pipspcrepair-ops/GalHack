@@ -26,7 +26,7 @@ public partial class SurfaceTest
             float lo = float.MaxValue, hi = float.MinValue;
             for (int i = 0; i < 400; i++)
             {
-                float g = w.GroundHeight(2000 + rand.NextDouble() * (w.Width - 4000), 2000 + rand.NextDouble() * (w.Height - 4000));
+                float g = w.Terrain.Natural(2000 + rand.NextDouble() * (w.Width - 4000), 2000 + rand.NextDouble() * (w.Height - 4000));
                 if (g < 3f) continue;
                 lo = MathF.Min(lo, g);
                 hi = MathF.Max(hi, g);
@@ -49,13 +49,13 @@ public partial class SurfaceTest
         {
             int i = rand.Next(8, FarShade.N - 8), j = rand.Next(8, FarShade.N - 8);
             float x = shade.X0 + (i + 0.5f) * cell, z = shade.Z0 + (j + 0.5f) * cell;
-            float g0 = MathF.Max(world.GroundHeight(x, z), 0f);
+            float g0 = MathF.Max(world.Terrain.Natural(x, z), 0f);
             float t = -1f;
             for (int k = 1; k < 60; k++)
             {
                 float px = x + toward.X * k * cell, pz = z + toward.Y * k * cell;
                 if (px < shade.X0 || pz < shade.Z0 || px >= shade.X0 + shade.Side || pz >= shade.Z0 + shade.Side) break;
-                t = MathF.Max(t, (MathF.Max(world.GroundHeight(px, pz), 0f) - g0 - 1f) / (k * cell));
+                t = MathF.Max(t, (MathF.Max(world.Terrain.Natural(px, pz), 0f) - g0 - 1f) / (k * cell));
             }
             float rise = shade.Rise[j * FarShade.N + i];
             cells++;
@@ -88,12 +88,12 @@ public partial class SurfaceTest
             checkedShaded++;
             // Look along the sun's way for something that tall: bare ground to the tangent or less than 20 m of trees on top of it.
             float x = shade.X0 + (i + 0.5f) * cell, z = shade.Z0 + (j + 0.5f) * cell;
-            float g0 = MathF.Max(world.GroundHeight(x, z), 0f) + 1f, best = -1f;
+            float g0 = MathF.Max(world.Terrain.Natural(x, z), 0f) + 1f, best = -1f;
             for (int k = 1; k <= FarShade.Look / cell && k < 400; k++)
             {
                 float px = x + toward.X * k * cell, pz = z + toward.Y * k * cell;
                 if (px < shade.X0 || pz < shade.Z0 || px >= shade.X0 + shade.Side || pz >= shade.Z0 + shade.Side) break;
-                best = MathF.Max(best, (MathF.Max(world.GroundHeight(px, pz), 0f) + 35f - g0) / (k * cell));
+                best = MathF.Max(best, (MathF.Max(world.Terrain.Natural(px, pz), 0f) + 35f - g0) / (k * cell));
             }
             if (best >= tan8) away++;
         }

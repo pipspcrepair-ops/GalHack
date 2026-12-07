@@ -90,7 +90,7 @@ public partial class InsideTest
             CreatureView view = site != null ? site.ViewOf(c) : patch.View.ViewOf(c);
             Vector3 feet = game.Survivor.WorldFeet, chest = feet + Vector3.Up * (game.Survivor.Crouched ? 0.6f : 0.95f), eye = game.Survivor.WorldEye();
             Vector3 body = origin + Interpenetration.Middle(c), part = origin + e.Part;
-            bool below = feet.Y < game.Zone.GroundAt(feet.X, feet.Z).Y - 2.5f;
+            bool below = feet.Y < game.Zone.Grounds.Natural(feet.X, feet.Z) - 2.5f;
             if (below) log.Below++;
             string who = $"a {c.Species.CommonName} of the {site?.Name.ToString() ?? "patch"} {body.DistanceTo(chest):F1} m off, {(below ? "below ground" : "above")} in {s.Site.Family.Id}";
             float stale = view == null ? 0f : view.DrawnAt.DistanceTo(c.Position), off = PosedOff(c);
@@ -139,7 +139,7 @@ public partial class InsideTest
         for (int k = 0; k < 4; k++)
         {
             Vector3 at = middle + new Vector3(MathF.Cos(k * MathF.PI / 2f), 0f, MathF.Sin(k * MathF.PI / 2f)) * radius;
-            at.Y = game.Zone.GroundAt(at.X, at.Z).Y;
+            at.Y = game.Zone.Grounds.Natural(at.X, at.Z);
             foreach (int x in drive.WalkTo(at, 2f, 20f, sprint: true, dig: false, hop: true)) { game.Suit.Vitals.Health = max; yield return x; }
             for (int i = 0; i < 150; i++) { game.Suit.Vitals.Health = max; drive.Face(middle + Vector3.Down * 6f); yield return 0; }
             Intruders();
@@ -170,7 +170,7 @@ public partial class InsideTest
                 // A picture of what is coming at you below ground (the last to strike, or the nearest winding up), facing it, the torch on.
                 if (shots == null || log.Shots >= 3 || i < nextShot) continue;
                 Vector3 at = game.Survivor.WorldFeet;
-                if (subject == null && at.Y < game.Zone.GroundAt(at.X, at.Z).Y - 2.5f)
+                if (subject == null && at.Y < game.Zone.Grounds.Natural(at.X, at.Z) - 2.5f)
                     subject = fauna?.Sim?.Creatures.Where(x => x.Attacking && x.Shown && !x.Dead && !x.Removed).OrderBy(x => patch.WorldOf(x).DistanceTo(at)).FirstOrDefault();
                 if (subject is not { Removed: false, Dead: false } c) continue;
                 if (!torch) { torch = true; foreach (int x in drive.Tap(Key.L)) yield return x; }

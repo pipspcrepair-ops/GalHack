@@ -118,7 +118,7 @@ public partial class Staging
             {
                 float ang = a * MathF.Tau / 64f;
                 Vector3 at = start + new Vector3(MathF.Cos(ang), 0, MathF.Sin(ang)) * r, on = at + new Vector3(MathF.Cos(ang), 0, MathF.Sin(ang)) * 4f;
-                if (!planet.Map.IsSea(at.X, at.Z) && planet.Map.IsSea(on.X, on.Z) && planet.GroundHeight(at.X, at.Z) < 2f)
+                if (!planet.Map.IsSea(at.X, at.Z) && planet.Map.IsSea(on.X, on.Z) && planet.Terrain.Natural(at.X, at.Z) < 2f)
                 {
                     shore = at;
                     seaward = (on - at).Normalized();
@@ -127,7 +127,7 @@ public partial class Staging
         if (shore is not Vector3 s) { GD.Print("(proof shore: no sea near)"); yield break; }
         Vector3 side = new(seaward.Value.Z, 0f, -seaward.Value.X);
         Vector3 feet = s - seaward.Value * 6f;
-        feet.Y = _game.Zone.GroundAt(feet.X, feet.Z).Y + 0.1f;
+        feet.Y = _game.Zone.Grounds.Natural(feet.X, feet.Z) + 0.1f;
         GD.Print($"(proof shore: {s}, looking along it)");
         _game.Survivor.PlaceOutside(feet.ToNumerics());
         foreach (int x in _drive.Wait(240)) yield return x;

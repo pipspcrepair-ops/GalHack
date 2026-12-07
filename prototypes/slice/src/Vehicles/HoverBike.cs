@@ -159,6 +159,9 @@ public sealed class HoverBike
     /// <summary>The hull's box about the underside's centre, m (pads to bars, nose to tail): none of it ever goes into the ground.</summary>
     public static readonly Vector3 HullMin = new(-0.7f, -0.05f, -1.3f), HullMax = new(0.7f, 1.0f, 1.2f);
 
+    /// <summary>The room it stands in, as the placement query reads it: from the ground under its plates to its hull's top, its half length round.</summary>
+    public static readonly GalHack.Physics.StuckShape Shape = new(Hover + HullMax.Y, HullMax.Z);
+
     /// <summary>How far above its underside the ground under it is looked for (a roof higher than this is something it rides under).</summary>
     const float LookFrom = 1.5f;
 
@@ -534,32 +537,10 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     }
 
     /// <summary>The top of what is solid at a column, under <paramref name="from"/>: the drawn ground, a base's hull or a place's blocks, whichever is higher (water aside).</summary>
-    // A contact probe, not a ground lookup: it stays on physics when the Ground service comes (Director, 6 Dec, T2.3 slice 3).
+    // A contact probe (Director, 6 Dec, T2.3 slice 3): the ride height stays on physics; the drawn ground under it is the Ground service's.
     public float SolidAt(float x, float z, float from)
     {
-        PlanetTerrain terrain = _zone.Planet.Terrain;
-        ChunkStore store = terrain.Store;
-        float ground = float.NegativeInfinity;
-        // Inside the ground already (a bank): climb out first.
-        float y = from;
-        for (int i = 0; i < 24 && store.SampleDensity(new N.Vector3(x, y, z)) > 0f; i++) y += 1f;
-        float step = 0.5f, top = y;
-        for (int i = 0; i < 80; i++)
-        {
-            float next = top - step;
-            if (store.SampleDensity(new N.Vector3(x, next, z)) > 0f)
-            {
-                float lo = next, hi = top; // lo inside, hi outside
-                for (int b = 0; b < 7; b++)
-                {
-                    float mid = (lo + hi) * 0.5f;
-                    if (store.SampleDensity(new N.Vector3(x, mid, z)) > 0f) lo = mid; else hi = mid;
-                }
-                ground = (lo + hi) * 0.5f;
-                break;
-            }
-            top = next;
-        }
+        float ground = _zone.Grounds.Top(x, z, from);
         if (float.IsNegativeInfinity(ground)) ground = from - 40f;
         // A base's hull, a place's floor or roof, or the ground's own collision under it (the hull layer alone let it ride through a place's blocks).
         // Faces seen from behind (the underside of a bridge or a roof over it, a block it is already in) are not ground under it.

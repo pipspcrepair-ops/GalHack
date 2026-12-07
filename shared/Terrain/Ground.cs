@@ -28,10 +28,16 @@ public sealed class PlanetEdit
         : Verdict.AlreadyAir;
 }
 
+/// <summary>Where a line meets the ground: the point, the solid cell, the face it entered by and how far along.</summary>
+public readonly record struct GroundHit(Vector3 Point, Int3 Cell, Int3 Face, float Distance);
+
 /// <summary>
-/// A planet's diggable terrain: terrain-digging's <see cref="ChunkStore"/> (all its rules:
-/// remove-only, bedrock, anchors, grow-only diffs, audited saves) over a
-/// <see cref="PlanetTerrainSource"/>, made to work on a torus.
+/// One diggable body's ground (ARCHITECTURE.md 6, Ground; T2.3 slice 3a): the one way anything asks what the ground is
+/// (<see cref="Natural"/>, <see cref="Top"/>, <see cref="Material(Int3)"/>, <see cref="Solid"/>, <see cref="Ray"/>) and the one way
+/// it changes. Its voxels are terrain-digging's <see cref="ChunkStore"/> (all its rules: remove-only, bedrock, anchors, grow-only
+/// diffs, audited saves) over a <see cref="PlanetTerrainSource"/>, made to work on a torus. Every read answers from the seed plus
+/// every edit, wherever it is: a chunk nobody has streamed is made from the seed when first asked, its edits applied, never taken
+/// for solid; so it holds in a world with no interest point and never reads the streamed collision.
 ///
 /// The store works in one flat frame: the planet itself (x in [0, width), z in [0, height)) plus
 /// a band of <see cref="GhostChunks"/> chunks beyond each edge. A ghost chunk is a second copy of
@@ -40,9 +46,9 @@ public sealed class PlanetEdit
 /// both sides, meshes on either side of a seam read the same neighbours, and a player near a seam
 /// can be simulated entirely in the frame, then moved by a whole planet width when they cross.
 ///
-/// Main thread only, like the store.
+/// Main thread only, like the store (<see cref="Natural"/> from any thread).
 /// </summary>
-public sealed class PlanetTerrain
+public sealed class Ground
 {
     public const int S = ChunkStore.Size;
 
@@ -73,7 +79,7 @@ public sealed class PlanetTerrain
         if (!ChunkStore.WorldChunks.Equals(bounds)) ChunkStore.SetWorldBounds(bounds);
     }
 
-    public PlanetTerrain(PlanetTerrainSource source)
+    public Ground(PlanetTerrainSource source)
     {
         ConfigureWorldBounds();
         Source = source;
@@ -94,21 +100,97 @@ public sealed class PlanetTerrain
 
     public Int3 Canonical(Int3 cell) => new(Mod(cell.X, Width), cell.Y, Mod(cell.Z, Height));
 
+    // ---- Reads: what the ground is, here ---------------------------------------------------
+    // Points are in the frame (a copy past the ghost band is read at its canonical copy, which holds the same edits).
+
+    /// <summary>A body's frame holds every point over it: a planet wraps, so every column is on it.</summary>
+    public bool Holds(Vector3 p) => true;
+
+    /// <summary>The undug surface at a column: the generator's ground with its places' pads and roads, as it was before any digging. x and z wrap; any thread.</summary>
+    public float Natural(double x, double z) => Source.SurfaceHeight(Wrap(x, Width), Wrap(z, Height));
+
+    /// <summary>How far over the undug surface a column's face can stand (between cell centres, beside a cliff's wall), m: a column is walked down from there.</summary>
+    const float OverNatural = 2f;
+
+    /// <summary>The walk down a column, m a step, and the halvings that find its face once one is met (to 4 mm).</summary>
+    const float Step = 0.5f;
+    const int Halvings = 7;
+
+    /// <summary>Steps walked down from a height asked before the walk is cut to the undug surface's reach.</summary>
+    const int UncappedSteps = 8;
+
+    /// <summary>The most a column is climbed from inside its ground to its face, m.</summary>
+    const float MostClimb = 64f;
+
     /// <summary>
-    /// The ground's top over a column as it stands now (main thread: the store is written there): the undug surface, down
-    /// through whatever has been dug out of the top of it (the cell the surface crosses may have been air already, so the one
-    /// under it says too). x and z wrap.
+    /// The top of the ground at a column as it stands now, at or under a height: the face it is drawn with (the density's zero,
+    /// which its mesh and collision are built from), down through whatever was dug out of it; from inside the ground, the face
+    /// over that point. With no height, the column's top. Negative infinity with no ground under it. x and z wrap.
     /// </summary>
-    public float GroundNow(double x, double z)
+    public float Top(double x, double z, float from = float.PositiveInfinity)
     {
-        float h = Source.SurfaceHeight(x, z);
-        Int3 c = Canonical(new Int3((int)Math.Floor(x), (int)Math.Floor(h - 0.05f), (int)Math.Floor(z)));
-        bool Open(Int3 q) => Store.IsRemoved(q) && !Store.IsCovered(q); // (dug for something built: that stands there instead)
-        if (!Open(c)) c = new Int3(c.X, c.Y - 1, c.Z);
-        if (!Open(c)) return h;
-        while (c.Y > MinChunkY * S && Open(c)) c = new Int3(c.X, c.Y - 1, c.Z);
-        return c.Y + 1;
+        float cx = Wrap(x, Width), cz = Wrap(z, Height);
+        // From the height asked, or the undug surface's reach over it: read only when the walk would be long, as it costs more than a step.
+        bool capped = float.IsPositiveInfinity(from);
+        float y = capped ? Natural(cx, cz) + OverNatural : from;
+        for (float climbed = 0f; climbed < MostClimb && Solid(new Vector3(cx, y, cz)); climbed += 1f) y += 1f;
+        for (int steps = 0; y > MinChunkY * S; y -= Step, steps++)
+        {
+            if (!capped && steps == UncappedSteps)
+            {
+                capped = true;
+                y = MathF.Min(y, Natural(cx, cz) + OverNatural);
+            }
+            if (!Solid(new Vector3(cx, y - Step, cz))) continue;
+            float inside = y - Step, outside = y;
+            for (int i = 0; i < Halvings; i++)
+            {
+                float mid = (inside + outside) * 0.5f;
+                if (Solid(new Vector3(cx, mid, cz))) inside = mid; else outside = mid;
+            }
+            return (inside + outside) * 0.5f;
+        }
+        return float.NegativeInfinity;
     }
+
+    /// <summary>Whether anything was dug out of the chunk holding a point or the one under it: a quick look before walking its column down.</summary>
+    public bool DugNear(Vector3 p)
+    {
+        Int3 chunk = ChunkStore.ChunkOf(Canonical(Int3.Floor(p)));
+        return Store.RemovedMask(chunk) != null || Store.RemovedMask(new Int3(chunk.X, chunk.Y - 1, chunk.Z)) != null;
+    }
+
+    /// <summary>What a cell is made of now: air where it was dug.</summary>
+    public CellMaterial Material(Int3 cell) => Store.MaterialAt(InFrame(cell) ? cell : Canonical(cell));
+
+    public CellMaterial Material(Vector3 p) => Material(Int3.Floor(p));
+
+    /// <summary>The ground's density at a point now (positive inside, its zero the face it is drawn with), every edit applied.</summary>
+    public float Density(Vector3 p) => Store.SampleDensity(InFrame(p));
+
+    /// <summary>Whether a point is in the ground: its density over <paramref name="inside"/> (0, the drawn face).</summary>
+    public bool Solid(Vector3 p, float inside = 0f) => Density(p) > inside;
+
+    /// <summary>The first solid cell along a line, and the face it was entered by, from the cells themselves (no collision mesh).</summary>
+    public bool Ray(Vector3 from, Vector3 direction, float reach, out GroundHit hit)
+    {
+        Vector3 at = InFrame(from), shift = at - from;
+        if (!Store.Raycast(at, direction, reach, out Int3 cell, out Int3 face, out float distance))
+        {
+            hit = default;
+            return false;
+        }
+        var back = new Int3((int)MathF.Round(shift.X), 0, (int)MathF.Round(shift.Z));
+        hit = new GroundHit(from + Vector3.Normalize(direction) * distance, cell - back, face, distance);
+        return true;
+    }
+
+    /// <summary>A point in the frame: itself, or past the ghost band, its canonical copy.</summary>
+    Vector3 InFrame(Vector3 p) =>
+        p.X >= -GhostChunks * S + 1 && p.X < Width + GhostChunks * S - 1 && p.Z >= -GhostChunks * S + 1 && p.Z < Height + GhostChunks * S - 1
+            ? p : new Vector3(Wrap(p.X, Width), p.Y, Wrap(p.Z, Height));
+
+    static float Wrap(double v, int span) => (float)(v - span * Math.Floor(v / span));
 
     public Int3 CanonicalChunk(Int3 chunk) => new(Mod(chunk.X, ChunksX), chunk.Y, Mod(chunk.Z, ChunksZ));
 

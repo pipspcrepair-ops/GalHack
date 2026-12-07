@@ -112,7 +112,7 @@ public partial class Pacing : Node
     void Builtin()
     {
         Vector3 at = _game.Zone.Planet.NearestCopy(_game.Zone.Planet.Canonical(_storm.Position), _game.Camera.GlobalPosition);
-        at.Y = _game.Zone.GroundAt(at.X, at.Z).Y;
+        at.Y = _game.Zone.Grounds.Natural(at.X, at.Z);
         var along = new Vector3(_storm.Heading.X, 0f, _storm.Heading.Y);
         _builtin.GlobalTransform = new Transform3D(new Basis(along, Vector3.Up, along.Cross(Vector3.Up)), at);
         if (_game.Zone.Weather.StormOf(_storm.Id) is { } drawn) drawn.Visible = false;
@@ -182,7 +182,7 @@ public partial class Pacing : Node
         if (_args.ContainsKey("city") && PopRoute.Biggest(_game) is var (mid, radius, what))
         {
             Vector3 street = mid - Vector3.Right * 150f;
-            S.PlaceOutside((street with { Y = zone.GroundAt(street.X, street.Z).Y + 0.5f }).ToNumerics());
+            S.PlaceOutside((street with { Y = zone.Grounds.Natural(street.X, street.Z) + 0.5f }).ToNumerics());
             town = mid + Vector3.Right * 150f;
             GD.Print($"PACING city: {what}, radius {radius:F0} m");
             foreach (int x in _drive.Wait(60)) yield return x;

@@ -74,7 +74,7 @@ public partial class VehicleGroundTest
         foreach (var (target, away, stop, _) in runs)
         {
             seen++;
-            Vector3 start = _game.Zone.GroundAt(target.X + away.X * 14f, target.Z + away.Z * 14f);
+            Vector3 start = _game.Zone.Grounds.NaturalAt(target.X + away.X * 14f, target.Z + away.Z * 14f);
             if (!Open(start, -away, 14f - stop - 2f, 12f)) continue;
             clear++;
             bike.Position = start + Vector3.Up * HoverBike.Hover;
@@ -203,11 +203,11 @@ public partial class VehicleGroundTest
         for (int i = 0; i < 160; i++)
         {
             float a = i * 0.7f, r = i * 2.5f;
-            Vector3 p = zone.GroundAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+            Vector3 p = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
             if (p.Y < zone.Planet.Source.WaterLevel + 1f) continue;
             var sides = Enumerable.Range(0, 8).Select(k => Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 8f)).ToList();
-            if (sides.Any(d => new[] { 5f, 10f }.Any(r => MathF.Abs(zone.GroundAt(p.X + d.X * r, p.Z + d.Z * r).Y - p.Y) > 0.5f))) continue;
-            if (sides.Count(d => Open(zone.GroundAt(p.X + d.X * 20f, p.Z + d.Z * 20f), -d, 0f, 18f)) >= 3) return p;
+            if (sides.Any(d => new[] { 5f, 10f }.Any(r => MathF.Abs(zone.Grounds.Natural(p.X + d.X * r, p.Z + d.Z * r) - p.Y) > 0.5f))) continue;
+            if (sides.Count(d => Open(zone.Grounds.NaturalAt(p.X + d.X * 20f, p.Z + d.Z * 20f), -d, 0f, 18f)) >= 3) return p;
         }
         return null;
     }
@@ -238,7 +238,7 @@ public partial class VehicleGroundTest
         float[] heights = Enumerable.Range(0, 13).Select(i => HoverBike.Hover + HoverBike.HullMin.Y + 0.1f * i).Prepend(low.Y - at.Y + 0.02f).ToArray();
         for (int k = 0; k < 8; k++)
         {
-            Vector3 away = side.Rotated(Vector3.Up, k * Mathf.Tau / 8f), from = _game.Zone.GroundAt(at.X + away.X * 20f, at.Z + away.Z * 20f);
+            Vector3 away = side.Rotated(Vector3.Up, k * Mathf.Tau / 8f), from = _game.Zone.Grounds.NaturalAt(at.X + away.X * 20f, at.Z + away.Z * 20f);
             Vector3? first = null;
             float Out(Vector3 q) => new Vector2(q.X - from.X, q.Z - from.Z).Length();
             foreach (float up in heights)
@@ -281,7 +281,7 @@ public partial class VehicleGroundTest
     /// <summary>The highest point of any crown within a reach of a point, m (the ground there when there is none).</summary>
     float CrownTop(Vector3 p, float reach)
     {
-        float top = _game.Zone.GroundAt(p.X, p.Z).Y;
+        float top = _game.Zone.Grounds.Natural(p.X, p.Z);
         foreach (var (s, off) in _game.Zone.Streamer.SolidsNear(p, reach, canopies: true))
             if (s.IsCanopy)
                 foreach (N.Vector3 q in _game.Zone.SpeciesOf(s.Plant).Canopy[s.Variant][s.Part])
@@ -296,7 +296,7 @@ public partial class VehicleGroundTest
         var play = new Playthrough(_game);
         Vector3 from = v.Body.Position.ToGodot();
         float water = _game.Zone.Planet.Source.WaterLevel + 1f;
-        var trunks = TrunksNear(from, 260f).Where(t => t.At.DistanceTo(from) > 30f && _game.Zone.GroundAt(t.At.X, t.At.Z).Y > water).ToList();
+        var trunks = TrunksNear(from, 260f).Where(t => t.At.DistanceTo(from) > 30f && _game.Zone.Grounds.Natural(t.At.X, t.At.Z) > water).ToList();
         if (trunks.Count == 0) return null;
         if (!heavy)
         {
@@ -306,7 +306,7 @@ public partial class VehicleGroundTest
         // A wood it breaks: no trunk under or round it thick enough to take its weight (one that is holds it, by the same rule).
         float weight = _game.Zone.Physics.WeightOf(v.Body);
         PhysicsRules.FloraData rule = _game.Zone.Physics.Rules.Flora;
-        var open = trunks.Where(t => !play.RuinAt(_game.Zone.GroundAt(t.At.X, t.At.Z), 24f) && !trunks.Any(o => o.At.DistanceTo(t.At) < 45f && rule.Takes(o.Radius) >= weight)).ToList();
+        var open = trunks.Where(t => !play.RuinAt(_game.Zone.Grounds.NaturalAt(t.At.X, t.At.Z), 24f) && !trunks.Any(o => o.At.DistanceTo(t.At) < 45f && rule.Takes(o.Radius) >= weight)).ToList();
         int Stand(Vector3 at) => trunks.Count(o => o.At.DistanceTo(at) < 9f);
         var wood = open.Count == 0 ? default : open.MaxBy(t => Stand(t.At));
         return open.Count == 0 || Stand(wood.At) < 4 ? null : wood.At; // a stand of trees, not one
@@ -374,7 +374,7 @@ public partial class VehicleGroundTest
         foreach (int x in _drive.Wait(30)) yield return x;
         var before = TrunksNear(spot, 30f);
         var nearest = before.OrderBy(t => new Vector2(t.At.X - spot.X, t.At.Z - spot.Z).Length()).FirstOrDefault();
-        GD.Print($"  ({name}, {v.Body.Mass / 1000f:F0} t: over {before.Count} trees within 30 m, the one under it {nearest.Radius:F2} m thick (takes {_game.Zone.Physics.Rules.Flora.Takes(nearest.Radius) / 1000f:F0} kN, it weighs {weight / 1000f:F0} kN), {above - _game.Zone.GroundAt(spot.X, spot.Z).Y:F0} m up, streamed in {wait / 60f:F1} s)");
+        GD.Print($"  ({name}, {v.Body.Mass / 1000f:F0} t: over {before.Count} trees within 30 m, the one under it {nearest.Radius:F2} m thick (takes {_game.Zone.Physics.Rules.Flora.Takes(nearest.Radius) / 1000f:F0} kN, it weighs {weight / 1000f:F0} kN), {above - _game.Zone.Grounds.Natural(spot.X, spot.Z):F0} m up, streamed in {wait / 60f:F1} s)");
 
         // The pilot lets it down: Ctrl to sink, gently near the ground, and hands off once it stands on something or stops sinking.
         var probe = new PlanetSurface.FrameProbe(this);
@@ -399,7 +399,7 @@ public partial class VehicleGroundTest
         var c = _game.Controls;
         for (; t < 60 * 60; t++)
         {
-            float agl = v.Body.Position.Y - feet - _game.Zone.GroundAt(v.Body.Position.X, v.Body.Position.Z).Y;
+            float agl = v.Body.Position.Y - feet - _game.Zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z);
             float wanted = agl > 8f ? -3f : -1f, vy = v.Body.Velocity.Y;
             // Hands off while it stands on its gear (it lands there); on again should its footing give way under it.
             bool onGear = v.Controller.Gear is { Attached: true };
@@ -423,7 +423,7 @@ public partial class VehicleGroundTest
         VesselController ctl = v.Controller;
         LandingGear gear = ctl.Gear;
         Vector3 at = v.Body.Position.ToGodot();
-        float over = at.Y - feet - _game.Zone.GroundAt(at.X, at.Z).Y;
+        float over = at.Y - feet - _game.Zone.Grounds.Natural(at.X, at.Z);
         var onTree = Enumerable.Range(0, gear?.Count ?? 0).Where(i => gear.Touching(i) && gear.FootTree[i] != 0).ToList();
         string how = $"frozen {ctl.Frozen} after {(t + left) / 60f:F1} s, gear attached {gear?.Attached}, {onTree.Count} feet on a tree, keel {over:F1} m over the ground, {broke} trees broken, {TreesInHull(v)} in its hull; touching {string.Join(", ", Touching(v, 0.05f).Take(6))}; rescued {rescued} times{(rescued > 0 ? $" from {inside}" : "")}";
         if (heavy)

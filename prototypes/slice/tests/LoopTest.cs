@@ -369,7 +369,7 @@ public partial class LoopTest : FocusScene
         foreach (int x in Play.CloseMenu()) yield return x;
         foreach (int x in Drive.Wait(30)) yield return x;
         Step(ok == Playthrough.VesselLayout.Length && v.Seat != null && v.Controller?.Gear?.Count == 3, $"built block by block from the toolbar: {ok} of {Playthrough.VesselLayout.Length}, a seat and three legs");
-        Step(!_game.Zone.Ground.IsInside(v.Body, v.Body.WorldPosition, v.Body.Shape), "standing on its legs, never in the ground");
+        Step(!_game.Zone.Stuck.IsInside(v.Body, v.Body.WorldPosition, v.Body.Shape), "standing on its legs, never in the ground");
         Step(v.Structure.Mode == CoreMode.Flight && v.Flight != null && v.Stats.CanLiftOff, $"switched to Flight Mode on the CORE tab, able to lift off ({(v.Flight == null ? 0 : v.Stats.LiftMargin):+0} kN)");
         Milestone("a vessel: its parts and core made in the base's constructor, built on its core from the toolbar, in Flight Mode and able to lift off");
     }
@@ -414,7 +414,7 @@ public partial class LoopTest : FocusScene
             // Height over the ground under it and over what it is flying at: at 70 m/s a hillside arrives faster than a look straight down can tell.
             float agl = v.AboveGround;
             for (float ahead = 1f; ahead <= 5f; ahead += 1f)
-                agl = MathF.Min(agl, p.Y - _game.Zone.GroundAt(p.X + v.Body.Velocity.X * ahead, p.Z + v.Body.Velocity.Z * ahead).Y);
+                agl = MathF.Min(agl, p.Y - _game.Zone.Grounds.Natural(p.X + v.Body.Velocity.X * ahead, p.Z + v.Body.Velocity.Z * ahead));
             _game.Controls.Hold(Key.Space, agl < 45f);
             _game.Controls.Hold(Key.Ctrl, agl > 80f);
             if (agl < 20f) _game.Controls.Hold(Key.W, false);
@@ -467,15 +467,15 @@ public partial class LoopTest : FocusScene
             && _game.Zone.Vessels.All(v => v == _vessel || v.IsWreck || v.IsRuin || new Vector2(v.Body.Position.X - p.X, v.Body.Position.Z - p.Z).Length() > 24f);
         void Try(Vector3 p)
         {
-            float h = _game.Zone.GroundAt(p.X, p.Z).Y, spread = 0f;
+            float h = _game.Zone.Grounds.Natural(p.X, p.Z), spread = 0f;
             if (h < 2f || !Clear(p)) return;
             for (int k = 0; k < 12; k++)
             {
                 float a = k * MathF.Tau / 12f;
                 foreach (float r in new[] { 4f, 8f, 12f })
-                    spread = MathF.Max(spread, MathF.Abs(_game.Zone.GroundAt(p.X + MathF.Cos(a) * r, p.Z + MathF.Sin(a) * r).Y - h) / r);
+                    spread = MathF.Max(spread, MathF.Abs(_game.Zone.Grounds.Natural(p.X + MathF.Cos(a) * r, p.Z + MathF.Sin(a) * r) - h) / r);
             }
-            if (spread < bestSpread) { bestSpread = spread; best = _game.Zone.GroundAt(p.X, p.Z); }
+            if (spread < bestSpread) { bestSpread = spread; best = _game.Zone.Grounds.NaturalAt(p.X, p.Z); }
         }
         foreach (Vector3 way in b.Ways.Count > 0 ? b.Ways : new List<Vector3> { (b.Outside - b.StairTop).Normalized() })
             for (float d = 20f; d <= 120f; d += 10f) Try(b.Outside + way * d);
@@ -559,7 +559,7 @@ public partial class LoopTest : FocusScene
         _game.Controls.ReleaseAll();
         // On the way down, steered back over the flat ground (the step off carries the body on; a landing on a slope only glances).
         // Down onto the craft's own underside (a leg, a lift jet): off it again, away from its middle, and on down.
-        bool Down() => _game.Survivor.Body.OnFloor && _game.Survivor.WorldFeet.Y - _game.Zone.GroundAt(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z).Y < 3f;
+        bool Down() => _game.Survivor.Body.OnFloor && _game.Survivor.WorldFeet.Y - _game.Zone.Grounds.Natural(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z) < 3f;
         for (int t = 0; t < 60 * 40 && !_game.Suit.Dead && !Down(); t++)
         {
             Vector3 feet = _game.Survivor.WorldFeet, away = feet - (v.Body.Position.ToGodot() with { Y = feet.Y });
@@ -572,7 +572,7 @@ public partial class LoopTest : FocusScene
         _game.Controls.ReleaseAll();
         foreach (int x in Play.WaitFor(() => _game.Suit.Dead, 5)) yield return x;
         Vector3 down = _game.Survivor.WorldFeet;
-        GD.Print($"  (landed {new Vector2(over.X - down.X, over.Z - down.Z).Length():F1} m from the flat ground picked, {down.Y - _game.Zone.GroundAt(down.X, down.Z).Y:F1} m over the ground, in water {_game.Zone.Water.LiquidAt(down.X, down.Z, out _)}: health {_game.Suit.Vitals.Health:F0}, dead {_game.Suit.Dead})");
+        GD.Print($"  (landed {new Vector2(over.X - down.X, over.Z - down.Z).Length():F1} m from the flat ground picked, {down.Y - _game.Zone.Grounds.Natural(down.X, down.Z):F1} m over the ground, in water {_game.Zone.Water.LiquidAt(down.X, down.Z, out _)}: health {_game.Suit.Vitals.Health:F0}, dead {_game.Suit.Dead})");
         // A suited body falls no faster than about 41 m/s, and boots and armour soften the landing: a hop on the jetpack and the drop after it finish them.
         for (int hop = 0; hop < 6 && !_game.Suit.Dead; hop++)
         {

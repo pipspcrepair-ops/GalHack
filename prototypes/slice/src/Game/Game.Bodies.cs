@@ -61,7 +61,7 @@ public partial class Game
     Vector3 EndBody(Species s, Rig rig, Vector3 shift, BodyEnd end, Vector3 hitDir)
     {
         Vector3 centre = rig.BoundsCenter + shift;
-        Vector3 floor = Zone.Loot.Settle != null ? Zone.Loot.Settle(centre) : centre;
+        Vector3 floor = Zone.Placement.Spot(centre, null, Lootables.BagShape);
         if (end == BodyEnd.Gib)
         {
             var pose = new Transform3D[rig.Pose.Length];

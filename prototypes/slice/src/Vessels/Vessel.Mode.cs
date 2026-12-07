@@ -232,7 +232,7 @@ public sealed partial class Vessel
         foreach (var (p, _) in Structure.Cells())
         {
             Vector3 at = ToWorld(StructureBridge.CellCenter(Structure, p));
-            if (at.Y - cell > Zone.GroundAt(at.X, at.Z).Y) continue;
+            if (at.Y - cell > Zone.Grounds.Natural(at.X, at.Z)) continue;
             var key = ((int)MathF.Floor(at.X / 16f), (int)MathF.Floor(at.Z / 16f));
             if (!groups.TryGetValue(key, out var list)) groups[key] = list = new();
             list.Add((GroundKey(p), VolumeOf(p)));

@@ -214,8 +214,10 @@ public sealed class SleeperTool
     void Aim()
     {
         Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
-        PlanetTerrain terrain = _zone.Planet.Terrain;
-        HasTarget = terrain.Store.Raycast(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out Int3 cell, out _, out float ground);
+        GalHack.Terrain.Ground terrain = _zone.Planet.Terrain;
+        HasTarget = terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out GroundHit met);
+        Int3 cell = met.Cell;
+        float ground = met.Distance;
         // The nearest thing the beam meets: a structure's block (the one you are in, from inside) or a device nearer than the
         // ground blocks the dig; a place's block or piece, a wreck or an ore rock is worked instead.
         bool seen = _zone.Look(_survivor, _rules.Reach, Mask.Work, out LookHit p);
@@ -243,7 +245,7 @@ public sealed class SleeperTool
         if (!HasTarget) return;
         Target = cell;
         TargetVerdict = terrain.Check(cell, EditKind.Tool);
-        CellMaterial m = terrain.Store.MaterialAt(cell);
+        CellMaterial m = terrain.Material(cell);
         // Only ore is named by the crosshair: something you can take (plain ground says nothing).
         TargetLabel = m == CellMaterial.Ore && TargetVerdict != Verdict.Bedrock ? (OreOf(_zone.Planet.Source.OreKindAt(cell))?.Name ?? "Ore").ToUpperInvariant() : "";
     }
@@ -301,7 +303,7 @@ public sealed class SleeperTool
     {
         if (!HasTarget) return null;
         _cooldown = _rules.DigInterval;
-        PlanetTerrain terrain = _zone.Planet.Terrain;
+        GalHack.Terrain.Ground terrain = _zone.Planet.Terrain;
         Vector3 at = new(Target.X + 0.5f, Target.Y + 0.5f, Target.Z + 0.5f);
         Verdict verdict = terrain.Check(Target, EditKind.Tool);
         if (verdict != Verdict.Removable)
@@ -321,7 +323,7 @@ public sealed class SleeperTool
         var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (Int3 cell in ChunkStore.SphereCells(Target, radius))
         {
-            CellMaterial m = terrain.Store.MaterialAt(cell);
+            CellMaterial m = terrain.Material(cell);
             if (m is CellMaterial.Air or CellMaterial.Bedrock || terrain.Check(cell, EditKind.Tool) != Verdict.Removable) continue;
             float d = new Vector3(cell.X - Target.X, cell.Y - Target.Y, cell.Z - Target.Z).Length();
             float weight = d < 0.01f ? 1f : 0.8f * (1f - d / (1.2f * radius));

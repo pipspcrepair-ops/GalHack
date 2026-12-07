@@ -79,11 +79,11 @@ public partial class AmbientExposure : Node3D
             foreach (float h in new[] { 0f, 3f, 8f })
                 if (Blocked(eye + upwind * 40f + Vector3.Up * h)) lee += 1f / 3f;
         }
-        float ground = Zone.GroundAt(eye.X, eye.Z).Y, ring = 0f;
+        float ground = Zone.Grounds.Natural(eye.X, eye.Z), ring = 0f;
         for (int i = 0; i < Round; i++)
         {
             float a = i * MathF.Tau / Round;
-            ring += Zone.GroundAt(eye.X + MathF.Cos(a) * 60f, eye.Z + MathF.Sin(a) * 60f).Y / Round;
+            ring += Zone.Grounds.Natural(eye.X + MathF.Cos(a) * 60f, eye.Z + MathF.Sin(a) * 60f) / Round;
         }
         float relief = Mathf.Clamp(ground - ring, -40f, 40f);
         const float K = 0.5f; // eased: a step through a door is not a click

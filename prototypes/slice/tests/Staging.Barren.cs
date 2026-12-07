@@ -137,7 +137,7 @@ public sealed partial class Staging
         else if (open) flat = Open(at, flat, high); // over open ground, never into the slope beside it
         look = flat * Mathf.Cos(Mathf.DegToRad(pitch)) + Vector3.Up * Mathf.Sin(Mathf.DegToRad(pitch));
         Vector3 front = at + flat * 1.5f; // the eye out in front of the sleeper's own head
-        Vector3 eye = _game.Zone.GroundAt(front.X, front.Z) + Vector3.Up * high;
+        Vector3 eye = _game.Zone.Grounds.NaturalAt(front.X, front.Z) + Vector3.Up * high;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look, Vector3.Up), eye);
         foreach (int x in _drive.Wait(20)) yield return x;
         var planet = _game.Zone.Planet;
@@ -151,13 +151,13 @@ public sealed partial class Staging
     /// <summary>The way nearest the one asked for, round from it, whose ground ahead never rises past the eye's level by more than a twentieth.</summary>
     Vector3 Open(Vector3 at, Vector3 prefer, float high)
     {
-        float eye = _game.Zone.GroundAt(at.X, at.Z).Y + high, best = float.MinValue;
+        float eye = _game.Zone.Grounds.Natural(at.X, at.Z) + high, best = float.MinValue;
         Vector3 pick = prefer;
         for (int k = 0; k < 16; k++)
         {
             float a = (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Mathf.Tau / 16f;
             Vector3 d = prefer.Rotated(Vector3.Up, a);
-            float worst = new[] { 15f, 30f, 60f, 120f }.Min(r => (eye - _game.Zone.GroundAt(at.X + d.X * r, at.Z + d.Z * r).Y) / r);
+            float worst = new[] { 15f, 30f, 60f, 120f }.Min(r => (eye - _game.Zone.Grounds.Natural(at.X + d.X * r, at.Z + d.Z * r)) / r);
             if (worst > -0.05f) return d;
             if (worst > best) (best, pick) = (worst, d);
         }

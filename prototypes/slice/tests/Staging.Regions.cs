@@ -75,8 +75,8 @@ public partial class Staging
         GD.Print($"(front: crossing from {from} into {to})");
         float back = (float)Num("back", 2500), up = (float)Num("up", 600);
         Vector3 eye = boundary + down * back;
-        eye.Y = MathF.Max(_game.Zone.GroundAt(eye.X, eye.Z).Y, 0f) + up;
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(boundary.X, boundary.Z) + Vector3.Up).ToNumerics());
+        eye.Y = MathF.Max(_game.Zone.Grounds.Natural(eye.X, eye.Z), 0f) + up;
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(boundary.X, boundary.Z) + Vector3.Up).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         // Its edge just over the boundary, advancing from the first region into the second.
         Front f = sim.StartFront(FrontKind.Storm, boundary, (float)Num("dist", 200), stormWind);
@@ -133,8 +133,8 @@ public partial class Staging
         Vector3 toMountain = new Vector3(peak.X - plain.X, 0f, peak.Z - plain.Z).Normalized();
         float dist = (float)Num("dist", 1100);
         Vector3 eye = plain - toMountain.Rotated(Vector3.Up, 0.35f) * dist;
-        eye.Y = MathF.Max(_game.Zone.GroundAt(eye.X, eye.Z).Y, 0f) + (float)Num("up", 30);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(eye.X, eye.Z) + Vector3.Up).ToNumerics());
+        eye.Y = MathF.Max(_game.Zone.Grounds.Natural(eye.X, eye.Z), 0f) + (float)Num("up", 30);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(eye.X, eye.Z) + Vector3.Up).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         sim.AddCell(plain, 1f, first: true);
         var (rules2, shape) = sim.Roll(sim.Current.WindSpeed);
@@ -182,11 +182,11 @@ public partial class Staging
                 Vector3 q = p + along * (j * 25f);
                 Ground g = sim.GroundAt(q);
                 flat = !g.Water && (woods || g.Forest < 0.05f) && g.Slope < 0.06f && !_game.Zone.Water.LiquidAt(q.X, q.Z, out _) && _game.Places?.PlaceAt(q) == null
-                    && (woods || !_game.Zone.Streamer.SolidsNear(_game.Zone.GroundAt(q.X, q.Z), 14f).Any());
+                    && (woods || !_game.Zone.Streamer.SolidsNear(_game.Zone.Grounds.NaturalAt(q.X, q.Z), 14f).Any());
             }
-            if (flat && (!woods || _game.Zone.Streamer.SolidsNear(_game.Zone.GroundAt(p.X, p.Z), 30f).Count(s => s.solid.Fellable) >= 6)) { row = p; break; }
+            if (flat && (!woods || _game.Zone.Streamer.SolidsNear(_game.Zone.Grounds.NaturalAt(p.X, p.Z), 30f).Count(s => s.solid.Fellable) >= 6)) { row = p; break; }
         }
-        Vector3 At(float x) => _game.Zone.GroundAt(row.X + x, row.Z);
+        Vector3 At(float x) => _game.Zone.Grounds.NaturalAt(row.X + x, row.Z);
         // The survivor stands in the row too: the weather happens round them, and their streamed ground holds everyone up.
         _game.Survivor.PlaceOutside((At(-15f) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
@@ -211,7 +211,7 @@ public partial class Staging
         GD.Print($"(wind bodies: {string.Join(", ", labels)}, survivor at -15 m, bike at -5 m, {skiff.Name} at 10 m, {flyerPlan.Name} flying at 28 m, {tankPlan.Name} at 50 m)");
         float dist = (float)Num("dist", 150);
         Vector3 eye = At(0f) + new Vector3(0f, 0f, dist);
-        eye.Y = MathF.Max(eye.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y) + (float)Num("up", 28);
+        eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z)) + (float)Num("up", 28);
         _game.FixedCamera = new Transform3D(Basis.LookingAt((At(0f) + Vector3.Up * 18f - eye).Normalized(), Vector3.Up), eye);
         _game.Zone.Weather.Bridge.Calm = false;
         TornadoShapeRules cone = sim.Data.Tornado.Shapes.First(s => s.Shape == Enum.Parse<TornadoShape>(_args.GetValueOrDefault("shape", "Cone")));
@@ -250,7 +250,7 @@ public partial class Staging
         for (int k = 0; k < 300 && most < 12; k++)
         {
             float a = k * 2.399f, r = 40f + k * 6f;
-            Vector3 p = _game.Zone.GroundAt(start.X + MathF.Cos(a) * r, start.Z + MathF.Sin(a) * r);
+            Vector3 p = _game.Zone.Grounds.NaturalAt(start.X + MathF.Cos(a) * r, start.Z + MathF.Sin(a) * r);
             if (_game.Zone.Water.LiquidAt(p.X, p.Z, out _) || _game.Places?.PlaceAt(p) != null) continue;
             int n = _game.Zone.Streamer.FloraNear(p, 25f).Count(s => s.Kind is Planets.Look.Flora.Conifer or Planets.Look.Flora.Broadleaf or Planets.Look.Flora.JungleTree or Planets.Look.Flora.Palm); // the scatter, near or far: no need to go there to look
             if (n > most) (most, stand) = (n, p);
@@ -264,7 +264,7 @@ public partial class Staging
         float canopy = 0f;
         foreach (TerrainStreamer.PlantSighting s in _game.Zone.Streamer.FloraNear(stand + new Vector3(0f, 0f, dist * 0.5f), dist * 0.6f))
             canopy = MathF.Max(canopy, s.Root.Y + (new Transform3D(s.Turn, Vector3.Zero) * (_game.Zone.Streamer.MeshOf(s)?.GetAabb() ?? new Aabb())).End.Y);
-        eye.Y = MathF.Max(MathF.Max(eye.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y), canopy) + (float)Num("up", 25);
+        eye.Y = MathF.Max(MathF.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z)), canopy) + (float)Num("up", 25);
         _game.FixedCamera = new Transform3D(Basis.LookingAt((stand + Vector3.Up * 10f - eye).Normalized(), Vector3.Up), eye);
         if (Num("still", 0) == 1)
         {
@@ -340,7 +340,7 @@ public partial class Staging
         Vector3 upwind = new Vector3(-wind.X, 0f, -wind.Y).Normalized();
         float up = (float)Num("up", 2);
         Vector3 eye = Lookout(_game.Survivor.WorldFeet, upwind, up);
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + up;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + up;
         float pitch = up > 50f ? -0.25f : 0.18f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(upwind * MathF.Cos(pitch) + Vector3.Up * MathF.Sin(pitch), Vector3.Up), eye);
         sky.DebugView((int)Num("debug", 0));
@@ -380,7 +380,7 @@ public partial class Staging
         Vector2 wind = sim.SegmentAt(sim.Time).To.Wind;
         Vector3 upwind = new Vector3(-wind.X, 0f, -wind.Y).Normalized();
         Vector3 eye = Lookout(_game.Survivor.WorldFeet, upwind, 2f);
-        float ground = _game.Zone.GroundAt(eye.X, eye.Z).Y;
+        float ground = _game.Zone.Grounds.Natural(eye.X, eye.Z);
         _game.Zone.Weather.ShaftsHidden = true;
         int frames = (int)Num("frames", 8);
         double every = Num("every", 8);
