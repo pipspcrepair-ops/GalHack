@@ -721,7 +721,8 @@ public partial class SkyRig : Node3D
         // A deposit keeps its colour: the terrain shader takes the shade light's own colour back off its ore (its grey stays).
         Color fill = Environment.AmbientLightColor.SrgbToLinear() * Environment.AmbientLightEnergy * (1f - Environment.AmbientLightSkyContribution);
         float luma = 0.2126f * fill.R + 0.7152f * fill.G + 0.0722f * fill.B;
-        RenderingServer.GlobalShaderParameterSet("shade_fill", new Vector3(fill.R - luma, fill.G - luma, fill.B - luma));
+        if (GalHack.View.Viewer.Of(this) != null) // engine-wide state: only the drawn world's view writes it (ARCHITECTURE.md rule 12)
+            RenderingServer.GlobalShaderParameterSet("shade_fill", new Vector3(fill.R - luma, fill.G - luma, fill.B - luma));
     }
 
     /// <summary>The share of a vacuum world's shade light its sky's radiance gives (the planet overhead), the rest the ground's bounce.</summary>

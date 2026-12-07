@@ -145,7 +145,7 @@ public partial class OrbitZone : SurfaceZone
         ulong systemSeed = OrbitSeed(share.System, share.Body);
         string salvage = share.Set.SalvageTheme;
         _preparedOf = Generation.Now;
-        _preparing = Task.Run(() =>
+        _preparing = Generation.Run(_ =>
         {
             var watch = Stopwatch.StartNew();
             GlobePaint paint = GlobePaint.Make(below.Spec, below.Map, rules.Globe, cloudCoverage, (x, z) => below.Palette.FarGround(x, z, 64f), below.Pois);
@@ -205,7 +205,7 @@ public partial class OrbitZone : SurfaceZone
         if (View == null) throw new InvalidOperationException($"{Name} was made without the view its globes hang in");
         _apart = new Node { Name = Name + "Globes" };
         View.AddChild(_apart);
-        Home.Globe = new Globe { Name = "Globe" };
+        Home.Globe = new Globe { Name = "Globe", Work = Generation };
         _apart.AddChild(Home.Globe);
         Placed(Home); // where it stands for good: the frame's own
         foreach (Celestial c in Moons) Hang(c); // solid from the first moment, their globes set up once painted

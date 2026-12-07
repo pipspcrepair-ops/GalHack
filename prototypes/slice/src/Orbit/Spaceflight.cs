@@ -376,7 +376,8 @@ public partial class Spaceflight : Node
 
     /// <summary>
     /// The local sleeper's world becomes another (ARCHITECTURE.md 2), by one path: a crossing (<see cref="Cross"/>), or waking again in
-    /// a pod on another world (<see cref="WakeIn"/>). The world gone to is woken and drawn and the one left parked as it was; the seam
+    /// a pod on another world (<see cref="WakeIn"/>). The world gone to is drawn, and the points settled once the sleeper is in it (it
+    /// runs, and the one left parks as it was unless a point stays on it); the seam
     /// follows (a surface left keeps its look, the body below is the one entered, an orbit entered is the one flown in); the suit
     /// breathes the world it is in. <paramref name="move"/> puts what goes into the world entered. Returns its steps' times, ms.
     /// </summary>
@@ -394,21 +395,17 @@ public partial class Spaceflight : Node
         if (down && to != Below) Toward(to); // straight from one body's ground or space onto another's (waking again)
         if (down) ReleaseSurface();
         string laid = Ms(watch);
-        OwnWorld.Of(to).Run();
         to.Visible = true;
         if (down) to.Use();
-        string woken = Ms(watch);
         move();
         string moved = Ms(watch);
+        Worlds.Settle(); // the world entered runs and the one left parks, as it was (the surface's sky still on screen: the seam lends it), unless a point stays on it
+        string settled = Ms(watch);
         if (from is OrbitZone o && !down) LeaveOrbit(o);
-        else
-        {
-            OwnWorld.Of(from).Park(); // it waits, exactly as it was left (the surface's sky still on screen: the seam lends it)
-            if (!up) from.Visible = false;
-        }
+        else if (!up) from.Visible = false;
         if (!up && !down) InOrbitOf((OrbitZone)to);
         Breathe(g.Local.Suit, to);
-        return $"laid out {laid}, woken {woken}, moved {moved}, left {Ms(watch)}";
+        return $"laid out {laid}, moved {moved}, settled {settled}, left {Ms(watch)}";
     }
 
     /// <summary>The body below is <paramref name="to"/>'s from now: the surface that was is hidden as it was, and the orbit holding the one entered is the one you are in.</summary>

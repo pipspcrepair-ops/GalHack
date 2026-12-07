@@ -952,6 +952,9 @@ public partial class Globe : Node3D
 
     Func<double, double, Image> _paintNear;
     System.Threading.Tasks.Task<Image> _nearPainting;
+
+    /// <summary>The worker scope of the world it is drawn in: its near paint is that world's job.</summary>
+    public PlanetSurface.World.Generation Work { get; init; }
     ImageTexture _near;
     Vector2 _nearCorner, _mapSize;
     float _nearSpan;
@@ -967,7 +970,7 @@ public partial class Globe : Node3D
     {
         if (_nearPainting != null)
         {
-            if (!_nearPainting.IsCompleted) return;
+            if (!_nearPainting.IsCompleted || _nearPainting.IsCanceled) return; // (cancelled: its world is going)
             Image image = _nearPainting.Result;
             _nearPainting = null;
             if (_near == null)
@@ -990,7 +993,7 @@ public partial class Globe : Node3D
         _nearCorner = new Vector2((float)Mathx.WrapX(x - _nearSpan * 0.5, _mapSize.X), (float)Mathx.Wrap(z - _nearSpan * 0.5, _mapSize.Y));
         Vector2 corner = _nearCorner;
         Func<double, double, Image> paint = _paintNear;
-        _nearPainting = System.Threading.Tasks.Task.Factory.StartNew(() => paint(corner.X, corner.Y), System.Threading.CancellationToken.None, System.Threading.Tasks.TaskCreationOptions.None, PlanetSurface.Skies.BodySurfaces.Painters);
+        _nearPainting = Work.Run(_ => paint(corner.X, corner.Y), PlanetSurface.Skies.BodySurfaces.Painters);
     }
 
     /// <summary>How far along the sheet its rim stands, m: out to the limb and a little past it, for the back of the sphere is never in view.</summary>

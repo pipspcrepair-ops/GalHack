@@ -67,18 +67,23 @@ public sealed class BodySurfaces
         // The world itself last: its moons' skies see it, and they share these.
         if (model.Home.Spec != null) order.Add(model.Home);
         Wanted = order.Count;
-        System.Threading.Tasks.Task.Factory.StartNew(() => Work(order), CancellationToken.None, System.Threading.Tasks.TaskCreationOptions.None, Painters);
+        _work.Run(stop => Work(order, stop), Painters);
     }
 
-    /// <summary>Lets go of the array now and stops its thread after the surface it is on (a system left for good).</summary>
+    /// <summary>Lets go of the array now and stops its thread after the surface it is on (a system left for good): <see cref="Idle"/> once it has.</summary>
     public void Release()
     {
         _released = true;
+        _work.Stop();
         while (_painted.TryDequeue(out _)) { }
         Texture?.Dispose();
     }
 
+    /// <summary>Its thread is over (or never ran): nothing of it reaches the engine from now on.</summary>
+    public bool Idle => _work.Idle;
+
     volatile bool _released;
+    readonly PlanetSurface.World.Generation _work = new();
 
     /// <summary>
     /// Where paint for far looks and globes is made: a quarter of the cores the game runs on (<see cref="Terrain.TerrainStreamer.Cores"/>; one at the least). The generator's loops run
@@ -88,14 +93,15 @@ public sealed class BodySurfaces
     public static readonly System.Threading.Tasks.TaskScheduler Painters =
         new System.Threading.Tasks.ConcurrentExclusiveSchedulerPair(System.Threading.Tasks.TaskScheduler.Default, Math.Max(1, Terrain.TerrainStreamer.Cores / 4)).ConcurrentScheduler;
 
-    void Work(List<Orbiter> order)
+    int Work(List<Orbiter> order, CancellationToken stop)
     {
-        for (int i = 0; i < order.Count && !_released; i++)
+        for (int i = 0; i < order.Count && !stop.IsCancellationRequested; i++)
         {
             long started = Stopwatch.GetTimestamp();
             Image image = Paint(order[i]);
             _painted.Enqueue((order[i], i, image, Stopwatch.GetElapsedTime(started).TotalMilliseconds));
         }
+        return order.Count;
     }
 
     /// <summary>Uploads one finished surface: call it once a frame.</summary>

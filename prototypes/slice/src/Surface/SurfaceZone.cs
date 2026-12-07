@@ -43,7 +43,7 @@ public partial class SurfaceZone : Node3D
 
     public override void _Notification(int what)
     {
-        if (what == NotificationPredelete) Generation.Next();
+        if (what == NotificationPredelete) Generation.Stop();
     }
 
 
@@ -318,7 +318,7 @@ public partial class SurfaceZone : Node3D
         PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
         PlanetSurface.World.BuildContext context = Context;
         _buildingOf = Generation.Now;
-        _building = Task.Run(() => PlanetWorld.Build(spec, catalog, context));
+        _building = Generation.Run(_ => PlanetWorld.Build(spec, catalog, context));
     }
 
     /// <summary>
@@ -331,7 +331,7 @@ public partial class SurfaceZone : Node3D
         PlanetSpec spec = Spec;
         PlanetSurface.World.BuildContext context = Context;
         _buildingOf = Generation.Now;
-        _building = Task.Run(() =>
+        _building = Generation.Run(_ =>
         {
             PlanetWorld w = PlanetWorld.Build(spec, null, context);
             PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
@@ -412,7 +412,7 @@ public partial class SurfaceZone : Node3D
         if (Arrived) return true;
         if (_arriving == null)
         {
-            if (_building == null || !_building.IsCompleted) return false;
+            if (_building is not { IsCompleted: true, IsCanceled: false }) return false; // (cancelled: the world is going)
             _arriving = Arriving().GetEnumerator();
         }
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -627,7 +627,7 @@ public partial class SurfaceZone : Node3D
     {
         if (_building != null)
         {
-            if (!_building.IsCompleted) return;
+            if (_building is not { IsCompleted: true, IsCanceled: false }) return;
             Arrive();
         }
         if (!Arrived) return;
@@ -671,19 +671,22 @@ public partial class SurfaceZone : Node3D
         Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
     }
 
-    bool _held;
+    bool _prepared;
 
     /// <summary>
-    /// The world held while what is only drawn round the start comes in (<see cref="Slice.Game.Game"/>'s waking): parked, so nothing in it
-    /// ticks, while its ground, far rings, roads' tiles and places go on being drawn on the clock.
+    /// Prepared (ARCHITECTURE.md 2b): a destination's world, parked so nothing in it ticks, while what is only drawn round its point
+    /// (its ground, far rings, roads' tiles and places) goes on streaming. The world manager sets it by the points each tick.
     /// </summary>
-    public void HoldForDrawing(bool on)
+    public bool Prepared
     {
-        if (on == _held) return;
-        _held = on;
-        if (on) OwnWorld.Of(this).Park();
-        else OwnWorld.Of(this).Run();
-        foreach (Node drawing in new Node[] { Streamer, Infra, Pois }) drawing.ProcessMode = on ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
+        get => _prepared;
+        set
+        {
+            if (value == _prepared) return;
+            _prepared = value;
+            foreach (Node drawing in new Node[] { Streamer, Infra, Pois })
+                if (drawing != null) drawing.ProcessMode = value ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
+        }
     }
 
     /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>

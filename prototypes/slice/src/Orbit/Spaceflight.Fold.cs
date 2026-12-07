@@ -235,13 +235,13 @@ public partial class Spaceflight
             here.Arrived = true;
             bool home = left == worlds.Home;
             if (home) flight.ParkHome(); // the start system: parked as it was
-            else worlds.FreeSystem(left); // a star's system out there: freed whole
+            worlds.FreeUnheld(); // every star's system out there that no sleeper is on: freed whole
             if (here == worlds.Home) worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
             else worlds.Restore(here);
             flight.Game.SleepersFaction.Charts.Visited.Add(_star);
             flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
             LeftMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            GD.Print($"[fold: the system left {(!home ? "freed" : here != worlds.Home ? "parked" : "in play again")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
+            GD.Print($"[fold: the system left {(home ? here != worlds.Home ? "parked" : "in play again" : worlds.Systems.Contains(left) ? "kept, a sleeper on it" : "freed")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
             (_away, _making, _zone) = (null, null, null); // the jump's record keeps no hold on a system once it is let go of
         }
 
@@ -263,12 +263,6 @@ public partial class Spaceflight
     /// <summary>Into the tunnel this long, s, its cover is all but whole: what is drawn from then on goes unseen.</summary>
     const double CoverFrom = 0.75;
 
-    /// <summary>A zone out of play, its world parked, and hidden. A zone not in the scene yet runs nothing: only hidden.</summary>
-    void PutAway(SurfaceZone z)
-    {
-        if (z.IsInsideTree()) OwnWorld.Of(z).Park();
-        z.Visible = false;
-    }
     /// <summary>Every zone of the start system out of play: as a world's surface waits under its orbit, its orbits and moons too.</summary>
     void ParkHome()
     {
@@ -287,7 +281,7 @@ public partial class Spaceflight
                 foreach (Celestial c in o.Bodies)
                     if (c.Globe != null) c.Globe.Visible = false;
             }
-            PutAway(z);
+            z.Visible = false; // (its world parked by its points: nobody is on it)
             if (z is not OrbitZone) WorldManager.Mute(z); // a surface's sky and light off (an orbit's are its space sky's, off above)
             Silence(z);
             took.Append($"{z.Name} {watch.Elapsed.TotalMilliseconds:F1}, ");

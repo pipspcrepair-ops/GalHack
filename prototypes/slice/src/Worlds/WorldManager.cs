@@ -16,7 +16,7 @@ namespace Slice.Worlds;
 /// it asks here for the worlds it goes to. Made with the game, before its start is found, so it is there from the moment the game
 /// enters the tree.
 /// </summary>
-public partial class WorldManager : Node
+public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
 {
     public Game.Game Game;
     public readonly OrbitRules Rules = OrbitRules.Shared;
@@ -40,12 +40,12 @@ public partial class WorldManager : Node
 
     /// <summary>
     /// A zone into play in a Godot world of its own (ARCHITECTURE.md rule 2): its own World3D, physics space and scene root,
-    /// under the game beside the view, parked till it is entered unless it is the one the game starts in.
+    /// under the game beside the view, parked till a point is on it (<see cref="Settle"/>).
     /// </summary>
-    internal void AddWorld(SurfaceZone zone, bool parked = true)
+    internal void AddWorld(SurfaceZone zone)
     {
         var world = new OwnWorld { Name = "World" + zone.Name };
-        if (parked) world.Park();
+        world.Park();
         Game.AddChild(world);
         world.AddChild(zone);
     }
@@ -56,7 +56,7 @@ public partial class WorldManager : Node
     internal void AddStart(SurfaceZone start)
     {
         _systems.Add(new SystemInPlay { Star = HomeStar, System = HomeSystem, Share = Game.Place.Share(HomeSystem.Home), First = start, Arrived = true });
-        AddWorld(start, parked: false);
+        AddWorld(start);
     }
 
     /// <summary>The orbit round the start world.</summary>
@@ -77,15 +77,36 @@ public partial class WorldManager : Node
     /// <summary>The body in an orbit zone, or null.</summary>
     public static Celestial CelestialOf(OrbitZone o, Orbiter body) => o?.Bodies.Find(c => c.Body == body);
 
-    /// <summary>Lets go of a zone: what is kept for it elsewhere, then its world with it.</summary>
+    /// <summary>
+    /// Lets go of a zone: what is kept for it elsewhere, then its world with it, once the worker jobs it started are over (they are
+    /// cancelled now; till then it waits parked, out of play).
+    /// </summary>
     public void Free(SurfaceZone z)
     {
         Freeing?.Invoke(z);
         if (!IsInstanceValid(z)) return;
-        Node gone = OwnWorld.Of(z) is { } world ? world : z; // its world goes with it (one made for a jump and never entered has none)
-        if (gone.IsInsideTree()) gone.QueueFree();
-        else gone.Free();
-        Game.Gc.WorldFreed(); // its memory goes back to the system
+        if (OwnWorld.Of(z) is { } world) world.Park(); // out of play: nothing in it waits on a job again
+        z.Generation.Stop();
+        _going.Add(z);
+        FreeGone();
+    }
+
+    /// <summary>Zones let go of whose worker jobs aren't all over yet.</summary>
+    readonly List<SurfaceZone> _going = new();
+
+    /// <summary>Each zone let go of whose jobs are over, freed with its world.</summary>
+    void FreeGone()
+    {
+        for (int i = _going.Count - 1; i >= 0; i--)
+        {
+            SurfaceZone z = _going[i];
+            if (!z.Generation.Idle) continue;
+            _going.RemoveAt(i);
+            Node gone = OwnWorld.Of(z) is { } world ? world : z; // its world goes with it (one made for a jump and never entered has none)
+            if (gone.IsInsideTree()) gone.QueueFree();
+            else gone.Free();
+            Game.Gc.WorldFreed(); // its memory goes back to the system
+        }
     }
 
     /// <summary>The game goes: an orbit made that never entered the scene goes with it.</summary>
@@ -94,6 +115,30 @@ public partial class WorldManager : Node
         foreach (OrbitZone o in _systems.SelectMany(s => s.Orbits).ToList())
             if (IsInstanceValid(o) && !o.IsInsideTree()) o.Free();
     }
+
+    /// <summary>
+    /// The game quits: the points settle no more, every world is parked (so nothing in one starts a job or waits on one again),
+    /// and every world's worker jobs, and each system's far looks' painter, are cancelled.
+    /// </summary>
+    public void StopWork()
+    {
+        _stopped = true;
+        foreach (SurfaceZone z in Working())
+        {
+            z.Prepared = false;
+            if (OwnWorld.Of(z) is { } world) world.Park();
+            z.Generation.Stop();
+        }
+        foreach (SystemInPlay s in _systems)
+            if (s.Surfaces != null) s.Surfaces.Release();
+    }
+
+    /// <summary>No worker job of any world is still running.</summary>
+    public bool WorkDone => Working().All(z => z.Generation.Idle) && _systems.All(s => s.Surfaces == null || s.Surfaces.Idle);
+
+    /// <summary>Every zone that can have worker jobs: those in play (the start world from the moment it is made), those being made, those let go of.</summary>
+    IEnumerable<SurfaceZone> Working() => _systems.SelectMany(s => s.Zones).Concat(_making.Values.SelectMany(m => new SurfaceZone[] { m.Orbit, m.Surface }))
+        .Concat(_going).Where(z => z != null && IsInstanceValid(z));
 
     // ---- Names and keys -------------------------------------------------------------------------------------------
 

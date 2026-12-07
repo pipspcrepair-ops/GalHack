@@ -47,6 +47,9 @@ public partial class Sfx : Node3D
 
     AudioStreamPlayer _wind, _rain;
 
+    /// <summary>A world not drawn isn't heard: its weather loops, flat (heard wherever they play), pause while it runs undrawn.</summary>
+    public override void _Process(double delta) => _wind.StreamPaused = _rain.StreamPaused = GalHack.View.Viewer.Of(this) == null;
+
     AudioStreamPlayer Loop(string name, AudioStreamWav clip)
     {
         var player = new AudioStreamPlayer { Name = name, Stream = clip, VolumeDb = -80f, Autoplay = true };

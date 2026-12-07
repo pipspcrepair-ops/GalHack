@@ -120,7 +120,7 @@ public sealed partial class Town
             Trunks = Trunks(),
             Taken = People.Where(q => q.Run != null).Select(q => q.Run.Find + _origin).ToList(),
         };
-        _planning = System.Threading.Tasks.Task.Run(() => GalHack.Testing.AllocMeter.Measure("town runs", () => Plan(ask)));
+        _planning = _places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("town runs", () => Plan(ask)));
         _planFor = p;
         return true;
     }

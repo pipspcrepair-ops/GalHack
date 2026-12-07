@@ -383,17 +383,27 @@ public partial class Spaceflight
         }
     }
 
-    /// <summary>The surface's streamer runs (it alone: the zone stays frozen) with its focus on the point under you.</summary>
+    /// <summary>
+    /// The surface below is a point of the descent to come (<see cref="HeldCrossings"/>): prepared, so only its drawing streams (a
+    /// parked world has no ticks, so no collision), its focus on the point under you. Not arrived yet: nothing to stream.
+    /// </summary>
     void StreamAhead(bool on, Vector3 focus)
     {
         SurfaceZone s = Below;
-        if (on && !s.Arrived) return; // not arrived yet: nothing to stream
-        if (on != _streaming)
-        {
-            _streaming = on;
-            s.Streamer.ProcessMode = on ? ProcessModeEnum.Always : ProcessModeEnum.Inherit; // drawn only: a parked world has no ticks, so no collision
-        }
-        if (on) s.Streamer.SetFocus(focus);
+        _streaming = on && s.Arrived;
+        if (_streaming) s.Streamer.SetFocus(focus);
+    }
+
+    /// <summary>
+    /// The local sleeper's held crossings as interest points (ARCHITECTURE.md 2), from "transition likely" until arrival or cancel:
+    /// the surface streamed ahead of a descent, and a climb's or descent's zone held at the seam, prepared; a jump's destination,
+    /// prepared till it is woken under the tunnel, then running (its arrival's first piece).
+    /// </summary>
+    internal void HeldCrossings(HashSet<SurfaceZone> running, HashSet<SurfaceZone> prepared)
+    {
+        if (_streaming) prepared.Add(Below);
+        if (_pending != null) prepared.Add(_pending.To);
+        if (Jumping is { Running: true } j && j.To.Zone is { } to) (j.Woken ? running : prepared).Add(to);
     }
 
     // ---- The world below ------------------------------------------------------------------------

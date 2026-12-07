@@ -365,26 +365,41 @@ public sealed class Harness
 
     /// <summary>
     /// Another sleeper (ARCHITECTURE.md rule 4) woken by the game's own <see cref="Game.Game.AddSleeper"/> in their own cryopod, then set
-    /// down on the ground at a point and held there till the ground's collision round them is built (a minute at most by the clock);
-    /// <paramref name="made"/> is given them. Only the world the local sleeper is in, and the bunker's, can be named until T2.4
-    /// attaches every world's systems to every sleeper: any other throws.
+    /// at a point of any world in play (<see cref="MoveSleeper"/>): on its ground, held there till the ground's collision round them is
+    /// built (a minute at most by the clock), or where they are put in an orbit's space. <paramref name="made"/> is given them.
     /// </summary>
     public IEnumerable<int> AddSleeper(WorldKey world, Vector3 at, Action<Slice.Player.Sleeper> made)
     {
-        if (world != Here()) throw new InvalidOperationException($"harness: a sleeper is added to the world the local sleeper is in ({Here()}), not {world}, until T2.4");
-        SurfaceZone zone = Game.Zone;
-        Vector3 feet = zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.2f;
+        SurfaceZone zone = Game.Worlds.AllZones().FirstOrDefault(z => Game.Worlds.WorldKeyOf(z) == world)
+            ?? throw new InvalidOperationException($"harness: no world {world} in play to add a sleeper to");
         Slice.Player.Sleeper s = Game.AddSleeper();
-        if (s.Body.Zone != zone) throw new InvalidOperationException($"harness: a sleeper wakes in the bunker's world, {s.Body.Zone.Name}, not {zone.Name}, until T2.4");
-        GD.Print($"  (harness: sleeper {Game.Sleepers.Count} woke in cryopod {Game.PodOf(s).Slot + 1}; set down on {world} at {feet})");
-        s.Body.PlaceOutside(feet.ToNumerics());
+        GD.Print($"  (harness: sleeper {Game.Sleepers.Count} woke in cryopod {Game.PodOf(s).Slot + 1})");
+        Vector3 feet = MoveSleeper(s, zone, at);
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clock.Elapsed.TotalSeconds < 60 && !zone.Streamer.ReadyAround(feet, 1, needCollision: true))
+        while (zone is not OrbitZone && clock.Elapsed.TotalSeconds < 60 && !zone.Streamer.ReadyAround(feet, 1, needCollision: true))
         {
             if (s.Body.WorldFeet.Y < feet.Y - 1f) s.Body.PlaceOutside(feet.ToNumerics());
             yield return 0;
         }
         made(s);
+    }
+
+    /// <summary>
+    /// A sleeper set at a point of a world in play: on its ground under the point, or at the point in an orbit's space, held there.
+    /// Into another world by the game's one <see cref="Handover.Move"/> (a printed setup shortcut, as no crossing goes there). Their feet.
+    /// </summary>
+    public Vector3 MoveSleeper(Slice.Player.Sleeper s, SurfaceZone to, Vector3 at)
+    {
+        Vector3 feet = to is OrbitZone ? at : to.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.2f;
+        s.Body.PlaceOutside(s.Body.WorldFeet.ToNumerics()); // out of any seat or cabin, where they stand
+        if (s.Body.Zone != to)
+        {
+            GD.Print($"  (harness: shortcut, sleeper {Game.Sleepers.TakeWhile(x => x != s).Count() + 1} moved from {s.Body.Zone.Name} to {to.Name} by Handover.Move)");
+            Handover.Move(s.Body.Zone, to, s.Body, null, feet.ToNumerics(), N.Quaternion.Identity, N.Vector3.Zero);
+        }
+        s.Body.PlaceOutside(feet.ToNumerics());
+        GD.Print($"  (harness: sleeper {Game.Sleepers.TakeWhile(x => x != s).Count() + 1} set at {feet} in {to.Name})");
+        return feet;
     }
 
     /// <summary>The game saved and loaded again. Fails loudly: the game has no saves until root-fix task T3.3b.</summary>

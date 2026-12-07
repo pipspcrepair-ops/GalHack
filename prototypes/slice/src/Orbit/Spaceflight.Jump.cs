@@ -148,17 +148,17 @@ public partial class Spaceflight
                 if (!j.Ready) break;
                 if (!j.Woken)
                 {
-                    // The zone it goes to runs from now, under the tunnel: the arrival's own tick only moves it.
+                    // The zone it goes to runs from now, under the tunnel (a running point of the jump's): the arrival's own tick only moves it.
+                    j.Woken = true;
                     if (j.To.Zone != Game.Zone)
                     {
                         j.To.Zone.Camera = Game.Camera; // what it draws for itself (its weather's looks) faces the one camera from its first tick
                         var woke = Stopwatch.StartNew();
-                        OwnWorld.Of(j.To.Zone).Run(); // under the tunnel
+                        Worlds.Settle();
                         double run = woke.Elapsed.TotalMilliseconds;
                         j.To.Zone.Visible = true;
                         GD.Print($"[jump: {j.To.Zone.Name} woken under the tunnel, {run:F1} ms, shown {woke.Elapsed.TotalMilliseconds - run:F1} ms]");
                     }
-                    j.Woken = true;
                 }
                 else if (j.InTunnel >= j.TripSeconds) BeginArrival(j);
                 break;
@@ -236,15 +236,13 @@ public partial class Spaceflight
         else
         {
             StreamAhead(false, default);
-            if (!j.Woken)
-            {
-                OwnWorld.Of(to).Run();
-                to.Visible = true;
-            }
-            double woke = watch.Elapsed.TotalMilliseconds;
+            to.Visible = true;
+            double shown = watch.Elapsed.TotalMilliseconds;
             Move(from, to, s, v, a.Position, a.Rotation, N.Vector3.Zero);
+            double moved = watch.Elapsed.TotalMilliseconds;
+            Worlds.Settle(); // the world left parks the same tick, unless a point stays on it
             if (to is OrbitZone orbit) InOrbitOf(orbit);
-            _arrivalLaps = $"woken {woke:F1}, moved {watch.Elapsed.TotalMilliseconds - woke:F1}";
+            _arrivalLaps = $"shown {shown:F1}, moved {moved - shown:F1}, settled {watch.Elapsed.TotalMilliseconds - moved:F1}";
         }
         End(j, Jump.Stage.Done);
         if (to != from)

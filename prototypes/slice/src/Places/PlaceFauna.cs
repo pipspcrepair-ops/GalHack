@@ -655,7 +655,7 @@ public partial class Caves : Node3D
         Vector3 look = Look();
         look.Y = 0f;
         look = look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;
-        _search = Task.Run(() => Search(planet, space, anchor, feet - anchor, look, surface, time));
+        _search = Zone.Generation.Run(_ => Search(planet, space, anchor, feet - anchor, look, surface, time));
     }
 
     /// <summary>Looks for the roomiest chamber round a point and fills it, off the main thread (a private sim, its rock only read).</summary>

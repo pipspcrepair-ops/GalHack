@@ -23,12 +23,15 @@ namespace Slice.Tests;
 /// <summary>
 /// Each world in play is its own Godot world (root-fix task T2.2, slice 1). On a fresh world: the start surface, its orbit and
 /// its moon each have a World3D of their own, and the view draws the sleeper's; every world takes the sky's light, an inventory
-/// icon and the paperdoll never (T1.14); nothing physical sits outside a world; two
-/// running worlds never touch, nor see each other's bodies by a ray, with bodies staged at the same coordinates in each;
-/// parking a world pauses its space and nothing in it moves or ticks, while every body keeps its layers, masks, disable mode
-/// and space, and waking it resumes exactly, a rigid body in a cabin included; and through a climb, a descent stopped in its
-/// last 80 m, a climb back out and a whole descent, what the seam draws of the other world is handed back each time. Then
-/// parking and waking timed. --minspec=1, windowed, holds the timing to today's worst frames.
+/// icon and the paperdoll never (T1.14); nothing physical sits outside a world. Worlds run and park by their interest points
+/// (T2.4): a second sleeper on another world keeps it running, so two running worlds never touch, nor see each other's bodies
+/// by a ray, with bodies staged at the same coordinates in each, and the world they leave parks the same tick; parking a world
+/// (its sleepers not connected) pauses its space and nothing in it moves or ticks, while every body keeps its layers, masks,
+/// disable mode and space, and waking it resumes exactly, a rigid body in a cabin included, and cabins three deep step with the
+/// sleeper's world; through a climb (the start world ticking on under the second sleeper), a descent stopped in its last 80 m,
+/// a climb back out and a whole descent, what the seam draws of the other world is handed back each time; and twenty worlds let
+/// go of under load are each freed only once their worker jobs are over. Then parking and waking timed. --minspec=1, windowed,
+/// holds the timing to today's worst frames.
 ///
 /// Run: .\tools\test.ps1 -Scene res://tests/WorldsTest.tscn  (timing: godot-q.ps1 -Console -After --minspec=1 --fixed-fps 60 --path prototypes/slice res://tests/WorldsTest.tscn)
 /// </summary>
@@ -96,6 +99,9 @@ public partial class WorldsTest : Node
         for (int i = 0; i < 60 * 180 && !moon.TryArrive(); i++) yield return 0;
         if (!Check(moon.Arrived, $"the moon's surface arrived ({moon.ArriveSteps})")) yield break;
         moon.Camera = _game.Camera;
+        // A second sleeper beside the local one: the point (ARCHITECTURE.md 2) that keeps another world running where a check needs it.
+        _secondFeet = _game.Survivor.WorldFeet + new Vector3(6f, 0f, 0f);
+        foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), _secondFeet, s => _second = s)) yield return x;
 
         bool costOnly = _args.GetValueOrDefault("only") == "cost"; // --only=cost: the timing alone
         if (!costOnly)
@@ -111,7 +117,22 @@ public partial class WorldsTest : Node
         }
         _frames = new FrameWindow(this);
         foreach (int x in Cost(surface, orbit)) yield return x;
-        if (!costOnly) foreach (int x in Seam(surface)) yield return x;
+        if (costOnly) yield break;
+        foreach (int x in Seam(surface)) yield return x;
+        foreach (int x in Changes()) yield return x;
+    }
+
+    Slice.Player.Sleeper _second;
+    Vector3 _secondFeet;
+
+    /// <summary>The second sleeper set in a world (on its ground, or in an orbit's space): a point on it from the next tick.</summary>
+    void Occupy(SurfaceZone z, Vector3 at) => _drive.Harness.MoveSleeper(_second, z, at);
+
+    /// <summary>Every sleeper connected or not, and the points settled at once: the worlds they are on run or park by them.</summary>
+    void Connect(bool on)
+    {
+        foreach (Slice.Player.Sleeper s in _game.Sleepers) s.Connected = on;
+        Worlds.Settle();
     }
 
     // ---- What a world is -----------------------------------------------------------------------
@@ -256,9 +277,9 @@ public partial class WorldsTest : Node
     IEnumerable<int> TwoWorlds(SurfaceZone a, SurfaceZone b)
     {
         string pair = $"{a.Name} and {b.Name}";
-        Run(b); // both running: the second woken for this
-        for (int i = 0; i < 10; i++) yield return 0;
         Vector3 p = _game.Survivor.WorldFeet + Vector3.Up * 400f;
+        Occupy(b, p + new Vector3(60f, 0f, 0f)); // both running: the second sleeper on b
+        for (int i = 0; i < 10; i++) yield return 0;
         GD.Print($"  staged in {pair}: P = 400 m over the sleeper's feet, {p:F1}; the slab in {a.Name} with its top 0.25 m over P, a box in each at P + 1.5 m up");
         var slab = (StaticBody3D)Box(a, p, new Vector3(4f, 0.5f, 4f), null);
         var resting = (RigidBody3D)Box(a, p + Vector3.Up * 1.5f, Vector3.One, Vector3.Zero);
@@ -283,8 +304,17 @@ public partial class WorldsTest : Node
         Check(inA.Count > 0 && (GodotObject)inA["collider"] == slab && inB.Count == 0,
             $"{pair}: a ray down through P meets the slab in {a.Name}'s world and nothing in {b.Name}'s ({(inB.Count > 0 ? ((Node)inB["collider"]).Name : "nothing")})");
         foreach (Node n in new Node[] { slab, resting, falling }) n.QueueFree();
-        Park(b);
-        yield return 0;
+        // Nobody on b any more: it parks the same tick, before anything in it ticks again.
+        var ticks = new Ticker { Name = "Ticker" };
+        b.AddChild(ticks);
+        for (int i = 0; i < 3; i++) yield return 0;
+        int was = ticks.Count;
+        Occupy(a, _secondFeet);
+        int left = ticks.Count;
+        for (int i = 0; i < 30; i++) yield return 0;
+        Check(was > 0 && Driver.Parked(b) && ticks.Count == left,
+            $"{pair}: with nobody on {b.Name} its world parks the same tick: {ticks.Count - left} ticks in 30 frames after the second sleeper left it ({was} while they were on it)");
+        ticks.QueueFree();
     }
 
     /// <summary>A staged box on the staged layer only: still (null velocity), or a rigid body moving at the velocity given.</summary>
@@ -304,18 +334,14 @@ public partial class WorldsTest : Node
 
     // ---- Parking -------------------------------------------------------------------------------
 
-    /// <summary>A world parked or woken: the game's own call.</summary>
-    static void Park(SurfaceZone z) => OwnWorld.Of(z).Park();
-
-    static void Run(SurfaceZone z) => OwnWorld.Of(z).Run();
-
     /// <summary>The world a node is held in, for its space: the nearest viewport with a world of its own, else the view's.</summary>
     static World3D WorldOf(Node n) => n.GetViewport().FindWorld3D();
 
     /// <summary>
-    /// The start surface parked with two rigid bodies drifting in it, one in its own world and one in the bunker's cabin, and a
-    /// node that counts its ticks. Parked: its space and the cabin's stop, nothing moves or ticks, and every body keeps its
-    /// layers, masks, disable mode and its place in its space. Woken: each goes on exactly as it was.
+    /// The start surface parked, by its points (its sleepers not connected), with two rigid bodies drifting in it, one in its own
+    /// world and one in the bunker's cabin, and a node that counts its ticks. Parked: its space and the cabin's stop, nothing
+    /// moves or ticks, and every body keeps its layers, masks, disable mode and its place in its space. Woken: each goes on
+    /// exactly as it was.
     /// </summary>
     IEnumerable<int> Parking(SurfaceZone s)
     {
@@ -338,7 +364,7 @@ public partial class WorldsTest : Node
         string Was(CollisionObject3D c) => $"{c.CollisionLayer}/{c.CollisionMask}/{c.DisableMode}/{SpaceOf(c)}";
         var before = bodies.ToDictionary(c => c, Was);
         Rid space = WorldOf(s).Space, cabin = WorldOf(aboard).Space;
-        Park(s);
+        Connect(false);
         yield return 0;
         var at = (Drifting: drifting.GlobalPosition, Aboard: aboard.Position, V: drifting.LinearVelocity, VAboard: aboard.LinearVelocity, Ticks: ticks.Count);
         for (int i = 0; i < 60; i++) yield return 0;
@@ -348,7 +374,7 @@ public partial class WorldsTest : Node
             $"parked, its physics space is paused ({(PhysicsServer3D.SpaceIsActive(space) ? "stepping" : "paused")}) and the bunker's cabin's with it ({(PhysicsServer3D.SpaceIsActive(cabin) ? "stepping" : "paused")})");
         Check(drifting.GlobalPosition == at.Drifting && aboard.Position == at.Aboard && ticks.Count == at.Ticks,
             $"parked, nothing moves or ticks for 60 ticks: drifted {drifting.GlobalPosition.DistanceTo(at.Drifting):F3} m, aboard {aboard.Position.DistanceTo(at.Aboard):F3} m, {ticks.Count - at.Ticks} ticks");
-        Run(s);
+        Connect(true);
         Vector3 v = drifting.LinearVelocity, vAboard = aboard.LinearVelocity; // as it wakes, before its first step
         for (int i = 0; i < 31; i++) yield return 0;
         float went = drifting.GlobalPosition.DistanceTo(at.Drifting), wentAboard = aboard.Position.DistanceTo(at.Aboard);
@@ -377,6 +403,9 @@ public partial class WorldsTest : Node
     {
         foreach (int x in _drive.Harness.Aboard()) yield return x;
         Vessel v = _game.Survivor.Seated;
+        foreach (int x in ThreeDeep(v)) yield return x;
+        var ticks = new Ticker { Name = "Ticker" };
+        surface.AddChild(ticks);
         int underSky = 0, inBand = 0;
         foreach (int x in _drive.Harness.Climb(() =>
                  {
@@ -386,6 +415,17 @@ public partial class WorldsTest : Node
                  })) yield return x;
         OrbitZone orbit = _game.Orbit;
         if (!Check(_game.InOrbit && v.Zone == orbit, "the Skiff climbs out into orbit")) yield break;
+        int ticked = ticks.Count;
+        double running = 0, parked = 0;
+        for (int i = 0; i < 60; i++) { yield return 0; running += _frames.Cpu; }
+        Check(_second.Body.Zone == surface && !Driver.Parked(surface) && ticks.Count - ticked >= 55,
+            $"with the local sleeper in orbit and a second sleeper on the start world, the start world keeps ticking: {ticks.Count - ticked} ticks in 60 frames ({(Driver.Parked(surface) ? "parked" : "running")})");
+        ticks.QueueFree();
+        // The second sleeper logs off: the start world parks. (Running, it would stream round the one focus, the local sleeper,
+        // and a descent onto it waits at the cap for ground that never streams under it, till slice 2 streams round every point.)
+        _second.Connected = false;
+        for (int i = 0; i < 60; i++) { yield return 0; parked += _frames.Cpu; }
+        GD.Print($"  timing the start world running undrawn: {(running - parked) / 60:F2} ms a frame of main thread CPU ({running / 60:F2} running, {parked / 60:F2} parked; its share is 1.5 ms)");
         Check(inBand > 0 && underSky == inBand, $"climbing the band the orbit is drawn under the surface's sky, lent to it: {underSky} of {inBand} ticks");
         foreach (int x in InOwnWorlds("over the band after the climb", surface, orbit, v)) yield return x;
 
@@ -413,6 +453,94 @@ public partial class WorldsTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
         NothingPhysicalOutsideAWorld(); // and after the crossings, what goes with the sleeper included
+    }
+
+    // ---- Worlds let go of under load ------------------------------------------------------------
+
+    /// <summary>
+    /// Twenty worlds of the start system made and let go of while their worker jobs run (the smallest bodies' first), half the cores
+    /// kept busy: none is freed while a job it started still runs, and nothing crashes. Two at most are on their way out at once.
+    /// </summary>
+    IEnumerable<int> Changes()
+    {
+        PlanetSurface.Skies.StarSystem model = Worlds.HomeSystem;
+        var bodies = model.Bodies.Where(b => b.Spec != null && b != model.Home && Worlds.OrbitOf(b) == null).OrderBy(b => b.Spec.WidthMeters).Take(3).ToList();
+        var going = new List<(SurfaceZone Zone, PlanetSurface.World.Generation Work)>();
+        int made = 0, busy = 0, late = 0;
+        void Watch()
+        {
+            for (int k = going.Count - 1; k >= 0; k--)
+            {
+                if (IsInstanceValid(going[k].Zone)) continue;
+                if (!going[k].Work.Idle) late++; // freed while a job of its own still ran
+                going.RemoveAt(k);
+            }
+        }
+        using (new Load(Math.Max(1, System.Environment.ProcessorCount / 2)))
+        {
+            for (int i = 0; i < 20 && bodies.Count > 0; i++)
+            {
+                for (int t = 0; t < 60 * 60 && going.Count >= 2; t++) { Watch(); yield return 0; }
+                Making m = Worlds.Make(bodies[i % bodies.Count], out bool started);
+                if (m == null || !started) continue;
+                for (int t = 0; t < 600 && (m.Surface == null || !m.Surface.Making) && !m.Ready; t++) { m.Step(); Watch(); yield return 0; }
+                for (int t = 0; t < 5; t++) { m.Step(); yield return 0; }
+                var zones = new[] { m.Surface, m.Orbit }.Where(z => z != null).ToList();
+                if (zones.Any(z => !z.Generation.Idle)) busy++;
+                Worlds.Unmake(m);
+                going.AddRange(zones.Select(z => (z, z.Generation)));
+                made++;
+            }
+            for (int t = 0; t < 60 * 120 && going.Count > 0; t++) { Watch(); yield return 0; }
+        }
+        Check(made == 20 && busy > 0 && late == 0 && going.Count == 0,
+            $"20 worlds made and let go of under load, {busy} while their worker jobs ran: none freed while a job of its own still ran ({late} late, {going.Count} not freed after two minutes, {made} made, of {bodies.Count} bodies of the start system with no world made yet)");
+    }
+
+    /// <summary>Some cores kept busy, till it is disposed.</summary>
+    sealed class Load : IDisposable
+    {
+        volatile bool _stop;
+
+        public Load(int threads)
+        {
+            for (int i = 0; i < threads; i++)
+                new System.Threading.Thread(() =>
+                {
+                    double x = 0;
+                    while (!_stop) x = Math.Sqrt(x + 1.0);
+                }) { IsBackground = true, Name = "Load" }.Start();
+        }
+
+        public void Dispose() => _stop = true;
+    }
+
+    /// <summary>
+    /// The local sleeper at the Skiff's controls, in its cabin, with two cabins staged inside that one, three deep, a counter in the
+    /// deepest: connected, the sleeper keeps their world running and every cabin up the chain steps with it; not connected (with
+    /// the second sleeper), all of it parks. (Nested ships aren't built yet, so the cabins past the first are staged worlds.)
+    /// </summary>
+    IEnumerable<int> ThreeDeep(Vessel v)
+    {
+        var second = new OwnWorld { Name = "StagedCabin2" };
+        var third = new OwnWorld { Name = "StagedCabin3" };
+        var deep = new Ticker { Name = "DeepTicker" };
+        v.Cabin.AddChild(second);
+        second.AddChild(third);
+        third.AddChild(deep);
+        _second.Connected = false; // the local sleeper aboard is the only point
+        for (int i = 0; i < 2; i++) yield return 0;
+        int was = deep.Count;
+        for (int i = 0; i < 10; i++) yield return 0;
+        int connected = deep.Count - was;
+        Connect(false);
+        was = deep.Count;
+        for (int i = 0; i < 10; i++) yield return 0;
+        int off = deep.Count - was;
+        Connect(true);
+        second.QueueFree();
+        Check(_game.Survivor.Aboard == v && connected >= 8 && off == 0,
+            $"a connected sleeper in a cabin keeps every world up its chain in play, three deep: {connected} ticks of 10 in the deepest while they are, {off} while they aren't ({(_game.Survivor.Aboard == v ? "aboard" : "not aboard")} the Skiff)");
     }
 
     /// <summary>Every drawn piece of the surface's sky (its cloud deck shown for the look) and of the Skiff in its own world's scenario.</summary>
@@ -517,15 +645,23 @@ public partial class WorldsTest : Node
     {
         for (int i = 0; i < 120; i++) yield return 0;
         GD.Print($"  nodes: the surface {Count(surface)}, the orbit {Count(orbit)}");
+        // Each wakes and parks by its points: the second sleeper in the orbit (not connected yet), the local one on the surface.
+        Occupy(orbit, _game.Survivor.WorldFeet + Vector3.Up * 400f);
+        _second.Connected = false;
+        Worlds.Settle();
         var call = new Dictionary<string, double>();
         for (int round = 1; round <= Rounds; round++)
             foreach (var (name, act) in new (string, Action)[]
                      {
                          ("nothing done", () => { }),
-                         ("wake the orbit", () => Run(orbit)),
-                         ("park the orbit", () => Park(orbit)),
-                         ("park the surface", () => Park(surface)),
-                         ("wake the surface", () => Run(surface)),
+                         ("the points settled", () => Worlds.Settle()),
+                         ("wake the orbit", () => { _second.Connected = true; Worlds.Settle(); }),
+                         ("park the orbit", () => { _second.Connected = false; Worlds.Settle(); }),
+                         ("park the surface", () => { _game.Local.Connected = false; Worlds.Settle(); }),
+                         ("wake the surface", () => { _game.Local.Connected = true; Worlds.Settle(); }),
+                         // What parking would pay if it reset interpolation under the world (the zone stands still, so it doesn't), and what a crossing's move pays for a vessel.
+                         ("reset the surface's interpolation", () => surface.ResetPhysicsInterpolation()),
+                         ("reset the bunker's interpolation", () => _game.Bunker.Ruin.Node.ResetPhysicsInterpolation()),
                      })
             {
                 for (int i = 0; i < Settle; i++) yield return 0;
@@ -538,6 +674,8 @@ public partial class WorldsTest : Node
             }
         foreach (var (name, ms) in call)
             GD.Print($"  timing {name}, worst of {Rounds} rounds: the call {ms:F1} ms, worst frame {_frames.Worst[name]}");
+        Occupy(surface, _secondFeet);
+        _second.Connected = true;
         if (!_args.ContainsKey("minspec") || !Windowed) yield break;
         foreach (string name in new[] { "wake the orbit", "park the orbit", "park the surface", "wake the surface" })
             Check(_frames.Worst[name].Cpu <= 16.7, $"{name} on the min-spec stand-in: worst frame {_frames.Worst[name].Cpu:F1} ms of main thread CPU, within the 16.7 ms budget");

@@ -67,7 +67,7 @@ public partial class Underworld : Node3D
     {
         _built ??= Zone.Planet.StartTown?.Under?.Built;
         if (_built == null) return;
-        if (_airTask == null) { UnderBuilt b = _built; _airTask = Task.Run(() => { var air = IncidentalFauna.OpenAir(b); return (air, IncidentalFauna.Cells(b, air).ToList()); }); }
+        if (_airTask == null) { UnderBuilt b = _built; _airTask = Zone.Generation.Run(_ => { var air = IncidentalFauna.OpenAir(b); return (air, IncidentalFauna.Cells(b, air).ToList()); }); }
         if (!_airTask.IsCompleted) return;
         if (_airTask.IsFaulted) { _built = null; return; }
         (_air, _cells) = _airTask.Result;
@@ -122,7 +122,7 @@ public partial class Underworld : Node3D
         UnderBuilt b = _built;
         HashSet<PInt3> air = _air;
         ulong seed = Zone.Planet.Spec.Seed ^ 0x5E3E;
-        spot.Filling = Task.Run(() => GalHack.Testing.AllocMeter.Measure("underworld", () =>
+        spot.Filling = Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("underworld", () =>
         {
             // The sim and its ground are made here too: its terrain reads the planet at hundreds of points.
             var terrain = new WTerrain(Height, 40f);

@@ -244,7 +244,7 @@ public partial class PoiPlaces : Node3D
         PlanetSurface.World.PlanetWorld planet = Zone.Planet;
         FactionRecord sleepers = Sleepers;
         WildlifePatch wild = Zone.Wildlife;
-        return Task.Run(() => GalHack.Testing.AllocMeter.Measure("place build", () =>
+        return Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("place build", () =>
         {
             GalHack.Testing.AllocMeter.Measure("  its instance", () => memory.Inst);
             GalHack.Testing.AllocMeter.Measure("  its world's life", () => wild.Life); // (an airless world rolls it here, on first need, not on arrival)

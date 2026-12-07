@@ -59,7 +59,7 @@ public partial class RuinLoot : Node
             if (at.DistanceTo(focus) > Reach) continue;
             _done.Add(ruin);
             WorldProfile profile = Zone.Planet.Profile;
-            _spawn = Task.Run(() => (ruin, ruin.Spawn(profile)));
+            _spawn = Zone.Generation.Run(_ => (ruin, ruin.Spawn(profile)));
             return;
         }
     }
