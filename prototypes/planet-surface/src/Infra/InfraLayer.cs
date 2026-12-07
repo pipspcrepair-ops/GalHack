@@ -303,8 +303,6 @@ public partial class InfraLayer : Node3D
         tile.BreakablesJob = Task.Run(() => BreakablesOf(tile, pieces));
     }
 
-
-
     // ---- the network's own pieces ---------------------------------------------------------------
 
     static IEnumerable<Piece> NetworkPieces(PlanetWorld world)

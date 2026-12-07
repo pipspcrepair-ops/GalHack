@@ -31,8 +31,8 @@ public readonly struct TileGrid
     /// <summary>A tile index taken round the map onto the canonical one.</summary>
     public (int I, int J) Canonical(int i, int j) => (Mod(i, CountX), Mod(j, CountZ));
 
-    /// <summary>The tile a point (canonical or not) lies in.</summary>
-    public (int I, int J) Of(double x, double z) => Canonical((int)Math.Floor(x / Size), (int)Math.Floor(z / Size));
+    /// <summary>The tile a point (canonical or not) lies in: the point taken round the map first, as the last tile is cut short.</summary>
+    public (int I, int J) Of(double x, double z) => ((int)(Mod(x, Width) / Size), (int)(Mod(z, Height) / Size));
 
     /// <summary>One key for a tile index (canonical), for a layer's dictionary.</summary>
     public static long Key(int i, int j) => (long)i << 32 | (uint)j;

@@ -447,7 +447,7 @@ public partial class WorldsTest : Node
             p += surface.WrapOf(p);
             if (surface.Grounds.Top(p.X, p.Z) > sea + 1f) far = p;
         }
-        if (!Check(far != Vector3.Zero, "dry ground 700 m off the local sleeper for the second one")) yield break;
+        if (!Check(far != Vector3.Zero, "two sleepers far apart on one world both have ground under them, and collision, from streaming: dry ground 700 m off the local sleeper for the second one")) yield break;
         Vector3 feet = Occupy(surface, far);
         int unlive = surface.Streamer.EnteredUnlive, waited = 0;
         while (waited < 60 * 10 && !surface.Streamer.CollisionAround(feet, TerrainStreamerColumns)) { waited++; yield return 0; }
