@@ -104,8 +104,8 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>Made in play (a warp's destination), not behind the loading screen: its wrecks are drawn and made solid a chunk at a time once it runs, so no piece of setting it up is a hitch.</summary>
     public bool DrawLater { get; init; }
 
-    /// <summary>Its paint and its wrecks are made (worker threads); it can enter the scene.</summary>
-    public bool Prepared => _preparing.IsCompletedSuccessfully && _preparedOf.Current;
+    /// <summary>Its paint and its wrecks are made (worker threads); it can enter the scene. (Not <see cref="SurfaceZone.Prepared"/>, a destination's point state.)</summary>
+    public bool Painted => _preparing.IsCompletedSuccessfully && _preparedOf.Current;
 
     /// <summary>Complete, in the scene, ready for anyone to cross into.</summary>
     public bool Ready { get; private set; }
@@ -156,15 +156,12 @@ public partial class OrbitZone : SurfaceZone
         });
     }
 
-    /// <summary>Waits for its data (tests and screenshots, which have nothing else to do).</summary>
-    public void WaitUntilPrepared() => _preparing.Wait();
-
-    /// <summary>The globe's paint (once prepared): its look is the sky's look too.</summary>
-    public GlobePaint Paint => Prepared ? _preparing.Result.paint : null;
+    /// <summary>The globe's paint (once painted): its look is the sky's look too.</summary>
+    public GlobePaint Paint => Painted ? _preparing.Result.paint : null;
 
 
-    /// <summary>The wreck plans (once prepared): where every wreck floats.</summary>
-    public IReadOnlyList<DerelictPlan> Plans => Prepared ? _preparing.Result.wrecks : Array.Empty<DerelictPlan>();
+    /// <summary>The wreck plans (once painted): where every wreck floats.</summary>
+    public IReadOnlyList<DerelictPlan> Plans => Painted ? _preparing.Result.wrecks : Array.Empty<DerelictPlan>();
 
     public override void _Ready()
     {
@@ -234,7 +231,7 @@ public partial class OrbitZone : SurfaceZone
 
     IEnumerable<int> Build()
     {
-        if (!Prepared) throw new InvalidOperationException($"{Name}: set up before its paint and wrecks were made for it");
+        if (!Painted) throw new InvalidOperationException($"{Name}: set up before its paint and wrecks were made for it");
         var (paint, wrecks) = _preparing.Result;
         foreach (int x in Space.Setup(paint?.Look, Below?.Sky ?? _lit, Home.Seen, Rules.Space, Surfaces, (float)Rules.Globe.Atmosphere)) yield return x;
         yield return 0;

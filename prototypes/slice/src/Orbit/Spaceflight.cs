@@ -168,7 +168,7 @@ public partial class Spaceflight : Node
         if (Orbit == null) return;
         if (!Orbit.IsInsideTree())
         {
-            if (Orbit.Prepared) Worlds.AddWorld(Orbit);
+            if (Orbit.Painted) Worlds.AddWorld(Orbit);
             return;
         }
         Orbit.BuildStep();
