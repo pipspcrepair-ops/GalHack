@@ -23,8 +23,9 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **The Belt**: the personal toolbar is called the Belt; "bag" means only the death drop (4 Dec) → §8, §13
 - **One Home flag**: Home is the structure holding your home cryopod; auto-transmit sends there (4 Dec, agreed) → §18 "Home and auto-transmit"
 - **Crash suit**: the orange crash suit is Light armour, the default with nothing else on (4 Dec) → §9
-- **Unlocks per sleeper**: a cyber module unlocks only for the sleeper who uses it; teammates may use the device, only that sleeper can order it made. "only the teammate who used the cyber module can order a fabrication of it" (4 Dec) → §7 "Per player"
-- **Skill points, not level bands**: points buy tree nodes with prerequisites; spare points are tradeable; cyber modules and finds reveal branches. "reward players skill points" (4 Dec) → §7 "Tech tree"
+- **Unlocks per sleeper**: an unlock is the sleeper's own; teammates may use the device, only that sleeper can order it made. "only the teammate who used the cyber module can order a fabrication of it" (4 Dec) → §7 "Per player"
+- **Finds reveal branches, no cyber modules**: the first time a sleeper holds a found thing (anything: weapons, armour, devices, tools, blocks such as precursor plating), its branch is revealed for them; nodes still cost skill points; per sleeper, and things can be passed round. "I reveals the branch", "Everything. If we want to unlock precursor plating, we need to recover precursor plating", "Still per player. Players can pass it around." (7 Dec) → §7 "Tech tree", root-fix-tasks.md F39
+- **Skill points, not level bands**: points buy tree nodes with prerequisites; spare points are tradeable; finds reveal branches. "reward players skill points" (4 Dec) → §7 "Tech tree"
 - **Gravity by size**: 0.2 g on 8 km worlds and moons, 1 g at 16 km, 2.2 g at 32 km, 5 g at 64 km (22 Nov; the 0.2 and 2.2 g figures are Planning's reading, from Planning's notes) → §8, solar-systems.md §8
 
 ### Tools, gathering and crafting
@@ -165,7 +166,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Faster dives**: gravity speeds a ship's fall past the 70 m/s cap, up to a limit the air sets. "One thing that would be considering moving forward, is the acceleration aspect of gravity ... why restrict speed when going downwards?" (6 Dec). First a measure on the minimum-spec stand-in, after T1.11 and T4.10: dives at 100, 150 and 200 m/s on several world types, for ground collision ready in time, pop-in and frame time; fast falls also need continuous collision (2.5 m a tick at 150 m/s) → §14 "Top speed", root-fix-tasks.md T1.11
 - **More world kinds**: steppe, archipelago, highland and oasis (in the layer list, no generator variant) and the 25 layer types with no terrain yet (ocean, toxic, tundra, ice moon, cratered moon and others) join the test rotation when built; later. "later list. The priority now is the original intent of the fix list" (6 Dec) → root-fix-tasks.md T1.15
 - **Water scooping** (4 Dec, answer 28): a ship component scoops water for unrefined fuel → §13
-- **Speciality armour** (4 Dec, answer 41): cyber-module unlocks for high gravity, acid and similar → §9
+- **Speciality armour** (4 Dec, answer 41): unlocks for high gravity, acid and similar, revealed by finding a piece (7 Dec) → §9
 - **Laser drills** (4 Dec, answer 1): highly effective drills after the analog ones → §9
 - **Chainsaw and harvester blades** (4 Dec, answer 1): extract materials from trees, animals and NPCs once introduced → §9
 - **Vharn scouts and outposts on rim worlds** (4 Dec, answer 7): once their ships, POIs and faction AI exist → §1, §7
