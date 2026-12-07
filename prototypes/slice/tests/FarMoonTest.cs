@@ -258,7 +258,7 @@ public partial class FarMoonTest : Node
             }
         }
         if (!making)
-            foreach (int x in _drive.Pilot.FlyTo(v, OverTheMoon, 300f, 900f))
+            foreach (int x in _drive.Pilot.FlyTo(v, OverTheMoon, 300f, 400f)) // its world is made ahead well before the seam: 80 km at the speed cap
             {
                 if (making = BeingMade()) break;
                 yield return x;
