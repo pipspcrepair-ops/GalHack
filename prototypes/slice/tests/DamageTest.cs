@@ -99,7 +99,7 @@ public partial class DamageTest : Node
     N.Vector3 Spot(float east, float height)
     {
         Vector3 p = _game.Survivor.WorldFeet + new Vector3(east, 0f, 40f);
-        Vector3 g = Zone.GroundAt(p.X, p.Z);
+        Vector3 g = Zone.Grounds.NaturalAt(p.X, p.Z);
         return new N.Vector3(g.X, g.Y + height, g.Z);
     }
 

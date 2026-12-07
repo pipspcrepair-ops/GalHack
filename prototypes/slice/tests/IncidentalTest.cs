@@ -207,9 +207,9 @@ public partial class IncidentalTest : Node
         foreach (var (kind, x, z, r) in sites)
         {
             var at = game.Surface.Planet.NearestCopy(new Vector3((float)x, 0f, (float)z), game.Survivor.WorldFeet);
-            at.Y = game.Surface.Planet.GroundHeight(Planets.Gen.Mathx.WrapX(at.X, game.Surface.Planet.Width), Planets.Gen.Mathx.Wrap(at.Z, game.Surface.Planet.Height)) + 0.5f;
+            at.Y = game.Surface.Planet.Terrain.Natural(at.X, at.Z) + 0.5f;
             var stand = at + new Vector3(60f, 0f, 0f);
-            stand.Y = game.Surface.Planet.GroundHeight(Planets.Gen.Mathx.WrapX(stand.X, game.Surface.Planet.Width), Planets.Gen.Mathx.Wrap(stand.Z, game.Surface.Planet.Height)) + 0.5f;
+            stand.Y = game.Surface.Planet.Terrain.Natural(stand.X, stand.Z) + 0.5f;
             game.Survivor.PlaceOutside(new System.Numerics.Vector3(stand.X, stand.Y, stand.Z));
             int found = 0;
             for (int i = 0; i < 900 && found == 0; i++)

@@ -298,7 +298,7 @@ public partial class CoreTest : Node
     {
         GD.Print("-- a base flies, and comes down a base --");
         _site += new Vector3(30f, 0f, 0f);
-        Vector3 ground = _game.Zone.GroundAt(_site.X, _site.Z);
+        Vector3 ground = _game.Zone.Grounds.NaturalAt(_site.X, _site.Z);
         _game.Survivor.PlaceOutside((ground + new Vector3(0f, 1f, 10f)).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
         ShipHandling.Handling.Tunables tune = Data.Handling;
@@ -353,7 +353,7 @@ public partial class CoreTest : Node
 
         GD.Print("-- a base with nothing to fly on --");
         _site += new Vector3(-60f, 0f, 0f);
-        ground = _game.Zone.GroundAt(_site.X, _site.Z);
+        ground = _game.Zone.Grounds.NaturalAt(_site.X, _site.Z);
         _game.Survivor.PlaceOutside((ground + new Vector3(0f, 1f, 8f)).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
         Structure bare = CoreCraft.Ship(Data.Catalogue, thrusters: false, _ => true);

@@ -52,7 +52,7 @@ public partial class Staging
         Vector3 eye = foot + outward * 7.5f - along * 2.5f + Vector3.Up * 1.7f;
         // The sleeper stands behind the camera, out of the frame.
         Vector3 behind = foot + outward * 10f;
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(behind.X, behind.Z) + Vector3.Up * 0.2f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(behind.X, behind.Z) + Vector3.Up * 0.2f).ToNumerics());
         foreach (int x in _drive.UntilSettled(20)) yield return x;
         _game.FixedCamera = new Transform3D(Basis.LookingAt((foot + Vector3.Up * 1.6f - eye).Normalized(), Vector3.Up), eye);
         if (_args.GetValueOrDefault("hud") == "0") _game.Visor.Visible = false;
@@ -90,7 +90,7 @@ public partial class Staging
             Vector3 at = planet.NearestCopy(new Vector3(ruin.OriginX + (l0.X + h0.X + 1) * 0.5f, ruin.OriginY + l0.Y, ruin.OriginZ + (l0.Z + h0.Z + 1) * 0.5f), from);
             Vector3 o0 = new(f0.X, 0f, f0.Z);
             Vector3 near = at + o0 * 12f;
-            _game.Survivor.PlaceOutside((_game.Zone.GroundAt(near.X, near.Z) + Vector3.Up * 0.2f).ToNumerics());
+            _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(near.X, near.Z) + Vector3.Up * 0.2f).ToNumerics());
             foreach (int x in _drive.UntilSettled()) yield return x;
             foreach (int x in _drive.Wait(600)) yield return x;
             GD.Print($"(doorway: {ruin.Layout.Name} [{ruin.Family.Id}] {ruin.State}, {h0.Y - l0.Y + 1} m tall, at {at})");
@@ -136,7 +136,7 @@ public partial class Staging
         {
             Vector3 spot = Play.FlatSpot(_game.Start, 60f + 40f * attempt, 2.2f, 0.5f + attempt * 0.5f, span: 16f);
             Vector3 stand = spot + Vector3.Back * 14f;
-            _game.Survivor.PlaceOutside((_game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
+            _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
             foreach (int x in _drive.UntilSettled(20)) yield return x;
             _game.Survivor.Yaw = 0f;
             _game.Survivor.Pitch = 0f;

@@ -44,7 +44,7 @@ public sealed partial class Staging
         {
             Vector3 middle = planet.NearestCopy(new Vector3((float)city.CenterX, 0f, (float)city.CenterZ), start);
             PoiSite first = planet.Pois.Where(s => s.Siting == "city").OrderBy(s => _game.Places.DistanceTo(s, middle)).First();
-            Vector3 feet = middle with { Y = _game.Zone.GroundAt(middle.X, middle.Z).Y + 0.2f };
+            Vector3 feet = middle with { Y = _game.Zone.Grounds.Natural(middle.X, middle.Z) + 0.2f };
             foreach (int x in GoTo(first, feet)) yield return x;
             foreach (int x in _drive.Wait(240)) yield return x;
             // Out into the open: the clearest of a few spots round the middle, looking at the nearest buildings.
@@ -57,7 +57,7 @@ public sealed partial class Staging
                 for (float r = 0f; r <= 24f; r += 8f)
                 {
                     Vector3 c = middle + new Vector3(MathF.Cos(a * MathF.Tau / 12f), 0f, MathF.Sin(a * MathF.Tau / 12f)) * r;
-                    c.Y = _game.Zone.GroundAt(c.X, c.Z).Y + 1.7f;
+                    c.Y = _game.Zone.Grounds.Natural(c.X, c.Z) + 1.7f;
                     float open = 0f;
                     for (int k = 0; k < 8; k++)
                     {
@@ -172,7 +172,7 @@ public sealed partial class Staging
                 if (p != null)
                 {
                     Vector3 eye = p.WorldOf(run.Cells[0], 2.7f);
-                    eye.Y = Math.Max(eye.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f);
+                    eye.Y = Math.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f);
                     foreach (int x in Frame(eye, p.WorldOf(run.Cells[Math.Min(run.Cells.Count - 1, 24)], 1f), Name("roads-standing"))) yield return x;
                     foreach (int x in SurfAir(p, Name("roads-above"))) yield return x;
                 }
@@ -206,7 +206,7 @@ public sealed partial class Staging
                 {
                     Vector3 at = p.WorldOf(f.Cell, 0.6f);
                     Vector3 eye = at + new Vector3(f.Out.X, 0f, f.Out.Z) * 5f + new Vector3(f.Out.Z, 0f, f.Out.X) * 1.5f;
-                    eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.6f;
+                    eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.6f;
                     foreach (int x in Frame(eye, at, Name("fence"))) yield return x;
                 }
             }
@@ -229,7 +229,7 @@ public sealed partial class Staging
         int near = Enumerable.Range(0, road.Count).OrderBy(i => Mathf.Abs((float)Planets.Gen.Mathx.WrapDelta(road.X[i] - ruin.Center.X, planet.Width)) + Mathf.Abs((float)Planets.Gen.Mathx.WrapDelta(road.Z[i] - ruin.Center.Z, planet.Height))).First();
         int at = Math.Clamp(near - (int)(24 / PlanetSurface.Infra.InfraNetwork.Spacing), 0, road.Count - 1);
         Vector3 stand = planet.NearestCopy(new Vector3((float)road.X[at], road.Y[at], (float)road.Z[at]), from);
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y + 0.2f;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         _game.Survivor.PlaceOutside(stand.ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(600)) yield return x;
@@ -265,7 +265,7 @@ public sealed partial class Staging
             eye = gate + new Vector3(f.X, 0f, f.Z) * 14f + Vector3.Up * 1.7f;
             look = gate + Vector3.Up * 3f;
         }
-        eye.Y = Math.Max(eye.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f);
+        eye.Y = Math.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f);
         foreach (int x in Frame(eye, look, file)) yield return x;
     }
 
@@ -301,7 +301,7 @@ public sealed partial class Staging
     {
         var lo = p.Site.Footprint.Min; var hi = p.Site.Footprint.Max;
         Vector3 mid = _game.Zone.Planet.NearestCopy(new Vector3((lo.X + hi.X + 1) * 0.5f, 0f, (lo.Z + hi.Z + 1) * 0.5f), _game.Survivor.WorldFeet);
-        mid.Y = _game.Zone.GroundAt(mid.X, mid.Z).Y;
+        mid.Y = _game.Zone.Grounds.Natural(mid.X, mid.Z);
         float r = Math.Max(30f, Math.Max(hi.X - lo.X, hi.Z - lo.Z) * 0.6f);
         Vector3 sun = _game.Zone.Sky.ToSun with { Y = 0f };
         Vector3 back = sun.LengthSquared() > 0.01f ? sun.Normalized() : Vector3.Back;
@@ -369,7 +369,7 @@ public sealed partial class Staging
         Vector3 back = (eye - look) with { Y = 0f };
         back = back.LengthSquared() > 0.01f ? back.Normalized() : Vector3.Back;
         Vector3 feet = eye + back * 3f;
-        feet.Y = _game.Zone.GroundAt(feet.X, feet.Z).Y + 0.2f;
+        feet.Y = _game.Zone.Grounds.Natural(feet.X, feet.Z) + 0.2f;
         _game.Survivor.PlaceOutside(feet.ToNumerics());
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(settle)) yield return x;

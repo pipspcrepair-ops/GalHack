@@ -18,7 +18,7 @@ public sealed partial class Staging
     {
         Vector3 at = v.Body.Position.ToGodot();
         Vector3 eye = at + new Vector3(distance, 0f, distance * 0.6f);
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 2.2f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 2.2f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt((at - eye).Normalized(), Vector3.Up), eye);
     }
 
@@ -93,7 +93,7 @@ public sealed partial class Staging
         // Set the craft down out of the way and walk to a base with everything a ship needs on it.
         _game.Survivor.StandUp();
         site += new Vector3(30f, 0f, 0f);
-        Vector3 ground = _game.Zone.GroundAt(site.X, site.Z);
+        Vector3 ground = _game.Zone.Grounds.NaturalAt(site.X, site.Z);
         _game.Survivor.PlaceOutside((ground + new Vector3(0f, 1f, 10f)).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
         var tune = _game.Zone.Data.Handling;

@@ -489,7 +489,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         // The surface a strike or a whirl stands on: the water's where there is water over the ground.
         sim.GroundHeight = (x, z) =>
         {
-            float ground = planet.GroundHeight(Mathx.WrapX(x, planet.Width), Mathx.Wrap(z, planet.Height));
+            float ground = planet.Terrain.Natural(x, z);
             return planet.WaterSurfaceAt(new Vector3(x, 0f, z)) is float water && water > ground ? water : ground;
         };
         sim.WorldSize = new Vector2((float)planet.Width, (float)planet.Height);
@@ -564,7 +564,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         {
             float px = x + (k == 1 ? 60f : k == 2 ? -60f : 0f), pz = z + (k == 3 ? 60f : k == 4 ? -60f : 0f);
             if (planet.WaterSurfaceAt(new Vector3(px, 0f, pz)) is not float water) return false;
-            if (water - planet.GroundHeight(Mathx.WrapX(px, planet.Width), Mathx.Wrap(pz, planet.Height)) < 1.5f) return false;
+            if (water - planet.Terrain.Natural(px, pz) < 1.5f) return false;
         }
         return true;
     }
@@ -707,7 +707,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         {
             TreesThrown++;
             _trees.Hole(root, MathF.Max(0.6f, tree.Extents.X * 3f));
-            FlungTree flung = _trees.Throw(root, throwV + t.Velocity, height, tree.Extents.X, leaf, (x, z) => Zone.GroundAt(x, z).Y, Zone.Physics.Zone.Strength, _felledMesh, _felledTurn, _felledTint);
+            FlungTree flung = _trees.Throw(root, throwV + t.Velocity, height, tree.Extents.X, leaf, (x, z) => Zone.Grounds.Natural(x, z), Zone.Physics.Zone.Strength, _felledMesh, _felledTurn, _felledTint);
             LastThrown = (_felledBounds, flung.Bounds);
         }
         else Topple(tree, root, away, height, leaf);

@@ -27,7 +27,7 @@ public partial class VehicleGroundTest
         Check(_game.Pack.Hand == Slice.Items.HandKind.Vehicle, "Survival: the hover bike, on the toolbar and picked, is in hand as a vehicle");
         _game.Survivor.Yaw = YawOf(way);
         Vector3 feet = _game.Survivor.WorldFeet;
-        foreach (int x in _drive.LookAt(_game.Zone.GroundAt(feet.X + way.X * 2.5f, feet.Z + way.Z * 2.5f), 6)) yield return x;
+        foreach (int x in _drive.LookAt(_game.Zone.Grounds.NaturalAt(feet.X + way.X * 2.5f, feet.Z + way.Z * 2.5f), 6)) yield return x;
         int bikes = _game.Bikes.All.Count;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(20)) yield return x;

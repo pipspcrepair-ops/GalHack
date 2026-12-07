@@ -229,7 +229,7 @@ public partial class VehicleGroundTest
             for (int i = 0; i < 600 && !_game.Survivor.Body.OnFloor; i++) yield return 0;
             _game.Suit.Vitals.Health = _game.Suit.Sim.Data.Vitals.Health.Max; // the throw's hurt is not what this checks
             Vector3 beside = bike.Position - bike.Right * 1.5f;
-            _game.Survivor.PlaceOutside((_game.Zone.GroundAt(beside.X, beside.Z) + Vector3.Up * 0.2f).ToNumerics());
+            _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(beside.X, beside.Z) + Vector3.Up * 0.2f).ToNumerics());
             foreach (int x in _drive.Wait(20)) yield return x;
             Check(_game.Survivor.Mount(bike), $"{mode}: back on the hover bike after the tornado");
         }

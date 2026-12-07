@@ -274,7 +274,7 @@ public partial class Game
         s.Clear();
         from.Reconcile();
         Vector3 look = Local.Body.WorldLook();
-        Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f + Vector3.Up * 0.3f, Claim.Sleepers, Local);
+        Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f, Claim.Sleepers, Local);
     }
 
     // ---- Death and the bag ----------------------------------------------------------------------

@@ -41,16 +41,16 @@ public sealed partial class Staging
         var site = pick.Place;
         GD.Print($"(strike: {strike} beside {site.Name}, {Dist(site.Center.X, site.Center.Z, strike.X, strike.Z):F0} m from its middle, blasted {site.Instance.Blasted:F2})");
         Vector3 gz = world.NearestCopy(new Vector3((float)strike.X, 0f, (float)strike.Z), from);
-        gz.Y = world.GroundHeight(Mathx.WrapX(gz.X, W), Mathx.Wrap(gz.Z, H));
+        gz.Y = world.Terrain.Natural(Mathx.WrapX(gz.X, W), Mathx.Wrap(gz.Z, H));
         Vector3 place = world.NearestCopy(new Vector3((float)site.Center.X, 0f, (float)site.Center.Z), gz);
-        place.Y = world.GroundHeight(Mathx.WrapX(place.X, W), Mathx.Wrap(place.Z, H));
+        place.Y = world.Terrain.Natural(Mathx.WrapX(place.X, W), Mathx.Wrap(place.Z, H));
         Vector3 toPlace = new Vector3(place.X - gz.X, 0f, place.Z - gz.Z).Normalized();
         foreach (var (tag, back, up, side) in new[] { ("ground", strike.Crater * 1.6f + 30f, (float)Num("up", 18), 0.35f), ("air", strike.Crater * 2.5f + 160f, 150f, 0.15f) })
         {
             // Across the bowl toward the place, a little off its line.
             Vector3 dir = (toPlace + toPlace.Cross(Vector3.Up) * side).Normalized();
             Vector3 feet = gz - dir * back;
-            feet.Y = world.GroundHeight(Mathx.WrapX(feet.X, W), Mathx.Wrap(feet.Z, H)) + 0.5f;
+            feet.Y = world.Terrain.Natural(Mathx.WrapX(feet.X, W), Mathx.Wrap(feet.Z, H)) + 0.5f;
             _game.Survivor.PlaceOutside(feet.ToNumerics());
             Vector3 eye = feet + Vector3.Up * up;
             Vector3 look = gz.Lerp(place, tag == "ground" ? 0.45f : 0.4f) + Vector3.Up * (tag == "ground" ? 2f : 0f);
@@ -131,7 +131,7 @@ public sealed partial class Staging
         int round = world.Blasts.Count(b => b.Bowl && Dist(b.X, b.Z, centre.X, centre.Z) < 160);
         GD.Print($"(craters {pick}: {centre}, {round} craters within 160 m, {world.Blasts.Count(b => b.Bowl)} on the world, age {world.Reading.Age:F2}, {world.Pois.Count(p => Dist(p.Center.X, p.Center.Z, centre.X, centre.Z) < centre.Crater + 700)} places within {centre.Crater + 700:F0} m)");
         Vector3 gz = world.NearestCopy(new Vector3((float)centre.X, 0f, (float)centre.Z), start);
-        gz.Y = world.GroundHeight(Mathx.WrapX(gz.X, W), Mathx.Wrap(gz.Z, H));
+        gz.Y = world.Terrain.Natural(Mathx.WrapX(gz.X, W), Mathx.Wrap(gz.Z, H));
         // From the side the sun lights, so the bowls' far walls catch it; a ground zero from over its ring of ruins, toward the crater.
         Vector3 toSun = new Vector3(_game.Zone.Sky.ToSun.X, 0f, _game.Zone.Sky.ToSun.Z);
         Vector3 dir = toSun.LengthSquared() > 1e-4f ? -toSun.Normalized() : Vector3.Forward;
@@ -145,7 +145,7 @@ public sealed partial class Staging
             foreach (var t in world.Source.Stamps.Where(t => t.Shape != GalHack.Terrain.StampShape.Bowl && Dist(t.CenterX, t.CenterZ, centre.X, centre.Z) < centre.Crater * 1.5)) GD.Print($"(craters: a stamp left in the bowl: {t.Name} at {t.CenterX:F0},{t.CenterZ:F0})");
         }
         Vector3 feet = gz - dir * back;
-        feet.Y = world.GroundHeight(Mathx.WrapX(feet.X, W), Mathx.Wrap(feet.Z, H)) + 0.5f;
+        feet.Y = world.Terrain.Natural(Mathx.WrapX(feet.X, W), Mathx.Wrap(feet.Z, H)) + 0.5f;
         _game.Survivor.PlaceOutside(feet.ToNumerics());
         Vector3 eye = feet + Vector3.Up * up;
         // From the ground, over the nearest hole to the ones beyond it.
@@ -163,7 +163,7 @@ public sealed partial class Staging
         Snap(pick);
         if (pick == "gz")
         {
-            float At(double d) => world.GroundHeight(Mathx.WrapX(gz.X + dir.X * d, W), Mathx.Wrap(gz.Z + dir.Z * d, H));
+            float At(double d) => world.Terrain.Natural(Mathx.WrapX(gz.X + dir.X * d, W), Mathx.Wrap(gz.Z + dir.Z * d, H));
             GD.Print($"(craters gz: ground at zero {At(0):F1}, half way {At(centre.Crater * 0.5):F1}, rim {At(centre.Crater):F1}, 1.3 radii {At(centre.Crater * 1.3):F1}, 2 radii {At(centre.Crater * 2):F1}; depth {centre.Depth:F1}, rim {centre.Rim:F1})");
         }
         GD.Print($"(craters {pick}: eye {eye}, settled {_game.Zone.Streamer.Settled}, weather {_game.Zone.Weather.Sim.Current})");

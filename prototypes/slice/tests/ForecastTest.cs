@@ -117,7 +117,7 @@ public partial class ForecastTest : Node
     /// <summary>Stands the survivor at a place on the ground and lets the area link settle.</summary>
     static IEnumerable<int> Stand(Game.Game game, Driver drive, Vector3 at)
     {
-        game.Survivor.PlaceOutside((at with { Y = game.Zone.GroundAt(at.X, at.Z).Y + 0.3f }).ToNumerics());
+        game.Survivor.PlaceOutside((at with { Y = game.Zone.Grounds.Natural(at.X, at.Z) + 0.3f }).ToNumerics());
         foreach (int x in drive.Wait(20)) yield return x;
     }
 

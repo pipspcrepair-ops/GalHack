@@ -63,15 +63,15 @@ public partial class Schools : Node3D
     }
 
     /// <summary>A spot for a school in the water near a point (zone frame): its bed and surface, deep enough to swim in; null if none was found.</summary>
-    public static (Vector3 At, float Bed, float Surface)? Place(GalHack.Terrain.PlanetTerrainSource source, double width, double height, Vector3 around, float near, float far, Rng rng)
+    public static (Vector3 At, float Bed, float Surface)? Place(GalHack.Terrain.Ground ground, Vector3 around, float near, float far, Rng rng)
     {
         for (int attempt = 0; attempt < 10; attempt++)
         {
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(near, far);
             float x = around.X + MathF.Cos(a) * r, z = around.Z + MathF.Sin(a) * r;
-            double wx = Mathx.WrapX(x, width), wz = Mathx.Wrap(z, height);
-            if (!source.WaterSurfaceAt(wx, wz, out float surface)) continue;
-            float bed = source.SurfaceHeight(wx, wz);
+            double wx = Mathx.WrapX(x, ground.Width), wz = Mathx.Wrap(z, ground.Height);
+            if (!ground.Source.WaterSurfaceAt(wx, wz, out float surface)) continue;
+            float bed = ground.Natural(wx, wz);
             if (surface - bed < 0.9f) continue;
             return (new Vector3(x, Mathf.Lerp(bed + 0.35f, surface - 0.35f, rng.Range(0.3f, 0.7f)), z), bed, surface);
         }
@@ -141,7 +141,7 @@ public partial class Schools : Node3D
             for (int i = _schools.Count - 1; i >= 0; i--)
                 if (WildSim.Flat(Planet.NearestCopy(_schools[i].Center, eye) - eye).Length() > Drop) _schools.RemoveAt(i);
             var rng = Rng.For(Seed, "schools", ++_rolls);
-            if (_schools.Count < MostSchools && Place(Planet.Source, Planet.Width, Planet.Height, eye, Near, Keep, rng) is { } spot)
+            if (_schools.Count < MostSchools && Place(Planet.Terrain, eye, Near, Keep, rng) is { } spot)
                 _schools.Add(new School
                 {
                     Center = spot.At, Bed = spot.Bed, Surface = spot.Surface, Count = rng.Int(8, 24), Radius = rng.Range(0.8f, 2.2f), Phase = rng.Range(0f, 10f),
@@ -162,11 +162,11 @@ public partial class Schools : Node3D
             // Along through the water, turning back where it runs shallow.
             Vector3 next = s.Center + s.Drift * dt;
             double wx = Mathx.WrapX(next.X, Planet.Width), wz = Mathx.Wrap(next.Z, Planet.Height);
-            if (Planet.Source.WaterSurfaceAt(wx, wz, out float surface) && surface - Planet.GroundHeight(wx, wz) > 0.8f)
+            if (Planet.Source.WaterSurfaceAt(wx, wz, out float surface) && surface - Planet.Terrain.Natural(wx, wz) > 0.8f)
             {
                 s.Center = next;
                 s.Surface = surface;
-                s.Bed = Planet.GroundHeight(wx, wz);
+                s.Bed = Planet.Terrain.Natural(wx, wz);
             }
             else s.Drift = s.Drift.Rotated(Vector3.Up, 2.2f);
             s.Center.Y = Math.Clamp(s.Center.Y, s.Bed + 0.3f, s.Surface - 0.3f);

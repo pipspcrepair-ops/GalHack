@@ -605,7 +605,7 @@ public sealed partial class BuildTool
         {
             var corner = new Vector3(i % 3 == 0 ? min.X : i % 3 == 1 ? 0 : max.X, 0, i / 3 == 0 ? min.Z : i / 3 == 1 ? 0 : max.Z) * cell;
             Vector3 p = ground + basis * corner;
-            top = MathF.Max(top, _zone.GroundTop(p.X, p.Z));
+            top = MathF.Max(top, _zone.Grounds.Top(p.X, p.Z));
         }
         return new Transform3D(basis, new Vector3(ground.X, MathF.Max(top, ground.Y) + feet + 0.02f, ground.Z));
     }
@@ -877,7 +877,7 @@ public sealed partial class BuildTool
     bool InGround(Vessel v, Int3 cell)
     {
         N.Vector3 c = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, cell));
-        return _zone.Planet.Terrain.Store.SampleDensity(c) > 0.25f;
+        return _zone.Grounds.Solid(c.ToGodot(), 0.25f);
     }
 
     // ---- Helpers --------------------------------------------------------------------------------

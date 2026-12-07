@@ -51,7 +51,7 @@ public sealed partial class Staging
         var world = _game.Zone.Planet;
         FarLights far = _game.Zone.Pois.Far;
         Vector3 from = _game.Survivor.WorldFeet;
-        Vector3 Near(double x, double z) => world.NearestCopy(new Vector3((float)x, 0f, (float)z), from) with { Y = world.GroundHeight(Mathx.WrapX(x, world.Width), Mathx.Wrap(z, world.Height)) };
+        Vector3 Near(double x, double z) => world.NearestCopy(new Vector3((float)x, 0f, (float)z), from) with { Y = world.Terrain.Natural(x, z) };
         Vector3 Middle(PoiSite s) => Near((s.Footprint.Min.X + s.Footprint.Max.X + 1) * 0.5, (s.Footprint.Min.Z + s.Footprint.Max.Z + 1) * 0.5);
         float Off(Vector3 p) => new Vector2(p.X - from.X, p.Z - from.Z).Length();
         List<FarLights.Glow> towns = FarLights.Clusters(world.Pois, world.Width, world.Height);
@@ -179,7 +179,7 @@ public sealed partial class Staging
     {
         var eyes = new List<(float Score, Vector3 Eye)>();
         var world = _game.Zone.Planet;
-        float Ground(Vector3 p) => world.GroundHeight(Mathx.WrapX(p.X, world.Width), Mathx.Wrap(p.Z, world.Height));
+        float Ground(Vector3 p) => world.Terrain.Natural(p.X, p.Z);
         for (int k = 0; k < 36; k++)
         {
             Vector3 e = mid + new Vector3(MathF.Sin(k * MathF.Tau / 36f), 0f, MathF.Cos(k * MathF.Tau / 36f)) * off;
@@ -213,7 +213,7 @@ public sealed partial class Staging
     /// <summary>Stands there at midnight and waits for the ground, the places in reach and what <paramref name="ready"/> asks.</summary>
     IEnumerable<int> Midnight(Vector3 eye, Vector3 look, Func<bool> ready, int most = 1800)
     {
-        _game.Survivor.PlaceOutside((eye with { Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 0.3f }).ToNumerics());
+        _game.Survivor.PlaceOutside((eye with { Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 0.3f }).ToNumerics());
         double night = MidnightAt();
         for (int i = 0; i < most; i++)
         {

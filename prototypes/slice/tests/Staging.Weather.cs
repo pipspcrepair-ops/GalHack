@@ -27,7 +27,7 @@ public partial class Staging
         foreach (int x in _drive.UntilSettled()) yield return x;
         Vector3 eye = Clearing(_game.Survivor.WorldFeet);
         // Never inside terrain or a hull: at least 1.2 m clear of the ground, with a note when it had to move.
-        float groundY = _game.Zone.GroundAt(eye.X, eye.Z).Y;
+        float groundY = _game.Zone.Grounds.Natural(eye.X, eye.Z);
         eye.Y = MathF.Max(eye.Y, groundY) + (float)Num("up", 1.6);
         GD.Print($"(funnel camera stands at {eye}, {eye.Y - groundY:F1} m over the ground, moved out of the start bunker)");
         float dist = (float)Num("dist", 500);
@@ -82,7 +82,7 @@ public partial class Staging
         float away = toward.Length();
         Vector3 dir = toward.Normalized().Rotated(Vector3.Up, Mathf.DegToRad((float)Num("bearing", 0)));
         Vector3 eye = Num("under", 0) == 1 ? new Vector3(cell.Position.X, 0f, cell.Position.Z) + dir * 150f : new Vector3(cell.Position.X, 0f, cell.Position.Z) - dir * far;
-        float groundY = _game.Zone.GroundAt(eye.X, eye.Z).Y;
+        float groundY = _game.Zone.Grounds.Natural(eye.X, eye.Z);
         eye.Y = MathF.Max(MathF.Max(groundY, start.Y + 150f), 0f) + (float)Num("up", 40); // well clear of any hill
         GD.Print($"(storm: strength {cell.Strength:F2}, radius {cell.Radius:F0}, camera {(new Vector2(eye.X - cell.Position.X, eye.Z - cell.Position.Z)).Length():F0} m from it, {eye.Y - groundY:F0} m over the ground; start {away:F0} m from it)");
         Vector3 look = (dir * MathF.Cos((float)Num("lookup", 0.15)) + Vector3.Up * MathF.Sin((float)Num("lookup", 0.15)));
@@ -124,7 +124,7 @@ public partial class Staging
         // The sleeper stands there too: the weather happens around them, so the front's cells line up along their stretch of it.
         _game.Survivor.PlaceOutside((eye + Vector3.Up).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + up;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + up;
         bool? roll = Num("roll", -1) < 0 ? null : Num("roll", 0) != 0;
         Front f = sim.StartFront(FrontKind.Storm, eye, (float)Num("dist", 3000), wind, roll);
         float pitch = (float)Num("lookup", 0.1);
@@ -136,7 +136,7 @@ public partial class Staging
         if (Num("bolt", 0) != 0)
         {
             Vector3 under = f.EdgeAt(f.Along(eye) + (float)Num("boltside", 300), eye) - new Vector3(f.Heading.X, 0f, f.Heading.Y) * 450f;
-            _game.Zone.Weather.StrikeAt(_game.Zone.GroundAt(under.X, under.Z));
+            _game.Zone.Weather.StrikeAt(_game.Zone.Grounds.NaturalAt(under.X, under.Z));
             foreach (int x in _drive.Wait(2)) yield return x;
         }
         float moved = before - f.Ahead(eye), seconds = (float)(sim.Time - started);
@@ -236,7 +236,7 @@ public partial class Staging
         _game.Zone.Weather.Sim.Snap(Enum.Parse<WeatherKind>(_args.GetValueOrDefault("weather", "Clouds")));
         foreach (int x in _drive.UntilSettled()) yield return x;
         Vector3 eye = Clearing(_game.Survivor.WorldFeet);
-        float groundY = _game.Zone.GroundAt(eye.X, eye.Z).Y;
+        float groundY = _game.Zone.Grounds.Natural(eye.X, eye.Z);
         eye.Y = MathF.Max(eye.Y, groundY) + (float)Num("up", 1.6);
         GD.Print($"(sky camera {eye.Y - groundY:F1} m over the ground, moved out of the start bunker)");
         foreach (float deg in new[] { 0f, 30f })
@@ -327,8 +327,8 @@ public partial class Staging
             Vector3 open = Clearing(_game.Survivor.WorldFeet);
             _game.Survivor.PlaceOutside((open + Vector3.Up * 0.5f).ToNumerics());
             foreach (int x in _drive.UntilSettled()) yield return x;
-            Vector3 at = _game.Zone.GroundAt(open.X + 4f, open.Z + 1f);
-            Vector3 eye = _game.Zone.GroundAt(open.X + 1.5f, open.Z - 1f) + Vector3.Up * 1.1f;
+            Vector3 at = _game.Zone.Grounds.NaturalAt(open.X + 4f, open.Z + 1f);
+            Vector3 eye = _game.Zone.Grounds.NaturalAt(open.X + 1.5f, open.Z - 1f) + Vector3.Up * 1.1f;
             _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
         }
         else if (ClimateTest.DeepWater(_game.Zone, _game.Survivor.WorldFeet, 2f, 4000f) is Vector3 water)
@@ -359,13 +359,13 @@ public partial class Staging
         for (int i = 1; i < 400; i++)
         {
             float r = 18f + i * 6f;
-            Vector3 g = _game.Zone.GroundAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
+            Vector3 g = _game.Zone.Grounds.NaturalAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
             if (g.Y < 1.5f || _game.Zone.Water.LiquidAt(g.X, g.Z, out _) || _game.Places?.PlaceAt(g) != null || _game.Zone.Streamer.SolidsNear(g, 20f).Any()) continue;
             bool open = true;
             for (float d = 6f; d < 2400f && open; d *= 1.35f)
             {
                 Vector3 ahead = g + toward * d;
-                if (_game.Zone.GroundAt(ahead.X, ahead.Z).Y > g.Y + eyeUp - 1.2f + d * 0.02f) open = false;
+                if (_game.Zone.Grounds.Natural(ahead.X, ahead.Z) > g.Y + eyeUp - 1.2f + d * 0.02f) open = false;
                 if (d < 120f && _game.Zone.Streamer.SolidsNear(ahead, 8f).Any()) open = false;
             }
             if (open) return g;
@@ -380,7 +380,7 @@ public partial class Staging
         for (int i = 1; i < 240; i++)
         {
             float r = 18f + i * 3f;
-            Vector3 g = _game.Zone.GroundAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
+            Vector3 g = _game.Zone.Grounds.NaturalAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
             if (g.Y > 1.5f && !_game.Zone.Water.LiquidAt(g.X, g.Z, out _) && _game.Places?.PlaceAt(g) == null && !_game.Zone.Streamer.SolidsNear(g, 16f).Any())
                 return g;
         }
@@ -418,7 +418,7 @@ public partial class Staging
             d.Heading = new Vector2(-toward.X, -toward.Z); // coming at the eye, whichever way it looks
             _game.Survivor.PlaceOutside((at - toward * 3f + Vector3.Up).ToNumerics()); // just behind the eye, out of the frame
             foreach (int x in _drive.UntilSettled()) yield return x;
-            Vector3 eye = _game.Zone.GroundAt(at.X, at.Z) + Vector3.Up * eyeUp;
+            Vector3 eye = _game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * eyeUp;
             d.Position = new Vector3(eye.X, 0f, eye.Z) + toward * (ahead + d.HalfLength);
             Vector3 look = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn));
             _game.FixedCamera = new Transform3D(Basis.LookingAt(look * MathF.Cos(pitch) + Vector3.Up * MathF.Sin(pitch), Vector3.Up), eye);
@@ -438,7 +438,7 @@ public partial class Staging
         for (int i = 0; i < 400; i++)
         {
             float r = 200f + i * 3.2f, a = i * 0.7f;
-            Vector3 g = _game.Zone.GroundAt(ground.X + MathF.Cos(a) * r, ground.Z + MathF.Sin(a) * r);
+            Vector3 g = _game.Zone.Grounds.NaturalAt(ground.X + MathF.Cos(a) * r, ground.Z + MathF.Sin(a) * r);
             if (g.Y > high.Y && !_game.Zone.Water.LiquidAt(g.X, g.Z, out _)) high = g;
         }
         foreach (int x in Frame("5-high-ground", high, 2200f, 6f, 0f, -0.02f)) yield return x;
@@ -478,7 +478,7 @@ public partial class Staging
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         foreach (int x in _drive.UntilSettled()) yield return x;
-        Vector3 at = _game.Zone.GroundAt(_game.Survivor.WorldFeet.X + 5f, _game.Survivor.WorldFeet.Z);
+        Vector3 at = _game.Zone.Grounds.NaturalAt(_game.Survivor.WorldFeet.X + 5f, _game.Survivor.WorldFeet.Z);
         Vector3 eye = at + new Vector3(-4f, 1.6f, 1.5f);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at + Vector3.Up * 0.5f - eye, Vector3.Up), eye);
         for (int i = 0; i < 12; i++)
@@ -514,15 +514,15 @@ public partial class Staging
             for (int k = 0; k < 24; k++)
             {
                 Vector3 dir = Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 24f);
-                Vector3 foot = _game.Zone.GroundAt(top.X - dir.X * 350f, top.Z - dir.Z * 350f);
+                Vector3 foot = _game.Zone.Grounds.NaturalAt(top.X - dir.X * 350f, top.Z - dir.Z * 350f);
                 if (foot.Y < 3f || _game.Zone.Water.LiquidAt(foot.X, foot.Z, out _) || _game.Zone.Streamer.SolidsNear(foot, 12f).Any()) continue;
                 float rise = top.Y - foot.Y;
                 if (rise > low) { low = rise; toward = dir; }
             }
-            hill = _game.Zone.GroundAt(top.X - toward.X * 350f, top.Z - toward.Z * 350f);
+            hill = _game.Zone.Grounds.NaturalAt(top.X - toward.X * 350f, top.Z - toward.Z * 350f);
             _game.Survivor.PlaceOutside(hill.ToNumerics());
             foreach (int x in _drive.UntilSettled()) yield return x;
-            hill = _game.Zone.GroundAt(hill.X, hill.Z);
+            hill = _game.Zone.Grounds.NaturalAt(hill.X, hill.Z);
             off = 1350f;
             GD.Print($"staging: hill {low:F0} m high between camera and cell");
         }
@@ -541,7 +541,7 @@ public partial class Staging
                     float rise = 0f, where = 300f;
                     for (float d = 200f; d <= 800f; d += 25f)
                     {
-                        float r = _game.Zone.GroundAt(hill.X + dir.X * d, hill.Z + dir.Z * d).Y - hill.Y - 1.7f;
+                        float r = _game.Zone.Grounds.Natural(hill.X + dir.X * d, hill.Z + dir.Z * d) - hill.Y - 1.7f;
                         if (r > rise) { rise = r; where = d; }
                     }
                     score = rise; at = where + 1000f;
@@ -550,14 +550,14 @@ public partial class Staging
                 {
                     Vector3 c = hill + dir * off;
                     float s = 0f;
-                    for (float d = -150f; d <= 150f; d += 50f) s += MathF.Abs(_game.Zone.GroundAt(c.X + dir.X * d, c.Z + dir.Z * d).Y - _game.Zone.GroundAt(c.X, c.Z).Y);
+                    for (float d = -150f; d <= 150f; d += 50f) s += MathF.Abs(_game.Zone.Grounds.Natural(c.X + dir.X * d, c.Z + dir.Z * d) - _game.Zone.Grounds.Natural(c.X, c.Z));
                     score = s;
                 }
                 if (score > best) { best = score; toward = dir; off = at; }
             }
             GD.Print($"staging: {(ridge ? "ridge rise" : "slope relief")} {best:F0} m, cell {off:F0} m out");
         }
-        var cell = sky.AddCell(_game.Zone.GroundAt(hill.X + toward.X * off, hill.Z + toward.Z * off), 1f);
+        var cell = sky.AddCell(_game.Zone.Grounds.NaturalAt(hill.X + toward.X * off, hill.Z + toward.Z * off), 1f);
         Vector3 eye = hill + Vector3.Up * eyeUp;
         if (Num("mound", 0) != 0)
         {
@@ -565,7 +565,7 @@ public partial class Staging
             // the same depth test as terrain, with a known shape. Never in a shipped scene.
             bool under = Num("mound", 0) == 2;
             float dist = under ? off : 450f, wide = under ? 260f : 380f, tall = under ? 110f : 95f;
-            Vector3 c = _game.Zone.GroundAt(hill.X + toward.X * dist, hill.Z + toward.Z * dist);
+            Vector3 c = _game.Zone.Grounds.NaturalAt(hill.X + toward.X * dist, hill.Z + toward.Z * dist);
             if (under) c = new Vector3(c.X, c.Y - 20f, c.Z);
             var ball = new MeshInstance3D
             {
@@ -581,7 +581,7 @@ public partial class Staging
         {
             // The next strike out of it, caught as it lands.
             for (int i = 0; i < 1800 && !sky.Events.Any(e => e.Kind == WeatherEventKind.LightningStrike); i++) yield return 0;
-            _game.Zone.Weather.StrikeAt(_game.Zone.GroundAt(cell.Position.X - toward.Z * cell.Radius * 0.3f, cell.Position.Z + toward.X * cell.Radius * 0.3f));
+            _game.Zone.Weather.StrikeAt(_game.Zone.Grounds.NaturalAt(cell.Position.X - toward.Z * cell.Radius * 0.3f, cell.Position.Z + toward.X * cell.Radius * 0.3f));
             foreach (int x in _drive.Wait(1)) yield return x;
         }
         if (Num("compare", 0) != 0)

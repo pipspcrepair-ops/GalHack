@@ -50,7 +50,7 @@ public sealed partial class Staging
         // Out from the hatch, then set it down a few metres on.
         Vector3 away = _game.Bunker.Ahead(5f);
         foreach (int x in _drive.WalkTo(away, 1f, 20f)) yield return x;
-        Vector3 spot = _game.Zone.GroundAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
         foreach (int x in Play.PlaceOnGround(2, spot)) yield return x;
         if (_game.Zone.Devices.FirstOrDefault() is Device fab)
         {
@@ -98,8 +98,8 @@ public sealed partial class Staging
         {
             // STAGING: the hunt didn't land (the creature out of reach): a body set down in front
             // of the sleeper with what that creature drops, to show the loot view.
-            Vector3 at = _game.Zone.GroundAt(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z) + _game.Survivor.WorldLook() * 2.5f;
-            at = _game.Zone.GroundAt(at.X, at.Z);
+            Vector3 at = _game.Zone.Grounds.NaturalAt(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z) + _game.Survivor.WorldLook() * 2.5f;
+            at = _game.Zone.Grounds.NaturalAt(at.X, at.Z);
             int[] size = _game.Zone.Data.Rules.Containers.Corpse;
             body = _game.Zone.Loot.Create(LootKind.Corpse, $"{prey.Species.CommonName} body", at, size[0], size[1], Claim.None, new GalHack.Items.Bill().Add("meat", 8).Add("hide", 2));
             GD.Print("STAGING: the hunt didn't land; a body set down to show the loot view");
@@ -116,7 +116,7 @@ public sealed partial class Staging
         _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clouds);
         Vector3 feet = _game.Survivor.WorldFeet;
-        Vector3 rock = _game.Zone.GroundAt(feet.X + 14f, feet.Z - 8f);
+        Vector3 rock = _game.Zone.Grounds.NaturalAt(feet.X + 14f, feet.Z - 8f);
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in Play.ShootAt(() => rock)) yield return x;
         foreach (int x in Play.ShootAt(() => rock + new Vector3(1.2f, 0f, 0.6f))) yield return x;
@@ -163,7 +163,7 @@ public sealed partial class Staging
         dir.Y = 0;
         Vector3 stand = at + (dir.LengthSquared() > 0.01f ? dir.Normalized() : Vector3.Back) * back;
         // STAGING: straight there, on the ground beside the face.
-        _game.Survivor.PlaceOutside(_game.Zone.GroundAt(stand.X, stand.Z).ToNumerics() + N.Vector3.UnitY * 0.1f);
+        _game.Survivor.PlaceOutside(_game.Zone.Grounds.NaturalAt(stand.X, stand.Z).ToNumerics() + N.Vector3.UnitY * 0.1f);
         foreach (int x in _drive.Wait(25)) yield return x;
         foreach (int x in Play.PlaceBlock(slot, v, on, face)) yield return x;
     }
@@ -196,7 +196,7 @@ public sealed partial class Staging
         Vector3 core = b0.Body.Position.ToGodot();
         Vector3 fabAt = b0.ToWorld(new N.Vector3(0f, -1f, -6f));
         foreach (int x in _drive.WalkTo(b0.ToWorld(new N.Vector3(0f, -1f, -9f)), 1f, 20f)) yield return x;
-        foreach (int x in Play.PlaceOnGround(2, _game.Zone.GroundAt(fabAt.X, fabAt.Z))) yield return x;
+        foreach (int x in Play.PlaceOnGround(2, _game.Zone.Grounds.NaturalAt(fabAt.X, fabAt.Z))) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;
         // From the first side with a clear view of it (no tree or hill in the way).
         Vector3 eye = core;
@@ -205,7 +205,7 @@ public sealed partial class Staging
         {
             float heading = (first + k * 30f) * Mathf.Pi / 180f;
             eye = core + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 15f;
-            eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 5f;
+            eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 5f;
             var ray = PhysicsRayQueryParameters3D.Create(eye, core, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Props);
             var hit = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             bool ground = hit.Count > 0 && ((Vector3)hit["position"]).DistanceTo(core) >= 6f;
@@ -247,7 +247,7 @@ public sealed partial class Staging
         Vector3 now = v.Body.Position.ToGodot();
         float heading = (float)Num("heading", 140) * Mathf.Pi / 180f;
         Vector3 eye = ground + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 11f;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(now - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(4)) yield return x;
     }

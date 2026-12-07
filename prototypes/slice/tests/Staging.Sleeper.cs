@@ -31,13 +31,13 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(2)) yield return x;
         _game.Controls.Hold(Key.Space, false);
         foreach (int x in _drive.Wait(14)) yield return x;
-        GD.Print($"(sleeper: jump: floor {s.Body.OnFloor}, up {s.Body.Velocity.Y:F2}, feet {s.WorldFeet.Y:F2}, ground {_game.Zone.GroundAt(s.WorldFeet.X, s.WorldFeet.Z).Y:F2})");
+        GD.Print($"(sleeper: jump: floor {s.Body.OnFloor}, up {s.Body.Velocity.Y:F2}, feet {s.WorldFeet.Y:F2}, ground {_game.Zone.Grounds.Natural(s.WorldFeet.X, s.WorldFeet.Z):F2})");
         foreach (int x in Shot(Path.Combine(dir, "2-mid-jump.png"))) yield return x;
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Wait(60)) yield return x;
         _game.Controls.Hold(Key.Space);
         foreach (int x in _drive.Wait(50)) yield return x;
-        GD.Print($"(sleeper: jet: floor {s.Body.OnFloor}, firing {s.Legs.JetpackFiring}, fuel {s.Legs.JetpackFuel:F2}, feet {s.WorldFeet.Y:F2}, ground {_game.Zone.GroundAt(s.WorldFeet.X, s.WorldFeet.Z).Y:F2})");
+        GD.Print($"(sleeper: jet: floor {s.Body.OnFloor}, firing {s.Legs.JetpackFiring}, fuel {s.Legs.JetpackFuel:F2}, feet {s.WorldFeet.Y:F2}, ground {_game.Zone.Grounds.Natural(s.WorldFeet.X, s.WorldFeet.Z):F2})");
         foreach (int x in Shot(Path.Combine(dir, "3-jetpack.png"))) yield return x;
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Wait(150)) yield return x;

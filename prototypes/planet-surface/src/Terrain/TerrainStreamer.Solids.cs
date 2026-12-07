@@ -507,7 +507,7 @@ public partial class TerrainStreamer
     {
         if (World == null) return null;
         // Trunks and boulders stand on the ground: a room dug under one is no reason to be thrown out onto it.
-        if (feet.Y < World.GroundHeight(Mathx.WrapX(feet.X, World.Width), Mathx.Wrap(feet.Z, World.Height)) - 2.5f) return null;
+        if (feet.Y < World.Terrain.Natural(feet.X, feet.Z) - 2.5f) return null;
         foreach (var (s, offset) in SolidsNear(feet, 8f))
         {
             for (int k = 0; k <= 2; k++)
@@ -515,7 +515,7 @@ public partial class TerrainStreamer
                 Vector3 p = feet + Vector3.Up * Mathf.Lerp(radius, Mathf.Max(radius, height - radius), k / 2f) - offset;
                 if (!s.Contains(p) || !FloraAt(p + offset)) continue;
                 Vector3 beside = s.Beside(p, radius + 0.05f) + offset;
-                float ground = World.GroundHeight(Mathx.WrapX(beside.X, World.Width), Mathx.Wrap(beside.Z, World.Height));
+                float ground = World.Terrain.Natural(beside.X, beside.Z);
                 return new Vector3(beside.X, Mathf.Max(feet.Y, ground + 0.05f), beside.Z);
             }
         }

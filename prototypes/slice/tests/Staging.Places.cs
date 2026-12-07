@@ -50,7 +50,7 @@ public sealed partial class Staging
         Vector3 gate = Gate(site);
         Int3 f = site.Instance.Layout.EntranceFacing.Vec();
         Vector3 stand = gate + new Vector3(f.X, 0f, f.Z) * 26f;
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y + 0.2f;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         foreach (int x in GoTo(site, stand)) yield return x;
         foreach (int x in _drive.LookAt(gate + Vector3.Up * 3f, 20)) yield return x;
     }
@@ -83,7 +83,7 @@ public sealed partial class Staging
             var (px, pz, py) = ruin.Drive.PathPoint(Math.Min(ruin.Drive.PathCount - 1, (int)(Num("track", 60) / 4)));
             stand = planet.NearestCopy(new Vector3((float)ruin.Drive.CenterX + px, py, (float)ruin.Drive.CenterZ + pz), from);
         }
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y + 0.2f;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         _game.Survivor.PlaceOutside(stand.ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(600)) yield return x;
@@ -213,7 +213,7 @@ public sealed partial class Staging
             for (int a = 0; a < 16; a++)
             {
                 Vector3 c = at + new Vector3(MathF.Cos(a * MathF.Tau / 16f), 0f, MathF.Sin(a * MathF.Tau / 16f)) * r;
-                c.Y = _game.Zone.GroundAt(c.X, c.Z).Y + 1.65f;
+                c.Y = _game.Zone.Grounds.Natural(c.X, c.Z) + 1.65f;
                 int n = Seen(c);
                 if (n > most) { most = n; best = c; }
             }

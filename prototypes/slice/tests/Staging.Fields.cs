@@ -37,7 +37,7 @@ public partial class Staging
         }
         foreach (int x in Play.Select(slot)) yield return x;
         Vector3 stand = rig.World(4.5f, 0f, -6.5f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.1f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in _drive.UntilSettled(20)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
 
@@ -67,7 +67,7 @@ public partial class Staging
 
         // Placed, from out in front and to one side; then the two lower emitters plated (iron, combat) under the two bare ones, seen close.
         Vector3 behind = rig.World(-6f, 0f, -12f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(behind.X, behind.Z) + Vector3.Up * 0.1f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(behind.X, behind.Z) + Vector3.Up * 0.1f).ToNumerics());
         _game.Visor.Visible = false;
         IEnumerable<int> Frame(Vector3 eye, Vector3 at, string file)
         {
@@ -92,11 +92,11 @@ public partial class Staging
         _game.Doors.Feet = () => inDoor;
         _game.Doors.Use(v, FieldRig.Door);
         Vector3 side = rig.World(16f, 0f, 2f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(side.X, side.Z) + Vector3.Up * 0.1f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(side.X, side.Z) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in _drive.Wait(40)) yield return x;
         foreach (int x in Frame(rig.World(11.5f, 2.2f, 0.8f), rig.World(7f, 1.5f, 2f), "fields-door.png")) yield return x;
         _game.Doors.Feet = feet;
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(behind.X, behind.Z) + Vector3.Up * 0.1f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(behind.X, behind.Z) + Vector3.Up * 0.1f).ToNumerics());
 
         // Knocked to nothing, its emitters standing; then grown back after its wait.
         ForceFields.Hit(v, f, f.Strength + 1f);

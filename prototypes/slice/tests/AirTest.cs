@@ -513,7 +513,7 @@ public partial class AirTest : Node
         for (int i = 0; i < 24; i++)
         {
             float a = i * MathF.Tau / 24f;
-            Vector3 g = _game.Zone.GroundAt(start.X + MathF.Cos(a) * r, start.Z + MathF.Sin(a) * r);
+            Vector3 g = _game.Zone.Grounds.NaturalAt(start.X + MathF.Cos(a) * r, start.Z + MathF.Sin(a) * r);
             float h = MathF.Max(g.Y, 0f);
             if (h < lowest)
             {

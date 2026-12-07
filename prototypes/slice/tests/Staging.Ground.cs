@@ -25,7 +25,7 @@ public sealed partial class Staging
         double day = Num("time", 0.36);
         zone.Sky.TimeScale = 0f;
         Vector3 start = _game.Survivor.WorldFeet;
-        float Ground(float x, float z) => zone.GroundAt(x, z).Y;
+        float Ground(float x, float z) => zone.Grounds.Natural(x, z);
         Vector3 Lift(Vector3 p, float up) => p with { Y = Ground(p.X, p.Z) + up };
 
         // The highest ground within 5 km, and the way to it.
@@ -119,7 +119,7 @@ public sealed partial class Staging
         Rid viewport = _game.GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
         Vector3 start = _game.Survivor.WorldFeet, way = Vector3.Forward;
-        Vector3 Lift(Vector3 p, float up) => p with { Y = zone.GroundAt(p.X, p.Z).Y + up };
+        Vector3 Lift(Vector3 p, float up) => p with { Y = zone.Grounds.Natural(p.X, p.Z) + up };
         var blocks = s.Clip.GetChildren().OfType<MeshInstance3D>().ToList();
         int Level(MeshInstance3D m) => m.Name.ToString().Split(' ')[1][0] - '0';
         var built = blocks.ToDictionary(m => m, m => m.CastShadow);
@@ -172,7 +172,7 @@ public sealed partial class Staging
         zone.Sky.TimeScale = 0f;
         zone.Sky.TimeOfDay = Num("time", 0.27);
         Vector3 start = _game.Survivor.WorldFeet, way = Vector3.Forward;
-        Vector3 Lift(Vector3 p, float up) => p with { Y = zone.GroundAt(p.X, p.Z).Y + up };
+        Vector3 Lift(Vector3 p, float up) => p with { Y = zone.Grounds.Natural(p.X, p.Z) + up };
         RenderingDevice rd = RenderingServer.GetRenderingDevice();
         float[] gpu = null;
         IEnumerable<int> Read()
@@ -254,7 +254,7 @@ public sealed partial class Staging
         zone.Sky.TimeScale = 0f;
         zone.Sky.TimeOfDay = Num("time", 0.36);
         Vector3 start = _game.Survivor.WorldFeet;
-        float Ground(float x, float z) => zone.GroundAt(x, z).Y;
+        float Ground(float x, float z) => zone.Grounds.Natural(x, z);
         // (A fixed scan, every 24 m: the same world gives the same cliff, whatever the build.)
         (Vector3 At, Vector3 Away, float Rise) best = (start, Vector3.Forward, 0f);
         for (int k = 0; k < 125 * 125; k++)

@@ -74,14 +74,14 @@ public partial class GunFeelShots : Node
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
         Vector3 feet = _game.Survivor.WorldFeet;
         Vector3 target = _where == "outside"
-            ? _game.Zone.GroundAt(feet.X + 7f, feet.Z + 4f)
+            ? _game.Zone.Grounds.NaturalAt(feet.X + 7f, feet.Z + 4f)
             : _game.Bunker.At(new Vector3(3.25f, 1.4f, -1.0f));
         if (_feel == "gather")
         {
             Vector3 away = feet - _game.Bunker.At(Vector3.Zero); // the ground on the far side from the bunker, so no block is in the way
             away.Y = 0f;
             away = away.LengthSquared() < 1e-4f ? Vector3.Right : away.Normalized();
-            target = _game.Zone.GroundAt(feet.X + away.X * 3f, feet.Z + away.Z * 3f);
+            target = _game.Zone.Grounds.NaturalAt(feet.X + away.X * 3f, feet.Z + away.Z * 3f);
         }
         foreach (int x in drive.LookAt(target, 8)) yield return x;
         foreach (int x in drive.Wait(20)) yield return x;

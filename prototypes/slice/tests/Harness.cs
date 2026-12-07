@@ -243,7 +243,7 @@ public sealed class Harness
         foreach (int x in _pilot.Board(v)) yield return x;
         if (Game.Survivor.Seated == v || v.Stand is not N.Vector3 stood) yield break;
         Vector3 spot = OrbitTest.FlatSpot(Game.Zone, Game.Survivor.WorldFeet, 30f);
-        v.Stand = new N.Vector3(spot.X, Game.Zone.GroundAt(spot.X, spot.Z).Y + v.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
+        v.Stand = new N.Vector3(spot.X, Game.Zone.Grounds.Natural(spot.X, spot.Z) + v.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
         GD.Print($"  (setup: the {v.Name} stood out of reach at {stood.ToGodot()}: its stand moved to flat ground at {spot})");
         foreach (int x in _drive.Wait(10)) yield return x;
         foreach (int x in _pilot.Board(v)) yield return x;
@@ -354,7 +354,7 @@ public sealed class Harness
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(20)) yield return x;
         Vector3 there = v.Body.Position.ToGodot() + MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * off;
-        there.Y = Game.Zone.GroundAt(there.X, there.Z).Y;
+        there.Y = Game.Zone.Grounds.Natural(there.X, there.Z);
         to?.Invoke(there);
         foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false, hop: false)) yield return x;
     }
@@ -371,7 +371,7 @@ public sealed class Harness
     {
         if (world != Here()) throw new InvalidOperationException($"harness: a sleeper is added to the world the local sleeper is in ({Here()}), not {world}, until T2.4");
         SurfaceZone zone = Game.Zone;
-        Vector3 feet = zone.GroundAt(at.X, at.Z) + Vector3.Up * 0.2f;
+        Vector3 feet = zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.2f;
         Slice.Player.Sleeper s = Game.AddSleeper();
         if (s.Body.Zone != zone) throw new InvalidOperationException($"harness: a sleeper wakes in the bunker's world, {s.Body.Zone.Name}, not {zone.Name}, until T2.4");
         GD.Print($"  (harness: sleeper {Game.Sleepers.Count} woke in cryopod {Game.PodOf(s).Slot + 1}; set down on {world} at {feet})");
@@ -420,7 +420,8 @@ public sealed class Harness
             Part("terrain streaming", w.Streamer, w.Streamer?.ReadyAround(g.Survivor.WorldFeet, 1, needCollision: true) == true);
             Part("sky", w.Sky);
             Part("sky light", w.Light);
-            Sys("ground", w.Ground);
+            Sys("ground", w.Grounds.Of(g.Survivor.WorldFeet));
+            Sys("stuck-safety", w.Stuck);
             Sys("terrain edits", w.Edits);
             Sys("water", w.Water);
             Part("places layer", w.Pois, w.Pois?.Built == true);
@@ -434,7 +435,8 @@ public sealed class Harness
         Sys("weather bridge", Of(() => w.Weather.Bridge));
         Part("wildlife", Of(() => w.Wildlife) as Node);
         Sys("wildlife sim", Of(() => w.Wildlife.Sim));
-        Part("loot", Of(() => w.Loot) as Node, w.Loot is { BodyAt: not null, Settle: not null, DrawnOf: not null });
+        Part("loot", Of(() => w.Loot) as Node, w.Loot is { BodyAt: not null, DrawnOf: not null });
+        Sys("placement", Of(() => w.Placement));
         Part("blood", Of(() => w.Blood) as Node);
         Part("sound effects", Of(() => w.Sfx) as Node);
         Part("places", g.Places);

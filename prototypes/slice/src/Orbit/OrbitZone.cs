@@ -192,7 +192,7 @@ public partial class OrbitZone : SurfaceZone
         Wildlife.SetSpace();
         Blood = new BloodFx { Name = "Blood" };
         AddChild(Blood);
-        Loot = new Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), Settle = FloorUnder, DrawnOf = DrawnOf };
+        Loot = new Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
         // The globe and the moons stand in the globe's frame; the sky turns with it.
         Home.Sphere = new Node3D { Name = "Sphere" };
@@ -301,9 +301,6 @@ public partial class OrbitZone : SurfaceZone
             Host.BindingOf(b)?.Teleport();
         }
     }
-
-    /// <summary>No ground anywhere in space.</summary>
-    public override Vector3 GroundAt(float x, float z) => new(x, float.NegativeInfinity, z);
 
     /// <summary>Height above the shell, m, in the sphere's own terms.</summary>
     public float AboveShell(Vector3 world) => ToGlobe(world.ToNumerics()).Length() - ShellRadius;

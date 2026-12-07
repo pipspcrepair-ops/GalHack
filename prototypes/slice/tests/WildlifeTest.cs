@@ -146,7 +146,7 @@ public partial class WildlifeTest : Node
             {
                 Vector3 at = patch.FromPatch(seen.Position) + Vector3.Up * MathF.Max(0.3f, seen.Species.BodyLength * 0.3f);
                 Vector3 eye = at + new Vector3(8.5f, 0f, 8.5f);
-                eye.Y = MathF.Max(game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f, at.Y + 2f);
+                eye.Y = MathF.Max(game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f, at.Y + 2f);
                 game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
                 for (int i = 0; i < 20; i++) yield return 0;
                 Image with = GetViewport().GetTexture().GetImage();
@@ -156,7 +156,7 @@ public partial class WildlifeTest : Node
                 patch.View.Visible = true;
                 int pixels = Differ(with, without);
                 if (pixels > 30) onScreen++;
-                float ground = patch.Sim.Terrain.Height(seen.Position.X, seen.Position.Z), natural = game.Zone.GroundAt(patch.FromPatch(seen.Position).X, patch.FromPatch(seen.Position).Z).Y;
+                float ground = patch.Sim.Terrain.Height(seen.Position.X, seen.Position.Z), natural = game.Zone.Grounds.Natural(patch.FromPatch(seen.Position).X, patch.FromPatch(seen.Position).Z);
                 GD.Print($"  look at #{seen.Id} {seen.Species.CommonName} ({seen.Species.BodyLength:F1} m) {WildSim.Flat(seen.Position - feet0).Length():F0} m off: {pixels} pixels of it on screen; feet {patch.FromPatch(seen.Position).Y:F2}, sim ground {ground:F2}, zone ground {natural:F2}");
                 if (Shots != null && seen == nearest[0])
                 {

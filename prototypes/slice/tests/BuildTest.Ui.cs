@@ -51,7 +51,7 @@ public partial class BuildTest
     IEnumerable<int> ImpactChecks()
     {
         var s = _game.Survivor;
-        Vector3 ground = _game.Zone.GroundAt(s.WorldFeet.X, s.WorldFeet.Z);
+        Vector3 ground = _game.Zone.Grounds.NaturalAt(s.WorldFeet.X, s.WorldFeet.Z);
         s.PlaceOutside((ground + Vector3.Up * 40f).ToNumerics());
         bool alerted = false, shown = false;
         float fastest = 0f;

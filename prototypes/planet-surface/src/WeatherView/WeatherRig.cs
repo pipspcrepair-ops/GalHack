@@ -100,7 +100,7 @@ public partial class WeatherRig : Node3D, IWeatherScene
         ArchetypeId = ArchetypeFor(world.Spec);
         Sim = new WeatherSim(Data, ArchetypeId, world.Spec.Seed, WeatherKind.Clouds)
         {
-            GroundHeight = (x, z) => world.GroundHeight(Mathx.WrapX(x, world.Width), Mathx.Wrap(z, world.Height)),
+            GroundHeight = (x, z) => world.Terrain.Natural(x, z),
         };
         Forces.Wind = Sim.WindAt;
         if (!_registered)
@@ -245,7 +245,7 @@ public partial class WeatherRig : Node3D, IWeatherScene
     {
         // Only someone at or below the ground's surface can be under rock: a pit, a cave, a
         // building. Above it nothing shelters you, and asking would generate terrain on this thread.
-        if (at.Y > Main.World.GroundHeight(Mathx.WrapX(at.X, Main.World.Width), Mathx.Wrap(at.Z, Main.World.Height)) + 2.5f) return false;
+        if (at.Y > Main.World.Terrain.Natural(at.X, at.Z) + 2.5f) return false;
         // Only chunks the streamer has already built are read: one that isn't loaded is open sky
         // (everything above the meshed range is), and generating it here would hitch the frame.
         var store = Main.World.Terrain.Store;

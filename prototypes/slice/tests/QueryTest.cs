@@ -342,7 +342,7 @@ public partial class QueryTest : Node
         typeof(Town).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(Vector3) }, null)
         ?? typeof(Town).GetMethod("Clear", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(Vector3) }, null);
 
-    Vector3 Ground(Vector3 at) => _game.Zone.GroundAt(at.X, at.Z) + Vector3.Up * 0.05f;
+    Vector3 Ground(Vector3 at) => _game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.05f;
 
     // ---- E in orbit ---------------------------------------------------------------------------------------------------------
 

@@ -221,7 +221,7 @@ public partial class RespawnTest : FocusScene
         Species walker = CreatureShotTest.FaunaOf(_game).Species.Where(s => !s.Flies && s.Rig == RigKind.Legged && !s.Husk).OrderBy(s => MathF.Abs(s.Body.Size - 1f)).FirstOrDefault();
         if (walker == null) { Check(false, "a walking creature of this world's fauna to kill"); yield break; }
         Vector3 near = A.Body.WorldFeet + new Vector3(4f, 0f, 0f);
-        Creature c = w.Sim.Spawn(walker, w.PatchLocal(_game.Zone.GroundAt(near.X, near.Z)));
+        Creature c = w.Sim.Spawn(walker, w.PatchLocal(_game.Zone.Grounds.NaturalAt(near.X, near.Z)));
         foreach (int x in Ticks(5)) yield return x;
         w.Sim.Kill(c, null);
         foreach (int x in Ticks(10)) yield return x;

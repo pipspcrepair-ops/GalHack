@@ -94,7 +94,7 @@ public partial class SeatedTest : Node
         s.DirtyChunks.Clear();
         float highest = float.MinValue;
         for (int i = -8; i <= 8; i += 2)
-            for (int k = -8; k <= 8; k += 2) highest = MathF.Max(highest, game.Zone.GroundAt(site.X + i, site.Z + k).Y);
+            for (int k = -8; k <= 8; k += 2) highest = MathF.Max(highest, game.Zone.Grounds.Natural(site.X + i, site.Z + k));
         site.Y = highest + 2f;
         return Vessel.SpawnBase(game.Zone, s, (site + Vector3.Up * (s.Grid.CellSize * 0.5f + 0.05f)).ToNumerics(), 0f);
     }

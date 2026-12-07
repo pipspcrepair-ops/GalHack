@@ -93,13 +93,13 @@ public partial class OccupantTest
                         float lo = float.MaxValue, hi = float.MinValue;
                         for (int k = 0; k < 9; k++)
                         {
-                            float g = pw.GroundHeight(x + (k % 3 - 1) * 40.0, z + (k / 3 - 1) * 40.0);
+                            float g = pw.Terrain.Natural(x + (k % 3 - 1) * 40.0, z + (k / 3 - 1) * 40.0);
                             (lo, hi) = (MathF.Min(lo, g), MathF.Max(hi, g));
                         }
                         if (hi - lo > most) (most, bx, bz) = (hi - lo, x, z);
                     }
-                float baseH = pw.GroundHeight(bx, bz);
-                height = (x, z) => pw.GroundHeight(bx + x, bz + z) - baseH;
+                float baseH = pw.Terrain.Natural(bx, bz);
+                height = (x, z) => pw.Terrain.Natural(bx + x, bz + z) - baseH;
                 (top, foot) = (Vector3.Zero, Vector3.Zero);
                 for (int i = -8; i <= 8; i++)
                     for (int j = -8; j <= 8; j++)

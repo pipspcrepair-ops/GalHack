@@ -213,7 +213,7 @@ public partial class Spaceflight
         zone.Physics.Zone.Ceiling = ceiling;
         zone.Built += () =>
         {
-            zone.Ground.Ceiling = ceiling;
+            zone.Stuck.Ceiling = ceiling;
             LightBodies(zone);
             Mute(zone);
             GD.Print($"{Charts.Tidy(body.Name)} is made: {body.Spec}, gravity {zone.Physics.Zone.Strength:F1} m/sÃ‚Â²");

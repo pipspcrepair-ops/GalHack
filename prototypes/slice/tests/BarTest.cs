@@ -100,8 +100,8 @@ public partial class BarTest : Node
         if (wall <= 0f) return v;
         // From under the ground at its foot to 6 m over the site's, wherever the ground between falls away.
         Vector3 at = site + Ahead(heading) * wall;
-        float siteY = game.Zone.GroundAt(site.X, site.Z).Y;
-        at.Y = MathF.Min(game.Zone.GroundAt(at.X, at.Z).Y, siteY) - 2f;
+        float siteY = game.Zone.Grounds.Natural(site.X, site.Z);
+        at.Y = MathF.Min(game.Zone.Grounds.Natural(at.X, at.Z), siteY) - 2f;
         int top = (int)MathF.Ceiling((siteY + 6f - at.Y) / cat.Grid.CellSize);
         var w = new Structure(cat) { Name = "Bar Target" };
         // Eight deep: a gatling's round takes an iron plated block (160 against 158), and the next goes on through the hole.
@@ -120,7 +120,7 @@ public partial class BarTest : Node
     /// <summary>Of sixteen headings from a site, the one whose ground rises least over the first <paramref name="reach"/> metres (the guns fire level, just above the ground).</summary>
     static float Clearest(Game.Game game, Vector3 site, float reach)
     {
-        float baseY = game.Zone.GroundAt(site.X, site.Z).Y, best = 0f, lowest = float.MaxValue;
+        float baseY = game.Zone.Grounds.Natural(site.X, site.Z), best = 0f, lowest = float.MaxValue;
         for (int k = 0; k < 16; k++)
         {
             float h = k * MathF.Tau / 16f, rise = float.MinValue;
@@ -128,7 +128,7 @@ public partial class BarTest : Node
             for (float d = 4f; d <= reach; d += 1f)
             {
                 Vector3 p = site + ahead * d;
-                rise = MathF.Max(rise, game.Zone.GroundAt(p.X, p.Z).Y - baseY);
+                rise = MathF.Max(rise, game.Zone.Grounds.Natural(p.X, p.Z) - baseY);
             }
             if (rise < lowest) (lowest, best) = (rise, h);
         }

@@ -119,7 +119,7 @@ public partial class HulkTest : Node
         CapitalHull.HullPlan plan = CapitalHull.Of(site.Instance.Layout);
         GD.Print($"-- {site.Family.Name} '{site.Instance.Layout.Variant?.Name}' ({site.Instance.State}), {plan.Pieces.Count} piece(s), {_game.Places.DistanceTo(site, _game.Survivor.WorldFeet):F0} m off --");
         Vector3 gate = _game.Zone.Planet.NearestCopy(new Vector3(site.Instance.Layout.EntranceCell.X + site.Origin.X + 0.5f, site.Origin.Y, site.Instance.Layout.EntranceCell.Z + site.Origin.Z + 0.5f), _game.Survivor.WorldFeet);
-        gate.Y = _game.Zone.GroundAt(gate.X, gate.Z).Y + 0.3f;
+        gate.Y = _game.Zone.Grounds.Natural(gate.X, gate.Z) + 0.3f;
         _game.Survivor.PlaceOutside(gate.ToNumerics());
         for (int i = 0; i < 3600 && !_game.Hulks.Down.ContainsKey(site); i++) yield return 0;
         foreach (int x in _drive.UntilSettled()) yield return x;

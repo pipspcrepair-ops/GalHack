@@ -29,7 +29,7 @@ public sealed partial class Staging
         float[] marks = Floats("at", "2000,300");
         Vector3 from = _game.Survivor.WorldFeet;
         var middle = world.NearestCopy(new Vector3((float)city.CenterX, 0f, (float)city.CenterZ), from);
-        middle.Y = world.GroundHeight(Mathx.WrapX(middle.X, world.Width), Mathx.Wrap(middle.Z, world.Height));
+        middle.Y = world.Terrain.Natural(middle.X, middle.Z);
         Vector3 away = new Vector3(from.X - middle.X, 0f, from.Z - middle.Z);
         away = away.LengthSquared() > 1f ? away.Normalized() : Vector3.Back;
         GD.Print($"(city at {city.CenterX:F0},{city.CenterZ:F0}, radius {city.Radius:F0}, {city.Sites.Count} buildings)");
@@ -43,18 +43,18 @@ public sealed partial class Staging
             {
                 Vector3 d = away.Rotated(Vector3.Up, Mathf.DegToRad(15f * ((k + 1) / 2) * (k % 2 == 0 ? 1 : -1)));
                 Vector3 e = middle + d * off;
-                e.Y = world.GroundHeight(Mathx.WrapX(e.X, world.Width), Mathx.Wrap(e.Z, world.Height)) + up0;
+                e.Y = world.Terrain.Natural(e.X, e.Z) + up0;
                 Vector3 target = middle + Vector3.Up * 30f;
                 bool clear = true;
                 for (float t = 0.05f; t < 0.8f && clear; t += 0.025f)
                 {
                     Vector3 p = e.Lerp(target, t);
-                    clear = world.GroundHeight(Mathx.WrapX(p.X, world.Width), Mathx.Wrap(p.Z, world.Height)) < p.Y - 4f;
+                    clear = world.Terrain.Natural(p.X, p.Z) < p.Y - 4f;
                 }
                 if (clear) { dir = d; break; }
             }
             Vector3 feet = middle + dir * off;
-            feet.Y = world.GroundHeight(Mathx.WrapX(feet.X, world.Width), Mathx.Wrap(feet.Z, world.Height)) + 0.5f;
+            feet.Y = world.Terrain.Natural(feet.X, feet.Z) + 0.5f;
             _game.Survivor.PlaceOutside(feet.ToNumerics());
             float up = up0;
             Vector3 eye = feet + Vector3.Up * up;
@@ -76,7 +76,7 @@ public sealed partial class Staging
         if (_args.GetValueOrDefault("air", "1") != "0")
         {
             Vector3 feet = middle + away * ((float)city.Radius * 0.9f);
-            feet.Y = world.GroundHeight(Mathx.WrapX(feet.X, world.Width), Mathx.Wrap(feet.Z, world.Height)) + 0.5f;
+            feet.Y = world.Terrain.Natural(feet.X, feet.Z) + 0.5f;
             _game.Survivor.PlaceOutside(feet.ToNumerics());
             Vector3 eye = middle + away * ((float)city.Radius * 0.9f + 250f) + Vector3.Up * (middle.Y + 260f - middle.Y);
             double day = _game.Zone.Sky.TimeOfDay;

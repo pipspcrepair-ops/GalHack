@@ -94,7 +94,7 @@ public partial class ClaimsTest : FocusScene
         Building.Place(s, box, Building.Make(s, cat.Type("container-t1")), Claim.None);
         Building.Place(s, new Int3(-1, 0, 0), Building.Make(s, cat.Type("steel")), Claim.None);
         s.DirtyChunks.Clear();
-        Vector3 at = G.Zone.GroundAt(_site.X + offset.X, _site.Z + offset.Z);
+        Vector3 at = G.Zone.Grounds.NaturalAt(_site.X + offset.X, _site.Z + offset.Z);
         Vessel v = Vessel.SpawnBase(G.Zone, s, (at + Vector3.Up * (s.Grid.CellSize * 0.5f + 0.3f)).ToNumerics(), 0f);
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         int stored = v.Storage.Add("stone", 1_000_000);

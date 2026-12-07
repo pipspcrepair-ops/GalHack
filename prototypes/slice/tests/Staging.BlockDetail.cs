@@ -166,7 +166,7 @@ public sealed partial class Staging
             {
                 var eyeLocal = face + new N.Vector3(range * 0.35f, 0f, -range);
                 Vector3 eye = v.ToWorld(eyeLocal);
-                eye.Y = MathF.Max(eye.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f);
+                eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f);
                 Vector3 look = v.ToWorld(face + new N.Vector3(range < 5f ? 0.4f : 0f, 0f, 0f));
                 _game.FixedCamera = new Transform3D(Basis.LookingAt((look - eye).Normalized(), Vector3.Up), eye);
                 foreach (int x in _drive.Wait(6)) yield return x;
@@ -193,7 +193,7 @@ public sealed partial class Staging
                 float yaw = n * 0.9f;
                 Vector3 ahead = new Basis(Vector3.Up, yaw) * Vector3.Forward;
                 Vector3 stand = spot - ahead * (radius + 4f);
-                _game.Survivor.PlaceOutside((_game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
+                _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
                 foreach (int x in _drive.UntilSettled(20)) yield return x;
                 foreach (int x in _drive.Wait(30)) yield return x;
                 _game.Survivor.Yaw = yaw;

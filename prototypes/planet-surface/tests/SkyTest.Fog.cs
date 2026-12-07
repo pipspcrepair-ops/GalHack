@@ -37,15 +37,15 @@ public partial class SkyTest
         for (int i = -8; i <= 8; i++)
         for (int j = -8; j <= 8; j++)
         {
-            float x = cx + i * 600f, z = cz + j * 600f, g = w.GroundHeight(x, z);
+            float x = cx + i * 600f, z = cz + j * 600f, g = w.Terrain.Natural(x, z);
             var around = new System.Collections.Generic.List<float>();
             for (int r = 1; r <= 3; r++)
             for (int k = 0; k < 16; k++)
-                around.Add(MathF.Max(0f, w.GroundHeight(x + MathF.Cos(k * MathF.Tau / 16) * r * 350f, z + MathF.Sin(k * MathF.Tau / 16) * r * 350f)));
+                around.Add(MathF.Max(0f, w.Terrain.Natural(x + MathF.Cos(k * MathF.Tau / 16) * r * 350f, z + MathF.Sin(k * MathF.Tau / 16) * r * 350f)));
             around.Sort();
             if (g - around[around.Count / 6] > best) { best = g - around[around.Count / 6]; hy = g; hx = x; hz = z; }
         }
-        float home = MathF.Max(w.GroundHeight(cx, cz), 0f);
+        float home = MathF.Max(w.Terrain.Natural(cx, cz), 0f);
 
         async Task<float> At(float x, float z, float y, float pitch, string save)
         {

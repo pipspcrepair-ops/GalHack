@@ -95,7 +95,7 @@ public partial class SleeperToolTest : Node
         _game.Zone.Sky.TimeOfDay = 0.4;
         foreach (int x in _play.MakeTool()) yield return x;
         Vector3 site = _play.FlatSpot(_game.Start, 40f, span: 12f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(90)) yield return x;
         foreach (int x in Modes()) yield return x;
         foreach (int x in Blocks()) yield return x;
@@ -139,7 +139,7 @@ public partial class SleeperToolTest : Node
             Vector3 mid = box.GetCenter();
             if (mid.DistanceTo(cam.GlobalPosition) > 60000f) continue; // in view or not: anything of the kind about, however far
             Vector2 at = cam.UnprojectPosition(mid) / screen;
-            thin.Add($"{(cam.IsPositionInFrustum(mid) ? "IN VIEW " : "")}{g.GetPath()} ({g.GetType().Name}, {box.Size.Y:F0} m tall, {wide:F1} m wide, {mid.DistanceTo(cam.GlobalPosition):F0} m off, top {box.End.Y - _game.Zone.GroundAt(mid.X, mid.Z).Y:F0} m over the ground, at {at.X:F2} {at.Y:F2} of the frame)");
+            thin.Add($"{(cam.IsPositionInFrustum(mid) ? "IN VIEW " : "")}{g.GetPath()} ({g.GetType().Name}, {box.Size.Y:F0} m tall, {wide:F1} m wide, {mid.DistanceTo(cam.GlobalPosition):F0} m off, top {box.End.Y - _game.Zone.Grounds.Natural(mid.X, mid.Z):F0} m over the ground, at {at.X:F2} {at.Y:F2} of the frame)");
         }
         GD.Print($"  (picture: {file}; whirls: {string.Join("; ", whirls.DefaultIfEmpty("none"))}; tall and thin in view: {string.Join(" | ", thin.Take(12).DefaultIfEmpty("none"))})");
     }
@@ -266,7 +266,7 @@ public partial class SleeperToolTest : Node
     IEnumerable<int> MoveOn()
     {
         Vector3 site = _play.FlatSpot(_game.Survivor.WorldFeet, 25f, (float)_rng.NextDouble() * MathF.Tau, span: 10f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
     }
 
@@ -370,7 +370,7 @@ public partial class SleeperToolTest : Node
         Vector3 feet = _game.Survivor.WorldFeet, look = _game.Survivor.WorldLook();
         look.Y = 0f;
         look = look.LengthSquared() < 1e-4f ? Vector3.Forward : look.Normalized();
-        Vector3 spot = _game.Zone.GroundAt(feet.X + look.X * far, feet.Z + look.Z * far);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(feet.X + look.X * far, feet.Z + look.Z * far);
         return patch.Sim.Spawn(s, patch.PatchLocal(spot));
     }
 
@@ -422,7 +422,7 @@ public partial class SleeperToolTest : Node
         else
         {
             WildlifePatch patch = _game.Zone.Wildlife;
-            Creature a = patch.Sim.Spawn(kind, patch.PatchLocal(_game.Zone.GroundAt(Chest(c).X, Chest(c).Z)));
+            Creature a = patch.Sim.Spawn(kind, patch.PatchLocal(_game.Zone.Grounds.NaturalAt(Chest(c).X, Chest(c).Z)));
             foreach (int x in _drive.Wait(20)) yield return x;
             Vector3 Body() => patch.WorldOf(a) + Vector3.Up * a.Species.BodyHeight * 0.5f;
             float was = a.Health;
@@ -533,7 +533,7 @@ public partial class SleeperToolTest : Node
                 N.Vector3 d = ways[step - 1];
                 if (d.Y != 0f || v.Structure.Has(cell + new S.Int3((int)d.X, 0, (int)d.Z))) continue;
                 Vector3 out3 = v.ToWorld(c + d * 3f);
-                _game.Survivor.PlaceOutside((_game.Zone.GroundAt(out3.X, out3.Z) + Vector3.Up * 0.3f).ToNumerics());
+                _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(out3.X, out3.Z) + Vector3.Up * 0.3f).ToNumerics());
                 foreach (int x in _drive.Wait(30)) yield return x;
             }
             Vector3 eye = _game.Survivor.WorldEye();
@@ -629,7 +629,7 @@ public partial class SleeperToolTest : Node
         // Within the cone's reach of where it stood, however the land raised the row.
         Vector3 spot = Centre(v, gone), feet = _game.Survivor.WorldFeet, away = new Vector3(feet.X - spot.X, 0f, feet.Z - spot.Z);
         away = away.LengthSquared() > 1e-4f ? away.Normalized() : Vector3.Right;
-        Vector3 near = _game.Zone.GroundAt(spot.X + away.X * 3f, spot.Z + away.Z * 3f);
+        Vector3 near = _game.Zone.Grounds.NaturalAt(spot.X + away.X * 3f, spot.Z + away.Z * 3f);
         _game.Survivor.PlaceOutside((near + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(30)) yield return x;
         int restored = Tool.Restored;
@@ -737,9 +737,9 @@ public partial class SleeperToolTest : Node
         Vector3 feet = _game.Survivor.WorldFeet, eye = _game.Survivor.WorldEye();
         foreach (var (label, at, mode) in new[]
         {
-            ("digging", _game.Zone.GroundAt(feet.X + 2f, feet.Z + 1f), ToolMode.Gather),
+            ("digging", _game.Zone.Grounds.NaturalAt(feet.X + 2f, feet.Z + 1f), ToolMode.Gather),
             ("blasting", eye + new Vector3(0.4f, 1f, 0.3f).Normalized() * 20f, ToolMode.Gather),
-            ("repairing", _game.Zone.GroundAt(feet.X + 2f, feet.Z + 1f), ToolMode.Repair),
+            ("repairing", _game.Zone.Grounds.NaturalAt(feet.X + 2f, feet.Z + 1f), ToolMode.Repair),
         })
         {
             foreach (int x in _play.Tool(mode)) yield return x;
@@ -786,8 +786,8 @@ public partial class SleeperToolTest : Node
         Vector3 feet = _game.Survivor.WorldFeet, eye = _game.Survivor.WorldEye();
         foreach (var (label, at, repair) in new[]
         {
-            ("blasting the ground beyond reach", _game.Zone.GroundAt(feet.X + 8.5f, feet.Z), false),
-            ("digging", _game.Zone.GroundAt(feet.X + 2f, feet.Z + 1f), false),
+            ("blasting the ground beyond reach", _game.Zone.Grounds.NaturalAt(feet.X + 8.5f, feet.Z), false),
+            ("digging", _game.Zone.Grounds.NaturalAt(feet.X + 2f, feet.Z + 1f), false),
             ("the repair cone on nothing", eye + Vector3.Up * 20f, true),
         })
         {
@@ -826,7 +826,7 @@ public partial class SleeperToolTest : Node
         // Set down by the nearest deposit (the walk there is PlayerTest's to prove): this is about the tool.
         if (_play.NextDeposit(kind, 2000f) is Vector3 deposit)
         {
-            Vector3 by = _game.Zone.GroundAt(deposit.X + 2f, deposit.Z + 2f);
+            Vector3 by = _game.Zone.Grounds.NaturalAt(deposit.X + 2f, deposit.Z + 2f);
             _game.Survivor.PlaceOutside((by + Vector3.Up * 0.3f).ToNumerics());
             foreach (int x in _drive.Wait(90)) yield return x;
         }

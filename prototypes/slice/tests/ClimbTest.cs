@@ -461,7 +461,7 @@ public partial class ClimbTest : Node
         // Stood up clear of the ground (a base holds where it is put), so no bank or tunnel round it decides the climb.
         float highest = float.MinValue;
         for (int i = -8; i <= 8; i += 2)
-            for (int k = -8; k <= 8; k += 2) highest = MathF.Max(highest, game.Zone.GroundAt(site.X + i, site.Z + k).Y);
+            for (int k = -8; k <= 8; k += 2) highest = MathF.Max(highest, game.Zone.Grounds.Natural(site.X + i, site.Z + k));
         site.Y = highest + 2f;
         // Cleared of plants, as a builder clears a site: a tree there grows up through the base and stands in the climb.
         foreach (var plant in game.Zone.Streamer.FloraNear(site, 10f).ToList())

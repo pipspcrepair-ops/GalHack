@@ -114,7 +114,7 @@ public sealed class Playthrough
         int jumps = Drive.StairJumps;
         foreach (int x in Drive.ClimbOut(b)) yield return x;
         foreach (int x in WaitFor(() => Game.Survivor.Body.OnFloor, 3)) yield return x;
-        GD.Print($"  (out: feet {Game.Survivor.WorldFeet}, the way out ends at {b.Outside}, ground there {Game.Zone.GroundAt(b.Outside.X, b.Outside.Z).Y:F2}, top step {b.StairTop})");
+        GD.Print($"  (out: feet {Game.Survivor.WorldFeet}, the way out ends at {b.Outside}, ground there {Game.Zone.Grounds.Natural(b.Outside.X, b.Outside.Z):F2}, top step {b.StairTop})");
         check(Drive.OnSurface && Game.Survivor.WorldFeet.DistanceTo(b.Outside) < 2f && Game.Survivor.Body.OnFloor,
             $"{label}up the stairwell's {b.Steps} steps to the surface on foot ({Game.Stats.Seconds - start:F0} s)");
         // Away a step at a time over ground that is really there (caves, crevasses and lava the
@@ -131,7 +131,7 @@ public sealed class Playthrough
             // To the ground out there, not a point in the air level with the way out: the walker
             // jets up toward a target well above it.
             Vector3 end = b.Outside + way * 56f;
-            foreach (int x in Drive.WalkTo(Game.Zone.GroundAt(end.X, end.Z), 2f, 60f, sprint: false, dig: false))
+            foreach (int x in Drive.WalkTo(Game.Zone.Grounds.NaturalAt(end.X, end.Z), 2f, 60f, sprint: false, dig: false))
             {
                 if (crumbs.Count == 0 || crumbs[^1].DistanceTo(Game.Survivor.WorldFeet) > 3f) crumbs.Add(Game.Survivor.WorldFeet);
                 yield return x;
@@ -181,8 +181,8 @@ public sealed class Playthrough
         }
         Vector3 f = Game.Survivor.WorldFeet;
         float gone = new Vector2(f.X - b.Outside.X, f.Z - b.Outside.Z).Length();
-        if (gone < 50f) GD.Print($"  (walking away: from {b.Outside} toward {away}, stopped at {f}, on floor {Game.Survivor.Body.OnFloor}, the ground there {Game.Zone.GroundAt(f.X, f.Z).Y:F1}, inside the bunker {b.Inside(f, Game.Zone)})");
-        check(gone >= 50f, $"{label}and walks {gone:F0} m away from it (feet {f.Y - Game.Zone.GroundAt(f.X, f.Z).Y:+0.0;-0.0} m from the ground)");
+        if (gone < 50f) GD.Print($"  (walking away: from {b.Outside} toward {away}, stopped at {f}, on floor {Game.Survivor.Body.OnFloor}, the ground there {Game.Zone.Grounds.Natural(f.X, f.Z):F1}, inside the bunker {b.Inside(f, Game.Zone)})");
+        check(gone >= 50f, $"{label}and walks {gone:F0} m away from it (feet {f.Y - Game.Zone.Grounds.Natural(f.X, f.Z):+0.0;-0.0} m from the ground)");
         bool told = false;
         for (int i = crumbs.Count - 1; i >= 0; i--)
             foreach (int x in Drive.WalkTo(crumbs[i], 1.0f, 20f, sprint: false, dig: false))
@@ -209,7 +209,7 @@ public sealed class Playthrough
     {
         Slice.Start.CryoPod pod = Game.PodOf(Game.Local);
         Vector3 feet = Game.Survivor.WorldFeet;
-        float under = Game.Zone.GroundAt(feet.X, feet.Z).Y - feet.Y;
+        float under = Game.Zone.Grounds.Natural(feet.X, feet.Z) - feet.Y;
         check(Game.Phase == Phase.Playing && !pod.Open && feet.DistanceTo(pod.Stand) < 0.6f,
             $"{label}wakes in the cryopod, its lid shut, {under:F1} m under the ground");
         check(Pack.Storage.IsEmpty && Pack.Hand == HandKind.Empty && Game.ToolHint != null, $"{label}empty-handed, the visor saying: {Game.ToolHint}");
@@ -248,7 +248,7 @@ public sealed class Playthrough
             if (h < 1.5f || (Game.Bunker?.Over(p, 3f) ?? false)) return false;
             if (zone.Planet.Source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(p.X, zone.Planet.Width), Planets.Gen.Mathx.Wrap(p.Z, zone.Planet.Height), out float surface) && surface - h > 0.5f) return false;
             foreach (var (dx, dz) in new[] { (Step, 0f), (-Step, 0f), (0f, Step), (0f, -Step) })
-                if (MathF.Abs(zone.GroundAt(p.X + dx, p.Z + dz).Y - h) > Climb) return false;
+                if (MathF.Abs(zone.Grounds.Natural(p.X + dx, p.Z + dz) - h) > Climb) return false;
             return true;
         }
         var from0 = (0, 0);
@@ -258,13 +258,13 @@ public sealed class Playthrough
         while (open.Count > 0)
         {
             var c = open.Dequeue();
-            float h = zone.GroundAt(At(c).X, At(c).Z).Y;
+            float h = zone.Grounds.Natural(At(c).X, At(c).Z);
             foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) })
             {
                 var n = (X: c.X + dx, Z: c.Z + dz);
                 if (came.ContainsKey(n) || new Vector2(n.X, n.Z).Length() * Step > radius) continue;
                 Vector3 p = At(n);
-                float nh = zone.GroundAt(p.X, p.Z).Y;
+                float nh = zone.Grounds.Natural(p.X, p.Z);
                 if (MathF.Abs(nh - h) > Climb * (dx != 0 && dz != 0 ? 1.4f : 1f) || !Standable(p, nh)) continue;
                 came[n] = c;
                 open.Enqueue(n);
@@ -286,7 +286,7 @@ public sealed class Playthrough
         }
         if (best is not (int X, int Z) cell) return null;
         var way = new List<Vector3>();
-        for (var c = cell; c != came[c]; c = came[c]) way.Add(Game.Zone.GroundAt(from.X + c.X * Step, from.Z + c.Z * Step));
+        for (var c = cell; c != came[c]; c = came[c]) way.Add(Game.Zone.Grounds.NaturalAt(from.X + c.X * Step, from.Z + c.Z * Step));
         way.Reverse();
         return way;
     }
@@ -540,17 +540,17 @@ public sealed class Playthrough
         SurfaceZone zone = Game.Zone;
         Vector3 flat = new(to.X - from.X, 0f, to.Z - from.Z);
         int steps = (int)MathF.Ceiling(flat.Length() / 3f);
-        float was = zone.GroundAt(from.X, from.Z).Y;
+        float was = zone.Grounds.Natural(from.X, from.Z);
         for (int i = 1; i <= steps; i++)
         {
             Vector3 p = from + flat * (i / (float)steps);
-            float h = zone.GroundAt(p.X, p.Z).Y;
+            float h = zone.Grounds.Natural(p.X, p.Z);
             if (MathF.Abs(h - was) > 2.3f || h < 0.5f) return false;
             was = h;
         }
-        float g = zone.GroundAt(to.X, to.Z).Y;
+        float g = zone.Grounds.Natural(to.X, to.Z);
         for (int k = 0; k < 8; k++)
-            if (MathF.Abs(zone.GroundAt(to.X + MathF.Cos(k * 0.785f) * 6f, to.Z + MathF.Sin(k * 0.785f) * 6f).Y - g) > 2.3f) return false;
+            if (MathF.Abs(zone.Grounds.Natural(to.X + MathF.Cos(k * 0.785f) * 6f, to.Z + MathF.Sin(k * 0.785f) * 6f) - g) > 2.3f) return false;
         return true;
     }
 
@@ -569,7 +569,7 @@ public sealed class Playthrough
             zone.Planet.Source.OreCentre(d, out double ox, out double oy, out double oz);
             Vector3 at = zone.Planet.NearestCopy(new Vector3((float)ox, (float)oy, (float)oz), from);
             // Dry, and near enough the surface for the Sleeper tool (it can't cut deep rock): what the scanner shows.
-            if (zone.GroundAt(at.X, at.Z).Y < 0.5f || zone.GroundAt(at.X, at.Z).Y - at.Y > Slice.Surface.DepositFinder.MaxDepth) continue;
+            if (zone.Grounds.Natural(at.X, at.Z) < 0.5f || zone.Grounds.Natural(at.X, at.Z) - at.Y > Slice.Surface.DepositFinder.MaxDepth) continue;
             // Not in or beside a place (its rooms are dug into the ground under it).
             // A big place (a crashed capital ship) reaches far from its origin cell: clear of its whole footprint too.
             if (zone.Planet.Pois.Any(poi => new Vector2(poi.Origin.X - at.X, poi.Origin.Z - at.Z).Length() < 60f || OffFootprint(poi, at) < 25f)) continue;
@@ -612,7 +612,7 @@ public sealed class Playthrough
             _triedDeposits.Add(((int)at.X, (int)at.Z));
             int got0 = Pack[ore.Id];
             foreach (int x in DigOut(at, kind, enough)) yield return x;
-            Log($"({kind} deposit {deposit + 1} at {at}, ground {Game.Zone.GroundAt(at.X, at.Z).Y:F1}: +{Pack[ore.Id] - got0}, {Pack[ore.Id]}/{enough})");
+            Log($"({kind} deposit {deposit + 1} at {at}, ground {Game.Zone.Grounds.Natural(at.X, at.Z):F1}: +{Pack[ore.Id] - got0}, {Pack[ore.Id]}/{enough})");
         }
     }
 
@@ -971,22 +971,22 @@ public sealed class Playthrough
             {
                 float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
                 var p = new Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
-                float h0 = zone.GroundAt(p.X, p.Z).Y, worst = 0f, rise = 0f;
+                float h0 = zone.Grounds.Natural(p.X, p.Z), worst = 0f, rise = 0f;
                 for (int k = 0; k < 8; k++)
                 {
                     float b = k * MathF.Tau / 8f;
                     for (float r2 = span; r2 >= 5f; r2 /= 2f)
-                        worst = MathF.Max(worst, MathF.Abs(zone.GroundAt(p.X + MathF.Cos(b) * r2, p.Z + MathF.Sin(b) * r2).Y - h0));
+                        worst = MathF.Max(worst, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(b) * r2, p.Z + MathF.Sin(b) * r2) - h0));
                     // Not the floor of a hollow (a crater's): ground rising round it past its span would bury what is built at its edge.
-                    rise = MathF.Max(rise, zone.GroundAt(p.X + MathF.Cos(b) * span * 1.6f, p.Z + MathF.Sin(b) * span * 1.6f).Y - h0);
+                    rise = MathF.Max(rise, zone.Grounds.Natural(p.X + MathF.Cos(b) * span * 1.6f, p.Z + MathF.Sin(b) * span * 1.6f) - h0);
                 }
                 worst = MathF.Max(worst, rise - 1f);
-                Vector3 g = zone.GroundAt(p.X, p.Z);
+                Vector3 g = zone.Grounds.NaturalAt(p.X, p.Z);
                 bool clear = zone.Vessels.All(v => v.IsWreck || v.IsRuin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
                              && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
                 if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
             }
-        return zone.GroundAt(near.X + distance, near.Z);
+        return zone.Grounds.NaturalAt(near.X + distance, near.Z);
     }
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
@@ -997,7 +997,7 @@ public sealed class Playthrough
             foreach (float r in k == 8 ? new[] { 0f } : new[] { span * 0.5f, span })
             {
                 float b = k * MathF.Tau / 8f, x = ground.X + MathF.Cos(b) * r, z = ground.Z + MathF.Sin(b) * r;
-                var cell = new TerrainDigging.Terrain.Int3((int)MathF.Floor(x), (int)MathF.Floor(Game.Zone.GroundAt(x, z).Y) - 1, (int)MathF.Floor(z));
+                var cell = new TerrainDigging.Terrain.Int3((int)MathF.Floor(x), (int)MathF.Floor(Game.Zone.Grounds.Natural(x, z)) - 1, (int)MathF.Floor(z));
                 if (store.MaterialAt(cell) == TerrainDigging.Terrain.CellMaterial.Air) return true;
             }
         return false;
@@ -1018,7 +1018,7 @@ public sealed class Playthrough
         {
             Vector3 spot = FlatSpot(Game.Survivor.WorldFeet, 60f + 40f * attempt, attempt * 1.3f, 0.5f + attempt * 0.5f, span: MathF.Max(14f, radius));
             Vector3 stand = spot - Vector3.Forward * (radius + 4f);
-            Game.Survivor.PlaceOutside((Game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
+            Game.Survivor.PlaceOutside((Game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
             foreach (int x in Drive.UntilSettled(20)) yield return x;
             Game.Survivor.Yaw = 0f;
             Game.Survivor.Pitch = 0f;

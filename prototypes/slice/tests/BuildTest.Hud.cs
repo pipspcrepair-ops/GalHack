@@ -29,7 +29,7 @@ public partial class BuildTest
     {
         GD.Print("-- the block the tool is on: hit points over the reticle --");
         Vector3 site = _play.FlatSpot(_game.Start, 30f, span: 10f);
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in _play.Tool(Slice.Player.ToolMode.Repair)) yield return x;
         Vessel v = TestRows.Row(_game, Claim.Sleepers, true, (float)new Random().NextDouble() * MathF.Tau, out GalHack.Structures.Int3[] cells);
@@ -56,7 +56,7 @@ public partial class BuildTest
         foreach (int x in _drive.LookAt(_game.Survivor.WorldEye() + Vector3.Up * 20f, 8)) yield return x;
         string sky = Shown();
         Vector3 back = _game.Survivor.WorldEye() - (TestRows.Centre(v, on) - _game.Survivor.WorldEye()).Normalized() * 8f;
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(back.X, back.Z) + Vector3.Up * 0.3f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(back.X, back.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in _drive.LookAt(TestRows.FaceOf(_game, v, on), 8)) yield return x;
         float far = _game.Survivor.WorldEye().DistanceTo(TestRows.Centre(v, on));

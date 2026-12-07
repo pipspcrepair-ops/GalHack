@@ -117,7 +117,7 @@ public partial class PopTest
             yield break;
         }
         best = planet.NearestCopy(best, start);
-        float g = MathF.Max(planet.GroundHeight(Mathx.WrapX(best.X, planet.Width), Mathx.Wrap(best.Z, planet.Height)), 0f);
+        float g = MathF.Max(planet.Terrain.Natural(best.X, best.Z), 0f);
         _game.Survivor.PlaceOutside(new Vector3(best.X, g + 0.1f, best.Z).ToNumerics());
         var s = _game.Zone.Streamer;
         var clock = Stopwatch.StartNew();

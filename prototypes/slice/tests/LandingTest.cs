@@ -136,7 +136,7 @@ public partial class LandingTest : FocusScene
         float Over(N.Vector3 local, float down)
         {
             Vector3 p = v.Body.ToParent(local).ToGodot();
-            return p.Y - down - zone.GroundTop(p.X, p.Z);
+            return p.Y - down - zone.Grounds.Top(p.X, p.Z);
         }
         // Each foot (its leg out as far as it reaches) and the bottom of each block of its lowest layer.
         var feet = gear == null ? new List<float>() : Enumerable.Range(0, gear.Count).Select(i => Over(gear.Leg(i).Hip, gear.Reach(i))).ToList();

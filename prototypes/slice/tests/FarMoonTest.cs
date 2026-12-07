@@ -160,14 +160,14 @@ public partial class FarMoonTest : Node
         float w = (float)s.Planet.Width;
         Vector3 at = _skiff.Body.Position.ToGodot();
         var start = new Vector3(w - 2f, 0f, at.Z);
-        start.Y = MathF.Max(s.GroundAt(start.X, start.Z).Y, 0f) + 150f;
+        start.Y = MathF.Max(s.Grounds.Natural(start.X, start.Z), 0f) + 150f;
         GD.Print($"  (setup: the Skiff put {start.Y:F0} m up at {start}, 2 m west of the map's east edge at {w:F0} m)");
         Put(start);
         var clock = Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < 60 && !s.Streamer.ReadyAround(start, 1, needCollision: false)) yield return Held(start);
         Structure hull = Blueprint.Load(System.IO.File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), s.Data.Catalogue, out _);
         var across = new Vector3(3f, 0f, start.Z + 30f);
-        across.Y = s.GroundAt(across.X, across.Z).Y + 1f;
+        across.Y = s.Grounds.Natural(across.X, across.Z) + 1f;
         Vessel other = Vessel.SpawnDerelict(s, hull, across.ToNumerics(), N.Quaternion.Identity);
         GD.Print($"  (setup: a wreck of the Skiff's blueprint set down at {across}, 3 m east of the map's west edge: across the seam from the Skiff)");
         for (int i = 0; i < 60 * 3; i++) yield return Held(start);

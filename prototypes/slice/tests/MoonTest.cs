@@ -563,7 +563,7 @@ public partial class MoonTest : Node
         foreach (int x in _drive.Harness.StepOut(v, 9f, to => (from, there) = (s.WorldFeet, to))) yield return x;
         foreach (int x in _drive.Wait(90)) yield return x;
         Vector3 feet = s.WorldFeet;
-        float ground = surface.GroundAt(feet.X, feet.Z).Y;
+        float ground = surface.Grounds.Natural(feet.X, feet.Z);
         Check(s.Seated == null && s.Zone == surface && s.Body.Frame == null && feet.DistanceTo(from) > 4f && MathF.Abs(feet.Y - ground) < 0.4f,
             $"the sleeper got up out of the seat and walked {new Vector2(feet.X - from.X, feet.Z - from.Z).Length():F1} m across the moon's own ground ({feet.DistanceTo(there):F1} m off the spot, feet {feet.Y - ground:F2} m over the ground, standing on {(s.Body.Frame == null ? "the moon" : "a hull")})");
         float slid = 0f, speed = 0f, g = surface.Physics.Zone.Strength;

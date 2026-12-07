@@ -31,7 +31,7 @@ public sealed partial class Staging
     /// <summary>Stands off a point with the ground at their feet, and looks at another.</summary>
     IEnumerable<int> StandAndLook(Vector3 stand, Vector3 look, int settle = 30)
     {
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y + 0.2f;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         _game.Survivor.PlaceOutside(stand.ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(settle)) yield return x;
@@ -66,7 +66,7 @@ public sealed partial class Staging
             foreach (int x in Shot($"{dir}/poi-{n}-corner-b.png")) yield return x;
             // Dig at the foot of the wall with the tool, and look.
             Vector3 foot = other + new Vector3(-1.2f, 0f, 1.1f);
-            float top = _game.Zone.GroundAt(foot.X, foot.Z).Y;
+            float top = _game.Zone.Grounds.Natural(foot.X, foot.Z);
             foreach (int x in StandAndLook(foot + new Vector3(0f, 0f, 3.2f), foot)) yield return x;
             for (int k = 0; k < 6; k++)
                 for (int side = -1; side <= 1; side++)

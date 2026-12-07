@@ -113,7 +113,7 @@ public partial class DarkTest : Node
 
         // The open ground, by day and by night.
         Vector3 outside = _game.Bunker.Ahead(8f);
-        outside = zone.GroundAt(outside.X, outside.Z) + Vector3.Up * 0.3f;
+        outside = zone.Grounds.NaturalAt(outside.X, outside.Z) + Vector3.Up * 0.3f;
         foreach (int x in StandAt(outside)) yield return x;
         Check(Light.Field != null, $"a field was built ({Light.Floods} floods, last {Light.LastFloodMs:F1} ms)");
         double noon = Staging.HighSun(_game), midnight = Staging.HighSun(_game, highest: false);
@@ -126,7 +126,7 @@ public partial class DarkTest : Node
         // A sealed room, at either hour, then with a lamp, then breached.
         Structure s = Blueprint.Load(SealedRoom(), zone.Data.Catalogue, out List<string> errors);
         Check(s != null, $"the sealed room's blueprint loads {string.Join("; ", errors)}");
-        Vector3 site = zone.GroundAt(outside.X + 30f, outside.Z);
+        Vector3 site = zone.Grounds.NaturalAt(outside.X + 30f, outside.Z);
         Vessel room = Vessel.SpawnBase(zone, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         foreach (int x in Refreshed()) yield return x;
         Vector3 centre = room.ToWorld(new System.Numerics.Vector3(0f, 2f * 2f, 0f));
@@ -164,7 +164,7 @@ public partial class DarkTest : Node
         Check(farSide < byHole, $"and it fades across the room ({farSide:F3} on the far side)");
 
         // A dug hole updates as you dig.
-        Vector3 ground = zone.GroundAt(outside.X - 16f, outside.Z - 16f);
+        Vector3 ground = zone.Grounds.NaturalAt(outside.X - 16f, outside.Z - 16f);
         var bottom = new Vector3(ground.X, ground.Y - 10f, ground.Z);
         foreach (int x in StandAt(ground + Vector3.Up * 0.5f)) yield return x;
         bool wasSolid = Light.Field.IsSolid(Mathf.FloorToInt(bottom.X), Mathf.FloorToInt(bottom.Y), Mathf.FloorToInt(bottom.Z));

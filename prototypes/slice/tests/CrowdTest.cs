@@ -295,7 +295,7 @@ public partial class CrowdTest : Node
         var way = new List<Vector3>();
         for (float d = 40f; d >= 0f; d -= 2f)
         {
-            Vector3 w = _game.Zone.GroundAt(town.World(home).X + outward.X * d, town.World(home).Z + outward.Z * d);
+            Vector3 w = _game.Zone.Grounds.NaturalAt(town.World(home).X + outward.X * d, town.World(home).Z + outward.Z * d);
             way.Add(d == 0f ? home : town.Local(w));
         }
         var two = town.People.Where(p => Awake(p) && p.Role != "guard" && !p.Sitting && !p.Engaged).Take(2).ToList();
@@ -335,7 +335,7 @@ public partial class CrowdTest : Node
         // The sleeper out past the settlement first (its wildlife about them), then the herd put down 25 m off them.
         Vector3 home = town.World(town.SpotAt(0));
         float away = _rng.NextSingle() * MathF.Tau;
-        Vector3 Out(float a, float r) => _game.Zone.GroundAt(home.X + MathF.Sin(a) * r, home.Z + MathF.Cos(a) * r);
+        Vector3 Out(float a, float r) => _game.Zone.Grounds.NaturalAt(home.X + MathF.Sin(a) * r, home.Z + MathF.Cos(a) * r);
         float far = 110f;
         for (int k = 0; k < 48 && (Wet(Out(away, far)) || Wet(Out(away, far + 25f))); k++) (away, far) = (away + MathF.Tau / 24f, k < 23 ? 110f : 180f); // (dry land there and past it)
         Vector3 feet = Out(away, far);
@@ -351,7 +351,7 @@ public partial class CrowdTest : Node
             foreach (Creature c in herd) c.Removed = true;
             float a = away + (k % 2 == 0 ? 1 : -1) * (k / 2) * MathF.Tau / 12f; // (on out first, then round)
             float off = 25f + 20f * (k / 12);
-            mid = _game.Zone.GroundAt(feet.X + MathF.Sin(a) * off, feet.Z + MathF.Cos(a) * off);
+            mid = _game.Zone.Grounds.NaturalAt(feet.X + MathF.Sin(a) * off, feet.Z + MathF.Cos(a) * off);
             if (Wet(mid)) continue;
             herd = patch.Sim.SpawnGroup(s, patch.PatchLocal(mid), 9).Where(c => !c.Removed).ToList();
         }
@@ -372,7 +372,7 @@ public partial class CrowdTest : Node
             {
                 if (!patch.Sim.Targets.Contains(_game.Local.Target)) patch.Sim.Targets.Add(_game.Local.Target);
                 Vector3 centre = patch.WorldOf(herd[0]) + h.Center - herd[0].Position, from = centre - (h.Velocity.LengthSquared() > 0.25f ? WildSim.Flat(h.Velocity).Normalized() : Vector3.Right) * 6f;
-                _game.Survivor.PlaceOutside((_game.Zone.GroundAt(from.X, from.Z) + Vector3.Up * 0.3f).ToNumerics());
+                _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(from.X, from.Z) + Vector3.Up * 0.3f).ToNumerics());
             }
             if (t == 30 * 60 || t == 45 * 60) GD.Print($"    (the herd at {t / 60} s: {string.Join(", ", herd.Where(c => c.Alive && !c.Removed).GroupBy(c => c.State).Select(g => $"{g.Count()} {g.Key}"))}{(h != null ? $", {(h.Alarmed ? "alarmed" : "calm")}" : "")})");
             if (shots && _shots != null && t == 30 * 60) foreach (int x in Snap(patch.WorldOf(herd[0]) + (h != null ? h.Center - herd[0].Position : Vector3.Zero), "herd.png", 9f)) yield return x;
@@ -401,7 +401,7 @@ public partial class CrowdTest : Node
         Vector3 feet = _game.Survivor.WorldFeet, to = new Vector3(at.X - feet.X, 0f, at.Z - feet.Z);
         to = to.LengthSquared() > 0.01f ? to.Normalized() : Vector3.Forward;
         Vector3 eye = at - to * back;
-        eye.Y = MathF.Max(at.Y, _game.Zone.GroundAt(eye.X, eye.Z).Y) + back * 0.8f; // (looking down on them: their spacing shows, over any trunk between)
+        eye.Y = MathF.Max(at.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z)) + back * 0.8f; // (looking down on them: their spacing shows, over any trunk between)
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at + Vector3.Up * 0.6f - eye, Vector3.Up), eye);
         _game.Visor.Visible = false;
         yield return 0;

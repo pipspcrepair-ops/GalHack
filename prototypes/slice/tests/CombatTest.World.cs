@@ -120,7 +120,7 @@ public partial class CombatTest
         for (int k = 0; k < 96 && spot == default; k++)
         {
             float a = k * MathF.Tau / 24f, ring = 45f + 30f * (k / 24);
-            Vector3 p = game.Zone.GroundAt(feet.X + MathF.Cos(a) * ring, feet.Z + MathF.Sin(a) * ring);
+            Vector3 p = game.Zone.Grounds.NaturalAt(feet.X + MathF.Cos(a) * ring, feet.Z + MathF.Sin(a) * ring);
             if (game.Places.PlaceAt(p) == null && game.Places.PlaceAt(p + Vector3.Up * 3f) == null && game.Zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(p) > 20f)) spot = p;
         }
         Check(spot != default, $"open ground {(spot == default ? 0f : spot.DistanceTo(feet)):F0} m off, clear of places and structures");
@@ -134,7 +134,7 @@ public partial class CombatTest
         float? dug = WorldFire.Down(game, spot + shift);
         spot += shift;
         shift = Vector3.Zero;
-        game.Survivor.PlaceOutside((spot + new Vector3(1500f, 0f, 0f) with { Y = game.Zone.GroundAt(spot.X + 1500f, spot.Z).Y + 1f }).ToNumerics());
+        game.Survivor.PlaceOutside((spot + new Vector3(1500f, 0f, 0f) with { Y = game.Zone.Grounds.Natural(spot.X + 1500f, spot.Z) + 1f }).ToNumerics());
         for (int i = 0; i < 1200 && (i < 120 || !game.Zone.Streamer.Settled); i++) { game.Suit.Vitals.Health = max; yield return 0; }
         float? away = WorldFire.Down(game, spot + shift);
         game.Survivor.PlaceOutside((spot + shift + new Vector3(12f, 1f, 0f)).ToNumerics());

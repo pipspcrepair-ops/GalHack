@@ -59,7 +59,7 @@ public sealed partial class Staging
             if (route.Count > 0 && (route[0] - at with { Y = 0f }).Length() < 40f) route.RemoveAt(0);
             Vector3 way = route.Count > 0 ? route[0] - at with { Y = 0f } : Vector3.Right;
             at += way.Normalized() * speed / 60f;
-            at.Y = world.GroundHeight(Planets.Gen.Mathx.WrapX(at.X, world.Width), Planets.Gen.Mathx.Wrap(at.Z, world.Height)) + over;
+            at.Y = world.Terrain.Natural(at.X, at.Z) + over;
             _game.Survivor.PlaceOutside(new System.Numerics.Vector3(at.X, at.Y, at.Z));
             _drive.Face(at + way);
             yield return 0;

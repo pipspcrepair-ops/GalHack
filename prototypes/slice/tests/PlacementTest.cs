@@ -134,7 +134,7 @@ public partial class PlacementTest : FocusScene
         GD.Print("-- restore: a container put back where a block now stands --");
         Vector3 site = Play.FlatSpot(G.Start, 40f, Rolled.Next(6), span: 6f);
         foreach (int x in StandAt(G, site + new Vector3(4f, 0f, 0f))) yield return x;
-        Vector3 ground = Zone.GroundAt(site.X, site.Z);
+        Vector3 ground = Zone.Grounds.NaturalAt(site.X, site.Z);
         Post(ground, 1, "Block on the stored spot");
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         var held = new Bill();
@@ -151,7 +151,7 @@ public partial class PlacementTest : FocusScene
     {
         GD.Print("-- fallback: a bag let go far from anyone, no collision under it, over a pit dug there --");
         Vector3 far = Play.FlatSpot(G.Start, 1500f, Rolled.Next(6), span: 8f);
-        Vector3 ground = Zone.GroundAt(far.X, far.Z);
+        Vector3 ground = Zone.Grounds.NaturalAt(far.X, far.Z);
         for (float down = 0.5f; down <= 3.5f; down += 1f)
             Zone.Edits.Dig(TerrainDigging.Terrain.Int3.Floor((ground + Vector3.Down * down).ToNumerics()), 2f);
         foreach (int x in Play.Drive.Wait(5)) yield return x;

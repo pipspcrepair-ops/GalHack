@@ -599,12 +599,12 @@ public partial class WarpTest : Node
             $"down through its crossing onto {name}'s own surface, seated, nothing lost ({_game.Zone.Name}{(_game.Zone == surface ? "" : $"; {Attitude(c)}")})");
         if (_game.Zone != surface) { _ok = false; yield break; }
         Vector3 at = _ship.Body.Position.ToGodot();
-        Check(at.Y > surface.GroundAt(at.X, at.Z).Y + 1f, $"it came in over the ground, not under it ({at.Y - surface.GroundAt(at.X, at.Z).Y:F0} m up)");
+        Check(at.Y > surface.Grounds.Natural(at.X, at.Z) + 1f, $"it came in over the ground, not under it ({at.Y - surface.Grounds.Natural(at.X, at.Z):F0} m up)");
         // The same site on each world every loop: what streams round where it is set down is then the same, so the levels
         // compare loop to loop. The first loop picks it; later loops are set down there again from wherever they came down.
         float width = (float)surface.Planet.Width, height = (float)surface.Planet.Height;
         static float Near(float v, float to, float period) => to + Mathf.PosMod(v - to + period / 2f, period) - period / 2f;
-        Vector3 pad = _sites.TryGetValue(target, out Vector2 site) ? surface.GroundAt(Near(site.X, at.X, width), Near(site.Y, at.Z, height)) : _drive.Harness.Pad(at, 40f);
+        Vector3 pad = _sites.TryGetValue(target, out Vector2 site) ? surface.Grounds.NaturalAt(Near(site.X, at.X, width), Near(site.Y, at.Z, height)) : _drive.Harness.Pad(at, 40f);
         _sites[target] = new Vector2(Mathf.PosMod(pad.X, width), Mathf.PosMod(pad.Z, height));
         foreach (int x in _drive.Harness.SetDown(_ship, pad)) yield return x;
         Check(!_game.Suit.Dead, $"down on {name}, the sleeper alive (the suit's air {_game.Suit.OxygenShare:P0})");

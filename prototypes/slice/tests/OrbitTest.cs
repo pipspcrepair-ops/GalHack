@@ -695,14 +695,14 @@ public partial class OrbitTest : Node
         {
             float a = i * 0.61f, r = distance + (i / 16) * 6f;
             var p = new Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
-            float h0 = zone.GroundAt(p.X, p.Z).Y, spread = 0f;
+            float h0 = zone.Grounds.Natural(p.X, p.Z), spread = 0f;
             for (int k = 0; k < 8; k++)
             {
                 float b = k * MathF.Tau / 8f;
-                spread = MathF.Max(spread, MathF.Abs(zone.GroundAt(p.X + MathF.Cos(b) * 4f, p.Z + MathF.Sin(b) * 4f).Y - h0));
+                spread = MathF.Max(spread, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(b) * 4f, p.Z + MathF.Sin(b) * 4f) - h0));
             }
-            if (h0 > 1f && spread < 0.35f) return zone.GroundAt(p.X, p.Z);
+            if (h0 > 1f && spread < 0.35f) return zone.Grounds.NaturalAt(p.X, p.Z);
         }
-        return zone.GroundAt(near.X + distance, near.Z);
+        return zone.Grounds.NaturalAt(near.X + distance, near.Z);
     }
 }

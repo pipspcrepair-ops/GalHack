@@ -137,7 +137,7 @@ public partial class Lootables : Node3D, ILookTargets
 
     /// <summary>What's left of a body once it's gone, in one bag set down where it lay (owner), with the body's claim: nothing left, no bag.</summary>
     public Lootable Leftovers(Bill items, Vector3 at, Color colour, Claim claim, object owner) =>
-        items.IsEmpty ? null : Bag(items, Settle != null ? Settle(at) : at, "Bag", colour, claim, owner);
+        items.IsEmpty ? null : Bag(items, at, "Bag", colour, claim, owner);
 
     /// <summary>
     /// Puts things down with their claim and label: into a bag of the same claim and label lying within 2.5 m of a spot, or a new
@@ -235,9 +235,6 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>Where a creature's body is in the zone, while the wildlife still draws it (set by the game).</summary>
     public Func<Creature, Vector3> BodyAt;
 
-    /// <summary>The floor under a point that someone on foot can reach (set by the game): a body that came down on a ledge or a ceiling ends on it.</summary>
-    public Func<Vector3, Vector3> Settle;
-
     /// <summary>Empty ones go the moment they're emptied, open or not (owner, 17 Nov: "it shouldn't wait until we close the menu"); bags in the air come down; a body goes where its creature's body goes (it falls off a ledge, it lets go of a ceiling), and once the body is gone what's left on it is in a bag where it lay.</summary>
     public void Tick()
     {
@@ -306,18 +303,19 @@ public partial class Lootables : Node3D, ILookTargets
     }
 
     /// <summary>
-    /// Sets a bag down on what is under a point: the face's height at its middle and round the edge of its
-    /// bottom, and the slope those make; its bottom flat on that slope, never under any of it. With nothing
-    /// under it at all (in space) it stays where it was let go.
+    /// Sets a bag down where the world's placement query puts it near a point (in space, where it was let go if that is clear),
+    /// lying on the face's height at its middle and round the edge of its bottom where those collide, and the slope they make: its
+    /// bottom flat on that slope, never under any of it.
     /// </summary>
     void Rest(Lootable l, Vector3 at)
     {
         l.Flying = null;
-        Vector3? mid = Under(at);
-        if (mid == null && Settle?.Invoke(at) is Vector3 s && float.IsFinite(s.Y)) mid = s;
-        Vector3 p = mid ?? at, up = Vector3.Up;
-        if (mid != null)
+        // Where it lies: the world's placement query's spot (clear of every shape, on what is under it, seed and edits, collision or none);
+        // tilted to the faces that collide right under it, where they do (with none, in space or far off, it lies level).
+        Vector3 p = Spot(at), up = Vector3.Up;
+        if (Under(p) is Vector3 mid && MathF.Abs(mid.Y - p.Y) < 0.2f)
         {
+            p = mid;
             float e = BagFoot;
             float x0 = Under(p + new Vector3(-e, 0f, 0f))?.Y ?? p.Y, x1 = Under(p + new Vector3(e, 0f, 0f))?.Y ?? p.Y;
             float z0 = Under(p + new Vector3(0f, 0f, -e))?.Y ?? p.Y, z1 = Under(p + new Vector3(0f, 0f, e))?.Y ?? p.Y;
@@ -334,6 +332,12 @@ public partial class Lootables : Node3D, ILookTargets
         if (l.Node.GetNodeOrNull<StaticBody3D>("Body") is { } body) body.CollisionLayer = Layers.Props;
         Landed?.Invoke(l);
     }
+
+    /// <summary>A bag as the placement query reads it: an upright capsule, its sack's height and widest.</summary>
+    public static readonly GalHack.Physics.StuckShape BagShape = new(BagHeight, BagRadius);
+
+    /// <summary>Where a bag let go at a point lies: the placement query's spot in the world holding it (a bag held by no world, a test's, where it was let go).</summary>
+    Vector3 Spot(Vector3 at) => GetParent() is Slice.Surface.SurfaceZone world ? world.Placement.Spot(at, null, BagShape) : at;
 
     /// <summary>The first face a bag would rest on straight under a point (from a little above it), or null.</summary>
     Vector3? Under(Vector3 at) => WorldQuery.Of(this).Ray(at + Vector3.Up * 0.35f, at + Vector3.Down * 60f, Mask.Rest, out QueryHit hit) ? hit.Point : null;

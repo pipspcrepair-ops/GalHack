@@ -194,7 +194,7 @@ public partial class PopRoute
     Vector3 StandIn(World w)
     {
         Vector3 p = w.Home + new Vector3(MathF.Cos(w.Angle), 0f, MathF.Sin(w.Angle)) * 60f;
-        return w.Zone.IsBuilt ? w.Zone.GroundAt(p.X, p.Z) : p;
+        return w.Zone.IsBuilt ? w.Zone.Grounds.NaturalAt(p.X, p.Z) : p;
     }
 
     /// <summary>A tick: the drawn sleeper walks back and forth along the way, each stand-in round its circle.</summary>
@@ -306,7 +306,7 @@ public partial class PopRoute
         yield return ("terrain heights and source", p.Source);
         yield return ("ground palette", p.Palette);
         yield return ("flora (planet)", p.Flora);
-        yield return ("terrain voxels (PlanetTerrain)", p.Terrain);
+        yield return ("terrain voxels (GalHack.Terrain.Ground)", p.Terrain);
         // Before the infra plan (which reaches the sites): the places' plans, then what is built of them (each its own copy of the grid).
         yield return ($"place layouts ({p.Pois.Count(s => !s.Pending)} of {p.Pois.Count} laid out)", p.Pois.Where(s => !s.Pending).Select(s => s.Layout).ToList());
         yield return ($"places built ({p.Pois.Count(s => s.Built != null)})", p.Pois.Select(s => s.Built).Where(b => b != null).ToList());
@@ -315,7 +315,7 @@ public partial class PopRoute
         yield return ("place sites and layouts", p.Pois);
         yield return ("planet (the rest)", p);
         yield return ("terrain streamer (chunks, far chunks, flora, cover)", z.Streamer);
-        yield return ("edits, ground, water", (z.Edits, z.Ground, z.Water));
+        yield return ("edits, ground, water", (z.Edits, z.Stuck, z.Water));
         yield return ("places standing", w.Places);
         yield return ("hulks", w.Hulks);
         yield return ("POI layer", z.Pois);

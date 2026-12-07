@@ -44,7 +44,7 @@ public sealed class CoreScanStage
                 for (int a = 0; a < 24; a++)
                 {
                     Vector3 p = mid + new Vector3(MathF.Cos(a * Mathf.Tau / 24f), 0f, MathF.Sin(a * Mathf.Tau / 24f)) * (half + r);
-                    float ground = game.Zone.GroundAt(p.X, p.Z).Y;
+                    float ground = game.Zone.Grounds.Natural(p.X, p.Z);
                     if (!float.IsFinite(ground)) continue;
                     p.Y = ground + 0.2f;
                     Vector3 eye = p + Vector3.Up * 1.5f;

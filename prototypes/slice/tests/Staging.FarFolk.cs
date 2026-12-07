@@ -60,7 +60,7 @@ public sealed partial class Staging
         Vector3 Eye(Vector3 d, float r)
         {
             Vector3 e = spot + d * r;
-            e.Y = _game.Zone.GroundAt(e.X, e.Z).Y + eyeHeight;
+            e.Y = _game.Zone.Grounds.Natural(e.X, e.Z) + eyeHeight;
             return e;
         }
         bool Dry(Vector3 e) => !_game.Zone.Water.LiquidAt(e.X, e.Z, out _);
@@ -254,7 +254,7 @@ public sealed partial class Staging
         for (int k = 1; k < n; k++)
         {
             Vector3 p = eye.Lerp(at, k / (float)n);
-            worst = MathF.Min(worst, p.Y - _game.Zone.GroundAt(p.X, p.Z).Y);
+            worst = MathF.Min(worst, p.Y - _game.Zone.Grounds.Natural(p.X, p.Z));
             if (k % 2 == 1) continue;
             foreach (var (solid, offset) in _game.Zone.Streamer.SolidsNear(p, 6f))
                 worst = MathF.Min(worst, p.Y - (solid.Center.Y + offset.Y + solid.Extents.Y * 1.4f + 1f));
@@ -275,7 +275,7 @@ public sealed partial class Staging
         float step = MathF.Min(flat, f.Now * dt);
         f.Gait += step;
         f.Pos += d / flat * step;
-        f.Pos.Y = _game.Zone.GroundAt(f.Pos.X, f.Pos.Z).Y;
+        f.Pos.Y = _game.Zone.Grounds.Natural(f.Pos.X, f.Pos.Z);
         f.Yaw = Mathf.RotateToward(f.Yaw, MathF.Atan2(-d.X, -d.Z), 5f * dt);
     }
 

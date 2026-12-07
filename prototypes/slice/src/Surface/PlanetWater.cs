@@ -35,7 +35,7 @@ public sealed class PlanetWater : IWaterField
         var key = ((int)(wx / Cell), (int)(wz / Cell));
         if (!_columns.TryGetValue(key, out var column))
         {
-            column = (_planet.Source.WaterSurfaceAt(wx, wz, out float s) ? s : float.NegativeInfinity, _planet.GroundHeight(wx, wz));
+            column = (_planet.Source.WaterSurfaceAt(wx, wz, out float s) ? s : float.NegativeInfinity, _planet.Terrain.Natural(wx, wz));
             if (_columns.Count >= MostKept) _columns.Clear();
             _columns[key] = column;
         }

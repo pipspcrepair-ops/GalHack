@@ -84,9 +84,9 @@ public partial class GatherTest : FocusScene
         // The whole world over (ice lies only in the cold, which can be far from a temperate start).
         float world = (float)Math.Max(_game.Zone.Planet.Width, _game.Zone.Planet.Height);
         // Of the nearest still holding ore (a dig at another kind can take an overlapping body's) and not over a cave's mouth or a pit, one on gentle ground first (on a mountainside the walker slides off what it digs), then the shallowest.
-        float Rough(Vector3 at) => Enumerable.Range(0, 8).Max(k => MathF.Abs(_game.Zone.GroundAt(at.X + MathF.Cos(k * 0.785f) * 4f, at.Z + MathF.Sin(k * 0.785f) * 4f).Y - _game.Zone.GroundAt(at.X, at.Z).Y));
+        float Rough(Vector3 at) => Enumerable.Range(0, 8).Max(k => MathF.Abs(_game.Zone.Grounds.Natural(at.X + MathF.Cos(k * 0.785f) * 4f, at.Z + MathF.Sin(k * 0.785f) * 4f) - _game.Zone.Grounds.Natural(at.X, at.Z)));
         var near = Play.Deposits(kind, world).Where(at => Play.NearestOre(at, at, kind) != null).DistinctBy(at => ((int)at.X / 8, (int)at.Z / 8)).Take(12)
-            .OrderBy(at => Play.Hollowed(_game.Zone.GroundAt(at.X, at.Z), 4f)).ThenBy(at => Rough(at) > 1.5f).ThenBy(at => _game.Zone.GroundAt(at.X, at.Z).Y - at.Y).ToList();
+            .OrderBy(at => Play.Hollowed(_game.Zone.Grounds.NaturalAt(at.X, at.Z), 4f)).ThenBy(at => Rough(at) > 1.5f).ThenBy(at => _game.Zone.Grounds.Natural(at.X, at.Z) - at.Y).ToList();
         if (near.Count == 0) { new Wanted($"{kind} deposit the tool can dig anywhere on the world").Lacked(World.ToString()); yield break; }
         int per = _game.Zone.Data.Rules.Materials.OrePerCell;
         string[] ores = DepositFinder.Kinds.Select(_game.Tool.OreOf).OfType<ItemDef>().Select(i => i.Id).Distinct().ToArray();
@@ -100,11 +100,11 @@ public partial class GatherTest : FocusScene
             if (tried > 0)
             {
                 Vector3 feet = _game.Survivor.WorldFeet, ore0 = Play.NearestOre(at, _game.Survivor.WorldEye(), kind) ?? at;
-                GD.Print($"  (the dig at the {kind} deposit stalled after {_game.Tool.OreCells - cells} cells, the feet at {feet}, {feet.DistanceTo(ore0):F1} m from its nearest ore at {ore0}, {_game.Zone.GroundAt(feet.X, feet.Z).Y - feet.Y:F1} m under the ground, on floor {_game.Survivor.Body.OnFloor}: the next one)");
+                GD.Print($"  (the dig at the {kind} deposit stalled after {_game.Tool.OreCells - cells} cells, the feet at {feet}, {feet.DistanceTo(ore0):F1} m from its nearest ore at {ore0}, {_game.Zone.Grounds.Natural(feet.X, feet.Z) - feet.Y:F1} m under the ground, on floor {_game.Survivor.Body.OnFloor}: the next one)");
             }
             // On solid ground beside it (a cave's mouth or a pit there drops the sleeper out of reach).
             Vector3 stand = new[] { 2.5f, 3.5f }.SelectMany(r => Enumerable.Range(0, 8).Select(k => at + new Vector3(MathF.Cos(k * 0.785f), 0f, MathF.Sin(k * 0.785f)) * r))
-                .FirstOrDefault(p => !Play.Hollowed(_game.Zone.GroundAt(p.X, p.Z), 1.5f), at + new Vector3(2.5f, 0f, 0f));
+                .FirstOrDefault(p => !Play.Hollowed(_game.Zone.Grounds.NaturalAt(p.X, p.Z), 1.5f), at + new Vector3(2.5f, 0f, 0f));
             foreach (int x in StandAt(_game, stand)) yield return x;
             // Put down past the world's seam, the sleeper is wrapped round to its own side: the deposit's copy on that side.
             at = _game.Zone.Planet.NearestCopy(at, _game.Survivor.WorldFeet);
@@ -122,7 +122,7 @@ public partial class GatherTest : FocusScene
         }
         (own, all, cells, tell) = (_game.Tool.Gathered.GetValueOrDefault(ore.Id) - own, All() - all, _game.Tool.OreCells - cells, _game.Tool.TellOre - tell);
         Check(own > 0 && cells >= 2 && all >= cells * per + tell,
-            $"beside a {kind} deposit ({_game.Zone.GroundAt(at.X, at.Z).Y - at.Y:F1} m down), the tool digs it: +{own} {ore.Id} in the bag; {cells} ore cells taken at {per} a cell and {tell} off its rock, +{all} ore in all");
+            $"beside a {kind} deposit ({_game.Zone.Grounds.Natural(at.X, at.Z) - at.Y:F1} m down), the tool digs it: +{own} {ore.Id} in the bag; {cells} ore cells taken at {per} a cell and {tell} off its rock, +{all} ore in all");
         // Set-up: the dug ore and stone out of the bag again, so it never fills over the eleven kinds.
         foreach (string id in ores.Append("stone")) if (_game.Pack[id] > 0) _game.Pack.Remove(id, _game.Pack[id]);
         GD.Print("  (set-up: the ore and stone dug taken out of the bag)");
@@ -165,8 +165,8 @@ public partial class GatherTest : FocusScene
     {
         foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 12f))) yield return x;
         Vector3 feet = _game.Survivor.WorldFeet, fwd = new Vector3(0f, 0f, -1f).Rotated(Vector3.Up, _game.Survivor.Yaw), side = fwd.Cross(Vector3.Up);
-        Vector3 a = _game.Zone.GroundAt(feet.X + fwd.X * 2.6f - side.X * 3f, feet.Z + fwd.Z * 2.6f - side.Z * 3f);
-        Vector3 b = _game.Zone.GroundAt(feet.X + fwd.X * 2.6f + side.X * 3f, feet.Z + fwd.Z * 2.6f + side.Z * 3f);
+        Vector3 a = _game.Zone.Grounds.NaturalAt(feet.X + fwd.X * 2.6f - side.X * 3f, feet.Z + fwd.Z * 2.6f - side.Z * 3f);
+        Vector3 b = _game.Zone.Grounds.NaturalAt(feet.X + fwd.X * 2.6f + side.X * 3f, feet.Z + fwd.Z * 2.6f + side.Z * 3f);
         int felled = 0;
         foreach (Vector3 spot in new[] { a, b })
             foreach (var plant in _game.Zone.Streamer.FloraNear(spot, 4f).ToList())
@@ -233,7 +233,7 @@ public partial class GatherTest : FocusScene
             Vector3? aim = null;
             foreach (Vector2 spot in new[] { Vector2.Zero }.Concat(Enumerable.Range(0, 16).Select(k => Vector2.FromAngle(k / 2 * MathF.PI / 4f) * radius * (k % 2 == 0 ? 0.5f : 1f))))
             {
-                Vector3 look = _game.Zone.GroundAt(at.X + spot.X, at.Z + spot.Y) + Vector3.Up * 0.35f;
+                Vector3 look = _game.Zone.Grounds.NaturalAt(at.X + spot.X, at.Z + spot.Y) + Vector3.Up * 0.35f;
                 foreach (int x in Play.Drive.LookAt(look, 3)) yield return x;
                 foreach (int x in Play.Drive.Wait(1)) yield return x;
                 if (_game.Tool.OnTell) { aim = look; break; }

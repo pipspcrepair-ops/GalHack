@@ -85,7 +85,7 @@ public partial class Main : Node3D
         // Streaming allocates steadily on the workers; a blocking full collection would stall the
         // main thread for several milliseconds. Low-latency mode keeps full collections in the background.
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
-        PlanetTerrain.ConfigureWorldBounds();
+        GalHack.Terrain.Ground.ConfigureWorldBounds();
         FarBuilder.Solids ??= FloraSolidRules.Load(ProjectSettings.GlobalizePath("res://data/flora-solids.json"));
         Sky = new SkyRig { Name = "Sky" };
         AddChild(Sky);
@@ -218,7 +218,7 @@ public partial class Main : Node3D
         _underwaterTint.Color = new Color(look.Shallow, 0.25f);
 
         Vector3 spawn = SpawnOverride ?? new Vector3((float)world.Landing.X, 0, (float)world.Landing.Y);
-        spawn.Y = world.GroundHeight(spawn.X, spawn.Z) + 0.3f;
+        spawn.Y = world.Terrain.Natural(spawn.X, spawn.Z) + 0.3f;
         Streamer.SetWorld(world, spawn, _water);
         Sky.SetWorld(world);
         Weather.SetWorld(world);
@@ -356,7 +356,7 @@ public partial class Main : Node3D
                 heights.Add(Math.Max(sea, World.Map.Sample(World.Map.Elevation,
                     Mathx.WrapX(focus.X + Math.Cos(angle) * r * 350, World.Width), Mathx.Wrap(focus.Z + Math.Sin(angle) * r * 350, World.Height))));
             }
-            heights.Add(Math.Max(sea, World.GroundHeight(focus.X, focus.Z)));
+            heights.Add(Math.Max(sea, World.Terrain.Natural(focus.X, focus.Z)));
             heights.Sort();
             _valleyFloor = heights[heights.Count / 6];
         }
@@ -477,7 +477,7 @@ public partial class Main : Node3D
         {
             Fly.Active = false;
             Vector3 p = Camera.GlobalPosition;
-            Player.Teleport(new Vector3(p.X, World.GroundHeight(p.X, p.Z) + 0.5f, p.Z));
+            Player.Teleport(new Vector3(p.X, World.Terrain.Natural(p.X, p.Z) + 0.5f, p.Z));
             Player.SetLook(Fly.Yaw, 0f);
             // Wait for collision under the new spot before walking (see _Process).
             IsReady = false;
@@ -488,7 +488,7 @@ public partial class Main : Node3D
     void UpdateHud()
     {
         Vector3 p = Flying ? Camera.GlobalPosition : Player.GlobalPosition;
-        float ground = World.GroundHeight(p.X, p.Z);
+        float ground = World.Terrain.Natural(p.X, p.Z);
         var gathered = new System.Text.StringBuilder();
         foreach (var (what, n) in Tool.Gathered) gathered.Append($"{what} {n}  ");
         string target = !Tool.HasTarget ? ""

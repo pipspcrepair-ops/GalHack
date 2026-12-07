@@ -53,7 +53,7 @@ public sealed class DepositFinder
             Vector3 at = planet.NearestCopy(new Vector3((float)ox, (float)oy, (float)oz), from);
             float dist = new Vector2(at.X - from.X, at.Z - from.Z).Length();
             // Only what the Sleeper tool can reach: dry, and its ore body near the surface (it can't cut deep rock).
-            float ground = zone.GroundAt(at.X, at.Z).Y;
+            float ground = zone.Grounds.Natural(at.X, at.Z);
             if (dist < within && ground > 0.5f && ground - at.Y <= MaxDepth) candidates.Add((dist, at, ox, oy, oz));
         }
         candidates.Sort((a, b) => a.dist.CompareTo(b.dist));
@@ -81,7 +81,7 @@ public sealed class DepositFinder
         for (int x = -BodyReach; x <= BodyReach; x++)
         {
             var cell = new Int3(cx + x, cy + y, cz + z);
-            if (store.MaterialAt(cell) == CellMaterial.Ore && zone.Planet.Source.OreKindAt(cell) == kind) left++;
+            if (zone.Grounds.Material(cell) == CellMaterial.Ore && zone.Planet.Source.OreKindAt(cell) == kind) left++;
         }
         zone.OreLeft[key] = (masks, left);
         return left == 0;

@@ -88,7 +88,7 @@ public partial class VesselFx : Node3D
         _kick = 0.09f;
         Vector3 at = _vessel.Body.WorldPosition.ToGodot();
         float angle = Scatter.Randf() * Mathf.Tau, reach = 2f + Scatter.Randf() * 3f;
-        Vector3 spot = _vessel.Zone.GroundAt(at.X + Mathf.Cos(angle) * reach, at.Z + Mathf.Sin(angle) * reach);
+        Vector3 spot = _vessel.Zone.Grounds.NaturalAt(at.X + Mathf.Cos(angle) * reach, at.Z + Mathf.Sin(angle) * reach);
         if (_vessel.Zone.Water.LiquidAt(spot.X, spot.Z, out _)) return;
         Color tint = _vessel.Zone.Planet.Look.Dust;
         _vessel.Zone.Dust.Puff(spot + Vector3.Up * 0.3f, new Color(tint.R, tint.G, tint.B, 1f), 2.4f);

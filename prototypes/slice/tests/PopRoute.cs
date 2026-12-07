@@ -124,10 +124,10 @@ public partial class PopRoute : Node
         for (int k = 0; k < 24; k++)
         {
             var d = new Vector3(MathF.Cos(k * MathF.Tau / 24), 0f, MathF.Sin(k * MathF.Tau / 24));
-            float top = Enumerable.Range(1, 8).Max(i => zone.GroundAt(start.X + d.X * 500f * i, start.Z + d.Z * 500f * i).Y);
+            float top = Enumerable.Range(1, 8).Max(i => zone.Grounds.Natural(start.X + d.X * 500f * i, start.Z + d.Z * 500f * i));
             if (top > best) (best, way) = (top, d);
         }
-        GD.Print($"ROUTE toward {way} (ground up to {best - zone.GroundAt(start.X, start.Z).Y:F0} m above the start)");
+        GD.Print($"ROUTE toward {way} (ground up to {best - zone.Grounds.Natural(start.X, start.Z):F0} m above the start)");
         _planted0 = (zone.Planet.Palette.Planted as System.Collections.ICollection)?.Count;
         if (_args.ContainsKey("edges-only"))
         {
@@ -185,7 +185,7 @@ public partial class PopRoute : Node
                 {
                     Vector3 eye = Lift(mid - across * (radius + 700f), up);
                     _hold = eye;
-                    _game.FixedCamera = new Transform3D(Basis.Identity, eye).LookingAt(mid with { Y = _game.Zone.GroundAt(mid.X, mid.Z).Y + 20f }, Vector3.Up);
+                    _game.FixedCamera = new Transform3D(Basis.Identity, eye).LookingAt(mid with { Y = _game.Zone.Grounds.Natural(mid.X, mid.Z) + 20f }, Vector3.Up);
                     for (int i = 0; i < 600; i++) yield return 0;
                     foreach (int x in _drive.UntilSettled(40)) yield return x;
                     Frame(1920).SavePng($"{shotDir}/city-{tag}.png");
@@ -252,7 +252,7 @@ public partial class PopRoute : Node
         return (new Vector3((float)x, 0f, (float)z), (float)Math.Max(town.Stamp.MaxX - town.Stamp.MinX, town.Stamp.MaxZ - town.Stamp.MinZ) * 0.5f, $"{town.Name} ({town.Family.Id}, {town.Tier})");
     }
 
-    Vector3 Lift(Vector3 p, float up) => p with { Y = _game.Zone.GroundAt(p.X, p.Z).Y + up };
+    Vector3 Lift(Vector3 p, float up) => p with { Y = _game.Zone.Grounds.Natural(p.X, p.Z) + up };
 
     /// <param name="pops">the pops pass: plants popping in view sampled every tenth of a second, and nothing else measured (--shots=dir: ringed frames of them)</param>
     /// <param name="level">flown level at <paramref name="up"/> over the sea (no lower than 50 m over the ground), looking 2 km ahead, instead of following the ground</param>
@@ -327,7 +327,7 @@ public partial class PopRoute : Node
         {
             along += speed / Engine.PhysicsTicksPerSecond;
             Vector3 q = start + way * along;
-            Vector3 p = level ? q with { Y = MathF.Max(up, _game.Zone.GroundAt(q.X, q.Z).Y + 50f) } : Lift(q, up);
+            Vector3 p = level ? q with { Y = MathF.Max(up, _game.Zone.Grounds.Natural(q.X, q.Z) + 50f) } : Lift(q, up);
             _game.Survivor.PlaceOutside(p.ToNumerics(), glide: true); // drawn moving between ticks, as a body the physics moves is
             _drive.Face(level ? Lift(start + way * (along + 2000f), 0f) : Lift(start + way * (along + 200f), up * 0.5f + 1.6f));
             yield return 0;
@@ -388,7 +388,7 @@ public partial class PopRoute : Node
                 if (lod == 0 && farIn.Add(key) && farWanted.TryGetValue(key, out double t)) farWait.Add(clock.Elapsed.TotalMilliseconds - t);
                 // A far chunk's new drawing (its trees and what they cast; the ground is the GPU rings', never redrawn): in view if any of its square is.
                 Vector3 c0 = n3.GlobalPosition, mid = c0 + new Vector3(size * 0.5f, 0f, size * 0.5f);
-                mid.Y = _game.Zone.GroundAt(mid.X, mid.Z).Y;
+                mid.Y = _game.Zone.Grounds.Natural(mid.X, mid.Z);
                 bool inView = false;
                 for (int k = 0; k < 9 && cam != null && !inView; k++) inView = cam.IsPositionInFrustum(c0 + new Vector3(size * (k % 3) * 0.5f, mid.Y - c0.Y, size * (k / 3) * 0.5f));
                 if (inView && tick > 30) farSwaps.Add((lod, new Vector2(mid.X - p.X, mid.Z - p.Z).Length()));
@@ -537,7 +537,7 @@ public partial class PopRoute : Node
         for (float s = 8f; s < d - 8f; s += 8f)
         {
             Vector3 q = eye.Lerp(at, s / d);
-            if (_game.Zone.GroundAt(q.X, q.Z).Y > q.Y) return true;
+            if (_game.Zone.Grounds.Natural(q.X, q.Z) > q.Y) return true;
         }
         return false;
     }

@@ -10,20 +10,20 @@ namespace Slice.Surface;
 
 /// <summary>
 /// The one way the slice changes the ground: the Sleeper tool's digs, weapons' blasts and the physics module's
-/// craters, both through <see cref="PlanetTerrain"/> (terrain-digging's rules, on every copy of a
+/// craters, both through <see cref="GalHack.Terrain.Ground"/> (terrain-digging's rules, on every copy of a
 /// cell across a seam). Each edit rebuilds the streamed chunks it touched, clears the flora that
 /// stood in it, and wakes and stuck-checks the bodies nearby.
 /// </summary>
 public sealed class PlanetEdits : ITerrainEditor
 {
-    public readonly PlanetTerrain Terrain;
+    public readonly GalHack.Terrain.Ground Terrain;
     readonly TerrainStreamer _streamer;
     readonly PhysicsWorld _world;
 
     /// <summary>Every edit that removed something, as it happened.</summary>
     public event Action<PlanetEdit> Edited;
 
-    public PlanetEdits(PlanetTerrain terrain, TerrainStreamer streamer, PhysicsWorld world)
+    public PlanetEdits(GalHack.Terrain.Ground terrain, TerrainStreamer streamer, PhysicsWorld world)
     {
         Terrain = terrain;
         _streamer = streamer;

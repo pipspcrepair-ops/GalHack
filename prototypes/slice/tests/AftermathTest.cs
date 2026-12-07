@@ -506,7 +506,7 @@ public partial class AftermathTest : Node
     /// <summary>Put down at a spot on the ground, and on until the wildlife's patch round there has settled.</summary>
     IEnumerable<int> Go(Vector3 to)
     {
-        _game.Survivor.PlaceOutside((_game.Zone.GroundAt(to.X, to.Z) + Vector3.Up * 0.3f).ToNumerics());
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(to.X, to.Z) + Vector3.Up * 0.3f).ToNumerics());
         WildlifePatch patch = _game.Zone.Wildlife;
         foreach (int x in _drive.UntilSettled(30)) yield return x;
         WildSim sim = patch.Sim;
@@ -557,7 +557,7 @@ public partial class AftermathTest : Node
         if (!_game.Suit.Dead) _game.Suit.Vitals.Health = _max;
     }
 
-    Vector3 Ground(Vector3 at) => _game.Zone.GroundAt(at.X, at.Z);
+    Vector3 Ground(Vector3 at) => _game.Zone.Grounds.NaturalAt(at.X, at.Z);
     static Vector3 Flat(Vector3 v) => new Vector3(v.X, 0f, v.Z).Normalized();
     static Bill Copy(Bill b) { var c = new Bill(); foreach (var (id, n) in b) c.Add(id, n); return c; }
     string Describe(Bill b) => b == null ? "none" : _game.Zone.Data.Items.Describe(b, 6);

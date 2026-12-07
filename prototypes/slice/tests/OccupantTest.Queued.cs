@@ -112,7 +112,7 @@ public partial class OccupantTest
         for (int i = 0; i < 4000 && placed < 40; i++)
         {
             var around = new Vector3((float)(r.Float() * water.Width), 0f, (float)(r.Float() * water.Height));
-            if (Schools.Place(water, water.Width, water.Height, around, 10f, 60f, r) is not { } spot) continue;
+            if (Schools.Place(new GalHack.Terrain.Ground(water), around, 10f, 60f, r) is not { } spot) continue;
             placed++;
             double wx = Mathx.WrapX(spot.At.X, water.Width), wz = Mathx.Wrap(spot.At.Z, water.Height);
             if (water.WaterSurfaceAt(wx, wz, out float surface) && spot.At.Y < surface && spot.At.Y > water.SurfaceHeight(wx, wz)) inWater++;

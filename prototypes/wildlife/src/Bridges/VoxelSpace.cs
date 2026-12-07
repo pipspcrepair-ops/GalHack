@@ -5,7 +5,7 @@ namespace Wildlife;
 
 /// <summary>
 /// The voxel terrain as a space creatures live inside: terrain-digging's <see cref="TD.ChunkStore"/>
-/// (and so a planet's <c>PlanetTerrain.Store</c>), dug tunnels and generator caves alike. Its
+/// (and so a planet's <c>GalHack.Terrain.Ground.Store</c>), dug tunnels and generator caves alike. Its
 /// density is the store's own trilinear density, the same field the Surface Nets mesh is drawn
 /// from, so a crawler holds exactly the rock the player sees, and a hole dug under one drops it.
 ///

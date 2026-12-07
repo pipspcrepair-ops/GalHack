@@ -135,7 +135,7 @@ public partial class Screenshot : Node
                 foreach (var pp in plan.Places) GD.Print($"  {pp.Role} {pp.Family} at {pp.X:F0},{pp.Z:F0}: {pp.Why}");
                 foreach (var l in plan.Links) GD.Print($"  {l.Kind}: {plan.Places[l.A].Family} to {plan.Places[l.B].Family}: {l.Why}");
                 var hub = plan.Places.First(p => p.Role == "hub" && p.Seated != null);
-                float cx = (float)hub.X, cz = (float)hub.Z, g0 = m.World.GroundHeight(hub.X, hub.Z);
+                float cx = (float)hub.X, cz = (float)hub.Z, g0 = m.World.Terrain.Natural(hub.X, hub.Z);
                 float back = (float)Num("back", 1400), up = (float)Num("up", 900), turn = (float)Num("heading", 0);
                 var from = new Vector3(cx - Mathf.Sin(Mathf.DegToRad(turn)) * back, g0 + up, cz + Mathf.Cos(Mathf.DegToRad(turn)) * back);
                 return (from, turn, -Mathf.RadToDeg(Mathf.Atan2(up, back)));
@@ -143,7 +143,7 @@ public partial class Screenshot : Node
             if (_args.TryGetValue("ore", out string ore) && OreView(m.World, Enum.Parse<DepositKind>(ore)) is { } o) return o;
             if (_args.ContainsKey("coast")) { var c = CoastView(m.World, Num("inland", 150)); return (c.pos, c.heading, (float)Num("pitch", c.pitch)); } // --pitch= to look down at the water or up at the sky
             double x = Num("x", m.World.Landing.X), z = Num("z", m.World.Landing.Y);
-            float ground = m.World.GroundHeight(x, z);
+            float ground = m.World.Terrain.Natural(x, z);
             return (new Vector3((float)x, ground + (float)Num("up", 20), (float)z), (float)Num("heading", 0), (float)Num("pitch", -8));
         }, Num("time", 0.42), weather, Force: force, BeforeCapture: AddFigure,
             Prepare: _args.ContainsKey("airfield") ? m => { foreach (var p in m.World.Pois.Where(p => p.Whole != null)) p.Build(); } : null,
@@ -165,10 +165,10 @@ public partial class Screenshot : Node
             if (dd < best) (best, near) = (dd, dep);
         }
         if (near is not Planets.Gen.Deposit found) { GD.PrintErr($"no {kind} deposit breaks the surface"); return null; }
-        float ground = w.GroundHeight(found.X, found.Y);
+        float ground = w.Terrain.Natural(found.X, found.Y);
         var at = new Vector3((float)found.X, ground, (float)found.Y);
         Vector3 from = at + new Vector3(0f, 5f, 14f);
-        from.Y = Mathf.Max(from.Y, w.GroundHeight(from.X, from.Z) + 3f);
+        from.Y = Mathf.Max(from.Y, w.Terrain.Natural(from.X, from.Z) + 3f);
         Vector3 d = at - from;
         GD.Print($"{kind} deposit at {found.X:F0},{found.Y:F0}");
         return (from, Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), Mathf.RadToDeg(Mathf.Atan2(d.Y, new Vector2(d.X, d.Z).Length())));
@@ -260,9 +260,9 @@ public partial class Screenshot : Node
         while (t < len && w.Source.WaterSurfaceAt(Mathx.WrapX(sx + ux * t, w.Width), Mathx.Wrap(sz + uz * t, w.Height), out _)) t += 8;
         double px = sx + ux * (t + inland), pz = sz + uz * (t + inland);
         // High enough to see over everything between the eye and the water, 18 m over the ground at the least.
-        float eye = Mathf.Max(w.GroundHeight(Mathx.WrapX(px, w.Width), Mathx.Wrap(pz, w.Height)), 0f) + 18f;
+        float eye = Mathf.Max(w.Terrain.Natural(px, pz), 0f) + 18f;
         for (double d = 0; d <= t + inland; d += 10)
-            eye = Mathf.Max(eye, w.GroundHeight(Mathx.WrapX(sx + ux * d, w.Width), Mathx.Wrap(sz + uz * d, w.Height)) + 14f);
+            eye = Mathf.Max(eye, w.Terrain.Natural(sx + ux * d, sz + uz * d) + 14f);
         GD.Print($"coast view from {px:F0},{pz:F0} toward the sea at {sx:F0},{sz:F0}");
         return (new Vector3((float)px, eye, (float)pz), Mathf.RadToDeg(Mathf.Atan2((float)-ux, (float)uz)), -6f);
     }
@@ -275,7 +275,7 @@ public partial class Screenshot : Node
     List<Shot> ShoreShots(Main m, string which)
     {
         var w = m.World;
-        float Ground(Vector3 p) => w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+        float Ground(Vector3 p) => w.Terrain.Natural(p.X, p.Z);
         Shot Toward(string name, Vector3 from, Vector3 to)
         {
             Vector3 d = to - from;
@@ -305,7 +305,7 @@ public partial class Screenshot : Node
     /// </summary>
     List<Shot> CityShots(Main m, PlanetSurface.Infra.CityPlan city, string which)
     {
-        float cxf = (float)city.CenterX, czf = (float)city.CenterZ, g0 = m.World.GroundHeight(city.CenterX, city.CenterZ);
+        float cxf = (float)city.CenterX, czf = (float)city.CenterZ, g0 = m.World.Terrain.Natural(city.CenterX, city.CenterZ);
         var lots = city.Lots.Where(l => l.Site != null).ToList();
         var tall = lots.Where(l => l.Kind == "tower").OrderByDescending(l => l.Lot.Storeys).FirstOrDefault() ?? lots.OrderByDescending(l => l.Lot.Storeys).First();
         GD.Print($"city at {city.CenterX:F0},{city.CenterZ:F0} radius {city.Radius:F0}, {lots.Count} buildings; tallest {tall.Lot.Storeys} storeys at {tall.Crossover.X:F0},{tall.Crossover.Z:F0}; " +
@@ -340,7 +340,7 @@ public partial class Screenshot : Node
         Shot Toward(string name, Vector3 from, Vector3 at)
         {
             // Never in the ground: a camera far out stands well over whatever is under it.
-            from.Y = Mathf.Max(from.Y, m.World.GroundHeight(from.X, from.Z) + 25f);
+            from.Y = Mathf.Max(from.Y, m.World.Terrain.Natural(from.X, from.Z) + 25f);
             Vector3 d = at - from;
             return new Shot(name, from, Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), Mathf.RadToDeg(Mathf.Atan2(d.Y, new Vector2(d.X, d.Z).Length())));
         }
@@ -359,12 +359,12 @@ public partial class Screenshot : Node
                 float turn = Mathf.DegToRad(15f * ((k + 1) / 2) * (k % 2 == 0 ? 1 : -1));
                 Vector2 dir = toWater.Rotated(turn);
                 Vector3 from = Over(dir, dist, up);
-                from.Y = Mathf.Max(from.Y, m.World.GroundHeight(from.X, from.Z) + 25f);
+                from.Y = Mathf.Max(from.Y, m.World.Terrain.Natural(from.X, from.Z) + 25f);
                 bool clear = true;
                 for (float t = 0.05f; t < 0.85f && clear; t += 0.025f)
                 {
                     Vector3 p = from.Lerp(centre, t);
-                    clear = m.World.GroundHeight(p.X, p.Z) < p.Y - 4f;
+                    clear = m.World.Terrain.Natural(p.X, p.Z) < p.Y - 4f;
                 }
                 if (clear) return dir;
             }
@@ -404,7 +404,7 @@ public partial class Screenshot : Node
             }
             float off = first < 0 ? 45f : Mathf.Min(first + 40f, (first + last) * 0.5f);
             var eye = top + new Vector3(ox, 0, oz) * off + new Vector3((float)(dx / l), 0, (float)(dz / l)) * 20f;
-            eye.Y = Mathf.Max(first < 0 ? top.Y + 4f : level + 4f, m.World.GroundHeight(eye.X, eye.Z) + 3f);
+            eye.Y = Mathf.Max(first < 0 ? top.Y + 4f : level + 4f, m.World.Terrain.Natural(eye.X, eye.Z) + 3f);
             GD.Print($"waterfront: {r.Count} points, wall top at {top.X:F0},{top.Y:F0},{top.Z:F0} ({Math.Sqrt(Math.Pow(top.X - city.CenterX, 2) + Math.Pow(top.Z - city.CenterZ, 2)):F0} m from the middle), water from {first:F0} to {last:F0} m out, eye {eye.X:F0},{eye.Y:F0},{eye.Z:F0}");
             shots.Add(Level("waterfront", eye, top - new Vector3(0, 1.5f, 0)));
         }
@@ -424,7 +424,7 @@ public partial class Screenshot : Node
                 int at = from + (near > from ? ahead : -ahead);
                 double ax = avenue.X[at + 1] - avenue.X[at - 1], az = avenue.Z[at + 1] - avenue.Z[at - 1], al = Math.Sqrt(ax * ax + az * az);
                     double px = avenue.X[at] - az / al * off, pz = avenue.Z[at] + ax / al * off;
-                    float gy = m.World.GroundHeight(Mathx.WrapX(px, m.World.Width), Mathx.Wrap(pz, m.World.Height));
+                    float gy = m.World.Terrain.Natural(px, pz);
                     GD.Print($"at {px:F1},{pz:F1} heading {Mathf.RadToDeg(Mathf.Atan2((float)ax, -(float)az)):F0}: probe {Math.Sqrt(Math.Pow(avenue.X[at] - eye.X, 2) + Math.Pow(avenue.Z[at] - eye.Z, 2)):F0} m ahead, {off:F1} m: ground {gy:F1}, deck {avenue.Y[at]:F1}: " + string.Join("; ", PlanetSurface.Infra.MadeGrounds.Probe(m.World.Source.Grounds, px, pz, gy, m.World.Width, m.World.Height)));
                 }
             }
@@ -435,7 +435,7 @@ public partial class Screenshot : Node
         {
             bool alongX = home.Front is PoiGenerator.Gen.Dir.North or PoiGenerator.Gen.Dir.South;
             float sx = (float)home.Crossover.X + (alongX ? 16f : 0f), sz = (float)home.Crossover.Z + (alongX ? 0f : 16f);
-            var eye = new Vector3(sx, m.World.GroundHeight(sx, sz) + 1.7f, sz);
+            var eye = new Vector3(sx, m.World.Terrain.Natural(sx, sz) + 1.7f, sz);
             shots.Add(Level("homes", eye, new Vector3((float)home.Gate.X, home.Pad + 2.5f, (float)home.Gate.Z)));
         }
         // The city's services from their streets: a fire station, a police station, a school, a campus.
@@ -445,7 +445,7 @@ public partial class Screenshot : Node
                 bool alongX = svc.Front is PoiGenerator.Gen.Dir.North or PoiGenerator.Gen.Dir.South;
                 float back = kind is "school" or "university" ? 30f : 18f, outward = svc.Front is PoiGenerator.Gen.Dir.North or PoiGenerator.Gen.Dir.West ? -1f : 1f;
                 float sx = (float)svc.Crossover.X + (alongX ? 14f : outward * 6f), sz = (float)svc.Crossover.Z + (alongX ? outward * 6f : 14f);
-                var eye = new Vector3(sx, m.World.GroundHeight(sx, sz) + (kind is "school" or "university" ? 9f : 1.7f), sz);
+                var eye = new Vector3(sx, m.World.Terrain.Natural(sx, sz) + (kind is "school" or "university" ? 9f : 1.7f), sz);
                 shots.Add(Level(kind, eye, new Vector3((float)(svc.X0 + svc.X1) / 2, svc.Pad + 4f, (float)(svc.Z0 + svc.Z1) / 2)));
             }
         // Inside the tallest tower's lobby: at eye height where nothing is nearer than 2 m, toward the lobby's far side.
@@ -490,7 +490,7 @@ public partial class Screenshot : Node
         }
         Shot Aim(string name, Vector3 from, Vector3 at)
         {
-            from.Y = Mathf.Max(from.Y, m.World.GroundHeight(from.X, from.Z) + 1.7f);
+            from.Y = Mathf.Max(from.Y, m.World.Terrain.Natural(from.X, from.Z) + 1.7f);
             Vector3 d = at - from;
             return new Shot(name, from, Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), Mathf.RadToDeg(Mathf.Atan2(d.Y, new Vector2(d.X, d.Z).Length())));
         }
@@ -573,7 +573,7 @@ public partial class Screenshot : Node
                     for (double o = r.HalfWidth - 1; o < r.HalfWidth + 24; o += 0.5)
                     {
                         double ax = r.X[i] + nx * side * o, az = r.Z[i] + nz * side * o, bx = ax + nx * side * 0.5, bz = az + nz * side * 0.5;
-                        float ha = w.GroundHeight(Mathx.WrapX(ax, w.Width), Mathx.Wrap(az, w.Height)), hb = w.GroundHeight(Mathx.WrapX(bx, w.Width), Mathx.Wrap(bz, w.Height));
+                        float ha = w.Terrain.Natural(ax, az), hb = w.Terrain.Natural(bx, bz);
                         looked++;
                         if (Math.Abs(ha - hb) < 1.5f) continue;
                         if (w.Source.WaterSurfaceAt(Mathx.WrapX(bx, w.Width), Mathx.Wrap(bz, w.Height), out _)) continue;
@@ -629,14 +629,14 @@ public partial class Screenshot : Node
         if (out1.LengthSquared() < 0.5f) out1 = Vector3.Back;
         Shot Look(string name, Vector3 from, Vector3 to)
         {
-            from.Y = Mathf.Max(from.Y, m.World.GroundHeight(from.X, from.Z) + 1.6f);
+            from.Y = Mathf.Max(from.Y, m.World.Terrain.Natural(from.X, from.Z) + 1.6f);
             Vector3 d = to - from;
             return new Shot(name, from, Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), Mathf.RadToDeg(Mathf.Atan2(d.Y, new Vector2(d.X, d.Z).Length())));
         }
         var side = new Vector3(-out1.Z, 0f, out1.X);
         // On the yard, toward its far corner from the way in, looking back across it at the way in.
         var eye = at + out1 * 15f + side * 6f;
-        eye.Y = m.World.GroundHeight(eye.X, eye.Z) + 1.7f;
+        eye.Y = m.World.Terrain.Natural(eye.X, eye.Z) + 1.7f;
         return new List<Shot>
         {
             Look("air", at + out1 * 110f + side * 60f + Vector3.Up * 110f, at - out1 * 20f),
@@ -822,7 +822,7 @@ public static class Views
         double ax = Mathx.WrapDelta(w.Landing.X - bx, w.Width), az = Mathx.WrapDelta(w.Landing.Y - bz, w.Height);
         double len = Math.Max(1, Math.Sqrt(ax * ax + az * az));
         double cx = bx + ax / len * back, cz = bz + az / len * back;
-        float ground = Math.Max(w.GroundHeight(cx, cz), 0f);
+        float ground = Math.Max(w.Terrain.Natural(cx, cz), 0f);
         float heading = Mathf.RadToDeg(MathF.Atan2((float)(bx - cx), -(float)(bz - cz)));
         return (new Vector3((float)cx, ground + up, (float)cz), heading, pitch);
     }
@@ -850,7 +850,7 @@ public static class Views
         }
         // Back off along the canyon so it runs away from the camera.
         double cx = bx - Math.Cos(bestAxis) * 220, cz = bz - Math.Sin(bestAxis) * 220;
-        float floor = w.GroundHeight(cx, cz);
+        float floor = w.Terrain.Natural(cx, cz);
         float heading = Mathf.RadToDeg(MathF.Atan2(MathF.Cos(bestAxis), -MathF.Sin(bestAxis)));
         return (new Vector3((float)cx, Math.Max(floor, 0f) + (float)bestDepth * 0.55f, (float)cz), heading, -9);
     }
@@ -884,7 +884,7 @@ public static class Views
             double score = ahead - Math.Max(0, near - h) * 3;
             if (score > best) { best = score; bx = x; bz = z; }
         }
-        float ground = w.GroundHeight(bx, bz);
+        float ground = w.Terrain.Natural(bx, bz);
         float elevation = Mathf.RadToDeg(giant is Vector3 up ? MathF.Asin(Math.Clamp(up.Y, -1f, 1f)) : 0.3f);
         return (new Vector3((float)bx, ground + 30f, (float)bz), Mathf.RadToDeg(azimuth), Math.Clamp(elevation * 0.55f, 0f, 22f));
     }
@@ -929,7 +929,7 @@ public static class Views
                 if (score > best) { best = score; bx = x; bz = z; bestHeading = (float)a; }
             }
         }
-        float ground = w.GroundHeight(bx, bz);
+        float ground = w.Terrain.Natural(bx, bz);
         return (new Vector3((float)bx, ground + 14f, (float)bz), Mathf.RadToDeg(bestHeading), -9);
     }
 
@@ -970,7 +970,7 @@ public static class Views
         {
             double ang = k * Math.PI / 12;
             double x = cx + Math.Cos(ang) * dist, z = cz + Math.Sin(ang) * dist;
-            float ground = w.GroundHeight(x, z);
+            float ground = w.Terrain.Natural(x, z);
             if (ground < 1f) continue; // not from the water
             float eye = ground + 2.5f;
             // Not from a peak looking down on it: a traveller sees it across the land.
@@ -981,8 +981,8 @@ public static class Views
             for (int s = 1; s < 60; s++)
             {
                 double f = s / 60.0 * 0.88, sx = x + (cx - x) * f, sz = z + (cz - z) * f;
-                blocked = Math.Max(blocked, w.GroundHeight(sx, sz) - (eye + (top - eye) * f));
-                blocked = Math.Max(blocked, 0.5 * (w.GroundHeight(sx, sz) - (eye + (low - eye) * f)));
+                blocked = Math.Max(blocked, w.Terrain.Natural(sx, sz) - (eye + (top - eye) * f));
+                blocked = Math.Max(blocked, 0.5 * (w.Terrain.Natural(sx, sz) - (eye + (low - eye) * f)));
             }
             // Trees close to the eye hide everything: keep the near half of the line out of woods.
             int woods = 0;
@@ -1013,7 +1013,7 @@ public static class Views
         for (int a = 0; a < 8; a++)
         {
             double x = cx + Math.Cos(a * Math.PI / 4) * (size + 40), z = cz + Math.Sin(a * Math.PI / 4) * (size + 40);
-            float h = w.GroundHeight(x, z);
+            float h = w.Terrain.Natural(x, z);
             if (h > 1f && h < low) { low = h; bestX = x; bestZ = z; }
         }
         float eye = Math.Max(low + 6f, site.Origin.Y + 10f);
@@ -1035,8 +1035,8 @@ public static class Views
         var w = m.World;
         float Slope(double x, double z, out float gx, out float gz)
         {
-            gx = (w.GroundHeight(x + 2, z) - w.GroundHeight(x - 2, z)) / 4f;
-            gz = (w.GroundHeight(x, z + 2) - w.GroundHeight(x, z - 2)) / 4f;
+            gx = (w.Terrain.Natural(x + 2, z) - w.Terrain.Natural(x - 2, z)) / 4f;
+            gz = (w.Terrain.Natural(x, z + 2) - w.Terrain.Natural(x, z - 2)) / 4f;
             return MathF.Sqrt(gx * gx + gz * gz);
         }
 
@@ -1049,7 +1049,7 @@ public static class Views
         for (double dx = -500; dx <= 500; dx += 8)
         {
             double x = w.Landing.X + dx, z = w.Landing.Y + dz;
-            if (w.GroundHeight(x, z) < 3f || w.Source.StampWeight(x, z) > 0f) continue;
+            if (w.Terrain.Natural(x, z) < 3f || w.Source.StampWeight(x, z) > 0f) continue;
             float slope = Slope(x, z, out float gx, out float gz);
             if (slope < 1.3f) continue; // not a face
             float ux = gx / slope, uz = gz / slope;
@@ -1060,10 +1060,10 @@ public static class Views
                 fx -= ux;
                 fz -= uz;
             }
-            float foot = w.GroundHeight(fx, fz);
+            float foot = w.Terrain.Natural(fx, fz);
             if (foot < 2f || w.Source.StampWeight(fx, fz) > 0f || Slope(fx, fz, out _, out _) >= 0.45f) continue;
-            float rise = w.GroundHeight(fx + ux * 14, fz + uz * 14) - foot;              // rock over the tunnel
-            float apron = MathF.Abs(w.GroundHeight(fx - ux * 12, fz - uz * 12) - foot);  // standing room in front
+            float rise = w.Terrain.Natural(fx + ux * 14, fz + uz * 14) - foot;              // rock over the tunnel
+            float apron = MathF.Abs(w.Terrain.Natural(fx - ux * 12, fz - uz * 12) - foot);  // standing room in front
             if (apron > 3f) continue;
             float lit = -(ux * sunFlat.X + uz * sunFlat.Y); // the face looks back down the slope, toward -uphill
             float score = MathF.Min(rise, 18f) - apron * 2f + lit * 8f;
@@ -1077,7 +1077,7 @@ public static class Views
 
         var into = new Vector3(bestUx, 0, bestUz).Normalized();
         var side = new Vector3(-into.Z, 0, into.X);
-        var start = new Vector3((float)bestX, w.GroundHeight(bestX, bestZ), (float)bestZ);
+        var start = new Vector3((float)bestX, w.Terrain.Natural(bestX, bestZ), (float)bestZ);
         // A tunnel about 6 m wide and 5 m high, 18 m into the face, dug a tool-sized ball at a time.
         for (float d = -1f; d <= 18f; d += 1.2f)
         for (int across = -2; across <= 2; across++)
@@ -1098,7 +1098,7 @@ public static class Views
         var into = new Vector3(MathF.Sin(h), 0, -MathF.Cos(h));
         var side = new Vector3(-into.Z, 0, into.X);
         Vector3 back = _caveMouth - into * 19f + side * 4f;
-        back.Y = Math.Max(m.World.GroundHeight(back.X, back.Z) + 1.7f, _caveMouth.Y - 0.3f);
+        back.Y = Math.Max(m.World.Terrain.Natural(back.X, back.Z) + 1.7f, _caveMouth.Y - 0.3f);
         Vector3 look = _caveMouth + Vector3.Up * 3f - back;
         float heading = Mathf.RadToDeg(MathF.Atan2(look.X, -look.Z));
         float pitch = Mathf.RadToDeg(MathF.Atan2(look.Y, new Vector2(look.X, look.Z).Length()));
@@ -1110,7 +1110,7 @@ public static class Views
     {
         Vector3 cam = m.Camera.GlobalPosition, fwd = -m.Camera.GlobalBasis.Z;
         var target = cam + new Vector3(fwd.X, 0, fwd.Z).Normalized() * 420f + new Vector3(80, 0, 0);
-        target.Y = m.World.GroundHeight(target.X, target.Z);
+        target.Y = m.World.Terrain.Natural(target.X, target.Z);
         m.Weather.DebugStrike(target);
     }
 }

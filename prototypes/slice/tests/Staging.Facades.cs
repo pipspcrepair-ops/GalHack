@@ -76,7 +76,7 @@ public sealed partial class Staging
     Vector3 StandOff(Vector3 wall, Vector3 way, float dist)
     {
         Vector3 eye = wall + way * dist;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;
         return eye;
     }
 

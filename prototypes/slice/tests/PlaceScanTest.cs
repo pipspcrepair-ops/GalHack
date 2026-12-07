@@ -81,7 +81,7 @@ public partial class PlaceScanTest : Node
         if (beyond.Key == null) { Check(false, "a place beyond the range to walk to"); yield break; }
         Vector3 dir = new Vector3(beyond.At.X - feet.X, 0f, beyond.At.Z - feet.Z).Normalized();
         Vector3 to = beyond.At - dir * range * 0.6f;
-        _game.Survivor.PlaceOutside(new System.Numerics.Vector3(to.X, _game.Zone.GroundAt(to.X, to.Z).Y + 1f, to.Z));
+        _game.Survivor.PlaceOutside(new System.Numerics.Vector3(to.X, _game.Zone.Grounds.Natural(to.X, to.Z) + 1f, to.Z));
         foreach (int x in drive.UntilSettled()) yield return x;
         foreach (int x in play.WaitFor(() => _game.ScanWait <= 0, 5)) yield return x;
         foreach (int x in ScanHere(drive, range, $"{Flat(beyond.At, feet):F0} m away")) yield return x;

@@ -408,7 +408,7 @@ public partial class Visor : CanvasLayer
         Vector3 feet = survivor.WorldFeet;
         Vector3 Ground(Vector3 at, float lift)
         {
-            float g = Game.Zone.GroundAt(at.X, at.Z).Y;
+            float g = survivor.Zone.Grounds.Natural(at.X, at.Z);
             return float.IsFinite(g) ? new Vector3(at.X, g + lift, at.Z) : at;
         }
         // Your own: the bunker on its world, your structures, your bag (owner, 17 Nov: "we should always show the bag, our structures and the bunker if it's in the world we're on").

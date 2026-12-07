@@ -41,7 +41,7 @@ public sealed partial class Staging
         foreach (var (what, at) in spots)
         {
             Vector3 feet = at + new Vector3(3f, 0f, 3f);
-            feet.Y = world.GroundHeight(Mathx.WrapX(feet.X, world.Width), Mathx.Wrap(feet.Z, world.Height)) + 0.5f;
+            feet.Y = world.Terrain.Natural(feet.X, feet.Z) + 0.5f;
             _game.Survivor.PlaceOutside(feet.ToNumerics());
             for (int i = 0; i < 2400; i++)
             {
@@ -60,12 +60,12 @@ public sealed partial class Staging
 
                     var r = space.IntersectRay(q);
                     // (No collider under them yet, at the edge of the streamed ground: the land itself.)
-                    float gap = r.Count > 0 ? w.Y - ((Vector3)r["position"]).Y : w.Y - world.GroundHeight(Mathx.WrapX(w.X, world.Width), Mathx.Wrap(w.Z, world.Height));
+                    float gap = r.Count > 0 ? w.Y - ((Vector3)r["position"]).Y : w.Y - world.Terrain.Natural(w.X, w.Z);
                     samples++;
                     if (MathF.Abs(gap) > MathF.Abs(worst)) worst = gap;
                     if (MathF.Abs(gap) <= 0.3f) return;
                     off++;
-                    if (examples.Count < 8 && seen.Add(who)) examples.Add($"{kind} {who} at {w.X:F1},{w.Y:F2},{w.Z:F1}: {gap:+0.00;-0.00} m off, {(w - feet).Length():F0} m from you, land {world.GroundHeight(Mathx.WrapX(w.X, world.Width), Mathx.Wrap(w.Z, world.Height)):F2}{more} ({what})");
+                    if (examples.Count < 8 && seen.Add(who)) examples.Add($"{kind} {who} at {w.X:F1},{w.Y:F2},{w.Z:F1}: {gap:+0.00;-0.00} m off, {(w - feet).Length():F0} m from you, land {world.Terrain.Natural(w.X, w.Z):F2}{more} ({what})");
                 }
                 foreach (Place place in _game.Places.Standing)
                 {

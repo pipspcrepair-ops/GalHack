@@ -375,8 +375,8 @@ public partial class RoundTripTest : Node
             SurfaceZone z = _game.Zone;
             left = _game.Spaceflight.Here.Height(c.PositionBefore.ToGodot());
             now = c.PositionAfter.Y;
-            ground = z.GroundAt(c.PositionAfter.X, c.PositionAfter.Z).Y;
-            eyeOver = eye.Y - z.GroundAt(eye.X, eye.Z).Y;
+            ground = z.Grounds.Natural(c.PositionAfter.X, c.PositionAfter.Z);
+            eyeOver = eye.Y - z.Grounds.Natural(eye.X, eye.Z);
         }
         Check(MathF.Abs(now - left) < 1f && now > ground && eyeOver > 0f,
             $"crossing {(c.Up ? "up" : "down")} under a globe {_game.Spaceflight.Here.GlobeRadius / 1000f:F1} km in radius: the vessel arrived {now:F1} m up, as it left ({left:F1} m), over the ground under it ({ground:F0} m), the eye {eyeOver:F0} m over the ground");

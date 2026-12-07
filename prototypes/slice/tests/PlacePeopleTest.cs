@@ -97,7 +97,7 @@ public partial class PlacePeopleTest : FocusScene
 
         // Out of range, no capsule is left behind.
         Vector3 back = game.Survivor.WorldFeet;
-        game.Survivor.PlaceOutside((back + new Vector3(0f, 0f, 160f) with { Y = game.Zone.GroundAt(back.X, back.Z + 160f).Y + 0.3f }).ToNumerics());
+        game.Survivor.PlaceOutside((back + new Vector3(0f, 0f, 160f) with { Y = game.Zone.Grounds.Natural(back.X, back.Z + 160f) + 0.3f }).ToNumerics());
         foreach (int x in drive.Wait(10)) yield return x;
         Check(town.SolidsInUse == 0, $"out of range, no capsule is left on anyone ({town.SolidsInUse} in use, {town.SolidsMade} ever made)");
         game.Survivor.PlaceOutside((back + Vector3.Up * 0.3f).ToNumerics());

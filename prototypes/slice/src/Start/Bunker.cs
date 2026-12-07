@@ -119,7 +119,7 @@ public sealed class Bunker : ILookTargets
         N.Vector3 l = MathX.Unrotate(MathX.Yaw(Heading), p.ToNumerics() - Origin);
         bool room = MathF.Abs(l.X) <= RoomX * Cell + Floor && MathF.Abs(l.Z) <= RoomZ * Cell + Floor && l.Y > -0.5f && l.Y < RoomTop * Cell + Floor;
         bool stairs = MathF.Abs(l.X - WellMid) <= WellOuter && l.Z < -RoomZ * Cell && l.Z > StepZ(Steps) - 0.5f && l.Y > -0.5f
-                      && p.Y < zone.GroundAt(p.X, p.Z).Y - 0.8f;
+                      && p.Y < zone.Grounds.Natural(p.X, p.Z) - 0.8f;
         return room || stairs;
     }
 
@@ -270,7 +270,7 @@ public sealed class Bunker : ILookTargets
         /// Whether no way out dug at a spot can bring a standing eye under the ceiling: its ground, less the deepest a way out stands
         /// under it (<see cref="Sunk"/>), plus a standing eye, is over it. Read from the ground alone, before anything is fitted there.
         /// </summary>
-        public bool Over(SurfaceZone zone, Vector3 spot) => Ceiling < float.PositiveInfinity && zone.GroundAt(spot.X, spot.Z).Y - Sunk + Survivor.EyeHeight > Ceiling;
+        public bool Over(SurfaceZone zone, Vector3 spot) => Ceiling < float.PositiveInfinity && zone.Grounds.Natural(spot.X, spot.Z) - Sunk + Survivor.EyeHeight > Ceiling;
     }
 
     /// <summary>
@@ -398,7 +398,7 @@ public sealed class Bunker : ILookTargets
     /// heading (<see cref="RoomFloor"/>, as <see cref="Fit"/> reads it); and no way out dug there may bring a standing eye under the
     /// hunt's ceiling (<see cref="Hunt.Over"/>).
     /// </summary>
-    static bool Open(SurfaceZone zone, Vector3 spot, bool strict, Hunt hunt) => RoomFloor(zone, zone.GroundAt(spot.X, spot.Z).Y, strict) != null && !hunt.Over(zone, spot);
+    static bool Open(SurfaceZone zone, Vector3 spot, bool strict, Hunt hunt) => RoomFloor(zone, zone.Grounds.Natural(spot.X, spot.Z), strict) != null && !hunt.Over(zone, spot);
 
     /// <summary>
     /// The site rules a site fitted to its ground keeps besides <see cref="Fit"/>'s, in order, each read only once the one before it is
@@ -485,18 +485,17 @@ public sealed class Bunker : ILookTargets
 
     static bool Walkable(SurfaceZone zone, Site site, Vector3 exit, Vector3 dir, Hunt rung)
     {
-        var store = zone.Planet.Terrain.Store;
         float last = exit.Y, climb = rung.Climb, sea = zone.Planet.Source.WaterLevel;
         var side = new Vector3(-dir.Z, 0f, dir.X) * 2f;
         for (float d = 2f; d <= WalkOut; d += 2f)
         {
             Vector3 p = exit + dir * d;
-            float h = zone.GroundAt(p.X, p.Z).Y;
+            float h = zone.Grounds.Natural(p.X, p.Z);
             if (h < sea + 1.5f || MathF.Abs(h - last) > climb) return false;
-            if (!rung.AlongSides && (MathF.Abs(zone.GroundAt(p.X + side.X, p.Z + side.Z).Y - h) > climb || MathF.Abs(zone.GroundAt(p.X - side.X, p.Z - side.Z).Y - h) > climb)) return false;
+            if (!rung.AlongSides && (MathF.Abs(zone.Grounds.Natural(p.X + side.X, p.Z + side.Z) - h) > climb || MathF.Abs(zone.Grounds.Natural(p.X - side.X, p.Z - side.Z) - h) > climb)) return false;
             if (zone.Planet.Source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(p.X, zone.Planet.Width), Planets.Gen.Mathx.Wrap(p.Z, zone.Planet.Height), out float surface) && surface - h > 0.5f) return false;
             var under = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(h - 0.6f), (int)MathF.Floor(p.Z));
-            if (store.MaterialAt(under) == CellMaterial.Air) return false; // the ground isn't really there
+            if (zone.Grounds.Material(under) == CellMaterial.Air) return false; // the ground isn't really there
             if (OverSite(site, p, 2f)) return false;
             last = h;
         }
@@ -520,7 +519,7 @@ public sealed class Bunker : ILookTargets
         for (float t = 3f; t < len - 20f; t += 5f)
         {
             Vector3 q = eye + d * (t / len);
-            if (zone.GroundAt(q.X, q.Z).Y > q.Y - 0.5f) return false;
+            if (zone.Grounds.Natural(q.X, q.Z) > q.Y - 0.5f) return false;
         }
         return true;
     }
@@ -584,7 +583,7 @@ public sealed class Bunker : ILookTargets
         for (float z = -RoomZ * Cell; z <= RoomZ * Cell + 0.01f; z += 1f)
         {
             Vector3 g = At(x, z);
-            float h = zone.GroundAt(g.X, g.Z).Y;
+            float h = zone.Grounds.Natural(g.X, g.Z);
             lo = MathF.Min(lo, h);
             hi = MathF.Max(hi, h);
         }
@@ -593,7 +592,7 @@ public sealed class Bunker : ILookTargets
         for (int k = 1; k <= 30; k++)
         {
             Vector3 g = At(0f, StepZ(k));
-            float ground = zone.GroundAt(g.X, g.Z).Y;
+            float ground = zone.Grounds.Natural(g.X, g.Z);
             float tread = floor + Floor + k * Cell;
             if (ground < sea + StairsOverSea) return null; // the stairs would come up in water
             if (tread < ground - TreadUnder) continue;
@@ -609,7 +608,7 @@ public sealed class Bunker : ILookTargets
                 for (float d = 1f; d <= 4f && level; d += 1f)
                 {
                     Vector3 b = At(0f, StepZ(k) - d);
-                    float beyond = zone.GroundAt(b.X, b.Z).Y;
+                    float beyond = zone.Grounds.Natural(b.X, b.Z);
                     // Level with the top step, so you walk out, and back in, without a climb.
                     level = MathF.Abs(beyond - top) <= 0.5f && beyond >= 1.5f;
                 }
@@ -643,7 +642,7 @@ public sealed class Bunker : ILookTargets
     /// <summary>No bedrock, anchor or world's edge anywhere the bunker is dug, no town's underground in the way, and no water standing over it (the one site check for rooms below ground).</summary>
     static bool Diggable(SurfaceZone zone, Site site)
     {
-        GalHack.Terrain.PlanetTerrain terrain = zone.Planet.Terrain;
+        GalHack.Terrain.Ground terrain = zone.Planet.Terrain;
         foreach (TInt3 c in CellsFor(zone, site))
         {
             Verdict v = terrain.Check(c, TerrainDigging.Terrain.EditKind.Tool);
@@ -737,8 +736,7 @@ public sealed class Bunker : ILookTargets
         Structure s = GalHack.Structures.Blueprint.Load(Blueprint(site.Steps, k => Buried(zone, site, k)), zone.Data.Catalogue, out List<string> errors);
         if (errors.Count > 0 || s == null) throw new InvalidOperationException("the bunker's blueprint: " + string.Join("; ", errors));
         s.DirtyChunks.Clear();
-        var store = zone.Planet.Terrain.Store;
-        var solid = CellsFor(zone, site).Where(c => store.MaterialAt(c) != CellMaterial.Air).ToList();
+        var solid = CellsFor(zone, site).Where(c => zone.Grounds.Material(c) != CellMaterial.Air).ToList();
         if (solid.Count > 0) zone.Edits.DigCells(solid);
         bunker.Ruin = Vessel.SpawnBase(zone, s, site.Origin, site.Heading);
         bunker.Ruin.IsRuin = true;
@@ -753,7 +751,7 @@ public sealed class Bunker : ILookTargets
     static float GroundOver(SurfaceZone zone, Site site, int k)
     {
         Vector3 g = (site.Origin + MathX.Rotate(MathX.Yaw(site.Heading), new N.Vector3(0f, 0f, StepZ(k)))).ToGodot();
-        return zone.GroundAt(g.X, g.Z).Y;
+        return zone.Grounds.Natural(g.X, g.Z);
     }
 
     /// <summary>A step is roofed while there is earth over its roof; nearer the top its roof has fallen in.</summary>
@@ -811,13 +809,12 @@ public sealed class Bunker : ILookTargets
     /// <summary>The cells the dig could not take (bedrock, anchors): the bunker's rooms must be clear of all of them.</summary>
     public int Blocked(SurfaceZone zone)
     {
-        var store = zone.Planet.Terrain.Store;
         int blocked = 0;
         foreach (Vector3 p in Pods.SelectMany(pod => WayOut(pod).Append(pod.Stand)).Append(RoomCentre))
             for (float up = 0.5f; up < 1.9f; up += 0.6f)
             {
                 var c = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y + up), (int)MathF.Floor(p.Z));
-                if (store.MaterialAt(c) != CellMaterial.Air) blocked++;
+                if (zone.Grounds.Material(c) != CellMaterial.Air) blocked++;
             }
         return blocked;
     }

@@ -94,7 +94,7 @@ public partial class GravityTest : Node
         Check(Near(g, 9.8f * table, 1e-4f), $"{at}: the zone pulls {g:F2} m/s², its size's {table} g");
         Controls keys = _game.Controls;
         Vector3 spot = new Playthrough(_game).FlatSpot(S.WorldFeet, 40f, span: 14f);
-        Vector3 ground = _game.Zone.GroundAt(spot.X, spot.Z);
+        Vector3 ground = _game.Zone.Grounds.NaturalAt(spot.X, spot.Z);
 
         // A 10 m fall: its time and landing speed are the zone's g's, and so is the hurt (the same at the same speed).
         double health = _game.Suit.HealthShare;
@@ -161,8 +161,8 @@ public partial class GravityTest : Node
 
         // A bag tossed down from 6 m: it falls at this g.
         // (From the ground, not the sleeper's feet: on a light world the jetpack's climb takes a while to come back down.)
-        Vector3 under = _game.Zone.GroundAt(S.WorldFeet.X, S.WorldFeet.Z);
-        Lootable bag = _game.Zone.Loot.Toss(Bill.Of(("pentaxite", 1)), under + Vector3.Up * 6f, _game.Zone.GroundAt(under.X + 3f, under.Z), "Bag", Colors.White, Claim.None, null);
+        Vector3 under = _game.Zone.Grounds.NaturalAt(S.WorldFeet.X, S.WorldFeet.Z);
+        Lootable bag = _game.Zone.Loot.Toss(Bill.Of(("pentaxite", 1)), under + Vector3.Up * 6f, _game.Zone.Grounds.NaturalAt(under.X + 3f, under.Z), "Bag", Colors.White, Claim.None, null);
         var drops = new List<float>();
         for (int t = 0; t < 10 && bag.Flying is Vector3 v0; t++)
         {

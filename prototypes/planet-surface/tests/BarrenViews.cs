@@ -86,7 +86,7 @@ public static class BarrenViews
         var field = model.CratersOver(70f).Where(c => c.Radius < 200f && c.Fresh > 0.75f && OnPlain(c)).OrderBy(Near).FirstOrDefault();
         if (field.Radius <= 0f) field = model.CratersOver(50f).Where(c => c.Radius < 200f).OrderBy(Near).First();
         var big = model.CratersOver(300f).OrderByDescending(c => c.Fresh > 0.85f).ThenByDescending(c => c.Fresh * c.Radius).FirstOrDefault();
-        float Ground(double x, double zz) => w.GroundHeight(Mathx.WrapX(x, w.Width), Mathx.Wrap(zz, w.Height));
+        float Ground(double x, double zz) => w.Terrain.Natural(x, zz);
         Screenshot.Shot Toward(string name, Vector3 from, Vector3 dir) =>
             new(name, from, Mathf.RadToDeg(MathF.Atan2(dir.X, -dir.Z)), Mathf.RadToDeg(MathF.Asin(Math.Clamp(dir.Normalized().Y, -1f, 1f))));
         var shots = new List<Screenshot.Shot>();

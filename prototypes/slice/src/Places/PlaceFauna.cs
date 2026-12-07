@@ -468,7 +468,7 @@ public sealed class PlaceFauna
         float half = MathF.Max(MathF.Max(-g.Min.X, g.Max.X + 1), MathF.Max(-g.Min.Z, g.Max.Z + 1)) + 8f;
         var o = new Vector3(memory.Site.Origin.X, memory.Site.Origin.Y, memory.Site.Origin.Z);
         PlanetSurface.World.PlanetWorld planet = deep.Planet;
-        var terrain = new WTerrain((x, z) => planet.GroundHeight(Planets.Gen.Mathx.WrapX(o.X + x, planet.Width), Planets.Gen.Mathx.Wrap(o.Z + z, planet.Height)) - o.Y, half);
+        var terrain = new WTerrain((x, z) => planet.Terrain.Natural(o.X + x, o.Z + z) - o.Y, half);
         var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { SpaceNav = deep.Paths };
         Cells cells = CellsOf(inst);
         _cells = new SolidCells(inst, cells);
@@ -648,7 +648,7 @@ public partial class Caves : Node3D
         foreach (Cave c in _caves.Values) if (c.Site != null && planet.NearestCopy(c.Anchor, feet).DistanceTo(feet) < NearCaves) near++;
         if (near >= MostNear) return;
         _searchedFrom = feet;
-        float surface = Zone.GroundAt(feet.X, feet.Z).Y;
+        float surface = Zone.Grounds.Natural(feet.X, feet.Z);
         var anchor = new Vector3(MathF.Round(feet.X), MathF.Round(feet.Y), MathF.Round(feet.Z));
         var space = new LoadedVoxels(planet, Zone.Streamer, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z), Keep);
         float time = Zone.Wildlife.Sim?.Time ?? 0f;
@@ -662,7 +662,7 @@ public partial class Caves : Node3D
     (Cave, (int, int, int)) Search(PlanetSurface.World.PlanetWorld planet, LoadedVoxels space, Vector3 anchor, Vector3 feet, Vector3 look, float surface, float time)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        float Height(float x, float z) => planet.GroundHeight(Planets.Gen.Mathx.WrapX(anchor.X + x, planet.Width), Planets.Gen.Mathx.Wrap(anchor.Z + z, planet.Height)) - anchor.Y;
+        float Height(float x, float z) => planet.Terrain.Natural(anchor.X + x, anchor.Z + z) - anchor.Y;
         bool found = CaveFauna.FindChamber(space, look * Ahead, 16f, out Vector3 floor, Height);
         WorstMs = Math.Max(WorstMs, clock.Elapsed.TotalMilliseconds);
         if (!found) return (null, default);

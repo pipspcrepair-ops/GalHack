@@ -81,12 +81,12 @@ public partial class Staging
     /// <summary>The highest natural ground within a distance of a point.</summary>
     Vector3 Hilltop(Vector3 near, float within)
     {
-        Vector3 best = _game.Zone.GroundAt(near.X, near.Z);
+        Vector3 best = _game.Zone.Grounds.NaturalAt(near.X, near.Z);
         for (float r = 20f; r <= within; r += 20f)
         for (int i = 0; i < 24; i++)
         {
             float a = i * MathF.Tau / 24f;
-            Vector3 g = _game.Zone.GroundAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+            Vector3 g = _game.Zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
             if (g.Y > best.Y && g.Y > 2f) best = g;
         }
         return best;
@@ -117,7 +117,7 @@ public partial class Staging
         for (float t = 30f; t <= far; t = t < 800f ? t + 8f : t * 1.04f)
         {
             Vector3 p = o + dir * t;
-            if (p.Y < _game.Zone.GroundAt(p.X, p.Z).Y) return t;
+            if (p.Y < _game.Zone.Grounds.Natural(p.X, p.Z)) return t;
         }
         return -1f;
     }
@@ -176,14 +176,14 @@ public partial class Staging
                 for (float t = 30f; t <= 4000f; t = t < 800f ? t + 8f : t * 1.04f)
                 {
                     Vector3 p = o + dir * t;
-                    if (p.Y < _game.Zone.GroundAt(p.X, p.Z).Y) { hit = t; break; }
+                    if (p.Y < _game.Zone.Grounds.Natural(p.X, p.Z)) { hit = t; break; }
                 }
                 int kind = 0;
                 if (hit < 0f) kind = 1; // open sky
                 else if (hit <= 800f)
                 {
                     Vector3 deeper = o + dir * (hit + 6f);
-                    if (deeper.Y < _game.Zone.GroundAt(deeper.X, deeper.Z).Y - 3f) kind = 2; // solid ground
+                    if (deeper.Y < _game.Zone.Grounds.Natural(deeper.X, deeper.Z) - 3f) kind = 2; // solid ground
                 }
                 int i = (x + y * w) * 3;
                 if (kind == 1) openColours.Add((d[i], d[i + 1], d[i + 2]));
@@ -244,7 +244,7 @@ public partial class Staging
         Vector3 eye = Lookout(_game.Survivor.WorldFeet, toward, 2f);
         _game.Survivor.PlaceOutside((eye + Vector3.Up).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 2f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 2f;
         float pitch = (float)Num("pitch", 0.45);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(toward * MathF.Cos(pitch) + Vector3.Up * MathF.Sin(pitch), Vector3.Up), eye);
         _game.Zone.Weather.ShaftsHidden = true;

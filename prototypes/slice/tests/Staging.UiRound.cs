@@ -49,7 +49,7 @@ public sealed partial class Staging
         foreach (int x in Play.CloseMenu()) yield return x;
         Vector3 away = _game.Bunker.Ahead(5f);
         foreach (int x in _drive.WalkTo(away, 1f, 20f)) yield return x;
-        Vector3 spot = _game.Zone.GroundAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
         foreach (int x in Play.PlaceOnGround(2, spot)) yield return x;
         Device fab = _game.Zone.Devices.FirstOrDefault();
         if (fab != null)
@@ -169,7 +169,7 @@ public sealed partial class Staging
         foreach (int x in Play.ToToolbar("survival-constructor", 2)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         foreach (int x in _drive.WalkTo(_game.Bunker.Ahead(5f), 1f, 20f)) yield return x;
-        Vector3 spot = _game.Zone.GroundAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
         foreach (int x in Play.PlaceOnGround(2, spot)) yield return x;
         Device fab = _game.Zone.Devices.FirstOrDefault();
         if (fab != null)

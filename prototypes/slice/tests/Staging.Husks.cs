@@ -92,7 +92,7 @@ public sealed partial class Staging
         Vector3 gate = Gate(site);
         Int3 f = PoiGenerator.Gen.Dirs.Vec(site.Instance.Layout.EntranceFacing);
         Vector3 stand = gate + new Vector3(f.X, 0f, f.Z) * (float)Num("off", 16);
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y + 0.2f;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         foreach (int x in GoTo(site, stand)) yield return x;
         Place p = _game.Places.PlaceOf(site);
         foreach (int x in Daylight()) yield return x;
@@ -315,7 +315,7 @@ public sealed partial class Staging
             for (int a = 0; a < 16; a++)
             {
                 Vector3 c = mid + new Vector3(MathF.Cos(a * MathF.Tau / 16f), 0f, MathF.Sin(a * MathF.Tau / 16f)) * r;
-                c.Y = _game.Zone.GroundAt(c.X, c.Z).Y + 1.65f;
+                c.Y = _game.Zone.Grounds.Natural(c.X, c.Z) + 1.65f;
                 int n = Seen(c);
                 if (n > most) { most = n; best = c; }
             }

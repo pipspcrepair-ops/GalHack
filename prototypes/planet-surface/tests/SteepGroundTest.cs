@@ -422,7 +422,7 @@ public partial class SteepGroundTest : Node
             {
                 float d = distances[_rand.Next(distances.Length)] + (float)_rand.NextDouble() * 24f - 12f, up = heights[view % heights.Length], a = (float)_rand.NextDouble() * Mathf.Tau;
                 double x = place.X + MathF.Cos(a) * d, z = place.Z + MathF.Sin(a) * d;
-                var eye = new Vector3((float)x, w.GroundHeight(x, z) + up, (float)z);
+                var eye = new Vector3((float)x, w.Terrain.Natural(x, z) + up, (float)z);
                 eye.Y = MathF.Max(eye.Y, up);
                 _main.Fly.VelocityOverride = null;
                 _main.Fly.Begin(eye, -a, 0f);
@@ -444,7 +444,7 @@ public partial class SteepGroundTest : Node
         var dir = new Vector3(MathF.Cos(b), 0f, MathF.Sin(b));
         Vector3 start = new Vector3((float)place0.X, 0f, (float)place0.Z) - dir * 700f;
         for (float along = 0f; along < 1600f; along += 16f)
-            start.Y = MathF.Max(start.Y, w.GroundHeight(start.X + dir.X * along, start.Z + dir.Z * along) + 20f);
+            start.Y = MathF.Max(start.Y, w.Terrain.Natural(start.X + dir.X * along, start.Z + dir.Z * along) + 20f);
         _main.Fly.Begin(start, 0f, 0f);
         await Frames(3);
         await Until(() => _main.Streamer.Settled, 60);
@@ -476,7 +476,7 @@ public partial class SteepGroundTest : Node
                 float x = Mathf.Lerp(outer.X, outer.Z, (float)_rand.NextDouble()), z = Mathf.Lerp(outer.Y, outer.W, (float)_rand.NextDouble());
                 if (inner != Vector4.Zero && x > inner.X && x < inner.Z && z > inner.Y && z < inner.W) continue;
                 if (clip.Height(x, z) is not float drawn) continue;
-                float truth = w.GroundHeight(x, z);
+                float truth = w.Terrain.Natural(x, z);
                 _tally.HeightError.Add((l, MathF.Abs(drawn - truth)));
             }
         }
@@ -513,7 +513,7 @@ public partial class SteepGroundTest : Node
                 for (float t = from + (float)_rand.NextDouble() * step; t < to; t += step)
                 {
                     var p = alongX ? new Vector2(t, fixedAt) : new Vector2(fixedAt, t);
-                    float a = w.GroundHeight(p.X - normal.X * 3f, p.Y - normal.Y * 3f), b = w.GroundHeight(p.X + normal.X * 3f, p.Y + normal.Y * 3f), c = w.GroundHeight(p.X, p.Y);
+                    float a = w.Terrain.Natural(p.X - normal.X * 3f, p.Y - normal.Y * 3f), b = w.Terrain.Natural(p.X + normal.X * 3f, p.Y + normal.Y * 3f), c = w.Terrain.Natural(p.X, p.Y);
                     float lo = MathF.Min(a, MathF.Min(b, c)), hi = MathF.Max(a, MathF.Max(b, c));
                     if (hi - lo < SteepRelief) continue;
                     // The drawn tops either side of the boundary, a hair off it. Only a step up going outward can be looked through.
@@ -570,7 +570,7 @@ public partial class SteepGroundTest : Node
     /// <summary>One ray from the eye through a point at a steep crossing, on until it is under the drawn ground.</summary>
     void Fire(PlanetWorld w, Drawn drawn, NV eye, NV through, string seam, string where)
     {
-        if (eye.Y < w.GroundHeight(eye.X, eye.Z) + 0.5f) return; // a camera in flight never goes under the ground
+        if (eye.Y < w.Terrain.Natural(eye.X, eye.Z) + 0.5f) return; // a camera in flight never goes under the ground
         NV d = through - eye;
         float toSeam = d.Length();
         if (toSeam < 1f) return;
@@ -580,7 +580,7 @@ public partial class SteepGroundTest : Node
         for (float t = toSeam + 1f; t < toSeam + PastSeam; t += 2f)
         {
             NV p = eye + d * t;
-            if (p.Y > w.GroundHeight(p.X, p.Z) - 0.5f) continue;
+            if (p.Y > w.Terrain.Natural(p.X, p.Z) - 0.5f) continue;
             if (!drawn.Under(p + new NV(0f, 1f, 0f))) continue;
             end = t;
             break;
@@ -596,7 +596,7 @@ public partial class SteepGroundTest : Node
         float heading = Mathf.RadToDeg(MathF.Atan2(d.X, -d.Z)), pitch = Mathf.RadToDeg(MathF.Asin(d.Y));
         var clip = _main.Streamer.Clip;
         string chunks = $"[far ring {Enumerable.Range(clip.Floor, Math.Max(0, clip.Levels - clip.Floor)).FirstOrDefault(l => clip.Ring(l) is var r && through.X >= r.X && through.X <= r.Z && through.Z >= r.Y && through.Z <= r.W, -1)}]";
-        _tally.Saw(seam, $"{chunks} tops {Top(drawn, new Vector2(through.X + d.X * 0.1f, through.Z + d.Z * 0.1f)):F1} past, {Top(drawn, new Vector2(through.X - d.X * 0.1f, through.Z - d.Z * 0.1f)):F1} before, hit nothing to {end:F0} m (seam at {toSeam:F0}); far complete {_main.Streamer.FarComplete}, voxels {_main.Streamer.CompleteRadius}; {where}, eye {eye.X:F1}, {eye.Y:F1}, {eye.Z:F1} up {eye.Y - w.GroundHeight(eye.X, eye.Z):F1} through {through.X:F1}, {through.Y:F1}, {through.Z:F1} heading {heading:F1} pitch {pitch:F1}");
+        _tally.Saw(seam, $"{chunks} tops {Top(drawn, new Vector2(through.X + d.X * 0.1f, through.Z + d.Z * 0.1f)):F1} past, {Top(drawn, new Vector2(through.X - d.X * 0.1f, through.Z - d.Z * 0.1f)):F1} before, hit nothing to {end:F0} m (seam at {toSeam:F0}); far complete {_main.Streamer.FarComplete}, voxels {_main.Streamer.CompleteRadius}; {where}, eye {eye.X:F1}, {eye.Y:F1}, {eye.Z:F1} up {eye.Y - w.Terrain.Natural(eye.X, eye.Z):F1} through {through.X:F1}, {through.Y:F1}, {through.Z:F1} heading {heading:F1} pitch {pitch:F1}");
     }
 
     /// <summary>Near the camera the walker's ground is the drawn ground: a ray that hits one hits the other, at the same place.</summary>

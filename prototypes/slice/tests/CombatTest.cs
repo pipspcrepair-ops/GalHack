@@ -140,7 +140,7 @@ public partial class CombatTest : Node
             site.Instance.Mood = Mood.Wary;
             GD.Print("  (TEST: this town was rolled hostile to you: set wary, so its guards have only the raiders to deal with)");
         }
-        Vector3 Ground(Vector3 at) => game.Zone.GroundAt(at.X, at.Z) + Vector3.Up * 0.3f;
+        Vector3 Ground(Vector3 at) => game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.3f;
         Vector3 gate = game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), game.Survivor.WorldFeet);
         Int3 f = site.Instance.Layout.EntranceFacing.Vec();
         Vector3 outward = new Vector3(f.X, 0f, f.Z).LengthSquared() > 0.1f ? new Vector3(f.X, 0f, f.Z).Normalized() : Vector3.Right, side = outward.Cross(Vector3.Up);
@@ -437,7 +437,7 @@ public partial class CombatTest : Node
         {
             float turn = tries * 2.4f, far = 150f + tries * 30f;
             Vector3 open = start + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * far;
-            game.Survivor.PlaceOutside((game.Zone.GroundAt(open.X, open.Z) + Vector3.Up * 0.3f).ToNumerics());
+            game.Survivor.PlaceOutside((game.Zone.Grounds.NaturalAt(open.X, open.Z) + Vector3.Up * 0.3f).ToNumerics());
             for (int i = 0; i < 60; i++) { game.Suit.Vitals.Health = max; yield return 0; }
             if (!game.Sheltered(game.Survivor.WorldFeet)) break;
         }
@@ -452,7 +452,7 @@ public partial class CombatTest : Node
         }
         if (sim == null) { Check(false, "the patch has a sim"); yield break; }
         Vector3 feet = game.Survivor.WorldFeet;
-        Vector3 Ground(Vector3 at) => game.Zone.GroundAt(at.X, at.Z);
+        Vector3 Ground(Vector3 at) => game.Zone.Grounds.NaturalAt(at.X, at.Z);
         Species Raider(string prop)
         {
             Species s = patch.Life.People.Person((ulong)_rng.NextInt64(), PersonRole.Raider, Occupancy.Raider);

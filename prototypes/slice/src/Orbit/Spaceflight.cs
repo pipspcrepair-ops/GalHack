@@ -137,7 +137,7 @@ public partial class Spaceflight : Node
         _highest[s] = s.Planet.Map.Elevation.Max();
         float altitude = Rules.OrbitAltitude(s.Planet.Sky.Air.Kind.ToString());
         s.Physics.Zone.Ceiling = altitude;
-        s.Ground.Ceiling = altitude;
+        s.Stuck.Ceiling = altitude;
         GD.Print($"orbit starts at {altitude:F0} m on this world ({s.Planet.Sky.Air.Kind} air, highest ground {Highest:F0} m)");
     }
 

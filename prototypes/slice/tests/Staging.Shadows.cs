@@ -33,7 +33,7 @@ public sealed partial class Staging
         // Open high ground within 5 km over the deepest land round it: a ridge over valleys.
         Vector3 hill = start;
         float top = float.MinValue, score = float.MinValue;
-        float H(double x, double z) => planet.GroundHeight(Mathx.WrapX(x, planet.Width), Mathx.Wrap(z, planet.Height));
+        float H(double x, double z) => planet.Terrain.Natural(x, z);
         for (int a = 0; a < 36; a++)
         for (float d = 0f; d <= 5000f; d += 250f)
         {
@@ -69,7 +69,7 @@ public sealed partial class Staging
         Vector3 across = new Vector3(-sun.Z, 0f, sun.X).Normalized();
         Vector3 feet = _game.Survivor.WorldFeet;
         // The side with the lower land: the valleys.
-        float Low(Vector3 way) => Enumerable.Range(1, 6).Sum(k => { float g = planet.GroundHeight(Mathx.WrapX(feet.X + way.X * k * 400f, planet.Width), Mathx.Wrap(feet.Z + way.Z * k * 400f, planet.Height)); return g < 3f ? 1000f : g; });
+        float Low(Vector3 way) => Enumerable.Range(1, 6).Sum(k => { float g = planet.Terrain.Natural(feet.X + way.X * k * 400f, feet.Z + way.Z * k * 400f); return g < 3f ? 1000f : g; });
         if (Low(-across) < Low(across)) across = -across;
         Vector3 eye = Feet(feet) + Vector3.Up * (float)Num("up", 40); // over the hilltop's own crest
         GD.Print($"SHADOW world {_game.World}; hill {top:F0} m ({score:F0} m over the land round it) at {hill.X:F0}, {hill.Z:F0}; sun {Num("elev", 8):F0} degrees up at time {best:F3}; looking across it");
@@ -133,7 +133,7 @@ public sealed partial class Staging
         _game.Settings.Changed();
         // One plant standing apart (nothing within 12 m of it) on the fine ground near the survivor, seen from each distance along the way across the sun.
         var near = s.FloraNear(feet, 120f).ToList();
-        float Ground(Vector3 p, float dx, float dz) => planet.GroundHeight(Mathx.WrapX(p.X + dx, planet.Width), Mathx.Wrap(p.Z + dz, planet.Height));
+        float Ground(Vector3 p, float dx, float dz) => planet.Terrain.Natural(p.X + dx, p.Z + dz);
         // (Level ground all round it, out to 25 m on the sun's side and the far side, so no dune's own shade falls on it.)
         bool Level(Vector3 p) => new[] { -25f, -12f, 12f, 25f }.All(k => MathF.Abs(Ground(p, sun.X * k, sun.Z * k) - p.Y) < 1.2f);
         var pick = near.Where(p => p.Root.DistanceTo(feet) > 8f && Level(p.Root))
@@ -186,7 +186,7 @@ public sealed partial class Staging
         Vector3 sun = sky.Sun.GlobalBasis.Z.Normalized();
         Vector3 across = new Vector3(-sun.Z, 0f, sun.X).Normalized();
         // A site of dry, level, lit ground with land all the way along the view (so no camera in the sea, no dune's shade on it).
-        float Gh(Vector3 p, float k) => planet.GroundHeight(Mathx.WrapX(p.X + across.X * k, planet.Width), Mathx.Wrap(p.Z + across.Z * k, planet.Height));
+        float Gh(Vector3 p, float k) => planet.Terrain.Natural(p.X + across.X * k, p.Z + across.Z * k);
         Vector3? site = Best(_game.Survivor.WorldFeet, (x, z) =>
         {
             var p = new Vector3((float)x, 0f, (float)z);
@@ -195,7 +195,7 @@ public sealed partial class Staging
             Vector3 toSun = new Vector3(sun.X, 0f, sun.Z).Normalized();
             float rise = MathF.Tan(Mathf.DegToRad((float)Num("elev", 7) - 1f));
             for (float k = 60f; k <= 3000f; k += 60f)
-                if (planet.GroundHeight(Mathx.WrapX(p.X + toSun.X * k, planet.Width), Mathx.Wrap(p.Z + toSun.Z * k, planet.Height)) - h > k * rise) return 0f;
+                if (planet.Terrain.Natural(p.X + toSun.X * k, p.Z + toSun.Z * k) - h > k * rise) return 0f;
             return new[] { -25f, -12f, 12f, 25f }.All(k => MathF.Abs(Gh(p, k) - h) < 0.8f) && new[] { 30f, 80f, 150f, 300f }.All(k => Gh(p, k) > 3f && MathF.Abs(Gh(p, k) - h) < 25f) ? 1f : 0f;
         });
         if (site is Vector3 level) foreach (int x in Arrive(level)) yield return x;

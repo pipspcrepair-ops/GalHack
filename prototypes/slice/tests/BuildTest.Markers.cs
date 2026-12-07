@@ -74,7 +74,7 @@ public partial class BuildTest
         Vector3 eye = s.WorldEye();
         foreach (Vector3 spot in new[] { start, start + new Vector3(12f, 0f, 9f) })
         {
-            if (spot != start) { s.PlaceOutside((_game.Zone.GroundAt(spot.X, spot.Z) + Vector3.Up * 0.3f).ToNumerics()); foreach (int x in _drive.Wait(20)) yield return x; }
+            if (spot != start) { s.PlaceOutside((_game.Zone.Grounds.NaturalAt(spot.X, spot.Z) + Vector3.Up * 0.3f).ToNumerics()); foreach (int x in _drive.Wait(20)) yield return x; }
             eye = s.WorldEye();
             for (int k = 0; k < 6; k++)
             {
@@ -126,7 +126,7 @@ public partial class BuildTest
         }
         else GD.Print("      (no place found from the bunker on this world: the place check is skipped)");
         _game.SleepersFaction.Charts.Unmark(_game.SleepersFaction.Charts.OfKind("mark", _game.Spaceflight.WorldKeyOf(_game.Zone)).First());
-        s.PlaceOutside((_game.Zone.GroundAt(start.X, start.Z) + Vector3.Up * 0.3f).ToNumerics());
+        s.PlaceOutside((_game.Zone.Grounds.NaturalAt(start.X, start.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
     }
 }

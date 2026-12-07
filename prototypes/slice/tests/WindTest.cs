@@ -133,7 +133,7 @@ public partial class WindTest : Node
     Vector3 Spot(float east, float north)
     {
         Vector3 p = _home + new Vector3(east, 0f, -north);
-        return Zone.GroundAt(p.X, p.Z);
+        return Zone.Grounds.NaturalAt(p.X, p.Z);
     }
 
     /// <summary>Open flat ground near a spot (no woods to break the wind, nothing steep), or the spot itself.</summary>
@@ -455,7 +455,7 @@ public partial class WindTest : Node
                     released = true;
                     Sim.ClearTornadoes();
                 }
-                float height = Me.WorldFeet.Y - Zone.GroundAt(Me.WorldFeet.X, Me.WorldFeet.Z).Y;
+                float height = Me.WorldFeet.Y - Zone.Grounds.Natural(Me.WorldFeet.X, Me.WorldFeet.Z);
                 peak = MathF.Max(peak, height);
                 // A survivor who reacts fires the pack once falling, low enough that the fuel lasts to the ground.
                 if (jet && released) _game.Controls.Hold(Key.Space, Me.Body.WorldVelocity.Y < -4f && height < 30f);
@@ -635,7 +635,7 @@ public partial class WindTest : Node
 
         Sim.Snap(WeatherKind.Clouds);
         Vector3 under = v.Body.WorldPosition.ToGodot();
-        TornadoAt(Zone.GroundAt(under.X + 2f, under.Z), TornadoShape.Cone);
+        TornadoAt(Zone.Grounds.NaturalAt(under.X + 2f, under.Z), TornadoShape.Cone);
         float tilt = 0f;
         bool tossed = false, released = false, recovered = false, crashed = false;
         float recoverTilt = float.MaxValue;
@@ -752,7 +752,7 @@ public partial class WindTest : Node
         for (int k = 0; k < picks.Count; k++)
         {
             Vector3 p = at + new Vector3(MathF.Cos(k * 2.1f) * 4f, 0f, MathF.Sin(k * 2.1f) * 4f);
-            Vector3 local = patch.PatchLocal(Zone.GroundAt(p.X, p.Z));
+            Vector3 local = patch.PatchLocal(Zone.Grounds.NaturalAt(p.X, p.Z));
             Wildlife.Creature c = patch.Sim.Spawn(picks[k], local);
             bodies.Add((picks[k], c, c.Position + origin));
         }

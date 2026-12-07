@@ -78,7 +78,7 @@ public sealed partial class Staging
         IEnumerable<int> At(Vector3 eye, Vector3 look, string when, int settle = 150)
         {
             Vector3 back = (eye - look) with { Y = 0f };
-            _game.Survivor.PlaceOutside(((eye with { Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 0.3f }) + back.Normalized() * 3f).ToNumerics());
+            _game.Survivor.PlaceOutside(((eye with { Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 0.3f }) + back.Normalized() * 3f).ToNumerics());
             for (int i = 0; i < settle || !_game.Zone.Streamer.Settled && i < 1800; i++)
             {
                 if (i % 60 == 2) sky.TimeOfDay = TimeFor(when);
@@ -93,7 +93,7 @@ public sealed partial class Staging
 
         // ---- The look on both renderers ----
         Vector3 Ahead(Vector3 from, float bearing, float off) => from + new Vector3(MathF.Sin(bearing), 0f, MathF.Cos(bearing)) * off;
-        Vector3 Ground(Vector3 p) => p with { Y = _game.Zone.GroundAt(p.X, p.Z).Y };
+        Vector3 Ground(Vector3 p) => p with { Y = _game.Zone.Grounds.Natural(p.X, p.Z) };
         Vector3 meadow = start + Vector3.Up * 1.7f;
         foreach (int x in At(meadow, Ground(Ahead(start, 0.6f, 80f)) + Vector3.Up * 1f, "day")) yield return x;
         foreach (int x in Snap("meadow-day")) yield return x;
@@ -121,9 +121,9 @@ public sealed partial class Staging
         }
 
         // ---- The lamps: lit places in sight at about 200 m, 500 m and 1 km or more (owner, 30 Nov: the blobs stood where distant places are) ----
-        Vector3 Near(double x, double z) => world.NearestCopy(new Vector3((float)x, 0f, (float)z), start) with { Y = world.GroundHeight(Mathx.WrapX(x, world.Width), Mathx.Wrap(z, world.Height)) };
+        Vector3 Near(double x, double z) => world.NearestCopy(new Vector3((float)x, 0f, (float)z), start) with { Y = world.Terrain.Natural(x, z) };
         Vector3 Middle(PoiSite s) => Near((s.Footprint.Min.X + s.Footprint.Max.X + 1) * 0.5, (s.Footprint.Min.Z + s.Footprint.Max.Z + 1) * 0.5);
-        float GroundOf(Vector3 p) => world.GroundHeight(Mathx.WrapX(p.X, world.Width), Mathx.Wrap(p.Z, world.Height));
+        float GroundOf(Vector3 p) => world.Terrain.Natural(p.X, p.Z);
         // A clear line over the ground from the eye to a place, 10 m over its middle.
         bool Seen(Vector3 eye, Vector3 at)
         {

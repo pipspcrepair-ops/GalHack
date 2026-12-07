@@ -87,7 +87,7 @@ public partial class TabMenuTest : FocusScene
         int slot = -1;
         foreach (int x in CoreScanStage.Hold(Play, "survival-constructor", s => slot = s)) yield return x;
         Vector3 look = _game.Survivor.WorldLook() with { Y = 0f };
-        Vector3 spot = _game.Zone.GroundAt(_game.Survivor.WorldFeet.X + look.Normalized().X * 4f, _game.Survivor.WorldFeet.Z + look.Normalized().Z * 4f);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(_game.Survivor.WorldFeet.X + look.Normalized().X * 4f, _game.Survivor.WorldFeet.Z + look.Normalized().Z * 4f);
         var before = _game.Zone.Devices.ToList();
         foreach (int x in Play.PlaceOnGround(slot, spot)) yield return x;
         _fab = _game.Zone.Devices.FirstOrDefault(d => !before.Contains(d));

@@ -41,7 +41,7 @@ public sealed partial class Staging
         Vector3 at = v.Body.Position.ToGodot();
         float heading = (float)Num("heading", 200) * Mathf.Pi / 180f;
         Vector3 eye = ground + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 16f;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt((at + ground) * 0.5f - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(4)) yield return x;
         GD.Print($"vehground: landed at {ground}, now {at} ({at.Y - ground.Y:F1} m up), frozen {v.Controller.Frozen}");

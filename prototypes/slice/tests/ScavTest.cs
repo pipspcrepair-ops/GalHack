@@ -237,9 +237,9 @@ public partial class ScavTest : Node
             {
                 Vector3 back = d > 0.5f ? off / d : -who.Forward;
                 Vector3 to = w + back * 18f;
-                to.Y = _game.Zone.GroundAt(to.X, to.Z).Y + 0.1f;
+                to.Y = _game.Zone.Grounds.Natural(to.X, to.Z) + 0.1f;
                 Vector3 step = to - you;
-                if (step.Length() > 0.4f) to = you + step.Normalized() * 0.4f + Vector3.Up * (_game.Zone.GroundAt(you.X, you.Z).Y + 0.1f - you.Y);
+                if (step.Length() > 0.4f) to = you + step.Normalized() * 0.4f + Vector3.Up * (_game.Zone.Grounds.Natural(you.X, you.Z) + 0.1f - you.Y);
                 _game.Survivor.PlaceOutside(to.ToNumerics(), glide: true);
             }
             // (Watching them, not aiming at them: a gun held on someone is a threat, and the look is the aim.)
@@ -258,7 +258,7 @@ public partial class ScavTest : Node
             Vector3 feet = town.World(who.Pos);
             if (!town.CanStand(who.Pos) && out_ > 15f)
             {
-                float ground = planet.GroundHeight(Wrap(feet.X, planet.Width), Wrap(feet.Z, planet.Height));
+                float ground = planet.Terrain.Natural(Wrap(feet.X, planet.Width), Wrap(feet.Z, planet.Height));
                 float gap = MathF.Abs(feet.Y - ground);
                 worstGround = MathF.Max(worstGround, gap);
                 if (gap > 0.6f && offGround++ == 0) notes.Add($"{gap:F1} m off the ground {out_:F0} m out at {t / 60f:F0} s ({(Get(Get(who, "Run"), "Road") is true ? "by road" : "over the land")})");
@@ -272,7 +272,7 @@ public partial class ScavTest : Node
                 // (From the side as they go out, behind as they go home: the bundle is on their back.)
                 Vector3 side = new Vector3(-who.Forward.Z, 0f, who.Forward.X) * (shot == "home" ? 2.5f : 5.5f) + who.Forward * (shot == "out" ? 3.5f : -4.5f);
                 Vector3 at = town.World(who.Pos) + side;
-                at.Y = _game.Zone.GroundAt(at.X, at.Z).Y + 0.1f;
+                at.Y = _game.Zone.Grounds.Natural(at.X, at.Z) + 0.1f;
                 _game.Survivor.PlaceOutside(at.ToNumerics(), glide: true);
                 for (int k = 0; k < 20; k++) { TopUp(); _drive.Face(Beside(town.World(who.Pos) + Vector3.Up * 1.0f, 1.6f)); yield return 0; }
                 was = who.Pos;
@@ -334,7 +334,7 @@ public partial class ScavTest : Node
         // Far off: 1.5 km from the town, the other side of it from where they went.
         Vector3 w = town.World(who.Pos), g = town.World(gate);
         Vector3 away = new Vector3(g.X - w.X, 0f, g.Z - w.Z).Normalized() * 1500f + g;
-        away.Y = _game.Zone.GroundAt(away.X, away.Z).Y + 0.3f;
+        away.Y = _game.Zone.Grounds.Natural(away.X, away.Z) + 0.3f;
         _game.Survivor.PlaceOutside(away.ToNumerics());
         Vector3 left = who.Pos;
         float moved = 0f;

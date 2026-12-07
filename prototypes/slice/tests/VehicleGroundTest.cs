@@ -96,14 +96,14 @@ public partial class VehicleGroundTest : Node
         {
             float a = i * 0.7f, r = 14f + i * 2.5f;
             var p = feet + new Vector3(MathF.Cos(a) * r, 0f, MathF.Sin(a) * r);
-            float h = zone.GroundAt(p.X, p.Z).Y, spread = 0f;
+            float h = zone.Grounds.Natural(p.X, p.Z), spread = 0f;
             if (h < zone.Planet.Source.WaterLevel + 1f) continue;
             for (int k = 0; k < 8; k++)
-                spread = MathF.Max(spread, MathF.Abs(zone.GroundAt(p.X + MathF.Cos(k * 0.785f) * 14f, p.Z + MathF.Sin(k * 0.785f) * 14f).Y - h));
+                spread = MathF.Max(spread, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(k * 0.785f) * 14f, p.Z + MathF.Sin(k * 0.785f) * 14f) - h));
             if (spread > 1.2f) continue;
-            return zone.GroundAt(p.X, p.Z);
+            return zone.Grounds.NaturalAt(p.X, p.Z);
         }
-        return zone.GroundAt(feet.X + 20f, feet.Z);
+        return zone.Grounds.NaturalAt(feet.X + 20f, feet.Z);
     }
 
     /// <summary>A heading with nothing in the way for a good run.</summary>
@@ -426,7 +426,7 @@ public partial class VehicleGroundTest : Node
             foreach (int x in Observe(bike, new Watch(), 30, () => Steady(bike))) yield return x;
             w = new Watch();
             bike.Lay(new Basis(bike.Forward, roll));
-            float ground = _game.Zone.GroundAt(bike.Position.X, bike.Position.Z).Y;
+            float ground = _game.Zone.Grounds.Natural(bike.Position.X, bike.Position.Z);
             bike.Position = new Vector3(bike.Position.X, ground + 0.3f - sink, bike.Position.Z);
             int t = 0;
             bool seatedAll = true;
@@ -470,7 +470,7 @@ public partial class VehicleGroundTest : Node
 
         // Placed half in the ground: pushed straight out, the first tick on.
         w = new Watch();
-        bike.Position = new Vector3(bike.Position.X, _game.Zone.GroundAt(bike.Position.X, bike.Position.Z).Y - 0.6f, bike.Position.Z);
+        bike.Position = new Vector3(bike.Position.X, _game.Zone.Grounds.Natural(bike.Position.X, bike.Position.Z) - 0.6f, bike.Position.Z);
         foreach (int x in Observe(bike, w, 300, () => Steady(bike))) yield return x;
         foreach (int x in RidesOff(bike, mode, "set down 0.6 m into the ground", w)) yield return x;
 
@@ -603,7 +603,7 @@ public partial class VehicleGroundTest
             var box = site.Footprint;
             Vector3 mid = _game.Zone.Planet.NearestCopy(new Vector3((box.Min.X + box.Max.X) * 0.5f, site.Origin.Y, (box.Min.Z + box.Max.Z) * 0.5f), feet);
             Vector3 stand = mid + new Vector3((box.Max.X - box.Min.X) * 0.5f + 12f, 0f, 0f);
-            _game.Survivor.PlaceOutside((_game.Zone.GroundAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
+            _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
             for (int t = 0; t < 1800 && _game.Places.PlaceOf(site) is not { Ready: true }; t++) yield return 0;
             foreach (int x in _drive.UntilSettled(20)) yield return x;
             foreach (int x in _drive.Wait(20)) yield return x;

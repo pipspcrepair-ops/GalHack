@@ -275,7 +275,7 @@ public partial class BlueprintTest : Node
     }
 
     /// <summary>The hull's height over the terrain under it, trees and all else left out (the probe under a vessel meets a canopy).</summary>
-    float Height(Vessel v) => v.Body.Position.Y - _game.Zone.GroundAt(v.Body.Position.X, v.Body.Position.Z).Y;
+    float Height(Vessel v) => v.Body.Position.Y - _game.Zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z);
 
     /// <summary>Tree crowns still standing over a structure's footprint, higher than its top.</summary>
     int CrownsOver(Vessel v)

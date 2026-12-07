@@ -34,7 +34,7 @@ public sealed partial class Staging
     /// <summary>A fixed camera, never under the ground: a staged eye in rising ground is lifted clear of it.</summary>
     void Look(Vector3 eye, Vector3 at)
     {
-        float ground = _game.Zone.GroundAt(eye.X, eye.Z).Y;
+        float ground = _game.Zone.Grounds.Natural(eye.X, eye.Z);
         if (eye.Y < ground + 1.2f) { GD.Print($"(camera lifted {ground + 1.2f - eye.Y:F1} m out of the ground)"); eye.Y = ground + 1.2f; }
         _game.FixedCamera = new Transform3D(Basis.LookingAt((at - eye).Normalized(), Vector3.Up), eye);
     }
@@ -51,14 +51,14 @@ public sealed partial class Staging
             Vector3 to = c - eye;
             float d = to.Length();
             if (d < 2f || d > 200f || to.Normalized().Dot(look) < 0.75f) continue;
-            float under = _game.Zone.GroundAt(c.X, c.Z).Y;
+            float under = _game.Zone.Grounds.Natural(c.X, c.Z);
             if (box.Position.Y - under > 2.5f) GD.Print($"ALOFT {n.GetPath()} ({g.GetType().Name}) {box.Position.Y - under:F1} m over the ground, {d:F0} m away, size {box.Size}");
         }
     }
 
     Vector3 Ground(Vector3 p)
     {
-        p.Y = _game.Zone.GroundAt(p.X, p.Z).Y;
+        p.Y = _game.Zone.Grounds.Natural(p.X, p.Z);
         return p;
     }
 
@@ -242,7 +242,7 @@ public sealed partial class Staging
             for (int a = 0; a < 16; a++)
             {
                 Vector3 c = at + new Vector3(MathF.Cos(a * MathF.Tau / 16f), 0f, MathF.Sin(a * MathF.Tau / 16f)) * r;
-                c.Y = _game.Zone.GroundAt(c.X, c.Z).Y + 1.7f;
+                c.Y = _game.Zone.Grounds.Natural(c.X, c.Z) + 1.7f;
                 int n = people.Count(o => space.IntersectRay(PhysicsRayQueryParameters3D.Create(c, p.ToWorld(o.Pos) + Vector3.Up * 1.2f, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull)).Count == 0);
                 if (n > most) { most = n; best = c; }
             }
@@ -268,7 +268,7 @@ public sealed partial class Staging
         string frames = Path.Combine(dir, "walk");
         Directory.CreateDirectory(frames);
         Vector3 eye = p.ToWorld(walker.Pos) + new Vector3(4.5f, 0f, 4.5f);
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.6f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.6f;
         _game.Survivor.PlaceOutside(Ground(eye + new Vector3(2.5f, 0f, 2.5f)).ToNumerics());
         for (int i = 0; i < 48; i++)
         {
@@ -300,7 +300,7 @@ public sealed partial class Staging
         if (people.Count < 2) yield break;
         Town.Person busy = people.OrderByDescending(q => people.Count(o => o.Pos.DistanceTo(q.Pos) < 12f)).First();
         Vector3 at = p.ToWorld(busy.Pos), eye = at + new Vector3(7f, 0f, 7f);
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;
         _game.Survivor.PlaceOutside(Ground(eye + new Vector3(2f, 0f, 2f)).ToNumerics());
         _game.Visor.Visible = false;
         Look(eye, at + Vector3.Up);

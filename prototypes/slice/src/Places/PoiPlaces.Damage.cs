@@ -197,7 +197,6 @@ public partial class PoiPlaces
     {
         PoiInstance inst = p.Inst;
         BlockGrid g = inst.Blocks;
-        var store = Zone.Planet.Terrain.Store;
         CellMask occupied = inst.Layout.Occupied;
         bool space = inst.Layout.Extras.InSpace;
         HashSet<Int3> anchors = space ? new HashSet<Int3>(LayoutCheck.StationAnchors(inst.Layout)) : null;
@@ -207,7 +206,7 @@ public partial class PoiPlaces
         bool OnGround(Int3 q)
         {
             Vector3 under = p.WorldOf(q, -0.5f);
-            return store.MaterialAt(new TerrainDigging.Terrain.Int3((int)MathF.Floor(under.X), (int)MathF.Floor(under.Y), (int)MathF.Floor(under.Z))) != TerrainDigging.Terrain.CellMaterial.Air;
+            return Zone.Grounds.Material(under) != TerrainDigging.Terrain.CellMaterial.Air;
         }
         bool Solid(Int3 q) => g.InBounds(q) && !g.Get(q).IsAir;
         var held = new HashSet<Int3>();

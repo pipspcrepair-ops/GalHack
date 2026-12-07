@@ -49,7 +49,7 @@ public partial class PopRoute
         for (int k = 0; k < 24; k++)
         {
             var d = new Vector3(MathF.Cos(k * MathF.Tau / 24), 0f, MathF.Sin(k * MathF.Tau / 24));
-            float[] h = Enumerable.Range(1, 36).Select(i => zone.GroundAt(start.X + d.X * (40f + i * 10f), start.Z + d.Z * (40f + i * 10f)).Y).ToArray();
+            float[] h = Enumerable.Range(1, 36).Select(i => zone.Grounds.Natural(start.X + d.X * (40f + i * 10f), start.Z + d.Z * (40f + i * 10f))).ToArray();
             float rise = h.Zip(h.Skip(1), (p, q) => MathF.Abs(q - p)).Sum();
             if (rise > most) (most, rough) = (rise, d);
         }

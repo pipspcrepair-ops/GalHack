@@ -316,7 +316,7 @@ public sealed partial class Staging
         Vector3 at = v.Body.Position.ToGodot();
         float heading = (float)Num("heading", 215) * Mathf.Pi / 180f;
         Vector3 eye = ground + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 17f;
-        eye.Y = MathF.Max(_game.Zone.GroundAt(eye.X, eye.Z).Y + 2.5f, at.Y - 3f);
+        eye.Y = MathF.Max(_game.Zone.Grounds.Natural(eye.X, eye.Z) + 2.5f, at.Y - 3f);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at + Vector3.Down * 1.5f - eye, Vector3.Up), eye);
         _game.Controls.Hold(Key.Space);
         foreach (int x in _drive.Wait(8)) yield return x;
