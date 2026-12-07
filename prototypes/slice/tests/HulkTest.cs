@@ -173,7 +173,12 @@ public partial class HulkTest : Node
         for (int i = 0; i < 1800 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
         GD.Print($"-- lifted off, the ground crumbling away (its place stood up: {_game.Places.PlaceOf(site)?.Ready ?? false}) --");
         N.Vector3 start = v.Body.Position;
-        CapitalBase.Core.CutPlan cut = v.LiftOff();
+        // Its pilot throttles up: lifted by its engines, the ground it lies in crumbles through the spool-up and it climbs.
+        _game.Survivor.Sit(v);
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 60 * 10 && v.Lifting == null; i++) yield return 0;
+        _game.Controls.Hold(Key.Space, false);
+        CapitalBase.Core.CutPlan cut = v.Lifting?.Plan ?? new CapitalBase.Core.CutPlan { Refusal = $"no lift-off: {v.Controller?.ConsoleMessage}" };
         Check(cut.Ok && cut.Cells.Count > 0 && cut.Cells.Count <= Vessel.LiftRules.MaxCells,
             $"the cut is planned: {cut.Cells.Count} cells of ground (the limit {Vessel.LiftRules.MaxCells}), a {cut.Climb:F1} m climb, buried {cut.DeepestBurial:F1} m deep{(cut.Ok ? "" : ": " + cut.Refusal)}");
         if (!cut.Ok) yield break;

@@ -46,19 +46,27 @@ public partial class InfraLayer
     /// <summary>A tell's id among <see cref="PlanetWorld.Felled"/> (negative, so it never meets a tree's): broken tells stay gone, as felled trees do.</summary>
     public static long TellId(Deposit d) => long.MinValue | (long)(Hash.Of((ulong)(long)(d.X * 10), (long)(d.Y * 10), (long)d.Kind) >> 2);
 
+    /// <summary>A tell rock is broken (<see cref="Break"/>).</summary>
+    public void BreakTell(Deposit d) => Break(TellId(d), d.X, d.Y);
+
     /// <summary>
-    /// A tell rock is broken: its collider goes on this tick (<see cref="TakeApart"/>). The tile's tells are drawn as one mesh, so
-    /// they are built again without it, on a worker, and swapped in the moment that's done.
+    /// A breakable piece is taken away for good (a tell rock broken, the world's dressing whose ground went): its collider goes on this tick
+    /// (<see cref="TakeApart"/>). The tile's breakables are drawn as one mesh, so they are built again without it, on a worker, and
+    /// swapped in the moment that's done. False if it was gone already.
     /// </summary>
-    public void BreakTell(Deposit d)
+    bool Break(long id, double x, double z)
     {
-        if (_world == null || !_world.Felled.Add(TellId(d))) return;
-        TakeApart(TellId(d));
-        long key = Key((int)(Mathx.WrapX(d.X, _world.Width) / TileSize), (int)(Mathx.Wrap(d.Y, _world.Height) / TileSize));
-        if (_tiles.TryGetValue(key, out Tile tile)) tile.TellsStale = true;
+        if (_world == null || !_world.Felled.Add(id)) return false;
+        TakeApart(id);
+        long key = Key((int)(Mathx.WrapX(x, _world.Width) / TileSize), (int)(Mathx.Wrap(z, _world.Height) / TileSize));
+        if (_tiles.TryGetValue(key, out Tile tile)) tile.BreakablesStale = true;
+        return true;
     }
 
-    /// <summary>The ground under a tell was dug away: nothing holds it up, so it goes too.</summary>
+    /// <summary>
+    /// The ground was dug away (any edit: the tool, a blast, a lift-off's cut): a tell over it, and the world's dressing standing on it,
+    /// have nothing holding them up, so they go too. Each piece of dressing that goes is said by <see cref="Broke"/> (its foot, the world's frame).
+    /// </summary>
     public void GroundDug(IReadOnlyList<RemovedCell> cells)
     {
         if (_world == null || cells.Count == 0) return;
@@ -84,27 +92,26 @@ public partial class InfraLayer
                 break;
             }
         }
+        DressDug(cells, x0, x1, z0, z1);
     }
 
     /// <summary>The tile's tells as they stand, on their own builder (nothing if none are left).</summary>
-    TileBuilder TellsOf(Tile tile, List<Piece> pieces)
+    TileBuilder BreakablesOf(Tile tile, List<Piece> pieces)
     {
         var b = new TileBuilder(_world, tile.Ix * TileSize, tile.Iz * TileSize);
         foreach (Piece p in pieces)
-            if (p is OreTellPiece t) t.Rock(b);
+            if (p is BreakablePiece t) t.Into(b);
         return b.Cut();
     }
 
     /// <summary>The kind of tell a deposit shows, by how deep it lies.</summary>
     public static DecoTellKind TellOf(Deposit d) => d.Depth <= 0.01f ? DecoTellKind.Outcrop : d.Depth < 3f ? DecoTellKind.Scree : DecoTellKind.Fracture;
 
-    sealed class OreTellPiece : Piece
+    sealed class OreTellPiece : BreakablePiece
     {
         public Deposit Deposit;
 
-        public override void Emit(TileBuilder b) => Rock(b.Tells ??= new TileBuilder(b.World, b.OriginX, b.OriginZ));
-
-        public void Rock(TileBuilder b)
+        public override void Into(TileBuilder b)
         {
             Deposit d = Deposit;
             if (b.World.Felled.Contains(TellId(d))) return;

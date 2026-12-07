@@ -172,7 +172,7 @@ public partial class InfraLayer
                 a.Parts.Enqueue((0, chunk.Collision.Count, () => new CollisionShape3D { Shape = PoiGenerator.MeshBuild.ToShape(chunk), Position = at }, null));
                 t.Hash = Hash.Of(t.Hash, chunk.Collision.Count, 0xB10C);
             }
-            foreach (TileBuilder part in b.Tells == null ? new[] { b } : new[] { b, b.Tells })
+            foreach (TileBuilder part in b.Breakables == null ? new[] { b } : new[] { b, b.Breakables })
                 foreach (var (id, list) in part.PartFaces)
                 {
                     a.Parts.Enqueue((id, list.Count, () => new CollisionShape3D { Name = $"Part {id}", Shape = Faces(list) }, null));

@@ -43,6 +43,9 @@ public sealed class Grounds
 
     public CellMaterial Material(Int3 cell) => Of(new Vector3(cell.X, cell.Y, cell.Z)) is { } g ? g.Material(cell) : CellMaterial.Air;
 
+    /// <summary>Whether a cell may be removed (<see cref="Ground.Check"/>); already air with no ground there.</summary>
+    public Verdict Check(Int3 cell, EditKind kind) => Of(new Vector3(cell.X, cell.Y, cell.Z)) is { } g ? g.Check(cell, kind) : Verdict.AlreadyAir;
+
     public float Density(Vector3 p) => Of(p) is { } g ? g.Density(p.ToNumerics()) : -ChunkStore.DensityLimit;
 
     /// <summary>Whether a point is in the ground (<see cref="Ground.Solid"/>).</summary>
