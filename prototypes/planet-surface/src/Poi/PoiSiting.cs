@@ -120,6 +120,18 @@ public sealed class PoiSite
         }
     }
 
+    /// <summary>
+    /// The place's blocks, built or made again if they were let go, for whatever reads them on any thread: the grid handed back is the
+    /// caller's to hold, so <see cref="DropGrid"/> on the main thread lets the place's own go, never the one a worker is reading
+    /// (reading <c>Instance.Blocks</c> twice could find it gone in between).
+    /// </summary>
+    public BlockGrid Grid()
+    {
+        if (_inst == null) Load.Unasked();
+        if (_inst?.Blocks is { } held) return held;
+        lock (_building) return Build().Blocks;
+    }
+
     /// <summary>Builds the place (once; later calls wait for it or return it), its blocks made again if they were let go.</summary>
     public PoiInstance Build()
     {

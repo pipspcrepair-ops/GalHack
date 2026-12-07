@@ -35,8 +35,8 @@ public partial class TerrainStreamer
     {
         into.Clear();
         if (flora == null) return;
-        double w = World.Terrain.Width, h = World.Terrain.Height;
-        float x0 = (float)NearestCopy(fx * FarBuilder.Size, FarBuilder.Size, eye.X, w), z0 = (float)NearestCopy(fz * FarBuilder.Size, FarBuilder.Size, eye.Z, h);
+        Vector3 corner = _farTiles.Copy(fx, fz, eye);
+        float x0 = corner.X, z0 = corner.Z;
         foreach (FloraBatch b in flora)
         {
             float height = MeshHeight(b);
@@ -60,11 +60,11 @@ public partial class TerrainStreamer
     /// </summary>
     public IEnumerable<(float Away, int Layer, float Shows, Vector3 At, float Size, long Id)> FloraShown(Vector3 eye)
     {
-        double w = World.Terrain.Width, h = World.Terrain.Height;
         foreach (FarChunk f in _far.Values)
         {
             if (f.Node == null || f.Flora == null) continue;
-            float x0 = (float)NearestCopy(f.Fx * FarBuilder.Size, FarBuilder.Size, eye.X, w), z0 = (float)NearestCopy(f.Fz * FarBuilder.Size, FarBuilder.Size, eye.Z, h);
+            Vector3 corner = _farTiles.Copy(f.Fx, f.Fz, eye);
+            float x0 = corner.X, z0 = corner.Z;
             foreach (FloraBatch b in f.Flora)
             {
                 int layer = b.Layer;
@@ -89,11 +89,11 @@ public partial class TerrainStreamer
     public int FloraCulledByRange(Vector3 eye)
     {
         int culled = 0;
-        double w = World.Terrain.Width, h = World.Terrain.Height;
         foreach (FarChunk f in _far.Values)
         {
             if (f.Node == null || f.Flora == null) continue;
-            float x0 = (float)NearestCopy(f.Fx * FarBuilder.Size, FarBuilder.Size, eye.X, w), z0 = (float)NearestCopy(f.Fz * FarBuilder.Size, FarBuilder.Size, eye.Z, h);
+            Vector3 corner = _farTiles.Copy(f.Fx, f.Fz, eye);
+            float x0 = corner.X, z0 = corner.Z;
             int k = 0;
             foreach (Node n in f.Node.GetChildren())
             {

@@ -81,6 +81,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     public void Free(SurfaceZone z)
     {
         Freeing?.Invoke(z);
+        _pointsOn.Remove(z);
         if (!IsInstanceValid(z)) return;
         if (OwnWorld.Of(z) is { } world) world.Park(); // out of play: nothing in it waits on a job again
         z.Generation.Stop();

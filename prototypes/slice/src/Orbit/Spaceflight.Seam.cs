@@ -67,8 +67,8 @@ public partial class Spaceflight
         N.Vector3 q = c.ToGlobe(world.ToNumerics());
         (x, z) = c.Map.MapPoint(q);
         Vector3 near = _leftAt.TryGetValue(c, out Vector3 left) ? left : new Vector3((float)c.Map.Width / 2f, 0f, (float)c.Map.Height / 2f);
-        return new Vector3((float)PlanetSurface.Terrain.TerrainStreamer.NearestCopy(x, 0, near.X, c.Map.Width), c.SurfaceHeight(q.Length()),
-            (float)PlanetSurface.Terrain.TerrainStreamer.NearestCopy(z, 0, near.Z, c.Map.Height));
+        return new Vector3((float)PlanetSurface.Terrain.TileGrid.NearestCopy(x, 0, near.X, c.Map.Width), c.SurfaceHeight(q.Length()),
+            (float)PlanetSurface.Terrain.TileGrid.NearestCopy(z, 0, near.Z, c.Map.Height));
     }
 
     /// <summary>Your height in the surface's frame of the body you are near (its globe's ground is its sea level).</summary>
@@ -377,26 +377,35 @@ public partial class Spaceflight
     }
 
     /// <summary>
-    /// The surface below is a point of the descent to come (<see cref="HeldCrossings"/>): prepared, so only its drawing streams (a
-    /// parked world has no ticks, so no collision), its focus on the point under you. Not arrived yet: nothing to stream.
+    /// The surface below is a point of the descent to come (<see cref="HeldCrossings"/>): its drawing streams round the point under
+    /// you (<see cref="StreamingAt"/>), whether it is prepared (parked: no ticks, no collision) or running for a sleeper on it. Not
+    /// arrived yet: nothing to stream.
     /// </summary>
     void StreamAhead(bool on, Vector3 focus)
     {
-        SurfaceZone s = Below;
-        _streaming = on && s.Arrived;
-        if (_streaming) s.Streamer.SetFocus(focus);
+        _streaming = on && Below.Arrived;
+        _streamAt = focus;
     }
+
+    Vector3 _streamAt;
+
+    /// <summary>Where a world's drawing streams for a crossing of the local sleeper's into it, or null when none streams into it.</summary>
+    public Vector3? StreamingAt(SurfaceZone z) => _streaming && z == Below ? _streamAt : null;
 
     /// <summary>
     /// The local sleeper's held crossings as interest points (ARCHITECTURE.md 2), from "transition likely" until arrival or cancel:
     /// the surface streamed ahead of a descent, and a climb's or descent's zone held at the seam, prepared; a jump's destination,
     /// prepared till it is woken under the tunnel, then running (its arrival's first piece).
     /// </summary>
-    internal void HeldCrossings(HashSet<SurfaceZone> running, HashSet<SurfaceZone> prepared)
+    internal void HeldCrossings(HashSet<SurfaceZone> held, HashSet<SurfaceZone> woken)
     {
-        if (_streaming) prepared.Add(Below);
-        if (_pending != null) prepared.Add(_pending.To);
-        if (Jumping is { Running: true } j && j.To.Zone is { } to) (j.Woken ? running : prepared).Add(to);
+        if (_streaming) held.Add(Below);
+        if (_pending != null) held.Add(_pending.To);
+        if (Jumping is { Running: true } j && j.To.Zone is { } to)
+        {
+            held.Add(to);
+            if (j.Woken) woken.Add(to);
+        }
     }
 
     // ---- The world below ------------------------------------------------------------------------

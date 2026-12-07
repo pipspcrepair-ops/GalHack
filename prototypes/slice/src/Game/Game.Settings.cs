@@ -47,6 +47,9 @@ public partial class Game
     /// <summary>The one garbage collector pacer: every world's garbage shares it, and a freed world asks it for a full collection.</summary>
     public GcPacer Gc { get; private set; }
     int _appliedVersion = -1;
+
+    /// <summary>How far the ground's own shading reaches, m, from the shadow settings: every world that draws takes it (<see cref="SurfaceZone.DrawAsSet"/>).</summary>
+    public float ShadowReach { get; private set; } = 320f;
     SurfaceZone _appliedZone;
 
     void LoadSettings()
@@ -118,10 +121,10 @@ public partial class Game
         _appliedVersion = Settings.Version;
         _appliedZone = Zone;
         if (Camera != null) Camera.Fov = Settings.Fov;
-        float reach = SunShadows.Apply(Settings.Shadows, Settings.ShadowDistance, GetViewport(), Suns().ToArray());
-        if (Surface?.Streamer != null) Surface.Streamer.VoxelRadius = Settings.GroundDetail;
+        ShadowReach = SunShadows.Apply(Settings.Shadows, Settings.ShadowDistance, GetViewport(), Suns().ToArray());
         PlanetSurface.Terrain.DetailReach.Set(Settings.DetailDistance, Settings.TreeDistance);
-        if (Surface?.Streamer != null) Surface.Streamer.ShadowReach = reach;
+        foreach (SurfaceZone z in Worlds.AllZones())
+            if (z.Drawing) z.DrawAsSet(); // (a world starting to draw takes them as it does)
     }
 
     /// <summary>Every sun and moon light that casts the world's shadows: the surface's sky, and the orbit's, if there is one.</summary>

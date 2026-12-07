@@ -85,15 +85,15 @@ public partial class PlacementTest
         A.Body.PlaceOutside((standFoot + Vector3.Up * (stand.Structure.Grid.CellSize + 0.05f)).ToNumerics());
         Post(ground, 2, "Post where no one is");
         foreach (int x in Play.Drive.Wait(10)) yield return x;
-        Func<IReadOnlyList<TerrainStreamer.Interest>> was = Zone.Interests;
-        Zone.Interests = () => Array.Empty<TerrainStreamer.Interest>();
+        Func<IReadOnlyList<TerrainStreamer.Interest>> was = Zone.Streamer.Interests;
+        Zone.Streamer.Interests = () => Array.Empty<TerrainStreamer.Interest>();
         for (int i = 0; i < 1200 && (Zone.Streamer.CollidesAt(ground) || Zone.Streamer.CollidesAt(A.Body.WorldFeet)); i++) yield return 0;
         if (Zone.Streamer.CollidesAt(ground)) Fail("set-up: the ground still collides 20 s after the world's last interest point went");
         Vector3 inside = ground + Vector3.Up * 0.5f;
         Vector3 spot = Zone.Placement.Spot(inside, null, Body);
         Check(!Zone.Streamer.CollidesAt(spot) && Fine(spot, Body),
             $"with no interest point: the placement query's spot is clear of every shape, on what is under it ({Judge(spot, Body)}; {spot.DistanceTo(inside):F2} m from a point in a post, collision there {Zone.Streamer.CollidesAt(spot)})");
-        Zone.Interests = was;
+        Zone.Streamer.Interests = was;
         foreach (int x in StandAt(G, site + new Vector3(0f, 0f, -14f))) yield return x;
     }
 

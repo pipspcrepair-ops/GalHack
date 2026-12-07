@@ -26,6 +26,9 @@ public partial class TerrainStreamer
     /// </summary>
     public readonly record struct Interest(Vector3 At, int Radius, Vector3 Moving = default, bool Still = false)
     {
+        /// <summary>The columns each way round a point that stand live: the simulation's reach, the same for every point and host (never a display setting).</summary>
+        public const int Columns = 2;
+
         /// <summary>How far ahead it is streamed, s: two columns' leads, so a backlog as long as the lead itself still has it in time.</summary>
         public static float LookAhead => 2f * SolidQueue.Lead / Engine.PhysicsTicksPerSecond;
 
@@ -112,6 +115,7 @@ public partial class TerrainStreamer
         UnderFoot(_points);
         foreach (var want in _sources) want(_points);
         CountSolids();
+        EvictLod0();
         SolidsTotalMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
@@ -143,7 +147,10 @@ public partial class TerrainStreamer
         return Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) <= columns;
     }
 
-    /// <summary>Columns out of every reach (with a column of slack, so hovering on a border never thrashes) go; those in reach and not yet live are asked for.</summary>
+    /// <summary>
+    /// Columns out of every reach (with a column of slack, so hovering on a border never thrashes) go; those in reach and not yet live are
+    /// asked for. One whose copy a whole map over is in reach (a point gone round the map's edge) moves there instead, nothing rebuilt.
+    /// </summary>
     void WantColumns(IReadOnlyList<Interest> points)
     {
         List<(int, int)> gone = null;
@@ -154,8 +161,21 @@ public partial class TerrainStreamer
         if (gone != null)
             foreach (var key in gone)
             {
-                if (_live.Remove(key, out LiveColumn c)) FreeColumn(c);
-                if (_coming.Remove(key, out ColumnArrival a)) a.Dropped = true;
+                (int, int)? copy = CopyInReach(key, points);
+                if (_live.Remove(key, out LiveColumn c))
+                {
+                    if (copy != null) Move(c, copy.Value);
+                    else FreeColumn(c);
+                }
+                if (_coming.Remove(key, out ColumnArrival a))
+                {
+                    if (copy == null) a.Dropped = true;
+                    else
+                    {
+                        (a.Cx, a.Cz) = copy.Value;
+                        _coming[copy.Value] = a;
+                    }
+                }
             }
         foreach (Interest p in points)
         for (int ahead = 0; ahead < 2; ahead++)
@@ -339,27 +359,26 @@ public partial class TerrainStreamer
         RedoWorstMs = Math.Max(RedoWorstMs, ms);
     }
 
-    /// <summary>The whole planets the focus moved by: live and coming columns re-keyed and moved with it.</summary>
-    void RekeyColumns(int dcx, int dcz)
+    /// <summary>A column's copy a whole map over that some point's reach wants and that isn't live or coming already, if any.</summary>
+    (int, int)? CopyInReach((int, int) key, IReadOnlyList<Interest> points)
     {
-        var live = new List<LiveColumn>(_live.Values);
-        _live.Clear();
-        foreach (LiveColumn c in live)
+        int nx = World.Terrain.ChunksX, nz = World.Terrain.ChunksZ;
+        for (int jz = -1; jz <= 1; jz++)
+        for (int jx = -1; jx <= 1; jx++)
         {
-            c.Cx += dcx;
-            c.Cz += dcz;
-            _live[(c.Cx, c.Cz)] = c;
-            PlaceColumn(c);
-            PlaceSolids(c);
+            var copy = (key.Item1 + jx * nx, key.Item2 + jz * nz);
+            if ((jx, jz) != (0, 0) && InReach(copy.Item1, copy.Item2, points, 0) && !_live.ContainsKey(copy) && !_coming.ContainsKey(copy)) return copy;
         }
-        var coming = new List<ColumnArrival>(_coming.Values);
-        _coming.Clear();
-        foreach (ColumnArrival a in coming)
-        {
-            a.Cx += dcx;
-            a.Cz += dcz;
-            _coming[(a.Cx, a.Cz)] = a;
-        }
+        return null;
+    }
+
+    /// <summary>A live column moved to its copy a whole map over: its ground and trees there, the same shapes.</summary>
+    void Move(LiveColumn c, (int, int) to)
+    {
+        (c.Cx, c.Cz) = to;
+        _live[to] = c;
+        PlaceColumn(c);
+        PlaceSolids(c);
     }
 
     void ClearColumns()

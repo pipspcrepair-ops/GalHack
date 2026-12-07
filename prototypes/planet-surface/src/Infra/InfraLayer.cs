@@ -24,7 +24,7 @@ namespace PlanetSurface.Infra;
 /// </summary>
 public partial class InfraLayer : Node3D
 {
-    public const float TileSize = 256f;
+    public const float TileSize = PlanetSurface.Terrain.TileGrid.MapTile;
     /// <summary>
     /// Tiles within this distance of the camera are built; past it plus a margin they are freed. As far as
     /// the far rings reach, corners included: a pad shows in the far ground, and what stands on it must be there already.
@@ -93,7 +93,8 @@ public partial class InfraLayer : Node3D
     Task<Dictionary<long, List<Piece>>> _planning;
     Dictionary<long, List<Piece>> _pieces;
     readonly Dictionary<long, Tile> _tiles = new();
-    int _tilesX, _tilesZ;
+    /// <summary>The map in tiles (<see cref="TileSize"/>).</summary>
+    PlanetSurface.Terrain.TileGrid _grid;
 
     /// <summary>Extra kinds of piece other systems add (power lines, wrecks, ruins, ore tells): called on the planning worker.</summary>
     public static readonly List<Func<PlanetWorld, IEnumerable<Piece>>> Sources = new();
@@ -116,7 +117,7 @@ public partial class InfraLayer : Node3D
         for (int j = j0; j <= j1; j++)
         for (int i = i0; i <= i1; i++)
         {
-            int ii = ((i % _tilesX) + _tilesX) % _tilesX, jj = ((j % _tilesZ) + _tilesZ) % _tilesZ;
+            var (ii, jj) = _grid.Canonical(i, j);
             if (!_pieces.TryGetValue(Key(ii, jj), out var list)) continue;
             foreach (Piece p in list)
                 if (Math.Abs(Mathx.WrapDelta(p.X - x, _world.Width)) < reach && Math.Abs(Mathx.WrapDelta(p.Z - z, _world.Height)) < reach) return true;
@@ -133,8 +134,7 @@ public partial class InfraLayer : Node3D
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // nothing here moves but by whole planets at a seam
         _world = world;
         (_worldName, _worldSeed) = (GetParent()?.Name ?? Name, world.Spec.Seed);
-        _tilesX = (int)Math.Ceiling(world.Width / TileSize);
-        _tilesZ = (int)Math.Ceiling(world.Height / TileSize);
+        _grid = new PlanetSurface.Terrain.TileGrid(TileSize, world.Width, world.Height);
         _planning = Task.Run(() => Plan(world));
     }
 
@@ -154,18 +154,19 @@ public partial class InfraLayer : Node3D
         var pieces = new List<Piece>();
         pieces.AddRange(NetworkPieces(world));
         foreach (var source in Sources) pieces.AddRange(source(world));
-        int tx = (int)Math.Ceiling(world.Width / TileSize);
+        var grid = new PlanetSurface.Terrain.TileGrid(TileSize, world.Width, world.Height);
         var byTile = new Dictionary<long, List<Piece>>();
         foreach (Piece p in pieces)
         {
-            long key = Key((int)(Mathx.WrapX(p.X, world.Width) / TileSize), (int)(Mathx.Wrap(p.Z, world.Height) / TileSize));
+            var (i, j) = grid.Of(p.X, p.Z);
+            long key = Key(i, j);
             if (!byTile.TryGetValue(key, out var list)) byTile[key] = list = new List<Piece>();
             list.Add(p);
         }
         return byTile;
     }
 
-    static long Key(int ix, int iz) => (long)ix << 32 | (uint)iz;
+    static long Key(int ix, int iz) => PlanetSurface.Terrain.TileGrid.Key(ix, iz);
 
     /// <summary>The tiles, nearest first, each frame (kept, so sorting them allocates nothing).</summary>
     readonly List<(double Reach, long Key, Tile Tile)> _byReach = new();
@@ -197,17 +198,17 @@ public partial class InfraLayer : Node3D
         Vector3 lead = new Vector3(Heading.X, 0f, Heading.Z) * LeadSeconds;
         lead = lead.LimitLength(LeadMost);
         double ax = Mathx.WrapX(cx + lead.X, _world.Width), az = Mathx.Wrap(cz + lead.Z, _world.Height);
-        double Reach(Tile t) => Math.Min(TileDistance(t.Ix, t.Iz, cx, cz), TileDistance(t.Ix, t.Iz, ax, az));
+        double Reach(Tile t) => Math.Min(_grid.Distance(t.Ix, t.Iz, cx, cz), _grid.Distance(t.Ix, t.Iz, ax, az));
         int r = (int)Math.Ceiling((Radius + lead.Length()) / TileSize) + 1;
         int ci = (int)(cx / TileSize), cj = (int)(cz / TileSize);
         // Start the tiles in reach that have something in them.
         for (int dj = -r; dj <= r; dj++)
         for (int di = -r; di <= r; di++)
         {
-            int ix = ((ci + di) % _tilesX + _tilesX) % _tilesX, iz = ((cj + dj) % _tilesZ + _tilesZ) % _tilesZ;
+            var (ix, iz) = _grid.Canonical(ci + di, cj + dj);
             long key = Key(ix, iz);
             if (_tiles.ContainsKey(key) || !pieces.TryGetValue(key, out var list)) continue;
-            if (Math.Min(TileDistance(ix, iz, cx, cz), TileDistance(ix, iz, ax, az)) > Radius) continue;
+            if (Math.Min(_grid.Distance(ix, iz, cx, cz), _grid.Distance(ix, iz, ax, az)) > Radius) continue;
             _tiles[key] = StartTile(ix, iz, list);
         }
         // Finished tiles become nodes a step at a time (the mesh, each wreck site or ruin), within a
@@ -227,7 +228,7 @@ public partial class InfraLayer : Node3D
             if (waiting)
             {
                 TilesBehind++;
-                NearestBehind = Math.Min(NearestBehind, TileDistance(tile.Ix, tile.Iz, cx, cz));
+                NearestBehind = Math.Min(NearestBehind, _grid.Distance(tile.Ix, tile.Iz, cx, cz));
             }
             double seen = Reach(tile);
             if (!tile.Done && seen < NearTiles) budget = Math.Max(budget, NearBudgetMs);
@@ -264,14 +265,14 @@ public partial class InfraLayer : Node3D
                     steps++;
                 }
             }
-            if (waiting && tile.Done && TileLog.Count < 4096) TileLog.Add((tile.Clock.Elapsed.TotalSeconds, TileDistance(tile.Ix, tile.Iz, cx, cz)));
+            if (waiting && tile.Done && TileLog.Count < 4096) TileLog.Add((tile.Clock.Elapsed.TotalSeconds, _grid.Distance(tile.Ix, tile.Iz, cx, cz)));
             if (tile.Done) UpdateBreakables(tile, key);
             if (tile.Node != null)
             {
                 // Written only when it changes: a same-spot write still tells every body and mesh under the node.
                 // Far out (a long detail distance) it sinks over the round world's horizon with the land under it.
-                Vector3 at = _world.NearestCopy(new Vector3((float)(tile.Ix * TileSize), 0f, (float)(tile.Iz * TileSize)), camera);
-                at.Y = -PlanetSurface.Terrain.TerrainStreamer.RoundSink((float)TileDistance(tile.Ix, tile.Iz, cx, cz));
+                Vector3 at = _grid.Copy(tile.Ix, tile.Iz, camera);
+                at.Y = -PlanetSurface.Terrain.TerrainStreamer.RoundSink((float)_grid.Distance(tile.Ix, tile.Iz, cx, cz));
                 if (tile.Node.Position != at) tile.Node.Position = at;
             }
         }
@@ -302,14 +303,7 @@ public partial class InfraLayer : Node3D
         tile.BreakablesJob = Task.Run(() => BreakablesOf(tile, pieces));
     }
 
-    double TileDistance(int ix, int iz, double cx, double cz)
-    {
-        double mx = (ix + 0.5) * TileSize, mz = (iz + 0.5) * TileSize;
-        double dx = Math.Abs(Mathx.WrapDelta(mx - cx, _world.Width)) - TileSize * 0.5, dz = Math.Abs(Mathx.WrapDelta(mz - cz, _world.Height)) - TileSize * 0.5;
-        dx = Math.Max(0, dx);
-        dz = Math.Max(0, dz);
-        return Math.Sqrt(dx * dx + dz * dz);
-    }
+
 
     // ---- the network's own pieces ---------------------------------------------------------------
 

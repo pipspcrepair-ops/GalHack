@@ -1010,9 +1010,9 @@ public partial class SurfaceTest : Node
         // Colliders only near: every solid body within the ground's collision reach, far fewer
         // colliders than the solid flora the finest far rings hold.
         int loaded = streamer.SolidsNear(here, 192f).Count();
-        Check(streamer.SolidColliders > 0 && streamer.SolidReach <= streamer.CollisionRadius + 1 && loaded > 3 * streamer.SolidColliders,
+        Check(streamer.SolidColliders > 0 && streamer.SolidReach <= PlanetSurface.Terrain.TerrainStreamer.Interest.Columns + 1 && loaded > 3 * streamer.SolidColliders,
             $"solid flora has colliders in the near rings only: {streamer.SolidColliders} trunks and boulders in {streamer.SolidBodies} bodies, none more than {streamer.SolidReach} columns out " +
-            $"(collision reach {streamer.CollisionRadius}), of {loaded} solids the finest far rings hold");
+            $"(collision reach {PlanetSurface.Terrain.TerrainStreamer.Interest.Columns}), of {loaded} solids the finest far rings hold");
 
         // A trunk stops a walker.
         var trees = streamer.SolidsNear(here, 30f).Where(t => t.solid.Fellable && t.solid.Kind == Flora.Conifer).OrderBy(t => (t.solid.Center + t.offset).DistanceTo(here)).ToList();
