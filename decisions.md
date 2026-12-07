@@ -40,6 +40,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Cores, modes and vessels
 
+- **Lift-off cuts only with lift**: switching to ship or Hover mode (owner, 7 Dec: "same applied if it was set to Hover mode") leaves a buried hull keyed in and the ground whole; the ground crumbles only when the hull has lift (Planning reads it as upward thrust past its weight), and a hull with no thrust never shows movement. "Like, the ground above shouldn't disintegrate automatical when switched to ship mode, it should disintegrate when there's lift!" (7 Dec) → root-fix-tasks.md T1.16, DESIGN "Clean liftoff"
 - **One 1 m block, one core**: one block size for everything, one core with Base, Hover and Flight; no size classes. "we use one brick size for everything, now" (12 and 22 Nov) → §11, one-metre-grid.md
 - **Mode switch any time**: a ship switched to base falls under gravity, or is pinned in place in space (4 Dec) → §12 "Ship to base"
 - **Flight vs Hover**: Flight holds altitude near the ground; Hover hovers, costs less power and is the steadier weapons platform (4 Dec) → §12, §14
