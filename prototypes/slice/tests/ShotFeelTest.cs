@@ -139,7 +139,7 @@ public partial class ShotFeelTest : Node
         foreach (int x in drive.UntilPlaying()) yield return x;
         game.Zone.Weather.Bridge.Calm = true;
         game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        game.Zone.Sky.TimeOfDay = 0.4;
+        Harness.TimeOfDay(game.Zone, 0.4);
         Rows(game.Zone.Data.Arms, game.Zone.Data.Mounts);
         foreach (int x in OpenGround(game)) yield return x;
         foreach (int x in Shot(game, drive)) yield return x;

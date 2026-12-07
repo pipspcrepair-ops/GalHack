@@ -18,8 +18,8 @@ public partial class Staging
     /// <summary>A tornado under its storm tower: --dist metres away, looking up at its top at the cloud base (the shot is taken while it is forming and lowers).</summary>
     IEnumerable<int> FunnelShot()
     {
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         var sim = _game.Zone.Weather.Sim;
@@ -63,8 +63,8 @@ public partial class Staging
     /// <summary>A storm cell from outside (--under=1: from right under it), looking at the strongest one. --weather picks the strength.</summary>
     IEnumerable<int> StormShot()
     {
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.5);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.5));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         var sim = _game.Zone.Weather.Sim;
@@ -98,8 +98,8 @@ public partial class Staging
     IEnumerable<int> FrontShot()
     {
         var sky = _game.Zone.Sky;
-        sky.Paused = true;
-        sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         var sim = _game.Zone.Weather.Sim;
@@ -112,7 +112,7 @@ public partial class Staging
             double best = 0.5, want = Num("sunheight", 0.12);
             for (double t = 0.5; t > 0.1; t -= 0.0005)
                 if (Math.Abs(sky.SunAt(t).Y - want) < Math.Abs(sky.SunAt(best).Y - want)) best = t;
-            sky.TimeOfDay = best;
+            Harness.TimeOfDay(_game.Zone, best);
             foreach (int x in _drive.Wait(5)) yield return x;
         }
         Vector2 wind = sim.Current.Wind;
@@ -151,8 +151,8 @@ public partial class Staging
     IEnumerable<int> SpoutShot()
     {
         var sky = _game.Zone.Sky;
-        sky.Paused = true;
-        sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         var sim = _game.Zone.Weather.Sim;
@@ -229,8 +229,8 @@ public partial class Staging
     /// <summary>The sky at ground level: --weather, level (--lookup 0) and 30 degrees up, for the cloud ceiling.</summary>
     IEnumerable<int> SkyLevel()
     {
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.5);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.5));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         _game.Zone.Weather.Sim.Snap(Enum.Parse<WeatherKind>(_args.GetValueOrDefault("weather", "Clouds")));
@@ -266,8 +266,8 @@ public partial class Staging
     /// <summary>Stands in a monsoon and prints the frame's cost, with the rain, over a few hundred drawn frames.</summary>
     IEnumerable<int> MonsoonCost()
     {
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Monsoon);
@@ -284,8 +284,8 @@ public partial class Staging
     /// <summary>Rain seen from just above the nearest water, from the bunker's room looking at its stairwell's open top (--indoors=1), from inside a roofed steel room looking out of its doorway (--indoors=2), or from a shut one (--indoors=3).</summary>
     IEnumerable<int> RainShot()
     {
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(Num("heavy", 1) != 0 ? WeatherKind.Monsoon : WeatherKind.Rain);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -396,8 +396,8 @@ public partial class Staging
     IEnumerable<int> DustShot()
     {
         var sky = _game.Zone.Sky;
-        sky.Paused = true;
-        sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         var sim = _game.Zone.Weather.Sim;
         sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
@@ -451,7 +451,7 @@ public partial class Staging
         foreach (int x in FrameWay("7-dusk-toward-sun", ground, 1000f, 1.7f, 0f, 0.1f, sun)) yield return x;
         foreach (int x in Hour(-0.35f)) yield return x;
         foreach (int x in Frame("8-night", ground, 1000f, 1.7f, 0f, 0.1f)) yield return x;
-        sky.TimeOfDay = 0.5;
+        Harness.TimeOfDay(_game.Zone, 0.5);
         foreach (int x in Frame("9-noon", ground, 1000f, 1.7f, 0f, 0.1f)) yield return x;
 
         // Sets the evening hour with the sun this high (negative: under the horizon) as it is drawn where the eye stands: each
@@ -461,19 +461,19 @@ public partial class Staging
             double best = 0.5, off = double.MaxValue;
             for (double t = 0.7; t < 0.95; t += 0.01)
             {
-                sky.TimeOfDay = t;
+                Harness.TimeOfDay(_game.Zone, t);
                 foreach (int x in _drive.Wait(40)) yield return x; // the drawn sun follows the clock over half a second or so
                 if (Math.Abs(sky.ToSun.Y - sunY) < off) (best, off) = (t, Math.Abs(sky.ToSun.Y - sunY));
             }
-            sky.TimeOfDay = best;
+            Harness.TimeOfDay(_game.Zone, best);
         }
     }
 
     /// <summary>A dig's dust: a handful of puffs, seen a moment after.</summary>
     IEnumerable<int> PuffShot()
     {
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -492,8 +492,8 @@ public partial class Staging
     IEnumerable<int> StormCellShot()
     {
         var sky = _game.Zone.Weather.Sim;
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         sky.Snap(_args.TryGetValue("kind", out string kind) ? Enum.Parse<WeatherKind>(kind) : WeatherKind.Thunderstorm);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -598,8 +598,8 @@ public partial class Staging
     IEnumerable<int> CloudTypes()
     {
         var sky = _game.Zone.Weather.Sim;
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         sky.Snap(_args.TryGetValue("kind", out string kind) ? Enum.Parse<WeatherKind>(kind) : WeatherKind.Clouds);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -614,8 +614,8 @@ public partial class Staging
     /// <summary>Under the nearest deep water, a few metres down, looking up at the surface (--up=0 looks across).</summary>
     IEnumerable<int> UnderwaterShot()
     {
-        _game.Zone.Sky.Paused = true;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = _args.ContainsKey("hud");
         _game.Hands.Visible = false;
@@ -637,7 +637,7 @@ public partial class Staging
     IEnumerable<int> Sunset()
     {
         var sky = _game.Zone.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         bool evening = Num("evening", 1) != 0;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
@@ -653,7 +653,7 @@ public partial class Staging
         double best = time;
         for (double t = evening ? 0.55 : 0.45; t > 0.05 && t < 0.95; t += step)
             if (MathF.Abs(sky.SunAt(t).Y - height) < MathF.Abs(sky.SunAt(best).Y - height)) best = t;
-        sky.TimeOfDay = best;
+        Harness.TimeOfDay(_game.Zone, best);
         foreach (int x in _drive.Wait(20)) yield return x;
         Vector3 sun = sky.ToSun;
         var along = new Vector3(sun.X, 0f, sun.Z).Normalized();

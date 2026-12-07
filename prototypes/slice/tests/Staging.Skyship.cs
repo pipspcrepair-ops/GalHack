@@ -30,8 +30,8 @@ public sealed partial class Staging
         Vessel v = ship.Vessel;
         ship.Stay(120f); // landed for the first shot
         var sky = _game.Zone.Sky;
-        sky.TimeOfDay = HighSun(_game);
-        sky.Paused = true;
+        Harness.TimeOfDay(_game.Zone, HighSun(_game));
+        _game.ClockScale = 0;
 
         // Landed by its home place: from the ground off its flank, the place beyond it.
         Vector3 at = v.Body.Position.ToGodot(), home = _game.Sky.CentreOf(ship.At, v.Body.Position).ToGodot();
@@ -48,7 +48,7 @@ public sealed partial class Staging
         ship.Stay(0f);
         foreach (var (name, time) in new[] { ("overhead", HighSun(_game)), ("night", HighSun(_game, highest: false)) })
         {
-            sky.TimeOfDay = time;
+            Harness.TimeOfDay(_game.Zone, time);
             for (int i = 0; i < 60 * 240 && ship.Phase is not (SkyPhase.Cruising or SkyPhase.Approaching); i++)
             {
                 _game.FixedCamera = null;

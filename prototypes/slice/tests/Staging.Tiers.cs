@@ -17,9 +17,9 @@ public sealed partial class Staging
     /// <summary>Tier ladders on a showroom floor: --ladder=thruster,generator.</summary>
     IEnumerable<int> TierShots()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.Zone.Sky.Paused = true;
+        _game.ClockScale = 0;
         _game.Visor.Visible = false;
         string dir = _args.GetValueOrDefault("dir", ".");
         Catalogue cat = _game.Zone.Data.Catalogue;

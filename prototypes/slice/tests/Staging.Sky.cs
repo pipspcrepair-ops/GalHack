@@ -22,7 +22,7 @@ public partial class Staging
 {
     IEnumerable<int> SkySweep()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.27);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.27));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clouds);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -224,10 +224,10 @@ public partial class Staging
     IEnumerable<int> NightClouds()
     {
         var sky = _game.Zone.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         double midnight = 0.0;
         for (double t = 0.0; t < 1.0; t += 0.002) if (sky.SunAt(t).Y < sky.SunAt(midnight).Y) midnight = t;
-        sky.TimeOfDay = midnight;
+        Harness.TimeOfDay(_game.Zone, midnight);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
         _game.Alerts.Visible = false;

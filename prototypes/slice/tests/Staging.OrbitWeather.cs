@@ -36,7 +36,7 @@ public sealed partial class Staging
         else sim.FrontsOff = Num("front", 1) == 0; // loose cells, the weather's own
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
-        sky.TimeOfDay = Num("time", 0.40);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.40));
         Front f = sim.Front;
         // From the ground: the front coming, its deck along the horizon.
         if (f != null)
@@ -63,7 +63,7 @@ public sealed partial class Staging
         foreach (int x in _pilot.FlyTo(v, () => centre + up * (orbit.ShellRadius + (float)Num("away", 3200)), 40f, 90f)) yield return x;
         Hurry(1);
         _game.Controls.ReleaseAll();
-        sky.Paused = true;
+        _game.ClockScale = 0;
         Vector3 at = v.Body.Position.ToGodot();
         up = (at - centre).Normalized();
         SunOver(up, (float)Num("sun", 0.55));
@@ -133,7 +133,7 @@ public sealed partial class Staging
             for (int i = 0; i < 25; i++) yield return 0;
         }
         _game.FixedCamera = null;
-        sky.Paused = false;
+        _game.ClockScale = 1;
         SunOver(up, (float)Num("sun", 0.55));
         if (Num("down", 1) == 0) yield break;
         // Back down, under it: over the crossing again, level, and down on the thrusters.
@@ -168,12 +168,12 @@ public sealed partial class Staging
         float bestOff = float.MaxValue;
         for (double t = 0; t < 1; t += 0.002)
         {
-            sky.TimeOfDay = t;
+            Harness.TimeOfDay(_game.Surface, t);
             sky.Track();
             float off = MathF.Abs(sky.ToSun.Dot(up) - height);
             if (off < bestOff) (bestOff, best) = (off, t);
         }
-        sky.TimeOfDay = best;
+        Harness.TimeOfDay(_game.Surface, best);
         sky.Track();
         GD.Print($"(weather shot: the sun {sky.ToSun.Dot(up):F2} over the place under you at {best:F3} of the day)");
     }

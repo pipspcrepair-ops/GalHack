@@ -43,8 +43,8 @@ public sealed partial class Staging
     IEnumerable<int> PlaceApproach()
     {
         bool noon = _args.GetValueOrDefault("time") == "noon";
-        _game.Zone.Sky.TimeOfDay = noon ? HighSun(_game) : Num("time", 0.36);
-        _game.Zone.Sky.Paused = noon;
+        Harness.TimeOfDay(_game.Zone, noon ? HighSun(_game) : Num("time", 0.36));
+        _game.ClockScale = noon ? 0 : 1;
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         Vector3 gate = Gate(site);
@@ -62,7 +62,7 @@ public sealed partial class Staging
     /// </summary>
     IEnumerable<int> RuinView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.38);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         var planet = _game.Zone.Planet;
         string what = _args.GetValueOrDefault("what", "house");
@@ -110,7 +110,7 @@ public sealed partial class Staging
     /// <summary>A dressed room, its age and state on it.</summary>
     IEnumerable<int> PlaceInterior()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
@@ -126,7 +126,7 @@ public sealed partial class Staging
     /// <summary>A creature's tell: beside a hunter when it gives itself away (grit, a shadow, a scratch).</summary>
     IEnumerable<int> PlaceTell()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
@@ -177,7 +177,7 @@ public sealed partial class Staging
     /// <summary>The loot view on a place's cache, opened with E.</summary>
     IEnumerable<int> PlaceCache()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
@@ -194,7 +194,7 @@ public sealed partial class Staging
     /// <summary>A settlement with its people about.</summary>
     IEnumerable<int> TownView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.38);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 from = _game.Survivor.WorldFeet;
         PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null).OrderBy(s => _game.Places.DistanceTo(s, from)).First();
@@ -226,7 +226,7 @@ public sealed partial class Staging
     /// <summary>Salvaging a wreck: the tool at work on its hull, a piece coming away.</summary>
     IEnumerable<int> Salvage()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 from = _game.Survivor.WorldFeet;
         PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Family.Tier == PoiTier.Wreck || s.Family.Tags.Contains("wreck") || s.Family.Tags.Contains("ship") || s.Family.Id == "abandoned_spaceport").OrderBy(s => _game.Places.DistanceTo(s, from)).First();
@@ -252,7 +252,7 @@ public sealed partial class Staging
     /// <summary>The chamber close up, from a shallow angle along the floor: the lockers on the wall, the pods with their numbers.</summary>
     IEnumerable<int> BunkerClose()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         Slice.Start.Bunker b = _game.Bunker;
         foreach (int x in _drive.WalkTo(b.RoomCentre + Vector3.Back * 0.2f, 0.5f, 10f)) yield return x;
         string what = _args.GetValueOrDefault("at", "lockers");
@@ -280,7 +280,7 @@ public sealed partial class Staging
     /// </summary>
     IEnumerable<int> BunkerWaterView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.35);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.35));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Slice.Start.Bunker b = _game.Bunker;
         for (int i = 0; i < 1800 && !StartTest.FarDrawnOver(_game); i++) yield return 0;

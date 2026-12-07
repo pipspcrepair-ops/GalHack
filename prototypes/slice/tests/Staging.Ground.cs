@@ -23,7 +23,7 @@ public sealed partial class Staging
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
         double day = Num("time", 0.36);
-        zone.Sky.TimeScale = 0f;
+        zone.Game.ClockScale = 0;
         Vector3 start = _game.Survivor.WorldFeet;
         float Ground(float x, float z) => zone.Grounds.Natural(x, z);
         Vector3 Lift(Vector3 p, float up) => p with { Y = Ground(p.X, p.Z) + up };
@@ -69,7 +69,7 @@ public sealed partial class Staging
 
         foreach (var (tag, eye, at, time) in views)
         {
-            zone.Sky.TimeOfDay = time;
+            Harness.TimeOfDay(zone, time);
             for (int i = 0; i < 400 && (i < 90 || !s.Settled); i++)
             {
                 Hold(eye, at);
@@ -79,7 +79,7 @@ public sealed partial class Staging
         }
 
         // A ridge approached from 2 km at 70 m/s, 60 m up: frames at 1.5, 1 and 0.5 km from it.
-        zone.Sky.TimeOfDay = day;
+        Harness.TimeOfDay(zone, day);
         Vector3 from = peak - way * 2000f;
         for (int i = 0; i < 400 && (i < 90 || !s.Settled); i++)
         {
@@ -97,7 +97,7 @@ public sealed partial class Staging
             Snap($"approach{marks.Dequeue():0}");
         }
         _game.FixedCamera = null;
-        zone.Sky.TimeScale = 1f;
+        zone.Game.ClockScale = 1;
         void Hold(Vector3 eye, Vector3 at) => HoldEye(eye, at);
     }
 
@@ -114,8 +114,8 @@ public sealed partial class Staging
         zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
-        zone.Sky.TimeScale = 0f;
-        zone.Sky.TimeOfDay = Num("time", 0.36);
+        zone.Game.ClockScale = 0;
+        Harness.TimeOfDay(zone, Num("time", 0.36));
         Rid viewport = _game.GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
         Vector3 start = _game.Survivor.WorldFeet, way = Vector3.Forward;
@@ -153,7 +153,7 @@ public sealed partial class Staging
             configs[0].Apply();
         }
         _game.FixedCamera = null;
-        zone.Sky.TimeScale = 1f;
+        zone.Game.ClockScale = 1;
     }
 
     /// <summary>
@@ -169,8 +169,8 @@ public sealed partial class Staging
         zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
-        zone.Sky.TimeScale = 0f;
-        zone.Sky.TimeOfDay = Num("time", 0.27);
+        zone.Game.ClockScale = 0;
+        Harness.TimeOfDay(zone, Num("time", 0.27));
         Vector3 start = _game.Survivor.WorldFeet, way = Vector3.Forward;
         Vector3 Lift(Vector3 p, float up) => p with { Y = zone.Grounds.Natural(p.X, p.Z) + up };
         RenderingDevice rd = RenderingServer.GetRenderingDevice();
@@ -237,7 +237,7 @@ public sealed partial class Staging
         }
         GD.Print($"(far shade in flight: {moved} moves of the square compared, {compared} cells, the most a cell's rise changed {crawl:F4})");
         _game.FixedCamera = null;
-        zone.Sky.TimeScale = 1f;
+        zone.Game.ClockScale = 1;
     }
     /// <summary>
     /// A near cliff from 100, 200 and 300 m (the 2 and 4 m rings): the steepest within 1.5 km of the start, the eye 10 m up on
@@ -251,8 +251,8 @@ public sealed partial class Staging
         zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
-        zone.Sky.TimeScale = 0f;
-        zone.Sky.TimeOfDay = Num("time", 0.36);
+        zone.Game.ClockScale = 0;
+        Harness.TimeOfDay(zone, Num("time", 0.36));
         Vector3 start = _game.Survivor.WorldFeet;
         float Ground(float x, float z) => zone.Grounds.Natural(x, z);
         // (A fixed scan, every 24 m: the same world gives the same cliff, whatever the build.)
@@ -281,7 +281,7 @@ public sealed partial class Staging
             Snap($"cliff{d:0}");
         }
         _game.FixedCamera = null;
-        zone.Sky.TimeScale = 1f;
+        zone.Game.ClockScale = 1;
     }
     /// <summary>The sleeper stands in for the eye (the streaming follows it), the camera at the eye looking at a point.</summary>
     void HoldEye(Vector3 eye, Vector3 at)

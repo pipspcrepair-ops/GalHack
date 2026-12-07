@@ -208,7 +208,7 @@ public sealed partial class Staging
     /// <summary>The visor's glass at night, frosted and pulsing red at once (cold and hurt): the edge effects blended.</summary>
     IEnumerable<int> VisorView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.9);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.9));
         _game.Visor.PinnedGlass = ((float)Num("frost", 0.7), (float)Num("harm", 1.0));
         foreach (int x in _drive.Wait(60)) yield return x;
     }
@@ -219,7 +219,7 @@ public sealed partial class Staging
     /// <summary>Inside the bunker: the sleeper out of their working cryopod, the dead sleepers in theirs.</summary>
     IEnumerable<int> BunkerView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         Slice.Start.Bunker b = _game.Bunker;
         foreach (int x in _drive.WalkTo(Pod.Front + (b.RoomCentre - Pod.Front) * 0.4f, 0.3f, 10f)) yield return x;
         Vector3 eye = b.At(new Vector3(-2.7f, 2.3f, -1.9f));
@@ -231,7 +231,7 @@ public sealed partial class Staging
     /// <summary>Climbing the bunker's stairwell, the fallen-in top open to the morning sky.</summary>
     IEnumerable<int> Climb()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.31);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.31));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Slice.Start.Bunker b = _game.Bunker;
         var way = b.WayOut(Pod);
@@ -244,7 +244,7 @@ public sealed partial class Staging
     /// <summary>First person, digging into an iron deposit: the visor counting the ore in.</summary>
     IEnumerable<int> Dig()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.33);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 ore = DepositFinder.Nearest(_game.Zone, DepositKind.Iron, _game.Survivor.WorldFeet, 600f) ?? _game.Survivor.WorldFeet;
         Vector3 toOre = ore - _game.Survivor.WorldFeet;
@@ -261,7 +261,7 @@ public sealed partial class Staging
     /// <summary>A blueprint set down and built part way, the rest of it a ghost.</summary>
     IEnumerable<int> Build(bool half)
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.34);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.34));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         // Staging shortcut: the Skiff's parts in the bag and the tech open (the screenshots show building, not gathering).
         foreach (var (item, n) in _game.Builder.TotalCost(_game.StarterPlan)) _game.Pack.Add(item, n);
@@ -357,7 +357,7 @@ public sealed partial class Staging
     /// <summary>In a Skiff's chair, climbed clear of the ground, with flight assist just switched off (I): the active thrusters icon.</summary>
     IEnumerable<int> AssistView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.5);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.5));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
         Vector3 site = Play.FlatSpot(_game.Start, 40f, 0.6f, 0.4f, span: 14f);

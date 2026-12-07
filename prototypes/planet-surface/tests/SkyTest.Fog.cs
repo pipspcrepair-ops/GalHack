@@ -27,7 +27,7 @@ public partial class SkyTest
         var w = main.World;
         main.Player.ProcessMode = ProcessModeEnum.Disabled;
         main.Hud.HideAll();
-        main.Sky.Paused = true;
+        main.Paused = true;
         main.Sky.TimeOfDay = 0.45;
         main.Weather.Snap(WeatherKind.Fog);
         var env = main.Sky.Environment;

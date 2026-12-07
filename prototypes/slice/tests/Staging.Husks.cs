@@ -28,7 +28,7 @@ public sealed partial class Staging
     /// </summary>
     IEnumerable<int> HuskGrab()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = Folder("husk");
         foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
@@ -75,7 +75,7 @@ public sealed partial class Staging
     /// </summary>
     IEnumerable<int> HuskDen()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         // --dir for the frames, so --out stays the closing frame's file.
         string dir = _args.GetValueOrDefault("dir", "husk");
@@ -241,12 +241,12 @@ public sealed partial class Staging
         float high = -2f;
         for (double t = 0; t < 1; t += 0.05)
         {
-            _game.Zone.Sky.TimeOfDay = t;
+            Harness.TimeOfDay(_game.Zone, t);
             yield return 0;
             yield return 0;
             if (_game.Zone.Sky.ToSun.Y > high) { high = _game.Zone.Sky.ToSun.Y; best = t; }
         }
-        _game.Zone.Sky.TimeOfDay = best - 0.05; // a little before noon, so shadows have a length
+        Harness.TimeOfDay(_game.Zone, best - 0.05); // a little before noon, so shadows have a length
         GD.Print($"(STAGING: the clock set to {best - 0.05:F2}, the sun {Mathf.RadToDeg(MathF.Asin(Math.Clamp(high, -1f, 1f))):F0} degrees up at noon)");
         foreach (int x in _drive.Wait(10)) yield return x;
     }

@@ -424,8 +424,14 @@ public partial class WorldsTest : Node
         // The second sleeper logs off: the start world parks. (Running, it would stream round the one focus, the local sleeper,
         // and a descent onto it waits at the cap for ground that never streams under it, till slice 2 streams round every point.)
         _second.Connected = false;
+        double loggedOff = _game.Clock;
         for (int i = 0; i < 60; i++) { yield return 0; parked += _frames.Cpu; }
         GD.Print($"  timing the start world running undrawn: {(running - parked) / 60:F2} ms a frame of main thread CPU ({running / 60:F2} running, {parked / 60:F2} parked; its share is 1.5 ms)");
+        // One galaxy clock (T2.4 slice 1c): the second sleeper's world sat parked through those frames, and its sky still tells the
+        // game's day, the same as the local sleeper's orbit, so two sleepers on two worlds see one sky.
+        double game = _game.DaysIn(surface.Seen), sat = _game.Clock - loggedOff;
+        Check(Driver.Parked(surface) && sat > 0.5 && Math.Abs(surface.Sky.Days - game) < 1e-9 && Math.Abs(orbit.Days - _game.DaysIn(orbit.Seen)) < 1e-9 && Math.Abs(surface.Sky.Days - orbit.Days) < 1e-9,
+            $"one galaxy clock: the start world's sky, parked {sat:F1} s of the clock, tells {surface.Sky.Days:F6} days, the orbit {orbit.Days:F6}, the game {game:F6}");
         Check(inBand > 0 && underSky == inBand, $"climbing the band the orbit is drawn under the surface's sky, lent to it: {underSky} of {inBand} ticks");
         foreach (int x in InOwnWorlds("over the band after the climb", surface, orbit, v)) yield return x;
 

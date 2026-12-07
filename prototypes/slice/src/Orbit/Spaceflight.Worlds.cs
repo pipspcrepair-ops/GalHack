@@ -32,7 +32,7 @@ public partial class Spaceflight
     public static D3 ToSystem(OrbitZone o, N.Vector3 world)
     {
         Celestial a = o.Home;
-        double days = o.Days();
+        double days = o.Days;
         N.Vector3 g = a.ToGlobe(world);
         return o.Home.Seen.Position(a.Body, days) + a.Orient(days).ToSystem(new D3(g.X, g.Y, g.Z));
     }
@@ -41,7 +41,7 @@ public partial class Spaceflight
     public static N.Vector3 FromSystem(OrbitZone o, D3 p)
     {
         Celestial a = o.Home;
-        double days = o.Days();
+        double days = o.Days;
         D3 g = a.Orient(days).ToGlobe(p - o.Home.Seen.Position(a.Body, days));
         return a.ToWorld(new N.Vector3((float)g.X, (float)g.Y, (float)g.Z));
     }
@@ -50,7 +50,7 @@ public partial class Spaceflight
     public static N.Quaternion WorldToSystem(OrbitZone o)
     {
         Celestial a = o.Home;
-        StarSystem.Orientation oa = a.Orient(o.Days());
+        StarSystem.Orientation oa = a.Orient(o.Days);
         N.Vector3 F(D3 d) => new((float)d.X, (float)d.Y, (float)d.Z);
         return N.Quaternion.Normalize(OrbitZone.FromAxes(F(oa.X), F(oa.Y), F(oa.Z)) * N.Quaternion.Conjugate(a.Turn));
     }

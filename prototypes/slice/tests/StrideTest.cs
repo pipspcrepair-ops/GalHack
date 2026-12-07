@@ -271,7 +271,7 @@ public partial class StrideTest : Node
         PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         GD.Print($"-- {world} --");
         Steady(_game.Zone.Wildlife.Life, _steady);
         Pen(_game.Zone.Wildlife.Life, _game.Zone.Data.Wildlife, wild, folk);

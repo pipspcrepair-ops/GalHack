@@ -110,7 +110,7 @@ public sealed partial class Town
     bool Evening()
     {
         if (_places == null) return false;
-        float t = (float)_places.Zone.Sky.TimeOfDay;
+        float t = (float)_places.Zone.TimeOfDay;
         return t > 0.7f && t < 0.8f;
     }
 

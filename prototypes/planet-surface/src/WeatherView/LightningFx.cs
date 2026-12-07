@@ -69,6 +69,7 @@ public partial class LightningFx : Node3D
 
     public override void _Process(double delta)
     {
+        if (Fx.Camera == null) return; // nothing draws its world (a running world no one sees), as its weather's own frame
         float dt = (float)delta;
         Vector3 camera = Fx.Camera.GlobalPosition;
 
@@ -106,7 +107,7 @@ public partial class LightningFx : Node3D
     /// <summary>The strike: a branching bolt from the cloud base down to the target.</summary>
     public void Strike(Vector3 target)
     {
-        if (Closed) return;
+        if (Closed || Fx.Camera == null) return; // a strike nothing draws shows nothing
         _boltAge = 0f;
         _boltTarget = target;
         _strikeLight.GlobalPosition = target + Vector3.Up * 6f;

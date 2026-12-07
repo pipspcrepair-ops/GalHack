@@ -72,7 +72,7 @@ public partial class OrbitTest
 
     void HoldSkyForTheClimb()
     {
-        _game.Surface.Sky.Paused = true;
+        _game.ClockScale = 0;
         _skyStep = 0;
     }
 
@@ -91,7 +91,7 @@ public partial class OrbitTest
             case 3 when _highTicks > 10:
                 SampleSky("high in space");
                 _skyStep++;
-                _game.Surface.Sky.Paused = false;
+                _game.ClockScale = 1;
                 _clockAtTop = _game.Surface.Sky.Days;
                 foreach (var (body, off, inner) in _game.Orbit.Space.RingFit().ToList())
                     Check(off < 0.01f && inner > 1.4f, $"{body.Name}'s ring stands on it: {off:F2} m off its centre, its inner edge {inner:F2} radii out");

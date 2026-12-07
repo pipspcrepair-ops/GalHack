@@ -31,6 +31,10 @@ public partial class Main : Node3D
     public PlanetWorld World { get; private set; }
     public TerrainStreamer Streamer { get; private set; }
     public SkyRig Sky { get; private set; }
+
+    /// <summary>This viewer's own clock: a speed-up for the day cycle (T key), or held (tests' pictures).</summary>
+    public float TimeScale = 1f;
+    public bool Paused;
     public WeatherRig Weather { get; private set; }
     public PoiLayer Pois { get; private set; }
     /// <summary>Bridges, tunnel portals, railway track and what else stands along the old world's network.</summary>
@@ -282,6 +286,7 @@ public partial class Main : Node3D
 
         float latitude = (float)(Mathx.Wrap(focus.Z, World.Height) / World.Height * 2.0 - 1.0);
         long t1 = Stopwatch.GetTimestamp();
+        if (!Paused && Sky.System != null) Sky.Days += delta * TimeScale / (Sky.System.DayMinutes * 60.0); // its own clock: the sky keeps none
         Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
         long t2 = Stopwatch.GetTimestamp();
         UpdateValleyFog(delta, focus);
@@ -458,7 +463,7 @@ public partial class Main : Node3D
             case Key.F5: Save(); break;
             case Key.F9: Load(); break;
             case Key.H: Hud.ToggleHelp(); break;
-            case Key.T: Sky.TimeScale = Sky.TimeScale > 1f ? 1f : 20f; Hud.Toast(Sky.TimeScale > 1f ? "Time ×20" : "Time ×1", Hud.Text); break;
+            case Key.T: TimeScale = TimeScale > 1f ? 1f : 20f; Hud.Toast(TimeScale > 1f ? "Time ×20" : "Time ×1", Hud.Text); break;
             case Key.Y: Sky.TimeOfDay = Sky.TimeOfDay < 0.2 || Sky.TimeOfDay >= 0.85 ? 0.26 : Sky.TimeOfDay < 0.4 ? 0.5 : Sky.TimeOfDay < 0.6 ? 0.74 : 0.95; break;
             default: Weather.HandleKey(k); break;
         }

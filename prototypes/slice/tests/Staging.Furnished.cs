@@ -26,7 +26,7 @@ public sealed partial class Staging
 
     IEnumerable<int> FurnishedView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         // --chimney=1: the nearest of the family whose room (--room) has a chimney breast (a living room with its fireplace).
         string named = _args.GetValueOrDefault("room");

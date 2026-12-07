@@ -73,13 +73,13 @@ public sealed partial class Staging
         _game.Survivor.PlaceOutside(Feet(at).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(420)) yield return x;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.43); // a long wait on a world with short days runs on into dusk
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.43)); // a long wait on a world with short days runs on into dusk
     }
 
     /// <summary>A camera at eye height, turned to the way with most standing in it and no trunk in its face.</summary>
     Transform3D EyeLook(Vector3 feet, float height = 1.7f, float upward = 0.06f)
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.43);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.43));
         var plants = _game.Zone.Streamer.FloraNear(feet, 70f).Where(p => FloraMeshes_Large(p.Kind)).ToList();
         Vector3 best = Vector3.Forward;
         float top = float.MinValue;
@@ -120,7 +120,7 @@ public sealed partial class Staging
     IEnumerable<int> FloraProof()
     {
         var planet = _game.Zone.Planet;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.43);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.43));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         _game.Zone.Wildlife.Frozen = true;
@@ -142,7 +142,7 @@ public sealed partial class Staging
             yield break;
         }
         foreach (int x in Arrive(wood.Value)) yield return x;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.43);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.43));
         Vector3 feet = _game.Survivor.WorldFeet;
         foreach (var kin in _game.Zone.Streamer.FloraNear(feet, 90f).Where(p => p.Plant >= 0).GroupBy(p => p.Plant).OrderByDescending(g => g.Count()).Take(6))
             GD.Print($"FLORA   here: {planet.Flora.Book.Plants[kin.Key].Family} {planet.Flora.Book.Plants[kin.Key].Form} x{kin.Count()}");
@@ -242,7 +242,7 @@ public sealed partial class Staging
     IEnumerable<int> FloraTrees()
     {
         var planet = _game.Zone.Planet;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.43);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.43));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         _game.Zone.Wildlife.Frozen = true;
@@ -256,7 +256,7 @@ public sealed partial class Staging
         if (spot == null) yield break;
         foreach (int x in Arrive(spot.Value)) yield return x;
         Vector3 origin = _game.Survivor.WorldFeet;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.43);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.43));
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/flora.gdshader") };
         var roots = new List<Vector3>();
         for (int i = 0; i < picks.Count; i++)

@@ -9,7 +9,7 @@ public sealed partial class Staging
 {
     IEnumerable<int> CoreScanShot()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Pack.Add("scanner", 1);
         foreach (int x in CoreScanStage.Hold(Play, "scanner", _ => { })) yield return x;

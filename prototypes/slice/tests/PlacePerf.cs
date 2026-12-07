@@ -392,7 +392,7 @@ public partial class PlacePerf : Node
         if (_args.ContainsKey("audit") || _args.ContainsKey("allocs")) _allocs = new AllocCensus { On = true }; // --allocs=1: what is allocated, by type, each stage
         var zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;
-        zone.Sky.TimeOfDay = 0.4;
+        Harness.TimeOfDay(zone, 0.4);
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         // From the sleeper standing, climbing out, while the place builder works (at least as long as a stage, so a world
         // built the old way is timed over the same window).

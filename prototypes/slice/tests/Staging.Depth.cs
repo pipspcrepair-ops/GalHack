@@ -58,8 +58,8 @@ public sealed partial class Staging
     /// <summary>The galaxy map in daylight: your star's depth and band, then a star near the core picked.</summary>
     IEnumerable<int> GalaxyDepth()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
-        _game.Zone.Sky.Paused = true;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
+        _game.ClockScale = 0;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         Stars.Finish();
         foreach (int x in _drive.Wait(30)) yield return x;

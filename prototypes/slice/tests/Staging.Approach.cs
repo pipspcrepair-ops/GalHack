@@ -16,7 +16,7 @@ public sealed partial class Staging
 {
     IEnumerable<int> ApproachView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         _game.Visor.Visible = false;
         float speed = (float)Num("speed", 38);

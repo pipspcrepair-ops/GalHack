@@ -588,7 +588,7 @@ public sealed partial class Town : IKeeper
 
     bool Night()
     {
-        float t = (float)_places.Zone.Sky.TimeOfDay;
+        float t = (float)_places.Zone.TimeOfDay;
         return t < 0.24f || t > 0.8f;
     }
 
@@ -689,7 +689,7 @@ public sealed partial class Town : IKeeper
         _staleFor = _place is { Stale: > 0 } ? _staleFor + tickDt : 0f;
         if (_tick % 4 == 0) Sweep(here);
         bool night = Night();
-        float time = (float)_places.Zone.Sky.TimeOfDay;
+        float time = (float)_places.Zone.TimeOfDay;
         // Out on a run, every tick in their own turn by how far off they are (the place's pace is the place's): the same
         // walk whether the place stands or not, a body near you, a point stepped along the way far off.
         if (runs)

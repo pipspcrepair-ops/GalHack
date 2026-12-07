@@ -31,7 +31,7 @@ public sealed partial class Staging
     /// <summary>The nearest lived-in or ruined place to the landing, from 40 m off its door and a little above, at noon.</summary>
     IEnumerable<int> LayersLand()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         PrintLayers();
@@ -44,7 +44,7 @@ public sealed partial class Staging
         Vector3 stand = gate + new Vector3(f.X, 0f, f.Z) * (float)Num("back", 40);
         stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         foreach (int x in GoTo(site, stand)) yield return x;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         Vector3 eye = stand + Vector3.Up * (float)Num("up", 16);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(gate + Vector3.Up * 4f - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(90)) yield return x;
@@ -53,7 +53,7 @@ public sealed partial class Staging
     /// <summary>Inside the place a rare occupant marked: a few metres from the mark, looking at it, by day with the torch on.</summary>
     IEnumerable<int> LayersMark()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         PrintLayers();
@@ -97,7 +97,7 @@ public sealed partial class Staging
         _game.Survivor.PlaceOutside((stand + back.Normalized() * 1.2f).ToNumerics());
         foreach (int x in _drive.Wait(40)) yield return x;
         _game.Torch.Visible = false;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.FixedCamera = new Transform3D(Basis.LookingAt(target - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(90)) yield return x;
     }

@@ -24,7 +24,7 @@ public sealed partial class Staging
     IEnumerable<int> BlueprintShots()
     {
         string dir = _args.TryGetValue("dir", out string d) ? d : "user://blueprints";
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
@@ -109,7 +109,7 @@ public sealed partial class Staging
     {
         string dir = _args.TryGetValue("dir", out string d) ? d : "user://stock";
         string[] only = _args.TryGetValue("only", out string o) ? o.Split(',') : null;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Mode = GameMode.Creative;
         var catalogue = _game.Zone.Data.Catalogue;

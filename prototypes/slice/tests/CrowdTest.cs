@@ -140,7 +140,7 @@ public partial class CrowdTest : Node
         PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         _rng = new System.Random((int)(world.Seed ^ world.Seed >> 32));
         GD.Print($"-- a settlement, {world} --");

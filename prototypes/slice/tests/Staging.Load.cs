@@ -22,7 +22,7 @@ public sealed partial class Staging
         string mode = _args.GetValueOrDefault("mode", "bike");
         double seconds = Num("seconds", 40);
         float speed = (float)Num("speed", mode switch { "foot" => 7, "bike" => 38, _ => 70 }), over = mode == "vessel" ? 200f : 1.2f;
-        _game.Zone.Sky.TimeOfDay = 0.42;
+        Harness.TimeOfDay(_game.Zone, 0.42);
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         var places = _game.Places;
         var world = _game.Surface.Planet;

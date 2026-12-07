@@ -39,13 +39,13 @@ public partial class SurfaceZone
         // The weather model's temperature is its archetype's base plus the weather's own change;
         // only the change is added here (the base is already in the field).
         double weather = Weather.Sim.Current.Temperature - Weather.Sim.Archetype.BaseTemperature;
-        double day = climate.DayNightSwing * Math.Clamp(Sky.ToSun.Y * 2f, -1f, 1f);
+        var here = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+        double day = climate.DayNightSwing * Math.Clamp(ToSunAt(here).Y * 2f, -1f, 1f); // the world's sun there, not the sky's at the eye
         double height = -climate.LapsePerKm * Math.Max(0, p.Y - planet.Source.WaterLevel) / 1000.0; // over its sea
         // The world's air at the head; under water, nothing to breathe: the suit on its own oxygen (or held breath).
         var head = new Vector3((float)p.X, (float)p.Y + Slice.Player.Survivor.EyeHeight, (float)p.Z);
         var (oxygen, toxic) = Water.Under(head, out _) ? (0.0, false) : AirAt(head);
         // The world's background, and what a nuclear crater and its ring left in the ground here.
-        var here = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
         double radiation = (climate.RadiationByArchetype.TryGetValue(planet.Spec.Archetype.ToString(), out double rad) ? rad : 0) + planet.RadiationAt(x, z)
             + StormFallout(planet, here);
         double temperature = baseline + weather + day + height;

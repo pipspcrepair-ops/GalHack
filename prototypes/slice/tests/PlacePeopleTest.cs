@@ -63,7 +63,7 @@ public partial class PlacePeopleTest : FocusScene
         if (town == null) { game.QueueFree(); yield break; }
         GD.Print($"  (TEST: the place made peaceful (it rolled {place.Memory.Mood}); creatures held still; the clock set to the middle of the day (it was {game.Zone.Sky.TimeOfDay:F2}), when every job is out)");
         place.Memory.Mood = Mood.Peaceful;
-        game.Zone.Sky.TimeOfDay = 0.45;
+        Harness.TimeOfDay(game.Zone, 0.45);
         game.Zone.Wildlife.Frozen = true;
         foreach (int x in ToolInHand(play)) yield return x;
         for (var rolled = System.Diagnostics.Stopwatch.StartNew(); rolled.Elapsed.TotalSeconds < 60 && town.People.Any(p => p.Looks == null);) yield return 0; // (rolled on a worker: by the clock)
@@ -115,13 +115,13 @@ public partial class PlacePeopleTest : FocusScene
         GD.Print("  (TEST: the clock wound on to night and back)");
         double morning = game.Zone.Sky.TimeOfDay;
         int civilians = town.People.Count(q => q.Role != "guard"), byDay = town.People.Count(town.AtNight), dayFolk = town.People.Count(q => q.Role != "guard" && q.Looks != null && !q.Figure.OutAt(0.93f)), more = Math.Max(2, dayFolk / 4);
-        game.Zone.Sky.TimeOfDay = 0.93;
+        Harness.TimeOfDay(game.Zone, 0.93);
         // (Each job keeps its own hours: a quarter of those whose day is done more home than by day, a minute at most, a big town being a long way home.)
         for (int i = 0; i < 3600 && town.People.Count(town.AtNight) < byDay + more; i++) yield return 0;
         foreach (int x in drive.Wait(60)) yield return x;
         int inside = town.People.Count(town.AtNight);
         Check(inside >= byDay + more && town.People.Where(q => q.Role == "guard").All(q => !town.AtNight(q)), $"at night {inside} of {civilians} have gone home ({byDay} by day, {dayFolk} whose day is done); the guards hold their posts");
-        game.Zone.Sky.TimeOfDay = morning;
+        Harness.TimeOfDay(game.Zone, morning);
         foreach (int x in drive.Wait(240)) yield return x;
         Check(town.People.Count(town.AtNight) < inside, $"by day they come out again ({town.People.Count(town.AtNight)} still home)");
         Check(game.Zone.Wildlife.Sim.Settlements.Count > 0, $"wildlife keeps out of the town: {game.Zone.Wildlife.Sim.Settlements.Count} settlement in the patch's sim; {town.Culled} strays culled");

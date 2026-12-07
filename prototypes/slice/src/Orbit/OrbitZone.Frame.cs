@@ -38,8 +38,8 @@ public partial class OrbitZone
         return vacuum;
     }
 
-    /// <summary>Space's hour: the system's one clock's.</summary>
-    public override double TimeOfDay => Days() - Math.Floor(Days());
+    /// <summary>Its system, seen from its body: its days are its system's on the galaxy clock.</summary>
+    public override StarSystem Seen => Home.Seen;
 
     /// <summary>Space doesn't wrap: every point is its own nearest copy.</summary>
     public override Vector3 NearestCopy(Vector3 p, Vector3 to) => p;

@@ -15,7 +15,7 @@ public sealed partial class Staging
     {
         string dirOut = _args.GetValueOrDefault("out", "sleeperface");
         Directory.CreateDirectory(dirOut);
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         Slice.Player.Survivor s = _game.Survivor;
         s.PlaceOutside((Play.FlatSpot(s.WorldFeet, 25f, span: 12f) + Vector3.Up * 0.2f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;

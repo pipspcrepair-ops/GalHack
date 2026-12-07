@@ -19,7 +19,7 @@ public sealed partial class Staging
     IEnumerable<int> EscapeNewGameShots()
     {
         string dir = _args.GetValueOrDefault("dir", "user://");
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.LookAt(_game.Survivor.WorldEye() + _game.Survivor.WorldLook() * 20f + Vector3.Down * 2f, 10)) yield return x;
@@ -58,7 +58,7 @@ public sealed partial class Staging
     IEnumerable<int> EscapeMenuShots()
     {
         string dir = _args.GetValueOrDefault("dir", "user://");
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.LookAt(_game.Survivor.WorldEye() + _game.Survivor.WorldLook() * 20f + Vector3.Down * 2f, 10)) yield return x;

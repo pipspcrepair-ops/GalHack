@@ -248,7 +248,7 @@ public sealed class StarSystem
         if (body == origin.Home) return origin;
         var s = new StarSystem
         {
-            StarKey = StarKey, Kind = Kind, Star = Star, Home = body, FuelMoon = FuelMoon, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt,
+            StarKey = StarKey, Kind = Kind, Star = Star, Home = body, FuelMoon = FuelMoon, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt, DayMinutes = DayMinutes,
             Neighbour = body.Parent?.Kind == OrbiterKind.GasGiant ? body.Parent : null, Axis = body.Axis, _spun = true, Origin = origin,
         };
         s._bodies.AddRange(_bodies);

@@ -17,7 +17,7 @@ public sealed partial class Staging
     /// <summary>A constructor's panel crafting blocks: steel and a container ordered, their sub-parts under them, the list on BLOCK, a tooltip up.</summary>
     IEnumerable<int> ConstructorBlocks()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.33);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Hand(("survival-constructor", 1));
         foreach (int x in Play.ToToolbar("survival-constructor", 2)) yield return x;

@@ -156,7 +156,7 @@ public partial class OrbitReliefTest : Node
         _drive = new Driver(_game);
         _pilot = new Pilot(_game, _drive);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        _game.Zone.Sky.TimeOfDay = 0.45;
+        Harness.TimeOfDay(_game.Zone, 0.45);
         GD.Print($"world: {_game.World}");
         foreach (int x in _pilot.BuildSkiff(s => _skiff = s)) yield return x;
         if (!Check(_skiff != null, "the Skiff is built")) yield break;

@@ -185,7 +185,7 @@ public partial class SkyTraffic : Node
     {
         Vessel v = Ship.Vessel;
         if (!GodotObject.IsInstanceValid(v.Node)) return;
-        float day = Zone.Sky.Daylight;
+        float day = PlanetSurface.Skies.SkyRig.DaylightOf(Zone.ToSunAt(v.Body.Position.ToGodot()).Y); // the world's day there, not the sky's at the eye
         if (_night ? day > 0.4f : day < 0.3f) _night = !_night;
         if (Ship.Phase != SkyPhase.Wrecked && v.LightsOn != _night) v.LightsOn = _night;
         Vector3 eye = Eye?.Invoke() ?? Focus();

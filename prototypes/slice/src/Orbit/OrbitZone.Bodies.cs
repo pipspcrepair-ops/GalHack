@@ -162,7 +162,7 @@ public partial class OrbitZone
     public void Move()
     {
         if (Bodies.Count < 2 && Neighbours.Count == 0) return;
-        double days = Days();
+        double days = Days;
         StarSystem model = Home.Seen;
         Celestial a = Home;
         StarSystem.Orientation oa = a.Orient(days);

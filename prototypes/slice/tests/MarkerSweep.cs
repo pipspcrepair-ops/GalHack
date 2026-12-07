@@ -69,7 +69,7 @@ public partial class MarkerSweep : Node
         var drive = new Driver(_game);
         foreach (int x in drive.UntilPlaying()) yield return x;
         foreach (int x in drive.ClimbOut(_game.Bunker)) yield return x;
-        _game.Zone.Sky.TimeOfDay = 0.36;
+        Harness.TimeOfDay(_game.Zone, 0.36);
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
         Vector3 eye = _game.Survivor.WorldEye();

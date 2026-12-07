@@ -90,7 +90,7 @@ public sealed partial class Staging
             {
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
                 if (i % 120 == 2) day = LocalDay();
-                _game.Zone.Sky.TimeOfDay = day;
+                Harness.TimeOfDay(_game.Zone, day);
                 yield return 0;
                 if (i > 200 && _game.Zone.Streamer.Settled && !_game.Zone.Pois.MidPending) break;
             }

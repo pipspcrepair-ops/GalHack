@@ -64,7 +64,7 @@ public sealed partial class Staging
         foreach (int x in Arrive(hill)) yield return x;
         var s = _game.Zone.Streamer;
         for (int i = 0; i < 60 * 40 && !(s.FarComplete && s.FarBehind == 0); i++) yield return 0;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.43);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.43));
 
         Vector3 feet = _game.Survivor.WorldFeet;
         Vector3 to = planet.NearestCopy(wood, feet) with { Y = woodY } - feet;

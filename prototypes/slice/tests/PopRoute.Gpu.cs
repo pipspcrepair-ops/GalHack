@@ -70,7 +70,7 @@ public partial class PopRoute
         var days = (_args.GetValueOrDefault("days") ?? "0.27,0.4,0.55").Split(',').Select(d => double.Parse(d, CultureInfo.InvariantCulture)).ToList();
         var views = new List<(string Name, Vector3 At, float Up, float Pitch)> { ("standing", start, 1.7f, -4f) };
         if (Biggest(_game) is var (mid, _, _)) views.Add(("in the city", mid - way * 60f, 1.7f, -2f));
-        float scale = zone.Sky.TimeScale;
+        double scale = zone.Game.ClockScale;
         foreach (var (view, at, up, pitch) in views)
         {
             Vector3 eye = Lift(at, up);
@@ -84,8 +84,8 @@ public partial class PopRoute
             }
             foreach (double day in days)
             {
-                zone.Sky.TimeScale = 0f;
-                zone.Sky.TimeOfDay = day;
+                zone.Game.ClockScale = 0;
+                Harness.TimeOfDay(zone, day);
                 var cost = new double[2];
                 for (int c = 0; c < 2; c++)
                 {
@@ -105,7 +105,7 @@ public partial class PopRoute
             }
             _game.FixedCamera = null;
         }
-        zone.Sky.TimeScale = scale;
+        zone.Game.ClockScale = scale;
     }
 
     IEnumerable<int> GpuCost(Vector3 start, Vector3 way)

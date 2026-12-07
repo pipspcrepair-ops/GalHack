@@ -373,7 +373,7 @@ public partial class FoldTest : Node
     IEnumerable<int> NoGlare(string where)
     {
         OrbitZone here = _game.Orbit;
-        double days = here.Days();
+        double days = here.Days;
         D3 eyeGlobe = D(here.Home.ToGlobe(_game.Camera.GlobalPosition.ToNumerics()));
         Sighting star = here.Home.Seen.See(here.Home.Seen.Star, days, eyeGlobe, here.Home.Orient(days));
         float radius = (float)((ShaderMaterial)here.Space.Environment.Sky.SkyMaterial).GetShaderParameter("sun_radius");
@@ -522,7 +522,7 @@ public partial class FoldTest : Node
             $"clear of the star at its high orbit, {toStar.Length() / 1000f:F0} km from its centre ({toStar.Length() / system.Star.Radius:F1} of its radii), nose to it ({forward:F3})");
         double worst = 0;
         string worstBody = "";
-        double days = here.Days();
+        double days = here.Days;
         D3 eyeGlobe = D(here.Home.ToGlobe(_game.Camera.GlobalPosition.ToNumerics()));
         foreach (var (body, direction, _) in here.Space.Drawn)
         {

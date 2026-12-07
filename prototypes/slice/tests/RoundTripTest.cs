@@ -493,7 +493,7 @@ public partial class RoundTripTest : Node
             $"{step}: the Skiff and the sleeper in it are in this zone, under its gravity ({here.Physics.Zone.Strength:F1} m/s²)");
         bool vacuum = space || here.Planet.Sky.Density < SurfaceWeather.NoAir;
         Check(vacuum == (_game.Suit.Beyond != null), $"{step}: the suit breathes {(vacuum ? "vacuum" : "the world's air")} outside ({(_game.Suit.Beyond != null ? "space" : "air")})");
-        double days = here.Sky?.Days ?? orbit.Days();
+        double days = here.Sky?.Days ?? orbit.Days;
         var clocks = Zones().Where(z => z.Sky != null && z.Arrived).Select(z => z.Sky.Days).ToList();
         Check(clocks.All(d => Math.Abs(d - days) < 1e-6), $"{step}: one clock in every sky ({string.Join(", ", clocks.Select(d => d.ToString("F5")))})");
         Check(!new[] { Key.W, Key.A, Key.S, Key.D, Key.Space, Key.Ctrl, Key.Shift }.Any(_game.Controls.IsHeld), $"{step}: nothing held down after the crossing");

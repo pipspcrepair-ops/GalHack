@@ -58,7 +58,7 @@ public partial class Staging
     /// </summary>
     IEnumerable<int> ProofRoom()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Proofed();
         if (site == null) yield break;
@@ -83,7 +83,7 @@ public partial class Staging
     /// <summary>The nearest shut door of a place (--family), seen side on from 1.5 m off its edge, by day.</summary>
     IEnumerable<int> ProofDoor()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.45);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Proofed();
         if (site == null) yield break;
@@ -107,7 +107,7 @@ public partial class Staging
     /// <summary>The sea's edge nearest the start: standing on the shore 6 m from it, looking along it, by day.</summary>
     IEnumerable<int> ProofShore()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         var planet = _game.Zone.Planet;
         Vector3 start = _game.Survivor.WorldFeet;

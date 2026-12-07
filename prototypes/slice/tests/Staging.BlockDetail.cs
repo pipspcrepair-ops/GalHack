@@ -32,7 +32,7 @@ public sealed partial class Staging
         string tag = _args.TryGetValue("tag", out string tg) ? tg + "-" : "";
         string part = _args.TryGetValue("part", out string p) ? p : "all";
         System.IO.Directory.CreateDirectory(ProjectSettings.GlobalizePath(dir));
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.42);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;

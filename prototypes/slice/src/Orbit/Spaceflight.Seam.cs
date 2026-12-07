@@ -130,9 +130,6 @@ public partial class Spaceflight
         Lap("ground turning");
         if (Game.InOrbit)
         {
-            // The surface waits, but the clock and the sky above it don't.
-            Below.Sky.RunClock(delta);
-            KeepOneClock();
             MoonComing();
             Lap("a moon arriving");
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -142,11 +139,7 @@ public partial class Spaceflight
             (WorstSkyMs, SkyMs, SkyFrames) = (Math.Max(WorstSkyMs, sky), SkyMs + sky, SkyFrames + 1);
             PlaceSeam();
         }
-        else
-        {
-            KeepOneClock();
-            ThinTheAir();
-        }
+        else ThinTheAir();
         DrawOthers();
         Lap("other bodies");
         View();
@@ -192,7 +185,7 @@ public partial class Spaceflight
             s.Sky.Track();
             Lap("the sky below");
         }
-        o.Space.Track(o.Home.Seen, s.Sky.Days, o.Home.Turn.ToBasis(), inHome, eye, Height(eye) < BandTop ? 38000f : 0f);
+        o.Space.Track(o.Home.Seen, o.Days, o.Home.Turn.ToBasis(), inHome, eye, Height(eye) < BandTop ? 38000f : 0f);
     }
 
     // ---- On the surface, climbing ---------------------------------------------------------------

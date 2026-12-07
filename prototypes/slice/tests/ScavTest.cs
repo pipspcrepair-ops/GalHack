@@ -123,7 +123,7 @@ public partial class ScavTest : Node
         PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.27;
+        Harness.TimeOfDay(_game.Zone, 0.27);
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         GD.Print($"-- a settlement's scavengers, {world} --");
         foreach (int x in Runs(family, found)) yield return x;
@@ -190,7 +190,7 @@ public partial class ScavTest : Node
         var watched = new HashSet<Town.Person> { first };
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            _game.Zone.Sky.TimeOfDay = 0.28;
+            Harness.TimeOfDay(_game.Zone, 0.28);
             Town.Person second = null;
             _game.Survivor.PlaceOutside(town.World(stand + Vector3.Up * 0.15f).ToNumerics());
             foreach (Town.Person p in runners.Where(p => !watched.Contains(p) && !OnRun(p))) p.Wait = 0f;

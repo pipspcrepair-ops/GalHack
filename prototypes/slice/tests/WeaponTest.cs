@@ -292,7 +292,7 @@ public partial class WeaponTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         Zone.Weather.Bridge.Calm = true;
         Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        Zone.Sky.TimeOfDay = 0.4;
+        Harness.TimeOfDay(Zone, 0.4);
         Wild.Frozen = true;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;

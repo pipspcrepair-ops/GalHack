@@ -40,7 +40,7 @@ public sealed partial class Staging
 
     IEnumerable<int> FacesView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = _args.GetValueOrDefault("out", "faces");
         System.IO.Directory.CreateDirectory(dir);

@@ -168,7 +168,6 @@ public partial class SkyTest : Node
     static void Pose(SkyRig rig, PlanetWorld world, double time, float cloudCover)
     {
         rig.TimeOfDay = time;
-        rig.Paused = true;
         Conditions c = Atmosphere.Clear();
         c[Param.CloudCover] = cloudCover;
         rig.Advance(0.0, 0f, Atmosphere.Compute(world.Sky, c, rig.SunAt(time).Y), Vector2.Zero);
@@ -276,7 +275,6 @@ public partial class SkyTest : Node
         {
             rig.SetCells(cells, storm ? 4 : 0);
             rig.TimeOfDay = midnight;
-            rig.Paused = true;
             Conditions c = Atmosphere.Clear();
             c[Param.CloudCover] = cover;
             c[Param.CloudDarkness] = dark;
@@ -410,7 +408,7 @@ public partial class SkyTest : Node
             at.Y = MathF.Max(w.Terrain.Natural(at.X, at.Z), 0f) + 8f;
             main.Player.ProcessMode = ProcessModeEnum.Disabled;
             main.Hud.HideAll();
-            main.Sky.Paused = true;
+            main.Paused = true;
 
             async Task<Frame> Shot(double time, float heading, float pitch, WeatherKind weather)
             {

@@ -75,15 +75,6 @@ public partial class Spaceflight
         GD.Print($"[{owner.Name} is the body below]");
     }
 
-    /// <summary>The one clock: every body's sky tells the same days as the one you are under.</summary>
-    void KeepOneClock()
-    {
-        if (Orbit == null) return;
-        SurfaceZone s = Below;
-        foreach (SurfaceZone other in Worlds.AllSurfaces())
-            if (other.Sky != null && other != s) other.Sky.Days = s.Sky.Days;
-    }
-
     /// <summary>
     /// The other bodies with ground, drawn by their own globes at their true places where that shows
     /// (the start world always; the moon fading in over the sky's far look of it as you come near),
@@ -160,7 +151,7 @@ public partial class Spaceflight
         N.Quaternion map = c.Map.Frame(gx, gz);
         float R = c.GlobeRadius;
         float air = c.World != null ? Globe.AirShare(c.World.Sky.Density) : 0f;
-        int umbrae = Orbit.Space.Umbrae(Orbit.Home.Seen, c.Body, Below.Sky.Days, Orbit.Home.Turn.ToBasis(), _umbra, out float umbraSun);
+        int umbrae = Orbit.Space.Umbrae(Orbit.Home.Seen, c.Body, Orbit.Days, Orbit.Home.Turn.ToBasis(), _umbra, out float umbraSun);
         c.Globe.PlaceRing(new Transform3D(c.Turn.ToBasis(), c.Centre)); // a body's one globe, drawn from whichever world sees it
         c.Globe.Draw(new WorldView
         {

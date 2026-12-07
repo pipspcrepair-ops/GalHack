@@ -56,7 +56,7 @@ public sealed partial class Staging
     {
         _pilot = _drive.Pilot;
         _game.Said += (text, _) => _said = text;
-        if (_args.ContainsKey("time")) _game.Zone.Sky.TimeOfDay = Num("time", 0.5); // the same moment for a before-and-after pair
+        if (_args.ContainsKey("time")) Harness.TimeOfDay(_game.Zone, Num("time", 0.5)); // the same moment for a before-and-after pair
         foreach (int x in Build(half: false)) yield return x;
         Vessel v = Skiff;
         foreach (int x in _pilot.Board(v)) yield return x;
@@ -215,7 +215,7 @@ public sealed partial class Staging
         if (_args.GetValueOrDefault("body") == "1")
         {
             var sky = _game.Zone.Sky;
-            sky.Paused = true;
+            _game.ClockScale = 0;
             float best = -2f;
             double when = sky.TimeOfDay;
             int target = 0;
@@ -224,7 +224,7 @@ public sealed partial class Staging
             int side = sided ? int.Parse(sideText) : 0;
             for (double t = 0.0; t < (sided ? 40.0 : 1.0); t += 0.01)
             {
-                sky.Days = from + t;
+                Harness.Days(_game.Zone, from + t);
                 sky.Track();
                 if (sky.Drawn.Count == 0) continue;
                 // Which side of the ring plane the eye is on: the sign of the way to the giant along its normal.
@@ -235,7 +235,7 @@ public sealed partial class Staging
                 float up = fits && sky.Drawn[target].Direction.Y > 0.15f ? sky.Drawn[target].Direction.Y - MathF.Abs(sky.ToSun.Y - 0.35f) : -2f;
                 if (up > best) (best, when) = (up, from + t);
             }
-            sky.Days = when;
+            Harness.Days(_game.Zone, when);
             sky.Track();
             atBody = sky.Drawn[target].Direction;
             float over = -atBody.Value.Dot(sky.NeighbourRing);
@@ -349,7 +349,7 @@ public sealed partial class Staging
         _game.Controls.ReleaseAll();
         _game.Visor.Visible = false;
         var sky = _game.Surface.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         OrbitZone o = _game.Orbit;
         o.Globe.Hidden = true;
         StarSystem model = _game.Surface.Planet.StarSystem;

@@ -308,8 +308,8 @@ public partial class CaptureRoute : Node
         var (mid, radius, what) = APlace();
         GD.Print($"CAPTURE shots: {what}, radius {radius:F0} m, at {mid}");
         Vector3 Eye(Vector3 p) => p with { Y = zone.Grounds.Natural(p.X, p.Z) + 1.6f };
-        zone.Sky.TimeScale = 0f; // noon, held: shots of a place in the dark show nothing
-        zone.Sky.TimeOfDay = 0.5;
+        zone.Game.ClockScale = 0; // noon, held: shots of a place in the dark show nothing
+        Harness.TimeOfDay(zone, 0.5);
         // On foot just outside the place's edge, looking at its middle.
         Vector3 street = mid - Vector3.Right * (radius + 60f);
         _game.Survivor.PlaceOutside((street with { Y = zone.Grounds.Natural(street.X, street.Z) + 0.5f }).ToNumerics());

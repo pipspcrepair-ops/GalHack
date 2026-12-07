@@ -137,7 +137,7 @@ public partial class PopRoute
         {
             var choice = Game.WorldChoice.Tested.Rerolls().ElementAt(k); // another world of the run's kind
             var place = choice.Place();
-            zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Data = _game.Zone.Data, Spec = place.Body.Spec, Context = place.Context(), Visible = false };
+            zone = new SurfaceZone { Name = $"Planet{k}", Settings = _game.Settings, Game = _game, Data = _game.Zone.Data, Spec = place.Body.Spec, Context = place.Context(), Visible = false };
             _game.Worlds.AddWorld(zone); // its _Ready starts the generator on a worker
             w.Holder = OwnWorld.Of(zone);
             // The stand-in sleeper's eye: what its world draws for itself faces it (GalHack.View.Viewer).

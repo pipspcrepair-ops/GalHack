@@ -140,6 +140,7 @@ public partial class PoiPlaces : Node3D
         Vector3 focus = Focus();
         foreach (Place p in Standing) Keep(p, focus);
         if (_job != null) Keep(_job.Place, focus);
+        foreach (Place p in Standing) p.TickAir(Zone.Game.Clock); // closed rooms' air, on its world's tick, whoever is in them
     }
 
     /// <summary>
