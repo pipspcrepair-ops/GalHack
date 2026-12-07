@@ -56,7 +56,7 @@ public sealed partial class Vessel
     double SunOnPanels()
     {
         if (Power.SolarMW <= 0 || Zone.Sky == null) return 0;
-        double sun = System.Math.Clamp(Zone.Sky.ToSun.Y, 0, 1);
+        double sun = System.Math.Clamp(Zone.ToSunAt(Body.WorldPosition.ToGodot()).Y, 0, 1); // the world's sun on it, not the sky's at the eye
         Weather.Model.Conditions air = Slice.Surface.SurfaceWeather.AirAt(Zone.Weather.Sim, Body.WorldPosition.ToGodot());
         return sun * System.Math.Min(1 - Power.Rules.SolarCloudCut * System.Math.Clamp(air.CloudCover, 0, 1), System.Math.Clamp(air.Solar, 0, 1));
     }

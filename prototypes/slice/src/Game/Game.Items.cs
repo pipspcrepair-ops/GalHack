@@ -465,7 +465,7 @@ public partial class Game
     readonly Dictionary<Constructor, List<(Job job, int done)>> _watch = new();
 
     /// <summary>
-    /// Every machine runs while you play: the suit fabricator in your bag, each device, and each
+    /// Every machine runs while you play: the suit fabricator in your bag, each device's constructor, and each
     /// powered structure's constructors (at the tests' marked time-scale, 1 in play). Finished
     /// runs earn crafting experience; products with no room wait in the machine (shared/Items).
     /// </summary>
@@ -475,11 +475,7 @@ public partial class Game
         Craft(Fabricator, t);
         foreach (Device d in Zone.Devices)
         {
-            if (d.Constructor == null)
-            {
-                d.Tick(dt); // a climate node draws in real time, whatever crafting's test scale
-                continue;
-            }
+            if (d.Constructor == null) continue; // a climate pod's burn is its world's own tick's (SurfaceZone.TickHolders)
             Snapshot(d.Constructor);
             d.Tick(t);
             Finished(d.Constructor);

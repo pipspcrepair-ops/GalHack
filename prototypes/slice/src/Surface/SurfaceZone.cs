@@ -668,12 +668,15 @@ public partial class SurfaceZone : Node3D
     }
 
     /// <summary>
-    /// Its holders on its own tick, against the galaxy clock, whether it is drawn or not: each structure's power and fuel, then its rooms'
+    /// Its holders on its own tick, against the galaxy clock, whether it is drawn or not: each climate pod's fuel, each structure's power and fuel, then its rooms'
     /// air, each by the clock's step since its last tick in one step (a parked world's gap too, till T3.2's segments).
     /// </summary>
     protected void TickHolders()
     {
-        double clock = Game.Clock;
+        double clock = Game.Clock, step = double.IsNaN(_heldAt) ? 0 : Math.Max(0, clock - _heldAt);
+        _heldAt = clock;
+        foreach (Device d in Devices)
+            if (d.Constructor == null) d.Tick(step); // a climate pod's burn (a replicator only lights its panel); constructors are the game's machines'
         foreach (Vessel v in Vessels)
         {
             v.TickPower(clock, (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers); // Creative's free power is the player's own: others burn theirs
@@ -681,18 +684,36 @@ public partial class SurfaceZone : Node3D
         }
     }
 
+    double _heldAt = double.NaN;
+
     /// <summary>
-    /// Its sky on its tick (T1.11), at the galaxy clock's hour (its <see cref="SkyRig.Clock"/>), which the simulation reads too (vitals
-    /// its heat, creatures its light). The sky is the system's, seen from where you stand: the sun goes down as you go east. Each frame
-    /// draws it as it stands.
+    /// Its sky on its tick (T1.11), at the galaxy clock's hour (its <see cref="SkyRig.Clock"/>), stood at the eye (the camera; the focus
+    /// while none looks), so every body stands where the system has it from where you see it. The simulation never reads it: its sun is
+    /// the world's at a point (<see cref="ToSunAt"/>).
     /// </summary>
     void AdvanceSky(double delta)
     {
-        Vector3 focus = Focus();
-        float latitude = (float)(Mathx.Wrap(focus.Z, Planet.Height) / Planet.Height * 2.0 - 1.0);
-        double east = Mathx.WrapDelta(focus.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn;
-        Sky.Stand(PlanetSurface.Skies.StarSystem.NoonLongitude + east, GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(focus.Z, Planet.Height), Planet.Height), focus.Y);
-        Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
+        Vector3 eye = Camera?.GlobalPosition ?? Focus();
+        var (longitude, colatitude) = GlobeAt(eye);
+        Sky.Stand(longitude, colatitude, eye.Y);
+        Sky.Advance(delta, (float)(Mathx.Wrap(eye.Z, Planet.Height) / Planet.Height * 2.0 - 1.0), Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
+    }
+
+    /// <summary>A point of the map on its globe: the longitude its sky turns by (the sun goes down as you go east), and its colatitude.</summary>
+    (double Longitude, double Colatitude) GlobeAt(Vector3 p) =>
+        (StarSystem.NoonLongitude + Mathx.WrapDelta(p.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn,
+         GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(p.Z, Planet.Height), Planet.Height));
+
+    /// <summary>
+    /// The world's sun at a point of it, on the galaxy clock: its way in that point's east, up and south, as its sky has it from there.
+    /// What its simulation reads (the air's warmth by day, the panels' sun), never the sky drawn from the eye.
+    /// </summary>
+    public Vector3 ToSunAt(Vector3 p)
+    {
+        var (longitude, colatitude) = GlobeAt(p);
+        var (e, u, s) = StarSystem.FrameAt(longitude, colatitude);
+        D3 to = Seen.ToStar(Days, u * (Seen.Home.Radius + p.Y));
+        return new Vector3((float)to.Dot(e), (float)to.Dot(u), (float)to.Dot(s)).Normalized();
     }
 
     bool _prepared;

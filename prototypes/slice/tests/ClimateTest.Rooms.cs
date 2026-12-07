@@ -201,19 +201,24 @@ public partial class ClimateTest
         foreach (int x in _drive.Harness.AddSleeper(_game.Worlds.WorldKeyOf(orbit), at, s => second = s)) yield return x;
         Vessel room = Vessel.SpawnBase(orbit, TestRows.Ours(Blueprint.Load(blueprint, Zone.Data.Catalogue, out _)), (at + new Vector3(30f, 0f, 0f)).ToNumerics(), 0f);
         room.Storage.Add("biofuel", 20);
+        // A climate pod set down beside it, fuelled: a device on that world draws on its tick too.
+        Slice.Vessels.Device pod = Slice.Vessels.Device.PlaceKit(orbit, Zone.Data.Items.Item(Slice.Vessels.Device.ClimateItem), at + new Vector3(-8f, 0f, 0f), 0f, Claim.Sleepers);
+        pod.Storage.Add("fuel-pack", 1);
         foreach (int x in _drive.Wait(2)) yield return x;
         int sealedRooms = 0;
         foreach (Room r in room.Rooms.Rooms)
             if (room.AirOf(r) is { } air) { air.Temperature = -60; sealedRooms++; } // STAGING: as if it had stood a long while unpowered
-        double fuel = room.Storage.Count("biofuel") + room.Power.BurningUnits, clock = _game.Clock;
+        double fuel = room.Storage.Count("biofuel") + room.Power.BurningUnits, clock = _game.Clock, podLeft = pod.SecondsLeft;
         _game.ClockScale = AirSpeedUp;
         for (int i = 0; i < 60 * 30 && !(room.AirOf(room.Rooms.Rooms.First(r => r.Sealed)) is { } a && a.Temperature >= band.LowC); i++) yield return 0;
         _game.ClockScale = 1;
         var warmed = room.AirOf(room.Rooms.Rooms.First(r => r.Sealed));
-        double burnt = fuel - (room.Storage.Count("biofuel") + room.Power.BurningUnits);
-        Check(_game.Zone != orbit && !Driver.Parked(orbit) && sealedRooms > 0 && room.Powered && burnt > 0 && warmed.Temperature >= band.LowC,
+        double burnt = fuel - (room.Storage.Count("biofuel") + room.Power.BurningUnits), ran = _game.Clock - clock, podBurnt = podLeft - pod.SecondsLeft;
+        Check(_game.Zone != orbit && !Driver.Parked(orbit) && sealedRooms > 0 && room.Powered && burnt > 0 && warmed.Temperature >= band.LowC && pod.Running && Math.Abs(podBurnt - ran) < 1,
             $"on a running world that isn't drawn ({orbit.Name}, a second sleeper in it; {_game.Zone.Name} drawn), a room's power ticks (powered {room.Powered}, {burnt:F3} fuel burnt) "
-            + $"and its air with it: from -60 to {warmed.Temperature:F0} °C (comfortable {band.LowC:F0}) in {_game.Clock - clock:F0} s of the clock");
+            + $"and its air with it: from -60 to {warmed.Temperature:F0} °C (comfortable {band.LowC:F0}) in {ran:F0} s of the clock; a climate pod there burns {podBurnt:F0} s of its fuel (running {pod.Running})");
+        orbit.Devices.Remove(pod);
+        pod.QueueFree();
         second.Connected = false; // the orbit parks again
         foreach (int x in _drive.Wait(2)) yield return x;
     }

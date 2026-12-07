@@ -167,6 +167,9 @@ public partial class SkyRig : Node3D
     /// <summary>Tests: false leaves eclipses out of the light, to measure against.</summary>
     public static bool Eclipses = true;
     public float Daylight { get; private set; } = 1f;
+
+    /// <summary>The day's light by the sun's height (its way's up part): none below the horizon's band, full above it.</summary>
+    public static float DaylightOf(float sunUp) => Smooth(-0.12f, 0.12f, sunUp);
     public AtmosphereState Air { get; private set; }
 
     ShaderMaterial _sky;
@@ -616,7 +619,7 @@ public partial class SkyRig : Node3D
         SkySystem s = System;
         Track();
         Vector3 toSun = ToSun;
-        float day = Smooth(-0.12f, 0.12f, toSun.Y);
+        float day = DaylightOf(toSun.Y);
         Daylight = day;
         AtmosphereState air = Air;
 
