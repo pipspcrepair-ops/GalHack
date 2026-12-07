@@ -19,10 +19,67 @@ public partial class InfraLayer
             if (it.Site != DressSite.Wall) yield return new DressPiece { Item = it, X = it.X, Z = it.Z };
     }
 
-    sealed class DressPiece : Piece
+    sealed class DressPiece : BreakablePiece
     {
         public DressItem Item;
-        public override void Emit(TileBuilder b) => b.Dress(Item);
+
+        public override void Into(TileBuilder b)
+        {
+            long id = DressId(Item);
+            if (b.World.Felled.Contains(id)) return;
+            b.Part = id; // gone, its collision goes with it
+            b.Dress(Item);
+            b.Part = 0;
+        }
+    }
+
+    /// <summary>A piece of dressing's id among <see cref="PlanetWorld.Felled"/> (negative, and apart from a tell's): dressing taken away stays gone.</summary>
+    public static long DressId(DressItem it) => long.MinValue | (long)(Planets.Gen.Hash.Of(it.Seed, (long)(it.X * 10), (long)(it.Z * 10), 0xD7E55) >> 2);
+
+    /// <summary>The world's dressing taken away with its ground, by where it stood (the world's frame): each piece's foot.</summary>
+    public event Action<Godot.Vector3> Broke;
+
+    /// <summary>
+    /// The world's dressing over dug ground goes: a piece whose foot (its middle; a span's two posts too) stood over a removed cell's column
+    /// within a cell and a half of the ground there has lost what held it.
+    /// </summary>
+    void DressDug(IReadOnlyList<TerrainDigging.Terrain.RemovedCell> cells, double x0, double x1, double z0, double z1)
+    {
+        const double Reach = 6; // a span's posts stand half its length off its middle
+        for (int ix = (int)Math.Floor((x0 - Reach) / TileSize); ix <= (int)Math.Floor((x1 + Reach) / TileSize); ix++)
+            for (int iz = (int)Math.Floor((z0 - Reach) / TileSize); iz <= (int)Math.Floor((z1 + Reach) / TileSize); iz++)
+            {
+                int wx = (int)Math.Floor(Planets.Gen.Mathx.WrapX(ix * TileSize + 1, _world.Width) / TileSize), wz = (int)Math.Floor(Planets.Gen.Mathx.Wrap(iz * TileSize + 1, _world.Height) / TileSize);
+                if (!Pieces.TryGetValue(Key(wx, wz), out List<Piece> pieces)) continue;
+                foreach (Piece p in pieces)
+                {
+                    if (p is not DressPiece { Item: var it } || _world.Felled.Contains(DressId(it))) continue;
+                    if (!Feet(it).Any(f => OverDug(f.X, f.Z, cells))) continue;
+                    if (Break(DressId(it), it.X, it.Z))
+                        Broke?.Invoke(new Godot.Vector3((float)it.X, _world.Terrain.Natural(it.X, it.Z), (float)it.Z));
+                }
+            }
+    }
+
+    /// <summary>Where a piece of dressing stands on the ground: its middle, and a span's two posts.</summary>
+    static IEnumerable<(double X, double Z)> Feet(DressItem it)
+    {
+        yield return (it.X, it.Z);
+        if (it.Site != DressSite.Span) yield break;
+        var (ax, az) = it.Across;
+        yield return (it.X - ax * it.Length / 2, it.Z - az * it.Length / 2);
+        yield return (it.X + ax * it.Length / 2, it.Z + az * it.Length / 2);
+    }
+
+    /// <summary>Whether ground under a point (the world's frame) was removed within a cell and a half of the ground's top there.</summary>
+    bool OverDug(double x, double z, IReadOnlyList<TerrainDigging.Terrain.RemovedCell> cells)
+    {
+        float ground = _world.Terrain.Natural(x, z);
+        foreach (TerrainDigging.Terrain.RemovedCell c in cells)
+            if (Math.Abs(Planets.Gen.Mathx.WrapDelta(c.Cell.X + 0.5 - x, _world.Width)) <= 0.5 && Math.Abs(Planets.Gen.Mathx.WrapDelta(c.Cell.Z + 0.5 - z, _world.Height)) <= 0.5
+                && c.Cell.Y + 1 >= ground - 1.5f)
+                return true;
+        return false;
     }
 }
 
