@@ -56,7 +56,7 @@ public partial class WarpTest : Node
     /// "home" (landed, always last). WarpTest.tscn flies them all; WarpLevelTest.tscn world and home; WarpLevelFarTest.tscn
     /// the moon, giant, star and home.
     /// </summary>
-    [Export] public string[] Legs = { "refusals", "calloff", "made", "world", "moon", "giant", "star", "home" };
+    [Export] public string[] Legs = { "refusals", "calloff", "world", "moon", "giant", "star", "home", "made" };
 
     const int WatchdogMinutes = 14;
     Game.Game _game;
@@ -150,8 +150,6 @@ public partial class WarpTest : Node
         if (Legs.Contains("refusals")) Refusals();
         if (Legs.Contains("calloff"))
             foreach (int x in CallOff(planet, moon, giant)) yield return x;
-        if (Legs.Contains("made"))
-            foreach (int x in MadeOnce()) yield return x;
 
         var levels = new List<(string When, Level At)>();
         int loops = _args.TryGetValue("loops", out string given) ? int.Parse(given) : Loops;
@@ -188,9 +186,18 @@ public partial class WarpTest : Node
                 if (!_game.InOrbit) yield break;
             }
         }
-        if (levels.Count < 2) { FrameTimes(); yield break; }
-        // Steady from the second loop on: the first makes every zone.
-        Level a = levels[^2].At, b = levels[^1].At;
+        if (levels.Count >= 2) Steady(levels[^2].At, levels[^1].At);
+        if (Legs.Contains("made") && _ok)
+        {
+            foreach (int x in TakeOff("home")) yield return x;
+            if (_game.InOrbit) foreach (int x in MadeOnce()) yield return x;
+        }
+        FrameTimes();
+    }
+
+    /// <summary>Steady from the second loop on: the first makes every zone.</summary>
+    void Steady(Level a, Level b)
+    {
         Check(Within(b.Nodes, a.Nodes, 0.02, 40) && Within(b.Objects, a.Objects, 0.02, 200) && Within(b.Resources, a.Resources, 0.03, 60),
             $"nodes, objects and resources hold their level from one loop to the next: {b.Nodes} nodes (was {a.Nodes}), {b.Objects} objects ({a.Objects}), {b.Resources} resources ({a.Resources})");
         Check(Within(b.Bodies, a.Bodies, 0.0, 2) && Within(b.Colliders, a.Colliders, 0.02, 20), $"physics back at level: {b.Bodies} bodies in the zones' worlds (was {a.Bodies}), {b.Colliders} colliders in the tree ({a.Colliders})");
@@ -202,7 +209,6 @@ public partial class WarpTest : Node
         Check(_held.Count >= 2 && Within(ShapesAfter(1), ShapesAfter(2), 0.02, 4), $"the ground's shared physics shapes hold their level: {ShapesAfter(1)} shapes held by every world's near columns (was {ShapesAfter(2)})");
         Check(Flight.Jumps.TrueForAll(x => x.Running || x.From == null && x.Arrived?.Zone == null && x.To.Zone == null),
             $"no finished jump holds a zone, only their names ({Flight.Jumps.Count} jumps; the last from {Flight.Jumps[^1].FromName} to {Flight.Jumps[^1].ArrivedIn})");
-        FrameTimes();
     }
 
     bool _ok = true;
@@ -347,16 +353,19 @@ public partial class WarpTest : Node
 
     // ---- One making a world (T2.4) ----------------------------------------------------------------------------------------------
 
-    /// <summary>A moon too far from what it circles to stay in its orbit world: an orbit world of its own, reached by warp.</summary>
-    static bool FarMoon(Orbiter b) => b.Kind == OrbiterKind.Moon && b.Spec != null && b.Parent is { Kind: not OrbiterKind.Star } p && !WorldManager.Stays(OrbitRules.Shared, p, b);
+    /// <summary>
+    /// A moon of the start world too far from it to stay in its orbit world: an orbit world of its own, reached by warp. The trip's
+    /// legs never go to one, so its world is made only by this check, and no leg after it sees its globe.
+    /// </summary>
+    static bool FarMoon(StarSystem s, Orbiter b) => b.Kind == OrbiterKind.Moon && b.Spec != null && b.Parent == s.Home && !WorldManager.Stays(OrbitRules.Shared, s.Home, b);
 
-    /// <summary>The run's world, or the first of its kind's rolls from it with a far moon (each roll printed); null when 40 have none.</summary>
+    /// <summary>The run's world, or the first of its kind's rolls from it with a far moon of the start world (each roll printed); null when 40 have none.</summary>
     static WorldChoice Rolled()
     {
         foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Take(40))
         {
-            bool has = w.Place().System.Bodies.Any(FarMoon);
-            GD.Print($"  seed {w.Seed}: {(has ? "a far moon, reached by warp" : "no far moon, rolled again")}");
+            bool has = w.Place().System is var s && s.Bodies.Any(b => FarMoon(s, b));
+            GD.Print($"  seed {w.Seed}: {(has ? "a far moon of the start world" : "no far moon of the start world, rolled again")}");
             if (has) return w;
         }
         return null;
@@ -368,12 +377,12 @@ public partial class WarpTest : Node
     /// <summary>
     /// Two askers for one far moon's world while it is being made get the one making (root-fix task T2.4, "One path makes a world"):
     /// the test asks the world manager for it, and while that making is under way a warp to the moon asks too. The warp waits on
-    /// that making and arrives in its world, the one orbit world and the one surface of the moon. Then a warp back to the start
-    /// world's orbit, where the trip begins.
+    /// that making and arrives in its world, the one orbit world and the one surface of the moon. Last of the trip, from the start
+    /// world's orbit, so no leg sees its world.
     /// </summary>
     IEnumerable<int> MadeOnce()
     {
-        Orbiter far = Model.Bodies.FirstOrDefault(b => FarMoon(b) && Worlds.OrbitOf(b) == null);
+        Orbiter far = Model.Bodies.FirstOrDefault(b => FarMoon(Model, b) && Worlds.OrbitOf(b) == null);
         if (far == null) { new Wanted("far moon whose world isn't made yet").Lacked(_game.World.ToString()); yield break; }
         string name = Charts.Tidy(far.Name);
         GD.Print($"-- two askers for {name}'s world while it is being made --");
@@ -393,11 +402,6 @@ public partial class WarpTest : Node
         int orbits = worlds.Count(z => z is OrbitZone), surfaces = worlds.Count - orbits;
         Check(no == null && j.Now == Jump.Stage.Done && asked != null && same && _game.Zone == asked.Orbit && orbits == 1 && surfaces == 1,
             $"two askers for {name}'s world while it is made get the one making: the warp waits on the world asked for first and arrives in it, {orbits} orbit worlds and {surfaces} surfaces of it ({no ?? j.Now.ToString()}, in {_game.Zone.Name})");
-        foreach (int x in _drive.Harness.WarpSpeed(_ship, Model.Home)) yield return x;
-        no = Flight.Warp(Model.Home);
-        foreach (int x in _drive.Harness.UntilJumped()) yield return x;
-        _game.Controls.ReleaseAll();
-        if (!Check(no == null && _game.Orbit.Home.Body == Model.Home, $"warped back to the start world's orbit for the trip ({no ?? _game.Zone.Name})")) _ok = false;
     }
 
     // ---- A leg: warp, then down and back up --------------------------------------------------------------------------
