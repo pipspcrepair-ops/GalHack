@@ -147,7 +147,7 @@ public partial class ClimateTest
             $"shut again, it starts from the cold that came in: {RoomC:F0} Â°C");
 
         // Space outside, by the same rule (STAGING: the orbit's own outside set on the suit, as Spaceflight sets it on the way up, and round the room).
-        suit.Beyond = Zone.Space = _game.Spaceflight.Space;
+        suit.Beyond = Zone.SpaceStandIn = _game.Spaceflight.Space;
         double vacuumC = _game.Spaceflight.Space(Here, suit.Sim.Time).Temperature;
         for (int i = 0; i < 60 * 30 && Math.Abs(RoomC - climate.SealedRoomC) > 0.5; i++) { Keep(); yield return 0; }
         double spaceHeld = RoomC, spaceO2 = suit.Last.Exposure.OxygenPercent;
@@ -160,7 +160,7 @@ public partial class ClimateTest
         double spaceShare = (climate.SealedRoomC - spaceDrift) / (climate.SealedRoomC - vacuumC);
         Check(suit.Room == RoomKind.Unpowered && spaceShare > 0.7 && spaceDriftO2 < 4 && suit.Last.Exposure.Volume == null,
             $"power off in orbit, it drifts toward space: {spaceDrift:F0} °C ({spaceShare:P0} of the way to {vacuumC:F0}) and {spaceDriftO2:F1}% oxygen after {Since():F0} s");
-        suit.Beyond = Zone.Space = null;
+        suit.Beyond = Zone.SpaceStandIn = null;
         room.PowerOn = true;
         foreach (int x in _drive.Wait(10)) yield return x;
 
