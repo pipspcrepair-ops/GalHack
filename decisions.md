@@ -52,6 +52,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **No CPU**: power draw is the limit; capacitors leak and explode (12 Nov) → §13
 - **No fuel tanks**: all fuel sits in core storage; the panel shows minutes of fuel left, no gauges or fill buttons (15 Nov, 4 Dec) → §13, §20
 - **Everything draws from capacitors**: generators and solar charge them; Life Support uses power only (15 Nov) → §13
+- **Capacitor tiers, meagre core**: capacitors T1 to T3; the core's own holds only enough for lights, never for flight; generators top up gradually, burning fuel, and pause at 100%; thrusters, shields, weapons, lights, Life Support, gravity and a manufacturing fabricator drain them; every component but plain blocks draws from capacitors, never straight from a generator (7 Dec) → §13, root-fix-tasks.md T4.11
 - **Life Support**: the name in every instance; it gives air inside enclosed core structures; the core gives no air (23 Nov, 4 Dec) → §12
 - **Survival climate pod**: independent of any core, burns fuel put in its storage. "The pod needs fuel put inside it's storage" (4 Dec) → §9
 - **Everything is destructible** (18 and 22 Nov) → §11
@@ -60,6 +61,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Devices, tiers and unlocks
 
+- **Tiers grow by one block each way**: each tier is one block bigger in width, height and length than the one below, heavier, draws more power, and is 2.5 times as powerful; Fabricator T1 2×2×2, cargo container T1 1×1×2; the fold drive's reach (30, 75 LY) and the scanner block's range (2.5, 6.25, 15.6 km) follow it too: "Actually, yeah 2.5 to keep in consistent". "they increase size with tiers by one block in width, height and length with each tier" (7 Dec) → §11, root-fix-tasks.md T7.34
 - **Tech tiers, not size classes**: higher tiers are heavier, more efficient and cover a wider area. "They become heavier, but more energy efficient and cover a wider area" (4 Dec) → §12, §15
 - **Scanner blocks**: "Tier 1, 2, 3 scanners. They cover a wider area" (4 Dec) → §12
 - **Shield bubbles**: several per ship if bubbles don't touch; touching bubbles fry every generator involved (12 Nov) → §15
@@ -141,6 +143,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Memory**: 10 GB minimum, 16 GB absolute max. "to mitigate bloat" (4 Dec) → §22
 - **Flat 60 fps**: "It's fine if the game runs at a flat 60hz regardless of screen" (16 Nov) → §22
 - **Frame budget**: 16.7 ms on walk, bike and fly routes (9 Nov); warp and fold judged by leaks. "Warp and folds are fine as long as there are no memory leaks" (23 Nov) → §22
+- **Thread plan waits for T2.7**: each world's simulation on its own core is built in T2.7, beside its full-peak gate; T2.4 builds several points on one world and each world's share of the process-wide budgets; work inside a world keeps its worker threads. "Wait until T2.7" (7 Dec) → root-fix-tasks.md T2.4, T2.7, "The journey and the split"
 - **Weaker machines**: limits hold on the 4-core, GTX 1050 minimum spec. "We should account for weaker machines here, too" (15 Nov) → §22
 - **No z-fighting**: nothing flush of another look; one coplanar rule (26 Nov) → root-fix-tasks.md T1.7
 - **Styles change the form**: each style is its own body plan, never one base with bits glued on (16 Nov) → §5, ship-forms.md
