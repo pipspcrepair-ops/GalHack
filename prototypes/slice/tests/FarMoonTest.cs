@@ -235,13 +235,13 @@ public partial class FarMoonTest : Node
     /// <summary>The moon's world being made ahead: its surface in the game, no orbit world holding it yet.</summary>
     bool BeingMade() => WorldsOf(_moon).Count > 0 && Worlds.OrbitOf(_moon) == null;
 
-    /// <summary>What the warp spooled while the moon's world was made ahead found (null till it is spooled): what stopped it, the moon's surfaces and orbit worlds half a second on.</summary>
+    /// <summary>What the warp spooled while the moon's world was made ahead found (null till it is spooled): what stopped it, the moon's surfaces and orbit worlds three ticks on.</summary>
     (string Refusal, int Surfaces, int Orbits)? _whileMade;
     int _spooledFor = -1;
 
     /// <summary>
     /// Once a tick of the flight out: the tick the moon's world starts being made ahead, a warp to the moon is spooled (root-fix task
-    /// T2.4, "One path makes a world"): it waits on that one making, so half a second on there is still one surface of the moon and
+    /// T2.4, "One path makes a world"): it waits on that one making, so three ticks on (a second making makes its surface on its first step) there is still one surface of the moon and
     /// at most one orbit world of it; then it is called off, and the flight goes on into that one world.
     /// </summary>
     void WarpWhileMade()
@@ -251,12 +251,12 @@ public partial class FarMoonTest : Node
             _whileMade = (Flight.Warp(_moon), -1, -1);
             _spooledFor = 0;
         }
-        if (_spooledFor < 0 || ++_spooledFor != 30) return;
+        if (_spooledFor < 0 || ++_spooledFor != 3) return; // a short spool: a longer one draws enough power to change how the flight and its landing go
         List<SurfaceZone> worlds = WorldsOf(_moon);
         int orbits = worlds.Count(z => z is OrbitZone);
         _whileMade = (_whileMade.Value.Refusal, worlds.Count - orbits, orbits);
         Flight.CancelJump();
-        GD.Print($"  (the warp to {Charts.Tidy(_moon.Name)} spooled while its world was made ahead, called off half a second on: the flight goes on)");
+        GD.Print($"  (the warp to {Charts.Tidy(_moon.Name)} spooled while its world was made ahead, called off three ticks on: the flight goes on)");
     }
 
     // ---- Out to the moon -------------------------------------------------------------------------------------------------------
@@ -312,7 +312,7 @@ public partial class FarMoonTest : Node
         Check(crossed, $"flown out from the start orbit, the Skiff crossed into {Charts.Tidy(_moon.Name)}'s own orbit world ({(_game.Zone is OrbitZone o ? $"in {o.Name}, round {o.Home.Name}" : _game.Zone.Name)})");
         var (refusal, surfacesThen, orbitsThen) = _whileMade ?? ("never spooled: its world was never seen being made ahead", -1, -1);
         Check(refusal == null && surfacesThen == 1 && orbitsThen <= 1,
-            $"a warp to {Charts.Tidy(_moon.Name)} spooled the tick its world started being made ahead waits on that one making: {surfacesThen} surfaces and {orbitsThen} orbit worlds of it half a second on ({refusal ?? "spooled"})");
+            $"a warp to {Charts.Tidy(_moon.Name)} spooled the tick its world started being made ahead waits on that one making: {surfacesThen} surfaces and {orbitsThen} orbit worlds of it three ticks on ({refusal ?? "spooled"})");
         List<SurfaceZone> made = WorldsOf(_moon);
         Check(crossed && made.Count(z => z is OrbitZone) == 1 && made.Count(z => z is not OrbitZone) == 1,
             $"the flight crossed into the one world made for {Charts.Tidy(_moon.Name)}: {made.Count(z => z is OrbitZone)} orbit worlds and {made.Count(z => z is not OrbitZone)} surfaces of it");
