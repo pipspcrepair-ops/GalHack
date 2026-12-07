@@ -409,7 +409,7 @@ Reject a change that:
 7. **Respawn points are cryopods we build on our structures:** one block, the start bunker's pod reused (1 × 3 × 1 cells), respawn only. The healing booth is its own block (root-fix-tasks.md F8).
 8. **Up to 4 occupied worlds on a player host;** cabins (ships' and bases') and destinations being prepared run on top of those 4.
 9. **No engine work for several worlds (30 Nov):** our own C# physics moves to workers, and undrawn worlds get no view nodes (section 2b).
-10. **Orbit zones are 64 km in radius (owner, 2 Dec; 32 km on 30 Nov):** a moon within about 58 km stays in its planet's orbit world; one from there out to about 120 km is its own orbit world, flown to through the one crossing path; one farther is reached by warp (section 2b).
+10. **Orbit zones are 64 km in radius (owner, 2 Dec; 32 km on 30 Nov):** a moon within about 58 km stays in its planet's orbit world and is flown to; any farther moon is its own orbit world, reached only by warp, and flight holds at the orbit world's edge (owner, 7 Dec: far moons warp-only; the flown crossing between orbit worlds is dropped) (section 2b).
 
 ## 12. Order of work
 The jobs, in build order, with what each closes, its proof and its size, are in [root-fix-tasks.md](root-fix-tasks.md) (approved 26 Nov). That list is the order of record; this is its outline. Every task sits below everything it needs, so where this outline and the list differ, the list wins.

@@ -194,7 +194,7 @@ Moon rules for giants, by distance in parent radii:
 - Under 6: volcanic or lava from tides. Radiation belt.
 - 6 to 12: warmed ice, geysers, cracked plains, hot springs. Radiation belt up to 10.
 - Over 12: the zone's normal moon type if it has air; airless, it is barren.
-- A warm giant's moons at 8 to 20 radii can use any temperate type. A start moon sits outside the radiation belt, over 10 radii, in that temperate band. A vacuum sibling moon holding the warp fuel and drive materials stays within thruster reach of it, under about 120 km (derived from ARCHITECTURE.md 2b), and is added if missing. The exact placement is Planning's to fit.
+- A warm giant's moons at 8 to 20 radii can use any temperate type. A start moon sits outside the radiation belt, over 10 radii, in that temperate band. A vacuum sibling moon holding the warp fuel and drive materials stays within thruster reach of it, inside the start world's own orbit world, about 58 km (owner, 7 Dec: far moons are warp-only, and the drive materials can't be warped to), and is added if missing. The exact placement is Planning's to fit.
 - Moons within 10 radii are locked: their day is their month, and the giant hangs still in the sky.
 
 Moon periods start from Kepler's: 3.8 days × (d / 16 R)^1.5 for rock parents, and 7.6 days × (d / 16 R)^1.5 for giants, in game days. No moon moves faster than 50 m/s against its parent, so a ship can always catch one. Where Kepler's period would be faster, the moon keeps its distance and its period is stretched until it moves at 50 m/s (owner, 4 Dec: "50 m/s cap, otherwise it's a huge pain"). So a giant's close moons run slower than true.
@@ -495,7 +495,7 @@ The worlds stay flat. The ground never curves. Only the sky reads the globe's pl
 | Hop | How long | Notes |
 | --- | --- | --- |
 | Moon to neighbouring moon, rock world | 3 to 7 minutes at 200 m/s, the top speed in space (owner, 15 Nov), or a warp | Close enough to fly |
-| Between a giant's moons | Warp | 60 to 840 km; past about 120 km from the giant, warp only (owner, 2 Dec: orbit worlds 64 km in radius, "warp beyond") |
+| Between a giant's moons | Warp | 60 to 840 km; past about 58 km from the giant, warp only (owner, 2 Dec: orbit worlds 64 km in radius, "warp beyond"; 7 Dec: far moons warp-only) |
 | Planet to planet | Warp: 6 s spool plus about 6 s per chart AU | So about 670 km/s |
 | Whole system, worst case | About 80 seconds | Against a typical 20 |
 

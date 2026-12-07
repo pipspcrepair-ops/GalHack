@@ -161,7 +161,7 @@ Everything is zoned: each place below is its own self-contained zone with its ow
 | --- | --- | --- |
 | System space | The space around a star: the sun, its bodies, belts and stations, and the deep-space sites a scanner marks between them (owner, 1 Dec) | Warping in from another system, or warping from a planet's orbit to a target picked on the map (owner, 4 Dec) |
 | Planet orbit | The space around one planet: its rings, nearby wrecks, stations and asteroid fields | In-system warp, or flying up from the surface |
-| Moon orbit | The same for each moon, including every moon of a gas giant | Flying out from the parent's orbit to a near moon; in-system warp to a far one (owner, 2 Dec: past about 120 km) |
+| Moon orbit | The same for each moon, including every moon of a gas giant | Flying out from the parent's orbit to a near moon, one within about 58 km that stays in its parent's orbit world; in-system warp to any farther one, and flight holds at the orbit world's edge (owner, 7 Dec: "Maybe we should drop far moons. I seems like an extra needless complexity", then, of two ways, "Yeah, 1") |
 | Gas giant orbit | A gas giant's rings, its storms seen from above and its moons; gas giants have no surface | In-system warp |
 | Surface | A landable planet or moon: a flat map that wraps east-west and crosses the poles like a globe, with no edges or walls, up to 64 × 32 km | Descending from orbit |
 | Deep-space site | A wormhole mouth, nebula pocket, derelict field or other anomaly away from the planets | Warping to it once it's been found |
