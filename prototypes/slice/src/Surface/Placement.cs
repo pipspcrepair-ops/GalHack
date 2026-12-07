@@ -139,10 +139,10 @@ public sealed class Placement
     {
         float r = shape.Radius, h = MathF.Max(shape.Height, 2f * r);
         float Across(float up) => MathF.Sqrt(MathF.Max(0f, r * r - (r - up) * (r - up)));
-        int steps = Math.Max(1, (int)MathF.Ceiling((h - 2f * Room) / Fine));
+        int steps = Math.Max(1, (int)MathF.Ceiling((h - 2f * Lift) / Fine));
         for (int i = 0; i <= steps; i++)
         {
-            float y = Room + (h - 2f * Room) * i / steps;
+            float y = Lift + (h - 2f * Lift) * i / steps;
             float ring = y < r ? Across(y) : y > h - r ? Across(h - y) : r + Room, diagonal = ring * 0.7071f;
             var axis = new Vector3(feet.X, feet.Y + y, feet.Z);
             if (shapes.Blocked(axis)
@@ -160,7 +160,6 @@ public sealed class Placement
     {
         readonly Placement _p;
         readonly List<Vessel> _structures = new();
-        readonly List<(long Id, Vector3 At, float R)> _flora = new();
         readonly List<(Vector3 At, float R2, float Top)> _trunks = new();
 
         public Shapes(Placement p, Vector3 near, StuckShape shape)
@@ -169,12 +168,13 @@ public sealed class Placement
             SurfaceZone zone = p.Zone;
             float reach = Reach + shape.Radius + Down;
             foreach (Vessel v in zone.Vessels)
-                if (v.Body.WorldPosition.ToGodot().DistanceTo(near) < reach + StructureBridge.ShapeOf(v.Structure).Height + StructureBridge.ShapeOf(v.Structure).Radius)
+                if (StructureBridge.ShapeOf(v.Structure) is var size && v.Body.WorldPosition.ToGodot().DistanceTo(near) < reach + size.Height + size.Radius)
                     _structures.Add(v);
             if (zone.Grounds.Bodies.Count == 0) return;
             List<FloraSolid> solids = zone.Scatter.Later(near.ToNumerics(), Reach + shape.Radius + Room).Result;
-            ScatterSolids.Footprints(zone.Planet, solids, near, _flora);
-            foreach (var (id, at, r) in _flora)
+            var flora = new List<(long Id, Vector3 At, float R)>();
+            ScatterSolids.Footprints(zone.Planet, solids, near, flora);
+            foreach (var (id, at, r) in flora)
                 if (!zone.Planet.Felled.Contains(id)) _trunks.Add((at, r * r, zone.Grounds.Natural(at.X, at.Z) + ScatterSolids.Underfoot));
         }
 
