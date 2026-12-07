@@ -199,7 +199,7 @@ public partial class Spaceflight
                 return;
             }
             _made = true;
-            _making = flight.Worlds.MakeOrbit(flight.Worlds.RootOf(_route.Body), _route.Body, _from, (o, h) => (_zone, _home) = (o, h)).GetEnumerator();
+            _making = flight.Worlds.MakeOrbit(flight.Worlds.RootOf(_route.Body), _route.Body, (o, h) => (_zone, _home) = (o, h)).GetEnumerator();
         }
 
         public bool Step(Spaceflight flight)

@@ -162,7 +162,7 @@ public partial class WorldManager
             double apart = Apart(o.Home.Body, b);
             if (Spaceflight.FromSystem(o, model.Position(b, o.Days())).ToGodot().DistanceTo(eye) - b.Radius > Rules.Space.MakeMoonWithin) continue;
             GD.Print($"[{Charts.Tidy(b.Name)}'s orbit world is being made: {apart / 1000:F1} km from {o.Home.Name}]");
-            _makingAhead[b] = MakeOrbit(b, b, default, (_, _) => { }).GetEnumerator();
+            _makingAhead[b] = MakeOrbit(b, b, (_, _) => { }).GetEnumerator();
         }
         foreach (var (b, making) in _makingAhead)
         {
@@ -215,10 +215,10 @@ public partial class WorldManager
     /// Makes the orbit a body is in, a piece a call (false until it is ready to enter): for a world with ground its surface
     /// first (worker threads), then its orbit painted from it (worker threads), entering the scene parked and set up a piece
     /// a tick, then its surface arrived a piece a tick; for a giant, the star or a belt the space round it, centred on its
-    /// high orbit on the side toward <paramref name="from"/> (a point of the system's frame). Its near moons get surfaces of
+    /// high orbit on the side its world's seed picks (<see cref="StarSpace"/>). Its near moons get surfaces of
     /// their own, made as you come near (<paramref name="target"/>'s at once). Once made it touches its neighbours (<see cref="Touch"/>).
     /// </summary>
-    internal IEnumerable<bool> MakeOrbit(Orbiter root, Orbiter target, D3 from, Action<OrbitZone, SurfaceZone> made)
+    internal IEnumerable<bool> MakeOrbit(Orbiter root, Orbiter target, Action<OrbitZone, SurfaceZone> made)
     {
         SurfaceZone start = Game.Surface;
         SystemInPlay system = SystemOf(root);
@@ -245,7 +245,7 @@ public partial class WorldManager
             orbit.Days = () => Days();
             system.Orbits.Add(orbit);
         }
-        else orbit = StarSpace(root, system, from);
+        else orbit = StarSpace(root, system);
         made(orbit, orbit.Home.Surface);
         // A world's or a giant's near moons (and theirs); the star's planets, a belt's rocks and far moons are orbits of their own.
         foreach (Orbiter m in root.Kind is OrbiterKind.Star or OrbiterKind.Belt ? Enumerable.Empty<Orbiter>() : Under(model, root).ToList())
@@ -294,25 +294,31 @@ public partial class WorldManager
     }
 
     /// <summary>
-    /// The space round a body with no ground (a giant, the star, a belt) of the start system, or of a system out among the
-    /// stars (<paramref name="system"/>): made to enter once it is set up, waiting parked till then. Its fixed centre is its high
-    /// orbit (<see cref="Spaceflight.HighOrbitOf"/>) on the side toward <paramref name="from"/>, a point of the system's frame: where it is arrived at.
+    /// The space round a body with no ground (a giant, the star, a belt) of a system in play: made to enter once it is set up,
+    /// waiting parked till then. Its fixed centre is its high orbit (<see cref="Spaceflight.HighOrbitOf"/>) on a side of it in its
+    /// own frame that its world's seed picks (<see cref="SideOf"/>): where it is arrived at, the same every time it is made (root-fix
+    /// task T2.4, "A rebuilt world keeps its frame"), whichever way it is come to from.
     /// </summary>
-    internal OrbitZone StarSpace(Orbiter body, SystemInPlay system, D3 from)
+    internal OrbitZone StarSpace(Orbiter body, SystemInPlay system)
     {
-        StarSystem seen = system.System.SeenFrom(body);
-        double days = Days();
-        D3 toward = (from - seen.Position(body, days)).Normalized, inGlobe = seen.Orient(days).ToGlobe(toward);
         float high = body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? Spaceflight.HighOrbitOf(body, WarpRules.Shared) : 0f;
         var orbit = new OrbitZone(body, system.System, system.Light, Game.Surface.Data, Rules)
         {
-            Centre = new N.Vector3((float)inGlobe.X, (float)inGlobe.Y, (float)inGlobe.Z) * high,
+            Centre = SideOf(system.System, body) * high,
             Name = "Orbit" + (system == Home ? "" : $"Star{system.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
             View = Game, Visible = false, Surfaces = system.Surfaces,
         };
         orbit.Days = () => Days();
         system.Orbits.Add(orbit);
         return orbit;
+    }
+
+    /// <summary>The side of a body, in its own frame, its orbit world is centred on: a direction its world's seed picks, evenly over the sphere.</summary>
+    static N.Vector3 SideOf(StarSystem system, Orbiter body)
+    {
+        ulong seed = Planets.Gen.Hash.Of(OrbitZone.OrbitSeed(system, body), 0x5157); // "side"
+        float y = 2f * Planets.Gen.Hash.Unit(seed, 0) - 1f, round = MathF.Tau * Planets.Gen.Hash.Unit(seed, 1), across = MathF.Sqrt(1f - y * y);
+        return new N.Vector3(across * MathF.Cos(round), y, across * MathF.Sin(round));
     }
 
     /// <summary>Lets an orbit go that was made for a jump and never entered: it, its surfaces and their worlds.</summary>

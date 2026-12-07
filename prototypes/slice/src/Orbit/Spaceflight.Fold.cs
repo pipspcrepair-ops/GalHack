@@ -28,7 +28,7 @@ namespace Slice.Orbit;
 /// (<see cref="StarProfile.Of"/>), and the space round its star (a groundless <see cref="OrbitZone"/>, as a warp to a
 /// star has), with the galaxy's sky baked from there: all of it off the main thread from the moment the drive spools,
 /// then set up a piece a tick. The tunnel lasts until it is there. It arrives in orbit of the target star, clear of it at
-/// its high orbit on the side facing the star it came from, nose to it, the system's worlds where the one clock has them.</para>
+/// its high orbit on the side of it its world's seed picks (the same zone every visit), nose to it, the system's worlds where the one clock has them.</para>
 ///
 /// <para><b>The system left.</b> The start system waits parked, as a world's surface waits under its orbit: every zone of
 /// it out of processing and physics, dark, silent and hidden, exactly as left. Any other system's zones are freed whole
@@ -100,7 +100,7 @@ public partial class Spaceflight
     sealed class FoldDestination : IJumpDestination
     {
         readonly Spaceflight _f;
-        readonly int _star, _from;
+        readonly int _star;
         Task<StarSystem> _system;
         WorldManager.SystemInPlay _away;
         OrbitZone _zone;
@@ -110,7 +110,6 @@ public partial class Spaceflight
         {
             _f = flight;
             _star = star;
-            _from = flight.StarHere;
         }
 
         public string Name => _f.Stars.Galaxy.Name(_star);
@@ -198,7 +197,7 @@ public partial class Spaceflight
                 if (_zone == null)
                 {
                     _made = true;
-                    _zone = worlds.StarSpace(inPlay.System.Star, inPlay, Facing(flight, inPlay.System));
+                    _zone = worlds.StarSpace(inPlay.System.Star, inPlay);
                 }
                 return;
             }
@@ -219,19 +218,10 @@ public partial class Spaceflight
                 _away.Surfaces = new BodySurfaces(system.SeenFrom(system.Star), new D3(0, system.Star.Radius * 3.0, 0));
                 return;
             }
-            _zone = worlds.StarSpace(system.Star, _away, Facing(flight, system));
+            _zone = worlds.StarSpace(system.Star, _away);
         }
 
-        /// <summary>A point of the system's frame far out on the side facing the star it came from: its direction in the catalogue, turned into this system's frame.</summary>
-        D3 Facing(Spaceflight flight, StarSystem system)
-        {
-            Galaxy galaxy = flight.Stars.Galaxy;
-            N.Vector3 along = N.Vector3.Normalize(galaxy.Stars[_from].Position - galaxy.Stars[_star].Position);
-            N.Vector3 inSystem = N.Vector3.Transform(along, N.Quaternion.Conjugate(SkyFrame.Tilt(flight.FrameSeed(_star))));
-            return system.Position(system.Star, flight.Below.Sky.Days) + new D3(inSystem.X, inSystem.Y, inSystem.Z) * StarSystem.AuMetres;
-        }
-
-        /// <summary>In the star's high orbit, at its zone's centre (on the side that faced the star it came from when the zone was made), facing the star.</summary>
+        /// <summary>In the star's high orbit, at its zone's centre (on the side of it its world's seed picks), facing the star.</summary>
         public JumpArrival Arrival(Spaceflight flight, Vessel carrier)
         {
             OrbitZone o = _zone;
