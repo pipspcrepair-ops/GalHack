@@ -25,7 +25,8 @@ namespace Slice.Tests;
 /// orbit world of its own: the Skiff, flown out from the start orbit by the game's own controls, crosses into that world with no
 /// jump in where it is or in where the moon stands in its pilot's view, and comes down onto the moon and lands. Nothing in any
 /// orbit world stands farther from its frame's centre than the radius, in the start orbit and all the way. Before the climb it
-/// crosses the surface's wrap seam, a body waiting on the far side of it (#144: it doesn't move), and after the landing it climbs
+/// crosses the surface's wrap seam, a body waiting on the far side of it (#144: it doesn't move). On the way out, the tick the
+/// moon's world starts being made ahead, a warp to the moon spooled then waits on that one making (T2.4), and is called off. After the landing it climbs
 /// back off and warps to another world.
 ///
 /// With --minspec=1, windowed, it times the worst frame of the surface wrap, the climb's crossing, the crossing into the moon's
@@ -139,7 +140,6 @@ public partial class FarMoonTest : Node
         Zones("in the start orbit");
         if (only != "warp")
         {
-            foreach (int x in MadeOnce()) yield return x;
             foreach (int x in ToTheMoon()) yield return x;
             foreach (int x in DownOntoIt()) yield return x;
         }
@@ -228,62 +228,35 @@ public partial class FarMoonTest : Node
 
     // ---- One making per world (T2.4) -------------------------------------------------------------------------------------------
 
-    /// <summary>A warp under way (<see cref="MadeOnce"/>'s): the moon isn't watched through its tunnel.</summary>
-    bool _warping;
-
     /// <summary>Every zone in the game made for a body: its surfaces, and the orbit worlds round it as their own body.</summary>
     List<SurfaceZone> WorldsOf(Orbiter b) => _game.GetChildren().OfType<OwnWorld>().SelectMany(w => w.GetChildren().OfType<SurfaceZone>())
         .Where(z => z is OrbitZone o ? o.Home.Body == b : z.Body == b).ToList();
 
+    /// <summary>The moon's world being made ahead: its surface in the game, no orbit world holding it yet.</summary>
+    bool BeingMade() => WorldsOf(_moon).Count > 0 && Worlds.OrbitOf(_moon) == null;
+
+    /// <summary>What the warp spooled while the moon's world was made ahead found (null till it is spooled): what stopped it, the moon's surfaces and orbit worlds half a second on.</summary>
+    (string Refusal, int Surfaces, int Orbits)? _whileMade;
+    int _spooledFor = -1;
+
     /// <summary>
-    /// Flown out toward the moon till its world starts being made ahead (its surface in the game, no orbit world of it yet), a warp
-    /// to the moon is spooled at once: it arrives in the one world made for it, never a second (root-fix task T2.4, "One path makes a
-    /// world"). Then a warp back to the start world's high orbit, where the flight out to the moon begins.
+    /// Once a tick of the flight out: the tick the moon's world starts being made ahead, a warp to the moon is spooled (root-fix task
+    /// T2.4, "One path makes a world"): it waits on that one making, so half a second on there is still one surface of the moon and
+    /// at most one orbit world of it; then it is called off, and the flight goes on into that one world.
     /// </summary>
-    IEnumerable<int> MadeOnce()
+    void WarpWhileMade()
     {
-        GD.Print($"-- a warp to {Charts.Tidy(_moon.Name)} while its world is being made ahead --");
-        Vessel v = _skiff;
-        double air = _game.Suit.Vitals.Oxygen; // put back once this phase is done, so the rest of the run breathes as it did without it
-        Celestial home = _game.Orbit.Home;
-        bool BeingMade() => WorldsOf(_moon).Count > 0 && Worlds.OrbitOf(_moon) == null;
-        Vector3 side = home.Centre + (MoonAt() - home.Centre).Normalized() * (home.ShellRadius + 2500f);
-        bool making = BeingMade();
-        foreach (Vector3 way in OrbitTest.RoundTheGlobe(home, v.Body.Position.ToGodot(), side))
+        if (_whileMade == null && _spooledFor < 0 && BeingMade())
         {
-            if (making) break;
-            foreach (int x in _drive.Pilot.FlyTo(v, () => way, 300f, 120f, through: true))
-            {
-                if (making = BeingMade()) break;
-                yield return x;
-            }
+            _whileMade = (Flight.Warp(_moon), -1, -1);
+            _spooledFor = 0;
         }
-        if (!making)
-            foreach (int x in _drive.Pilot.FlyTo(v, OverTheMoon, 300f, 400f)) // its world is made ahead well before the seam: 80 km at the speed cap
-            {
-                if (making = BeingMade()) break;
-                yield return x;
-            }
-        _game.Controls.ReleaseAll();
-        if (!Check(making, $"flown out toward {Charts.Tidy(_moon.Name)}, its world started being made ahead ({WorldsOf(_moon).Count} zones of it, {v.Body.Position.ToGodot().DistanceTo(MoonAt()) / 1000:F1} km from its centre)")) yield break;
-        _warping = true;
-        string no = Flight.Warp(_moon);
-        if (!Check(no == null, $"a warp to {Charts.Tidy(_moon.Name)} spools while its world is being made ({no})")) yield break;
-        Slice.Orbit.Jump j = Flight.Jumping;
-        foreach (int x in _drive.Harness.UntilJumped()) yield return x;
+        if (_spooledFor < 0 || ++_spooledFor != 30) return;
         List<SurfaceZone> worlds = WorldsOf(_moon);
-        int orbits = worlds.Count(z => z is OrbitZone), surfaces = worlds.Count - orbits;
-        Check(j.Now == Slice.Orbit.Jump.Stage.Done && _game.Zone is OrbitZone into && into.Home.Body == _moon && orbits == 1 && surfaces == 1,
-            $"the warp spooled while {Charts.Tidy(_moon.Name)}'s world was being made ahead arrived in that one world: {orbits} orbit worlds and {surfaces} surfaces of it ({j.Now}, in {_game.Zone.Name})");
-        foreach (int x in _drive.Harness.WarpSpeed(v, _model.Home)) yield return x;
-        no = Flight.Warp(_model.Home);
-        if (!Check(no == null, $"the warp back to the start world spools ({no})")) yield break;
-        foreach (int x in _drive.Harness.UntilJumped()) yield return x;
-        _game.Controls.ReleaseAll();
-        _warping = false;
-        _game.Suit.Vitals.Oxygen = air;
-        GD.Print($"  (setup: the suit's air put back to {air:F0}, as it was before this warp out and back: the flight out to the moon starts as it did without it)");
-        Check(_game.Orbit.Home.Body == _model.Home, $"warped back into the start world's orbit ({_game.Zone.Name})");
+        int orbits = worlds.Count(z => z is OrbitZone);
+        _whileMade = (_whileMade.Value.Refusal, worlds.Count - orbits, orbits);
+        Flight.CancelJump();
+        GD.Print($"  (the warp to {Charts.Tidy(_moon.Name)} spooled while its world was made ahead, called off half a second on: the flight goes on)");
     }
 
     // ---- Out to the moon -------------------------------------------------------------------------------------------------------
@@ -311,13 +284,14 @@ public partial class FarMoonTest : Node
         Celestial home = start.Home;
         Vector3 from = v.Body.Position.ToGodot(), side = home.Centre + (MoonAt() - home.Centre).Normalized() * (home.ShellRadius + 2500f);
         foreach (Vector3 way in OrbitTest.RoundTheGlobe(home, from, side))
-            foreach (int x in _drive.Pilot.FlyTo(v, () => way, 300f, 120f, through: true)) { Zones("on the way out"); yield return x; }
+            foreach (int x in _drive.Pilot.FlyTo(v, () => way, 300f, 120f, through: true)) { Zones("on the way out"); WarpWhileMade(); yield return x; }
         OrbitZone was = _game.Orbit;
         float placeJump = -1f, viewJump = -1f;
         int ticks = 0;
         foreach (int x in _drive.Pilot.FlyTo(v, OverTheMoon, 300f, 900f))
         {
             Zones("on the way to the moon");
+            WarpWhileMade();
             if (_game.Zone != was && _game.Zone is OrbitZone into && into.Home.Body == _moon && Flight.Crossings.Count > 0)
             {
                 Crossing c = Flight.Crossings[^1];
@@ -336,6 +310,12 @@ public partial class FarMoonTest : Node
         _game.Controls.ReleaseAll();
         bool crossed = placeJump >= 0f;
         Check(crossed, $"flown out from the start orbit, the Skiff crossed into {Charts.Tidy(_moon.Name)}'s own orbit world ({(_game.Zone is OrbitZone o ? $"in {o.Name}, round {o.Home.Name}" : _game.Zone.Name)})");
+        var (refusal, surfacesThen, orbitsThen) = _whileMade ?? ("never spooled: its world was never seen being made ahead", -1, -1);
+        Check(refusal == null && surfacesThen == 1 && orbitsThen <= 1,
+            $"a warp to {Charts.Tidy(_moon.Name)} spooled the tick its world started being made ahead waits on that one making: {surfacesThen} surfaces and {orbitsThen} orbit worlds of it half a second on ({refusal ?? "spooled"})");
+        List<SurfaceZone> made = WorldsOf(_moon);
+        Check(crossed && made.Count(z => z is OrbitZone) == 1 && made.Count(z => z is not OrbitZone) == 1,
+            $"the flight crossed into the one world made for {Charts.Tidy(_moon.Name)}: {made.Count(z => z is OrbitZone)} orbit worlds and {made.Count(z => z is not OrbitZone)} surfaces of it");
         Check(crossed && placeJump <= PlaceJump, $"its place didn't jump as it crossed: {placeJump:F4} m apart in the system's frame, before and after (tolerance {PlaceJump} m)");
         Check(crossed && viewJump <= ViewJump, $"the moon's place in the pilot's view didn't jump: {viewJump:F5} degrees apart, before and after (tolerance {ViewJump} degrees)");
         Check(_unseen == null, $"the moon was drawn every frame of the way ({_unseen ?? "never lost"})");
@@ -347,7 +327,7 @@ public partial class FarMoonTest : Node
 
     void Seen()
     {
-        if (_unseen != null || _warping || !_game.InOrbit || Flight.Band < 1f) return;
+        if (_unseen != null || !_game.InOrbit || Flight.Band < 1f) return;
         OrbitZone o = _game.Orbit;
         bool globe = o.Bodies.Concat(o.Neighbours).Any(c => c.Body == _moon && c.Globe is { Visible: true, Hidden: false });
         float fade = o.Space.FadeOf(_moon);
