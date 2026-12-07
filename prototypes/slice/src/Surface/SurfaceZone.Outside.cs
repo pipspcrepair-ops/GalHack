@@ -15,7 +15,7 @@ namespace Slice.Surface;
 public partial class SurfaceZone
 {
     /// <summary>STAGING: tests' stand-in for space outside this world's rooms (as in orbit), or null: the world's own air.</summary>
-    public Func<Pos, double, Exposure> Space;
+    public Func<Pos, double, Exposure> SpaceStandIn;
 
     /// <summary>
     /// The planet at a place and time, as survival's model wants it: the generator's temperature field spread over the climate's
@@ -25,9 +25,9 @@ public partial class SurfaceZone
     /// </summary>
     public virtual Exposure Outside(Pos p, double time, out double raw)
     {
-        if (Space != null)
+        if (SpaceStandIn != null)
         {
-            Exposure space = Space(p, time);
+            Exposure space = SpaceStandIn(p, time);
             raw = space.Temperature;
             return space;
         }
