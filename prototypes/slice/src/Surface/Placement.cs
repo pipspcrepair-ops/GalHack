@@ -57,8 +57,9 @@ public sealed class Placement
     }
 
     /// <summary>
-    /// The nearest spot to <paramref name="near"/> clear of every shape, its feet on what is under them: on <paramref name="support"/>
-    /// if it has room within the reach, else on anything. Nothing clear within the reach: over the point, on top of what stands there.
+    /// The nearest spot clear of every shape, its feet on what is under them, to where a thing at <paramref name="near"/> comes to
+    /// rest straight down (or, in a block or the ground, on top of what it is in): on <paramref name="support"/> if it has room within
+    /// the reach, else on anything. Nothing clear within the reach: over the point, on top of what stands there.
     /// </summary>
     public Vector3 Spot(Vector3 near, Vessel support, StuckShape shape)
     {
@@ -72,27 +73,27 @@ public sealed class Placement
         return feet;
     }
 
-    /// <summary>Whether a shape standing on these feet is clear of every shape (the ground with room round it, blocks, trunks).</summary>
-    public bool Clear(Vector3 feet, StuckShape shape) => Clear(feet, shape, new Shapes(this, feet, shape));
-
     Vector3? Search(Vector3 near, Vessel support, StuckShape shape, Shapes shapes)
     {
-        bool ground = Zone.Grounds.Bodies.Count > 0;
+        bool stands = Zone.Grounds.Bodies.Count > 0 || support != null;
+        float from = near.Y + MathF.Max(shape.Height * 0.5f, Grid);
+        // Nearness is reckoned from where it would come to rest straight under the point (with nothing to stand on, the point).
+        Vector3 rest = near;
+        if (stands && FloorAt(near.X, near.Z, from, support, shapes) is var under && float.IsFinite(under)) rest = near with { Y = under + Lift };
         Vector3? best = null;
         float bestDistance = float.MaxValue;
         foreach (Vector2 c in Columns)
         {
             if (c.Length() > bestDistance) break;
             float x = near.X + c.X, z = near.Z + c.Y;
-            Vector3 feet;
-            if (ground || support != null)
+            Vector3 feet = new(x, near.Y, z); // with nothing to stand on: in the open where it is
+            if (stands)
             {
-                float floor = FloorAt(x, z, near.Y + MathF.Max(shape.Height * 0.5f, Grid), support, shapes);
+                float floor = FloorAt(x, z, from, support, shapes);
                 if (!float.IsFinite(floor)) continue;
-                feet = new Vector3(x, floor + Lift, z);
+                feet.Y = floor + Lift;
             }
-            else feet = new Vector3(x, near.Y, z); // nothing to stand on: in the open where it is
-            float d = feet.DistanceTo(near);
+            float d = feet.DistanceTo(rest);
             if (d >= bestDistance || !Clear(feet, shape, shapes)) continue;
             best = feet;
             bestDistance = d;
@@ -130,16 +131,20 @@ public sealed class Placement
         }
     }
 
-    /// <summary>Clear of every shape: the ground (its density open, with room round the shape, as the stuck guard's fit asks), every block and trunk.</summary>
+    /// <summary>
+    /// Clear of every shape (the ground with its density open, every block and trunk): the capsule up its middle, and round it, the
+    /// hemispheres at its foot and head as they are and its sides with room to spare, as the stuck guard's fit asks.
+    /// </summary>
     bool Clear(Vector3 feet, StuckShape shape, Shapes shapes)
     {
-        if (shapes.Blocked(feet + Vector3.Up * Room)) return false;
-        float ring = shape.Radius + Room, diagonal = ring * 0.7071f;
-        float bottom = feet.Y + shape.Radius, top = feet.Y + MathF.Max(shape.Height - 0.08f, shape.Radius);
-        int steps = Math.Max(1, (int)MathF.Ceiling((top - bottom) / 0.4f));
+        float r = shape.Radius, h = MathF.Max(shape.Height, 2f * r);
+        float Across(float up) => MathF.Sqrt(MathF.Max(0f, r * r - (r - up) * (r - up)));
+        int steps = Math.Max(1, (int)MathF.Ceiling((h - 2f * Room) / Fine));
         for (int i = 0; i <= steps; i++)
         {
-            var axis = new Vector3(feet.X, bottom + (top - bottom) * i / steps, feet.Z);
+            float y = Room + (h - 2f * Room) * i / steps;
+            float ring = y < r ? Across(y) : y > h - r ? Across(h - y) : r + Room, diagonal = ring * 0.7071f;
+            var axis = new Vector3(feet.X, feet.Y + y, feet.Z);
             if (shapes.Blocked(axis)
                 || shapes.Blocked(axis + new Vector3(ring, 0f, 0f)) || shapes.Blocked(axis - new Vector3(ring, 0f, 0f))
                 || shapes.Blocked(axis + new Vector3(0f, 0f, ring)) || shapes.Blocked(axis - new Vector3(0f, 0f, ring))

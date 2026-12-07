@@ -46,6 +46,10 @@ public partial class PlacementTest : FocusScene
         foreach (int x in Spawned()) yield return x;
         foreach (int x in Restored()) yield return x;
         foreach (int x in Fallback()) yield return x;
+        foreach (int x in Spots()) yield return x;
+        foreach (int x in Unstreamed()) yield return x;
+        foreach (int x in Cost()) yield return x;
+        foreach (int x in NoInterest()) yield return x;
         G.QueueFree();
         yield return 0;
     }
@@ -61,13 +65,17 @@ public partial class PlacementTest : FocusScene
         return G.Places.SolidAt(p) ? "a place's blocks" : null;
     }
 
-    /// <summary>What a shape standing on its feet there is in (its axis and a ring just inside its radius, from its foot to its head), or null when clear.</summary>
+    /// <summary>What a shape standing on its feet there is in (an upright capsule: its axis, and round it just inside its skin, from its foot to its head), or null when clear.</summary>
     string InShape(Vector3 feet, StuckShape shape)
     {
-        float r = shape.Radius * 0.8f;
-        for (float y = 0.05f; y <= shape.Height - 0.05f + 1e-3f; y += 0.25f)
-            foreach (Vector3 o in new[] { Vector3.Zero, new(r, 0f, 0f), new(-r, 0f, 0f), new(0f, 0f, r), new(0f, 0f, -r) })
-                if (SolidAt(feet + o + Vector3.Up * MathF.Min(y, shape.Height - 0.05f)) is string what) return $"in {what} {y:F2} m over its foot";
+        float r = shape.Radius, h = MathF.Max(shape.Height, 2f * r);
+        float Across(float up) => 0.95f * MathF.Sqrt(MathF.Max(0f, r * r - (r - up) * (r - up)));
+        for (float y = 0.05f; y <= h - 0.05f + 1e-3f; y += 0.1f)
+        {
+            float a = y < r ? Across(y) : y > h - r ? Across(h - y) : 0.95f * r;
+            foreach (Vector3 o in new[] { Vector3.Zero, new(a, 0f, 0f), new(-a, 0f, 0f), new(0f, 0f, a), new(0f, 0f, -a) })
+                if (SolidAt(feet + o + Vector3.Up * y) is string what) return $"in {what} {y:F2} m over its foot";
+        }
         return null;
     }
 
