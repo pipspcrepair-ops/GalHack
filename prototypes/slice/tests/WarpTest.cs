@@ -551,7 +551,7 @@ public partial class WarpTest : Node
             }
         }
         // Each orbit's globes hang in the view, outside every world: drawn in whichever is.
-        foreach (OrbitZone oz in Worlds.Orbits.Concat(Worlds.Away?.Orbits ?? new List<OrbitZone>()))
+        foreach (OrbitZone oz in Worlds.Systems.SelectMany(s => s.Orbits))
             foreach (Celestial c in oz.Bodies)
                 if (c.Globe is { } g && IsInstanceValid(g) && g.IsVisibleInTree() && (here is OrbitZone ? oz != here : oz.Bodies.All(b => b.Surface != here)))
                     problems.Add($"{oz.Name}'s globe {g.Name} still shows");

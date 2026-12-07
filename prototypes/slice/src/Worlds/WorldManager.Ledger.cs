@@ -38,7 +38,7 @@ public partial class WorldManager
         {
             if (zone == null || !zone.IsNodeReady()) continue; // not set up yet: nothing in it
             string name = NameOf(zone);
-            bool freed = IsAbroad(zone); // freed when its system is left: where each thing is goes in its record, to be put back
+            bool freed = SystemOf(zone) != Home; // freed when its system is left: where each thing is goes in its record, to be put back
             foreach (Vessel v in zone.Vessels)
             {
                 Bill items = v.Storage.Contents;
@@ -86,8 +86,8 @@ public partial class WorldManager
     /// <summary>The ledger's zone name prefix for a system out among the stars.</summary>
     static string AbroadPrefix(int star) => ZoneLedger.StarZoneOf(star) + "/";
 
-    /// <summary>The ledger keeps the records of every system out among the stars but the one you are in.</summary>
-    bool KeptInLedger(string zone) => IsStarZone(zone) && (Away == null || !zone.StartsWith(AbroadPrefix(Away.Star), StringComparison.Ordinal));
+    /// <summary>The ledger keeps the records of every system out among the stars but those in play.</summary>
+    bool KeptInLedger(string zone) => IsStarZone(zone) && !_systems.Exists(s => s.Arrived && zone.StartsWith(AbroadPrefix(s.Star), StringComparison.Ordinal));
 
     /// <summary>The totals of what is held: in play now, and kept in the ledger for systems out of play.</summary>
     internal (int Items, int Blocks) TotalsKept()
@@ -101,7 +101,7 @@ public partial class WorldManager
     /// What the ledger kept of a system's zones put back where it was, in each zone made so far: each structure from its
     /// blueprint at its place and turn with what it held and its rooms' air, each container with its contents, each under its record's id.
     /// </summary>
-    internal void Restore(Abroad a)
+    internal void Restore(SystemInPlay a)
     {
         if (a == null) return;
         foreach (SurfaceZone zone in a.Zones.ToList())

@@ -260,7 +260,7 @@ public partial class Game : Node3D
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {finding.Elapsed.TotalMilliseconds:F0} ms");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
-        Worlds.AddWorld(Zone, parked: false);
+        Worlds.AddStart(Zone);
         Draw(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         // Placed every frame from interpolated transforms, so it is not interpolated itself. The view's: outside every world.

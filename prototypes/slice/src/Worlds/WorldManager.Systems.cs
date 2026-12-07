@@ -9,29 +9,55 @@ using Slice.Vessels;
 
 namespace Slice.Worlds;
 
-/// <summary>The star systems whose worlds are made: the start's, and out among the stars the one you are in and the one a fold is making.</summary>
+/// <summary>
+/// The star systems in play, one list (the start's first): each with its worlds, its light, sky and far looks. A system a fold is
+/// making is in the list from its first world, and arrives (its things put back from the ledger) as the fold does.
+/// </summary>
 public partial class WorldManager
 {
-    /// <summary>A system out among the stars (not the start's): its star, model, light, sky and the zones made in it.</summary>
-    public sealed class Abroad
+    /// <summary>A star system with worlds made: its star, model, light, sky, far looks and the zones made in it.</summary>
+    public sealed class SystemInPlay
     {
-        public int Star;
-        public StarSystem System;
+        public int Star { get; init; }
+        public StarSystem System { get; init; }
+        public SystemShare Share { get; init; }
         public SkySystem Light;
-        public SystemShare Share;
         public GalaxySky Stars;
         public BodySurfaces Surfaces;
         public readonly List<OrbitZone> Orbits = new();
 
-        /// <summary>Every zone of it: its orbits and the surfaces in them.</summary>
-        public IEnumerable<SurfaceZone> Zones => Orbits.SelectMany(o => o.Bodies.Select(c => c.Surface).Where(s => s != null).Prepend<SurfaceZone>(o));
+        /// <summary>Its first world, made before any orbit holds it (the start world), or null.</summary>
+        public SurfaceZone First;
+
+        /// <summary>Its things are in play (put back from the ledger): false while a fold is still making it.</summary>
+        public bool Arrived;
+
+        /// <summary>Every zone of it: its orbits and the surfaces in them (its first world alone before it has an orbit).</summary>
+        public IEnumerable<SurfaceZone> Zones
+        {
+            get
+            {
+                if (Orbits.Count == 0 && First != null) yield return First;
+                foreach (OrbitZone o in Orbits)
+                {
+                    yield return o;
+                    foreach (Celestial c in o.Bodies)
+                        if (c.Surface != null) yield return c.Surface;
+                }
+            }
+        }
+
+        /// <summary>What it gives a body of it made as a world.</summary>
+        public SystemShare ShareFor(Orbiter body) => Share with { Body = body };
     }
 
-    /// <summary>The system you are in when it isn't the start's, or null at home.</summary>
-    public Abroad Away { get; internal set; }
+    readonly List<SystemInPlay> _systems = new();
 
-    /// <summary>The system a fold under way is making, till it arrives or is called off.</summary>
-    internal Abroad Coming;
+    /// <summary>Every star system in play, the start's first.</summary>
+    public IReadOnlyList<SystemInPlay> Systems => _systems;
+
+    /// <summary>The start system: parked when left, never freed (until root-fix task T3.4 frees it like any other).</summary>
+    public SystemInPlay Home => _systems[0];
 
     /// <summary>The start's star in the catalogue.</summary>
     public int HomeStar => Game.Place.Star;
@@ -43,27 +69,23 @@ public partial class WorldManager
     public StarProfile Profile => _profile ??= new StarProfile(Game.Place);
     StarProfile _profile;
 
-    /// <summary>The star whose system you are in.</summary>
-    public int StarHere => Away?.Star ?? HomeStar;
+    /// <summary>The system in play a zone is of, or null.</summary>
+    public SystemInPlay SystemOf(SurfaceZone z) => _systems.Find(s => s.Zones.Contains(z));
 
-    /// <summary>The system you are in.</summary>
-    public StarSystem SystemHere => Away?.System ?? HomeSystem;
+    /// <summary>The system in play a body is of, or null.</summary>
+    public SystemInPlay SystemOf(Orbiter body) => _systems.Find(s => IndexOf(s.System, body) >= 0);
 
-    /// <summary>What the system you are in gives a body of it made as a world, and the far looks its skies share.</summary>
-    SystemShare ShareFor(Orbiter body) => Away != null ? Away.Share with { Body = body } : Game.Place.Share(body);
-    BodySurfaces SurfacesHere => Away != null ? Away.Surfaces : Game.Surface.Sky.Surfaces;
+    /// <summary>The system in play round a star of the catalogue, or null.</summary>
+    public SystemInPlay SystemAt(int star) => _systems.Find(s => s.Star == star);
+
+    /// <summary>A system into play, from its first world (a fold makes one as it spools).</summary>
+    internal void Add(SystemInPlay system) => _systems.Add(system);
 
     /// <summary>The start system's zones wait parked while you are out among the stars.</summary>
     public bool HomeParked { get; internal set; }
 
-    /// <summary>Whether a zone is one of a system out among the stars (freed when that system is left).</summary>
-    public bool IsAbroad(SurfaceZone z) => Away != null && Away.Zones.Contains(z);
-
-    /// <summary>Whether a world is in the system you are in (the start system's, or the star's you folded to).</summary>
-    public bool InSystemHere(SurfaceZone world) => IsAbroad(world) == (Away != null);
-
-    /// <summary>A system out among the stars, let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
-    internal void FreeAbroad(Abroad a)
+    /// <summary>A system let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
+    internal void FreeSystem(SystemInPlay a)
     {
         foreach (SurfaceZone z in a.Zones.ToList())
         {
@@ -78,5 +100,6 @@ public partial class WorldManager
         a.Orbits.Clear();
         a.Stars.Release();
         a.Surfaces?.Release();
+        _systems.Remove(a);
     }
 }

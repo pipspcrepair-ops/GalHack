@@ -247,8 +247,8 @@ public partial class RulesTest : Node
     void AtAnotherStar()
     {
         GD.Print("-- gravity at another star --");
-        StarSystem system = Worlds.SystemHere;
-        GD.Print($"  at {Flight.Stars.Galaxy.Name(Worlds.StarHere)}: its system's first world {system.Home.Spec}");
+        StarSystem system = Flight.SystemHere;
+        GD.Print($"  at {Flight.Stars.Galaxy.Name(Flight.StarHere)}: its system's first world {system.Home.Spec}");
         foreach (SurfaceZone z in Worlds.AllZones().Where(z => z is not OrbitZone && z.Body != null && system.Bodies.Contains(z.Body)))
         {
             float want = Units.StandardGravity * z.Spec.GravityScale;

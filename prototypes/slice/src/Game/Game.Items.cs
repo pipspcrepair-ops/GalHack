@@ -317,15 +317,15 @@ public partial class Game
     /// A sleeper wakes again (R for the local one): just outside the pod their respawn choices name (home if flagged, else their start
     /// pod), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they fell).
     /// Not while another sleeper is waking in that pod. The local sleeper's view goes with them. A pod in another star's system than
-    /// the one you are in can't be woken in until jumps carry every sleeper (T2.8a): that is said loudly and they stay down.
+    /// the one they are in can't be woken in until jumps carry every sleeper (T2.8a): that is said loudly and they stay down.
     /// </summary>
     public bool Respawn(Sleeper s)
     {
         if (!s.Down) return false;
         CryoPod pod = Pod(s.Respawn.Wake);
-        if (pod == null || !Worlds.InSystemHere(pod.World))
+        if (pod == null || Worlds.SystemOf(pod.World) != Worlds.SystemOf(s.Body.Zone))
         {
-            GD.PushError($"{s.Respawn.Wake}: not in the system you are in ({(pod == null ? "its world is out of play" : pod.World.Name)}): waking there is a jump (T2.8a)");
+            GD.PushError($"{s.Respawn.Wake}: not in the system they are in ({(pod == null ? "its world is out of play" : pod.World.Name)}): waking there is a jump (T2.8a)");
             return false;
         }
         if (pod.Busy(_sleepers)) return false;

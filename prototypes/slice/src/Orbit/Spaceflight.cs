@@ -415,7 +415,7 @@ public partial class Spaceflight : Node
     void Toward(SurfaceZone to)
     {
         ShowSurface(false);
-        OrbitZone o = Worlds.OrbitsHere.First(z => z.Bodies.Exists(c => c.Surface == to));
+        OrbitZone o = Worlds.SystemOf(to).Orbits.First(z => z.Bodies.Exists(c => c.Surface == to));
         if (o != Orbit) InOrbitOf(o);
         _here = o.Bodies.Find(c => c.Surface == to);
         _sky = null;

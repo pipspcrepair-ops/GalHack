@@ -395,9 +395,9 @@ public sealed partial class MapLevels
         }
         Charts charts = _game.SleepersFaction.Charts;
         // Your world and its wrecks are marked only in its own system, and only while you are by it (not out at a star).
-        bool yours = Trail.AtYourStar && _game.Worlds.Away == null;
+        bool yours = Trail.AtYourStar && _game.Spaceflight.StarHere == _game.Worlds.HomeStar;
         string star = Catalogue != null && Trail.Star >= 0 ? Catalogue.Name(Trail.Star) : "Star";
-        PlanetSurface.Skies.StarSystem sysModel = Trail.AtYourStar ? _game.Worlds.SystemHere : Profile.System(Trail.Star);
+        PlanetSurface.Skies.StarSystem sysModel = Trail.AtYourStar ? _game.Spaceflight.SystemHere : Profile.System(Trail.Star);
         List<SystemEntry> bodies = Charts.Bodies(sysModel, yours ? "Your world" : "Inner world", _game.Spaceflight.Below.Sky.Days, star);
         Vector2 c = panel.GetCenter() + _sysPan;
         float unit = panel.Size.Y * 0.49f * _sysZoom;

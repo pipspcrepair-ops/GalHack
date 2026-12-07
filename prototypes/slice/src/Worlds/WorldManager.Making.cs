@@ -34,12 +34,13 @@ public partial class WorldManager
     internal string Doing;
 
     /// <summary>
-    /// The start world is made: orbit starts just over its cloud tops. This is the physics' one altitude switch, so weight,
-    /// the air and the handling model's space rules end where the crossing is.
+    /// The start world is made: its system's light, sky and far looks are its sky's, and orbit starts just over its cloud tops. This
+    /// is the physics' one altitude switch, so weight, the air and the handling model's space rules end where the crossing is.
     /// </summary>
     internal void PlanetBuilt()
     {
         SurfaceZone s = Game.Surface;
+        (Home.Light, Home.Stars, Home.Surfaces) = (s.Planet.Sky, s.Sky.Stars, s.Sky.Surfaces);
         float altitude = Rules.OrbitAltitude(s.Planet.Sky.Air.Kind.ToString());
         s.Physics.Zone.Ceiling = altitude;
         s.Stuck.Ceiling = altitude;
@@ -62,7 +63,7 @@ public partial class WorldManager
         {
             Settings = Game.Settings, View = Game, Visible = false, Surfaces = s.Sky.Surfaces,
         };
-        _orbits.Add(orbit);
+        Home.Orbits.Add(orbit);
         Ledger = new ZoneLedger(Game.LedgerFolder ?? System.IO.Path.Combine(OS.GetUserDataDir(), "zones", $"{Game.World.Seed}")) { Kept = KeptInLedger };
         orbit.Home.Surface = s;
         orbit.Days = () => Days();
@@ -96,7 +97,7 @@ public partial class WorldManager
         float ceiling = Rules.OrbitAltitude("default");
         foreach (Orbiter moon in model.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b != model.Home && b.Spec != null && Stays(Rules, model.Home, b))
                      .OrderBy(b => b != model.FuelMoon))
-            orbit.AddMoon(moon, BodyZone(moon, now: moon == model.FuelMoon), ceiling);
+            orbit.AddMoon(moon, BodyZone(moon, Home, now: moon == model.FuelMoon), ceiling);
     }
 
     /// <summary>The body whose orbit world a body is in: the body itself if it circles the star or stands far from what it circles, else what it circles, up the chain.</summary>
@@ -174,7 +175,7 @@ public partial class WorldManager
     /// <summary>Every orbit world of the system this one touches sees its body, and is seen by it: drawn whole either side of the seam between them.</summary>
     void Touch(OrbitZone orbit)
     {
-        foreach (OrbitZone other in Orbits.Concat(Away?.Orbits ?? Enumerable.Empty<OrbitZone>()))
+        foreach (OrbitZone other in SystemOf(orbit.Home.Body).Orbits)
             if (other != orbit && other.IsNodeReady() && Touches(Rules, other.Home.Body, orbit.Home.Body))
             {
                 other.See(orbit.Home);
@@ -187,13 +188,13 @@ public partial class WorldManager
     /// threads (at once, or once <see cref="SurfaceZone.Make"/> is called), waiting parked: its sky the system seen from
     /// it, its gravity its own, its crossing the same hard cap as every world's.
     /// </summary>
-    SurfaceZone BodyZone(Orbiter body, bool now)
+    SurfaceZone BodyZone(Orbiter body, SystemInPlay system, bool now)
     {
         SurfaceZone home = Game.Surface;
         float ceiling = Rules.OrbitAltitude("default");
         var zone = new SurfaceZone
         {
-            Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Data = home.Data, Spec = body.Spec, Context = new BuildContext { Share = ShareFor(body) }, SkySurfaces = SurfacesHere, Body = body,
+            Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Data = home.Data, Spec = body.Spec, Context = new BuildContext { Share = system.ShareFor(body) }, SkySurfaces = system.Surfaces, Body = body,
             MakeLater = !now, Visible = false,
         };
         AddWorld(zone);
@@ -220,13 +221,14 @@ public partial class WorldManager
     internal IEnumerable<bool> MakeOrbit(Orbiter root, Orbiter target, D3 from, Action<OrbitZone, SurfaceZone> made)
     {
         SurfaceZone start = Game.Surface;
-        StarSystem model = SystemHere;
+        SystemInPlay system = SystemOf(root);
+        StarSystem model = system.System;
         float ceiling = Rules.OrbitAltitude("default");
         OrbitZone orbit;
         if (root.Spec != null)
         {
             Doing = "its surface zone";
-            SurfaceZone home = BodyZone(root, now: true);
+            SurfaceZone home = BodyZone(root, system, now: true);
             made(null, home);
             yield return false;
             Doing = "waiting on its world";
@@ -237,21 +239,20 @@ public partial class WorldManager
             bool clear = w.Sky.Density < SurfaceWeather.NoAir;
             orbit = new OrbitZone(w, start.Data, Rules, ceiling, clear ? (_, _) => 0f : null)
             {
-                Name = "Orbit" + home.Name, Settings = Game.Settings, View = Game, Visible = false, Surfaces = SurfacesHere, DrawLater = true,
+                Name = "Orbit" + home.Name, Settings = Game.Settings, View = Game, Visible = false, Surfaces = system.Surfaces, DrawLater = true,
             };
             orbit.Home.Surface = home;
             orbit.Days = () => Days();
-            if (Away != null) Away.Orbits.Add(orbit);
-            else _orbits.Add(orbit);
+            system.Orbits.Add(orbit);
         }
-        else orbit = StarSpace(root, Away, from);
+        else orbit = StarSpace(root, system, from);
         made(orbit, orbit.Home.Surface);
         // A world's or a giant's near moons (and theirs); the star's planets, a belt's rocks and far moons are orbits of their own.
         foreach (Orbiter m in root.Kind is OrbiterKind.Star or OrbiterKind.Belt ? Enumerable.Empty<Orbiter>() : Under(model, root).ToList())
             if (m.Spec != null && OrbitOf(m) == null && Stays(Rules, root, m))
             {
                 Doing = "a moon's surface zone";
-                orbit.AddMoon(m, BodyZone(m, now: m == target), ceiling);
+                orbit.AddMoon(m, BodyZone(m, system, now: m == target), ceiling);
                 yield return false; // a surface zone a tick: each enters the scene with its own nodes
             }
         Doing = "waiting on its orbit's paint";
@@ -294,24 +295,23 @@ public partial class WorldManager
 
     /// <summary>
     /// The space round a body with no ground (a giant, the star, a belt) of the start system, or of a system out among the
-    /// stars (<paramref name="away"/>): made to enter once it is set up, waiting parked till then. Its fixed centre is its high
+    /// stars (<paramref name="system"/>): made to enter once it is set up, waiting parked till then. Its fixed centre is its high
     /// orbit (<see cref="Spaceflight.HighOrbitOf"/>) on the side toward <paramref name="from"/>, a point of the system's frame: where it is arrived at.
     /// </summary>
-    internal OrbitZone StarSpace(Orbiter body, Abroad away, D3 from)
+    internal OrbitZone StarSpace(Orbiter body, SystemInPlay system, D3 from)
     {
-        StarSystem seen = (away?.System ?? HomeSystem).SeenFrom(body);
+        StarSystem seen = system.System.SeenFrom(body);
         double days = Days();
         D3 toward = (from - seen.Position(body, days)).Normalized, inGlobe = seen.Orient(days).ToGlobe(toward);
         float high = body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? Spaceflight.HighOrbitOf(body, WarpRules.Shared) : 0f;
-        var orbit = new OrbitZone(body, away?.System ?? HomeSystem, away?.Light ?? Game.Surface.Planet.Sky, Game.Surface.Data, Rules)
+        var orbit = new OrbitZone(body, system.System, system.Light, Game.Surface.Data, Rules)
         {
             Centre = new N.Vector3((float)inGlobe.X, (float)inGlobe.Y, (float)inGlobe.Z) * high,
-            Name = "Orbit" + (away == null ? "" : $"Star{away.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
-            View = Game, Visible = false, Surfaces = away?.Surfaces ?? Game.Surface.Sky.Surfaces,
+            Name = "Orbit" + (system == Home ? "" : $"Star{system.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
+            View = Game, Visible = false, Surfaces = system.Surfaces,
         };
         orbit.Days = () => Days();
-        if (away != null) away.Orbits.Add(orbit);
-        else _orbits.Add(orbit);
+        system.Orbits.Add(orbit);
         return orbit;
     }
 
@@ -320,7 +320,7 @@ public partial class WorldManager
     {
         if (orbit != null)
         {
-            _orbits.Remove(orbit);
+            foreach (SystemInPlay s in _systems) s.Orbits.Remove(orbit);
             foreach (Celestial c in orbit.Bodies)
                 if (c.Surface != null) Free(c.Surface);
             Free(orbit);

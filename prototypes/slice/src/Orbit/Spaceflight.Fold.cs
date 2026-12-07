@@ -40,11 +40,20 @@ public partial class Spaceflight
     /// <summary>The fold drive's function (power.json's drives, the blocks' function).</summary>
     public const string FoldDrive = "fold-drive";
 
-    /// <summary>The galaxy's sky as it stands from where you are: the start world's at home, the star's own out there.</summary>
-    public GalaxySky Stars => Worlds.Away?.Stars ?? Game.Surface?.Sky?.Stars;
+    /// <summary>The star system the local sleeper is in (the view's: the sky, the maps and the drives' readouts go by it).</summary>
+    public WorldManager.SystemInPlay YourSystem => Worlds.SystemOf(Game.Zone);
+
+    /// <summary>The star whose system you are in.</summary>
+    public int StarHere => YourSystem.Star;
+
+    /// <summary>The system you are in.</summary>
+    public StarSystem SystemHere => YourSystem.System;
+
+    /// <summary>The galaxy's sky as it stands from where you are: the star's whose system you are in.</summary>
+    public GalaxySky Stars => YourSystem?.Stars;
 
     /// <summary>A star's distance from where you are, LY.</summary>
-    public float LightYearsTo(int star) => N.Vector3.Distance(Stars.Galaxy.Stars[star].Position, Stars.Galaxy.Stars[Worlds.StarHere].Position);
+    public float LightYearsTo(int star) => N.Vector3.Distance(Stars.Galaxy.Stars[star].Position, Stars.Galaxy.Stars[StarHere].Position);
 
     /// <summary>The fold crystal a jump to a star burns (whole crystals, about one a light year).</summary>
     public int CrystalTo(int star) => Game.Zone.Data.Power.Drives[FoldDrive].Burn(LightYearsTo(star));
@@ -63,7 +72,7 @@ public partial class Spaceflight
         if (v.Power.Range(FoldDrive) is not { } range) return "NOT FITTED";
         if (v.Structure.Mode != CoreMode.Flight) return "NOT IN FLIGHT";
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
-        if (star < 0 || star == Worlds.StarHere) return "HERE";
+        if (star < 0 || star == StarHere) return "HERE";
         if (v.Power.ShieldUp) return "SHIELDS UP";
         float ly = LightYearsTo(star);
         if (v.Power.JumpReach(FoldDrive) < ly) return "OUT OF RANGE";
@@ -93,7 +102,7 @@ public partial class Spaceflight
         readonly Spaceflight _f;
         readonly int _star, _from;
         Task<StarSystem> _system;
-        WorldManager.Abroad _away;
+        WorldManager.SystemInPlay _away;
         OrbitZone _zone;
         bool _arrived, _made, _warmed;
 
@@ -101,7 +110,7 @@ public partial class Spaceflight
         {
             _f = flight;
             _star = star;
-            _from = flight.Worlds.StarHere;
+            _from = flight.StarHere;
         }
 
         public string Name => _f.Stars.Galaxy.Name(_star);
@@ -179,17 +188,17 @@ public partial class Spaceflight
             return (_away?.Stars.Ready ?? true) && _warmed;
         }
 
-        /// <summary>The space round the star: at home the start system's own (a warp's to the star), out there a new system's.</summary>
+        /// <summary>The space round the star: a system in play's own (the start system's, a warp's to the star), else a new system's.</summary>
         void MakeSpace(Spaceflight flight, StarSystem system)
         {
             WorldManager worlds = flight.Worlds;
-            if (_star == worlds.HomeStar)
+            if (_away == null && worlds.SystemAt(_star) is { } inPlay)
             {
-                _zone = worlds.OrbitOf(system.Star);
+                _zone = worlds.OrbitOf(inPlay.System.Star);
                 if (_zone == null)
                 {
                     _made = true;
-                    _zone = worlds.StarSpace(system.Star, null, Facing(flight, system));
+                    _zone = worlds.StarSpace(inPlay.System.Star, inPlay, Facing(flight, inPlay.System));
                 }
                 return;
             }
@@ -197,12 +206,12 @@ public partial class Spaceflight
             if (_away == null)
             {
                 SkySystem light = SkySystem.For(system.Home.Spec);
-                _away = new WorldManager.Abroad
+                _away = new WorldManager.SystemInPlay
                 {
                     Star = _star, System = system, Light = light, Share = new SystemShare(galaxy, _star, system, system.Home, worlds.Profile.Carried(_star)),
                     Stars = new GalaxySky(galaxy, _star, galaxy.SystemSeed(_star)), // baked on a worker from now
                 };
-                worlds.Coming = _away;
+                worlds.Add(_away); // in play from now, its things put back once the fold arrives
                 return;
             }
             if (_away.Surfaces == null)
@@ -239,17 +248,17 @@ public partial class Spaceflight
             _arrived = true;
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
             WorldManager worlds = flight.Worlds;
-            WorldManager.Abroad left = worlds.Away;
-            worlds.Away = _away;
-            worlds.Coming = null;
-            if (left != null) worlds.FreeAbroad(left); // a star's system out there: freed whole
-            if (left == null) flight.ParkHome(); // the start system: parked as it was
-            if (_away == null) worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
-            worlds.Restore(worlds.Away);
+            WorldManager.SystemInPlay left = worlds.SystemOf(from), here = worlds.SystemOf(_zone);
+            here.Arrived = true;
+            bool home = left == worlds.Home;
+            if (home) flight.ParkHome(); // the start system: parked as it was
+            else worlds.FreeSystem(left); // a star's system out there: freed whole
+            if (here == worlds.Home) worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
+            else worlds.Restore(here);
             flight.Game.SleepersFaction.Charts.Visited.Add(_star);
             flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
             LeftMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            GD.Print($"[fold: the system left {(left != null ? "freed" : _away != null ? "parked" : "in play again")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
+            GD.Print($"[fold: the system left {(!home ? "freed" : here != worlds.Home ? "parked" : "in play again")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
             (_away, _zone) = (null, null); // the jump's record keeps no hold on a system once it is let go of
         }
 
@@ -257,8 +266,7 @@ public partial class Spaceflight
         {
             if (_arrived) return;
             WorldManager worlds = flight.Worlds;
-            worlds.Coming = null;
-            if (_away != null) worlds.FreeAbroad(_away);
+            if (_away != null) worlds.FreeSystem(_away);
             else if (_made) worlds.Unmake(_zone, null);
             (_away, _zone) = (null, null);
         }
@@ -311,7 +319,6 @@ public partial class Spaceflight
         yield return Game.Surface;
         foreach (OrbitZone o in Worlds.Orbits)
         {
-            if (Worlds.Away != null && Worlds.Away.Orbits.Contains(o)) continue;
             yield return o;
             foreach (Celestial c in o.Bodies)
                 if (c.Surface != null && c.Surface != Game.Surface) yield return c.Surface;

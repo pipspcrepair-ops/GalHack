@@ -187,7 +187,7 @@ public partial class FoldTest : Node
         foreach (int x in _drive.Wait(10)) yield return x;
 
         foreach (int x in FoldTo(a)) yield return x;
-        if (Worlds.StarHere != a) yield break;
+        if (Flight.StarHere != a) yield break;
         if (Shooting)
         {
             // Nose to the star: its disc fills the middle of the view.
@@ -221,7 +221,7 @@ public partial class FoldTest : Node
         GD.Print("  (set-up: a Freeholders' craft set adrift 60 m off the ship at A)");
 
         foreach (int x in FoldTo(b)) yield return x;
-        if (Worlds.StarHere != b) yield break;
+        if (Flight.StarHere != b) yield break;
         foreach (int x in Settle()) yield return x;
         Levels atB = Measure($"at {Catalogue.Name(b)}");
         Level(atA, atB, "A to B");
@@ -230,7 +230,7 @@ public partial class FoldTest : Node
 
         // Back to A from B: from another side than the first time, into the same frame.
         foreach (int x in FoldTo(a)) yield return x;
-        if (Worlds.StarHere != a) yield break;
+        if (Flight.StarHere != a) yield break;
         Lootable crate = _game.Orbit.Loot.All.FirstOrDefault(l => l.Storage.Contents["iron-ore"] == 7);
         float off = crate == null ? float.MaxValue : N.Vector3.Distance(_game.Orbit.Home.ToGlobe(crate.Position.ToNumerics()), crateOnStar);
         Check(crate != null && off < 0.5f && crate.Storage.Contents["stone"] == 3,
@@ -245,9 +245,9 @@ public partial class FoldTest : Node
 
         // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A or B comes along.
         foreach (int x in AbroadWorld()) yield return x;
-        if (Worlds.StarHere != a || _game.Orbit.Home.Body != Worlds.SystemHere.Star) yield break;
+        if (Flight.StarHere != a || _game.Orbit.Home.Body != Flight.SystemHere.Star) yield break;
         foreach (int x in FoldTo(home)) yield return x;
-        if (Worlds.StarHere != home) yield break;
+        if (Flight.StarHere != home) yield break;
         foreach (int x in Settle()) yield return x;
         Levels atHome = Measure($"round home's star, {Catalogue.Name(home)}");
         Level(atB, atHome, "B, A again and A's world, then home's star");
@@ -287,9 +287,9 @@ public partial class FoldTest : Node
     /// </summary>
     IEnumerable<int> AbroadWorld()
     {
-        StarSystem system = Worlds.SystemHere;
-        WorldManager.Abroad away = Worlds.Away;
-        string star = Catalogue.Name(Worlds.StarHere);
+        StarSystem system = Flight.SystemHere;
+        WorldManager.SystemInPlay away = Flight.YourSystem;
+        string star = Catalogue.Name(Flight.StarHere);
         // Light enough to lift off with the Skiff's jets, and near: a rocky world first, a moon if there is none.
         bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= _game.Surface.Spec.GravityScale * 1.05f;
         Orbiter world = system.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).OrderBy(o => Flight.Route(o).Au).FirstOrDefault()
@@ -300,7 +300,7 @@ public partial class FoldTest : Node
         foreach (int x in Warp(world)) yield return x;
         OrbitZone orbit = _game.Orbit;
         Celestial c = WorldManager.CelestialOf(orbit, world);
-        if (!Check(orbit == Worlds.OrbitOf(world) && c != null && away.Orbits.Contains(orbit) && Worlds.Away == away,
+        if (!Check(orbit == Worlds.OrbitOf(world) && c != null && away.Orbits.Contains(orbit) && Flight.YourSystem == away,
                 $"arrived in {name}'s orbit, a zone of {star}'s system ({orbit.Name})")) yield break;
         foreach (int x in NoGlare($"in {name}'s orbit, warped to from {star}'s high orbit")) yield return x;
         foreach (int x in _drive.Harness.UntilUp(orbit, c)) yield return x;
@@ -338,7 +338,7 @@ public partial class FoldTest : Node
         foreach (int x in Climb()) yield return x;
         if (!Check(_game.Orbit == orbit && Flight.Band >= 1f, $"up off {name} into its orbit, clear of the band")) yield break;
         foreach (int x in Warp(system.Star)) yield return x;
-        Check(_game.Orbit.Home.Body == system.Star && Worlds.Away == away && away.Orbits.Contains(_game.Orbit), $"back round {star}'s star, in its own zone ({_game.Orbit.Name})");
+        Check(_game.Orbit.Home.Body == system.Star && Flight.YourSystem == away && away.Orbits.Contains(_game.Orbit), $"back round {star}'s star, in its own zone ({_game.Orbit.Name})");
     }
 
     /// <summary>
@@ -434,10 +434,10 @@ public partial class FoldTest : Node
 
     IEnumerable<int> FoldTo(int star)
     {
-        int from = Worlds.StarHere;
+        int from = Flight.StarHere;
         SurfaceZone left = _game.Zone;
-        bool leftAbroad = Worlds.Away != null;
-        var leftZones = leftAbroad ? Worlds.Away.Zones.ToList() : new List<SurfaceZone>();
+        bool leftAbroad = Flight.YourSystem != Worlds.Home;
+        var leftZones = leftAbroad ? Flight.YourSystem.Zones.ToList() : new List<SurfaceZone>();
         float ly = Flight.LightYearsTo(star);
         int crystal = _ship.Storage.Count("fold-crystal");
         Bill hold = _ship.Storage.Contents.Clone();
@@ -475,10 +475,10 @@ public partial class FoldTest : Node
         GD.Print($"  frames through the fold: {frames}\n    {made.InTunnel:F1} s in the tunnel, longest setting-up tick {made.LongestStepMs:F1} ms ({made.LongestStep}), worst arrival tick {Flight.WorstArrivalMs:F1} ms");
         _foldFrames.Add($"{Catalogue.Name(from)} → {Catalogue.Name(star)}: {frames.Split(':')[0]}");
         OrbitZone here = _game.Orbit;
-        StarSystem system = Worlds.SystemHere;
+        StarSystem system = Flight.SystemHere;
 
         // The right star, and its own system.
-        Check(Worlds.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(star),
+        Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(star),
             $"arrived round {Catalogue.Name(star)}: the space round its star, its sky and the charts agree");
         StarSystem catalogue = StarSystem.Of(Catalogue, star, Worlds.Profile.Carried(star));
         Check(system.StarKey == Catalogue.SystemSeed(star) && Same(system, catalogue), $"its system is the catalogue star's own, built again from its seed the same: {Describe(system)}");

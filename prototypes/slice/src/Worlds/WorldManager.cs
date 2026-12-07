@@ -52,40 +52,27 @@ public partial class WorldManager : Node
 
     // ---- The worlds in play ----------------------------------------------------------------------------------------
 
-    /// <summary>Every orbit made, the start world's first.</summary>
-    readonly List<OrbitZone> _orbits = new();
-
-    /// <summary>The orbit round the start world.</summary>
-    public OrbitZone FirstOrbit => _orbits.Count > 0 ? _orbits[0] : null;
-
-    /// <summary>Every orbit zone made so far, the start world's first.</summary>
-    public IEnumerable<OrbitZone> Orbits => _orbits;
-
-    /// <summary>
-    /// Every zone in play: the start system's orbits and every surface in them (the start world alone, before its orbit is
-    /// made), and out among the stars the zones of the system you are in.
-    /// </summary>
-    public IEnumerable<SurfaceZone> AllZones()
+    /// <summary>The start world: its system's first world, the start of the list (made once its start is found).</summary>
+    internal void AddStart(SurfaceZone start)
     {
-        if (_orbits.Count == 0) yield return Game.Surface;
-        foreach (OrbitZone o in Orbits)
-        {
-            yield return o;
-            foreach (Celestial c in o.Bodies)
-                if (c.Surface != null) yield return c.Surface;
-        }
-        if (Away != null)
-            foreach (SurfaceZone z in Away.Zones) yield return z;
+        _systems.Add(new SystemInPlay { Star = HomeStar, System = HomeSystem, Share = Game.Place.Share(HomeSystem.Home), First = start, Arrived = true });
+        AddWorld(start, parked: false);
     }
 
-    /// <summary>Every surface of the system.</summary>
+    /// <summary>The orbit round the start world.</summary>
+    public OrbitZone FirstOrbit => Home.Orbits.Count > 0 ? Home.Orbits[0] : null;
+
+    /// <summary>Every orbit zone of the start system made so far, the start world's first.</summary>
+    public IEnumerable<OrbitZone> Orbits => Home.Orbits;
+
+    /// <summary>Every zone in play: every zone of each system whose things are in play (not one a fold is still making), the start's first.</summary>
+    public IEnumerable<SurfaceZone> AllZones() => _systems.Where(s => s.Arrived).SelectMany(s => s.Zones);
+
+    /// <summary>Every surface in play.</summary>
     public IEnumerable<SurfaceZone> AllSurfaces() => AllZones().Where(z => z is not OrbitZone);
 
-    /// <summary>The orbit a body is in (as its globe or a moon of it), or null if it has none yet: the start system's, or the one you are in.</summary>
-    public OrbitZone OrbitOf(Orbiter body) => OrbitsHere.FirstOrDefault(o => o.Bodies.Exists(c => c.Body == body));
-
-    /// <summary>The start system's orbits, and those of the star you folded to.</summary>
-    internal IEnumerable<OrbitZone> OrbitsHere => Orbits.Concat(Away?.Orbits ?? Enumerable.Empty<OrbitZone>());
+    /// <summary>The orbit a body is in (as its globe or a moon of it), or null if it has none yet.</summary>
+    public OrbitZone OrbitOf(Orbiter body) => SystemOf(body)?.Orbits.Find(o => o.Bodies.Exists(c => c.Body == body));
 
     /// <summary>The body in an orbit zone, or null.</summary>
     public static Celestial CelestialOf(OrbitZone o, Orbiter body) => o?.Bodies.Find(c => c.Body == body);
@@ -104,7 +91,7 @@ public partial class WorldManager : Node
     /// <summary>The game goes: an orbit made that never entered the scene goes with it.</summary>
     void FreeLoose()
     {
-        foreach (OrbitZone o in Orbits.ToList())
+        foreach (OrbitZone o in _systems.SelectMany(s => s.Orbits).ToList())
             if (IsInstanceValid(o) && !o.IsInsideTree()) o.Free();
     }
 
@@ -116,22 +103,18 @@ public partial class WorldManager : Node
     /// </summary>
     public Slice.Game.WorldKey WorldKeyOf(SurfaceZone z)
     {
-        Abroad of = new[] { Away, Coming }.FirstOrDefault(a => a != null && a.Zones.Contains(z));
-        StarSystem system = of == null ? HomeSystem : of.System;
-        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? system.Home;
-        return Slice.Game.WorldKey.At(Game.World.Seed, of == null ? HomeStar : of.Star, IndexOf(system, body), z is OrbitZone ? Slice.Game.Layer.Orbit : Slice.Game.Layer.Surface);
+        SystemInPlay of = SystemOf(z) ?? Home;
+        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? of.System.Home;
+        return Slice.Game.WorldKey.At(Game.World.Seed, of.Star, IndexOf(of.System, body), z is OrbitZone ? Slice.Game.Layer.Orbit : Slice.Game.Layer.Surface);
     }
 
-    /// <summary>A body's short name in the records: its place in the system's list; out among the stars, the star's too (a body of the system you are in, or of the one a fold is making).</summary>
+    /// <summary>A body's short name in the records: its place in the system's list; out among the stars, the star's too.</summary>
     string KeyOf(Orbiter body)
     {
         if (IndexOf(HomeSystem, body) is >= 0 and int i) return "b" + i;
-        Abroad of = AbroadOf(body);
+        SystemInPlay of = SystemOf(body);
         return of == null ? "b-1" : $"s{of.Star}b{IndexOf(of.System, body)}";
     }
-
-    /// <summary>The system out among the stars a body is of: the one you are in, or the one a fold is making.</summary>
-    Abroad AbroadOf(Orbiter body) => new[] { Away, Coming }.FirstOrDefault(a => a != null && IndexOf(a.System, body) >= 0);
 
     static int IndexOf(StarSystem model, Orbiter body)
     {
@@ -147,7 +130,7 @@ public partial class WorldManager : Node
     public string NameOf(SurfaceZone z)
     {
         // Out among the stars: by the star, then the body's key in its system.
-        if (new[] { Away, Coming }.FirstOrDefault(a => a != null && a.Zones.Contains(z)) is { } of)
+        if (SystemOf(z) is { } of && of != Home)
             return AbroadPrefix(of.Star) + (z is OrbitZone a ? ZoneLedger.Orbit + "/" + KeyOf(a.Home.Body) : ZoneLedger.Surface + "/" + KeyOf(z.Body));
         OrbitZone start = FirstOrbit;
         if (z is OrbitZone o) return o == start ? ZoneLedger.Orbit : ZoneLedger.Orbit + "/" + KeyOf(o.Home.Body);
