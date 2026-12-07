@@ -30,9 +30,9 @@ namespace Slice.Tests;
 /// true bearing, fold crystal spent one a light year, the sleeper and the ship's hold come along, nothing of the old system
 /// left (light, sky, gravity, weather, sound, the controls), the zone left freed and the counts (nodes, objects, physics
 /// bodies, memory, textures) level. Back at A, come from B's side, what was left at A is put back, in a zone with the same
-/// frame as before (T2.4: a zone's frame is its world's alone). Then a warp to one of A's own worlds, landed on (its ground,
-/// gravity, air and life its own, nothing of home's world showing), lifted off, a warp back to A's star, and a fold home:
-/// level again, and all that was left at home as it was; then the warp on to the start world.
+/// frame as before (T2.4: a zone's frame is its world's alone). Back home, all that was left there is as it was, and on to the
+/// start world: level with the start. Then a fold to A again, a warp to one of A's own worlds, landed on (its ground, gravity,
+/// air and life its own, nothing of home's world showing), lifted off, a warp back to A's star, and a fold home: level again.
 ///
 /// The one shortcut is the setup, printed: the ship is set down whole, crystal in its hold, in Creative's free power.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/FoldTest.tscn   (-- --minspec=1: 4 cores, lowest settings)
@@ -243,14 +243,11 @@ public partial class FoldTest : Node
         Check(theirs != null && !marked,
             $"back at A, the Freeholders' craft left there is put back still theirs: the visor doesn't mark it as yours ({(theirs == null ? "missing" : $"claim {theirs.Structure.Claim}")})");
 
-        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A or B comes along.
-        foreach (int x in AbroadWorld()) yield return x;
-        if (Flight.StarHere != a || _game.Orbit.Home.Body != Flight.SystemHere.Star) yield break;
         foreach (int x in FoldTo(home)) yield return x;
         if (Flight.StarHere != home) yield break;
         foreach (int x in Settle()) yield return x;
         Levels atHome = Measure($"round home's star, {Catalogue.Name(home)}");
-        Level(atB, atHome, "B, A again and A's world, then home's star");
+        Level(atB, atHome, "B, A again, then home's star");
         bool same = SameAsLeft(homeLeft, out string changed);
         Check(same, $"home waited as it was left: {homeLeft.Count} holders, the same items and blocks in the same zones{changed}");
 
@@ -263,6 +260,16 @@ public partial class FoldTest : Node
         Check(SameAsLeft(homeLeft, out changed), $"and everything left at home is there{changed}");
         Levels back = Measure("back in the start world's orbit");
         Level(baseline, back, "home, A, B, A again and home");
+
+        // Down onto one of A's own worlds and back up, back to A's star, and home: nothing of A comes along.
+        foreach (int x in FoldTo(a)) yield return x;
+        if (Flight.StarHere != a) yield break;
+        foreach (int x in AbroadWorld()) yield return x;
+        if (Flight.StarHere != a || _game.Orbit.Home.Body != Flight.SystemHere.Star) yield break;
+        foreach (int x in FoldTo(home)) yield return x;
+        if (Flight.StarHere != home) yield break;
+        foreach (int x in Settle()) yield return x;
+        Level(atHome, Measure($"round home's star again, {Catalogue.Name(home)}"), "A's world, then home's star again");
 
         // The fold drive taken out, a star targeted, J: the readout says NOT FITTED.
         Int3 drive = _ship.Structure.Cells().First(c => _ship.Structure.TypeOf(c.block).Id == "fold-drive-t1").pos;
