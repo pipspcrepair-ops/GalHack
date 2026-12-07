@@ -154,6 +154,44 @@ public partial class VehicleGroundTest : Node
         return Separation(new[] { ((Shape3D)hull, new Transform3D(b, bike.Position + b * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f))) }, null, mask);
     }
 
+    /// <summary>How far round a forced upset's spot nothing but the ground may be solid, m: the bike rights itself and rides a second off (up to 20 m).</summary>
+    const float OpenClearance = 20f;
+
+    /// <summary>
+    /// Open ground for a forced upset near a point: a flat spot, dry, where nothing but the ground is solid (no place's blocks, no
+    /// structure or hull) within <see cref="OpenClearance"/> each way from the ground to 4 m over it; the nearest found, and how clear it is.
+    /// </summary>
+    Vector3 OpenGround(Vector3 near, out float clear)
+    {
+        var play = new Playthrough(_game);
+        Vector3 best = near;
+        clear = Clearance(near);
+        for (int k = 0; k < 16 && clear < OpenClearance; k++)
+        {
+            Vector3 spot = play.FlatSpot(near, 25f + 20f * k, startAngle: k * 0.9f, span: 6f);
+            if (_game.Zone.Planet.WaterSurfaceAt(spot) != null) continue;
+            float c = Clearance(spot);
+            if (c > clear) (best, clear) = (spot, c);
+        }
+        return best;
+    }
+
+    /// <summary>How far each way round a spot nothing but the ground is solid, m (in 4 m steps, to <see cref="OpenClearance"/>).</summary>
+    float Clearance(Vector3 spot)
+    {
+        var space = _game.Zone.GetWorld3D().DirectSpaceState;
+        Node ground = _game.Zone.Streamer;
+        float ok = 0f;
+        for (float r = 4f; r <= OpenClearance; r += 4f)
+        {
+            var q = new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D { Size = new Vector3(2f * r, 3.6f, 2f * r) }, Transform = new Transform3D(Basis.Identity, spot + Vector3.Up * 2.2f), CollisionMask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull, Margin = 0f };
+            bool other = space.IntersectShape(q, 32).Any(d => d["collider"].AsGodotObject() is not Node n || n.GetParent() != ground);
+            if (other) break;
+            ok = r;
+        }
+        return ok;
+    }
+
     /// <summary>A ridden bike's case: the rider stays seated throughout; afterwards it takes the throttle and rides off.</summary>
     sealed class Watch
     {
@@ -352,6 +390,12 @@ public partial class VehicleGroundTest : Node
         foreach (var (what, roll, sink) in new[] { ("laid upside down", MathF.PI, 0f), ("laid on its side", MathF.PI / 2f, 0f), ("laid on its side half buried", MathF.PI / 2f, 0.7f) })
         {
             _segment = what;
+            // Each upset sets up its own ground: open and flat, clear of any place's blocks or structure, never where the last case's
+            // ride-off left the bike (a set-down at the terrain's height inside a place's blocks was found 1 m into them).
+            Vector3 open = OpenGround(bike.Position, out float clear);
+            Check(clear >= OpenClearance, $"{mode}, hover bike, {what}: set down on open ground, nothing but the ground solid within {OpenClearance:F0} m (at {open}; clear {clear:F0} m)");
+            bike.Position = open + Vector3.Up * 0.6f;
+            bike.Velocity = Vector3.Zero;
             foreach (int x in Observe(bike, new Watch(), 30, () => Steady(bike))) yield return x;
             w = new Watch();
             bike.Lay(new Basis(bike.Forward, roll));
