@@ -40,8 +40,11 @@ public partial class Spaceflight
     /// <summary>The fold drive's function (power.json's drives, the blocks' function).</summary>
     public const string FoldDrive = "fold-drive";
 
-    /// <summary>The star system the local sleeper is in (the view's: the sky, the maps and the drives' readouts go by it).</summary>
-    public WorldManager.SystemInPlay YourSystem => Worlds.SystemOf(Game.Zone);
+    /// <summary>
+    /// The star system the local sleeper is in, by their own body's world (travel is theirs: the drives' reach and readouts, the sky
+    /// and the maps go by it).
+    /// </summary>
+    public WorldManager.SystemInPlay YourSystem => Worlds.SystemOf(Game.Local.Body.Zone);
 
     /// <summary>The star whose system you are in.</summary>
     public int StarHere => YourSystem.Star;
@@ -49,8 +52,8 @@ public partial class Spaceflight
     /// <summary>The system you are in.</summary>
     public StarSystem SystemHere => YourSystem.System;
 
-    /// <summary>The galaxy's sky as it stands from where you are: the star's whose system you are in.</summary>
-    public GalaxySky Stars => YourSystem?.Stars;
+    /// <summary>The galaxy's sky as it stands from where you are: the star's whose system you are in (none before the local sleeper wakes).</summary>
+    public GalaxySky Stars => Game.Local == null ? null : YourSystem.Stars;
 
     /// <summary>A star's distance from where you are, LY.</summary>
     public float LightYearsTo(int star) => N.Vector3.Distance(Stars.Galaxy.Stars[star].Position, Stars.Galaxy.Stars[StarHere].Position);

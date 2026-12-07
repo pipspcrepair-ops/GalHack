@@ -102,7 +102,7 @@ public partial class WorldManager
         }
         a.Orbits.Clear();
         a.Stars.Release();
-        a.Surfaces?.Release();
+        if (a.Surfaces != null) a.Surfaces.Release(); // none yet when a fold is called off before its far looks' array is made (made a tick after the system joins, so no one tick pays for both)
         _systems.Remove(a);
     }
 }
