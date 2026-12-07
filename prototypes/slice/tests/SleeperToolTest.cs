@@ -634,15 +634,31 @@ public partial class SleeperToolTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
         int restored = Tool.Restored;
         float first = -1f;
+        // Held at where it stood till it stands again; then, as a mend goes to the block a look lands on, aimed where a look lands on it
+        // (from here its centre may lie behind a neighbour).
         foreach (int x in _drive.LookAt(Centre(v, gone), 6)) yield return x;
-        for (int i = 0; i < 480 && !(s.Has(gone) && s.Get(gone).Hp >= s.StatsOf(s.Get(gone)).MaxHp - 0.01f); i++)
+        for (int i = 0; i < 240 && !s.Has(gone); i++)
         {
             _drive.Face(Centre(v, gone));
             _game.Controls.Primary = true;
             yield return 0;
-            if (first < 0f && s.Has(gone)) first = s.Get(gone).Hp;
         }
         _game.Controls.Primary = false;
+        if (s.Has(gone))
+        {
+            first = s.Get(gone).Hp;
+            Vector3 at = Vector3.Zero;
+            foreach (int x in InSight(v, gone, a => at = a)) yield return x;
+            GD.Print($"  (restore: the block {gone} back at {first:F0}, aimed at {at}, from {_game.Survivor.WorldFeet})");
+            foreach (int x in _drive.LookAt(at, 6)) yield return x;
+            for (int i = 0; i < 480 && s.Get(gone).Hp < s.StatsOf(s.Get(gone)).MaxHp - 0.01f; i++)
+            {
+                _drive.Face(at);
+                _game.Controls.Primary = true;
+                yield return 0;
+            }
+            _game.Controls.Primary = false;
+        }
         float full = s.Has(gone) ? s.StatsOf(s.Get(gone)).MaxHp : 1f;
         Check(s.Has(gone) && s.TypeOf(s.Get(gone)) == s.TypeOf(was) && first > 0f && first <= full * 0.2f && s.Get(gone).Hp >= full - 0.01f && Tool.Restored == restored + 1,
             $"with its bill in the bag, repair restores it where it stood: back at {first:F0} of {full:F0}, then filled whole (last: {Tool.LastMend})");
