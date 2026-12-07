@@ -39,6 +39,18 @@ public partial class InfraLayer : Node3D
         public abstract void Emit(TileBuilder b);
     }
 
+    /// <summary>
+    /// A piece that can be taken away for good (an ore tell, the world's dressing): drawn and made solid apart from the tile's own, under its
+    /// id (<see cref="TileBuilder.Part"/>), and drawn again without it once it is in the world's felled (<see cref="UpdateBreakables"/>).
+    /// </summary>
+    public abstract class BreakablePiece : Piece
+    {
+        public override void Emit(TileBuilder b) => Into(b.Breakables ??= new TileBuilder(b.World, b.OriginX, b.OriginZ));
+
+        /// <summary>Draws it into a tile's breakables (nothing if it is gone).</summary>
+        public abstract void Into(TileBuilder b);
+    }
+
     sealed class Tile
     {
         public int Ix, Iz;
@@ -49,8 +61,8 @@ public partial class InfraLayer : Node3D
         public Queue<Func<Node3D>> Steps;
         public bool Done => Node != null && Steps != null && Steps.Count == 0;
         /// <summary>A tell here was broken: its rocks are built again, and this is that job.</summary>
-        public bool TellsStale;
-        public Task<TileBuilder> TellJob;
+        public bool BreakablesStale;
+        public Task<TileBuilder> BreakablesJob;
         public readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
     }
 
@@ -253,7 +265,7 @@ public partial class InfraLayer : Node3D
                 }
             }
             if (waiting && tile.Done && TileLog.Count < 4096) TileLog.Add((tile.Clock.Elapsed.TotalSeconds, TileDistance(tile.Ix, tile.Iz, cx, cz)));
-            if (tile.Done) UpdateTells(tile, key);
+            if (tile.Done) UpdateBreakables(tile, key);
             if (tile.Node != null)
             {
                 // Written only when it changes: a same-spot write still tells every body and mesh under the node.
@@ -272,22 +284,22 @@ public partial class InfraLayer : Node3D
     }
 
     /// <summary>Swaps a tile's tells for a build without the ones broken since, and starts that build when one is due.</summary>
-    void UpdateTells(Tile tile, long key)
+    void UpdateBreakables(Tile tile, long key)
     {
-        if (tile.TellJob is { IsCompleted: true })
+        if (tile.BreakablesJob is { IsCompleted: true })
         {
-            TileBuilder built = tile.TellJob.Result;
-            tile.TellJob = null;
-            if (tile.Node.GetNodeOrNull("Tells") is Node old)
+            TileBuilder built = tile.BreakablesJob.Result;
+            tile.BreakablesJob = null;
+            if (tile.Node.GetNodeOrNull("Breakables") is Node old)
             {
-                old.Name = "Tells gone"; // the old node stays in the tree to the end of the frame
+                old.Name = "Breakables gone"; // the old node stays in the tree to the end of the frame
                 old.QueueFree();
             }
-            if (built.HasContent) tile.Node.AddChild(built.ToNode("Tells"));
+            if (built.HasContent) tile.Node.AddChild(built.ToNode("Breakables"));
         }
-        if (!tile.TellsStale || tile.TellJob != null || !Pieces.TryGetValue(key, out var pieces)) return;
-        tile.TellsStale = false;
-        tile.TellJob = Task.Run(() => TellsOf(tile, pieces));
+        if (!tile.BreakablesStale || tile.BreakablesJob != null || !Pieces.TryGetValue(key, out var pieces)) return;
+        tile.BreakablesStale = false;
+        tile.BreakablesJob = Task.Run(() => BreakablesOf(tile, pieces));
     }
 
     double TileDistance(int ix, int iz, double cx, double cz)
@@ -902,7 +914,7 @@ public sealed partial class TileBuilder
     /// <summary>The list faces go into now (<see cref="Part"/>).</summary>
     List<Vector3> Faces => Part == 0 ? Collision : PartFaces.TryGetValue(Part, out var held) ? held : PartFaces[Part] = new List<Vector3>();
     /// <summary>The tile's ore tells, on their own: a broken one takes its rock and collider with it, and the rest of the tile stands.</summary>
-    public TileBuilder Tells;
+    public TileBuilder Breakables;
     public bool HasContent => Mesh.Triangles > 0;
 
     /// <summary>
@@ -912,7 +924,7 @@ public sealed partial class TileBuilder
     public TileBuilder Cut()
     {
         DecoCut.Apply(Mesh, floor: false, ground: GroundUnder(Mesh.AllTriangles()));
-        Tells?.Cut();
+        Breakables?.Cut();
         return this;
     }
 
@@ -1143,7 +1155,7 @@ public sealed partial class TileBuilder
     {
         var steps = new Queue<Func<Node3D>>();
         if (Mesh.Triangles > 0) steps.Enqueue(() => new MeshInstance3D { Mesh = DecoGodot.ToMesh(Mesh), Name = "Mesh" });
-        if (Tells is { HasContent: true }) steps.Enqueue(() => Tells.ToNode("Tells"));
+        if (Breakables is { HasContent: true }) steps.Enqueue(() => Breakables.ToNode("Breakables"));
         foreach (var make in Extra) steps.Enqueue(make);
         return steps;
     }

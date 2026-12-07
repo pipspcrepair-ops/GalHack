@@ -10,6 +10,7 @@ using GalHack.Structures;
 using Godot;
 using Slice.Surface;
 using PhysicsSandbox.Bridges;
+using ShipHandling.Handling;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
 using TInt3 = TerrainDigging.Terrain.Int3;
@@ -17,22 +18,48 @@ using TInt3 = TerrainDigging.Terrain.Int3;
 namespace Slice.Vessels;
 
 /// <summary>
-/// A wreck claimed where it lies, and lifted free of the ground it came down in: capital-base's clean lift-off
-/// (design, "Clean liftoff"). The ground the hull is embedded in is cut along the straight climb (CutFree), it
-/// crumbles away, and once the terrain's colliders match the cut the hull climbs straight up through it at the
-/// climb speed (LiftOff), then the pilot has it.
+/// A structure lifted free of the ground it is keyed into (built into it, buried in it, or a wreck lying where it came
+/// down): capital-base's clean lift-off (design, "Clean liftoff"). Only when its engines really lift it is the ground it is
+/// embedded in cut along the straight climb (CutFree), crumbling away through the spool-up; once the terrain's colliders
+/// match the cut the hull climbs straight up through it at the climb speed (LiftOff), then the pilot has it.
 /// </summary>
 public sealed partial class Vessel : ILiftHull
 {
     /// <summary>
     /// The design's reference limits for a lift-off: up to 100 m of climb and 20,000 cells of ground cut, never bedrock.
-    /// The clearance round each block is half a metre: with capital-base's 0.75 m every hull lying in the ground loses two
-    /// layers of ground under its whole keel, and a capital ship's keel alone is past the limit.
+    /// The clearance is a metre to each block's sides and over it, and none under it (it climbs away from what is under it):
+    /// the ground's smooth faces stand up to a cell off the cells left whole, and at half a metre they met a hull's sides on
+    /// the way up and wedged it (T1.16: canyon and barren starts).
     /// </summary>
-    public static readonly CapitalRules.LiftoffData LiftRules = new() { MaxClimb = 100f, MaxCells = 20000, Margin = 0.5f, MinClimb = 3f, ClearBand = 3f, ClimbSpeed = 3f };
+    public static readonly CapitalRules.LiftoffData LiftRules = new() { MaxClimb = 100f, MaxCells = 20000, Margin = 1f, MinClimb = 3f, ClearBand = 3f, ClimbSpeed = 3f };
+
+    /// <summary>
+    /// Only its bare blocks, swept up the climb: what holds it in the ground, with nothing cut round it. Each is a hair under
+    /// its size, so a block whose face lies on a cell's edge never reads the next column's ground as over it (a ship on its
+    /// legs on a slope is standing, not keyed in).
+    /// </summary>
+    static readonly CapitalRules.LiftoffData Bare = new() { MaxClimb = LiftRules.MaxClimb, MaxCells = int.MaxValue, Margin = -0.05f, MinClimb = 0f, ClearBand = LiftRules.ClearBand };
 
     /// <summary>The lift-off under way, or the last one.</summary>
     public LiftOff Lifting { get; private set; }
+
+    /// <summary>
+    /// A lift-off under way: it flies the hull until the climb is done. A hover hull has no climb of its own (its plates hold it
+    /// at their ride height over what is under it): cut free, its pilot has it.
+    /// </summary>
+    public bool LiftingOff => Lifting != null && Lifting.Phase switch
+    {
+        LiftOffPhase.Cutting => true,
+        LiftOffPhase.Climbing => Structure.Mode != CoreMode.Hover,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Keyed into the ground (capital-base's rule): its blocks' straight climb meets ground, inside them or over them (ground
+    /// over any part of a block counts, though the cell's middle lies past its edge). A structure so set is held where it
+    /// stands in Flight or Hover until lift-off cuts it free.
+    /// </summary>
+    bool KeyedIn() => PlanCut(Bare) is { } plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
 
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
@@ -87,14 +114,86 @@ public sealed partial class Vessel : ILiftHull
         return null;
     }
 
+    /// <summary>The spool-up: ticks of lift over which the cut crumbles, before the hull moves (design: "a few seconds").</summary>
+    const int SpoolTicks = 180;
+
+    /// <summary>The cut, planned once at the first tick its engines lift it, the ticks of lift it has had and the last ground it cut.</summary>
+    CutPlan _cut;
+    int _spool, _cutDone;
+    GalHack.Terrain.PlanetEdit _cutLast;
+    double _planMs;
+
+    /// <summary>The pilot's hands on a held hull this tick: they strain it against the ground, never fly it.</summary>
+    PilotInput? _strain;
+
+    /// <summary>Its pilot's hands this tick, while it is held (the flight model judges what they do in <see cref="TickHeld"/>).</summary>
+    public void Strain(PilotInput hands) => _strain = hands;
+
     /// <summary>
-    /// Cuts the hull free and starts it climbing. The plan is capital-base's: every terrain cell within the margin of
-    /// a block anywhere along the straight climb is cut first (bedrock refuses); the hull then rises through the
-    /// cut. Returns the plan (its refusal says why it can't go).
+    /// Each tick it is held keyed into the ground: if its engines really lift it (the flight model's own step, its live power
+    /// and fuel, its thrust against its weight here), the cut along its straight climb (planned at the first such tick,
+    /// capital-base's: every terrain cell within the margin of a block anywhere along the climb, bedrock refusing) crumbles a
+    /// share at a time through the spool-up; once it has all crumbled the hull climbs through it. With no lift nothing crumbles
+    /// and the console says why; throttled down, the crumbling stops where it is.
     /// </summary>
-    public CutPlan LiftOff()
+    void TickHeld(float dt)
     {
-        var clock = Stopwatch.StartNew();
+        PilotInput? hands = _strain;
+        _strain = null;
+        if (hands is not PilotInput input || !input.AnyThrust || Flight == null || Controller == null) return;
+        if (!Flight.Lifts(Body, Controller.Zone, input, dt))
+        {
+            if ((ModeWarning ?? Controller.Stats.LiftWarning) is string why) Controller.Say(why);
+            return;
+        }
+        if (_cut == null)
+        {
+            if (_refused > 0) return;
+            var clock = Stopwatch.StartNew();
+            CutPlan plan = PlanCut(LiftRules);
+            _planMs = clock.Elapsed.TotalMilliseconds;
+            if (!plan.Ok || TrappedForHover(plan) is string)
+            {
+                Controller.Say(plan.Refusal ?? TrappedForHover(plan));
+                _refused = 600; // asked again after a while: the player may have dug it out by hand
+                return;
+            }
+            (_cut, _spool) = (plan, 0);
+        }
+        _spool++;
+        int due = (int)((long)_cut.Cells.Count * _spool / SpoolTicks);
+        if (due > _cutDone)
+        {
+            _cutLast = Zone.Edits.DigCells(_cut.Cells.GetRange(_cutDone, due - _cutDone));
+            _cutDone = due;
+            Crumble(_cutLast);
+        }
+        if (_spool < SpoolTicks) return;
+        Lifting = new LiftOff(this, _cut, _cutLast, _planMs);
+        Body.Asleep = false;
+        (_cut, _cutLast, _cutDone) = (null, null, 0);
+    }
+
+    /// <summary>
+    /// Hover is a soft force (owner, 7 Dec: "It's trapped"): plates lift a hull only their ride height over what is under it.
+    /// Keyed in deeper than that (the cut plan's climb, less its clear band: how far it must rise before every block's top is
+    /// level with the ground that was over it), it can't lift off in Hover: nothing is cut, and the console says why. The
+    /// player digs it out, or lifts it in Flight. Null when it isn't trapped.
+    /// </summary>
+    string TrappedForHover(CutPlan plan)
+    {
+        if (Structure.Mode != CoreMode.Hover || Flight.Stats is not { } stats) return null;
+        float under = plan.Climb - LiftRules.ClearBand;
+        return under > stats.RideHeight ? $"TRAPPED · TOO DEEP FOR HOVER · {under:F1} m UNDER · PLATES REACH {stats.RideHeight:F1} m" : null;
+    }
+
+    /// <summary>
+    /// The cut along the straight climb from where it stands, under a set of rules (nothing is cut). The rules' clearance is
+    /// to each block's sides and over it, never under it: each box handed to CutFree (which grows it the same all round) is
+    /// raised by half the clearance and shortened by as much, so grown, its underside stays the block's own.
+    /// </summary>
+    CutPlan PlanCut(CapitalRules.LiftoffData rules)
+    {
         float cell = Structure.Grid.CellSize;
         // Each block's lever arm is from the hull's middle, which is what it would turn about as it levels.
         var centres = new List<N.Vector3>();
@@ -103,23 +202,19 @@ public sealed partial class Vessel : ILiftHull
         foreach (N.Vector3 c in centres) middle += c;
         middle /= Math.Max(1, centres.Count);
         var boxes = new List<BlockBox>(centres.Count);
-        foreach (N.Vector3 at in centres) boxes.Add(new BlockBox(at, Body.Rotation, new N.Vector3(cell * 0.5f), (at - middle).Length()));
+        float lift = rules.Margin * 0.5f;
+        N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, Body.Rotation) * lift, half = new(cell * 0.5f, cell * 0.5f - lift, cell * 0.5f);
+        foreach (N.Vector3 at in centres) boxes.Add(new BlockBox(at + up, Body.Rotation, half, (at - middle).Length()));
         float tilt = MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, Body.Rotation), N.Vector3.UnitY);
-        var store = Zone.Planet.Terrain.Store;
-        CutPlan plan = CutFree.Plan(boxes, tilt, LiftRules, c => store.Check(c, TerrainDigging.Terrain.EditKind.Tool));
-        if (!plan.Ok) return plan;
-        GalHack.Terrain.PlanetEdit edit = Zone.Edits.DigCells(plan.Cells);
-        Crumble(edit);
-        Lifting = new LiftOff(this, plan, edit, clock.Elapsed.TotalMilliseconds);
-        Body.Asleep = false;
-        return plan;
+        // The ground it stands in, through the world's Ground service (none there: nothing to cut).
+        return CutFree.Plan(boxes, tilt, rules, c => Zone.Grounds.Check(c, TerrainDigging.Terrain.EditKind.Tool));
     }
 
     /// <summary>The ground falls away from the hull in grit and dust as it is cut.</summary>
     void Crumble(GalHack.Terrain.PlanetEdit edit)
     {
         if (Zone.Dust == null) return;
-        int every = Math.Max(1, edit.Removed.Count / 60);
+        int every = Math.Max(1, edit.Removed.Count / 8);
         for (int i = 0; i < edit.Removed.Count; i += every)
         {
             TInt3 c = edit.Removed[i].Cell;
@@ -130,7 +225,7 @@ public sealed partial class Vessel : ILiftHull
     /// <summary>Each tick while it climbs: capital-base's lift-off steps it against the surface's ground.</summary>
     void TickLift(float dt)
     {
-        if (Lifting == null || Lifting.Phase == LiftOffPhase.Done || Flight == null) return;
+        if (!LiftingOff || Flight == null) return;
         Lifting.Step(_ground ??= new SurfaceGround(Zone), dt);
     }
 

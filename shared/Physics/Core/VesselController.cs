@@ -106,6 +106,12 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>Landed and settled: not simulated at all until thrust wakes it.</summary>
     public bool Frozen { get; private set; }
 
+    /// <summary>
+    /// Held where it stands, keyed into the ground (it is landed and stays so): nothing wakes it, not thrust, an edit or a knock,
+    /// so it never simulates until whoever holds it lets go (a lift-off that has cut it free).
+    /// </summary>
+    public bool Held;
+
     /// <summary>Landed and not flown off since (see <see cref="FlightMotion.Parked"/>).</summary>
     public bool Parked { get; private set; }
     public bool Settling => _settleLeft > 0f;
@@ -201,6 +207,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// </summary>
     public void Wake(Body body, bool footingGone = false)
     {
+        if (Held) return;
         // Only what stood on something can lose it: one put down landed where nothing touches it yet is as it was.
         _footingGone |= footingGone && (Frozen || Settling) && (Gear is { Contact: true } || _restAt != null);
         Frozen = false;
@@ -475,6 +482,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// </summary>
     bool TryWake(PhysicsWorld world, Body body)
     {
+        if (Held) return false;
         // In no gravity a turn wakes it too: a Skiff come to rest at a warp's arrival could not turn till it thrust.
         if (!Flight.Seated || !(Flight.AnyThrust || Flight.AnyTurn && Zone.Gravity <= 0f)) return false;
         if (!Stats.CanLiftOff && Zone.Gravity > 0f)

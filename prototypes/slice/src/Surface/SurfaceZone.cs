@@ -366,7 +366,8 @@ public partial class SurfaceZone : Node3D
         if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
 
         Edits = new PlanetEdits(Planet.Terrain, Streamer, Physics);
-        Edits.Edited += edit => Infra.GroundDug(edit.Removed); // an ore rock doesn't hang on over a hole
+        Edits.Edited += edit => Infra.GroundDug(edit.Removed); // an ore rock or a piece of the world's dressing doesn't hang on over a hole
+        Infra.Broke += foot => { if (Dust != null) Dust.Puff(foot, Grit(foot), 1.4f); }; // it crumbles away with its ground
         Edits.Edited += edit => DugDry(edit.Removed);
         Edits.Edited += edit => Wildlife.Dug(edit.Removed); // what stood over it falls in
         Edits.Edited += _ => Light.Touch();

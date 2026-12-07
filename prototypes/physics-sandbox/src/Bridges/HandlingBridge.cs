@@ -83,6 +83,25 @@ public sealed class HandlingFlight : IFlightRules
         return new VesselStats(_live.IsHover, _live.CanLiftOff, _live.RideHeight, warning);
     }
 
+    /// <summary>
+    /// Whether its engines lift it this tick with these hands on the controls: the flight model's own step, from rest, under the
+    /// world's gravity and its live power, rises (its upward thrust beats its weight; in Hover, its plates' lift does). A hull held keyed into the ground strains
+    /// against it this way, unmoved; nothing here moves it.
+    /// </summary>
+    public bool Lifts(Body body, PhysicsFlightZone zone, PilotInput input, float dt)
+    {
+        ((IFlightRules)this).Stats(body, zone);
+        if (_livePower <= 0f) return false;
+        if (_live.IsHover) return _live.CanLiftOff; // its plates hold it up at their ride height, past its weight
+        FlightState s = State;
+        s.Velocity = Godot.Vector3.Zero;
+        s.AngularVelocity = Godot.Vector3.Zero;
+        s.Orientation = body.Rotation.ToBasis();
+        s.Cruise = false;
+        FlightModel.Step(ref s, input, _live, Conditions(zone), Tunables, dt);
+        return s.Velocity.Y > 0f;
+    }
+
     /// <summary>Below this speed an unmanned vessel holds station instead of holding course, m/s.</summary>
     public const float ParkingSpeed = 2f;
 

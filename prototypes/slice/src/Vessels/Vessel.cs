@@ -584,7 +584,7 @@ public sealed partial class Vessel
     /// <summary>The body rules for its legs and hover plates as built now; the plates push along the command chair's down.</summary>
     VesselController NewController()
     {
-        var c = new VesselController(Flight, Spec.HoverPoints, Spec.Legs);
+        var c = new VesselController(Flight, Spec.HoverPoints, Spec.Legs) { Held = _held };
         if (c.Hover != null) c.Hover.Down = ChairDown();
         return c;
     }
