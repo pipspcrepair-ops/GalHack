@@ -244,6 +244,7 @@ public partial class FarMoonTest : Node
     {
         GD.Print($"-- a warp to {Charts.Tidy(_moon.Name)} while its world is being made ahead --");
         Vessel v = _skiff;
+        double air = _game.Suit.Vitals.Oxygen; // put back once this phase is done, so the rest of the run breathes as it did without it
         Celestial home = _game.Orbit.Home;
         bool BeingMade() => WorldsOf(_moon).Count > 0 && Worlds.OrbitOf(_moon) == null;
         Vector3 side = home.Centre + (MoonAt() - home.Centre).Normalized() * (home.ShellRadius + 2500f);
@@ -280,6 +281,8 @@ public partial class FarMoonTest : Node
         foreach (int x in _drive.Harness.UntilJumped()) yield return x;
         _game.Controls.ReleaseAll();
         _warping = false;
+        _game.Suit.Vitals.Oxygen = air;
+        GD.Print($"  (setup: the suit's air put back to {air:F0}, as it was before this warp out and back: the flight out to the moon starts as it did without it)");
         Check(_game.Orbit.Home.Body == _model.Home, $"warped back into the start world's orbit ({_game.Zone.Name})");
     }
 
