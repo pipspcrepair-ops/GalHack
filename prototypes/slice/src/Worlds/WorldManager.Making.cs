@@ -275,7 +275,7 @@ public partial class WorldManager
                 yield return false; // a surface zone a tick: each enters the scene with its own nodes
             }
         Doing = "waiting on its orbit's paint";
-        while (!orbit.Prepared) yield return false;
+        while (!orbit.Painted) yield return false;
         Doing = "its orbit entering the scene";
         AddWorld(orbit);
         ArrivedOverBand?.Invoke(orbit); // arrived in over the band: its wrecks as they are
