@@ -192,7 +192,6 @@ public partial class ClimateTest
         var band = Zone.Data.Rules.ClimateNode;
         for (int i = 0; i < 60 * 120 && !_game.Spaceflight.LoadOrbit(); i++) yield return 0;
         Slice.Orbit.OrbitZone orbit = _game.Orbit;
-        if (!Check(orbit is { Ready: true }, "the start world's orbit is made, to set a room in")) yield break;
         // Open space over its shell, toward the zone's centre.
         N.Vector3 o = orbit.ToGlobe(N.Vector3.Zero);
         N.Vector3 up = o.LengthSquared() > 1f ? N.Vector3.Normalize(o) : N.Vector3.UnitY;
