@@ -514,6 +514,40 @@ public partial class SleeperToolTest : Node
         foreach (int x in _drive.HoldPrimary(at, ticks)) yield return x;
     }
 
+    /// <summary>
+    /// Where a look lands on a structure's block: the first of its faces (nearest the eye first) a look at lands on it; with none in sight
+    /// from here, from a step out to the side of a face that stands clear (as a player would), the first that works.
+    /// </summary>
+    IEnumerable<int> InSight(Vessel v, S.Int3 cell, Action<Vector3> found)
+    {
+        float h = v.Structure.Grid.CellSize * 0.49f;
+        N.Vector3 c = StructureBridge.CellCenter(v.Structure, cell);
+        N.Vector3[] ways = { N.Vector3.UnitY, N.Vector3.UnitX, -N.Vector3.UnitX, N.Vector3.UnitZ, -N.Vector3.UnitZ };
+        Vector3 Face(N.Vector3 d) => v.ToWorld(c + d * h);
+        bool Lands(Vector3 at) => _game.Zone.Look(_game.Survivor, _game.Zone.Data.Rules.Tool.Repair.Range, GalHack.Physics.Engine.Mask.Work, out LookHit on) && on.Vessel == v && on.Cell == cell;
+        for (int step = 0; step <= ways.Length; step++)
+        {
+            if (step > 0)
+            {
+                // A step out from the side of a face the next cell doesn't cover, three metres off, on the ground.
+                N.Vector3 d = ways[step - 1];
+                if (d.Y != 0f || v.Structure.Has(cell + new S.Int3((int)d.X, 0, (int)d.Z))) continue;
+                Vector3 out3 = v.ToWorld(c + d * 3f);
+                _game.Survivor.PlaceOutside((_game.Zone.GroundAt(out3.X, out3.Z) + Vector3.Up * 0.3f).ToNumerics());
+                foreach (int x in _drive.Wait(30)) yield return x;
+            }
+            Vector3 eye = _game.Survivor.WorldEye();
+            foreach (Vector3 face in ways.Select(Face).OrderBy(f => f.DistanceTo(eye)))
+            {
+                foreach (int x in _drive.LookAt(face, 6)) yield return x;
+                if (!Lands(face)) continue;
+                found(face);
+                yield break;
+            }
+        }
+        found(Centre(v, cell));
+    }
+
     IEnumerable<int> Repair()
     {
         GD.Print("-- repair: mends and restores with the ingredients, harmless --");
@@ -529,13 +563,19 @@ public partial class SleeperToolTest : Node
         float max = s.StatsOf(s.Get(hurt)).MaxHp;
         s.SetHp(hurt, max * 0.3f);
         v.ApplyEdits();
+        // The block to mend is the one worn down, read back from the structure; aimed at where a look lands on it (a face in sight, or
+        // from a step to its side), never at a point that may lie behind a neighbour from where you stand.
+        hurt = s.Blocks().Select(b => b.Item1).First(p => s.Get(p).Hp < s.StatsOf(s.Get(p)).MaxHp - 0.01f);
+        Vector3 aim = Vector3.Zero;
+        foreach (int x in InSight(v, hurt, a => aim = a)) yield return x;
+        GD.Print($"  (repair: the row's bearing {_bearing:F2} rad, the worn block {hurt}, aimed at {aim}, from {_game.Survivor.WorldFeet})");
         Bill bill = v.Hits.RepairBill(hurt);
         void Empty() { foreach (var (id, _) in bill) { _game.Pack.Remove(id, _game.Pack[id]); v.Storage.Remove(id, v.Storage.Count(id)); } }
         Empty();
         int shots = Tool.Shots, cones = Fx.Cones, mends = Played(CombatSound.Mend);
         bool cone = false;
-        foreach (int x in _drive.LookAt(FaceOf(v, hurt), 6)) yield return x;
-        for (int i = 0; i < 60; i++) { _drive.Face(FaceOf(v, hurt)); _game.Controls.Primary = true; yield return 0; cone |= Fx.ConeShowing; }
+        foreach (int x in _drive.LookAt(aim, 6)) yield return x;
+        for (int i = 0; i < 60; i++) { _drive.Face(aim); _game.Controls.Primary = true; yield return 0; cone |= Fx.ConeShowing; }
         _game.Controls.Primary = false;
         foreach (int x in _drive.Wait(12)) yield return x;
         Check(cone && Fx.Cones > cones && !Fx.ConeShowing && Played(CombatSound.Mend) > mends && Tool.Shots == shots,
@@ -548,10 +588,10 @@ public partial class SleeperToolTest : Node
         float rate = _game.Zone.Data.Rules.Tool.Repair.Rate, last = s.Get(hurt).Hp, biggest = 0f;
         string readout0 = null, readout1 = null;
         int climbing = 0;
-        foreach (int x in _drive.LookAt(FaceOf(v, hurt), 6)) yield return x;
+        foreach (int x in _drive.LookAt(aim, 6)) yield return x;
         for (int i = 0; i < 30; i++)
         {
-            _drive.Face(FaceOf(v, hurt));
+            _drive.Face(aim);
             _game.Controls.Primary = true;
             yield return 0;
             float now = s.Get(hurt).Hp;
@@ -566,7 +606,7 @@ public partial class SleeperToolTest : Node
         float partway = s.Get(hurt).Hp;
         Check(climbing >= 20 && biggest <= rate / 60f * 1.5f + 0.01f && partway > max * 0.3f + 1f && partway < max - 1f && readout0 != readout1,
             $"held, its hit points climb a little a frame ({climbing} of 30 frames, at most {biggest:F2} a frame at {rate} a second), the readout counting up ({readout0} then {readout1}), and let go they stop partway ({partway:F0} of {max:F0})");
-        foreach (int x in HoldRepair(FaceOf(v, hurt), 600)) yield return x;
+        foreach (int x in HoldRepair(aim, 600)) yield return x;
         var paid = bill.ToDictionary(kv => kv.Key, kv => bag[kv.Key] - _game.Pack[kv.Key]);
         var whole0 = Tool.BillOf(v, s.Get(hurt)); // (a plated block is mended with its plates alone)
         // (Each item is taken as soon as any of it is owed: what 70% of the bill comes to, rounded up.)
