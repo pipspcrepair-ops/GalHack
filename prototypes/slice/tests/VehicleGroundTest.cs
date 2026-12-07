@@ -158,22 +158,48 @@ public partial class VehicleGroundTest : Node
     const float OpenClearance = 20f;
 
     /// <summary>
-    /// Open ground for a forced upset near a point: a flat spot, dry, where nothing but the ground is solid (no place's blocks, no
-    /// structure or hull) within <see cref="OpenClearance"/> each way from the ground to 4 m over it; the nearest found, and how clear it is.
+    /// Open ground for a forced upset near the bike: a flat, dry spot where nothing but the ground is solid (no place's blocks, no structure
+    /// or hull) within <see cref="OpenClearance"/> each way from the ground to 4 m over it. Each spot is measured only on live collision:
+    /// the bike is held still over it, as a sleeper's set-down is (T1.9's rule: the ground's columns round it live), and the places in
+    /// reach stood, before it counts; the nearest clear one found, and whether its collision was live.
     /// </summary>
-    Vector3 OpenGround(Vector3 near, out float clear)
+    IEnumerable<int> OpenGround(HoverBike bike, Action<Vector3, float, bool> found)
     {
         var play = new Playthrough(_game);
-        Vector3 best = near;
-        clear = Clearance(near);
-        for (int k = 0; k < 16 && clear < OpenClearance; k++)
+        Vector3 from = bike.Position, best = from;
+        float clear = -1f;
+        bool live = false;
+        for (int k = -1; k < 16 && clear < OpenClearance; k++)
         {
-            Vector3 spot = play.FlatSpot(near, 25f + 20f * k, startAngle: k * 0.9f, span: 6f);
-            if (_game.Zone.Planet.WaterSurfaceAt(spot) != null) continue;
-            float c = Clearance(spot);
-            if (c > clear) (best, clear) = (spot, c);
+            Vector3 spot = k < 0 ? from : play.FlatSpot(from, 25f + 20f * k, startAngle: k * 0.9f, span: 6f);
+            if (k >= 0 && _game.Zone.Planet.WaterSurfaceAt(spot) != null) continue;
+            bool ready = false;
+            foreach (int x in HoldBike(bike, spot, r => ready = r)) yield return x;
+            float c = ready ? Clearance(spot) : -1f;
+            if (c > clear) (best, clear, live) = (spot, c, ready);
         }
-        return best;
+        if (bike.Position.DistanceTo(best + Vector3.Up * 0.6f) > 0.5f)
+            foreach (int x in HoldBike(bike, best, r => live = r)) yield return x;
+        found(best, MathF.Max(clear, 0f), live);
+    }
+
+    /// <summary>
+    /// The bike held still over a spot (its rider on it) till the spot's collision is live: the ground's columns round it, by the same
+    /// query a sleeper's set-down is held on (T1.9), and the places in reach stood. At most 10 s; whether it got there.
+    /// </summary>
+    IEnumerable<int> HoldBike(HoverBike bike, Vector3 spot, Action<bool> ready)
+    {
+        Vector3 over = spot + Vector3.Up * 0.6f;
+        bool Live() => _game.Zone.Streamer.ReadyAround(spot, 1, needCollision: true) && _game.Zone.Pois.Built;
+        for (int t = 0; t < 600 && !Live(); t++)
+        {
+            bike.Position = over;
+            bike.Velocity = Vector3.Zero;
+            yield return 0;
+        }
+        bike.Position = over;
+        bike.Velocity = Vector3.Zero;
+        ready(Live());
     }
 
     /// <summary>How far each way round a spot nothing but the ground is solid, m (in 4 m steps, to <see cref="OpenClearance"/>).</summary>
@@ -392,10 +418,11 @@ public partial class VehicleGroundTest : Node
             _segment = what;
             // Each upset sets up its own ground: open and flat, clear of any place's blocks or structure, never where the last case's
             // ride-off left the bike (a set-down at the terrain's height inside a place's blocks was found 1 m into them).
-            Vector3 open = OpenGround(bike.Position, out float clear);
-            Check(clear >= OpenClearance, $"{mode}, hover bike, {what}: set down on open ground, nothing but the ground solid within {OpenClearance:F0} m (at {open}; clear {clear:F0} m)");
-            bike.Position = open + Vector3.Up * 0.6f;
-            bike.Velocity = Vector3.Zero;
+            Vector3 open = Vector3.Zero;
+            float clear = 0f;
+            bool live = false;
+            foreach (int x in OpenGround(bike, (a, c, l) => (open, clear, live) = (a, c, l))) yield return x;
+            Check(clear >= OpenClearance && live, $"{mode}, hover bike, {what}: set down on open ground, nothing but the ground solid within {OpenClearance:F0} m (at {open}; clear {clear:F0} m; its collision live {live})");
             foreach (int x in Observe(bike, new Watch(), 30, () => Steady(bike))) yield return x;
             w = new Watch();
             bike.Lay(new Basis(bike.Forward, roll));
