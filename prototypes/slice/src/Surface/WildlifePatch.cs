@@ -304,6 +304,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         for (float x = -terrain.HalfSize + 3f; x < terrain.HalfSize; x += 6f)
             if (terrain.Height(x, z) < planet.Source.WaterLevel + 0.5f || planet.Source.WaterSurfaceAt(Mathx.WrapX(ox + x, planet.Width), Mathx.Wrap(oz + z, planet.Height), out _))
                 nav.AddObstacle(new Vector3(x, 0f, z), 3.5f);
+        nav.Ground(terrain); // a height and slope a cell, here on the worker, not as the sim is made on the main thread
         return (terrain, nav, origin, Wood(planet, nav, origin, terrain.HalfSize, woods?.Result));
     }
 
