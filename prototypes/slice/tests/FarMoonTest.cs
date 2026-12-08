@@ -169,7 +169,9 @@ public partial class FarMoonTest : Node
         Structure hull = Blueprint.Load(System.IO.File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), s.Data.Catalogue, out _);
         var across = new Vector3(3f, 0f, start.Z + 30f);
         across.Y = s.Grounds.Natural(across.X, across.Z) + 1f;
-        Vessel other = Vessel.SpawnDerelict(s, hull, across.ToNumerics(), N.Quaternion.Identity);
+        // (A wreck on a planet is one where it came down, fixed as a base is: an orbit's derelict here is held by nothing, and with no
+        // collision under it across the seam it sank till the crossing brought collision and the stuck-safety lifted it out.)
+        Vessel other = Vessel.SpawnGroundWreck(s, hull, across.ToNumerics(), N.Quaternion.Identity);
         GD.Print($"  (setup: a wreck of the Skiff's blueprint set down at {across}, 3 m east of the map's west edge: across the seam from the Skiff)");
         for (int i = 0; i < 60 * 3; i++) yield return Held(start);
         int wraps = WrapsOn(s);
@@ -190,7 +192,7 @@ public partial class FarMoonTest : Node
             yield return 0;
         }
         Check(marked, $"the Skiff crossed the map's east edge and went round it ({WrapsOn(s) - wraps} went round, the Skiff at {_skiff.Body.Position.ToGodot()})");
-        Check(marked && otherMoved < 1f, $"the wreck across the seam didn't go round with the Skiff: {otherMoved:F2} m (the ground streamed in under it settles it; the map is {w:F0} m across), at {other.Body.Position.ToGodot()}");
+        Check(marked && otherMoved < 1f, $"the wreck across the seam didn't go round with the Skiff: {otherMoved:F2} m (the map is {w:F0} m across), at {other.Body.Position.ToGodot()}");
         for (int i = 0; i <= FrameWindow.Frames + 2; i++) yield return 0;
     }
 

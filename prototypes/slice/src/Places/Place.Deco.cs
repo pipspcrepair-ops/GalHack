@@ -483,7 +483,7 @@ public partial class Place
     int _dressTimer;
 
     /// <summary>How far a point is from a room (a storey counts for its height).</summary>
-    static float Away(PlaceRoom r, Vector3 local)
+    internal static float Away(PlaceRoom r, Vector3 local)
     {
         float dx = MathF.Max(0f, MathF.Max(r.Corner.X - local.X, local.X - (r.Corner.X + r.Room.Width)));
         float dz = MathF.Max(0f, MathF.Max(r.Corner.Z - local.Z, local.Z - (r.Corner.Z + r.Room.Depth)));
