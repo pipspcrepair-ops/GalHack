@@ -12,7 +12,7 @@ using N = System.Numerics;
 namespace Slice.Surface;
 
 /// <summary>
-/// Creatures are as solid as they look. Each creature near the sleeper gets collision taken
+/// Creatures are as solid as they look. Each creature near a sleeper of the world gets collision taken
 /// from its own generated body (the rig's hit spheres, the same ones shots land on): its torso
 /// and head as capsules, the neck joining them where it is long, and on a big creature its legs
 /// down to the feet, so a giant is solid at head height and a small critter is a small thing to
@@ -21,10 +21,11 @@ namespace Slice.Surface;
 /// creature. Rays pass through them to the rig's spheres, so a hit always lands on the creature
 /// itself. Vessels meet creatures here as well: the one damage formula, shared by both, with the
 /// reduced mass, so a small creature is knocked aside or killed and a big one hurts the vessel.
+/// Each world has its own, fitted on its own ticks round every sleeper on it, drawn or not.
 /// </summary>
 public partial class CreatureBodies : Node3D
 {
-    public Game.Game Game;
+    public SurfaceZone Zone;
 
     public const float BaseRange = 14f, DeepRange = 10f;
 
@@ -75,16 +76,19 @@ public partial class CreatureBodies : Node3D
         _free.Push(p);
     }
 
-    /// <summary>Every tick: shapes onto the creatures in range, creatures eased out of the sleeper, vessels meeting creatures.</summary>
+    /// <summary>Every tick of its world: shapes onto the creatures in range of each sleeper there, creatures eased out of them, vessels meeting creatures.</summary>
     public void KeepOff()
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        WildlifePatch patch = Game.Zone.Wildlife;
-        if (patch.Sim == null) return;
-        Vector3 feet = Game.Local.Body.WorldFeet;
+        WildlifePatch patch = Zone.Wildlife;
         _seen.Clear();
-        Fit(patch.Sim, patch.Origin, feet, deep: false);
-        foreach (DeepSite s in patch.Sites) Fit(s.Sim, s.GlobalPosition, feet, deep: true);
+        _feet.Clear();
+        foreach (ITarget t in patch.Sleepers) _feet.Add(((Slice.Player.SleeperTarget)t).Sleeper.Body);
+        foreach (Slice.Player.Survivor body in _feet)
+        {
+            for (int i = 0; i < patch.Patches.Count; i++) Fit(patch.Patches[i].Sim, patch.Patches[i].Origin, body, deep: false);
+            foreach (DeepSite s in patch.Sites) Fit(s.Sim, s.GlobalPosition, body, deep: true);
+        }
         _gone.Clear();
         foreach (var (c, parts) in _parts)
         {
@@ -96,7 +100,7 @@ public partial class CreatureBodies : Node3D
         InUse = 0;
         foreach (var (_, parts) in _parts) InUse += parts.Count;
         MostParts = Math.Max(MostParts, InUse);
-        foreach (Vessel v in Game.Zone.Vessels)
+        foreach (Vessel v in Zone.Vessels)
             if (!v.IsBase && !v.IsWreck && v.Body.Velocity.LengthSquared() > 4f) Strike(v, patch);
         // (The ticks the pool grew don't count: a shape is made once, and reused from then on.)
         if (!_grew) WorstMs = Math.Max(WorstMs, clock.Elapsed.TotalMilliseconds);
@@ -104,10 +108,13 @@ public partial class CreatureBodies : Node3D
     }
 
     bool _grew;
+    readonly List<Slice.Player.Survivor> _feet = new();
 
-    void Fit(WildSim sim, Vector3 origin, Vector3 feet, bool deep)
+    /// <summary>Shapes onto a sim's creatures in range of one sleeper, and those inside them eased out.</summary>
+    void Fit(WildSim sim, Vector3 origin, Slice.Player.Survivor body, bool deep)
     {
-        bool onFoot = Game.Local.Body.Body.Frame == null && Game.Local.Body.Seated == null;
+        Vector3 feet = body.WorldFeet;
+        bool onFoot = body.Body.Frame == null && body.Seated == null;
         foreach (Creature c in sim.Creatures)
         {
             if (c.Removed || c.Dead || c.Rig == null || c.Species.Rig == RigKind.Swarm || c.InWalls) continue;
@@ -116,14 +123,14 @@ public partial class CreatureBodies : Node3D
             Vector3 flat = new(at.X - feet.X, 0f, at.Z - feet.Z);
             float d = flat.Length(), range = deep ? DeepRange : RangeOf(c);
             if (d > range || MathF.Abs(at.Y - feet.Y) > range) continue;
-            _seen.Add(c);
-            // A creature that ended up inside the sleeper is nudged out (the wildlife sim moves on
+            bool first = _seen.Add(c);
+            // A creature that ended up inside a sleeper is nudged out (the wildlife sim moves on
             // its own and knows nothing of the player's body).
             float radius = Mathf.Clamp(c.Species.Stats.Radius, 0.2f, 2.5f);
             float clear = radius + Slice.Player.Survivor.Radius;
             if (!deep && onFoot && !c.Species.Flies && c.Phase != AttackPhase.Hold && d < clear && d > 1e-3f && MathF.Abs(c.Position.Y + origin.Y - feet.Y) < 2.5f)
                 c.Position += flat / d * (clear - d);
-            Shape(c, origin);
+            if (first) Shape(c, origin);
         }
     }
 
@@ -167,13 +174,14 @@ public partial class CreatureBodies : Node3D
             Give(parts[^1]);
             parts.RemoveAt(parts.Count - 1);
         }
-        Vector3 feet = Game.Local.Body.WorldFeet;
         for (int i = 0; i < _caps.Count; i++)
         {
             Pose(parts[i], _caps[i].A + origin, _caps[i].B + origin, _caps[i].R);
-            // Never shoved by a body: a shape that has come down round the sleeper lets go until they part
+            // Never shoved by a body: a shape that has come down round a sleeper lets go until they part
             // (a character controller pushed out of it could go through a wall).
-            parts[i].Body.CollisionLayer = Round(_caps[i].A + origin, _caps[i].B + origin, _caps[i].R, feet) ? 0u : Layers.Props;
+            bool round = false;
+            foreach (Slice.Player.Survivor who in _feet) round |= Round(_caps[i].A + origin, _caps[i].B + origin, _caps[i].R, who.WorldFeet);
+            parts[i].Body.CollisionLayer = round ? 0u : Layers.Props;
         }
     }
 
@@ -248,29 +256,28 @@ public partial class CreatureBodies : Node3D
 
     IEnumerable<(WildSim, Vector3)> Sims(WildlifePatch patch)
     {
-        yield return (patch.Sim, patch.Origin);
-        foreach (DeepSite s in patch.Sites) yield return (s.Sim, s.GlobalPosition);
+        for (int i = 0; i < patch.SimCount; i++) yield return (patch.SimAt(i, out Vector3 origin), origin);
     }
 
     void Hit(Vessel v, Creature c, WildSim sim, Vector3 at)
     {
-        PhysicsRules.ContactData rules = Game.Zone.Physics.Rules.Contacts;
+        PhysicsRules.ContactData rules = Zone.Physics.Rules.Contacts;
         Vector3 velocity = v.Body.Velocity.ToGodot() - c.Velocity;
         float closing = velocity.Length();
         if (closing < 1f) return;
         Vector3 dir = velocity / closing;
         float mass = MassOf(c), mu = Impacts.ReducedMass(v.Body.Mass, mass);
         float damage = Impacts.Damage(mu, closing, rules);
-        Game.Zone.Physics.Hurt(v.Body, damage);
+        Zone.Physics.Hurt(v.Body, damage);
         // What a creature can take in the same units (a creature's integrity by its mass), as a share of its health.
-        float integrity = MathF.Max(0.01f, Impacts.Integrity(BodyKind.Creature, mass, Game.Zone.Physics.Rules.Integrity));
+        float integrity = MathF.Max(0.01f, Impacts.Integrity(BodyKind.Creature, mass, Zone.Physics.Rules.Integrity));
         float share = damage / integrity;
         // Momentum passed on: the creature is flung along the vessel's way (and out of its hull), the vessel loses as much.
         float thrown = mu * closing / mass;
         Vector3 aside = dir + new Vector3(dir.Z, 0.4f, -dir.X) * 0.5f;
         c.Position += aside.Normalized() * MathF.Min(thrown * 0.15f + 1f, c.Rig.BoundsRadius + 3f);
         c.Velocity += dir * MathF.Min(thrown, 25f);
-        Game.Zone.Physics.AddImpulse(v.Body, -(dir * mu * closing * 0.5f).ToNumerics(), ForceKind.Contact);
+        Zone.Physics.AddImpulse(v.Body, -(dir * mu * closing * 0.5f).ToNumerics(), ForceKind.Contact);
         sim.Damage(c, MathF.Max(share * c.Species.Stats.MaxHealth, closing * 0.5f), null);
         VesselHits++;
     }

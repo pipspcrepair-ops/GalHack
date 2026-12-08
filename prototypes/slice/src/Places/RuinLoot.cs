@@ -20,11 +20,11 @@ namespace Slice.Places;
 public partial class RuinLoot : Node
 {
     public SurfaceZone Zone;
-    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
+    public PoiPlaces Places; // passed in when made (checked as it enters its world): the points its world's places stand round
 
     public override void _Ready()
     {
-        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
+        if (Zone == null || Places == null) throw new InvalidOperationException($"{Name} was made without its world or its places");
     }
 
     /// <summary>How near a ruin you come before its caches are opened up.</summary>
@@ -50,13 +50,13 @@ public partial class RuinLoot : Node
         }
         if ((_scan -= delta) > 0) return;
         _scan = 1;
-        Vector3 focus = Focus();
         foreach (FlavourRuin ruin in Zone.Planet.Infra.Ruins)
         {
             if (_done.Contains(ruin)) continue;
             var (cx, cz) = ruin.Center;
-            Vector3 at = Zone.Planet.NearestCopy(new Vector3((float)cx, focus.Y, (float)cz), focus);
-            if (at.DistanceTo(focus) > Reach) continue;
+            var middle = new Vector3((float)cx, 0f, (float)cz);
+            Vector3 point = Places.NearestPoint(middle);
+            if (new Vector2(point.X - middle.X, point.Z - middle.Z).Length() > Reach) continue;
             _done.Add(ruin);
             WorldProfile profile = Zone.Planet.Profile;
             _spawn = Zone.Generation.Run(_ => (ruin, ruin.Spawn(profile)));
@@ -68,7 +68,8 @@ public partial class RuinLoot : Node
     {
         ItemCatalogue items = Zone.Data.Items;
         int[] size = Zone.Data.Rules.Containers.Corpse;
-        Vector3 focus = Focus();
+        var (cx, cz) = ruin.Center;
+        Vector3 point = Places.NearestPoint(new Vector3((float)cx, 0f, (float)cz));
         foreach (LootCache c in inst.Caches)
         {
             var bill = new Bill();
@@ -76,7 +77,7 @@ public partial class RuinLoot : Node
             foreach (LootItem li in c.Items)
                 if (items.TryGet(li.Id, out ItemDef def)) bill.Add(def.Id, PoiPlaces.CountOf(def, c.Tier, Hash.Cell(c.Cell, (uint)(++k * 31))));
             Slice.Arms.ArmsLoot.Add(bill, inst.Family.Tags, c.Tier, c.Secret, (int)inst.Tech, Hash.Cell(c.Cell, 0xA77u), Zone.Data.Arms, items); // weapons by place and rarity
-            Vector3 at = Zone.Planet.NearestCopy(new Vector3(ruin.OriginX + c.Cell.X + 0.5f, ruin.OriginY + c.Cell.Y + 0.05f, ruin.OriginZ + c.Cell.Z + 0.5f), focus);
+            Vector3 at = Zone.Planet.NearestCopy(new Vector3(ruin.OriginX + c.Cell.X + 0.5f, ruin.OriginY + c.Cell.Y + 0.05f, ruin.OriginZ + c.Cell.Z + 0.5f), point);
             Lootable loot = Zone.Loot.Create(LootKind.Cache, "Cache", at, Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill);
             loot.Radius = 0.55f;
             loot.Node.Visible = false; // the drawn ruin has the crate

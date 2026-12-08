@@ -651,7 +651,7 @@ public partial class Caves : Node3D
         float surface = Zone.Grounds.Natural(feet.X, feet.Z);
         var anchor = new Vector3(MathF.Round(feet.X), MathF.Round(feet.Y), MathF.Round(feet.Z));
         var space = new LoadedVoxels(planet, Zone.Streamer, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z), Keep);
-        float time = Zone.Wildlife.Sim?.Time ?? 0f;
+        float time = Zone.Wildlife.Time;
         Vector3 look = Look();
         look.Y = 0f;
         look = look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;

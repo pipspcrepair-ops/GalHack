@@ -46,13 +46,13 @@ public partial class Game
         PlaceRules rules = PlaceRules.Shared;
         Places = new PoiPlaces
         {
-            Name = "Places", Zone = Zone, Focus = Focus, Sleepers = SleepersFaction,
+            Name = "Places", Zone = Zone, Points = () => Worlds.PointsOn(Zone), Sleepers = SleepersFaction,
             BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs, AheadSeconds = rules.AheadSeconds,
             Fauna = !Zone.HasLife || Zone.Wildlife.Life == null ? null : new PlaceFauna.Deep(Zone.Wildlife.Life, Zone.Planet, Zone.Wildlife.Livable) { Paths = Zone.Paths }, // no creatures on an airless world (its people are still planned)
         };
         Zone.AddChild(Places);
-        Zone.AddChild(new RuinLoot { Name = "Ruin loot", Zone = Zone, Focus = Focus });
-        Hulks = new Hulks { Name = "Hulks", Zone = Zone, Focus = Focus, Places = Places };
+        Zone.AddChild(new RuinLoot { Name = "Ruin loot", Zone = Zone, Places = Places });
+        Hulks = new Hulks { Name = "Hulks", Zone = Zone, Places = Places };
         Zone.AddChild(Hulks);
         Sky = new SkyTraffic { Name = "SkyTraffic", Zone = Zone, Focus = () => Local.Body.WorldFeet, Eye = () => Camera.GlobalPosition };
         Zone.AddChild(Sky);
@@ -105,7 +105,9 @@ public partial class Game
             float near = (s.Body.WorldFeet + Vector3.Up * 0.9f).DistanceTo(at);
             if (s.Body.Zone == Places.Zone && near < radius) s.Hurt(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit, at);
         }
-        foreach (var c in Zone.Wildlife.Sim.Creatures.Concat(Zone.Wildlife.Sites.SelectMany(s => s.Sim.Creatures)).ToList())
+        var caught = new List<Wildlife.Creature>();
+        for (int i = 0; i < Zone.Wildlife.SimCount; i++) caught.AddRange(Zone.Wildlife.SimAt(i, out _).Creatures);
+        foreach (Wildlife.Creature c in caught)
         {
             float d = Zone.Wildlife.WorldOf(c).DistanceTo(at);
             if (!c.Dead && d < radius) Zone.Wildlife.Damage(c, damage * Falloff(d), source: null);

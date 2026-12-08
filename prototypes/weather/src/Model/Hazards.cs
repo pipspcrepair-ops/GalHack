@@ -19,6 +19,9 @@ public enum HazardKind { Lightning, Debris }
 
 public enum WeatherEventKind { LightningStrike, DebrisImpact, TornadoForming, TornadoTouchdown, TornadoGone }
 
+/// <summary>An interest point hazards happen round, by its key (who it is: the same key keeps the same hazards whoever else comes or goes).</summary>
+public readonly record struct HazardPoint(ulong Key, Vector3 At);
+
 /// <summary>Something that happened during the last tick, for the world to show, sound and apply.</summary>
 public readonly record struct WeatherEvent(
     WeatherEventKind Kind, int Id, Vector3 Position, StrikePoint Target, float Damage, float DamageRadius);

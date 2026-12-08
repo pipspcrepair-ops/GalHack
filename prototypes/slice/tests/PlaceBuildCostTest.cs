@@ -57,9 +57,9 @@ public partial class PlaceBuildCostTest : FocusScene
         GD.Print($"  (set-up: a {big.CommonName} set down 8 m from the sleeper, held still)");
         Wildlife.Creature giant = w.Sim.Spawn(big, w.PatchLocal(game.Zone.Grounds.NaturalAt(ahead.X, ahead.Z)));
         foreach (int x in drive.Wait(10)) yield return x;
-        game.Bodies.ResetWorst(); // (measured with it there: the world's loading before is not theirs)
+        game.Zone.Wildlife.Bodies.ResetWorst(); // (measured with it there: the world's loading before is not theirs)
         foreach (int x in drive.Wait(110)) yield return x;
-        Check(game.Bodies.InUse > 0 && game.Bodies.WorstMs < 3.0, $"creature bodies stay in budget: worst tick {game.Bodies.WorstMs:F2} ms (under 3), {game.Bodies.MostParts} capsules at most, {game.Bodies.InUse} in use");
+        Check(game.Zone.Wildlife.Bodies.InUse > 0 && game.Zone.Wildlife.Bodies.WorstMs < 3.0, $"creature bodies stay in budget: worst tick {game.Zone.Wildlife.Bodies.WorstMs:F2} ms (under 3), {game.Zone.Wildlife.Bodies.MostParts} capsules at most, {game.Zone.Wildlife.Bodies.InUse} in use");
         w.Sim.Remove(giant);
 
         // On the ground beyond the reach places stand at (the build radius, as far as the detail setting takes it), toward where
@@ -96,7 +96,8 @@ public partial class PlaceBuildCostTest : FocusScene
         var watch = Stopwatch.StartNew();
         int frames = 0;
         float d = from;
-        places.Focus = () => centre + away * d;
+        var walker = new PlanetSurface.Terrain.TerrainStreamer.Interest[1];
+        places.Points = () => { walker[0] = new(centre + away * d, PlanetSurface.Terrain.TerrainStreamer.Interest.Columns); return walker; };
         while (places.PlaceOf(site) is not { Ready: true } && frames < 60 * 90)
         {
             d = System.MathF.Max(places.BuildRadius * 0.5f, d - Pace / 60f);

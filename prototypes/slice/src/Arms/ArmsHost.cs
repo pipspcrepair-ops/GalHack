@@ -387,11 +387,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float cos = MathF.Cos(Mathf.DegToRad(cone.Angle));
         N.Vector3 o = origin.ToNumerics(), nd = dir.ToNumerics();
         WildlifePatch w = Zone.Wildlife;
-        for (int si = -1; si < w.Sites.Count; si++)
+        for (int si = 0; si < w.SimCount; si++)
         {
-            WildSim sim = si < 0 ? w.Sim : w.Sites[si].Sim;
-            if (sim == null) continue;
-            Vector3 so = si < 0 ? w.Origin : w.Sites[si].GlobalPosition;
+            WildSim sim = w.SimAt(si, out Vector3 so);
             List<Creature> list = sim.Creatures;
             for (int i = 0; i < list.Count; i++)
             {
@@ -457,11 +455,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float cos = MathF.Cos(Mathf.DegToRad(b.Angle));
         Vector3 back = muzzle - dir * 0.6f;
         WildlifePatch w = Zone.Wildlife;
-        for (int si = -1; si < w.Sites.Count; si++)
+        for (int si = 0; si < w.SimCount; si++)
         {
-            WildSim sim = si < 0 ? w.Sim : w.Sites[si].Sim;
-            if (sim == null) continue;
-            Vector3 so = si < 0 ? w.Origin : w.Sites[si].GlobalPosition;
+            WildSim sim = w.SimAt(si, out Vector3 so);
             foreach (Creature c in sim.Creatures)
             {
                 if (c.Dead || c.Removed) continue;
@@ -681,11 +677,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Vector3 o = from.ToGodot(), d = dir.ToGodot();
         float best = kind == GalHack.Arms.Seek.Aim ? coneCos : range;
         WildlifePatch w = Zone.Wildlife;
-        for (int si = -1; si < w.Sites.Count; si++)
+        for (int si = 0; si < w.SimCount; si++)
         {
-            WildSim sim = si < 0 ? w.Sim : w.Sites[si].Sim;
-            if (sim == null) continue;
-            Vector3 so = si < 0 ? w.Origin : w.Sites[si].GlobalPosition;
+            WildSim sim = w.SimAt(si, out Vector3 so);
             List<Creature> list = sim.Creatures;
             for (int i = 0; i < list.Count; i++)
             {
@@ -959,11 +953,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Vector3 p = at.ToGodot(), n = normal.ToGodot();
         float r = blast.Radius;
         WildlifePatch w = Zone.Wildlife;
-        for (int si = -1; si < w.Sites.Count; si++)
+        for (int si = 0; si < w.SimCount; si++)
         {
-            WildSim sim = si < 0 ? w.Sim : w.Sites[si].Sim;
-            if (sim == null) continue;
-            Vector3 so = si < 0 ? w.Origin : w.Sites[si].GlobalPosition;
+            WildSim sim = w.SimAt(si, out Vector3 so);
             List<Creature> list = sim.Creatures;
             for (int i = list.Count - 1; i >= 0; i--)
             {
@@ -1094,11 +1086,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     {
         Vector3 p = at.ToGodot();
         WildlifePatch w = Zone.Wildlife;
-        for (int si = -1; si < w.Sites.Count; si++)
+        for (int si = 0; si < w.SimCount; si++)
         {
-            WildSim sim = si < 0 ? w.Sim : w.Sites[si].Sim;
-            if (sim == null) continue;
-            Vector3 so = si < 0 ? w.Origin : w.Sites[si].GlobalPosition;
+            WildSim sim = w.SimAt(si, out Vector3 so);
             List<Creature> list = sim.Creatures;
             for (int i = 0; i < list.Count; i++)
             {
@@ -1131,11 +1121,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float best = reach;
         Vector3 bestAt = default;
         WildlifePatch w = Zone.Wildlife;
-        for (int si = -1; si < w.Sites.Count; si++)
+        for (int si = 0; si < w.SimCount; si++)
         {
-            WildSim sim = si < 0 ? w.Sim : w.Sites[si].Sim;
-            if (sim == null) continue;
-            Vector3 so = si < 0 ? w.Origin : w.Sites[si].GlobalPosition;
+            WildSim sim = w.SimAt(si, out Vector3 so);
             List<Creature> list = sim.Creatures;
             for (int i = 0; i < list.Count; i++)
             {

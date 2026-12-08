@@ -40,14 +40,15 @@ public partial class Game
         if ((_wrongIn -= dt) <= 0f)
         {
             _wrongIn = 0.2f;
-            float raw = Wildlife.Wrongness.At(patch.Sim, Local.Target.Position);
-            patch.Sim.WrongPlaces.Clear();
+            float raw = Wildlife.Wrongness.At(patch.PatchAt(Local.Body.WorldFeet).Sim, Local.Target.Position);
+            foreach (LifePatch p in patch.Patches) p.Sim.WrongPlaces.Clear();
             foreach (DeepSite s in patch.Sites)
             {
                 raw = MathF.Max(raw, Wildlife.Wrongness.At(s.Sim, s.FrameOf(Local.Target).Position));
                 // A den's Husks, for the open country's animals to keep off too.
                 foreach (Creature c in s.Sim.Creatures)
-                    if (c.Species.Husk && !c.Dead && !c.Removed) patch.Sim.WrongPlaces.Add(patch.PatchLocal(s.World(c.Position)));
+                    if (c.Species.Husk && !c.Dead && !c.Removed)
+                        foreach (LifePatch p in patch.Patches) p.Sim.WrongPlaces.Add(p.PatchLocal(Zone.NearestCopy(s.World(c.Position), p.Origin)));
             }
             _wrongRaw = raw;
         }

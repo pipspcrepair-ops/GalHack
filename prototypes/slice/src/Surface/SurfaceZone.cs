@@ -851,13 +851,13 @@ public partial class SurfaceZone : Node3D
         }
         Loot.Wrap(WrapOf);
         foreach (Device d in Devices) d.GlobalPosition += WrapOf(d.GlobalPosition);
+        Wildlife.Wrapped(); // each patch goes round with the first point it keeps
         Vector3 went = Focus() - focus;
         float w = Planet.Terrain.Width, h = Planet.Terrain.Height;
         if (MathF.Abs(went.X) < w * 0.5f && MathF.Abs(went.Z) < h * 0.5f) return;
         int dx = Mathf.RoundToInt(went.X / w), dz = Mathf.RoundToInt(went.Z / h);
         var shift = new Vector3(dx * w, 0f, dz * h);
         Streamer.Rekey(dx * Planet.Terrain.ChunksX, dz * Planet.Terrain.ChunksZ);
-        Wildlife.Shift(shift);
         Blood.Shift(shift);
         Light.Shift(shift);
         // The shots go with what they meet (T2.2 slice 3's rule). T2.7, which draws every thing at its copy nearest the eye, moves them

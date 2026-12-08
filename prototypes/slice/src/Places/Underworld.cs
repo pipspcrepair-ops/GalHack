@@ -110,7 +110,7 @@ public partial class Underworld : Node3D
         var spot = new Spot { Anchor = anchor, Space = IncidentalFauna.Space(_built, anchor) };
         float Height(float x, float z) => planet.Terrain.Natural(anchor.X + x, anchor.Z + z) - anchor.Y;
         _spots[key] = spot;
-        float time = Zone.Wildlife.Sim?.Time ?? 0f;
+        float time = Zone.Wildlife.Time;
         SpawnRules rules = Deep.Data.Spawning;
         Vector3 look = Look();
         look.Y = 0f;

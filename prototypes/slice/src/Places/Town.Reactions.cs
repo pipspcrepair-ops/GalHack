@@ -66,7 +66,7 @@ public sealed partial class Town
         if ((_senseIn -= dt) > 0f) return;
         _senseIn = SenseEvery;
         Slice.Surface.WildlifePatch patch = _places.Zone.Wildlife;
-        if (patch.Sim == null) return; // (the open ground's sim is made as its patch streams in: nothing to sense or keep beasts from until then)
+        if (_life == null) return; // (the open ground's sim is made as its patch streams in: nothing to sense or keep beasts from until then)
         Kennel();
         // Stock are worked by the place's farmers, once there are any.
         if (!_handlers)
@@ -84,10 +84,9 @@ public sealed partial class Town
         _round.Clear();
         GatherOut();
         // The open country's creatures and those of every place standing (their own place's among them): where each is in the world.
-        for (int si = -1; si < patch.Sites.Count; si++)
+        for (int si = 0; si < patch.SimCount; si++)
         {
-            WildSim sim = si < 0 ? patch.Sim : patch.Sites[si].Sim;
-            Vector3 origin = si < 0 ? patch.Origin : patch.Sites[si].GlobalPosition;
+            WildSim sim = patch.SimAt(si, out Vector3 origin);
             foreach (Creature c in sim.Creatures)
             {
                 if (c.Removed || c.Dead || c.InWalls || c.Keeper == this) continue;
@@ -161,16 +160,16 @@ public sealed partial class Town
     {
         if (_kennelled || People.Count == 0) return;
         _kennelled = true;
-        Slice.Surface.WildlifePatch patch = _places.Zone.Wildlife;
+        WildSim wild = _life.Sim;
         var rng = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "kennel");
-        if (patch.Sim.Beasts.Count == 0 || !rng.Chance(patch.Sim.Data.People.Keeps(Memory.Inst.Occupancy?.Main.ToString().ToLowerInvariant()))) return;
-        Species s = patch.Sim.Beasts[rng.Int(0, patch.Sim.Beasts.Count - 1)];
+        if (wild.Beasts.Count == 0 || !rng.Chance(wild.Data.People.Keeps(Memory.Inst.Occupancy?.Main.ToString().ToLowerInvariant()))) return;
+        Species s = wild.Beasts[rng.Int(0, wild.Beasts.Count - 1)];
         Slice.Surface.DeepSite site = Memory.Fauna?.Site;
         for (int i = Math.Min(3, 1 + People.Count / 6); i > 0; i--)
         {
             Vector3 at = World(At(People[rng.Int(0, People.Count - 1)].Spawn.Spot));
-            Creature c = site != null ? site.Sim.SpawnIn(s, Memory.Fauna.Space, site.Local(at)) : patch.Sim.Spawn(s, patch.PatchLocal(at));
-            if (!c.Removed) (site?.Sim ?? patch.Sim).Keep(c, this);
+            Creature c = site != null ? site.Sim.SpawnIn(s, Memory.Fauna.Space, site.Local(at)) : wild.Spawn(s, _life.PatchLocal(at));
+            if (!c.Removed) (site?.Sim ?? wild).Keep(c, this);
         }
     }
 
@@ -184,7 +183,7 @@ public sealed partial class Town
         foreach (Person p in People)
             if (!p.Dead && p.Engaged && p.Facing > 0f && p.Threat is { Dead: false, Removed: false } c && w.Creatures.Contains(c)) return c.AsTarget;
         if (Memory.Mood != Mood.Hostile || !_alert || Nearest(_seenAt, fought: true, out _) is not { } you) return null;
-        return w == patch.Sim ? you : patch.SiteOf(w)?.FrameOf(you);
+        return patch.IsPatch(w) ? patch.TargetIn(w, you.Sleeper) : patch.SiteOf(w)?.FrameOf(you);
     }
 
     /// <summary>One of their beasts hurt: by a sleeper, as if they had hurt one of them (the place turns on the Sleepers); by a creature, it is met as a danger.</summary>
@@ -209,7 +208,7 @@ public sealed partial class Town
         for (int i = 0; i < People.Count; i++)
         {
             Person p = People[(beast.Id + i) % People.Count];
-            if (!p.Dead && !p.Gone) return w == patch.Sim ? p : patch.SiteOf(w)?.FrameOf(p);
+            if (!p.Dead && !p.Gone) return w == _life?.Sim ? p : patch.SiteOf(w)?.FrameOf(p);
         }
         return null;
     }

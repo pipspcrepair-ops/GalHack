@@ -483,7 +483,7 @@ public sealed class Harness
         Sys("suit", g.Suit, attached: g.Suit?.Zone == w);
         Part("hover bikes", g.Bikes);
         Part("arms", g.Arms);
-        Part("creature bodies", g.Bodies);
+        Part("creature bodies", w.Wildlife.Bodies);
         Part("shots", g.Shots);
         Part("wind howl", g.Howl);
         Part("exposure", g.Exposure);

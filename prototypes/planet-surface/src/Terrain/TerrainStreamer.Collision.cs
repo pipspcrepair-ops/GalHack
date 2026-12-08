@@ -22,9 +22,10 @@ public partial class TerrainStreamer
 {
     /// <summary>
     /// A point collision streams round, how many columns each way must stand round it, how it moves across the ground (m/s), and whether
-    /// it is held still (asleep in the cryopod before play, held at a set-down till the ground round them is in): nothing moves there.
+    /// it is held still (asleep in the cryopod before play, held at a set-down till the ground round them is in): nothing moves there;
+    /// and whose it is (its key: the same sleeper's point keeps it, so what is kept round a point stays theirs as others come and go).
     /// </summary>
-    public readonly record struct Interest(Vector3 At, int Radius, Vector3 Moving = default, bool Still = false)
+    public readonly record struct Interest(Vector3 At, int Radius, Vector3 Moving = default, bool Still = false, ulong Key = 0)
     {
         /// <summary>The columns each way round a point that stand live: the simulation's reach, the same for every point and host (never a display setting).</summary>
         public const int Columns = 2;

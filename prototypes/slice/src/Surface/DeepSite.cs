@@ -185,7 +185,7 @@ public partial class DeepSite : Node3D
     public FrameTarget FrameOf(ITarget sleeper)
     {
         if (_sleepers.TryGetValue(sleeper, out FrameTarget t)) return t;
-        _sleepers[sleeper] = t = new FrameTarget(sleeper, () => GlobalPosition, () => Patch.FromPatch(sleeper.Position));
+        _sleepers[sleeper] = t = new FrameTarget(sleeper, () => GlobalPosition, () => Slice.Player.SleeperTarget.Of(sleeper).Body.WorldFeet);
         Sim.Targets.Add(t);
         return t;
     }

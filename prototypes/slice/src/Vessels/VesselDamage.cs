@@ -110,7 +110,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// </summary>
     public static bool Struck(SurfaceZone zone, Creature c, Vector3 target)
     {
-        Vector3 from = zone.Wildlife.FromPatch(c.Position) + Vector3.Up * 0.8f, to = target - from;
+        Vector3 from = zone.Wildlife.WorldOf(c) + Vector3.Up * 0.8f, to = target - from;
         float reach = to.Length();
         if (reach < 0.1f || !zone.Look(from, to / reach, reach, Mask.Hulls, out LookHit hit) || !hit.OnBlock) return false;
         hit.Vessel.Hits.Shot(hit.Cell, hit.Point.ToNumerics(), hit.Normal.ToNumerics(), c.Stats.Damage, DamageType.Kinetic);

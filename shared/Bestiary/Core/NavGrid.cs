@@ -94,6 +94,7 @@ public sealed class NavGrid
     /// <summary>The ground the grid lies on: each cell's height at its middle, what a gait's moves are judged by.</summary>
     public void Ground(Terrain t)
     {
+        if (_ground == t) return; // (grounded already on this ground: by the worker that baked it)
         _ground = t;
         for (int z = 0; z < Size; z++)
         for (int x = 0; x < Size; x++)

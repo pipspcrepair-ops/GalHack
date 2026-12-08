@@ -468,7 +468,7 @@ public partial class Place
         if (Memory.Rooms == null) yield break;
         PlaceRules rules = Places.Rules;
         _dressByRoom = Memory.Rooms.Values.Sum(r => r.Plan.Placements.Count) > rules.DressAllUnder;
-        Vector3 at = FromWorld(Places.Focus());
+        Vector3 at = FromWorld(Places.NearestPoint(GlobalPosition));
         foreach (PlaceRoom room in Memory.Rooms.Values)
         {
             if (_dressByRoom && Away(room, at) > rules.DressRadius) continue;
@@ -512,7 +512,7 @@ public partial class Place
         if (--_dressTimer > 0) return;
         _dressTimer = 10;
         PlaceRules rules = Places.Rules;
-        Vector3 at = FromWorld(Places.Focus());
+        Vector3 at = FromWorld(Places.NearestPoint(GlobalPosition));
         foreach (int module in _dressed.Keys.ToList())
             if (Away(Memory.Rooms[module], at) > rules.UndressRadius) Undress(module);
         PlaceRoom next = null;

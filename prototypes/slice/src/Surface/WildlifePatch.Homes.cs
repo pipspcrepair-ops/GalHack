@@ -94,34 +94,34 @@ public partial class WildlifePatch
     /// the world's ruin roamers (its scavengers or drifters, or its small pack animals and leavings-eaters),
     /// out of your sight, picking through it. A few at a time, so a ruined city is roamed, not crowded.
     /// </summary>
-    void Ruins()
+    void Ruins(LifePatch p, Vector3 youZone)
     {
         _anchors ??= MakeAnchors();
         var cast = Life.RuinCast;
         if (cast.Count == 0 || _anchors.Ruins.Count == 0) return;
-        Vector3 you = Around, youZone = FromPatch(you);
-        float edge = Sim.Terrain.HalfSize - 20f, total = 0f;
+        Vector3 you = p.PatchLocal(youZone);
+        float edge = p.Half - 20f, total = 0f;
         foreach (var c in cast) total += c.Weight;
         int near = 0, made = 0;
-        foreach (Creature c in Sim.Creatures)
+        foreach (Creature c in p.Sim.Creatures)
             if (!c.Removed && !c.Dead && Kept(c) && WildSim.Flat(c.Position - you).Length() < AroundYou) near++;
         var rng = Rng.For(Life.Seed, "ruins", ++_ownRolls);
         foreach (var (ruin, radius) in _anchors.Ruins)
         {
             if (near >= 40 || made >= 2) break;
-            Vector3 at = PatchLocal(_planet.NearestCopy(ruin, youZone));
+            Vector3 at = p.PatchLocal(_planet.NearestCopy(ruin, youZone));
             if (WildSim.Flat(at - you).Length() > AroundYou || MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge) continue;
             bool someone = false;
-            foreach (Creature c in Sim.Creatures)
+            foreach (Creature c in p.Sim.Creatures)
                 if (!c.Removed && !c.Dead && WildSim.Flat(c.Position - at).Length() < radius + 20f && (Kept(c) || c.Species.Figure != null)) { someone = true; break; }
             if (someone) continue;
             float pick = Rng.For(Rng.Mix(Life.Seed, (ulong)(ruin.X * 31f + ruin.Z * 7f)), "who").Range(0f, total);
             Species s = cast[^1].Species;
             foreach (var (k, w) in cast)
                 if ((pick -= w) <= 0f) { s = k; break; }
-            if (PutAt(s, rng.Int(s.GroupMin, s.GroupMax), at, radius + 2f, radius + 14f, rng) is not { Count: > 0 } group) continue;
+            if (PutAt(p, s, rng.Int(s.GroupMin, s.GroupMax), at, radius + 2f, radius + 14f, rng) is not { Count: > 0 } group) continue;
             foreach (Creature c in group) c.Home = at;
-            Sim.AssignRest(group);
+            p.Sim.AssignRest(group);
             Keep(group);
             near += group.Count;
             made++;
@@ -129,30 +129,30 @@ public partial class WildlifePatch
         }
     }
 
-    void Homes()
+    void Homes(LifePatch p, Vector3 youZone)
     {
         MakeHomes();
         if (_homes.Count == 0 || HomesLived == 0 || Life.Settlers is not { } settlers) return;
-        Vector3 you = Around, youZone = FromPatch(you);
-        float edge = Sim.Terrain.HalfSize - 20f;
+        Vector3 you = p.PatchLocal(youZone);
+        float edge = p.Half - 20f;
         var rng = Rng.For(Life.Seed, "homes", ++_ownRolls);
         int filled = 0;
         foreach (Home h in _homes)
         {
             if (!h.Lived) continue;
-            Vector3 at = PatchLocal(_planet.NearestCopy(h.At, youZone));
+            Vector3 at = p.PatchLocal(_planet.NearestCopy(h.At, youZone));
             float d = WildSim.Flat(at - you).Length();
             if (d > AroundYou + 40f || MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge) continue;
             float ring = MathF.Max(h.HalfX, h.HalfZ);
             // Someone is home already: its people, or anyone of the world's living kept about it.
             bool home = false;
-            foreach (Creature c in Sim.Creatures)
+            foreach (Creature c in p.Sim.Creatures)
                 if (!c.Removed && !c.Dead && c.Species.Figure != null && WildSim.Flat(c.Position - at).Length() < ring + 24f) { home = true; break; }
             if (home) continue;
             int count = rng.Int(settlers.GroupMin, settlers.GroupMax);
-            if (PutAt(settlers, count, at, ring + 2f, ring + 9f, rng) is not { Count: > 0 } group) continue;
+            if (PutAt(p, settlers, count, at, ring + 2f, ring + 9f, rng) is not { Count: > 0 } group) continue;
             foreach (Creature c in group) c.Home = c.Position;
-            Sim.AssignRest(group);
+            p.Sim.AssignRest(group);
             Keep(group);
             HomesFilled++;
             if (++filled >= 2) break;

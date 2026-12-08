@@ -92,7 +92,7 @@ public partial class PopRoute
         var w = _game.Zone.Wildlife;
         var site = w.Sites.MaxBy(s => s.LastStepMs);
         var town = _game.Places.Standing.Select(p => p.Memory.Town).Where(t => t != null).MaxBy(t => t.LastTickMs);
-        return string.Create(CultureInfo.InvariantCulture, $"building {_game.Places.Building ?? "nothing"}, slowest site step {site?.LastStepMs ?? 0:F1} ms ({site?.Name}, {site?.Sim.Creatures.Count} creatures), slowest town tick {town?.LastTickMs ?? 0:F1} ms, patches {w.Patches}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, streamer {_game.Zone.Streamer.LastFrameMs:F1} ms");
+        return string.Create(CultureInfo.InvariantCulture, $"building {_game.Places.Building ?? "nothing"}, slowest site step {site?.LastStepMs ?? 0:F1} ms ({site?.Name}, {site?.Sim.Creatures.Count} creatures), slowest town tick {town?.LastTickMs ?? 0:F1} ms, patches {w.Baked}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, streamer {_game.Zone.Streamer.LastFrameMs:F1} ms");
     }
 
     AllocCensus _allocTypes;

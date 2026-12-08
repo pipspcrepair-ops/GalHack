@@ -211,7 +211,7 @@ public partial class WildlifeTest : Node
                         samples++;
                         counts.Add(close);
                         if (close > 0) sawAny++;
-                        GD.Print($"  walk {ticks / 60,3} s, {new Vector2(game.Survivor.WorldFeet.X - b.Outside.X, game.Survivor.WorldFeet.Z - b.Outside.Z).Length():F0} m out (patch {patch.Patches}): {alive} animals and {people} people in the patch; {close} animals drawn within 150 m, {inView} ahead; {patch.Refilled} groups brought back, {patch.Retired} let go far behind");
+                        GD.Print($"  walk {ticks / 60,3} s, {new Vector2(game.Survivor.WorldFeet.X - b.Outside.X, game.Survivor.WorldFeet.Z - b.Outside.Z).Length():F0} m out (patch {patch.Baked}): {alive} animals and {people} people in the patch; {close} animals drawn within 150 m, {inView} ahead; {patch.Refilled} groups brought back, {patch.Retired} let go far behind");
                     }
                     yield return x;
                 }

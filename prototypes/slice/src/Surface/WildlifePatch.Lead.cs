@@ -6,9 +6,9 @@ namespace Slice.Surface;
 
 /// <summary>
 /// The spawn lead grows with your speed: on a bike or flying low, something put down just past the
-/// least spawn distance would come into view a second later, nearer than that. So the faster you go,
-/// the further out (and the more so ahead of you) anything is put down, so it is in place before you
-/// could see it.
+/// least spawn distance would come into view a second later, nearer than that. So the faster the eye
+/// goes, the further out (and the more so ahead of it) anything is put down, so it is in place before
+/// it could be seen.
 /// </summary>
 public partial class WildlifePatch
 {
@@ -18,10 +18,11 @@ public partial class WildlifePatch
     Vector3 _velocity, _lastWorld;
     bool _tracked;
 
+    /// <summary>The eye's speed followed (it is the eye nothing new may be put in front of: <see cref="Clear"/>); nothing on a world nothing draws.</summary>
     void TrackTravel(float dt)
     {
-        if (_sleepers.Count == 0 || dt <= 0f) return;
-        Vector3 at = Zone.Focus();
+        if (Zone.Camera is not { } eye || dt <= 0f) return;
+        Vector3 at = eye.GlobalPosition;
         if (_tracked)
         {
             Vector3 v = WildSim.Flat(at - _lastWorld) / dt;

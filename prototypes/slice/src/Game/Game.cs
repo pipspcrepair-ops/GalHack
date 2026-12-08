@@ -340,7 +340,7 @@ public partial class Game : Node3D
     /// <summary>
     /// Where a world's view looks, or will (what its drawing streams round, ARCHITECTURE.md rule 12): the view's world, at the local
     /// sleeper's focus; a world a crossing of theirs is coming into, at the point it streams under; any other, its first connected
-    /// sleeper (what <see cref="SurfaceZone.Wrap"/> still shifts its wildlife, blood and light by, till they stand round every point),
+    /// sleeper (what <see cref="SurfaceZone.Wrap"/> still shifts its blood, shots and light by, till each wraps on its own),
     /// else its start. An undrawn world's drawing doesn't stream (<see cref="SurfaceZone.Drawing"/>).
     /// </summary>
     public Vector3 ViewFocus(SurfaceZone z)
@@ -407,7 +407,6 @@ public partial class Game : Node3D
         SetUpHusks();
         SetUpBodies();
         SetUpAftermath();
-        Zone.Weather.Observer = () => Local.Body.WorldFeet;
         Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
         Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
@@ -441,8 +440,6 @@ public partial class Game : Node3D
         Figure.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Figure.TopLevel = true;
         AddChild(Figure);
-        Bodies = new CreatureBodies { Name = "CreatureBodies", Game = this };
-        Zone.AddChild(Bodies);
         Hooks = Attach(Zone);
         Places.WarmUp(); // still loading: the first build's one-off costs are paid now
     }
@@ -511,9 +508,6 @@ public partial class Game : Node3D
 
     /// <summary>The hover bikes standing in the world.</summary>
     public HoverBikes Bikes { get; private set; }
-
-    /// <summary>Creatures' collision, from their own bodies.</summary>
-    public CreatureBodies Bodies { get; private set; }
 
 
     // ---- Each tick: input in, before the physics steps ------------------------------------------
@@ -820,8 +814,6 @@ public partial class Game : Node3D
             s.Target.Sync();
             if (s != Local) Held(s, null, dt);
         }
-        Zone.Wildlife.Follow(Local.Body.WorldFeet, onFoot: Local.Body.Body.Frame == null);
-        Bodies.KeepOff();
         Local.Pack.Grid.Reconcile();
         LinkStructure();
         HandKind hand = Local.Pack.Hand;
@@ -1060,7 +1052,6 @@ public partial class Game : Node3D
         Zone.Streamer.Heading = heading;
         Zone.Infra.Heading = heading;
         if (Zone.Pois != null) Zone.Pois.Heading = heading;
-        if (Places != null) Places.Heading = heading;
     }
 
     /// <summary>Runs <see cref="Game.AfterPhysics"/> once the physics host (-10) and the world's logic (0) have stepped.</summary>

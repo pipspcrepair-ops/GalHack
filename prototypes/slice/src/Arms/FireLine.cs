@@ -32,16 +32,15 @@ public static class FireLine
     {
         if (!On || patch == null) return false;
         object foe = Side(target);
-        if (patch.Sim != null && Crosses(patch.Sim, patch.Origin, from, to, shooter, foe)) return true;
-        foreach (DeepSite s in patch.Sites)
-            if (Crosses(s.Sim, s.GlobalPosition, from, to, shooter, foe)) return true;
+        for (int si = 0; si < patch.SimCount; si++)
+            if (Crosses(patch.SimAt(si, out Vector3 so), so, from, to, shooter, foe)) return true;
         if (places != null)
             foreach (Town town in places.Towns)
                 if (town != foe)
                     foreach (Town.Person q in town.People)
                         if (q != shooter && !q.Dead && !q.Gone && Across(from, to, town.World(q.Pos), Town.RadiusOf(q), Town.HeightOf(q))) return true;
         for (int si = 0; si < patch.Sleepers.Count; si++) // by index: no enumerator boxed
-            if (patch.Sleepers[si] is Slice.Player.SleeperTarget { Attackable: true } s && s.Sleeper != target && s.Sleeper != shooter && Across(from, to, patch.FromPatch(s.Position), 0.35f, 1.8f)) return true;
+            if (patch.Sleepers[si] is Slice.Player.SleeperTarget { Attackable: true } s && s.Sleeper != target && s.Sleeper != shooter && Across(from, to, s.Sleeper.Body.WorldFeet, 0.35f, 1.8f)) return true;
         return false;
     }
 

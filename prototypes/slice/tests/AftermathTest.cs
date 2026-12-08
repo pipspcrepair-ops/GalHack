@@ -398,7 +398,7 @@ public partial class AftermathTest : Node
         WildSim now = patch.Sim;
         Creature met = now.Creatures.FirstOrDefault(c => c.Species == bag.Risen && !c.Dead && !c.Removed);
         Check(now != sim && met != null && WildSim.Flat(met.Position - patch.PatchLocal(bag.Position)).Length() < 30f,
-            $"after going {WildSim.Flat(away - bag.Position).Length():F0} m off and back, it is there by the bag ({(met == null ? "not there" : $"{WildSim.Flat(met.Position - patch.PatchLocal(bag.Position)).Length():F1} m from it")}, {patch.Patches} patches)");
+            $"after going {WildSim.Flat(away - bag.Position).Length():F0} m off and back, it is there by the bag ({(met == null ? "not there" : $"{WildSim.Flat(met.Position - patch.PatchLocal(bag.Position)).Length():F1} m from it")}, {patch.Baked} patches)");
     }
 
     // ---- 6: every bag rests on the ground ----------------------------------------------------------

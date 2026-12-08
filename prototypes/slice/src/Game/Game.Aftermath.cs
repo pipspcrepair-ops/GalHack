@@ -48,8 +48,9 @@ public partial class Game
         WildlifePatch patch = dead.Body.Zone.Wildlife;
         Creature killer = dead.HurtBy is { Removed: false } by && Engine.GetPhysicsFrames() - dead.HurtAt < 180 ? by : null;
         dead.HurtBy = null;
-        Vector3 origin = patch.Origin;
-        WildSim sim = killer != null ? patch.SimOf(killer, out origin) : patch.Sim;
+        LifePatch here = patch.PatchAt(feet);
+        Vector3 origin = here.Origin;
+        WildSim sim = killer != null ? patch.SimOf(killer, out origin) : here.Sim;
         Species s = Slice.Player.CharacterModel.Corpse(dead.Suit.Sim.Player.Gear.HelmetOn);
         Creature body = killer?.Space != null ? sim.SpawnIn(s, killer.Space, feet - origin) : sim.Spawn(s, feet - origin);
         body.BodyOf = dead;
@@ -58,7 +59,7 @@ public partial class Game
         sim.Kill(body, killer?.AsTarget); // (a Husk's kill: it kneels on it, Brain.Infest)
         // Nobody goes on fighting a body.
         Vector3 things = BagOf(dead, dead.Body.Zone, feet)?.Position ?? feet; // (what there is to go through)
-        Brain.TargetDied(patch.Sim, dead.Target, patch.PatchLocal(things));
+        foreach (LifePatch p in patch.Patches) Brain.TargetDied(p.Sim, dead.Target, p.PatchLocal(things));
         foreach (DeepSite site in patch.Sites) Brain.TargetDied(site.Sim, site.FrameOf(dead.Target), site.Local(things));
         foreach (Town t in _towns) t.StandDown();
         return body;
@@ -91,7 +92,8 @@ public partial class Game
         if (!_given.TryGetValue(c, out Bill had)) _given[c] = had = new Bill();
         foreach (var (id, n) in bundle) had.Add(id, n);
         Vector3 hands = patch.WorldOf(c) + Vector3.Up * f.Height * 0.72f + c.Forward * 0.3f;
-        Zone.Loot.Toss(bundle, hands, patch.FromPatch(at), "Bag", BagColour(f), Claim.None, c); // given up: no one's
+        patch.SimOf(c, out Vector3 frame);
+        Zone.Loot.Toss(bundle, hands, at + frame, "Bag", BagColour(f), Claim.None, c); // given up: no one's
         Offered++;
     }
 
@@ -106,23 +108,23 @@ public partial class Game
 
     /// <summary>
     /// What rose from a bag's owner keeps about it: once a second, a bag whose Husk the open country's sim
-    /// has lost (the patch moved off and back) has it rise again near it, wandering there. One killed is
+    /// has lost (its patch moved off and back) has it rise again near it, wandering there. One killed is
     /// gone for good (<see cref="Laid"/>).
     /// </summary>
     void KeepRisen()
     {
         if (++_risenTick % 60 != 0) return;
-        Wildlife.WildSim sim = Zone.Wildlife.Sim;
         WildlifePatch patch = Zone.Wildlife;
         foreach (Lootable l in Zone.Loot.All)
         {
-            if (l.Risen == null) continue;
+            if (l.Risen == null || patch.Holder(l.Position) is not { } held) continue;
+            Wildlife.WildSim sim = held.Sim;
             if (sim.Creatures.FirstOrDefault(c => c.Species == l.Risen && !c.Removed && !c.Dead) is { } now)
             {
                 l.RisenNow = now; // (carried across a new patch: the same one)
                 continue;
             }
-            Vector3 bag = patch.PatchLocal(l.Position);
+            Vector3 bag = held.PatchLocal(Zone.NearestCopy(l.Position, held.Origin));
             if (!sim.Terrain.Inside(bag, 30f)) continue;
             var rng = new Wildlife.Rng(l.Risen.Seed ^ (ulong)_risenTick);
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(4f, 14f);

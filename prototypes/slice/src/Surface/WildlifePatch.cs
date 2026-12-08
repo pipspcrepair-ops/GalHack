@@ -13,15 +13,16 @@ using Terrain = Wildlife.Terrain;
 namespace Slice.Surface;
 
 /// <summary>
-/// The planet's own fauna, rolled by the wildlife generator from the planet's seed, living on a
-/// square of real ground around the survivor. The wildlife sim works in its own frame, with its
-/// origin at the middle of the patch: positions here are converted on the way in and out.
-/// Creatures read the planet's natural heights, baked on the patch's 2 m grid.
+/// The planet's own fauna, rolled by the wildlife generator from the planet's seed, living on squares of real ground round the
+/// world's interest points (ARCHITECTURE.md 2: "Streaming, collision, wildlife, weather hazards and places run per point"). Each
+/// square is a <see cref="LifePatch"/>: a wildlife sim in its own frame, its origin at its middle, positions converted on the way in
+/// and out. Creatures read the planet's natural heights, baked on the patch's 2 m grid.
 ///
-/// The patch follows the survivor on foot: once they are well away from its middle, a new patch
-/// is baked on a worker around them (on a 100 m grid, so a place always gets the same animals),
-/// and swapped in with every creature that stands inside it carried across. Meeting one puts
-/// nothing on screen in the slice (wildlife's discovery card is not wired in).
+/// Points near one another share a square; no two squares overlap. A point well away from the middle of its square, or come
+/// within the drawn distance of another's, lays the squares out again: the new ones are baked on workers (snapped to a 100 m grid,
+/// so a place always gets the same animals), and swapped in together, every creature standing inside one carried across. What
+/// lives on new ground is rolled by its ground cell, never by the way walked there. An undrawn world's patches step all the same
+/// (ARCHITECTURE.md rule 12): only the drawn world draws, the patch round its camera.
 /// </summary>
 public partial class WildlifePatch : Node3D, ILookTargets
 {
@@ -29,9 +30,20 @@ public partial class WildlifePatch : Node3D, ILookTargets
 
     public SurfaceZone Zone;
 
-    /// <summary>The patch's creatures and people: every world has one (<see cref="SetWorld"/>, <see cref="SetSpace"/>), with nothing in it where nothing lives out in the open.</summary>
-    public WildSim Sim { get => _sim ?? throw new InvalidOperationException($"wildlife {Name} was never given its world"); private set => _sim = value; }
-    WildSim _sim;
+    /// <summary>The world's patches, one round each group of its points (<see cref="SetWorld"/>, <see cref="SetSpace"/>): never two over one spot.</summary>
+    public IReadOnlyList<LifePatch> Patches => _patches;
+    readonly List<LifePatch> _patches = new();
+
+    /// <summary>
+    /// The patch round the world's view focus, and its sim, frame and numbers: what the view draws, and what tests and readouts
+    /// read. The simulation reads the patch at a point (<see cref="PatchAt"/>, <see cref="SimOf"/>) or every patch.
+    /// </summary>
+    public LifePatch Near => PatchAt(Zone.Focus()) ?? throw new InvalidOperationException($"wildlife {Name} was never given its world");
+    public WildSim Sim => Near.Sim;
+    public Vector3 Origin => Near.Origin;
+    public Vector3 PatchLocal(Vector3 frame) => Near.PatchLocal(frame);
+    public Vector3 FromPatch(Vector3 local) => Near.FromPatch(local);
+
     /// <summary>Everything that moves on this world, from the bestiary.</summary>
     public WorldLife Life => _life?.Value;
     public PlanetFauna Fauna => Life?.Fauna;
@@ -46,14 +58,14 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>The tells of the patch's ambushers and hunters: grit, shadows, scratching, rattles.</summary>
     public TellView Tells { get; private set; }
 
+    /// <summary>The creatures' contact shapes round every sleeper of this world, fitted on its ticks.</summary>
+    public CreatureBodies Bodies { get; private set; }
+
     /// <summary>Creatures living inside places and caves, each in a sim of its own anchored where it is (never swapped).</summary>
     public readonly List<DeepSite> Sites = new();
 
-    /// <summary>A new patch took over: settlements re-register their area and their animals (old sim, its origin, the new one).</summary>
-    public event Action<WildSim, Vector3, WildSim> Swapped;
-
-    /// <summary>The patch's middle, in the zone's frame.</summary>
-    public Vector3 Origin { get; private set; }
+    /// <summary>The patches were laid out again: settlements find the patch they stand in and move their area and animals into it.</summary>
+    public event Action Swapped;
 
     /// <summary>Whether a zone point is inside something built on the surface (the places standing; set by the game).</summary>
     public Func<Vector3, bool> SolidAt;
@@ -62,20 +74,39 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public Func<Vector3, float> StandingAt;
 
     /// <summary>
-    /// The sleepers as this world's creatures see them (<see cref="AddSleeper"/>, by the game as it makes each: T2.4 moves it into
-    /// the world's Attach): every sim of its world, the patch's and each place's and cave's (<see cref="DeepSite.FrameOf"/>), hunts them.
+    /// The sleepers as this world's creatures see them: every sleeper whose world it is, found again each tick. Each is a target
+    /// of the one patch whose square holds them, and of every place's and cave's sim (<see cref="DeepSite.FrameOf"/>).
     /// </summary>
     public IReadOnlyList<ITarget> Sleepers => _sleepers;
     readonly List<ITarget> _sleepers = new();
+    readonly HashSet<ITarget> _known = new();
+    readonly Dictionary<ITarget, LifePatch> _targetIn = new();
 
     /// <summary>Whether a target, as any of this world's sims sees it, is a sleeper.</summary>
     public bool IsSleeper(ITarget t) => _sleepers.Contains(t is FrameTarget f ? f.Inner : t);
 
-    /// <summary>Where life is kept lively round, in the patch's frame: the world's focus (one point until T2.4 gives each interest point its own).</summary>
-    Vector3 Around => PatchLocal(Zone.Focus());
+    /// <summary>One connected sleeper's keeping of the life round them: where they are, and their refills' and the world's own kinds' upkeep.</summary>
+    internal sealed class Keeping
+    {
+        public Slice.Player.Sleeper Sleeper;
+        public LifePatch Patch;
+        /// <summary>Where they are (zone frame), and whether on foot (a vessel's rider lays no patch out: <see cref="Plan"/>).</summary>
+        public Vector3 At;
+        public bool Walking, Seen;
+        public float RefillClock, HauntClock, OwnClock;
+        public Vector3 RefilledFrom, OwnLast, Heading;
+        public bool Refilled;
+    }
+
+    readonly Dictionary<Slice.Player.Sleeper, Keeping> _keeping = new();
+    /// <summary>This tick's keepings, in the game's order of its sleepers.</summary>
+    readonly List<Keeping> _points = new();
+
+    /// <summary>The world's wildlife time, s: its patches' sims', one clock (a new patch takes it on).</summary>
+    public float Time => _patches.Count > 0 ? _patches[0].Sim.Time : 0f;
 
     /// <summary>Patches baked so far (the first counts).</summary>
-    public int Patches { get; private set; }
+    public int Baked { get; private set; }
 
     /// <summary>A creature lunged at a sleeper (<see cref="AttackEvent.Target"/>): hit or not, with its damage (wildlife's own scale, a share of 100).</summary>
     public event Action<AttackEvent> Attacked;
@@ -94,7 +125,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>A creature died, and what killed it (a sleeper's target, another creature, or nothing).</summary>
     public event Action<Creature, ITarget> Died;
 
-    /// <summary>One of the open country's people held at gunpoint tossed down goods (who, at whom, where to land in the patch's frame, how frightened); a Husk's body or held one rose a Husk (any sim).</summary>
+    /// <summary>One of the open country's people held at gunpoint tossed down goods (who, at whom, where to land in its patch's frame, how frightened); a Husk's body or held one rose a Husk (any sim).</summary>
     public event Action<Creature, ITarget, Vector3, float> Offered;
     public event Action<SeizeEvent> Turned;
     internal void RaiseTurned(SeizeEvent e) => Turned?.Invoke(e);
@@ -106,7 +137,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         set
         {
             _frozen = value;
-            if (_sim != null) _sim.Frozen = value;
+            foreach (LifePatch p in _patches) p.Sim.Frozen = value;
         }
     }
 
@@ -117,8 +148,10 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public float Livable { get; private set; } = 1f;
 
     PlanetWorld _planet;
-    Task<(Terrain terrain, NavGrid nav, Vector3 origin, List<(long, Obstacle)> trunks)> _baking;
-    Vector3 _bakingFrom;
+
+    /// <summary>A square of a new layout: the patch kept for it, or the job baking its ground.</summary>
+    sealed record Square(Vector3 Origin, float Half, float MadeFor, LifePatch Keep, Task<(Terrain, NavGrid, Vector3, List<(long, Obstacle)>)> Job);
+    List<Square> _baking;
 
     Lazy<WorldLife> _life;
 
@@ -187,8 +220,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         _life ??= new Lazy<WorldLife>(() => RollLife(planet));
         _planet = planet;
         _ = Life;
-        var rules = Zone.Data.Rules.Wildlife;
-        // Fish in its waters, where the water is clean.
+        // Fish in its waters, where the water is clean (decoration round the eye: Schools).
         if (Schools.Clean(planet.Spec.Archetype, Life.World, planet.Roll))
         {
             Fish = new Schools { Name = "Fish", Planet = planet, Seed = Life.Seed, Eye = () => Zone.Camera?.GlobalPosition ?? Zone.Focus() };
@@ -196,32 +228,34 @@ public partial class WildlifePatch : Node3D, ILookTargets
         }
         Dress();
         // The first is baked here and now (or was, ahead, on a worker), without its woods: the next is baked with them as soon as it can be.
-        var (terrain, nav, origin, trunks) = _bakingAhead is { } ahead && ahead.Result.Item3 == Snapped(landing) ? ahead.Result : Bake(planet, Snapped(landing), PatchHalf, null);
+        Vector3 at = Snapped(landing);
+        float half = PatchHalf;
+        var job = _bakingAhead is { } ahead && ahead.Result.Item3 == at ? ahead : Task.FromResult(Bake(planet, at, half, null));
         _bakingAhead = null;
-        Swap(terrain, nav, origin, trunks, keepClear: landing, clear: rules.SafeRadius);
+        _clearOf.Clear();
+        _clearOf.Add(landing);
+        SwapIn(new List<Square> { new(at, half, half, null, job) });
     }
 
     /// <summary>
     /// Space round a world: no ground to bake a patch of, and nothing living out in it yet (its roster is the world's: vacuum fauna
-    /// is later), so its patch is the same sim, empty, on flat nothing.
+    /// is later), so its one patch is the same sim, empty, on flat nothing, and every sleeper in it is its target.
     /// </summary>
     public void SetSpace()
     {
         Dress();
         float half = Zone.Data.Rules.Wildlife.PatchHalfSize;
-        var sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true };
-        Rule(sim);
-        sim.Targets.AddRange(_sleepers);
-        Sim = sim;
-        View.Bind(sim, null, new Dictionary<Creature, Creature>());
-        Tells.Bind(sim);
+        var p = new LifePatch { Sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true }, MadeFor = half };
+        Rule(p.Sim);
+        _patches.Add(p);
+        Show(p, null);
     }
 
-    /// <summary>The bodies, calls, spit and tells of the patch's creatures, made once with its world.</summary>
+    /// <summary>The bodies, calls, spit and tells of the drawn patch's creatures, and the contact shapes of all of them, made once with its world.</summary>
     void Dress()
     {
         // People first, then threats, the harmless only near you and in sight, a few at a time (WildlifeView's tiers).
-        View = new WildlifeView { Name = "Creatures", MostNew = 2, AmbientBudget = 24, ThreatsSleep = true, InView = p => Zone.Camera is not { } eye || eye.IsPositionInFrustum(FromPatch(p)) };
+        View = new WildlifeView { Name = "Creatures", MostNew = 2, AmbientBudget = 24, ThreatsSleep = true, InView = p => Zone.Camera is not { } eye || _shown == null || eye.IsPositionInFrustum(_shown.FromPatch(p)) };
         View.Shown = (c, d, shown, jump) =>
         {
             PlanetSurface.Fx.PopLog.Note("creature", shown ? "comes into view" : "goes from view", d, c.Species.BodyLength, jump);
@@ -236,8 +270,8 @@ public partial class WildlifePatch : Node3D, ILookTargets
         // Far off, a body stands on the far land as drawn, not the sim's finer ground under it (a far chunk is a coarser mesh).
         View.Lift = c =>
         {
-            if (Zone.Streamer?.DrawnGround(FromPatch(c.Position)) is not float drawn) return 0f;
-            return drawn - Sim.Terrain.Height(c.Position.X, c.Position.Z);
+            if (_shown == null || Zone.Streamer?.DrawnGround(_shown.FromPatch(c.Position)) is not float drawn) return 0f;
+            return drawn - _shown.Sim.Terrain.Height(c.Position.X, c.Position.Z);
         };
         PersonView.Arrives = d => PlanetSurface.Fx.PopLog.Note("person", "comes into view", d, 1.8f, 0f);
         AddChild(View);
@@ -248,6 +282,8 @@ public partial class WildlifePatch : Node3D, ILookTargets
         AddChild(Spit);
         Tells = new TellView { Name = "Tells", Audio = Audio };
         AddChild(Tells);
+        Bodies = new CreatureBodies { Name = "CreatureBodies", Zone = Zone };
+        Zone.AddChild(Bodies);
     }
 
     static Vector3 Snapped(Vector3 p) => new(MathF.Round(p.X / Snap) * Snap, 0f, MathF.Round(p.Z / Snap) * Snap);
@@ -259,201 +295,574 @@ public partial class WildlifePatch : Node3D, ILookTargets
     static (Terrain, NavGrid, Vector3, List<(long, Obstacle)>) Bake(PlanetWorld planet, Vector3 origin, float halfSize, Task<List<PlanetSurface.Terrain.FloraSolid>> woods)
     {
         float ox = origin.X, oz = origin.Z;
-        // The ground itself, under water too: what is in water swims, wades or sinks (Locomotion.Swim). Pure generator reads: safe on a worker.
+        // The ground itself, under water too: what is in water swims, wades or sinks (Locomotion.Swim). Pure generator reads: safe on a worker, and on several.
         float Height(float x, float z) => planet.Terrain.Natural(ox + x, oz + z);
         var terrain = new Terrain(Height, halfSize);
         var nav = new NavGrid(terrain.HalfSize, 3f);
-        // Creatures keep out of the sea and the rivers, coming no nearer than the edge to drink.
-        for (float z = -terrain.HalfSize + 3f; z < terrain.HalfSize; z += 6f)
-        for (float x = -terrain.HalfSize + 3f; x < terrain.HalfSize; x += 6f)
-            if (terrain.Height(x, z) < planet.Source.WaterLevel + 0.5f || planet.Source.WaterSurfaceAt(Mathx.WrapX(ox + x, planet.Width), Mathx.Wrap(oz + z, planet.Height), out _))
-                nav.AddObstacle(new Vector3(x, 0f, z), 3.5f);
+        // Creatures keep out of the sea and the rivers, coming no nearer than the edge to drink (the water read row by row across the cores).
+        int n = (int)MathF.Ceiling((2f * terrain.HalfSize - 3f) / 6f);
+        var wet = new bool[n * n];
+        System.Threading.Tasks.Parallel.For(0, n, j =>
+        {
+            float z = -terrain.HalfSize + 3f + j * 6f;
+            for (int i = 0; i < n; i++)
+            {
+                float x = -terrain.HalfSize + 3f + i * 6f;
+                wet[j * n + i] = terrain.Height(x, z) < planet.Source.WaterLevel + 0.5f || planet.Source.WaterSurfaceAt(Mathx.WrapX(ox + x, planet.Width), Mathx.Wrap(oz + z, planet.Height), out _);
+            }
+        });
+        for (int k = 0; k < wet.Length; k++)
+            if (wet[k]) nav.AddObstacle(new Vector3(-terrain.HalfSize + 3f + k % n * 6f, 0f, -terrain.HalfSize + 3f + k / n * 6f), 3.5f);
+        nav.Ground(terrain); // a height and slope a cell, here on the worker, not as the sim is made on the main thread
         return (terrain, nav, origin, Wood(planet, nav, origin, terrain.HalfSize, woods?.Result));
     }
 
-    /// <summary>
-    /// A new patch takes over: creatures standing inside it come across where they stand, and
-    /// the rest of it is populated, none within <paramref name="clear"/> of a point.
-    /// </summary>
-    void Swap(Terrain terrain, NavGrid nav, Vector3 origin, List<(long, Obstacle)> trunks, Vector3 keepClear, float clear)
+    // ---- Points and layout ----------------------------------------------------------------------
+
+    /// <summary>A zone point at its copy nearest a patch's middle.</summary>
+    Vector3 Nearest(Vector3 zone, LifePatch p) => Nearest(zone, p.Origin);
+    Vector3 Nearest(Vector3 zone, Vector3 to) => _planet != null ? _planet.NearestCopy(zone, to) : zone;
+
+    /// <summary>The patch whose square holds a zone point, or null (off the ground: in space the one patch holds everything).</summary>
+    public LifePatch Holder(Vector3 zone)
     {
-        WildSim old = _sim;
-        Vector3 oldOrigin = Origin;
+        foreach (LifePatch p in _patches)
+            if (p.Holds(Nearest(zone, p))) return p;
+        return !Zone.HasGround && _patches.Count > 0 ? _patches[0] : null;
+    }
+
+    /// <summary>The patch at a zone point: the one holding it, else the nearest (null before the world is given its life).</summary>
+    public LifePatch PatchAt(Vector3 zone)
+    {
+        if (Holder(zone) is { } held) return held;
+        LifePatch best = null;
+        float nearest = float.MaxValue;
+        foreach (LifePatch p in _patches)
+        {
+            float d = p.Outside(Nearest(zone, p));
+            if (d < nearest) (nearest, best) = (d, p);
+        }
+        return best;
+    }
+
+    /// <summary>A sleeper's spot in the frame of the patch that has them as its target (or the patch at the spot).</summary>
+    public Vector3 LocalOf(ITarget sleeper, Vector3 zone)
+    {
+        LifePatch p = _targetIn.GetValueOrDefault(sleeper) ?? PatchAt(zone);
+        return p == null ? zone : p.PatchLocal(Nearest(zone, p));
+    }
+
+    /// <summary>
+    /// The world's sleepers found again (each tick, in the game's order): every sleeper whose world this is, a target here, and each
+    /// connected one a point life is kept round. Places' and caves' sims see one come and go with it.
+    /// </summary>
+    void Gather()
+    {
+        _sleepers.Clear();
+        _points.Clear();
+        foreach (Keeping k in _keeping.Values) k.Seen = false;
+        if (Zone.Game is { } game)
+            foreach (Slice.Player.Sleeper s in game.Sleepers)
+            {
+                if (s.Body?.Zone != Zone) continue;
+                _sleepers.Add(s.Target);
+                if (!s.Connected) continue;
+                if (!_keeping.TryGetValue(s, out Keeping k)) _keeping[s] = k = new Keeping { Sleeper = s };
+                k.Seen = true;
+                k.At = Slice.Worlds.WorldManager.PointAt(s.Body);
+                k.Walking = s.Body.Body.Frame == null;
+                _points.Add(k);
+            }
+        foreach (var (s, k) in _keeping)
+            if (!k.Seen) _gone.Add(s);
+        foreach (Slice.Player.Sleeper s in _gone) _keeping.Remove(s);
+        _gone.Clear();
+        foreach (ITarget t in _sleepers)
+            if (_known.Add(t))
+                foreach (DeepSite site in Sites) site.FrameOf(t);
+        _left.Clear();
+        foreach (ITarget t in _known)
+            if (!_sleepers.Contains(t)) _left.Add(t);
+        foreach (ITarget t in _left)
+        {
+            _known.Remove(t);
+            foreach (DeepSite site in Sites) site.Forget(t);
+            if (_targetIn.Remove(t, out LifePatch p)) p.Sim.Targets.Remove(t);
+        }
+        Assign();
+    }
+
+    readonly List<Slice.Player.Sleeper> _gone = new();
+    readonly List<ITarget> _left = new();
+
+    /// <summary>Each sleeper a target of the patch holding them, and each point kept by it.</summary>
+    void Assign()
+    {
+        foreach (ITarget t in _sleepers)
+        {
+            LifePatch now = Holder(((Slice.Player.SleeperTarget)t).Sleeper.Body.WorldFeet), was = _targetIn.GetValueOrDefault(t);
+            if (now == was) continue;
+            was?.Sim.Targets.Remove(t);
+            if (now == null) _targetIn.Remove(t);
+            else
+            {
+                now.Sim.Targets.Add(t);
+                _targetIn[t] = now;
+            }
+        }
+        foreach (LifePatch p in _patches) p.Round.Clear();
+        foreach (Keeping k in _points)
+        {
+            k.Patch = Holder(k.At);
+            k.Patch?.Round.Add(k);
+        }
+    }
+
+    /// <summary>
+    /// The patches laid out again when they no longer fit the points, and a layout baked on workers swapped in once all of it is
+    /// ready, its swap's work read ahead too (<see cref="ReadAhead"/>; all of it at once when <paramref name="now"/>). A point on
+    /// foot lays them out when it is well off the middle of its square (half the one-point half from it), off every square, or within
+    /// the drawn distance of a square not its own; a new spawn distance, or a patch baked without its woods, too.
+    /// </summary>
+    void Plan(bool now = false)
+    {
+        if (_baking != null)
+        {
+            if (!ReadAhead(_baking, now ? double.MaxValue : AheadMs)) return;
+            foreach (Square s in _baking)
+                if (s.Job != null && !s.Job.IsCompleted) return;
+            List<Square> layout = _baking;
+            _baking = null;
+            _clearOf.Clear();
+            foreach (Keeping k in _points) _clearOf.Add(k.At);
+            SwapIn(layout);
+            return;
+        }
+        if (!Zone.HasGround || _planet == null || _patches.Count == 0) return;
+        float h = PatchHalf;
+        if (!Wanted(h)) return;
+        List<(Vector3 Origin, float Half)> squares = Lay(h);
+        var next = new List<Square>(squares.Count);
+        bool changed = squares.Count != _patches.Count;
+        foreach (var (origin, half) in squares)
+        {
+            LifePatch same = null;
+            foreach (LifePatch p in _patches)
+                if (p.MadeFor == h && (p.Wooded || NoWoods) && p.Half == half && Nearest(origin, p).DistanceTo(p.Origin) < 1f) same = p;
+            if (same != null)
+            {
+                next.Add(new Square(same.Origin, half, h, same, null));
+                continue;
+            }
+            changed = true;
+            var woods = NoWoods ? null : Zone.Scatter.Later(origin.ToNumerics(), half);
+            PlanetWorld planet = _planet;
+            next.Add(new Square(origin, half, h, null, Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("wildlife bake", () => Bake(planet, origin, half, woods)))));
+        }
+        if (changed) _baking = next;
+    }
+
+    /// <summary>Whether the patches no longer fit the points (see <see cref="Plan"/>).</summary>
+    bool Wanted(float h)
+    {
+        foreach (LifePatch p in _patches)
+            if (p.MadeFor != h || !p.Wooded && !NoWoods) return true;
+        foreach (Keeping k in _points)
+        {
+            if (!k.Walking) continue;
+            if (k.Patch == null || !k.Patch.Holds(Nearest(k.At, k.Patch), h * 0.5f)) return true;
+            foreach (LifePatch q in _patches)
+                if (q != k.Patch && q.Outside(Nearest(k.At, q)) < AroundYou) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The squares for the points on foot (or, with none, for the patches as they are): each point its one-point half round it; points
+    /// whose squares would overlap share one, their box padded by it; snapped to the grid, and merged until no two overlap.
+    /// </summary>
+    List<(Vector3, float)> Lay(float h)
+    {
+        var boxes = new List<(Vector3 Lo, Vector3 Hi)>();
+        foreach (Keeping k in _points)
+            if (k.Walking) boxes.Add((k.At, k.At));
+        if (boxes.Count == 0)
+            foreach (LifePatch p in _patches) boxes.Add((p.Origin, p.Origin));
+        (Vector3 Origin, float Half) SquareOf((Vector3 Lo, Vector3 Hi) b)
+        {
+            Vector3 size = b.Hi - b.Lo;
+            return (Snapped((b.Lo + b.Hi) * 0.5f), h + MathF.Ceiling(MathF.Max(size.X, size.Z) * 0.5f / 50f) * 50f);
+        }
+        for (bool merged = true; merged;)
+        {
+            merged = false;
+            for (int i = 0; i < boxes.Count && !merged; i++)
+            for (int j = i + 1; j < boxes.Count && !merged; j++)
+            {
+                var (a, ha) = SquareOf(boxes[i]);
+                var (b, hb) = SquareOf(boxes[j]);
+                Vector3 bj = Nearest(b, a), by = bj - b;
+                if (MathF.Abs(bj.X - a.X) >= ha + hb || MathF.Abs(bj.Z - a.Z) >= ha + hb) continue;
+                boxes[i] = (boxes[i].Lo.Min(boxes[j].Lo + by), boxes[i].Hi.Max(boxes[j].Hi + by));
+                boxes.RemoveAt(j);
+                merged = true;
+            }
+        }
+        return boxes.ConvertAll(b => SquareOf(b));
+    }
+
+    /// <summary>Where nothing new is put down near as the patches are swapped in (zone frame): the points, or the landing.</summary>
+    readonly List<Vector3> _clearOf = new();
+
+    /// <summary>
+    /// A layout takes over: kept patches as they are, new ones made from their baked ground, every creature of a patch let go standing
+    /// inside a new one carried across (herds and packs as herds and packs), and the new ground no old patch held populated.
+    /// </summary>
+    void SwapIn(List<Square> layout)
+    {
+        var old = new List<LifePatch>(_patches);
+        var dropped = old.FindAll(o => !layout.Exists(s => s.Keep == o));
+        var across = new Dictionary<Creature, Creature>();
+        var herds = new Dictionary<Herd, (Herd Herd, LifePatch In)>();
+        float time = 0f;
+        foreach (LifePatch o in old) time = MathF.Max(time, o.Sim.Time);
+        var made = new List<LifePatch>();
+        _patches.Clear();
+        foreach (Square s in layout)
+        {
+            if (s.Keep != null)
+            {
+                _patches.Add(s.Keep);
+                continue;
+            }
+            var (terrain, nav, origin, trunks) = s.Job.Result;
+            LifePatch p = Make(terrain, nav, origin, trunks, s.MadeFor);
+            p.Sim.Time = time;
+            // What measurements read goes on adding up across patches: the first let go that it overlaps carries its counts on.
+            if ((dropped.Find(o => p.Outside(Nearest(o.Origin, p)) < o.Half) ?? (dropped.Count > 0 ? dropped[0] : null)) is { } from)
+                (p.Sim.Profile, p.Sim.ThinkMs, p.Sim.MoveMs, p.Sim.RigMs, p.Sim.Paths) = (from.Sim.Profile, from.Sim.ThinkMs, from.Sim.MoveMs, from.Sim.RigMs, from.Sim.Paths);
+            foreach (LifePatch o in dropped) Carry(o, p, across, herds);
+            _patches.Add(p);
+            made.Add(p);
+        }
+        _rigsAhead.Clear();
+        RemapPatrols(herds);
+        Assign();
+        foreach (LifePatch p in made)
+        {
+            SyncBases(p);
+            if (Zone.HasLife) Populate(p, old, clear: Zone.Data.Rules.Wildlife.SafeRadius);
+            Baked++;
+        }
+        Swapped?.Invoke();
+        if (_shown == null || !_patches.Contains(_shown)) Show(PatchAt(Zone.Focus()), across);
+    }
+
+    /// <summary>A new patch's sim on its baked ground, wired to the world.</summary>
+    LifePatch Make(Terrain terrain, NavGrid nav, Vector3 origin, List<(long, Obstacle)> trunks, float madeFor)
+    {
         // Day and night: creatures go to rest sites in their off hours (wildlife's activity cycles).
         var sim = new WildSim(Zone.Data.Wildlife, terrain, nav) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true };
+        var p = new LifePatch { Sim = sim, Origin = origin, MadeFor = madeFor };
         foreach (Species s in Fauna.Species) if (CrossReactions.Keepable(s)) sim.Beasts.Add(s); // (what its people may keep on their side)
-        TakeWoods(trunks, nav);
-        sim.SightLine = (a, b) => SightClear(ToGlobal(a), ToGlobal(b));
+        TakeWoods(p, trunks);
+        sim.SightLine = (a, b) => SightClear(p.FromPatch(a), p.FromPatch(b));
         // A band out here is of whoever holds the ground (the nearest living place's people): your standing with them moves its stance.
-        sim.StandingAt = p => StandingAt?.Invoke(FromPatch(p)) ?? 0f;
+        sim.StandingAt = q => StandingAt?.Invoke(p.FromPatch(q)) ?? 0f;
         sim.GreetStyle = Gestures.FriendlyStyle(Life?.World.Seed ?? 0);
         // Places standing on the surface are solid to everything walking out there.
         // And so are the houses and farmsteads along the roads: nothing walks through their walls.
         // So is the start bunker, chamber and stairwell: its walls, floor and roof are not the ground's.
-        sim.SolidAt = p => SolidAt != null && SolidAt(FromPatch(p)) || InHome(FromPatch(p)) || Bunker != null && Bunker.Over(FromPatch(p), 0.3f);
+        sim.SolidAt = q => SolidAt != null && SolidAt(p.FromPatch(q)) || InHome(p.FromPatch(q)) || Bunker != null && Bunker.Over(p.FromPatch(q), 0.3f);
         // Creatures see by the same light the eye does; scent goes with the weather.
-        sim.LightAt = p => Zone.Light?.LightAt(ToGlobal(p)) ?? 1f;
-        sim.Clicked += c => Audio.Click(c);
-        sim.Blocks = new Vessels.HullBlocks(Zone, () => Origin);
+        sim.LightAt = q => Zone.Light?.LightAt(p.FromPatch(q)) ?? 1f;
+        // Its sounds are heard from its own frame (only the drawn world's are heard at all).
+        sim.Clicked += c => Sound(p.Origin, a => a.Click(c));
+        sim.Blocks = new Vessels.HullBlocks(Zone, () => p.Origin);
         sim.BreakBases = Zone.Data.Rules.Wildlife.BreakBases;
-        sim.Battering += (c, b) => Audio.Batter(c, b.Point);
-        sim.Broke += (c, b) => Audio.Batter(c, b.Point, landed: true);
-        sim.Spat += g => Audio.Play("retch", g.Position, Math.Clamp(0.9f / MathF.Cbrt(Heft.Mass(g.From.Species) / 70f), 0.55f, 1.3f), RetchDb);
+        sim.Battering += (c, b) => Sound(p.Origin, a => a.Batter(c, b.Point));
+        sim.Broke += (c, b) => Sound(p.Origin, a => a.Batter(c, b.Point, landed: true));
+        sim.Spat += g => Sound(p.Origin, a => a.Play("retch", g.Position, Math.Clamp(0.9f / MathF.Cbrt(Heft.Mass(g.From.Species) / 70f), 0.55f, 1.3f), RetchDb));
         sim.Splashed += (g, hit) => Splashed?.Invoke(g, hit);
         sim.Telegraph += e =>
         {
-            Audio.Telegraph(e.Creature);
+            Sound(p.Origin, a => a.Telegraph(e.Creature));
             Slice.Game.SoundCues.Cue(WorldOf(e.Creature), 1f);
             if (IsSleeper(e.Target)) Telegraphed?.Invoke(e);
         };
-        sim.Warned += c => { Audio.Telegraph(c); Slice.Game.SoundCues.Cue(WorldOf(c), 0.8f); };
+        sim.Warned += c => { Sound(p.Origin, a => a.Telegraph(c)); Slice.Game.SoundCues.Cue(WorldOf(c), 0.8f); };
         sim.Attacked += e => { if (IsSleeper(e.Target)) Attacked?.Invoke(e); else Bitten?.Invoke(e); };
-        sim.Committed += e => { if (e.Creature.Move == AttackMove.Swipe) Audio.Whoosh(e.Creature, e.Creature.Position + Vector3.Up * e.Creature.Species.Body.LegLength); };
+        sim.Committed += e => { if (e.Creature.Move == AttackMove.Swipe) Sound(p.Origin, a => a.Whoosh(e.Creature, e.Creature.Position + Vector3.Up * e.Creature.Species.Body.LegLength)); };
         sim.Quaked += e =>
         {
-            Audio.Quake(e);
-            Quaked?.Invoke(e with { Position = FromPatch(e.Position) });
+            Sound(p.Origin, a => a.Quake(e));
+            Quaked?.Invoke(e with { Position = p.FromPatch(e.Position) });
         };
         sim.Died += (c, killer) => Died?.Invoke(c, killer);
         sim.Offered += (c, to, at, fear) => Offered?.Invoke(c, to, at, fear);
         sim.Turned += RaiseTurned;
         sim.Seized += e => { if (IsSleeper(e.Victim)) Seized?.Invoke(e, sim); };
         sim.LetGo += e => { if (IsSleeper(e.Victim)) LetGo?.Invoke(e); };
-        sim.Murmured += c => Audio.Murmur(c);
-        int carried = 0;
-        var carriedNow = new List<Creature>();
-        var across = new Dictionary<Creature, Creature>();
-        // Herds and packs come across as herds and packs: a clump still clumps, a patrol still walks its road.
-        var herds = new Dictionary<Herd, Herd>();
-        var packs = new Dictionary<Pack, Pack>();
-        Vector3 shift = oldOrigin - origin;
-        if (old != null)
-        {
-            sim.Time = old.Time;
-            // What measurements read goes on adding up across patches.
-            (sim.Profile, sim.ThinkMs, sim.MoveMs, sim.RigMs, sim.Paths) = (old.Profile, old.ThinkMs, old.MoveMs, old.RigMs, old.Paths);
-            foreach (Creature c in old.Creatures)
-            {
-                // A town's own animals are its to bring across (Swapped), with their pens.
-                if (c.Removed || c.Dead || c.Species.Domestic != DomesticKind.None) continue;
-                Vector3 local = c.Position + oldOrigin - origin;
-                if (!terrain.Inside(local, 12f)) continue;
-                Herd herd = null;
-                if (c.Herd != null && !herds.TryGetValue(c.Herd, out herd))
-                {
-                    herd = new Herd { Home = c.Herd.Home + shift, Goal = c.Herd.Goal + shift, Center = c.Herd.Center + shift, Spread = c.Herd.Spread, GoalTimer = c.Herd.GoalTimer, Party = c.Herd.Party };
-                    herds[c.Herd] = herd;
-                    sim.Herds.Add(herd);
-                }
-                Pack pack = null;
-                if (c.Pack != null && !packs.TryGetValue(c.Pack, out pack))
-                {
-                    pack = new Pack { Home = c.Pack.Home + shift, Center = c.Pack.Center + shift };
-                    packs[c.Pack] = pack;
-                    sim.Packs.Add(pack);
-                }
-                Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true); // the same one, not another of its kind
-                next.Home = c.Home + shift;
-                next.Health = c.Health;
-                next.Yaw = c.Yaw;
-                if (c.Species.Flies)
-                {
-                    // On the wing it stays on the wing, at its height and its speed; what stood stays standing.
-                    next.Position = local;
-                    next.Velocity = c.Velocity;
-                    next.Altitude = c.Altitude;
-                    next.Landed = c.Landed;
-                }
-                carriedNow.Add(next);
-                across[c] = next;
-                if (Kept(c)) _kept.Add(next);
-                carried++;
-            }
-            foreach (Creature c in carriedNow) sim.AssignRest(new List<Creature> { c });
-            // A kept beast comes across with its band (or stays its place's people's).
-            foreach (var (was, now) in across) now.Keeper = was.Keeper is Herd band ? herds.GetValueOrDefault(band) : was.Keeper;
-            RemapPatrols(herds);
-        }
-        Sim = sim;
-        if (old != null) _refilledFrom += oldOrigin - origin; // where the last group came back, in the new patch's frame
-        Origin = origin;
-        Position = origin;
+        sim.Murmured += c => Sound(p.Origin, a => a.Murmur(c));
         Rule(sim);
         sim.WaterAt = (x, z) => _planet.WaterSurfaceAt(new Vector3(origin.X + x, 0f, origin.Z + z));
-        // (Baked from the planet as it was made: where it has been dug since, read again here.)
-        foreach (TerrainDigging.Terrain.Int3 ch in _planet.Terrain.Store.EditedChunks)
+        // (Baked from the planet as it was made: where it has been dug since, as read ahead.)
+        var dug = new List<(int, int, float)>();
+        EditedColumns();
+        foreach (var (column, masks) in _editedColumns)
         {
-            Vector3 at = PatchLocal(_planet.NearestCopy(new Vector3(ch.X, 0f, ch.Z) * TerrainDigging.Terrain.ChunkStore.Size, origin));
-            if (terrain.Inside(at, -TerrainDigging.Terrain.ChunkStore.Size)) Reground(at, at + new Vector3(TerrainDigging.Terrain.ChunkStore.Size, 0f, TerrainDigging.Terrain.ChunkStore.Size));
+            if (!Under(column, origin, terrain.HalfSize, out Vector3 corner)) continue;
+            int cx = (int)MathF.Floor(corner.X), cz = (int)MathF.Floor(corner.Z);
+            foreach (var (x, z, top) in DugIn(column, masks)) dug.Add((cx + x, cz + z, top));
         }
-        Audio.Origin = origin;
-        sim.Targets.AddRange(_sleepers);
-        View.Bind(sim, null, across);
-        Tells.Bind(sim);
-        Swapped?.Invoke(old, oldOrigin, sim);
-        SyncBases();
-        if (Zone.HasLife) Populate(keepClear - origin, clear, carriedOver: old != null);
-        Patches++;
+        if (dug.Count > 0) terrain.Dug(dug);
+        return p;
     }
 
-    /// <summary>Herds, packs, loners and giants spread over the patch, none close to a point (patch frame).</summary>
-    void Populate(Vector3 clearOf, float safe, bool carriedOver)
+    // ---- The swap's work read ahead ---------------------------------------------------------------
+
+    /// <summary>Main-thread time a tick may give the swap's work read ahead, ms.</summary>
+    const double AheadMs = 1.0;
+
+    const int Chunk = TerrainDigging.Terrain.ChunkStore.Size;
+
+    /// <summary>
+    /// The planet's dug ground by edited chunk column, as read: the removed masks it was read from (handed out never to change, so
+    /// the same masks are the same ground) and each dug metre column's top, from the chunk column's corner.
+    /// </summary>
+    readonly Dictionary<(int X, int Z), (ulong[][] Masks, List<(int X, int Z, float Top)> Tops)> _dugRead = new();
+
+    /// <summary>The removed masks of each edited chunk column as they stand (<see cref="EditedColumns"/>, filled again each time).</summary>
+    readonly Dictionary<(int X, int Z), List<ulong[]>> _editedColumns = new();
+
+    /// <summary>Bodies made ahead for the creatures a layout being baked will carry across (<see cref="ReadAhead"/>).</summary>
+    readonly Dictionary<Creature, Rig> _rigsAhead = new();
+
+    void EditedColumns()
     {
-        var rng = Rng.For(Fauna.Seed ^ (ulong)(long)(Origin.X * 31 + Origin.Z), "population", 0);
-        float edge = Sim.Terrain.HalfSize - 30f;
-        // A patch that took creatures over from the last one only fills its far side.
-        float inner = carriedOver ? Sim.Terrain.HalfSize * 0.55f : 0f;
-        // What each species could hold, less on a harsher world; and a far side is only part of a patch.
-        float density = Zone.Data.Rules.Wildlife.Density * Livable * (carriedOver ? 0.6f : 1f);
-        int most = Most;
-        foreach (Species s in Fauna.Species)
+        foreach (List<ulong[]> masks in _editedColumns.Values) masks.Clear();
+        TerrainDigging.Terrain.ChunkStore store = _planet.Terrain.Store;
+        foreach (TerrainDigging.Terrain.Int3 ch in store.EditedChunks)
         {
-            int groups = SpawnRules.Groups((s.Plan == BodyPlan.Giant ? 1 : 2) * density * s.Scarcity, rng);
-            for (int g = 0; g < groups && Sim.Creatures.Count < most; g++)
-            {
-                int count = GroupSize(s, rng);
-                float spread = Sim.GroupRadius(s, count);
-                float min = (s.Behaviour is Behaviour.Predator or Behaviour.PackHunter || s.Plan == BodyPlan.Giant ? safe * 2.5f : safe) + spread;
-                Vector3 at = default;
-                bool found = false;
-                for (int attempt = 0; attempt < 12 && !found; attempt++)
+            if (!_editedColumns.TryGetValue((ch.X, ch.Z), out List<ulong[]> masks)) _editedColumns[(ch.X, ch.Z)] = masks = new List<ulong[]>();
+            masks.Add(store.RemovedMask(ch)); // (in the store's order, which only ever grows: the same each time)
+        }
+    }
+
+    /// <summary>Whether a chunk column lies under a square (its corner in the square's frame).</summary>
+    bool Under((int X, int Z) column, Vector3 origin, float half, out Vector3 corner)
+    {
+        corner = _planet.NearestCopy(new Vector3(column.X, 0f, column.Z) * Chunk, origin) - origin;
+        return MathF.Abs(corner.X) < half + Chunk && MathF.Abs(corner.Z) < half + Chunk;
+    }
+
+    bool Fresh((int X, int Z) column, List<ulong[]> masks)
+    {
+        if (!_dugRead.TryGetValue(column, out var read) || read.Masks.Length != masks.Count) return false;
+        for (int i = 0; i < masks.Count; i++)
+            if (read.Masks[i] != masks[i]) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// A chunk column's dug metre columns, read again if it has been dug since: where the top as it stands is under the undug
+    /// ground, that top, so a hole has its own floor and its rim its own edge.
+    /// </summary>
+    List<(int X, int Z, float Top)> DugIn((int X, int Z) column, List<ulong[]> masks)
+    {
+        if (Fresh(column, masks)) return _dugRead[column].Tops;
+        var tops = new List<(int, int, float)>();
+        for (int z = 0; z < Chunk; z++)
+        for (int x = 0; x < Chunk; x++)
+        {
+            float wx = column.X * Chunk + x + 0.5f, wz = column.Z * Chunk + z + 0.5f;
+            float ground = _planet.Terrain.Top(wx, wz);
+            if (ground < _planet.Terrain.Natural(wx, wz) - 0.05f) tops.Add((x, z, ground));
+        }
+        _dugRead[column] = (masks.ToArray(), tops);
+        return tops;
+    }
+
+    /// <summary>What a patch let go will carry into a new one (<see cref="Carry"/>).</summary>
+    static bool Carried(Creature c) => !c.Removed && !c.Dead && c.Species.Domestic == DomesticKind.None; // (a town's own animals are its to bring across)
+
+    /// <summary>
+    /// A layout's swap work done ahead, a little each tick while it bakes, so the swap itself only puts things down: the dug
+    /// ground under its new squares read, and a body made for each creature that will come across into them. True once
+    /// nothing is left to do.
+    /// </summary>
+    bool ReadAhead(List<Square> layout, double ms)
+    {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool Spent() => System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= ms;
+        EditedColumns();
+        foreach (Square s in layout)
+        {
+            if (s.Keep != null) continue;
+            foreach (var (column, masks) in _editedColumns)
+                if (Under(column, s.Origin, s.Half, out _) && !Fresh(column, masks))
                 {
-                    float a = rng.Range(0f, MathF.Tau), r = rng.Range(inner, edge);
-                    at = new Vector3(MathF.Cos(a) * r, 0f, MathF.Sin(a) * r);
-                    // A patch taking over from another is seen arriving: only where nobody is near or looking. And on ground that holds it.
-                    found = new Vector2(at.X - clearOf.X, at.Z - clearOf.Z).Length() >= min && Open(s, at, spread) && (!carriedOver || Clear(at, spread)) && (attempt == 11 || Keep(s, at, rng));
+                    if (Spent()) return false;
+                    DugIn(column, masks);
                 }
-                if (!found) continue;
-                Sim.SpawnGroup(s, Sim.FreeSpot(at, rng), count, carriedOver ? p => Clear(p, 0f) : null);
+            foreach (LifePatch o in _patches)
+            {
+                if (layout.Exists(k => k.Keep == o)) continue;
+                Vector3 shift = Nearest(o.Origin, s.Origin) - s.Origin;
+                foreach (Creature c in o.Sim.Creatures)
+                {
+                    Vector3 local = c.Position + shift;
+                    if (!Carried(c) || _rigsAhead.ContainsKey(c) || MathF.Abs(local.X) > s.Half || MathF.Abs(local.Z) > s.Half) continue;
+                    if (Spent()) return false;
+                    _rigsAhead[c] = Rig.Create(c.Species, c);
+                }
+            }
+        }
+        return true;
+    }
+
+    /// <summary>The creatures of a patch let go that stand inside a new one come across where they stand: the same ones, not others of their kind.</summary>
+    void Carry(LifePatch from, LifePatch to, Dictionary<Creature, Creature> across, Dictionary<Herd, (Herd, LifePatch)> allHerds)
+    {
+        WildSim sim = to.Sim;
+        Vector3 shift = Nearest(from.Origin, to) - to.Origin;
+        var herds = new Dictionary<Herd, Herd>();
+        var packs = new Dictionary<Pack, Pack>();
+        var carried = new List<Creature>();
+        var mine = new List<(Creature, Creature)>();
+        foreach (Creature c in from.Sim.Creatures)
+        {
+            if (!Carried(c) || across.ContainsKey(c)) continue;
+            Vector3 local = c.Position + shift;
+            if (!sim.Terrain.Inside(local, 12f)) continue;
+            Herd herd = null;
+            if (c.Herd != null && !herds.TryGetValue(c.Herd, out herd))
+            {
+                herd = new Herd { Home = c.Herd.Home + shift, Goal = c.Herd.Goal + shift, Center = c.Herd.Center + shift, Spread = c.Herd.Spread, GoalTimer = c.Herd.GoalTimer, Party = c.Herd.Party };
+                herds[c.Herd] = herd;
+                allHerds.TryAdd(c.Herd, (herd, to));
+                sim.Herds.Add(herd);
+            }
+            Pack pack = null;
+            if (c.Pack != null && !packs.TryGetValue(c.Pack, out pack))
+            {
+                pack = new Pack { Home = c.Pack.Home + shift, Center = c.Pack.Center + shift };
+                packs[c.Pack] = pack;
+                sim.Packs.Add(pack);
+            }
+            Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null); // the same one, not another of its kind
+            next.Home = c.Home + shift;
+            next.Health = c.Health;
+            next.Yaw = c.Yaw;
+            if (c.Species.Flies)
+            {
+                // On the wing it stays on the wing, at its height and its speed; what stood stays standing.
+                next.Position = local;
+                next.Velocity = c.Velocity;
+                next.Altitude = c.Altitude;
+                next.Landed = c.Landed;
+            }
+            carried.Add(next);
+            mine.Add((c, next));
+            across[c] = next;
+            if (Kept(c)) _kept.Add(next);
+        }
+        foreach (Creature c in carried) sim.AssignRest(new List<Creature> { c });
+        // A kept beast comes across with its band (or stays its place's people's).
+        foreach (var (was, now) in mine) now.Keeper = was.Keeper is Herd band ? herds.GetValueOrDefault(band) : was.Keeper;
+    }
+
+    /// <summary>
+    /// The new ground of a patch populated, cell by 100 m cell (each one no patch before it held): each cell's herds, packs, loners and
+    /// giants rolled from the world's seed and the cell, so what lives on a stretch of ground never depends on the way walked to it.
+    /// None close to a point; where patches stood before, only out of anyone's sight.
+    /// </summary>
+    void Populate(LifePatch p, List<LifePatch> before, float clear)
+    {
+        float edge = p.Half - 30f;
+        bool carriedOver = before.Count > 0;
+        // What each species could hold on a cell, less on a harsher world: the data's groups are for a patch of its own half.
+        float dataSide = 2f * Zone.Data.Rules.Wildlife.PatchHalfSize;
+        float density = Zone.Data.Rules.Wildlife.Density * Livable * Snap * Snap / (dataSide * dataSide);
+        int most = MostOf(p);
+        int cells = (int)MathF.Floor(edge / Snap);
+        for (int cz = -cells; cz < cells; cz++)
+        for (int cx = -cells; cx < cells; cx++)
+        {
+            Vector3 corner = new(cx * Snap, 0f, cz * Snap), middle = p.FromPatch(corner + new Vector3(Snap, 0f, Snap) * 0.5f);
+            bool held = false;
+            foreach (LifePatch o in before) held |= o.Holds(Nearest(middle, o));
+            if (held) continue;
+            Vector3 canon = _planet.Canonical(middle);
+            var rng = Rng.For(Fauna.Seed, "population", CellKey(canon));
+            foreach (Species s in Fauna.Species)
+            {
+                int groups = SpawnRules.Groups((s.Plan == BodyPlan.Giant ? 1 : 2) * density * s.Scarcity, rng);
+                for (int g = 0; g < groups && p.Sim.Creatures.Count < most; g++)
+                {
+                    int count = GroupSize(s, rng);
+                    float spread = p.Sim.GroupRadius(s, count);
+                    float min = (s.Behaviour is Behaviour.Predator or Behaviour.PackHunter || s.Plan == BodyPlan.Giant ? clear * 2.5f : clear) + spread;
+                    Vector3 at = default;
+                    bool found = false;
+                    for (int attempt = 0; attempt < 6 && !found; attempt++)
+                    {
+                        at = corner + new Vector3(rng.Range(0f, Snap), 0f, rng.Range(0f, Snap));
+                        // Ground taken over from patches before is seen arriving: only where nobody is near or looking. And on ground that holds it.
+                        found = FarFrom(p.FromPatch(at), min) && Open(p, s, at, spread) && (!carriedOver || Clear(p, at, spread)) && (attempt == 5 || Keep(s, p.FromPatch(at), rng));
+                    }
+                    if (!found) continue;
+                    p.Sim.SpawnGroup(s, p.Sim.FreeSpot(at, rng), count, carriedOver ? q => Clear(p, q, 0f) : null);
+                }
             }
         }
     }
 
-    /// <summary>The most wild creatures this patch holds: the data's most, by how livable the world is.</summary>
-    public int Most => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(Sim.Terrain.HalfSize, Zone.Data.Rules.Wildlife.PatchHalfSize));
+    /// <summary>A ground cell's key (canonical zone point): the same cell the same number, wherever it was reached from.</summary>
+    static long CellKey(Vector3 canonical) => (long)MathF.Floor(canonical.X / Snap) * 1_000_003L + (long)MathF.Floor(canonical.Z / Snap);
+
+    /// <summary>Whether a zone point is at least <paramref name="min"/> from every point kept clear of.</summary>
+    bool FarFrom(Vector3 zone, float min)
+    {
+        foreach (Vector3 q in _clearOf)
+            if (WildSim.Flat(Nearest(q, zone) - zone).Length() < min) return false;
+        return true;
+    }
+
+    /// <summary>The most wild creatures one point's patch holds: the data's most, by how livable the world is, as its ground grows (the drawn patch's: tests).</summary>
+    public int Most => MostOf(Near);
+
+    /// <summary>The most a patch holds, by its ground.</summary>
+    int MostOf(LifePatch p) => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(p.Half, Zone.Data.Rules.Wildlife.PatchHalfSize));
+
+    /// <summary>The most one point's own patch holds: what each point's refills keep round it, whatever square it shares.</summary>
+    int MostRound => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(PatchHalf, Zone.Data.Rules.Wildlife.PatchHalfSize));
 
     /// <summary>How many go about together: the species' own group, smaller on a harsher world.</summary>
     int GroupSize(Species s, Rng rng) => Math.Max(1, (int)MathF.Round(rng.Int(s.GroupMin, s.GroupMax) * Mathf.Lerp(0.5f, 1f, Math.Min(1f, Livable))));
 
     /// <summary>A spot a group may start at (patch frame): out of a base's zone, and for anything that walks, on dry land and off any place's ground (never inside its walls).</summary>
-    bool Open(Species s, Vector3 at, float spread) => !Sim.InBaseZone(at, spread) && (s.Flies || !Sim.Nav.Blocked(at) && !OnPlace(at, 3f) && !InHome(FromPatch(at) with { Y = float.MinValue }, 1.5f));
+    bool Open(LifePatch p, Species s, Vector3 at, float spread) => !p.Sim.InBaseZone(at, spread) && (s.Flies || !p.Sim.Nav.Blocked(at) && !OnPlace(p.FromPatch(at), 3f) && !InHome(p.FromPatch(at) with { Y = float.MinValue }, 1.5f));
 
-    /// <summary>Wild creatures alive in the patch (not a town's own animals), and those within <paramref name="reach"/> of a point (patch frame).</summary>
-    public int WildAlive(Vector3? near = null, float reach = float.MaxValue)
+    /// <summary>Wild creatures alive in the drawn patch (not a town's own animals), and those within <paramref name="reach"/> of a point (its frame; tests).</summary>
+    public int WildAlive(Vector3? near = null, float reach = float.MaxValue) => WildAlive(Near, near, reach);
+
+    /// <summary>Wild creatures alive in a patch, and those within <paramref name="reach"/> of a point (patch frame).</summary>
+    public int WildAlive(LifePatch p, Vector3? near = null, float reach = float.MaxValue)
     {
         int n = 0;
-        foreach (Creature c in Sim.Creatures)
-            if (Wild(c) && (near is not Vector3 p || WildSim.Flat(c.Position - p).Length() <= reach)) n++;
+        foreach (Creature c in p.Sim.Creatures)
+            if (Wild(c) && (near is not Vector3 q || WildSim.Flat(c.Position - q).Length() <= reach)) n++;
         return n;
     }
 
     /// <summary>One of the wild's own numbers: alive, not a town's, not one the world's haunts and homes keep.</summary>
     bool Wild(Creature c) => !c.Removed && !c.Dead && c.Species.Domestic == DomesticKind.None && c.Keeper == null && !Kept(c);
 
-    /// <summary>How far round you the land is kept lively, m (patch frame, flat).</summary>
+    /// <summary>How far round each point the land is kept lively, m (flat): the host's spawn distance.</summary>
     public float AroundYou => Zone.Settings.SpawnDistance;
 
-    /// <summary>The patch's half size, m: the lively ring and a margin, so nothing in it is dropped when the patch moves on (never less than the data's).</summary>
+    /// <summary>One point's patch half, m: the lively ring and a margin, so nothing in it is dropped when the patch moves on (never less than the data's).</summary>
     public float PatchHalf => MathF.Max(Zone.Data.Rules.Wildlife.PatchHalfSize, AroundYou + 50f);
 
     /// <summary>How many more a patch holds than the data's: as its ground grows, at most six times (far life thins, it doesn't cost what near life does).</summary>
@@ -463,81 +872,81 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public int Refilled { get; private set; }
     public int Retired { get; private set; }
 
-    float _refillClock;
-    Vector3 _refilledFrom;
-    long _refills;
-
     /// <summary>
-    /// Keeps the land lively round the focus as it goes, by the bestiary's spawner's rules: every few seconds, once
-    /// it has moved on since the last time, if fewer wild creatures than the data's share of the
-    /// patch's most live within <see cref="AroundYou"/> of it, groups of the world's kinds (by how
-    /// common each is) come back away from you and out of your sight, never in a base's zone or,
-    /// for a walker, in the water. To make room, what is far behind you and out of sight is let go.
-    /// Someone standing still sees nothing appear round them.
+    /// Keeps the land lively round a point as it goes, by the bestiary's spawner's rules: every few seconds, once it has moved on
+    /// since the last time, if fewer wild creatures than the data's share of one point's most live within <see cref="AroundYou"/>
+    /// of it, groups of the world's kinds (by how common each is) come back away from it and out of sight, never in a base's zone
+    /// or, for a walker, in the water. To make room, what is far from every point of its patch and out of sight is let go, so one
+    /// point's refills never thin another's. Someone standing still sees nothing appear round them. Each roll is the point's
+    /// ground cell's and the clock's (never a running count): the same walk brings back the same.
     /// </summary>
-    void Refill(float dt)
+    void Refill(Keeping k, float dt)
     {
-        if (_frozen || _sleepers.Count == 0 || Fauna == null || Fauna.Species.Count == 0) return;
-        SpawnRules spawning = Sim.Data.Spawning;
-        if ((_refillClock += dt) < spawning.CheckSeconds) return;
-        _refillClock = 0f;
-        Vector3 you = Around;
-        if (new Vector2(you.X - _refilledFrom.X, you.Z - _refilledFrom.Z).Length() < spawning.StayPutRadius) return;
+        LifePatch p = k.Patch;
+        if (_frozen || p == null || Fauna == null || Fauna.Species.Count == 0) return;
+        SpawnRules spawning = p.Sim.Data.Spawning;
+        if ((k.RefillClock += dt) < spawning.CheckSeconds) return;
+        k.RefillClock = 0f;
+        Vector3 here = Nearest(k.At, p), you = p.PatchLocal(here);
+        if (k.Refilled && WildSim.Flat(Nearest(k.RefilledFrom, here) - here).Length() < spawning.StayPutRadius) return;
         // As many as the land round you holds: more in its rich country, fewer on bare rock and high ground.
-        int want = (int)MathF.Ceiling(Most * Zone.Data.Rules.Wildlife.NearShare * Math.Clamp(Richness(you), 0.55f, 1.4f));
+        int want = (int)MathF.Ceiling(MostRound * Zone.Data.Rules.Wildlife.NearShare * Math.Clamp(Richness(here), 0.55f, 1.4f));
         float total = 0f;
-        foreach (Species k in Fauna.Species) total += Weight(k);
+        foreach (Species s in Fauna.Species) total += Weight(s);
         if (total <= 0f) return;
+        long slot = (long)((Zone.Game?.Clock ?? 0.0) / spawning.CheckSeconds);
+        ulong roll = Rng.Mix((ulong)CellKey(_planet.Canonical(here)), (ulong)slot);
         // A few groups a check at most: the land fills in over the next stretch, not all at once.
-        for (int g = 0; g < 3 && WildAlive(you, AroundYou) < want; g++)
+        for (int g = 0; g < 3 && WildAlive(p, you, AroundYou) < want; g++)
         {
-            if (WildAlive() >= Most && !RetireFarthest(you)) return;
-            var rng = Rng.For(Fauna.Seed, "refill", ++_refills);
+            if (WildAlive(p) >= MostOf(p) && !RetireFarthest(p)) return;
+            var rng = Rng.For(Fauna.Seed, "refill", (long)Rng.Mix(roll, (ulong)g));
             float pick = rng.Range(0f, total);
             Species s = Fauna.Species[^1];
-            foreach (Species k in Fauna.Species)
-                if ((pick -= Weight(k)) <= 0f) { s = k; break; }
-            if (!BringBack(s, GroupSize(s, rng), you, rng)) return;
+            foreach (Species kind in Fauna.Species)
+                if ((pick -= Weight(kind)) <= 0f) { s = kind; break; }
+            if (!BringBack(p, s, GroupSize(s, rng), you, rng)) return;
             Refilled++;
-            _refilledFrom = you;
+            (k.RefilledFrom, k.Refilled) = (here, true);
         }
     }
 
     /// <summary>A group of a kind put down round you (patch frame): out of your way and sight, inside the patch, on open ground.</summary>
-    bool BringBack(Species s, int count, Vector3 you, Rng rng)
+    bool BringBack(LifePatch p, Species s, int count, Vector3 you, Rng rng)
     {
-        SpawnRules spawning = Sim.Data.Spawning;
-        float spread = Sim.GroupRadius(s, count), edge = Sim.Terrain.HalfSize - 30f;
+        SpawnRules spawning = p.Sim.Data.Spawning;
+        float spread = p.Sim.GroupRadius(s, count), edge = p.Half - 30f;
         for (int attempt = 0; attempt < 16; attempt++)
         {
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(spawning.MinPlayerDistance + spread, MathF.Max(spawning.MinPlayerDistance + spread + 20f, AroundYou - spread));
             var at = new Vector3(you.X + MathF.Cos(a) * r, 0f, you.Z + MathF.Sin(a) * r);
-            if (MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge || !Open(s, at, spread) || !Clear(at, spread)) continue;
+            if (MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge || !Open(p, s, at, spread) || !Clear(p, at, spread)) continue;
             // Each to its own ground: herds on the open, small things in scrub, hunters in the woods and hills.
-            if (attempt < 15 && !Keep(s, at, rng)) continue;
-            Vector3 spot = Sim.FreeSpot(at, rng);
-            if (!s.Flies && (Sim.Nav.Blocked(spot) || OnPlace(spot, 3f))) continue;
-            List<Creature> group = Sim.SpawnGroup(s, spot, count, p => Clear(p, 0f) && (s.Flies || !OnPlace(p, 1f)));
+            if (attempt < 15 && !Keep(s, p.FromPatch(at), rng)) continue;
+            Vector3 spot = p.Sim.FreeSpot(at, rng);
+            if (!s.Flies && (p.Sim.Nav.Blocked(spot) || OnPlace(p.FromPatch(spot), 3f))) continue;
+            List<Creature> group = p.Sim.SpawnGroup(s, spot, count, q => Clear(p, q, 0f) && (s.Flies || !OnPlace(p.FromPatch(q), 1f)));
             if (group.Count == 0) continue;
-            Sim.AssignRest(group);
+            p.Sim.AssignRest(group);
             return true;
         }
         return false;
     }
 
-    /// <summary>Lets go the wild creature farthest from you, if it is well behind you and out of sight (beyond what the view draws). False if none is.</summary>
-    bool RetireFarthest(Vector3 you)
+    /// <summary>Lets go the wild creature farthest from every point of its patch, if it is well away from all of them and out of sight. False if none is.</summary>
+    bool RetireFarthest(LifePatch p)
     {
         Creature far = null;
-        float best = MathF.Max(AroundYou, View.FarDistance) + 20f;
-        foreach (Creature c in Sim.Creatures)
+        float best = AroundYou + 20f;
+        foreach (Creature c in p.Sim.Creatures)
         {
             if (!Wild(c) || c.Species.Plan == BodyPlan.Giant) continue;
-            float d = WildSim.Flat(c.Position - you).Length();
+            float d = float.MaxValue;
+            foreach (Keeping k in p.Round) d = MathF.Min(d, WildSim.Flat(c.Position - p.PatchLocal(Nearest(k.At, p))).Length());
             if (d > best) { best = d; far = c; }
         }
         if (far == null) return false;
-        Sim.Remove(far);
+        p.Sim.Remove(far);
         Retired++;
         return true;
     }
@@ -545,11 +954,6 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>How likely a kind is to be the one that comes back: how common it is, giants half as often.</summary>
     static float Weight(Species s) => s.Domestic != DomesticKind.None ? 0f : s.Scarcity * (s.Plan == BodyPlan.Giant ? 0.5f : 1f);
 
-    /// <summary>
-    /// Tells the sim where the bases stand, so nothing spawns within the data's clearance of one,
-    /// measured from each footprint's edge (design 310). A structure counts while its core is in
-    /// base mode; a capital vessel blocks nothing. Run on every new patch and once a second.
-    /// </summary>
     /// <summary>The start bunker: a base to the spawn clearance, and solid to everything that walks.</summary>
     public Slice.Start.Bunker Bunker;
 
@@ -557,14 +961,23 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public void SetBunker(Slice.Start.Bunker bunker)
     {
         Bunker = bunker;
-        SyncBases();
-        foreach (Creature c in Sim.Creatures.ToArray())
-            if (!c.Removed && Sim.InBaseZone(c.Position)) Sim.Remove(c);
+        foreach (LifePatch p in _patches)
+        {
+            SyncBases(p);
+            foreach (Creature c in p.Sim.Creatures.ToArray())
+                if (!c.Removed && p.Sim.InBaseZone(c.Position)) p.Sim.Remove(c);
+        }
     }
 
-    public void SyncBases()
+    /// <summary>
+    /// Tells a patch's sim where the bases stand, so nothing spawns within the data's clearance of one, measured from each footprint's
+    /// edge (design 310). A structure counts while its core is in base mode; a capital vessel blocks nothing. Run on every new patch
+    /// and once a second.
+    /// </summary>
+    void SyncBases(LifePatch p)
     {
-        Sim.Structures.Clear();
+        WildSim sim = p.Sim;
+        sim.Structures.Clear();
         foreach (Vessels.Vessel v in Zone.Vessels)
         {
             GalHack.Structures.Structure s = v.Structure;
@@ -574,11 +987,11 @@ public partial class WildlifePatch : Node3D, ILookTargets
             System.Numerics.Vector3 lo = PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, min), hi = PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, max);
             System.Numerics.Vector3 middle = (lo + hi) * 0.5f;
             Vector3 centre = v.ToWorld(middle), along = v.ToWorld(middle + System.Numerics.Vector3.UnitX) - centre;
-            Sim.Structures.Add(new Wildlife.Structure
+            sim.Structures.Add(new Wildlife.Structure
             {
                 Name = v.Name,
                 Mode = CoreMode.Base,
-                Center = PatchLocal(Zone.NearestCopy(centre, Origin)),
+                Center = p.PatchLocal(Zone.NearestCopy(centre, p.Origin)),
                 HalfExtents = new Vector2(MathF.Abs(hi.X - lo.X) * 0.5f + half, MathF.Abs(hi.Z - lo.Z) * 0.5f + half),
                 Yaw = MathF.Atan2(-along.Z, along.X),
             });
@@ -586,62 +999,29 @@ public partial class WildlifePatch : Node3D, ILookTargets
         if (Bunker != null)
         {
             var (centre, along, hx, hz) = Bunker.Footprint();
-            Sim.Structures.Add(new Wildlife.Structure
+            sim.Structures.Add(new Wildlife.Structure
             {
                 Name = "Bunker",
                 Mode = CoreMode.Base,
-                Center = PatchLocal(Zone.NearestCopy(centre, Origin)),
+                Center = p.PatchLocal(Zone.NearestCopy(centre, p.Origin)),
                 HalfExtents = new Vector2(hx, hz),
                 Yaw = MathF.Atan2(-along.Z, along.X),
             });
         }
     }
 
-    /// <summary>A sleeper the world's creatures now see: in the patch's sim and every place's and cave's.</summary>
-    public void AddSleeper(ITarget sleeper)
+    /// <summary>Every patch's bases read again (a base set down or taken up).</summary>
+    public void SyncBases()
     {
-        _sleepers.Add(sleeper);
-        Sim.Targets.Add(sleeper);
-        foreach (DeepSite s in Sites) s.FrameOf(sleeper);
+        foreach (LifePatch p in _patches) SyncBases(p);
     }
 
-    /// <summary>A sleeper the world's creatures no longer see: out of the patch's sim and every place's and cave's.</summary>
-    public void RemoveSleeper(ITarget sleeper)
-    {
-        _sleepers.Remove(sleeper);
-        Sim.Targets.Remove(sleeper);
-        foreach (DeepSite s in Sites) s.Forget(sleeper);
-    }
-
-    /// <summary>Keeps the patch around someone on foot: far from its middle, the next one is baked around them.</summary>
-    public void Follow(Vector3 at, bool onFoot)
-    {
-        if (_baking != null)
-        {
-            if (!_baking.IsCompleted) return;
-            var (terrain, nav, origin, trunks) = _baking.Result;
-            _baking = null;
-            Swap(terrain, nav, origin, trunks, keepClear: _bakingFrom, clear: Zone.Data.Rules.Wildlife.SafeRadius);
-            return;
-        }
-        if (!Zone.HasGround) return; // space: no ground to keep a patch of
-        // A new spawn distance: the patch is baked again round you at its new size, whatever you are on.
-        float half = PatchHalf;
-        bool resized = half != Sim.Terrain.HalfSize;
-        if (!resized && (_wooded || NoWoods) && (!onFoot || new Vector2(at.X - Origin.X, at.Z - Origin.Z).Length() < Sim.Terrain.HalfSize * 0.5f)) return;
-        PlanetWorld planet = _planet;
-        Vector3 next = Snapped(at);
-        _bakingFrom = at;
-        var woods = NoWoods ? null : Zone.Scatter.Later(next.ToNumerics(), half);
-        _baking = Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("wildlife bake", () => Bake(planet, next, half, woods)));
-    }
-
-    /// <summary>Waits for a patch being baked and swaps it in now (tests).</summary>
+    /// <summary>Waits for a layout being baked and swaps it in now (tests).</summary>
     public void FinishFollowing()
     {
         if (_baking == null) return;
-        _baking.Wait();
-        Follow(Vector3.Zero, false);
+        foreach (Square s in _baking) s.Job?.Wait();
+        Plan(now: true);
     }
 
     /// <summary>Lines of sight cast through the world's collision so far, by every sim (measurements).</summary>
@@ -662,7 +1042,8 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// </summary>
     public void Noise(Vector3 at, float radius, Vector3 shotDir = default, object by = null)
     {
-        Sim.Noise(PatchLocal(at), radius, shotDir, TargetIn(Sim, by));
+        foreach (LifePatch p in _patches)
+            if (p.Outside(Nearest(at, p)) < radius) p.Sim.Noise(p.PatchLocal(Nearest(at, p)), radius, shotDir, TargetIn(p.Sim, by));
         foreach (DeepSite s in Sites) s.Sim.Noise(s.Local(at), radius, shotDir, s.Frame(by));
         Loud?.Invoke(at, radius, shotDir, by);
     }
@@ -670,13 +1051,13 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>A loud sound made (zone frame, how far it carries, which way, who made it): the towns standing hear it (the game passes it on).</summary>
     public event Action<Vector3, float, Vector3, object> Loud;
 
-    /// <summary>A gesture of yours (zone frame), read by every band of people out here near enough to see it.</summary>
+    /// <summary>A gesture (zone frame), read by every band of people out here near enough to see it.</summary>
     public void Heard(PlayerGesture g, Vector3 eye, Vector3 look)
     {
-        Brain.Gestured(Sim, g, PatchLocal(eye), look);
+        if (PatchAt(eye) is { } p) Brain.Gestured(p.Sim, g, p.PatchLocal(Nearest(eye, p)), look);
     }
 
-    /// <summary>A sim of this world's (the patch's, a cave's, a place's): what falls in it comes down under the world's pull and lands by the sleeper's rule.</summary>
+    /// <summary>A sim of this world's (a patch's, a cave's, a place's): what falls in it comes down under the world's pull and lands by the sleeper's rule.</summary>
     public void Rule(WildSim sim)
     {
         sim.Gravity = Zone.Physics.Zone.Strength;
@@ -689,24 +1070,28 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public void Dug(IReadOnlyList<TerrainDigging.Terrain.RemovedCell> cells)
     {
         if (cells.Count == 0) return;
-        Vector3 lo = new(float.MaxValue, 0f, float.MaxValue), hi = -lo;
-        foreach (var c in cells)
+        foreach (LifePatch p in _patches)
         {
-            Vector3 at = PatchLocal(_planet.NearestCopy(new Vector3(c.Cell.X, 0f, c.Cell.Z), Origin));
-            (lo, hi) = (lo.Min(at), hi.Max(at + new Vector3(1f, 0f, 1f)));
+            Vector3 lo = new(float.MaxValue, 0f, float.MaxValue), hi = -lo;
+            foreach (var c in cells)
+            {
+                Vector3 at = p.PatchLocal(_planet.NearestCopy(new Vector3(c.Cell.X, 0f, c.Cell.Z), p.Origin));
+                (lo, hi) = (lo.Min(at), hi.Max(at + new Vector3(1f, 0f, 1f)));
+            }
+            if (lo.X > p.Half || lo.Z > p.Half || hi.X < -p.Half || hi.Z < -p.Half) continue;
+            Reground(p, lo, hi);
+            foreach (Creature c in p.Sim.Creatures)
+                if (c.Position.X > lo.X - 3f && c.Position.X < hi.X + 3f && c.Position.Z > lo.Z - 3f && c.Position.Z < hi.Z + 3f) Locomotion.LookUnder(p.Sim, c);
         }
-        Reground(lo, hi);
-        foreach (Creature c in Sim.Creatures)
-            if (c.Position.X > lo.X - 3f && c.Position.X < hi.X + 3f && c.Position.Z > lo.Z - 3f && c.Position.Z < hi.Z + 3f) Locomotion.LookUnder(Sim, c);
     }
 
     /// <summary>
-    /// The creatures' ground over a stretch (patch frame) read again, a metre column at a time: where it has been dug, the column's
+    /// A patch's creatures' ground over a stretch (its frame) read again, a metre column at a time: where it has been dug, the column's
     /// top as it stands, so a hole has its own floor and its rim its own edge.
     /// </summary>
-    void Reground(Vector3 lo, Vector3 hi)
+    void Reground(LifePatch p, Vector3 lo, Vector3 hi)
     {
-        float ox = Origin.X, oz = Origin.Z;
+        float ox = p.Origin.X, oz = p.Origin.Z;
         var dug = new List<(int, int, float)>();
         for (int z = (int)MathF.Floor(lo.Z); z < (int)MathF.Ceiling(hi.Z); z++)
             for (int x = (int)MathF.Floor(lo.X); x < (int)MathF.Ceiling(hi.X); x++)
@@ -716,51 +1101,65 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 if (ground >= _planet.Terrain.Natural(wx, wz) - 0.05f) continue;
                 dug.Add((x, z, ground));
             }
-        if (dug.Count > 0) Sim.Terrain.Dug(dug);
+        if (dug.Count > 0) p.Sim.Terrain.Dug(dug);
     }
 
-    /// <summary>Zone frame to patch frame and back.</summary>
-    public Vector3 PatchLocal(Vector3 frame) => frame - Origin;
-
     /// <summary>
-    /// Clear for something new to be put down (patch frame): of every player (<see cref="WildSim.ClearOfPlayers"/>),
+    /// Clear for something new to be put down (a patch's frame): of every player (<see cref="WildSim.ClearOfPlayers"/>),
     /// and of the eye itself, which a fast or high body can leave a way from its feet: no nearer than the
     /// least spawn distance, and nowhere in front of it within the view distance.
     /// </summary>
-    bool Clear(Vector3 at, float margin)
+    bool Clear(LifePatch p, Vector3 at, float margin)
     {
-        if (!Sim.ClearOfPlayers(at, margin)) return false;
+        if (!p.Sim.ClearOfPlayers(at, margin)) return false;
         Camera3D eye = Zone.Camera;
         if (eye == null) return true;
-        SpawnRules rules = Sim.Data.Spawning;
-        Vector3 to = WildSim.Flat(at - PatchLocal(eye.GlobalPosition));
+        SpawnRules rules = p.Sim.Data.Spawning;
+        Vector3 to = WildSim.Flat(at - p.PatchLocal(Nearest(eye.GlobalPosition, p)));
         float d = to.Length();
         // (The faster you go, the further out: SpawnLead.)
         if (d < rules.MinPlayerDistance + margin + (d > 1e-3f ? Lead(to / d) : 0f)) return false;
         Vector3 look = WildSim.Flat(-eye.GlobalBasis.Z);
         return !(d < rules.ViewDistance + margin && look.LengthSquared() > 1e-4f && look.Normalized().Dot(to / d) > MathF.Cos(Mathf.DegToRad(rules.ViewConeDegrees)));
     }
-    public Vector3 FromPatch(Vector3 local) => local + Origin;
 
-    public void Shift(Vector3 by)
+    /// <summary>
+    /// The map wraps per thing (<see cref="SurfaceZone.Wrap"/>): a patch goes round with the first point it keeps, by whole maps,
+    /// nothing rebuilt; what is being baked for the old copy is dropped and laid out again.
+    /// </summary>
+    public void Wrapped()
     {
-        Origin += by;
-        Position = Origin;
-        if (Audio != null) Audio.Origin = Origin; // none on an airless world (nothing calls there)
-        _baking = null; // baked for the old frame: the next tick starts another
-
+        foreach (LifePatch p in _patches)
+        {
+            if (p.Round.Count == 0) continue;
+            Keeping lead = p.Round[0];
+            Vector3 now = Slice.Worlds.WorldManager.PointAt(lead.Sleeper.Body), went = now - lead.At;
+            float w = (float)_planet.Width, h = (float)_planet.Height;
+            if (MathF.Abs(went.X) < w * 0.5f && MathF.Abs(went.Z) < h * 0.5f) continue;
+            p.Origin += new Vector3(Mathf.RoundToInt(went.X / w) * w, 0f, Mathf.RoundToInt(went.Z / h) * h);
+            _baking = null; // baked for the old copy: the next tick lays them out again
+        }
+        if (_shown != null) Show(_shown, null);
     }
 
     public override void _EnterTree() => WorldQuery.Of(this).Add(this);
     public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
 
-    /// <summary>The first creature a look meets (zone frame), within reach, by its hit spheres: the patch's, or one living in a place or a cave.</summary>
+    /// <summary>The first creature a look meets (zone frame), within reach, by its hit spheres: a patch's, or one living in a place or a cave.</summary>
     bool ILookTargets.Along(uint layers, Vector3 from, Vector3 dir, float reach, out LookTarget hit)
     {
         hit = default;
-        if ((layers & GalHack.Physics.Layers.Creatures) == 0 || Sim == null) return false;
-        Creature c = Sim.Raycast(PatchLocal(from), dir, reach, out float distance, out _);
-        if (c != null) reach = distance;
+        if ((layers & GalHack.Physics.Layers.Creatures) == 0 || _patches.Count == 0) return false;
+        Creature c = null;
+        float distance = reach;
+        foreach (LifePatch p in _patches)
+        {
+            if (p.Outside(Nearest(from, p)) > reach) continue;
+            Creature d = p.Sim.Raycast(p.PatchLocal(Nearest(from, p)), dir, reach, out float dd, out _);
+            if (d == null) continue;
+            c = d;
+            reach = distance = dd;
+        }
         foreach (DeepSite s in Sites)
         {
             Creature d = s.Sim.Raycast(s.Local(from), dir, reach, out float dd, out _);
@@ -773,13 +1172,37 @@ public partial class WildlifePatch : Node3D, ILookTargets
         return true;
     }
 
-    /// <summary>The sim a creature lives in (the patch's or a place's or cave's), and its frame's origin.</summary>
+    /// <summary>Every sim of the world, the patches' then the places' and caves': how many, and one by its index with its frame's origin.</summary>
+    public int SimCount => _patches.Count + Sites.Count;
+    public WildSim SimAt(int i, out Vector3 origin)
+    {
+        if (i < _patches.Count)
+        {
+            origin = _patches[i].Origin;
+            return _patches[i].Sim;
+        }
+        DeepSite s = Sites[i - _patches.Count];
+        origin = s.GlobalPosition;
+        return s.Sim;
+    }
+
+    /// <summary>The sim a creature lives in (a patch's or a place's or cave's), and its frame's origin.</summary>
     public WildSim SimOf(Creature c, out Vector3 origin)
     {
         foreach (DeepSite s in Sites)
             if (s.Sim.Creatures.Contains(c)) { origin = s.GlobalPosition; return s.Sim; }
-        origin = Origin;
-        return Sim;
+        // (One no longer in any, taken away: the first patch's, as it was the one patch's.)
+        LifePatch home = PatchOf(c) ?? (_patches.Count > 0 ? _patches[0] : null);
+        origin = home?.Origin ?? Vector3.Zero;
+        return home?.Sim;
+    }
+
+    /// <summary>The patch a creature lives in, or null (one of a place's or a cave's, or one taken away).</summary>
+    public LifePatch PatchOf(Creature c)
+    {
+        foreach (LifePatch p in _patches)
+            if (p.Sim.Creatures.Contains(c)) return p;
+        return null;
     }
 
     /// <summary>Where a creature is in the zone, whichever sim it lives in.</summary>
@@ -811,17 +1234,25 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public void Damage(Creature c, float amount, object source)
     {
         WildSim sim = SimOf(c, out _);
-        sim.Damage(c, amount, TargetIn(sim, source));
+        sim?.Damage(c, amount, TargetIn(sim, source));
+    }
+
+    /// <summary>Whether a sim is one of the world's patches'.</summary>
+    public bool IsPatch(WildSim sim)
+    {
+        foreach (LifePatch p in _patches)
+            if (p.Sim == sim) return true;
+        return false;
     }
 
     /// <summary>Who did something (a sleeper, a creature, a town's person), as the given sim sees them (a place's: <see cref="DeepSite.Frame"/>): null if they aren't in it.</summary>
-    ITarget TargetIn(WildSim sim, object by) => by switch
+    public ITarget TargetIn(WildSim sim, object by) => by switch
     {
         null => null,
-        Slice.Player.Sleeper s => sim == Sim ? s.Target : SiteOf(sim)?.FrameOf(s.Target),
+        Slice.Player.Sleeper s => IsPatch(sim) ? (sim.Targets.Contains(s.Target) ? s.Target : null) : SiteOf(sim)?.FrameOf(s.Target),
         Creature o when sim.Creatures.Contains(o) => o.AsTarget,
-        ITarget t when sim == Sim => t,
-        _ => sim == Sim ? null : SiteOf(sim)?.Frame(by),
+        ITarget t when IsPatch(sim) => t,
+        _ => IsPatch(sim) ? null : SiteOf(sim)?.Frame(by),
     };
 
     /// <summary>The place or cave a sim is, if it is one of theirs.</summary>
@@ -847,10 +1278,10 @@ public partial class WildlifePatch : Node3D, ILookTargets
     internal void RaiseSeized(SeizeEvent e, WildSim sim) => Seized?.Invoke(e, sim);
     internal void RaiseLetGo(SeizeEvent e) => LetGo?.Invoke(e);
 
-    /// <summary>A hold on a sleeper ended: no Husk in any sim (the patch's, a place's, a cave's) may seize them for a while.</summary>
+    /// <summary>A hold on a sleeper ended: no Husk in any sim (a patch's, a place's, a cave's) may seize them for a while.</summary>
     public void Spare(ITarget sleeper, float seconds)
     {
-        Seizing.Spare(Sim, sleeper, seconds);
+        foreach (LifePatch p in _patches) Seizing.Spare(p.Sim, sleeper, seconds);
         foreach (DeepSite s in Sites) Seizing.Spare(s.Sim, s.FrameOf(sleeper), seconds);
     }
 
@@ -879,38 +1310,68 @@ public partial class WildlifePatch : Node3D, ILookTargets
 
     float _baseSync;
 
+    /// <summary>
+    /// The world's tick, drawn or not (ARCHITECTURE.md rule 12): its sleepers found, the patches laid out round its points, life kept
+    /// round each point, every patch stepped, and the creatures' contact shapes fitted round every sleeper.
+    /// </summary>
     public override void _PhysicsProcess(double delta)
     {
-        if (!Zone.Arrived) return; // its world not yet arrived (its one readiness signal)
-        Sim.Clock.Time01 = (float)Zone.TimeOfDay;
+        if (!Zone.Arrived || _patches.Count == 0) return; // its world not yet arrived (its one readiness signal)
+        float dt = (float)delta;
+        Gather();
+        Plan();
         Vector2 wind = Zone.Weather.Wind2D;
-        Sim.Wind = new Vector3(wind.X, 0f, wind.Y);
-        if ((_baseSync += (float)delta) >= 1f)
+        foreach (LifePatch p in _patches)
+        {
+            p.Sim.Clock.Time01 = (float)Zone.TimeOfDay;
+            p.Sim.Wind = new Vector3(wind.X, 0f, wind.Y);
+        }
+        if ((_baseSync += dt) >= 1f)
         {
             _baseSync = 0f;
             SyncBases();
         }
-        TrackTravel((float)delta);
+        TrackTravel(dt);
         if (Zone.HasLife)
-        {
-            Refill((float)delta);
-            Haunting((float)delta);
-            Own((float)delta);
-        }
+            foreach (Keeping k in _points)
+            {
+                Refill(k, dt);
+                Haunting(k, dt);
+                Own(k, dt);
+            }
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        Sim.Step((float)delta);
+        foreach (LifePatch p in _patches) p.Sim.Step(dt);
         StepMs += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        Bodies.KeepOff();
     }
 
-    /// <summary>Main-thread time the patch's sim has taken so far, ms (measurements).</summary>
+    /// <summary>Main-thread time the patches' sims have taken so far, ms (measurements).</summary>
     public double StepMs { get; private set; }
 
     /// <summary>The spawn distance the view and the spawning were last laid out for, m.</summary>
     float _laidOutFor = -1f;
 
+    /// <summary>The patch the view draws: the one round the camera.</summary>
+    public LifePatch Shown => _shown;
+    LifePatch _shown;
+
+    /// <summary>The view, calls, spit and tells take up a patch (creatures carried into it keep their bodies), the node at its middle.</summary>
+    void Show(LifePatch p, IReadOnlyDictionary<Creature, Creature> carried)
+    {
+        if (p == null) return;
+        bool same = p == _shown;
+        _shown = p;
+        Position = p.Origin;
+        if (Audio != null) Audio.Origin = p.Origin; // none on an airless world (nothing calls there)
+        if (same) return;
+        View.Bind(p.Sim, null, carried ?? new Dictionary<Creature, Creature>());
+        Tells.Bind(p.Sim);
+    }
+
     public override void _Process(double delta)
     {
-        if (!Zone.Arrived || Zone.Camera == null) return; // its world not yet arrived (its one readiness signal), or nothing draws it
+        if (!Zone.Arrived || Zone.Camera == null || _patches.Count == 0) return; // its world not yet arrived (its one readiness signal), or nothing draws it
+        if (!Zone.Drawing) return; // an undrawn world only simulates (ARCHITECTURE.md rule 12; SurfaceZone.Drawing, the one rule for a world that draws)
         if (_laidOutFor != AroundYou)
         {
             // How far bodies are drawn (people's too), and nothing new is put in anyone's sight nearer than just short of it: the spawn distance's.
@@ -918,12 +1379,14 @@ public partial class WildlifePatch : Node3D, ILookTargets
             View.FarDistance = AroundYou;
             View.MidDistance = View.AmbientDistance = MathF.Max(120f, AroundYou * 0.45f);
             PersonView.FarRange = MathF.Max(340f, AroundYou);
-            Sim.Data.Spawning.ViewDistance = AroundYou - 30f;
+            foreach (LifePatch p in _patches) p.Sim.Data.Spawning.ViewDistance = AroundYou - 30f;
         }
+        Vector3 eye = Zone.Camera.GlobalPosition;
+        if (PatchAt(eye) is { } at && at != _shown) Show(at, null);
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        View.Sync(PatchLocal(Zone.Camera.GlobalPosition));
+        View.Sync(_shown.PatchLocal(Nearest(eye, _shown)));
         ViewMs += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        Spit.Sync(Sim);
+        Spit.Sync(_shown.Sim);
     }
 
     /// <summary>Main-thread time the creatures' bodies have taken to keep up with the sim so far, ms (measurements).</summary>

@@ -61,15 +61,13 @@ public partial class WildlifePatch
     sealed class Patrol
     {
         public Herd Herd;
+        public LifePatch Patch;
         public List<Vector3> Road;
         public int At, Step;
     }
 
     readonly List<Patrol> _patrols = new();
-    float _ownClock;
     long _ownRolls;
-    /// <summary>Where you were at the last look, and the way you are going (patch frame, flat).</summary>
-    Vector3 _ownLast, _heading;
 
     /// <summary>What the world's own haunts and homes put down: kept apart from the wild's numbers, never let go to make room for animals.</summary>
     readonly HashSet<Creature> _kept = new();
@@ -148,61 +146,63 @@ public partial class WildlifePatch
         return a;
     }
 
-    /// <summary>The world's own kinds alive near you (patch frame).</summary>
-    int OwnNear(Vector3 you, WorldSignature sig)
+    /// <summary>The world's own kinds alive near you (a patch's frame).</summary>
+    int OwnNear(LifePatch p, Vector3 you, WorldSignature sig)
     {
         int n = 0;
-        foreach (Creature c in Sim.Creatures)
+        foreach (Creature c in p.Sim.Creatures)
             if (!c.Removed && !c.Dead && sig.Is(c.Species) && WildSim.Flat(c.Position - you).Length() < AroundYou) n++;
         return n;
     }
 
     /// <summary>
-    /// Every few seconds, once you have moved on: if fewer of the world's own kinds than it keeps are
-    /// within reach of you, a group of one (by its weight) comes to one of its haunts near you (by the
-    /// kind's own leaning, among those there are), out of your sight, and keeps to it.
+    /// Every few seconds, once a point has moved on: if fewer of the world's own kinds than it keeps are
+    /// within reach of it, a group of one (by its weight) comes to one of its haunts near it (by the
+    /// kind's own leaning, among those there are), out of sight, and keeps to it. Each point's patrols,
+    /// homes and ruins are kept with it.
     /// </summary>
-    void Own(float dt)
+    void Own(Keeping k, float dt)
     {
-        if (_frozen || _sleepers.Count == 0) return;
-        if ((_ownClock += dt) < 3f) return;
-        _ownClock = 0f;
-        StepPatrols();
-        Homes();
-        Ruins();
+        LifePatch p = k.Patch;
+        if (_frozen || p == null) return;
+        if ((k.OwnClock += dt) < 3f) return;
+        k.OwnClock = 0f;
+        Vector3 youZone = Nearest(k.At, p), you = p.PatchLocal(youZone);
+        if (p.Round[0] == k) StepPatrols(p);
+        Homes(p, youZone);
+        Ruins(p, youZone);
         WorldSignature sig = Life.Signature;
         if (sig.Empty) return;
         SignatureTables t = Life.Data.Signature;
-        Vector3 you = Around;
-        // The way you are going: the world's own are met ahead of you, coming into sight as you go (standing, ahead of the view).
-        Vector3 moved = WildSim.Flat(you - _ownLast);
-        if (moved.Length() > 2f) _heading = moved.Normalized();
-        else if (_heading == Vector3.Zero) _heading = WildSim.Flat(Zone.Camera is { } eye ? -eye.GlobalBasis.Z : Vector3.Forward).Normalized();
-        _ownLast = you;
-        bool night = Sim.Clock.IsNight;
+        // The way they are going: the world's own are met ahead of them, coming into sight as they go (standing, ahead of the view).
+        Vector3 moved = WildSim.Flat(youZone - Nearest(k.OwnLast, youZone));
+        if (moved.Length() > 2f) k.Heading = moved.Normalized();
+        else if (k.Heading == Vector3.Zero) k.Heading = WildSim.Flat(Zone.Camera is { } eye ? -eye.GlobalBasis.Z : Vector3.Forward).Normalized();
+        k.OwnLast = youZone;
+        Vector3 heading = k.Heading;
+        bool night = p.Sim.Clock.IsNight;
         float total = 0f, groupSum = 0f, nightSum = 0f;
-        foreach (var k in sig.Kinds)
+        foreach (var one in sig.Kinds)
         {
-            total += k.Weight;
-            groupSum += k.Weight * (k.Species.GroupMin + k.Species.GroupMax) * 0.5f;
-            nightSum += k.Weight * k.Kind.Night;
+            total += one.Weight;
+            groupSum += one.Weight * (one.Species.GroupMin + one.Species.GroupMax) * 0.5f;
+            nightSum += one.Weight * one.Kind.Night;
         }
         if (total <= 0f) return;
         float want = t.Want * groupSum / total * (night ? nightSum / total : 1f);
-        if (OwnNear(you, sig) >= want) return;
+        if (OwnNear(p, you, sig) >= want) return;
         var rng = Rng.For(Life.Seed, "own", ++_ownRolls);
         float pick = rng.Range(0f, total);
         var kind = sig.Kinds[^1];
-        foreach (var k in sig.Kinds)
-            if ((pick -= k.Weight) <= 0f) { kind = k; break; }
+        foreach (var one in sig.Kinds)
+            if ((pick -= one.Weight) <= 0f) { kind = one; break; }
         _anchors ??= MakeAnchors();
         Species s = kind.Species;
         int count = rng.Int(s.GroupMin, s.GroupMax);
         // Its haunts near you, by the kind's own leaning; the open always is.
-        Vector3 youZone = FromPatch(you);
         var choices = new List<(string Haunt, float W)>();
         foreach (var (haunt, w) in kind.Kind.Haunts)
-            if (w > 0f && (haunt == "open" || NearestAnchor(haunt, youZone, rng, true) != null)) choices.Add((haunt, w));
+            if (w > 0f && (haunt == "open" || NearestAnchor(p, haunt, youZone, heading, rng, true) != null)) choices.Add((haunt, w));
         if (choices.Count == 0) choices.Add(("open", 1f));
         float sum = 0f;
         foreach (var c in choices) sum += c.W;
@@ -216,34 +216,34 @@ public partial class WildlifePatch
             // Out in the open, ahead of you beyond what you can make out, and on their way somewhere across
             // the way you are going: travellers, a pack out ranging, a clump drifting. You meet on the way.
             // Off to one side ahead, out of your eye's reach, heading for a point on your way: you cross paths.
-            if (_heading != Vector3.Zero)
+            if (heading != Vector3.Zero)
                 for (int attempt = 0; attempt < 10 && group == null; attempt++)
                 {
                     float side = rng.Chance(0.5f) ? 1f : -1f;
-                    Vector3 d = attempt < 6 ? _heading.Rotated(Vector3.Up, side * rng.Range(1.25f, 1.55f)) : _heading.Rotated(Vector3.Up, rng.Range(-0.7f, 0.7f));
-                    float r = attempt < 6 ? rng.Range(110f, 170f) * AroundYou / Slice.Game.GameSettings.SpawnOld : rng.Range(Sim.Data.Spawning.ViewDistance + 6f, AroundYou - 4f);
-                    group = PutAt(s, count, you + d * r, 0f, 4f, rng);
+                    Vector3 d = attempt < 6 ? heading.Rotated(Vector3.Up, side * rng.Range(1.25f, 1.55f)) : heading.Rotated(Vector3.Up, rng.Range(-0.7f, 0.7f));
+                    float r = attempt < 6 ? rng.Range(110f, 170f) * AroundYou / Slice.Game.GameSettings.SpawnOld : rng.Range(p.Sim.Data.Spawning.ViewDistance + 6f, AroundYou - 4f);
+                    group = PutAt(p, s, count, you + d * r, 0f, 4f, rng);
                 }
-            if (group is { Count: > 0 } && _heading != Vector3.Zero)
+            if (group is { Count: > 0 } && heading != Vector3.Zero)
             {
-                Vector3 bound = you + _heading.Rotated(Vector3.Up, rng.Range(-0.3f, 0.3f)) * rng.Range(60f, 100f);
-                if (Open(s, bound, 0f)) Toward(group, bound);
+                Vector3 bound = you + heading.Rotated(Vector3.Up, rng.Range(-0.3f, 0.3f)) * rng.Range(60f, 100f);
+                if (Open(p, s, bound, 0f)) Toward(group, bound);
             }
-            group ??= BringBackGroup(s, count, you, rng);
+            group ??= BringBackGroup(p, s, count, you, rng);
         }
-        else if (NearestAnchor(where, youZone, rng, false) is { } anchor)
+        else if (NearestAnchor(p, where, youZone, heading, rng, false) is { } anchor)
         {
-            Vector3 at = PatchLocal(_planet.NearestCopy(anchor.At, youZone));
+            Vector3 at = p.PatchLocal(_planet.NearestCopy(anchor.At, youZone));
             // Round a living place, outside its streets (the wild keeps out of a town's ground); round a ruin, close in.
-            group = where == "road" ? PutAt(s, count, at, 0f, 8f, rng)
-                : where == "town" ? PutAt(s, count, at, anchor.Radius + 40f, anchor.Radius + 75f, rng)
-                : PutAt(s, count, at, anchor.Radius + 4f, anchor.Radius + 28f, rng);
+            group = where == "road" ? PutAt(p, s, count, at, 0f, 8f, rng)
+                : where == "town" ? PutAt(p, s, count, at, anchor.Radius + 40f, anchor.Radius + 75f, rng)
+                : PutAt(p, s, count, at, anchor.Radius + 4f, anchor.Radius + 28f, rng);
             if (group != null && where == "road" && anchor.Road != null && group.Count > 0 && group[0].Herd is { } herd)
-                _patrols.Add(new Patrol { Herd = herd, Road = anchor.Road, At = anchor.Index, Step = rng.Chance(0.5f) ? 3 : -3 });
+                _patrols.Add(new Patrol { Herd = herd, Patch = p, Road = anchor.Road, At = anchor.Index, Step = rng.Chance(0.5f) ? 3 : -3 });
         }
         if (group == null || group.Count == 0) return;
         // Out and about now; only those with hours of their own go to rest at theirs.
-        if (s.Activity != Activity.Cathemeral) Sim.AssignRest(group);
+        if (s.Activity != Activity.Cathemeral) p.Sim.AssignRest(group);
         Keep(group);
         OwnBrought[where] = OwnBrought.GetValueOrDefault(where) + 1;
     }
@@ -256,10 +256,10 @@ public partial class WildlifePatch
         public int Index;
     }
 
-    /// <summary>A haunt of a kind within reach of you but not on top of you (zone frame), or null: one ahead of you if there is one, by chance.</summary>
-    Anchor NearestAnchor(string haunt, Vector3 youZone, Rng rng, bool any)
+    /// <summary>A haunt of a kind within reach of a point but not on top of it (zone frame), or null: one ahead of it (its heading) if there is one, by chance.</summary>
+    Anchor NearestAnchor(LifePatch p, string haunt, Vector3 youZone, Vector3 heading, Rng rng, bool any)
     {
-        float min = Sim.Data.Spawning.MinPlayerDistance, max = AroundYou - 5f;
+        float min = p.Sim.Data.Spawning.MinPlayerDistance, max = AroundYou - 5f;
         var found = new List<Anchor>();
         if (haunt is "town" or "ruins")
         {
@@ -281,24 +281,24 @@ public partial class WildlifePatch
         if (found.Count == 0) return null;
         if (any) return found[0];
         // Ahead of you first: what you will walk up to.
-        var ahead = found.FindAll(a => _heading != Vector3.Zero && _heading.Dot(WildSim.Flat(_planet.NearestCopy(a.At, youZone) - youZone).Normalized()) > 0.35f);
+        var ahead = found.FindAll(a => heading != Vector3.Zero && heading.Dot(WildSim.Flat(_planet.NearestCopy(a.At, youZone) - youZone).Normalized()) > 0.35f);
         var from = ahead.Count > 0 ? ahead : found;
         return from[rng.Int(0, from.Count - 1)];
     }
 
     /// <summary>A group put down round you, out of your way and sight, on ground that suits it (the refill's way); the group, or null.</summary>
-    List<Creature> BringBackGroup(Species s, int count, Vector3 you, Rng rng)
+    List<Creature> BringBackGroup(LifePatch p, Species s, int count, Vector3 you, Rng rng)
     {
-        SpawnRules spawning = Sim.Data.Spawning;
-        float spread = Sim.GroupRadius(s, count), edge = Sim.Terrain.HalfSize - 30f;
+        SpawnRules spawning = p.Sim.Data.Spawning;
+        float spread = p.Sim.GroupRadius(s, count), edge = p.Half - 30f;
         for (int attempt = 0; attempt < 16; attempt++)
         {
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(spawning.MinPlayerDistance + spread, MathF.Max(spawning.MinPlayerDistance + spread + 20f, AroundYou - spread));
             var at = new Vector3(you.X + MathF.Cos(a) * r, 0f, you.Z + MathF.Sin(a) * r);
-            if (MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge || !Open(s, at, spread) || !Clear(at, spread)) continue;
-            Vector3 spot = Sim.FreeSpot(at, rng);
-            if (!s.Flies && Sim.Nav.Blocked(spot)) continue;
-            List<Creature> group = Sim.SpawnGroup(s, spot, count, p => Clear(p, 0f) && Open(s, p, 0f));
+            if (MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge || !Open(p, s, at, spread) || !Clear(p, at, spread)) continue;
+            Vector3 spot = p.Sim.FreeSpot(at, rng);
+            if (!s.Flies && p.Sim.Nav.Blocked(spot)) continue;
+            List<Creature> group = p.Sim.SpawnGroup(s, spot, count, q => Clear(p, q, 0f) && Open(p, s, q, 0f));
             if (group.Count > 0) return group;
         }
         return null;
@@ -312,15 +312,15 @@ public partial class WildlifePatch
         foreach (Creature c in group) c.Home = at;
     }
 
-    /// <summary>Each patrol's herd, once at its waypoint, is sent on to the next along its road (back the way it came at an end).</summary>
-    void StepPatrols()
+    /// <summary>Each of a patch's patrols' herds, once at its waypoint, is sent on to the next along its road (back the way it came at an end).</summary>
+    void StepPatrols(LifePatch patch)
     {
-        Vector3 youZone = Zone.Focus();
         for (int i = _patrols.Count - 1; i >= 0; i--)
         {
             Patrol p = _patrols[i];
+            if (p.Patch != patch) continue;
             if (p.Herd.Members.TrueForAll(m => m.Dead || m.Removed)) { _patrols.RemoveAt(i); continue; }
-            Vector3 home = PatchLocal(_planet.NearestCopy(p.Road[p.At], youZone));
+            Vector3 home = patch.PatchLocal(_planet.NearestCopy(p.Road[p.At], patch.Origin));
             if (WildSim.Flat(p.Herd.Center - home).Length() > 9f)
             {
                 // On the way (or turned aside by a fright): its waypoint is still where it is going.
@@ -335,18 +335,19 @@ public partial class WildlifePatch
             int next = p.At + p.Step;
             if (next < 0 || next >= p.Road.Count) { p.Step = -p.Step; next = Math.Clamp(p.At + p.Step, 0, p.Road.Count - 1); }
             p.At = next;
-            p.Herd.Home = PatchLocal(_planet.NearestCopy(p.Road[p.At], youZone));
+            p.Herd.Home = patch.PatchLocal(_planet.NearestCopy(p.Road[p.At], patch.Origin));
             p.Herd.Goal = p.Herd.Home;
             p.Herd.GoalTimer = 20f;
         }
     }
 
-    /// <summary>A new patch took over: its patrols' herds are the new ones.</summary>
-    void RemapPatrols(Dictionary<Herd, Herd> herds)
+    /// <summary>New patches took over: the patrols of the patches let go walk on as the new herds, in the patches they came into.</summary>
+    void RemapPatrols(Dictionary<Herd, (Herd Herd, LifePatch In)> herds)
     {
         for (int i = _patrols.Count - 1; i >= 0; i--)
         {
-            if (herds.TryGetValue(_patrols[i].Herd, out Herd now)) _patrols[i].Herd = now;
+            if (_patches.Contains(_patrols[i].Patch)) continue;
+            if (herds.TryGetValue(_patrols[i].Herd, out var now)) (_patrols[i].Herd, _patrols[i].Patch) = now;
             else _patrols.RemoveAt(i);
         }
     }

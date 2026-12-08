@@ -133,9 +133,53 @@ public sealed class WeatherSim
     readonly List<(HazardKind kind, Vector3 center)> _queued = new();
     readonly Rng _timelineRng, _hazardRng, _dustRng;
     readonly uint _gustSeed;
-    float _lightningCharge, _lightningNext, _debrisCharge, _debrisNext, _tornadoCharge, _tornadoNext, _spoutCharge, _spoutNext = 1f, _devilCharge, _devilNext = 1f;
     float _groundCheck;
     Vector3 _observer;
+
+    /// <summary>
+    /// One interest point's own hazards (ARCHITECTURE.md 8: "only hazards near a point are simulated"): its own charge toward each
+    /// kind of hit and funnel, drawn on its own numbers (the world's seed and the point's key), so one point's strikes never draw from,
+    /// hold back or reset another's, and a point's hazards stay its own whoever else comes or goes. Dropped when its point goes.
+    /// </summary>
+    sealed class PointHazards
+    {
+        public Rng Rng;
+        public float LightningCharge, LightningNext, DebrisCharge, DebrisNext, TornadoCharge, TornadoNext, SpoutCharge, SpoutNext = 1f, DevilCharge, DevilNext = 1f;
+
+        public PointHazards(Rng rng)
+        {
+            Rng = rng;
+            LightningNext = rng.Exponential();
+            DebrisNext = rng.Exponential();
+            TornadoNext = rng.Exponential();
+        }
+    }
+
+    readonly Dictionary<ulong, PointHazards> _hazards = new();
+    readonly List<ulong> _gone = new();
+
+    /// <summary>The hazards of a point by its key (made when it first comes).</summary>
+    PointHazards HazardsOf(ulong key)
+    {
+        if (!_hazards.TryGetValue(key, out PointHazards h))
+            _hazards[key] = h = new PointHazards(new Rng(Seed ^ 0x6A09_E667_F3BC_C908UL ^ (key + 1) * 0x9E37_79B9_7F4A_7C15UL));
+        return h;
+    }
+
+    /// <summary>The hazards of points not stepped this time let go.</summary>
+    void DropGone(IReadOnlyList<HazardPoint> points)
+    {
+        _gone.Clear();
+        foreach (ulong key in _hazards.Keys)
+        {
+            bool here = false;
+            for (int i = 0; i < points.Count && !here; i++) here = points[i].Key == key;
+            if (!here) _gone.Add(key);
+        }
+        foreach (ulong key in _gone) _hazards.Remove(key);
+    }
+
+    readonly HazardPoint[] _one = new HazardPoint[1];
     Segment _frontSegment;
     int _nextId = 1;
 
@@ -149,9 +193,6 @@ public sealed class WeatherSim
         _hazardRng = new Rng(seed ^ 0xA5A5_5A5A_C3C3_3C3CUL);
         _dustRng = new Rng(seed ^ 0x5D57_0D57_9E37_79B9UL); // dust storms draw on their own: one forming never changes the next strike or funnel
         _gustSeed = (uint)(seed * 2654435761UL);
-        _lightningNext = _hazardRng.Exponential();
-        _debrisNext = _hazardRng.Exponential();
-        _tornadoNext = _hazardRng.Exponential();
 
         WeatherKind kind = start ?? PickNext(null);
         float heading = _timelineRng.Range(0f, MathF.Tau);
@@ -196,8 +237,20 @@ public sealed class WeatherSim
 
     // ---- Ticking ----------------------------------------------------------------------
 
-    /// <summary>Advances the weather. <paramref name="observer"/> is where the player is: hazards happen around them.</summary>
+    /// <summary>Advances the weather with one point of interest: hazards happen around it.</summary>
     public void Step(float dt, Vector3 observer)
+    {
+        _one[0] = new HazardPoint(0, observer);
+        Step(dt, _one);
+    }
+
+    /// <summary>
+    /// Advances the weather. <paramref name="points"/> are the world's interest points, in a fixed order: hits, falling debris and
+    /// funnels happen round each of them, each point's own by its key (<see cref="PointHazards"/>). The front, the storm cells and the dust
+    /// storms still form round the first (T2.4 slice 3c makes them a pure function of the seed and the galaxy clock), and
+    /// <see cref="Here"/> is the first's. With no points, nothing happens round anyone.
+    /// </summary>
+    public void Step(float dt, IReadOnlyList<HazardPoint> points)
     {
         _events.Clear();
         Time += dt;
@@ -206,15 +259,17 @@ public sealed class WeatherSim
             _queued.Clear(); // no air: nothing to strike from
             return;
         }
-        _observer = observer;
+        DropGone(points);
+        if (points.Count > 0) _observer = points[0].At;
+        Vector3 observer = _observer;
         EnsureTimeline(Time + Horizon);
         Current = ConditionsAt(Time);
         UpdateGround(dt);
         StepFront(dt, observer);
         StepDust(dt, observer);
         StepCells(dt, observer);
-        StepStrikes(dt, observer);
-        StepTornadoes(dt, observer);
+        StepStrikes(dt, points);
+        StepTornadoes(dt, points);
         Here = LocalAt(observer);
     }
 
@@ -979,44 +1034,50 @@ public sealed class WeatherSim
         return best;
     }
 
-    /// <summary>Where the next bolt aims: near the observer if a cell hangs over them, else out of the nearest cell.</summary>
-    Vector3 StrikeSpot(Vector3 observer)
+    /// <summary>Where a point's next bolt aims: near it if a cell hangs over it (or none is within a cell's range of it), else out of the nearest cell.</summary>
+    Vector3 StrikeSpot(Vector3 observer, Rng rng)
     {
         StormCell cell = NearestCell(observer);
         // Under a storm (a cell's tower or the deck behind a front's edge), strikes come down round you.
-        if (cell == null || CellCover(observer) > 0.2f) return observer + RandomOffset(Data.Lightning.StrikeOffset);
-        return cell.Position + RandomOffset(cell.Radius * 0.6f);
+        if (cell == null || CellCover(observer) > 0.2f || Flat(cell.Position - observer).Length() > Data.Cells.Range) return observer + RandomOffset(rng, Data.Lightning.StrikeOffset);
+        return cell.Position + RandomOffset(rng, cell.Radius * 0.6f);
     }
 
     // ---- Hits: lightning and falling debris -------------------------------------------
 
-    /// <summary>Each hit lands the moment it is rolled: no build-up, no warning, just the event.</summary>
-    void StepStrikes(float dt, Vector3 observer)
+    /// <summary>Each hit lands the moment it is rolled, round each point by its own charge: no build-up, no warning, just the event.</summary>
+    void StepStrikes(float dt, IReadOnlyList<HazardPoint> points)
     {
         Conditions c = Current;
-        if (Accumulate(ref _lightningCharge, ref _lightningNext, c.LightningPerMinute, dt))
-            Hit(HazardKind.Lightning, StrikeSpot(observer));
-        if (Accumulate(ref _debrisCharge, ref _debrisNext, c.DebrisPerMinute, dt))
-            Hit(HazardKind.Debris, observer + RandomOffset(Data.Debris.StrikeOffset));
+        foreach (HazardPoint p in points)
+        {
+            PointHazards h = HazardsOf(p.Key);
+            if (Accumulate(ref h.LightningCharge, ref h.LightningNext, c.LightningPerMinute, dt, h.Rng))
+                Hit(HazardKind.Lightning, StrikeSpot(p.At, h.Rng));
+            if (Accumulate(ref h.DebrisCharge, ref h.DebrisNext, c.DebrisPerMinute, dt, h.Rng))
+                Hit(HazardKind.Debris, p.At + RandomOffset(h.Rng, Data.Debris.StrikeOffset));
+        }
         foreach (var (kind, center) in _queued) Hit(kind, center);
         _queued.Clear();
     }
 
     /// <summary>Random events at a varying rate: charge builds with the rate and fires at an exponential threshold.</summary>
-    bool Accumulate(ref float charge, ref float next, float perMinute, float dt)
+    static bool Accumulate(ref float charge, ref float next, float perMinute, float dt, Rng rng)
     {
         if (perMinute <= 0.001f) return false;
         charge += perMinute / 60f * dt;
         if (charge < next) return false;
         charge = 0f;
-        next = _hazardRng.Exponential();
+        next = rng.Exponential();
         return true;
     }
 
-    Vector3 RandomOffset(float radius)
+    Vector3 RandomOffset(float radius) => RandomOffset(_hazardRng, radius);
+
+    static Vector3 RandomOffset(Rng rng, float radius)
     {
-        float angle = _hazardRng.Range(0f, MathF.Tau);
-        float distance = MathF.Sqrt(_hazardRng.NextFloat()) * radius;
+        float angle = rng.Range(0f, MathF.Tau);
+        float distance = MathF.Sqrt(rng.NextFloat()) * radius;
         return new Vector3(MathF.Cos(angle) * distance, 0f, MathF.Sin(angle) * distance);
     }
 
@@ -1049,15 +1110,19 @@ public sealed class WeatherSim
 
     // ---- Tornadoes --------------------------------------------------------------------
 
-    void StepTornadoes(float dt, Vector3 observer)
+    void StepTornadoes(float dt, IReadOnlyList<HazardPoint> points)
     {
         TornadoRules rules = Data.Tornado;
-        int active = 0;
-        foreach (Tornado t in _tornadoes) if (!t.Dissipating && t.Kind == TornadoKind.Tornado) active++;
-        if (OpenWater != null) StepSpouts(dt, observer);
-        if (Land != null) StepDevils(dt, observer);
-        if (Accumulate(ref _tornadoCharge, ref _tornadoNext, Current.TornadoesPerMinute, dt) && active < rules.MaxActive)
-            TryTornado(observer);
+        foreach (HazardPoint p in points)
+        {
+            PointHazards h = HazardsOf(p.Key);
+            int active = 0;
+            foreach (Tornado t in _tornadoes) if (!t.Dissipating && t.Kind == TornadoKind.Tornado) active++;
+            if (OpenWater != null) StepSpouts(dt, p.At, h);
+            if (Land != null) StepDevils(dt, p.At, h);
+            if (Accumulate(ref h.TornadoCharge, ref h.TornadoNext, Current.TornadoesPerMinute, dt, h.Rng) && active < rules.MaxActive)
+                TryTornado(p.At, h.Rng);
+        }
 
         bool stormGone = Current.TornadoesPerMinute < 0.05f;
         _groundCheck -= dt;
@@ -1073,7 +1138,7 @@ public sealed class WeatherSim
                 SpoutFate(t);
                 if (t.Storm && Current.LightningPerMinute < 0.1f && Current.TornadoesPerMinute < 0.05f) t.Dissipate();
             }
-            t.Step(dt, observer, GroundHeight);
+            t.Step(dt, NearestTo(t.Position, points), GroundHeight);
             if (look) GroundFate(t, 0.5f);
             if (t.Touchdown && !wasDown)
                 _events.Add(new WeatherEvent(WeatherEventKind.TornadoTouchdown, t.Id, t.Position, null, 0f, 0f));
@@ -1083,13 +1148,26 @@ public sealed class WeatherSim
         }
     }
 
+    /// <summary>The point nearest a spot (flat), or the last observer with none: what a funnel bears on.</summary>
+    Vector3 NearestTo(Vector3 at, IReadOnlyList<HazardPoint> points)
+    {
+        Vector3 best = _observer;
+        float nearest = float.MaxValue;
+        foreach (HazardPoint p in points)
+        {
+            float d = Flat(p.At - at).LengthSquared();
+            if (d < nearest) (nearest, best) = (d, p.At);
+        }
+        return best;
+    }
+
     /// <summary>
     /// A storm lets a funnel down: only from one of its strong cells, never within the rule's distance
     /// of the player, and only where the region allows it (broad open flat or rolling land in warm
     /// humid air; rarely over dense forest; never over high mountains). Over open water the same cell
     /// lets down waterspouts instead. Where no cell has such ground under it, none forms.
     /// </summary>
-    void TryTornado(Vector3 observer)
+    void TryTornado(Vector3 observer, Rng rng)
     {
         TornadoGround rules = Data.Regions.Tornado;
         for (int attempt = 0; attempt < 6; attempt++)
@@ -1097,16 +1175,16 @@ public sealed class WeatherSim
             StormCell cell = null;
             int strong = 0;
             foreach (StormCell c in _cells)
-                if (c.Strength >= rules.MinCell && c.Funnel == null && Flat(c.Position - observer).Length() < Data.Cells.Range * 0.8f && _hazardRng.NextFloat() * ++strong < 1f) cell = c;
+                if (c.Strength >= rules.MinCell && c.Funnel == null && Flat(c.Position - observer).Length() < Data.Cells.Range * 0.8f && rng.NextFloat() * ++strong < 1f) cell = c;
             if (cell == null) return;
-            Vector3 at = cell.Position + RandomOffset(cell.Radius * 0.55f);
+            Vector3 at = cell.Position + RandomOffset(rng, cell.Radius * 0.55f);
             if (Flat(at - observer).Length() < rules.MinDistance) continue;
             if (OpenWater != null && OpenWater(at.X, at.Z))
             {
                 if (SpoutGroups() < 2) SpawnSpouts(at, storm: true);
                 return;
             }
-            if (_hazardRng.NextFloat() >= Regions.TornadoGround(Data.Regions, Land, at)) continue;
+            if (rng.NextFloat() >= Regions.TornadoGround(Data.Regions, Land, at)) continue;
             // Natural tornadoes do not chase the player: a random heading, no homing, a slow wander.
             Tornado born = SpawnTornado(at, observer, Roll(Current.WindSpeed));
             born.Homing = false;
@@ -1218,18 +1296,18 @@ public sealed class WeatherSim
     /// Dust devils: fair-weather whirls off hot dry loose ground on clear calm days, never under
     /// cloud and never on top of the player. Short, small and mostly harmless.
     /// </summary>
-    void StepDevils(float dt, Vector3 observer)
+    void StepDevils(float dt, Vector3 observer, PointHazards h)
     {
         DustGround rules = Data.Regions.Dust;
         Conditions c = Current;
         float fair = c.Rain < 0.02f && c.Snow < 0.02f && c.CloudCover < rules.DevilCloud ? Front.Smooth(rules.DevilWind, rules.DevilWind * 0.4f, c.WindSpeed) : 0f;
-        if (!Accumulate(ref _devilCharge, ref _devilNext, fair * rules.DevilsPerMinute, dt)) return;
+        if (!Accumulate(ref h.DevilCharge, ref h.DevilNext, fair * rules.DevilsPerMinute, dt, h.Rng)) return;
         int devils = 0;
         foreach (Tornado t in _tornadoes) if (t.Kind == TornadoKind.DustDevil) devils++;
         if (devils >= 3) return;
         for (int k = 0; k < 8; k++)
         {
-            Vector3 p = observer + RandomOffset(900f);
+            Vector3 p = observer + RandomOffset(h.Rng, 900f);
             if (Flat(p - observer).Length() < 120f || CellCover(p) > 0.02f || (OpenWater?.Invoke(p.X, p.Z) ?? false)) continue;
             Ground g = GroundAt(p);
             if (Regions.DustGround(Data.Regions, g) < 0.6f || g.Warmth < rules.DevilWarmth || !Regions.Stands(Data.Regions, Land, p)) continue;
@@ -1259,25 +1337,25 @@ public sealed class WeatherSim
     /// (short, mostly harmless), or out of a storm's cells. Two to four hang from one base at different
     /// stages, some never reaching the water.
     /// </summary>
-    void StepSpouts(float dt, Vector3 observer)
+    void StepSpouts(float dt, Vector3 observer, PointHazards h)
     {
         Conditions c = Current;
         float fair = c.Rain < 0.05f && c.LightningPerMinute < 0.1f && c.CloudCover > 0.25f && c.CloudCover < 0.85f
             ? Front.Smooth(12f, 26f, c.Temperature) * Front.Smooth(11f, 4f, c.WindSpeed) : 0f;
         float stormy = MathF.Min(1f, c.LightningPerMinute / 4f) * c.Cellular;
-        if (!Accumulate(ref _spoutCharge, ref _spoutNext, fair * 0.3f + stormy * 0.35f, dt)) return;
+        if (!Accumulate(ref h.SpoutCharge, ref h.SpoutNext, fair * 0.3f + stormy * 0.35f, dt, h.Rng)) return;
         if (SpoutGroups() >= 2) return;
         if (stormy > fair)
             foreach (StormCell cell in _cells)
             {
                 if (cell.Strength < 0.6f || cell.Funnel != null) continue;
-                Vector3 p = cell.Position + RandomOffset(cell.Radius * 0.5f);
+                Vector3 p = cell.Position + RandomOffset(h.Rng, cell.Radius * 0.5f);
                 if (OpenWater(p.X, p.Z)) { SpawnSpouts(p, storm: true); return; }
             }
         if (fair <= 0f) return;
         for (int k = 0; k < 12; k++)
         {
-            Vector3 p = observer + RandomOffset(1800f);
+            Vector3 p = observer + RandomOffset(h.Rng, 1800f);
             if (Flat(p - observer).Length() > 250f && OpenWater(p.X, p.Z)) { SpawnSpouts(p, storm: false); return; }
         }
     }

@@ -11,6 +11,7 @@ using Godot;
 using PlanetSurface;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Places;
 using Slice.Worlds;
 using Slice.Surface;
 using Slice.Ui;
@@ -437,55 +438,217 @@ public partial class WorldsTest : Node
     // ---- Two points on one world ---------------------------------------------------------------
 
     /// <summary>
-    /// The second sleeper set 700 m off the local one on the start world, on dry ground, and both walking (ARCHITECTURE.md 2: "Collision
-    /// streams around every interest point"): each has its ground's collision round it, streamed in on the world's ticks, and neither
-    /// goes through the ground, with nothing let move where its collision wasn't live. Timed: twenty seconds of the walk's frames, by the
-    /// main thread's CPU. Then the second sleeper is set back beside the local one.
+    /// The second sleeper set 600 to 750 m off the local one on the start world, on dry ground, and both walking (ARCHITECTURE.md 2:
+    /// "Collision streams around every interest point"): each has its ground's collision round it, streamed in on the world's ticks, and
+    /// neither goes through the ground, with nothing let move where its collision wasn't live. Timed: twenty seconds of the walk's
+    /// frames, by the main thread's CPU. Then life and hazards round each, the two sharing one square of life, and again set well
+    /// beyond the squares' merging distance, in two; and places round each. Then the second sleeper is set back beside the local one.
     /// </summary>
     IEnumerable<int> FarApart(SurfaceZone surface, bool timed)
     {
-        Vector3 here = _game.Survivor.WorldFeet, far = Vector3.Zero;
-        float sea = surface.Planet.Source.WaterLevel;
-        for (int i = 0; i < 16 && far == Vector3.Zero; i++)
-        {
-            Vector3 p = here + new Vector3(MathF.Cos(i * MathF.Tau / 16f), 0f, MathF.Sin(i * MathF.Tau / 16f)) * 700f;
-            p += surface.WrapOf(p);
-            if (surface.Grounds.Top(p.X, p.Z) > sea + 1f) far = p;
-        }
-        if (!Check(far != Vector3.Zero, "two sleepers far apart on one world both have ground under them, and collision, from streaming: dry ground 700 m off the local sleeper for the second one")) yield break;
+        Vector3 here = _game.Survivor.WorldFeet;
+        int alone = LifeRound(surface, here); // the local sleeper's life with the second beside them, before they part
+        // Squares of life merge where two points' one-point squares would overlap, by the farther of x and z (WildlifePatch.Lay), give or take their 50 m snap.
+        float merge = 2f * surface.Wildlife.PatchHalf;
+        int ticks = timed ? 60 * 20 : 60 * 5, bothLive = 0, through = 0, baked = surface.Wildlife.Baked;
+        // Each walks a way that stays on dry land the whole walk (at most its walking pace for the time, and a margin): never into the sea, lava or a river.
+        float walk = ticks / 60f * 6f + 10f, yaw = DryWay(surface, here, walk, _game.Survivor.Yaw), farYaw = float.NaN;
+        Vector3 far = DryOff(surface, here, 600f, 750f, (p, d) => d < merge - 150f && !float.IsNaN(farYaw = DryWay(surface, p, walk, yaw + MathF.PI * 0.5f)));
+        Vector3 beyond = DryOff(surface, here, merge + 150f, merge + 600f, (_, d) => d > merge + 150f);
+        if (!Check(!float.IsNaN(yaw) && far != Vector3.Zero && beyond != Vector3.Zero,
+                $"two sleepers far apart on one world both have ground under them, and collision, from streaming: a way {walk:F0} m on dry land for the local sleeper to walk {(float.IsNaN(yaw) ? "nowhere" : "found")}; dry ground for the second one, with one, {(far == Vector3.Zero ? "nowhere" : $"{Flat(far, here):F0} m")} off the local sleeper, within the squares' merging distance ({merge:F0} m), and {(beyond == Vector3.Zero ? "nowhere" : $"{Flat(beyond, here):F0} m")} off, beyond it")) yield break;
         Vector3 feet = Occupy(surface, far);
         int unlive = surface.Streamer.EnteredUnlive, waited = 0;
         while (waited < 60 * 10 && !surface.Streamer.CollisionAround(feet, TerrainStreamerColumns)) { waited++; yield return 0; }
-        // Both walk: the local sleeper by the keys, the second by its legs, each its own way.
-        _second.Body.Yaw = _game.Survivor.Yaw + MathF.PI * 0.5f;
+        // Both walk: the local sleeper by the keys, the second by its legs, each its own dry way.
+        _game.Survivor.Yaw = yaw;
+        _second.Body.Yaw = farYaw;
         var cpu = new List<double>();
-        int ticks = timed ? 60 * 20 : 60 * 5, bothLive = 0, through = 0;
-        float lowest = _game.Survivor.WorldFeet.Y - 3f; // (the local sleeper may be in the bunker, under the ground's top)
+        var swaps = new List<int>(); // (the walk's frames a layout of life was swapped in at)
+        // Through the ground: under its face at the feet, the one over them from inside it (in the bunker, or anywhere dug, the dug floor under them).
+        bool Through(Vector3 v) => v.Y < surface.Grounds.Top(v.X, v.Z, v.Y + 1f) - 1f;
         _game.Controls.Hold(Key.W);
         for (int t = 0; t < ticks; t++)
         {
             _second.Body.Legs.Move = new System.Numerics.Vector2(0f, -1f);
             yield return 0;
             if (timed) cpu.Add(_frames.Cpu);
+            if (timed && surface.Wildlife.Baked != baked) swaps.Add(cpu.Count - 1);
+            baked = surface.Wildlife.Baked;
             Vector3 a = _game.Survivor.WorldFeet, b = _second.Body.WorldFeet;
             if (surface.Streamer.CollisionAround(a, 1) && surface.Streamer.CollisionAround(b, 1)) bothLive++;
-            if (a.Y < lowest || b.Y < surface.Grounds.Top(b.X, b.Z) - 1f) through++;
+            if (Through(a) || Through(b)) through++;
         }
         _game.Controls.ReleaseAll();
         _second.Body.Legs.Move = default;
+        float GroundGap(Vector3 v) => v.Y - surface.Grounds.Top(v.X, v.Z, v.Y + 1f);
         float apart = new Vector2(_game.Survivor.WorldFeet.X - _second.Body.WorldFeet.X, _game.Survivor.WorldFeet.Z - _second.Body.WorldFeet.Z).Length();
         Check(waited < 60 * 10 && bothLive == ticks && through == 0 && surface.Streamer.EnteredUnlive == unlive,
-            $"two sleepers far apart on one world both have ground under them, and collision, from streaming: the second's in {waited} ticks, {apart:F0} m apart, both with live collision round them {bothLive} of {ticks} ticks walking, {through} ticks either fallen through (the second {_second.Body.WorldFeet.Y - surface.Grounds.Top(_second.Body.WorldFeet.X, _second.Body.WorldFeet.Z):F1} m over its ground at the end), {surface.Streamer.EnteredUnlive - unlive} moves where collision wasn't live");
+            $"two sleepers far apart on one world both have ground under them, and collision, from streaming: the second's in {waited} ticks, {apart:F0} m apart, both with live collision round them {bothLive} of {ticks} ticks walking, {through} ticks either fallen through (at the end the local sleeper {GroundGap(_game.Survivor.WorldFeet):F1} m over the ground's face, the second {GroundGap(_second.Body.WorldFeet):F1} m), {surface.Streamer.EnteredUnlive - unlive} moves where collision wasn't live");
         if (timed && cpu.Count > 0)
         {
+            // A swap's frame: the worst of the one it is seen in and the two after (the frame it lands in, whichever is reported first).
+            double swapWorst = swaps.Count == 0 ? 0 : swaps.Max(i => cpu.Skip(i).Take(3).Max());
+            GD.Print($"FRAMECOST the swaps of life's layout while walking: {swaps.Count} swaps, worst {swapWorst:F1} ms of main thread CPU ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
             cpu.Sort();
             GD.Print($"FRAMECOST walking with two points on one world, {apart:F0} m apart: median {cpu[cpu.Count / 2]:F1} ms, p99 {cpu[(int)(cpu.Count * 0.99)]:F1} ms, worst {cpu[^1]:F1} ms of main thread CPU over {cpu.Count} frames ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
         }
+        foreach (int x in LifeRoundEach(surface, alone, merged: true)) yield return x;
+        Occupy(surface, beyond);
+        for (int i = 0; i < 60 * 10 && !surface.Streamer.CollisionAround(_second.Body.WorldFeet, 1); i++) yield return 0;
+        foreach (int x in LifeRoundEach(surface, alone, merged: false)) yield return x;
+        foreach (int x in PlacesRoundEach(surface)) yield return x;
         Occupy(surface, _secondFeet);
         for (int i = 0; i < 60 * 10 && !surface.Streamer.CollisionAround(_second.Body.WorldFeet, 1); i++) yield return 0;
     }
 
     const int TerrainStreamerColumns = PlanetSurface.Terrain.TerrainStreamer.Interest.Columns;
+
+    /// <summary>
+    /// Dry ground for the second sleeper off a spot (its nearest copy across the seam), from <paramref name="from"/> out to
+    /// <paramref name="to"/> metres in 50 m rings of 32 bearings, that <paramref name="fits"/> (the spot, and its farther of x and z
+    /// off the one it is from); zero: none on all of them, as on a world all sea.
+    /// </summary>
+    static Vector3 DryOff(SurfaceZone surface, Vector3 here, float from, float to, Func<Vector3, float, bool> fits)
+    {
+        for (float r = from; r <= to; r += 50f)
+        for (int i = 0; i < 32; i++)
+        {
+            Vector3 off = new Vector3(MathF.Cos(i * MathF.Tau / 32f), 0f, MathF.Sin(i * MathF.Tau / 32f)) * r;
+            Vector3 p = here + off;
+            p += surface.WrapOf(p);
+            if (Dry(surface, p) && fits(p, MathF.Max(MathF.Abs(off.X), MathF.Abs(off.Z)))) return p;
+        }
+        return Vector3.Zero;
+    }
+
+    /// <summary>Dry land at a column: ground over the sea's (or the lava's) level, and no river or other liquid over it.</summary>
+    static bool Dry(SurfaceZone surface, Vector3 p) => surface.Grounds.Top(p.X, p.Z) > surface.Planet.Source.WaterLevel + 1f && !surface.Water.LiquidAt(p.X, p.Z, out _);
+
+    /// <summary>
+    /// A heading (a yaw, walking forward) from a spot whose way stays on dry land for <paramref name="length"/> metres, read every
+    /// 4 m: of 32 round from <paramref name="prefer"/>, the first; NaN with none.
+    /// </summary>
+    static float DryWay(SurfaceZone surface, Vector3 from, float length, float prefer)
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            float yaw = prefer + i * MathF.Tau / 32f;
+            Vector3 ahead = new Basis(Vector3.Up, yaw) * Vector3.Forward;
+            bool dry = true;
+            for (float d = 0f; d <= length && dry; d += 4f) dry = Dry(surface, from + ahead * d);
+            if (dry) return yaw;
+        }
+        return float.NaN;
+    }
+
+    /// <summary>Wild life alive within the spawn distance of a spot, in the patch holding it (-1: no patch holds it).</summary>
+    static int LifeRound(SurfaceZone z, Vector3 at)
+    {
+        WildlifePatch wild = z.Wildlife;
+        if (wild.Holder(at) is not { } p) return -1;
+        return wild.WildAlive(p, p.PatchLocal(z.Planet.NearestCopy(at, p.Origin)), wild.AroundYou);
+    }
+
+    static float Flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+
+    /// <summary>
+    /// A lightning storm forced on a world, one cell kept over each spot every tick (and no other) so every bolt comes down round a
+    /// point by that point's own charge, till one has landed within a bolt's reach of each spot or a minute has gone: the bolts near
+    /// each, and all (an airless world's still sky has none, and isn't waited on).
+    /// </summary>
+    IEnumerable<int> Storm(SurfaceZone z, Func<Vector3>[] spots, int[] near)
+    {
+        Weather.Model.WeatherSim sky = z.Weather.Sim;
+        float reach = sky.Data.Lightning.StrikeOffset + sky.Data.Lightning.Radius;
+        void Struck(Weather.Model.WeatherEvent e)
+        {
+            if (e.Kind != Weather.Model.WeatherEventKind.LightningStrike) return;
+            near[^1]++;
+            var at = new Vector3(e.Position.X, e.Position.Y, e.Position.Z);
+            for (int k = 0; k < spots.Length; k++)
+                if (Flat(z.Planet.NearestCopy(at, spots[k]()), spots[k]()) <= reach) near[k]++;
+        }
+        z.Weather.Happened += Struck;
+        sky.Snap(Weather.Model.WeatherKind.Thunderstorm);
+        for (int i = 0; i < 60 * 60 && !sky.IsStill && near.Take(spots.Length).Any(n => n == 0); i++)
+        {
+            sky.ClearCells();
+            foreach (Func<Vector3> spot in spots) sky.AddCell(spot() with { Y = 0f }, 1f);
+            yield return 0;
+        }
+        sky.ClearCells();
+        z.Weather.Happened -= Struck;
+        sky.Snap(Weather.Model.WeatherKind.Clear);
+    }
+
+    /// <summary>
+    /// T2.4 slice 3a, two points far apart on one world: each sleeper has wild life round them in the patch that holds them, and is
+    /// a target there, the local sleeper's no thinner than with the second beside them, both in one patch when
+    /// <paramref name="merged"/>, else each in its own; and in a storm, bolts land round each, by each one's own charge
+    /// (ARCHITECTURE.md 8: hazards near a point are simulated). Nothing of either stops the other's.
+    /// </summary>
+    IEnumerable<int> LifeRoundEach(SurfaceZone surface, int alone, bool merged)
+    {
+        WildlifePatch wild = surface.Wildlife;
+        Slice.Player.Sleeper local = _game.Local;
+        Vector3 A() => _game.Survivor.WorldFeet;
+        Vector3 B() => _second.Body.WorldFeet;
+        // A lifeless world (no air, or none rolled) keeps none round either: each still a target in the patch holding them.
+        bool lifeless = !surface.HasLife || wild.Life == null;
+        int a = 0, b = 0, waited = 0;
+        bool targets = false, kept = false, laid = false;
+        for (; waited < 60 * 20 && !kept; waited++) // (a merged square's ground bakes across the workers, as fast as a lone one's)
+        {
+            a = LifeRound(surface, A());
+            b = LifeRound(surface, B());
+            LifePatch pa = wild.Holder(A()), pb = wild.Holder(B());
+            targets = pa != null && pa.Sim.Targets.Contains(local.Target) && pb != null && pb.Sim.Targets.Contains(_second.Target);
+            laid = merged ? pa == pb : pa != pb;
+            kept = targets && laid && (lifeless ? a == 0 && b == 0 : a > 0 && b > 0 && a * 2 >= alone);
+            if (!kept) yield return 0;
+        }
+        Check(kept,
+            $"two sleepers far apart on one world both have ground and life: {a} wild creatures within {wild.AroundYou:F0} m of the local sleeper ({alone} with the second beside them), {b} of the second {Flat(A(), B()):F0} m off, each a target in the patch holding them ({targets}), {(merged ? "one patch holding both" : "each held by its own")} ({(laid ? "so" : "not so")}; {wild.Patches.Count} patches), in {waited} ticks{(lifeless ? " (a lifeless world: none to keep)" : "")}");
+        var near = new int[3];
+        foreach (int x in Storm(surface, new Func<Vector3>[] { A, B }, near)) yield return x;
+        bool still = surface.Weather.Sim.IsStill;
+        Check(still ? !surface.HasAir && near[2] == 0 : near[0] > 0 && near[1] > 0,
+            $"two sleepers far apart on one world both have weather hazards that can reach them: in a lightning storm {near[0]} bolts within reach of the local sleeper, {near[1]} of the second {Flat(A(), B()):F0} m off, of {near[2]}{(still ? " (an airless world's still sky: none)" : "")}");
+    }
+
+    /// <summary>
+    /// T2.4 slice 3a, places stand round each point: the second sleeper set beside a place that isn't standing, well out of the local
+    /// sleeper's reach, and it stands up round them, at its copy nearest them.
+    /// </summary>
+    IEnumerable<int> PlacesRoundEach(SurfaceZone surface)
+    {
+        PoiPlaces places = _game.Places;
+        Vector3 here = _game.Survivor.WorldFeet, by = Vector3.Zero;
+        float sea = surface.Planet.Source.WaterLevel;
+        PlanetSurface.Poi.PoiSite site = null;
+        foreach (PlanetSurface.Poi.PoiSite s in surface.Planet.Pois.Where(s => s.Layout != null && places.PlaceOf(s) == null && places.DistanceTo(s, here) > 1200f).OrderBy(s => places.DistanceTo(s, here)))
+        {
+            var lo = s.Footprint.Min;
+            var hi = s.Footprint.Max;
+            Vector3 c = surface.Planet.NearestCopy(new Vector3((lo.X + hi.X + 1) * 0.5f, 0f, (lo.Z + hi.Z + 1) * 0.5f), here);
+            float out_ = new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length() * 0.5f + 25f;
+            for (int i = 0; i < 8 && by == Vector3.Zero; i++)
+            {
+                Vector3 p = c + new Vector3(MathF.Cos(i * MathF.Tau / 8f), 0f, MathF.Sin(i * MathF.Tau / 8f)) * out_;
+                if (surface.Grounds.Top(p.X, p.Z) > sea + 1f) by = p;
+            }
+            if (by != Vector3.Zero) { site = s; break; }
+        }
+        if (!Check(site != null, "places stand round each point: a place with dry ground beside it over 1200 m off the local sleeper")) yield break;
+        Occupy(surface, by);
+        Place stood = null;
+        int waited = 0;
+        for (; waited < 60 * 60 && (stood = places.PlaceOf(site)) is not { Ready: true }; waited++) yield return 0;
+        Vector3 b = _second.Body.WorldFeet;
+        Check(stood is { Ready: true } && Flat(stood.GlobalPosition, b) < new Vector2(site.Footprint.Max.X - site.Footprint.Min.X + 1, site.Footprint.Max.Z - site.Footprint.Min.Z + 1).Length() + 60f,
+            $"places stand round each point: the {site.Family.Name} {places.DistanceTo(site, b):F0} m from the second sleeper and {places.DistanceTo(site, here):F0} m from the local one stands built round them in {waited} ticks ({(stood == null ? "not begun" : stood.Ready ? $"at {Flat(stood.GlobalPosition, b):F0} m from them" : "still building")}; {places.Standing.Count} standing)");
+    }
 
     // ---- The seam ------------------------------------------------------------------------------
 
@@ -516,6 +679,7 @@ public partial class WorldsTest : Node
         Check(_second.Body.Zone == surface && !Driver.Parked(surface) && ticks.Count - ticked >= 55,
             $"with the local sleeper in orbit and a second sleeper on the start world, the start world keeps ticking: {ticks.Count - ticked} ticks in 60 frames ({(Driver.Parked(surface) ? "parked" : "running")})");
         ticks.QueueFree();
+        foreach (int x in Undrawn(surface)) yield return x;
         // The second sleeper logs off a while: the start world parks, and what it costs running is the difference.
         _second.Connected = false;
         double loggedOff = _game.Clock;
@@ -559,6 +723,34 @@ public partial class WorldsTest : Node
                 $"a descent onto a world another connected sleeper keeps running comes down onto ground streamed under it ({(ranThrough ? "running" : "parked")} all the way down, {(v.Zone == surface ? "down" : "still in " + v.Zone.Name)}, its ground drawn under the crossing {drawnUnder}, collision round the Skiff half a second on {surface.Streamer.CollisionAround(under, 1)}, the second sleeper {_second.Body.WorldFeet.DistanceTo(under):F0} m off)")) yield break;
         foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
         NothingPhysicalOutsideAWorld(); // and after the crossings, what goes with the sleeper included
+    }
+
+    /// <summary>
+    /// T2.4 slice 3a, an undrawn world (the local sleeper in orbit; ARCHITECTURE.md rule 12: it simulates only): the life and hazards
+    /// round the second sleeper on it go on, simulated, not drawn. The patch holding them steps on the world's ticks and holds wild life
+    /// round them, a storm's bolts land round them, and the creatures' view is never synced.
+    /// </summary>
+    IEnumerable<int> Undrawn(SurfaceZone surface)
+    {
+        WildlifePatch wild = surface.Wildlife;
+        Vector3 B() => _second.Body.WorldFeet;
+        double viewMs = wild.ViewMs;
+        bool drawn = surface.Drawing;
+        bool lifeless = !surface.HasLife || wild.Life == null; // (none to keep: its patch still steps)
+        LifePatch held = wild.Holder(B());
+        float was = held?.Sim.Time ?? 0f;
+        int life = 0, waited = 0;
+        for (; waited < 60 * 20 && (waited < 60 || !lifeless && (life = LifeRound(surface, B())) <= 0); waited++) yield return 0;
+        float stepped = (wild.Holder(B())?.Sim.Time ?? 0f) - was;
+        Check(held != null && wild.Holder(B()) == held && stepped > 0.9f && (lifeless ? life == 0 : life > 0) && held.Sim.Targets.Contains(_second.Target),
+            $"an undrawn world keeps its life round its sleeper: the patch holding the second sleeper stepped {stepped:F2} s in {waited} ticks, {life} wild creatures within {wild.AroundYou:F0} m of them, they its target ({held?.Sim.Targets.Contains(_second.Target)}), its drawing {(drawn ? "streaming" : "off")}{(lifeless ? " (a lifeless world: none to keep)" : "")}");
+        var near = new int[2];
+        foreach (int x in Storm(surface, new Func<Vector3>[] { B }, near)) yield return x;
+        bool still = surface.Weather.Sim.IsStill;
+        Check(still ? !surface.HasAir && near[1] == 0 : near[0] > 0,
+            $"an undrawn world keeps its hazards round its sleeper: in a lightning storm {near[0]} bolts within reach of the second sleeper, of {near[1]}{(still ? " (an airless world's still sky: none)" : "")}");
+        Check(!drawn && !surface.Drawing && wild.ViewMs == viewMs,
+            $"an undrawn world is simulated, not drawn: its drawing {(drawn || surface.Drawing ? "streams" : "is off")} (the world drawn is {_game.Drawn?.Name}), its creatures' view synced for {wild.ViewMs - viewMs:F2} ms meanwhile");
     }
 
     // ---- Worlds let go of under load ------------------------------------------------------------

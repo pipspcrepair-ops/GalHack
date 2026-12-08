@@ -37,15 +37,19 @@ public sealed class Terrain
     /// <summary>
     /// Someone else's ground: <paramref name="height"/> (local x, z to height) baked into the same
     /// 2 m grid over ±<paramref name="halfSize"/>, for creatures living on a patch of a real planet.
+    /// Its rows are shared out among the cores, so <paramref name="height"/> must be safe to call
+    /// from several threads at once (a generator's pure reads are).
     /// </summary>
     public Terrain(Func<float, float, float> height, float halfSize)
     {
         HalfSize = halfSize;
-        _n = (int)(halfSize * 2f / Step) + 1;
-        _grid = new float[_n * _n];
-        for (int j = 0; j < _n; j++)
-        for (int i = 0; i < _n; i++)
-            _grid[j * _n + i] = height(-halfSize + i * Step, -halfSize + j * Step);
+        int n = _n = (int)(halfSize * 2f / Step) + 1;
+        float[] grid = _grid = new float[n * n];
+        System.Threading.Tasks.Parallel.For(0, n, j =>
+        {
+            for (int i = 0; i < n; i++)
+                grid[j * n + i] = height(-halfSize + i * Step, -halfSize + j * Step);
+        });
     }
 
     /// <summary>

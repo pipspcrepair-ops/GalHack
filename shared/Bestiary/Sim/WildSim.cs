@@ -441,8 +441,9 @@ public sealed class WildSim
     /// <summary>
     /// A creature of a species here. <paramref name="asIs"/>: exactly this body, as when one is
     /// carried from another sim (no fresh pick among a kind's bodies or sexes: it stays who it was).
+    /// <paramref name="rig"/>: its body made ahead (<see cref="Rig.Create"/> for this species), or null to make it now.
     /// </summary>
-    public Creature Spawn(Species species, Vector3 position, Herd herd, Pack pack, bool asIs)
+    public Creature Spawn(Species species, Vector3 position, Herd herd, Pack pack, bool asIs, Rig rig = null)
     {
         var c = new Creature
         {
@@ -493,7 +494,7 @@ public sealed class WildSim
             pack.Members.Add(c);
             pack.Leader ??= c;
         }
-        c.Rig = Rig.Create(species, c);
+        c.Rig = rig ?? Rig.Create(species, c);
         c.Rig.Reset(this, c);
         Creatures.Add(c);
         Spawned?.Invoke(c);
