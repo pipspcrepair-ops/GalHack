@@ -318,6 +318,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         NpcRounds++;
         OtherFired?.Invoke(shooter, muzzle);
         Rng rounds = SpreadOf(shooter);
+        // The flash, and the rounds as drawn, from where the drawn gun's muzzle is (the rounds leave from the sim's).
+        Vector3? drawn = model != null && IsInstanceValid(model.Muzzle) && model.Muzzle.IsVisibleInTree() ? model.Muzzle.GlobalPosition : null;
         if (d.Cone != null)
         {
             ConeTick(d, muzzle, dir, shooter, rounds);
@@ -331,9 +333,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             if (slot < 0) continue;
             Pool.Shots[slot].LastHit = shooter;
             Pool.Shots[slot].Meant = meant;
+            if (drawn is { } from) Fx.DrawnFrom(slot, from);
         }
-        // The flash is drawn where the drawn gun's muzzle is (the round left from the sim's).
-        Vector3 flash = model != null && IsInstanceValid(model.Muzzle) && model.Muzzle.IsVisibleInTree() ? model.Muzzle.GlobalPosition : muzzle;
+        Vector3 flash = drawn ?? muzzle;
         float far = Game.Camera != null ? Game.Camera.GlobalPosition.DistanceTo(flash) : 0f;
         Game.Shots.Muzzle(d.Feel, flash, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
         if (model != null) GunModel.Kick(model, d);
