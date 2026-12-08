@@ -200,8 +200,34 @@ public partial class PoiPlaces : Node3D
     /// </summary>
     void Keep(Place p) => p.MoveTo(Zone.Planet.NearestCopy(p.Origin, NearestPoint(p.Origin)));
 
-    /// <summary>Places taken down, freed a piece a frame within the frame's loading allowance (nothing of them collides by then).</summary>
-    public override void _Process(double delta) => TakeDown();
+    /// <summary>
+    /// Places taken down, freed a piece a frame within the frame's loading allowance (nothing of them collides by then); and the looks
+    /// of the place standing up and those standing handed to the engine ahead of their dressing, a surface a frame.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        TakeDown();
+        WarmAhead();
+    }
+
+    /// <summary>The places whose every look is warm.</summary>
+    readonly HashSet<PlaceMemory> _warm = new();
+
+    /// <summary>
+    /// A surface a frame of the next look not yet in the engine, of the place standing up (once its worker has planned its rooms)
+    /// or one standing: its dressing on the ticks then finds them warm (it catches up any that aren't).
+    /// </summary>
+    void WarmAhead()
+    {
+        PlaceMemory m = _job is { } j && j.Meshing.Task.IsCompleted ? j.Memory : null;
+        if (m == null || _warm.Contains(m)) m = Standing.FirstOrDefault(p => !_warm.Contains(p.Memory))?.Memory;
+        if (m?.Rooms == null) return;
+        var meshes = Decor.Shared.Meshes;
+        foreach (PlaceRoom room in m.Rooms.Values)
+            foreach (GalHack.Deco.DecoPlacement pl in room.Plan.Placements)
+                if (!meshes.Warm(pl.Look)) return;
+        _warm.Add(m);
+    }
 
     /// <summary>How far off a place is started at the speed a point is going.</summary>
     float Reach(Interest p) => MathF.Min(BuildRadius * Stand + p.Moving.Length() * AheadSeconds, MostReach * Stand);

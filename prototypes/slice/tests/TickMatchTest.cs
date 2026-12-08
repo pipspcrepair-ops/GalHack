@@ -29,12 +29,16 @@ namespace Slice.Tests;
 /// first tick and what parted. A world whose routes cross too few boundaries is rolled again, and after three such, the run fails.
 /// The waits for builds not done by their tick, the lead's latency and the costs of putting solids live and of digs are reported.
 ///
-/// Run: .\tools\test.ps1 -Scene res://tests/TickMatchTest.tscn
+/// With --undrawn the second run draws another world (the system's orbit), so the world played is simulated only, and the routes are
+/// the walk and a stand by a town; with --hostile every place's people are hostile to the sleeper, so they fight and run (rule 12:
+/// whether a world is drawn never changes its simulation).
+///
+/// Run: .\tools\test.ps1 -Scene res://tests/TickMatchTest.tscn [-Extra '--undrawn','--hostile']
 /// </summary>
 public partial class TickMatchTest : Node
 {
     const int WatchdogMinutes = 45;
-    const int WalkTicks = 30 * 60, BikeTicks = 10 * 60, FlightTicks = 8 * 60, ArriveTicks = 12 * 60;
+    const int WalkTicks = 30 * 60, BikeTicks = 10 * 60, FlightTicks = 8 * 60, ArriveTicks = 12 * 60, TownTicks = 15 * 60;
     /// <summary>Column boundaries each route must cross, at the least.</summary>
     const int LeastCrossings = 10;
     const int MostWorlds = 3;
@@ -44,9 +48,14 @@ public partial class TickMatchTest : Node
     Game.Game _game;
     Driver _drive;
     string _stopFile;
+    /// <summary>The modes (see above); and the person-ticks of the town's stand in the run paced normally: fighting (aiming, firing or engaged), and running (fleeing or at a run).</summary>
+    bool _undrawn, _hostile;
+    int _fought, _ran;
 
     public override void _Ready()
     {
+        _undrawn = OS.GetCmdlineUserArgs().Contains("--undrawn");
+        _hostile = OS.GetCmdlineUserArgs().Contains("--hostile");
         Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
@@ -87,7 +96,8 @@ public partial class TickMatchTest : Node
     readonly List<string> _entered = new();
     int _enteredTicks;
 
-    static readonly string[] Routes = { "walk", "bike", "flight", "fly-in" };
+    static readonly string[] Routes = { "walk", "bike", "flight", "fly-in" }, Undrawn = { "walk", "town" };
+    string[] Played => _undrawn ? Undrawn : Routes;
 
     /// <summary>
     /// Each route judged once: on a world where a route crossed too few boundaries, only the routes not yet judged are played again on a
@@ -96,7 +106,7 @@ public partial class TickMatchTest : Node
     /// </summary>
     IEnumerable<int> Scenario()
     {
-        var pending = new List<string>(Routes);
+        var pending = new List<string>(Played);
         var judgedOn = new Dictionary<string, string>();
         var worlds = new List<string>();
         _entered.Clear();
@@ -104,12 +114,13 @@ public partial class TickMatchTest : Node
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
         {
             var normal = new List<Print>();
+            (_fought, _ran) = (0, 0);
             GD.Print($"-- {world}: paced normally ({string.Join(", ", pending)}) --");
             foreach (int x in Play(world, disturbed: false, pending, normal, null)) yield return x;
             var disturbed = new List<Print>();
             string failed = null;
-            GD.Print($"-- {world}: again on the minimum spec's stand-in, under a busy load --");
-            foreach (int x in Play(world, disturbed: true, pending, disturbed, normal, f => failed = f)) yield return x;
+            GD.Print(_undrawn ? $"-- {world}: again with another world drawn, this one simulated only --" : $"-- {world}: again on the minimum spec's stand-in, under a busy load --");
+            foreach (int x in Play(world, disturbed: !_undrawn, pending, disturbed, normal, f => failed = f, undrawn: _undrawn)) yield return x;
             if (failed != null || normal.Count != disturbed.Count)
             {
                 Fail($"two runs of one seed match tick for tick ({world}): {failed ?? $"{normal.Count} ticks against {disturbed.Count}"}");
@@ -118,29 +129,31 @@ public partial class TickMatchTest : Node
             // The boundaries each route crossed: a route that crossed enough is judged here.
             var crossings = normal.Where(t => t.Route).GroupBy(t => t.Phase)
                 .ToDictionary(g => g.Key, g => g.Zip(g.Skip(1), (a, b) => a.Column != b.Column ? 1 : 0).Sum());
-            string counts = string.Join(", ", pending.Select(r => $"{r} {crossings.GetValueOrDefault(r)}"));
+            // (The town's stand crosses none: it is judged where its people fought and ran.)
+            string Count(string r) => r == "town" ? $"town {_fought} person-ticks fighting, {_ran} running" : $"{r} {crossings.GetValueOrDefault(r)} boundaries";
+            string counts = string.Join(", ", pending.Select(Count));
             worlds.Add($"{world}: {counts}");
-            foreach (string r in pending.Where(r => crossings.GetValueOrDefault(r) >= LeastCrossings).ToList())
+            foreach (string r in pending.Where(r => r == "town" ? _fought > 0 && _ran > 0 : crossings.GetValueOrDefault(r) >= LeastCrossings).ToList())
             {
-                judgedOn[r] = $"{world} ({crossings[r]} boundaries)";
+                judgedOn[r] = $"{world} ({Count(r)})";
                 pending.Remove(r);
             }
             if (pending.Count == 0) break;
-            GD.Print($"  routes still to judge after {worlds.Count} of {MostWorlds} worlds: {string.Join(", ", pending)} (under {LeastCrossings} column boundaries: {counts}); a world rolled afresh plays them");
+            GD.Print($"  routes still to judge after {worlds.Count} of {MostWorlds} worlds: {string.Join(", ", pending)} (under {LeastCrossings} column boundaries, or nobody fought and ran: {counts}); a world rolled afresh plays them");
             if (worlds.Count < MostWorlds) continue;
             Fail($"two runs of one seed match tick for tick: after {MostWorlds} worlds {string.Join(", ", pending)} couldn't be judged ({string.Join(" | ", worlds)})");
             yield break;
         }
         Check(_enteredTicks == 0, $"nothing the sleeper walks, rides or flies enters a column before its collision is live, at any speed: ticks one round them wasn't live as they moved: {string.Join(", ", _entered)}");
         Check(pending.Count == 0,
-            $"two runs of one seed match tick for tick (every live terrain, tree and infra collider and its shapes' hash, the sleeper, their vehicle, every body, the clock and weather, every creature and every person, every tick) through a walk, a bike ride, a flight and a fly-in, one paced normally and one on the stand-in under load (judged: {string.Join("; ", Routes.Select(r => $"{r} on {judgedOn[r]}"))}; {TickJobs.Report})");
+            $"two runs of one seed match tick for tick (every live terrain, tree and infra collider and its shapes' hash, the sleeper, their vehicle, every body, the clock and weather, every creature and every person, every tick) through {(_undrawn ? "a walk and a stand by a town" : "a walk, a bike ride, a flight and a fly-in")}{(_hostile ? ", every place hostile" : "")}, one paced normally and one {(_undrawn ? "with another world drawn, this one simulated only" : "on the stand-in under load")} (judged: {string.Join("; ", Played.Select(r => $"{r} on {judgedOn[r]}"))}; {TickJobs.Report})");
     }
 
     /// <summary>
     /// One play of a world: set up, then the three routes, a fingerprint every tick. Against <paramref name="against"/> (the run paced
     /// normally), it stops at the first tick that differs and tells it.
     /// </summary>
-    IEnumerable<int> Play(WorldChoice world, bool disturbed, ICollection<string> routes, List<Print> into, List<Print> against, Action<string> failed = null)
+    IEnumerable<int> Play(WorldChoice world, bool disturbed, ICollection<string> routes, List<Print> into, List<Print> against, Action<string> failed = null, bool undrawn = false)
     {
         var me = Process.GetCurrentProcess();
         me.ProcessorAffinity = disturbed ? (IntPtr)0x55 : (IntPtr)((1L << System.Environment.ProcessorCount) - 1);
@@ -151,6 +164,18 @@ public partial class TickMatchTest : Node
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying(disturbed ? 360 : 120)) yield return x; // (a world takes two or three times as long to make on the stand-in under load)
         SurfaceZone zone = _game.Zone;
+        if (_hostile)
+        {
+            // SETUP SHORTCUT (printed): every place's people hostile to the sleeper (a start world's are never rolled so near it).
+            foreach (PlanetSurface.Poi.PoiSite s in zone.Planet.Pois) if (s.Instance != null) s.Instance.Mood = PoiGenerator.Gen.Mood.Hostile;
+            foreach (Town t in _game.Places.Towns) t.Memory.Mood = PoiGenerator.Gen.Mood.Hostile;
+            GD.Print("  (setup: every place's people hostile to the sleeper)");
+        }
+        if (undrawn)
+        {
+            _game.Draw(_game.Worlds.SystemOf(zone).Orbits[0]);
+            GD.Print($"  (the world drawn: {_game.Drawn.Name}; {zone.Name} simulated only)");
+        }
         TerrainStreamer streamer = zone.Streamer;
         streamer.Arrivals.ResetStats();
         long tick0 = streamer.Arrivals.Tick;
@@ -198,6 +223,13 @@ public partial class TickMatchTest : Node
             Print p = Fingerprint(zone, phase);
             (p.Route, p.Column) = (routing, streamer.SolidsFocus);
             into.Add(p);
+            if (routing && phase == "town" && against == null)
+                foreach (Town t in _game.Places.Towns)
+                    foreach (Town.Person q in t.People)
+                    {
+                        if (q.Aim >= 0f || q.Pending > 0 || q.Engaged) _fought++;
+                        if (q.Fleeing || q.Now > 2.5f) _ran++;
+                    }
             if (streamer.SolidsFocus != lastColumn) crossed[phase] = crossed.GetValueOrDefault(phase) + 1;
             lastColumn = streamer.SolidsFocus;
             if (against == null || stop) return;
@@ -222,6 +254,36 @@ public partial class TickMatchTest : Node
             }
         }
         foreach (int x in Recorded("walk", Out(), _drive.WalkTo(start + new Vector3(600f, 0f, 0f), 3f, WalkTicks / 60f), WalkTicks)) yield return x;
+
+        // The town (--undrawn): the sleeper by the nearest place with townsfolk, stood there while they deal with them.
+        double health = _game.Suit.Sim.Data.Vitals.Health.Max;
+        IEnumerable<int> ByTown()
+        {
+            // SETUP SHORTCUT (printed): the sleeper set down 30 m out from the gate of the nearest place with townsfolk, and kept alive
+            // from here to the end of the stand (a sleeper killed isn't a sample).
+            Vector3 feet = _game.Survivor.WorldFeet;
+            PlanetSurface.Poi.PoiSite site = zone.Planet.Pois.Where(s => s.Layout != null && s.Instance?.Townsfolk != null).OrderBy(s => _game.Places.DistanceTo(s, feet)).FirstOrDefault();
+            if (site == null) yield break;
+            Vector3 gate = zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), feet);
+            var f = PoiGenerator.Gen.Dirs.Vec(site.Instance.Layout.EntranceFacing);
+            Vector3 at = gate + (new Vector3(f.X, 0f, f.Z).LengthSquared() > 0.1f ? new Vector3(f.X, 0f, f.Z).Normalized() : Vector3.Right) * 30f;
+            _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.3f).ToNumerics());
+            GD.Print($"  (setup: the sleeper set down 30 m out from {site.Name}'s gate, {site.Instance.Mood}, and kept alive)");
+            for (int i = 0; i < 60 * 30 && _game.Places.PlaceOf(site)?.Memory.Town is not { People: [{ Looks: not null }, ..] }; i++)
+            {
+                _game.Suit.Vitals.Health = health;
+                yield return 0;
+            }
+        }
+        IEnumerable<int> Stand()
+        {
+            for (int i = 0; i < TownTicks; i++)
+            {
+                _game.Suit.Vitals.Health = health;
+                yield return 0;
+            }
+        }
+        foreach (int x in Recorded("town", ByTown(), Stand(), TownTicks)) yield return x;
 
         // The bike: set down, got on, and ridden flat out south.
         Vector3 way = Vector3.Back;

@@ -261,6 +261,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public PersonView Dressed(PersonView view)
     {
         view.Fader = View.Fader;
+        view.FarRange = View.PeopleFar;
         view.Arrives = d =>
         {
             PeopleCameIn++;
@@ -896,6 +897,9 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>How far round each point the land is kept lively, m (flat): the host's spawn distance.</summary>
     public float AroundYou => Zone.Settings.SpawnDistance;
 
+    /// <summary>How far off a town's people count as near a sleeper, m: the spawn distance, never under 340 m (their bodies are drawn as far: <see cref="WildlifeView.PeopleFar"/>).</summary>
+    public float PeopleFar => MathF.Max(340f, AroundYou);
+
     /// <summary>One point's patch half, m: the lively ring and a margin, so nothing in it is dropped when the patch moves on (never less than the data's).</summary>
     public float PatchHalf => MathF.Max(Zone.Data.Rules.Wildlife.PatchHalfSize, AroundYou + 50f);
 
@@ -1358,7 +1362,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
             _laidOutFor = AroundYou;
             View.FarDistance = AroundYou;
             View.MidDistance = View.AmbientDistance = MathF.Max(120f, AroundYou * 0.45f);
-            PersonView.FarRange = MathF.Max(340f, AroundYou);
+            View.PeopleFar = PeopleFar;
         }
         Vector2 wind = Zone.Weather.Wind2D;
         foreach (LifePatch p in _patches)

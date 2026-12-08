@@ -55,8 +55,11 @@ public static class Quiet
         return true;
     }
 
-    /// <summary>The small sounds due this step from what lives in a place, for a listener.</summary>
-    public static void Step(WildSim w, ITarget listener, float dt, List<QuietSound> into)
+    /// <summary>
+    /// The small sounds due this step from what lives in a place, for a listener, timed by the listener's own draws (<paramref name="rng"/>):
+    /// what is drawn never takes a creature's draws (ARCHITECTURE.md rule 12).
+    /// </summary>
+    public static void Step(WildSim w, ITarget listener, float dt, Rng rng, List<QuietSound> into)
     {
         if (listener == null) return;
         Vector3 ear = listener.Position + Vector3.Up * 1.5f;
@@ -72,7 +75,7 @@ public static class Quiet
             }
             if ((c.QuietIn -= dt) > 0f) continue;
             // Quicker feet are heard more often; a still group talks now and then.
-            c.QuietIn = c.Rng.Range(2.5f, 6.5f) / MathF.Max(0.6f, MathF.Min(2.2f, speed)) + (speed < 0.25f ? c.Rng.Range(4f, 9f) : 0f);
+            c.QuietIn = rng.Range(2.5f, 6.5f) / MathF.Max(0.6f, MathF.Min(2.2f, speed)) + (speed < 0.25f ? rng.Range(4f, 9f) : 0f);
             float d = (c.Position - listener.Position).Length();
             if (d > Reach) continue;
             Vector3 at = c.Position + Vector3.Up * MathF.Min(1.2f, c.Species.BodyHeight * 0.5f);

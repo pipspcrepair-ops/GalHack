@@ -231,19 +231,15 @@ void fragment() {
     // ---- The world as it comes in ---------------------------------------------------------------
 
     /// <summary>
-    /// The view's own real lights (the head torch, the hands' flashes), for <see cref="SkyLight.LightAt"/>: every other real light in
-    /// play (<see cref="InPlay"/>) is filed with the world it lights (<see cref="OwnWorld.Lights"/>, the outermost world it is in,
-    /// <see cref="WorldOf"/>: a cabin's with the world its hull is in, at any depth). Sun and moon aren't in either.
+    /// The lights a world lights by, for <see cref="SkyLight.LightAt"/>: every real light in play (<see cref="InPlay"/>) in a world is
+    /// filed with the world it lights (<see cref="OwnWorld.Lights"/>, the outermost world it is in, <see cref="WorldOf"/>: a cabin's
+    /// with the world its hull is in, at any depth). The view's own (the head torch, the hands' flashes) light no world: a sleeper's
+    /// torch is theirs, lit from their own state (<see cref="SkyLight"/>'s torches). Sun and moon aren't filed.
     /// </summary>
-    public static readonly HashSet<Light3D> Lights = new();
+    public static IReadOnlyCollection<Light3D> LightsOf(Viewport world) => world is OwnWorld w ? w.Lights : System.Array.Empty<Light3D>();
 
-    /// <summary>The lights a world lights by (its own, its cabins'), or the view's for the view (the tree's root).</summary>
-    public static IReadOnlyCollection<Light3D> LightsOf(Viewport world) => SetOf(world);
-
-    static HashSet<Light3D> SetOf(Viewport world) => world is OwnWorld w ? w.Lights : Lights;
-
-    /// <summary>Whether a light in the tree is filed, with its world or the view.</summary>
-    public static bool Taken(Light3D l) => SetOf(WorldOf(l)).Contains(l);
+    /// <summary>Whether a light in the tree is filed with its world.</summary>
+    public static bool Taken(Light3D l) => WorldOf(l) is OwnWorld w && w.Lights.Contains(l);
 
     /// <summary>The world a node lights: the outermost world it is in, out through every cabin, or the view's when it is in none.</summary>
     public static Viewport WorldOf(Node n)
@@ -262,10 +258,10 @@ void fragment() {
         return t;
     }
 
-    static void File(Light3D l) => SetOf(WorldOf(l)).Add(l);
+    static void File(Light3D l) { if (WorldOf(l) is OwnWorld w) w.Lights.Add(l); }
 
     /// <summary>(Taken out while still in the tree, so still in the world it was filed with: a hull moved between worlds takes its cabins' lights out and puts them back.)</summary>
-    static void Unfile(Light3D l) => SetOf(WorldOf(l)).Remove(l);
+    static void Unfile(Light3D l) { if (WorldOf(l) is OwnWorld w) w.Lights.Remove(l); }
 
     static SceneTree _watching;
 
@@ -276,7 +272,6 @@ void fragment() {
         Patch(GalHack.Structures.Presentation.BlockMaterials.Glass);
         if (_watching == tree) return;
         _watching = tree;
-        Lights.Clear();
         tree.NodeAdded += Adopt;
         tree.NodeRemoved += node =>
         {

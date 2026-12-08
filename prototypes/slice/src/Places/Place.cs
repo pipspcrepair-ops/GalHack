@@ -763,6 +763,7 @@ public partial class Place : Node3D
         float dt = (float)delta;
         TickLifts(dt);
         TickDoors(dt);
+        TickDress();
     }
 
     public override void _Process(double delta)
@@ -783,9 +784,7 @@ public partial class Place : Node3D
         step = StepClock.Start();
         TickLights((float)delta);
         step.End(2, "lamps");
-        t = Part(2, t);
-        TickDress();
-        Part(3, t);
+        Part(2, t);
     }
 
     /// <summary>Every standing place's frame work by part (cubes in and out, dissolves, lamps, rooms dressed), ms in all and the worst one call (checks read and clear them).</summary>

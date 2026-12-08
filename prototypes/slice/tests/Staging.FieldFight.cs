@@ -42,7 +42,7 @@ public sealed partial class Staging
         foreach (int x in Settled(patch)) yield return x;
         GD.Print($"(STAGING: the patch {patch.Sim.Terrain.HalfSize:F0} m each way)");
         // The owner's draw: life to 400 m (the patch keeps its 900 m layout).
-        patch.View.FarDistance = PersonView.FarRange = 400f;
+        patch.View.FarDistance = patch.View.PeopleFar = 400f;
         patch.View.MidDistance = patch.View.AmbientDistance = 180f;
         patch.Frozen = false;
         _game.Visor.Visible = false;

@@ -278,9 +278,9 @@ public partial class WorldsTest : Node
         }
         string seen = string.Join("; ", worlds.Select(w => Seen(w.Name, w.Holder, true)));
         string apart = $"{Seen("icon", icon, false)}; {Seen("paperdoll", Paperdoll.Attach(_game), false)}";
-        if (!SkyLit.Taken(_game.Torch)) bad.Add("the view's head torch");
+        if (SkyLit.Taken(_game.Torch)) bad.Add("the view's head torch (a sleeper's torch is theirs, never a world's)");
         Check(bad.Count == 0,
-            $"every world takes the sky's light, each light among SkyLit's and each mesh drawing the field ({seen}), the view's head torch too; an inventory icon's and the paperdoll's don't ({apart}){(bad.Count == 0 ? "" : "; wrong: " + string.Join(", ", bad))}");
+            $"every world takes the sky's light, each light among SkyLit's and each mesh drawing the field ({seen}), the view's head torch not among a world's; an inventory icon's and the paperdoll's don't ({apart}){(bad.Count == 0 ? "" : "; wrong: " + string.Join(", ", bad))}");
         foreach (Node n in staged) n.Free();
         icon.Free();
     }

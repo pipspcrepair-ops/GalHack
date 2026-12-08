@@ -251,7 +251,7 @@ public partial class ScavTest : Node
             float dist = (town.World(who.Pos) - _game.Survivor.WorldFeet).Length();
             if (flat > TickMove * PersonView.PoseEvery(dist + 1f)) { jumps++; if (notes.Count < 4) notes.Add($"a {flat:F2} m step at {t / 60f:F0} s"); }
             was = who.Pos;
-            if (t > 60 && dist < PersonView.FarRange - 40f && who.View is not { Visible: true } && InView(town.World(who.Pos + Vector3.Up))) { undrawn++; if (notes.Count < 4) notes.Add($"undrawn {dist:F0} m off at {t / 60f:F0} s"); }
+            if (t > 60 && dist < _game.Zone.Wildlife.View.PeopleFar - 40f && who.View is not { Visible: true } && InView(town.World(who.Pos + Vector3.Up))) { undrawn++; if (notes.Count < 4) notes.Add($"undrawn {dist:F0} m off at {t / 60f:F0} s"); }
             // Out on the land (past the place's own ground), on its dry ground.
             float out_ = new Vector2(who.Pos.X - gate.X, who.Pos.Z - gate.Z).Length();
             farthest = MathF.Max(farthest, out_);

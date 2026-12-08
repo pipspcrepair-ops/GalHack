@@ -14,8 +14,8 @@ namespace Wildlife;
 /// </summary>
 public partial class PersonView : Node3D
 {
-    /// <summary>Out to here a person is posed a few times a second at the least; beyond it, seldom (their pose held), m.</summary>
-    public static float FarRange = 340f; // a game's spawn distance can take it further
+    /// <summary>Out to here a person is posed a few times a second at the least; beyond it, seldom (their pose held), m: the drawing world's (<see cref="WildlifeView.PeopleFar"/>).</summary>
+    public float FarRange = 340f;
     /// <summary>Beyond this a person isn't drawn at all, m: as far as anyone's fire is seen (whatever is going on is drawn).</summary>
     public const float FieldRange = 1200f;
     /// <summary>The last stretch before <see cref="FieldRange"/> they dissolve out over, with the game's fade, m.</summary>

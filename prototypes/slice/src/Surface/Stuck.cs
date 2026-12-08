@@ -42,8 +42,8 @@ public sealed class Stuck : IStuckField
 
     static BodyShape Of(StuckShape s) => new(s.Height, s.Radius);
 
-    /// <summary>The ground's collision stands round this point (its chunk is streamed in).</summary>
-    bool Loaded(N.Vector3 p) => _streamer.IsReady(ChunkStore.ChunkOf(Int3.Floor(p)));
+    /// <summary>The ground's collision stands at this point: its column is live, on the world's tick (never the drawn mesh's arrival, which is the clock's).</summary>
+    bool Loaded(N.Vector3 p) => _streamer.CollidesAt(p.ToGodot());
 
     public bool IsInside(Body body, N.Vector3 feet, StuckShape shape)
     {

@@ -93,8 +93,8 @@ public partial class PopTest
         clock.Restart();
         while (clock.Elapsed.TotalSeconds < 30 && patch.Sim.Terrain.HalfSize != patch.PatchHalf) yield return 0;
         for (int i = 0; i < 5; i++) yield return 0;
-        Check(patch.AroundYou == top && patch.View.FarDistance == top && PersonView.FarRange == top && patch.Sim.Terrain.HalfSize >= top,
-            $"at the most, live after {clock.Elapsed.TotalSeconds:F1} s: creatures drawn to {patch.View.FarDistance:F0} m, people to {PersonView.FarRange:F0} m, the patch {patch.Sim.Terrain.HalfSize:F0} m each way, {patch.Sim.Creatures.Count(c => !c.Removed && !c.Dead)} about");
+        Check(patch.AroundYou == top && patch.View.FarDistance == top && patch.View.PeopleFar == top && patch.Sim.Terrain.HalfSize >= top,
+            $"at the most, live after {clock.Elapsed.TotalSeconds:F1} s: creatures drawn to {patch.View.FarDistance:F0} m, people to {patch.View.PeopleFar:F0} m, the patch {patch.Sim.Terrain.HalfSize:F0} m each way, {patch.Sim.Creatures.Count(c => !c.Removed && !c.Dead)} about");
         foreach (int x in Route("walk at the most spawn", null, 7f, 1.6f, 200f, 0f)) yield return x;
         Grounded();
         _game.Settings.SpawnDistance = GameSettings.SpawnDefault;

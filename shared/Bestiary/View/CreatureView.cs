@@ -479,6 +479,8 @@ public partial class WildlifeView : Node3D
     public float AmbientDistance { get => Detail.AmbientDistance; set => Detail.AmbientDistance = value; }
     public int AmbientBudget { get => Detail.AmbientBudget; set => Detail.AmbientBudget = value; }
     public bool ThreatsSleep { get => Detail.ThreatsSleep; set => Detail.ThreatsSleep = value; }
+    /// <summary>The drawing world's far range for people's bodies (<see cref="PersonView.FarRange"/>), m.</summary>
+    public float PeopleFar = 340f;
     /// <summary>Within this of the eye one is drawn whichever way you look, m.</summary>
     const float AmbientAround = 20f;
     /// <summary>Whether a point (the sim's frame) is in the eye's view; left out, everything is.</summary>

@@ -455,7 +455,7 @@ public sealed partial class Town
         if (!there) return;
         // (Home with the place still down, coming up as you come: they stand at the way in till it is up, in the town again from there;
         // with nobody near to see, they are simply home, kept with the place.)
-        if (r.Home) { if (_place is { Ready: true, Dormant: false } || (player - p.Pos).Length() > PersonView.FarRange + 50f) Back(p); else p.Now = 0f; return; }
+        if (r.Home) { if (_place is { Ready: true, Dormant: false } || (player - p.Pos).Length() > _places.Zone.Wildlife.PeopleFar + 50f) Back(p); else p.Now = 0f; return; }
         // At the find, or the next spot round it: search there.
         r.Searching = r.Spot;
         r.SearchFor = SearchEach * (0.7f + 0.6f * (float)_rng.NextDouble());
@@ -532,8 +532,8 @@ public sealed partial class Town
             heading = d;
             step = 0f;
         }
-        // (Off the way's line beside another, and drawn: on the ground where they are, not the line's height, up it as a walk climbs.)
-        if (offLine && p.View is { Visible: true } && !OnGrid(p.Pos) && _places?.Zone.Planet is PlanetWorld planet) p.Pos.Y = Mathf.MoveToward(p.Pos.Y, Height(planet, World(p.Pos)) - _origin.Y, Flat(p.Pos - was) + Clamber * dt);
+        // (Off the way's line beside another: on the ground where they are, not the line's height, up it as a walk climbs.)
+        if (offLine && !OnGrid(p.Pos) && _places?.Zone.Planet is PlanetWorld planet) p.Pos.Y = Mathf.MoveToward(p.Pos.Y, Height(planet, World(p.Pos)) - _origin.Y, Flat(p.Pos - was) + Clamber * dt);
         OnLand(p, was, dt);
         Turn(p, heading, dt);
         p.Sitting = false;

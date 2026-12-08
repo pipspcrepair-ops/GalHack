@@ -44,7 +44,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
 
     readonly Dictionary<string, Gun> _guns = new(StringComparer.Ordinal);
     readonly List<SharedStorage> _nearby = new();
-    readonly Random _rng = new();
+    /// <summary>The spread of every round thrown, the sim's: seeded, so two runs of one seed throw the same rounds (ARCHITECTURE.md rule 12); and a sound's pitch, heard only.</summary>
+    readonly Random _spread = new(1), _rng = new();
 
     /// <summary>The gun in the player's hands now, or null.</summary>
     public Gun InHand { get; private set; }
@@ -317,8 +318,10 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             Pool.Shots[slot].LastHit = shooter;
             Pool.Shots[slot].Meant = meant;
         }
-        float far = Game.Camera != null ? Game.Camera.GlobalPosition.DistanceTo(muzzle) : 0f;
-        Game.Shots.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
+        // The flash is drawn where the drawn gun's muzzle is (the round left from the sim's).
+        Vector3 flash = model != null && IsInstanceValid(model.Muzzle) && model.Muzzle.IsVisibleInTree() ? model.Muzzle.GlobalPosition : muzzle;
+        float far = Game.Camera != null ? Game.Camera.GlobalPosition.DistanceTo(flash) : 0f;
+        Game.Shots.Muzzle(d.Feel, flash, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
         if (model != null) GunModel.Kick(model, d);
         Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * (float)_rng.NextDouble());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, shooter);
@@ -370,7 +373,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         if (degrees <= 0f) return dir;
         Vector3 side = MathF.Abs(dir.Y) > 0.95f ? Vector3.Right : Vector3.Up;
         Vector3 u = dir.Cross(side).Normalized(), w = dir.Cross(u);
-        float a = Mathf.DegToRad(degrees) * MathF.Sqrt((float)_rng.NextDouble()), spin = (float)_rng.NextDouble() * MathF.Tau;
+        float a = Mathf.DegToRad(degrees) * MathF.Sqrt((float)_spread.NextDouble()), spin = (float)_spread.NextDouble() * MathF.Tau;
         return (dir * MathF.Cos(a) + (u * MathF.Cos(spin) + w * MathF.Sin(spin)) * MathF.Sin(a)).Normalized();
     }
 
@@ -438,12 +441,12 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         // The look: short licks of flame thrown along the wedge.
         for (int k = 0; k < 4; k++)
         {
-            Vector3 v = Jitter(dir, cone.Angle * 0.7f) * d.Speed * (0.8f + 0.4f * (float)_rng.NextDouble());
+            Vector3 v = Jitter(dir, cone.Angle * 0.7f) * d.Speed * (0.8f + 0.4f * (float)_spread.NextDouble());
             int slot = Pool.Spawn(d, source, o, v.ToNumerics(), 0f);
             if (slot >= 0)
             {
                 Pool.Shots[slot].Visual = true;
-                Pool.Shots[slot].Life = d.Life * (0.8f + 0.4f * (float)_rng.NextDouble());
+                Pool.Shots[slot].Life = d.Life * (0.8f + 0.4f * (float)_spread.NextDouble());
             }
         }
     }
