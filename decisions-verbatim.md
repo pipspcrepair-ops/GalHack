@@ -180,3 +180,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Far moons: "So far moons are so far they need their OWN orbit?" then "Maybe we should drop far moons. I seems like an extra needless complexity"; offered (1) far moons warp-only, the start's vacuum moon always near, or (2) no rocky world's moon past 58 km: "Yeah, 1"
 - Bunker stair wall, watching a windowed FarMoonTest run: "The test keeps getting stuck on the wall beside the stairs in the bunker", then "It's not a bug, it's just the tester getting itself stuckl"
 - Volumetrics: "We'll have to look to adding volumetrics to fog, clouds, dust storms, underwater and similar, now that we're on Forward+"
+- Sky traffic, on the SkyshipTest cost spike placed in T2.6 slice 3: "The sky traffic is an early experiment, too. Since later we'll have more complex and varied sky traffic AI routines"
