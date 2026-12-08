@@ -40,7 +40,7 @@ public sealed class FarJob
     /// <summary>The streamer's world when it began: dropped if that was cleared meanwhile.</summary>
     public PlanetSurface.World.Generation.Stamp Of;
 
-    /// <summary>The chunk's extent each way, m: <see cref="FarBuilder.Size"/>, or less for the last one before a seam (<see cref="FarBuilder.Span"/>).</summary>
+    /// <summary>The chunk's extent each way, m: <see cref="FarBuilder.Size"/>, or less for the last one before a seam (<see cref="TileGrid.SpanX"/>).</summary>
     public int SpanX = FarBuilder.Size, SpanZ = FarBuilder.Size;
 
     /// <summary>
@@ -81,14 +81,11 @@ public static class FarBuilder
     public static float Step(int lod) => lod switch { 0 => 2f, 1 => 4f, _ => 8f };
 
     /// <summary>
-    /// How many far chunks cross a planet this many metres across. A planet whose size isn't a
+    /// The far chunks of a planet this many metres across and down. A planet whose size isn't a
     /// multiple of <see cref="Size"/> (8 km is 62.5 chunks) has a shorter last chunk before the seam,
     /// so the far grid tiles it exactly, flora and all.
     /// </summary>
-    public static int Count(int planetMetres) => (planetMetres + Size - 1) / Size;
-
-    /// <summary>Far chunk <paramref name="f"/>'s extent, m: <see cref="Size"/>, or what is left of the planet before the seam.</summary>
-    public static int Span(int f, int planetMetres) => Math.Min(Size, planetMetres - f * Size);
+    public static TileGrid Tiles(double width, double height) => new(Size, width, height);
 
     /// <summary>
     /// A scatter instance's id: its 4 m scatter cell, canonical. The same instance draws the same

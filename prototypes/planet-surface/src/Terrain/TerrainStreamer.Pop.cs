@@ -35,7 +35,7 @@ public partial class TerrainStreamer
     {
         into.Clear();
         if (flora == null) return;
-        Vector3 corner = _farTiles.Copy(fx, fz, eye);
+        Vector3 corner = FarTiles.Copy(fx, fz, eye);
         float x0 = corner.X, z0 = corner.Z;
         foreach (FloraBatch b in flora)
         {
@@ -63,7 +63,7 @@ public partial class TerrainStreamer
         foreach (FarChunk f in _far.Values)
         {
             if (f.Node == null || f.Flora == null) continue;
-            Vector3 corner = _farTiles.Copy(f.Fx, f.Fz, eye);
+            Vector3 corner = FarTiles.Copy(f.Fx, f.Fz, eye);
             float x0 = corner.X, z0 = corner.Z;
             foreach (FloraBatch b in f.Flora)
             {
@@ -92,7 +92,7 @@ public partial class TerrainStreamer
         foreach (FarChunk f in _far.Values)
         {
             if (f.Node == null || f.Flora == null) continue;
-            Vector3 corner = _farTiles.Copy(f.Fx, f.Fz, eye);
+            Vector3 corner = FarTiles.Copy(f.Fx, f.Fz, eye);
             float x0 = corner.X, z0 = corner.Z;
             int k = 0;
             foreach (Node n in f.Node.GetChildren())

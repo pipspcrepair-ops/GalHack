@@ -77,7 +77,7 @@ public partial class TerrainStreamer
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
         HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
-        var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)_farTiles.SpanX(fx), SpanZ = (int)_farTiles.SpanZ(fz), Of = _world.Now };
+        var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)FarTiles.SpanX(fx), SpanZ = (int)FarTiles.SpanZ(fz), Of = _world.Now };
         var work = new SolidQueue.Work(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled)));
         Task.Run(() => work.Run());
         var lod0 = new Lod0 { Job = job, Task = work.Task, Work = work };
@@ -101,7 +101,7 @@ public partial class TerrainStreamer
         float half = MathF.Max(FarBuilder.Size, (p.Radius + 1) * S + TreeMargin + p.AheadBy) + slack;
         for (int fz = (int)Math.Floor((z - half) / FarBuilder.Size); fz <= (int)Math.Floor((z + half) / FarBuilder.Size); fz++)
         for (int fx = (int)Math.Floor((x - half) / FarBuilder.Size); fx <= (int)Math.Floor((x + half) / FarBuilder.Size); fx++)
-            each(_farTiles.Canonical(fx, fz));
+            each(FarTiles.Canonical(fx, fz));
     }
 
     readonly HashSet<(int, int)> _keepKnown = new();
@@ -186,7 +186,7 @@ public partial class TerrainStreamer
         var keys = new HashSet<(int, int)>();
         for (int fz = (int)MathF.Floor((z0 - TreeMargin) / FarBuilder.Size); fz <= (int)MathF.Floor((z0 + S + TreeMargin) / FarBuilder.Size); fz++)
         for (int fx = (int)MathF.Floor((x0 - TreeMargin) / FarBuilder.Size); fx <= (int)MathF.Floor((x0 + S + TreeMargin) / FarBuilder.Size); fx++)
-            keys.Add(_farTiles.Canonical(fx, fz));
+            keys.Add(FarTiles.Canonical(fx, fz));
         return keys;
     }
 
@@ -442,7 +442,7 @@ public partial class TerrainStreamer
     {
         foreach (var ((fx, fz), f) in _known)
         {
-            Vector3 offset = _farTiles.Copy(fx, fz, p) - new Vector3(fx * FarBuilder.Size, 0f, fz * FarBuilder.Size);
+            Vector3 offset = FarTiles.Copy(fx, fz, p) - new Vector3(fx * FarBuilder.Size, 0f, fz * FarBuilder.Size);
             // A chunk wholly out of reach is passed over without reading its solids (their centres lie within a plant's reach of it).
             float x0 = fx * FarBuilder.Size + offset.X, z0 = fz * FarBuilder.Size + offset.Z;
             if (p.X + radius < x0 - TreeMargin || p.X - radius > x0 + FarBuilder.Size + TreeMargin || p.Z + radius < z0 - TreeMargin || p.Z - radius > z0 + FarBuilder.Size + TreeMargin) continue;

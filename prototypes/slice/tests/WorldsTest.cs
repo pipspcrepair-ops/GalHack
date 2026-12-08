@@ -174,30 +174,35 @@ public partial class WorldsTest : Node
 
     /// <summary>
     /// The three layers that stream the map by tile, the ground's far chunks, the roads' tiles and the places' city tiles, keep their tiles
-    /// by one bookkeeping type (code-audit #13): each reads <c>TileGrid</c>, and none keeps a copy of its arithmetic (its own tile side, a
-    /// wrap by hand, a tile's distance or copy worked out alone). A grep of their scripts.
+    /// by one bookkeeping type (code-audit #13), and what reads far chunks beside the streamer (the slice's flora solids) reads the
+    /// streamer's: each reads <c>TileGrid</c> (or <c>FarTiles</c>), and none keeps a copy of its arithmetic (its own tile side, a wrap by
+    /// hand, a tile's distance or copy worked out alone). A grep of their scripts.
     /// </summary>
     void OneTileBookkeeping()
     {
-        string surface = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "planet-surface", "src"));
-        var own = new Regex(@"TileDistance|\(\s*\(?\s*\w+\s*[+-]?\s*\w*\s*\)?\s*%\s*_\w+\s*\+\s*_\w+\s*\)\s*%|NearestCopy\([^;]*FarBuilder\.Size|WrapDelta\([^;]*TileSize|TileSize\s*=\s*\d");
-        var layers = new[] { ("the ground's far chunks", "Terrain", "TerrainStreamer"), ("the roads' tiles", "Infra", "InfraLayer"), ("the places' city tiles", "Poi", "PoiLayer") };
+        string root = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..")), surface = Path.Combine(root, "planet-surface", "src");
+        var own = new Regex(@"TileDistance|\(\s*\(?[\w.]+(?:\s*[+-]\s*[\w.]+)*\s*\)?\s*%\s*([\w.]+)\s*\)?\s*\+\s*\1\s*\)\s*%\s*\1|NearestCopy\([^;]*FarBuilder\.Size|WrapDelta\([^;]*TileSize|TileSize\s*=\s*\d");
+        var layers = new[]
+        {
+            ("the ground's far chunks", Path.Combine(surface, "Terrain"), "TerrainStreamer"), ("the roads' tiles", Path.Combine(surface, "Infra"), "InfraLayer"),
+            ("the places' city tiles", Path.Combine(surface, "Poi"), "PoiLayer"), ("the flora solids' far chunks", Path.Combine(root, "slice", "src", "Surface"), "ScatterSolids"),
+        };
         var reading = new List<string>();
         var copies = new List<string>();
         foreach (var (what, folder, prefix) in layers)
         {
             bool reads = false;
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(surface, folder), prefix + "*.cs"))
+            foreach (string file in Directory.EnumerateFiles(folder, prefix + "*.cs"))
             {
                 string[] lines = File.ReadAllLines(file);
-                reads |= lines.Any(l => l.Contains("TileGrid"));
+                reads |= lines.Any(l => l.Contains("TileGrid") || l.Contains("FarTiles"));
                 for (int i = 0; i < lines.Length; i++)
                     if (own.IsMatch(lines[i])) copies.Add($"{Path.GetFileName(file)}:{i + 1}");
             }
             if (reads) reading.Add(what);
         }
         Check(reading.Count == layers.Length && copies.Count == 0,
-            $"the three streamers share one bookkeeping type: {string.Join(", ", reading)} read TileGrid ({layers.Length} wanted), copies of its arithmetic: {(copies.Count == 0 ? "none" : string.Join(", ", copies))}");
+            $"the three streamers share one bookkeeping type, and the flora solids read the streamer's: {string.Join(", ", reading)} read TileGrid ({layers.Length} wanted), copies of its arithmetic: {(copies.Count == 0 ? "none" : string.Join(", ", copies))}");
     }
 
     /// <summary>Under the game, outside every world: the view only. Nothing that collides, casts a ray, or is moved by a body.</summary>

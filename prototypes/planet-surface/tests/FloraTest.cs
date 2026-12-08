@@ -433,6 +433,7 @@ public partial class FloraTest : Node
         foreach (var (a, v) in new[] { (Archetype.Temperate, 0), (Archetype.Temperate, 1), (Archetype.Alien, 0) })
         {
             PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(Fresh(), a, v, 8), Main.Catalog);
+            var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             var dug = w.Source.Stamps.Where(st => st.Shape == GalHack.Terrain.StampShape.Pad && st.CarveBottom < st.PadY).Take(14).ToList();
             foreach (GalHack.Terrain.TerrainStamp st in dug)
             {
@@ -467,7 +468,7 @@ public partial class FloraTest : Node
                 }
                 // The far chunk the place stands in, at full detail: its river sheet.
                 int fx = (int)Math.Floor((st.MinX + st.MaxX) * 0.5 / FarBuilder.Size), fz = (int)Math.Floor((st.MinZ + st.MaxZ) * 0.5 / FarBuilder.Size);
-                var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, w.Terrain.Width), SpanZ = FarBuilder.Span(fz, w.Terrain.Height) };
+                var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
                 FarBuilder.Build(job, w.Source, w.Palette, new HashSet<long>());
                 if (job.Error != null) throw job.Error;
                 if (job.WaterIndices == null) continue;
@@ -498,14 +499,15 @@ public partial class FloraTest : Node
             ulong seed = Fresh();
             PlanetSpec spec = PlanetSpec.Roll(seed, a, v, 8);
             PlanetWorld w = PlanetWorld.Build(spec, null);
+            var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             var rng = new Rng(Fresh());
             int stood = 0, proud = 0, onWork = 0, solids = 0, unset = 0, different = 0, felled = 0, unfelled = 0;
             var species = new HashSet<int>();
             int covered = 0, coverOnBuilt = 0, coverProud = 0;
             for (int i = 0; i < 40; i++)
             {
-                int fx = (int)(rng.NextFloat() * FarBuilder.Count(w.Terrain.Width)), fz = (int)(rng.NextFloat() * FarBuilder.Count(w.Terrain.Height));
-                var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, w.Terrain.Width), SpanZ = FarBuilder.Span(fz, w.Terrain.Height) };
+                int fx = (int)(rng.NextFloat() * tiles.CountX), fz = (int)(rng.NextFloat() * tiles.CountZ);
+                var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
                 FarBuilder.Build(job, w.Source, w.Palette, new HashSet<long>());
                 if (job.Error != null) throw job.Error;
                 var twin = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = job.SpanX, SpanZ = job.SpanZ };

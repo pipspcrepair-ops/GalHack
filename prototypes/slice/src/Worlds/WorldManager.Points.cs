@@ -84,15 +84,17 @@ public partial class WorldManager
     /// <summary>
     /// The frame's room for putting meshes in shared by the worlds that draw (ARCHITECTURE.md 2b: "the drawn world half its room and the
     /// other running worlds split the rest, for meshes only"): the drawn world all of it when it draws alone, else half, the
-    /// destinations streamed ahead the other half between them. Collision lands on each world's ticks, on no share of this.
+    /// destinations streamed ahead the rest between them (all of it when the drawn world streams no ground, as an orbit). Collision
+    /// lands on each world's ticks, on no share of this.
     /// </summary>
     public void ShareUploads(double room)
     {
         int ahead = 0;
         foreach (SurfaceZone z in _drawing)
             if (z != Game.Drawn && z.Streamer != null) ahead++;
+        double drawn = ahead == 0 ? room : Game.Drawn?.Streamer != null ? room * 0.5 : 0;
         foreach (SurfaceZone z in _drawing)
-            if (z.Streamer != null) z.Streamer.UploadBudgetMs = ahead == 0 ? room : z == Game.Drawn ? room * 0.5 : room * 0.5 / ahead;
+            if (z.Streamer != null) z.Streamer.UploadBudgetMs = z == Game.Drawn ? drawn : (room - drawn) / ahead;
     }
 
     readonly Dictionary<SurfaceZone, List<TerrainStreamer.Interest>> _pointsOn = new();

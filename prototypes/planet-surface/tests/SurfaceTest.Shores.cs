@@ -36,6 +36,7 @@ public partial class SurfaceTest
     {
         public readonly PlanetWorld W;
         public readonly PlanetTerrainSource S;
+        readonly TileGrid Tiles;
         public readonly Image Mask;
         readonly Dictionary<(int, int, int), FarJob> _jobs = new();
         readonly Dictionary<(int, int, int), Dictionary<(int, int), int>> _sheets = new();
@@ -47,6 +48,7 @@ public partial class SurfaceTest
         {
             W = w;
             S = w.Source;
+            Tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             Mask = w.SeaTexture().GetImage();
             _rings = new ClipGround.Reader[3];
             for (int l = 0; l < 3; l++) _rings[l] = new ClipGround.Reader(l, S, w.Palette, (int)w.Width, (int)w.Height);
@@ -55,7 +57,7 @@ public partial class SurfaceTest
         FarJob Job(int fx, int fz, int lod)
         {
             if (_jobs.TryGetValue((fx, fz, lod), out FarJob job)) return job;
-            job = new FarJob { Fx = fx, Fz = fz, Lod = lod, SpanX = FarBuilder.Span(fx, (int)W.Width), SpanZ = FarBuilder.Span(fz, (int)W.Height) };
+            job = new FarJob { Fx = fx, Fz = fz, Lod = lod, SpanX = (int)Tiles.SpanX(fx), SpanZ = (int)Tiles.SpanZ(fz) };
             FarBuilder.Build(job, S, W.Palette, new HashSet<long>());
             if (job.Error != null) throw job.Error;
             BuildMs[lod] += job.Milliseconds;

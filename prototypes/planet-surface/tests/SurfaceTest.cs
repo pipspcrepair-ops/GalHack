@@ -1373,12 +1373,13 @@ public partial class SurfaceTest : Node
             }
         // The strip holds exactly what the chunk cut short at the seam scatters: what the far builder lays out there on its own.
         PlanetWorld seamWorld = _main.World;
-        int expected = 0, lastRow = FarBuilder.Count(seamWorld.Terrain.Height) - 1, columns = FarBuilder.Count(seamWorld.Terrain.Width);
+        var tiles = FarBuilder.Tiles(seamWorld.Terrain.Width, seamWorld.Terrain.Height);
+        int expected = 0, lastRow = tiles.CountZ - 1;
         double seamX = Mathx.WrapX(p.X, seamWorld.Width);
         for (int dfx = -2; dfx <= 2; dfx++)
         {
-            int fx = ((int)(seamX / FarBuilder.Size) + dfx + columns) % columns;
-            var job = new FarJob { Fx = fx, Fz = lastRow, Lod = 0, SpanX = FarBuilder.Span(fx, seamWorld.Terrain.Width), SpanZ = FarBuilder.Span(lastRow, seamWorld.Terrain.Height) };
+            int fx = tiles.Canonical((int)(seamX / FarBuilder.Size) + dfx, 0).I;
+            var job = new FarJob { Fx = fx, Fz = lastRow, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(lastRow) };
             FarBuilder.Build(job, seamWorld.Source, seamWorld.Palette, new HashSet<long>(), seamWorld.Felled);
             foreach (FloraBatch b in job.Flora)
                 for (int i = 0; i < b.Count; i++)

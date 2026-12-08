@@ -179,7 +179,8 @@ public partial class TerrainStreamer : Node3D
 
     readonly Dictionary<(int, int), FarChunk> _far = new();
     /// <summary>The map in far chunks (<see cref="FarBuilder.Size"/>): their canonical keys, spans and copies.</summary>
-    TileGrid _farTiles;
+    /// <summary>The far chunks' tiles of the world streamed.</summary>
+    public TileGrid FarTiles { get; private set; }
     /// <summary>Far builds finished, with the chunk's version each was asked for at (a finest level is shared, <see cref="Lod0Of"/>).</summary>
     readonly ConcurrentQueue<(FarJob Job, int Version)> _farDone = new();
     readonly List<(int fx, int fz, int lod, int d, float rank)> _farWanted = new();
@@ -273,7 +274,7 @@ public partial class TerrainStreamer : Node3D
         World = world;
         (_worldName, _worldSeed) = (GetParent()?.Name ?? Name, world.Spec.Seed);
         Focus = focus;
-        _farTiles = new TileGrid(FarBuilder.Size, world.Terrain.Width, world.Terrain.Height);
+        FarTiles = FarBuilder.Tiles(world.Terrain.Width, world.Terrain.Height);
         _felledSnapshot = new HashSet<long>(world.Felled); // trees felled here before stay felled
         _waterMaterial = water;
         _roads = RoadField.Build(world.Source, world.Width, world.Height);
@@ -792,7 +793,7 @@ public partial class TerrainStreamer : Node3D
     void StreamFar()
     {
         double w = World.Terrain.Width, h = World.Terrain.Height;
-        int nx = _farTiles.CountX, nz = _farTiles.CountZ;
+        int nx = FarTiles.CountX, nz = FarTiles.CountZ;
         double cx = Mod(Focus.X, w), cz = Mod(Focus.Z, h);
         // A moving focus: the rings stand a little ahead of it, so what it is coming to is sharp when it gets there.
         // (Not on foot: rings that shift with every step back and forth over a border rebuild for nothing.)
@@ -828,7 +829,7 @@ public partial class TerrainStreamer : Node3D
         for (int dx = -FarRadius; dx <= FarRadius; dx++)
         {
             int d = Math.Max(Math.Abs(dx), Math.Abs(dz)), back = Math.Max(Math.Abs(dx - bx), Math.Abs(dz - bz));
-            var (fx, fz) = _farTiles.Canonical(ffx + dx, ffz + dz);
+            var (fx, fz) = FarTiles.Canonical(ffx + dx, ffz + dz);
             wanted.Add((fx, fz, Math.Min(LodAt(d), LodAt(back)), Math.Min(d, back), Math.Min(d, back) - Ahead(dx, dz) * 0.5f));
         }
         // The whole square round the focus stays too, so nothing within the detail distance of it (the
@@ -839,7 +840,7 @@ public partial class TerrainStreamer : Node3D
             {
                 if (Math.Max(Math.Abs(dx), Math.Abs(dz)) <= FarRadius) continue; // in the square ahead already
                 int back = Math.Max(Math.Abs(dx - bx), Math.Abs(dz - bz));
-                var (fx, fz) = _farTiles.Canonical(ffx + dx, ffz + dz);
+                var (fx, fz) = FarTiles.Canonical(ffx + dx, ffz + dz);
                 wanted.Add((fx, fz, LodAt(back), back, back));
             }
         wanted.Sort(static (a, b) => a.rank.CompareTo(b.rank));
@@ -863,11 +864,11 @@ public partial class TerrainStreamer : Node3D
             var job = new FarJob
             {
                 Fx = fx, Fz = fz, Lod = lod, Version = f.Version,
-                SpanX = (int)_farTiles.SpanX(fx), SpanZ = (int)_farTiles.SpanZ(fz),
+                SpanX = (int)FarTiles.SpanX(fx), SpanZ = (int)FarTiles.SpanZ(fz),
             };
             // The GPU ring at its spacing holds its ground already, most often: a coarser chunk takes it from there.
             float step = FarBuilder.Step(lod);
-            Vector3 corner = _farTiles.Copy(fx, fz, Focus);
+            Vector3 corner = FarTiles.Copy(fx, fz, Focus);
             var origin = new Vector2(corner.X, corner.Z);
             if (lod > 0 && Clip.Samples(lod, origin, (int)(job.SpanX / step) + 1, (int)(job.SpanZ / step) + 1, out float[] heights, out float[] levels, out bool[] river))
                 (job.Height, job.RiverLevel, job.River) = (heights, levels, river);
@@ -931,7 +932,7 @@ public partial class TerrainStreamer : Node3D
             }
             if (f.Node == null) continue;
             // Written only when it moves (a wrap round the planet): a same-spot write still tells every batch under it.
-            Vector3 at = _farTiles.Copy(f.Fx, f.Fz, Focus);
+            Vector3 at = FarTiles.Copy(f.Fx, f.Fz, Focus);
             if (f.Node.Position != at) f.Node.Position = at;
         }
         if (gone != null) foreach (var key in gone) _far.Remove(key);
@@ -945,7 +946,7 @@ public partial class TerrainStreamer : Node3D
             for (int dx = -r; dx <= r && complete; dx++)
             {
                 if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r) continue;
-                complete = _far.TryGetValue(_farTiles.Canonical(ffx + dx, ffz + dz), out FarChunk f) && f.Node != null;
+                complete = _far.TryGetValue(FarTiles.Canonical(ffx + dx, ffz + dz), out FarChunk f) && f.Node != null;
             }
             if (!complete) break;
             full = r;
@@ -983,7 +984,7 @@ public partial class TerrainStreamer : Node3D
         foreach (FarChunk f in _far.Values)
         {
             if (f.Flora == null) continue;
-            Vector3 corner = _farTiles.Copy(f.Fx, f.Fz, at);
+            Vector3 corner = FarTiles.Copy(f.Fx, f.Fz, at);
             float x0 = corner.X, z0 = corner.Z;
             if (at.X < x0 - radius || at.X > x0 + FarBuilder.Size + radius || at.Z < z0 - radius || at.Z > z0 + FarBuilder.Size + radius) continue;
             foreach (FloraBatch b in f.Flora)
@@ -1028,7 +1029,6 @@ public partial class TerrainStreamer : Node3D
     public readonly int[] FarBuilds = new int[3];
     public string WorstFarNode { get; private set; } = "";
 
-    /// <summary>A canonical position moved by whole planets to the copy nearest the focus (frame coordinates).</summary>
     Node3D BuildFarNode(FarJob job)
     {
         var node = new Node3D { Name = $"Far {job.Fx} {job.Fz} lod{job.Lod}", PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
