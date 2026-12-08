@@ -405,23 +405,39 @@ public partial class SkyLight : Node
 
     /// <summary>
     /// How lit a point is, roughly 0 (pitch dark) to 1 (noon in the open): the daylight that reaches
-    /// it plus every real light in reach with a clear line to it (lamps, fires, the head torch).
+    /// it plus every real light of its world in reach with a clear line to it (lamps, fires, its cabins' lamps), and the view's
+    /// (the head torch) while its world is the one drawn. Another world's lights never reach it, whatever their coordinates.
     /// For a few calls a frame, no more: it walks each light's line.
     /// </summary>
     public float LightAt(Vector3 p)
     {
         float open = Openness(p);
         float total = open * open * SkyPower;
-        foreach (Light3D l in SkyLit.Lights)
+        Walked = 0;
+        if (Zone == null) return total;
+        total += Lit(p, SkyLit.LightsOf(SkyLit.WorldOf(Zone)));
+        if (Zone.Game?.Drawn == Zone) total += Lit(p, SkyLit.LightsOf(GetTree().Root));
+        return total;
+    }
+
+    /// <summary>How many lights the last <see cref="LightAt"/> walked: its world's and, drawn, the view's.</summary>
+    public int Walked { get; private set; }
+
+    float Lit(Vector3 p, IReadOnlyCollection<Light3D> lights)
+    {
+        float total = 0f;
+        foreach (Light3D l in lights)
         {
+            Walked++;
             if (!IsInstanceValid(l) || !l.IsVisibleInTree()) continue;
-            Vector3 at = l.GlobalPosition;
+            Transform3D place = SkyLit.PlaceOf(l);
+            Vector3 at = place.Origin;
             float range = l switch { OmniLight3D o => o.OmniRange, SpotLight3D s => s.SpotRange, _ => 0f };
             float d = at.DistanceTo(p);
             if (d >= range) continue;
             if (l is SpotLight3D spot)
             {
-                Vector3 forward = -l.GlobalTransform.Basis.Z;
+                Vector3 forward = -place.Basis.Z.Normalized();
                 if (d > 0.01f && forward.Dot((p - at) / d) < MathF.Cos(Mathf.DegToRad(spot.SpotAngle))) continue;
             }
             if (Blocked(p, at)) continue;

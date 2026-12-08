@@ -328,17 +328,19 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// Starts making another body's world off the main thread, if it isn't already: no places yet (they come with
-    /// the vacuum worlds' own families), its sky the system's.
+    /// the vacuum worlds' own families), its sky the system's; its own layers rolled from the places' library, so its flora,
+    /// wildlife, sky and sound read its own roll (T2.4), never the start world's nor nobody's.
     /// </summary>
     public void Make()
     {
         if (Making || !IsOtherBody) return;
         PlanetSpec spec = Spec;
         PlanetSurface.World.BuildContext context = Context;
+        PoiGenerator.Gen.PoiLibrary library = PoiCatalog.Library;
         _buildingOf = Generation.Now;
         _building = Generation.Run(_ =>
         {
-            PlanetWorld w = PlanetWorld.Build(spec, null, context);
+            PlanetWorld w = PlanetWorld.Build(spec, null, context, library);
             PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
             return w;
         });
@@ -636,7 +638,6 @@ public partial class SurfaceZone : Node3D
             Arrive();
         }
         if (!Arrived) return;
-        Topple();
         Vector3 focus = Focus();
         UpdateValleyFog(delta, focus);
         Vector3 eye = Camera?.GlobalPosition ?? focus;
@@ -653,12 +654,23 @@ public partial class SurfaceZone : Node3D
         _riverMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("rain"), Weather.RainHere);
     }
 
+    /// <summary>Its ticks so far: the clock its simulation's worker answers are taken on (<see cref="Later{T}"/>).</summary>
+    public long Tick { get; private set; }
+
+    /// <summary>
+    /// Work for its simulation on a worker, taken on its tick <paramref name="lead"/> ticks from this one (<see cref="TickJob{T}"/>):
+    /// on that tick whatever the machine, the tick waiting for it if need be.
+    /// </summary>
+    public TickJob<T> Later<T>(Func<System.Threading.CancellationToken, T> work, int lead, string what) => new(Generation.Run(work), Tick + lead, what);
+
     public override void _PhysicsProcess(double delta)
     {
+        Tick++;
         if (Planet != null) Wrap();
         if (Streamer != null) HoldLoose();
         TakeBroken();
         if (!Arrived) return;
+        Topple();
         AdvanceSky(delta);
         TickHolders();
     }

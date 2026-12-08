@@ -19,15 +19,14 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// T1.11, collision on the seed's ticks: one world played twice, the second time on the minimum spec's stand-in (4 cores, workers for 4)
-/// under a busy load of its own (tools\busy-load.ps1, not Godot), through a walk, a bike ride, a flight and a fly-in that cross many streaming
-/// boundaries, must match tick for tick. Each tick's fingerprint holds every live streamed solid (the ground's chunks, the trees and rocks,
-/// the roads' ruins, wrecks and bridges, each with its shapes' hash), the sleeper and their vehicle, every other body, every creature and
-/// every person. What T1.11 governs is judged: every live streamed solid must match every tick to the end; the sleeper, their vehicle
-/// and every body must match too, until something outside T1.11 (the world's clock, a creature, a person) has parted, which may push them
-/// off; once the sleeper is pushed off, what streams round them follows them, so the run is judged to that tick. Each part outside T1.11
-/// is told as a finding, with its first tick, what parted and the clock-paced gate it most likely is. A world whose routes cross too few
-/// boundaries while they can be judged is rolled again, and after three such, the run fails.
+/// T1.11 and T2.4, the world on the seed's ticks: one world played twice, the second time on the minimum spec's stand-in (4 cores, workers
+/// for 4) under a busy load of its own (tools\busy-load.ps1, not Godot), through a walk, a bike ride, a flight and a fly-in that cross many
+/// streaming boundaries, must match tick for tick. Each tick's fingerprint holds every live streamed solid (the ground's chunks, the trees
+/// and rocks, the roads' ruins, wrecks and bridges, each with its shapes' hash), the sleeper and their vehicle, every other body, the
+/// world's clock and weather, every creature of every patch and every person. All of it is judged, every tick to the end: since T2.4
+/// what a world's simulation takes from a worker (wildlife's layout swaps, places standing, towns' rolls, routes and plans, cave searches,
+/// sky traffic's landing spots, creatures' path searches, trees falling) comes in on its ticks, so nothing parts. A part is told with its
+/// first tick and what parted. A world whose routes cross too few boundaries is rolled again, and after three such, the run fails.
 /// The waits for builds not done by their tick, the lead's latency and the costs of putting solids live and of digs are reported.
 ///
 /// Run: .\tools\test.ps1 -Scene res://tests/TickMatchTest.tscn
@@ -38,7 +37,7 @@ public partial class TickMatchTest : Node
     const int WalkTicks = 30 * 60, BikeTicks = 10 * 60, FlightTicks = 8 * 60, ArriveTicks = 12 * 60;
     /// <summary>Column boundaries each route must cross, at the least.</summary>
     const int LeastCrossings = 10;
-    const int MostOtherCauses = 3;
+    const int MostWorlds = 3;
 
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -82,8 +81,6 @@ public partial class TickMatchTest : Node
     }
 
     static readonly string[] Parts = { "solids", "sleeper and vehicle", "bodies", "world's clock and weather", "creatures", "people" };
-    /// <summary>The parts T1.11 governs: the streamed solids, the sleeper and their vehicle, and the bodies that can touch them.</summary>
-    const int Governed = 3;
     static List<(string, ulong)> Part(Print p, int i) => i switch { 0 => p.Solids, 1 => p.Rider, 2 => p.Bodies, 3 => p.World, 4 => p.Creatures, _ => p.People };
 
     /// <summary>Ticks the sleeper moved with a column round them not live, each play's, and in all.</summary>
@@ -93,16 +90,15 @@ public partial class TickMatchTest : Node
     static readonly string[] Routes = { "walk", "bike", "flight", "fly-in" };
 
     /// <summary>
-    /// Each route judged once: on a world where something outside T1.11 pushed the sleeper off before a route crossed its boundaries, only
-    /// the routes not yet judged are played again on a world rolled afresh; a route judged keeps its verdict and the world it was judged on.
-    /// T1.11 parting on any world fails at once. After <see cref="MostOtherCauses"/> worlds with a route still unjudged, it fails.
+    /// Each route judged once: on a world where a route crossed too few boundaries, only the routes not yet judged are played again on a
+    /// world rolled afresh; a route judged keeps the world it was judged on. A part on any world fails at once. After
+    /// <see cref="MostWorlds"/> worlds with a route still unjudged, it fails.
     /// </summary>
     IEnumerable<int> Scenario()
     {
         var pending = new List<string>(Routes);
         var judgedOn = new Dictionary<string, string>();
         var worlds = new List<string>();
-        int found = 0;
         _entered.Clear();
         _enteredTicks = 0;
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
@@ -112,23 +108,17 @@ public partial class TickMatchTest : Node
             foreach (int x in Play(world, disturbed: false, pending, normal, null)) yield return x;
             var disturbed = new List<Print>();
             string failed = null;
-            var parts = new List<string>();
-            int judged = int.MaxValue;
             GD.Print($"-- {world}: again on the minimum spec's stand-in, under a busy load --");
-            foreach (int x in Play(world, disturbed: true, pending, disturbed, normal, f => failed = f, parts.Add, t => judged = t)) yield return x;
-            foreach (string f in parts) GD.Print($"  OUTSIDE T1.11: {f}");
-            found += parts.Count;
-            bool whole = judged < normal.Count || normal.Count == disturbed.Count;
-            if (failed != null || !whole)
+            foreach (int x in Play(world, disturbed: true, pending, disturbed, normal, f => failed = f)) yield return x;
+            if (failed != null || normal.Count != disturbed.Count)
             {
-                Fail($"two runs of one seed match tick for tick in what T1.11 governs ({world}): {failed ?? $"{normal.Count} ticks against {disturbed.Count}"}");
+                Fail($"two runs of one seed match tick for tick ({world}): {failed ?? $"{normal.Count} ticks against {disturbed.Count}"}");
                 yield break;
             }
-            // The boundaries each route crossed while it could be judged (once the sleeper is pushed off by something outside T1.11, what
-            // streams round them follows them, and can't be): a route that crossed enough is judged here.
-            var crossings = normal.Take(Math.Min(judged, normal.Count)).Where(t => t.Route).GroupBy(t => t.Phase)
+            // The boundaries each route crossed: a route that crossed enough is judged here.
+            var crossings = normal.Where(t => t.Route).GroupBy(t => t.Phase)
                 .ToDictionary(g => g.Key, g => g.Zip(g.Skip(1), (a, b) => a.Column != b.Column ? 1 : 0).Sum());
-            string counts = string.Join(", ", pending.Select(r => $"{r} {crossings.GetValueOrDefault(r)}")) + (judged < normal.Count ? $" (judged to tick {judged})" : "");
+            string counts = string.Join(", ", pending.Select(r => $"{r} {crossings.GetValueOrDefault(r)}"));
             worlds.Add($"{world}: {counts}");
             foreach (string r in pending.Where(r => crossings.GetValueOrDefault(r) >= LeastCrossings).ToList())
             {
@@ -136,21 +126,21 @@ public partial class TickMatchTest : Node
                 pending.Remove(r);
             }
             if (pending.Count == 0) break;
-            GD.Print($"  routes still to judge after {worlds.Count} of {MostOtherCauses} worlds: {string.Join(", ", pending)} (under {LeastCrossings} column boundaries before something outside T1.11 parted: {counts}); a world rolled afresh plays them");
-            if (worlds.Count < MostOtherCauses) continue;
-            Fail($"two runs of one seed match tick for tick: after {MostOtherCauses} worlds {string.Join(", ", pending)} couldn't be judged ({string.Join(" | ", worlds)})");
+            GD.Print($"  routes still to judge after {worlds.Count} of {MostWorlds} worlds: {string.Join(", ", pending)} (under {LeastCrossings} column boundaries: {counts}); a world rolled afresh plays them");
+            if (worlds.Count < MostWorlds) continue;
+            Fail($"two runs of one seed match tick for tick: after {MostWorlds} worlds {string.Join(", ", pending)} couldn't be judged ({string.Join(" | ", worlds)})");
             yield break;
         }
         Check(_enteredTicks == 0, $"nothing the sleeper walks, rides or flies enters a column before its collision is live, at any speed: ticks one round them wasn't live as they moved: {string.Join(", ", _entered)}");
         Check(pending.Count == 0,
-            $"two runs of one seed match tick for tick in what T1.11 governs (every live terrain, tree and infra collider and its shapes' hash every tick; the sleeper, their vehicle and every body until something outside it parts) through a walk, a bike ride, a flight and a fly-in, one paced normally and one on the stand-in under load (judged: {string.Join("; ", Routes.Select(r => $"{r} on {judgedOn[r]}"))}; parts outside it: {found})");
+            $"two runs of one seed match tick for tick (every live terrain, tree and infra collider and its shapes' hash, the sleeper, their vehicle, every body, the clock and weather, every creature and every person, every tick) through a walk, a bike ride, a flight and a fly-in, one paced normally and one on the stand-in under load (judged: {string.Join("; ", Routes.Select(r => $"{r} on {judgedOn[r]}"))}; {TickJobs.Report})");
     }
 
     /// <summary>
     /// One play of a world: set up, then the three routes, a fingerprint every tick. Against <paramref name="against"/> (the run paced
     /// normally), it stops at the first tick that differs and tells it.
     /// </summary>
-    IEnumerable<int> Play(WorldChoice world, bool disturbed, ICollection<string> routes, List<Print> into, List<Print> against, Action<string> failed = null, Action<string> found = null, Action<int> judged = null)
+    IEnumerable<int> Play(WorldChoice world, bool disturbed, ICollection<string> routes, List<Print> into, List<Print> against, Action<string> failed = null)
     {
         var me = Process.GetCurrentProcess();
         me.ProcessorAffinity = disturbed ? (IntPtr)0x55 : (IntPtr)((1L << System.Environment.ProcessorCount) - 1);
@@ -169,7 +159,6 @@ public partial class TickMatchTest : Node
         int redone0 = streamer.Redone, edits0 = streamer.Edits;
         double editMs0 = streamer.EditTotalMs;
         bool stop = false;
-        int followed = Parts.Length;
         bool routing = false;
         string phase = "walk";
         var lastColumn = streamer.SolidsFocus;
@@ -180,7 +169,7 @@ public partial class TickMatchTest : Node
         // the route itself for its ticks.
         IEnumerable<int> Recorded(string name, IEnumerable<int> setUp, IEnumerable<int> route, int ticks)
         {
-            if (stop || !routes.Contains(name)) yield break; // judged to an earlier tick, or judged on a world before: not played
+            if (stop || !routes.Contains(name)) yield break; // parted already, or judged on a world before: not played
             phase = name;
             foreach (int _ in setUp)
             {
@@ -213,25 +202,9 @@ public partial class TickMatchTest : Node
             lastColumn = streamer.SolidsFocus;
             if (against == null || stop) return;
             if (tick >= against.Count) { failed?.Invoke("the normal run had ended"); stop = true; return; }
-            // The streamed solids part: T1.11 fails. The sleeper, their vehicle or a body parting with nothing outside T1.11 parted before
-            // fails too. Past a part outside it, what it governs is still followed; past a body pushed off by that, the solids and the
-            // sleeper; past the sleeper pushed off, nothing (what streams round them follows them: it is judged to there).
-            if (Differs(against[tick], p, followed) is not { } d) return;
-            if (d.Part == 0 || followed == Parts.Length && d.Part < Governed)
-            {
-                failed?.Invoke($"parted at tick {tick}{(followed < Parts.Length ? " (after a part outside T1.11)" : "")}: {d.Line}");
-                stop = true;
-                return;
-            }
-            found?.Invoke($"parted at tick {tick}: {d.Line}");
-            if (d.Part == 1)
-            {
-                // The sleeper pushed off by something outside T1.11: what streams round them follows them, so it is judged to here.
-                judged?.Invoke(tick);
-                stop = true;
-                return;
-            }
-            followed = d.Part == 2 ? 2 : Governed; // (a body pushed off: the solids and the sleeper still followed)
+            if (Differs(against[tick], p) is not { } line) return;
+            failed?.Invoke($"parted at tick {tick}: {line}");
+            stop = true;
         }
 
         Vector3 start = _game.Survivor.WorldFeet;
@@ -292,8 +265,7 @@ public partial class TickMatchTest : Node
         {
             if (_game.Survivor.OnBike != null) foreach (int x in _drive.Tap(Key.F)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
-            // Staged clear of the places (their blocks stand on the clock, outside T1.11, and a sleeper boarding among them is pushed
-            // off by them, so the flight can't be judged): set down first at a flat spot 120 m from any, as a player walks clear.
+            // Staged clear of the places, as a player walks clear to take off: set down first at a flat spot 120 m from any.
             bool NearPlace(Vector3 p) => zone.Planet.Pois.Any(site => site.Instance != null && _game.Places.DistanceTo(site, p) < 120f);
             if (NearPlace(_game.Survivor.WorldFeet))
             {
@@ -390,9 +362,9 @@ public partial class TickMatchTest : Node
         if (_game.Survivor.Seated is Vessel v) rider.Add(v.Body);
         foreach (Body b in zone.Physics.Bodies.OrderBy(b => b.Id))
             (rider.Contains(b) ? p.Rider : p.Bodies).Add(($"body {b.Id} {b.Kind}", Bits(b.Position.X, b.Position.Y, b.Position.Z, b.Velocity.X, b.Velocity.Y, b.Velocity.Z)));
-        WildlifePatch patch = zone.Wildlife;
-        foreach (Creature c in patch.Sim.Creatures.OrderBy(c => c.Id))
-            p.Creatures.Add(($"creature {c.Id} {c.Species.CommonName}", Bits(c.Position.X, c.Position.Y, c.Position.Z, c.Velocity.X, c.Velocity.Y, c.Velocity.Z)));
+        foreach (LifePatch patch in zone.Wildlife.Patches)
+            foreach (Creature c in patch.Sim.Creatures.OrderBy(c => c.Id))
+                p.Creatures.Add(($"creature {c.Id} {c.Species.CommonName} of the patch at {patch.Origin}", Bits(c.Position.X, c.Position.Y, c.Position.Z, c.Velocity.X, c.Velocity.Y, c.Velocity.Z)));
         if (_game.Places != null)
             foreach (Town town in _game.Places.Towns.OrderBy(t => t.Memory.Site.Name, StringComparer.Ordinal))
                 for (int i = 0; i < town.People.Count; i++)
@@ -410,10 +382,10 @@ public partial class TickMatchTest : Node
         return h;
     }
 
-    /// <summary>The first thing that differs between two ticks' fingerprints, the streamed solids first; and whether it is a streamed solid's (or the sleeper's, whose ground they are) or starts outside them.</summary>
-    static (string Line, int Part)? Differs(Print a, Print b, int parts)
+    /// <summary>The first thing that differs between two ticks' fingerprints, the streamed solids first, told with what owns it.</summary>
+    static string Differs(Print a, Print b)
     {
-        for (int i = 0; i < parts; i++)
+        for (int i = 0; i < Parts.Length; i++)
         {
             List<(string Key, ulong Hash)> x = Part(a, i), y = Part(b, i);
             if (x.SequenceEqual(y)) continue;
@@ -421,24 +393,10 @@ public partial class TickMatchTest : Node
             var ys = y.ToDictionary(e => e.Key, e => e.Hash);
             string first = x.Concat(y).Select(e => e.Key).Distinct().First(k => !xs.TryGetValue(k, out ulong h) || !ys.TryGetValue(k, out ulong g) || h != g);
             string what = !xs.ContainsKey(first) ? "only in the run under load" : !ys.ContainsKey(first) ? "only in the run paced normally" : "differs";
-            string line = $"{Parts[i]} first, in the {b.Phase}: {first} {what} ({x.Count} against {y.Count}); {Gate(i, xs.ContainsKey(first) && ys.ContainsKey(first))}";
-            return (line, i);
+            return $"{Parts[i]} first, in the {b.Phase}: {first} {what} ({x.Count} against {y.Count}); the sleeper then: {b.Sleeper}";
         }
         return null;
     }
-
-    /// <summary>The clock-paced gate a part outside the streamed solids most likely comes from (file:line, test-build 1743a5c1).</summary>
-    static string Gate(int part, bool both) => (part, both) switch
-    {
-        (0, _) => "a streamed solid (T1.11)",
-        (1, _) => "the sleeper or their vehicle: a place's blocks standing on the clock, if no solid parted (PoiPlaces.cs:294-300, T4.8)",
-        (3, _) => "the world's clock or its weather: the time of day stepped anywhere but on the tick (SurfaceZone.AdvanceSky), or the weather it drives",
-        (2, _) => "another body: a sky ship's landing spot searched within a wall-clock budget (SkyTraffic.cs:273-276), or a place's blocks or its things standing on the clock (PoiPlaces.cs:294-300)",
-        (4, false) => "creatures arriving on different ticks: the patch baked on a worker, taken when done (WildlifePatch.cs:602 _baking.IsCompleted; :170 LifeReady)",
-        (4, true) => "a creature going its own way: its path search under a wall-clock budget a step (WildSim.cs:947 _pathMs, spent by PathTook at :139)",
-        (5, false) => "people arriving on different ticks: places standing within a wall-clock budget (PoiPlaces.cs:294-300) or a town's roll (Town.cs:1432)",
-        _ => "a person going their own way: a town's path search taken when done (Town.cs:365 search.IsCompleted; PlaceFauna.cs:631)",
-    };
 
     void StartLoad()
     {

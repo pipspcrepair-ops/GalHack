@@ -91,12 +91,12 @@ public partial class StartleTest : Node
     {
         int rounds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--rounds=")) is { } r ? int.Parse(r[9..]) : 4;
         int nights = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--nights=")) is { } n ? int.Parse(n[9..]) : 2;
+        int runs = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--runs=")) is { } u ? int.Parse(u[7..]) : 1;
+        (_town, _folk) = (new("survivor_town with people seated (forced)", rounds + nights + runs), new("wild folk", rounds + nights + runs));
         for (int i = 0; i < rounds; i++)
             foreach (int x in Round(inside: i % 2 == 1, night: false)) yield return x;
         for (int i = 0; i < nights; i++)
             foreach (int x in Round(inside: false, night: true)) yield return x;
-        int runs = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--runs=")) is { } u ? int.Parse(u[7..]) : 1;
-        (_town, _folk) = (new("survivor_town with people seated (forced)", rounds + nights + runs), new("wild folk", rounds + nights + runs));
         for (int i = 0; i < runs; i++)
             foreach (int x in Round(inside: false, night: false, runs: true)) yield return x;
     }

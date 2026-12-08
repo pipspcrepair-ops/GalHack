@@ -177,7 +177,7 @@ public partial class WildlifePatch
         // The way they are going: the world's own are met ahead of them, coming into sight as they go (standing, ahead of the view).
         Vector3 moved = WildSim.Flat(youZone - Nearest(k.OwnLast, youZone));
         if (moved.Length() > 2f) k.Heading = moved.Normalized();
-        else if (k.Heading == Vector3.Zero) k.Heading = WildSim.Flat(Zone.Camera is { } eye ? -eye.GlobalBasis.Z : Vector3.Forward).Normalized();
+        else if (k.Heading == Vector3.Zero) k.Heading = WildSim.Flat(k.Sleeper.Target.Forward) is { } look && look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;
         k.OwnLast = youZone;
         Vector3 heading = k.Heading;
         bool night = p.Sim.Clock.IsNight;

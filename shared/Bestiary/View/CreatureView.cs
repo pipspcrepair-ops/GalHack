@@ -468,22 +468,21 @@ public partial class WildlifeView : Node3D
     readonly Dictionary<Creature, CreatureView> _views = new();
     readonly List<Creature> _gone = new();
 
-    public float NearDistance = 60f, MidDistance = 120f, FarDistance = 220f;
-
     /// <summary>
-    /// The harmless (<see cref="Importance.Ambient"/>) are drawn to here, m, and of those near and in sight only the nearest
-    /// <see cref="AmbientBudget"/> are stepped: a land's grazers and scavengers cost the frame what a few do. A threat past the
-    /// far distance sleeps where it is (<see cref="ThreatsSleep"/>). Left as they are, every creature is about and drawn as before.
+    /// The distances bodies are drawn and posed to, and the sim's share for each creature (who sleeps, thinks less, casts rays):
+    /// one set, the sim's (<see cref="Wildlife.Detail"/>), which a host gives its sims to judge on their tick.
     /// </summary>
-    public float AmbientDistance = float.PositiveInfinity;
-    public int AmbientBudget = int.MaxValue;
-    public bool ThreatsSleep;
-    /// <summary>Within this of the eye one is about whichever way you look (you hear it), m.</summary>
+    public readonly Detail Detail = new();
+    public float NearDistance { get => Detail.NearDistance; set => Detail.NearDistance = value; }
+    public float MidDistance { get => Detail.MidDistance; set => Detail.MidDistance = value; }
+    public float FarDistance { get => Detail.FarDistance; set => Detail.FarDistance = value; }
+    public float AmbientDistance { get => Detail.AmbientDistance; set => Detail.AmbientDistance = value; }
+    public int AmbientBudget { get => Detail.AmbientBudget; set => Detail.AmbientBudget = value; }
+    public bool ThreatsSleep { get => Detail.ThreatsSleep; set => Detail.ThreatsSleep = value; }
+    /// <summary>Within this of the eye one is drawn whichever way you look, m.</summary>
     const float AmbientAround = 20f;
     /// <summary>Whether a point (the sim's frame) is in the eye's view; left out, everything is.</summary>
     public System.Func<Vector3, bool> InView;
-    readonly List<(Creature C, float D)> _ambient = new();
-    readonly HashSet<Creature> _awake = new();
 
     /// <summary>
     /// Far off, how far up a creature's body is drawn from where the sim has it, m: the game's far land
@@ -574,26 +573,15 @@ public partial class WildlifeView : Node3D
             float d = WildSim.Flat(c.Position - camera).Length();
             Importance rank = c.Species.Importance;
             float far = c.Species.Plan == BodyPlan.Giant ? FarDistance * 2.5f : FarDistance;
+            // The harmless the sim has about (its Detail, on the tick) are drawn; those in sight it holds asleep dissolve away; out of sight
+            // they hold still as they are. Past their distance none is drawn. (What the sim steps is never decided here: rule 12.)
             if (rank == Importance.Ambient)
-            {
-                // The harmless, near and in sight: the nearest of them (last frame's pick) are stepped and drawn, the rest in
-                // sight dissolve away; out of sight they hold still as they are. Past their distance none is drawn.
-                bool candidate = d < AmbientDistance && (d < AmbientAround || InView?.Invoke(c.Position + Vector3.Up) != false);
-                if (candidate) _ambient.Add((c, d));
-                bool awake = Stirred(c) || candidate && _awake.Contains(c);
-                c.Dormant = !awake;
-                far = awake || !candidate ? MathF.Min(far, AmbientDistance) : 0f;
-            }
-            // A threat sleeps past where it is drawn, unless something has it up; people are always about.
-            else c.Dormant = ThreatsSleep && rank == Importance.Threat && d > far && !Stirred(c);
-            // Past the near ring (unless it is in a fight) nothing casts a line through the world's collision for it; the harmless never do.
-            c.NoRays = rank == Importance.Ambient || d > NearDistance && !Stirred(c);
+                far = !c.Dormant || !(d < AmbientDistance && (d < AmbientAround || InView?.Invoke(c.Position + Vector3.Up) != false)) ? MathF.Min(far, AmbientDistance) : 0f;
             // People and machines, and a danger shot at lately, are drawn out to wherever the patch has them: a fight is seen and heard far further than life is drawn.
             float shown = Field(c) || FieldDrawn && rank != Importance.Ambient && c.ProvokedBy != null && _sim.Time - c.ProvokedAt < 10f ? float.PositiveInfinity : far;
             bool fresh = false;
             if (!_views.TryGetValue(c, out CreatureView view))
             {
-                c.Shown = false;
                 if (d >= shown || built >= MostNew || !CreatureView.Ready(c)) continue;
                 built++;
                 fresh = true;
@@ -603,8 +591,6 @@ public partial class WildlifeView : Node3D
                 _views[c] = view;
             }
 
-            c.RigInterval = d < NearDistance ? 1 : d < MidDistance ? 2 : d < far ? 4 : 12;
-            c.ThinkScale = d < MidDistance || Stirred(c) ? 1f : d < far ? 2f : 3f;
             bool visible = d < shown;
             float shows = visible ? 1f : 0f, was = view.Shows;
             if (Fader != null)
@@ -622,7 +608,6 @@ public partial class WildlifeView : Node3D
             }
             if (fresh ? visible : view.Visible != visible) Shown?.Invoke(c, d, visible, visible ? shows : Fader != null ? was : 1f);
             if (view.Visible != visible) view.Visible = visible;
-            c.Shown = visible;
             if (visible) DrawnCount++;
             // Posed as the rig is near, and so is one fighting or taking aim (its shots leave the muzzle drawn); a few times a second
             // past the middle distance, and past the far distance held, re-posed twice a second.
@@ -643,12 +628,6 @@ public partial class WildlifeView : Node3D
             }
         }
 
-        // Next frame's harmless at large: the nearest few of those near and in sight.
-        _awake.Clear();
-        _ambient.Sort(static (a, b) => a.D.CompareTo(b.D));
-        for (int i = 0; i < _ambient.Count && i < AmbientBudget; i++) _awake.Add(_ambient[i].C);
-        _ambient.Clear();
-
         _gone.Clear();
         foreach (var (c, v) in _views)
             if (c.Removed)
@@ -668,7 +647,4 @@ public partial class WildlifeView : Node3D
     /// <summary>Frames between poses past the middle distance and past the far distance.</summary>
     const int MidEvery = 8, FarEvery = 30;
     int _frame;
-
-    /// <summary>Stirred up (fighting, wary, hurt lately, held, thrown), falling, or in the water till it is out (never left on its bed): awake and drawn wherever it is.</summary>
-    bool Stirred(Creature c) => c.Attacking || c.Alert > 0f || c.HeldBy != null || c.Holding != null || c.Thrown || c.Falling || c.ShorewardReach > 0f || c.ProvokedBy != null && _sim.Time - c.ProvokedAt < 10f;
 }

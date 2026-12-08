@@ -68,15 +68,18 @@ public partial class SurfaceZone : IFloraField
         _goneAt.Clear();
     }
 
-    /// <summary>Broken trees still to fall, one a frame (<see cref="Topple"/>): a dozen trunks and leaf bursts made at once overran the frame.</summary>
+    /// <summary>Broken trees still to fall, one a tick (<see cref="Topple"/>): a dozen trunks and leaf bursts made at once overran the frame.</summary>
     public int Toppling => _toppling.Count;
 
-    readonly Queue<(ulong Frame, System.Action Fall)> _toppling = new();
+    readonly Queue<(long Tick, System.Action Fall)> _toppling = new();
 
-    /// <summary>The next broken tree's trunk and crown fall, once a frame, from the frame after the one that broke it (which has the breaking to do).</summary>
+    /// <summary>
+    /// The next broken tree's trunk and crown fall, once a tick of its world, from the tick after the one that broke it (which has the
+    /// breaking to do): a falling trunk is a body, so on the world's ticks (T1.11), never its frames.
+    /// </summary>
     void Topple()
     {
-        if (_toppling.TryPeek(out var next) && next.Frame < Engine.GetProcessFrames()) _toppling.Dequeue().Fall();
+        if (_toppling.TryPeek(out var next) && next.Tick < Tick) _toppling.Dequeue().Fall();
     }
 
     /// <summary>
@@ -106,7 +109,7 @@ public partial class SurfaceZone : IFloraField
             Trees.Fell(root, away, height, radius, leaf, crown: true, bark, mesh, turn, custom: tint);
             Trees.Leaves(root + Vector3.Up * height, leaf, 30, 1.8f);
         }
-        if (broken) _toppling.Enqueue((Engine.GetProcessFrames(), Fall));
+        if (broken) _toppling.Enqueue((Tick, Fall));
         else Fall();
         return true;
     }
