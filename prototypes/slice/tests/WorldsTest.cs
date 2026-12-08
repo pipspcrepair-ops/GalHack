@@ -450,17 +450,21 @@ public partial class WorldsTest : Node
         int alone = LifeRound(surface, here); // the local sleeper's life with the second beside them, before they part
         // Squares of life merge where two points' one-point squares would overlap, by the farther of x and z (WildlifePatch.Lay), give or take their 50 m snap.
         float merge = 2f * surface.Wildlife.PatchHalf;
-        Vector3 far = DryOff(surface, here, 600f, 750f, d => d < merge - 150f), beyond = DryOff(surface, here, merge + 150f, merge + 600f, d => d > merge + 150f);
-        if (!Check(far != Vector3.Zero && beyond != Vector3.Zero,
-                $"two sleepers far apart on one world both have ground under them, and collision, from streaming: dry ground for the second one {(far == Vector3.Zero ? "nowhere" : $"{Flat(far, here):F0} m")} off the local sleeper, within the squares' merging distance ({merge:F0} m), and {(beyond == Vector3.Zero ? "nowhere" : $"{Flat(beyond, here):F0} m")} off, beyond it")) yield break;
+        int ticks = timed ? 60 * 20 : 60 * 5, bothLive = 0, through = 0, baked = surface.Wildlife.Baked;
+        // Each walks a way that stays on dry land the whole walk (at most its walking pace for the time, and a margin): never into the sea, lava or a river.
+        float walk = ticks / 60f * 6f + 10f, yaw = DryWay(surface, here, walk, _game.Survivor.Yaw), farYaw = float.NaN;
+        Vector3 far = DryOff(surface, here, 600f, 750f, (p, d) => d < merge - 150f && !float.IsNaN(farYaw = DryWay(surface, p, walk, yaw + MathF.PI * 0.5f)));
+        Vector3 beyond = DryOff(surface, here, merge + 150f, merge + 600f, (_, d) => d > merge + 150f);
+        if (!Check(!float.IsNaN(yaw) && far != Vector3.Zero && beyond != Vector3.Zero,
+                $"two sleepers far apart on one world both have ground under them, and collision, from streaming: a way {walk:F0} m on dry land for the local sleeper to walk {(float.IsNaN(yaw) ? "nowhere" : "found")}; dry ground for the second one, with one, {(far == Vector3.Zero ? "nowhere" : $"{Flat(far, here):F0} m")} off the local sleeper, within the squares' merging distance ({merge:F0} m), and {(beyond == Vector3.Zero ? "nowhere" : $"{Flat(beyond, here):F0} m")} off, beyond it")) yield break;
         Vector3 feet = Occupy(surface, far);
         int unlive = surface.Streamer.EnteredUnlive, waited = 0;
         while (waited < 60 * 10 && !surface.Streamer.CollisionAround(feet, TerrainStreamerColumns)) { waited++; yield return 0; }
-        // Both walk: the local sleeper by the keys, the second by its legs, each its own way.
-        _second.Body.Yaw = _game.Survivor.Yaw + MathF.PI * 0.5f;
+        // Both walk: the local sleeper by the keys, the second by its legs, each its own dry way.
+        _game.Survivor.Yaw = yaw;
+        _second.Body.Yaw = farYaw;
         var cpu = new List<double>();
         var swaps = new List<int>(); // (the walk's frames a layout of life was swapped in at)
-        int ticks = timed ? 60 * 20 : 60 * 5, bothLive = 0, through = 0, baked = surface.Wildlife.Baked;
         // Through the ground: under its face at the feet, the one over them from inside it (in the bunker, or anywhere dug, the dug floor under them).
         bool Through(Vector3 v) => v.Y < surface.Grounds.Top(v.X, v.Z, v.Y + 1f) - 1f;
         _game.Controls.Hold(Key.W);
@@ -502,22 +506,40 @@ public partial class WorldsTest : Node
 
     /// <summary>
     /// Dry ground for the second sleeper off a spot (its nearest copy across the seam), from <paramref name="from"/> out to
-    /// <paramref name="to"/> metres in 50 m rings of 32 bearings, whose farther of x and z off the spot <paramref name="fits"/>
-    /// (zero: none on all of them, as on a world all sea).
+    /// <paramref name="to"/> metres in 50 m rings of 32 bearings, that <paramref name="fits"/> (the spot, and its farther of x and z
+    /// off the one it is from); zero: none on all of them, as on a world all sea.
     /// </summary>
-    static Vector3 DryOff(SurfaceZone surface, Vector3 here, float from, float to, Func<float, bool> fits)
+    static Vector3 DryOff(SurfaceZone surface, Vector3 here, float from, float to, Func<Vector3, float, bool> fits)
     {
-        float sea = surface.Planet.Source.WaterLevel;
         for (float r = from; r <= to; r += 50f)
         for (int i = 0; i < 32; i++)
         {
             Vector3 off = new Vector3(MathF.Cos(i * MathF.Tau / 32f), 0f, MathF.Sin(i * MathF.Tau / 32f)) * r;
-            if (!fits(MathF.Max(MathF.Abs(off.X), MathF.Abs(off.Z)))) continue;
             Vector3 p = here + off;
             p += surface.WrapOf(p);
-            if (surface.Grounds.Top(p.X, p.Z) > sea + 1f) return p;
+            if (Dry(surface, p) && fits(p, MathF.Max(MathF.Abs(off.X), MathF.Abs(off.Z)))) return p;
         }
         return Vector3.Zero;
+    }
+
+    /// <summary>Dry land at a column: ground over the sea's (or the lava's) level, and no river or other liquid over it.</summary>
+    static bool Dry(SurfaceZone surface, Vector3 p) => surface.Grounds.Top(p.X, p.Z) > surface.Planet.Source.WaterLevel + 1f && !surface.Water.LiquidAt(p.X, p.Z, out _);
+
+    /// <summary>
+    /// A heading (a yaw, walking forward) from a spot whose way stays on dry land for <paramref name="length"/> metres, read every
+    /// 4 m: of 32 round from <paramref name="prefer"/>, the first; NaN with none.
+    /// </summary>
+    static float DryWay(SurfaceZone surface, Vector3 from, float length, float prefer)
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            float yaw = prefer + i * MathF.Tau / 32f;
+            Vector3 ahead = new Basis(Vector3.Up, yaw) * Vector3.Forward;
+            bool dry = true;
+            for (float d = 0f; d <= length && dry; d += 4f) dry = Dry(surface, from + ahead * d);
+            if (dry) return yaw;
+        }
+        return float.NaN;
     }
 
     /// <summary>Wild life alive within the spawn distance of a spot, in the patch holding it (-1: no patch holds it).</summary>
