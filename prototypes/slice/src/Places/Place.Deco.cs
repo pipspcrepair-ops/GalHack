@@ -483,7 +483,7 @@ public partial class Place
     int _dressTimer;
 
     /// <summary>How far a point is from a room (a storey counts for its height).</summary>
-    static float Away(PlaceRoom r, Vector3 local)
+    internal static float Away(PlaceRoom r, Vector3 local)
     {
         float dx = MathF.Max(0f, MathF.Max(r.Corner.X - local.X, local.X - (r.Corner.X + r.Room.Width)));
         float dz = MathF.Max(0f, MathF.Max(r.Corner.Z - local.Z, local.Z - (r.Corner.Z + r.Room.Depth)));
@@ -491,22 +491,25 @@ public partial class Place
         return MathF.Sqrt(dx * dx + dz * dz + dy * dy);
     }
 
-    /// <summary>A large place's rooms furnished as you come near them and cleared behind you, within a frame's budget.</summary>
+    /// <summary>Pieces of a room dressed a step, and steps a tick of a large place's room by room (the room's collision and wires a step of their own).</summary>
+    const int PiecesPerStep = 3, DressStepsPerTick = 1;
+
+    /// <summary>
+    /// A large place's rooms furnished as a sleeper comes near them and cleared behind, on the world's tick a few steps a tick (their
+    /// collision is the sim's: never the clock's, ARCHITECTURE.md rule 12).
+    /// </summary>
     void TickDress()
     {
         if (!_dressByRoom) return;
         if (_dressing != null)
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            double budget = PlanetSurface.Fx.LoadBudget.Left(1.5);
-            while (clock.Elapsed.TotalMilliseconds < budget)
+            for (int i = 0; i < DressStepsPerTick; i++)
             {
                 var step = StepClock.Start();
                 bool more = _dressing.MoveNext();
                 step.End(3, _dressStage);
                 if (!more) { _dressing = null; break; }
             }
-            PlanetSurface.Fx.LoadBudget.Spend(clock.Elapsed.TotalMilliseconds);
             return;
         }
         if (--_dressTimer > 0) return;
@@ -578,17 +581,20 @@ public partial class Place
         AddChild(d.Node);
         _dressed[room.Module] = d;
         HashSet<int> taken = Memory.DecoTaken.GetValueOrDefault(room.Module);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        int made = 0;
         for (int i = 0; i < room.Plan.Placements.Count; i++)
         {
             if (taken != null && taken.Contains(i)) { d.Pieces.Add(null); continue; }
             DecoPlacement pl = room.Plan.Placements[i];
-            // A look new to the game is handed to the engine a surface a step first (a big piece in one go was the long step).
-            while (!decor.Meshes.Warm(pl.Look))
+            // A look new to the game is handed to the engine a surface a frame ahead (PoiPlaces.WarmAhead); one not warm yet is
+            // finished here. The steps are counted in pieces, never by the clock or how warm the engine is: the room's collision
+            // comes in on the same tick on any machine (ARCHITECTURE.md rule 12).
+            if (!decor.Meshes.Warm(pl.Look))
             {
-                _dressStage = pl.Piece;
-                yield return 0;
-                clock.Restart();
+                long cold = System.Diagnostics.Stopwatch.GetTimestamp();
+                while (!decor.Meshes.Warm(pl.Look)) { }
+                Places.ColdLooks++;
+                Places.ColdWorstMs = Math.Max(Places.ColdWorstMs, (System.Diagnostics.Stopwatch.GetTimestamp() - cold) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             var at = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, pl.Y, pl.Z));
@@ -622,19 +628,18 @@ public partial class Place
                 body.ShapeOwnerAddShape(owner, shape);
                 body.ShapeOwnerSetTransform(owner, at * xf);
             }
-            // Out after half a millisecond: a step ends with at most one more piece over it.
-            // The longest part of the piece names the step (the checks' longest-step note).
+            // A step a few pieces. The longest part of the piece names the step (the checks' longest-step note).
             long t4 = System.Diagnostics.Stopwatch.GetTimestamp();
             long most = Math.Max(Math.Max(t1 - t0, t2 - t1), Math.Max(t3 - t2, t4 - t3));
             string part = most == t1 - t0 ? "made" : most == t2 - t1 ? "added" : most == t3 - t2 ? "dissolve set" : "shapes";
-            if (clock.Elapsed.TotalMilliseconds > 0.5)
+            if (++made % PiecesPerStep == 0)
             {
                 _dressStage = $"{pl.Piece} ({part} {most * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F1})";
                 yield return 0;
-                clock.Restart();
             }
         }
         DecoNode.CollisionLayer = Layers.World;
+        if (made % PiecesPerStep != 0) yield return 0; // (the last pieces' step apart from the collision's and the wires')
         // Its collision into the world in one go, as it starts to dissolve in.
         foreach (StaticBody3D body in d.Bodies.Values)
             if (IsInstanceValid(body) && body.IsInsideTree() && body.ProcessMode != ProcessModeEnum.Disabled) PhysicsServer3D.BodySetSpace(body.GetRid(), body.GetWorld3D().Space);

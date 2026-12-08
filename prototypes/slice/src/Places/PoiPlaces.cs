@@ -157,6 +157,10 @@ public partial class PoiPlaces : Node3D
     /// <summary>Starts the worst-frame figures over (measurements).</summary>
     public void ResetWorst() => WorstStepMs = WorstFrameMs = 0;
 
+    /// <summary>Looks a room's dressing found not yet warm (<see cref="WarmAhead"/> had not reached them) and finished on the tick, and the most one took, ms (checks read and clear them).</summary>
+    public int ColdLooks;
+    public double ColdWorstMs;
+
     /// <summary>The distance from a point to a site's footprint, on the planet (nearest copy).</summary>
     public float DistanceTo(PoiSite site, Vector3 p)
     {
@@ -200,8 +204,61 @@ public partial class PoiPlaces : Node3D
     /// </summary>
     void Keep(Place p) => p.MoveTo(Zone.Planet.NearestCopy(p.Origin, NearestPoint(p.Origin)));
 
-    /// <summary>Places taken down, freed a piece a frame within the frame's loading allowance (nothing of them collides by then).</summary>
-    public override void _Process(double delta) => TakeDown();
+    /// <summary>
+    /// Places taken down, freed a piece a frame within the frame's loading allowance (nothing of them collides by then); and the looks
+    /// of the place standing up and those standing handed to the engine ahead of their dressing, in what is left of it.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        TakeDown();
+        WarmAhead();
+    }
+
+    /// <summary>The rooms whose every look is warm.</summary>
+    readonly HashSet<PlaceRoom> _warm = new();
+
+    /// <summary>The room being warmed, and the next of its pieces to warm.</summary>
+    (PlaceRoom Room, int Next) _warming;
+
+    /// <summary>
+    /// The looks not yet in the engine handed to it within what is left of the frame's loading allowance (a surface at least), a
+    /// surface at a time: the place standing up's first (once its worker has planned its rooms; it is the next approached), then
+    /// the standing places' rooms nearest a sleeper, as their dressing comes to them. The dressing on the ticks then finds them
+    /// warm (it catches up any that aren't).
+    /// </summary>
+    void WarmAhead()
+    {
+        long from = Stopwatch.GetTimestamp();
+        double budget = Math.Max(PlanetSurface.Fx.LoadBudget.Left(1.0), 0.001);
+        var meshes = Decor.Shared.Meshes;
+        while (Stopwatch.GetElapsedTime(from).TotalMilliseconds < budget)
+        {
+            if (_warming.Room == null || _warm.Contains(_warming.Room)) _warming = (NextCold(), 0);
+            if (_warming.Room is not { } room) break;
+            var pieces = room.Plan.Placements;
+            while (_warming.Next < pieces.Count && meshes.Warm(pieces[_warming.Next].Look)) _warming.Next++;
+            if (_warming.Next >= pieces.Count) _warm.Add(room);
+        }
+        PlanetSurface.Fx.LoadBudget.Spend(Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+    }
+
+    /// <summary>The room to warm next: the place standing up's first, then the standing room nearest a sleeper (null: all warm).</summary>
+    PlaceRoom NextCold()
+    {
+        if (_job is { } j && j.Meshing.Task.IsCompleted && j.Memory.Rooms is { } rooms)
+            foreach (PlaceRoom r in rooms.Values)
+                if (!_warm.Contains(r)) return r;
+        PlaceRoom next = null;
+        float best = float.MaxValue;
+        foreach (Place p in Standing)
+        {
+            if (p.Memory.Rooms == null) continue;
+            Vector3 at = p.FromWorld(NearestPoint(p.GlobalPosition));
+            foreach (PlaceRoom r in p.Memory.Rooms.Values)
+                if (!_warm.Contains(r) && Place.Away(r, at) is var d && d < best) (best, next) = (d, r);
+        }
+        return next;
+    }
 
     /// <summary>How far off a place is started at the speed a point is going.</summary>
     float Reach(Interest p) => MathF.Min(BuildRadius * Stand + p.Moving.Length() * AheadSeconds, MostReach * Stand);

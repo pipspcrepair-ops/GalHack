@@ -44,7 +44,21 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
 
     readonly Dictionary<string, Gun> _guns = new(StringComparer.Ordinal);
     readonly List<SharedStorage> _nearby = new();
+    /// <summary>A sound's pitch, heard only (a round's spread is its shooter's own: <see cref="SpreadOf"/>).</summary>
     readonly Random _rng = new();
+
+    /// <summary>
+    /// The stream a shooter's rounds and flame licks spread by: their own, seeded from their world (a creature's kit's, a
+    /// townsperson's, a sleeper's), so a world's fight turns only on its own seed and what is done in it (ARCHITECTURE.md rule 12).
+    /// A shot with no shooter (tests) draws the same spread each time.
+    /// </summary>
+    Rng SpreadOf(object shooter) => shooter switch
+    {
+        Sleeper s => s.Spread,
+        Creature c when People.KitOf(c) is { } k => k.Rng,
+        Town.Person p when p.Spread != null => p.Spread,
+        _ => Rng.For(0, "a shot no one fired"),
+    };
 
     /// <summary>The gun in the player's hands now, or null.</summary>
     public Gun InHand { get; private set; }
@@ -252,7 +266,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Slice.Game.SoundCues.Cue(muzzle, 1f); // a shot is a significant sound, as a vessel gun's is (ShotFx.Fire): the sound direction marker marks it
         if (d.Cone != null)
         {
-            for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by);
+            for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by, by.Spread);
             Sounds.Hold(d, muzzle);
             if (Fired % 6 < shots) Game.Shots.Muzzle(d.Feel, muzzle, dir, default, 1f, Game.Tool.HeldMuzzle);
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, by);
@@ -266,7 +280,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int k = 0; k < shots; k++)
             for (int p = 0; p < count; p++)
             {
-                Vector3 v = Jitter(dir, spread + wide) * speed;
+                Vector3 v = Jitter(dir, spread + wide, by.Spread) * speed;
                 if (d.Delivery == Delivery.Placed) v += sv.WorldUp() * 2.5f; // an underarm throw arcs up
                 Pool.Spawn(d, by, muzzle.ToNumerics(), v.ToNumerics(), damage, pierce);
             }
@@ -303,22 +317,27 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         OthersFired++;
         NpcRounds++;
         OtherFired?.Invoke(shooter, muzzle);
+        Rng rounds = SpreadOf(shooter);
+        // The flash, and the rounds as drawn, from where the drawn gun's muzzle is (the rounds leave from the sim's).
+        Vector3? drawn = model != null && IsInstanceValid(model.Muzzle) && model.Muzzle.IsVisibleInTree() ? model.Muzzle.GlobalPosition : null;
         if (d.Cone != null)
         {
-            ConeTick(d, muzzle, dir, shooter);
+            ConeTick(d, muzzle, dir, shooter, rounds);
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, shooter);
             return;
         }
         for (int p = 0; p < count; p++)
         {
-            Vector3 v = Jitter(dir, spread + wide) * d.Speed;
+            Vector3 v = Jitter(dir, spread + wide, rounds) * d.Speed;
             int slot = Pool.Spawn(d, shooter, muzzle.ToNumerics(), v.ToNumerics(), d.Damage);
             if (slot < 0) continue;
             Pool.Shots[slot].LastHit = shooter;
             Pool.Shots[slot].Meant = meant;
+            if (drawn is { } from) Fx.DrawnFrom(slot, from);
         }
-        float far = Game.Camera != null ? Game.Camera.GlobalPosition.DistanceTo(muzzle) : 0f;
-        Game.Shots.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
+        Vector3 flash = drawn ?? muzzle;
+        float far = Game.Camera != null ? Game.Camera.GlobalPosition.DistanceTo(flash) : 0f;
+        Game.Shots.Muzzle(d.Feel, flash, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
         if (model != null) GunModel.Kick(model, d);
         Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * (float)_rng.NextDouble());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, shooter);
@@ -335,9 +354,10 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public void FireMounted(WeaponDef d, Vector3 muzzle, Vector3 dir, Vector3 carry, Vessel from, Sleeper pilot)
     {
         int count = d.Pellets?.Count ?? 1;
+        Rng rounds = SpreadOf(pilot);
         for (int p = 0; p < count; p++)
         {
-            Vector3 v = Jitter(dir, d.Spread + (count > 1 ? d.Pellets.Spread : 0f)) * d.Speed + carry;
+            Vector3 v = Jitter(dir, d.Spread + (count > 1 ? d.Pellets.Spread : 0f), rounds) * d.Speed + carry;
             int slot = Pool.Spawn(d, pilot, muzzle.ToNumerics(), v.ToNumerics(), d.Damage);
             if (slot >= 0) Pool.Shots[slot].LastHit = from;
         }
@@ -364,13 +384,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Zone.Wildlife.Noise(from, d.Noise, dir, attacker);
     }
 
-    /// <summary>A random direction within so many degrees of another, evenly over the cone.</summary>
-    Vector3 Jitter(Vector3 dir, float degrees)
+    /// <summary>A random direction within so many degrees of another, evenly over the cone, drawn from the shooter's stream.</summary>
+    static Vector3 Jitter(Vector3 dir, float degrees, Rng rng)
     {
         if (degrees <= 0f) return dir;
         Vector3 side = MathF.Abs(dir.Y) > 0.95f ? Vector3.Right : Vector3.Up;
         Vector3 u = dir.Cross(side).Normalized(), w = dir.Cross(u);
-        float a = Mathf.DegToRad(degrees) * MathF.Sqrt((float)_rng.NextDouble()), spin = (float)_rng.NextDouble() * MathF.Tau;
+        float a = Mathf.DegToRad(degrees) * MathF.Sqrt(rng.Float()), spin = rng.Float() * MathF.Tau;
         return (dir * MathF.Cos(a) + (u * MathF.Cos(spin) + w * MathF.Sin(spin)) * MathF.Sin(a)).Normalized();
     }
 
@@ -381,7 +401,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// takes the tick's damage and a burn timer, and a creature runs from it. Blocks take only what the row says (a flame:
     /// nothing on stone or steel). A few short licks of flame show it, harmless themselves.
     /// </summary>
-    void ConeTick(WeaponDef d, Vector3 origin, Vector3 dir, object source)
+    void ConeTick(WeaponDef d, Vector3 origin, Vector3 dir, object source, Rng spread)
     {
         ConePart cone = d.Cone;
         float cos = MathF.Cos(Mathf.DegToRad(cone.Angle));
@@ -438,12 +458,12 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         // The look: short licks of flame thrown along the wedge.
         for (int k = 0; k < 4; k++)
         {
-            Vector3 v = Jitter(dir, cone.Angle * 0.7f) * d.Speed * (0.8f + 0.4f * (float)_rng.NextDouble());
+            Vector3 v = Jitter(dir, cone.Angle * 0.7f, spread) * d.Speed * (0.8f + 0.4f * spread.Float());
             int slot = Pool.Spawn(d, source, o, v.ToNumerics(), 0f);
             if (slot >= 0)
             {
                 Pool.Shots[slot].Visual = true;
-                Pool.Shots[slot].Life = d.Life * (0.8f + 0.4f * (float)_rng.NextDouble());
+                Pool.Shots[slot].Life = d.Life * (0.8f + 0.4f * spread.Float());
             }
         }
     }

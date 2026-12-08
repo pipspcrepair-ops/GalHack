@@ -1320,13 +1320,14 @@ public partial class BestiaryTest : Node
         Creature c = sim.Spawn(s, new Vector3(8f, 0f, 0f));
         c.Space = new BoxSpace();
         var heard = new List<QuietSound>();
-        for (int i = 0; i < 600; i++) Quiet.Step(sim, you, 1f / 60f, heard);
+        var ear = new Rng(1);
+        for (int i = 0; i < 600; i++) Quiet.Step(sim, you, 1f / 60f, ear, heard);
         Check(heard.Count == 0, "standing still in a place, it makes no sound at all");
-        for (int i = 0; i < 600; i++) { c.Velocity = Vector3.Forward * 1.5f; Quiet.Step(sim, you, 1f / 60f, heard); }
+        for (int i = 0; i < 600; i++) { c.Velocity = Vector3.Forward * 1.5f; Quiet.Step(sim, you, 1f / 60f, ear, heard); }
         Check(heard.Count >= 1 && heard.All(q => q.ThroughWall && q.Kind is QuietKind.Footsteps or QuietKind.Clatter), $"moving behind a wall, it is heard: {heard.Count} footfalls in 10 s, quieter for the wall");
         heard.Clear();
         wall = false;
-        for (int i = 0; i < 600; i++) { c.Velocity = Vector3.Forward * 1.5f; Quiet.Step(sim, you, 1f / 60f, heard); }
+        for (int i = 0; i < 600; i++) { c.Velocity = Vector3.Forward * 1.5f; Quiet.Step(sim, you, 1f / 60f, ear, heard); }
         Check(heard.Count == 0, "in plain sight it makes no telltale sound");
     }
 

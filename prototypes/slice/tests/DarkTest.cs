@@ -145,7 +145,7 @@ public partial class DarkTest : Node
         Check(own.DarkAt(new Vector3(9f, 4f, 0f)) < 0.01f, "and outside its walls");
 
         var lamp = new OmniLight3D { LightEnergy = 1.5f, OmniRange = 8f };
-        AddChild(lamp);
+        zone.AddChild(lamp); // (in the world it lights: a light outside every world lights none)
         lamp.GlobalPosition = centre + Vector3.Up * 2f;
         foreach (int x in _drive.Wait(2)) yield return x;
         float lit = At(centre, noon), farCorner = At(room.ToWorld(new System.Numerics.Vector3(4f, 3f, 4f)), noon);
@@ -190,9 +190,9 @@ public partial class DarkTest : Node
             Check(mouth > mid, $"and falls off inward ({mouth:F2} to {mid:F3})");
             Check(deepNoon < NearZero, $"deep in the cave it's black at noon ({deepNoon:F4})");
             Check(deepNight < NearZero, $"and at midnight ({deepNight:F4})");
-            _game.Torch.Visible = true;
-            float torch = Light.LightAt(_game.Torch.GlobalPosition - _game.Torch.GlobalTransform.Basis.Z * 1.5f);
-            _game.Torch.Visible = false;
+            _game.Torch.Visible = _game.Local.Lamp = true; // (the sleeper's own torch: creatures see by it, drawn or not)
+            float torch = Light.LightAt(_game.Survivor.WorldEye() + _game.Survivor.WorldLook() * 1.5f);
+            _game.Torch.Visible = _game.Local.Lamp = false;
             Check(torch > 0.2f, $"the head torch lights what's ahead ({torch:F2})");
         }
         else GD.Print("  (no cave mouth on this world: the cave checks are skipped)");

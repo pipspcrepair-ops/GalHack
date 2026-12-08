@@ -30,6 +30,10 @@ public sealed partial class Town
     {
         /// <summary>The weapon in their hands (a hand weapon or fists included) with its rounds; a gun they emptied and carry still (it drops with them).</summary>
         public Clip Kit, Emptied;
+        /// <summary>The stream their rounds spread by, their own (seeded from the world, as their arms are).</summary>
+        public Wildlife.Rng Spread;
+        /// <summary>How far ahead of the shoulder their weapon's muzzle stands as they aim, metres: the hand's reach and the weapon's own, at their arm scale.</summary>
+        public float Reach = 0.55f;
         /// <summary>The model of it in their hand (the player's own), and the node it hangs on.</summary>
         public GunModel.Built Model;
         public Node3D Holder;
@@ -91,7 +95,12 @@ public sealed partial class Town
         if (def == null) return;
         var rng = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "arms", (long)People.IndexOf(p));
         p.Kit = Clip.Of(def, _places.Zone.Data.Items, def.Delivery == Delivery.Strike ? 0 : rng.Int(1, 3));
+        p.Spread = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "spread", (long)People.IndexOf(p));
+        p.Reach = HumanBody.ArmScale(p.Figure) * (HandAhead + (def.Delivery == Delivery.Strike ? 0.1f : -GunLook.Build(def).Muzzle.Z));
     }
+
+    /// <summary>How far ahead of the shoulder the gun hand stands as they aim, metres at the base arm scale.</summary>
+    const float HandAhead = 0.35f;
 
     /// <summary>Who stands and fights: grown-ups with a weapon (the guards, the law, raiders), and an unarmed raider with the nerve to use their fists.</summary>
     bool Fighter(Person p)
@@ -393,7 +402,7 @@ public sealed partial class Town
         if (p.Path != null && p.Step < p.Path.Count) { p.Path = null; p.Step = 0; } // they stand to fire
         if ((p.NextRound -= dt) > 0f) return;
         // Not until the weapon is on you: the round leaves along the barrel (or the arrow's line).
-        float off = p.View is { Visible: true } ? p.Rig?.AimError(foe + Vector3.Up * chest) ?? 0f : 0f;
+        float off = AimOff(p, foe);
         if (off > HumanRig.OnMark)
         {
             // Still coming round: they wait; never on: they take aim again.
@@ -463,11 +472,7 @@ public sealed partial class Town
             p.Winding = -1f;
             p.SwingIn = d.SecondsPerShot;
             Blows++;
-            if (p.Rig != null)
-            {
-                Vector3 body = WildSim.Flat(p.Rig.Facing).Normalized(), want = WildSim.Flat(to).Normalized();
-                WorstBlowFacing = MathF.Max(WorstBlowFacing, Mathf.RadToDeg(MathF.Acos(Math.Clamp(body.Dot(want), -1f, 1f))));
-            }
+            WorstBlowFacing = MathF.Max(WorstBlowFacing, Mathf.RadToDeg(MathF.Acos(Math.Clamp(p.Forward.Dot(WildSim.Flat(to).Normalized()), -1f, 1f))));
             Vector3 from = World(p.Pos + Vector3.Up * Height(p) * 0.78f);
             ShotFired?.Invoke(p, d, from, World(foe + Vector3.Up * MathF.Min(1.1f, chest)) - from, 0f, null);
             return;
@@ -517,13 +522,21 @@ public sealed partial class Town
     /// <summary>A shot from one local point would reach the other (<see cref="Mask.ShotStop"/>: leaves stop it too): a firing line, or cover from one.</summary>
     bool Open(Vector3 a, Vector3 b) => _places.Zone.Query.Clear(World(a), World(b), Mask.ShotStop);
 
-    /// <summary>Where their shots leave (world): the muzzle of the gun in their hands as drawn (undrawn: about where it would be).</summary>
-    public Vector3 Muzzle(Person p)
+    /// <summary>
+    /// Where their shots leave (world), from the sim alone, drawn or not (ARCHITECTURE.md rule 12): the gun at the shoulder ahead
+    /// of them as they face, as far as their weapon reaches. The flash is drawn at the drawn gun's muzzle (<see cref="Slice.Arms.ArmsHost.FireFrom"/>).
+    /// </summary>
+    Vector3 Muzzle(Person p) => World(p.Pos + Vector3.Up * Height(p) * 0.78f + p.Forward * p.Reach);
+
+    /// <summary>
+    /// How far their weapon is off a foe (local feet), degrees, from the sim alone: how far they still have to turn to it, and
+    /// how far from up the weapon still is (<see cref="Person.Raised"/>: down, a quarter turn).
+    /// </summary>
+    static float AimOff(Person p, Vector3 foe)
     {
-        if (p.Model?.Muzzle != null && GodotObject.IsInstanceValid(p.Model.Muzzle) && p.Model.Muzzle.IsInsideTree() && p.View is { Visible: true }) return p.Model.Muzzle.GlobalPosition;
-        // A bow (the body's own), or a gun not drawn: from the hand, along the weapon's line.
-        if (p.Rig is { } r && r.WeaponLine.LengthSquared() > 0.5f) return World(r.WeaponGrip + r.WeaponLine * 0.1f);
-        return World(p.Pos + Vector3.Up * Height(p) * 0.78f + p.Forward * 0.55f);
+        Vector3 to = foe - p.Pos;
+        float turn = MathF.Abs(Geo.WrapAngle(MathF.Atan2(-to.X, -to.Z) - p.Yaw));
+        return MathF.Max(Mathf.RadToDeg(turn), (1f - p.Raised) * 90f);
     }
 
     static int PropIndex(Person p) => p.Rig.Layout.Pieces.FindIndex(x => x.Name == "prop");

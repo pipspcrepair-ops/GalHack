@@ -21,7 +21,7 @@ public sealed partial class Town
 
     public void Heard(PlayerGesture g, Vector3 eyeWorld, Vector3 lookWorld)
     {
-        if (_view == null || !Rolled) return;
+        if (!Up) return;
         Vector3 eye = Local(eyeWorld);
         Vector3 pointAt = Local(eyeWorld + lookWorld * 12f);
         bool hostile = Memory.Mood == Mood.Hostile;

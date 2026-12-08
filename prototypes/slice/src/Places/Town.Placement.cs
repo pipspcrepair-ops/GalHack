@@ -48,39 +48,45 @@ public sealed partial class Town
     }
 
     /// <summary>Whether a spot is in a room this person's job is done in.</summary>
-    public bool ForJob(Person p, int spot) => RoomsFor.TryGetValue(p.Job, out string[] rooms) && Array.IndexOf(rooms, PurposeOf(spot)) >= 0;
+    public bool ForJob(Person p, int spot) => ForJob(p.Job, spot);
+
+    bool ForJob(PersonRole job, int spot) => RoomsFor.TryGetValue(job, out string[] rooms) && Array.IndexOf(rooms, PurposeOf(spot)) >= 0;
 
     /// <summary>
     /// Once everyone is rolled (their jobs known): each to their place of work where the place has a
     /// room for it, starting there; and where there are two guards or more, one up on the lookout (the
     /// highest spot a person can stand on, well above the way in) or in the guardroom.
     /// </summary>
-    public void Stations()
+    public void Stations() => Station(Stationing(p => p.Job));
+
+    /// <summary>Who goes to work where (and starts there, if there is a way), and the guard sent up to a lookout and its spot.</summary>
+    readonly record struct Posting(List<(Person Who, int Spot, bool Start)> Posts, Person Lookout, int LookoutSpot);
+
+    /// <summary>The stations worked out by their jobs, nothing of anyone changed (the roll's worker works them out; its tick sets them: <see cref="Station"/>).</summary>
+    Posting Stationing(Func<Person, PersonRole> job)
     {
-        _station.Clear();
+        var posts = new List<(Person, int, bool)>();
+        var at = People.ToDictionary(p => p, p => p.Spot);
         var taken = new HashSet<int>();
         foreach (Person p in People)
         {
-            if (p.Job is PersonRole.Guard or PersonRole.Child) continue;
+            if (job(p) is PersonRole.Guard or PersonRole.Child) continue;
             int best = -1, bestD = int.MaxValue;
             for (int i = 0; i < Spots.Count; i++)
             {
-                if (!ForJob(p, i) || Spots[i].Tag is "bed" or "home" || taken.Contains(i) && Spots[i].Tag == "sit") continue;
+                if (!ForJob(job(p), i) || Spots[i].Tag is "bed" or "home" || taken.Contains(i) && Spots[i].Tag == "sit") continue;
                 int d = Spots[i].Cell.Manhattan(p.Spawn.Cell) + (taken.Contains(i) ? 6 : 0);
                 if (d < bestD) (best, bestD) = (i, d);
             }
             if (best < 0) continue;
-            _station[p] = best;
             taken.Add(best);
             // They start at their work (nobody is drawn yet: nothing appears in view).
-            if (PathBetween(p.Spot, best) != null || p.Spot == best)
-            {
-                p.Spot = best;
-                p.Pos = At(best);
-            }
+            bool start = PathBetween(p.Spot, best) != null || p.Spot == best;
+            posts.Add((p, best, start));
+            if (start) at[p] = best;
         }
-        var guards = People.Where(q => q.Job == PersonRole.Guard || q.Role == "guard").ToList();
-        if (guards.Count < 2) return;
+        var guards = People.Where(q => job(q) == PersonRole.Guard || q.Role == "guard").ToList();
+        if (guards.Count < 2) return new Posting(posts, null, -1);
         int gateY = Memory.Inst.Layout.EntranceCell.Y;
         int lookout = -1;
         for (int i = 0; i < Spots.Count; i++)
@@ -89,11 +95,20 @@ public sealed partial class Town
             if (!up && !room || Spots[i].Tag is "bed" or "home") continue;
             if (lookout < 0 || Spots[i].Cell.Y > Spots[lookout].Cell.Y) lookout = i;
         }
-        if (lookout < 0 || PathBetween(guards[^1].Spot, lookout) == null) return;
-        Person g = guards[^1];
-        g.Spawn = g.Spawn with { Spot = lookout, Cell = Spots[lookout].Cell };
-        g.Spot = lookout;
-        g.Pos = At(lookout);
+        return lookout < 0 || PathBetween(at[guards[^1]], lookout) == null ? new Posting(posts, null, -1) : new Posting(posts, guards[^1], lookout);
+    }
+
+    void Station(Posting s)
+    {
+        _station.Clear();
+        foreach (var (p, spot, start) in s.Posts)
+        {
+            _station[p] = spot;
+            if (start) (p.Spot, p.Pos) = (spot, At(spot));
+        }
+        if (s.Lookout is not { } g) return;
+        g.Spawn = g.Spawn with { Spot = s.LookoutSpot, Cell = Spots[s.LookoutSpot].Cell };
+        (g.Spot, g.Pos) = (s.LookoutSpot, At(s.LookoutSpot));
         Lookouts++;
     }
 

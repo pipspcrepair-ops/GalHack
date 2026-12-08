@@ -354,14 +354,16 @@ public partial class CombatTest : Node
             }
 
         // Their shots, as they go.
-        var shots = new List<(Town.Person Who, WeaponDef Def, Vector3 Muzzle, Vector3 Model, Vector3 Chest)>();
+        var shots = new List<(Town.Person Who, WeaponDef Def, Vector3 Muzzle, Vector3 Chest)>();
         var dealt = new List<float>();
         town.ShotFired += (who, def, muzzle, dir, _, _) =>
         {
             if (aimsBeforeFirst < 0 && def.Delivery != Delivery.Strike) aimsBeforeFirst = aims;
-            Vector3 model = who.Model?.Muzzle is { } m && who.View is { Visible: true } ? m.GlobalPosition : muzzle;
-            shots.Add((who, def, muzzle, model, town.World(who.Pos + Vector3.Up * 1.5f)));
+            shots.Add((who, def, muzzle, town.World(who.Pos + Vector3.Up * 1.5f)));
         };
+        // Each round a drawn townsperson fires: how far its drawing starts from the muzzle of the gun in their hands.
+        var drawnFrom = new List<float>();
+        game.Arms.Fx.RoundDrawn += (by, start, muzzle) => { if (by is Town.Person q && q.Town == town) drawnFrom.Add(start.DistanceTo(muzzle)); };
         game.Arms.Dealt += (kind, thing, amount) => { if (kind == HitKind.Player) dealt.Add(amount); };
         int rounds = armed.Sum(p => p.Kit?.Rounds ?? 0);
         // Among them at their camp, and they know you're there.
@@ -376,10 +378,13 @@ public partial class CombatTest : Node
         var blows = shots.Where(s => s.Def.Delivery == Delivery.Strike).ToList();
         shots = shots.Where(s => s.Def.Delivery != Delivery.Strike).ToList();
         if (blows.Count > 0) Check(blows.All(s => s.Def == s.Who.Kit.Def), $"hand weapons strike with their own row ({string.Join(", ", blows.Select(s => s.Def.Id).Distinct())})");
+        // (No round from a drawn gun: a set-up miss, said by name, never passed.)
+        Check(drawnFrom.Count > 0 && drawnFrom.Max() < 0.05f, drawnFrom.Count == 0
+            ? "the round is drawn from the muzzle of the model in their hands: SET-UP MISS, no drawn townsperson fired a gun"
+            : $"the round is drawn from the muzzle of the model in their hands ({drawnFrom.Count} rounds, {drawnFrom.Max():F2} m off at most)");
         if (shots.Count > 0)
         {
             Check(shots.All(s => s.Def == s.Who.Kit?.Def || s.Def == s.Who.Emptied?.Def), $"every round is the shooter's own weapon row ({string.Join(", ", shots.Select(s => s.Def.Id).Distinct())})");
-            Check(shots.All(s => s.Muzzle.DistanceTo(s.Model) < 0.05f), $"from the muzzle of the model in their hands (worst {shots.Max(s => s.Muzzle.DistanceTo(s.Model)):F2} m off)");
             Check(shots.All(s => s.Def.Delivery == Delivery.Strike || s.Muzzle.DistanceTo(s.Chest) > 0.2f), $"never from the chest (nearest {shots.Min(s => s.Muzzle.DistanceTo(s.Chest)):F2} m from it)");
             Check(aimsBeforeFirst >= 1, $"the first was aimed where you could see it ({aimsBeforeFirst} aims before it)");
             Check(dealt.Count == 0 || dealt.All(d => shots.Concat(blows).Any(s => MathF.Abs(s.Def.Damage - d) < 0.01f)), $"what hit you was their weapon's damage ({string.Join(", ", dealt.Take(6).Select(d => $"{d:F0}"))} of {string.Join("/", shots.Concat(blows).Select(s => $"{s.Def.Id} {s.Def.Damage}").Distinct())})");
@@ -476,7 +481,10 @@ public partial class CombatTest : Node
         Check(kit?.Clip.Def.Id == "line-rifle", $"a raider with a rifle carries the line rifle ({kit?.Clip.Def.Id})");
         Check(game.Arms.People.Shots - shotsBefore >= 1 && game.Arms.OthersFired > fired, $"it shoots you from range rather than closing in ({game.Arms.People.Shots - shotsBefore} rounds, at {rifle.Position.DistanceTo(game.Local.Target.Position):F1} m)");
         Check(kit?.Model != null, $"its rifle is drawn in its hands ({game.Arms.People.Drawn} weapons drawn on the wild's people)");
-        Check(muzzles.Count == 0 || muzzles.Max() < 0.05f, $"from the muzzle of the model ({(muzzles.Count > 0 ? muzzles.Max() : 0f):F2} m off)");
+        // (No sample, the raider never firing with its rifle drawn: a set-up miss, said by name, never passed.)
+        Check(muzzles.Count > 0 && muzzles.Max() < 0.3f, muzzles.Count == 0
+            ? "from its gun's muzzle as the sim holds it: SET-UP MISS, the raider never fired with its rifle drawn (row 90's set-up)"
+            : $"from its gun's muzzle as the sim holds it, by the drawn model's ({muzzles.Max():F2} m off at most)");
         Check(kit != null && kit.Clip.Fired > 0, $"using up its rounds ({kit?.Clip.Fired} fired, {kit?.Clip.Rounds} left)");
         // Killed: the rifle and what's left of its rounds on its body.
         sim.Damage(rifle, 9999f, game.Local.Target);

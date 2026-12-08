@@ -66,6 +66,7 @@ public partial class TerrainStreamer
     sealed class ColumnArrival : SolidQueue.Item
     {
         public TerrainStreamer Streamer;
+        /// <summary>Where it stands (its copy a whole map over once re-keyed, on the main thread), and the frame it is built in, fixed when asked: the worker reads only that.</summary>
         public int Cx, Cz, BuiltX, BuiltZ;
         public (int Y, Vector3[] Faces, ulong Hash)[] Chunks;
         /// <summary>Its build's time on the builder thread, ms (measurements).</summary>
@@ -246,7 +247,7 @@ public partial class TerrainStreamer
         long start = Stopwatch.GetTimestamp();
         try
         {
-            var (lo, hi) = source.MeshRange(a.Cx, a.Cz);
+            var (lo, hi) = source.MeshRange(a.BuiltX, a.BuiltZ);
             foreach (int y in captured.Keys)
             {
                 lo = Math.Min(lo, y);
@@ -255,7 +256,7 @@ public partial class TerrainStreamer
             var chunks = new List<(int, Vector3[], ulong)>();
             for (int y = lo; y <= hi; y++)
             {
-                var key = new Int3(a.Cx, y, a.Cz);
+                var key = new Int3(a.BuiltX, y, a.BuiltZ);
                 Vector3[] faces = VoxelMeshing.GroundFaces(captured.TryGetValue(y, out ChunkNeighborhood hood) ? hood : VoxelMeshing.UndugHood(ground, key), out ulong hash);
                 if (faces is { Length: > 0 }) chunks.Add((y, faces, hash));
             }

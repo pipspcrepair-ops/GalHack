@@ -248,7 +248,7 @@ public sealed partial class Staging
         foreach (int x in DarkAt(room, _game.PodOf(_game.Local).Stand + Vector3.Up * 1.2f)) yield return x;
         Harness.TimeOfDay(zone, HighSun(_game));
         foreach (int x in _drive.Wait(90)) yield return x;
-        GD.Print($"DARK bunker lights: {string.Join(", ", SkyLit.LightsOf(SkyLit.WorldOf(_game.Zone)).Concat(SkyLit.Lights).Where(l => l.GlobalPosition.DistanceTo(room) < 12f).Select(l => $"{l.Name} {l.Visible} {l.LightEnergy:F1}"))}");
+        GD.Print($"DARK bunker lights: {string.Join(", ", SkyLit.LightsOf(SkyLit.WorldOf(_game.Zone)).Where(l => l.GlobalPosition.DistanceTo(room) < 12f).Select(l => $"{l.Name} {l.Visible} {l.LightEnergy:F1}"))}");
         DarkShot("bunker");
         foreach (int x in DarkAt(room, _game.Bunker.Door + Vector3.Up * 1.2f)) yield return x;
         DarkShot("bunker-to-door");

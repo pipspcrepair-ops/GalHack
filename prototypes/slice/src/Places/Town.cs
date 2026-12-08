@@ -425,11 +425,7 @@ public sealed partial class Town : IKeeper
         if (People.Count > 0 && People[0].Looks == null && _rolling == null)
         {
             WorldLife life = places.Zone.Wildlife.Life;
-            _rolling = places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town roll", () =>
-            {
-                RollPeople(life);
-                return true;
-            }), RollLead, "a town's roll");
+            _rolling = places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town roll", () => RollPeople(life)), RollLead, "a town's roll");
         }
         Register(places.Zone.Wildlife.PatchAt(Centre), null);
     }
@@ -708,7 +704,9 @@ public sealed partial class Town : IKeeper
 
     void Tick(float tickDt)
     {
-        if (_view == null || !Rolled) return;
+        if (_view == null) return;
+        TakeRoll();
+        if (!Rolled) return;
         bool standing = _place is { Ready: true, Dormant: false };
         bool runs = false;
         foreach (Person p in People) runs |= p.Run != null && !p.Gone;
@@ -798,11 +796,14 @@ public sealed partial class Town : IKeeper
         }
         if (p.Dead)
         {
-            // Going down, then lying where they fell; the hurt flash fades whatever happens.
-            if (p.View == null) { BuildNext(p); if (p.View == null) return; }
+            // Going down, then lying where they fell; the hurt flash fades whatever happens. (The sim's, drawn or not: the rest
+            // is their drawn body's, a ragdoll laid once it comes to rest.)
             p.Hurt = MathF.Max(0f, p.Hurt - tickDt);
+            p.Down = MathF.Min(1f, p.Down + tickDt * 1.8f);
+            Ease(p, tickDt);
+            if (p.View == null) { BuildNext(p); if (p.View == null) return; }
             float lying = (here - p.Pos).Length();
-            if (p.Down >= 1f && p.Laid)
+            if (p.Laid)
             {
                 // Down: only seen or not as you come and go, and posed where they lie when they come into view.
                 p.Saved += tickDt;
@@ -814,8 +815,7 @@ public sealed partial class Town : IKeeper
             }
             // Laid once the limp body has come to rest (it falls as a ragdoll, onto whatever is under it).
             p.Laid = p.Down >= 1f && p.Rig.Settled && p.Hurt <= 0f;
-            p.Down = MathF.Min(1f, p.Down + tickDt * 1.8f);
-            Pose(p, who, lying, tickDt);
+            Owe(p, who, lying, tickDt);
             return;
         }
         if (p.View == null || p.Holder == null && p.Model == null && Wields(p)) { long b = System.Diagnostics.Stopwatch.GetTimestamp(); BuildNext(p); _built += System.Diagnostics.Stopwatch.GetTimestamp() - b; }
@@ -1356,7 +1356,7 @@ public sealed partial class Town : IKeeper
             if (p.Gone) continue;
             float h = p.Looks?.Figure.Height ?? 1.75f;
             // A body is a ball round its middle as it lies.
-            Vector3 c = p.Dead ? p.Rig?.BoundsCenter ?? p.Pos : p.Pos + Vector3.Up * h * (p.Sitting ? 0.34f : 0.53f);
+            Vector3 c = p.Dead ? p.Pos + Vector3.Up * 0.25f : p.Pos + Vector3.Up * h * (p.Sitting ? 0.34f : 0.53f);
             float along = (c - e).Dot(dir);
             if (along < 0f || along > distance) continue;
             Vector3 off = e + dir * along - c;
@@ -1382,7 +1382,7 @@ public sealed partial class Town : IKeeper
     /// the look of their job. A hostile place's people have gone to raiding; what the world does to
     /// bodies shows on some of them, more on some than others.
     /// </summary>
-    void RollPeople(WorldLife life)
+    Action RollPeople(WorldLife life)
     {
         bool raiders = Memory.Mood == Mood.Hostile, farm = Memory.Inst.Family.Tags.Contains("farm");
         var roll = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "townsfolk");
@@ -1397,12 +1397,15 @@ public sealed partial class Town : IKeeper
             if (life.People.Regions.Count == 0)
                 for (int i = 0; i < 32; i++) life.People.Regions.Add(RegionAt(zone, (i * 0.618034 % 1.0) * map.WidthMeters, ((i * 0.381966 + 0.13) % 1.0) * map.HeightMeters));
         // How this group takes to outsiders: from its tech and its world, and then its own roll.
-        _temper = Temper.Roll(_tech, Math.Clamp(life.World.Mutagen + life.World.Radiation * 0.15f, 0f, 1f), Memory.Inst.SpawnSeed);
+        Temper temper = Temper.Roll(_tech, Math.Clamp(life.World.Mutagen + life.World.Radiation * 0.15f, 0f, 1f), Memory.Inst.SpawnSeed);
         float hardened = life.People.HardenedChance(raiders, People.Count(q => q.Role != "wanderer"));
-        for (int i = 0; i < People.Count; i++)
+        int n = People.Count;
+        var looks = new Species[n];
+        var jobs = new PersonRole[n];
+        var nerve = new float[n];
+        for (int i = 0; i < n; i++)
         {
-            Person p = People[i];
-            PersonRole role = PeopleGenerator.RoleFor(p.Role, farm, roll);
+            PersonRole role = PeopleGenerator.RoleFor(People[i].Role, farm, roll);
             // Raiders keep a few who don't fight, and they don't dress for it.
             if (raiders && role != PersonRole.Child && role != PersonRole.Elder) role = PersonRole.Raider;
             bool raider = raiders; // everyone in a raider place is of it, children too, whatever they look like
@@ -1410,28 +1413,35 @@ public sealed partial class Town : IKeeper
             float mutation = life.World.Mutagen * twist * twist * 1.4f;
             // Now and then, where the world forces it, the one doing this job is a child.
             bool young = role is not (PersonRole.Child or PersonRole.Elder or PersonRole.Drunk) && roll.Chance(hardened);
-            p.Looks = life.People.Person(Wildlife.Rng.Mix(Memory.Inst.SpawnSeed, (ulong)i + 1), role, raider ? Occupancy.Raider : Occupancy.Friendly, mutation < 0.05f ? 0f : mutation, young: young, founders: founders);
-            p.Rig = new HumanRig(p.Looks);
-            p.Job = role;
-            p.Nerve = roll.Float();
-            p.Speed *= role switch { PersonRole.Elder => 0.78f, PersonRole.Drunk => 0.72f, _ => 1f };
+            looks[i] = life.People.Person(Wildlife.Rng.Mix(Memory.Inst.SpawnSeed, (ulong)i + 1), role, raider ? Occupancy.Raider : Occupancy.Friendly, mutation < 0.05f ? 0f : mutation, young: young, founders: founders);
+            jobs[i] = role;
+            nerve[i] = roll.Float();
         }
         // A place of copies: everyone in it is the same person.
-        if (Data.Copies && People.Count > 1)
-            foreach (Person q in People.Skip(1))
-            {
-                q.Looks = People[0].Looks;
-                q.Rig = new HumanRig(q.Looks);
-            }
+        if (Data.Copies) for (int i = 1; i < n; i++) looks[i] = looks[0];
+        var rigs = looks.Select(l => new HumanRig(l)).ToArray();
         // A few of them may not be what they seem: silent carriers, rolled as anyone is, nothing showing.
         HuskRules husks = life.Data.Husks;
-        int carriers = Carriers.Roll(husks, life.Moving.Any(s => s.Husk), life.World.Coreward, People.Count, roll);
+        int carriers = Carriers.Roll(husks, life.Moving.Any(s => s.Husk), life.World.Coreward, n, roll);
         // (Only a body the worms can take: a machine never carries them.)
-        foreach (Person q in People.Where(q => q.Looks.Figure.Stage != LifeStage.Child && Husks.CanTurn(q.Looks)).OrderBy(_ => roll.Float()).Take(carriers)) q.Carrier = true;
-        CarriersAtStart = People.Count(q => q.Carrier);
-        foreach (Person q in People) _carried.Add(new Carried());
+        var carrying = Enumerable.Range(0, n).Where(i => looks[i].Figure.Stage != LifeStage.Child && Husks.CanTurn(looks[i])).OrderBy(_ => roll.Float()).Take(carriers).ToHashSet();
         // Each to their place of work, a guard up on the lookout (Town.Placement).
-        Stations();
+        var index = Enumerable.Range(0, n).ToDictionary(i => People[i]);
+        Posting posts = Stationing(p => jobs[index[p]]);
+        // Worked out here; set on everyone on the roll's tick.
+        return () =>
+        {
+            _temper = temper;
+            for (int i = 0; i < n; i++)
+            {
+                Person p = People[i];
+                (p.Looks, p.Rig, p.Job, p.Nerve, p.Carrier) = (looks[i], rigs[i], jobs[i], nerve[i], carrying.Contains(i));
+                p.Speed *= jobs[i] switch { PersonRole.Elder => 0.78f, PersonRole.Drunk => 0.72f, _ => 1f };
+                _carried.Add(new Carried());
+            }
+            CarriersAtStart = carrying.Count;
+            Station(posts);
+        };
     }
 
     /// <summary>The region at a world point: the map's temperature (as degrees) and humidity there, and whether the world's air at the map's height there, that warm or cold, can be breathed unaided.</summary>
@@ -1505,28 +1515,31 @@ public sealed partial class Town : IKeeper
     }
 
     float _voiceIn = 2f;
-    TickJob<bool> _rolling;
+    TickJob<Action> _rolling;
     /// <summary>What they are drawn with, worked out on a worker once they are rolled (drawn: on the clock, <see cref="BuildNext"/>).</summary>
     System.Threading.Tasks.Task _preparing;
 
-    /// <summary>Everyone has been rolled, on the roll's tick: what they are drawn with is worked out from then.</summary>
-    bool Rolled
+    /// <summary>Everyone has been rolled (<see cref="TakeRoll"/>).</summary>
+    bool Rolled => _rolling == null && (People.Count == 0 || People[0].Looks != null);
+
+    /// <summary>Its node up and its people rolled: nothing from the world (a shot, a stir, a sign) reaches anyone before (<see cref="TakeRoll"/>).</summary>
+    bool Up => _view != null && Rolled;
+
+    /// <summary>
+    /// The roll set on everyone on its tick, by the town's tick alone (never a drawn frame's): its worker only works it out, so nothing
+    /// of anyone changes before (T1.11). What they are drawn with is worked out from then.
+    /// </summary>
+    void TakeRoll()
     {
-        get
-        {
-            if (_rolling != null)
+        if (_rolling == null || !_rolling.Taken(_places.Zone.Tick)) return;
+        if (_rolling.Task.IsFaulted) _places.Zone.Fault($"the townsfolk of {Memory.Site.Name}", _rolling.Task.Exception);
+        else _rolling.Task.Result();
+        _rolling = null;
+        if (People.Count > 0 && People[0].Looks != null)
+            _preparing = _places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("town bodies", () =>
             {
-                if (!_rolling.Taken(_places.Zone.Tick)) return false;
-                if (_rolling.Task.IsFaulted) _places.Zone.Fault($"the townsfolk of {Memory.Site.Name}", _rolling.Task.Exception);
-                _rolling = null;
-                if (People.Count > 0 && People[0].Looks != null)
-                    _preparing = _places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("town bodies", () =>
-                    {
-                        foreach (Person p in People) p.Ready = PersonView.Prepare(p.Rig);
-                    }));
-            }
-            return People.Count == 0 || People[0].Looks != null;
-        }
+                foreach (Person p in People) p.Ready = PersonView.Prepare(p.Rig);
+            }));
     }
 
     /// <summary>A body's act has to hold this long before another may start, s; it eases in and out at this rate a second.</summary>
@@ -1688,6 +1701,20 @@ public sealed partial class Town : IKeeper
     /// </summary>
     void Pose(Person p, int who, float away, float dt)
     {
+        Ease(p, dt);
+        Owe(p, who, away, dt);
+    }
+
+    /// <summary>The sim's, read by its falls and fights, drawn or not: seated, and the weapon up through the burst too.</summary>
+    static void Ease(Person p, float dt)
+    {
+        p.Seated = Mathf.MoveToward(p.Seated, p.Sitting ? 1f : 0f, 2.5f * dt);
+        p.Raised = Mathf.MoveToward(p.Raised, p.Aim >= 0f || p.Holding || p.Pending > 0 ? 1f : 0f, 3f * dt);
+    }
+
+    /// <summary>A pose owed their body, for the next drawn frame (<see cref="PoseFrame"/>).</summary>
+    static void Owe(Person p, int who, float away, float dt)
+    {
         p.PoseOwed += dt;
         p.PoseAway = away;
         p.PoseWho = who;
@@ -1707,11 +1734,11 @@ public sealed partial class Town : IKeeper
     int _frame;
 
     /// <summary>How many drawn frames apart a body this far off is posed: a few times a second past 150 m, and past the far range held, re-posed twice a second.</summary>
-    static int PoseFrames(float away) => away < 15f ? 1 : away < 30f ? 2 : away < 60f ? 3 : away < 150f ? 4 : away < PersonView.FarRange ? 8 : 30;
+    int PoseFrames(float away) => away < 15f ? 1 : away < 30f ? 2 : away < 60f ? 3 : away < 150f ? 4 : away < _places.Zone.Wildlife.View.PeopleFar ? 8 : 30;
 
     void PoseFrame()
     {
-        if (_view == null || !Rolled) return;
+        if (!Up) return;
         _frame++;
         Camera3D eye = GalHack.View.Viewer.Of(_view); // none: no viewer, so only those that must be are posed
         Godot.Collections.Array<Plane> frustum = eye?.GetFrustum();
@@ -1723,7 +1750,7 @@ public sealed partial class Town : IKeeper
         {
             Person p = People[i];
             // (What they hold or carry goes with the pose carried between their poses.)
-            if (p.View is { Visible: true } && p.PoseAway < PersonView.FarRange && p.View.Glide()) // (held past the far range: nothing eased between)
+            if (p.View is { Visible: true } && p.PoseAway < p.View.FarRange && p.View.Glide()) // (held past the far range: nothing eased between)
             {
                 PoseWeapon(p);
                 PoseSack(p);
@@ -1787,9 +1814,7 @@ public sealed partial class Town : IKeeper
         p.View.SyncFar(p.Pos, p.Yaw);
         bool moving = p.Now > 0.05f;
         float t = _clock + who * 1.7f;
-        p.Seated = Mathf.MoveToward(p.Seated, p.Sitting ? 1f : 0f, 2.5f * dt);
         p.Bent = Mathf.MoveToward(p.Bent, !moving && p.Working && !p.Sitting ? (p.Job == PersonRole.Medic ? 0.6f : 1f) : 0f, 2f * dt);
-        p.Raised = Mathf.MoveToward(p.Raised, p.Aim >= 0f || p.Holding || p.Pending > 0 ? 1f : 0f, 3f * dt); // (up through the burst too)
         // Looks at you if you're close and in front of them; otherwise glances about now and then.
         float look = MathF.Sin(t * 0.31f) > 0.55f ? MathF.Sin(t * 1.1f) * 0.9f : 0f;
         Vector3 toPlayer = Nearest(p.Pos, fought: false, out Vector3 you) != null ? you - p.Pos : Vector3.One * 1e3f, toShown = p.LookAt - p.Pos;

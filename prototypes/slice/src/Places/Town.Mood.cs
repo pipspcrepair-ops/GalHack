@@ -18,7 +18,7 @@ public sealed partial class Town
     /// <summary>An event at a world point reaches everyone out and about within earshot, nearer ones harder.</summary>
     public void Stir(MoodEvent e, Vector3 world, float reach = 40f)
     {
-        if (_view == null) return;
+        if (!Up) return;
         Vector3 at = Local(world);
         foreach (Person p in People)
         {
@@ -42,7 +42,7 @@ public sealed partial class Town
     /// </summary>
     public void Gunfire(Vector3 world, float radius, Vector3 dir, object by)
     {
-        if (_view == null || by is Person { Town: var own } && own == this || by is Creature { Keeper: var k } && k == this) return;
+        if (!Up || by is Person { Town: var own } && own == this || by is Creature { Keeper: var k } && k == this) return;
         var shot = new WorldNoise { Position = Local(world), Radius = radius, Dir = dir };
         bool at = Covers(world);
         foreach (Person p in People)

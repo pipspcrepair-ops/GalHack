@@ -45,6 +45,8 @@ public sealed class SimArms
         public Node3D On;
         public bool Mounted;
         public Rng Rng;
+        /// <summary>How far the muzzle stands from the hand along the weapon's line, metres (the model's own, at the body's arm scale).</summary>
+        public float Reach;
         /// <summary>How long the next round has waited for the weapon to come onto its mark, and how far off the mark the last round left, degrees.</summary>
         public float Held, LastOff;
     }
@@ -67,7 +69,8 @@ public sealed class SimArms
 
     SurfaceZone Zone => _host.Game.Zone;
     WildlifePatch Patch => Zone?.Wildlife;
-    float Now => (float)Time.GetTicksMsec() / 1000f;
+    /// <summary>The sims' fighting clock: physics ticks, never the wall clock (two runs of one seed look at the same moments).</summary>
+    float _now;
 
     /// <summary>Its kit (made the first time it's asked): null for anything that fights with its body alone.</summary>
     public Kit KitOf(Creature c)
@@ -81,6 +84,7 @@ public sealed class SimArms
         if (def == null) return null;
         var rng = Rng.For(s.Seed, "arms", c.Id);
         k = new Kit { Clip = Clip.Of(def, Zone.Data.Items, def.Delivery == Delivery.Strike ? 0 : rng.Int(1, 3)), Mounted = s.Mechanical, Rng = rng };
+        k.Reach = def.Delivery == Delivery.Strike || s.Figure == null ? 0.1f : -GunLook.Build(def).Muzzle.Z * HumanBody.ArmScale(s.Figure);
         _kits.Add(c, k);
         return k;
     }
@@ -102,9 +106,9 @@ public sealed class SimArms
         float range = k.Clip.Range;
         if ((aim - at).Length() > range) return 0f;
         // A clear line from where its gun is (looked at a few times a second, not every think).
-        if (Now - k.LookedAt > 0.35f)
+        if (_now - k.LookedAt > 0.35f)
         {
-            k.LookedAt = Now;
+            k.LookedAt = _now;
             Vector3 from = Muzzle(c, k, origin);
             k.Clear = Patch.Zone.Query.Clear(from, aim, Mask.ShotStop); // (what stops a shot: a trunk it took cover by, a crown's leaves)
             // And no body in it but its target's: it never fires through a friend (FireLine).
@@ -151,22 +155,21 @@ public sealed class SimArms
     }
 
     /// <summary>
-    /// Where its shots leave: the muzzle of the model in its hand or on its mount as drawn; a bow (the body's own), or a gun
-    /// not drawn, from the hand along the weapon's line as the rig holds it, else its chest ahead of it: raised as far as its
-    /// body is drawn over the sim's ground (far off it stands on the coarser far land), never at its feet.
+    /// Where its shots leave, from the sim alone, drawn or not (ARCHITECTURE.md rule 12): out along the weapon's line from the
+    /// hand as its sim rig holds it, as far as its muzzle stands; else its chest ahead of it, never at its feet. The flash is
+    /// drawn at the model's own muzzle (<see cref="ArmsHost.FireFrom"/>).
     /// </summary>
     public Vector3 Muzzle(Creature c, Kit k, Vector3 origin)
     {
-        if (k.Model != null && GodotObject.IsInstanceValid(k.Model.Muzzle) && k.Model.Muzzle.IsVisibleInTree()) return k.Model.Muzzle.GlobalPosition;
-        Vector3 lift = Vector3.Up * (Patch?.View.DrawnLift(c) ?? 0f);
-        if (c.Rig is HumanRig hr && hr.WeaponLine.LengthSquared() > 0.5f) return hr.WeaponGrip + hr.WeaponLine * 0.1f + origin + lift;
+        if (c.Rig is HumanRig hr && hr.WeaponLine.LengthSquared() > 0.5f) return hr.WeaponGrip + hr.WeaponLine * k.Reach + origin;
         float h = c.Species.Figure?.Height ?? c.Species.BodyHeight;
-        return c.Position + origin + lift + Vector3.Up * h * 0.75f + c.Forward * 0.5f;
+        return c.Position + origin + Vector3.Up * h * 0.75f + c.Forward * 0.5f;
     }
 
     /// <summary>Every physics tick: bursts under way go round by round, and new bodies in view get their weapon drawn.</summary>
     public void Tick(float dt)
     {
+        _now += dt;
         if (Patch == null) return;
         for (int i = _firing.Count - 1; i >= 0; i--)
         {
