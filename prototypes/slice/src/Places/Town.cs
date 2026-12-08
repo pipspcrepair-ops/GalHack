@@ -1522,6 +1522,9 @@ public sealed partial class Town : IKeeper
     /// <summary>Everyone has been rolled (<see cref="TakeRoll"/>).</summary>
     bool Rolled => _rolling == null && (People.Count == 0 || People[0].Looks != null);
 
+    /// <summary>Its node up and its people rolled: nothing from the world (a shot, a stir, a sign) reaches anyone before (<see cref="TakeRoll"/>).</summary>
+    bool Up => _view != null && Rolled;
+
     /// <summary>
     /// The roll set on everyone on its tick, by the town's tick alone (never a drawn frame's): its worker only works it out, so nothing
     /// of anyone changes before (T1.11). What they are drawn with is worked out from then.
@@ -1735,7 +1738,7 @@ public sealed partial class Town : IKeeper
 
     void PoseFrame()
     {
-        if (_view == null || !Rolled) return;
+        if (!Up) return;
         _frame++;
         Camera3D eye = GalHack.View.Viewer.Of(_view); // none: no viewer, so only those that must be are posed
         Godot.Collections.Array<Plane> frustum = eye?.GetFrustum();
