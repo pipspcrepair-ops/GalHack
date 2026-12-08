@@ -157,6 +157,10 @@ public partial class PoiPlaces : Node3D
     /// <summary>Starts the worst-frame figures over (measurements).</summary>
     public void ResetWorst() => WorstStepMs = WorstFrameMs = 0;
 
+    /// <summary>Looks a room's dressing found not yet warm (<see cref="WarmAhead"/> had not reached them) and finished on the tick, and the most one took, ms (checks read and clear them).</summary>
+    public int ColdLooks;
+    public double ColdWorstMs;
+
     /// <summary>The distance from a point to a site's footprint, on the planet (nearest copy).</summary>
     public float DistanceTo(PoiSite site, Vector3 p)
     {

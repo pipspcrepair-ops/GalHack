@@ -153,8 +153,8 @@ public partial class PopRoute
         GD.Print($"SPLIT {name} drawn at the end: {DrawnCensus()}");
         if (_allocTypes != null) GD.Print($"SPLIT {name} {(_allocTypes.MainOnly ? "the main thread" : "every thread")} allocated, by type: {_allocTypes.Take(24)}");
         GD.Print($"SPLIT {name} places' frame work, ms a frame (worst one): {string.Join(", ", Slice.Places.Place.PartNames.Select((p, i) => string.Create(CultureInfo.InvariantCulture, $"{p} {Slice.Places.Place.PartMs[i] / Math.Max(1, _frameSplit.Frames.Count):F2} ({Slice.Places.Place.PartWorst[i]:F1})")))}");
-        GD.Print($"SPLIT {name} places' longest single steps: {string.Join(", ", Slice.Places.Place.PartNames.Select((p, i) => string.Create(CultureInfo.InvariantCulture, $"{p} {Slice.Places.Place.StepWorst[i]:F1} ({Slice.Places.Place.StepWhat[i] ?? "-"})")))}; looks found cold by the dressing {Slice.Places.Place.ColdLooks} (most {Slice.Places.Place.ColdWorstMs:F1} ms)");
-        (Slice.Places.Place.ColdLooks, Slice.Places.Place.ColdWorstMs) = (0, 0);
+        GD.Print($"SPLIT {name} places' longest single steps: {string.Join(", ", Slice.Places.Place.PartNames.Select((p, i) => string.Create(CultureInfo.InvariantCulture, $"{p} {Slice.Places.Place.StepWorst[i]:F1} ({Slice.Places.Place.StepWhat[i] ?? "-"})")))}; looks found cold by the dressing {_game.Places.ColdLooks} (most {_game.Places.ColdWorstMs:F1} ms)");
+        (_game.Places.ColdLooks, _game.Places.ColdWorstMs) = (0, 0);
         var down = Slice.Places.PoiPlaces.TakenDown;
         if (down.Count > 0) GD.Print(string.Create(CultureInfo.InvariantCulture, $"SPLIT {name} places taken down: {down.Count}, ms each mean {down.Average(d => d.Ms):F1} (most {down.Max(d => d.Ms):F1}), pieces each mean {down.Average(d => d.Pieces):F0}, longest piece {down.Max(d => d.Worst):F2} ms ({down.MaxBy(d => d.Worst).Name})"));
         down.Clear();

@@ -491,10 +491,6 @@ public partial class Place
         return MathF.Sqrt(dx * dx + dz * dz + dy * dy);
     }
 
-    /// <summary>Looks a room's dressing found not yet warm (WarmAhead had not reached them) and finished on the tick, and the most one took, ms (checks read and clear them).</summary>
-    public static int ColdLooks;
-    public static double ColdWorstMs;
-
     /// <summary>Pieces of a room dressed a step, and steps a tick of a large place's room by room (the room's collision and wires a step of their own).</summary>
     const int PiecesPerStep = 3, DressStepsPerTick = 1;
 
@@ -597,8 +593,8 @@ public partial class Place
             {
                 long cold = System.Diagnostics.Stopwatch.GetTimestamp();
                 while (!decor.Meshes.Warm(pl.Look)) { }
-                ColdLooks++;
-                ColdWorstMs = Math.Max(ColdWorstMs, (System.Diagnostics.Stopwatch.GetTimestamp() - cold) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+                Places.ColdLooks++;
+                Places.ColdWorstMs = Math.Max(Places.ColdWorstMs, (System.Diagnostics.Stopwatch.GetTimestamp() - cold) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             var at = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, pl.Y, pl.Z));
