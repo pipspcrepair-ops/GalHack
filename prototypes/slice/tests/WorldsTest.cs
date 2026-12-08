@@ -11,6 +11,7 @@ using Godot;
 using PlanetSurface;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Places;
 using Slice.Worlds;
 using Slice.Surface;
 using Slice.Ui;
@@ -445,6 +446,7 @@ public partial class WorldsTest : Node
     IEnumerable<int> FarApart(SurfaceZone surface, bool timed)
     {
         Vector3 here = _game.Survivor.WorldFeet, far = Vector3.Zero;
+        int alone = LifeRound(surface, here); // the local sleeper's life with the second beside them, before they part
         float sea = surface.Planet.Source.WaterLevel;
         for (int i = 0; i < 16 && far == Vector3.Zero; i++)
         {
@@ -481,11 +483,118 @@ public partial class WorldsTest : Node
             cpu.Sort();
             GD.Print($"FRAMECOST walking with two points on one world, {apart:F0} m apart: median {cpu[cpu.Count / 2]:F1} ms, p99 {cpu[(int)(cpu.Count * 0.99)]:F1} ms, worst {cpu[^1]:F1} ms of main thread CPU over {cpu.Count} frames ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
         }
+        foreach (int x in LifeRoundEach(surface, alone)) yield return x;
+        foreach (int x in PlacesRoundEach(surface)) yield return x;
         Occupy(surface, _secondFeet);
         for (int i = 0; i < 60 * 10 && !surface.Streamer.CollisionAround(_second.Body.WorldFeet, 1); i++) yield return 0;
     }
 
     const int TerrainStreamerColumns = PlanetSurface.Terrain.TerrainStreamer.Interest.Columns;
+
+    /// <summary>Wild life alive within the spawn distance of a spot, in the patch holding it (-1: no patch holds it).</summary>
+    static int LifeRound(SurfaceZone z, Vector3 at)
+    {
+        WildlifePatch wild = z.Wildlife;
+        if (wild.Holder(at) is not { } p) return -1;
+        return wild.WildAlive(p, p.PatchLocal(z.Planet.NearestCopy(at, p.Origin)), wild.AroundYou);
+    }
+
+    static float Flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+
+    /// <summary>
+    /// A lightning storm forced on a world, one cell kept over each spot every tick (and no other) so every bolt comes down round a
+    /// point by that point's own charge, till one has landed within a bolt's reach of each spot or a minute has gone: the bolts near
+    /// each, and all (an airless world's still sky has none, and isn't waited on).
+    /// </summary>
+    IEnumerable<int> Storm(SurfaceZone z, Func<Vector3>[] spots, int[] near)
+    {
+        Weather.Model.WeatherSim sky = z.Weather.Sim;
+        float reach = sky.Data.Lightning.StrikeOffset + sky.Data.Lightning.Radius;
+        void Struck(Weather.Model.WeatherEvent e)
+        {
+            if (e.Kind != Weather.Model.WeatherEventKind.LightningStrike) return;
+            near[^1]++;
+            var at = new Vector3(e.Position.X, e.Position.Y, e.Position.Z);
+            for (int k = 0; k < spots.Length; k++)
+                if (Flat(z.Planet.NearestCopy(at, spots[k]()), spots[k]()) <= reach) near[k]++;
+        }
+        z.Weather.Happened += Struck;
+        sky.Snap(Weather.Model.WeatherKind.Thunderstorm);
+        for (int i = 0; i < 60 * 60 && !sky.IsStill && near.Take(spots.Length).Any(n => n == 0); i++)
+        {
+            sky.ClearCells();
+            foreach (Func<Vector3> spot in spots) sky.AddCell(spot() with { Y = 0f }, 1f);
+            yield return 0;
+        }
+        sky.ClearCells();
+        z.Weather.Happened -= Struck;
+        sky.Snap(Weather.Model.WeatherKind.Clear);
+    }
+
+    /// <summary>
+    /// T2.4 slice 3a, two points far apart on one world: each sleeper has wild life round them in the patch that holds them, and is
+    /// a target there, the local sleeper's no thinner than with the second beside them; and in a storm, bolts land round each, by
+    /// each one's own charge (ARCHITECTURE.md 8: hazards near a point are simulated). Nothing of either stops the other's.
+    /// </summary>
+    IEnumerable<int> LifeRoundEach(SurfaceZone surface, int alone)
+    {
+        WildlifePatch wild = surface.Wildlife;
+        Slice.Player.Sleeper local = _game.Local;
+        Vector3 A() => _game.Survivor.WorldFeet;
+        Vector3 B() => _second.Body.WorldFeet;
+        // A lifeless world (no air, or none rolled) keeps none round either: each still a target in the patch holding them.
+        bool lifeless = !surface.HasLife || wild.Life == null;
+        int a = 0, b = 0, waited = 0;
+        bool targets = false, kept = false;
+        for (; waited < 60 * 60 && !kept; waited++) // (a merged square's ground bakes on a worker: up to half a minute under load)
+        {
+            a = LifeRound(surface, A());
+            b = LifeRound(surface, B());
+            targets = wild.Holder(A()) is { } pa && pa.Sim.Targets.Contains(local.Target) && wild.Holder(B()) is { } pb && pb.Sim.Targets.Contains(_second.Target);
+            kept = targets && (lifeless ? a == 0 && b == 0 : a > 0 && b > 0 && a * 2 >= alone);
+            if (!kept) yield return 0;
+        }
+        Check(kept,
+            $"two sleepers far apart on one world both have ground and life: {a} wild creatures within {wild.AroundYou:F0} m of the local sleeper ({alone} with the second beside them), {b} of the second {Flat(A(), B()):F0} m off, each a target in the patch holding them ({targets}; {wild.Patches.Count} patches), in {waited} ticks{(lifeless ? " (a lifeless world: none to keep)" : "")}");
+        var near = new int[3];
+        foreach (int x in Storm(surface, new Func<Vector3>[] { A, B }, near)) yield return x;
+        bool still = surface.Weather.Sim.IsStill;
+        Check(still ? !surface.HasAir && near[2] == 0 : near[0] > 0 && near[1] > 0,
+            $"two sleepers far apart on one world both have weather hazards that can reach them: in a lightning storm {near[0]} bolts within reach of the local sleeper, {near[1]} of the second {Flat(A(), B()):F0} m off, of {near[2]}{(still ? " (an airless world's still sky: none)" : "")}");
+    }
+
+    /// <summary>
+    /// T2.4 slice 3a, places stand round each point: the second sleeper set beside a place that isn't standing, well out of the local
+    /// sleeper's reach, and it stands up round them, at its copy nearest them.
+    /// </summary>
+    IEnumerable<int> PlacesRoundEach(SurfaceZone surface)
+    {
+        PoiPlaces places = _game.Places;
+        Vector3 here = _game.Survivor.WorldFeet, by = Vector3.Zero;
+        float sea = surface.Planet.Source.WaterLevel;
+        PlanetSurface.Poi.PoiSite site = null;
+        foreach (PlanetSurface.Poi.PoiSite s in surface.Planet.Pois.Where(s => s.Layout != null && places.PlaceOf(s) == null && places.DistanceTo(s, here) > 1200f).OrderBy(s => places.DistanceTo(s, here)))
+        {
+            var lo = s.Footprint.Min;
+            var hi = s.Footprint.Max;
+            Vector3 c = surface.Planet.NearestCopy(new Vector3((lo.X + hi.X + 1) * 0.5f, 0f, (lo.Z + hi.Z + 1) * 0.5f), here);
+            float out_ = new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length() * 0.5f + 25f;
+            for (int i = 0; i < 8 && by == Vector3.Zero; i++)
+            {
+                Vector3 p = c + new Vector3(MathF.Cos(i * MathF.Tau / 8f), 0f, MathF.Sin(i * MathF.Tau / 8f)) * out_;
+                if (surface.Grounds.Top(p.X, p.Z) > sea + 1f) by = p;
+            }
+            if (by != Vector3.Zero) { site = s; break; }
+        }
+        if (!Check(site != null, "places stand round each point: a place with dry ground beside it over 1200 m off the local sleeper")) yield break;
+        Occupy(surface, by);
+        Place stood = null;
+        int waited = 0;
+        for (; waited < 60 * 60 && (stood = places.PlaceOf(site)) is not { Ready: true }; waited++) yield return 0;
+        Vector3 b = _second.Body.WorldFeet;
+        Check(stood is { Ready: true } && Flat(stood.GlobalPosition, b) < new Vector2(site.Footprint.Max.X - site.Footprint.Min.X + 1, site.Footprint.Max.Z - site.Footprint.Min.Z + 1).Length() + 60f,
+            $"places stand round each point: the {site.Family.Name} {places.DistanceTo(site, b):F0} m from the second sleeper and {places.DistanceTo(site, here):F0} m from the local one stands built round them in {waited} ticks ({(stood == null ? "not begun" : stood.Ready ? $"at {Flat(stood.GlobalPosition, b):F0} m from them" : "still building")}; {places.Standing.Count} standing)");
+    }
 
     // ---- The seam ------------------------------------------------------------------------------
 
@@ -516,6 +625,7 @@ public partial class WorldsTest : Node
         Check(_second.Body.Zone == surface && !Driver.Parked(surface) && ticks.Count - ticked >= 55,
             $"with the local sleeper in orbit and a second sleeper on the start world, the start world keeps ticking: {ticks.Count - ticked} ticks in 60 frames ({(Driver.Parked(surface) ? "parked" : "running")})");
         ticks.QueueFree();
+        foreach (int x in Undrawn(surface)) yield return x;
         // The second sleeper logs off a while: the start world parks, and what it costs running is the difference.
         _second.Connected = false;
         double loggedOff = _game.Clock;
@@ -559,6 +669,34 @@ public partial class WorldsTest : Node
                 $"a descent onto a world another connected sleeper keeps running comes down onto ground streamed under it ({(ranThrough ? "running" : "parked")} all the way down, {(v.Zone == surface ? "down" : "still in " + v.Zone.Name)}, its ground drawn under the crossing {drawnUnder}, collision round the Skiff half a second on {surface.Streamer.CollisionAround(under, 1)}, the second sleeper {_second.Body.WorldFeet.DistanceTo(under):F0} m off)")) yield break;
         foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
         NothingPhysicalOutsideAWorld(); // and after the crossings, what goes with the sleeper included
+    }
+
+    /// <summary>
+    /// T2.4 slice 3a, an undrawn world (the local sleeper in orbit; ARCHITECTURE.md rule 12: it simulates only): the life and hazards
+    /// round the second sleeper on it go on, simulated, not drawn. The patch holding them steps on the world's ticks and holds wild life
+    /// round them, a storm's bolts land round them, and the creatures' view is never synced.
+    /// </summary>
+    IEnumerable<int> Undrawn(SurfaceZone surface)
+    {
+        WildlifePatch wild = surface.Wildlife;
+        Vector3 B() => _second.Body.WorldFeet;
+        double viewMs = wild.ViewMs;
+        bool drawn = _game.Drawn == surface;
+        bool lifeless = !surface.HasLife || wild.Life == null; // (none to keep: its patch still steps)
+        LifePatch held = wild.Holder(B());
+        float was = held?.Sim.Time ?? 0f;
+        int life = 0, waited = 0;
+        for (; waited < 60 * 20 && (waited < 60 || !lifeless && (life = LifeRound(surface, B())) <= 0); waited++) yield return 0;
+        float stepped = (wild.Holder(B())?.Sim.Time ?? 0f) - was;
+        Check(held != null && wild.Holder(B()) == held && stepped > 0.9f && (lifeless ? life == 0 : life > 0) && held.Sim.Targets.Contains(_second.Target),
+            $"an undrawn world keeps its life round its sleeper: the patch holding the second sleeper stepped {stepped:F2} s in {waited} ticks, {life} wild creatures within {wild.AroundYou:F0} m of them, they its target ({held?.Sim.Targets.Contains(_second.Target)}), the world drawn {(drawn ? "is this one" : "another")}{(lifeless ? " (a lifeless world: none to keep)" : "")}");
+        var near = new int[2];
+        foreach (int x in Storm(surface, new Func<Vector3>[] { B }, near)) yield return x;
+        bool still = surface.Weather.Sim.IsStill;
+        Check(still ? !surface.HasAir && near[1] == 0 : near[0] > 0,
+            $"an undrawn world keeps its hazards round its sleeper: in a lightning storm {near[0]} bolts within reach of the second sleeper, of {near[1]}{(still ? " (an airless world's still sky: none)" : "")}");
+        Check(!drawn && _game.Drawn != surface && wild.ViewMs == viewMs,
+            $"an undrawn world is simulated, not drawn: the world drawn is {_game.Drawn?.Name}, its creatures' view synced for {wild.ViewMs - viewMs:F2} ms meanwhile");
     }
 
     // ---- Worlds let go of under load ------------------------------------------------------------

@@ -29,7 +29,7 @@ public partial class WildlifePatch
     readonly List<Haunt> _haunts = new();
     /// <summary>The places whose haunts are in: each as soon as it has been built (PoiBuilds).</summary>
     readonly HashSet<PoiSite> _haunted = new();
-    float _hauntClock;
+    long _hauntRolls;
 
     /// <summary>How far from a haunt its kinds are brought in at most, beyond its own radius, m.</summary>
     const float HauntReach = 30f;
@@ -88,32 +88,33 @@ public partial class WildlifePatch
     }
 
     /// <summary>
-    /// Every few seconds, the haunts near you short of their kinds get one group more: put down round
-    /// the haunt (outside its place, on open ground), away from you and out of your sight, their home
-    /// the haunt. Nothing appears where you are looking, as with every refill.
+    /// Every few seconds, the haunts near a point short of their kinds get one group more: put down round
+    /// the haunt (outside its place, on open ground), away from everyone and out of sight, their home
+    /// the haunt. Nothing appears where the eye is looking, as with every refill.
     /// </summary>
-    void Haunting(float dt)
+    void Haunting(Keeping k, float dt)
     {
-        if (_frozen || _sleepers.Count == 0) return;
-        if ((_hauntClock += dt) < 4f) return;
-        _hauntClock = 0f;
+        LifePatch p = k.Patch;
+        if (_frozen || p == null) return;
+        if ((k.HauntClock += dt) < 4f) return;
+        k.HauntClock = 0f;
         MakeHaunts();
         if (_haunts.Count == 0) return;
-        Vector3 you = Around, youZone = FromPatch(you);
-        float edge = Sim.Terrain.HalfSize - 20f;
+        Vector3 youZone = Nearest(k.At, p), you = p.PatchLocal(youZone);
+        float edge = p.Half - 20f;
         foreach (Haunt h in _haunts)
         {
-            Vector3 at = PatchLocal(_planet.NearestCopy(h.At, youZone));
+            Vector3 at = p.PatchLocal(_planet.NearestCopy(h.At, youZone));
             float away = WildSim.Flat(at - you).Length();
             if (away > AroundYou + h.Radius || MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge) continue;
             int there = 0;
-            foreach (Creature c in Sim.Creatures)
+            foreach (Creature c in p.Sim.Creatures)
                 if (!c.Removed && !c.Dead && h.Kinds.Contains(c.Species.Adult ?? c.Species) && WildSim.Flat(c.Position - at).Length() < h.Radius + HauntReach + 20f) there++;
             if (there >= h.Want) continue;
-            var rng = Rng.For(Life.Seed, "haunt", ++_refills);
+            var rng = Rng.For(Life.Seed, "haunt", ++_hauntRolls);
             Species s = h.Kinds[rng.Int(0, h.Kinds.Count - 1)];
             int count = Math.Min(h.Want - there, Math.Max(1, rng.Int(Math.Min(s.GroupMin, 3), Math.Min(3, s.GroupMax))));
-            if (PutAt(s, count, at, h.Radius, h.Radius + HauntReach, rng) is { Count: > 0 } group)
+            if (PutAt(p, s, count, at, h.Radius, h.Radius + HauntReach, rng) is { Count: > 0 } group)
             {
                 foreach (Creature c in group) c.Home = at;
                 Keep(group);
@@ -126,10 +127,10 @@ public partial class WildlifePatch
     const float FootCell = 64f;
 
     /// <summary>
-    /// Whether a point (patch frame) is on a place's ground: inside its footprint or within a margin
+    /// Whether a point (zone frame) is on a place's ground: inside its footprint or within a margin
     /// of it. Nothing that walks is put down there, standing or not: it would start inside its walls.
     /// </summary>
-    public bool OnPlace(Vector3 at, float margin)
+    public bool OnPlace(Vector3 zone, float margin)
     {
         if (_planet == null) return false;
         if (_footprints == null)
@@ -149,25 +150,25 @@ public partial class WildlifePatch
                 }
             }
         }
-        Vector3 w = _planet.Canonical(FromPatch(at));
+        Vector3 w = _planet.Canonical(zone);
         if (!_footprints.TryGetValue(((int)MathF.Floor(w.X / FootCell), (int)MathF.Floor(w.Z / FootCell)), out var near)) return false;
         foreach (var (mid, hx, hz) in near)
             if (MathF.Abs(w.X - mid.X) <= hx + margin && MathF.Abs(w.Z - mid.Z) <= hz + margin) return true;
         return false;
     }
 
-    /// <summary>A group put down in a ring round a point (patch frame), on open ground, out of your way and sight; the group, or null.</summary>
-    List<Creature> PutAt(Species s, int count, Vector3 center, float inner, float outer, Rng rng)
+    /// <summary>A group put down in a ring round a point (a patch's frame), on open ground, out of everyone's way and sight; the group, or null.</summary>
+    List<Creature> PutAt(LifePatch p, Species s, int count, Vector3 center, float inner, float outer, Rng rng)
     {
-        float spread = Sim.GroupRadius(s, count), edge = Sim.Terrain.HalfSize - 20f;
+        float spread = p.Sim.GroupRadius(s, count), edge = p.Half - 20f;
         for (int attempt = 0; attempt < 12; attempt++)
         {
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(inner, MathF.Max(inner + 1f, outer));
             var at = new Vector3(center.X + MathF.Cos(a) * r, 0f, center.Z + MathF.Sin(a) * r);
-            if (MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge || !Open(s, at, spread) || !Clear(at, spread)) continue;
-            Vector3 spot = Sim.FreeSpot(at, rng);
-            if (!Open(s, spot, 0f)) continue;
-            List<Creature> group = Sim.SpawnGroup(s, spot, count, p => Clear(p, 0f) && Open(s, p, 0f));
+            if (MathF.Abs(at.X) > edge || MathF.Abs(at.Z) > edge || !Open(p, s, at, spread) || !Clear(p, at, spread)) continue;
+            Vector3 spot = p.Sim.FreeSpot(at, rng);
+            if (!Open(p, s, spot, 0f)) continue;
+            List<Creature> group = p.Sim.SpawnGroup(s, spot, count, q => Clear(p, q, 0f) && Open(p, s, q, 0f));
             if (group.Count > 0) return group;
         }
         return null;

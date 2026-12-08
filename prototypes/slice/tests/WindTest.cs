@@ -737,12 +737,12 @@ public partial class WindTest : Node
         // creatures set down are left behind in the old one as it hands over (and are not followed).
         for (int i = 0, steady = 0; i < 1200 && steady < 120; i++)
         {
-            int was = patch.Patches;
+            int was = patch.Baked;
             yield return 0;
             Vector3 feet = Me.WorldFeet;
             bool round = patch.Sim != null && new Vector2(feet.X - patch.Origin.X, feet.Z - patch.Origin.Z).Length() < patch.Sim.Terrain.HalfSize * 0.5f
                          && new Vector2(at.X - patch.Origin.X, at.Z - patch.Origin.Z).Length() < patch.Sim.Terrain.HalfSize * 0.5f;
-            steady = round && patch.Patches == was ? steady + 1 : 0;
+            steady = round && patch.Baked == was ? steady + 1 : 0;
         }
         patch.Frozen = false;
         var picks = new[] { species[0], species[species.Count / 2], species[^1] }.Distinct().ToList();

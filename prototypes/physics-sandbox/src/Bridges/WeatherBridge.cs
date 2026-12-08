@@ -31,8 +31,11 @@ public sealed class WeatherBridge : IForceProvider
     public WeatherSim Sim { get; }
     public ForceModule Forces { get; } = new();
 
-    /// <summary>Where hazards happen: around the player.</summary>
-    public System.Func<N.Vector3> Observer = static () => N.Vector3.Zero;
+    /// <summary>Where hazards happen: round each of the world's interest points, filled in each step in a fixed order (ARCHITECTURE.md 8).</summary>
+    public System.Action<List<N.Vector3>> Points = static _ => { };
+
+    readonly List<N.Vector3> _points = new();
+    readonly List<GVector3> _at = new();
 
     /// <summary>Weather off: no wind, no tornadoes (the force module still steps).</summary>
     public bool Calm;
@@ -68,8 +71,11 @@ public sealed class WeatherBridge : IForceProvider
     public void ApplyForces(PhysicsWorld world, float dt)
     {
         _world = world;
-        N.Vector3 o = Observer();
-        Sim.Step(dt, new GVector3(o.X, o.Y, o.Z));
+        _points.Clear();
+        Points(_points);
+        _at.Clear();
+        foreach (N.Vector3 p in _points) _at.Add(new GVector3(p.X, p.Y, p.Z));
+        Sim.Step(dt, _at);
         Glue.Sync(Sim, Forces);
         if (Calm) Forces.Vortices.Clear();
         Forces.Step(dt);

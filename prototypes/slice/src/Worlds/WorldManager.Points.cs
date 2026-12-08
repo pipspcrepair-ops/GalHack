@@ -119,10 +119,11 @@ public partial class WorldManager
     /// <summary>A sleeper's body as a collision point: their feet, or the bike or vessel they ride (the streamer reaches ahead along its way).</summary>
     static TerrainStreamer.Interest PointOf(Survivor b, bool waiting)
     {
-        Vector3 at = b.WorldFeet, moving = b.Body.Velocity.ToGodot();
-        if (b.OnBike is Vehicles.HoverBike bike) (at, moving) = (bike.Position, bike.Velocity);
-        else if (b.Seated is Vessels.Vessel v) (at, moving) = (v.Body.Position.ToGodot(), v.Body.Velocity.ToGodot());
+        Vector3 at = PointAt(b), moving = b.OnBike is Vehicles.HoverBike bike ? bike.Velocity : b.Seated is Vessels.Vessel v ? v.Body.Velocity.ToGodot() : b.Body.Velocity.ToGodot();
         bool still = waiting || b.HeldAt != null || b.Seated?.Controller?.Frozen == true;
         return new TerrainStreamer.Interest(at, TerrainStreamer.Interest.Columns, moving, still);
     }
+
+    /// <summary>Where a sleeper's body is as a point (zone frame): their feet, or the bike or vessel they ride.</summary>
+    public static Vector3 PointAt(Survivor b) => b.OnBike is Vehicles.HoverBike bike ? bike.Position : b.Seated is Vessels.Vessel v ? v.Body.Position.ToGodot() : b.WorldFeet;
 }

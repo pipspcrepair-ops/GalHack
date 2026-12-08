@@ -35,8 +35,17 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     WeatherBridge _bridge;
     public WeatherSim Sim => Bridge.Sim;
 
-    /// <summary>Where hazards happen: around the player.</summary>
-    public Func<Vector3> Observer = () => Vector3.Zero;
+    /// <summary>Where hazards happen: round each of the world's interest points (ARCHITECTURE.md 8), drawn or not.</summary>
+    IReadOnlyList<PlanetSurface.Terrain.TerrainStreamer.Interest> Points => Zone.Game.Worlds.PointsOn(Zone);
+
+    /// <summary>The world's first point (or its start with none): where its front, cells and dust storms form, and an undrawn world's funnels are placed from.</summary>
+    Vector3 First => Points is { Count: > 0 } p ? p[0].At : Zone.Start;
+
+    /// <summary>The bridge's points: the world's, in their fixed order.</summary>
+    void FillPoints(List<System.Numerics.Vector3> into)
+    {
+        foreach (var p in Points) into.Add(p.At.ToNumerics());
+    }
 
     /// <summary>Something happened (a strike, a funnel forming): the game warns and applies it.</summary>
     public event Action<WeatherEvent> Happened;
@@ -107,7 +116,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     /// <summary>A strike was seen: its thunder arrives when the sound has come that far.</summary>
     public void Thunder(Vector3 at)
     {
-        float distance = (Camera?.GlobalPosition ?? Observer()).DistanceTo(at);
+        float distance = (Camera?.GlobalPosition ?? First).DistanceTo(at);
         _thunder.Add((ThunderDelay(distance), at, distance));
     }
 
@@ -469,7 +478,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         if (!Zone.HasAir)
         {
             World = WorldWeather.Neutral;
-            Bridge = new WeatherBridge(WeatherSim.Still(data)) { Observer = () => Observer().ToNumerics() };
+            Bridge = new WeatherBridge(WeatherSim.Still(data)) { Points = FillPoints };
             return;
         }
         PlanetWorld planet = _planet = Zone.Planet;
@@ -496,7 +505,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         sim.OpenWater = (x, z) => OpenWater(planet, x, z);
         sim.Land = LandOf(planet, data.Regions);
         sim.MeanWarmth = planet.Map.Temperature.Average();
-        Bridge = new WeatherBridge(sim) { Observer = () => Observer().ToNumerics() };
+        Bridge = new WeatherBridge(sim) { Points = FillPoints };
         Zone.Physics.ForceProviders.Add(Bridge);
     }
 
@@ -627,7 +636,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
                 if (t.Touchdown && t.Strength > 0.25f && t.Kind != TornadoKind.DustDevil) Ravage(t);
         }
         Gust((float)delta);
-        WindFells(Observer(), (float)delta);
+        WindFells((float)delta);
     }
 
     float _ravageTimer;
@@ -647,7 +656,10 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     /// </summary>
     void Ravage(Tornado t)
     {
-        Vector3 at = _planet.NearestCopy(_planet.Canonical(t.Position), Observer());
+        Vector3 near = First;
+        foreach (var p in Points)
+            if (Wildlife.WildSim.Flat(_planet.NearestCopy(t.Position, p.At) - p.At).Length() < Wildlife.WildSim.Flat(_planet.NearestCopy(t.Position, near) - near).Length()) near = p.At;
+        Vector3 at = _planet.NearestCopy(_planet.Canonical(t.Position), near);
         float reach = t.Rules.CaptureRadius * 1.6f;
         _torn.Clear();
         foreach (var (solid, offset) in Zone.Streamer.SolidsNear(at, reach))
@@ -775,16 +787,22 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     float _treeGust;
 
     /// <summary>
-    /// Wind strong enough snaps or blows over trees near the player, the weaker ones first: a tree goes
+    /// Wind strong enough snaps or blows over trees near each point, the weaker ones first: a tree goes
     /// when the wind's push on its crown, by its size, beats what its trunk holds. A hurricane's gusts take
-    /// the odd tree round you; a gale none. One at a time, a few a minute at most.
+    /// the odd tree round you; a gale none. One at a time round each, a few a minute at most.
     /// </summary>
-    void WindFells(Vector3 near, float dt)
+    void WindFells(float dt)
     {
         if ((_treeGust -= dt) > 0f) return;
         _treeGust = 1.5f;
+        if (Bridge.Calm) return;
+        foreach (var p in Points) FellNear(p.At);
+    }
+
+    void FellNear(Vector3 near)
+    {
         float wind = Sim.WindAt(near).Length();
-        if (wind < 30f || Bridge.Calm) return;
+        if (wind < 30f) return;
         foreach (var (solid, offset) in Zone.Streamer.SolidsNear(near, 70f))
         {
             if (!solid.Fellable) continue;
@@ -805,18 +823,21 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     void ThrowCreatures(Tornado t, Vector3 at, float reach)
     {
-        WildlifePatch patch = Zone.Wildlife;
-        Vector3 centre = patch.PatchLocal(at);
-        foreach (Wildlife.Creature c in patch.Sim.Creatures)
+        foreach (LifePatch patch in Zone.Wildlife.Patches)
         {
-            Vector3 d = c.Position - centre;
-            var flat = new Vector2(d.X, d.Z);
-            float r = flat.Length();
-            if (c.Thrown || r > reach) continue;
-            Vector2 radial = r > 0.01f ? flat / r : Vector2.Right;
-            var around = new Vector3(-radial.Y, 0f, radial.X);
-            var outward = new Vector3(radial.X, 0f, radial.Y);
-            patch.Sim.Throw(c, TornadoThrow(t.Rules, Wildlife.Heft.Mass(c.Species), t.Strength, around, outward) + t.Velocity);
+            Vector3 centre = patch.PatchLocal(_planet.NearestCopy(at, patch.Origin));
+            if (patch.Outside(patch.FromPatch(centre)) > reach) continue;
+            foreach (Wildlife.Creature c in patch.Sim.Creatures)
+            {
+                Vector3 d = c.Position - centre;
+                var flat = new Vector2(d.X, d.Z);
+                float r = flat.Length();
+                if (c.Thrown || r > reach) continue;
+                Vector2 radial = r > 0.01f ? flat / r : Vector2.Right;
+                var around = new Vector3(-radial.Y, 0f, radial.X);
+                var outward = new Vector3(radial.X, 0f, radial.Y);
+                patch.Sim.Throw(c, TornadoThrow(t.Rules, Wildlife.Heft.Mass(c.Species), t.Strength, around, outward) + t.Velocity);
+            }
         }
     }
 
@@ -849,18 +870,18 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         _gustTimer -= dt;
         if (_gustTimer > 0f) return;
         _gustTimer = 0.5f;
-        WildlifePatch patch = Zone.Wildlife;
         if (Bridge.Calm) return;
-        foreach (Wildlife.Creature c in patch.Sim.Creatures)
-        {
-            if (c.Thrown || c.Dead || c.Space != null || c.Species.Flies) continue;
-            Vector3 world = c.Position + patch.Origin;
-            Vector3 wind = Sim.WindAt(world);
-            float push = CreaturePush(c.Species, wind.Length());
-            if (push <= Footing) continue;
-            float speed = wind.Length();
-            patch.Sim.Throw(c, wind / MathF.Max(speed, 0.1f) * (push - Footing) * 0.5f + Vector3.Up * 1.5f);
-        }
+        foreach (LifePatch patch in Zone.Wildlife.Patches)
+            foreach (Wildlife.Creature c in patch.Sim.Creatures)
+            {
+                if (c.Thrown || c.Dead || c.Space != null || c.Species.Flies) continue;
+                Vector3 world = c.Position + patch.Origin;
+                Vector3 wind = Sim.WindAt(world);
+                float push = CreaturePush(c.Species, wind.Length());
+                if (push <= Footing) continue;
+                float speed = wind.Length();
+                patch.Sim.Throw(c, wind / MathF.Max(speed, 0.1f) * (push - Footing) * 0.5f + Vector3.Up * 1.5f);
+            }
     }
 
     /// <summary>The feet's hold against a push, m/s²: a walker's (the shared walk rules), for creatures and people alike.</summary>
@@ -876,7 +897,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     void SyncTornadoes()
     {
         var alive = new HashSet<int>();
-        Vector3 eye = Camera?.GlobalPosition ?? Observer();
+        Vector3 eye = Camera?.GlobalPosition ?? First;
         foreach (Tornado t in Sim.Tornadoes)
         {
             alive.Add(t.Id);

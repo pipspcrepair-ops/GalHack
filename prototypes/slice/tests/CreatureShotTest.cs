@@ -178,7 +178,7 @@ public partial class CreatureShotTest : FocusScene
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in UntilPosed(giant)) yield return x;
         float chest = giant.Rig.Hits[0].Y + W.Origin.Y - _game.Zone.Grounds.Natural(W.FromPatch(giant.Position).X, W.FromPatch(giant.Position).Z);
-        Check(_game.Bodies.InUse >= 3, $"a {big.CommonName} ({big.Body.Size:F1} m long) stands in {_game.Bodies.InUse} capsules from its own body, torso {chest:F1} m up");
+        Check(_game.Zone.Wildlife.Bodies.InUse >= 3, $"a {big.CommonName} ({big.Body.Size:F1} m long) stands in {_game.Zone.Wildlife.Bodies.InUse} capsules from its own body, torso {chest:F1} m up");
         Vector3 torso = W.FromPatch(new Vector3(giant.Rig.Hits[0].X, giant.Rig.Hits[0].Y, giant.Rig.Hits[0].Z));
         var q = PhysicsRayQueryParameters3D.Create(torso - toward * 4f - Vector3.Right * 0.01f, torso + toward * 4f, Layers.Props);
         Check(_game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0, $"solid across its torso at {chest:F1} m (a giant is solid where you see it, not just to 1.6 m)");
@@ -206,7 +206,7 @@ public partial class CreatureShotTest : FocusScene
             foreach (int x in UntilPosed(c)) yield return x;
             float near = 0f;
             foreach (int x in WalkInto(c, toward, n => near = n)) yield return x;
-            Check(near > BodyOf(c), $"a {mid.CommonName} blocks you too: you came no nearer than {near:F2} m to its middle (its body {BodyOf(c):F2} m; {(Posed(c) ? "posed" : "its rig never posed")}, {c.Rig?.HitCount} hit spheres, {_game.Bodies.InUse} shape parts in use)");
+            Check(near > BodyOf(c), $"a {mid.CommonName} blocks you too: you came no nearer than {near:F2} m to its middle (its body {BodyOf(c):F2} m; {(Posed(c) ? "posed" : "its rig never posed")}, {c.Rig?.HitCount} hit spheres, {_game.Zone.Wildlife.Bodies.InUse} shape parts in use)");
             W.Sim.Remove(c);
         }
         _game.Survivor.PlaceOutside((_game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
@@ -219,7 +219,7 @@ public partial class CreatureShotTest : FocusScene
         foreach (int x in _drive.Wait(5)) yield return x;
         Vector3 was = W.FromPatch(critter.Position);
         Slice.Vessels.Vessel skiff = Slice.Vessels.Vessel.Spawn(_game.Zone, TestRows.Ours(_game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint)), (was - toward * 9f + Vector3.Up * 0.8f).ToNumerics(), 0f, landed: false);
-        int hits = _game.Bodies.VesselHits;
+        int hits = _game.Zone.Wildlife.Bodies.VesselHits;
         for (int t = 0; t < 90 && !critter.Dead && W.FromPatch(critter.Position).DistanceTo(was) < 0.5f; t++)
         {
             // At the creature's middle: on a slope the ground lifts a vessel held to a level course clean over it, and one aimed at its feet ploughs in short of it.
@@ -227,7 +227,7 @@ public partial class CreatureShotTest : FocusScene
             yield return 0;
         }
         foreach (int x in _drive.Wait(5)) yield return x;
-        Check(_game.Bodies.VesselHits > hits && (critter.Dead || W.FromPatch(critter.Position).DistanceTo(was) > 0.5f), $"a vessel hits a {small.CommonName}: knocked aside {W.FromPatch(critter.Position).DistanceTo(was):F1} m{(critter.Dead ? ", dead" : "")}, the vessel takes {skiff.Body.Damage:F2} ({_game.Bodies.VesselHits - hits} hits; {W.Sim.Creatures.Count(c => !c.Removed)} creatures about{(critter.Removed ? ", it taken away" : "")})");
+        Check(_game.Zone.Wildlife.Bodies.VesselHits > hits && (critter.Dead || W.FromPatch(critter.Position).DistanceTo(was) > 0.5f), $"a vessel hits a {small.CommonName}: knocked aside {W.FromPatch(critter.Position).DistanceTo(was):F1} m{(critter.Dead ? ", dead" : "")}, the vessel takes {skiff.Body.Damage:F2} ({_game.Zone.Wildlife.Bodies.VesselHits - hits} hits; {W.Sim.Creatures.Count(c => !c.Removed)} creatures about{(critter.Removed ? ", it taken away" : "")})");
     }
 
     /// <summary>

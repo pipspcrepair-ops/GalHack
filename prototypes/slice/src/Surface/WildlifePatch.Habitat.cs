@@ -68,10 +68,9 @@ public partial class WildlifePatch
         return r;
     }
 
-    /// <summary>A spot's richness against the world's own average (patch frame): 1 is the world's usual, more in its rich country.</summary>
-    public float Richness(Vector3 local)
+    /// <summary>A spot's richness against the world's own average (zone frame): 1 is the world's usual, more in its rich country.</summary>
+    public float Richness(Vector3 z)
     {
-        Vector3 z = FromPatch(local);
         return Math.Clamp(RichAt(z.X, z.Z) / MathF.Max(0.05f, _meanRich), 0.15f, 1.8f);
     }
 
@@ -93,12 +92,11 @@ public partial class WildlifePatch
         _meanRich = n == 0 ? 1f : MathF.Max(0.05f, sum / n);
     }
 
-    /// <summary>How well a spot suits a kind (patch frame), 0.2 to 1.5: each to its own ground.</summary>
-    float Suits(Species s, Vector3 local)
+    /// <summary>How well a spot suits a kind (zone frame), 0.2 to 1.5: each to its own ground.</summary>
+    float Suits(Species s, Vector3 z)
     {
         WorldMap map = _planet?.Map;
         if (map == null) return 1f;
-        Vector3 z = FromPatch(local);
         double wx = Mathx.WrapX(z.X, map.WidthMeters), wz = Mathx.Wrap(z.Z, map.HeightMeters);
         int cell = map.CellAt(wx, wz);
         Ground g = GroundOf((Biome)map.Biome[cell]);
@@ -123,6 +121,6 @@ public partial class WildlifePatch
         };
     }
 
-    /// <summary>Whether to keep a spot for a kind: by its richness and how well it suits the kind (a roll, so poorer ground still holds some).</summary>
-    bool Keep(Species s, Vector3 local, Rng rng) => rng.Chance(Math.Clamp(Richness(local) * Suits(s, local) / 1.4f, 0.04f, 1f));
+    /// <summary>Whether to keep a spot (zone frame) for a kind: by its richness and how well it suits the kind (a roll, so poorer ground still holds some).</summary>
+    bool Keep(Species s, Vector3 zone, Rng rng) => rng.Chance(Math.Clamp(Richness(zone) * Suits(s, zone) / 1.4f, 0.04f, 1f));
 }

@@ -54,9 +54,11 @@ public partial class Place
         List<DoorWay> ways = DoorWays.Of(Memory);
         if (!_youCounted)
         {
-            // You are a body no door shuts on.
+            // Each sleeper on the world is a body no door shuts on.
             _youCounted = true;
-            Memory.Bodies.Add(() => IsInstanceValid(this) && Places != null ? new[] { (Places.Focus() - GlobalPosition, Slice.Player.Survivor.Radius, Slice.Player.Survivor.Height) } : Array.Empty<(Vector3, float, float)>());
+            Memory.Bodies.Add(() => IsInstanceValid(this) && Places != null
+                ? Places.Points().Select(p => (Places.Zone.Planet.NearestCopy(p.At, GlobalPosition) - GlobalPosition, Slice.Player.Survivor.Radius, Slice.Player.Survivor.Height)).ToArray()
+                : Array.Empty<(Vector3, float, float)>());
         }
         Layout layout = Inst.Layout;
         var liftDoor = new Dictionary<int, (int lift, int stop)>();
@@ -449,7 +451,7 @@ public partial class Place
         if (--_poolTimer <= 0)
         {
             _poolTimer = 15;
-            Vector3 at = FromWorld(Places.Focus());
+            Vector3 at = FromWorld(Places.NearestPoint(GlobalPosition));
             // The pool's worth of nearest spots, nearest first, picked without sorting them all (a place can have hundreds),
             // and a lamp moved only when its spot changes.
             int k = Math.Min(_pool.Count, _spots.Count);

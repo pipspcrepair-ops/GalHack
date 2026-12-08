@@ -119,13 +119,13 @@ public partial class SandboxWorld : Node3D
         for (int i = 0; i < 6; i++)
             Crate.Spawn(this, Ground(13f + (i % 3) * 1.2f, 7f + (i / 3) * 1.3f) + N.Vector3.UnitY * 0.45f, i);
         Player = Player.Spawn(this, Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
-        Weather.Observer = () => Player.Body.WorldPosition;
+        Weather.Points = into => into.Add(Player.Body.WorldPosition);
     }
 
     public Player SpawnPlayer(N.Vector3 feet)
     {
         Player = Player.Spawn(this, feet);
-        Weather.Observer = () => Player.Body.WorldPosition;
+        Weather.Points = into => into.Add(Player.Body.WorldPosition);
         return Player;
     }
 

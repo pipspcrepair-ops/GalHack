@@ -336,9 +336,7 @@ public partial class Game
             old.Attached.Detach();
             from.Physics.Unregister(old.Body);
             old.Node.QueueFree();
-            from.Wildlife.RemoveSleeper(s.Target);
-            s.Rebody(NewBody(to, pod, inFront: true));
-            to.Wildlife.AddSleeper(s.Target);
+            s.Rebody(NewBody(to, pod, inFront: true)); // (each world's creatures find them on their next tick: WildlifePatch.Gather)
         }
         if (s == Local && from != to) Spaceflight.WakeIn(from, to, Wake);
         else Wake();

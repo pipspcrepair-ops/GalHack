@@ -13,6 +13,7 @@ using Slice.Items;
 using Slice.Player;
 using Slice.Surface;
 using Layers = GalHack.Physics.Layers;
+using Interest = PlanetSurface.Terrain.TerrainStreamer.Interest;
 
 namespace Slice.Places;
 
@@ -31,11 +32,12 @@ namespace Slice.Places;
 public partial class PoiPlaces : Node3D
 {
     public SurfaceZone Zone;
-    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
+    /// <summary>The points places stand round (passed in when made, checked as it enters its world): its world's interest points, <see cref="Slice.Worlds.WorldManager.PointsOn"/>.</summary>
+    public Func<IReadOnlyList<Interest>> Points;
     /// <summary>The Sleepers' record, where each town's standing with them is held (passed in when made).</summary>
     public FactionRecord Sleepers;
 
-    /// <summary>Places within this of the focus (to the nearest edge of their footprint) stand as structures.</summary>
+    /// <summary>Places within this of a point (to the nearest edge of their footprint) stand as structures.</summary>
     public float BuildRadius = 320f;
 
     /// <summary>Beyond this they go back to the far drawing (or, changed, stay as drawn blocks only).</summary>
@@ -44,8 +46,7 @@ public partial class PoiPlaces : Node3D
     /// <summary>Main-thread time a frame may spend standing a place up.</summary>
     public double BudgetMs = 2.5;
 
-    /// <summary>The focus's own speed and way, m/s (the game sets it). A place stands this many seconds of travel before <see cref="BuildRadius"/>, and the way you are going comes first.</summary>
-    public Vector3 Heading;
+    /// <summary>A place stands this many seconds of a point's travel before <see cref="BuildRadius"/>, and the way it is going comes first.</summary>
     public float AheadSeconds = 6f;
 
     /// <summary>The most that reach comes to, m: past it a place is only its far drawing, and flying over it needs no more.</summary>
@@ -89,7 +90,31 @@ public partial class PoiPlaces : Node3D
 
     /// <summary>Where the drawing is seen from (tests can say; otherwise the camera).</summary>
     public Func<Vector3> Eye;
-    internal Vector3 EyeAt() => Eye?.Invoke() ?? Zone.Camera?.GlobalPosition ?? Focus();
+    internal Vector3 EyeAt() => Eye?.Invoke() ?? Zone.Camera?.GlobalPosition ?? NearestPoint(Vector3.Zero);
+
+    /// <summary>The point nearest a zone spot, at its copy nearest the spot (the spot itself with no point on the world).</summary>
+    public Vector3 NearestPoint(Vector3 zone)
+    {
+        Vector3 best = zone;
+        float nearest = float.MaxValue;
+        foreach (Interest p in Points())
+        {
+            Vector3 at = Zone.Planet.NearestCopy(p.At, zone);
+            float d = new Vector2(at.X - zone.X, at.Z - zone.Z).LengthSquared();
+            if (d < nearest) (nearest, best) = (d, at);
+        }
+        return best;
+    }
+
+    /// <summary>The world's points this pass, copied once (the world's list is filled again on every read).</summary>
+    readonly List<Interest> _points = new();
+
+    List<Interest> PointsNow()
+    {
+        _points.Clear();
+        _points.AddRange(Points());
+        return _points;
+    }
 
     // ---- Standing places up, and taking them down -----------------------------------------------
 
@@ -111,7 +136,7 @@ public partial class PoiPlaces : Node3D
     public string Building => _job?.Place.Site.Name;
 
     /// <summary>Nothing being stood up and nothing in reach waiting to be (measurements).</summary>
-    public bool Idle => _job == null && Next(Focus()) == null;
+    public bool Idle => _job == null && Next(PointsNow()) == null;
 
     /// <summary>Starts the worst-frame figures over (measurements).</summary>
     public void ResetWorst() => WorstStepMs = WorstFrameMs = 0;
@@ -130,72 +155,76 @@ public partial class PoiPlaces : Node3D
     public override void _Ready()
     {
         ProcessPhysicsPriority = 60; // after the zone's wrap round the map (50)
-        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
+        if (Zone == null || Points == null) throw new InvalidOperationException($"{Name} was made without its world or its points");
         // A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).
         Zone.Pois.Keeps = site => _placeOf.ContainsKey(site) || _ahead == site;
     }
 
     public override void _PhysicsProcess(double delta)
     {
-        Vector3 focus = Focus();
-        foreach (Place p in Standing) Keep(p, focus);
-        if (_job != null) Keep(_job.Place, focus);
+        foreach (Place p in Standing) Keep(p);
+        if (_job != null) Keep(_job.Place);
         foreach (Place p in Standing) p.TickAir(Zone.Game.Clock); // closed rooms' air, on its world's tick, whoever is in them
     }
 
     /// <summary>
-    /// A place on the copy of the planet nearest the focus. Written only when that changes: setting a
+    /// A place on the copy of the planet nearest its nearest point. Written only when that changes: setting a
     /// position tells every collider and mesh under the node it moved, even to the same spot.
     /// </summary>
-    void Keep(Place p, Vector3 focus)
-    {
-        p.MoveTo(Zone.Planet.NearestCopy(p.Origin, focus));
-    }
+    void Keep(Place p) => p.MoveTo(Zone.Planet.NearestCopy(p.Origin, NearestPoint(p.Origin)));
 
     public override void _Process(double delta)
     {
-        Vector3 focus = Focus();
         _scan -= delta;
         if (_scan <= 0)
         {
             _scan = 0.5;
-            Scan(focus);
+            Scan(PointsNow());
         }
         if (_job != null) Work();
         TakeDown();
         BurnFuses(delta);
     }
 
-    /// <summary>How far off a place is started at the speed you are going.</summary>
-    float Reach => MathF.Min(BuildRadius * Stand + Heading.Length() * AheadSeconds, MostReach * Stand);
+    /// <summary>How far off a place is started at the speed a point is going.</summary>
+    float Reach(Interest p) => MathF.Min(BuildRadius * Stand + p.Moving.Length() * AheadSeconds, MostReach * Stand);
 
     /// <summary>How far places stand as structures, as a multiple of their own radii: the detail distance takes them further (DetailReach).</summary>
     static float Stand => PlanetSurface.Terrain.DetailReach.StandScale;
 
-    /// <summary>How much a site is worth starting now: the lower the sooner. Null: not now (out of reach, or behind you and receding).</summary>
-    float? Urgency(PoiSite site, Vector3 focus)
+    /// <summary>How much a site is worth starting now, by the point it is most worth to: the lower the sooner. Null: not now (out of every point's reach, or behind each and receding).</summary>
+    float? Urgency(PoiSite site, List<Interest> points)
     {
-        float d = DistanceTo(site, focus);
-        if (d >= Reach) return null;
-        float speed = Heading.Length();
+        float? most = null;
+        foreach (Interest p in points)
+            if (Urgency(site, p) is float u && (most == null || u < most)) most = u;
+        return most;
+    }
+
+    float? Urgency(PoiSite site, Interest p)
+    {
+        float d = DistanceTo(site, p.At);
+        if (d >= Reach(p)) return null;
+        Vector3 heading = p.Moving;
+        float speed = heading.Length();
         if (speed < 3f) return d;
         var lo = site.Footprint.Min;
         var hi = site.Footprint.Max;
-        Vector3 to = Zone.Planet.NearestCopy(new Vector3((lo.X + hi.X + 1) * 0.5f, 0f, (lo.Z + hi.Z + 1) * 0.5f), focus) - focus;
-        float along = (to.X * Heading.X + to.Z * Heading.Z) / speed;
+        Vector3 to = Zone.Planet.NearestCopy(new Vector3((lo.X + hi.X + 1) * 0.5f, 0f, (lo.Z + hi.Z + 1) * 0.5f), p.At) - p.At;
+        float along = (to.X * heading.X + to.Z * heading.Z) / speed;
         if (along < 0f && d > BuildRadius * Stand * 0.5f) return null;
         return d - along * 0.5f;
     }
 
     /// <summary>The site to start next, leaving out one (the place the worker is ahead on).</summary>
-    PoiSite Next(Vector3 focus, PoiSite besides = null)
+    PoiSite Next(List<Interest> points, PoiSite besides = null)
     {
         PoiSite next = null;
         float best = float.MaxValue;
         foreach (PoiSite site in Zone.Planet.Pois)
         {
             if (site.Layout == null || site == besides || _placeOf.ContainsKey(site)) continue;
-            if (Urgency(site, focus) is not float u || u >= best) continue;
+            if (Urgency(site, points) is not float u || u >= best) continue;
             // Not built yet, or its blocks let go: built (or made again) on the builder next, ahead of everything else; started
             // once it has its blocks, so none is made on the main thread.
             if (site.Built is not { Blocks: not null }) { Zone.Pois.Builds?.Ask(site); continue; }
@@ -204,15 +233,14 @@ public partial class PoiPlaces : Node3D
         return next;
     }
 
-    /// <summary>Starts the nearest place within reach that isn't standing; drops the ones out of reach.</summary>
-    void Scan(Vector3 focus)
+    /// <summary>Starts the most urgent place within a point's reach that isn't standing; drops the ones out of every point's reach.</summary>
+    void Scan(List<Interest> points)
     {
         foreach (Place p in Standing.ToList())
         {
             // (A place stood up while the planet was still loading: its far drawing arrived after it.)
             if (!p.FarHidden) p.FarHidden = ShowFar(p.Site, false);
-            float d = DistanceTo(p.Site, focus);
-            if (d <= MathF.Max(DropRadius * Stand, Reach + 140f)) { p.SetDormant(false); continue; }
+            if (InReach(p.Site, points)) { p.SetDormant(false); continue; }
             if (p.Memory.Modified) { p.SetDormant(true); continue; }
             Drop(p);
         }
@@ -221,7 +249,7 @@ public partial class PoiPlaces : Node3D
         if (_job != null)
         {
             // The worker gets on with the place after this one, so it starts with its slow half done.
-            if (_ahead == null && _job.Meshing.IsCompleted && Next(focus, _job.Place.Site) is PoiSite after)
+            if (_ahead == null && _job.Meshing.IsCompleted && Next(points, _job.Place.Site) is PoiSite after)
             {
                 _ahead = after;
                 _aheadMeshing = Meshing(MemoryOf(after));
@@ -230,9 +258,17 @@ public partial class PoiPlaces : Node3D
         }
         // One worker's job at a time: what they read of the catalogues is made once, and not for two at once.
         if (_ahead != null && !_aheadMeshing.IsCompleted) return;
-        PoiSite next = Next(focus);
+        PoiSite next = Next(points);
         if (next != null) Begin(next);
         else _ahead = null;
+    }
+
+    /// <summary>Whether a standing place is within some point's keeping distance.</summary>
+    bool InReach(PoiSite site, List<Interest> points)
+    {
+        foreach (Interest p in points)
+            if (DistanceTo(site, p.At) <= MathF.Max(DropRadius * Stand, Reach(p) + 140f)) return true;
+        return false;
     }
 
     PoiSite _ahead;
@@ -261,7 +297,7 @@ public partial class PoiPlaces : Node3D
         PlaceMemory memory = MemoryOf(site);
         Place place = Place.Create(this, memory);
         AddChild(place);
-        place.MoveTo(Zone.Planet.NearestCopy(place.Origin, Focus()));
+        Keep(place);
         _placeOf[site] = place;
         _job = new Job { Place = place, Clock = Stopwatch.StartNew(), Meshing = _ahead == site ? _aheadMeshing : Meshing(memory) };
         _ahead = null;
@@ -457,7 +493,7 @@ public partial class PoiPlaces : Node3D
     /// </summary>
     public void WarmUp()
     {
-        Vector3 from = Focus();
+        Vector3 from = NearestPoint(Vector3.Zero);
         // The dissolves' copies of the dressing's, the blocks' and the creatures' materials, made while loading, and each put on a speck
         // in its vertex format so its pipelines are compiled now (the first cube of a kind to dissolve in took 250 ms in play).
         PlanetSurface.Fx.Fade.Warm(Decor.Shared.Meshes.Materials.BySurface, Zone, Speck(true));
@@ -504,10 +540,9 @@ public partial class PoiPlaces : Node3D
     public void StandAll(double timeoutSeconds = 60)
     {
         var watch = Stopwatch.StartNew();
-        Vector3 focus = Focus();
         while (watch.Elapsed.TotalSeconds < timeoutSeconds)
         {
-            if (_job == null) Scan(focus);
+            if (_job == null) Scan(PointsNow());
             if (_job == null) return;
             if (_job.Steps == null) _job.Meshing.Wait();
             while (_job != null && Step(_job)) { }

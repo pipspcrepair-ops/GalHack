@@ -200,7 +200,7 @@ public sealed class SimArms
         }
         if ((_drawIn -= dt) > 0f) return;
         _drawIn = 0.5f;
-        DrawAll(Patch.Sim, Patch.View, null);
+        DrawAll(Patch.Shown?.Sim, Patch.View, null);
         foreach (DeepSite site in Patch.Sites) DrawAll(site.Sim, null, site);
     }
 

@@ -142,8 +142,8 @@ public sealed partial class Town
     List<(Vector3, float)> Trunks()
     {
         var list = new List<(Vector3, float)>();
-        Wildlife.WildSim sim = _places.Zone.Wildlife.Sim;
-        Vector3 origin = _places.Zone.Wildlife.Origin;
+        Wildlife.WildSim sim = _life.Sim;
+        Vector3 origin = _life.Origin;
         foreach (Obstacle o in sim.Nav.Obstacles)
             if (o.Active) list.Add((o.Position + origin, o.Radius));
         return list;

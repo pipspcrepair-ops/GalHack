@@ -13,8 +13,8 @@ namespace Slice.Tests;
 /// <summary>
 /// --only=worlds: the memory check (T1.8, from T0.4's multi-world route). Several real worlds at once, made by the game's own
 /// generator: the start world with its sleeper walking, then a second planet with its places, the start system's moon and a third
-/// planet (--worlds=N, 1 to 4), each in its own never-drawn World3D, each round a stand-in sleeper walking a slow circle with its
-/// life live. Memory is read loaded, frozen (OwnWorld.Park) and freed, everything unreachable collected first: private, managed
+/// planet (--worlds=N, 1 to 4), each in its own never-drawn World3D, each round a stand-in sleeper (a sleeper of the game's, its one point) walking a slow circle
+/// with its life live. Memory is read loaded, frozen (OwnWorld.Park) and freed, everything unreachable collected first: private, managed
 /// and video. Over 16 GB private at the peak fails; over 10 GB is reported against the aim (ARCHITECTURE.md 2b).
 /// --census=1: by holder too (the managed bytes each keeps reachable, its engine things), and what still holds a freed world.
 /// </summary>
@@ -31,8 +31,8 @@ public partial class PopRoute
         public Vector3 Home;
         public float Angle;
         public bool Running;
-        /// <summary>The stand-in sleeper as its creatures see it (not attackable: nothing there takes hits).</summary>
-        public readonly Wildlife.DummyTarget Target = new() { Name = "Stand-in", Attackable = false };
+        /// <summary>The stand-in sleeper: a sleeper of the game's set on the world, its one interest point (its life, weather and ground stand round them).</summary>
+        public Slice.Player.Sleeper Sleeper;
     }
 
     const long Gb = 1L << 30;
@@ -157,7 +157,8 @@ public partial class PopRoute
         w.Home = zone.Planet.Pois.Select(s => new Vector3((float)s.Center.X, 0f, (float)s.Center.Z)).OrderBy(c => new Vector2(c.X - zone.Start.X, c.Z - zone.Start.Z).Length())
             .Cast<Vector3?>().FirstOrDefault() ?? zone.Start;
         zone.Streamer.FocusOf = () => StandIn(w); // (not a sleeper of the game's: its drawing staged round it)
-        zone.Wildlife.AddSleeper(w.Target);
+        w.Sleeper = _game.AddSleeper();
+        _drive.Harness.MoveSleeper(w.Sleeper, zone, StandIn(w));
         if (!zone.IsOtherBody && zone.HasAir) StandPlaces(w);
         foreach (WorldEnvironment e in zone.Sky.GetChildren().OfType<WorldEnvironment>()) e.Environment = null; // as a parked body's: it draws and lights nothing
         zone.Light.Active = false;
@@ -177,14 +178,14 @@ public partial class PopRoute
         PlaceRules rules = PlaceRules.Shared;
         w.Places = new PoiPlaces
         {
-            Name = "Places", Zone = z, Focus = () => StandIn(w), Sleepers = _game.SleepersFaction,
+            Name = "Places", Zone = z, Points = () => _game.Worlds.PointsOn(z), Sleepers = _game.SleepersFaction,
             BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs, AheadSeconds = rules.AheadSeconds,
             Fauna = z.Wildlife.Life == null ? null : new PlaceFauna.Deep(z.Wildlife.Life, z.Planet, z.Wildlife.Livable),
         };
         z.AddChild(w.Places);
         z.Infra.WreckSolid += w.Places.WreckSolid;
         z.Edits.Edited += edit => w.Places.Dug(edit.Removed);
-        w.Hulks = new Hulks { Name = "Hulks", Zone = z, Focus = () => StandIn(w), Places = w.Places };
+        w.Hulks = new Hulks { Name = "Hulks", Zone = z, Places = w.Places };
         z.AddChild(w.Hulks);
         z.Wildlife.SolidAt = w.Places.SolidAt;
         z.Light.Places = () => w.Places.Standing;
@@ -210,8 +211,7 @@ public partial class PopRoute
             if (w.Key == "W0" || !w.Running) continue;
             w.Angle += 1.5f / 60f / Engine.PhysicsTicksPerSecond;
             Vector3 p = StandIn(w);
-            w.Zone.Wildlife.Follow(p, true);
-            w.Target.Position = p - w.Zone.Wildlife.Origin;
+            w.Sleeper.Body.PlaceOutside(p.ToNumerics());
             w.Zone.Streamer.UploadBudgetMs = _game.Pacer.Room / running; // the frame's room shared by every running world
             if (w.Zone.Camera is { } eye) eye.GlobalTransform = new Transform3D(Basis.Identity, p + Vector3.Up * 1.7f).LookingAt(p + Vector3.Up * 1.7f + new Vector3(-MathF.Sin(w.Angle), 0f, MathF.Cos(w.Angle)), Vector3.Up);
         }

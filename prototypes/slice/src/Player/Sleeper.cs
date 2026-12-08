@@ -111,7 +111,7 @@ public sealed class Sleeper : IDamageSink
     public float Struggle;
 }
 
-/// <summary>A sleeper as wildlife sees them: where they stand (in their own world's patch), where they look, how hurt they are.</summary>
+/// <summary>A sleeper as wildlife sees them: where they stand (in the frame of the patch of their world that has them), where they look, how hurt they are.</summary>
 public sealed class SleeperTarget : ITarget
 {
     readonly Func<Vector3, bool> _sheltered;
@@ -129,7 +129,7 @@ public sealed class SleeperTarget : ITarget
     public static Sleeper Of(ITarget t) => (t is FrameTarget f ? f.Inner : t) is SleeperTarget s ? s.Sleeper : null;
 
     public string Name => "Sleeper";
-    public Vector3 Position => Body.Zone.Wildlife.PatchLocal(Body.WorldFeet);
+    public Vector3 Position => Body.Zone.Wildlife.LocalOf(this, Body.WorldFeet);
     public Vector3 Forward => Body.WorldLook();
     public bool Crouched => Body.Crouched && OnFoot;
     public float Lamp => Sleeper.Lamp ? 1f : 0f;

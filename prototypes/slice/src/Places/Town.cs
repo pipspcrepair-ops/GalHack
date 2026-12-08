@@ -179,9 +179,9 @@ public sealed partial class Town : IKeeper
         public Health Health { get; } = new(60f);
         public bool Dead => Health.Current <= 0f;
 
-        // As wildlife sees them (the patch's frame): hunted only outside the town.
+        // As wildlife sees them (the frame of the patch the town stands in): hunted only outside the town.
         public string Name => $"{Spawn.Role}";
-        public Vector3 Position => Town._places == null ? Pos : Town._places.Zone.Wildlife.PatchLocal(Town.World(Pos));
+        public Vector3 Position => Town._life == null ? Pos : Town._life.PatchLocal(Town.World(Pos));
         public Vector3 Forward => new(-MathF.Sin(Yaw), 0, -MathF.Cos(Yaw));
         public bool Attackable => !Dead;
         public float ThreatScale => 1f;
@@ -406,6 +406,9 @@ public sealed partial class Town : IKeeper
     /// <summary>The place's frame in the world (its origin, kept once it has stood: a scavenger out on a run walks in it with the place down).</summary>
     Vector3 _origin;
 
+    /// <summary>The wild patch the town stands in (its area, its people as the open country's creatures see them, its animals): the one at its middle.</summary>
+    LifePatch _life;
+
     public void Stand(Place place, PoiPlaces places)
     {
         _place = place;
@@ -423,8 +426,11 @@ public sealed partial class Town : IKeeper
                 foreach (Person p in People) p.Ready = PersonView.Prepare(p.Rig);
             }));
         }
-        Register(places.Zone.Wildlife.Sim, null, Vector3.Zero);
+        Register(places.Zone.Wildlife.PatchAt(Centre), null);
     }
+
+    /// <summary>The middle of the town's area, in the world.</summary>
+    Vector3 Centre => World(Walk(Data.AreaCenter) with { Y = 0 });
 
     /// <summary>
     /// The town's own node in the zone, at the place's frame (not the place's: one of them out on a run is drawn, ticked and
@@ -460,16 +466,7 @@ public sealed partial class Town : IKeeper
 
     public void Sit(Place place)
     {
-        WildlifePatch patch = _places.Zone.Wildlife;
-        if (patch.Sim != null)
-        {
-            patch.Sim.Settlements.Remove(_settlement);
-            foreach (Person p in People) if (p.Run == null) patch.Sim.Targets.Remove(p);
-            foreach (var a in _animals) patch.Sim.Remove(a.Creature);
-            // Beasts kept out in the open go with the town and come back with it (those of the place's own sim stay there with it).
-            foreach (Creature c in patch.Sim.Creatures) if (c.Keeper == this) { patch.Sim.Remove(c); _kennelled = false; }
-            patch.Sim.StrayEntered -= OnStray;
-        }
+        Leave(_life);
         _animals.Clear();
         _place = null;
         if (!People.Any(p => p.Run != null)) { Close(); return; }
@@ -483,13 +480,27 @@ public sealed partial class Town : IKeeper
         }
     }
 
-    /// <summary>The town in the patch's sim: its area (wildlife keeps out), its people (hunted only outside it), its animals.</summary>
-    void Register(WildSim sim, WildSim old, Vector3 oldOrigin)
+    /// <summary>The town out of its patch's sim as its place sits down: its area, its people at home, its animals, and its beasts kept out in the open.</summary>
+    void Leave(LifePatch was)
     {
-        if (sim == null) return;
+        if (was == null) return;
+        WildSim sim = was.Sim;
+        sim.Settlements.Remove(_settlement);
+        foreach (Person p in People) if (p.Run == null) sim.Targets.Remove(p);
+        foreach (var a in _animals) sim.Remove(a.Creature);
+        // Beasts kept out in the open go with the town and come back with it (those of the place's own sim stay there with it).
+        foreach (Creature c in sim.Creatures) if (c.Keeper == this) { sim.Remove(c); _kennelled = false; }
+        sim.StrayEntered -= OnStray;
+    }
+
+    /// <summary>The town in a patch's sim: its area (wildlife keeps out), its people (hunted only outside it), its animals (from the patch it was in, where they stood).</summary>
+    void Register(LifePatch now, LifePatch was)
+    {
+        _life = now;
+        if (now == null) return;
+        WildSim sim = now.Sim;
         WildlifePatch patch = _places.Zone.Wildlife;
-        Vector3 centre = World(Walk(Data.AreaCenter) with { Y = 0 });
-        _settlement = sim.AddSettlement(Memory.Site.Name, patch.PatchLocal(centre), Data.AreaRadius);
+        _settlement = sim.AddSettlement(Memory.Site.Name, now.PatchLocal(Centre), Data.AreaRadius);
         sim.StrayEntered += OnStray;
         foreach (Person p in People)
             if (!p.Dead && !sim.Targets.Contains(p)) sim.Targets.Add(p);
@@ -501,8 +512,8 @@ public sealed partial class Town : IKeeper
             foreach (var (c, kind, pen) in before)
             {
                 if (c.Dead || c.Removed) continue;
-                Vector3 at = c.Position + oldOrigin - patch.Origin;
-                _animals.Add((sim.SpawnDomestic(c.Species, at, patch.PatchLocal(pen), c.PenRadius, c.Owner), kind, pen));
+                Vector3 at = c.Position + was.Origin - now.Origin;
+                _animals.Add((sim.SpawnDomestic(c.Species, at, now.PatchLocal(pen), c.PenRadius, c.Owner), kind, pen));
             }
             return;
         }
@@ -523,17 +534,33 @@ public sealed partial class Town : IKeeper
             {
                 Vector3 at = pen + new Vector3(i * 1.5f - 1.5f, 0, (i % 2) * 1.2f);
                 ITarget owner = kind == DomesticKind.Pet ? People.FirstOrDefault(p => p.Home == Spots.FindIndex(sp => sp.Cell == cell)) : null;
-                _animals.Add((sim.SpawnDomestic(s, patch.PatchLocal(at), patch.PatchLocal(pen), kind == DomesticKind.Stock ? 5f : 3f, owner), kind, pen));
+                _animals.Add((sim.SpawnDomestic(s, now.PatchLocal(at), now.PatchLocal(pen), kind == DomesticKind.Stock ? 5f : 3f, owner), kind, pen));
             }
         }
     }
 
-    void OnSwapped(WildSim old, Vector3 oldOrigin, WildSim sim)
+    /// <summary>The patches were laid out again: the town moves into the patch at its middle now, if that is another.</summary>
+    void OnSwapped()
     {
-        if (old != null) old.StrayEntered -= OnStray;
-        if (_place != null) Register(sim, old, oldOrigin);
-        else if (sim != null)
-            foreach (Person p in People) if (p.Run != null && !p.Dead && !sim.Targets.Contains(p)) sim.Targets.Add(p); // (out on the land with the place down: hunted there still)
+        WildlifePatch patch = _places.Zone.Wildlife;
+        LifePatch now = patch.PatchAt(Centre), was = _life;
+        if (now == was) return;
+        Settlement settled = _settlement;
+        var animals = _animals.ToList();
+        if (_place != null) Register(now, was);
+        else
+        {
+            _life = now;
+            if (now != null)
+                foreach (Person p in People) if (p.Run != null && !p.Dead && !now.Sim.Targets.Contains(p)) now.Sim.Targets.Add(p); // (out on the land with the place down: hunted there still)
+        }
+        if (was == null) return;
+        was.Sim.StrayEntered -= OnStray;
+        // A patch let go is gone with all it held; one still there lets go of the town's area, people and animals.
+        if (!patch.Patches.Contains(was)) return;
+        was.Sim.Settlements.Remove(settled);
+        foreach (Person p in People) was.Sim.Targets.Remove(p);
+        foreach (var a in animals) was.Sim.Remove(a.Creature);
     }
 
     /// <summary>A wild creature got in: the nearest guard deals with it.</summary>
@@ -542,7 +569,7 @@ public sealed partial class Town : IKeeper
         if (town != _settlement) return;
         if (c.Species.Husk || CrossReactions.People(c.Species) || c.Keeper != null) return; // a Husk, or people, are met by temper and nerve: fought, fled, barricaded against or let by (Town.Reactions); a kept beast is its people's
         Person guard = People.Where(p => p.Role == "guard" && !p.Dead).OrderBy(p => (p.Position - c.Position).LengthSquared()).FirstOrDefault();
-        _places.Zone.Wildlife.Sim.CullStray(c, guard);
+        _life.Sim.CullStray(c, guard);
         Culled++;
     }
 
@@ -625,7 +652,7 @@ public sealed partial class Town : IKeeper
         _sleepers.Clear();
         WildlifePatch patch = _places.Zone.Wildlife;
         for (int si = 0; si < patch.Sleepers.Count; si++) // by index: no enumerator boxed every tick
-            if (patch.Sleepers[si] is SleeperTarget s && s.Sleeper.Body.Zone == _places.Zone) _sleepers.Add((s, Local(patch.FromPatch(s.Position))));
+            if (patch.Sleepers[si] is SleeperTarget s && s.Sleeper.Body.Zone == _places.Zone) _sleepers.Add((s, Local(s.Sleeper.Body.WorldFeet)));
     }
 
     /// <summary>
@@ -682,7 +709,7 @@ public sealed partial class Town : IKeeper
         foreach (Person p in People) runs |= p.Run != null && !p.Gone;
         if (!standing && !runs) { if (_place == null) Close(); return; }
         _searchAside = true; // from here on the main thread asks: new routes come from a worker
-        Vector3 here = _here = Local(_places.Focus());
+        Vector3 here = _here = Local(_places.NearestPoint(Centre));
         SeeSleepers();
         _tick++;
         _looks = 0;
@@ -742,8 +769,8 @@ public sealed partial class Town : IKeeper
     {
         _held.Clear();
         WildlifePatch patch = _places.Zone.Wildlife;
-        for (int si = -1; si < patch.Sites.Count; si++)
-            if ((si < 0 ? patch.Sim : patch.Sites[si].Sim) is { } wild)
+        for (int si = 0; si < patch.SimCount; si++)
+            if (patch.SimAt(si, out _) is { } wild)
                 foreach (Creature c in wild.Creatures)
                     if (c.Phase == AttackPhase.Hold && Of(c.Holding) is { } h && h.Town == this) _held.Add(h);
     }
@@ -1337,7 +1364,7 @@ public sealed partial class Town : IKeeper
 
     void Fall(Person p)
     {
-        _places?.Zone.Wildlife.Sim?.Targets.Remove(p);
+        _life?.Sim.Targets.Remove(p);
         if (p.Dropped) return;
         p.Dropped = true;
         Fell?.Invoke(p);
@@ -1462,7 +1489,7 @@ public sealed partial class Town : IKeeper
     /// <summary>A carrier drops the act: a Husk stands where they stood, in the wild sim, and they are gone from the town.</summary>
     void Rise(Person p)
     {
-        WildSim sim = _places.Zone.Wildlife.Sim;
+        WildSim sim = _life?.Sim;
         if (sim == null || p.Gone || p.Dead) return;
         Creature h = Seizing.Rise(sim, p, Wildlife.Rng.Mix(Memory.Inst.SpawnSeed, (ulong)(People.IndexOf(p) + 1) * 7919UL));
         if (h == null) return;

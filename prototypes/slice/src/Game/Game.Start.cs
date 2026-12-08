@@ -94,7 +94,6 @@ public partial class Game
         pack.Grid.Reconcile();
         sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered);
         _sleepers.Add(sleeper);
-        world.Wildlife.AddSleeper(sleeper.Target);
 
         int[] size = data.Rules.Containers.Corpse;
         Slice.Items.Lootable locker = world.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {pod.Locker.Number}", pod.LockerDoor + Vector3.Down * 0.25f,

@@ -27,13 +27,12 @@ namespace Slice.Places;
 public partial class Hulks : Node
 {
     public SurfaceZone Zone;
-    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
+    public PoiPlaces Places; // passed in when made (checked as it enters its world): the points its world's places stand round
 
     public override void _Ready()
     {
-        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
+        if (Zone == null || Places == null) throw new InvalidOperationException($"{Name} was made without its world or its places");
     }
-    public PoiPlaces Places;
 
     /// <summary>How near a hulk's place the sleeper comes before its vessel is built and set down, m.</summary>
     public float Reach = 1500f;
@@ -81,11 +80,11 @@ public partial class Hulks : Node
             return; // one a tick at most: each is tens of thousands of blocks
         }
         if (++_tick % 30 != 0) return;
-        Vector3 at = Focus();
         foreach (PoiSite site in Zone.Planet.Pois)
         {
             if (site.Layout == null || Down.ContainsKey(site) || _building.ContainsKey(site) || _faulted.Contains(site) || CapitalHull.Of(site.Layout) == null) continue;
-            Vector3 o = Zone.Planet.NearestCopy(new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z), at);
+            var o = new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z);
+            Vector3 at = Places.NearestPoint(o);
             if (new Vector2(o.X - at.X, o.Z - at.Z).Length() > Reach) continue;
             CapitalHull.HullPlan plan = CapitalHull.Of(site.Layout);
             PoiState state = site.State;
@@ -138,7 +137,8 @@ public partial class Hulks : Node
         if (Down.TryGetValue(site, out var done)) return done;
         var list = new List<Vessel>();
         Down[site] = list;
-        Vector3 origin = Zone.Planet.NearestCopy(new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z), Focus());
+        var o = new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z);
+        Vector3 origin = Zone.Planet.NearestCopy(o, Places.NearestPoint(o));
         ulong seed = site.Layout.Seed;
         var rng = new Random(unchecked((int)(seed ^ (seed >> 32))));
         var clock = System.Diagnostics.Stopwatch.StartNew();
