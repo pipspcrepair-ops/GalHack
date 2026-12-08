@@ -230,8 +230,42 @@ void fragment() {
 
     // ---- The world as it comes in ---------------------------------------------------------------
 
-    /// <summary>Every real light in play, every world's and the view's (<see cref="InPlay"/>), for <see cref="SkyLight.LightAt"/>. Sun and moon aren't in it.</summary>
+    /// <summary>
+    /// The view's own real lights (the head torch, the hands' flashes), for <see cref="SkyLight.LightAt"/>: every other real light in
+    /// play (<see cref="InPlay"/>) is filed with the world it lights (<see cref="OwnWorld.Lights"/>, the outermost world it is in,
+    /// <see cref="WorldOf"/>: a cabin's with the world its hull is in, at any depth). Sun and moon aren't in either.
+    /// </summary>
     public static readonly HashSet<Light3D> Lights = new();
+
+    /// <summary>The lights a world lights by (its own, its cabins'), or the view's for the view (the tree's root).</summary>
+    public static IReadOnlyCollection<Light3D> LightsOf(Viewport world) => SetOf(world);
+
+    static HashSet<Light3D> SetOf(Viewport world) => world is OwnWorld w ? w.Lights : Lights;
+
+    /// <summary>Whether a light in the tree is filed, with its world or the view.</summary>
+    public static bool Taken(Light3D l) => SetOf(WorldOf(l)).Contains(l);
+
+    /// <summary>The world a node lights: the outermost world it is in, out through every cabin, or the view's when it is in none.</summary>
+    public static Viewport WorldOf(Node n)
+    {
+        Viewport v = n.GetViewport();
+        while (v is OwnWorld w && OwnWorld.Of(w.GetParent()) is { } outer) v = outer;
+        return v;
+    }
+
+    /// <summary>A light's place in the frame of the world it lights: a cabin's taken out through each hull that holds its cabin world.</summary>
+    public static Transform3D PlaceOf(Light3D l)
+    {
+        Transform3D t = l.GlobalTransform;
+        for (Viewport v = l.GetViewport(); v is OwnWorld w && w.GetParent() is Node3D hull && OwnWorld.Of(hull) != null; v = hull.GetViewport())
+            t = hull.GlobalTransform * t;
+        return t;
+    }
+
+    static void File(Light3D l) => SetOf(WorldOf(l)).Add(l);
+
+    /// <summary>(Taken out while still in the tree, so still in the world it was filed with: a hull moved between worlds takes its cabins' lights out and puts them back.)</summary>
+    static void Unfile(Light3D l) => SetOf(WorldOf(l)).Remove(l);
 
     static SceneTree _watching;
 
@@ -246,7 +280,7 @@ void fragment() {
         tree.NodeAdded += Adopt;
         tree.NodeRemoved += node =>
         {
-            if (node is Light3D l) Lights.Remove(l);
+            if (node is Light3D l) Unfile(l);
         };
         Walk(tree.Root);
     }
@@ -269,7 +303,7 @@ void fragment() {
     {
         if (node is Light3D light)
         {
-            if (light is not DirectionalLight3D && InPlay(light)) Lights.Add(light);
+            if (light is not DirectionalLight3D && InPlay(light)) File(light);
             return;
         }
         if (node is not GeometryInstance3D g || !InPlay(g)) return;

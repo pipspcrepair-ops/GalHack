@@ -146,7 +146,8 @@ public partial class SkyTraffic : Node
         if (home != null)
         {
             SpotSearch q = Search(home, s, null);
-            while (!Advance(q, 1e6)) { }
+            q.Now = true;
+            Advance(q, int.MaxValue);
             at = q.Spot;
         }
         if (at == null) { Missing = home == null ? "no places on the world" : "no clear ground by its home"; return; }
@@ -257,6 +258,8 @@ public partial class SkyTraffic : Node
         public bool Done;
         public N.Vector3? Spot;
         internal IEnumerator<bool> Steps;
+        /// <summary>Worked out at once (a ship set down as the world starts): the trees round a spot waited for there and then.</summary>
+        internal bool Now;
     }
 
     /// <summary>Starts looking for a spot by a place: flat, dry, off every place's and road's ground, away from other hulls and trees.</summary>
@@ -269,13 +272,19 @@ public partial class SkyTraffic : Node
         return q;
     }
 
-    /// <summary>Works a search on for up to this long, ms; true once it is done (found, or nowhere fits).</summary>
-    public bool Advance(SpotSearch q, double budgetMs = 1.5)
+    /// <summary>Candidate spots a search looks at in a tick: a count, never a time (T1.11), so where a ship sets down is the seed's.</summary>
+    const int StepsPerTick = 24;
+
+    /// <summary>Ticks from a spot's trees asked for to the tick they are read on.</summary>
+    const int WoodsLead = 4;
+
+    /// <summary>Works a search on by this many steps (a tick's); true once it is done (found, or nowhere fits).</summary>
+    public bool Advance(SpotSearch q, int steps = StepsPerTick)
     {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        while (!q.Done && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds < budgetMs)
+        for (int i = 0; i < steps && !q.Done; i++)
             if (!q.Steps.MoveNext()) q.Done = true;
-        if (budgetMs < 1e3) SearchWorstMs = Math.Max(SearchWorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        if (!q.Now) SearchWorstMs = Math.Max(SearchWorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         return q.Done;
     }
 
@@ -294,10 +303,11 @@ public partial class SkyTraffic : Node
                     yield return false;
                     continue;
                 }
-                // What the scatter grows there, worked out for its chunks as the terrain does, never streamed in.
-                bool? clear;
-                while ((clear = Unwooded(p, r)) == null) yield return false;
-                if (clear == true)
+                // What the scatter grows there, worked out for its chunks as the terrain does, never streamed in: read on its tick,
+                // a fixed lead on, whether its chunks were worked out already or not.
+                var woods = new TickJob<List<PlanetSurface.Terrain.FloraSolid>>(Zone.Scatter.Later(p, r + CrownReach), Zone.Tick + WoodsLead, "a landing spot's trees");
+                while (!woods.Taken(q.Now ? woods.Due : Zone.Tick)) yield return false;
+                if (Unwooded(p, r, woods.Task.Result))
                 {
                     q.Spot = p with { Y = y };
                     yield break;
@@ -343,10 +353,10 @@ public partial class SkyTraffic : Node
     const float CrownReach = 12f;
 
     /// <summary>Nothing of the scatter within a hull's reach of a spot (true), something there (false), or not known yet (null).</summary>
-    bool? Unwooded(N.Vector3 p, float r)
+    bool? Unwooded(N.Vector3 p, float r) => Zone.Scatter.Near(p, r + CrownReach) is { } near ? Unwooded(p, r, near) : null;
+
+    bool Unwooded(N.Vector3 p, float r, List<PlanetSurface.Terrain.FloraSolid> near)
     {
-        List<PlanetSurface.Terrain.FloraSolid> near = Zone.Scatter.Near(p, r + CrownReach);
-        if (near == null) return null;
         var planet = Zone.Planet;
         double cx = Mathx.WrapX(p.X, planet.Width), cz = Mathx.Wrap(p.Z, planet.Height);
         foreach (var s in near)

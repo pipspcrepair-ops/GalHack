@@ -233,7 +233,9 @@ public sealed partial class PlanetWorld
     /// (its place in its system and what its set requires, what was forced onto its roll, its load's counts) comes from
     /// <paramref name="context"/>, its own; none given: a lone world, nothing forced.
     /// </summary>
-    public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog, BuildContext context = null)
+    /// <param name="catalog">its places' catalogue; null for a world made without places (another body's, T2.6's to place)</param>
+    /// <param name="library">without a catalogue, the library its own layers are rolled from (its flora, creatures, sky and sound read them)</param>
+    public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog, BuildContext context = null, PoiGenerator.Gen.PoiLibrary library = null)
     {
         context ??= new BuildContext();
         var watch = Stopwatch.StartNew();
@@ -246,7 +248,7 @@ public sealed partial class PlanetWorld
         LandingSite landing = Planets.Gen.Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
         var bare = new PlanetTerrainSource(map);
         PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.RollOf(catalog.Library, map, profile, context, rollDepth);
-        PoiGenerator.Gen.WorldRoll layers = roll ?? (catalog == null ? null : PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth));
+        PoiGenerator.Gen.WorldRoll layers = roll ?? PoiSiting.LayersOf(catalog?.Library ?? library, map, profile, context, rollDepth);
         if (roll != null) profile = profile with { Barred = roll.Barred };
         List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, context, profile, rollDepth);
         // From here until the game first plays there, a place laid out or built because something read it unasked counts on this world's load.

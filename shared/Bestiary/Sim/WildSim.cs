@@ -44,6 +44,12 @@ public sealed class WildSim
     public readonly List<Herd> Herds = new();
     public readonly List<Pack> Packs = new();
     public readonly List<ITarget> Targets = new();
+    /// <summary>Each creature's share of the step, judged from <see cref="Eyes"/> on the step (<see cref="Detail.Apply"/>); none: every creature about.</summary>
+    public Detail Detail;
+    /// <summary>The sleepers' places and looks (the sim's frame), set by the host each tick for <see cref="Detail"/>.</summary>
+    public readonly List<(Vector3 At, Vector3 Look)> Eyes = new();
+    /// <summary>The harmless near and in sight that were picked to be about, last step (<see cref="Detail"/>).</summary>
+    public readonly HashSet<Creature> AmbientAwake = new();
     /// <summary>The dangerous and the people of every band, by ground cell: what bands and towns look round for.</summary>
     public readonly Sightings Sightings = new();
     /// <summary>Player structures on the surface. Bases (core in base mode) keep spawns away; see <see cref="SpawnRules"/>.</summary>
@@ -125,18 +131,19 @@ public sealed class WildSim
     int _pathBudget;
 
     /// <summary>
-    /// And the time they may take in all a step, ms: in a cave or a place a search's first pass through a furnished room
-    /// works out how a body gets round each piece (remembered after), which over a whole tower took up to 800 ms at once.
-    /// A search cut short leads toward the nearest it got, and the next one, its rooms remembered, goes further.
+    /// And the cells their searches through a cave or a place may open in all a step: a search's first pass through a furnished
+    /// room works out how a body gets round each piece (remembered after), which over a whole tower took up to 800 ms at once.
+    /// A search cut short leads toward the nearest it got, and the next one, its rooms remembered, goes further. A count, never
+    /// the time taken (T1.11): where a creature goes is the seed's, not the machine's.
     /// </summary>
-    public double PathMsPerStep = 3.0;
-    double _pathMs;
+    public int PathCellsPerStep = 1500;
+    int _pathCells;
 
-    /// <summary>The path time left this step, ms, for a search to stop at (<see cref="SpaceNav.FindPath"/>).</summary>
-    public double PathMsLeft => _pathMs;
+    /// <summary>The cells left this step for a search to open (<see cref="SpaceNav.FindPath"/>).</summary>
+    public int PathCellsLeft => _pathCells;
 
-    /// <summary>A search took this long (from <paramref name="since"/>, a timestamp), out of the step's path time.</summary>
-    public void PathTook(long since) => _pathMs -= Stopwatch.GetElapsedTime(since).TotalMilliseconds;
+    /// <summary>A search opened this many cells, out of the step's.</summary>
+    public void PathTook(int cells) => _pathCells -= cells;
 
     /// <summary>Creatures the last step moved (the dormant and removed left out), and path searches taken so far (measurements).</summary>
     public int Stepped, Paths;
@@ -786,7 +793,8 @@ public sealed class WildSim
         Time += dt;
         Frame++;
         Clock.Advance(dt);
-        (_pathBudget, _pathMs) = (PathBudgetPerStep, PathMsPerStep);
+        (_pathBudget, _pathCells) = (PathBudgetPerStep, PathCellsPerStep);
+        Detail?.Apply(this);
         WatchTargets(dt);
         if (Gobs.Count > 0) Spitting.Step(this, dt);
 
@@ -940,12 +948,12 @@ public sealed class WildSim
     }
 
     /// <summary>Gives back this step's path searches (for driving creatures outside <see cref="Step"/>).</summary>
-    public void RefillPathBudget() => (_pathBudget, _pathMs) = (PathBudgetPerStep, PathMsPerStep);
+    public void RefillPathBudget() => (_pathBudget, _pathCells) = (PathBudgetPerStep, PathCellsPerStep);
 
     /// <summary>A search (or a flight's two floods: <paramref name="cost"/> 2) out of this step's budget, if it has that much left.</summary>
     public bool TakePathBudget(int cost = 1)
     {
-        if (_pathBudget < cost || _pathMs <= 0) return false;
+        if (_pathBudget < cost || _pathCells <= 0) return false;
         _pathBudget -= cost;
         Paths++;
         return true;

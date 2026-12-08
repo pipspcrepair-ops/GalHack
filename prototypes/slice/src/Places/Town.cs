@@ -349,10 +349,14 @@ public sealed partial class Town : IKeeper
 
     /// <summary>
     /// In play (<see cref="Stand"/>), routes not worked out yet are searched for on a worker: over a large place's walking
-    /// grid, round its furniture, one search held a frame for 1.7 s. Whoever asked stands where they are until it comes.
+    /// grid, round its furniture, one search held a frame for 1.7 s. Whoever asked stands where they are until it comes, on its
+    /// tick (<see cref="RouteLead"/>; T1.11), never when the worker is done.
     /// </summary>
     bool _searchAside;
-    readonly Dictionary<(PInt3 From, int To), System.Threading.Tasks.Task<List<Vector3>>> _searches = new();
+    readonly Dictionary<(PInt3 From, int To), TickJob<List<Vector3>>> _searches = new();
+
+    /// <summary>Ticks from a route, a scavenging run's plan or the townsfolk's roll asked for to the tick it is taken on.</summary>
+    const int RouteLead = 60, PlanLead = 120, RollLead = 30;
 
     /// <summary>The route from a cell to a spot if it is to hand (null: there is none), at once off play; false while a worker still looks.</summary>
     bool Searched(PInt3 from, int spot, out List<Vector3> path)
@@ -365,13 +369,13 @@ public sealed partial class Town : IKeeper
         }
         if (!_searches.TryGetValue((from, spot), out var search))
         {
-            _searches[(from, spot)] = _places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("town routes", () => Route(from, spot)));
+            _searches[(from, spot)] = _places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town routes", () => Route(from, spot)), RouteLead, "a town's route");
             return false;
         }
-        if (!search.IsCompleted) return false;
+        if (!search.Taken(_places.Zone.Tick)) return false;
         _searches.Remove((from, spot));
-        if (search.IsFaulted) _places.Zone.Fault($"a route in {Memory.Site.Name}", search.Exception);
-        else path = search.Result;
+        if (search.Task.IsFaulted) _places.Zone.Fault($"a route in {Memory.Site.Name}", search.Task.Exception);
+        else path = search.Task.Result;
         return true;
     }
 
@@ -416,15 +420,16 @@ public sealed partial class Town : IKeeper
         _origin = place.WorldOrigin;
         Open();
         Populate();
-        // Who they are and what they're drawn with is worked out on a worker: a town coming into view costs the frame nothing.
+        // Who they are is worked out on a worker, taken on its tick (Rolled); what they're drawn with after it, on the clock: a
+        // town coming into view costs the frame nothing.
         if (People.Count > 0 && People[0].Looks == null && _rolling == null)
         {
             WorldLife life = places.Zone.Wildlife.Life;
-            _rolling = places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("town roll", () =>
+            _rolling = places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town roll", () =>
             {
                 RollPeople(life);
-                foreach (Person p in People) p.Ready = PersonView.Prepare(p.Rig);
-            }));
+                return true;
+            }), RollLead, "a town's roll");
         }
         Register(places.Zone.Wildlife.PatchAt(Centre), null);
     }
@@ -629,7 +634,7 @@ public sealed partial class Town : IKeeper
     void BuildNext(Person p)
     {
         ulong frame = Engine.GetProcessFrames();
-        if (frame == _builtIn || PlanetSurface.Fx.LoadBudget.Left() <= 0) return;
+        if (frame == _builtIn || PlanetSurface.Fx.LoadBudget.Left() <= 0 || _preparing is { IsCompleted: false }) return;
         _builtIn = frame;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         if (p.View == null) MakeBody(p);
@@ -1500,9 +1505,29 @@ public sealed partial class Town : IKeeper
     }
 
     float _voiceIn = 2f;
-    System.Threading.Tasks.Task _rolling;
-    /// <summary>Everyone has been rolled and their meshes worked out.</summary>
-    bool Rolled => _rolling == null ? People.Count == 0 || People[0].Looks != null : _rolling.IsCompleted;
+    TickJob<bool> _rolling;
+    /// <summary>What they are drawn with, worked out on a worker once they are rolled (drawn: on the clock, <see cref="BuildNext"/>).</summary>
+    System.Threading.Tasks.Task _preparing;
+
+    /// <summary>Everyone has been rolled, on the roll's tick: what they are drawn with is worked out from then.</summary>
+    bool Rolled
+    {
+        get
+        {
+            if (_rolling != null)
+            {
+                if (!_rolling.Taken(_places.Zone.Tick)) return false;
+                if (_rolling.Task.IsFaulted) _places.Zone.Fault($"the townsfolk of {Memory.Site.Name}", _rolling.Task.Exception);
+                _rolling = null;
+                if (People.Count > 0 && People[0].Looks != null)
+                    _preparing = _places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("town bodies", () =>
+                    {
+                        foreach (Person p in People) p.Ready = PersonView.Prepare(p.Rig);
+                    }));
+            }
+            return People.Count == 0 || People[0].Looks != null;
+        }
+    }
 
     /// <summary>A body's act has to hold this long before another may start, s; it eases in and out at this rate a second.</summary>
     const float ActHold = 1.4f, ActEase = 3.5f;
@@ -1644,7 +1669,7 @@ public sealed partial class Town : IKeeper
     {
         // Posed in the frame, not the tick (PoseFrame): drawn as posed, never eased between ticks.
         // (Unseen until first posed: an unposed body would stand at the place's origin.)
-        p.View = new PersonView { Name = $"{p.Role} {People.IndexOf(p)}", PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off, Visible = false };
+        p.View = _places.Zone.Wildlife.Dressed(new PersonView { Name = $"{p.Role} {People.IndexOf(p)}", PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off, Visible = false });
         _view.AddChild(p.View);
         p.View.Build(p.Rig, p.Ready);
         p.Ready = null;

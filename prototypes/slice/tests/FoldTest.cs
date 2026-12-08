@@ -356,6 +356,8 @@ public partial class FoldTest : Node
         Check(here.Flora != start.Flora && (!airless || barren && creatures == 0),
             $"{(barren ? "barren" : "alive")} by its own rules: {creatures} creatures{(airless ? ", none on a world with no air" : "")}");
         Check(!_game.Surface.Visible && Driver.Parked(_game.Surface) && Worlds.HomeParked, "the start world waits parked: out of processing, hidden");
+        string rolled = WorldsTest.RollRead(surface, out bool own, out string key), home = WorldsTest.RollRead(_game.Surface, out _, out string homeKey);
+        Check(own && key != homeKey, $"its flora and fauna from its own roll (T2.4), read apart from the start world's: {rolled}; {home}");
         OnlyHere(surface, $"on {name}");
         if (Shooting) Shot("fold-5-foreign-landed");
 

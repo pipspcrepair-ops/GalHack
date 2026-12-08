@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Threading.Tasks;
 using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
@@ -43,8 +42,20 @@ public partial class PoiPlaces : Node3D
     /// <summary>Beyond this they go back to the far drawing (or, changed, stay as drawn blocks only).</summary>
     public float DropRadius = 460f;
 
-    /// <summary>Main-thread time a frame may spend standing a place up.</summary>
+    /// <summary>Main-thread time a frame may spend meshing a standing place's cubes (Place's drawing, on the clock).</summary>
     public double BudgetMs = 2.5;
+
+    /// <summary>
+    /// Pieces of a place's stand-up done a tick (each a millisecond or two): a count on its world's tick, never a time (T1.11), so the
+    /// tick a place's blocks collide is the seed's.
+    /// </summary>
+    const int StepsPerTick = 2;
+
+    /// <summary>Ticks from a place's blocks and collision mesh asked for on a worker to the tick they are taken (and it starts standing).</summary>
+    const int MeshLead = 60;
+
+    /// <summary>Ticks between looks round for places to stand and to drop.</summary>
+    const int ScanTicks = 30;
 
     /// <summary>A place stands this many seconds of a point's travel before <see cref="BuildRadius"/>, and the way it is going comes first.</summary>
     public float AheadSeconds = 6f;
@@ -69,7 +80,7 @@ public partial class PoiPlaces : Node3D
     readonly Dictionary<PoiSite, PlaceMemory> _memory = new();
     readonly Dictionary<PoiSite, Place> _placeOf = new();
     readonly Dictionary<ulong, Place> _byBody = new();
-    double _scan;
+    int _scanIn;
 
     public PlaceMemory MemoryOf(PoiSite site)
     {
@@ -123,17 +134,22 @@ public partial class PoiPlaces : Node3D
 
     sealed class Job
     {
+        public PoiSite Site;
+        public PlaceMemory Memory;
+        /// <summary>Its place, made on the tick its meshing is taken (it reads its blocks, built on the worker).</summary>
         public Place Place;
-        public Task<Worked> Meshing;
+        public TickJob<Worked> Meshing;
         public IEnumerator<int> Steps;
         public string Stage = "meshing";
         public Stopwatch Clock;
+        /// <summary>Stood at once (loading, tests): its meshing taken there and then.</summary>
+        public bool Now;
     }
 
     Job _job;
 
     /// <summary>The place being stood up just now, if any (measurements).</summary>
-    public string Building => _job?.Place.Site.Name;
+    public string Building => _job?.Site.Name;
 
     /// <summary>Nothing being stood up and nothing in reach waiting to be (measurements).</summary>
     public bool Idle => _job == null && Next(PointsNow()) == null;
@@ -157,14 +173,25 @@ public partial class PoiPlaces : Node3D
         ProcessPhysicsPriority = 60; // after the zone's wrap round the map (50)
         if (Zone == null || Points == null) throw new InvalidOperationException($"{Name} was made without its world or its points");
         // A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).
-        Zone.Pois.Keeps = site => _placeOf.ContainsKey(site) || _ahead == site;
+        Zone.Pois.Keeps = site => _placeOf.ContainsKey(site) || _job?.Site == site || _ahead?.Site == site;
     }
 
+    /// <summary>
+    /// Its world's tick: places looked for and stood up round the points, a few pieces a tick (T1.11: what the simulation touches comes in
+    /// on ticks), kept on the planet's copy nearest them, their rooms' air, and their fuses.
+    /// </summary>
     public override void _PhysicsProcess(double delta)
     {
+        if (--_scanIn <= 0)
+        {
+            _scanIn = ScanTicks;
+            Scan(PointsNow());
+        }
+        if (_job != null) Work();
         foreach (Place p in Standing) Keep(p);
-        if (_job != null) Keep(_job.Place);
+        if (_job?.Place != null) Keep(_job.Place);
         foreach (Place p in Standing) p.TickAir(Zone.Game.Clock); // closed rooms' air, on its world's tick, whoever is in them
+        BurnFuses(delta);
     }
 
     /// <summary>
@@ -173,18 +200,8 @@ public partial class PoiPlaces : Node3D
     /// </summary>
     void Keep(Place p) => p.MoveTo(Zone.Planet.NearestCopy(p.Origin, NearestPoint(p.Origin)));
 
-    public override void _Process(double delta)
-    {
-        _scan -= delta;
-        if (_scan <= 0)
-        {
-            _scan = 0.5;
-            Scan(PointsNow());
-        }
-        if (_job != null) Work();
-        TakeDown();
-        BurnFuses(delta);
-    }
+    /// <summary>Places taken down, freed a piece a frame within the frame's loading allowance (nothing of them collides by then).</summary>
+    public override void _Process(double delta) => TakeDown();
 
     /// <summary>How far off a place is started at the speed a point is going.</summary>
     float Reach(Interest p) => MathF.Min(BuildRadius * Stand + p.Moving.Length() * AheadSeconds, MostReach * Stand);
@@ -223,18 +240,19 @@ public partial class PoiPlaces : Node3D
         float best = float.MaxValue;
         foreach (PoiSite site in Zone.Planet.Pois)
         {
-            if (site.Layout == null || site == besides || _placeOf.ContainsKey(site)) continue;
+            if (site.Layout == null || site == besides || _placeOf.ContainsKey(site) || _job?.Site == site) continue;
             if (Urgency(site, points) is not float u || u >= best) continue;
-            // Not built yet, or its blocks let go: built (or made again) on the builder next, ahead of everything else; started
-            // once it has its blocks, so none is made on the main thread.
-            if (site.Built is not { Blocks: not null }) { Zone.Pois.Builds?.Ask(site); continue; }
             (best, next) = (u, site);
         }
         return next;
     }
 
-    /// <summary>Starts the most urgent place within a point's reach that isn't standing; drops the ones out of every point's reach.</summary>
-    void Scan(List<Interest> points)
+    /// <summary>
+    /// Starts the most urgent place within a point's reach that isn't standing; drops the ones out of every point's reach. A place's blocks
+    /// (built there if the builder hasn't yet) and collision mesh come from a worker on their tick (<see cref="MeshLead"/>), so which
+    /// place stands next and when is the seed's, never how far a worker has got.
+    /// </summary>
+    void Scan(List<Interest> points, bool now = false)
     {
         foreach (Place p in Standing.ToList())
         {
@@ -248,16 +266,13 @@ public partial class PoiPlaces : Node3D
         if (Zone.Pois.Builds is { Hold: null } builds) builds.Hold = () => _job != null;
         if (_job != null)
         {
-            // The worker gets on with the place after this one, so it starts with its slow half done.
-            if (_ahead == null && _job.Meshing.IsCompleted && Next(points, _job.Place.Site) is PoiSite after)
-            {
-                _ahead = after;
-                _aheadMeshing = Meshing(MemoryOf(after));
-            }
+            // The worker gets on with the place after this one, once this one's is taken, so it starts with its slow half done.
+            if (_ahead == null && Zone.Tick >= _job.Meshing.Due && Next(points, _job.Site) is PoiSite after)
+                _ahead = (after, Meshing(MemoryOf(after)));
             return;
         }
         // One worker's job at a time: what they read of the catalogues is made once, and not for two at once.
-        if (_ahead != null && !_aheadMeshing.IsCompleted) return;
+        if (_ahead != null && !now && Zone.Tick < _ahead.Value.Meshing.Due) return;
         PoiSite next = Next(points);
         if (next != null) Begin(next);
         else _ahead = null;
@@ -271,37 +286,32 @@ public partial class PoiPlaces : Node3D
         return false;
     }
 
-    PoiSite _ahead;
-    Task<Worked> _aheadMeshing;
+    /// <summary>The place after the one standing up, its blocks and mesh on the worker meanwhile.</summary>
+    (PoiSite Site, TickJob<Worked> Meshing)? _ahead;
 
-    Task<Worked> Meshing(PlaceMemory memory)
+    TickJob<Worked> Meshing(PlaceMemory memory)
     {
         Decor decor = Decor.Shared; // loaded on the main thread the first time
         PlaceFauna.Deep deep = Fauna;
         PlanetSurface.World.PlanetWorld planet = Zone.Planet;
         FactionRecord sleepers = Sleepers;
         WildlifePatch wild = Zone.Wildlife;
-        return Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("place build", () =>
+        return Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("place build", () =>
         {
-            GalHack.Testing.AllocMeter.Measure("  its instance", () => memory.Inst);
+            GalHack.Testing.AllocMeter.Measure("  its instance", () => memory.Site.Build()); // (its blocks built here if the builder hasn't yet)
             GalHack.Testing.AllocMeter.Measure("  its world's life", () => wild.Life); // (an airless world rolls it here, on first need, not on arrival)
             Prepare(memory, decor, deep, planet, sleepers);
             BlockGrid g = memory.Inst.Blocks;
             return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
                 GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingFaces(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
-        }));
+        }), MeshLead, "a place's blocks and collision mesh");
     }
 
     void Begin(PoiSite site)
     {
         PlaceMemory memory = MemoryOf(site);
-        Place place = Place.Create(this, memory);
-        AddChild(place);
-        Keep(place);
-        _placeOf[site] = place;
-        _job = new Job { Place = place, Clock = Stopwatch.StartNew(), Meshing = _ahead == site ? _aheadMeshing : Meshing(memory) };
+        _job = new Job { Site = site, Memory = memory, Clock = Stopwatch.StartNew(), Meshing = _ahead?.Site == site ? _ahead.Value.Meshing : Meshing(memory) };
         _ahead = null;
-        _aheadMeshing = null;
     }
 
     /// <summary>What a place needs worked out once, off the main thread: its rooms' dressing (clearing the generic props there) and its creatures.</summary>
@@ -330,14 +340,13 @@ public partial class PoiPlaces : Node3D
         memory.Prepared = true;
     }
 
-    /// <summary>One frame's share of the build, within the budget.</summary>
+    /// <summary>One tick's share of the build: <see cref="StepsPerTick"/> pieces (its time measured, never its limit).</summary>
     void Work()
     {
-        var frame = Stopwatch.StartNew();
+        var tick = Stopwatch.StartNew();
         Job j = _job;
-        // The frame's loading allowance, shared with the places' own (their cubes and rooms): at least one step a frame, so a place always comes.
-        double budget = Math.Max(PlanetSurface.Fx.LoadBudget.Left(BudgetMs), 0.001);
-        while (frame.Elapsed.TotalMilliseconds < budget)
+        double gc = 0;
+        for (int i = 0; i < StepsPerTick; i++)
         {
             var step = Stopwatch.StartNew();
             int collections = GC.CollectionCount(0);
@@ -345,31 +354,38 @@ public partial class PoiPlaces : Node3D
             double ms = step.Elapsed.TotalMilliseconds;
             // Named by where the step ended: a stage's first piece runs in the step that leaves the one before.
             string stage = j.Stage;
-            if (ms > 3.0) SlowSteps.Add((j.Place.Site.Name, stage, ms, GC.CollectionCount(0) > collections));
+            bool collected = GC.CollectionCount(0) > collections;
+            if (ms > 3.0) SlowSteps.Add((j.Site.Name, stage, ms, collected));
             // A garbage collection landing in a step is the runtime's, not the build's: counted apart.
-            if (GC.CollectionCount(0) > collections) { frame.Restart(); continue; }
-            WorstStepMs = Math.Max(WorstStepMs, ms);
-            StageWorst[stage] = Math.Max(StageWorst.GetValueOrDefault(stage), ms);
+            if (collected) gc += ms;
+            else
+            {
+                WorstStepMs = Math.Max(WorstStepMs, ms);
+                StageWorst[stage] = Math.Max(StageWorst.GetValueOrDefault(stage), ms);
+            }
             if (!more || _job != j) break;
         }
-        WorstFrameMs = Math.Max(WorstFrameMs, frame.Elapsed.TotalMilliseconds);
-        PlanetSurface.Fx.LoadBudget.Spend(frame.Elapsed.TotalMilliseconds);
+        WorstFrameMs = Math.Max(WorstFrameMs, tick.Elapsed.TotalMilliseconds - gc);
     }
 
-    /// <summary>One piece of main-thread work; false once nothing more can be done this frame.</summary>
+    /// <summary>One piece of main-thread work; false once nothing more can be done this tick.</summary>
     bool Step(Job j)
     {
         if (j.Steps == null)
         {
-            if (!j.Meshing.IsCompleted) return false;
-            if (j.Meshing.IsFaulted)
+            if (!j.Meshing.Taken(j.Now ? j.Meshing.Due : Zone.Tick)) return false;
+            if (j.Meshing.Task.IsFaulted)
             {
                 // Kept as it was: its far drawing stands, and it is not tried again.
-                Zone.Fault($"standing {j.Place.Site.Name} up at {j.Place.Site.Origin}", j.Meshing.Exception);
+                Zone.Fault($"standing {j.Site.Name} up at {j.Site.Origin}", j.Meshing.Task.Exception);
                 _job = null;
                 return false;
             }
-            j.Steps = Build(j, j.Meshing.Result).GetEnumerator();
+            Place place = j.Place = Place.Create(this, j.Memory);
+            AddChild(place);
+            Keep(place);
+            _placeOf[j.Site] = place;
+            j.Steps = Build(j, j.Meshing.Task.Result).GetEnumerator();
         }
         if (j.Steps.MoveNext()) return true;
         Finish(j);
@@ -409,7 +425,7 @@ public partial class PoiPlaces : Node3D
         p.FarHidden = ShowFar(p.Site, false);
         BuildLog.Add((p.Site.Name, j.Clock.Elapsed.TotalSeconds, p.ChunkCount));
         _job = null;
-        _scan = 0; // the next one starts now, not at the next look round
+        _scanIn = 0; // the next one starts on the next tick, not at the next look round
         Stood?.Invoke(p);
     }
 
@@ -468,7 +484,7 @@ public partial class PoiPlaces : Node3D
             if (!_placeOf.ContainsKey(p.Site))
             {
                 ShowFar(p.Site, true);
-                if (_ahead != p.Site) p.Site.DropGrid(); // taken down: its blocks go, made again from its plan if it stands again
+                if (_ahead?.Site != p.Site && _job?.Site != p.Site) p.Site.DropGrid(); // taken down: its blocks go, made again from its plan if it stands again
             }
         }
         PlanetSurface.Fx.LoadBudget.Spend(clock.Elapsed.TotalMilliseconds);
@@ -504,7 +520,7 @@ public partial class PoiPlaces : Node3D
         if (nearest == null) return;
         var clock = Stopwatch.StartNew();
         Begin(nearest);
-        _job.Meshing.Wait();
+        _job.Now = true;
         while (_job != null && Step(_job)) { }
         if (PlaceOf(nearest) is Place p)
         {
@@ -542,9 +558,9 @@ public partial class PoiPlaces : Node3D
         var watch = Stopwatch.StartNew();
         while (watch.Elapsed.TotalSeconds < timeoutSeconds)
         {
-            if (_job == null) Scan(PointsNow());
+            if (_job == null) Scan(PointsNow(), now: true);
             if (_job == null) return;
-            if (_job.Steps == null) _job.Meshing.Wait();
+            _job.Now = true;
             while (_job != null && Step(_job)) { }
         }
     }

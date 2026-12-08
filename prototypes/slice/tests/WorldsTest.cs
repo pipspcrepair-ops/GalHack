@@ -118,6 +118,9 @@ public partial class WorldsTest : Node
             NothingPhysicalOutsideAWorld();
             WorldsOfTheirOwn(surface, orbit, moon);
             SkyLitByWorld(surface, orbit, moon);
+            LightsByWorld(surface, moon);
+            OwnRolls(surface, moon);
+            PeopleByOwnWorld(surface, moon);
             foreach (int x in TwoWorlds(surface, orbit)) yield return x;
             foreach (int x in TwoWorlds(surface, moon)) yield return x;
             PathsApart(surface, moon);
@@ -240,7 +243,7 @@ public partial class WorldsTest : Node
 
     /// <summary>
     /// Every world takes the sky's light (T1.14): the start surface's, its orbit's, the moon's and the bunker's cabin's lights are
-    /// all among <see cref="SkyLit.Lights"/> and their meshes draw the sky field, a lamp and a plain block staged in each (a cabin
+    /// all filed by <see cref="SkyLit"/> and their meshes draw the sky field, a lamp and a plain block staged in each (a cabin
     /// holds none of its own); an inventory icon and the paperdoll, offscreen views of their own, are left alone, the same lamp
     /// and block staged in the icon too. Who decides is what a node belongs to, never the kind of viewport it sits in.
     /// </summary>
@@ -268,18 +271,89 @@ public partial class WorldsTest : Node
         {
             List<Node> drawn = Drawn(holder).ToList();
             int lights = drawn.Count(n => n is Light3D), meshes = drawn.Count - lights;
-            int lit = drawn.Count(n => n is Light3D l && SkyLit.Lights.Contains(l)), field = drawn.Count(n => n is GeometryInstance3D g && !MaterialsOf(g).Any(Plain));
-            var missed = drawn.Where(n => n is Light3D l ? !SkyLit.Lights.Contains(l) : MaterialsOf((GeometryInstance3D)n).Any(Plain)).Take(3).Select(n => $"{n.GetParent().Name}/{n.Name}");
+            int lit = drawn.Count(n => n is Light3D l && SkyLit.Taken(l)), field = drawn.Count(n => n is GeometryInstance3D g && !MaterialsOf(g).Any(Plain));
+            var missed = drawn.Where(n => n is Light3D l ? !SkyLit.Taken(l) : MaterialsOf((GeometryInstance3D)n).Any(Plain)).Take(3).Select(n => $"{n.GetParent().Name}/{n.Name}");
             if (taken ? lit < lights || field < meshes : lit > 0 || field == meshes) bad.Add(taken ? $"{name} ({string.Join(", ", missed)})" : name);
             return $"{name} {lit} of {lights} lights, {field} of {meshes} meshes";
         }
         string seen = string.Join("; ", worlds.Select(w => Seen(w.Name, w.Holder, true)));
         string apart = $"{Seen("icon", icon, false)}; {Seen("paperdoll", Paperdoll.Attach(_game), false)}";
-        if (!SkyLit.Lights.Contains(_game.Torch)) bad.Add("the view's head torch");
+        if (!SkyLit.Taken(_game.Torch)) bad.Add("the view's head torch");
         Check(bad.Count == 0,
             $"every world takes the sky's light, each light among SkyLit's and each mesh drawing the field ({seen}), the view's head torch too; an inventory icon's and the paperdoll's don't ({apart}){(bad.Count == 0 ? "" : "; wrong: " + string.Join(", ", bad))}");
         foreach (Node n in staged) n.Free();
         icon.Free();
+    }
+
+    /// <summary>
+    /// Each world keeps its own light lookup (T2.4): a lamp lit on the start world at the very coordinates of a dark spot under the
+    /// moon's ground leaves the moon's light there as it was, and the moon's lookup walks the moon's lights alone, never the start
+    /// world's nor the view's (the moon isn't drawn).
+    /// </summary>
+    void LightsByWorld(SurfaceZone surface, SurfaceZone moon)
+    {
+        Vector3 feet = moon.Focus();
+        var dark = new Vector3(feet.X, moon.Planet.Terrain.Natural(feet.X, feet.Z) - 20f, feet.Z);
+        float before = moon.Light.LightAt(dark);
+        var lamp = new OmniLight3D { Name = "StagedLamp", Position = dark, OmniRange = 12f, LightEnergy = 4f };
+        OwnWorld.Of(surface).AddChild(lamp);
+        float after = moon.Light.LightAt(dark);
+        int walked = moon.Light.Walked, own = SkyLit.LightsOf(SkyLit.WorldOf(moon)).Count;
+        float there = surface.Light.LightAt(dark);
+        lamp.Free();
+        Check(Mathf.IsEqualApprox(before, after) && walked == own && there > before + 1f,
+            $"each world keeps its own light lookup: a lamp on the start world at the moon's dark spot {dark.Round()} leaves the moon's light there {before:F3} -> {after:F3}, " +
+            $"its lookup walking {walked} lights, the moon's own {own}; on the start world the lamp lights it ({there:F3})");
+    }
+
+    /// <summary>
+    /// Each world's flora and fauna come from its own layers (T2.4): the start world and the moon each read their own summed flora
+    /// and creature bias, and the two, rolled apart, read different values (another star's world in FoldTest).
+    /// </summary>
+    void OwnRolls(SurfaceZone surface, SurfaceZone moon)
+    {
+        string a = RollRead(surface, out bool ownA, out string keyA), b = RollRead(moon, out bool ownB, out string keyB);
+        Check(ownA && ownB && keyA != keyB, $"each world reads its own roll, and two rolled apart read apart: {a}; {b}");
+    }
+
+    /// <summary>
+    /// Two loaded worlds' people fade in and arrive by their own world's settings (T2.4): a person dressed by the start world and one
+    /// by the moon, each coming into view, are each counted by their own world alone, and fade through their own world's fade.
+    /// </summary>
+    void PeopleByOwnWorld(SurfaceZone surface, SurfaceZone moon)
+    {
+        WildlifePatch a = surface.Wildlife, b = moon.Wildlife;
+        global::Wildlife.PersonView here = a.Dressed(new global::Wildlife.PersonView()), there = b.Dressed(new global::Wildlife.PersonView());
+        int a0 = a.PeopleCameIn, b0 = b.PeopleCameIn;
+        here.Fade(20f, 0.1f);
+        there.Fade(20f, 0.1f);
+        int da = a.PeopleCameIn - a0, db = b.PeopleCameIn - b0;
+        bool fades = here.Fader == a.View.Fader && there.Fader == b.View.Fader;
+        here.Free();
+        there.Free();
+        Check(da == 1 && db == 1 && fades,
+            $"two loaded worlds' people arrive and fade by their own world's settings: the start world's person counted {da} on it, the moon's {db} on the moon; each through its own world's fade {fades}");
+    }
+
+    /// <summary>
+    /// A world's roll as its plants and creatures read it: its layers rolled, its reading theirs, its flora's mood and its wildlife's
+    /// conditions both from that reading. <paramref name="key"/> is the reading's values, to tell two worlds' apart.
+    /// </summary>
+    internal static string RollRead(SurfaceZone z, out bool own, out string key)
+    {
+        PlanetSurface.World.PlanetWorld p = z.Planet;
+        PoiGenerator.Gen.WorldReading r = p.Reading, rolled = p.Layers == null ? null : PoiGenerator.Gen.WorldReading.Of(p.Layers);
+        static string Key(PoiGenerator.Gen.WorldReading r) =>
+            $"alien {r.Alien:F2}, overgrown {r.Overgrown:F2}, dead {r.Dead:F2}, swollen {r.Swollen:F2}, fungal {r.Fungal:F2}, burnt {r.Burnt:F2}, sparse {r.Sparse:F2}, " +
+            $"stock {r.Stock:F2}, working {r.Working:F2}, ferals {r.Ferals:F2}, predators {r.Predators:F2}, density {r.Density:F2}, hollow {r.HollowWorld}";
+        key = Key(r);
+        GalHack.Plants.FloraMood mood = p.Flora.Book.Climate.Mood ?? GalHack.Plants.FloraMood.None;
+        bool flora = mood == new GalHack.Plants.FloraMood(r.Overgrown, r.Dead, r.Swollen, r.Fungal, r.Burnt, r.Sparse);
+        var w = z.Wildlife?.Life?.World;
+        bool fauna = w != null && w.Stock == r.Stock && w.Working == r.Working && w.Ferals == r.Ferals && w.Predators == r.Predators && w.Density == r.Density && w.Bloom == r.HollowWorld;
+        own = rolled != null && Key(rolled) == key && flora && fauna;
+        return $"{z.Name} ({z.Spec.Archetype} {z.Spec.Seed:x}): layers {(p.Layers == null ? "none" : "rolled")}{(rolled != null && Key(rolled) != key ? " but read otherwise" : "")}, " +
+               $"reading [{key}], its flora's mood {(flora ? "from it" : "not from it")}, its wildlife's conditions {(w == null ? "not rolled" : fauna ? "from it" : "not from it")}";
     }
 
     /// <summary>

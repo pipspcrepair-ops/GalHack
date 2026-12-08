@@ -36,9 +36,9 @@ public partial class PersonView : Node3D
 
     /// <summary>
     /// Shows part of a body (0..1) through a dissolve, and 1 all of it again: the game's fade, as
-    /// <see cref="WildlifeView.Fader"/> is for creatures. Left out, bodies show or go whole.
+    /// <see cref="WildlifeView.Fader"/> is for creatures, given by the world that draws them. Left out, bodies show or go whole.
     /// </summary>
-    public static Action<Node, float> Fader;
+    public Action<Node, float> Fader;
 
     readonly List<MeshInstance3D> _parts = new();
     Skeleton3D _skeleton;
@@ -235,8 +235,8 @@ public partial class PersonView : Node3D
     /// built in sight dissolves in over <see cref="ArriveSeconds"/>, and one near <see cref="FieldRange"/>
     /// dissolves out by distance. False once none of them shows: nothing need pose them.
     /// </summary>
-    /// <summary>A body built in sight, how far off (measurements: the game's pop-in log).</summary>
-    public static System.Action<float> Arrives;
+    /// <summary>A body built in sight, how far off (measurements: the game's pop-in log), as the world that draws them counts it.</summary>
+    public System.Action<float> Arrives;
 
     public bool Fade(float distance, float dt)
     {

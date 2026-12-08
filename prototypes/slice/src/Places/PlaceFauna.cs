@@ -629,10 +629,10 @@ public partial class Caves : Node3D
         }
         if (_search != null)
         {
-            if (!_search.IsCompleted) return;
-            Task<(Cave Cave, (int, int, int) Key)> done = _search;
+            if (!_search.Taken(Zone.Tick)) return;
+            Task<(Cave Cave, (int, int, int) Key)> done = _search.Task;
             _search = null;
-            if (done.IsFaulted) return; // the streamer changed under the search: the next one will do
+            if (done.IsFaulted) return; // (a search that threw: the next one will do)
             var (found, key) = done.Result;
             if (found != null && !_caves.ContainsKey(key))
             {
@@ -650,16 +650,16 @@ public partial class Caves : Node3D
         _searchedFrom = feet;
         float surface = Zone.Grounds.Natural(feet.X, feet.Z);
         var anchor = new Vector3(MathF.Round(feet.X), MathF.Round(feet.Y), MathF.Round(feet.Z));
-        var space = new LoadedVoxels(planet, Zone.Streamer, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z), Keep);
+        var space = new TickVoxels(planet, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z), Keep);
         float time = Zone.Wildlife.Time;
         Vector3 look = Look();
         look.Y = 0f;
         look = look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;
-        _search = Zone.Generation.Run(_ => Search(planet, space, anchor, feet - anchor, look, surface, time));
+        _search = Zone.Later(_ => Search(planet, space, anchor, feet - anchor, look, surface, time), SearchLead, "a cave search"); // taken at the next look
     }
 
     /// <summary>Looks for the roomiest chamber round a point and fills it, off the main thread (a private sim, its rock only read).</summary>
-    (Cave, (int, int, int)) Search(PlanetSurface.World.PlanetWorld planet, LoadedVoxels space, Vector3 anchor, Vector3 feet, Vector3 look, float surface, float time)
+    (Cave, (int, int, int)) Search(PlanetSurface.World.PlanetWorld planet, TickVoxels space, Vector3 anchor, Vector3 feet, Vector3 look, float surface, float time)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         float Height(float x, float z) => planet.Terrain.Natural(anchor.X + x, anchor.Z + z) - anchor.Y;
@@ -685,7 +685,9 @@ public partial class Caves : Node3D
         return (cave, key);
     }
 
-    Task<(Cave Cave, (int, int, int) Key)> _search;
+    /// <summary>A search is taken at the next look, 2 s of ticks on (T1.11: on a tick, never when its worker is done).</summary>
+    TickJob<(Cave Cave, (int, int, int) Key)> _search;
+    const int SearchLead = 120;
     void Stand(Cave c, Vector3 at)
     {
         c.Site = DeepSite.Create(Zone.Wildlife, c.Sim, "Cave");
@@ -693,22 +695,35 @@ public partial class Caves : Node3D
         c.Site.GlobalPosition = at;
     }
 
-    /// <summary>The cave creatures' rock: the planet's voxels, read only where the streamer has built them (nothing is generated on the main thread); elsewhere solid.</summary>
-    sealed class LoadedVoxels : ISolidSpace
+    /// <summary>
+    /// The cave creatures' rock: the planet's voxels as they were on the tick the search was asked for, the same on every run of a seed
+    /// (T1.11): what was dug round the anchor then, and the ground as generated everywhere (read on the search's worker, never on the
+    /// main thread, and never "as far as the streamer has got").
+    /// </summary>
+    sealed class TickVoxels : ISolidSpace
     {
         readonly TD.ChunkStore _store;
         readonly GalHack.Terrain.PlanetTerrainSource _source;
-        readonly TerrainStreamer _streamer;
+        readonly Dictionary<TD.Int3, ulong[]> _dug;
         readonly Vector3I _offset;
         readonly Func<Vector3, bool> _keep;
 
-        public LoadedVoxels(PlanetSurface.World.PlanetWorld planet, TerrainStreamer streamer, Vector3I offset, Func<Vector3, bool> keep = null)
+        /// <summary>Chunks out from the anchor whose digging is read, across and up or down: past every ray and chamber a search casts.</summary>
+        const int Across = 8, Up = 4;
+
+        public TickVoxels(PlanetSurface.World.PlanetWorld planet, Vector3I offset, Func<Vector3, bool> keep = null)
         {
             _store = planet.Terrain.Store;
             _source = planet.Source;
-            _streamer = streamer;
             _offset = offset;
             _keep = keep;
+            TD.Int3 at = TD.ChunkStore.ChunkOf(new TD.Int3(offset.X, offset.Y, offset.Z));
+            var round = new List<TD.Int3>();
+            for (int y = -Up; y <= Up; y++)
+            for (int z = -Across; z <= Across; z++)
+            for (int x = -Across; x <= Across; x++)
+                round.Add(new TD.Int3(at.X + x, at.Y + y, at.Z + z));
+            _dug = _store.RemovedNow(round);
         }
 
         // Rock to them: ground kept clear, and what a place, a sewer or a station digs out below the ground (its walls
@@ -718,18 +733,10 @@ public partial class Caves : Node3D
             _source.Dug((int)MathF.Floor(x) + _offset.X, (int)MathF.Floor(y) + _offset.Y, (int)MathF.Floor(z) + _offset.Z)
             || _keep != null && _keep(new Vector3(x + _offset.X, y + _offset.Y, z + _offset.Z));
 
-        bool Loaded(TD.Int3 c) => _streamer.IsReady(TD.ChunkStore.ChunkOf(c));
+        public float Density(Vector3 p) =>
+            Kept(p.X, p.Y, p.Z) ? 1f : _store.SampleDensity(new System.Numerics.Vector3(p.X + _offset.X, p.Y + _offset.Y, p.Z + _offset.Z), _dug);
 
-        public float Density(Vector3 p)
-        {
-            var w = new System.Numerics.Vector3(p.X + _offset.X, p.Y + _offset.Y, p.Z + _offset.Z);
-            return Loaded(TD.Int3.Floor(w)) && !Kept(p.X, p.Y, p.Z) ? _store.SampleDensity(w) : 1f;
-        }
-
-        public bool SolidCell(int x, int y, int z)
-        {
-            var c = new TD.Int3(x + _offset.X, y + _offset.Y, z + _offset.Z);
-            return !Loaded(c) || Kept(x + 0.5f, y + 0.5f, z + 0.5f) || _store.IsSolid(c);
-        }
+        public bool SolidCell(int x, int y, int z) =>
+            Kept(x + 0.5f, y + 0.5f, z + 0.5f) || _store.IsSolid(new TD.Int3(x + _offset.X, y + _offset.Y, z + _offset.Z), _dug);
     }
 }

@@ -96,6 +96,9 @@ public partial class WildlifePatch : Node3D, ILookTargets
         public float RefillClock, HauntClock, OwnClock;
         public Vector3 RefilledFrom, OwnLast, Heading;
         public bool Refilled;
+        /// <summary>Its speed on the world's tick, and where it stood the tick before (<see cref="TrackTravel"/>).</summary>
+        public Vector3 Velocity, LastAt;
+        public bool Tracked;
     }
 
     readonly Dictionary<Slice.Player.Sleeper, Keeping> _keeping = new();
@@ -150,7 +153,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     PlanetWorld _planet;
 
     /// <summary>A square of a new layout: the patch kept for it, or the job baking its ground.</summary>
-    sealed record Square(Vector3 Origin, float Half, float MadeFor, LifePatch Keep, Task<(Terrain, NavGrid, Vector3, List<(long, Obstacle)>)> Job);
+    sealed record Square(Vector3 Origin, float Half, float MadeFor, LifePatch Keep, TickJob<(Terrain, NavGrid, Vector3, List<(long, Obstacle)>)> Job);
     List<Square> _baking;
 
     Lazy<WorldLife> _life;
@@ -234,7 +237,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         _bakingAhead = null;
         _clearOf.Clear();
         _clearOf.Add(landing);
-        SwapIn(new List<Square> { new(at, half, half, null, job) });
+        SwapIn(new List<Square> { new(at, half, half, null, new TickJob<(Terrain, NavGrid, Vector3, List<(long, Obstacle)>)>(job, Zone.Tick, "a world's first wildlife square")) });
     }
 
     /// <summary>
@@ -245,11 +248,29 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         Dress();
         float half = Zone.Data.Rules.Wildlife.PatchHalfSize;
-        var p = new LifePatch { Sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true }, MadeFor = half };
+        var p = new LifePatch { Sim = new WildSim(Zone.Data.Wildlife, new Terrain(static (_, _) => 0f, half), new NavGrid(half, 3f)) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true, Detail = View.Detail }, MadeFor = half };
         Rule(p.Sim);
         _patches.Add(p);
         Show(p, null);
     }
+
+    /// <summary>
+    /// A person's view as this world draws them (T2.4: each world's own, never one shared by every world): they dissolve in and
+    /// out at the far edge as its creatures do, and their coming into view is its to count.
+    /// </summary>
+    public PersonView Dressed(PersonView view)
+    {
+        view.Fader = View.Fader;
+        view.Arrives = d =>
+        {
+            PeopleCameIn++;
+            PlanetSurface.Fx.PopLog.Note("person", "comes into view", d, 1.8f, 0f);
+        };
+        return view;
+    }
+
+    /// <summary>How many of this world's people have come into view built (its pop-in count).</summary>
+    public int PeopleCameIn { get; private set; }
 
     /// <summary>The bodies, calls, spit and tells of the drawn patch's creatures, and the contact shapes of all of them, made once with its world.</summary>
     void Dress()
@@ -266,14 +287,12 @@ public partial class WildlifePatch : Node3D, ILookTargets
             if (shows >= 1f) PlanetSurface.Fx.Fade.Clear(n);
             else PlanetSurface.Fx.Fade.Set(n, 0f, shows);
         };
-        PersonView.Fader = View.Fader; // people dissolve in and out at the far edge as creatures do
         // Far off, a body stands on the far land as drawn, not the sim's finer ground under it (a far chunk is a coarser mesh).
         View.Lift = c =>
         {
             if (_shown == null || Zone.Streamer?.DrawnGround(_shown.FromPatch(c.Position)) is not float drawn) return 0f;
             return drawn - _shown.Sim.Terrain.Height(c.Position.X, c.Position.Z);
         };
-        PersonView.Arrives = d => PlanetSurface.Fx.PopLog.Note("person", "comes into view", d, 1.8f, 0f);
         AddChild(View);
         Audio = new ProceduralAudio { Name = "Calls" };
         AddChild(Audio);
@@ -419,8 +438,9 @@ public partial class WildlifePatch : Node3D, ILookTargets
     }
 
     /// <summary>
-    /// The patches laid out again when they no longer fit the points, and a layout baked on workers swapped in once all of it is
-    /// ready, its swap's work read ahead too (<see cref="ReadAhead"/>; all of it at once when <paramref name="now"/>). A point on
+    /// The patches laid out again when they no longer fit the points, and a layout baked on workers swapped in on its tick, a fixed
+    /// lead after it was laid out (<see cref="BakeLead"/>; T1.11), the tick waiting for any bake not done; its swap's work read
+    /// ahead meanwhile, a few pieces a tick (<see cref="ReadAhead"/>; at once, and all of it, when <paramref name="now"/>). A point on
     /// foot lays them out when it is well off the middle of its square (half the one-point half from it), off every square, or within
     /// the drawn distance of a square not its own; a new spawn distance, or a patch baked without its woods, too.
     /// </summary>
@@ -428,9 +448,14 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         if (_baking != null)
         {
-            if (!ReadAhead(_baking, now ? double.MaxValue : AheadMs)) return;
-            foreach (Square s in _baking)
-                if (s.Job != null && !s.Job.IsCompleted) return;
+            long due = now ? Zone.Tick : _bakeDue;
+            if (Zone.Tick < due)
+            {
+                ReadAhead(_baking, AheadPerTick);
+                return;
+            }
+            ReadAhead(_baking, int.MaxValue);
+            foreach (Square s in _baking) s.Job?.Taken(_bakeDue);
             List<Square> layout = _baking;
             _baking = null;
             _clearOf.Clear();
@@ -457,9 +482,11 @@ public partial class WildlifePatch : Node3D, ILookTargets
             changed = true;
             var woods = NoWoods ? null : Zone.Scatter.Later(origin.ToNumerics(), half);
             PlanetWorld planet = _planet;
-            next.Add(new Square(origin, half, h, null, Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("wildlife bake", () => Bake(planet, origin, half, woods)))));
+            next.Add(new Square(origin, half, h, null, Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("wildlife bake", () => Bake(planet, origin, half, woods)), BakeLead, "a wildlife square's bake")));
         }
-        if (changed) _baking = next;
+        if (!changed) return;
+        _baking = next;
+        _bakeDue = Zone.Tick + BakeLead;
     }
 
     /// <summary>Whether the patches no longer fit the points (see <see cref="Plan"/>).</summary>
@@ -535,7 +562,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 _patches.Add(s.Keep);
                 continue;
             }
-            var (terrain, nav, origin, trunks) = s.Job.Result;
+            var (terrain, nav, origin, trunks) = s.Job.Task.Result;
             LifePatch p = Make(terrain, nav, origin, trunks, s.MadeFor);
             p.Sim.Time = time;
             // What measurements read goes on adding up across patches: the first let go that it overlaps carries its counts on.
@@ -562,7 +589,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     LifePatch Make(Terrain terrain, NavGrid nav, Vector3 origin, List<(long, Obstacle)> trunks, float madeFor)
     {
         // Day and night: creatures go to rest sites in their off hours (wildlife's activity cycles).
-        var sim = new WildSim(Zone.Data.Wildlife, terrain, nav) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true };
+        var sim = new WildSim(Zone.Data.Wildlife, terrain, nav) { SpaceNav = Zone.Paths, Frozen = _frozen, ActivityCycles = true, Detail = View.Detail };
         var p = new LifePatch { Sim = sim, Origin = origin, MadeFor = madeFor };
         foreach (Species s in Fauna.Species) if (CrossReactions.Keepable(s)) sim.Beasts.Add(s); // (what its people may keep on their side)
         TakeWoods(p, trunks);
@@ -621,8 +648,17 @@ public partial class WildlifePatch : Node3D, ILookTargets
 
     // ---- The swap's work read ahead ---------------------------------------------------------------
 
-    /// <summary>Main-thread time a tick may give the swap's work read ahead, ms.</summary>
-    const double AheadMs = 1.0;
+    /// <summary>
+    /// Ticks from a layout laid out to its swap: a merged square's bake (±800 m) took about 18 ticks on this machine, so a lead
+    /// with room for the minimum spec's stand-in under load.
+    /// </summary>
+    const int BakeLead = 45;
+
+    /// <summary>The tick the layout being baked swaps in on.</summary>
+    long _bakeDue;
+
+    /// <summary>Pieces of the swap's work read ahead a tick (a chunk column's dug ground, or a creature's body).</summary>
+    const int AheadPerTick = 4;
 
     const int Chunk = TerrainDigging.Terrain.ChunkStore.Size;
 
@@ -687,14 +723,13 @@ public partial class WildlifePatch : Node3D, ILookTargets
     static bool Carried(Creature c) => !c.Removed && !c.Dead && c.Species.Domestic == DomesticKind.None; // (a town's own animals are its to bring across)
 
     /// <summary>
-    /// A layout's swap work done ahead, a little each tick while it bakes, so the swap itself only puts things down: the dug
-    /// ground under its new squares read, and a body made for each creature that will come across into them. True once
-    /// nothing is left to do.
+    /// A layout's swap work done ahead, at most <paramref name="most"/> pieces a tick while it bakes, so the swap itself only puts
+    /// things down: the dug ground under its new squares read, and a body made for each creature that will come across into them.
+    /// What it reads is read again at the swap if it has changed since, so how much was read ahead never changes what swaps in.
     /// </summary>
-    bool ReadAhead(List<Square> layout, double ms)
+    void ReadAhead(List<Square> layout, int most)
     {
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        bool Spent() => System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= ms;
+        bool Spent() => most-- <= 0;
         EditedColumns();
         foreach (Square s in layout)
         {
@@ -702,7 +737,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
             foreach (var (column, masks) in _editedColumns)
                 if (Under(column, s.Origin, s.Half, out _) && !Fresh(column, masks))
                 {
-                    if (Spent()) return false;
+                    if (Spent()) return;
                     DugIn(column, masks);
                 }
             foreach (LifePatch o in _patches)
@@ -713,12 +748,11 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 {
                     Vector3 local = c.Position + shift;
                     if (!Carried(c) || _rigsAhead.ContainsKey(c) || MathF.Abs(local.X) > s.Half || MathF.Abs(local.Z) > s.Half) continue;
-                    if (Spent()) return false;
+                    if (Spent()) return;
                     _rigsAhead[c] = Rig.Create(c.Species, c);
                 }
             }
         }
-        return true;
     }
 
     /// <summary>The creatures of a patch let go that stand inside a new one come across where they stand: the same ones, not others of their kind.</summary>
@@ -1020,7 +1054,6 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public void FinishFollowing()
     {
         if (_baking == null) return;
-        foreach (Square s in _baking) s.Job?.Wait();
         Plan(now: true);
     }
 
@@ -1105,22 +1138,21 @@ public partial class WildlifePatch : Node3D, ILookTargets
     }
 
     /// <summary>
-    /// Clear for something new to be put down (a patch's frame): of every player (<see cref="WildSim.ClearOfPlayers"/>),
-    /// and of the eye itself, which a fast or high body can leave a way from its feet: no nearer than the
-    /// least spawn distance, and nowhere in front of it within the view distance.
+    /// Clear for something new to be put down (a patch's frame): of every sleeper (<see cref="WildSim.ClearOfPlayers"/>: no nearer
+    /// than the least spawn distance, nowhere in front of them within the view distance), and further out the faster each point on
+    /// the patch goes (<see cref="Lead"/>). From the sleepers on the tick, never the drawn view's camera (T2.4).
     /// </summary>
     bool Clear(LifePatch p, Vector3 at, float margin)
     {
         if (!p.Sim.ClearOfPlayers(at, margin)) return false;
-        Camera3D eye = Zone.Camera;
-        if (eye == null) return true;
-        SpawnRules rules = p.Sim.Data.Spawning;
-        Vector3 to = WildSim.Flat(at - p.PatchLocal(Nearest(eye.GlobalPosition, p)));
-        float d = to.Length();
-        // (The faster you go, the further out: SpawnLead.)
-        if (d < rules.MinPlayerDistance + margin + (d > 1e-3f ? Lead(to / d) : 0f)) return false;
-        Vector3 look = WildSim.Flat(-eye.GlobalBasis.Z);
-        return !(d < rules.ViewDistance + margin && look.LengthSquared() > 1e-4f && look.Normalized().Dot(to / d) > MathF.Cos(Mathf.DegToRad(rules.ViewConeDegrees)));
+        float least = p.Sim.Data.Spawning.MinPlayerDistance + margin;
+        foreach (Keeping k in p.Round)
+        {
+            Vector3 to = WildSim.Flat(at - p.PatchLocal(Nearest(k.At, p)));
+            float d = to.Length();
+            if (d > 1e-3f && d < least + Lead(k, to / d)) return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -1320,11 +1352,24 @@ public partial class WildlifePatch : Node3D, ILookTargets
         float dt = (float)delta;
         Gather();
         Plan();
+        if (_laidOutFor != AroundYou)
+        {
+            // How far creatures are about and drawn (people's bodies too): the spawn distance's, on the tick (Detail).
+            _laidOutFor = AroundYou;
+            View.FarDistance = AroundYou;
+            View.MidDistance = View.AmbientDistance = MathF.Max(120f, AroundYou * 0.45f);
+            PersonView.FarRange = MathF.Max(340f, AroundYou);
+        }
         Vector2 wind = Zone.Weather.Wind2D;
         foreach (LifePatch p in _patches)
         {
+            // Who is about, and how much each gets, from every sleeper on the world (Detail): never from the drawn view.
+            p.Sim.Eyes.Clear();
+            foreach (Keeping k in _points) p.Sim.Eyes.Add((p.PatchLocal(Nearest(k.At, p)), k.Sleeper.Target.Forward));
             p.Sim.Clock.Time01 = (float)Zone.TimeOfDay;
             p.Sim.Wind = new Vector3(wind.X, 0f, wind.Y);
+            // Nothing new is put in anyone's sight nearer than just short of the spawn distance: on the tick, drawn or not (T2.4).
+            p.Sim.Data.Spawning.ViewDistance = AroundYou - 30f;
         }
         if ((_baseSync += dt) >= 1f)
         {
@@ -1372,15 +1417,6 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         if (!Zone.Arrived || Zone.Camera == null || _patches.Count == 0) return; // its world not yet arrived (its one readiness signal), or nothing draws it
         if (!Zone.Drawing) return; // an undrawn world only simulates (ARCHITECTURE.md rule 12; SurfaceZone.Drawing, the one rule for a world that draws)
-        if (_laidOutFor != AroundYou)
-        {
-            // How far bodies are drawn (people's too), and nothing new is put in anyone's sight nearer than just short of it: the spawn distance's.
-            _laidOutFor = AroundYou;
-            View.FarDistance = AroundYou;
-            View.MidDistance = View.AmbientDistance = MathF.Max(120f, AroundYou * 0.45f);
-            PersonView.FarRange = MathF.Max(340f, AroundYou);
-            foreach (LifePatch p in _patches) p.Sim.Data.Spawning.ViewDistance = AroundYou - 30f;
-        }
         Vector3 eye = Zone.Camera.GlobalPosition;
         if (PatchAt(eye) is { } at && at != _shown) Show(at, null);
         long start = System.Diagnostics.Stopwatch.GetTimestamp();

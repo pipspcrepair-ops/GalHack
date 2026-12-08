@@ -34,6 +34,9 @@ public partial class OwnWorld : SubViewport
     /// <summary>Every ray and shape query in it (ARCHITECTURE.md section 6).</summary>
     public WorldQuery Query { get; }
 
+    /// <summary>The real lights it lights by, its cabins' included (filed by the slice's SkyLit; sun and moon aren't in it).</summary>
+    public readonly System.Collections.Generic.HashSet<Light3D> Lights = new();
+
     /// <summary>Paused, by <see cref="Park"/>.</summary>
     public bool Parked { get; private set; }
 

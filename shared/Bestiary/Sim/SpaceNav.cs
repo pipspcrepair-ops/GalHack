@@ -148,7 +148,8 @@ public sealed class SpaceNav
     {
         path.Clear();
         Searches++;
-        long began = Stopwatch.GetTimestamp(), until = Until(began, timed);
+        long began = Stopwatch.GetTimestamp();
+        budget = Math.Min(budget, Left(timed));
         Vector3I? a = Nearest(s, from, body, 2) ?? Nearest(s, from, body with { Shoulders = 0 }), b = Nearest(s, to, body, 3);
         if (a == null || b == null) return false;
         Vector3I start = a.Value, goal = b.Value;
@@ -164,7 +165,7 @@ public sealed class SpaceNav
         float closestH = H(start, goal);
         bool found = false;
         int expanded = 0;
-        while (k.Open.Count > 0 && expanded < budget && !Late(until))
+        while (k.Open.Count > 0 && expanded < budget)
         {
             Vector3I cur = k.Open.Dequeue();
             if (!k.Closed.Add(cur)) continue;
@@ -191,7 +192,7 @@ public sealed class SpaceNav
         Expanded += expanded;
         Points(s, start, closest, body, k, path);
         if (found) path[^1] = to;
-        timed?.PathTook(began);
+        timed?.PathTook(expanded);
         double ms = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
         if (ms > WorstMs) (WorstMs, Worst) = (ms, $"{expanded} cells, {k.Cost.Count} costed, {(found ? "found" : "not found")}, {(body.Climbs ? "climber" : "walker")}, {(to - from).Length():F0} m ({to.Y - from.Y:F0} up)");
         return found;
@@ -208,7 +209,7 @@ public sealed class SpaceNav
     {
         path.Clear();
         Searches++;
-        long began = Stopwatch.GetTimestamp(), until = Until(began, timed);
+        int most = Left(timed), opened = 0;
         Vector3I? a = Nearest(s, from, body, 2) ?? Nearest(s, from, body with { Shoulders = 0 });
         if (a is not { } start) return false;
         Scratch k = Take();
@@ -218,11 +219,12 @@ public sealed class SpaceNav
         {
             k.Threat[t] = 0f;
             k.Open.Enqueue(t, 0f);
-            for (int done = 0; k.Open.Count > 0 && done < budget && !Late(until);)
+            for (int done = 0; k.Open.Count > 0 && done < budget && opened < most;)
             {
                 Vector3I cur = k.Open.Dequeue();
                 if (!k.Closed.Add(cur)) continue;
                 done++;
+                opened++;
                 float g = k.Threat[cur];
                 far = MathF.Max(far, g);
                 Moves(s, cur, body, k);
@@ -241,11 +243,12 @@ public sealed class SpaceNav
         Vector3I? best = null;
         k.Cost[start] = 0f;
         k.Open.Enqueue(start, 0f);
-        for (int expanded = 0; k.Open.Count > 0 && expanded < budget && !Late(until);)
+        for (int expanded = 0; k.Open.Count > 0 && expanded < budget && opened < most;)
         {
             Vector3I cur = k.Open.Dequeue();
             if (!k.Closed.Add(cur)) continue;
             expanded++;
+            opened++;
             float g = k.Cost[cur], tc = T(cur), score = tc - 0.35f * g;
             if (cur != start && tc > t0 + 1f && score > bestScore) { bestScore = score; best = cur; }
             if (g >= reach) continue;
@@ -259,16 +262,14 @@ public sealed class SpaceNav
                 k.Open.Enqueue(n, ng);
             }
         }
-        timed?.PathTook(began);
+        timed?.PathTook(opened);
         if (best == null) return false;
         Points(s, start, best.Value, body, k, path);
         return true;
     }
 
-    /// <summary>When a search timed by a sim stops: when the step's path time runs out (never, untimed).</summary>
-    static long Until(long began, WildSim timed) => timed == null ? long.MaxValue : began + (long)(Math.Max(0.0, timed.PathMsLeft) * Stopwatch.Frequency / 1000.0);
-
-    static bool Late(long until) => until != long.MaxValue && Stopwatch.GetTimestamp() > until;
+    /// <summary>The cells a search held to a sim's step may open: what is left of the step's (no limit, untimed).</summary>
+    static int Left(WildSim timed) => timed == null ? int.MaxValue : Math.Max(0, timed.PathCellsLeft);
 
     /// <summary>What a search reuses (one set a thread), so a search allocates nothing once warm.</summary>
     sealed class Scratch

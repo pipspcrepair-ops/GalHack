@@ -5,6 +5,7 @@ using Godot;
 using GalHack.Terrain;
 using PlanetSurface.Infra;
 using PlanetSurface.World;
+using Slice.Surface;
 using PoiGenerator.Gen;
 using Planets.Gen;
 using Wildlife;
@@ -79,7 +80,7 @@ public sealed partial class Town
     /// <summary>The spot by the way in.</summary>
     int Gate => _gate >= 0 ? _gate : _gate = Spots.Select((s, i) => (s, i)).OrderBy(t => t.s.Cell.Manhattan(Memory.Inst.Layout.EntranceCell)).First().i;
 
-    System.Threading.Tasks.Task<ScavRun> _planning;
+    TickJob<ScavRun> _planning;
     Person _planFor;
 
     /// <summary>
@@ -90,9 +91,9 @@ public sealed partial class Town
     {
         if (_planFor == p)
         {
-            if (!_planning.IsCompleted) return true;
-            if (_planning.IsFaulted) _places.Zone.Fault($"a scavenging run from {Memory.Site.Name}", _planning.Exception);
-            ScavRun found = _planning.IsFaulted ? null : _planning.Result;
+            if (!_planning.Taken(_places.Zone.Tick)) return true;
+            if (_planning.Task.IsFaulted) _places.Zone.Fault($"a scavenging run from {Memory.Site.Name}", _planning.Task.Exception);
+            ScavRun found = _planning.Task.IsFaulted ? null : _planning.Task.Result;
             (_planning, _planFor) = (null, null);
             if (found == null || !Rolled) { p.Wait = 40f; return true; } // (nothing worth the walk: about the way in a while)
             p.Run = found;
@@ -120,7 +121,7 @@ public sealed partial class Town
             Trunks = Trunks(),
             Taken = People.Where(q => q.Run != null).Select(q => q.Run.Find + _origin).ToList(),
         };
-        _planning = _places.Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("town runs", () => Plan(ask)));
+        _planning = _places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town runs", () => Plan(ask)), PlanLead, "a scavenging run's plan");
         _planFor = p;
         return true;
     }
