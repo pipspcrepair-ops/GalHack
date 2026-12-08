@@ -151,6 +151,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Volumetrics on Forward+** (8 Dec): fog, clouds, dust storms, underwater and similar get volumetrics, now that the renderer is Forward+ → root-fix-tasks.md F65
 - **Sky traffic is an early experiment** (8 Dec): today's lone trader and scout are placeholders for later, more complex and varied sky traffic AI routines; fix their faults, don't build on them → root-fix-tasks.md T2.6, F6, F49
 - **Night is the world's own shadow** (8 Dec): a sun's light is the share of its disc no body hides, the world underfoot included, as in an eclipse; night is lit only by what is in the sky and by lamps; per spot, from its place on the globe and its height at the globe's true size ("True size") → DESIGN.md "Celestial bodies are real"; root-fix-tasks.md T7.35
+- **Draw distance per world** (8 Dec): each world draws to half its north-south size, a quarter of the way round its globe, up to 7.6 km, so no ground is seen twice; seamless (dither fade, the air's own scattering, never a fog wall); the rim on airless worlds from height is accepted ("Accept the rim on airless worlds"); screenshots and gifs of arrivals and departures to the owner before committing → DESIGN.md "Keeping it fast"; root-fix-tasks.md T7.36
 - **Thread plan waits for T2.7**: each world's simulation on its own core is built in T2.7, beside its full-peak gate; T2.4 builds several points on one world and each world's share of the process-wide budgets; work inside a world keeps its worker threads. "Wait until T2.7" (7 Dec) → root-fix-tasks.md T2.4, T2.7, "The journey and the split"
 - **Weaker machines**: limits hold on the 4-core, GTX 1050 minimum spec. "We should account for weaker machines here, too" (15 Nov) → §22
 - **No z-fighting**: nothing flush of another look; one coplanar rule (26 Nov) → root-fix-tasks.md T1.7
@@ -166,7 +167,6 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ## Open
 
-- **Draw distance per world**: "We'll have to discuss reducing the draw distance on each world in a way that works" (8 Dec). Today one radius round the eye reaches at least 7.6 km of land, and distant repeats are accepted (DESIGN.md, 22 Nov). To discuss with the owner.
 - **Triggered ambush rooms**: place-patterns.md Rule E8 still allows triggered ambush rooms; the 3 Dec ruling rules out ambushes through false walls and ceilings. Whether trigger-volume ambush rooms stay is for the owner.
 
 ## Later

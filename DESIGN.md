@@ -1739,7 +1739,7 @@ GalHack is built in Godot 4 with C#, by a team of AI agents directed by a human 
 
 - Ship and base blocks merge into one mesh per chunk (reference: 16 × 16 × 16 blocks) with compound box colliders; greebles are instanced; distant ships use simplified meshes.
 - Terrain is a heightfield in the distance and chunked voxels only near players; edits are stored as small change lists (section 10). The far ground is drawn by the GPU, real ground out to about 3 km with no level swaps.
-- Draw distance is one radius round the eye, the same in every direction, reaching at least 7.6 km of land; distant repeats of a world's wrapped land are accepted until bigger maps fix it (owner, 22 Nov).
+- Draw distance is one radius round the eye, the same in every direction: half the world's north-south size, a quarter of the way round its globe (2 km on 8 × 4 km, 4 km on 16 × 8 km), up to 7.6 km of land, so no ground is seen twice (owner, 8 Dec; this replaces the 22 Nov acceptance of distant repeats). It is seamless: nothing pops, things fade in by dither near the edge, and with air the far land takes the colour of the sky behind it by the air's own scattering, never a fog wall. On airless worlds the edge is the horizon, and from height its rim is accepted (owner, 8 Dec).
 - Trees are drawn out to the detail distance, and a tree distance slider sets it from 300 m up to that limit.
 - Places and ruins are seen from 1,200 m on a planet and 3,000 m in space, Empyrion's defaults, and never less than 600 m and 1,500 m on the lowest preset; a draw-distance slider pushes flora, land, places and ruins toward the horizon (owner, 9 and 17 Nov).
 - Spawning is a fixed game rule, never a player setting; only draw distances are on sliders (owner, 26 Nov).
