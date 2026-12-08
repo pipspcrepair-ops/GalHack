@@ -70,12 +70,7 @@ public partial class InfraLayer
     const int S = TerrainDigging.Terrain.ChunkStore.Size;
 
     /// <summary>Whether a tile overlaps the square round a point (frame position) that reaches <paramref name="half"/> each way, the short way round the seams.</summary>
-    bool Overlaps(int ix, int iz, Vector3 p, float half)
-    {
-        double dx = Math.Abs(Mathx.WrapDelta((ix + 0.5) * TileSize - p.X, _world.Width)) - TileSize * 0.5;
-        double dz = Math.Abs(Mathx.WrapDelta((iz + 0.5) * TileSize - p.Z, _world.Height)) - TileSize * 0.5;
-        return dx <= half && dz <= half;
-    }
+    bool Overlaps(int ix, int iz, Vector3 p, float half) => _grid.Overlaps(ix, iz, p.X, p.Z, half);
 
     /// <summary>
     /// How far each way round a point its tiles are asked for: its collision's columns and two tiles more, so one is asked for well over
@@ -110,7 +105,7 @@ public partial class InfraLayer
             for (int j = (int)Math.Floor((cz - half) / TileSize); j <= (int)Math.Floor((cz + half) / TileSize); j++)
             for (int i = (int)Math.Floor((cx - half) / TileSize); i <= (int)Math.Floor((cx + half) / TileSize); i++)
             {
-                int ix = Mod(i, _tilesX), iz = Mod(j, _tilesZ);
+                var (ix, iz) = _grid.Canonical(i, j);
                 long key = Key(ix, iz);
                 if (_solid.ContainsKey(key) || _solidComing.ContainsKey(key) || !pieces.TryGetValue(key, out var list)) continue;
                 var a = new TileArrival { Layer = this, Key = key, Ix = ix, Iz = iz, Build = Emit(ix, iz, list, cut: false), Of = _solidWorld.Now };
@@ -143,7 +138,7 @@ public partial class InfraLayer
         foreach (TerrainStreamer.Interest p in points)
         {
             if (!Overlaps(t.Ix, t.Iz, p.At, Half(p) + Slack)) continue;
-            Vector3 at = _world.NearestCopy(new Vector3(t.Ix * TileSize, 0f, t.Iz * TileSize), p.At);
+            Vector3 at = _grid.Copy(t.Ix, t.Iz, p.At);
             if (t.Body.Position != at) t.Body.Position = at;
             return;
         }
@@ -297,5 +292,4 @@ public partial class InfraLayer
         }
     }
 
-    static int Mod(int v, int m) => (v % m + m) % m;
 }

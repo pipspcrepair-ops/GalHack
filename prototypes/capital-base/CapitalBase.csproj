@@ -51,7 +51,9 @@
     <Compile Include="..\planet-surface\src\World\BuildContext.cs" />
     <Compile Include="..\planet-surface\src\World\Generation.cs" />
     <Compile Include="..\planet-surface\src\World\RuinGrowth.cs" />
-    <!-- Only for PlanetWorld's NearestCopy: this prototype draws a fixed patch, not a stream. -->
+    <!-- PlanetWorld's NearestCopy. -->
+    <Compile Include="..\planet-surface\src\Terrain\TileGrid.cs" />
+    <!-- What FarBuilder, CoverBuilder, ClipGround and DetailReach read of the streamer: this prototype draws a fixed patch, not a stream. -->
     <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.cs" />
     <Compile Include="..\planet-surface\src\Terrain\RoadField.cs" />
     <Compile Include="..\planet-surface\src\Terrain\GroundField.cs" />

@@ -15,7 +15,7 @@ public partial class PoiLayer
     /// <param name="far">the far mesh to judge (left out: the one the layer draws)</param>
     public static (float Size, float Tone) StandInGap(PoiSite site, ChunkMesh far = null)
     {
-        BlockGrid g = site.Instance.Blocks;
+        BlockGrid g = site.Grid();
         CellMask occupied = site.Instance.Layout.Occupied;
         // The far mesh is a solid lump with its inner faces culled: all of it is outside.
         var outside = Outside(new List<ChunkMesh> { far ?? Mesher.Coarse(g, occupied) }, g, lump: true);

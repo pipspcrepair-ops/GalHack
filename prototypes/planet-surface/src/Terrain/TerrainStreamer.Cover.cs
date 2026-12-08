@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using GalHack.Plants;
 using Godot;
+using static PlanetSurface.Terrain.TileGrid;
 
 namespace PlanetSurface.Terrain;
 

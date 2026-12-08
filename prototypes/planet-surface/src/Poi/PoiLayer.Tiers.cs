@@ -63,8 +63,8 @@ public partial class PoiLayer
     readonly List<Tile> _tiles = new();
     readonly Dictionary<Place, Tile> _tileOf = new();
 
-    /// <summary>A city tile's side, metres.</summary>
-    public const float TileSize = 256f;
+    /// <summary>A city tile's side, metres, and the map in them.</summary>
+    const float TileSize = Terrain.TileGrid.MapTile;
 
     /// <summary>Within this of a city tile its buildings' merged blocks are built; past <see cref="CityMidDrop"/> they go. Nearer than a lone place's: a city has hundreds.</summary>
     public float CityMidRadius = 420f, CityMidDrop = 560f;
@@ -75,13 +75,14 @@ public partial class PoiLayer
     void BuildTiered(PlanetSurface.World.PlanetWorld world)
     {
         var tiles = new Dictionary<(int, int), Tile>();
+        var grid = new Terrain.TileGrid(TileSize, world.Map.WidthMeters, world.Map.HeightMeters);
         foreach (PoiSite site in world.Pois)
         {
             var place = new Place { Site = site };
             _places.Add(place);
             // Its far mesh is made once it has been built (PoiBuilds builds the nearest first); nothing stands in for it before then.
             if (site.Siting != "city") continue;
-            var key = ((int)Mathf.Floor(site.Origin.X / TileSize), (int)Mathf.Floor(site.Origin.Z / TileSize));
+            var key = grid.Of(site.Origin.X, site.Origin.Z);
             if (!tiles.TryGetValue(key, out Tile tile)) tiles[key] = tile = new Tile { First = site };
             tile.Members.Add(place);
             _tileOf[place] = tile;
@@ -111,7 +112,7 @@ public partial class PoiLayer
                 var all = new ChunkMesh();
                 foreach (PoiSite s in members)
                 {
-                    ChunkMesh one = Mesher.Coarse(s.Instance.Blocks, s.Layout.Occupied);
+                    ChunkMesh one = Mesher.Coarse(s.Grid(), s.Layout.Occupied);
                     float ox = (float)Planets.Gen.Mathx.WrapDelta(s.Origin.X - anchor.X, w), oy = s.Origin.Y - anchor.Y, oz = (float)Planets.Gen.Mathx.WrapDelta(s.Origin.Z - anchor.Z, h);
                     all.Quads += one.Quads;
                     // Their finish codes with them, so the far tile is drawn in the same surfaces as each building near.
@@ -240,7 +241,7 @@ public partial class PoiLayer
             if (p.Node == null && p.LowMesh == null && !_tileOf.ContainsKey(p) && p.Site.Built != null)
             {
                 PoiSite site = p.Site;
-                p.LowMesh = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places low", () => Mesher.Coarse(site.Instance.Blocks, site.Layout.Occupied)));
+                p.LowMesh = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places low", () => Mesher.Coarse(site.Grid(), site.Layout.Occupied)));
             }
         foreach (Tile t in _tiles)
             if (t.Node == null && t.Mesh == null && t.Members.All(p => p.Site.Built != null)) StartTile(t);
@@ -357,7 +358,7 @@ public partial class PoiLayer
         // Its blocks taken on the worker: a place the far drawing let go of makes them again there, never on the main thread.
         var made = Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places mid", () =>
         {
-            BlockGrid g = site.Instance.Blocks;
+            BlockGrid g = site.Grid();
             return (Grid: g, Meshes: Mesher.Build(g, site.Layout.Occupied, MidOptions(g)));
         }));
         p.MidMeshes = made.ContinueWith(t => t.Result.Meshes); // a failed build fails this too (said once where it is read)

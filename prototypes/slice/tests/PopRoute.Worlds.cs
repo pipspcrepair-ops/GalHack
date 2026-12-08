@@ -156,7 +156,7 @@ public partial class PopRoute
         // The stand-in walks round the place nearest the world's start (the heavier case: a sleeper among places), or the start.
         w.Home = zone.Planet.Pois.Select(s => new Vector3((float)s.Center.X, 0f, (float)s.Center.Z)).OrderBy(c => new Vector2(c.X - zone.Start.X, c.Z - zone.Start.Z).Length())
             .Cast<Vector3?>().FirstOrDefault() ?? zone.Start;
-        zone.Focus = () => StandIn(w);
+        zone.Streamer.FocusOf = () => StandIn(w); // (not a sleeper of the game's: its drawing staged round it)
         zone.Wildlife.AddSleeper(w.Target);
         if (!zone.IsOtherBody && zone.HasAir) StandPlaces(w);
         foreach (WorldEnvironment e in zone.Sky.GetChildren().OfType<WorldEnvironment>()) e.Environment = null; // as a parked body's: it draws and lights nothing

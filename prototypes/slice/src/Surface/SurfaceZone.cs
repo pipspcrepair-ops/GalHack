@@ -61,11 +61,8 @@ public partial class SurfaceZone : Node3D
     /// <summary>Its world is being made, or is made.</summary>
     public bool Making => _building != null || Planet != null;
 
-    /// <summary>Where streaming centres: the player, or the vessel they fly.</summary>
-    public Func<Vector3> Focus = () => Vector3.Zero;
-
-    /// <summary>Where collision streams round (ARCHITECTURE.md 2, interest points), read on each tick from simulation positions. Set by whoever owns the world.</summary>
-    public Func<IReadOnlyList<TerrainStreamer.Interest>> Interests = () => Array.Empty<TerrainStreamer.Interest>();
+    /// <summary>Where its drawing streams round (<see cref="Slice.Game.Game.ViewFocus"/>): where a view looks at it, or will. Its collision streams round its interest points (<see cref="Slice.Worlds.WorldManager.PointsOn"/>).</summary>
+    public Vector3 Focus() => Game.ViewFocus(this);
 
     /// <summary>The camera that draws this zone (weather effects face it). Set by whoever owns it.</summary>
     public Camera3D Camera;
@@ -276,7 +273,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
-        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Interests() };
+        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.PointsOn(this), FocusOf = Focus };
         Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
         Sea = new MeshInstance3D
@@ -641,7 +638,6 @@ public partial class SurfaceZone : Node3D
         if (!Arrived) return;
         Topple();
         Vector3 focus = Focus();
-        Streamer.SetFocus(focus);
         UpdateValleyFog(delta, focus);
         Vector3 eye = Camera?.GlobalPosition ?? focus;
         PlaceSea(eye);
@@ -716,7 +712,33 @@ public partial class SurfaceZone : Node3D
         return new Vector3((float)to.Dot(e), (float)to.Dot(u), (float)to.Dot(s)).Normalized();
     }
 
-    bool _prepared;
+    bool _prepared, _drawing = true;
+
+    /// <summary>
+    /// Its drawing streams (its ground's meshes and far rings, its roads' tiles): it is drawn, or a crossing of the local sleeper's is
+    /// coming into it (ARCHITECTURE.md rule 12: an undrawn world streams collision only, on its ticks, which this leaves be). The world
+    /// manager sets it by the points each tick.
+    /// </summary>
+    public bool Drawing
+    {
+        get => _drawing;
+        set
+        {
+            if (value == _drawing) return;
+            _drawing = value;
+            foreach (Node drawing in new Node[] { Streamer, Infra })
+                if (drawing != null) drawing.SetProcess(value); // (an orbit streams no ground)
+            if (value) DrawAsSet();
+        }
+    }
+
+    /// <summary>Its drawing as the game's settings have it (OW#10: every world that draws, not the start's alone): the ground's detail and its shading's reach.</summary>
+    public void DrawAsSet()
+    {
+        if (Streamer == null) return; // (an orbit streams no ground)
+        Streamer.VoxelRadius = Settings.GroundDetail;
+        Streamer.ShadowReach = Game.ShadowReach;
+    }
 
     /// <summary>
     /// Prepared (ARCHITECTURE.md 2b): a destination's world, parked so nothing in it ticks, while what is only drawn round its point
@@ -835,7 +857,6 @@ public partial class SurfaceZone : Node3D
         int dx = Mathf.RoundToInt(went.X / w), dz = Mathf.RoundToInt(went.Z / h);
         var shift = new Vector3(dx * w, 0f, dz * h);
         Streamer.Rekey(dx * Planet.Terrain.ChunksX, dz * Planet.Terrain.ChunksZ);
-        Streamer.SetFocus(Focus());
         Wildlife.Shift(shift);
         Blood.Shift(shift);
         Light.Shift(shift);

@@ -341,9 +341,9 @@ public sealed partial class PlanetWorld
 
     /// <summary>A canonical position (x, z in [0, size)) moved by whole planets to the copy nearest a frame position.</summary>
     public Vector3 NearestCopy(Vector3 canonical, Vector3 near) => new(
-        (float)TerrainStreamer.NearestCopy(canonical.X, 0, near.X, Width),
+        (float)TileGrid.NearestCopy(canonical.X, 0, near.X, Width),
         canonical.Y,
-        (float)TerrainStreamer.NearestCopy(canonical.Z, 0, near.Z, Height));
+        (float)TileGrid.NearestCopy(canonical.Z, 0, near.Z, Height));
 
     /// <summary>A frame position wrapped onto the planet.</summary>
     public Vector3 Canonical(Vector3 p) => new((float)Mathx.WrapX(p.X, Width), p.Y, (float)Mathx.Wrap(p.Z, Height));

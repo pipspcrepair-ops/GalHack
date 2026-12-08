@@ -95,7 +95,8 @@ public partial class Main : Node3D
         AddChild(Sky);
         Streamer = new TerrainStreamer { Name = "Terrain" };
         // Collision streams round the player, read on each tick (the free-fly camera turns it off: CollisionEnabled).
-        Streamer.Interests = () => new[] { new TerrainStreamer.Interest(Player.GlobalPosition, Streamer.CollisionRadius) };
+        Streamer.Interests = () => new[] { new TerrainStreamer.Interest(Player.GlobalPosition, TerrainStreamer.Interest.Columns) };
+        Streamer.FocusOf = () => Flying ? Camera.GlobalPosition : Player.GlobalPosition; // the drawing round the eye in free flight
         AddChild(Streamer);
         Pois = new PoiLayer { Name = "Pois", Sky = Sky };
         AddChild(Pois);
@@ -279,8 +280,7 @@ public partial class Main : Node3D
         if (World == null) return;
 
         long t0 = Stopwatch.GetTimestamp();
-        Vector3 focus = Flying ? Camera.GlobalPosition : Player.GlobalPosition;
-        Streamer.SetFocus(focus);
+        Vector3 focus = Streamer.FocusOf();
         Streamer.CollisionEnabled = !Flying;
         if (!IsReady && Streamer.ReadyAround(Player.GlobalPosition, 1, needCollision: !Flying)) BecomeReady();
 
@@ -328,7 +328,6 @@ public partial class Main : Node3D
         Camera.GlobalPosition += shift;
         Camera.ResetPhysicsInterpolation();
         Streamer.Rekey(dx * World.Terrain.ChunksX, dz * World.Terrain.ChunksZ);
-        Streamer.SetFocus(Flying ? Camera.GlobalPosition : Player.GlobalPosition);
         FrameShifts++;
     }
 

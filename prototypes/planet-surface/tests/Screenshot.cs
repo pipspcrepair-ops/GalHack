@@ -692,7 +692,7 @@ public partial class Screenshot : Node
                 _stage = 1;
                 break;
             case 1:
-                _main.Streamer.SetFocus(_main.Camera.GlobalPosition);
+                _main.Streamer.FocusOf = () => _main.Camera.GlobalPosition;
                 bool settled = _main.Streamer.Settled && _main.Pois.Built && _main.Infra.Built && (!PlanetSurface.Poi.PoiLayer.Tiered || !_main.Pois.MidPending);
                 _settled = settled ? _settled + 1 : 0;
                 if (_settled == SettleFrames - 12) _spec.BeforeCapture?.Invoke(_main);

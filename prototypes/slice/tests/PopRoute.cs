@@ -368,12 +368,10 @@ public partial class PopRoute : Node
             for (int dz = -s.VoxelRadius; dz <= s.VoxelRadius; dz++)
                 for (int dx = -s.VoxelRadius; dx <= s.VoxelRadius; dx++)
                     ringAt.TryAdd((fcx + dx, fcz + dz), clock.Elapsed.TotalMilliseconds);
-            int w = s.World.Terrain.Width, h = s.World.Terrain.Height;
-            int nx = FarBuilder.Count(w), nz = FarBuilder.Count(h);
-            int ffx = (int)Math.Floor(Mod(s.Focus.X, w) / size), ffz = (int)Math.Floor(Mod(s.Focus.Z, h) / size);
+            var (ffx, ffz) = s.FarTiles.Of(s.Focus.X, s.Focus.Z);
             for (int dz = -TerrainStreamer.FarLod0Radius; dz <= TerrainStreamer.FarLod0Radius; dz++)
                 for (int dx = -TerrainStreamer.FarLod0Radius; dx <= TerrainStreamer.FarLod0Radius; dx++)
-                    farWanted.TryAdd((Mod(ffx + dx, nx), Mod(ffz + dz, nz)), clock.Elapsed.TotalMilliseconds);
+                    farWanted.TryAdd(s.FarTiles.Canonical(ffx + dx, ffz + dz), clock.Elapsed.TotalMilliseconds);
             Camera3D cam = _game.Camera;
             if (s.CompleteRadius != ring)
             {
@@ -542,6 +540,4 @@ public partial class PopRoute : Node
         return false;
     }
 
-    static double Mod(double a, double m) => a - Math.Floor(a / m) * m;
-    static int Mod(int a, int m) => ((a % m) + m) % m;
 }

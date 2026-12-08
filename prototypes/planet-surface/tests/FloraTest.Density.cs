@@ -26,12 +26,13 @@ public partial class FloraTest
             {
                 PlanetFlora.TreeDensity = pass == 0 ? 1f : keep;
                 PlanetWorld w = PlanetWorld.Build(spec, null);
+                var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
                 var rng = new Rng(chunkSeed);
                 int trees = 0, chunks = 60;
                 for (int i = 0; i < chunks; i++)
                 {
-                    int fx = (int)(rng.NextFloat() * FarBuilder.Count(w.Terrain.Width)), fz = (int)(rng.NextFloat() * FarBuilder.Count(w.Terrain.Height));
-                    var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, w.Terrain.Width), SpanZ = FarBuilder.Span(fz, w.Terrain.Height) };
+                    int fx = (int)(rng.NextFloat() * tiles.CountX), fz = (int)(rng.NextFloat() * tiles.CountZ);
+                    var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
                     FarBuilder.Build(job, w.Source, w.Palette, new HashSet<long>());
                     if (job.Error != null) throw job.Error;
                     trees += job.Flora.Where(b => FloraMeshes_IsTree(b.Kind)).Sum(b => b.Count);

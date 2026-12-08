@@ -10,6 +10,7 @@ using Godot;
 using PlanetSurface.World;
 using GalHack.Physics.Engine;
 using Layers = GalHack.Physics.Layers;
+using static PlanetSurface.Terrain.TileGrid;
 
 namespace PlanetSurface.Terrain;
 
@@ -76,7 +77,7 @@ public partial class TerrainStreamer
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
         HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
-        var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, World.Terrain.Width), SpanZ = FarBuilder.Span(fz, World.Terrain.Height), Of = _world.Now };
+        var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)FarTiles.SpanX(fx), SpanZ = (int)FarTiles.SpanZ(fz), Of = _world.Now };
         var work = new SolidQueue.Work(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled)));
         Task.Run(() => work.Run());
         var lod0 = new Lod0 { Job = job, Task = work.Task, Work = work };
@@ -96,12 +97,11 @@ public partial class TerrainStreamer
     /// <summary>The far chunks (canonical) a point's collision reads, and those it lets go of: every one within its columns' reach and a plant's, a far chunk each way at least.</summary>
     void FarRange(Interest p, float slack, Action<(int, int)> each)
     {
-        int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
         double x = Mod(p.At.X, World.Terrain.Width), z = Mod(p.At.Z, World.Terrain.Height);
         float half = MathF.Max(FarBuilder.Size, (p.Radius + 1) * S + TreeMargin + p.AheadBy) + slack;
         for (int fz = (int)Math.Floor((z - half) / FarBuilder.Size); fz <= (int)Math.Floor((z + half) / FarBuilder.Size); fz++)
         for (int fx = (int)Math.Floor((x - half) / FarBuilder.Size); fx <= (int)Math.Floor((x + half) / FarBuilder.Size); fx++)
-            each((Mod(fx, nx), Mod(fz, nz)));
+            each(FarTiles.Canonical(fx, fz));
     }
 
     readonly HashSet<(int, int)> _keepKnown = new();
@@ -182,12 +182,11 @@ public partial class TerrainStreamer
     /// <summary>The far chunks (canonical) a column's solids are read from: the ones it lies in and near, a plant's reach each way.</summary>
     HashSet<(int, int)> FarChunksOf(int cx, int cz)
     {
-        int nx = FarBuilder.Count(World.Terrain.Width), nz = FarBuilder.Count(World.Terrain.Height);
         float x0 = Mod(cx, World.Terrain.ChunksX) * S, z0 = Mod(cz, World.Terrain.ChunksZ) * S;
         var keys = new HashSet<(int, int)>();
         for (int fz = (int)MathF.Floor((z0 - TreeMargin) / FarBuilder.Size); fz <= (int)MathF.Floor((z0 + S + TreeMargin) / FarBuilder.Size); fz++)
         for (int fx = (int)MathF.Floor((x0 - TreeMargin) / FarBuilder.Size); fx <= (int)MathF.Floor((x0 + S + TreeMargin) / FarBuilder.Size); fx++)
-            keys.Add((Mod(fx, nx), Mod(fz, nz)));
+            keys.Add(FarTiles.Canonical(fx, fz));
         return keys;
     }
 
@@ -441,12 +440,9 @@ public partial class TerrainStreamer
     /// <summary>The known solids near a point (frame coordinates, returned in the frame), for tests and stuck-safety: what the ticks have made known, standing.</summary>
     public IEnumerable<(FloraSolid solid, Vector3 offset)> SolidsNear(Vector3 p, float radius, bool canopies = false)
     {
-        double w = World.Terrain.Width, h = World.Terrain.Height;
         foreach (var ((fx, fz), f) in _known)
         {
-            var offset = new Vector3(
-                (float)(NearestCopy(fx * FarBuilder.Size, FarBuilder.Size, p.X, w) - fx * FarBuilder.Size), 0f,
-                (float)(NearestCopy(fz * FarBuilder.Size, FarBuilder.Size, p.Z, h) - fz * FarBuilder.Size));
+            Vector3 offset = FarTiles.Copy(fx, fz, p) - new Vector3(fx * FarBuilder.Size, 0f, fz * FarBuilder.Size);
             // A chunk wholly out of reach is passed over without reading its solids (their centres lie within a plant's reach of it).
             float x0 = fx * FarBuilder.Size + offset.X, z0 = fz * FarBuilder.Size + offset.Z;
             if (p.X + radius < x0 - TreeMargin || p.X - radius > x0 + FarBuilder.Size + TreeMargin || p.Z + radius < z0 - TreeMargin || p.Z - radius > z0 + FarBuilder.Size + TreeMargin) continue;

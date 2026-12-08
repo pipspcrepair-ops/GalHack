@@ -26,6 +26,7 @@ public partial class FloraTest
             ulong seed = Fresh();
             PlanetSpec spec = PlanetSpec.Roll(seed, a, v, 8);
             PlanetWorld w = PlanetWorld.Build(spec, null);
+            var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             var mine = new Dictionary<PlantFamily, (float, float)>();
             foreach (PlantFamily f in Enum.GetValues<PlantFamily>())
                 if (w.Flora.ScaleRange(f) is var (lo, hi)) mine[f] = (lo, hi);
@@ -41,8 +42,8 @@ public partial class FloraTest
             var ratio = new Dictionary<(int, int), (float Lo, float Hi)>();
             for (int i = 0; i < 60; i++)
             {
-                int fx = (int)(rng.NextFloat() * FarBuilder.Count(w.Terrain.Width)), fz = (int)(rng.NextFloat() * FarBuilder.Count(w.Terrain.Height));
-                var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = FarBuilder.Span(fx, w.Terrain.Width), SpanZ = FarBuilder.Span(fz, w.Terrain.Height) };
+                int fx = (int)(rng.NextFloat() * tiles.CountX), fz = (int)(rng.NextFloat() * tiles.CountZ);
+                var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
                 // The same chunk at the coarsest level too: it draws every tree as the finest does.
                 var coarse = new FarJob { Fx = fx, Fz = fz, Lod = 2, SpanX = job.SpanX, SpanZ = job.SpanZ };
                 FarBuilder.Build(job, w.Source, w.Palette, new HashSet<long>());

@@ -90,6 +90,7 @@ public partial class WorldsTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
         TreePausedOnlyToQuit();
+        OneTileBookkeeping();
         for (int i = 0; i < 60 * 120 && !Flight.LoadOrbit(); i++) yield return 0;
         SurfaceZone surface = _game.Surface, moon = Flight.MoonSurface;
         OrbitZone orbit = _game.Orbit;
@@ -103,7 +104,14 @@ public partial class WorldsTest : Node
         _secondFeet = _game.Survivor.WorldFeet + new Vector3(6f, 0f, 0f);
         foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), _secondFeet, s => _second = s)) yield return x;
 
-        bool costOnly = _args.GetValueOrDefault("only") == "cost"; // --only=cost: the timing alone
+        string only = _args.GetValueOrDefault("only");
+        bool costOnly = only == "cost"; // --only=cost: the timing alone
+        if (only == "two") // --only=two: two points far apart on one world, and the walk's frames (min-spec timing)
+        {
+            _frames = new FrameWindow(this);
+            foreach (int x in FarApart(surface, timed: true)) yield return x;
+            yield break;
+        }
         if (!costOnly)
         {
             NothingPhysicalOutsideAWorld();
@@ -114,6 +122,7 @@ public partial class WorldsTest : Node
             PathsApart(surface, moon);
             EdgeHolds(orbit);
             foreach (int x in Parking(surface)) yield return x;
+            foreach (int x in FarApart(surface, timed: false)) yield return x;
         }
         _frames = new FrameWindow(this);
         foreach (int x in Cost(surface, orbit)) yield return x;
@@ -126,7 +135,7 @@ public partial class WorldsTest : Node
     Vector3 _secondFeet;
 
     /// <summary>The second sleeper set in a world (on its ground, or in an orbit's space): a point on it from the next tick.</summary>
-    void Occupy(SurfaceZone z, Vector3 at) => _drive.Harness.MoveSleeper(_second, z, at);
+    Vector3 Occupy(SurfaceZone z, Vector3 at) => _drive.Harness.MoveSleeper(_second, z, at);
 
     /// <summary>Every sleeper connected or not, and the points settled at once: the worlds they are on run or park by them.</summary>
     void Connect(bool on)
@@ -161,6 +170,39 @@ public partial class WorldsTest : Node
             }
         Check(files > 100 && held.Count > 0 && held.All(h => h.Replace('\\', '/').StartsWith("shared/Bestiary/View/Shutdown.cs:")),
             $"the scene tree is held only by Shutdown, to quit ({string.Join(", ", held)}; {files} scripts read)");
+    }
+
+    /// <summary>
+    /// The three layers that stream the map by tile, the ground's far chunks, the roads' tiles and the places' city tiles, keep their tiles
+    /// by one bookkeeping type (code-audit #13), and what reads far chunks beside the streamer (the slice's flora solids) reads the
+    /// streamer's: each reads <c>TileGrid</c> (or <c>FarTiles</c>), and none keeps a copy of its arithmetic (its own tile side, a wrap by
+    /// hand, a tile's distance or copy worked out alone). A grep of their scripts.
+    /// </summary>
+    void OneTileBookkeeping()
+    {
+        string root = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..")), surface = Path.Combine(root, "planet-surface", "src");
+        var own = new Regex(@"TileDistance|\(\s*\(?[\w.]+(?:\s*[+-]\s*[\w.]+)*\s*\)?\s*%\s*([\w.]+)\s*\)?\s*\+\s*\1\s*\)\s*%\s*\1|NearestCopy\([^;]*FarBuilder\.Size|WrapDelta\([^;]*TileSize|TileSize\s*=\s*\d");
+        var layers = new[]
+        {
+            ("the ground's far chunks", Path.Combine(surface, "Terrain"), "TerrainStreamer"), ("the roads' tiles", Path.Combine(surface, "Infra"), "InfraLayer"),
+            ("the places' city tiles", Path.Combine(surface, "Poi"), "PoiLayer"), ("the flora solids' far chunks", Path.Combine(root, "slice", "src", "Surface"), "ScatterSolids"),
+        };
+        var reading = new List<string>();
+        var copies = new List<string>();
+        foreach (var (what, folder, prefix) in layers)
+        {
+            bool reads = false;
+            foreach (string file in Directory.EnumerateFiles(folder, prefix + "*.cs"))
+            {
+                string[] lines = File.ReadAllLines(file);
+                reads |= lines.Any(l => l.Contains("TileGrid") || l.Contains("FarTiles"));
+                for (int i = 0; i < lines.Length; i++)
+                    if (own.IsMatch(lines[i])) copies.Add($"{Path.GetFileName(file)}:{i + 1}");
+            }
+            if (reads) reading.Add(what);
+        }
+        Check(reading.Count == layers.Length && copies.Count == 0,
+            $"the three streamers share one bookkeeping type, and the flora solids read the streamer's: {string.Join(", ", reading)} read TileGrid ({layers.Length} wanted), copies of its arithmetic: {(copies.Count == 0 ? "none" : string.Join(", ", copies))}");
     }
 
     /// <summary>Under the game, outside every world: the view only. Nothing that collides, casts a ray, or is moved by a body.</summary>
@@ -392,6 +434,59 @@ public partial class WorldsTest : Node
         public override void _PhysicsProcess(double delta) => Count++;
     }
 
+    // ---- Two points on one world ---------------------------------------------------------------
+
+    /// <summary>
+    /// The second sleeper set 700 m off the local one on the start world, on dry ground, and both walking (ARCHITECTURE.md 2: "Collision
+    /// streams around every interest point"): each has its ground's collision round it, streamed in on the world's ticks, and neither
+    /// goes through the ground, with nothing let move where its collision wasn't live. Timed: twenty seconds of the walk's frames, by the
+    /// main thread's CPU. Then the second sleeper is set back beside the local one.
+    /// </summary>
+    IEnumerable<int> FarApart(SurfaceZone surface, bool timed)
+    {
+        Vector3 here = _game.Survivor.WorldFeet, far = Vector3.Zero;
+        float sea = surface.Planet.Source.WaterLevel;
+        for (int i = 0; i < 16 && far == Vector3.Zero; i++)
+        {
+            Vector3 p = here + new Vector3(MathF.Cos(i * MathF.Tau / 16f), 0f, MathF.Sin(i * MathF.Tau / 16f)) * 700f;
+            p += surface.WrapOf(p);
+            if (surface.Grounds.Top(p.X, p.Z) > sea + 1f) far = p;
+        }
+        if (!Check(far != Vector3.Zero, "two sleepers far apart on one world both have ground under them, and collision, from streaming: dry ground 700 m off the local sleeper for the second one")) yield break;
+        Vector3 feet = Occupy(surface, far);
+        int unlive = surface.Streamer.EnteredUnlive, waited = 0;
+        while (waited < 60 * 10 && !surface.Streamer.CollisionAround(feet, TerrainStreamerColumns)) { waited++; yield return 0; }
+        // Both walk: the local sleeper by the keys, the second by its legs, each its own way.
+        _second.Body.Yaw = _game.Survivor.Yaw + MathF.PI * 0.5f;
+        var cpu = new List<double>();
+        int ticks = timed ? 60 * 20 : 60 * 5, bothLive = 0, through = 0;
+        float lowest = _game.Survivor.WorldFeet.Y - 3f; // (the local sleeper may be in the bunker, under the ground's top)
+        _game.Controls.Hold(Key.W);
+        for (int t = 0; t < ticks; t++)
+        {
+            _second.Body.Legs.Move = new System.Numerics.Vector2(0f, -1f);
+            yield return 0;
+            if (timed) cpu.Add(_frames.Cpu);
+            Vector3 a = _game.Survivor.WorldFeet, b = _second.Body.WorldFeet;
+            if (surface.Streamer.CollisionAround(a, 1) && surface.Streamer.CollisionAround(b, 1)) bothLive++;
+            if (a.Y < lowest || b.Y < surface.Grounds.Top(b.X, b.Z) - 1f) through++;
+        }
+        _game.Controls.ReleaseAll();
+        _second.Body.Legs.Move = default;
+        float apart = new Vector2(_game.Survivor.WorldFeet.X - _second.Body.WorldFeet.X, _game.Survivor.WorldFeet.Z - _second.Body.WorldFeet.Z).Length();
+        Check(waited < 60 * 10 && bothLive == ticks && through == 0 && surface.Streamer.EnteredUnlive == unlive,
+            $"two sleepers far apart on one world both have ground under them, and collision, from streaming: the second's in {waited} ticks, {apart:F0} m apart, both with live collision round them {bothLive} of {ticks} ticks walking, {through} ticks either fallen through (the second {_second.Body.WorldFeet.Y - surface.Grounds.Top(_second.Body.WorldFeet.X, _second.Body.WorldFeet.Z):F1} m over its ground at the end), {surface.Streamer.EnteredUnlive - unlive} moves where collision wasn't live");
+        if (timed && cpu.Count > 0)
+        {
+            cpu.Sort();
+            GD.Print($"FRAMECOST walking with two points on one world, {apart:F0} m apart: median {cpu[cpu.Count / 2]:F1} ms, p99 {cpu[(int)(cpu.Count * 0.99)]:F1} ms, worst {cpu[^1]:F1} ms of main thread CPU over {cpu.Count} frames ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
+        }
+        Occupy(surface, _secondFeet);
+        for (int i = 0; i < 60 * 10 && !surface.Streamer.CollisionAround(_second.Body.WorldFeet, 1); i++) yield return 0;
+    }
+
+    const int TerrainStreamerColumns = PlanetSurface.Terrain.TerrainStreamer.Interest.Columns;
+
     // ---- The seam ------------------------------------------------------------------------------
 
     /// <summary>
@@ -421,8 +516,7 @@ public partial class WorldsTest : Node
         Check(_second.Body.Zone == surface && !Driver.Parked(surface) && ticks.Count - ticked >= 55,
             $"with the local sleeper in orbit and a second sleeper on the start world, the start world keeps ticking: {ticks.Count - ticked} ticks in 60 frames ({(Driver.Parked(surface) ? "parked" : "running")})");
         ticks.QueueFree();
-        // The second sleeper logs off: the start world parks. (Running, it would stream round the one focus, the local sleeper,
-        // and a descent onto it waits at the cap for ground that never streams under it, till slice 2 streams round every point.)
+        // The second sleeper logs off a while: the start world parks, and what it costs running is the difference.
         _second.Connected = false;
         double loggedOff = _game.Clock;
         for (int i = 0; i < 60; i++) { yield return 0; parked += _frames.Cpu; }
@@ -432,6 +526,7 @@ public partial class WorldsTest : Node
         double game = _game.DaysIn(surface.Seen), sat = _game.Clock - loggedOff;
         Check(Driver.Parked(surface) && sat > 0.5 && Math.Abs(surface.Sky.Days - game) < 1e-9 && Math.Abs(orbit.Days - _game.DaysIn(orbit.Seen)) < 1e-9 && Math.Abs(surface.Sky.Days - orbit.Days) < 1e-9,
             $"one galaxy clock: the start world's sky, parked {sat:F1} s of the clock, tells {surface.Sky.Days:F6} days, the orbit {orbit.Days:F6}, the game {game:F6}");
+        _second.Connected = true; // back on: the start world runs under every descent from here (T2.4 slice 2), ticking with nobody drawing it
         Check(inBand > 0 && underSky == inBand, $"climbing the band the orbit is drawn under the surface's sky, lent to it: {underSky} of {inBand} ticks");
         foreach (int x in InOwnWorlds("over the band after the climb", surface, orbit, v)) yield return x;
 
@@ -453,10 +548,15 @@ public partial class WorldsTest : Node
         Check(_game.InOrbit && Flight.Band >= 1f, $"the Skiff climbs back out of the band without crossing ({Height():F0} m)");
         foreach (int x in InOwnWorlds("climbed back out of the band", surface, orbit, v)) yield return x;
 
-        // All the way down.
-        foreach (int x in _drive.Harness.Descend(Flight.Here, v)) yield return x;
-        if (!Check(!_game.InOrbit && v.Zone == surface, "the Skiff comes down through the crossing onto the surface")) yield break;
+        // All the way down, onto the world the second sleeper keeps running: its ground streams under the descent, not round them.
+        bool ranThrough = true;
+        foreach (int x in _drive.Harness.Descend(Flight.Here, v)) { ranThrough &= !Driver.Parked(surface); yield return x; }
+        Vector3 crossed = v.Body.Position.ToGodot();
+        bool drawnUnder = surface.Streamer.ReadyAround(crossed, 1, needCollision: false); // what the crossing waited for
         foreach (int x in _drive.Wait(30)) yield return x;
+        Vector3 under = v.Body.Position.ToGodot();
+        if (!Check(!_game.InOrbit && v.Zone == surface && ranThrough && _second.Connected && drawnUnder && surface.Streamer.CollisionAround(under, 1),
+                $"a descent onto a world another connected sleeper keeps running comes down onto ground streamed under it ({(ranThrough ? "running" : "parked")} all the way down, {(v.Zone == surface ? "down" : "still in " + v.Zone.Name)}, its ground drawn under the crossing {drawnUnder}, collision round the Skiff half a second on {surface.Streamer.CollisionAround(under, 1)}, the second sleeper {_second.Body.WorldFeet.DistanceTo(under):F0} m off)")) yield break;
         foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
         NothingPhysicalOutsideAWorld(); // and after the crossings, what goes with the sleeper included
     }

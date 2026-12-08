@@ -68,6 +68,7 @@ public partial class SurfaceTest
         {
             ulong seed = (ulong)rand.NextInt64();
             PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(seed, kind, 0), Main.Catalog);
+            var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             float Ground(double x, double z) => w.Terrain.Natural(x, z);
             void Blocks(PoiInstance inst, double ox, int oy, double oz, string name)
             {
@@ -109,7 +110,7 @@ public partial class SurfaceTest
             int before = flora;
             for (int k = 0; k < 120 && (k < 24 || flora - before < 400); k++)
             {
-                var job = new FarJob { Fx = rand.Next(FarBuilder.Count(w.Terrain.Width) - 1), Fz = rand.Next(FarBuilder.Count(w.Terrain.Height) - 1), Lod = 0 };
+                var job = new FarJob { Fx = rand.Next(tiles.CountX - 1), Fz = rand.Next(tiles.CountZ - 1), Lod = 0 };
                 FarBuilder.Build(job, w.Source, w.Palette, null, null);
                 foreach (var (kindOf, buffer, count) in job.Flora)
                     for (int i = 0; i < count; i++)
@@ -1393,6 +1394,7 @@ public partial class SurfaceTest
         foreach (var (a, seed, start) in new[] { (0, 61UL, false), (0, 900UL, false), (1, 62UL, false), (2, 63UL, false), (0, 31UL, true), (0, 34UL, true) })
         {
             PlanetWorld w = start ? Main.StartOf(PlanetSpec.Roll(seed, (Archetype)a, 0), Main.Catalog) : PlanetWorld.Build(PlanetSpec.Roll(seed, (Archetype)a, 0), Main.Catalog);
+            var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             PlanetTerrainSource source = w.Source;
             worlds++;
 
@@ -1443,7 +1445,7 @@ public partial class SurfaceTest
             foreach (var (cx, cz) in near)
                 for (int lod = 0; lod <= 2; lod++)
                 {
-                    var job = new FarJob { Fx = cx, Fz = cz, Lod = lod, SpanX = FarBuilder.Span(cx, (int)w.Width), SpanZ = FarBuilder.Span(cz, (int)w.Height) };
+                    var job = new FarJob { Fx = cx, Fz = cz, Lod = lod, SpanX = (int)tiles.SpanX(cx), SpanZ = (int)tiles.SpanZ(cz) };
                     FarBuilder.Build(job, source, w.Palette, new HashSet<long>());
                     if (job.Error != null) throw job.Error;
                     if (job.WaterVertices == null) continue;

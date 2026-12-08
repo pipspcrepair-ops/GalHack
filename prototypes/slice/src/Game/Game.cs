@@ -292,8 +292,6 @@ public partial class Game : Node3D
         Camera = new Camera3D { Name = "Camera", Fov = 75f, Near = 0.05f, Far = 12000f, Current = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         AddChild(Camera);
         Zone.Camera = Camera;
-        Zone.Focus = Focus;
-        Zone.Interests = Interests;
         Pacer.Deferred = () => Zone.IsBuilt ? Zone.Streamer.LastFrameMs : 0;
         Zone.Built += OnPlanetBuilt;
         StartZones();
@@ -340,18 +338,18 @@ public partial class Game : Node3D
     }
 
     /// <summary>
-    /// Where collision streams round, on each tick: the sleeper, or what they ride, where it is in the simulation, how it moves
-    /// (the streamer reaches ahead along it), and whether they are held still (before play, at a set-down till the ground round them is
-    /// in, or in a vessel landed and frozen) (ARCHITECTURE.md 2: today the one sleeper; T2.4 adds every interest point).
+    /// Where a world's view looks, or will (what its drawing streams round, ARCHITECTURE.md rule 12): the view's world, at the local
+    /// sleeper's focus; a world a crossing of theirs is coming into, at the point it streams under; any other, its first connected
+    /// sleeper (what <see cref="SurfaceZone.Wrap"/> still shifts its wildlife, blood and light by, till they stand round every point),
+    /// else its start. An undrawn world's drawing doesn't stream (<see cref="SurfaceZone.Drawing"/>).
     /// </summary>
-    IReadOnlyList<PlanetSurface.Terrain.TerrainStreamer.Interest> Interests()
+    public Vector3 ViewFocus(SurfaceZone z)
     {
-        if (Local == null) return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(Focus(), 2) };
-        Vector3 at = Local.Body.WorldFeet, moving = Local.Body.Body.Velocity.ToGodot();
-        if (Local.Body.OnBike is HoverBike bike) (at, moving) = (bike.Position, bike.Velocity);
-        else if (Local.Body.Seated is Vessel v) (at, moving) = (v.Body.Position.ToGodot(), v.Body.Velocity.ToGodot());
-        bool still = Phase != Phase.Playing || Local.Body.HeldAt != null || Local.Body.Seated?.Controller?.Frozen == true;
-        return new[] { new PlanetSurface.Terrain.TerrainStreamer.Interest(at, 2, moving, still) };
+        if (z == Zone) return Focus();
+        if (Spaceflight != null && Spaceflight.StreamingAt(z) is Vector3 ahead) return ahead;
+        foreach (Sleeper s in Sleepers)
+            if (s.Connected && s.Body.Zone == z) return s.Body.WorldFeet;
+        return z.Start;
     }
 
     public void Say(string text, Color colour) => Said?.Invoke(text, colour);
@@ -1028,7 +1026,7 @@ public partial class Game : Node3D
             _menuWasOpen = Menu.IsOpen; // the moment the menu closes, by any means, aim is back
             if (Input.MouseMode != want) Input.MouseMode = want;
         }
-        if (Zone.IsBuilt) Zone.Streamer.UploadBudgetMs = Pacer.Room; // what the frame's pace leaves room for (the drawing's: collision arrives on ticks)
+        Worlds.ShareUploads(Pacer.Room); // what the frame's pace leaves room for, shared by the worlds that draw (collision arrives on ticks)
         if (Local == null) return;
         LoadAhead(delta);
         Local.Body.ViewLead = ViewLead();
@@ -1046,7 +1044,7 @@ public partial class Game : Node3D
     /// <summary>What streams round you is told how you're moving, however you are: on foot, by bike, in a vessel, or carried. It loads ahead of you.</summary>
     void LoadAhead(double delta)
     {
-        if (!Surface.IsBuilt) return;
+        if (!Zone.IsBuilt || Zone.Streamer == null) return; // (an orbit streams no ground)
         Vector3 focus = Focus();
         // Over the time since the focus last moved: it moves a physics tick at a time, so on a fast screen a frame
         // that saw no move and the next that saw a whole tick's made the heading (and the rings it leads) jitter
@@ -1058,9 +1056,9 @@ public partial class Game : Node3D
         _focusWas = focus;
         _focusFor = 0;
         if (moved.Length() > 400f || InSpace) moved = Vector3.Zero; // a seam or a crossing moved the frame, not you
-        Vector3 heading = Surface.Streamer.Heading.Lerp(moved, ease);
-        Surface.Streamer.Heading = heading;
-        Surface.Infra.Heading = heading;
+        Vector3 heading = Zone.Streamer.Heading.Lerp(moved, ease);
+        Zone.Streamer.Heading = heading;
+        Zone.Infra.Heading = heading;
         if (Zone.Pois != null) Zone.Pois.Heading = heading;
         if (Places != null) Places.Heading = heading;
     }

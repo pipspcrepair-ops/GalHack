@@ -42,13 +42,13 @@ public sealed class ScatterSolids
     {
         var planet = _zone.Planet;
         double cx = Mathx.WrapX(p.X, planet.Width), cz = Mathx.Wrap(p.Z, planet.Height);
-        int size = PlanetSurface.Terrain.FarBuilder.Size;
-        int nx = PlanetSurface.Terrain.FarBuilder.Count((int)planet.Width), nz = PlanetSurface.Terrain.FarBuilder.Count((int)planet.Height);
+        var tiles = _zone.Streamer.FarTiles;
+        double size = tiles.Size;
         var jobs = new List<Task<List<FloraSolid>>>();
         for (int fz = (int)Math.Floor((cz - reach) / size); fz <= (int)Math.Floor((cz + reach) / size); fz++)
         for (int fx = (int)Math.Floor((cx - reach) / size); fx <= (int)Math.Floor((cx + reach) / size); fx++)
         {
-            var key = (((fx % nx) + nx) % nx, ((fz % nz) + nz) % nz);
+            var key = tiles.Canonical(fx, fz);
             if (!_chunks.TryGetValue(key, out var job)) _chunks[key] = job = _zone.Streamer.SolidsOfChunk(key.Item1, key.Item2);
             jobs.Add(job);
         }
