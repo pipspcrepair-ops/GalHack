@@ -491,8 +491,12 @@ public partial class Place
         return MathF.Sqrt(dx * dx + dz * dz + dy * dy);
     }
 
-    /// <summary>Pieces of a room dressed a step, and steps a tick of a large place's room by room.</summary>
-    const int PiecesPerStep = 3, DressStepsPerTick = 2;
+    /// <summary>Looks a room's dressing found not yet warm (WarmAhead had not reached them) and finished on the tick, and the most one took, ms (checks read and clear them).</summary>
+    public static int ColdLooks;
+    public static double ColdWorstMs;
+
+    /// <summary>Pieces of a room dressed a step, and steps a tick of a large place's room by room (the room's collision and wires a step of their own).</summary>
+    const int PiecesPerStep = 3, DressStepsPerTick = 1;
 
     /// <summary>
     /// A large place's rooms furnished as a sleeper comes near them and cleared behind, on the world's tick a few steps a tick (their
@@ -589,7 +593,13 @@ public partial class Place
             // A look new to the game is handed to the engine a surface a frame ahead (PoiPlaces.WarmAhead); one not warm yet is
             // finished here. The steps are counted in pieces, never by the clock or how warm the engine is: the room's collision
             // comes in on the same tick on any machine (ARCHITECTURE.md rule 12).
-            while (!decor.Meshes.Warm(pl.Look)) { }
+            if (!decor.Meshes.Warm(pl.Look))
+            {
+                long cold = System.Diagnostics.Stopwatch.GetTimestamp();
+                while (!decor.Meshes.Warm(pl.Look)) { }
+                ColdLooks++;
+                ColdWorstMs = Math.Max(ColdWorstMs, (System.Diagnostics.Stopwatch.GetTimestamp() - cold) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             var at = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(pl.Yaw)), new Vector3(pl.X, pl.Y, pl.Z));
             DecoNode.CollisionLayer = room.Solid.Contains(i) ? Layers.World : Layers.Scenery;
@@ -633,6 +643,7 @@ public partial class Place
             }
         }
         DecoNode.CollisionLayer = Layers.World;
+        if (made % PiecesPerStep != 0) yield return 0; // (the last pieces' step apart from the collision's and the wires')
         // Its collision into the world in one go, as it starts to dissolve in.
         foreach (StaticBody3D body in d.Bodies.Values)
             if (IsInstanceValid(body) && body.IsInsideTree() && body.ProcessMode != ProcessModeEnum.Disabled) PhysicsServer3D.BodySetSpace(body.GetRid(), body.GetWorld3D().Space);

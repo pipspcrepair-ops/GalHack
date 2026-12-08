@@ -763,7 +763,7 @@ public partial class Place : Node3D
         float dt = (float)delta;
         TickLifts(dt);
         TickDoors(dt);
-        TickDress();
+        Part(3, System.Diagnostics.Stopwatch.GetTimestamp(), TickDress);
     }
 
     public override void _Process(double delta)
@@ -787,7 +787,7 @@ public partial class Place : Node3D
         Part(2, t);
     }
 
-    /// <summary>Every standing place's frame work by part (cubes in and out, dissolves, lamps, rooms dressed), ms in all and the worst one call (checks read and clear them).</summary>
+    /// <summary>Every standing place's work by part, ms in all and the worst one call (checks read and clear them): cubes in and out, dissolves and lamps a frame, rooms dressed a tick.</summary>
     public static readonly string[] PartNames = { "cubes", "dissolves", "lamps", "dressing" };
     public static readonly double[] PartMs = new double[4], PartWorst = new double[4];
     /// <summary>The longest single step seen in each part, and what it was (checks read and clear them).</summary>
@@ -814,6 +814,12 @@ public partial class Place : Node3D
             if (GC.CollectionCount(0) != _gcs) return;
             Worst(part, what, (System.Diagnostics.Stopwatch.GetTimestamp() - _at) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
         }
+    }
+
+    static void Part(int i, long from, Action work)
+    {
+        work();
+        Part(i, from);
     }
 
     static long Part(int i, long from)

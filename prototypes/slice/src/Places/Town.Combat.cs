@@ -30,6 +30,8 @@ public sealed partial class Town
     {
         /// <summary>The weapon in their hands (a hand weapon or fists included) with its rounds; a gun they emptied and carry still (it drops with them).</summary>
         public Clip Kit, Emptied;
+        /// <summary>The stream their rounds spread by, their own (seeded from the world, as their arms are).</summary>
+        public Wildlife.Rng Spread;
         /// <summary>How far ahead of the shoulder their weapon's muzzle stands as they aim, metres: the hand's reach and the weapon's own, at their arm scale.</summary>
         public float Reach = 0.55f;
         /// <summary>The model of it in their hand (the player's own), and the node it hangs on.</summary>
@@ -93,6 +95,7 @@ public sealed partial class Town
         if (def == null) return;
         var rng = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "arms", (long)People.IndexOf(p));
         p.Kit = Clip.Of(def, _places.Zone.Data.Items, def.Delivery == Delivery.Strike ? 0 : rng.Int(1, 3));
+        p.Spread = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "spread", (long)People.IndexOf(p));
         p.Reach = HumanBody.ArmScale(p.Figure) * (HandAhead + (def.Delivery == Delivery.Strike ? 0.1f : -GunLook.Build(def).Muzzle.Z));
     }
 

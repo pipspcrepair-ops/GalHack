@@ -23,6 +23,9 @@ public sealed class Sleeper : IDamageSink
 
     /// <summary>Who they are in the game, from 0 in the order they woke (<see cref="Slice.Game.Game.AddSleeper"/>): kept as others come and go.</summary>
     public int Id { get; init; }
+
+    /// <summary>The stream their rounds spread by, theirs alone (seeded from the world they woke on and who they are).</summary>
+    public Wildlife.Rng Spread { get; init; }
     public Suit Suit { get; }
     public PlayerInventory Pack { get; }
     public Progress Progress { get; }
