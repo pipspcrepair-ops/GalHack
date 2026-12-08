@@ -111,17 +111,18 @@ public partial class WorldManager
         points.Clear();
         bool playing = Game.Phase == Slice.Game.Phase.Playing;
         foreach (Sleeper s in Game.Sleepers)
-            if (s.Connected && s.Body.Zone == z) points.Add(PointOf(s.Body, !playing));
+            if (s.Connected && s.Body.Zone == z) points.Add(PointOf(s, !playing));
         if (Game.Local == null && z == Home.First) points.Add(new TerrainStreamer.Interest(z.IsBuilt ? Game.Start : Vector3.Zero, TerrainStreamer.Interest.Columns, Still: true));
         return points;
     }
 
-    /// <summary>A sleeper's body as a collision point: their feet, or the bike or vessel they ride (the streamer reaches ahead along its way).</summary>
-    static TerrainStreamer.Interest PointOf(Survivor b, bool waiting)
+    /// <summary>A sleeper's body as a collision point: their feet, or the bike or vessel they ride (the streamer reaches ahead along its way), keyed by who they are (the start's own point is key 0).</summary>
+    static TerrainStreamer.Interest PointOf(Sleeper s, bool waiting)
     {
+        Survivor b = s.Body;
         Vector3 at = PointAt(b), moving = b.OnBike is Vehicles.HoverBike bike ? bike.Velocity : b.Seated is Vessels.Vessel v ? v.Body.Velocity.ToGodot() : b.Body.Velocity.ToGodot();
         bool still = waiting || b.HeldAt != null || b.Seated?.Controller?.Frozen == true;
-        return new TerrainStreamer.Interest(at, TerrainStreamer.Interest.Columns, moving, still);
+        return new TerrainStreamer.Interest(at, TerrainStreamer.Interest.Columns, moving, still, (ulong)s.Id + 1);
     }
 
     /// <summary>Where a sleeper's body is as a point (zone frame): their feet, or the bike or vessel they ride.</summary>

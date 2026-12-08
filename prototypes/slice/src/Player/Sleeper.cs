@@ -20,6 +20,9 @@ namespace Slice.Player;
 public sealed class Sleeper : IDamageSink
 {
     public Survivor Body { get; private set; }
+
+    /// <summary>Who they are in the game, from 0 in the order they woke (<see cref="Slice.Game.Game.AddSleeper"/>): kept as others come and go.</summary>
+    public int Id { get; init; }
     public Suit Suit { get; }
     public PlayerInventory Pack { get; }
     public Progress Progress { get; }

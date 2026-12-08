@@ -295,15 +295,24 @@ public partial class WildlifePatch : Node3D, ILookTargets
     static (Terrain, NavGrid, Vector3, List<(long, Obstacle)>) Bake(PlanetWorld planet, Vector3 origin, float halfSize, Task<List<PlanetSurface.Terrain.FloraSolid>> woods)
     {
         float ox = origin.X, oz = origin.Z;
-        // The ground itself, under water too: what is in water swims, wades or sinks (Locomotion.Swim). Pure generator reads: safe on a worker.
+        // The ground itself, under water too: what is in water swims, wades or sinks (Locomotion.Swim). Pure generator reads: safe on a worker, and on several.
         float Height(float x, float z) => planet.Terrain.Natural(ox + x, oz + z);
         var terrain = new Terrain(Height, halfSize);
         var nav = new NavGrid(terrain.HalfSize, 3f);
-        // Creatures keep out of the sea and the rivers, coming no nearer than the edge to drink.
-        for (float z = -terrain.HalfSize + 3f; z < terrain.HalfSize; z += 6f)
-        for (float x = -terrain.HalfSize + 3f; x < terrain.HalfSize; x += 6f)
-            if (terrain.Height(x, z) < planet.Source.WaterLevel + 0.5f || planet.Source.WaterSurfaceAt(Mathx.WrapX(ox + x, planet.Width), Mathx.Wrap(oz + z, planet.Height), out _))
-                nav.AddObstacle(new Vector3(x, 0f, z), 3.5f);
+        // Creatures keep out of the sea and the rivers, coming no nearer than the edge to drink (the water read row by row across the cores).
+        int n = (int)MathF.Ceiling((2f * terrain.HalfSize - 3f) / 6f);
+        var wet = new bool[n * n];
+        System.Threading.Tasks.Parallel.For(0, n, j =>
+        {
+            float z = -terrain.HalfSize + 3f + j * 6f;
+            for (int i = 0; i < n; i++)
+            {
+                float x = -terrain.HalfSize + 3f + i * 6f;
+                wet[j * n + i] = terrain.Height(x, z) < planet.Source.WaterLevel + 0.5f || planet.Source.WaterSurfaceAt(Mathx.WrapX(ox + x, planet.Width), Mathx.Wrap(oz + z, planet.Height), out _);
+            }
+        });
+        for (int k = 0; k < wet.Length; k++)
+            if (wet[k]) nav.AddObstacle(new Vector3(-terrain.HalfSize + 3f + k % n * 6f, 0f, -terrain.HalfSize + 3f + k / n * 6f), 3.5f);
         nav.Ground(terrain); // a height and slope a cell, here on the worker, not as the sim is made on the main thread
         return (terrain, nav, origin, Wood(planet, nav, origin, terrain.HalfSize, woods?.Result));
     }
@@ -411,13 +420,15 @@ public partial class WildlifePatch : Node3D, ILookTargets
 
     /// <summary>
     /// The patches laid out again when they no longer fit the points, and a layout baked on workers swapped in once all of it is
-    /// ready. A point on foot lays them out when it is well off the middle of its square (half the one-point half from it), off every
-    /// square, or within the drawn distance of a square not its own; a new spawn distance, or a patch baked without its woods, too.
+    /// ready, its swap's work read ahead too (<see cref="ReadAhead"/>; all of it at once when <paramref name="now"/>). A point on
+    /// foot lays them out when it is well off the middle of its square (half the one-point half from it), off every square, or within
+    /// the drawn distance of a square not its own; a new spawn distance, or a patch baked without its woods, too.
     /// </summary>
-    void Plan()
+    void Plan(bool now = false)
     {
         if (_baking != null)
         {
+            if (!ReadAhead(_baking, now ? double.MaxValue : AheadMs)) return;
             foreach (Square s in _baking)
                 if (s.Job != null && !s.Job.IsCompleted) return;
             List<Square> layout = _baking;
@@ -534,6 +545,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
             _patches.Add(p);
             made.Add(p);
         }
+        _rigsAhead.Clear();
         RemapPatrols(herds);
         Assign();
         foreach (LifePatch p in made)
@@ -594,13 +606,119 @@ public partial class WildlifePatch : Node3D, ILookTargets
         sim.Murmured += c => Sound(p.Origin, a => a.Murmur(c));
         Rule(sim);
         sim.WaterAt = (x, z) => _planet.WaterSurfaceAt(new Vector3(origin.X + x, 0f, origin.Z + z));
-        // (Baked from the planet as it was made: where it has been dug since, read again here.)
-        foreach (TerrainDigging.Terrain.Int3 ch in _planet.Terrain.Store.EditedChunks)
+        // (Baked from the planet as it was made: where it has been dug since, as read ahead.)
+        var dug = new List<(int, int, float)>();
+        EditedColumns();
+        foreach (var (column, masks) in _editedColumns)
         {
-            Vector3 at = p.PatchLocal(_planet.NearestCopy(new Vector3(ch.X, 0f, ch.Z) * TerrainDigging.Terrain.ChunkStore.Size, origin));
-            if (terrain.Inside(at, -TerrainDigging.Terrain.ChunkStore.Size)) Reground(p, at, at + new Vector3(TerrainDigging.Terrain.ChunkStore.Size, 0f, TerrainDigging.Terrain.ChunkStore.Size));
+            if (!Under(column, origin, terrain.HalfSize, out Vector3 corner)) continue;
+            int cx = (int)MathF.Floor(corner.X), cz = (int)MathF.Floor(corner.Z);
+            foreach (var (x, z, top) in DugIn(column, masks)) dug.Add((cx + x, cz + z, top));
         }
+        if (dug.Count > 0) terrain.Dug(dug);
         return p;
+    }
+
+    // ---- The swap's work read ahead ---------------------------------------------------------------
+
+    /// <summary>Main-thread time a tick may give the swap's work read ahead, ms.</summary>
+    const double AheadMs = 1.0;
+
+    const int Chunk = TerrainDigging.Terrain.ChunkStore.Size;
+
+    /// <summary>
+    /// The planet's dug ground by edited chunk column, as read: the removed masks it was read from (handed out never to change, so
+    /// the same masks are the same ground) and each dug metre column's top, from the chunk column's corner.
+    /// </summary>
+    readonly Dictionary<(int X, int Z), (ulong[][] Masks, List<(int X, int Z, float Top)> Tops)> _dugRead = new();
+
+    /// <summary>The removed masks of each edited chunk column as they stand (<see cref="EditedColumns"/>, filled again each time).</summary>
+    readonly Dictionary<(int X, int Z), List<ulong[]>> _editedColumns = new();
+
+    /// <summary>Bodies made ahead for the creatures a layout being baked will carry across (<see cref="ReadAhead"/>).</summary>
+    readonly Dictionary<Creature, Rig> _rigsAhead = new();
+
+    void EditedColumns()
+    {
+        foreach (List<ulong[]> masks in _editedColumns.Values) masks.Clear();
+        TerrainDigging.Terrain.ChunkStore store = _planet.Terrain.Store;
+        foreach (TerrainDigging.Terrain.Int3 ch in store.EditedChunks)
+        {
+            if (!_editedColumns.TryGetValue((ch.X, ch.Z), out List<ulong[]> masks)) _editedColumns[(ch.X, ch.Z)] = masks = new List<ulong[]>();
+            masks.Add(store.RemovedMask(ch)); // (in the store's order, which only ever grows: the same each time)
+        }
+    }
+
+    /// <summary>Whether a chunk column lies under a square (its corner in the square's frame).</summary>
+    bool Under((int X, int Z) column, Vector3 origin, float half, out Vector3 corner)
+    {
+        corner = _planet.NearestCopy(new Vector3(column.X, 0f, column.Z) * Chunk, origin) - origin;
+        return MathF.Abs(corner.X) < half + Chunk && MathF.Abs(corner.Z) < half + Chunk;
+    }
+
+    bool Fresh((int X, int Z) column, List<ulong[]> masks)
+    {
+        if (!_dugRead.TryGetValue(column, out var read) || read.Masks.Length != masks.Count) return false;
+        for (int i = 0; i < masks.Count; i++)
+            if (read.Masks[i] != masks[i]) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// A chunk column's dug metre columns, read again if it has been dug since: where the top as it stands is under the undug
+    /// ground, that top, so a hole has its own floor and its rim its own edge.
+    /// </summary>
+    List<(int X, int Z, float Top)> DugIn((int X, int Z) column, List<ulong[]> masks)
+    {
+        if (Fresh(column, masks)) return _dugRead[column].Tops;
+        var tops = new List<(int, int, float)>();
+        for (int z = 0; z < Chunk; z++)
+        for (int x = 0; x < Chunk; x++)
+        {
+            float wx = column.X * Chunk + x + 0.5f, wz = column.Z * Chunk + z + 0.5f;
+            float ground = _planet.Terrain.Top(wx, wz);
+            if (ground < _planet.Terrain.Natural(wx, wz) - 0.05f) tops.Add((x, z, ground));
+        }
+        _dugRead[column] = (masks.ToArray(), tops);
+        return tops;
+    }
+
+    /// <summary>What a patch let go will carry into a new one (<see cref="Carry"/>).</summary>
+    static bool Carried(Creature c) => !c.Removed && !c.Dead && c.Species.Domestic == DomesticKind.None; // (a town's own animals are its to bring across)
+
+    /// <summary>
+    /// A layout's swap work done ahead, a little each tick while it bakes, so the swap itself only puts things down: the dug
+    /// ground under its new squares read, and a body made for each creature that will come across into them. True once
+    /// nothing is left to do.
+    /// </summary>
+    bool ReadAhead(List<Square> layout, double ms)
+    {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool Spent() => System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= ms;
+        EditedColumns();
+        foreach (Square s in layout)
+        {
+            if (s.Keep != null) continue;
+            foreach (var (column, masks) in _editedColumns)
+                if (Under(column, s.Origin, s.Half, out _) && !Fresh(column, masks))
+                {
+                    if (Spent()) return false;
+                    DugIn(column, masks);
+                }
+            foreach (LifePatch o in _patches)
+            {
+                if (layout.Exists(k => k.Keep == o)) continue;
+                Vector3 shift = Nearest(o.Origin, s.Origin) - s.Origin;
+                foreach (Creature c in o.Sim.Creatures)
+                {
+                    Vector3 local = c.Position + shift;
+                    if (!Carried(c) || _rigsAhead.ContainsKey(c) || MathF.Abs(local.X) > s.Half || MathF.Abs(local.Z) > s.Half) continue;
+                    if (Spent()) return false;
+                    _rigsAhead[c] = Rig.Create(c.Species, c);
+                }
+            }
+        }
+        return true;
     }
 
     /// <summary>The creatures of a patch let go that stand inside a new one come across where they stand: the same ones, not others of their kind.</summary>
@@ -614,8 +732,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         var mine = new List<(Creature, Creature)>();
         foreach (Creature c in from.Sim.Creatures)
         {
-            // A town's own animals are its to bring across (Swapped), with their pens.
-            if (c.Removed || c.Dead || c.Species.Domestic != DomesticKind.None || across.ContainsKey(c)) continue;
+            if (!Carried(c) || across.ContainsKey(c)) continue;
             Vector3 local = c.Position + shift;
             if (!sim.Terrain.Inside(local, 12f)) continue;
             Herd herd = null;
@@ -633,7 +750,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 packs[c.Pack] = pack;
                 sim.Packs.Add(pack);
             }
-            Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true); // the same one, not another of its kind
+            Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null); // the same one, not another of its kind
             next.Home = c.Home + shift;
             next.Health = c.Health;
             next.Yaw = c.Yaw;
@@ -904,7 +1021,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         if (_baking == null) return;
         foreach (Square s in _baking) s.Job?.Wait();
-        Plan();
+        Plan(now: true);
     }
 
     /// <summary>Lines of sight cast through the world's collision so far, by every sim (measurements).</summary>
@@ -1254,7 +1371,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public override void _Process(double delta)
     {
         if (!Zone.Arrived || Zone.Camera == null || _patches.Count == 0) return; // its world not yet arrived (its one readiness signal), or nothing draws it
-        if (Zone.Game?.Drawn is { } drawn && drawn != Zone) return; // another world is drawn: this one only simulates (ARCHITECTURE.md rule 12)
+        if (!Zone.Drawing) return; // an undrawn world only simulates (ARCHITECTURE.md rule 12; SurfaceZone.Drawing, the one rule for a world that draws)
         if (_laidOutFor != AroundYou)
         {
             // How far bodies are drawn (people's too), and nothing new is put in anyone's sight nearer than just short of it: the spawn distance's.

@@ -32,10 +32,10 @@ public sealed class WeatherBridge : IForceProvider
     public ForceModule Forces { get; } = new();
 
     /// <summary>Where hazards happen: round each of the world's interest points, filled in each step in a fixed order (ARCHITECTURE.md 8).</summary>
-    public System.Action<List<N.Vector3>> Points = static _ => { };
+    public System.Action<List<(ulong Key, N.Vector3 At)>> Points = static _ => { };
 
-    readonly List<N.Vector3> _points = new();
-    readonly List<GVector3> _at = new();
+    readonly List<(ulong Key, N.Vector3 At)> _points = new();
+    readonly List<HazardPoint> _at = new();
 
     /// <summary>Weather off: no wind, no tornadoes (the force module still steps).</summary>
     public bool Calm;
@@ -74,7 +74,7 @@ public sealed class WeatherBridge : IForceProvider
         _points.Clear();
         Points(_points);
         _at.Clear();
-        foreach (N.Vector3 p in _points) _at.Add(new GVector3(p.X, p.Y, p.Z));
+        foreach (var (key, p) in _points) _at.Add(new HazardPoint(key, new GVector3(p.X, p.Y, p.Z)));
         Sim.Step(dt, _at);
         Glue.Sync(Sim, Forces);
         if (Calm) Forces.Vortices.Clear();

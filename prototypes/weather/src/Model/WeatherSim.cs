@@ -138,8 +138,8 @@ public sealed class WeatherSim
 
     /// <summary>
     /// One interest point's own hazards (ARCHITECTURE.md 8: "only hazards near a point are simulated"): its own charge toward each
-    /// kind of hit and funnel, drawn on its own numbers, so one point's strikes never draw from, hold back or reset another's. The
-    /// first point's draw on the weather's hazard numbers (one point is the weather as it always was).
+    /// kind of hit and funnel, drawn on its own numbers (the world's seed and the point's key), so one point's strikes never draw from,
+    /// hold back or reset another's, and a point's hazards stay its own whoever else comes or goes. Dropped when its point goes.
     /// </summary>
     sealed class PointHazards
     {
@@ -155,17 +155,31 @@ public sealed class WeatherSim
         }
     }
 
-    readonly List<PointHazards> _hazards = new();
+    readonly Dictionary<ulong, PointHazards> _hazards = new();
+    readonly List<ulong> _gone = new();
 
-    /// <summary>The hazards of the point in this slot of the points stepped (made as more points come).</summary>
-    PointHazards HazardsOf(int slot)
+    /// <summary>The hazards of a point by its key (made when it first comes).</summary>
+    PointHazards HazardsOf(ulong key)
     {
-        while (_hazards.Count <= slot)
-            _hazards.Add(new PointHazards(_hazards.Count == 0 ? _hazardRng : new Rng(Seed ^ 0xA5A5_5A5A_C3C3_3C3CUL ^ (ulong)_hazards.Count * 0x9E37_79B9_7F4A_7C15UL)));
-        return _hazards[slot];
+        if (!_hazards.TryGetValue(key, out PointHazards h))
+            _hazards[key] = h = new PointHazards(new Rng(Seed ^ 0x6A09_E667_F3BC_C908UL ^ (key + 1) * 0x9E37_79B9_7F4A_7C15UL));
+        return h;
     }
 
-    readonly Vector3[] _one = new Vector3[1];
+    /// <summary>The hazards of points not stepped this time let go.</summary>
+    void DropGone(IReadOnlyList<HazardPoint> points)
+    {
+        _gone.Clear();
+        foreach (ulong key in _hazards.Keys)
+        {
+            bool here = false;
+            for (int i = 0; i < points.Count && !here; i++) here = points[i].Key == key;
+            if (!here) _gone.Add(key);
+        }
+        foreach (ulong key in _gone) _hazards.Remove(key);
+    }
+
+    readonly HazardPoint[] _one = new HazardPoint[1];
     Segment _frontSegment;
     int _nextId = 1;
 
@@ -179,7 +193,6 @@ public sealed class WeatherSim
         _hazardRng = new Rng(seed ^ 0xA5A5_5A5A_C3C3_3C3CUL);
         _dustRng = new Rng(seed ^ 0x5D57_0D57_9E37_79B9UL); // dust storms draw on their own: one forming never changes the next strike or funnel
         _gustSeed = (uint)(seed * 2654435761UL);
-        HazardsOf(0);
 
         WeatherKind kind = start ?? PickNext(null);
         float heading = _timelineRng.Range(0f, MathF.Tau);
@@ -227,17 +240,17 @@ public sealed class WeatherSim
     /// <summary>Advances the weather with one point of interest: hazards happen around it.</summary>
     public void Step(float dt, Vector3 observer)
     {
-        _one[0] = observer;
+        _one[0] = new HazardPoint(0, observer);
         Step(dt, _one);
     }
 
     /// <summary>
     /// Advances the weather. <paramref name="points"/> are the world's interest points, in a fixed order: hits, falling debris and
-    /// funnels happen round each of them, each point's own (<see cref="PointHazards"/>). The front, the storm cells and the dust
+    /// funnels happen round each of them, each point's own by its key (<see cref="PointHazards"/>). The front, the storm cells and the dust
     /// storms still form round the first (T2.4 slice 3c makes them a pure function of the seed and the galaxy clock), and
     /// <see cref="Here"/> is the first's. With no points, nothing happens round anyone.
     /// </summary>
-    public void Step(float dt, IReadOnlyList<Vector3> points)
+    public void Step(float dt, IReadOnlyList<HazardPoint> points)
     {
         _events.Clear();
         Time += dt;
@@ -246,7 +259,8 @@ public sealed class WeatherSim
             _queued.Clear(); // no air: nothing to strike from
             return;
         }
-        if (points.Count > 0) _observer = points[0];
+        DropGone(points);
+        if (points.Count > 0) _observer = points[0].At;
         Vector3 observer = _observer;
         EnsureTimeline(Time + Horizon);
         Current = ConditionsAt(Time);
@@ -1032,16 +1046,16 @@ public sealed class WeatherSim
     // ---- Hits: lightning and falling debris -------------------------------------------
 
     /// <summary>Each hit lands the moment it is rolled, round each point by its own charge: no build-up, no warning, just the event.</summary>
-    void StepStrikes(float dt, IReadOnlyList<Vector3> points)
+    void StepStrikes(float dt, IReadOnlyList<HazardPoint> points)
     {
         Conditions c = Current;
-        for (int i = 0; i < points.Count; i++)
+        foreach (HazardPoint p in points)
         {
-            PointHazards h = HazardsOf(i);
+            PointHazards h = HazardsOf(p.Key);
             if (Accumulate(ref h.LightningCharge, ref h.LightningNext, c.LightningPerMinute, dt, h.Rng))
-                Hit(HazardKind.Lightning, StrikeSpot(points[i], h.Rng));
+                Hit(HazardKind.Lightning, StrikeSpot(p.At, h.Rng));
             if (Accumulate(ref h.DebrisCharge, ref h.DebrisNext, c.DebrisPerMinute, dt, h.Rng))
-                Hit(HazardKind.Debris, points[i] + RandomOffset(h.Rng, Data.Debris.StrikeOffset));
+                Hit(HazardKind.Debris, p.At + RandomOffset(h.Rng, Data.Debris.StrikeOffset));
         }
         foreach (var (kind, center) in _queued) Hit(kind, center);
         _queued.Clear();
@@ -1096,18 +1110,18 @@ public sealed class WeatherSim
 
     // ---- Tornadoes --------------------------------------------------------------------
 
-    void StepTornadoes(float dt, IReadOnlyList<Vector3> points)
+    void StepTornadoes(float dt, IReadOnlyList<HazardPoint> points)
     {
         TornadoRules rules = Data.Tornado;
-        for (int i = 0; i < points.Count; i++)
+        foreach (HazardPoint p in points)
         {
-            PointHazards h = HazardsOf(i);
+            PointHazards h = HazardsOf(p.Key);
             int active = 0;
             foreach (Tornado t in _tornadoes) if (!t.Dissipating && t.Kind == TornadoKind.Tornado) active++;
-            if (OpenWater != null) StepSpouts(dt, points[i], h);
-            if (Land != null) StepDevils(dt, points[i], h);
+            if (OpenWater != null) StepSpouts(dt, p.At, h);
+            if (Land != null) StepDevils(dt, p.At, h);
             if (Accumulate(ref h.TornadoCharge, ref h.TornadoNext, Current.TornadoesPerMinute, dt, h.Rng) && active < rules.MaxActive)
-                TryTornado(points[i], h.Rng);
+                TryTornado(p.At, h.Rng);
         }
 
         bool stormGone = Current.TornadoesPerMinute < 0.05f;
@@ -1135,14 +1149,14 @@ public sealed class WeatherSim
     }
 
     /// <summary>The point nearest a spot (flat), or the last observer with none: what a funnel bears on.</summary>
-    Vector3 NearestTo(Vector3 at, IReadOnlyList<Vector3> points)
+    Vector3 NearestTo(Vector3 at, IReadOnlyList<HazardPoint> points)
     {
         Vector3 best = _observer;
         float nearest = float.MaxValue;
-        for (int i = 0; i < points.Count; i++)
+        foreach (HazardPoint p in points)
         {
-            float d = Flat(points[i] - at).LengthSquared();
-            if (d < nearest) (nearest, best) = (d, points[i]);
+            float d = Flat(p.At - at).LengthSquared();
+            if (d < nearest) (nearest, best) = (d, p.At);
         }
         return best;
     }

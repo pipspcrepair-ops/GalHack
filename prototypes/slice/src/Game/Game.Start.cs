@@ -92,7 +92,7 @@ public partial class Game
             pack.Grid[i].Count = 1;
         }
         pack.Grid.Reconcile();
-        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered);
+        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered) { Id = _sleepers.Count };
         _sleepers.Add(sleeper);
 
         int[] size = data.Rules.Containers.Corpse;

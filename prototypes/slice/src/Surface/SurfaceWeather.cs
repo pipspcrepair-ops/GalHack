@@ -42,9 +42,9 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     Vector3 First => Points is { Count: > 0 } p ? p[0].At : Zone.Start;
 
     /// <summary>The bridge's points: the world's, in their fixed order.</summary>
-    void FillPoints(List<System.Numerics.Vector3> into)
+    void FillPoints(List<(ulong Key, System.Numerics.Vector3 At)> into)
     {
-        foreach (var p in Points) into.Add(p.At.ToNumerics());
+        foreach (var p in Points) into.Add((p.Key, p.At.ToNumerics()));
     }
 
     /// <summary>Something happened (a strike, a funnel forming): the game warns and applies it.</summary>
