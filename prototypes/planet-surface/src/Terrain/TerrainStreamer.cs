@@ -179,7 +179,6 @@ public partial class TerrainStreamer : Node3D
 
     readonly Dictionary<(int, int), FarChunk> _far = new();
     /// <summary>The map in far chunks (<see cref="FarBuilder.Size"/>): their canonical keys, spans and copies.</summary>
-    /// <summary>The far chunks' tiles of the world streamed.</summary>
     public TileGrid FarTiles { get; private set; }
     /// <summary>Far builds finished, with the chunk's version each was asked for at (a finest level is shared, <see cref="Lod0Of"/>).</summary>
     readonly ConcurrentQueue<(FarJob Job, int Version)> _farDone = new();
