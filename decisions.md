@@ -130,6 +130,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **POIs redone, not repurposed**: rules per type, real proportions scaled down. "a 500m runway is fine" (14 Nov) → §5 "Rules, not templates"
 - **Space POIs**: the space-POI line covers POI pods only, since built pods wake (4 Dec) → §4 "Space POIs"
 - **Wires anchored**: sag between two points or hang from one; power lines only where sensible. "Be sensible where you place them!" (6 Nov) → §4 "Infrastructure"
+- **Every once-inhabited town has an underground**, not only the start town. "Yes, add it" (9 Dec) → §4 "Infrastructure", root-fix-tasks.md F66
 
 ### UI and HUD
 
