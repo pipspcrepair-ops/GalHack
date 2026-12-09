@@ -84,7 +84,7 @@ public static class Derelicts
                 p.Zone = poi.Zone;
                 p.Position = centre + N.Vector3.Transform(p.Position, siteTurn);
                 p.Rotation = N.Quaternion.Normalize(siteTurn * p.Rotation);
-                if (p.Loot.IsEmpty) Stock(p, rng, poi.Site.Salvage, rules, items);
+                if (p.Loot.IsEmpty) Stock(p, rng, poi.Site, rules, items);
                 plans.Add(p);
             }
         }
@@ -111,17 +111,11 @@ public static class Derelicts
         return N.Quaternion.Normalize(new N.Quaternion((float)(a * Math.Sin(u2)), (float)(a * Math.Cos(u2)), (float)(b * Math.Sin(u3)), (float)(b * Math.Cos(u3))));
     }
 
-    /// <summary>Fills a plan's hold: one roll of its grade's loot table for each container block.</summary>
-    static void Stock(DerelictPlan p, Random rng, string grade, OrbitRules rules, ItemCatalogue items)
+    /// <summary>Fills a plan's hold: one roll of its hold (<see cref="OrbitRules.Roll"/>) for each container block.</summary>
+    static void Stock(DerelictPlan p, Random rng, SpaceSiteDef site, OrbitRules rules, ItemCatalogue items)
     {
         int containers = p.Structure.Blocks().Count(b => p.Structure.TypeOf(b.block).IsContainer);
-        for (int i = 0; i < containers; i++)
-            foreach (var (item, least, most) in rules.LootFor(grade))
-            {
-                if (!items.Has(item)) continue;
-                int n = rng.Next(least, most + 1);
-                if (n > 0) p.Loot.Add(item, n);
-            }
+        for (int i = 0; i < containers; i++) rules.Roll(p.Loot, site.Salvage, site.Tags, rng, items);
     }
 
     // ---- Kinds ---------------------------------------------------------------------------------
@@ -151,13 +145,7 @@ public static class Derelicts
                 Position = hull.Piece.Origin - first, Rotation = hull.Piece.Rotation, Door = hull.Door, Hull = hull,
             };
             int containers = s.Blocks().Count(b => s.TypeOf(b.block).IsContainer);
-            for (int r = 0; r < Math.Min(24, containers / 12 + 2); r++)
-                foreach (var (item, least, most) in rules.LootFor(poi.Site.Salvage))
-                {
-                    if (!items.Has(item)) continue;
-                    int n = rng.Next(least, most + 1);
-                    if (n > 0) p.Loot.Add(item, n);
-                }
+            for (int r = 0; r < Math.Min(24, containers / 12 + 2); r++) rules.Roll(p.Loot, poi.Site.Salvage, poi.Site.Tags, rng, items);
             pieces.Add(p);
         }
         return pieces;

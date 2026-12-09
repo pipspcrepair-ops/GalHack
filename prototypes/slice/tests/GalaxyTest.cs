@@ -199,7 +199,7 @@ public partial class GalaxyTest : Node
             foreach (var p in PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, OrbitZone.OrbitSeed(system, body), place.Set.SalvageTheme).Where(p => p.Site.IsWreck))
             {
                 derelicts++;
-                if (!p.Site.Tags.Contains("drive")) continue;
+                if (!p.Site.Tags.Intersect(Slice.Orbit.OrbitRules.Drives).Any()) continue;
                 drives++;
                 firstDrive ??= $"{id} (seed {choice.Seed}): {p.Site.Id}";
             }
