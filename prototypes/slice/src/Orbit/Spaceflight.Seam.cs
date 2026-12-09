@@ -107,6 +107,8 @@ public partial class Spaceflight
 
     /// <summary>All the time each part has taken in orbit, ms, over <see cref="OrbitFrames"/> drawn frames, and the most it took in one (tests print them, and reset them).</summary>
     public readonly Dictionary<string, double> SpentInOrbit = new(), WorstInOrbit = new();
+
+    float _frameDelta;
     public int OrbitFrames;
 
     /// <summary>Notes the time since the last lap against a name, for <see cref="WorstSeamParts"/> and <see cref="SpentInOrbit"/>.</summary>
@@ -440,7 +442,7 @@ public partial class Spaceflight
         }
         float cap = Ceiling, R = o.GlobeRadius;
         // The weather it shows: often while its clouds are in sight, now and then while they're under the sky's own.
-        o.Globe.Weather?.Update(_frameDelta, s.Weather.Sim, s.Sky, s.Planet.Look.Dust, orbit || y > s.Sky.Air.CloudBase ? GlobeWeather.LeastPeriod : 15.0);
+        o.Globe.Weather?.Update(_frameDelta, Game.Clock, s.Weather.Sim, s.Sky, s.Planet.Look.Dust, orbit || y > s.Sky.Air.CloudBase ? GlobeWeather.LeastPeriod : 15.0);
         Lap("globe weather");
         double w = s.Planet.Width, h = s.Planet.Height;
 

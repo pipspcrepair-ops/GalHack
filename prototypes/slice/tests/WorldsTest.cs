@@ -110,6 +110,11 @@ public partial class WorldsTest : Node
         if (only == "two") // --only=two: two points far apart on one world, and the walk's frames (min-spec timing)
         {
             _frames = new FrameWindow(this);
+            if (_args.ContainsKey("storm")) // --storm=1: the walk under a lightning storm (frame times in a storm)
+            {
+                surface.Weather.Sim.Snap(Weather.Model.WeatherKind.Thunderstorm);
+                GD.Print($"  (setup: a lightning storm forced on {surface.Name} for the walk, as the debug key forces one)");
+            }
             foreach (int x in FarApart(surface, timed: true)) yield return x;
             yield break;
         }
@@ -644,6 +649,8 @@ public partial class WorldsTest : Node
                 if (Flat(z.Planet.NearestCopy(at, spots[k]()), spots[k]()) <= reach) near[k]++;
         }
         z.Weather.Happened += Struck;
+        bool fronts = sky.FrontsOff;
+        sky.FrontsOff = true; // the storm's air over every spot, none of them ahead of a front's edge
         sky.Snap(Weather.Model.WeatherKind.Thunderstorm);
         for (int i = 0; i < 60 * 60 && !sky.IsStill && near.Take(spots.Length).Any(n => n == 0); i++)
         {
@@ -654,6 +661,7 @@ public partial class WorldsTest : Node
         sky.ClearCells();
         z.Weather.Happened -= Struck;
         sky.Snap(Weather.Model.WeatherKind.Clear);
+        sky.FrontsOff = fronts;
     }
 
     /// <summary>

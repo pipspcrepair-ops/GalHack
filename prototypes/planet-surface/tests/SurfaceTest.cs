@@ -1619,7 +1619,7 @@ public partial class SurfaceTest : Node
                 if (f != null && f.Kind == FrontKind.Storm && f.Strength > 0.9f && i % 60 == 0)
                     foreach (StormCell c in sim.Cells)
                     {
-                        if (!c.OnFront || c.Funnel != null || c.Strength < 0.5f) continue;
+                        if (!c.OnFront || c.Strength < 0.5f) continue;
                         cells++;
                         float a = f.Ahead(c.Position);
                         if (a < 0f && a > -c.Radius * 1.6f) cellsOnEdge++;

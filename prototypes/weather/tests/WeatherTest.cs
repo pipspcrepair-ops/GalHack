@@ -23,6 +23,15 @@ public partial class WeatherTest : Node
 
     public override void _Ready()
     {
+        Backstop.Limit(10); // a hang fails by name and ends the run
+        try { Run(); }
+        catch (Exception e) { Fail($"the test threw: {e}"); }
+        GD.Print(Checks.Failures == 0 ? "\nALL PASSED" : $"\n{Checks.Failures} CHECK(S) FAILED");
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
+    }
+
+    void Run()
+    {
         _data = WeatherData.Parse(FileAccess.GetFileAsString("res://data/weather.json"));
         GD.Print($"Loaded {_data.States.Count} weather states and {_data.Archetypes.Count} archetypes\n");
 
@@ -54,9 +63,6 @@ public partial class WeatherTest : Node
         TransitionsAreSmooth();
         Section("Performance");
         TickCost();
-
-        GD.Print(Checks.Failures == 0 ? "\nALL PASSED" : $"\n{Checks.Failures} CHECK(S) FAILED");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Pure checks ------------------------------------------------------------------
@@ -99,7 +105,8 @@ public partial class WeatherTest : Node
         var warnings = new List<WarningEntry>();
         foreach (Archetype archetype in _data.Archetypes)
         {
-            var sim = new WeatherSim(_data, archetype.Id, 99);
+            // Fronts off: every weather arrives everywhere as the timeline has it (a front's arrives where its edge does: below).
+            var sim = new WeatherSim(_data, archetype.Id, 99) { FrontsOff = true };
             var firstForecast = new Dictionary<double, double>(); // segment start -> first time forecast
             var firstWarning = new Dictionary<double, double>();
             const float step = 0.5f;
@@ -139,6 +146,51 @@ public partial class WeatherTest : Node
             $"every forecast appears at least its lead time ahead ({segments} arrivals over 7 planets × 3 h)");
         Check(lateWarnings == 0 && severe > 20,
             $"every severe weather is warned first ({severe} severe arrivals, shortest warning {shortestWarning:F0} s ahead)");
+
+        // A front's storm is warned where its edge reaches, its lead ahead of the edge (fresh worlds, a point anywhere on them, rolled
+        // from the run's world seed so a run replays).
+        int arrivals = 0, lateFront = 0;
+        double leastLead = double.MaxValue;
+        ulong runSeed = OS.GetCmdlineUserArgs().Select(a => a.StartsWith("--seed=") && ulong.TryParse(a[7..], out ulong s) ? s : 0UL).FirstOrDefault(s => s != 0UL);
+        if (runSeed == 0UL) runSeed = (ulong)Random.Shared.NextInt64(1, long.MaxValue); // none given, or not a number: a fresh one
+        var roll = new Random((int)(runSeed ^ (runSeed >> 32)));
+        for (int run = 0; run < 4; run++)
+        {
+            var sim = new WeatherSim(_data, "storm", (ulong)roll.NextInt64(1, long.MaxValue)) { WorldSize = new Vector2(32000f, 16000f) };
+            var me = new Vector3(roll.NextSingle() * 32000f, 0f, roll.NextSingle() * 16000f);
+            var warned = new List<(double at, double first)>();
+            Front last = null;
+            float lastAhead = 0f;
+            const float step = 0.5f;
+            while (sim.Time < 3 * 3600)
+            {
+                sim.Step(step, me);
+                sim.GetWarnings(warnings, me);
+                foreach (var w in warnings)
+                    if (w.Kind != null && !warned.Any(x => Math.Abs(x.at - w.ArrivesAt) < 2.0)) warned.Add((w.ArrivesAt, sim.Time));
+                Front f = sim.Front;
+                Segment s = sim.FrontWeather;
+                float ahead = f?.Ahead(me) ?? 0f;
+                // Its edge crossing the point (not the nearest copy changing over) while its weather is in or coming.
+                // (Not in its first warning's lead: nothing can be warned before the world began.)
+                if (f != null && f == last && lastAhead > 0f && ahead <= 0f && lastAhead - ahead < 100f && s != null && sim.Time < s.End
+                    && sim.Time > _data.State(s.Kind).WarningLead + step
+                    && _data.State(sim.LocalKind(s.Kind, me)).Severe)
+                {
+                    arrivals++;
+                    double lead = warned.Where(x => Math.Abs(x.at - sim.Time) < 2.0).Select(x => sim.Time - x.first).DefaultIfEmpty(-1).Max();
+                    leastLead = Math.Min(leastLead, lead);
+                    if (lead < _data.State(s.Kind).WarningLead - step - 1.0)
+                    {
+                        lateFront++;
+                        GD.PrintErr($"      front's {s.Kind} reached the point at {sim.Time:F0} s warned {lead:F0} s ahead");
+                    }
+                }
+                (last, lastAhead) = (f, ahead);
+            }
+        }
+        if (arrivals == 0) Check(false, "SET-UP MISS, no front's storm reached the point in 4 storm worlds × 3 h");
+        else Check(lateFront == 0, $"a front's storm is warned where its edge reaches, its lead ahead ({arrivals} arrivals, the least lead {leastLead:F0} s; worlds rolled from seed {runSeed})");
 
         // Tornadoes are warned while the funnel forms, before it touches down.
         var sim2 = new WeatherSim(_data, "temperate", 5, WeatherKind.Clear);

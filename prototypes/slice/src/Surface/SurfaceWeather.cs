@@ -65,7 +65,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     GpuParticles3D _splash;
     GpuParticlesCollisionHeightField3D _stops;
     float _windTravel, _stopsTimer;
-    double _lastStep = -1;
+    int _lastStep = -1;
 
     /// <summary>The eye is shut in something that moves faster than the top-down picture follows: a ship in flight.</summary>
     public Func<bool> Enclosed = () => false;
@@ -137,22 +137,45 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         }
     }
 
+    readonly List<StormCell> _near = new();
+    readonly List<(int Id, Vector3 At, float Radius, float Strength, bool Funnel)> _drawn = new();
+
+    /// <summary>The towers the sky drew this frame, where they stand near the camera (tests).</summary>
+    public IReadOnlyList<(int Id, Vector3 At, float Radius, float Strength, bool Funnel)> Drawn => _drawn;
+
+    /// <summary>
+    /// The towers nearest the camera the sky draws: a storm funnel's own over it (its wall to the ground), then the storm's cells.
+    /// </summary>
+    void PickTowers(Vector3 camera)
+    {
+        _drawn.Clear();
+        CellRules r = Sim.Data.Cells;
+        foreach (Tornado t in Sim.Tornadoes)
+        {
+            if (_drawn.Count >= MostTowers) return;
+            if (!t.Storm || t.Done || t.Kind == TornadoKind.DustDevil || (t.Kind == TornadoKind.Waterspout && t.Group != t.Id - 1)) continue; // a spout group's first
+            float strength = MathF.Max(0.5f, Sim.LocalAt(t.Position).Cellular);
+            _drawn.Add((t.Id, _planet.NearestCopy(_planet.Canonical(new Vector3(t.Position.X, 0f, t.Position.Z)), camera), r.RadiusMin + (r.RadiusMax - r.RadiusMin) * (t.Id * 0.6180339f % 1f), strength, true));
+        }
+        Sim.CellsNear(camera, _near, MostTowers - _drawn.Count);
+        foreach (StormCell cell in _near)
+            _drawn.Add((cell.Id, _planet.NearestCopy(_planet.Canonical(cell.Position), camera), cell.Radius, cell.Strength * Sim.Current.Cellular, false));
+    }
+
     /// <summary>Tells the sky where the towers stand, hangs a rain shaft under each, and flickers them from within.</summary>
     void SyncCells(float dt, Vector3 camera)
     {
         int count = 0;
         Conditions c = Sim.Current;
-        foreach (StormCell cell in Sim.Cells)
+        PickTowers(camera);
+        foreach (var (id, towerAt, radius, strength, funnel) in _drawn)
         {
-            if (count >= MostTowers) break;
-            float strength = cell.Strength * c.Cellular;
-            if (strength < 0.04f) continue;
-            Vector3 at = _planet.NearestCopy(_planet.Canonical(cell.Position), camera);
-            _towers[count] = new Vector4(at.X, at.Z, cell.Radius, strength);
-            _funnels[count] = cell.Funnel != null ? 1f : 0f;
+            Vector3 at = towerAt;
+            _towers[count] = new Vector4(at.X, at.Z, radius, strength);
+            _funnels[count] = funnel ? 1f : 0f;
             if (count >= _shafts.Count) _shafts.Add(AddShaft());
             var (node, draw) = _shafts[count];
-            float baseY = at.Y - 10f, height = CloudBaseY + 100f - baseY, reach = cell.Radius * 0.85f; // up into the cloud: the shader ends the veil at the sky's own base
+            float baseY = at.Y - 10f, height = CloudBaseY + 100f - baseY, reach = radius * 0.85f; // up into the cloud: the shader ends the veil at the sky's own base
             Vector2 wind2 = Sim.Current.Wind;
             Vector2 lean = wind2 * 6f; if (lean.Length() > height * 0.3f) lean = lean.Normalized() * height * 0.3f;
             float bound = reach * 1.9f + lean.Length();
@@ -170,7 +193,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
             draw.SetShaderParameter(PlanetSurface.Fx.Names.Of("tower_n"), Mathf.Min(MostTowers, 4));
             draw.SetShaderParameter(PlanetSurface.Fx.Names.Of("tower_wall"), _funnels);
             draw.SetShaderParameter(PlanetSurface.Fx.Names.Of("skirt_amount"), Mathf.Clamp((c.Rain - 0.5f) * 2f, 0f, 1f) * strength);
-            draw.SetShaderParameter(PlanetSurface.Fx.Names.Of("seed"), (cell.Id * 0.6180339f) % 1f);
+            draw.SetShaderParameter(PlanetSurface.Fx.Names.Of("seed"), (id * 0.6180339f) % 1f);
             // Standing in it there's nothing to see of it: the falling rain has taken over.
             float away = new Vector2(camera.X - at.X, camera.Z - at.Z).Length();
             draw.SetShaderParameter(PlanetSurface.Fx.Names.Of("amount"), 0.9f * strength * Mathf.Clamp((c.Rain + 0.25f) * 1.2f, 0f, 1f) * Mathf.Clamp((away - reach * 0.9f) / (reach * 0.4f), 0f, 1f));
@@ -244,7 +267,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         foreach (int id in _storms.Keys) _gone.Add(id);
         foreach (DustStorm d in Sim.DustStorms)
         {
-            if (d.Strength < 0.005f) continue;
+            if (d.Strength < 0.005f || DustStorm.Apart(d.Position, camera, Sim.WorldSize).Length() > Sim.Data.DustStorms.Range) continue;
             _gone.Remove(d.Id);
             if (!_storms.TryGetValue(d.Id, out Storm s))
             {
@@ -478,17 +501,29 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         if (!Zone.HasAir)
         {
             World = WorldWeather.Neutral;
-            Bridge = new WeatherBridge(WeatherSim.Still(data)) { Points = FillPoints };
+            Bridge = new WeatherBridge(WeatherSim.Still(data)) { Points = FillPoints, Clock = () => Zone.Game.Clock };
             return;
         }
         PlanetWorld planet = _planet = Zone.Planet;
         Dress();
+        WeatherSim sim = Make(data, planet);
+        World = sim.World;
+        Bridge = new WeatherBridge(sim) { Points = FillPoints, Clock = () => Zone.Game.Clock };
+        Zone.Physics.ForceProviders.Add(Bridge);
+    }
+
+    /// <summary>
+    /// A world's weather from its facts alone: the same for the world itself and for anything reading it from outside at the same
+    /// clock (the globe from orbit, a check).
+    /// </summary>
+    public static WeatherSim Make(WeatherData data, PlanetWorld planet)
+    {
         string archetype = ArchetypeFor(planet.Spec);
-        World = WorldOf(data, planet);
+        WorldWeather world = WorldOf(data, planet);
         WeatherSim sim = null;
         for (ulong k = 0; k < 1024; k++)
         {
-            sim = new WeatherSim(data, archetype, planet.Spec.Seed + k * 0x9E3779B9UL, WeatherKind.Clouds, World);
+            sim = new WeatherSim(data, archetype, planet.Spec.Seed + k * 0x9E3779B9UL, WeatherKind.Clouds, world);
             sim.EnsureTimeline(CalmOpening);
             bool calm = true;
             foreach (Segment s in sim.Timeline)
@@ -505,8 +540,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         sim.OpenWater = (x, z) => OpenWater(planet, x, z);
         sim.Land = LandOf(planet, data.Regions);
         sim.MeanWarmth = planet.Map.Temperature.Average();
-        Bridge = new WeatherBridge(sim) { Points = FillPoints };
-        Zone.Physics.ForceProviders.Add(Bridge);
+        return sim;
     }
 
     /// <summary>Under this density a world's sky has no air to speak of, and no weather.</summary>
@@ -623,9 +657,9 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     public override void _PhysicsProcess(double delta)
     {
         if (!Zone.Arrived || Sim.IsStill) return; // its world not yet arrived (its one readiness signal), or no air: nothing happens in it
-        if (Sim.Time != _lastStep)
+        if (Sim.Steps != _lastStep)
         {
-            _lastStep = Sim.Time;
+            _lastStep = Sim.Steps;
             foreach (WeatherEvent e in Sim.Events) Raise(e);
         }
         SyncTornadoes();

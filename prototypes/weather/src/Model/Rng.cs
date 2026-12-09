@@ -13,6 +13,9 @@ public sealed class Rng
 
     public Rng(ulong seed) => _state = seed;
 
+    /// <summary>Starts its numbers again from a key.</summary>
+    public void Reset(ulong state) => _state = state;
+
     public ulong NextULong()
     {
         ulong z = _state += 0x9E3779B97F4A7C15UL;
@@ -28,6 +31,28 @@ public sealed class Rng
 
     /// <summary>An exponentially distributed wait with mean 1: the gap between random events.</summary>
     public float Exponential() => -MathF.Log(1f - NextFloat() * 0.999f);
+
+    /// <summary>A key from a seed, a purpose and up to three numbers (a square, a birth): the start of that thing's own numbers, allocating nothing.</summary>
+    public static ulong Key(ulong seed, ulong purpose, long a, long b = 0, long c = 0)
+    {
+        ulong h = Mix(seed ^ purpose * 0x9E3779B97F4A7C15UL);
+        h = Mix(h ^ (ulong)a);
+        h = Mix(h ^ (ulong)b * 0xC2B2AE3D27D4EB4FUL);
+        return Mix(h ^ (ulong)c * 0x165667B19E3779F9UL);
+    }
+
+    /// <summary>The next number of a key's own, uniform in [0, 1).</summary>
+    public static float Unit(ref ulong key) => ((key = Mix(key)) >> 40) * (1f / (1 << 24));
+
+    public static float Range(ref ulong key, float min, float max) => min + (max - min) * Unit(ref key);
+
+    static ulong Mix(ulong z)
+    {
+        z += 0x9E3779B97F4A7C15UL;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+        return z ^ (z >> 31);
+    }
 }
 
 /// <summary>Smooth hash noise, for gusts. Stateless, so any time or place can be sampled.</summary>
