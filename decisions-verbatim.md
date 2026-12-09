@@ -206,3 +206,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked to add a whole-codebase start-path check to F66's finish line: "Yes, add it"
 - On F66's exceptions, "placing the bunker and searching for a non-hostile world to start on" (relayed by the Director): "as well as it being in the rim"
 - "Yes, the rim exception will be the default, but for the current test build, we can select any band relative to the core"
+- "Test also allows us to select which planet type and such, but those are also exceptions"
