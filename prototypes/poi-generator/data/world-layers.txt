@@ -247,7 +247,7 @@ phase fallen | name still in ruins | weight 62 | blank yes | state active 1 aban
 phase mending | name mending, slowly | weight 14 | req people=survivors,outposts,settled | state active 3 abandoned 5 infested 1 ruined 2 | break 0.12 | occ EMP 24 SCV 10 SQT 12 | tags patched | bias severity 0.45 living 0.3
 phase recovered | name recovered, the fall showing only in spots | weight 60 | is mended | req post=M,H people=settled drop=0,1,up | state active 7 abandoned 2 infested 0 ruined 1 | break 0.15 | occ EMP 12 SQT 20 FAC 8 MCH 8 | tags memorials | bias severity 0.15 living 0.6
 phase spared | name barely touched | weight 20 | is spared | req pre=L,M post=L,M people=survivors,settled,outposts drop=0,1,up | only fall.mild | state active 5 abandoned 3 infested 0 ruined 1 | break 0.1 | occ SQT 24 EMP 22 SCV 8 | bias severity 0.1 living 0.5
-phase untouched | name never settled | weight 0 | req settled=no | occ EMP 70 NST 30 | region wreck_field 3
+phase untouched | name never settled | weight 0 | req settled=no | occ EMP 70 NST 30 | poi crashed_freighter 2 | region wreck_field 1
 phase falling | name falling right now | weight 12 | is falling rough | req drop=0,1,up people=settled | only fall.now | state active 6 abandoned 3 infested 1 ruined 1 | break 0.08 | occ SQT 14 GNG 12 FAC 8 EMP 8 | tags front_barricades | bias severity 0.9 strife 0.7
 
 age now | name in the last few months | wear 0 | req phase=falling | weight 1 | bias age 0
