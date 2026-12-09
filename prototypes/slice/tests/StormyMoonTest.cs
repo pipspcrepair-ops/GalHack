@@ -74,13 +74,14 @@ public partial class StormyMoonTest : Node
     }
 
     /// <summary>
-    /// A moon of the start world with air enough for weather, that the ship can lift off again (one in the start world's own orbit, or a
-    /// far one in an orbit world of its own: either is warped to, T2.10); null for none.
+    /// A moon of the system with air enough for weather, that the ship can lift off again, the nearest first: the start world's own
+    /// (in its orbit world, or a far one in an orbit world of its own, T2.10), else another world's; every one is warped to. Null for none.
+    /// (On a volcanic start no moon of the start world has air in 2000 rolls: another world's moon is the only one there is.)
     /// </summary>
     static Orbiter StormyMoon(StarSystem model) => model.Bodies
-        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home
-            && b.Spec is { HighGravity: false } spec && spec.Air.Present && SkySystem.For(spec).Density >= SurfaceWeather.NoAir)
-        .OrderBy(b => b.Orbit).FirstOrDefault();
+        .Where(b => b.Kind == OrbiterKind.Moon && b.Spec is { HighGravity: false } spec && spec.Air.Present && SkySystem.For(spec).Density >= SurfaceWeather.NoAir)
+        .OrderBy(b => WorldManager.Circling(b) != WorldManager.Circling(model.Home)).ThenBy(b => Math.Abs(WorldManager.Circling(b).Orbit - model.Home.Orbit)).ThenBy(b => b.Orbit)
+        .FirstOrDefault();
 
     /// <summary>The run's world, or the first of its kind's rolls from it with air and a moon with air (printed, with the rolls it took); null when 2000 have none.</summary>
     static WorldChoice Rolled()

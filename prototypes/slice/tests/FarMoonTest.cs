@@ -239,20 +239,20 @@ public partial class FarMoonTest : Node
     Vector3 MoonAt() => Spaceflight.FromSystem(_game.Orbit, _model.Position(_moon, _game.Orbit.Days)).ToGodot();
 
     /// <summary>
-    /// Flown at the moon from the start orbit, at full thrust: the start orbit's edge holds the Skiff as the cap holds a climb, its
-    /// way out taken off, for <see cref="HeldSeconds"/> against it. No crossing: the moon is reached by warp.
+    /// Flown at the moon from inside the start orbit, at full thrust: the start orbit's edge holds the Skiff as the cap holds a climb,
+    /// its way out taken off, for <see cref="HeldSeconds"/> against it. No crossing: the moon is reached by warp. SETUP SHORTCUT
+    /// (printed): the Skiff put still 4 km inside the edge on the line from the start world to the moon (the cruise out is MoonTest's).
     /// </summary>
     IEnumerable<int> AtTheEdge()
     {
         GD.Print($"-- flown at {Charts.Tidy(_moon.Name)}, out to the start orbit's edge --");
         Vessel v = _skiff;
         OrbitZone start = _game.Orbit;
-        Celestial home = start.Home;
-        Vector3 from = v.Body.Position.ToGodot(), side = home.Centre + (MoonAt() - home.Centre).Normalized() * (home.ShellRadius + 2500f);
-        foreach (Vector3 way in OrbitTest.RoundTheGlobe(home, from, side))
-            foreach (int x in _drive.Pilot.FlyTo(v, () => way, 300f, 120f, through: true)) { Zones("on the way out"); yield return x; }
-        int crossings = Flight.Crossings.Count, ticks = 0, held = 0;
         float farthest = 0f, edge = ZoneRadius;
+        Vector3 inside = (MoonAt() - start.Home.Centre).Normalized() * (edge - 4000f); // the zone's fixed centre is its frame's origin
+        GD.Print($"  (setup: the Skiff put still at {inside}, 4 km inside the start orbit's edge towards the moon)");
+        Put(inside);
+        int crossings = Flight.Crossings.Count, ticks = 0, held = 0;
         foreach (int x in _drive.Pilot.FlyTo(v, MoonAt, 300f, 900f))
         {
             Zones("flown at the moon");
