@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// share of places that don't belong (Director, 9 Dec). Different rolls give different mixes. Every world's type is the one its kind
 /// links to, or, where its body's air rules that one out, one whose air its body has: an airless moon is never a rainforest. And
 /// on a world whose old air bars open building (none or foul: DESIGN, ruins fit their world's air), nothing open-air stands: no
-/// city lot, street house, market, farm or shanty, whichever placer set it down (the plan, the city, the roadside ruins). Each world's places are printed, a line
+/// city street or lot, street house, market, farm or shanty, whichever placer set it down (the plan, the city, the roadside ruins). Each world's places are printed, a line
 /// a world ("places |"), for the places-per-kind table. Fresh worlds every run.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacesRollTest.tscn
@@ -120,16 +120,23 @@ public partial class PlacesRollTest : Node
                 };
             }
 
-            // Open-air building where the old air bars it: every place and roadside ruin, by its family's own words.
+            // Open-air building where the old air bars it: every place and roadside ruin, by its family's own words, and a city's
+            // streets (open, built or not).
             if (roll.Barred.Contains("open"))
             {
                 sealedWorlds++;
                 var built = w.Pois.Select(s => s.Family).Concat(w.Infra.Ruins.Select(r => r.Family)).ToList();
                 sealedPlaces += built.Count;
+                string where = $"on the {body} {KindOf(spec)} (seed {spec.Seed}, {roll.Type?.Id}, air0 {roll.Fact("air0")})";
                 foreach (FamilyDef f in built.Where(f => f.Is.Contains("open")))
                 {
                     openOnSealed++;
-                    firstOpen ??= $"{f.Id} on the {body} {KindOf(spec)} (seed {spec.Seed}, {roll.Type?.Id}, air0 {roll.Fact("air0")})";
+                    firstOpen ??= $"{f.Id} {where}";
+                }
+                if (w.Infra.City is { Streets.Count: > 0 } streets)
+                {
+                    openOnSealed++;
+                    firstOpen ??= $"a city of {streets.Streets.Count} streets, {streets.Sites.Count} buildings {where}";
                 }
             }
             var planned = w.Pois.Where(s => s.Planned != null).Select(s => s.Planned).Distinct().ToList();
@@ -158,7 +165,7 @@ public partial class PlacesRollTest : Node
         Check(places > 0 && wrong == 0, places == 0 ? none : $"every place on {asked.Count} worlds ({places} places) is one its world's roll accounts for ({wrong} not{(firstWrong != null ? ", first " + firstWrong : "")})");
         Check(judged > 0 && breaksOver == 0, judged == 0 ? none : $"every world's places that don't belong are within its roll's break share ({breaksOver} over{(firstOver != null ? ", first " + firstOver : "")})");
         Check(sealedWorlds > 0 && openOnSealed == 0, sealedWorlds == 0 ? $"SET-UP MISS, no world whose old air bars open building among the {asked.Count} the run built"
-            : $"nothing open-air stands where the old air bars it: {sealedWorlds} such worlds, {sealedPlaces} places and roadside ruins, {openOnSealed} open-air{(firstOpen != null ? ", first " + firstOpen : "")}");
+            : $"nothing open-air stands where the old air bars it: {sealedWorlds} such worlds, {sealedPlaces} places and roadside ruins, {openOnSealed} open-air or city streets{(firstOpen != null ? ", first " + firstOpen : "")}");
         Check(typeWrong == 0, $"every world's type is the one its kind links to, or one whose air its body has where its air rules that out ({typeWrong} of {asked.Count} not, {airless} airless{(firstType != null ? ", first " + firstType : "")})");
         int rolls = mixes.Select(m => m.Roll).Distinct().Count(), mixed = mixes.Select(m => m.Mix).Distinct().Count();
         Check(rolls >= 2 && mixed >= 2, $"different rolls give different mixes: {rolls} rolls, {mixed} mixes of places on {mixes.Count} worlds");

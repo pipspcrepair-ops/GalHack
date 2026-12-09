@@ -1,5 +1,5 @@
 # A city's buildings: laid lot by lot by the city planner (planet-surface World/City), never by a theme.
-# Each is a grand site whose plan reads its lot (kind, size, storeys, style, fall) from the planner. Each is open: streets
+# Each is a grand site (tag lot: the planner's own) whose plan reads its lot (kind, size, storeys, style, fall) from the planner. Each is open: streets
 # built under breathable air (DESIGN, ruins fit their world's air), so no city stands where the old air was none or foul.
 
 family city_tower
@@ -20,7 +20,7 @@ family city_tower
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Office Tower One
@@ -49,7 +49,7 @@ family city_midrise
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant City Block One
@@ -78,7 +78,7 @@ family city_terrace
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Terrace Row One
@@ -107,7 +107,7 @@ family city_works
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Works Shed One
@@ -136,7 +136,7 @@ family city_civic
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Domed Hall One
@@ -164,7 +164,7 @@ family city_house
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant House One
@@ -193,7 +193,7 @@ family city_station
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Station One
@@ -221,7 +221,7 @@ family city_police
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Police Station One
@@ -250,7 +250,7 @@ family city_fire
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Fire Station One
@@ -279,7 +279,7 @@ family city_school
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant School One
@@ -308,7 +308,7 @@ family city_university
   spacing 0
   reveal 300
   wrong 0.02
-  tags city grand
+  tags city grand lot
   is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Campus One

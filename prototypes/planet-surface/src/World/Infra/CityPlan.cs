@@ -109,9 +109,9 @@ public sealed class CityPlan
     public static bool Wanted(WorldRoll roll, WorldProfile profile, PoiLibrary lib) =>
         roll != null && (Force || profile?.Population >= CrowdedFrom || roll.Rolled.Any(l => Layers.Contains(l.Id))) && Standing(lib, profile).Count > 0;
 
-    /// <summary>The city families that can stand on a world, by id.</summary>
+    /// <summary>The lot families (tag <c>lot</c>, the ones the planner lays lot by lot) that can stand on a world, by id.</summary>
     static Dictionary<string, FamilyDef> Standing(PoiLibrary lib, WorldProfile profile) =>
-        lib == null || profile == null ? new() : lib.Families.Where(f => f.Tags.Contains("city") && profile.StateWeights(f).Any(x => x > 0f)).ToDictionary(f => f.Id);
+        lib == null || profile == null ? new() : lib.Families.Where(f => f.Tags.Contains("lot") && profile.StateWeights(f).Any(x => x > 0f)).ToDictionary(f => f.Id);
 
     public static CityPlan Plan(InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile,
         LandingSite landing, ulong seed)
