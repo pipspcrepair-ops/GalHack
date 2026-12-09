@@ -212,7 +212,8 @@ public sealed class Bunker : ILookTargets
 
     /// <summary>
     /// Searches outward from a point (the generator's landing site) for a place to dig the
-    /// bunker: the first ring that has one wins, and on it the stairs that face a place in view best.
+    /// bunker: the first ring that has one wins, and on it the stairs that face a place in view best. A place in view outranks the
+    /// ladder, and only with no such site in reach (a world with no place to face) does it go without (<see cref="Within"/>).
     /// Wherever its world's air breathes freely, a standing eye over the way out does too (DESIGN: a start site is chosen where the
     /// air breathes freely wherever its world's air allows it): free air outranks the whole ladder, and only with no such site in
     /// reach does it go without. The site in any air is found first, so a start is in hand whatever the budget leaves; the search
@@ -247,6 +248,9 @@ public sealed class Bunker : ILookTargets
 
         /// <summary>The last resort: a way may run along a slope too steep to stand on.</summary>
         public bool AlongSides;
+
+        /// <summary>No place in view: the stairs face any way, with no place to face (a world may have no places).</summary>
+        public bool Unseen;
 
         /// <summary>Takes a candidate from what is left of the budget, if anything is.</summary>
         public bool Take()
@@ -301,8 +305,21 @@ public sealed class Bunker : ILookTargets
     /// </summary>
     const float Sunk = RoughUneven + RoughCover + (RoomTop - 1) * Cell + 1.5f;
 
-    /// <summary>A site by the search's ladder (strict, rough, knife-edge), a standing eye over its way out under the hunt's ceiling.</summary>
+    /// <summary>
+    /// A site by the search's ladder (strict, rough, knife-edge), a standing eye over its way out under the hunt's ceiling: facing a
+    /// place in view, then, where no site on the ladder sees one, the ladder again facing any way.
+    /// </summary>
     static Site? Within(SurfaceZone zone, Vector3 near, int maxRings, Hunt hunt)
+    {
+        foreach (bool unseen in new[] { false, true })
+        {
+            hunt.Unseen = unseen;
+            if (Ladder(zone, near, maxRings, hunt) is Site site) return site;
+        }
+        return null;
+    }
+
+    static Site? Ladder(SurfaceZone zone, Vector3 near, int maxRings, Hunt hunt)
     {
         // Strict first (deep under even ground, well above the sea); then, on low wet worlds
         // (a swamp), shallower under rougher ground.
@@ -319,8 +336,8 @@ public sealed class Bunker : ILookTargets
         return Search(zone, near, maxRings, strict: false, hunt) ?? AroundPlaces(zone, near, hunt);
     }
 
-    /// <summary>The ladder's last rung: ways that climb up to 38 degrees, along steep sides; in any air.</summary>
-    static Hunt Loosest => new() { Climb = 1.6f, AlongSides = true };
+    /// <summary>The ladder's last rung: ways that climb up to 38 degrees, along steep sides, facing any way; in any air.</summary>
+    static Hunt Loosest => new() { Climb = 1.6f, AlongSides = true, Unseen = true };
 
     /// <summary>
     /// The last resort, for a world whose places are all out of sight from round the landing
@@ -329,6 +346,7 @@ public sealed class Bunker : ILookTargets
     /// </summary>
     static Site? AroundPlaces(SurfaceZone zone, Vector3 near, Hunt hunt)
     {
+        if (hunt.Unseen) return null;
         foreach (var (poi, target) in PoisNear(zone, near, 0f, 12000f))
             for (float r = 350f; r <= 1150f; r += 100f)
             for (int i = 0; i < 36; i++)
@@ -361,11 +379,8 @@ public sealed class Bunker : ILookTargets
                 float a = i * MathF.Tau / around + ring * 0.37f;
                 var p = new Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
                 if (!Open(zone, p, strict, hunt)) continue;
-                // A call to adventure: a place (no faction holds anything on a start world) in
-                // view from the way out, 300 to 1,200 m off. The stairs face it, or turn from it a little.
-                foreach (var (poi, target) in PoisNear(zone, p, 260f, 1260f))
+                foreach (var (poi, target, toward) in Facing(zone, p, hunt))
                 {
-                    float toward = MathF.Atan2(-(target.X - p.X), -(target.Z - p.Z));
                     Site? found = null;
                     foreach (float turn in new[] { 0f, 0.6f, -0.6f, 1.3f, -1.3f })
                     {
@@ -393,6 +408,15 @@ public sealed class Bunker : ILookTargets
     }
 
     /// <summary>
+    /// The ways the stairs may face from a spot, each turned a little either way. A call to adventure: a place (no faction holds
+    /// anything on a start world) in view from the way out, 300 to 1,200 m off, nearest first; with the hunt <see cref="Hunt.Unseen"/>,
+    /// the eight compass points, facing nothing.
+    /// </summary>
+    static IEnumerable<(PlanetSurface.Poi.PoiSite poi, Vector3? target, float toward)> Facing(SurfaceZone zone, Vector3 p, Hunt hunt) => hunt.Unseen
+        ? Enumerable.Range(0, 8).Select(k => ((PlanetSurface.Poi.PoiSite)null, (Vector3?)null, k * MathF.Tau / 8f))
+        : PoisNear(zone, p, 260f, 1260f).Select(f => (f.poi, (Vector3?)f.target, MathF.Atan2(-(f.target.X - p.X), -(f.target.Z - p.Z))));
+
+    /// <summary>
     /// Whether a spot is worth any candidate, read from its ground alone before anything is fitted there: the ground over the room is
     /// never higher than the spot's own (the room's middle), so ground too low for the room to stand over the sea rules out every
     /// heading (<see cref="RoomFloor"/>, as <see cref="Fit"/> reads it); and no way out dug there may bring a standing eye under the
@@ -402,16 +426,17 @@ public sealed class Bunker : ILookTargets
 
     /// <summary>
     /// The site rules a site fitted to its ground keeps besides <see cref="Fit"/>'s, in order, each read only once the one before it is
-    /// kept: the place in view 300 to 1,200 m from the way out, a standing eye there under the hunt's ceiling, the place in clear view,
+    /// kept: the place in view 300 to 1,200 m from the way out (none, with the hunt <see cref="Hunt.Unseen"/>), a standing eye there under the hunt's ceiling, the place in clear view,
     /// nothing in the way of digging it, and somewhere to go (walkable 60 m in three directions at the hunt's rung).
     /// </summary>
     static IEnumerable<(string Rule, bool Kept)> Keeps(SurfaceZone zone, Site site, Hunt hunt)
     {
         Vector3 exit = ExitOf(site);
+        bool unseen = hunt.Unseen && site.Landmark == null;
         float d = site.Landmark is Vector3 target ? new Vector2(target.X - exit.X, target.Z - exit.Z).Length() : float.NaN;
-        yield return ($"a place 300 to 1,200 m from the way out ({d:F0} m)", d is >= 300f and <= 1200f);
+        yield return (unseen ? "facing no place" : $"a place 300 to 1,200 m from the way out ({d:F0} m)", unseen || d is >= 300f and <= 1200f);
         yield return ($"a standing eye over the way out under the air's ceiling ({exit.Y + Survivor.EyeHeight:F1} m, ceiling {hunt.Ceiling:F1} m)", hunt.Breathes(exit));
-        yield return ("the place in clear view from the way out", site.Landmark is Vector3 place && LineOfSight(zone, exit + Vector3.Up * 1.6f, place));
+        yield return ("the place in clear view from the way out", unseen || site.Landmark is Vector3 place && LineOfSight(zone, exit + Vector3.Up * 1.6f, place));
         yield return ("nothing in the way of digging it (bedrock, the world's edge, a town's underground, water over it)", Diggable(zone, site));
         int ways = WalkableWays(zone, site, hunt, out _);
         yield return ($"walkable {WalkOut:F0} m in three directions ({ways}, climbing {hunt.Climb} m in 2 m{(hunt.AlongSides ? ", along steep sides" : "")})", ways >= 3);

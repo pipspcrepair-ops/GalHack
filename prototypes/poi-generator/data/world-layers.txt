@@ -1136,7 +1136,7 @@ old sunken_raiders | n 101 | to dissolved | parts type.swamp feature.sunk_ships 
 old overgrown_metropolis | n 102 | to overgrown_metropolis | parts type.city_covered feature.overgrown_city flora.reclaiming_forest pre.H post.L
 old waste_world | n 103 | to dissolved | parts type.dead_world fall.nuclear_war weather.ash_fall flora.dead_forest hazard.radiation pre.M post.M
 old mutant_world | n 104 | to dissolved | parts type.meadow fall.biohazard flora.swollen fauna.mutants pre.M post.L
-old never_settled | n 105 | to wild_country | parts unsettled.yes type.meadow feature.survey_beacon | keeps the rule that a never-settled world has no roads, ruins or wrecks
+old never_settled | n 105 | to wild_country | parts unsettled.yes type.meadow feature.survey_beacon | keeps the rule that a never-settled world has no roads, ruins or wrecked traffic of its own (WorldProfile.cs:36); ships that came down from space can still lie there, as everywhere (DESIGN.md POI rarity ladder: crashed shuttles and small wreck fields, Common, several per planet)
 old ocean_world | n 106 | to dissolved | parts type.ocean fauna.sea_life infra.ferries presence.fisher_folk pre.M post.L | keeps fold crystal in deep water
 old ring_remnant | n 107 | to old_ground | parts unsettled.yes type.arc feature.precursor_plates presence.precursor_guardians
 old dome_colonies | n 108 | to dissolved | parts type.large_barren build.pressure_dome infra.tube_links pre.H post.M | keeps sealed stores
