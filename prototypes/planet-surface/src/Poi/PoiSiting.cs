@@ -49,26 +49,22 @@ public sealed class PoiSite
     // and comes out the same from its seed whenever that is.
 
     /// <summary>
-    /// The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out when first
-    /// wanted, off the load: when it is built, or read; a read while its world loads is counted (<see cref="PlaceLoad.Layouts"/>).
+    /// The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out only when it is
+    /// built (<see cref="Build"/>, both under one lock): a read never lays one out (null while <see cref="Pending"/>), so nothing that
+    /// looks over a world's places makes their layouts (T2.6; <see cref="LaidUnasked"/> is the proof's).
     /// </summary>
     public Layout Layout
     {
-        get
-        {
-            if (_layout == null && Lay != null) LayOut(counted: true);
-            return _layout;
-        }
+        get => _layout;
         set => _layout = value;
     }
     Layout _layout;
 
-    void LayOut(bool counted)
+    void LayOut()
     {
         lock (_building)
         {
             if (_layout != null || Lay == null) return;
-            if (counted) Load.Laid();
             // A layout that throws leaves the place with none (the world is set down round it), and building the place throws
             // that fault, so whatever builds it reports it with its world: never a place gone with no word why.
             try { _layout = Lay(); }
@@ -79,8 +75,12 @@ public sealed class PoiSite
     Exception _layoutFault;
     /// <summary>Lays the place out, for one whose layout waits until it is wanted (null once laid).</summary>
     public Func<Layout> Lay;
-    /// <summary>Its layout hasn't been made yet: a load path reading it would make it, so it leaves it be.</summary>
+    /// <summary>Its layout hasn't been made yet: it is made when the place is built.</summary>
     public bool Pending => _layout == null && Lay != null;
+    /// <summary>It has a layout, or one waiting to be made when it is built (false only for a place whose layout failed).</summary>
+    public bool Laid => _layout != null || Lay != null;
+    /// <summary>A typed place's part its first build found laid out already: something other than its build laid it out (tests).</summary>
+    public bool LaidUnasked { get; private set; }
     /// <summary>The load of the world it was set down on, which counts what is laid out or built unasked while it loads.</summary>
     public PlaceLoad Load = PlaceLoad.None;
     /// <summary>The typed place it is a part of (an airfield's terminal, a hangar, a fence run), or null.</summary>
@@ -143,7 +143,8 @@ public sealed class PoiSite
                 if (built.Blocks == null) Regrid(built);
                 return built;
             }
-            LayOut(counted: false); // wanted: built, so laid out first
+            if (Whole != null && _layout != null) LaidUnasked = true;
+            LayOut(); // wanted: built, so laid out first
             if (_layoutFault != null) throw new InvalidOperationException($"{Name} has no layout: it threw as it was laid out", _layoutFault);
             PoiInstance inst = Spawn();
             GridPrint = inst.Blocks.Print();
@@ -245,13 +246,13 @@ public sealed class PoiSite
 public readonly record struct PoiGate(string Kind, TInt3 Cell, int OutX, int OutZ);
 
 /// <summary>
-/// One world's load (StartTest's counts): from its build until the game first plays there (<see cref="End"/>), a place laid out
-/// or built because something read it unasked is counted. Each world's own, in its <see cref="PlanetSurface.World.BuildContext"/>.
+/// One world's load (StartTest's counts): from its build until the game first plays there (<see cref="End"/>), a place built because
+/// something read it unasked is counted. Each world's own, in its <see cref="PlanetSurface.World.BuildContext"/>.
 /// </summary>
 public sealed class PlaceLoad
 {
     volatile bool _ended;
-    int _unasked, _layouts;
+    int _unasked;
 
     /// <summary>A place set down by no world's build (a test's own): nothing counted.</summary>
     public static readonly PlaceLoad None = new() { _ended = true };
@@ -260,9 +261,6 @@ public sealed class PlaceLoad
 
     /// <summary>Places built by a read of their <see cref="PoiSite.Instance"/> nobody asked for while it loaded: must stay 0.</summary>
     public int UnaskedBuilds => System.Threading.Volatile.Read(ref _unasked);
-
-    /// <summary>Layouts made while it loaded, by anything (a typed place's parts must make none).</summary>
-    public int Layouts => System.Threading.Volatile.Read(ref _layouts);
 
     /// <summary>The game plays there now: what is built from here on isn't counted.</summary>
     public void End() => _ended = true;
@@ -275,7 +273,6 @@ public sealed class PlaceLoad
         if (_ended) return;
         if (System.Threading.Interlocked.Increment(ref _unasked) == 1) FirstUnasked = Environment.StackTrace;
     }
-    internal void Laid() { if (!_ended) System.Threading.Interlocked.Increment(ref _layouts); }
 
     int _regrids, _unlike;
 
@@ -296,9 +293,9 @@ public sealed class PlaceLoad
 /// the real terrain and seats it:
 /// 1. A placement map of the whole planet: biomes from the planet's own, faction territories,
 ///    and rich ground where the deposit map has a signature resource.
-/// 2. <see cref="WorldPlacement"/> scatters places evenly over all of it (the planet is a torus)
-///    and picks each one from the planet's themed set by biome and territory, with a few outliers
-///    that don't belong. The nearest half are seated first, then an even spread to the far side.
+/// 2. The world's own layer roll (<see cref="WorldRoll"/>, lived on or not) decides its places, and
+///    <see cref="RegionPlan"/> lays them out: its towns and what served them, its wrecks, the country
+///    between, and the roll's share of places that don't belong (T2.6: one path for every world).
 /// 3. Each place is then fitted within a short walk of its cell to ground that suits it, by its
 ///    family's siting: a garrison or an observatory on high ground with a view (ridge, peak), a
 ///    mine at the foot of a slope it can dig into (valley, hillside), an airfield on wide level
@@ -314,8 +311,6 @@ public static partial class PoiSiting
     const float CellSize = 40f;
     /// <summary>Placement cells over the whole planet, in metres.</summary>
     const float WorldCell = 160f;
-    /// <summary>How many places a planet gets at most: spread over all of it, nearest the landing site first.</summary>
-    public static int MaxSites = 14;
     /// <summary>Tests and screenshots: also place one of this family near the landing site.</summary>
     public static string ForceFamily;
     /// <summary>Tests and screenshots: the state and layout of the forced family, when they matter.</summary>
@@ -334,20 +329,27 @@ public static partial class PoiSiting
     /// What the planet already is, for its world roll: the type its terrain was made as, and the air its record has; and
     /// what its set says its ground never holds, barred before the roll (every value that brings one).
     /// </summary>
+    /// <summary>A body's air as the layers name it (open, thin, foul or none); null for an exotic air, which no type rules out.</summary>
+    public static string AirOf(PlanetSpec spec) => spec.Air.Kind switch
+    {
+        Planets.Gen.AirKind.Thin => "thin",
+        Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
+        Planets.Gen.AirKind.Exotic => null,
+        Planets.Gen.AirKind.None => "none",
+        _ => "open",
+    };
+
+    /// <summary>The layer type a world's kind links to (its <c>arch</c>: the generator's kind and variant, a barren body's by what it is made of).</summary>
+    public static WorldLayer LinkedType(PoiLibrary lib, PlanetSpec spec, string variant) =>
+        lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}");
+
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
-        string arch = $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}";
-        if (lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == arch) is { } type) given.Set(LayerKind.Type, type.Id);
-        string air = spec.Air.Kind switch
-        {
-            Planets.Gen.AirKind.Thin => "thin",
-            Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
-            Planets.Gen.AirKind.Exotic => null,
-            Planets.Gen.AirKind.None => "none",
-            _ => "open",
-        };
+        string air = AirOf(spec);
         if (air != null) given.Set(LayerKind.Air, air);
+        // Its type is the one its kind links to, unless its body's air rules that out (a heated moon with none): then rolled.
+        if (LinkedType(lib, spec, variant) is { } type && type.Allowing("air", air)) given.Set(LayerKind.Type, type.Id);
         string[] without = build.Set.GroundWithout;
         foreach (WorldLayer l in lib.Layers)
             if (new[] { l.Poi, l.Regions, l.Hub, l.Industry, l.Plant, l.Farm }.Any(d => without.Any(d.ContainsKey))) given.Without(l.Kind, l.Id);
@@ -357,15 +359,8 @@ public static partial class PoiSiting
     }
 
     /// <summary>
-    /// A lived-in world's roll, as its places are laid out from it: the same planet, profile, build
-    /// and depth always roll the same. Null for a world nobody ever lived on, or a library with no layers.
-    /// </summary>
-    public static WorldRoll RollOf(PoiLibrary lib, WorldMap map, WorldProfile profile, BuildContext build, float depth = -1f) =>
-        profile is not { Inhabited: true } ? null : LayersOf(lib, map, profile, build, depth);
-
-    /// <summary>
-    /// Any world's roll, lived on or not: the same as <see cref="RollOf"/> where there is one, and for a
-    /// world nobody lived on, its wild layers (its flora, creatures, sky and sound read them). Null only without a library.
+    /// A world's one roll, lived on or not (a world nobody lived on rolls its wild layers): its places are laid out from it, and its
+    /// flora, creatures, sky and sound read it. The same planet, profile, build and depth always roll the same. Null only without a library.
     /// </summary>
     public static WorldRoll LayersOf(PoiLibrary lib, WorldMap map, WorldProfile profile, BuildContext build, float depth = -1f)
     {
@@ -392,12 +387,11 @@ public static partial class PoiSiting
         LastLayoutMs = LastSeatMs = 0;
         PoiLibrary lib = catalog.Library;
         PlanetSpec spec = map.Spec;
-        // The whole planet as the placement engine sees it, and the theme its kind of world has.
+        // The whole planet as the planner sees it.
         int cellsX = Math.Max(8, (int)(map.WidthMeters / WorldCell)), cellsZ = Math.Max(4, (int)(map.HeightMeters / WorldCell));
         PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, GHash.Of(spec.Seed, 0x504F49));
-        ThemeDef theme = ThemeParser.For(lib, spec.Archetype.ToString(), map.Def.VariantName.Replace(' ', '_'), set.NoFactionGround);
-        // A world that was ever lived in is laid out by its plan; only the wild is scattered.
-        WorldRoll roll = RollOf(lib, map, profile, build, depth);
+        // Every world is laid out by the plan of its own roll, lived on or not.
+        WorldRoll roll = LayersOf(lib, map, profile, build, depth);
         if (roll != null) profile = profile with { Barred = roll.Barred, Ruin = RuinAge.Of(roll), Paint = WorldReading.Of(roll).Paint };
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();
@@ -451,85 +445,12 @@ public static partial class PoiSiting
             for (ulong k = 1; k < 32 && Dressing.MoodFor(s) == Mood.Hostile; k++) s = PoiGenerator.Gen.Hash.Combine(seed, k);
             return s;
         }
-        if (plan is { Places.Count: >= 4 })
+        // Every world is set down from its own roll's plan, lived on or not (T2.6): a plan with few places sets down those, and none is a world with none.
+        if (plan != null)
         {
             var setDown = System.Diagnostics.Stopwatch.StartNew();
             SetDown(lib, plan, roll, map, bare, landing, profile, set, sites);
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
-            if (sites.Count > 0) return sites;
-        }
-        // Only the wild is scattered: a world with a plan never needs the scatter worked out.
-        var world = WorldPlacement.Place(lib, pmap, theme, GHash.Of(spec.Seed, 0x504C4143), profile: profile);
-        var placed = world.Pois.Where(p => !p.Family.Space).ToList();
-        // Spread over the whole planet, but the landing site's country gets its share first.
-        double Away(PlacedPoi p) => Dist(p.X, p.Z, landing.X, landing.Y, map.WidthMeters, map.HeightMeters);
-        var byDistance = placed.OrderBy(Away).ToList();
-        // A bigger world gets more, at the region plan's rate (area to three quarters, against a 16 x 8 km world).
-        int most = (int)Math.Round(MaxSites * Math.Max(1.0, Math.Pow(map.WidthMeters * map.HeightMeters / (16000.0 * 8000.0), 0.75)));
-        int near = most / 2;
-        var far = byDistance.Skip(near).ToList();
-        int stride = Math.Max(1, far.Count / Math.Max(1, most - near));
-        var spread = far.Where((_, i) => i % stride == 0).ToList();
-        // Nearest half, then an even spread out to the far side, then the rest in case some can't be seated.
-        var order = byDistance.Take(near).Concat(spread).Concat(far.Except(spread)).ToList();
-        // The ports come first and don't count against the rest: the main one above all, an exodus world's crowd round it.
-        var ports = placed.Where(IsPort).OrderByDescending(p => p.Primary).ToList();
-        order = ports.Concat(order.Where(p => !IsPort(p))).ToList();
-        static bool IsPort(PlacedPoi p) => p.Primary || p.Port != null || p.Family.Tags.Contains("scrappy") || p.Family.Tags.Contains("exodus") || p.Family.Tags.Contains("evacuation");
-        int budget = most + ports.Count;
-        // Each place laid out side by side, a batch at a time, then seated in order: the same places as one by one. Spawning waits.
-        (Layout Layout, ulong Seed, OccupancyRoll Occ)? Make(PlacedPoi p)
-        {
-            if (p.Family.Types.Count > 0) return null; // (sited from its sketch, below)
-            int variant = p.Family.Variants.IndexOf(p.Variant);
-            ulong spawnSeed = p.SpawnSeed;
-            if (set.StartTown)
-            {
-                // A start world: any blast site lies far from the bunker, and the settlements near it are never hostile.
-                if (p.Family.Tags.Contains("radiation") && Away(p) < 3000) return null;
-                // No living settlement near the start: the bunker sits at the edge of a ruined town by the
-                // landing site, and survivors live further out (never hostile in the near country).
-                if (p.Family.Tags.Contains("settlement") && Away(p) < 3000) return null;
-                if (p.Family.Tags.Contains("settlement") && Away(p) < 4000) spawnSeed = NeverHostile(p.SpawnSeed);
-            }
-            // Who is in it follows the world's theme and fall here as on a planned world.
-            OccupancyRoll occ = roll != null && OccupancyLayer.Applies(p.Family, p.State) ? OccupancyLayer.Roll(roll.Occupancy, p.Family, spawnSeed, null, OccupancyLayer.Peopled(roll, profile) && OccupancyLayer.Livable(p.Family, p.State)) with { Tags = roll.Tags } : null;
-            TechLevel? age = profile == null || WorldProfile.Unbuilt(p.Family) ? null : profile.LevelFor(p.Family, p.State);
-            Layout built = PoiFactory.SpawnLayout(lib, p.Family, variant, Deeper(p.Rarity, depth, spawnSeed), spawnSeed, new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out string whyNot);
-            if (built == null) { Godot.GD.PushWarning($"place skipped: {whyNot}"); return null; }
-            return (built, spawnSeed, occ);
-        }
-        int cap = budget + (ForceFamily != null ? 1 : 0) + ForceMore.Length;
-        const int Batch = 16;
-        for (int at = 0; at < order.Count && sites.Count < cap; at += Batch)
-        {
-            var chunk = order.Skip(at).Take(Batch).ToList();
-            var madeHere = new (Layout Layout, ulong Seed, OccupancyRoll Occ)?[chunk.Count];
-            System.Threading.Tasks.Parallel.For(0, chunk.Count, i => madeHere[i] = Make(chunk[i]));
-            for (int c = 0; c < chunk.Count && sites.Count < cap; c++)
-            {
-                PlacedPoi p = chunk[c];
-                if (p.Family.Types.Count > 0)
-                {
-                    TypedPlace typed = SeatTypeNear(lib, p.Family, Math.Max(0, p.Family.Variants.IndexOf(p.Variant)), p.State, p.SpawnSeed, profile, bare, map, Mathx.WrapX(p.X, map.WidthMeters), Mathx.Wrap(p.Z, map.HeightMeters), landing, sites);
-                    if (typed != null) sites.AddRange(typed.Parts);
-                    continue;
-                }
-                if (madeHere[c] is not { } made) continue;
-                PoiSite site = Seat(made.Layout, p.State, p.Family, bare, map, Mathx.WrapX(p.X, map.WidthMeters), Mathx.Wrap(p.Z, map.HeightMeters), landing, sites);
-                // The main port stands somewhere: if its spot won't take it, the next good ground round it. So do its crowd, nearer in.
-                int retries = p.Primary ? 64 : IsPort(p) ? 12 : 0;
-                for (int k = 0; site == null && k < retries; k++)
-                {
-                    double a = k * 2.399963, r = 300 + (p.Primary ? 90 : 60) * k;
-                    site = Seat(made.Layout, p.State, p.Family, bare, map, Mathx.WrapX(p.X + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(p.Z + Math.Sin(a) * r, map.HeightMeters), landing, sites);
-                }
-                if (site == null) continue;
-                site.Primary = p.Primary;
-                site.Occupancy = made.Occ;
-                site.Make = () => PoiFactory.Spawn(lib, made.Layout, p.State, made.Seed, profile, made.Occ);
-                sites.Add(site);
-            }
         }
         return sites;
     }

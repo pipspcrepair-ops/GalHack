@@ -111,7 +111,7 @@ public partial class WildlifePatch
         if (_planet == null) return a;
         foreach (PoiSite site in _planet.Pois)
         {
-            if (site.Layout == null) continue;
+            if (!site.Laid) continue;
             var lo = site.Footprint.Min;
             var hi = site.Footprint.Max;
             float hx = (hi.X - lo.X + 1) * 0.5f, hz = (hi.Z - lo.Z + 1) * 0.5f;

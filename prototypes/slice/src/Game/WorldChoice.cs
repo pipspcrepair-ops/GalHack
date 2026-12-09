@@ -45,7 +45,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     static List<(string Id, Archetype Archetype, int Variant)> ReadLayerTypes()
     {
         var made = new Dictionary<string, (Archetype, int)>();
-        foreach (Archetype a in Enum.GetValues<Archetype>())
+        foreach (Archetype a in Enum.GetValues<Archetype>().Where(a => a != Archetype.Barren)) // one kind: its type follows its body
             for (int v = 0; v < PlanetSpec.VariantCount; v++)
                 made[$"{a.ToString().ToLowerInvariant()}.{Archetypes.Get(a, v).VariantName.Replace(' ', '_')}"] = (a, v);
         var list = new List<(string, Archetype, int)>();
@@ -59,7 +59,8 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
 
     /// <summary>
     /// The kinds a test run's world is one of, in one fixed order (T1.15): every world-layer type the generator makes terrain for
-    /// (<see cref="LayerTypes"/>), then barren, an airless body's kind, which has no layer type of its own. A kind joins when its
+    /// (<see cref="LayerTypes"/>), then barren, an airless body's kind: one kind, as its layer type (a cratered moon, a large barren world, an ice moon) follows
+    /// what its body is made of (<see cref="Archetypes.BarrenVariant"/>). A kind joins when its
     /// layer gains terrain. The queue (tools\env.ps1, Get-Kinds) reads the same data the same way and gives each run the next.
     /// </summary>
     public static IReadOnlyList<string> Kinds => LayerTypes.Select(t => t.Id).Append(nameof(Archetype.Barren).ToLowerInvariant()).ToList();

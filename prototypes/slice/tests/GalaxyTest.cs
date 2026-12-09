@@ -190,7 +190,7 @@ public partial class GalaxyTest : Node
             var (g, star, system, body) = (place.Galaxy, place.Star, place.System, place.Body);
             // Its world's layer roll as the game rolls it (a coarse map is the same planet to the roll), and its orbit's places.
             BuildContext context = place.Context();
-            PoiGenerator.Gen.WorldRoll roll = PlanetSurface.Poi.PoiSiting.RollOf(WorldChoice.Library, BodySurfaces.Coarse(body.Spec), PlanetWorld.ProfileOf(body.Spec, context), context, context.Share.Depth);
+            PoiGenerator.Gen.WorldRoll roll = PlanetSurface.Poi.PoiSiting.LayersOf(WorldChoice.Library, BodySurfaces.Coarse(body.Spec), PlanetWorld.ProfileOf(body.Spec, context), context, context.Share.Depth);
             if (roll?.Rolled.FirstOrDefault(l => l.Poi.ContainsKey("crashed_freighter") || l.Regions.ContainsKey("wreck_field")) is { } crash)
             {
                 crashing++;
@@ -199,7 +199,7 @@ public partial class GalaxyTest : Node
             foreach (var p in PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, OrbitZone.OrbitSeed(system, body), place.Set.SalvageTheme).Where(p => p.Site.IsWreck))
             {
                 derelicts++;
-                if (!p.Site.Tags.Contains("drive")) continue;
+                if (!p.Site.Tags.Intersect(Slice.Orbit.OrbitRules.Drives).Any()) continue;
                 drives++;
                 firstDrive ??= $"{id} (seed {choice.Seed}): {p.Site.Id}";
             }
@@ -241,6 +241,33 @@ public partial class GalaxyTest : Node
         var planned = Derelicts.Plan(WorldChoice.Library, seed, Requirements.None.SalvageTheme, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).Select(p => p.Site.Id).Distinct().ToList();
         Check(planned.SequenceEqual(plain) && !plain.SequenceEqual(start),
             $"starts: an orbit outside the start's system (seed {seed}) gets the default salvage ({string.Join(", ", planned)}), not the start's ({string.Join(", ", start)})");
+
+        // #746: a wreck's holds carry its drives' materials, starsilver for a warp drive and fold crystal for a fold drive, and nothing
+        // else in orbit does. Default-theme orbits on fresh seeds until a wreck of each kind of drive has been met: both (a capital
+        // hull), a warp drive only (a wreck field) and none (a station, pods).
+        var met = new HashSet<string>();
+        int sites = 0, wrongLoot = 0;
+        string firstWrong = null;
+        for (int i = 0; i < 64 && met.Count < 3; i++)
+        {
+            ulong at = (ulong)rng.NextInt64();
+            foreach (var site in Derelicts.Plan(WorldChoice.Library, at, Requirements.None.SalvageTheme, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).GroupBy(p => p.Id.Split('-')[0]))
+            {
+                var hold = new GalHack.Items.Bill();
+                foreach (DerelictPlan piece in site) hold.Add(piece.Loot);
+                if (hold.IsEmpty) continue;
+                PoiGenerator.Gen.SpaceSiteDef kind = site.First().Site;
+                bool warp = kind.Tags.Contains("warp_drive"), fold = kind.Tags.Contains("fold_drive");
+                sites++;
+                met.Add(warp && fold ? "both" : warp ? "warp" : fold ? "fold" : "none");
+                if ((hold["starsilver-bar"] > 0) == warp && (hold["fold-crystal"] > 0) == fold) continue;
+                wrongLoot++;
+                firstWrong ??= $"{kind.Id} on orbit seed {at}: {hold}";
+            }
+        }
+        Check(met.SetEquals(new[] { "both", "warp", "none" }) && wrongLoot == 0,
+            met.SetEquals(new[] { "both", "warp", "none" }) ? $"#746: every default-theme derelict's hold carries starsilver if its kind had a warp drive and fold crystal if a fold drive, and neither otherwise ({wrongLoot} of {sites} not{(firstWrong != null ? ", first " + firstWrong : "")})"
+                : $"#746: SET-UP MISS, wrecks with both drives, a warp drive only and none not all met in 64 fresh default-theme orbits (met: {string.Join(", ", met)})");
     }
 
     /// <summary>How two builds of a system differ, or null: their bodies, kind, parent, orbit and world, one for one.</summary>

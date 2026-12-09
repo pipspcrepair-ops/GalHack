@@ -138,9 +138,6 @@ public partial class PlacePerf : Node
         if (_args.TryGetValue("state", out string st)) PoiSiting.ForceState = Enum.Parse<PoiState>(st, true);
         ProcessPhysicsPriority = 100;
         ProcessPriority = 1_000_000;
-        // --places-at-load=1: every place built while the world loads, the old way. --compare-load=1: the old way, then the same world again with the place builder.
-        // --compare-load=new: the builder's run first (the second game in a process runs on a bigger heap, so either order is worth a look).
-        PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = _args.ContainsKey("places-at-load") || _args.ContainsKey("compare-load") && _args["compare-load"] != "new";
         NewGame(WorldChoice.Tested);
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         AddChild(new TickEdge { Perf = this, Start = true, ProcessPhysicsPriority = -3_000_000, ProcessPriority = -3_000_000 });
@@ -160,7 +157,6 @@ public partial class PlacePerf : Node
 
     IEnumerable<int> Runs()
     {
-        GD.Print($"PERF mode: places {(PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad ? "built at load (old)" : "built after standing")}");
         foreach (int x in _args.ContainsKey("bands") ? BandScene() : _args.ContainsKey("standing") ? Standing() : Scenario()) yield return x;
         if (_args.ContainsKey("compare-force") && _flyTo != Vector3.Zero)
         {
@@ -176,14 +172,6 @@ public partial class PlacePerf : Node
             foreach (int x in Ride("ride in (none)", _rideFrom, _rideTo, _rideTo)) yield return x;
             yield break;
         }
-        if (!_args.ContainsKey("compare-load")) yield break;
-        WorldChoice world = _game.World;
-        _game.QueueFree();
-        for (int i = 0; i < 10; i++) yield return 0;
-        PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = !PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad;
-        NewGame(world);
-        GD.Print($"PERF mode: places {(PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad ? "built at load (old)" : "built after standing")}, the same world");
-        foreach (int x in _args.ContainsKey("standing") ? Standing() : Scenario()) yield return x;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -394,15 +382,14 @@ public partial class PlacePerf : Node
         zone.Weather.Bridge.Calm = true;
         Harness.TimeOfDay(zone, 0.4);
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        // From the sleeper standing, climbing out, while the place builder works (at least as long as a stage, so a world
-        // built the old way is timed over the same window).
+        // From the sleeper standing, climbing out, while the place builder works (at least as long as a stage).
         Begin();
         var since = Stopwatch.StartNew();
         PlanetSurface.Poi.PoiBuilds builds = zone.Pois.Builds;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         while ((_times.Count < Frames || builds.AllInRangeMs < 0 || zone.Pois.Unshown(builds.Range) > 0) && since.Elapsed.TotalSeconds < 120) yield return 0;
         GD.Print($"PERF building: all built and drawn {since.Elapsed.TotalSeconds:F1} s after standing ({builds.Built} by the builder, {zone.Pois.Unshown(builds.Range)} still plain)");
-        End(PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad ? "building (old)" : "building");
+        End("building");
     }
 
     IEnumerable<int> Scenario()

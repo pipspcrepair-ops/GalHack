@@ -147,7 +147,6 @@ collapsed highway interchanges, open-pit mines, offshore drilling platforms and 
 
 ## Settings and flavours
 
-- **Themes** (`themes.txt`): a themed set per kind of world plus 4 to 14% outliers, rarer and more ominous. A **start world** keeps its theme with no faction holding ground. Faction places turn up only as ruins (no core, no defenders).
 - **Fallen** theme: craters with radiation, dead cities, bunkers, scrap forts.
 - **Tech level** (`tech` on a theme and on a layout): factories and farms have low, mid and high tech layouts, and a world picks its own.
 - **A century or two after the fall**: places carry an age (new, old-world, preserved) and each room an exposure (indoors, outdoors, breached). Old-world places hold no food outside sealed, frozen or airless rooms. Unsheltered timber has rotted and fallen in, while concrete, stone and steel stand as shells. Trees grow through courtyards and breaches.

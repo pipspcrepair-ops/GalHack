@@ -15,7 +15,7 @@ namespace Slice.Tests;
 /// <summary>
 /// How far ahead the ground and the trees are in, on one world: walking, at a hover bike's speed and flying at a
 /// craft's top speed, each from the start toward the highest ground within 4 km (mountains, through what grows on the way).
-/// Run windowed: godot --path prototypes/slice res://tests/PopRoute.tscn [-- --seed=N --places-at-load=1 --screen=N --minspec=1]
+/// Run windowed: godot --path prototypes/slice res://tests/PopRoute.tscn [-- --seed=N --screen=N --minspec=1]
 /// Per route: the near ground's complete radius (median, worst), the far rings' nearest chunk still short of its level,
 /// the streamer's queue, how long a column waited from coming into the ring to its first near chunk, how long a
 /// level-0 far chunk (the trees' near drawing) waited from being wanted to standing, and how far off trees appeared.
@@ -47,13 +47,10 @@ public partial class PopRoute : Node
         if (_args.TryGetValue("screen", out string screen)) DisplayServer.WindowSetCurrentScreen(int.Parse(screen)); // --screen=N: full screen on that one
         DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled); // after the move: set before it, a 60 Hz screen ran unsynced
-        // (Set by reflection: the flag is only there from places built after load on.)
         // --force-city=1: a city planned on any lived-in world (the city routes' own runs, on fresh seeds).
         if (_args.ContainsKey("force-city")) PlanetSurface.Infra.CityPlan.Force = true;
         if (_args.TryGetValue("merge", out string mc) && mc == "0") Slice.Places.Place.MergeCubes = false; // --merge=0: places' cubes a mesh a chunk
         if (_args.TryGetValue("deco-shadows", out string ds) && ds == "0") GalHack.Deco.Engine.DecoShadows.On = false; // --deco-shadows=0: every piece casts
-        if (_args.ContainsKey("places-at-load"))
-            typeof(PlanetSurface.World.PlanetWorld).GetField("BuildPlacesAtLoad")?.SetValue(null, true);
         ProcessPhysicsPriority = 100;
         _bare = MemoryCensus.Now(); // the memory check's floor (--only=worlds)
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
@@ -110,7 +107,7 @@ public partial class PopRoute : Node
         GD.Print($"ROUTE applied: affinity 0x{Process.GetCurrentProcess().ProcessorAffinity:X}, {FramePacing.Screens()}; window {DisplayServer.WindowGetSize()} {DisplayServer.WindowGetMode()}, vsync {DisplayServer.WindowGetVsyncMode()}, fps cap {Engine.MaxFps}, render scale {GetViewport().Scaling3DScale}, fov {_game.Camera.Fov}, " +
                  $"ground detail {zone.Streamer.VoxelRadius}, detail distance {DetailReach.Distance}, level-0 radius {TerrainStreamer.FarLod0Radius}, far radius {TerrainStreamer.FarRadius}, " +
                  $"sun shadows {sun.DirectionalShadowMaxDistance} m, splits {sun.DirectionalShadowSplit1 * sun.DirectionalShadowMaxDistance:F0}/{sun.DirectionalShadowSplit2 * sun.DirectionalShadowMaxDistance:F0}/{sun.DirectionalShadowSplit3 * sun.DirectionalShadowMaxDistance:F0}, normal bias {sun.ShadowNormalBias}, bias {sun.ShadowBias}, blend splits {sun.DirectionalShadowBlendSplits}, mode {sun.DirectionalShadowMode}");
-        GD.Print($"ROUTE world {_game.World}; load {load.Elapsed.TotalSeconds:F1} s; places at load: {_args.ContainsKey("places-at-load")}");
+        GD.Print($"ROUTE world {_game.World}; load {load.Elapsed.TotalSeconds:F1} s");
         // (An airless world has no weather to calm.)
         if (zone.Weather.Bridge != null) zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim?.Snap(Weather.Model.WeatherKind.Clear);

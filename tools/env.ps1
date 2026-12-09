@@ -34,11 +34,11 @@ New-Item -ItemType Directory -Force -Path $queueState | Out-Null
 
 # The kinds a run's world is one of (T1.15), in one fixed order, as WorldChoice.Kinds lists them: the world-layer types whose "arch"
 # names a variant the planet generator makes (poi-generator/data/world-layers.txt against planet-generator/src/Gen/Archetypes.cs), then
-# barren, an airless body's kind with no layer type of its own. A kind joins when its layer gains terrain; nothing else changes the list.
+# barren, an airless body's kind: one kind, as its layer type follows what the body is made of (its barren.* arches are left out). A kind joins when its layer gains terrain; nothing else changes the list.
 function Get-Kinds {
     $made = @(Select-String -Path (Join-Path $root "prototypes\planet-generator\src\Gen\Archetypes.cs") -Pattern 'Archetype = Archetype\.(\w+), Variant = \d+, VariantName = "([^"]+)"' |
         ForEach-Object { "$($_.Matches[0].Groups[1].Value.ToLower()).$($_.Matches[0].Groups[2].Value -replace ' ', '_')" })
-    @(Get-Content (Join-Path $root "prototypes\poi-generator\data\world-layers.txt") | ForEach-Object { if ($_ -match '^type (\w+) \|.*\| arch ([\w.]+) \|' -and $made -contains $Matches[2]) { $Matches[1] } }) + "barren"
+    @(Get-Content (Join-Path $root "prototypes\poi-generator\data\world-layers.txt") | ForEach-Object { if ($_ -match '^type (\w+) \|.*\| arch ([\w.]+) \|' -and $made -contains $Matches[2] -and $Matches[2] -notlike 'barren.*') { $Matches[1] } }) + "barren"
 }
 
 # The kinds' one counter (T1.15): this worktree's position in the list (.tools-local\kind), stepped under a lock so runs started together

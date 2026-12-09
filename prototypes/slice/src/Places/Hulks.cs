@@ -149,7 +149,7 @@ public partial class Hulks : Node
             Vessel v = Vessel.SpawnGroundWreck(Zone, r.Structure, at, piece.Rotation, r.Colliders);
             v.Derelict = new Slice.Orbit.DerelictPlan { Id = $"hulk-{site.Origin.X}-{site.Origin.Z}-{list.Count}", Name = r.Structure.Name, Structure = r.Structure, Position = at, Rotation = piece.Rotation, Door = r.Door, Hull = r };
             _dressing.Enqueue(v.DressSteps(r.Decor).GetEnumerator());
-            Stock(v, rng, site.State);
+            Stock(v, rng, site);
             list.Add(v);
             v.Attached.OnDetach(() => list.Remove(v)); // freed (or claimed and flown off), it is no longer the site's
             Set?.Invoke(site, v);
@@ -159,20 +159,13 @@ public partial class Hulks : Node
         return list;
     }
 
-    /// <summary>The holds' salvage: a few rolls of the wreck tables for the containers that came through, fewer the worse its state.</summary>
-    static void Stock(Vessel v, Random rng, PoiState state)
+    /// <summary>The holds' salvage: a few rolls of the wreck tables for the containers that came through, fewer the worse its state, its drives' materials with them (<see cref="Slice.Orbit.OrbitRules.Hold"/>).</summary>
+    static void Stock(Vessel v, Random rng, PoiSite site)
     {
-        var items = v.Zone.Data.Items;
         int containers = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).IsContainer);
-        int rolls = Math.Min(24, containers / 12 + 2) * (state == PoiState.Ruined ? 1 : 2) / 2;
+        int rolls = Math.Min(24, containers / 12 + 2) * (site.State == PoiState.Ruined ? 1 : 2) / 2;
         var bill = new GalHack.Items.Bill();
-        for (int i = 0; i < rolls; i++)
-            foreach (var (item, least, most) in Slice.Orbit.OrbitRules.Shared.LootFor(i % 4 == 0 ? "military" : "salvage"))
-            {
-                if (!items.Has(item)) continue;
-                int n = rng.Next(least, most + 1);
-                if (n > 0) bill.Add(item, n);
-            }
+        Slice.Orbit.OrbitRules.Shared.Hold(bill, rolls, i => i % 4 == 0 ? "military" : "salvage", site.Family.Tags, rng, v.Zone.Data.Items);
         if (!bill.IsEmpty) v.Storage.AddAll(bill);
     }
 }

@@ -75,8 +75,6 @@ public partial class StartTest : Node
         _exitOnly = args.Contains("--exit-only");
         // --no-site-roads: the places without their planned roads, to time a world's load against.
         PoiGenerator.Gen.SiteRoads.Enabled = !args.Contains("--no-site-roads");
-        // --places-at-load: every place built while the world loads, the old way, to time the load against.
-        PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = args.Contains("--places-at-load");
         // --force=FAMILY: each world also has one of these near the landing site (an airfield, to time a world's load with one).
         foreach (string a in args) if (a.StartsWith("--force=")) PlanetSurface.Poi.PoiSiting.ForceFamily = a["--force=".Length..];
         var seeds = new List<ulong>();
@@ -112,17 +110,14 @@ public partial class StartTest : Node
 
         // The worlds: the run's, then more of its kind rolled from it.
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList();
-        // --compare-load: each world loaded twice, its places built at load the old way and then as they are wanted.
         // --compare-force (with --force=FAMILY): each world loaded twice, without the forced family and then with it.
-        bool compare = args.Contains("--compare-load"), withAndWithout = args.Contains("--compare-force");
+        bool withAndWithout = args.Contains("--compare-force");
         string force = PlanetSurface.Poi.PoiSiting.ForceFamily;
         foreach (WorldChoice rolled in worlds)
         {
-            if (compare) PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = true;
             if (withAndWithout) PlanetSurface.Poi.PoiSiting.ForceFamily = null;
             foreach (int x in OneWorld(rolled, seeds)) yield return x;
-            if (!compare && !withAndWithout) continue;
-            PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad = false;
+            if (!withAndWithout) continue;
             PlanetSurface.Poi.PoiSiting.ForceFamily = force;
             foreach (int x in OneWorld(_lastWorld, seeds)) yield return x;
         }
@@ -338,12 +333,13 @@ public partial class StartTest : Node
             yield return 0;
             yield break;
         }
-        GD.Print($"  load{(PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad ? " (places built at load, the old way)" : "")}: {watch.Elapsed.TotalSeconds:F1} s to the sleeper standing; {PlanetSurface.Poi.PoiSiting.LastPlanned} places laid out in {PlanetSurface.Poi.PoiSiting.LastLayoutMs:F0} ms (side by side), set down in {PlanetSurface.Poi.PoiSiting.LastSetDownMs:F0} ms (seated in {PlanetSurface.Poi.PoiSiting.LastSeatMs:F0}); {game.Zone.Planet.Pois.Count(p => p.Built != null)} of {game.Zone.Planet.Pois.Count} built by then; {PlanetSurface.Poi.PoiSiting.LastTyped} typed places sited from their sketches in {PlanetSurface.Poi.PoiSiting.LastTypedMs:F0} ms ({game.Zone.Planet.Pois.Count(p => p.Whole != null)} parts), {game.Zone.Planet.Context.Load.Layouts} of their layouts made while loading; waited on places {game.WaitedPlaces:F1} s, roads {game.WaitedInfra:F1} s, orbit {game.WaitedOrbit:F1} s");
+        GD.Print($"  load: {watch.Elapsed.TotalSeconds:F1} s to the sleeper standing; {PlanetSurface.Poi.PoiSiting.LastPlanned} places laid out in {PlanetSurface.Poi.PoiSiting.LastLayoutMs:F0} ms (side by side), set down in {PlanetSurface.Poi.PoiSiting.LastSetDownMs:F0} ms (seated in {PlanetSurface.Poi.PoiSiting.LastSeatMs:F0}); {game.Zone.Planet.Pois.Count(p => p.Built != null)} of {game.Zone.Planet.Pois.Count} built by then; {PlanetSurface.Poi.PoiSiting.LastTyped} typed places sited from their sketches in {PlanetSurface.Poi.PoiSiting.LastTypedMs:F0} ms ({game.Zone.Planet.Pois.Count(p => p.Whole != null)} parts), {game.Zone.Planet.Pois.Count(p => p.LaidUnasked)} of them laid out before their build; waited on places {game.WaitedPlaces:F1} s, roads {game.WaitedInfra:F1} s, orbit {game.WaitedOrbit:F1} s");
         PlanetSurface.Poi.PlaceLoad load = game.Zone.Planet.Context.Load;
-        Check(load.Layouts == 0, $"{world}: no typed place's part laid out while the world loaded ({load.Layouts})");
+        int laidUnasked = game.Zone.Planet.Pois.Count(p => p.LaidUnasked);
+        Check(laidUnasked == 0, $"{world}: no typed place's part laid out before its build, by a read ({laidUnasked})");
         Check(load.UnaskedBuilds == 0, $"{world}: nothing in the load built a place by reading it unasked ({load.UnaskedBuilds}{(load.FirstUnasked is { } first ? $"; the first from {first}" : "")})");
         // The rest of the places are built after, nearest first, off the main thread: how long until every place in range stands, and the worst frame meanwhile.
-        // Watched for at least BuildWatchSeconds either way, so a world loaded the old way (--places-at-load) is timed over the same window.
+        // Watched for at least BuildWatchSeconds.
         if (game.Zone.Pois.Builds is { } builds)
         {
             var since = Stopwatch.StartNew();
@@ -427,9 +423,12 @@ public partial class StartTest : Node
         foreach (int x in Watched(play.WakeAndLeave((ok, what) => Check(ok, what), $"{world.Name}, seed {world.Seed}: "))) yield return x;
         Check(rescues == 0 && worstStep < 1.5f, $"{world.Name}, seed {world.Seed}: no teleports (largest move in a tick {worstStep:F2} m), never rescued");
         Bunker b = game.Bunker;
-        Check(b.Poi != null && b.SeesPoi(game.Zone) && b.Landmark is Vector3 seen && new Vector2(seen.X - b.Outside.X, seen.Z - b.Outside.Z).Length() is >= 300f and <= 1200f
+        // A world may have no place to face (none, or every one held): then the stairs face none.
+        int faceable = game.Zone.Planet.Pois.Count(q => q.State != PoiGenerator.Gen.PoiState.Active);
+        Check(faceable == 0 ? b.Landmark == null : b.Poi != null && b.SeesPoi(game.Zone) && b.Landmark is Vector3 seen && new Vector2(seen.X - b.Outside.X, seen.Z - b.Outside.Z).Length() is >= 300f and <= 1200f
               && b.Poi.Instance?.State != PoiGenerator.Gen.PoiState.Active,
-            $"{world.Name}, seed {world.Seed}: from the way out, {b.Poi?.Name} ({b.Poi?.Instance?.State}) in clear view {(b.Landmark is Vector3 lm ? new Vector2(lm.X - b.Outside.X, lm.Z - b.Outside.Z).Length() : 0):F0} m off");
+            faceable == 0 ? $"{world.Name}, seed {world.Seed}: no place on the world to face, and the way out faces none"
+                : $"{world.Name}, seed {world.Seed}: from the way out, {b.Poi?.Name} ({b.Poi?.Instance?.State}) in clear view {(b.Landmark is Vector3 lm ? new Vector2(lm.X - b.Outside.X, lm.Z - b.Outside.Z).Length() : 0):F0} m off");
         GD.Print($"  ({b.Steps} steps; {game.Stats.Seconds:F0} s of play)");
         if (Checks.Failures > failuresBefore) _failedWorlds.Add($"{world.Key} {world.Seed}");
         game.QueueFree();

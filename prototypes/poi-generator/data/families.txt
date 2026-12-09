@@ -143,7 +143,7 @@ family crashed_freighter
   faction meridian
   core none
   owner none
-  tags wreck salvage ship grand
+  tags wreck salvage ship grand warp_drive fold_drive
   pitch A capital freighter came down hard: holds, hangar, reactor and bridge, its engine banks dead. No one holds it now: strip it, or fit a core and fly it out.
   site faction_hull
   rarity common

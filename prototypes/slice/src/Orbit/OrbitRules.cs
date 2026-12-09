@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Slice.Game;
 
@@ -122,5 +123,29 @@ public sealed class OrbitRules
         if (!Wrecks.Loot.TryGetValue(grade ?? "", out List<JsonElement[]> rows) && !Wrecks.Loot.TryGetValue("scrap", out rows)) yield break;
         foreach (JsonElement[] row in rows)
             yield return (row[0].GetString(), row[1].GetInt32(), row[2].GetInt32());
+    }
+
+    /// <summary>The drives a wreck's kind can have had (its orbit.txt or families.txt tags): each has its own loot table of its materials.</summary>
+    public static readonly string[] Drives = { "warp_drive", "fold_drive" };
+
+    /// <summary>
+    /// A wreck's hold, every wreck's alike (orbit's derelicts, a world's crashed hulks): <paramref name="rolls"/> rolls of its grade's
+    /// table (the nth roll's grade <paramref name="grade"/>(n)), and where it has a hold, one of the table of each drive its kind had
+    /// (<see cref="Drives"/>: starsilver for a warp drive, fold crystal for a fold drive; #746).
+    /// </summary>
+    public void Hold(GalHack.Items.Bill into, int rolls, Func<int, string> grade, IEnumerable<string> tags, Random rng, GalHack.Items.ItemCatalogue items)
+    {
+        for (int i = 0; i < rolls; i++) Table(into, grade(i), rng, items);
+        if (rolls > 0) foreach (string drive in tags.Where(Drives.Contains)) Table(into, drive, rng, items);
+    }
+
+    void Table(GalHack.Items.Bill into, string table, Random rng, GalHack.Items.ItemCatalogue items)
+    {
+        foreach (var (item, least, most) in LootFor(table))
+        {
+            if (!items.Has(item)) continue;
+            int n = rng.Next(least, most + 1);
+            if (n > 0) into.Add(item, n);
+        }
     }
 }

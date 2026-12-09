@@ -9,7 +9,8 @@
 #     hull <site>     a capital ship: the capital-hull site (data/sites.txt) its hull is composed from
 #     faction / held  who holds it while it's live (its core and defenders)
 #     zones           near (close to the start world), orbit, moon, belt, deep
-#     tags            words; "drive" marks a kind that had a warp or fold drive (a ship, or a ship's wreckage)
+#     tags            words; "warp_drive" and "fold_drive" mark a kind that had that drive (a ship, or a ship's
+#                     wreckage): its holds carry the drive's materials (starsilver, fold crystal; slice/data/orbit.json)
 #
 #   orbit <id>        how a system's space is filled
 #     match           default, or start (a start system)
@@ -49,7 +50,7 @@ space derelict_freighter
   salvage salvage
   hull hulk_nose_down
   zones near orbit belt
-  tags wreck ship salvage drive
+  tags wreck ship salvage warp_drive fold_drive
   pitch A bulk hauler dead in its orbit, cargo doors open, lights out since the collapse.
 
 space wreck_field
@@ -59,7 +60,7 @@ space wreck_field
   danger 1
   salvage scrap
   zones near orbit belt
-  tags wreck field salvage drive
+  tags wreck field salvage warp_drive
   pitch Hull plates, containers and a broken drive section, tumbling slowly apart.
 
 space escape_pods
@@ -80,7 +81,7 @@ space drifting_hulk
   salvage salvage
   hull hulk_liner
   zones near orbit moon belt
-  tags wreck ship hulk drive
+  tags wreck ship hulk warp_drive fold_drive
   pitch A gutted liner on a slow spin, its spine broken, something still running inside.
 
 space broken_station
@@ -101,7 +102,7 @@ space military_wreck
   salvage military
   hull hulk_warship
   zones orbit belt deep
-  tags wreck military ship drive
+  tags wreck military ship warp_drive fold_drive
   pitch A frigate cut in two, its point-defence still tracking anything that moves.
 
 space generation_hulk
@@ -112,7 +113,7 @@ space generation_hulk
   salvage rare
   hull hulk_liner
   zones belt deep
-  tags wreck ship colony cryo drive
+  tags wreck ship colony cryo warp_drive fold_drive
   pitch Kilometres of decks, gardens gone to dust, and cryo vaults still drawing power.
 
 space old_shipyard
@@ -203,7 +204,7 @@ orbit default
   set derelict_freighter 3 wreck_field 2 escape_pods 1 drifting_hulk 2 broken_station 1 military_wreck 1 generation_hulk 0.5 old_shipyard 0.6 mining_outpost 2 pirate_hideout 2 vharn_picket 2 meridian_relay 2 ledger_waystation 2 kessari_foundry 1
 
 # A start system: plenty of salvage in orbit and nearby, mostly salvage-grade and lower danger,
-# and no live faction. Only kinds that never had a warp or fold drive (no "drive" tag): their loot
+# and no live faction. Only kinds that never had a warp or fold drive (no "warp_drive" or "fold_drive" tag): their loot
 # carries no drive materials, so those are found by exploring (owner, 1 Dec: "Yes, orbit too").
 orbit start
   match start

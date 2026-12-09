@@ -76,7 +76,7 @@ public partial class LayersTest
                 (Archetype la, int lv) = Living();
                     PlanetSpec spec = PlanetSpec.Roll(Seed(), la, lv, airless: false);
                 PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
-                if (w.Roll == null) continue;
+                if (w.Layers == null) continue;
                 built++;
                 Check(!spec.Has(Modifier.Cratered) && Planets.Gen.Archetypes.For(spec).CraterSpacing == 0f && !PlanetFlora.Airless(spec), $"nuclear world {spec.Seed}: no natural craters, air kept");
                 double W = w.Map.WidthMeters, H = w.Map.HeightMeters;
@@ -237,7 +237,7 @@ public partial class LayersTest
                     (Archetype la, int lv) = Living();
                     PlanetSpec spec = PlanetSpec.Roll(Seed(), la, lv, airless: false);
                     PlanetWorld w = PlanetWorld.Build(spec, Slice.Surface.SurfaceZone.PoiCatalog, new PlanetSurface.World.BuildContext { Force = force });
-                    if (w.Roll == null || w.Roll.One(LayerKind.Fall)?.Id != fall) continue;
+                    if (w.Layers == null || w.Layers.One(LayerKind.Fall)?.Id != fall) continue;
                     i++;
                     double W = w.Map.WidthMeters, H = w.Map.HeightMeters, scale = W * H / 128e6;
                     // This war's own (a world may carry another war's scar too).

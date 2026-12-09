@@ -18,12 +18,12 @@ namespace Slice.Places;
 public sealed class PlaceMemory
 {
     public readonly PoiSite Site;
-    public PoiInstance Inst => Site.Instance;
+    public PoiInstance Inst => Site.Build();
 
     public PlaceMemory(PoiSite site)
     {
         Site = site;
-        Mood = site.Instance.Mood;
+        Mood = site.Build().Mood; // a place remembered is one standing or about to: built here, asked
     }
 
     /// <summary>Each cache as a container in the zone (made the first time the place stands).</summary>

@@ -101,14 +101,24 @@ public sealed class CityPlan
     public double PlanMs;
     public string Why = "";
 
-    public static bool Wanted(WorldRoll roll, WorldProfile profile) =>
-        roll != null && (Force || profile?.Population >= CrowdedFrom || roll.Rolled.Any(l => Layers.Contains(l.Id)));
+    /// <summary>
+    /// Whether a world has a city: one that was crowded, or whose layers call for one, where its lots can stand. They are families
+    /// like any place's, through the one filter every place goes through (the world's tech, its old air: open streets only where
+    /// people built under breathable air).
+    /// </summary>
+    public static bool Wanted(WorldRoll roll, WorldProfile profile, PoiLibrary lib) =>
+        roll != null && (Force || profile?.Population >= CrowdedFrom || roll.Rolled.Any(l => Layers.Contains(l.Id))) && Standing(lib, profile).Count > 0;
+
+    /// <summary>The lot families (tag <c>lot</c>, the ones the planner lays lot by lot) that can stand on a world, by id.</summary>
+    static Dictionary<string, FamilyDef> Standing(PoiLibrary lib, WorldProfile profile) =>
+        lib == null || profile == null ? new() : lib.Families.Where(f => f.Tags.Contains("lot") && profile.StateWeights(f).Any(x => x > 0f)).ToDictionary(f => f.Id);
 
     public static CityPlan Plan(InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile,
         LandingSite landing, ulong seed)
     {
         WorldRoll roll = net?.RegionPlan?.Roll;
-        if (lib == null || profile is not { Inhabited: true } || !Wanted(roll, profile)) return null;
+        if (lib == null || profile is not { Inhabited: true } || !Wanted(roll, profile, lib)) return null;
+        var families = Standing(lib, profile);
         var watch = Stopwatch.StartNew();
         double w = map.WidthMeters, h = map.HeightMeters;
         var rng = new Rng(PoiGenerator.Gen.Hash.Combine(seed, 0xC171UL));
@@ -337,7 +347,6 @@ public sealed class CityPlan
             special[(campus.A, campus.B)] = "university";
 
         // ---- the lots: back to back, each row facing the street on its side, kerb line to kerb line.
-        var families = lib.Families.Where(f => f.Tags.Contains("city")).ToDictionary(f => f.Id);
         TechLevel tech = profile.Before;
         foreach (var blk in blocks)
         {

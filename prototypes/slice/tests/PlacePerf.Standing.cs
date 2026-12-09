@@ -36,7 +36,6 @@ public partial class PlacePerf
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
         PoiBuilds builds = zone.Pois.Builds;
-        bool old = PlanetSurface.World.PlanetWorld.BuildPlacesAtLoad;
         Vector3 eye = _game.Survivor.WorldFeet;
         float[] rings = { 300f, 1000f, builds.Range };
         var at = new double[rings.Length];
@@ -52,11 +51,11 @@ public partial class PlacePerf
             yield return 0;
         }
         string T(double s) => s < 0 ? "never" : s.ToString("F1", CultureInfo.InvariantCulture) + " s";
-        GD.Print($"PERF standing {(old ? "(places built at load)" : "")}: load {load:F1} s to the world showing; {zone.Planet.Pois.Count} places ({zone.Planet.Pois.Count(s => s.Siting == "city")} in cities); " +
+        GD.Print($"PERF standing: load {load:F1} s to the world showing; {zone.Planet.Pois.Count} places ({zone.Planet.Pois.Count(s => s.Siting == "city")} in cities); " +
                  $"all standing within 300 m {T(at[0])}, 1 km {T(at[1])}, {rings[2]:F0} m {T(at[2])}; at the world showing {atShow[0]}/{atShow[1]}/{atShow[2]} not standing; " +
                  $"{builds.Built} built by the builder (building {builds.BusyMs / 1000:F1} s, held {builds.HeldMs / 1000:F1} s; all in range at {builds.AllInRangeMs / 1000:F1} s from its start); " +
                  $"{places.BuildLog.Count} structures stood (median {places.BuildLog.Select(b => b.Seconds).DefaultIfEmpty().OrderBy(v => v).ElementAt(places.BuildLog.Count / 2):F1} s each); {GC.CollectionCount(0) - gc} gen0 collections");
-        End(old ? "standing (old)" : "standing");
+        End("standing");
 
         // The flight in: the nearest city's middle (or the largest place), from 5 km, at the craft's top speed, 60 m up.
         PoiSite goal = zone.Planet.Pois.Where(s => s.Siting == "city").OrderBy(s => places.DistanceTo(s, eye)).FirstOrDefault()
@@ -94,7 +93,7 @@ public partial class PlacePerf
             yield return 0;
         }
         _drive.Controls.Look = Vector2.Zero;
-        End(old ? "fly-in (old)" : "fly-in");
+        End("fly-in");
         string Dist(Dictionary<PoiSite, float> got)
         {
             if (got.Count == 0) return "none";
@@ -102,7 +101,7 @@ public partial class PlacePerf
             return string.Create(CultureInfo.InvariantCulture, $"{got.Count} of {near.Count}, nearest {d[0]:F0} m, median {d[d.Count / 2]:F0} m, furthest {d[^1]:F0} m");
         }
         int[] by = Enumerable.Range(0, 4).Select(k => at500.Values.Count(v => v == k)).ToArray();
-        GD.Print($"PERF fly-in {(old ? "(places built at load)" : "")} to {goal.Family.Id} ({(goal.Siting == "city" ? "a city" : "the largest place")}) from 5 km at {FlySpeed:F0} m/s: " +
+        GD.Print($"PERF fly-in to {goal.Family.Id} ({(goal.Siting == "city" ? "a city" : "the largest place")}) from 5 km at {FlySpeed:F0} m/s: " +
                  $"merged blocks in at {Dist(merged)}; structures stood at {Dist(structure)}; " +
                  $"at 500 m: {by[0]} plain or missing, {by[1]} far mesh, {by[2]} merged blocks, {by[3]} structures ({at500.Count} came within 500 m)");
     }

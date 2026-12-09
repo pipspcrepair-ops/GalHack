@@ -297,7 +297,7 @@ public partial class PoiPlaces : Node3D
         float best = float.MaxValue;
         foreach (PoiSite site in Zone.Planet.Pois)
         {
-            if (site.Layout == null || site == besides || _placeOf.ContainsKey(site) || _job?.Site == site) continue;
+            if (!site.Laid || site == besides || _placeOf.ContainsKey(site) || _job?.Site == site) continue;
             if (Urgency(site, points) is not float u || u >= best) continue;
             (best, next) = (u, site);
         }

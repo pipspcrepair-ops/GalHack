@@ -314,33 +314,23 @@ public partial class SurfaceZone : Node3D
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
         Streamer.AddSolidSource(points => Infra.WantSolids(Streamer.Arrivals, points)); // its solids on the world's ticks, after the ground's
-        PlanetSpec spec = Spec;
-        if (IsOtherBody)
-        {
-            if (!MakeLater) Make();
-            return;
-        }
-        PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
-        PlanetSurface.World.BuildContext context = Context;
-        _buildingOf = Generation.Now;
-        _building = Generation.Run(_ => PlanetWorld.Build(spec, catalog, context));
+        if (!MakeLater) Make();
     }
 
     /// <summary>
-    /// Starts making another body's world off the main thread, if it isn't already: no places yet (they come with
-    /// the vacuum worlds' own families), its sky the system's; its own layers rolled from the places' library, so its flora,
-    /// wildlife, sky and sound read its own roll (T2.4), never the start world's nor nobody's.
+    /// Starts making its world off the main thread, if it isn't already: one build for every world (T2.6), the start world, a moon
+    /// or another star's world alike, its places from its own layer roll with its places' catalogue, its sky the system's.
     /// </summary>
     public void Make()
     {
-        if (Making || !IsOtherBody) return;
+        if (Making) return;
         PlanetSpec spec = Spec;
         PlanetSurface.World.BuildContext context = Context;
-        PoiGenerator.Gen.PoiLibrary library = PoiCatalog.Library;
+        PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
         _buildingOf = Generation.Now;
         _building = Generation.Run(_ =>
         {
-            PlanetWorld w = PlanetWorld.Build(spec, null, context, library);
+            PlanetWorld w = PlanetWorld.Build(spec, catalog, context);
             PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
             return w;
         });

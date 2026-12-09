@@ -146,8 +146,7 @@ PoiTest's Patterns check holds each manner and kind of place (`shapes` in `data/
 
 ### Placement
 
-- **Themes** (`themes.txt`): each kind of world has a weighted themed set and a share of outliers from outside it. Outliers are rarer and more ominous. Every planet gets at least one outlier, and none gets more than its theme's maximum. `WorldPlacement` scatters places over the whole planet (a torus) by Poisson disc.
-- **Start worlds** (`ThemeParser.For(..., start: true)` or `ThemeDef.AsStart()`): no faction holds ground. Faction places appear only as ruins, with no core and no defenders.
+- **Places per world** come from its layer roll (`world-layers.txt`) and its region plan (`RegionPlan`): one roll, one placer.
 - **Space** (`orbit.txt`, `OrbitPlacement`): places in space, as data, sited per system. A start system gets plenty of wrecks close to home, with danger 2 at most and no live faction.
 - **Siting by purpose**: each family names the ground it wants (`siting`: peak, ridge, hillside, valley, flat, open or any), how high its landmark stands (`rise`), and its importance tier (`tier`).
 - **Tech level**: a theme names its world's tech level (`tech low|mid|high`). Families with layouts per tech level (factories, farms) pick that level's layout.
@@ -156,7 +155,7 @@ PoiTest's Patterns check holds each manner and kind of place (`shapes` in `data/
   - **Before** (pre-collapse) decides the old world: which ruins and POI families appear, and with them the infrastructure, wrecked traffic and decorations.
   - **Now** (post-collapse) decides the living: settlements and any place a faction holds now, their layouts and their animals (working beasts where the living are low-tech; farms keep stock at any level).
   - Survivors usually live a level or two below the ruins round them. Now and then a faction brings stellar tech to a world of older ruins ("new on old"): `WorldProfile.NewOnOld`, `PoiInstance.NewOnOld`.
-  - Families say which levels they belong to (`tech low mid high` before any variant; none means any). `WorldPlacement.Place(..., profile:)` then places a family only in a state whose level it fits, weights the set by the trade and the old population (farms on agricultural worlds, mines on mining worlds, labs on research worlds, more towns where many lived), puts no old-world place on a world never inhabited (wrecks, alien and Precursor sites still appear), and picks the layout built for that level.
+  - Families say which levels they belong to (`tech low mid high` before any variant; none means any). A world's profile (`WorldProfile`) then lets a family stand only in a state whose level it fits, weights the set by the trade and the old population (farms on agricultural worlds, mines on mining worlds, labs on research worlds, more towns where many lived), puts no old-world place on a world never inhabited (wrecks, alien and Precursor sites still appear), and picks the layout built for that level.
   - The old starport sets the spaceport ruins: none below a field, then a landing field, the port, and a grand yard with two pads (`port` on a spaceport's variants).
 
 ## Worlds, regions and the large places
