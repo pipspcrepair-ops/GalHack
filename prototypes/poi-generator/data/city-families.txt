@@ -1,5 +1,6 @@
 # A city's buildings: laid lot by lot by the city planner (planet-surface World/City), never by a theme.
-# Each is a grand site whose plan reads its lot (kind, size, storeys, style, fall) from the planner.
+# Each is a grand site whose plan reads its lot (kind, size, storeys, style, fall) from the planner. Each is open: streets
+# built under breathable air (DESIGN, ruins fit their world's air), so no city stands where the old air was none or foul.
 
 family city_tower
   tier city
@@ -20,6 +21,7 @@ family city_tower
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Office Tower One
     seed 7301
@@ -48,6 +50,7 @@ family city_midrise
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant City Block One
     seed 7311
@@ -76,6 +79,7 @@ family city_terrace
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Terrace Row One
     seed 7321
@@ -104,6 +108,7 @@ family city_works
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Works Shed One
     seed 7331
@@ -132,6 +137,7 @@ family city_civic
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Domed Hall One
     seed 7341
@@ -159,6 +165,7 @@ family city_house
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant House One
     seed 7351
@@ -187,6 +194,7 @@ family city_station
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Station One
     seed 7361
@@ -214,6 +222,7 @@ family city_police
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Police Station One
     seed 7371
@@ -242,6 +251,7 @@ family city_fire
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Fire Station One
     seed 7381
@@ -270,6 +280,7 @@ family city_school
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant School One
     seed 7391
@@ -298,6 +309,7 @@ family city_university
   reveal 300
   wrong 0.02
   tags city grand
+  is open
   states active 1 abandoned 6 infested 1 ruined 4
   variant Campus One
     seed 7401

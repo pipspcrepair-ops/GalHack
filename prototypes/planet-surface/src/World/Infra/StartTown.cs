@@ -129,7 +129,9 @@ public sealed class StartTown
         var reserved = town.Under?.Reserved ?? new List<(int A0, int A1, int U0, int U1)>();
 
         // Shops along the main street, houses along the rest, set back from the kerb, both sides, a shed now and then.
-        FamilyDef house = lib.Families.FirstOrDefault(f => f.Id == "flavour_house"), shed = lib.Families.FirstOrDefault(f => f.Id == "flavour_shed"), shop = lib.Families.FirstOrDefault(f => f.Id == "flavour_shop");
+        // Through the one filter every place goes through (its tech, the world's old air): no open street houses where it bars them.
+        FamilyDef Standing(string id) => lib.Families.FirstOrDefault(f => f.Id == id && profile.StateWeights(f).Any(x => x > 0f));
+        FamilyDef house = Standing("flavour_house"), shed = Standing("flavour_shed"), shop = Standing("flavour_shop");
         if (house != null)
         {
             InfraRoute main = town.Streets.FirstOrDefault();

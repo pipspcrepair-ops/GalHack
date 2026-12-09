@@ -109,6 +109,10 @@ public sealed class CityPlan
     {
         WorldRoll roll = net?.RegionPlan?.Roll;
         if (lib == null || profile is not { Inhabited: true } || !Wanted(roll, profile)) return null;
+        // Its lots are families like any place's, through the one filter every place goes through (the world's tech, its old air:
+        // open streets only where people built under breathable air): no city where none of them can stand.
+        var families = lib.Families.Where(f => f.Tags.Contains("city") && profile.StateWeights(f).Any(x => x > 0f)).ToDictionary(f => f.Id);
+        if (families.Count == 0) return null;
         var watch = Stopwatch.StartNew();
         double w = map.WidthMeters, h = map.HeightMeters;
         var rng = new Rng(PoiGenerator.Gen.Hash.Combine(seed, 0xC171UL));
@@ -337,7 +341,6 @@ public sealed class CityPlan
             special[(campus.A, campus.B)] = "university";
 
         // ---- the lots: back to back, each row facing the street on its side, kerb line to kerb line.
-        var families = lib.Families.Where(f => f.Tags.Contains("city")).ToDictionary(f => f.Id);
         TechLevel tech = profile.Before;
         foreach (var blk in blocks)
         {
