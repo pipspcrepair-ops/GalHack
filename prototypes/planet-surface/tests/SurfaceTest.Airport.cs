@@ -47,7 +47,7 @@ public partial class SurfaceTest
                 if (k == 0) PlaceTypes.Always.Add("crosswind"); else PlaceTypes.Always.Remove("crosswind");
                 PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
                 worlds++;
-                loadLayouts += w.Pois.Count(p => p.LaidUnbuilt);
+                loadLayouts += w.Pois.Count(p => p.Whole != null && p.Layout != null);
                 TypedPlace place = w.Pois.Select(p => p.Whole).FirstOrDefault(t => t != null);
                 if (place == null) { notes.Add($"{spec}: no {family} sited (last search: {PoiSiting.LastTypedRejects})"); continue; }
                 sited++;

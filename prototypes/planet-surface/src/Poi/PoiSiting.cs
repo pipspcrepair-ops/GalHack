@@ -51,7 +51,7 @@ public sealed class PoiSite
     /// <summary>
     /// The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out only when it is
     /// built (<see cref="Build"/>, both under one lock): a read never lays one out (null while <see cref="Pending"/>), so nothing that
-    /// looks over a world's places makes their layouts (T2.6; <see cref="LaidUnbuilt"/> is the proof's).
+    /// looks over a world's places makes their layouts (T2.6; <see cref="LaidUnasked"/> is the proof's).
     /// </summary>
     public Layout Layout
     {
@@ -79,8 +79,8 @@ public sealed class PoiSite
     public bool Pending => _layout == null && Lay != null;
     /// <summary>It has a layout, or one waiting to be made when it is built (false only for a place whose layout failed).</summary>
     public bool Laid => _layout != null || Lay != null;
-    /// <summary>A typed place's part laid out but not built: only a read laying it out could leave one so (tests; read under its lock, so never mid-build).</summary>
-    public bool LaidUnbuilt { get { lock (_building) return Whole != null && _layout != null && _inst == null && _layoutFault == null; } }
+    /// <summary>A typed place's part its first build found laid out already: something other than its build laid it out (tests).</summary>
+    public bool LaidUnasked { get; private set; }
     /// <summary>The load of the world it was set down on, which counts what is laid out or built unasked while it loads.</summary>
     public PlaceLoad Load = PlaceLoad.None;
     /// <summary>The typed place it is a part of (an airfield's terminal, a hangar, a fence run), or null.</summary>
@@ -143,6 +143,7 @@ public sealed class PoiSite
                 if (built.Blocks == null) Regrid(built);
                 return built;
             }
+            if (Whole != null && _layout != null) LaidUnasked = true;
             LayOut(); // wanted: built, so laid out first
             if (_layoutFault != null) throw new InvalidOperationException($"{Name} has no layout: it threw as it was laid out", _layoutFault);
             PoiInstance inst = Spawn();
