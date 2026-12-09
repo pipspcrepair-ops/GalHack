@@ -44,6 +44,8 @@ public sealed class WorldLayer
     public readonly List<(string Fact, string Value)> Sets = new();
     /// <summary>On a world type: what it allows, by fact (air, temp, water, life, land).</summary>
     public readonly Dictionary<string, List<string>> Allows = new();
+    /// <summary>Whether this type allows a value of one of its facts (air, temp, water, life, land): yes where it names none for the fact, or the value isn't known.</summary>
+    public bool Allowing(string fact, string? value) => value == null || !Allows.TryGetValue(fact, out var ok) || ok.Contains(value);
     public readonly Dictionary<string, float> Regions = new(), Hub = new(), Industry = new(), Plant = new(), Farm = new(), Poi = new(), Occupancy = new();
     /// <summary>How this value leans the rest of the world, by what it reads (flora, creatures, paint, sound, weather): they add up over a roll, see <see cref="WorldReading"/>.</summary>
     public readonly Dictionary<string, float> Bias = new();
@@ -331,10 +333,12 @@ public sealed class WorldRoll
             if (_only.Any(o => o.Layer == l.Kind && !l.Has(o.Tag))) return (false, false);
             if (_w.Type is { } t)
             {
-                if (l.Kind == LayerKind.Air && t.Allows.TryGetValue("air", out var airs) && !airs.Contains(l.Id)) return (false, false);
-                if (l.Kind == LayerKind.Land && t.Allows.TryGetValue("land", out var lands) && !lands.Contains(l.Id)) return (false, false);
-                if (l.Kind == LayerKind.Climate && !l.Sets.All(s => !t.Allows.TryGetValue(s.Fact, out var ok) || ok.Contains(s.Value))) return (false, false);
+                if (l.Kind == LayerKind.Air && !t.Allowing("air", l.Id)) return (false, false);
+                if (l.Kind == LayerKind.Land && !t.Allowing("land", l.Id)) return (false, false);
+                if (l.Kind == LayerKind.Climate && !l.Sets.All(s => t.Allowing(s.Fact, s.Value))) return (false, false);
             }
+            // A world never rolls a type whose air its own body contradicts (an airless moon is never a rainforest).
+            if (l.Kind == LayerKind.Type && !l.Allowing("air", _given.First(LayerKind.Air))) return (false, false);
             if (l.Kind == LayerKind.Type && _w.Fact("start") == "yes" && !l.Start) return (false, false);
             return Rules(l);
         }

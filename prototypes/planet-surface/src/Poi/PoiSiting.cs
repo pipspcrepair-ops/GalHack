@@ -329,20 +329,27 @@ public static partial class PoiSiting
     /// What the planet already is, for its world roll: the type its terrain was made as, and the air its record has; and
     /// what its set says its ground never holds, barred before the roll (every value that brings one).
     /// </summary>
+    /// <summary>A body's air as the layers name it (open, thin, foul or none); null for an exotic air, which no type rules out.</summary>
+    public static string AirOf(PlanetSpec spec) => spec.Air.Kind switch
+    {
+        Planets.Gen.AirKind.Thin => "thin",
+        Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
+        Planets.Gen.AirKind.Exotic => null,
+        Planets.Gen.AirKind.None => "none",
+        _ => "open",
+    };
+
+    /// <summary>The layer type a world's kind links to (its <c>arch</c>: the generator's kind and variant, a barren body's by what it is made of).</summary>
+    public static WorldLayer LinkedType(PoiLibrary lib, PlanetSpec spec, string variant) =>
+        lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}");
+
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
-        string arch = $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}";
-        if (lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == arch) is { } type) given.Set(LayerKind.Type, type.Id);
-        string air = spec.Air.Kind switch
-        {
-            Planets.Gen.AirKind.Thin => "thin",
-            Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
-            Planets.Gen.AirKind.Exotic => null,
-            Planets.Gen.AirKind.None => "none",
-            _ => "open",
-        };
+        string air = AirOf(spec);
         if (air != null) given.Set(LayerKind.Air, air);
+        // Its type is the one its kind links to, unless its body's air rules that out (a heated moon with none): then rolled.
+        if (LinkedType(lib, spec, variant) is { } type && type.Allowing("air", air)) given.Set(LayerKind.Type, type.Id);
         string[] without = build.Set.GroundWithout;
         foreach (WorldLayer l in lib.Layers)
             if (new[] { l.Poi, l.Regions, l.Hub, l.Industry, l.Plant, l.Farm }.Any(d => without.Any(d.ContainsKey))) given.Without(l.Kind, l.Id);

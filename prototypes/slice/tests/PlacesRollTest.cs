@@ -21,7 +21,8 @@ namespace Slice.Tests;
 /// plain worlds of the run's kind, each built as the game builds it (<see cref="PlanetWorld.Build"/> with the places' catalogue), and
 /// every place on each is one its roll accounts for: a family its roll names (or that family's own age's form), a place a roll fact
 /// or region names (a port and its camps, shanties, a wreck field's crashed freighter), a city its roll wants, or one of its roll's
-/// share of places that don't belong (Director, 9 Dec). Different rolls give different mixes. Each world's places are printed, a line
+/// share of places that don't belong (Director, 9 Dec). Different rolls give different mixes. Every world's type is the one its kind
+/// links to, or, where its body's air rules that one out, one whose air its body has: an airless moon is never a rainforest. Each world's places are printed, a line
 /// a world ("places |"), for the places-per-kind table. Fresh worlds every run.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacesRollTest.tscn
@@ -72,14 +73,23 @@ public partial class PlacesRollTest : Node
             asked.Add(("plain", PlanetSpec.Roll(w.Seed, w.Archetype, w.Variant), new BuildContext()));
 
         var mixes = new List<(string Roll, string Mix)>();
-        int places = 0, wrong = 0, breaksOver = 0;
-        string firstWrong = null, firstOver = null;
+        int places = 0, judged = 0, wrong = 0, breaksOver = 0, airless = 0, typeWrong = 0;
+        string firstWrong = null, firstOver = null, firstType = null;
         foreach (var (body, spec, context) in asked)
         {
             Task<PlanetWorld> build = Task.Run(() => PlanetWorld.Build(spec, catalog, context));
             while (!build.IsCompleted) yield return 0;
             PlanetWorld w = build.Result;
             WorldRoll roll = w.Layers;
+            // Its type: the one its kind links to where that one's air fits its body, else one whose air does.
+            string air = PoiSiting.AirOf(spec);
+            WorldLayer linked = PoiSiting.LinkedType(lib, spec, w.Map.Def.VariantName);
+            if (air == "none") airless++;
+            if (!(linked != null && linked.Allowing("air", air) ? roll.Type == linked : roll.Type != null && roll.Type.Allowing("air", air)))
+            {
+                typeWrong++;
+                firstType ??= $"{body} {KindOf(spec)} {w.Map.Def.VariantName} (seed {spec.Seed}, air {air ?? "exotic"}): type {roll.Type?.Id ?? "none"}, its kind's {linked?.Id ?? "none"}";
+            }
             var named = roll.Named.ToHashSet();
             foreach (string n in roll.Named) named.UnionWith(lib.Family(n).Instead);
             int shanties = RegionPlan.ShantiesWanted(roll, w.Profile);
@@ -109,6 +119,7 @@ public partial class PlacesRollTest : Node
             }
 
             var planned = w.Pois.Where(s => s.Planned != null).Select(s => s.Planned).Distinct().ToList();
+            judged += planned.Count;
             int breaks = planned.Count(p => p.Breaks), most = Math.Max(1, (int)Math.Round(planned.Count * roll.Break));
             if (breaks > most)
             {
@@ -129,8 +140,10 @@ public partial class PlacesRollTest : Node
             mixes.Add((roll.ToString(), mix));
             GD.Print($"places | {body} | {KindOf(spec)} | seed {spec.Seed} | {(w.Profile.Inhabited ? "lived on" : "wild")} | {wholes.Count} | {roles} | {mix} | {roll}");
         }
-        Check(wrong == 0, $"every place on {asked.Count} worlds ({places} places) is one its world's roll accounts for ({wrong} not{(firstWrong != null ? ", first " + firstWrong : "")})");
-        Check(breaksOver == 0, $"every world's places that don't belong are within its roll's break share ({breaksOver} over{(firstOver != null ? ", first " + firstOver : "")})");
+        string none = $"SET-UP MISS, no places on any of the {asked.Count} worlds the run built";
+        Check(places > 0 && wrong == 0, places == 0 ? none : $"every place on {asked.Count} worlds ({places} places) is one its world's roll accounts for ({wrong} not{(firstWrong != null ? ", first " + firstWrong : "")})");
+        Check(judged > 0 && breaksOver == 0, judged == 0 ? none : $"every world's places that don't belong are within its roll's break share ({breaksOver} over{(firstOver != null ? ", first " + firstOver : "")})");
+        Check(typeWrong == 0, $"every world's type is the one its kind links to, or one whose air its body has where its air rules that out ({typeWrong} of {asked.Count} not, {airless} airless{(firstType != null ? ", first " + firstType : "")})");
         int rolls = mixes.Select(m => m.Roll).Distinct().Count(), mixed = mixes.Select(m => m.Mix).Distinct().Count();
         Check(rolls >= 2 && mixed >= 2, $"different rolls give different mixes: {rolls} rolls, {mixed} mixes of places on {mixes.Count} worlds");
     }
