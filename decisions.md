@@ -124,6 +124,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Lockdown**: the one exception. "Lockdown is an exception" (4 Dec) → §16
 - **Barred settlements**: a settlement that won't have you may bar its doors; the player can break in by other means (3 Dec) → §16
 - **False walls hide caches**: never scripted ambushes. Ambushes are "something we wouldn't be replicating" (3 Dec) → §5, §16, place-patterns.md 2.8
+- **Only real enemies**: no triggered ambush rooms or held-back spawns; every enemy is there from the start. "Remove them, only real enemies" (9 Dec) → §5, place-patterns.md Rule E8
 - **Hidden rooms stay** (13 Nov) → §5, place-patterns.md
 - **POIs redone, not repurposed**: rules per type, real proportions scaled down. "a 500m runway is fine" (14 Nov) → §5 "Rules, not templates"
 - **Space POIs**: the space-POI line covers POI pods only, since built pods wake (4 Dec) → §4 "Space POIs"
@@ -167,7 +168,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ## Open
 
-- **Triggered ambush rooms**: place-patterns.md Rule E8 still allows triggered ambush rooms; the 3 Dec ruling rules out ambushes through false walls and ceilings. Whether trigger-volume ambush rooms stay is for the owner.
+- None.
 
 ## Later
 

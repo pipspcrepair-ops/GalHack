@@ -184,3 +184,6 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Night: "Not sure if this is covered already, but night/daytime planetside. Shouldn't night time be treated as a shadow?", then, offered it as the world's own shadow, "Yes, place it"
 - Night, per spot from the globe, offered true size or something gentler for height: "True size, add it to T7.35 and push. We'll have to discuss reducing the draw distance on each world in a way that works"
 - Draw distance: "Can't we discuss draw distance now?", "Well, how much can we see around us when high up, 900m, on a star size planet", "Hey do we make it clean and seamless, so we don't make it look like things are suddenly invisible or shrouded in fog?", then "Accept the rim on airless worlds, place it. A caveat is I'll need to see screenshots before committing. Including animated gifs of arrivals and departures"
+## 9 Dec
+
+- Triggered ambush rooms (place-patterns.md Rule E8), asked whether they stay or go: "Remove them, only real enemies"

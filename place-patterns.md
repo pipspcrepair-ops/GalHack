@@ -301,12 +301,10 @@ These are tricks, not rooms. They are **excluded from every room-size figure in 
 
 **Secret caches.** 7 Days to Die puts 94 safes behind paintings across its 887 encounter POIs, and 4,717 of 73,000 containers (6.5%) have no air next to them: buried in walls, floors or rubble, found by breaking in. Empyrion walls in 11% of containers and 72% of cores.
 
-**Rule E8 (optional, use sparingly).** GalHack may use these, but as rules with tells, not as surprises:
-- **Ambush rooms**: at most one room in four in a place is triggered, and only in places of middling danger and up. The trigger is the room's own bait (the cache, the lift call, the ladder top). The waking group comes from a room or pocket next to it, not from thin air.
-- **Hidden spawns**: at most 5% of a place's spawns start in a closet, a ceiling void or a wall slot, and every one has a tell the player can learn (a door ajar, a stained or sagging ceiling tile, scratching, a smell cue). The generator already makes slivers into hidden rooms "with their tells"; reuse those tells.
+**Rule E8 (owner, 9 Dec: "Remove them, only real enemies").** GalHack takes none of the triggers or hidden spawns above. Every enemy is really there from the start; nothing wakes, spawns or drops in on a trigger. Someone standing in a closet or storeroom is a person really there, never a spawn held back. Only the caches are taken:
 - **Secret caches**: 1 in 10 places gets one, behind a breakable panel, a picture or a loose wall, using the existing hidden-room rule.
 
-**Owner override, 3 Dec.** False walls and ceilings are for hiding loot caches; their use for scripted ambushes, where enemies drop through a wall or ceiling, is "something we wouldn't be replicating". So the ceiling-void and wall-slot hidden spawns above are out, and the secret caches stay. Whether triggered ambush rooms stay is open: see decisions.md (Places and doors).
+**Owner override, 3 Dec.** False walls and ceilings are for hiding loot caches; their use for scripted ambushes, where enemies drop through a wall or ceiling, is "something we wouldn't be replicating". So ceiling-void and wall-slot spawns are out, and the secret caches stay. Triggered ambush rooms went too (owner, 9 Dec: "Remove them, only real enemies"); E8 is written to it.
 
 ### 2.9 Loot placement (encounter-side; the per-category figures are in section 1)
 
@@ -318,13 +316,13 @@ These are tricks, not rooms. They are **excluded from every room-size figure in 
 ### 2.10 Checks for the spawns agent
 
 A place passes when:
-1. Every spawn is inside a room or corridor cell that the player can reach on foot (hidden spawns: their pocket opens onto a reachable room).
+1. Every spawn is inside a room or corridor cell that the player can reach on foot.
 2. The quiet share is at least 20% of rooms (E3), and no run of three occupied rooms has no quiet one between, outside a guard zone.
 3. Density per 100 m² of floor falls in the band for the place's danger tier (E2).
 4. Spawns are at least 4 m apart.
 5. In a held place: every turret is outdoors in the upper half and outer third; the core is in the inner third, lower half, sealed, and 10 m or more from the reward cache (E5).
 6. The tough share in the deepest or highest third is at least 1.5 times that of the ground floor near the way in (E7).
-7. At most one room in four is triggered and at most 5% of spawns are hidden, each with a tell (E8).
+7. No room is triggered and no spawn is held back: every enemy is in the place from the start (E8).
 8. Each occupied room's group and pose come from its purpose (E4).
 
 ---
@@ -482,7 +480,7 @@ Ranges for the places agent to turn into generator settings and `LayoutCheck`-st
 | G12 | Lights | one per 11 to 15 m² lived, per 25 m² stores | strips and panels, 6 to 26 per place | as high tech |
 | G13 | Encounters | section 2.10 | section 2.10 | section 2.10 at half density |
 | G14 | Spacing on the map | town places 30 to 60 m apart; wilderness 130 to 150 m median | satellites 100 to 500 m from their main | real destinations within 2 to 3 km of each other in a busy orbit |
-| G15 | Hidden features | excluded from G3 and G4; at most 5% of spawns hidden; 1 place in 10 with a secret cache | same | same |
+| G15 | Hidden features | excluded from G3 and G4; no hidden spawns or triggered rooms; 1 place in 10 with a secret cache | same | same |
 
 ## 7. The standard a redone place must pass
 

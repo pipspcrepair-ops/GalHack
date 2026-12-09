@@ -470,7 +470,7 @@ Structures are ominous and mysterious. There are never any written logs or dialo
 **Rewards everywhere**
 
 - Every dungeon, base, ruin and POI holds a reward worth the trip: a loot room or cache scaled to its rarity and guarded to match.
-- **Hidden rooms and false walls are for treasure** (owner, 13 Nov and 3 Dec). Hidden rooms stay, and false walls and ceilings hide loot caches found by breaking in. They are never scripted ambush points where enemies drop through a wall or ceiling (owner, 3 Dec: "something we wouldn't be replicating").
+- **Hidden rooms and false walls are for treasure** (owner, 13 Nov and 3 Dec). Hidden rooms stay, and false walls and ceilings hide loot caches found by breaking in. They are never scripted ambush points where enemies drop through a wall or ceiling (owner, 3 Dec: "something we wouldn't be replicating"). No room springs a triggered ambush either: every enemy is really there from the start (owner, 9 Dec: "Remove them, only real enemies").
 - Weapons turn up in loot by place and rarity, matched to the world's era: a pistol in a house drawer, rifles in police and military places, launchers deep in bunkers. People who die carrying a gun drop it (owner, 9 Nov).
 - Any base, NPC-held or abandoned, can be taken: hijack its core, or destroy the core and place your own (section 16).
 
