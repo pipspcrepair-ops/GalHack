@@ -248,6 +248,7 @@ public sealed partial class WeatherSim
         {
             Kind = kind, FromKind = kind, Start = 0, Duration = PickDuration(data.State(kind), 0f),
             From = settled, To = settled, WindHeading = heading,
+            ForecastAt = ForecastAtFor(data.State(kind), 0), WarningAt = WarningAtFor(data.State(kind), 0),
         });
         PlanFront(_segments[0]);
         EnsureTimeline(Horizon);
@@ -397,11 +398,14 @@ public sealed partial class WeatherSim
             {
                 Kind = kind, FromKind = last.Kind, Start = start, Duration = PickDuration(state, transition),
                 Transition = transition, From = last.To, To = to, WindHeading = heading,
-                ForecastAt = start - state.ForecastLead,
-                WarningAt = state.Severe ? start - state.WarningLead : double.MaxValue,
+                ForecastAt = ForecastAtFor(state, start), WarningAt = WarningAtFor(state, start),
             });
         }
     }
+
+    /// <summary>When word of a weather starting at <paramref name="start"/> goes up: its forecast's lead ahead, and a severe one's warning's (the world's opening weather's too, for where its front is still to reach).</summary>
+    static double ForecastAtFor(WeatherState state, double start) => start - state.ForecastLead;
+    static double WarningAtFor(WeatherState state, double start) => state.Severe ? start - state.WarningLead : double.MaxValue;
 
     /// <summary>Each segment's rolls are its own, by its place in the timeline: the weather after a forced one is the same however far ahead it had been rolled.</summary>
     ulong TimelineKey(int index) => Rng.Key(Seed, 0x71E1, index);
