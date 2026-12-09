@@ -203,3 +203,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - "The one rule for every system and every planet in the game, is that it should be possible to be able to develop and build flying structures, warp capability and fold capability, from any system in the game, being through salvage or mining"
 - "Rim depth is still the barometer of danger. Rim is quieter and safe from big threats then close to the core, we discussed difficulty bands before"
 - On survival on harsh world types: "okay, in like of that, the only thing I'd ask is that on start, the bunker is placed on non-hostile world."
+- Asked to add a whole-codebase start-path check to F66's finish line: "Yes, add it"
