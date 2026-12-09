@@ -152,7 +152,7 @@ Footprints don't have to be cubes or even. A thruster can be long, a hover plate
 | Door | 1×2×1 | 2×2×1 | Owner: one door item, with its size picked from the block's variant list, the same way you pick a shape. These two are standard, and bigger sizes are more entries in the list. There's no 1×1 door. Wide vehicle openings use forcefield portals instead (section 10). |
 | Thruster | 1×1×1 | 2×2×2 | The ladder above. |
 | Generator | 1×1×1 | 2×2×2 | **(check)** |
-| Fuel tank | 1×1×1 | 2×2×2 | **(check)** |
+| Fuel tank | 1×1×1 | 2×2×2 | Removed; fuel is in core storage (15 Nov, 4 Dec). |
 | Container | 1×1×1 | 2×2×2 | Storage goes with volume: 1000 SU at 1×1×1, 8000 SU at 2×2×2. |
 | Gyro | 1×1×1 | 2×2×2 | Torque is 5000 large and 600 small today (`handling.json`) **(check)**. |
 | Hover plate | 1×1×1 | 2×1×2 | Lift 400 kN and ride height 3 m at 2×1×2; ride height 1.5 m at 1×1×1 **(check)**. |
@@ -359,7 +359,7 @@ These came up while planning the grid. Where they conflict with anything above, 
 
 **Welding a loose piece back on.** Aim the tool at a coreless piece touching or resting on your structure and weld. The piece snaps onto your structure's grid at the nearest aligned spot, rounding its position and rotation, so there's no lining it up by hand. The piece moves, never your structure, so Base mode doesn't matter. If it can't snap cleanly (tilted too far, too far off the grid, or the spot is blocked), the tool says why, and you dismantle and re-place the blocks instead.
 
-**Tiered devices** (bigger, heavier and hungrier, but more efficient than lower tiers in the same space): thrusters, generators, storage containers, fuel tanks, landing and docking pads, warp drive, fold drive, fabricators, capacitors, shield generators, forcefield emitters, hover plates, gyros or RCS, solar panels, drill modules (T1 mechanical, T2 laser turret, T3 laser turret), and the comms array.
+**Tiered devices** (bigger, heavier and hungrier, but more efficient than lower tiers in the same space): thrusters, generators, storage containers, landing and docking pads, warp drive, fold drive, fabricators, capacitors, shield generators, forcefield emitters, hover plates, gyros or RCS, solar panels, drill modules (T1 mechanical, T2 laser turret, T3 laser turret), and the comms array.
 
 **Fixed devices:** cryopod (replaces the cloning bay, owner, 25 Nov), medical bay, command chairs, life support block (gravity generator superseded 23 Nov: gravity stays in the core), refrigeration, harvester module, scanners (specialist types such as deep-space scanners later), teleporter, spotlights, core, doors, grav lifts, ladders, lights.
 
@@ -412,7 +412,7 @@ Ammo comes from the core's storage, and energy weapons draw from the bank. Ship 
   - A small ship lifting off inside a hangar unparks, but stays a child until it flies out.
 - **On main today** this is two separate mechanisms, each one level deep:
   - **Characters** ride a structure's "cabin world" (`shared/Physics/Core/Riding.cs`). Leaving drops them straight into the ground's world.
-  - **Vessels** park on a host in world space (`PhysicsWorld.Park` and `CarryParked`). Only bases and capital ships can be hosts.
+  - **Vessels** park on a host in world space (`PhysicsWorld.Park` and `CarryParked`). Only bases and capital ships can be hosts today; the rule is that any structure with a core can host (12 Nov, one core).
   
   Both need to become one nested parent chain.
 

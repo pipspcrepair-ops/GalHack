@@ -1326,7 +1326,7 @@ old mirror_cities | n 55 | to folded_town | parts type.meadow zone.core fall.fol
 old choir_canyon | n 56 | to hollow_orchards | parts type.canyon zone.inner feature.singing_rock sound.stone_flutes pre.L post.L | keeps resonant stone
 old clockwork_hours | n 57 | to clockwork_hours | parts type.meadow running.automata pre.H post.H | keeps a handful of repair folk
 old husks | n 58 | to dissolved | parts type.meadow fall.husks_fall presence.husk_nights feature.graveyard_hills weather.morning_mist pre.M post.L
-old eye_bloom | n 59 | to eye_bloom | parts type.meadow zone.inner phase.fallen age.fresh fall.hollow_front pre.M post.M people.settled | keeps survey pay
+old eye_bloom | n 59 | to eye_bloom | parts type.meadow zone.inner phase.fallen age.fresh fall.hollow_front pre.M post.M people.settled | keeps a faction's demand
 old dream_salt | n 60 | to dissolved | parts type.glacier fall.long_sleep sky.aurora pre.H post.L
 old black_library | n 61 | to library_towns | parts type.highland trade.archives ran.scholars pre.M post.L | keeps dangerous knowledge walled in; rename, see section 11
 old lamplight | n 62 | to lamplight | parts type.meadow land.hills creed.lamp_keepers pre.L post.L
@@ -1450,7 +1450,7 @@ rule bigport | req port=A,B,C | why needs a big port
 rule living | req people!=none | why needs somebody alive now
 rule settled | req settled=yes | why needs someone to have lived here
 rule faction | req zone!=rim start=no | why the rim has no factions, and start worlds never have a faction holding ground
-rule rough | req sheltered=no | why too hostile for a start world on the rim; a game begun deeper in takes its chances
+rule rough | req sheltered=no | why too hostile for a start world on the rim; the start is always an outer-rim world, and a deeper start is a test setup only (4 Dec)
 rule warped | soft yes | req zone=inner,core | why the Husks' wrongness rises toward the core; a trace of it further out is a rare break
 rule hollow | soft yes | req zone=inner,core | why Hollow growth is rare near the rim
 rule deep | soft yes | req zone=inner,core | why the greatest old works lie deep in the galaxy

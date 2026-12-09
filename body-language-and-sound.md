@@ -243,7 +243,7 @@ Each table gives when the gesture fires, how it varies, and how it reads at dist
 | Gesture | When | How it varies | At distance |
 | --- | --- | --- | --- |
 | Victory (`Celebrate`) | A raider band after a kill, guards after driving off a threat, townsfolk when a predator in town is killed | Arms up, chest out, chin up; Tracy and Matsumoto found this pride display even in athletes blind from birth, so it reads as universal | 40 m |
-| Clap or slap | Friendly crowds after a gift, a rescue, or the end of an invasion | Hands together, or slaps on each other's shoulders where the world touches | 20 m |
+| Clap or slap | Friendly crowds after a trade or a gift, or the end of an invasion | Hands together, or slaps on each other's shoulders where the world touches | 20 m |
 | Dance | Festival-keeper creeds, celebration crowds, a drunk | Rhythmic sway and bounce at the world's accent tempo, in loose sync | 30 m |
 | Embrace | Reunions: a rescued person meets their own; a child found | Two bodies together, rocking | 20 m |
 | Raise a drink | Evenings at bars and fires | A cup lifted to someone | 15 m |
@@ -770,7 +770,7 @@ Creature voices come from the same mass that already sets loudness in `Heft`: bi
 | Hunting | Pack members' short calls while surrounding prey |
 | Echo clicks | Blind hunters (`TellKind.Click`) |
 
-**Husks** make the dry rattle the weapon doc gives them, and nothing else. **The Hollow** has no voice of its own. At most, something with almost the cadence of a murmur, from a room with nobody in it, which stops when you stand still to listen.
+**Husks** make the dry rattle the weapon doc gives them. At a Husk den, at most, something with almost the cadence of a murmur comes from a room with nobody in it, and stops when you stand still to listen. **The Hollow** is a lesser fungal wildlife infection (8 Nov) with no voice of its own, only fungal growth sounds: wet creaks, soft ticking, spore puffs.
 
 ### 6.8 Cost
 
@@ -804,7 +804,8 @@ Inside places, things keep quiet so they can surprise you, and give themselves a
 | Sleepers (SLP) | Many people breathing slowly in unison; pod hum | A single pair of feet walking an old routine | — |
 | Guardians (GRD) | Deep resonance, almost below hearing | A grinding as something heavy wakes | The resonance rises |
 | Mimics (MIM) | The same voice from several rooms | Footsteps with exactly the same rhythm, in two places | They all stop at once |
-| Something wrong (HOL) | Sound dies off; your own footsteps sound dull | A murmur with no source that stops when you stop | Nothing. The silence is the tell |
+| Something wrong, a Husk den (WRP) | Sound dies off; your own footsteps sound dull | A murmur with no source that stops when you stop | Nothing. The silence is the tell |
+| Fungal growth (HOL) | Wet creaks and soft ticking from the growth | Spore puffs | Nothing more |
 
 ### 7.3 Situations
 
@@ -850,7 +851,7 @@ A small **quiet director** per POI keeps the pacing right without inventing anyt
 - **The stop:** sounds that cut off when you're noticed (section 7.5).
 - **The dead place:** empty POIs have only the building. Players learn that a place with no settling sounds at all is wrong.
 - **Before the ambush:** the subsisters go quiet when a predator is near. Small creatures freezing tells you a big one is close, inside and outdoors alike: birdsong thinning in a valley means a large hunter is lying up nearby.
-- **The Hollow:** sound dies off, your own footsteps go dull, the ambience thins. It builds gradually as you approach, several effects together, so it reads as deliberate (design section 4).
+- **Husk dens:** sound dies off, your own footsteps go dull, the ambience thins. It builds gradually as you approach, several effects together, so it reads as deliberate (design section 4).
 - **After a fight:** everything stops for a few seconds, then the place's life comes back one sound at a time. That's the player's signal that it's over.
 
 ### 7.7 Cost

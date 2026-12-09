@@ -33,7 +33,7 @@ The docs are strong on how worlds fell and what they became: 112 themes, 70 apoc
 From reading the code in `G:\GalHack-wt\batch\prototypes`:
 
 - The world stack is not in code yet. `poi-generator/data/themes.txt` is keyed by archetype, and there's no theme, apocalypse, feature or occupancy record anywhere. Where an idea plugs into a layer, it's a line in a future record. Most top-20 ideas can go in today as a family with a weight in `themes.txt`, or as data, and move to the layer later.
-- Written logs don't exist in code. `Dressing.cs` says so outright, and terminals only report door status or "NO POWER". That's owner decision 1 in section 8. Nearly every idea here is written to work without text.
+- Written logs don't exist in code. `Dressing.cs` says so outright, and terminals only report door status or "NO POWER". That's owner decision 1 in section 8, settled as none at all (owner, 7 Nov, restated 26 Nov). Nearly every idea here is written to work without text.
 - `world-themes.md` gained "a world in the midst of collapse" while this was being written. Nothing here depends on it.
 
 ## 2. The ideas
@@ -339,7 +339,7 @@ Grouped by where they plug in. Reuse names are real files or data in the batch w
 - New: one low-wear segment, a road crew role.
 - Why: a small absurd sight that says a lot about the setting.
 
-**42. The Last Round (M).** A sealed mailbag in a wreck, addressed to a town elsewhere on the world. Deliver it, and the town gathers round as the bag is opened. They pay with a marked map.
+**42. The Last Round (M).** A sealed mailbag in a wreck, addressed to a town elsewhere on the world. Deliver it, and the town gathers round as the bag is opened. They pay with a marked map. (Set aside: it works as a delivery job, and there are no missions or jobs, 30 Nov.)
 - Trope: the mail carrier as the restorer of hope.
 - Plugs in: found item plus town interaction, on inhabited worlds.
 - Reuses: items, `Town`, map reveal.
@@ -795,7 +795,7 @@ Code read, in `G:\GalHack-wt\batch`: `shared/Physics/Core/Gravity.cs`, `Water.cs
 
 **Answered by the owner:** NO WRITTEN LOGS, NO DIALOG. Any idea below or above that needs speech or readable text must lose it or be cut. "No drones" first meant only Empyrion-style drones that invade in waves; superseded: the owner withdrew the no-drones rule on 9 Nov 2026, so drone waves are allowed too, and all drones follow procgen rules (DESIGN.md section 17). Floating is allowed only in a gravity anomaly that is unmistakable, or it will read as a bug. Still open: how far human-likes go, and which engine groups go on the list.
 
-1. **Do written fragments exist?** `DESIGN.md` talks of logs that stop mid-sentence and `world-themes.md` mentions logs in most entries, but `Dressing.cs` states that there are no written logs and terminals only show power. Ideas here work without text, but it's a real fork: short found text, or none at all.
+1. **Do written fragments exist?** Settled: none at all (owner, 7 Nov, restated 26 Nov). `world-themes.md` mentions logs in most entries, but `Dressing.cs` states that there are no written logs and terminals only show power. Ideas here work without text, but it's a real fork: short found text, or none at all.
 2. **What does "no drones" cover?** (Settled: the rule was withdrawn on 9 Nov 2026; all drones are allowed.) `world-themes.md` still has `drone_hive`, `drone_factory`, crop drones, cleaner drones, and Z9 Drone Wars. Do the rule's limits stop at combat, or should those all become crewed vehicles and other machines?
 3. **Can anything float inside a gravity anomaly?** The design's floating rocks and Z54 clash with "nothing floats". Only matters if local fields go ahead.
 4. **How far do human-likes go?** The playtest list wants humans and human-likes. World-Bred Folk stays human. Uplifted animal settlements would go further, and creatures are meant to stay menacing.

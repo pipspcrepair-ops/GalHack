@@ -326,7 +326,7 @@ Every start system in both runs met the temperate world, belt and 8-world checks
 | System width by star | √L | L^0.1 | A blue star's system would be hundreds of times wider than a red dwarf's |
 | Year | Differs by star | Same at h = 1 everywhere | One thing to tune; a red dwarf's real year would be weeks |
 | Orbits | Ellipses that drift, moved by gravity | Near-circles on rails | Deterministic, co-op safe, no simulation; only the rare wanderer and comets are stretched |
-| Moon distance | Planet's moon at about 60 radii | 12 to 40 | A moon you can see well and fly to |
+| Moon distance | Planet's moon at about 60 radii | 12 to 40 | A moon you can see well; only moons within about 58 km are flown to, and farther ones are reached by warp (7 Dec) |
 | Hill limit on rock moons | About 1% of the orbit's size, so 40 km at chart scale | Moons out to 100 km | On rails, nothing can escape |
 | Moon size | A giant's moons are tiny against it; a rocky world's rarely match it | A moon can be as big as a start world | Moons are places to stand |
 | Moon speed | Kepler's period, hundreds of m/s close to a giant | Never faster than 50 m/s against its parent | A ship can always catch one |

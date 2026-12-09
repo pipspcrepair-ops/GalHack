@@ -1,5 +1,7 @@
 # Tech tree pacing: no empty level bands
 
+*Superseded in part (9 Dec): level bands are retired, and skill points buy tree nodes (4 Dec). Cyber modules are gone; the first time a sleeper holds a found thing, its branch is revealed (7 Dec). There are no fuel tanks, because fuel is in core storage (15 Nov, 4 Dec). There is one core with Base, Hover and Flight modes, with no size classes or per-class cores (12 and 22 Nov). The Multi-tool is retired for the Sleeper tool (4 Dec). Read the old wording through this. The doc stays as the Empyrion pacing study.*
+
 Research note for the owner. Owner, 12 and 22 Nov: no CPU, so no CPU extenders, and lattice cores and lattice arrays are dropped ("they can go, we don't need them"); they are struck from the tables below. Not committed. Reference only: nothing here is copied from Empyrion, Reforged Eden 2 or Star Salvage Reborn, and GalHack's design doc wins wherever it differs from them. Names in the proposal are GalHack's own.
 
 How to read the confidence marks: **Measured** means I read it from a file on this machine. **Reported** means a web page, an in-game text mirror or a player said it, and I could not check it against files. Where I opened the page myself I say "read directly" and give the URL; where I only saw a search summary I say "search summary only". **Inferred** means my own conclusion.
@@ -205,7 +207,7 @@ Not installed here. Revised after a second research pass: the built-in browser o
 2. **Tools and Misc may rest, but only for two levels in a row.** They're small tabs and can't fill every level without padding. No level is quiet across the whole tree anyway, because rule 1 holds on two tabs.
 3. **About ten nodes a tab a level.** With 25 levels, each level has to carry more, so the limit is ten new nodes on one tab at one level. Level 1 and the first level of a new vessel class may go over, because a starter set is cheap and most of it is free. Structures goes over at level 1 (15, and 13 of those cost nothing) and at level 10 (15), where the figures put the third tiers (section 3b).
 4. **Every level offers more than the points can buy.** At each level from 2 to 24, the cost of everything open to you and not yet bought is more than the points you have, even if you've spent every point so far. So each level-up is a choice of what to take first. Level 25 closes the gap. A rule that each level's own new nodes must cost more than its own grant can't hold on every level, because those grants would then never add up to the tree's cost. So the test uses the running total, and the own-level version holds through most of the climb (section 3d).
-5. **The whole tree opens by level 25 from levels alone.** Total points granted by level 25 must be at least the total cost of the tree, deco included. Finds, missions and past-cap points only speed the player up.
+5. **The whole tree opens by level 25 from levels alone.** Total points granted by level 25 must be at least the total cost of the tree, deco included. Finds and past-cap points only speed the player up. Factions make demands; there are no missions or jobs (30 Nov, 4 Dec).
 6. **Every level is a real step.** A level always has at least one node that changes what you can do, not only a bigger number, on Structures or Weapons. A tier ladder never waits more than 8 levels for its next step.
 7. **Slower early progress is about xp, not about node spacing.** The cadence stays one or more new nodes a level, so the longer waits feel purposeful.
 8. **In the last five levels a tier can be a variant, not a new block:** an upgraded output, a bigger size, a quieter drive. That is cheap to author and still counts.
@@ -406,7 +408,7 @@ Notes:
 Settled, so not questions:
 
 - **Points:** the whole tree opens by max level, and the curve in section 3d does that from levels alone, with 25 as the cap.
-- **Point sources:** skill points come from levelling up. Levels alone must cover everything. If finds or missions ever pay points, they only speed the player up.
+- **Point sources:** skill points come from levelling up. Levels alone must cover everything. If finds ever pay points, they only speed the player up. Factions make demands; there are no missions or jobs (30 Nov, 4 Dec).
 - **Cyber modules:** outside the tree, found and consumed, for the whole crew.
 - **Cyber modules are hard to get, not late-game (owner's decision):** dangerous places hold them, at any level. Enough other late goals still need planning so the top of the game doesn't go quiet.
 

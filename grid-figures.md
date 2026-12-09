@@ -76,6 +76,8 @@ Dropped rungs: `GeneratorBA` (2x1x1, 2500 kW raw, level 3): dominated, about 1/4
 
 #### Fuel tanks
 
+Fuel tanks are retired (15 Nov, 4 Dec); these figures stay only as a source for core storage and capacitor tiers.
+
 | Tier | Empyrion source (grid) | Cells WxHxD | Mass kg | HP | Power working | idle | Capacity (kWh of fuel) | per cell | per tonne | per power | Unlock lvl | Recipe shape |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | fuel-tank-t1 | `FuelTankSVSmall` (SS) | 1x1x1 | 336 | - | 8 | - | 2,400 | 2,400 | 7,140 | 300 | 1 | 4 items: plates 25%, electronics 25%, advanced 50% |
@@ -337,10 +339,10 @@ Converted the same way as the ladders. A device with no `SizeInBlocks` is 1x1x1.
 | GalHack part | Empyrion source (grid) | Cells | Mass kg | HP | Power working / idle kW | Other stats | Unlock | Recipe shape |
 |---|---|---|---|---|---|---|---|---|
 | core | `Core` (X) | 1x1x1 | 140 | 250 | 5 | one core, no tiers; Empyrion hit points 250 | 1 | 8 items: electronics 100% |
-| cloning-bay | `CloneChamber` (MS) | 1x2x1 | 266 | - | 2.5 | footprint raised from Empyrion's 1x1x1: that block is a 2 m cube, and a 1 m cube would not hold a 1.8 m person; the hover version is 2x3x2 (`CloneChamberHV`, 890 kg raw, level 5) | 1 | 13 items: plates 77%, electronics 8%, advanced 15% |
+| cloning-bay (replaced by the cryopod) | `CloneChamber` (MS) | 1x2x1 | 266 | - | 2.5 | footprint raised from Empyrion's 1x1x1: that block is a 2 m cube, and a 1 m cube would not hold a 1.8 m person; the hover version is 2x3x2 (`CloneChamberHV`, 890 kg raw, level 5) | 1 | 13 items: plates 77%, electronics 8%, advanced 15% |
 | medical-bay | `MedicStationHV` (SS) | 2x2x1 | 1,040 | 158 | 80 | 2x2x1; the base version `MedicinelabMS` is 1x1x1, 13,500 kg raw, 15 kW | 7 | 8 items: machinery 50%, electronics 38%, advanced 12% |
 | gravity-generator | `GravityGeneratorMS` (MS) | 2x2x2 | 2,850 | 126 | 100 | 2x2x2, field radius 75 (raw). Smaller variants: 2x1x2 radius 50 (11,200 kg raw), 1x1x1 radius 25 (3,200 kg), 1x1x1 radius 12 (960 kg) | 7 | 17 items: machinery 76%, advanced 24% |
-| life-support | `OxygenStation` (MS) | 1x1x1 | 74.4 | - | 0.25 | refills the suit; level 3 in Empyrion; small-ship `OxygenStationSV` is 1x2x1, 70 kg raw | 3 | 16 items: machinery 50%, electronics 19%, advanced 31% |
+| life-support | `OxygenStation` (MS) | 1x1x1 | 74.4 | - | 0.25 | refills the suit (retired: Life Support gives air inside enclosed core structures, 4 Dec); level 3 in Empyrion; small-ship `OxygenStationSV` is 1x2x1, 70 kg raw | 3 | 16 items: machinery 50%, electronics 19%, advanced 31% |
 | refrigerator | `FridgeMS` (MS) | 1x1x1 | 18.8 | - | 0.62 | storage 1,750 SU raw; by volume one 1 m cell holds about 219 SU, rounded to 250 (estimate); small-ship `FridgeSV` 250 SU, 62 kg raw, level 3 | 1 | 36 items: plates 56%, electronics 36%, advanced 8% |
 | scanner | `DetectorCV` (MS) | 1x1x1 | 440 | 94.8 | 40 | range 6,000 m atmosphere, 24,000 m space; small-ship `DetectorSVT1` 3,500 and 14,000, 55 kg raw, 5 kW, level 5; same converted mass and power as this one | 7 | 81 items: plates 48%, electronics 47%, advanced 5% |
 | teleporter | `TeleporterBA` (MS) | 1x1x1 | 400 | 111 | 1,500 | 12,000 kW raw at the moment of sending; `TeleporterBAT1` 1,200 kW and 320 kg is the cheap form; capital `TeleporterCV` 6,000 kW, 2,500 kg. Idle draw none | 15 | 152 items: machinery 13%, electronics 11%, advanced 76% |

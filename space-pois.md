@@ -1,5 +1,7 @@
 # Space POIs
 
+*Superseded in part (9 Dec): a "cyber module chance" now reads as a found thing that reveals a tech branch (7 Dec). Keys, sealed or locked arsenals and strongrooms read as guarded by depth and guards, because every door opens by hand (no locks, 9 and 13 Nov). There are no missions (30 Nov, 4 Dec).*
+
 How GalHack fills planet orbits and deep space with places worth flying to. This builds on `docs/world-themes.md`, `docs/solar-systems.md`, `docs/sci-fi-inspirations.md` and the design doc, and reopens none of their decisions. It is a design only: no code has changed.
 
 How to read a theme entry, in the same spirit as `world-themes.md`:
@@ -1768,7 +1770,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Families: top: meridian_relay, broken_station. NEW: tug_train, truss_station.
 - Inside: New decks on old, labelled crates, a clean shift canteen.
 - Occ: FAC 75, SCV 15, EMP 10.
-- Hazards/rewards: Friendly; missions, repairs, a look at how the galaxy is recovering.
+- Hazards/rewards: Friendly; trade, repairs, a look at how the galaxy is recovering.
 - Fit: H | any | inner arm outer arm | U | no | any
 
 **D24. The Priced Wrecks** (`priced_wrecks`) - Everything here has a tag on it.
@@ -2015,7 +2017,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Families: top: derelict_freighter. NEW: beacon_mast.
 - Inside: A staged wreck, a hidden hatch.
 - Occ: GNG 60, EMP 30, BOT 10.
-- Hazards/rewards: An ambush with a tell; their stolen goods.
+- Hazards/rewards: Trappers in plain sight in the wreck from the start; their stolen goods.
 - Fit: any | gap | any | C | no | any
 
 **D51. The Last Call** (`last_call`) - Someone is really out there.
@@ -2731,7 +2733,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 
 `Orbiter` today has circular elements only, so comets, transfers and passers need one small extension: a path kind and two extra elements. All views then read them, as `StarSystem` promises.
 
-**The bubble, for deep movers only.** These can move faster than a small vessel's 130 m/s. Within about 1.5 km of one, the frame locks to the site: it stands still and the sky turns round it, so docking has no speed to match. Warp arrivals land in the bubble's frame.
+**The bubble, for deep movers only.** These can move faster than the 200 m/s space cap (15 Nov). Within about 1.5 km of one, the frame locks to the site: it stands still and the sky turns round it, so docking has no speed to match. Warp arrivals land in the bubble's frame.
 
 **Visitors are a fixed list.** POIs don't replenish, so a system rolls its visitors once: 0 to 3, each with a set window, from `Mix.Of(systemSeed, i)`. A visitor comes, leaves, and doesn't return. A claimed one stays where it was claimed, and anything looted stays looted. New ones come only through the maintenance sweep in decision 4.
 
@@ -2747,11 +2749,11 @@ Founders-age human things and Precursor things. These are the oldest and usually
 
 A family is a silhouette and a way to assemble it. It's not a place. The same `spin_ring` can be a hotel, a nursery, a prison or a lottery hall, because the role picks the rooms and the kit picks the look.
 
-**Size classes.** Block counts assume a hollow build on the 2 m grid, with decks only where rooms need them. They are targets to measure, not limits from code. `Derelicts.cs` today builds about 30 m hulls, class S.
+**Size classes.** Block counts assume a hollow build on the one 1 m block grid (12 Nov), with decks only where rooms need them. They are targets to measure, not limits from code. `Derelicts.cs` today builds about 30 m hulls, class S.
 
 | Size | Length | Blocks | How it's built |
 | --- | --- | --- | --- |
-| XS | Under 20 m | 20 to 150 | Often on the 0.5 m small grid: pods, satellites, capsules |
+| XS | Under 20 m | 20 to 150 | Often on the same 1 m grid: pods, satellites, capsules |
 | S | 20 to 60 m | 150 to 1,500 | One structure |
 | M | 60 to 150 m | 1,500 to 8,000 | One structure |
 | L | 150 to 400 m | 8,000 to 30,000 | One structure, with interior rooms built when the player gets close |

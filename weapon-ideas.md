@@ -1,5 +1,7 @@
 # Weapons design
 
+*Superseded in part (9 Dec): cyber modules and cyber slots are gone (7 Dec). Weapons are tree nodes bought with skill points and revealed by finds, so "unlocks at level N" reads as the node's place in the tree (4 Dec). Mount names are sizes, not classes (12 Nov).*
+
 Design pool for GalHack's arsenal. Not a commitment and not code. All names are original. Tropes are used freely, trademarked weapons are not, and nothing is copied from any game, film or book. Common nouns such as railgun or rocket launcher name the type; the in-game name is GalHack's own.
 
 ## 1. Summary

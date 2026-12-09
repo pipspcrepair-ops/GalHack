@@ -92,7 +92,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - Regions/infra: Concentric ring roads, a central government district, rail and skyway rings, power running dimly on automated plants.
 - POIs: top: ominous_tower, meridian_apartments, command_bunker, telecom_exchange, prison_block. NEW: ministry_hall, data_centre, archive_vault. Inside: ranked filing rooms, orders stamped "evacuate" and "do not evacuate" in rival stacks, an empty council chamber with a vote half taken.
 - Life/people: Rats and carrion fliers; faction patrols of Meridian remnants; sentry machines still guarding.
-- Hazards/rewards: Automated defences; data, archives, high-level keys.
+- Hazards/rewards: Automated defences; data, archives.
 - Fit: pre H > post M/L | ports A-B | R | no
 
 **9. Mining Lock-In** (`lockin`) - Every shaft sealed from outside.
@@ -571,7 +571,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - Regions/infra: Evacuation traffic still on the road; fortified towns on the front.
 - POIs: top: evacuation_camp, military_base, research_lab, hospital. NEW: bloom_scar, front_checkpoint. Inside: planning boards, half-burned records, medics still working.
 - Life/people: Military, refugees, Meridian remnants.
-- Hazards/rewards: The front itself; faction jobs and survey pay.
+- Hazards/rewards: The front itself; a faction's demands.
 - Fit: pre M/H > post M | ports B-D | R | no
 
 **60. Dream Salt** (`dream_salt`) - Sleepers who never left cryo.
@@ -853,7 +853,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - Regions/infra: A strip of resort towers, private strips, a monorail along the strip, generator farms.
 - POIs: top: exchange_market, abandoned_spaceport. NEW: casino_resort, hotel_tower. Inside: vaults, chips under glass, a roulette table still spinning slowly, a penthouse with a host still waiting.
 - Life/people: Gangs holding floors, machine croupiers, tourists' ghosts in lift logs.
-- Hazards/rewards: Vault traps; luxury goods, credit chips.
+- Hazards/rewards: Vault traps; luxury goods, trade tokens.
 - Fit: pre H > post L | ports B-D | R | S
 
 **90. School Holidays** (`school_holidays`) - Campuses.
