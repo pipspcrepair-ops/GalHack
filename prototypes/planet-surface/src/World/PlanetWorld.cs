@@ -287,8 +287,6 @@ public sealed partial class PlanetWorld
         double tEnd = Lap();
         LastTimes = $"map {tMap / 1000:F1} s, places {(tPlaces - tMap) / 1000:F1} s (plan {PoiSiting.LastPlanMs / 1000:F1}, layouts {PoiSiting.LastLayoutMs / 1000:F1}, seats {PoiSiting.LastSeatMs / 1000:F1} s), around {(tAround - tPlaces) / 1000:F1} s [{LastAroundTimes}], finish {(tEnd - tAround) / 1000:F1} s";
         var world = new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(roll), blasts) { Depth = depth, Layers = roll, Library = catalog?.Library, Context = context };
-        // Tests: build every place while the world loads, as a world did before places were built when wanted (to time one against the other).
-        if (BuildPlacesAtLoad) System.Threading.Tasks.Parallel.ForEach(pois, p => p.Build());
         // Its clock is its system's, whichever world of it this is.
         if (context.Share != null) world.Sky = world.Sky with { DayMinutes = context.Share.System.DayMinutes };
         return world;
@@ -298,14 +296,6 @@ public sealed partial class PlanetWorld
     static partial void PlanAround(PlanetSpec spec, PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile, LandingSite landing, List<TerrainStamp> stamps,
         PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, ref object around);
     static partial void FinishAround(PlanetSpec spec, PlanetTerrainSource source, List<PoiSite> pois, object around);
-
-    /// <summary>
-    /// A planet's world profile: rolled from its seed and kind, the first thing generated. Start
-    /// worlds were always inhabited (their survivors live among the old world's ruins). The same
-    /// spec always rolls the same profile.
-    /// </summary>
-    /// <summary>Tests only: build every place while the world loads (the old way), to time a load against.</summary>
-    public static bool BuildPlacesAtLoad;
 
     /// <summary>Where the last world's build time went, phase by phase (tests print it).</summary>
     public static string LastTimes = "";
