@@ -41,7 +41,7 @@ public partial class PoiTest : Node
             ("LootByRarity", LootByRarity, 5), ("LootByDepth", LootByDepth, 5), ("Carved", Carved, 4), ("Hidden", Hidden, 4),
             ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
             ("SeenWeighting", SeenWeighting, 5), ("RegrowthPolicy", RegrowthPolicy, 5), ("RevealDistances", RevealDistances, 5),
-            ("WorldPlacement", WorldPlacementCheck, 5), ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("StartWorlds", StartWorlds, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("StartSystems", StartSystems, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
+            ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("StartSystems", StartSystems, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
         };
         try
         {
@@ -543,9 +543,9 @@ public partial class PoiTest : Node
         Check(_lib.Families.Count >= 20 && _lib.Families.All(f => f.Variants.Count is >= 3 and <= 6),
             $"{_lib.Families.Count} families ({Arch.Count()} built by the architect, {_lib.Families.Count(f => f.Landmark)} hand-authored landmarks), " +
             $"each with 3 to 6 named layouts ({_lib.Families.Sum(f => f.Variants.Count)} layouts)");
-        Check(_lib.Rooms.Count >= 30 && _lib.Programs.Count >= 12 && _lib.Sites.Count >= 5 && _lib.Themes.Count >= 5,
+        Check(_lib.Rooms.Count >= 30 && _lib.Programs.Count >= 12 && _lib.Sites.Count >= 5,
             $"shared library: {_lib.Rooms.Count} room types, {_lib.Programs.Count} building programs, {_lib.Sites.Count} site plans, " +
-            $"{_lib.Kits.Count} style kits, {_lib.Themes.Count} placement themes");
+            $"{_lib.Kits.Count} style kits");
         Check(Enum.GetValues<Rarity>().Length == 5 && _lib.Families.Select(f => f.Rarity).Distinct().Count() >= 4,
             $"the five-step rarity ladder; families span {string.Join(", ", _lib.Families.Select(f => f.Rarity).Distinct().OrderBy(r => r))}");
         Check(_lib.Rosters.ContainsKey("raiders") && !Enum.GetNames<Faction>().Any(n => n.Equals("raiders", StringComparison.OrdinalIgnoreCase))
@@ -917,54 +917,25 @@ public partial class PoiTest : Node
         Check(Enum.GetValues<PopulationNow>().All(l => levels.GetValueOrDefault(l) > 0),
             $"who lives here now: {string.Join(", ", Enum.GetValues<PopulationNow>().Select(l => $"{l} {levels.GetValueOrDefault(l)}"))}");
 
-        int worlds = 0, noPrimary = 0, twoPrimaries = 0, wrongPrimary = 0, secondaries = 0, wrongSecondary = 0, exodusWorlds = 0, scrappy = 0, thin = 0, camps = 0, far = 0;
-        int overCap = 0, livingTooBig = 0, emptyWorlds = 0, emptyLiving = 0, tested = 0;
-        var theme = _lib.Themes.First(t => t.Id == "temperate");
-        for (ulong s = 0; tested < 80 && s < 4000; s++)
+        // Living places follow who lives here now: the states a world's profile allows a family (what every placer draws from) are
+        // living ones only for a place its people could keep, and none on an empty world.
+        int living = 0, livingTooBig = 0, emptyLiving = 0, emptyWorlds = 0;
+        for (ulong s = 0; s < 400; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 2], false);
-            // Enough exodus and empty worlds among them to mean something.
-            if (!w.Inhabited || (!w.Exodus && s % 5 != 0)) continue;
-            tested++;
-            var map = PlanetMap.GenerateWorld(Hash.Combine(0x5EEDUL, s), 120, 60, 80f, "ports");
-            var r = WorldPlacement.Place(_lib, map, theme, Hash.Combine(0x9A1EUL, s), profile: w);
-            worlds++;
-            var primaries = r.Pois.Where(p => p.Primary).ToList();
-            if (w.Starport != Starport.None && primaries.Count == 0) noPrimary++;
-            if (primaries.Count > 1) twoPrimaries++;
-            foreach (var p in primaries) if (p.Port != w.Starport) wrongPrimary++;
-            foreach (var p in r.Pois.Where(p => p.Port != null && !p.Primary))
-            {
-                secondaries++;
-                if (p.Port >= w.Starport) wrongSecondary++;
-            }
-            int living = r.Pois.Count(p => WorldProfile.Living(p.Family, p.State) && !WorldProfile.Unbuilt(p.Family));
-            if (living > w.LivingCap) overCap++;
-            foreach (var p in r.Pois.Where(p => WorldProfile.Living(p.Family, p.State) && !WorldProfile.Unbuilt(p.Family)))
-                if (!w.LivingFits(p.Family)) livingTooBig++;
-            if (w.Current == PopulationNow.None) { emptyWorlds++; emptyLiving += living; }
-            if (w.Exodus)
-            {
-                exodusWorlds++;
-                var main = primaries.FirstOrDefault();
-                var mine = r.Pois.Where(p => p.Family.Tags.Contains("scrappy") || p.Family.Tags.Contains("exodus")).ToList();
-                scrappy += mine.Count;
-                camps += r.Pois.Count(p => p.Family.Tags.Contains("evacuation"));
-                if (mine.Count < Math.Min(w.ScrappyPorts, 6)) thin++;
-                // Crowded round the main port: nearer it than the world's other places, on the whole.
-                if (main != null && mine.Count > 0)
+            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5], false);
+            if (!w.Inhabited) continue;
+            if (w.Current == PopulationNow.None) emptyWorlds++;
+            foreach (FamilyDef f in _lib.Families.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
+                for (int st = 0; st < f.StateWeights.Length; st++)
                 {
-                    float near = mine.Average(p => WorldPlacement.TorusDist(map, p.CellX, p.CellY, main.CellX, main.CellY));
-                    float all = r.Pois.Average(p => WorldPlacement.TorusDist(map, p.CellX, p.CellY, main.CellX, main.CellY));
-                    if (near > all * 1.1f) far++;
+                    if (w.StateWeights(f)[st] <= 0f || !WorldProfile.Living(f, (PoiState)st)) continue;
+                    living++;
+                    if (!w.LivingFits(f)) livingTooBig++;
+                    if (w.Current == PopulationNow.None) emptyLiving++;
                 }
-            }
         }
-        Check(noPrimary == 0 && twoPrimaries == 0 && wrongPrimary == 0, $"one main starport a world, of the world's class, over {worlds} worlds ({noPrimary} without, {twoPrimaries} with two, {wrongPrimary} of the wrong class)");
-        Check(wrongSecondary == 0, $"{secondaries} secondary ports, all of a lesser class ({wrongSecondary} not)");
-        Check(exodusWorlds > 5 && thin == 0 && far == 0 && camps >= exodusWorlds, $"exodus worlds crowd round their main port: {exodusWorlds} worlds, {scrappy} scrappy ports and {camps} evacuation camps ({thin} worlds thin, {far} not gathered round the port)");
-        Check(overCap == 0 && livingTooBig == 0 && emptyLiving == 0 && emptyWorlds > 0,
-            $"living places follow who lives here now: none on {emptyWorlds} empty worlds ({emptyLiving} found), {overCap} worlds over their cap, {livingTooBig} too big for their people");
+        Check(living > 0 && livingTooBig == 0 && emptyLiving == 0 && emptyWorlds > 0,
+            $"living places follow who lives here now: {living} living states the profiles allow, {livingTooBig} too big for their people, {emptyLiving} on {emptyWorlds} empty worlds");
         var plain = OrbitPlacement.Place(_lib, 77, null, Starport.B);
         var great = OrbitPlacement.Place(_lib, 77, null, Starport.A);
         Check(!plain.Any(o => o.Site.Port != Starport.None) && great.Count(o => o.Site.Port == Starport.A) >= 2, $"a class A port's orbital works hang over its world ({great.Count(o => o.Site.Port == Starport.A)}), and over no lesser port's");
@@ -1414,45 +1385,6 @@ public partial class PoiTest : Node
     }
 
     /// <summary>
-    /// Whole planets: places cover the map, each planet's themed set fills most of it and its
-    /// outliers stay inside the theme's data range, rare but always present.
-    /// </summary>
-    void WorldPlacementCheck()
-    {
-        int planets = 0, badShare = 0, noOutlier = 0, poorCover = 0, total = 0, outliers = 0;
-        var byRarity = new int[5];
-        int rareDupes = 0;
-        float worstCover = 1f;
-        string firstBad = "";
-        foreach (var theme in _lib.Themes)
-            for (int s = 0; s < 12; s++)
-            {
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s), 200, 100, 80f, theme.Id);
-                var r = WorldPlacement.Place(_lib, map, theme, Hash.Combine(0x91A7UL, (ulong)s));
-                planets++;
-                foreach (var p in r.Pois) byRarity[(int)p.Rarity]++;
-                rareDupes += r.Pois.Where(p => p.Rarity >= Rarity.Exotic).GroupBy(p => p.Family.Id).Count(g => g.Count() > 1);
-                int n = r.Pois.Count, o = r.Outliers;
-                total += n;
-                outliers += o;
-                float share = o / (float)n;
-                if (share < theme.OutlierMin - 1f / n || share > theme.OutlierMax + 1f / n) { badShare++; if (firstBad.Length == 0) firstBad = $" (first: {theme.Id} {o}/{n})"; }
-                if (o == 0) noOutlier++;
-                if (r.Pois.Any(p => !p.Outlier && !theme.Set.Any(t => t.Family == p.Family.Id))) badShare++;
-                // Cover: an 8 x 4 grid of regions over the whole planet.
-                var regions = new HashSet<(int, int)>(r.Pois.Select(p => (p.CellX * 6 / map.Width, p.CellY * 3 / map.Height)));
-                float cover = regions.Count / 18f;
-                worstCover = Math.Min(worstCover, cover);
-                if (cover < 0.9f) poorCover++;
-            }
-        Check(badShare == 0 && noOutlier == 0, $"themed sets and outliers: {planets} planets over {_lib.Themes.Count} themes, {total} places, {outliers} outliers " +
-                                               $"({outliers * 100f / total:F1}%); every planet's outlier share inside its theme's range and never zero{firstBad}");
-        Check(byRarity[0] > byRarity[1] && byRarity[1] > byRarity[2] && byRarity[2] > byRarity[3] && rareDupes == 0,
-            $"rarity in practice over {planets} planets: {byRarity[0]} common, {byRarity[1]} uncommon, {byRarity[2]} rare, {byRarity[3]} exotic, {byRarity[4]} unique; no exotic or unique family twice on a planet ({rareDupes})");
-        Check(poorCover == 0, $"placement covers the whole planet, not just the landing site: the worst planet has places in {worstCover:P0} of its 18 regions (6 by 3)");
-    }
-
-    /// <summary>
     /// The world profile decides what stands where: old-world places at the pre-collapse tech level,
     /// living places (settlements, a faction's places it holds) at the post-collapse level, nothing
     /// old on a world never inhabited, spaceport ruins only where the old starport was big enough and
@@ -1462,44 +1394,44 @@ public partial class PoiTest : Node
     /// </summary>
     void WorldProfiles()
     {
+        // Every family in every state a world's profile allows it (what every placer draws a state from), and the layout the
+        // profile picks for it there.
         int worlds = 0, places = 0, oldWrong = 0, livingWrong = 0, neverOld = 0, portWrong = 0, variantWrong = 0, ports = 0, same = 0;
         string first = "";
-        var theme = _lib.Themes.First(t => t.Id == "temperate");
+        var rng = new Rng(0x9F0FUL);
         for (ulong s = 0; s < 40; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid", s % 7 == 0);
-            if (WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid", s % 7 == 0) == w) same++;
-            var map = PlanetMap.GenerateWorld(Hash.Combine(0x5EEDUL, s), 120, 60, 80f, "profile");
-            var r = WorldPlacement.Place(_lib, map, s % 7 == 0 ? theme.AsStart() : theme, Hash.Combine(0x9A1EUL, s), profile: w);
+            string kind = s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid";
+            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind, false);
+            if (WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind, false) == w) same++;
             worlds++;
-            foreach (var p in r.Pois)
-            {
-                places++;
-                FamilyDef f = p.Family;
-                bool living = WorldProfile.Living(f, p.State);
-                string level = WorldProfile.Tag(w.LevelFor(f, p.State));
-                if (WorldProfile.Unbuilt(f)) continue;
-                if (!living && !w.Inhabited) { neverOld++; if (first.Length == 0) first = $" (first: old {f.Id} on a world never inhabited)"; }
-                if (f.Techs.Count > 0 && !f.Techs.Contains(level))
+            foreach (FamilyDef f in _lib.Families.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
+                for (int st = 0; st < f.StateWeights.Length; st++)
                 {
-                    if (living) livingWrong++; else oldWrong++;
-                    if (first.Length == 0) first = $" (first: {f.Id} {p.State} at {level}, belongs to {string.Join("/", f.Techs)})";
-                }
-                if (p.Variant.Tech.Length > 0 && p.Variant.Tech != level && f.Variants.Any(v => v.Tech == level)) variantWrong++;
-                if (f.Tier == PoiTier.Spaceport && !living)
-                {
+                    if (w.StateWeights(f)[st] <= 0f) continue;
+                    places++;
+                    var state = (PoiState)st;
+                    bool living = WorldProfile.Living(f, state);
+                    string level = WorldProfile.Tag(w.LevelFor(f, state));
+                    VariantDef v = f.Variants[w.Variant(f, state, rng)];
+                    if (!living && !w.Inhabited) { neverOld++; if (first.Length == 0) first = $" (first: old {f.Id} on a world never inhabited)"; }
+                    if (f.Techs.Count > 0 && !f.Techs.Contains(level))
+                    {
+                        if (living) livingWrong++; else oldWrong++;
+                        if (first.Length == 0) first = $" (first: {f.Id} {state} at {level}, belongs to {string.Join("/", f.Techs)})";
+                    }
+                    if (v.Tech.Length > 0 && v.Tech != level && f.Variants.Any(x => x.Tech == level)) variantWrong++;
+                    if (f.Tier != PoiTier.Spaceport || living) continue;
                     ports++;
                     if (w.Starport == Starport.None) portWrong++;
-                    Starport wanted = p.Port ?? w.Starport;
-                    int bestGap = f.Variants.Where(v => v.Port != null).Min(v => Math.Abs((int)v.Port!.Value - (int)wanted));
-                    if (p.Variant.Port != null && Math.Abs((int)p.Variant.Port.Value - (int)wanted) != bestGap) portWrong++;
+                    var sized = f.Variants.Where(x => x.Port != null && (x.Tech.Length == 0 || x.Tech == level)).ToList();
+                    if (v.Port != null && sized.Count > 0 && Math.Abs((int)v.Port.Value - (int)w.Starport) != sized.Min(x => Math.Abs((int)x.Port!.Value - (int)w.Starport))) portWrong++;
                 }
-            }
         }
         Check(same == worlds, $"the same seed rolls the same world profile ({same} of {worlds})");
-        Check(oldWrong == 0 && livingWrong == 0 && neverOld == 0 && variantWrong == 0,
-            $"content keeps to the right tech level over {worlds} worlds and {places} places: old-world places at the pre-collapse level ({oldWrong} wrong), living ones at the post-collapse level ({livingWrong} wrong), layouts for their level ({variantWrong} wrong), no old-world place on a world never inhabited ({neverOld}){first}");
-        Check(portWrong == 0 && ports > 0, $"spaceport ruins only where there was a starport, laid out for their class: {ports} placed, {portWrong} wrong");
+        Check(places > 0 && oldWrong == 0 && livingWrong == 0 && neverOld == 0 && variantWrong == 0,
+            $"content keeps to the right tech level over {worlds} worlds and {places} states their profiles allow: old-world places at the pre-collapse level ({oldWrong} wrong), living ones at the post-collapse level ({livingWrong} wrong), layouts for their level ({variantWrong} wrong), no old-world place on a world never inhabited ({neverOld}){first}");
+        Check(portWrong == 0 && ports > 0, $"spaceport ruins only where there was a starport, laid out for their class: {ports} allowed, {portWrong} wrong");
 
         // New on old: a faction's high-tech place on a world of modern ruins.
         var newOnOld = new WorldProfile { Inhabited = true, Population = 7, Starport = Starport.C, Trade = Trade.Industrial, Before = TechLevel.Mid, Now = TechLevel.High };
@@ -1521,7 +1453,7 @@ public partial class PoiTest : Node
     /// <summary>
     /// A century or two after the fall: old-world places hold no fresh food outside sealed, frozen
     /// or airless rooms; places worked today are new; trees grow through old ruins and unsheltered
-    /// timber has fallen in. Factories and farms pick the layout for the world's tech level.
+    /// timber has fallen in.
     /// </summary>
     void Ages()
     {
@@ -1546,53 +1478,22 @@ public partial class PoiTest : Node
                 timberStanding += p.Blocks.Blocks().Count(b => b.Block.Material == Gen.Material.Timber && b.Block.Role == Role.Roof && b.Cell.Y >= 0);
             }
         var farm = PoiFactory.Generate(_lib, _lib.Family("freeholder_farm"), 0, Rarity.Common, PoiState.Active, 3);
-        // Tech: on a world of each tech level, factories and farms take that level's layout.
-        int techMismatch = 0, techPlaced = 0;
-        foreach (var theme in _lib.Themes)
-            for (int s = 0; s < 4; s++)
-            {
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s + 90), 200, 100, 80f, theme.Id);
-                foreach (var p in WorldPlacement.Place(_lib, map, theme, Hash.Combine(0x7EC4UL, (ulong)s)).Pois.Where(p => p.Family.Variants.Any(v => v.Tech.Length > 0)))
-                {
-                    techPlaced++;
-                    if (p.Variant.Tech != theme.Tech && p.Family.Variants.Any(v => v.Tech == theme.Tech)) techMismatch++;
-                }
-            }
-        Check(rottenFood == 0 && farm.Age == Age.New && trees > 0 && blockTrees == 0 && badSpots == 0 && strayBloom == 0 && techMismatch == 0 && techPlaced > 0,
+        Check(rottenFood == 0 && farm.Age == Age.New && trees > 0 && blockTrees == 0 && badSpots == 0 && strayBloom == 0,
             $"long after the fall: {ruins} old-world places, no food in {oldCaches} of their unsealed caches ({sealedFood} sealed stores kept some), " +
-            $"{trees} spots left for trees ({badSpots} bad), {blockTrees} block trees, {strayBloom} Bloom blocks outside infested places, {timberStanding} unsheltered timber roof blocks still up; a worked freeholder farm is new ({farm.Age}); " +
-            $"factories and farms match their world's tech level ({techPlaced} placed, {techMismatch} wrong)");
+            $"{trees} spots left for trees ({badSpots} bad), {blockTrees} block trees, {strayBloom} Bloom blocks outside infested places, {timberStanding} unsheltered timber roof blocks still up; a worked freeholder farm is new ({farm.Age})");
     }
 
-    /// <summary>
-    /// What factions hold is mostly working ground: across many planets that aren't start worlds,
-    /// fortifications are at most about 15% of faction-held places, and at least five kinds of
-    /// faction-held place turn up. Every one has its core and defenders.
-    /// </summary>
+    /// <summary>A faction's working sites (its people, its core): every one has its core and its defenders.</summary>
     void FactionMix()
     {
-        int held = 0, forts = 0, noCore = 0;
-        var kinds = new HashSet<string>();
-        foreach (var theme in _lib.Themes.Where(t => !t.Match.Contains("fallen")))
-            for (int s = 0; s < 10; s++)
-            {
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s + 300), 200, 100, 80f, theme.Id);
-                foreach (var p in WorldPlacement.Place(_lib, map, theme, Hash.Combine(0xFAC7UL, (ulong)s)).Pois)
-                {
-                    if (!p.Family.HasCore(p.State) || p.State != PoiState.Active) continue;
-                    held++;
-                    kinds.Add(p.Family.Id);
-                    if (p.Family.Tags.Contains("fort")) forts++;
-                }
-            }
+        int noCore = 0, working = 0;
         foreach (var f in _lib.Families.Where(f => f.Core == CoreRule.Owned && f.Tags.Contains("working")))
         {
             var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, PoiState.Active, 5);
+            working++;
             if (!p.HasCore || (!p.Enemies.Any(e => e.Defender) && !f.Tags.Contains("civilian"))) noCore++;
         }
-        float share = held == 0 ? 1f : forts / (float)held;
-        Check(share <= 0.15f && kinds.Count >= 5 && noCore == 0,
-            $"faction ground is mostly working sites: {held} faction-held places, {forts} fortifications ({share:P0}, at most 15%), {kinds.Count} kinds ({string.Join(", ", kinds.OrderBy(k => k).Take(10))}); every working site has its core and defenders ({noCore} without)");
+        Check(working > 0 && noCore == 0, $"every working faction site has its core and defenders: {working} kinds, {noCore} without");
     }
 
     /// <summary>Settlements and civilian places: activity spots, links, routes, people with roles and gaits, a mood, animals by tech level, an area.</summary>
@@ -1774,39 +1675,6 @@ public partial class PoiTest : Node
         }
         Check(hanging > 0 && loose == 0 && longRuns == 0 && buried == 0 && sideways == 0,
             $"cables and tendrils: {hanging} hanging things in {places} places, every one hangs straight down from an anchor above it; {loose} in mid-air, {longRuns} runs over 16 m, {buried} in the ground, {sideways} strung sideways");
-    }
-
-    /// <summary>Start worlds: no faction holds ground (faction places only as ruins), no cores, no defenders; the rest stays.</summary>
-    void StartWorlds()
-    {
-        int planets = 0, places = 0, held = 0, cores = 0, guards = 0, ruins = 0, gangs = 0, spawned = 0;
-        foreach (var theme in _lib.Themes)
-            for (int s = 0; s < 6; s++)
-            {
-                var start = theme.AsStart();
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s + 50), 200, 100, 80f, theme.Id);
-                var r = WorldPlacement.Place(_lib, map, start, Hash.Combine(0x57A27UL, (ulong)s));
-                planets++;
-                foreach (var p in r.Pois)
-                {
-                    places++;
-                    if (ThemeDef.FactionOwned(p.Family) && p.State != PoiState.Ruined) held++;
-                    if (p.Family.HasCore(p.State)) cores++;
-                    if (ThemeDef.FactionOwned(p.Family)) ruins++;
-                    if (p.Family.Tags.Contains("gang")) gangs++;
-                }
-                // Spawn a few and look: no core block, no faction defender.
-                foreach (var p in r.Pois.Take(3))
-                {
-                    var inst = PoiFactory.Generate(_lib, p.Family, p.Family.Variants.IndexOf(p.Variant), p.Rarity, p.State, p.SpawnSeed);
-                    spawned++;
-                    if (inst.HasCore || inst.Blocks.Blocks().Any(b => b.Block.Type == BlockType.Core)) cores++;
-                    if (ThemeDef.FactionOwned(p.Family) && inst.Enemies.Any(e => e.Kind is EnemyKind.Guard or EnemyKind.Turret)) guards++;
-                }
-            }
-        Check(held == 0 && cores == 0 && guards == 0,
-            $"start worlds: {planets} planets, {places} places, none held by a faction ({ruins} faction places only as ruins), no cores, " +
-            $"no faction defenders in {spawned} spawned; gang forts stay ({gangs}){(held + cores + guards > 0 ? $"; {held} held, {cores} cores, {guards} with guards" : "")}");
     }
 
     /// <summary>Start systems: plenty of wrecks in orbit and nearby, mostly salvage and lower danger, no live faction.</summary>

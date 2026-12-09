@@ -48,7 +48,6 @@ public sealed class PoiLibrary
     public Dictionary<string, SiteDef> Sites = new();
     /// <summary>Kinds of place as data, planned fresh for every spawn (data/place-types.txt).</summary>
     public List<PlaceType> Types = new();
-    public List<ThemeDef> Themes = new();
     /// <summary>World types, themes, features and presences (data/world-layers.txt): a world rolls one of each kind it can and they combine.</summary>
     public List<WorldLayer> Layers = new();
     /// <summary>Places in space and how a system's space is filled (data and siting only for now).</summary>
@@ -109,7 +108,6 @@ public sealed class PoiLibrary
             else if (name.EndsWith("programs.txt", StringComparison.Ordinal)) lib.Programs = ArchParser.Programs(text, name);
             else if (name.EndsWith("sites.txt", StringComparison.Ordinal)) lib.Sites = ArchParser.Sites(text, name);
             else if (name.EndsWith("place-types.txt", StringComparison.Ordinal)) lib.Types = PlaceType.Parse(text, name);
-            else if (name.EndsWith("themes.txt", StringComparison.Ordinal)) lib.Themes = ThemeParser.Parse(text, name);
             else if (name.EndsWith("world-layers.txt", StringComparison.Ordinal)) lib.Layers = LayerParser.Parse(text, name);
             else if (name.EndsWith("sigils.txt", StringComparison.Ordinal)) lib.Sigils = SigilDef.Parse(text, name);
             else if (name.EndsWith("orbit.txt", StringComparison.Ordinal)) OrbitParser.Parse(text, name, lib.SpaceSites, lib.OrbitThemes);
@@ -192,9 +190,6 @@ public sealed class PoiLibrary
             foreach (string n in r.Near.Concat(r.Avoid))
                 if (!Rooms.ContainsKey(n)) throw new FormatException($"room {r.Id}: near/avoid names unknown room '{n}'");
         if (Rooms.Count > 0 && !Rooms.ContainsKey("vault")) throw new FormatException("rooms.txt needs a 'vault' room");
-        foreach (var t in Themes)
-            foreach (var (fam, _) in t.Set)
-                if (!Families.Any(f => f.Id == fam)) throw new FormatException($"theme {t.Id}: no family '{fam}'");
     }
 
     static Dictionary<string, List<string>> ParseSections(string text)

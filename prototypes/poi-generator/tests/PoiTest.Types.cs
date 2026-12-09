@@ -235,17 +235,15 @@ public partial class PoiTest
     /// <summary>
     /// The port a world gets by the age that built it, over fresh profiles: a spaceport of its class where that age was high
     /// (large for class A, medium for B and C, small for D and E, smaller only where the world is too small), a makeshift
-    /// launch site where it was medium, its airstrip where low; never a port of a later age than the one that built it; and
-    /// on placed worlds, the main port that family, a medium world's lesser ports airfields.
+    /// launch site where it was medium, its airstrip where low; never a port of a later age than the one that built it.
     /// </summary>
     void PortTypes()
     {
         var rand = new Random();
         var seen = new Dictionary<string, int>();
-        int wrong = 0, placedWrong = 0, lesserAirfields = 0, worlds = 0;
+        int wrong = 0;
         string first = "";
         string[] kinds = { "temperate", "arid", "ice", "lava", "alien" };
-        var theme = _lib.Themes.First(t => t.Id == "temperate");
         for (int k = 0; k < 1500; k++)
         {
             WorldProfile w = WorldProfile.Roll(FreshSeed(rand), kinds[k % 5], false);
@@ -264,20 +262,10 @@ public partial class PoiTest
             }
             seen[got] = seen.GetValueOrDefault(got) + 1;
             if (got != want) { wrong++; if (first == "") first = $" (first: {w.Starport}, {w.Before} then {w.Now}: got {got}, wants {want})"; }
-            // Placed, a few of them.
-            if (k % 25 != 0) continue;
-            worlds++;
-            var map = PlanetMap.GenerateWorld(FreshSeed(rand), 120, 60, 80f, "ports");
-            var r = WorldPlacement.Place(_lib, map, theme, FreshSeed(rand), profile: w);
-            foreach (var p in r.Pois.Where(p => p.Port != null))
-            {
-                if (p.Primary && p.Family != fam) placedWrong++;
-                if (!p.Primary && fam.Lesser is { } l && w.LesserPort(_lib, fam).Id == l) { if (p.Family.Id == l) lesserAirfields++; else placedWrong++; }
-            }
         }
         GD.Print("      " + string.Join(", ", seen.OrderBy(x => x.Key).Select(x => $"{x.Key} {x.Value}")));
-        Check(wrong == 0 && placedWrong == 0 && new[] { "port_large", "port_medium", "port_small", "launch_site", "airfield" }.All(id => seen.Keys.Any(x => x.Contains(id))) && lesserAirfields > 0,
-            $"ports by the age that built them: spaceports by class on high-tech worlds, makeshift launch sites and their airports on medium ones, airstrips on low ({wrong} wrong{first}); on {worlds} placed worlds the main port that family ({placedWrong} not), {lesserAirfields} lesser ports airfields");
+        Check(wrong == 0 && new[] { "port_large", "port_medium", "port_small", "launch_site", "airfield" }.All(id => seen.Keys.Any(x => x.Contains(id))),
+            $"ports by the age that built them: spaceports by class on high-tech worlds, makeshift launch sites and their airports on medium ones, airstrips on low ({wrong} wrong{first})");
     }
 
     /// <summary>What each world size gets of each type (for the owner to approve), and what a sketch costs: it is all a type adds to a world's load.</summary>
