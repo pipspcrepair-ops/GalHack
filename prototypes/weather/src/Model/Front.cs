@@ -18,6 +18,10 @@ public enum FrontKind
 /// itself (<see cref="Period"/> long), and it comes round again every <see cref="Spacing"/> metres
 /// across the world: every point measures itself against the nearest copy. The edge's bows, bays
 /// and lobes are whole waves along that period, so nothing about it has a seam anywhere.
+///
+/// It is read from the world's seed and the galaxy clock (<see cref="WeatherSim.Front"/>): its shape is
+/// fixed when its weather is rolled, and where it stands is where its line was at <see cref="Since"/>
+/// moved on at its speed.
 /// </summary>
 public sealed class Front
 {
@@ -64,7 +68,25 @@ public sealed class Front
     /// <summary>0 to 1: growing as it comes into sight, fully grown, fading once its weather has gone.</summary>
     public float Strength { get; internal set; }
 
+    /// <summary>Where <see cref="Centre"/> stood at the time <see cref="Since"/> (a galaxy clock's seconds): it stands at that moved on at its speed.</summary>
+    public Vector3 Origin { get; internal set; }
+    public double Since { get; internal set; }
+
     public Vector3 Velocity => new(Heading.X * Speed, 0f, Heading.Y * Speed);
+
+    /// <summary>Its centre at a time.</summary>
+    public Vector3 CentreAt(double time) => Origin + Velocity * (float)(time - Since);
+
+    /// <summary>Stands it where it is at a time, this strong.</summary>
+    internal Front Read(double time, float strength)
+    {
+        Centre = CentreAt(time);
+        Strength = strength;
+        return this;
+    }
+
+    /// <summary>How far ahead of its edge a point is at a time (negative behind it), against the nearest copy then.</summary>
+    public float AheadAt(Vector3 p, double time) => Local(p, CentreAt(time)).ahead;
 
     /// <summary>How far ahead of the leading edge its open air reaches before the next copy's storm: half the spacing less the bows.</summary>
     public float Reach => Spacing * 0.5f - Bow;
@@ -77,9 +99,11 @@ public sealed class Front
     }
 
     /// <summary>A point against the nearest copy of the front: how far along its line, and how far ahead of its edge (negative behind, under the storm).</summary>
-    public (float along, float ahead) Local(Vector3 p)
+    public (float along, float ahead) Local(Vector3 p) => Local(p, Centre);
+
+    (float along, float ahead) Local(Vector3 p, Vector3 centre)
     {
-        float dx = p.X - Centre.X, dz = p.Z - Centre.Z;
+        float dx = p.X - centre.X, dz = p.Z - centre.Z;
         float u = -dx * Heading.Y + dz * Heading.X, s = dx * Heading.X + dz * Heading.Y;
         float j = MathF.Round(s / Spacing);
         u -= j * Shear;

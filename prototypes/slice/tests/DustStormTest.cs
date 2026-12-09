@@ -14,11 +14,11 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Dust storms are places, on real rolled worlds (fresh every run, never a pinned seed), the weather
-/// model alone. On dry worlds that can make them: they form over dry loose ground upwind of you and
-/// roll in on their wind; outside one the world's own sky, wind and visibility hold, inside it the
+/// model alone. On dry worlds that can make them: they form over dry loose ground and roll on their
+/// wind, where the world's seed and the clock put them (read again at the same time, the same storms); outside one the world's own sky, wind and visibility hold, inside it the
 /// visibility falls to near nothing; its hazards (gale, solar cut, heat, the depth the fallout reads
-/// by, the warning) hold only inside; and none outlives its life, more stand than the rules allow, or
-/// costs an allocation to read. Worlds whose weather has no dust storm never get one.
+/// by, the warning) hold only inside; and none outlives its life, more stand round you than the rules allow
+/// on average, or costs an allocation to read. Worlds whose weather has no dust storm never get one.
 ///
 /// Run: --headless --path prototypes/slice res://tests/DustStormTest.tscn
 /// </summary>
@@ -48,7 +48,9 @@ public partial class DustStormTest : Node
         return new World(spec, map, SurfaceWeather.LandOf(map, _data.Regions));
     }
 
-    WeatherSim Sim(World w) => new(_data, SurfaceWeather.ArchetypeFor(w.Spec), (ulong)_rng.NextInt64())
+    WeatherSim Sim(World w) => Sim(w, (ulong)_rng.NextInt64());
+
+    WeatherSim Sim(World w, ulong seed) => new(_data, SurfaceWeather.ArchetypeFor(w.Spec), seed)
     {
         Land = w.Land, WorldSize = new Vector2((float)w.Map.WidthMeters, (float)w.Map.HeightMeters), MeanWarmth = w.Map.Temperature.Average(),
         GroundHeight = (x, z) => MathF.Max(0f, w.Map.Sample(w.Map.Elevation, Mathx.WrapX(x, w.Map.WidthMeters), Mathx.Wrap(z, w.Map.HeightMeters))),
@@ -84,7 +86,9 @@ public partial class DustStormTest : Node
         GD.Print($"  (dusty kinds: {string.Join(", ", dusty.Select(t => t.Id))}; the rest: {string.Join(", ", still.Select(t => t.Id))})");
 
         // ---- Worlds that make dust storms ----
-        int dry = 0, born = 0, bornOff = 0, bornDownwind = 0, probed = 0, maxCount = 0, offPace = 0;
+        int dry = 0, born = 0, bornOff = 0, reread = 0, rereadOff = 0, probed = 0, maxNear = 0, offPace = 0;
+        double nearSum = 0;
+        int nearSamples = 0;
         int badInside = 0, badOutside = 0, warnedInside = 0, warnedBeside = 0, readsAllocated = 0;
         float oldest = 0f;
         var notes = new List<string>();
@@ -98,27 +102,39 @@ public partial class DustStormTest : Node
                 continue;
             }
             dry++;
-            var birth = new Dictionary<int, (Vector3 at, double time)>();
+            WeatherSim twin = Sim(w, sim.Seed); // the same world read only now and then: a parked one, or one seen from orbit
+            var birth = new Dictionary<int, Vector3>();
             var done = new HashSet<int>();
-            for (int i = 0; i < 2 * 3600; i++)
+            int probedBefore = probed;
+            for (int i = 0; i < 2 * 3600 || probed == probedBefore && i < 6 * 3600; i++) // two hours, and on to six till one is probed
             {
                 sim.Step(1f, observer);
-                maxCount = Math.Max(maxCount, sim.DustStorms.Count);
+                int near = sim.DustStorms.Count(d => DustStorm.Apart(d.Position, observer, sim.WorldSize).Length() <= r.Range);
+                maxNear = Math.Max(maxNear, near);
+                if (sim.SegmentAt(sim.Time).Kind == WeatherKind.DustStorm) { nearSum += near; nearSamples++; }
+                if (i % 300 == 299)
+                {
+                    twin.At(sim.Time);
+                    reread++;
+                    bool same = twin.DustStorms.Count == sim.DustStorms.Count && sim.DustStorms.All(d => twin.DustStorms.Any(e =>
+                        e.Id == d.Id && DustStorm.Apart(e.Position, d.Position, sim.WorldSize).Length() < 0.01f && MathF.Abs(e.Strength - d.Strength) < 1e-4f));
+                    if (!same) rereadOff++;
+                }
                 Segment s = sim.SegmentAt(sim.Time);
                 bool calm = Calm(s.Kind) && Calm(s.FromKind) && sim.Front == null; // the world's own weather gives no gale, murk or cut of its own
                 foreach (DustStorm d in sim.DustStorms)
                 {
                     oldest = MathF.Max(oldest, d.Age);
-                    if (!birth.TryGetValue(d.Id, out var b))
+                    if (!birth.TryGetValue(d.Id, out Vector3 was))
                     {
-                        birth[d.Id] = (d.Position, sim.Time);
+                        birth[d.Id] = d.Position;
                         born++;
-                        if (Loose(w, d.Position) < r.FormGround) bornOff++;
-                        if (d.Local(observer, sim.WorldSize).X < 0f) bornDownwind++; // the observer must stand ahead of it: it comes to them
+                        if (Loose(w, d.Position - d.Velocity * d.Age) < r.FormGround) bornOff++; // where it was born, not where it has rolled since
                         continue;
                     }
-                    float went = (d.Position - b.at).Length(), should = d.Speed * (float)(sim.Time - b.time);
-                    if (MathF.Abs(went - should) > 0.01f * should + 0.5f) offPace++;
+                    birth[d.Id] = d.Position;
+                    Vector2 went = DustStorm.Apart(d.Position, was, sim.WorldSize); // over the last second, the way it heads
+                    if ((went - d.Heading * d.Speed).Length() > 0.01f * d.Speed + 0.01f) offPace++;
                     if (!calm || d.Strength < 0.99f || !done.Add(d.Id)) continue;
 
                     probed++;
@@ -149,7 +165,7 @@ public partial class DustStormTest : Node
         Check(dry >= 3, $"three dry worlds that make dust storms rolled ({dry})");
         Check(born >= dry, $"dust storms formed on them over two hours each ({born})");
         Check(bornOff == 0, $"every one formed over dry loose ground ({bornOff} off it)");
-        Check(bornDownwind == 0, $"every one formed upwind of the observer, so its wall comes to them ({bornDownwind} downwind)");
+        Check(reread > 0 && rereadOff == 0, $"the same world read only at those times has the same storms, where and as strong ({rereadOff} of {reread} reads differed)");
         Check(offPace == 0, $"each rolls on at its own speed the way its wind blows, no drift ({offPace} samples off pace)");
         Check(probed >= dry, $"grown storms probed in and out while the world's own weather was fair ({probed})");
         Check(badInside == 0, $"inside one: depth 1, visibility under 60 m, dust, its gale, solar cut to its own, heat ({badInside} not){Note(notes, "inside")}");
@@ -157,7 +173,8 @@ public partial class DustStormTest : Node
         Check(warnedInside == probed, $"the visor's dust storm sign inside every one ({warnedInside} of {probed})");
         Check(warnedBeside == 0, $"and none for a storm 400 m to one side, out of its path ({warnedBeside})");
         Check(readsAllocated == 0, $"reading the weather by a storm allocates nothing ({readsAllocated} probes did)");
-        Check(maxCount <= r.MaxStorms, $"never more than {r.MaxStorms} at once ({maxCount})");
+        if (nearSamples == 0) Check(false, "SET-UP MISS, no dust storm weather in the runs to count storms in");
+        else Check(nearSum / nearSamples <= r.MaxStorms, $"no more than {r.MaxStorms} stand within {r.Range / 1000f:F0} km of you on average while it is the weather ({nearSum / nearSamples:F2}, {maxNear} at most)");
         Check(oldest <= r.LifeMax + r.FadeSeconds + 1f, $"none outlives its life and its fading ({oldest:F0} s oldest, at most {r.LifeMax + r.FadeSeconds:F0})");
 
         // A jump straight into a dust storm over dry ground stands one over the observer; a jump out of it leaves none.

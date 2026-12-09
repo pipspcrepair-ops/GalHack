@@ -166,16 +166,18 @@ public partial class ClimateTest : Node
                 {
                     strikes++;
                     foreach (StormCell c in sky.Cells)
-                        if (new Vector2(e.Position.X - c.Position.X, e.Position.Z - c.Position.Z).Length() < c.Radius) { underCell++; break; }
+                        if (DustStorm.Apart(e.Position, c.Position, sky.WorldSize).Length() < c.Radius) { underCell++; break; }
                 }
             yield return 0;
         }
         Check(strikes > 0 && underCell == strikes, $"lightning comes from the cells: {underCell} of {strikes} strikes under one");
 
         Tornado funnel = sky.SpawnTornado(off.Position, off.Position);
-        Check(sky.Cells.Any(c => c.Funnel == funnel), "a funnel hangs from a cell");
+        bool Towered() => Zone.Weather.Drawn.Any(t => t.Funnel && DustStorm.Apart(t.At, funnel.Position, sky.WorldSize).Length() < 5f);
+        foreach (int x in _drive.Wait(2)) yield return x;
+        bool towered = Towered();
         foreach (int x in _drive.Wait(30)) yield return x;
-        Check(sky.Cells.Any(c => c.Funnel == funnel && new Vector2(c.Position.X - funnel.Position.X, c.Position.Z - funnel.Position.Z).Length() < 1f), "and the cell stays over it");
+        Check(towered && Towered(), $"a funnel has its storm's tower over it, and the tower stays over it ({(towered ? "drawn" : "none")} at once, {(Towered() ? "drawn" : "none")} 30 ticks on; {Zone.Weather.Drawn.Count} towers drawn)");
         sky.ClearTornadoes();
 
         // The storm's own strikes and thunder gone first: this one is counted alone.

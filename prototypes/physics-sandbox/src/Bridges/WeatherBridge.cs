@@ -10,8 +10,8 @@ using N = System.Numerics;
 namespace PhysicsSandbox.Bridges;
 
 /// <summary>
-/// The bridge between the weather prototype and the shared physics module. Each tick it steps
-/// the weather model around the player, copies its tornadoes into weather's force module (via
+/// The bridge between the weather prototype and the shared physics module. Each tick it reads
+/// the weather at its clock and steps its hazards round the world's interest points, copies its tornadoes into weather's force module (via
 /// weather's own Glue), and lets the force module push every tracked body, its pushes landing
 /// on the one force path as <see cref="ForceKind.Weather"/>.
 ///
@@ -36,6 +36,9 @@ public sealed class WeatherBridge : IForceProvider
 
     readonly List<(ulong Key, N.Vector3 At)> _points = new();
     readonly List<HazardPoint> _at = new();
+
+    /// <summary>The clock the weather is read at, s: the galaxy clock in the game (ARCHITECTURE.md 8). Null: the weather's own, a tick on each step.</summary>
+    public System.Func<double> Clock;
 
     /// <summary>Weather off: no wind, no tornadoes (the force module still steps).</summary>
     public bool Calm;
@@ -75,7 +78,7 @@ public sealed class WeatherBridge : IForceProvider
         Points(_points);
         _at.Clear();
         foreach (var (key, p) in _points) _at.Add(new HazardPoint(key, new GVector3(p.X, p.Y, p.Z)));
-        Sim.Step(dt, _at);
+        Sim.Step(dt, Clock?.Invoke() ?? Sim.Time + dt, _at);
         Glue.Sync(Sim, Forces);
         if (Calm) Forces.Vortices.Clear();
         Forces.Step(dt);

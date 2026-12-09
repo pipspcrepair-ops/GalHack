@@ -415,11 +415,12 @@ public partial class Staging
         IEnumerable<int> Frame(string name, Vector3 at, float ahead, float eyeUp, float turn, float pitch) => FrameWay(name, at, ahead, eyeUp, turn, pitch, toward);
         IEnumerable<int> FrameWay(string name, Vector3 at, float ahead, float eyeUp, float turn, float pitch, Vector3 toward)
         {
-            d.Heading = new Vector2(-toward.X, -toward.Z); // coming at the eye, whichever way it looks
             _game.Survivor.PlaceOutside((at - toward * 3f + Vector3.Up).ToNumerics()); // just behind the eye, out of the frame
             foreach (int x in _drive.UntilSettled()) yield return x;
             Vector3 eye = _game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * eyeUp;
-            d.Position = new Vector3(eye.X, 0f, eye.Z) + toward * (ahead + d.HalfLength);
+            // Placed again, the same storm, coming at the eye whichever way it looks.
+            sim.ClearDustStorms();
+            d = sim.AddDustStorm(new Vector3(eye.X, 0f, eye.Z) + toward * (ahead + d.HalfLength), 1f, new Vector2(-toward.X, -toward.Z) * sim.Data.State(WeatherKind.DustStorm).WindSpeed);
             Vector3 look = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn));
             _game.FixedCamera = new Transform3D(Basis.LookingAt(look * MathF.Cos(pitch) + Vector3.Up * MathF.Sin(pitch), Vector3.Up), eye);
             foreach (int x in _drive.Wait(60)) yield return x;

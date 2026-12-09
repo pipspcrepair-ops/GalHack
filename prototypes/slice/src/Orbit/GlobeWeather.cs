@@ -46,7 +46,7 @@ public sealed class GlobeWeather
     int _newest, _next;
     double _clock, _passStarted, _lastDone, _every = LeastPeriod;
     ShaderMaterial _sheet;
-    double _lastStep = -1;
+    int _lastStep = -1;
     readonly Vector4[] _strikes = new Vector4[4];
     int _strikeAt;
 
@@ -112,11 +112,13 @@ public sealed class GlobeWeather
 
     /// <summary>
     /// One drawn frame: a few more texels of the pass under way, the sheet's blend and clock, the sky's
-    /// own noise and drift, and any strike that has just come down. <paramref name="sim"/> null: no weather.
+    /// own noise and drift, and any strike that has just come down. The weather is read at <paramref name="now"/>,
+    /// the galaxy clock: a parked world's too, as its surface would find it. <paramref name="sim"/> null: no weather.
     /// A new pass starts no sooner than <paramref name="every"/> seconds after the last began.
     /// </summary>
-    public void Update(float dt, WeatherSim sim, SkyRig sky, Color dust, double every = LeastPeriod)
+    public void Update(float dt, double now, WeatherSim sim, SkyRig sky, Color dust, double every = LeastPeriod)
     {
+        if (sim.Time != now) sim.At(now); // a running world's surface reads it each tick already
         _every = Math.Max(every, LeastPeriod);
         long started = Stopwatch.GetTimestamp();
         _clock += dt;
@@ -228,8 +230,8 @@ public sealed class GlobeWeather
     /// <summary>The strikes the weather has just let down, for the sheet to flash where they fell.</summary>
     void Strikes(WeatherSim sim)
     {
-        if (sim.Time == _lastStep) return;
-        _lastStep = sim.Time;
+        if (sim.Steps == _lastStep) return;
+        _lastStep = sim.Steps;
         foreach (WeatherEvent e in sim.Events)
         {
             if (e.Kind != WeatherEventKind.LightningStrike) continue;
@@ -262,8 +264,7 @@ public sealed class GlobeWeather
         Conditions c = sim.Current;
         foreach (StormCell cell in sim.Cells)
         {
-            // As SurfaceWeather.SyncCells hands them to the sky.
-            if (_cells.Count >= 4) break;
+            // Every one on the world, as SurfaceWeather.SyncCells hands those nearest to the sky.
             float strength = cell.Strength * c.Cellular;
             if (strength < 0.04f) continue;
             _cells.Add(new Cell(new Vector2(Wrap(cell.Position.X, MapSize.X), Wrap(cell.Position.Z, MapSize.Y)), cell.Radius, strength));

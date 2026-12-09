@@ -7,7 +7,8 @@ namespace Weather.Model;
 /// A dust storm: a body of lifted dust kilometres across that rolls over the land on its own wind,
 /// its leading edge a wall. It forms over dry loose ground, grows, is fed while it runs over such
 /// ground and dies away off it or when its life is spent. Inside it the dust storm's weather holds,
-/// as deep as you are in; outside it the world's own sky and visibility do.
+/// as deep as you are in; outside it the world's own sky and visibility do. Where it is and how strong
+/// is read from the world's seed and the galaxy clock (<see cref="WeatherSim.DustStorms"/>).
 /// </summary>
 public sealed class DustStorm
 {
@@ -17,7 +18,7 @@ public sealed class DustStorm
     public Vector3 Position { get; internal set; }
 
     /// <summary>The way it moves, a unit vector on the XZ plane (x, z): its own wind's.</summary>
-    public Vector2 Heading { get; internal set; }
+    public Vector2 Heading { get; init; }
     public float Speed { get; init; }
 
     /// <summary>Half its footprint across its way and along it, metres, and how tall it stands.</summary>
@@ -95,7 +96,7 @@ public sealed class DustStorm
 /// <summary>How dust storms live, from data/weather.json.</summary>
 public sealed class DustStormRules
 {
-    /// <summary>The most at once round the observer.</summary>
+    /// <summary>How many stand within <see cref="Range"/> of a spot on average, while dust storms are the weather.</summary>
     public int MaxStorms { get; set; } = 2;
 
     public float HalfWidthMin { get; set; } = 1800f;
@@ -108,19 +109,14 @@ public sealed class DustStormRules
     public float HeightMax { get; set; } = 850f;
     public float Edge { get; set; } = 350f;
 
-    /// <summary>It forms this far upwind of the observer, metres (its leading edge's distance), so its wall is watched coming.</summary>
-    public float FormNear { get; set; } = 2500f;
-    public float FormFar { get; set; } = 5500f;
-
     /// <summary>Its speed as a share of its wind's.</summary>
     public float DriftShare { get; set; } = 0.55f;
     public float GrowSeconds { get; set; } = 60f;
     public float FadeSeconds { get; set; } = 90f;
     public float LifeMin { get; set; } = 420f;
     public float LifeMax { get; set; } = 840f;
-    public float SpawnEvery { get; set; } = 25f;
 
-    /// <summary>Gone once its middle is this far from the observer, metres.</summary>
+    /// <summary>The reach <see cref="MaxStorms"/> stand within, metres; a dust storm is warned of out to it.</summary>
     public float Range { get; set; } = 12000f;
 
     /// <summary>Dry loose ground (<see cref="Regions.DustGround"/>) it forms over, and keeps being fed over.</summary>

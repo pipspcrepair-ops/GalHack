@@ -136,7 +136,6 @@ public partial class Staging
         eye.Y = MathF.Max(_game.Zone.Grounds.Natural(eye.X, eye.Z), 0f) + (float)Num("up", 30);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(eye.X, eye.Z) + Vector3.Up).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
-        sim.AddCell(plain, 1f, first: true);
         var (rules2, shape) = sim.Roll(sim.Current.WindSpeed);
         rules2.Speed = 0.5f;
         Tornado t = sim.SpawnTornado(plain, plain + toMountain * 100f, (rules2, sim.Data.Tornado.Shapes.First(s => s.Shape == Enum.Parse<TornadoShape>(_args.GetValueOrDefault("shape", "Wedge")))));

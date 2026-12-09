@@ -511,7 +511,7 @@ public partial class GlobeTest : Node
         var heading = new Vector3(f.Heading.X, 0f, f.Heading.Y);
         float along = f.Along(observer);
         Vector3 edge = f.EdgeAt(along, observer);
-        var cells = sim.Cells.Where(c => c.Strength * sim.Current.Cellular >= 0.04f).Take(4)
+        var cells = sim.Cells.Where(c => c.Strength * sim.Current.Cellular >= 0.04f)
             .Select(c => new GlobeWeather.Cell(new Vector2(Wrap(c.Position.X, size.X), Wrap(c.Position.Z, size.Y)), c.Radius, c.Strength * sim.Current.Cellular)).ToList();
         float LayerEdge() => Crossing(t => Bilinear(layer, edge + heading * t).Extra);
         float TrueEdge() => Crossing(t => GlobeWeather.At(sim, sky, edge + heading * t, size, cells).Extra);
@@ -548,7 +548,7 @@ public partial class GlobeTest : Node
         // A minute on: the front has advanced, and so has its deck on the globe.
         float seconds = MathF.Min(60f, 800f / f.Speed);
         for (int i = 0; i < (int)(seconds * 2f); i++) sim.Step(0.5f, observer);
-        cells = sim.Cells.Where(c => c.Strength * sim.Current.Cellular >= 0.04f).Take(4)
+        cells = sim.Cells.Where(c => c.Strength * sim.Current.Cellular >= 0.04f)
             .Select(c => new GlobeWeather.Cell(new Vector2(Wrap(c.Position.X, size.X), Wrap(c.Position.Z, size.Y)), c.Radius, c.Strength * sim.Current.Cellular)).ToList();
         layer.FillAll(sim, sky);
         float later = LayerEdge(), moved = later - onLayer, expected = f.Speed * (int)(seconds * 2f) * 0.5f;

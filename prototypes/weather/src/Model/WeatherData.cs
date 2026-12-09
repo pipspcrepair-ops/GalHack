@@ -97,8 +97,6 @@ public sealed class GroundRules
     public float DryRate { get; set; }
     public float SnowRate { get; set; }
     public float MeltRate { get; set; }
-    public float DustRate { get; set; }
-    public float DustClearRate { get; set; }
 }
 
 /// <summary>Lightning and burning debris share a shape: a hit that lands at once, with no lead-up.</summary>

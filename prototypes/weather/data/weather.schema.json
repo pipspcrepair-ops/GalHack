@@ -38,8 +38,7 @@
       "type": "object",
       "properties": {
         "wetRate": { "type": "number" }, "dryRate": { "type": "number" },
-        "snowRate": { "type": "number" }, "meltRate": { "type": "number" },
-        "dustRate": { "type": "number" }, "dustClearRate": { "type": "number" }
+        "snowRate": { "type": "number" }, "meltRate": { "type": "number" }
       }
     },
     "lightning": { "$ref": "#/$defs/strike" },

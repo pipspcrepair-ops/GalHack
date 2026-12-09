@@ -249,7 +249,7 @@ public partial class RegionTest : Node
     }
 
     /// <summary>
-    /// A storm front forms on its own and is followed for twenty minutes: it advances across the map
+    /// A storm front forms on its own and is followed while it is in the sky, twenty minutes at most: it advances across the map
     /// over ground of different kinds, and at a point ahead of it the weather turns from the fair one to
     /// the storm's as its edge comes over.
     /// </summary>
@@ -271,31 +271,39 @@ public partial class RegionTest : Node
             // A storm already here: nothing to tell apart (the front's own weather before it, or the weather of the hour
             // still running where its edge hasn't come yet).
             if (_data.State(before).Lightning > 0.2f || boltsAhead >= 0.3f) continue;
-            float along = f.Along(observer);
-            Vector3 start = f.EdgeAt(along, observer);
+            // That one front, followed while it stays in the sky (each run of a front weather has its own): its own advance summed
+            // tick by tick, not counting a tick where the copy nearest the point changes over.
+            float along = f.Along(observer), lastAhead = f.Ahead(observer), moved = 0f;
             var crossed = new HashSet<string>();
-            for (int i = 0; i < 1200 && sim.Front != null; i++)
+            int ticks = 0;
+            bool passed = false;
+            for (; ticks < 1200 && sim.Front == f; ticks++)
             {
                 sim.Step(1f, observer);
-                if (i % 30 != 0) continue;
-                Vector3 edge = sim.Front.EdgeAt(along, observer);
+                if (sim.Front != f) break;
+                float ahead = f.Ahead(observer);
+                if (MathF.Abs(lastAhead - ahead) < 1000f) moved += lastAhead - ahead;
+                lastAhead = ahead;
+                if (ticks % 30 != 0) continue;
+                Vector3 edge = f.EdgeAt(along, observer);
                 crossed.Add(Kind(w.Land(edge.X, edge.Z)));
-                if (sim.Front.Ahead(observer) < -1500f)
-                {
-                    boltsUnder = MathF.Max(boltsUnder, sim.LocalAt(observer).LightningPerMinute);
-                }
+                // Well past the point while its weather is still on (fading once its weather has gone, a front brings none).
+                if (ahead >= -1500f || sim.FrontWeather is not { } on || sim.Time >= on.End) continue;
+                passed = true;
+                boltsUnder = MathF.Max(boltsUnder, sim.LocalAt(observer).LightningPerMinute);
             }
-            if (sim.Front == null) continue;
+            // Its edge not well past the point while its weather was on: its weather was over before it came (a storm that passes
+            // by never comes), so another world.
+            if (!passed) continue;
             // A front whose edge ran over open sea the whole way (an island world) can't show one region giving way to the next: another world.
             if (crossed.Count < 2 && attempt < 11) continue;
-            float moved = new Vector2(sim.Front.EdgeAt(along, observer).X - start.X, sim.Front.EdgeAt(along, observer).Z - start.Z).Length();
             Check(moved > 5000f && crossed.Count >= 2,
-                $"a front advances {moved / 1000f:F1} km across the map in 20 minutes, over {crossed.Count} kinds of ground ({string.Join(", ", crossed)})");
+                $"a front advances {moved / 1000f:F1} km across the map in its {ticks / 60f:F0} minutes in the sky (20 at most), over {crossed.Count} kinds of ground ({string.Join(", ", crossed)})");
             Check(boltsAhead < 0.3f && boltsUnder > 1f,
                 $"the weather at a point turns as its edge comes over: {before} ahead of it ({boltsAhead:F1} strikes a minute), {behind} under it ({boltsUnder:F1} a minute)");
             return;
         }
-        Check(false, "a storm front formed on its own on a storm world within three hours (12 worlds tried, the weather before it fair)");
+        Check(false, "a storm front formed on its own on a storm world within three hours and came over the point (12 worlds tried, the weather before it fair)");
     }
 
     /// <summary>
