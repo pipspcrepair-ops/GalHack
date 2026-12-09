@@ -21,11 +21,11 @@ namespace Slice.Tests;
 /// <summary>
 /// Every world's places stack is its own (root-fix task T2.6, slice 1b): on the start system's moon (the plain pass) and on another
 /// star's world (<c>--to=star</c>), reached by the game's own travel (<see cref="Harness.Travel"/>), that world's own places stand
-/// round the sleeper there and a town of its own goes about them, a ruin of its own opens its caches as they come near, and on another
-/// star's world (which has life) a cave of its own is found round them and lived in; none of it is the start world's. Fresh systems
-/// of the run's kind are rolled until the world gone to has what is tested (a lived-in place and a ruin with caches, and life for
-/// another star's world), each system's world rolled ahead on a worker as the game builds it; a system without them is printed and
-/// the next rolled, a failure once twelve are spent.
+/// round the sleeper there, a town of its own goes about one, and a ruined place of its own stands; on another star's world (an
+/// inhabited one with life) a small ruin of its own opens its caches as they come near and a cave of its own is found round them
+/// and lived in. None of it is the start world's. A moon has no small ruins (none on 60 moons rolled: they lie by roads)
+/// and no life. Fresh systems of the run's kind are rolled until the world gone to has what is tested, each system's world built
+/// ahead on a worker as the game builds it; a system without it is printed and the next rolled, a failure once twelve are spent.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacesStackTest.tscn [-Extra '--to=star']
 /// </summary>
@@ -40,7 +40,7 @@ public partial class PlacesStackTest : FocusScene
         string arg = Arg("to");
         StartAt to = arg == null ? StartAt.Moon : Enum.Parse<StartAt>(arg, true);
         if (to is not (StartAt.Moon or StartAt.Star)) throw new ArgumentException($"--to={arg}: moon or star");
-        var wanted = new Wanted($"{Called(to)} with a lived-in place and a ruin with caches{(to == StartAt.Star ? ", and life" : "")}", tries: 12);
+        var wanted = new Wanted($"{Called(to)} with a place people live in and a ruined place{(to == StartAt.Star ? ", a small ruin with caches and life" : "")}", tries: 12);
         foreach (WorldChoice world in World.Rerolls())
         {
             if (!wanted.Again) yield break;
@@ -54,8 +54,18 @@ public partial class PlacesStackTest : FocusScene
 
     static string Called(StartAt to) => to == StartAt.Moon ? "the start system's moon" : "another star's world";
 
-    /// <summary>A place people live in and go about: a settlement or a civilian place, in use.</summary>
+    /// <summary>A settlement or a civilian place in use: its townsfolk's own.</summary>
     static bool LivedIn(PoiSite s) => s.State == PoiState.Active && (s.Family.Tags.Contains("settlement") || s.Family.Tags.Contains("civilian"));
+
+    /// <summary>
+    /// The first place of a world, in one fixed order (those in use by townsfolk, then those someone moved into), with a town in it: people at two
+    /// spots or more (<see cref="Town.For"/>'s rule), each looked at built on the calling thread. Null if none.
+    /// </summary>
+    static PoiSite Peopled(PlanetWorld w) => w.Pois.Where(s => LivedIn(s) || s.Occupancy != null).OrderBy(s => LivedIn(s) ? 0 : 1)
+        .FirstOrDefault(s => s.Build().Townsfolk is { People.Count: > 0, Spots.Count: >= 2 });
+
+    /// <summary>A world's first ruined place, or null.</summary>
+    static PoiSite Ruined(PlanetWorld w) => w.Pois.FirstOrDefault(s => s.State == PoiState.Ruined);
 
     /// <summary>What the world gone to lacks of what is tested (null: nothing), from its build as the game makes it (its body's share of its system, the start's set only on the start's star).</summary>
     static string Lacks(WorldChoice world, StartAt to)
@@ -67,9 +77,12 @@ public partial class PlacesStackTest : FocusScene
         Orbiter body = system.Bodies[key.Body];
         var share = new SystemShare(place.Galaxy, key.Star, system, body, home ? place.Set : Requirements.None);
         PlanetWorld w = PlanetWorld.Build(body.Spec, SurfaceZone.PoiCatalog, new BuildContext { Share = share });
-        int lived = w.Pois.Count(LivedIn), cached = w.Infra.Ruins.Count(r => r.Spawn(w.Profile).Caches.Count > 0);
-        bool life = to != StartAt.Star || body.Spec.Air.Present;
-        return lived > 0 && cached > 0 && life ? null : $"{body.Spec}: {lived} lived-in places, {cached} ruins with caches of {w.Infra.Ruins.Count}{(to == StartAt.Star ? $", {(life ? "life" : "no air for life")}" : "")}";
+        PoiSite peopled = Peopled(w), ruined = Ruined(w);
+        if (to == StartAt.Moon) return peopled != null && ruined != null ? null : $"{body.Spec}: {(peopled == null ? "nobody lives in any of its places" : "people")}, {(ruined == null ? "no ruined place" : "a ruined place")}";
+        int cached = w.Infra.Ruins.Count(r => r.Spawn(w.Profile).Caches.Count > 0);
+        bool life = body.Spec.Air.Present;
+        return peopled != null && ruined != null && cached > 0 && life ? null
+            : $"{body.Spec}: {(peopled == null ? "nobody lives in any of its places" : "people")}, {(ruined == null ? "no ruined place" : "a ruined place")}, {cached} small ruins with caches of {w.Infra.Ruins.Count}, {(life ? "life" : "no air for life")}";
     }
 
     IEnumerable<int> Gone(WorldChoice world, StartAt to)
@@ -82,11 +95,13 @@ public partial class PlacesStackTest : FocusScene
         foreach (int x in drive.Harness.Travel(to)) yield return x;
         SurfaceZone w = _game.Zone, start = _game.Surface;
         string where = $"{Called(to)} ({w.Name}, {w.Spec}, seed {w.Spec.Seed})";
-        if (Check(w != start && w.Planet != null, $"the harness reached a world of its own: {where}"))
+        Check(w != start && w.Planet != null, $"the harness reached a world of its own: {where}");
+        foreach (int x in People(drive, w, start, where)) yield return x;
+        foreach (int x in Ruined(drive, w, start, where)) yield return x;
+        if (to == StartAt.Star)
         {
-            foreach (int x in People(drive, w, start, where)) yield return x;
             foreach (int x in Ruin(w, start, where)) yield return x;
-            if (to == StartAt.Star) foreach (int x in Cave(w, start, where)) yield return x;
+            foreach (int x in Cave(w, start, where)) yield return x;
         }
         _game.QueueFree();
         yield return 0;
@@ -98,11 +113,13 @@ public partial class PlacesStackTest : FocusScene
         return new Vector2(at.X - feet.X, at.Z - feet.Z).Length();
     }
 
-    /// <summary>The lived-in place nearest the sleeper, the sleeper put at its way in (set-up): it stands in the world's own stack, and its town's people are out in it.</summary>
+    /// <summary>The world's first place people live in (<see cref="Peopled"/>), the sleeper put at its way in (set-up): it stands in the world's own stack, and its town's people are out in it.</summary>
     IEnumerable<int> People(Driver drive, SurfaceZone w, SurfaceZone start, string where)
     {
-        PoiSite site = w.Planet.Pois.Where(LivedIn).MinBy(s => Off(w, s.Center.X, s.Center.Z));
-        if (site == null) { Fail($"{where}: no lived-in place, though its build ahead had one"); yield break; }
+        Task<PoiSite> find = Task.Run(() => Peopled(w.Planet));
+        while (!find.IsCompleted) yield return 0;
+        PoiSite site = find.Result;
+        if (site == null) { Fail($"{where}: nobody lives in any of its places, though its build ahead had some"); yield break; }
         GD.Print($"  (setup: the sleeper put at the way in of the {site.Family.Id} {Off(w, site.Center.X, site.Center.Z):F0} m off)");
         var seat = new PlaceSeat { Game = _game, Drive = drive };
         foreach (int x in seat.Arrive(site)) yield return x;
@@ -118,7 +135,19 @@ public partial class PlacesStackTest : FocusScene
             $"{where}: its {site.Family.Id} stands in its own places stack ({(seat.Place == null ? "it never stood" : w.IsAncestorOf(seat.Place) ? "under it" : "under another world")}) and a town of its own goes about it: {out_} people, {w.Places.Met.Count} towns met on it, {start.Places.Met.Count} on the start world");
     }
 
-    /// <summary>The ruin with caches nearest the sleeper, the sleeper put 20 m off it (set-up): its caches are opened into the world's own loot as they come near.</summary>
+    /// <summary>The world's first ruined place, the sleeper put at its way in (set-up): it stands in the world's own stack, never the start world's.</summary>
+    IEnumerable<int> Ruined(Driver drive, SurfaceZone w, SurfaceZone start, string where)
+    {
+        PoiSite site = Ruined(w.Planet);
+        if (site == null) { Fail($"{where}: no ruined place, though its build ahead had one"); yield break; }
+        GD.Print($"  (setup: the sleeper put at the way in of the ruined {site.Family.Id} {Off(w, site.Center.X, site.Center.Z):F0} m off)");
+        var seat = new PlaceSeat { Game = _game, Drive = drive };
+        foreach (int x in seat.Arrive(site)) yield return x;
+        Check(seat.Place != null && w.IsAncestorOf(seat.Place) && w.Places.PlaceOf(site) == seat.Place && start.Places.PlaceOf(site) == null,
+            $"{where}: its ruined {site.Family.Id} stands in its own places stack ({(seat.Place == null ? "it never stood" : w.IsAncestorOf(seat.Place) ? "under it" : "under another world")}), {w.Places.Standing.Count} standing on it, {start.Places.Standing.Count} on the start world");
+    }
+
+    /// <summary>The small ruin with caches nearest the sleeper, the sleeper put 20 m off it (set-up): its caches are opened into the world's own loot as they come near.</summary>
     IEnumerable<int> Ruin(SurfaceZone w, SurfaceZone start, string where)
     {
         WorldProfile profile = w.Planet.Profile;

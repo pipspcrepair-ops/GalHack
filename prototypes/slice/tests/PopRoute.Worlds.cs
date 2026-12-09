@@ -5,6 +5,7 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Testing;
 using Godot;
+using PlanetSurface;
 using Slice.Places;
 using Slice.Surface;
 
@@ -53,7 +54,7 @@ public partial class PopRoute
         _worlds.Add(w0);
         _hold = null;
         GD.Print($"WORLDS before the game was made: {_bare}");
-        foreach (int x in Walking(600, start, way)) yield return x;
+        foreach (int x in Timed("1 world", start, way)) yield return x;
         foreach (int x in Read("1 world", start, way, w0)) yield return x;
         if (_args.ContainsKey("census"))
         {
@@ -82,12 +83,15 @@ public partial class PopRoute
         if (peak.Private > AimBytes) GD.Print(string.Create(CultureInfo.InvariantCulture, $"WORLDS over the aim: {peak.Private / (double)Gb:F2} GB private against about {AimBytes / Gb} GB"));
         if (count == 1) yield break;
         var extra = _worlds.Skip(1).ToList();
+        foreach (int x in Timed($"{count} worlds running", start, way)) yield return x;
+        double running = _mainMs;
         foreach (World w in extra)
         {
             OwnWorld.Of(w.Zone).Park();
             w.Running = false;
         }
-        foreach (int x in Walking(180, start, way)) yield return x;
+        foreach (int x in Timed($"{count} worlds, {extra.Count} frozen", start, way)) yield return x;
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"WORLDS each undrawn world running: {(running - _mainMs) / extra.Count:F2} ms a frame of main-thread CPU ({running:F2} with all running, {_mainMs:F2} with them frozen; its share is 1.5 ms)"));
         foreach (int x in Read($"{count} worlds, {extra.Count} frozen", start, way)) yield return x;
         // Freed: the planets this route made (the moon stays: the start orbit holds it, as ParkHome does), by the game's own path.
         var gone = new List<(string Key, WeakReference Planet, WeakReference Places)>();
@@ -197,6 +201,23 @@ public partial class PopRoute
     IEnumerable<int> Walking(int ticks, Vector3 start, Vector3 way)
     {
         for (int i = 0; i < ticks; i++) { Walk(start, way); yield return 0; }
+    }
+
+    FrameProbe _probe;
+
+    /// <summary>The main thread's mean CPU a frame over the last timed walk, ms.</summary>
+    double _mainMs;
+
+    /// <summary>A timed walk of 10 s: the main thread's CPU a frame (mean, 95th, worst) and the process's use of the cores.</summary>
+    IEnumerable<int> Timed(string label, Vector3 start, Vector3 way)
+    {
+        _probe ??= new FrameProbe(this);
+        var cpu = new List<double>();
+        var cores = new CoreUse();
+        for (int i = 0; i < 600; i++) { Walk(start, way); yield return 0; cpu.Add(_probe.LastCpuMs); }
+        cpu.Sort();
+        _mainMs = cpu.Average();
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"WORLDS {label}, timed over 600 ticks: main thread {_mainMs:F2} ms a frame (95th {cpu[(int)(cpu.Count * 0.95)]:F2}, worst {cpu[^1]:F2}); {cores}"));
     }
 
     /// <summary>Everything unreachable collected, a few frames for the engine to free what the finalizers let go of, then the process read.</summary>

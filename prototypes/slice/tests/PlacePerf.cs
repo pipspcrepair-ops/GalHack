@@ -263,31 +263,10 @@ public partial class PlacePerf : Node
         if (_game?.Zone?.Wildlife is { } patch) foreach (Surface.DeepSite s in patch.Sites) s.Sim.WorstStepMs = 0;
         if (_game?.Zone is { } zone) zone.Paths.WorstMs = 0;
         _stepped = _siteCreatures = _awakeBusy = _awakeNear = _awakeSeen = 0;
-        _threads0 = ThreadTimes();
-        _wall.Restart();
+        _cores.Restart();
     }
 
-    /// <summary>Each of the process's threads' CPU time so far, ms.</summary>
-    static Dictionary<int, double> ThreadTimes()
-    {
-        var t = new Dictionary<int, double>();
-        foreach (ProcessThread th in Process.GetCurrentProcess().Threads)
-            try { t[th.Id] = th.TotalProcessorTime.TotalMilliseconds; }
-            catch (Exception) { } // (one that ended as it was read)
-        return t;
-    }
-
-    Dictionary<int, double> _threads0 = new();
-    readonly Stopwatch _wall = new();
-
-    /// <summary>The busiest threads over the stage, each as a share of one core, and the whole process in cores.</summary>
-    string ThreadUse()
-    {
-        double wall = _wall.Elapsed.TotalMilliseconds;
-        var used = ThreadTimes().Select(kv => (kv.Key, Ms: kv.Value - _threads0.GetValueOrDefault(kv.Key))).OrderByDescending(x => x.Ms).ToList();
-        int main = (int)AppDomain.GetCurrentThreadId();
-        return string.Create(CultureInfo.InvariantCulture, $"{used.Sum(x => x.Ms) / wall:F2} cores in all; busiest threads {string.Join(", ", used.Take(6).Select(x => $"{(x.Key == main ? "main " : "")}{100 * x.Ms / wall:F0}%"))}");
-    }
+    readonly CoreUse _cores = new();
 
     /// <summary>Every place's, cave's and underworld's creatures together: their sims' steps (brains, moving, rigs), quiet sounds and bodies, ms so far.</summary>
     double[] SiteTotals()
@@ -334,7 +313,7 @@ public partial class PlacePerf : Node
         double[] sites = SiteTotals();
         double S(int i) => (sites[i] - _sites0[i]) / t.Count;
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF {stage,-16} places' creatures a frame: {_stepped / (double)t.Count:F0} stepped of {_siteCreatures / (double)t.Count:F0} (awake: {_awakeBusy / (double)t.Count:F0} busy, {_awakeNear / (double)t.Count:F0} within 30 m, {_awakeSeen / (double)t.Count:F0} further); sims {S(0):F2} ms (brains {S(1):F2}, moving {S(2):F2}, rigs {S(3):F2}), quiet {S(4):F2}, bodies {S(5):F2}"));
-        GD.Print($"PERF {stage,-16} cpu use: {ThreadUse()}");
+        GD.Print($"PERF {stage,-16} cpu use: {_cores}");
         if (_game.Zone.Wildlife.Sites.MaxBy(s => s.Sim.WorstStepMs) is { } slow) GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF {stage,-16} slowest creature step {slow.Sim.WorstStepMs:F1} ms: {slow.Sim.WorstStep}"));
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF {stage,-16} slowest path search inside {_game.Zone.Paths.WorstMs:F1} ms: {_game.Zone.Paths.Worst}"));
         if (_split != null) GD.Print($"PERF {stage,-16} script by system, cpu ms: {_split.Report()}");
