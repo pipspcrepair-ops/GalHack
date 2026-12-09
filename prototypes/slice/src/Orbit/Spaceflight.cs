@@ -25,8 +25,7 @@ namespace Slice.Orbit;
 
 /// <summary>
 /// A crossing, as it happened (tests read these): where and how it went, in each zone's own frame. <c>Frame</c> is the turn it
-/// carried what crossed through (the world after = Frame × the world before, for directions); MapX and MapZ are NaN between two
-/// orbit worlds.
+/// carried what crossed through (the world after = Frame × the world before, for directions).
 /// </summary>
 public sealed record Crossing(bool Up, double MapX, double MapZ, double HeadingDegrees,
     N.Vector3 PositionBefore, N.Quaternion RotationBefore, N.Vector3 VelocityBefore,
@@ -150,7 +149,7 @@ public partial class Spaceflight : Node
         if (Jumping?.Holding == true) { } // held in the tunnel: no crossing
         else if (_pending != null)
         {
-            if (Worlds.Ledger.Committing) HoldAtSeam(_pending);
+            if (Worlds.Ledger.Committing) HoldAtCap(_pending.Carrier); // a climb or a descent waits at the cap while its record lands
             else FinishCrossing();
         }
         else if (g.InOrbit) WatchOrbit();
@@ -325,15 +324,12 @@ public partial class Spaceflight : Node
     /// <summary>
     /// Where a crossing puts what crosses, in the world it goes to, and the turn that carries it there (ARCHITECTURE.md 2,
     /// "Frames": every world keeps its own frame, and nothing but the crosser moves). A surface's frame at the crossing is its
-    /// map's at the place under it; an orbit's is its own; between two orbit worlds the pose goes through the system's frame on
-    /// the one clock. Its velocity turns with it and nothing is added: what it moved by, it moves by. The map place under it
-    /// comes back too (NaN between two orbits).
+    /// map's at the place under it; an orbit's is its own. Its velocity turns with it and nothing is added: what it moved by, it
+    /// moves by. The map place under it comes back too.
     /// </summary>
     (N.Vector3 At, N.Quaternion Turn, double X, double Z) Mapped(SurfaceZone from, SurfaceZone to, Body b)
     {
         Celestial c = Here;
-        if (to is OrbitZone into && from is OrbitZone left)
-            return (FromSystem(into, ToSystem(left, b.Position)), N.Quaternion.Normalize(N.Quaternion.Conjugate(WorldToSystem(into)) * WorldToSystem(left)), double.NaN, double.NaN);
         if (to is OrbitZone)
         {
             double x = Mathx.WrapX(b.Position.X, from.Planet.Width), z = Mathx.Wrap(b.Position.Z, from.Planet.Height);
@@ -344,8 +340,8 @@ public partial class Spaceflight : Node
     }
 
     /// <summary>
-    /// The one crossing, every way it goes: up out of a world's air into its orbit, down out of an orbit onto the ground under
-    /// it, or out of one orbit world into the one it touches. What crosses is carried into the world it goes to (<see cref="Mapped"/>)
+    /// The one crossing, both ways it goes: up out of a world's air into its orbit, or down out of an orbit onto the ground under
+    /// it (owner, 7 Dec: far moons are warp-only, so no crossing joins two orbit worlds). What crosses is carried into the world it goes to (<see cref="Mapped"/>)
     /// as the local sleeper's world changes (<see cref="Enter"/>).
     /// </summary>
     void Cross(Vessel carrier, SurfaceZone to)
@@ -362,7 +358,7 @@ public partial class Spaceflight : Node
         N.Quaternion r = b.Rotation;
         if (up) _leftAt[Here] = p.ToGodot();
         string steps = Enter(from, to, () => Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn)));
-        GD.Print($"[crossing {(up ? "up" : down ? "down" : "over")} into {to.Name}, ms in all by: {steps}]");
+        GD.Print($"[crossing {(up ? "up" : "down")} into {to.Name}, ms in all by: {steps}]");
         if (up) g.Local.Progress.Discover("orbit", 60, "reached orbit");
         else if (down && to != g.Surface) g.Local.Progress.Discover("moon", 120, "landed on the moon");
         N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
@@ -397,9 +393,7 @@ public partial class Spaceflight : Node
         string moved = Ms(watch);
         Worlds.Settle(); // the world entered runs and the one left parks, as it was (the surface's sky still on screen: the seam lends it), unless a point stays on it
         string settled = Ms(watch);
-        if (from is OrbitZone o && !down) LeaveOrbit(o);
-        else if (!up) from.Visible = false;
-        if (!up && !down) InOrbitOf((OrbitZone)to);
+        if (!up) from.Visible = false;
         Breathe(g.Local.Suit, to);
         return $"laid out {laid}, moved {moved}, settled {settled}, left {Ms(watch)}";
     }
@@ -453,12 +447,6 @@ public partial class Spaceflight : Node
         Body b = carrier?.Body ?? Game.Local.Body.Body;
         Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Local.Body.WorldFeet;
         Vector3 v = (carrier != null ? b.Velocity : b.WorldVelocity).ToGodot();
-        // Out of one orbit world into the one it touches, across the seam between them.
-        if (_band >= 1f && Neighbour(at) is { } next)
-        {
-            BeginCrossing(carrier, next);
-            return;
-        }
         if (Here.Surface == null) return; // no ground under a giant's, the star's or a belt's space: no crossing
         float y = Height(at);
         Vector3 up = (at - Here.Centre).Normalized();
@@ -475,22 +463,6 @@ public partial class Spaceflight : Node
         // The ground isn't there yet: the crossing waits at the cap until it is.
         b.Velocity -= (up * inwards).ToNumerics();
         (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
-    }
-
-    /// <summary>
-    /// The touching orbit world flown into, if any: the one whose own body is nearer than every body of the world you are in,
-    /// by <see cref="OrbitRules.SpaceRules.SeamSlack"/> (the seam between them, crossed one way a little past where it is crossed
-    /// back, so it never flickers).
-    /// </summary>
-    OrbitZone Neighbour(Vector3 at)
-    {
-        OrbitZone o = Orbit;
-        if (o.Neighbours.Count == 0) return null;
-        float own = float.MaxValue;
-        foreach (Celestial c in o.Bodies) own = MathF.Min(own, at.DistanceTo(c.Centre));
-        foreach (Celestial n in o.Neighbours)
-            if (at.DistanceTo(n.Centre) < own - Rules.Space.SeamSlack) return Worlds.OrbitOf(n.Body);
-        return null;
     }
 
     /// <summary>A crossing's time so far, for its printed steps: where its frame goes, which must not show as a hitch.</summary>
@@ -524,14 +496,6 @@ public partial class Spaceflight : Node
         Cross(p.Carrier, p.To);
     }
 
-    /// <summary>
-    /// While a crossing's record lands: a climb or a descent waits at the cap (<see cref="HoldAtCap"/>); between two orbit worlds it
-    /// flies on.
-    /// </summary>
-    void HoldAtSeam(Pending p)
-    {
-        if (p.To is not OrbitZone || !Game.InOrbit) HoldAtCap(p.Carrier);
-    }
 
     void Refused()
     {

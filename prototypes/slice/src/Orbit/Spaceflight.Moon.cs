@@ -19,8 +19,8 @@ namespace Slice.Orbit;
 ///
 /// No frame changes for it: the orbit's frame is the world's for good. A moon near its world (<see cref="Stays"/>)
 /// goes round it in that world, carrying what is in its reach along, and is the body below you while you are in its reach
-/// (<see cref="Here"/>). A moon farther out is an orbit world of its own, flown into across the seam between the two worlds
-/// (<see cref="Neighbour"/>). The descent onto either and the climb off it are the start world's, the same seam over its own map.
+/// (<see cref="Here"/>). A moon farther out is an orbit world of its own, reached by warp (owner, 7 Dec). The descent onto
+/// either and the climb off it are the start world's, the same seam over its own map.
 /// </summary>
 public partial class Spaceflight
 {
@@ -52,7 +52,6 @@ public partial class Spaceflight
         Vector3 eye = Game.Camera.GlobalPosition;
         foreach (Celestial c in Orbit.Moons)
             if (!c.Surface.Making && (c == Here || eye.DistanceTo(c.Centre) - c.GlobeRadius < Rules.Space.MakeMoonWithin)) c.Surface.Make();
-        Worlds.WorldsComing(Orbit, eye);
         SurfaceZone m = Below;
         if (Here.IsHome || m.Arrived) return;
         if (!m.TryArrive()) return;
@@ -86,14 +85,6 @@ public partial class Spaceflight
         if (o == null) return;
         Vector3 eye = Game.Camera.GlobalPosition;
         bool space = Game.InOrbit && _band >= 1f;
-        foreach (Celestial n in o.Neighbours)
-        {
-            // A touching world's own body: whole, as its own world draws it.
-            bool shown = space && n.Ready;
-            o.Space.Fade(n.Body, shown ? 0f : 1f);
-            if (shown) DrawFar(n, eye, 1f);
-            else n.Globe.Visible = false;
-        }
         if (o.Bodies.Count < 2) return;
         foreach (Celestial c in o.Bodies)
         {

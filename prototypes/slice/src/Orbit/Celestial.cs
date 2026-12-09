@@ -61,9 +61,6 @@ public sealed class Celestial
     internal N.Vector3 ShiftWas;
     internal bool Moved;
 
-    /// <summary>The anchor of a touching orbit world this stands for, seen from another (<see cref="OrbitZone.See"/>), or null.</summary>
-    public Celestial Across { get; init; }
-
     /// <summary>The system as seen from it (its own spin): the start world's own model for the start world.</summary>
     internal StarSystem Seen;
 

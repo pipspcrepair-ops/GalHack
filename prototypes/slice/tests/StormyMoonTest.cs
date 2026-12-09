@@ -74,11 +74,11 @@ public partial class StormyMoonTest : Node
     }
 
     /// <summary>
-    /// A moon of the start world with air enough for weather, in the start world's own orbit, that the ship can lift off again; null for
-    /// none. (A far moon, in an orbit world of its own, is warp-only and its descent waits on T2.10: known-failures.tsv, FarMoonTest.)
+    /// A moon of the start world with air enough for weather, that the ship can lift off again (one in the start world's own orbit, or a
+    /// far one in an orbit world of its own: either is warped to, T2.10); null for none.
     /// </summary>
     static Orbiter StormyMoon(StarSystem model) => model.Bodies
-        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home && WorldManager.Stays(OrbitRules.Shared, model.Home, b)
+        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home
             && b.Spec is { HighGravity: false } spec && spec.Air.Present && SkySystem.For(spec).Density >= SurfaceWeather.NoAir)
         .OrderBy(b => b.Orbit).FirstOrDefault();
 
@@ -91,7 +91,7 @@ public partial class StormyMoonTest : Node
             rolls++;
             StarSystem system = w.Place().System;
             if (system.Home.Spec is not { Air.Present: true } || StormyMoon(system) is not { } moon) continue;
-            GD.Print($"  seed {w.Seed}, roll {rolls}: the start world has air, and {Charts.Tidy(moon.Name)} is a moon with air ({moon.Spec}), flown to");
+            GD.Print($"  seed {w.Seed}, roll {rolls}: the start world has air, and {Charts.Tidy(moon.Name)} is a moon with air ({moon.Spec}), {moon.Orbit / 1000:F1} km out, warped to");
             return w;
         }
         return null;
@@ -102,7 +102,7 @@ public partial class StormyMoonTest : Node
         WorldChoice world = Rolled();
         if (world == null)
         {
-            Fail("SET-UP MISS, no start world with air and a moon with air in its orbit in 2000 rolls of the run's kind");
+            Fail("SET-UP MISS, no start world with air and a moon with air in 2000 rolls of the run's kind");
             yield break;
         }
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "stormy-moon-test-zones") };
@@ -112,7 +112,7 @@ public partial class StormyMoonTest : Node
         GD.Print($"world: {_game.World}");
         SurfaceZone start = _game.Surface;
         _moonBody = StormyMoon(start.Planet.StarSystem);
-        GD.Print($"  the moon flown to: {Charts.Tidy(_moonBody.Name)}, {_moonBody.Spec}");
+        GD.Print($"  the moon warped to: {Charts.Tidy(_moonBody.Name)}, {_moonBody.Spec}");
         WeatherSim startTwin = SurfaceWeather.Make(start.Data.Weather, start.Planet);
         // A second sleeper beside the local one: the point that keeps the start world running while the local one is away.
         Slice.Player.Sleeper second = null;
