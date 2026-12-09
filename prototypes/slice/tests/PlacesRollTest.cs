@@ -95,7 +95,7 @@ public partial class PlacesRollTest : Node
             var named = roll.Named.ToHashSet();
             foreach (string n in roll.Named) named.UnionWith(lib.Family(n).Instead);
             int shanties = RegionPlan.ShantiesWanted(roll, w.Profile);
-            bool port = w.Profile.PortFamily(lib) != null, city = CityPlan.Wanted(roll, w.Profile), wrecks = roll.Regions.GetValueOrDefault("wreck_field") > 0f;
+            bool port = w.Profile.PortFamily(lib) != null, city = CityPlan.Wanted(roll, w.Profile, lib), wrecks = roll.Regions.GetValueOrDefault("wreck_field") > 0f;
 
             // A family asked for, or its age's own form (a plan gets that where the family's tech doesn't fit the world).
             bool Form(string placed, IEnumerable<string> asked) => asked.Any(f => f == placed || lib.Family(f).Instead.Contains(placed));

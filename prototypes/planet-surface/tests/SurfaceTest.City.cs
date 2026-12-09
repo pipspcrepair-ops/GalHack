@@ -143,7 +143,7 @@ public partial class SurfaceTest
                 PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
                 worlds++;
                 WorldRoll roll = w.Infra.RegionPlan?.Roll;
-                bool wanted = roll != null && w.Profile is { Inhabited: true } && CityPlan.Wanted(roll, w.Profile), has = w.Infra.City != null;
+                bool wanted = roll != null && w.Profile is { Inhabited: true } && CityPlan.Wanted(roll, w.Profile, Main.Catalog.Library), has = w.Infra.City != null;
                 if (wanted != has) { wrongWorld++; if (firstWorld.Length == 0) firstWorld = $" (first: {roll}: wanted {wanted}, has {has})"; }
             }
         }
