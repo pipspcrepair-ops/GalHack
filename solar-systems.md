@@ -133,7 +133,7 @@ The galaxy region weighs the classes first, as in the design. These are the base
 | B blue | 500 | 3.5 | blue | 2 | 1 | 60% | none |
 | Special (below) | varies | varies | varies | 9 | 1 | low | varies |
 
-Vary L by about ×0.6 to ×1.6 within a class. Start systems are always G or K. Rare objects such as neutron stars, black holes and supergiants are placed by region or as a system's notable feature, not rolled here.
+Vary L by about ×0.6 to ×1.6 within a class. A start system's star is rolled like any other, not required to be G or K (owner, 9 Dec). Rare objects such as neutron stars, black holes and supergiants are placed by region or as a system's notable feature, not rolled here.
 
 **Special stars use one trick: lay the system out using the star's old brightness, then read zones from today's.**
 
@@ -164,7 +164,7 @@ Air warms a world by 30 °C or more, which is why Z4 is comfortable. Use S direc
 
 - Start at h = 0.28 to 0.42.
 - Multiply by 1.45 to 1.95 for each next slot, until h passes 2.4.
-- In 70% of systems, and always when the system carries the start's requirements, scale the whole chain so its nearest slot lands on h = 1.0 to 1.3. The rest take their chances. Overall, about 75 to 90% of systems end up with a rock slot in Z4. What keeps a true goldilocks world special is the star's life limit and the rarity of the green types, not the slot.
+- In 70% of systems scale the whole chain so its nearest slot lands on h = 1.0 to 1.3. The rest take their chances. Overall, about 75 to 90% of systems end up with a rock slot in Z4. What keeps a true goldilocks world special is the star's life limit and the rarity of the green types, not the slot.
 - Drop any slot under 0.2 or over 3.
 
 ### Step 4: the outer chain
@@ -175,7 +175,7 @@ Air warms a world by 30 °C or more, which is why Z4 is comfortable. Use S direc
 ### Step 5: what fills each slot
 
 - Everything under h = 2.7 is rock.
-- The first outer slot is a giant on the star's giant chance, always when the system carries the start's requirements. Later outer slots are giants 55% of the time if a giant already exists. Otherwise they're ice worlds.
+- The first outer slot is a giant on the star's giant chance. Later outer slots are giants 55% of the time if a giant already exists. Otherwise they're ice worlds.
 - **Warm giant:** in 20% of G, K and F systems, the first rock slot between h 1.0 and 1.6 becomes a giant that migrated in. This is what makes temperate gas-giant moons possible.
 - Giants split about evenly into banded gas giants and blue ice giants, with ice giants more likely further out. Radius is 8 to 11 times a start world's, so 20 to 28 km.
 - Rock sizes use the four classes from world-themes.md. A giant's moons can be any size; any other moon is smaller than what it orbits, and a giant's moons can have moons of their own (owner, 22 Nov, section 8).
@@ -194,7 +194,7 @@ Moon rules for giants, by distance in parent radii:
 - Under 6: volcanic or lava from tides. Radiation belt.
 - 6 to 12: warmed ice, geysers, cracked plains, hot springs. Radiation belt up to 10.
 - Over 12: the zone's normal moon type if it has air; airless, it is barren.
-- A warm giant's moons at 8 to 20 radii can use any temperate type. A start moon sits outside the radiation belt, over 10 radii, in that temperate band. A vacuum sibling moon holding the warp fuel and drive materials stays within thruster reach of it, inside the start world's own orbit world, about 58 km (owner, 7 Dec: far moons are warp-only, and the drive materials can't be warped to), and is added if missing. The exact placement is Planning's to fit.
+- A warm giant's moons at 8 to 20 radii can use any temperate type. A moon within about 58 km of its planet stays in the planet's orbit world and is flown to; a farther moon is warp-only (owner, 7 Dec). No moon is added or placed for a start: no start moon, no vacuum sibling (owner, 9 Dec).
 - Moons within 10 radii are locked: their day is their month, and the giant hangs still in the sky.
 
 Moon periods start from Kepler's: 3.8 days × (d / 16 R)^1.5 for rock parents, and 7.6 days × (d / 16 R)^1.5 for giants, in game days. No moon moves faster than 50 m/s against its parent, so a ship can always catch one. Where Kepler's period would be faster, the moon keeps its distance and its period is stretched until it moves at 50 m/s (owner, 4 Dec: "50 m/s cap, otherwise it's a huge pain"). So a giant's close moons run slower than true.
@@ -217,7 +217,7 @@ Section 5 covers what's inside belts.
 Add, never reroll, as the design already says for resources.
 
 - At least 8 worlds: while short, add a moon to a random body at h 0.75 or beyond.
-- **When the system carries the start's requirements:** a temperate world of size M in Z4, or a start moon on a warm giant. A cold neighbour in reach (a Z5 or Z6 world, or an ice moon, added if missing). An asteroid field, which any belt or Trojan swarm provides. A high-gravity world of size L or XL (32 km or more) holding fold crystal, added if missing (DESIGN.md 4: "Every system has at least one dangerous high-gravity world, where fold crystal lies"); traders and dead-star fields stay extra sources. A trading station, best placed at the start world's own 60° point or in its orbit.
+- **No start requirements** (owner, 9 Dec: "no special treatment for starter worlds"). The start system is not given a temperate world, a start moon, a cold neighbour, a high-gravity fold-crystal world or a trading station; it keeps whatever steps 1 to 7 and 9 rolled.
 
 ### Step 9: types and exceptions
 
@@ -313,7 +313,7 @@ I ran the layout rules (steps 3 to 8 and step 11) in a throwaway Python script o
 | White dwarf (L only, no special layout) | 9.0 | 5.0 | 0.3 | 2.1 | 14 s | 23 s | 30 s |
 | Brown dwarf | 8.8 | 5.1 | 0.1 | 2.1 | 14 s | 23 s | 30 s |
 
-Every start system in both runs met the temperate world, belt and 8-world checks after step 8. The 8-world top-up was needed in 4 to 24% of normal systems and about a third of dead and dim ones.
+Every start system in both runs met the temperate world, belt and 8-world checks after step 8 (the temperate-world and belt checks were the start's requirements, repealed 9 Dec; only the 8-world top-up stands). The 8-world top-up was needed in 4 to 24% of normal systems and about a third of dead and dim ones.
 
 ### Where reality was bent, and why
 
@@ -404,7 +404,7 @@ The orbit code already makes the globe true to the map: radius = width / 2π.
 | Size class | Map | Radius | Orbit shell starts at |
 | --- | --- | --- | --- |
 | S | 8 × 4 km | 1.27 km | 1.83 R |
-| M (start) | 16 × 8 km | 2.55 km | 1.42 R |
+| M | 16 × 8 km | 2.55 km | 1.42 R |
 | L | 32 × 16 km | 5.09 km | 1.21 R |
 | XL | 64 × 32 km | 10.2 km | 1.10 R |
 
@@ -569,7 +569,7 @@ Science:
 
 ## 8. Owner's decisions
 
-A rule whenever the system carries the start's requirements: the start world has at least one moon reachable under thrusters, about 12 radii out, holding warp fuel and warp drive materials. On a moon start, a sibling moon does this. The rest of the system must hold fold drive materials, fold fuel and capital ship materials. A system that fails either rule is fixed by adding what's missing, never rerolled (DESIGN section 10, availability guarantees; step 8 here).
+No start rule here (owner, 9 Dec): a start world is not given a moon in thruster reach holding warp fuel and warp drive materials, and nothing is topped up because it is the start. Every system, the start's included, holds the materials for a Flight vessel, a warp drive and a fold drive by mining or salvage, and the generator adds a deposit where one is missing (owner, 9 Dec: the one rule for every system; DESIGN section 10; root-fix-tasks.md T2.11). Traders are extra.
 
 Rings on a moon: moons never have rings (owner, 17 Nov: "Any world can have rings ... but moons never do"). Rings aren't limited to gas giants: any world that isn't a moon can have them, for example from a moon that broke apart, though on rocky worlds they're less common and narrower. Rings are real places: from afar they read as smooth bands, and up close they resolve into a field of tumbling rocks, in the manner of Elite Dangerous. Use the same rock field system as asteroid belts, so rings can be flown through and mined.
 

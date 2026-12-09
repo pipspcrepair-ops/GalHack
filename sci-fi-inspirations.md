@@ -211,7 +211,7 @@ Grouped by where they plug in. Reuse names are real files or data in the batch w
 
 **24. The One Before You (S).** A failed first base near a bunker, built in your own blocks: a half-finished hover vessel, a survival tent, a skeleton in your suit. Some got further than others.
 - Trope: finding a prior expedition's remains.
-- Plugs in: flavour family for start worlds and worlds near them.
+- Plugs in: flavour family for any world, with the bunker's own dressing on a start world (owner, 9 Dec).
 - Reuses: `data/blueprints/starter.gbp`, `pod.gbp`, blocks, deco.
 - New: five or so failed-base blueprints, each dying of a different cause.
 - Why: a ghost of the player's own game that also teaches what to build next, without a single line of text.
@@ -648,7 +648,7 @@ Size words: **small** is one agent run; **medium** is several runs plus new test
 - **Tier A, rail-bound, medium size.** A structure following an `InfraRoute`, with riders on board. Lift cars already carry riders in places, and `Body.Frame` already handles riding. Risk is medium: seams, stops at stations, and streaming chunks past a rider at speed.
 - **Tier B, free pilots, large size.** NPC vessels with AI crew, block-built, as the design says. Risk is high: physics load, the camera vibration bug near wrecks, a moving structure's mesh and collision, and later co-op. Also, `Place` is static by design, so a moving POI is a `Vessel` with people on it, not a moved `Place`.
 - **Unlocks, tier A:** **The Working Line** (a real train you board), trams, cable cars between mesas, ferries, and a moving **Market Train** that calls at towns.
-- **Unlocks, tier B:** the one roving ship on start worlds (on the owner's list), sky patrols, convoys, gang vehicles, invasions by ship, **Crawler Towns** (a walking or tracked settlement, from the walking-city and traction-city tropes), walkable Burden Giants, Lift Bag traffic.
+- **Unlocks, tier B:** a roving ship on any world, by its own roll (on the owner's list; owner, 9 Dec), sky patrols, convoys, gang vehicles, invasions by ship, **Crawler Towns** (a walking or tracked settlement, from the walking-city and traction-city tropes), walkable Burden Giants, Lift Bag traffic.
 - **View:** the design needs tier B regardless. Tier A is safer and gives the first big proof.
 
 ### Group 5. Small worlds and band skies

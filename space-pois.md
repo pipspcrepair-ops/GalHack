@@ -12,7 +12,7 @@ How to read a theme entry, in the same spirit as `world-themes.md`:
 - **Inside**: placeable things, as rooms, deco and machines.
 - **Occ**: the occupancy mix in percent, using the codes in `world-themes.md` plus one new code, SLP, in section 2.
 - **Hazards/rewards**: what hurts and what pays.
-- **Fit**: pre-collapse band > post-collapse band | ports | worlds or places | rarity (C common, U uncommon, R rare, X exotic) | S if a dead form may appear in a start system, no if not | `from`, the world themes (numbers) and apocalypses (Z numbers) that lead to it.
+- **Fit**: pre-collapse band > post-collapse band | ports | worlds or places | rarity (C common, U uncommon, R rare, X exotic) | `from`, the world themes (numbers) and apocalypses (Z numbers) that lead to it.
 
 Tech letters are L low, M mid, H high. The incomprehensible is not a band: it can only be glimpsed.
 
@@ -268,11 +268,11 @@ As on the ground, one seed, one order, and everything is stored by its seed. Unv
 | `years_adrift`, `place` | Paint, pitting, `power`, `air` | Over 100 years, only a long-life cell or a reactor is still running |
 | `air` | `occupancy` | The vacuum rule |
 | `radiation` | `occupancy`, electronics | Extreme radiation leaves EMP and hardened MCH |
-| `territory` | `faction_now` | No live faction on the rim, and none in a start system |
+| `territory` | `faction_now` | No live faction on the rim (a start system has no rule of its own, owner, 9 Dec) |
 | `bloom_region` | Bright growth | Hard rule: no Bloom growth outside a Bloom region |
 | `region` | `danger`, `era_built` | Core sites skew Precursor |
 
-**Hard rules, which no break can pass.** Air and heat logic, the vacuum rule, no live faction in a start system, no Bloom growth outside Bloom regions, no bands above high. (No invasion drones is superseded: drones and drone waves are allowed, DESIGN section 17, owner, 9 Nov.) FAC shares in a start system go to EMP. The incomprehensible is never a site with loot. **Soft rules, which a break can pass.** Tech filters, theme mix, the place's usual age.
+**Hard rules, which no break can pass.** Air and heat logic, the vacuum rule, no Bloom growth outside Bloom regions, no bands above high. (No invasion drones is superseded: drones and drone waves are allowed, DESIGN section 17, owner, 9 Nov.) The incomprehensible is never a site with loot. **Soft rules, which a break can pass.** Tech filters, theme mix, the place's usual age.
 
 ### How an orbit reads its parent's tech
 
@@ -347,7 +347,7 @@ The design says a share of POIs break from the theme, so nothing is certain. A b
 | Older | 4% | `era_built` jumps back. It was there before the theme began | A founders' hulk under the war wrecks |
 | Later | 6% | Someone new has come since: `era_built` is Recovery or This year, and a different occupancy sits on the old site | A Reaver camp on the plague ship |
 
-That is about 1 site in 5, and it never applies to echoes. Near the core or in Hollow regions, 1 break in 8 has a quiet wrong detail, which is never labelled. In a start system, breaks stay inside the danger cap.
+That is about 1 site in 5, and it never applies to echoes. Near the core or in Hollow regions, 1 break in 8 has a quiet wrong detail, which is never labelled.
 
 ### Links between stars
 
@@ -389,7 +389,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Boarding gates, number boards stopped, a sea of bags in the main hall, a nursery corner, security bins of confiscated things.
 - Occ: EMP 40, SCV 20, HSK 10, SQT 10, GNG 10, NST 10.
 - Hazards/rewards: Crowds of Husks in sealed gates, brittle arms; bags, passes, shuttles to claim.
-- Fit: pre M/H > post L/M | ports A-C | any | C | S | from 1 91 Z44 Z48
+- Fit: pre M/H > post L/M | ports A-C | any | C | from 1 91 Z44 Z48
 
 **2. Holding Pattern** (`holding_pattern`) - A queue with no ground under it.
 - Happened: Ships waiting for a berth kept their slots in a neat string, and the call never came.
@@ -398,7 +398,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Short walk-through cabins, each a tiny vignette: a game on a fold-out table, a line of ration wrappers, a tally of days on a bulkhead.
 - Occ: EMP 60, HSK 15, SCV 15, NST 10.
 - Hazards/rewards: Almost none, a slow creep; many small holds along a line, a good early run.
-- Fit: pre M/H > post L | ports A-C | any | C | S | from 1 2 91 Z44
+- Fit: pre M/H > post L | ports A-C | any | C | from 1 2 91 Z44
 
 **3. The Raft** (`lifeboat_raft`) - Hundreds of cabins tied together for company.
 - Happened: Improvised craft reached orbit with nowhere to go, so their crews lashed them together and shared what was left.
@@ -407,7 +407,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Scratched names, shared galley at the centre, a rationing board, one child's height marks, a hole where someone left.
 - Occ: EMP 45, HSK 15, SCV 20, NST 10, HOL 5, BOT 5.
 - Hazards/rewards: Lines that snag, unstable joints; cheap engines, tanks, a strange amount of rope.
-- Fit: pre M > post L | ports D-E, none | air worlds | U | S | from 2 Z44
+- Fit: pre M > post L | ports D-E, none | air worlds | U | from 2 Z44
 
 **4. The Rushed Ark** (`rush_ark`) - The bow is worse than the stern.
 - Happened: An ark was built against a deadline, and the workmanship fails along the hull as time ran out.
@@ -416,7 +416,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Workers' bunk cans, hand-cut bulkheads, cabins of decreasing quality, a mess hall with a countdown painted on the wall.
 - Occ: EMP 40, SCV 20, NST 15, GNG 10, BOT 15.
 - Hazards/rewards: Half-laid decks, open drops; a capital hull that can be claimed and finished, in stages.
-- Fit: pre H > post L/M | ports A-B | any | R | no | from 4 Z44 Z48
+- Fit: pre H > post L/M | ports A-B | any | R | from 4 Z44 Z48
 
 **5. The Lottery Station** (`lottery_ring`) - Two doors out of one hall.
 - Happened: Places were drawn by lot, and the winners and the rest left the hall by different doors.
@@ -425,7 +425,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A great lottery drum, numbered tokens drifting, a pristine winners' lounge, barricades and spent shells on the losers' side.
 - Occ: EMP 35, HSK 15, SCV 20, GNG 15, CYB 5, NST 10.
 - Hazards/rewards: Sealed losers' wing; tokens that open the winners' strongroom.
-- Fit: pre H > post L/M | ports A-C | any | U | S | from 1 6 Z44 Z46
+- Fit: pre H > post L/M | ports A-C | any | U | from 1 6 Z44 Z46
 
 **6. The Caretakers** (`caretakers`) - Someone was told to keep the light on.
 - Happened: A small crew stayed behind to keep a port ready for a return that never came. Their children kept it too.
@@ -434,7 +434,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Spotless maintenance board, tools in shadow outlines, generations of handprints on one wall, a set table, polished signs for nobody.
 - Occ: SQT 45, EMP 30, MCH 25.
 - Hazards/rewards: None, unless you touch things; trade, repairs, a safe spawn, a key to the dead port.
-- Fit: pre M/H > post L | ports A-D | any | U | S | from 8 91 98 Z48 Z62
+- Fit: pre M/H > post L | ports A-D | any | U | from 8 91 98 Z48 Z62
 
 **7. Put Away Properly** (`decreed_orbit`) - The tidiest ruin in the galaxy.
 - Happened: A decree ordered orbit closed, and it was done by the book.
@@ -443,7 +443,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Wrapped furniture, keys in numbered lockboxes, inventory boards, drained tanks, tag on every door.
 - Occ: EMP 70, MCH 15, SCV 15.
 - Hazards/rewards: Almost none; the easiest whole hull to claim, stripped of fuel and fluids.
-- Fit: pre H > post L/M | ports A-C | any | U | S | from 7 8 28 Z48
+- Fit: pre H > post L/M | ports A-C | any | U | from 7 8 28 Z48
 
 **8. The Second Wave** (`second_wave`) - They came back for you.
 - Happened: Rescue ships returned for those left behind and found the port shut and the ground silent.
@@ -452,7 +452,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Cargo holds with bolted seats, unopened blanket stacks, food for thousands, crew quarters worn from waiting.
 - Occ: EMP 55, SQT 10, HSK 10, SCV 15, NST 10.
 - Hazards/rewards: Calm; vast stores of food and blankets, medical kits, whole working seats.
-- Fit: pre H > post L | ports A-C | any | U | S | from 1 2 20 Z44 Z62
+- Fit: pre H > post L | ports A-C | any | U | from 1 2 20 Z44 Z62
 
 **9. Empty Cradles** (`empty_cradles`) - The fleet's shape, without the fleet.
 - Happened: A garrison was called to the front, and it left fuel lines hanging in rows of empty berths.
@@ -461,7 +461,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Crew rec rooms, a roll board with every name ticked, tool cribs, a parts store with the last delivery unopened.
 - Occ: EMP 50, MCH 20, GNG 15, SCV 15.
 - Hazards/rewards: Armed dock sentries; military parts, ammunition, a stranded warship.
-- Fit: pre M/H > post L/M | ports B-D | any | U | no | from 10 Z3 Z8
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 10 Z3 Z8
 
 **10. The Slow Drain** (`slow_drain`) - A station that shrank.
 - Happened: People left over decades, closing a wing at a time, until one hub held the last of them.
@@ -470,7 +470,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Each sealed wing is older and dustier than the last, with its own date marks. Shrinking canteen, one table at the end.
 - Occ: EMP 50, SQT 20, SCV 15, MCH 15.
 - Hazards/rewards: Stale air in the old wings; a guided walk back through time, well-stocked last hub.
-- Fit: pre M/H > post L/M | ports B-D | any | C | S | from 5 Z59 Z60
+- Fit: pre M/H > post L/M | ports B-D | any | C | from 5 Z59 Z60
 
 **11. The Ferry Still Keeps Time** (`timetable_ferry`) - On time, at the dock, for nobody.
 - Happened: An automatic ferry's engines failed at its berth, and it has kept its timetable there ever since.
@@ -479,7 +479,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rows of seats, a working vending deco, a ticket gate that still clicks, a bell on the hour, a departure board counting down to nothing.
 - Occ: MCH 60, EMP 25, SCV 15.
 - Hazards/rewards: None, apart from closing doors; a tidy hull to claim, with parts in good order.
-- Fit: pre H > post L/M | ports A-C | any | U | S | from 3 80 Z62
+- Fit: pre H > post L/M | ports A-C | any | U | from 3 80 Z62
 
 **12. The Jettison Trail** (`jettison_trail`) - A line of everything people couldn't carry.
 - Happened: Overloaded ships threw out all they could to make the climb.
@@ -488,7 +488,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: No interiors: objects to read and pick through, with a few hanging crates and one empty suit tied to a chair.
 - Occ: EMP 85, SCV 15.
 - Hazards/rewards: Slow bits at speed; odd loot, decor unlocks, a bearing along the trail to where they went.
-- Fit: pre M/H > post L | ports A-D | any | C | S | from 1 2 7 Z44
+- Fit: pre M/H > post L | ports A-D | any | C | from 1 2 7 Z44
 
 ### B. Plague, quarantine and bio
 
@@ -501,7 +501,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Inspection bays, hose-down airlocks, a stamp counter, a hold-and-release board with tokens that never moved.
 - Occ: EMP 30, HSK 30, NST 10, MCH 20, SCV 10.
 - Hazards/rewards: Warned biohazard rooms; medical stock, sterile stores, clean-room tools.
-- Fit: pre M/H > post L | ports A-C | any | C | S | from 11 Z11 Z45
+- Fit: pre M/H > post L | ports A-C | any | C | from 11 Z11 Z45
 
 **14. The Cordon** (`cordon_line`) - The guns face down.
 - Happened: The outside world sealed the planet in. The ring of guns was told to let nothing up, and it still hasn't been told otherwise.
@@ -510,7 +510,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Automated magazines, one crewed post with a bunk, a sealed order board, ration tins for years.
 - Occ: MCH 55, EMP 25, SCV 10, BOT 10.
 - Hazards/rewards: Getting out is the danger: warned tracking, then fire. Disable one for ammo and a safe corridor.
-- Fit: pre H > post L/M | ports A-D | any | U | no | from 11 12 Z45 Z8
+- Fit: pre H > post L/M | ports A-D | any | U | from 11 12 Z45 Z8
 
 **15. The Plague Hulks** (`plague_hulks`) - The sick were sent up.
 - Happened: Old liners were moored high above the world and filled with the dying, and the shuttles stopped.
@@ -519,7 +519,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rows of cots in a former ballroom, IV stands, a nurses' station with supply tallies, a shrine, a door welded from outside.
 - Occ: HSK 35, EMP 30, NST 15, SCV 10, HOL 10.
 - Hazards/rewards: Husks rise in the dark, sick-bay air; medicine, nanite stock.
-- Fit: pre M/H > post L | ports A-D | any | C | S | from 11 18 58 Z11 Z15
+- Fit: pre M/H > post L | ports A-D | any | C | from 11 18 58 Z11 Z15
 
 **16. The Clean Room** (`clean_orbit`) - Six airlocks, and then nothing.
 - Happened: The rich sealed themselves in a sterile refuge. The machines that kept it clean have since treated everything as dirt.
@@ -528,7 +528,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Decontamination chambers in sequence, wrapped luxury, no bodies anywhere, not one, and cleaners in every corridor.
 - Occ: MCH 70, EMP 15, HOL 15.
 - Hazards/rewards: Machines clean you out of rooms; luxury goods, best air plant in the sector.
-- Fit: pre H > post L/M | ports A-B | any | R | no | from 7 11 Z45 Z50
+- Fit: pre H > post L/M | ports A-B | any | R | from 7 11 Z45 Z50
 
 **17. The Shroud Field** (`shroud_field`) - The dead were given to the sky.
 - Happened: When the ground ran out of room, bodies were sent up in plain white pods.
@@ -537,7 +537,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: One small chapel can at the edge with a launch rack, candles and rows of names as tally marks.
 - Occ: EMP 80, CLT 15, HOL 5.
 - Hazards/rewards: None but the weight of it; small keepsakes, a Husk or two if disturbed.
-- Fit: pre M/H > post L | ports B-E | any | U | S | from 11 18 95 Z11
+- Fit: pre M/H > post L | ports B-E | any | U | from 11 18 95 Z11
 
 **18. The Weightless Vats** (`zero_g_vats`) - Grown with no down.
 - Happened: Tissue grown in free fall had no reason to stop in any direction.
@@ -546,7 +546,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Ball-shaped growths filling rooms, grown-through pipes, packing lines, a corporate menu board in pictures.
 - Occ: NST 35, MUT 30, EMP 20, BOT 15.
 - Hazards/rewards: Warned mutagen, soft walls; organics, medicines, odd ration stocks.
-- Fit: pre H > post L | ports B-D | any | R | no | from 19 104 Z12
+- Fit: pre H > post L | ports B-D | any | R | from 19 104 Z12
 
 **19. The Dead Man's Lab** (`dead_man_lab`) - It's rigged to leave.
 - Happened: A dangerous strain was kept up here on purpose, with a booster set to fling the lab sunward if anyone tampered with it.
@@ -555,7 +555,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Glove boxes, cold racks, a big physical switch with hazard stripes, a clock counter.
 - Occ: EMP 50, MCH 35, NST 15.
 - Hazards/rewards: Tampering starts a warned burn with the player aboard; rare samples, a cure hint, a cyber module chance.
-- Fit: pre H > post L/M/H | ports A-C | any | R | no | from 12 16 Z12
+- Fit: pre H > post L/M/H | ports A-C | any | R | from 12 16 Z12
 
 **20. The Nursery Ring** (`nursery_ring`) - Kept warm for no one.
 - Happened: In the last hope against sterility, a ring of artificial wombs was built where it would be safe.
@@ -564,7 +564,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rows of warm incubators, painted walls, toys tied down, a keeper machine turning lights down at night.
 - Occ: MCH 55, EMP 30, HOL 15.
 - Hazards/rewards: None, only unease; medical gear, seed embryos, a warm room in a cold orbit.
-- Fit: pre H > post L/M | ports A-C | any | R | S | from 18 Z17
+- Fit: pre H > post L/M | ports A-C | any | R | from 18 Z17
 
 **21. The Mercy Ship** (`mercy_ship`) - Open.
 - Happened: A hospital ship stayed in orbit and kept treating whoever came. It still does.
@@ -573,7 +573,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Clean wards, a working healing booth, patched everything, a garden tray, one bed with fresh sheets.
 - Occ: SQT 45, MCH 35, EMP 10, HSK 10.
 - Hazards/rewards: Safe, unless you bring violence; heal, respawn, trade. Rare, valuable to find.
-- Fit: pre M/H > post L/M | ports B-E | any | U | S | from 18 20 Z11
+- Fit: pre M/H > post L/M | ports B-E | any | U | from 18 20 Z11
 
 **22. The Solitary Crew** (`solitary_crew`) - Every door welded from inside.
 - Happened: Something made people violent to one another, so each sealed themselves away to keep the others safe.
@@ -582,7 +582,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Cabins welded shut, food hatches, tapped-out marks on pipes between rooms, one with a hole cut through to the next.
 - Occ: EMP 50, HSK 20, HOL 10, MUT 10, SCV 10.
 - Hazards/rewards: Each door is a gamble; good sealed stores, frozen moments.
-- Fit: pre M/H > post L | ports B-D | any | U | no | from 13 Z14
+- Fit: pre M/H > post L | ports B-D | any | U | from 13 Z14
 
 **23. The Soft Station** (`soft_station`) - It kept its air, and that was the mistake.
 - Happened: A sealed station with stale warm air became a mould's garden over a century.
@@ -591,7 +591,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Furred walls, soft pale columns, furniture eaten to shapes. A vented room next door is brand new.
 - Occ: NST 40, EMP 30, MUT 15, HSK 15.
 - Hazards/rewards: Spores, rotten floors; opening a door to space sterilises a section, a real tool for the player.
-- Fit: pre M/H > post L/M | ports B-D | any | U | S | from 34 48 Z16
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 34 48 Z16
 
 ### C. War in orbit
 
@@ -604,7 +604,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Wrapped consoles, crew racks, stored gun barrels, one ship lived in by its last minders.
 - Occ: EMP 65, MCH 15, SCV 15, BOT 5.
 - Hazards/rewards: Automatic deterrents; the best place to find a capital hull, with dead cores.
-- Fit: pre H > post L/M | ports B-C | any | R | no | from 22 28 Z8
+- Fit: pre H > post L/M | ports B-C | any | R | from 22 28 Z8
 
 **25. The Frozen Battle** (`frozen_battle`) - Two fleets stopped mid-charge.
 - Happened: The last fight over the world stopped when both sides ran out of anything to fight with.
@@ -613,7 +613,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Boarding breaches, corridor last stands, a small bridge-to-bridge story in each wreck pair.
 - Occ: EMP 45, BOT 20, SCV 15, MCH 10, NST 10.
 - Hazards/rewards: Unexploded rounds, live point defence; arms, military salvage, kill-tally trophies.
-- Fit: pre H > post L/M/H | ports A-D | any | C | S | from 22 25 27 Z4 Z2
+- Fit: pre H > post L/M/H | ports A-D | any | C | from 22 25 27 Z4 Z2
 
 **26. The Strike Line** (`strike_line`) - It did what the craters say.
 - Happened: Platforms dropped metal rods on the world in a marching line.
@@ -622,7 +622,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A low crew can, target boards with ticks, an unused bunk for a relief that never came.
 - Occ: EMP 55, MCH 30, SCV 15.
 - Hazards/rewards: A live rack can still fire on a clock; tungsten-like rods, targeting gear, a chart of old cities.
-- Fit: pre H > post L/M | ports A-D | any | U | no | from 21 27 Z2 Z7
+- Fit: pre H > post L/M | ports A-D | any | U | from 21 27 Z2 Z7
 
 **27. The Siege Ring** (`siege_ring`) - They starved up here too.
 - Happened: A blockade held so long that its own supply line died behind it.
@@ -631,7 +631,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Empty lockers, hull scrapings, boards of ration cuts, a tally of ships that tried.
 - Occ: EMP 60, MCH 15, SCV 10, HSK 15.
 - Hazards/rewards: Point defence still on watch; guns, charts, a ring of small claimable bases.
-- Fit: pre M/H > post L/M | ports B-D | any | U | no | from 23 Z8
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 23 Z8
 
 **28. The Mine Shell** (`mine_shell`) - Marked lanes only.
 - Happened: A defensive minefield outlasted both sides. Locals and traders know the safe lanes.
@@ -640,7 +640,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Almost no interiors: a mine-layer's wreck, a lane-keeper's can with a lane chart in thread.
 - Occ: MCH 50, EMP 35, SCV 15.
 - Hazards/rewards: Warned proximity blasts; each mine is salvage, and a cleared lane is a shortcut for a trader.
-- Fit: pre M/H > post L/M | ports B-D | any | U | no | from 23 26 Z8
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 23 26 Z8
 
 **29. The One Shot** (`one_shot_target`) - A straight hole, right through.
 - Happened: The world's great gun fired once, and this is what it hit.
@@ -649,7 +649,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Glassed tunnel through every deck, cross-sections of rooms, untouched rooms a metre from the hole.
 - Occ: EMP 50, SCV 15, MCH 15, NST 20.
 - Hazards/rewards: Radiation along the bore; exotic power cells, a walk through the whole ship at once.
-- Fit: pre H > post L/M | ports B-D | any | X | no | from 30 Z1
+- Fit: pre H > post L/M | ports B-D | any | X | from 30 Z1
 
 **30. The Prison Hulks** (`prison_hulk`) - Guards gone, and the doors stayed shut.
 - Happened: Captured ships were used as pens. When the guard ship left, the prisoners' descendants made a town of the cells.
@@ -658,7 +658,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Numbered cells, inmate murals, a tally wall, a council room in the old brig.
 - Occ: GNG 30, SQT 20, EMP 25, HSK 15, CLT 10.
 - Hazards/rewards: Traps made from cell doors; prisoners' caches, tattoo-style sigil decor.
-- Fit: pre M/H > post L/M | ports B-D | any | U | no | from 111 Z3
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 111 Z3
 
 **31. The Residency** (`residency`) - It watched the world it ruled.
 - Happened: An occupier ran the planet from orbit, until the ground stopped obeying.
@@ -667,7 +667,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A governor's hall, a map wall of the world, listening rooms, cells, gifts from collaborators.
 - Occ: FAC 25, EMP 35, MCH 20, GNG 10, SCV 10.
 - Hazards/rewards: Sealed vault, loyal sentries; world maps, hijackable core on a live one.
-- Fit: pre H > post L/M/H | ports A-C | any | U | no | from 23 26 Z3
+- Fit: pre H > post L/M/H | ports A-C | any | U | from 23 26 Z3
 
 **32. The Treaty Station** (`treaty_station`) - Two of everything.
 - Happened: Both sides built a neutral table in the sky and handed over their weapons. The war ended unseen.
@@ -676,7 +676,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Mirrored quarters, one great table, a locked hold of surrendered arms, two flags folded.
 - Occ: EMP 65, MCH 20, SCV 15.
 - Hazards/rewards: Calm; a locked arsenal behind both sides' keys, one found on the ground.
-- Fit: pre M/H > post L/M | ports B-D | any | R | S | from 26 28
+- Fit: pre M/H > post L/M | ports B-D | any | R | from 26 28
 
 **33. The False Fleet** (`decoy_fleet`) - Mostly paint.
 - Happened: A weak world hung thin hulls in orbit to look strong. It may even have worked.
@@ -685,7 +685,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Empty frames, painted windows, a transmitter room, mannequins in a fake bridge.
 - Occ: EMP 75, MCH 15, SCV 10.
 - Hazards/rewards: One real ship; a gag, a beacon, signal gear.
-- Fit: pre M/H > post L/M | ports C-E | any | U | S | from 25 27 Z8
+- Fit: pre M/H > post L/M | ports C-E | any | U | from 25 27 Z8
 
 **34. The Slow War** (`slow_war`) - Still on, at low power.
 - Happened: Machine fleets fought on after their makers fell, sleeping to save energy and waking to shoot.
@@ -694,7 +694,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Machine bays, charging racks, spare-part piles, no rooms for people.
 - Occ: MCH 40, BOT 40, EMP 20.
 - Hazards/rewards: Sudden distant duels, with warning tones; high-grade machine parts. They never come for the player's base.
-- Fit: pre H > post L/M | ports A-D | any | U | no | from 29 22 Z9
+- Fit: pre H > post L/M | ports A-D | any | U | from 29 22 Z9
 
 **35. The Red Deck** (`red_deck`) - The crew rose.
 - Happened: A warship's crew took it from its officers, and painted over who it belonged to.
@@ -703,7 +703,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Officers' deck sealed and looted, stencils over stencils, a mess turned into a parliament, a line of chairs facing a wall.
 - Occ: EMP 50, GNG 15, SCV 15, HSK 10, SQT 10.
 - Hazards/rewards: Boobytrapped officers' country; arms and a cache of the old command keys.
-- Fit: pre M/H > post L/M | ports B-D | any | U | S | from 9 Z51
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 9 Z51
 
 **36. The Roost** (`reaver_roost`) - Somebody's dead base is theirs now.
 - Happened: Reavers moved into a dead naval anchorage and grew fat on what passes.
@@ -712,7 +712,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Trophy walls, a hostage cage, a black-market hold, a fighting pit.
 - Occ: GNG 60, FAC 15, EMP 15, SCV 10.
 - Hazards/rewards: Hostile live site with a core; ships, contraband, a capture target.
-- Fit: pre M/H > post L/M | ports B-D | any | C | no | from 36 101 Z10
+- Fit: pre M/H > post L/M | ports B-D | any | C | from 36 101 Z10
 
 **37. The Launch Watch** (`launch_watch`) - Its one job was to see it coming.
 - Happened: A mid-tech crew watched for launches, saw them, and could do nothing.
@@ -721,7 +721,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Paper charts as patterns, dials, a family photo clipped by each bunk, a last reading held on a stuck needle.
 - Occ: EMP 75, SCV 15, MCH 10.
 - Hazards/rewards: Low air; a target map of the world's silos and bunkers.
-- Fit: pre M > post L/M | ports C-E | any | U | S | from 24 103 Z1
+- Fit: pre M > post L/M | ports C-E | any | U | from 24 103 Z1
 
 **38. The Divided Station** (`divided_station`) - A wall down the middle.
 - Happened: A civil war reached a station and split it through the galley.
@@ -730,7 +730,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Two of every system, cut pipes, a wall of tally marks on each side, a hidden trading hatch.
 - Occ: EMP 40, SQT 15, GNG 15, HSK 15, SCV 15.
 - Hazards/rewards: Two routes, one blocked; both halves' keys open the shared vault.
-- Fit: pre M/H > post L/M | ports B-D | any | U | S | from 23 Z4 Z50
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 23 Z4 Z50
 
 **39. Refit for No One** (`refit_for_none`) - The machines took out the stairs.
 - Happened: Machines that rose against their crew rebuilt the station for machines.
@@ -739,7 +739,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Floors removed, ladders gone, doors too small, one human cabin walled up exactly as it was, kept like a relic.
 - Occ: MCH 40, BOT 25, FAC 15, EMP 20.
 - Hazards/rewards: Spaces you must fly through; machine parts, Kessari trade, a strange kept room.
-- Fit: pre H > post L/M/H | ports A-D | any | U | no | from 29 Z5
+- Fit: pre H > post L/M/H | ports A-D | any | U | from 29 Z5
 
 ### D. When orbit itself failed
 
@@ -752,7 +752,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Pitted hulks with sandblasted leading faces, sliced stations, a tug that was sent to clean it up.
 - Occ: EMP 70, SCV 20, BOT 10.
 - Hazards/rewards: Finding the clear lane, warned; hits from everywhere; huge salvage, and the reason a world below has no way up.
-- Fit: pre M/H > post L/M | ports A-D | any | U | no | from 27 Z42
+- Fit: pre M/H > post L/M | ports A-D | any | U | from 27 Z42
 
 **41. The Cut Cable** (`cut_cable`) - The sky's rope, fallen.
 - Happened: An elevator parted. The lower half fell round the equator and the top flew outward with its counterweight.
@@ -761,7 +761,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Climber cabins at a tilt, a stranded passenger car, control rooms facing a missing cable.
 - Occ: EMP 50, SCV 20, MCH 15, BOT 15.
 - Hazards/rewards: Whipping cable ends; anchor gear, big counterweight hold. Ground echo: a long line of wreckage on the equator.
-- Fit: pre H > post L/M | ports A-B | M-L worlds | R | no | from 76 Z42 Z34
+- Fit: pre H > post L/M | ports A-B | M-L worlds | R | from 76 Z42 Z34
 
 **42. The Standing Cable** (`live_cable`) - It still goes all the way up.
 - Happened: An elevator survived the fall with no power and no passengers.
@@ -770,7 +770,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A vertical dungeon of nodes and stations, lift halls, cargo floors, a view of the world growing.
 - Occ: EMP 40, SQT 15, GNG 15, MCH 20, SCV 10.
 - Hazards/rewards: Long drops, a Reaver toll; a free way to orbit from the ground if it's fixed.
-- Fit: pre H > post L/M/H | ports A-B | M-L worlds | X | S | from 76 80
+- Fit: pre H > post L/M/H | ports A-B | M-L worlds | X | from 76 80
 
 **43. The Broken Crown** (`ring_arc`) - A line across the sky.
 - Happened: A ring round the whole world failed in pieces.
@@ -779,7 +779,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Tram corridors, freight halls, sections sealed by doors at regular marks.
 - Occ: EMP 50, SCV 15, MCH 20, BOT 15.
 - Hazards/rewards: Exposed live rails; visible from every map point, a landmark for a whole world.
-- Fit: pre H > post L/M/H | ports A | M-XL worlds | X | no | from 76 80 Z42
+- Fit: pre H > post L/M/H | ports A | M-XL worlds | X | from 76 80 Z42
 
 **44. The Falling Station** (`falling_star`) - It comes down on a date.
 - Happened: A station's last boost tank ran out, so its orbit is shrinking.
@@ -788,7 +788,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rooms and stores as for any station, plus an old booster room and a warped hull facing the air.
 - Occ: EMP 55, SCV 25, MCH 10, HSK 10.
 - Hazards/rewards: A deadline, and heat on the last orbits; it either falls and marks the map or is saved and claimed.
-- Fit: pre M/H > post L/M | ports A-C | air worlds | U | S | from 27 Z42 Z62
+- Fit: pre M/H > post L/M | ports A-C | air worlds | U | from 27 Z42 Z62
 
 **45. The Graveyard Shell** (`graveyard_shell`) - Retired, in rows.
 - Happened: Old operators raised dead relays above the busy band. Only some bothered.
@@ -797,7 +797,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Tiny shells, a few walk-in service bays, an old tug that did the work.
 - Occ: EMP 85, SCV 10, MCH 5.
 - Hazards/rewards: Quiet; electronics, antique parts, a museum of a world's history by age.
-- Fit: pre M/H > post L/M/H | ports A-D | any | C | S | from 28 Z59
+- Fit: pre M/H > post L/M/H | ports A-D | any | C | from 28 Z59
 
 **46. The Beam Station** (`power_sat`) - It still sends the power.
 - Happened: A solar station beamed power to the ground, and the grid failed while the beam went on.
@@ -806,7 +806,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A tiny crew can, phase rooms, a huge bus bar hall.
 - Occ: MCH 50, EMP 40, SCV 10.
 - Hazards/rewards: Crossing the beam burns shields, warned by glow; a huge power source to claim.
-- Fit: pre H > post L/M/H | ports A-C | any | R | no | from 75 Z34
+- Fit: pre H > post L/M/H | ports A-C | any | R | from 75 Z34
 
 **47. The Arrivals Hall** (`arrivals_hall`) - Only the luggage came through.
 - Happened: A hub of teleport booths lost its mind, and the arrivals stopped being people.
@@ -815,7 +815,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rows of booths, piles of arrived clothes and bags, a departure wall, a hall of half-shapes in hard foam.
 - Occ: EMP 40, HOL 25, MCH 25, SCV 10.
 - Hazards/rewards: A booth with no warning light; working teleporter parts, cyber module chance.
-- Fit: pre H > post L/M | ports A-B | any | R | no | from 80 Z38
+- Fit: pre H > post L/M | ports A-B | any | R | from 80 Z38
 
 **48. The Sphere Bite** (`drive_scar`) - A perfect ball of nothing.
 - Happened: A drive failed in dock and removed everything inside one clean sphere.
@@ -824,7 +824,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rooms cut at the curve, floors ending in mirror-smooth edges, half a table.
 - Occ: EMP 60, HOL 15, SCV 15, MCH 10.
 - Hazards/rewards: Odd leaks at the scar; fold crystal, drive parts, cheap short warps.
-- Fit: pre H > post L/M/H | ports A-C | any | R | no | from Z39
+- Fit: pre H > post L/M/H | ports A-C | any | R | from Z39
 
 **49. The Evening Train** (`evening_train`) - People set their day by it.
 - Happened: A dead constellation hangs in a long line over the world, and each dusk the low sun lights it from end to end. Idea 14 in `sci-fi-inspirations.md`, kept to fixed sites.
@@ -833,7 +833,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: None, apart from a service can or two.
 - Occ: EMP 90, MCH 10.
 - Hazards/rewards: Harmless; a line of easy electronics, and a sky sight seen from day one.
-- Fit: pre M/H > post L/M | ports B-E | any | C | S | from 5 62 85 92 Z59
+- Fit: pre M/H > post L/M | ports B-E | any | C | from 5 62 85 92 Z59
 
 **50. The Thrown Station** (`thrown_station`) - It didn't fall, it was flung.
 - Happened: Something heavy passed close, and everything in orbit moved. A station ended up in the side of the moon.
@@ -842,7 +842,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rooms at an angle of the impact, floors now walls, rock through the hull.
 - Occ: EMP 55, SCV 20, NST 15, BOT 10.
 - Hazards/rewards: Tilted decks, loose rock; a base half-dug into a moon, ready to claim.
-- Fit: pre M/H > post L/M | ports A-D | worlds with moons | R | no | from Z54 Z55
+- Fit: pre M/H > post L/M | ports A-D | worlds with moons | R | from Z54 Z55
 
 **51. Flash Shadows** (`flash_shadows`) - Every hull burnt on one side.
 - Happened: The star flared. Everything in orbit took it on one face at one moment.
@@ -851,7 +851,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A shelter room packed with the living, then the dead; burnt sun-side rooms and intact far-side ones.
 - Occ: EMP 75, SCV 15, MCH 10.
 - Hazards/rewards: Radiation in the burnt shells; shielded rooms, flare data, a shared line that tells the player the true moment.
-- Fit: pre M/H > post L/M | ports A-D | any | U | S | from 21 Z28
+- Fit: pre M/H > post L/M | ports A-D | any | U | from 21 Z28
 
 **52. The Reactor Shelf** (`reactor_parking`) - Parked hot.
 - Happened: Spent reactors were boosted up to wait until they cooled, and nobody came back for them.
@@ -860,7 +860,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Handling cans, lead-lined tongs, a dose board with a line of tally marks.
 - Occ: EMP 75, MCH 10, BOT 15.
 - Hazards/rewards: Warned radiation; reactor parts, power cells.
-- Fit: pre M/H > post L/M | ports B-D | any | U | no | from 75 Z33
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 75 Z33
 
 **53. Eaten Smooth** (`eaten_smooth`) - Clean edges where a ship was.
 - Happened: Small machines reached a port and were stopped by cold or by fire before they finished.
@@ -869,7 +869,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rooms half-dissolved at a grey margin, a sealed cold lab, a line of burnt hull where a crew made a firebreak.
 - Occ: EMP 55, BOT 25, MCH 10, SCV 10.
 - Hazards/rewards: Block damage to what you bring; samples, a cure rig, cyber module chance.
-- Fit: pre H > post L/M | ports A-C | any | R | no | from 102 Z32
+- Fit: pre H > post L/M | ports A-C | any | R | from 102 Z32
 
 **54. The Undertaker** (`the_undertaker`) - It tidied the sky until the fuel ran out.
 - Happened: A disposal tug was told to bring down everything old, and it stopped mid-job with one last wreck on the line.
@@ -878,7 +878,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A clean machine bay, a hold of removed tags and nameplates in rows, one empty hook for the wreck on tow.
 - Occ: MCH 40, EMP 60.
 - Hazards/rewards: Taut tow lines; the tug and its tow to claim, and a bearing to the cemetery POI on the ground.
-- Fit: pre H > post L/M | ports A-C | air worlds | R | S | from 28 Z42
+- Fit: pre H > post L/M | ports A-C | air worlds | R | from 28 Z42
 
 ### E. Work and industry
 
@@ -891,7 +891,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Sheds of plate, a drawing office of big pictograms, welders' cabins, stacks of parts for the next stage.
 - Occ: EMP 45, BOT 20, SCV 15, FAC 10, MCH 10.
 - Hazards/rewards: Exposed heights, old welders; the classic capital hull claim, needing work to fly.
-- Fit: pre H > post L/M/H | ports A-B | any | U | S | from 112 73
+- Fit: pre H > post L/M/H | ports A-B | any | U | from 112 73
 
 **56. The Breakers' Orbit** (`breakers_orbit`) - Ships cut like bread.
 - Happened: Old ships came here to be cut up. Now scavengers do it by hand.
@@ -900,7 +900,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Cutting gantries, drained tanks, stores of doors, seats and pipes in sorted racks.
 - Occ: SQT 30, SCV 30, BOT 20, EMP 20.
 - Hazards/rewards: Gas in a tank, falling plates; cheap parts, a place to sell salvage.
-- Fit: pre M/H > post L/M/H | ports B-D | any | C | S | from 79
+- Fit: pre M/H > post L/M/H | ports B-D | any | C | from 79
 
 **57. The Catcher** (`catcher`) - The moon is still throwing.
 - Happened: A mass driver on a moon kept flinging ore pods to a catcher that broke long ago.
@@ -909,7 +909,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A catcher crew can, a bin hall, a wall of tally marks of pods missed.
 - Occ: MCH 45, EMP 40, SCV 15.
 - Hazards/rewards: Pods at speed along a visible line; free ore, and the driver can be claimed.
-- Fit: pre H > post L/M/H | ports A-D | airless low-g moons | U | S | from 9 73
+- Fit: pre H > post L/M/H | ports A-D | airless low-g moons | U | from 9 73
 
 **58. The Dipper** (`scoop_rig`) - Hung by a thread in the storm.
 - Happened: A gas platform lowered a scoop on a long cable into the giant's clouds and pumped fuel.
@@ -918,7 +918,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Pump halls, cold tank crawls, wind-beaten scoop deck, crew cans with giant-sized views.
 - Occ: EMP 45, MCH 25, SCV 15, GNG 15.
 - Hazards/rewards: Storm surges on the scoop; fold fuel, a piece of the ladder.
-- Fit: pre M/H > post L/M/H | ports any | giants | C | S | from 81
+- Fit: pre M/H > post L/M/H | ports any | giants | C | from 81
 
 **59. The Fuel Stop** (`fuel_stop`) - Tanks on a truss, a light on top.
 - Happened: Every route needs a place to fill up. Some are still open.
@@ -927,7 +927,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Pump rooms, a counter, a repair bench, tanks to walk inside.
 - Occ: SQT 25, EMP 40, SCV 15, GNG 10, FAC 10.
 - Hazards/rewards: Boom risk, warned; warp fuel, a place to trade.
-- Fit: pre M/H > post L/M/H | ports B-E | any | C | S | from 31 81
+- Fit: pre M/H > post L/M/H | ports B-E | any | C | from 31 81
 
 **60. The Ring Camp** (`ring_camp`) - Ice cutters in a sheet of light.
 - Happened: Crews cut ice in a world's ring and sent it to towns. Some still do.
@@ -936,7 +936,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Cutter bays, a bunkhouse, a stove, blocks of ice in hold.
 - Occ: SQT 25, EMP 45, SCV 15, NST 15.
 - Hazards/rewards: Rock hits; ice, water, a Freeholder trade point.
-- Fit: pre M/H > post L/M/H | ports C-E | ringed bodies | C | S | from 67 106
+- Fit: pre M/H > post L/M/H | ports C-E | ringed bodies | C | from 67 106
 
 **61. The Sky Refinery** (`sky_refinery`) - A mirror and a furnace.
 - Happened: Ore was melted in orbit with focused sunlight, to keep the smoke off the world below.
@@ -945,7 +945,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Crucible halls, slag chutes, cold ingot stacks, a foreman's glass cab.
 - Occ: MCH 30, EMP 35, BOT 15, FAC 20.
 - Hazards/rewards: Focal spot sweeping past; bars of metal, smelter machines.
-- Fit: pre H > post L/M/H | ports A-C | any | U | S | from 73 Z30
+- Fit: pre H > post L/M/H | ports A-C | any | U | from 73 Z30
 
 **62. Still Making It** (`overflow_plant`) - A halo of identical things.
 - Happened: A factory was never told to stop. Its product has burst the holds.
@@ -954,7 +954,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rooms filled wall to wall with product, conveyors running, one tiny worker's room.
 - Occ: MCH 70, EMP 20, BOT 10.
 - Hazards/rewards: Drifting mass, jammed routes; piles of one thing, and it's funny.
-- Fit: pre H > post L/M | ports A-D | any | U | S | from 74 77 Z30
+- Fit: pre H > post L/M | ports A-D | any | U | from 74 77 Z30
 
 **63. The Company Station** (`company_orbit`) - Doors that open one way.
 - Happened: A company locked its workers aboard to protect its stock.
@@ -963,7 +963,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Company store with token prices, bunk stacks, doors with outer locks, the manager's lounge, bars inward.
 - Occ: EMP 35, SQT 20, GNG 20, HSK 10, MCH 15.
 - Hazards/rewards: Scrip machines, locked docks; ores, tokens that open the strongroom.
-- Fit: pre M/H > post L/M | ports B-D | any | C | S | from 9 Z51
+- Fit: pre M/H > post L/M | ports B-D | any | C | from 9 Z51
 
 **64. The Cold Vault** (`cold_vault`) - One aisle still lit.
 - Happened: Data was kept in orbit's permanent shade. Power is rationed, row by row. Builds on idea 27.
@@ -972,7 +972,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rack aisles, dark rows, a lit row, small family plaques, a cold pump room.
 - Occ: MCH 55, EMP 35, HOL 10.
 - Hazards/rewards: Cold, and pulling a rack ends something; data, logic parts.
-- Fit: pre H > post L/M/H | ports A-C | any | U | S | from 78 61
+- Fit: pre H > post L/M/H | ports A-C | any | U | from 78 61
 
 **65. The Rotovator** (`rotovator`) - The hook comes round on time.
 - Happened: A spinning tether caught and threw cargo, and it has kept turning with nothing left to catch.
@@ -981,7 +981,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A hub of two rooms, hook cages at each tip with handholds.
 - Occ: EMP 75, MCH 25.
 - Hazards/rewards: A hit from the tip, seen coming; the last cargo in the hook, reached by timing a landing at the hub.
-- Fit: pre H > post L/M/H | ports A-C | airless or thin worlds | R | S | from 80
+- Fit: pre H > post L/M/H | ports A-C | airless or thin worlds | R | from 80
 
 **66. The Quarried Moon** (`quarried_moon`) - It was bigger.
 - Happened: A moon was cut away for metal, leaving straight faces and benches.
@@ -990,7 +990,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Cut galleries, haul halls, a pit-head town under a dome.
 - Occ: EMP 45, SQT 20, BOT 20, SCV 15.
 - Hazards/rewards: Big falls in low gravity; ores, rare exposed core ore, a mine as big as a world feature.
-- Fit: pre H > post L/M | ports A-D | moons | U | S | from 9 37 Z30
+- Fit: pre H > post L/M | ports A-D | moons | U | from 9 37 Z30
 
 **67. Tools Down** (`picket_line`) - The strike never ended.
 - Happened: Every worker stopped at once, and strikers blockaded their own docks with their own tugs.
@@ -999,7 +999,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Half-finished work with tools lined up neatly, banner paint, a canteen with a strike kitchen.
 - Occ: EMP 50, SQT 15, SCV 20, MCH 15.
 - Hazards/rewards: Calm; tools, tugs, a half-done job the player can finish.
-- Fit: pre M/H > post L/M | ports B-D | any | U | S | from 73 Z49 Z61 Z63
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 73 Z49 Z61 Z63
 
 ### F. Commerce, leisure and culture
 
@@ -1012,7 +1012,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Pool with a ball of frozen water, casino vault, suites, a bar with glasses set.
 - Occ: EMP 40, MCH 30, GNG 15, SCV 15.
 - Hazards/rewards: Security machines; luxury goods, yachts to claim.
-- Fit: pre H > post L/M | ports A-B | any | R | S | from 7 89
+- Fit: pre H > post L/M | ports A-B | any | R | from 7 89
 
 **69. The Sky Sign** (`sky_sign`) - An advert you can read from the ground.
 - Happened: A company hung sunlit foil panels at sync, forming a sigil over a continent.
@@ -1021,7 +1021,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Almost none: a small panel-keeper's can.
 - Occ: EMP 75, MCH 15, SCV 10.
 - Hazards/rewards: Film tangles; a giant sigil in the night, in invented marks of our own.
-- Fit: pre H > post L/M | ports A-C | any | U | S | from 83
+- Fit: pre H > post L/M | ports A-C | any | U | from 83
 
 **70. The Free Port** (`free_port`) - Open for business.
 - Happened: Traders held this one together through everything.
@@ -1030,7 +1030,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Market hall, stalls, repair dock, bar, stores.
 - Occ: FAC 70, SQT 25, SCV 5.
 - Hazards/rewards: Safe until you shoot; trade, repairs, fuel, survey sale.
-- Fit: pre any > post M/H | ports A-D | any | C | no | from any
+- Fit: pre any > post M/H | ports A-D | any | C | from any
 
 **71. The Customs House** (`customs_house`) - It still wants your token.
 - Happened: Every ship had to be stamped here, and the machines never stopped checking.
@@ -1039,7 +1039,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Counters, numbered benches, stamp machines, a vault of seized goods.
 - Occ: MCH 60, EMP 30, SCV 10.
 - Hazards/rewards: Gentle puzzle; a seized goods hold full of odd things.
-- Fit: pre M/H > post L/M/H | ports A-C | any | U | S | from 8 84
+- Fit: pre M/H > post L/M/H | ports A-C | any | U | from 8 84
 
 **72. The Sky Circuit** (`sky_circuit`) - Lit hoops round a moon.
 - Happened: A world's great race ran through hoops in space. The hoops still light up.
@@ -1048,7 +1048,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Team garages, a trophy room, grandstand, a stopped scoreboard.
 - Occ: EMP 55, SCV 20, MCH 15, GNG 10.
 - Hazards/rewards: Fly it for a time; a fast small craft in a garage, trophies.
-- Fit: pre H > post L/M | ports A-C | any | U | S | from 88
+- Fit: pre H > post L/M | ports A-C | any | U | from 88
 
 **73. The Welded Prayers** (`pilgrim_orbit`) - A hull made of thanks.
 - Happened: Pilgrims rose to a shrine ship and welded their own small plates to its hull.
@@ -1057,7 +1057,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Offerings, cots, candle deck, a long ramp of worn floor.
 - Occ: CLT 45, EMP 35, SQT 10, HOL 10.
 - Hazards/rewards: Touching a shrine; rare gifts, and pilgrims will trade.
-- Fit: pre L/M/H > post L/M | ports B-E | any | U | S | from 96 Z47
+- Fit: pre L/M/H > post L/M | ports B-E | any | U | from 96 Z47
 
 **74. The Pirate Transmitter** (`pirate_sat`) - Music from a dead relay.
 - Happened: Someone took over a dead satellite to broadcast wordless music to a broken world.
@@ -1066,7 +1066,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Instruments, posters of pictures, a heap of tuned tape reels, a bunk.
 - Occ: EMP 40, SQT 30, SCV 20, MCH 10.
 - Hazards/rewards: None; a music item for your own base, a lead.
-- Fit: pre M/H > post L/M | ports B-E | any | U | S | from 85
+- Fit: pre M/H > post L/M | ports B-E | any | U | from 85
 
 **75. The Museum Ship** (`museum_orbit`) - An old ship in a rope line.
 - Happened: The founders' ship was kept in orbit as a heritage site, with ticket booths and a gift shop.
@@ -1075,7 +1075,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rope lines, cutaway rooms, cases of older tech, a gift counter.
 - Occ: EMP 55, MCH 20, SCV 15, GNG 10.
 - Hazards/rewards: Display guards; an old device that works, and a look at what came before.
-- Fit: pre H > post L/M/H | ports A-C | any | U | S | from 26 Z59
+- Fit: pre H > post L/M/H | ports A-C | any | U | from 26 Z59
 
 **76. The School Station** (`school_station`) - Thirty small desks.
 - Happened: A training station for children ran a drill, and then it wasn't a drill.
@@ -1084,7 +1084,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Small desks, a model system on the ceiling, height marks, a drill pictogram, a row of tiny suits.
 - Occ: EMP 75, HOL 10, MCH 15.
 - Hazards/rewards: Nothing attacks here; toys, teaching models, a map of this very system.
-- Fit: pre H > post L/M | ports A-C | any | U | S | from 90
+- Fit: pre H > post L/M | ports A-C | any | U | from 90
 
 **77. The Orbital Zoo** (`orbital_zoo`) - Sealed worlds on a carousel.
 - Happened: Animals from a dozen worlds were kept in sealed spheres, and some lines still breed.
@@ -1093,7 +1093,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Keeper's walkways, feed hoppers, enclosures with small biomes.
 - Occ: NST 30, MUT 20, MCH 25, EMP 25.
 - Hazards/rewards: Escaped predators; live species, organics, a keeper machine still feeding.
-- Fit: pre H > post L/M | ports A-C | any | R | S | from 86 47
+- Fit: pre H > post L/M | ports A-C | any | R | from 86 47
 
 **78. The Sky Sculpture** (`sky_sculpture`) - One artist's scrap in a slow turn.
 - Happened: An artist hung a slowly turning work in orbit, and a machine has gone on adding to it.
@@ -1102,7 +1102,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A studio can with models of the work and tools.
 - Occ: EMP 70, MCH 20, SCV 10.
 - Hazards/rewards: Moving parts; rare deco, and a good spot to take a screenshot.
-- Fit: pre M/H > post L/M | ports B-D | any | U | S | from 87
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 87
 
 **79. The Impound** (`impound_orbit`) - All the ships had clamps on.
 - Happened: When money failed, creditors seized every ship they could reach, and then the creditors failed too.
@@ -1111,7 +1111,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A bailiff's office, auction benches, keys in a wall of numbered hooks.
 - Occ: EMP 60, MCH 20, SCV 20.
 - Hazards/rewards: Clamp machines; hulls with fuel and goods, opened by keys.
-- Fit: pre H > post L/M | ports A-C | any | U | S | from 89 Z46
+- Fit: pre H > post L/M | ports A-C | any | U | from 89 Z46
 
 ### G. Low-tech skies, founders and the second climb
 
@@ -1124,7 +1124,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Empty cradles, cold sleep halls, the same sigil as the oldest stone on the ground.
 - Occ: EMP 60, MCH 15, NST 10, SLP 5, HOL 10.
 - Hazards/rewards: Age, cold; founder-age parts, a chart of the worlds they knew.
-- Fit: pre L/M > post L/M | ports D-E, none | any | U | S | from 4 93 94 95
+- Fit: pre L/M > post L/M | ports D-E, none | any | U | from 4 93 94 95
 
 **81. The Small God** (`small_god`) - A relay the size of a van.
 - Happened: A little survey relay hangs in one place over a low-tech world, and it's the only star that never moves. Stone rings were built to point at it.
@@ -1133,7 +1133,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: None. A hatch on a box the size of a closet.
 - Occ: EMP 90, HOL 10.
 - Hazards/rewards: Nothing; a small reward, and the feeling of having touched something people worship.
-- Fit: pre L > post L | ports E, none | any | C | S | from 95 96 98
+- Fit: pre L > post L | ports E, none | any | C | from 95 96 98
 
 **82. The National Capsule** (`national_capsule`) - Their first and last station.
 - Happened: A mid-tech world put up a few cans and a flag, then everything stopped.
@@ -1142,7 +1142,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Handwheels, switches, a table with straps, personal photos, a small flag, a plant tray.
 - Occ: EMP 80, SCV 10, HOL 10.
 - Hazards/rewards: Bad air; hand-made gear in the era's own style, a real sense of how far they got.
-- Fit: pre M > post L/M | ports C-E | any | C | S | from 24 93
+- Fit: pre M > post L/M | ports C-E | any | C | from 24 93
 
 **83. The Second Space Age** (`second_space_age`) - Foil on the giants.
 - Happened: Survivors relearned rockets and reached the ruin of their ancestors in tiny capsules.
@@ -1151,7 +1151,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Cut door, lamps on poles, sample boxes, a camp in the old foyer.
 - Occ: SQT 35, EMP 35, SCV 20, HSK 10.
 - Hazards/rewards: Their guns are old, their fear is real; local trade, and they sell maps of what they've found.
-- Fit: pre H > post M | ports B-D | any | U | S | from 3 37 93
+- Fit: pre H > post M | ports B-D | any | U | from 3 37 93
 
 **84. The Iron Shell** (`iron_shell`) - Fired from a gun.
 - Happened: A proud low-tech people built a gun big enough and fired a crew into orbit.
@@ -1160,7 +1160,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Riveted iron, leather seats, brass gauges, tins, a bottle kept for arrival.
 - Occ: EMP 95, HOL 5.
 - Hazards/rewards: None; a beautiful small find. Ground echo: the great gun on a hillside.
-- Fit: pre L > post L | ports none | any | R | S | from 93 94
+- Fit: pre L > post L | ports none | any | R | from 93 94
 
 **85. The Watchers' Post** (`watcher_post`) - They never went down.
 - Happened: High-tech observers watched a low-tech world from hiding, and were forgotten when the galaxy fell.
@@ -1169,7 +1169,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Models of villages, copies of local clothes, a record wall of pictures, a last supply case.
 - Occ: EMP 70, MCH 20, SQT 10.
 - Hazards/rewards: Few; local maps and customs as a treasure, world survey data.
-- Fit: pre L > post L | ports E, none | any | U | S | from 94 36
+- Fit: pre L > post L | ports E, none | any | U | from 94 36
 
 **86. The Sky Landlord** (`sky_landlord`) - Outsiders took what they wanted.
 - Happened: A high-tech company mined a low-tech world from above and paid in trinkets.
@@ -1178,7 +1178,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Sample rooms, a trade floor with beads and tools, company housing, ore chutes.
 - Occ: EMP 45, GNG 20, MCH 20, SCV 15.
 - Hazards/rewards: Machine guards; big ore stocks, tools from a higher band than the world below.
-- Fit: pre L > post L | ports D-E | any | U | S | from 94 99
+- Fit: pre L > post L | ports D-E | any | U | from 94 99
 
 **87. The Frontier Buoy** (`frontier_buoy`) - Beacon, tank, and a box of spares.
 - Happened: Rim worlds got a marker and a small depot for anyone passing.
@@ -1187,7 +1187,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A locker room and a logbook shaped as a board of ship tags.
 - Occ: EMP 60, SCV 25, SQT 15.
 - Hazards/rewards: Calm; a little fuel, a repair kit, a place to leave a mark.
-- Fit: pre L/M > post L/M | ports D-E | any | C | S | from 98
+- Fit: pre L/M > post L/M | ports D-E | any | C | from 98
 
 **88. The Traders' Anchorage** (`trader_anchorage`) - A few ships and a lot of cargo.
 - Happened: Independent traders moor here and send boats down to a town with a clearing.
@@ -1195,8 +1195,8 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Families: top: ledger_waystation, derelict_freighter. NEW: pod_cluster.
 - Inside: Open holds as a market, a shared galley, a small bar.
 - Occ: SQT 70, FAC 20, EMP 10.
-- Hazards/rewards: Safe; trade and the start system's trading station when no faction may be there.
-- Fit: pre any > post L/M | ports D-E | any | C | S | from any
+- Hazards/rewards: Safe; trade and a trading station when no faction may be there.
+- Fit: pre any > post L/M | ports D-E | any | C | from any
 
 **89. Sky Goods** (`cargo_sky`) - The gift still falls.
 - Happened: A supply satellite was built to drop aid every year, and it still drops, though the pods are now empty.
@@ -1205,7 +1205,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rack bays, a small machine shop, a last good pod.
 - Occ: MCH 70, EMP 30.
 - Hazards/rewards: Falling pods on the ground; a good pod inside; a cult below built round it.
-- Fit: pre M/H > post L | ports C-E | any | U | S | from 40 Z62
+- Fit: pre M/H > post L | ports C-E | any | U | from 40 Z62
 
 **90. The Sky Lords** (`sky_lords`) - Tribute to the gods upstairs.
 - Happened: A Reaver crew rules a low-tech world from a hulk, taking grain and people as tribute.
@@ -1214,7 +1214,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A throne room, tribute holds, a shuttle deck, sealed crew quarters.
 - Occ: GNG 65, FAC 15, EMP 10, CLT 10.
 - Hazards/rewards: A real capital fight or boarding; the people below remember who ended it.
-- Fit: pre L/M > post L | ports D-E | any | U | no | from 36 101 31
+- Fit: pre L/M > post L | ports D-E | any | U | from 36 101 31
 
 **91. The Patch Town** (`patch_town`) - Tape on tape on tape.
 - Happened: A few hundred people stayed aboard a failing station and never stopped fixing it.
@@ -1223,7 +1223,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Street deck with stalls, hand-painted signs, a repair shrine, children.
 - Occ: SQT 75, EMP 10, SCV 15.
 - Hazards/rewards: Safe with good manners; trade, repairs. Every system could use one.
-- Fit: pre M/H > post L/M | ports B-E | any | U | no | from 20 Z61
+- Fit: pre M/H > post L/M | ports B-E | any | U | from 20 Z61
 
 ### H. Nature, gardens and climate works
 
@@ -1236,7 +1236,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A hub of two rooms, tension winches, a tiny crew.
 - Occ: MCH 40, EMP 60.
 - Hazards/rewards: Focused glare on approach; tilt it and a piece of the ground goes dark, or warm.
-- Fit: pre H > post L/M | ports A-C | Z4 to Z6 | R | S | from 34 62 Z22
+- Fit: pre H > post L/M | ports A-C | Z4 to Z6 | R | from 34 62 Z22
 
 **93. The Parasol** (`sun_shade`) - The world is in its shadow.
 - Happened: A shade built to cool a burning world stuck half open, and now the world freezes or dims.
@@ -1245,7 +1245,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A small trim station, spool halls, cable rooms.
 - Occ: MCH 45, EMP 40, SQT 15.
 - Hazards/rewards: Cutting it changes the sky, a real choice; huge film salvage.
-- Fit: pre H > post L/M | ports A-B | Z3 to Z5 | R | no | from 34 Z22 Z23
+- Fit: pre H > post L/M | ports A-B | Z3 to Z5 | R | from 34 Z22 Z23
 
 **94. The Ice Tow** (`ice_tow`) - The water that never arrived.
 - Happened: A foil-wrapped ice block was hauled to a dry world, and its tug died in orbit.
@@ -1254,7 +1254,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A tug with bunks and a pump room, tally of days.
 - Occ: EMP 70, SCV 20, MCH 10.
 - Hazards/rewards: Calm; lots of water, and the warlord's source of power would mean nothing if it fell.
-- Fit: pre H > post L/M | ports A-D | dry worlds | U | S | from 32 33 Z20
+- Fit: pre H > post L/M | ports A-D | dry worlds | U | from 32 33 Z20
 
 **95. The Rain Machine** (`weather_platform`) - It still seeds the same storm.
 - Happened: A weather system got stuck on one setting.
@@ -1263,7 +1263,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A control room, weather table model, stores of seeding canisters.
 - Occ: MCH 55, EMP 35, SCV 10.
 - Hazards/rewards: Beam hazard; switching it off is a big choice.
-- Fit: pre H > post L/M | ports A-C | any air | R | no | from 46 Z37
+- Fit: pre H > post L/M | ports A-C | any air | R | from 46 Z37
 
 **96. The Terraform Tender** (`terraform_tender`) - The world-fixer's unfinished job.
 - Happened: A ship seeded the sky with algae pods until the project died.
@@ -1272,7 +1272,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Culture tanks, mix rooms, a world model marked in sectors.
 - Occ: MCH 45, EMP 35, NST 10, MUT 10.
 - Hazards/rewards: Spills; seed strains, a map of the planned world.
-- Fit: pre H > post L/M | ports A-C | Z2 to Z6 | U | S | from 65 Z36
+- Fit: pre H > post L/M | ports A-C | Z2 to Z6 | U | from 65 Z36
 
 **97. The Tended Forest** (`green_dome`) - Trees under glass.
 - Happened: The last of a world's forest lives in a dome on a hull. Idea 19.
@@ -1281,7 +1281,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Real soil in blocks, paths, birds, a watering system, a tool shed.
 - Occ: MCH 35, SQT 30, EMP 20, NST 15.
 - Hazards/rewards: A place to protect; seeds, wood, clean air.
-- Fit: pre H > post L/M | ports A-C | any | R | S | from 39 63 69
+- Fit: pre H > post L/M | ports A-C | any | R | from 39 63 69
 
 **98. The Cold Seed** (`cold_seed`) - Next year's harvest, kept in the shade.
 - Happened: Crop seed was stored in permanent shadow, for a blight that came.
@@ -1290,7 +1290,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Drawers in thousands, a tag system of pictures, a cold pump, a small tray of living plants.
 - Occ: EMP 55, MCH 30, SCV 15.
 - Hazards/rewards: Cold; seeds that grow real crops in a base.
-- Fit: pre M/H > post L/M | ports A-D | any | U | S | from 14 15 65 66 Z31 Z43
+- Fit: pre M/H > post L/M | ports A-D | any | U | from 14 15 65 66 Z31 Z43
 
 **99. The Great Eye** (`great_eye`) - It's still looking at one star.
 - Happened: A telescope behind its world's shadow kept watching one place.
@@ -1299,7 +1299,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A small crew room, a wall of star plates, a row of the same image growing.
 - Occ: MCH 40, EMP 60.
 - Hazards/rewards: Calm; a bearing to a real star or a rare site, sold to a survey buyer.
-- Fit: pre H > post L/M/H | ports A-C | any | U | S | from 72 67
+- Fit: pre H > post L/M/H | ports A-C | any | U | from 72 67
 
 **100. The Untouched Sky** (`untouched_sky`) - Nothing built at all.
 - Happened: Nobody ever came.
@@ -1308,7 +1308,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: None.
 - Occ: EMP 100.
 - Hazards/rewards: None; first-discovery rewards and survey data.
-- Fit: pre none > post none | ports none | any | C | S | from 105 106 109 64
+- Fit: pre none > post none | ports none | any | C | from 105 106 109 64
 
 **101. The Survey Globe** (`survey_globe`) - A model of the world as it was.
 - Happened: A polar platform mapped everything below, and a physical globe of the world still sits at its heart.
@@ -1317,7 +1317,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A great model globe with old cities raised on it, a scanner room, plain bunks.
 - Occ: EMP 60, MCH 30, SCV 10.
 - Hazards/rewards: Calm; marks ruins and ports on the player's map, the best early survey in the game.
-- Fit: pre M/H > post L/M/H | ports A-E | any | U | S | from 42 43 44 45 49 50 70 71
+- Fit: pre M/H > post L/M/H | ports A-E | any | U | from 42 43 44 45 49 50 70 71
 
 **102. The Catchers' Net** (`rock_catchers`) - They tried to catch the sky.
 - Happened: Stations were set up to shoot down or net a swarm of rocks. Some rocks are still held.
@@ -1326,7 +1326,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: A crew raft, trajectory boards, hand-calculated marks on walls.
 - Occ: EMP 50, MCH 30, SCV 20.
 - Hazards/rewards: Fire at incoming rocks, not the player; held rocks are rich, and it can be worked as a mine.
-- Fit: pre M/H > post L/M | ports B-D | any | U | S | from 42 Z29 Z25
+- Fit: pre M/H > post L/M | ports B-D | any | U | from 42 Z29 Z25
 
 **103. The Air Thief** (`air_thief`) - The world's sky, in tanks.
 - Happened: Ships siphoned a world's upper air for profit until it ran thin.
@@ -1335,7 +1335,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Compressor halls, frost rooms, company art.
 - Occ: EMP 45, BOT 25, SCV 20, MCH 10.
 - Hazards/rewards: Burst tanks; air and gas to sell.
-- Fit: pre H > post L/M | ports A-C | thin air worlds | R | S | from 41 49 Z26 Z27
+- Fit: pre H > post L/M | ports A-C | thin air worlds | R | from 41 49 Z26 Z27
 
 **104. The Full Granary** (`sky_granary`) - Grain over a starving world.
 - Happened: Food was stored in orbit against famine, and when the famine came there was no way to bring it down.
@@ -1344,7 +1344,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Great silos in hull form, weigh rooms, a dropper bay with a jam.
 - Occ: EMP 60, MCH 20, NST 10, GNG 10.
 - Hazards/rewards: Grain dust, pests; food in big quantity, a town can be saved.
-- Fit: pre M/H > post L | ports B-D | any | U | S | from 15 40 Z19 Z24 Z21
+- Fit: pre M/H > post L | ports B-D | any | U | from 15 40 Z19 Z24 Z21
 
 ### I. Strange and quiet wrong
 
@@ -1357,7 +1357,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Identical corridor sections with one too many, a table with one too many chairs. Uses a tiny wrapped zone as the extra space.
 - Occ: EMP 60, HOL 35, SCV 5.
 - Hazards/rewards: Getting lost, a slow dread; a strange object at the far end.
-- Fit: pre M/H > post L/M | ports B-D | any | R | no | from 52 68 Z68
+- Fit: pre M/H > post L/M | ports B-D | any | R | from 52 68 Z68
 
 **106. The Set Table** (`set_table`) - Warm, lit, and no one aboard.
 - Happened: Everyone left a working station in the middle of dinner, with no sign of how.
@@ -1366,7 +1366,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Meals, warm coffee deco, a game half played, music playing faintly, doors open.
 - Occ: EMP 75, HOL 25.
 - Hazards/rewards: Nothing happens, which is the point; a free working base.
-- Fit: pre H > post L/M/H | ports A-D | any | R | S | from 5 53 Z64
+- Fit: pre H > post L/M/H | ports A-D | any | R | from 5 53 Z64
 
 **107. The Walkers** (`the_walkers`) - They went out and kept going.
 - Happened: Everyone calmly stepped out of every airlock, without suits, all in one direction.
@@ -1375,7 +1375,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Suits still racked, neat beds, shoes in rows at the airlocks.
 - Occ: EMP 85, HOL 15.
 - Hazards/rewards: None; the line is a lead.
-- Fit: pre H > post L/M/H | ports A-D | any | R | no | from 54 Z65
+- Fit: pre H > post L/M/H | ports A-D | any | R | from 54 Z65
 
 **108. The Twin** (`twin_station`) - Two of the same, down to the scratches.
 - Happened: There is one station too many.
@@ -1384,7 +1384,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Same scratches, same stains, same room plan, one thing moved in each.
 - Occ: EMP 55, HOL 30, MCH 15.
 - Hazards/rewards: A mirror game; a room only one has.
-- Fit: pre H > post L/M | ports A-C | any | X | no | from 55 Z69
+- Fit: pre H > post L/M | ports A-C | any | X | from 55 Z69
 
 **109. The Repeating Dock** (`repeating_dock`) - It comes back at the same time.
 - Happened: One bay resets at the same hour on the clock.
@@ -1393,7 +1393,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: One room whose moved things return when nobody's looking, an old shuttle arriving on a schedule.
 - Occ: EMP 60, HOL 40.
 - Hazards/rewards: A puzzle by clock. Only scenery resets, and looted things stay gone; a key is reachable in the shuttle only at its hour.
-- Fit: pre H > post L/M | ports A-D | any | X | no | from 57 Z56
+- Fit: pre H > post L/M | ports A-D | any | X | from 57 Z56
 
 **110. Dead Air** (`dead_air`) - Your own breathing goes quiet.
 - Happened: All sound fails near this place.
@@ -1402,7 +1402,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rooms with mouths drawn on walls, ear guards on hooks, hand-sign pictograms.
 - Occ: EMP 60, HOL 40.
 - Hazards/rewards: You can't hear warnings, and nothing else in the game does that; a strange find.
-- Fit: pre M/H > post L/M | ports B-D | any | R | no | from 54 Z66 Z53
+- Fit: pre M/H > post L/M | ports B-D | any | R | from 54 Z66 Z53
 
 **111. The Bloom Hulk** (`bloom_hulk`) - Bright growth, only here.
 - Happened: The Bloom came to a ship in a Bloom region.
@@ -1411,7 +1411,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Grown-through rooms, pulsing sacs, a crew turned to something else.
 - Occ: MUT 40, HOL 40, NST 20.
 - Hazards/rewards: Warned mutagen; exotic organics, unique material.
-- Fit: pre any > post L/M/H | ports any | Bloom regions | X | no | from 16 59 Z67
+- Fit: pre any > post L/M/H | ports any | Bloom regions | X | from 16 59 Z67
 
 **112. The Sorted Field** (`sorted_field`) - The wreckage has been put in order.
 - Happened: Someone or something tidied a debris field by size.
@@ -1420,7 +1420,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: None, apart from one object at the centre placed just so.
 - Occ: EMP 70, HOL 30.
 - Hazards/rewards: It's been added to since last time; a strange centrepiece.
-- Fit: pre any > post any | ports any | any | R | no | from 56 60
+- Fit: pre any > post any | ports any | any | R | from 56 60
 
 **113. The Long Sleep Vault** (`long_sleep_vault`) - Lit rows and dark rows.
 - Happened: A whole people lay down in a vault above their world, and none of them got up.
@@ -1429,7 +1429,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rows of pods holding the dead, a keeper's chair, a wall of tally lights.
 - Occ: SLP 60, MCH 30, EMP 10.
 - Hazards/rewards: Only the weight of it, and machines that defend the rows; pod parts, stored goods meant for the waking.
-- Fit: pre H > post L/M | ports A-C | any | R | no | from 13 Z70
+- Fit: pre H > post L/M | ports A-C | any | R | from 13 Z70
 
 **114. The Wrack Line** (`wrack_line`) - The tide left these here.
 - Happened: Wormhole tides washed things up in orbit.
@@ -1438,7 +1438,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Foreign cabins, fittings of strange sizes.
 - Occ: EMP 70, SCV 20, HOL 10.
 - Hazards/rewards: Odd machines; cross-galaxy goods and leads.
-- Fit: pre any > post any | ports any | any | R | S | from 51 Z58 Z57
+- Fit: pre any > post any | ports any | any | R | from 51 Z58 Z57
 
 **115. The Mute Mind** (`mute_mind`) - All the cameras face one wall.
 - Happened: A great machine mind stopped answering, and its station went on without it.
@@ -1447,7 +1447,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Rack halls, cameras facing one wall, offerings from machines.
 - Occ: MCH 50, EMP 35, HOL 15.
 - Hazards/rewards: Mood; cyber module chance.
-- Fit: pre H > post L/M/H | ports A-B | any | R | no | from 61 78 Z35
+- Fit: pre H > post L/M/H | ports A-B | any | R | from 61 78 Z35
 
 **116. The Clone Stack** (`clone_stack`) - One face, many bunks.
 - Happened: A cloning bay kept going until there were far too many of everyone.
@@ -1456,7 +1456,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Identical uniforms, bunks five high, a feeding hall, a room of copies of one chair.
 - Occ: HSK 30, EMP 35, CYB 15, HOL 20.
 - Hazards/rewards: Many of the same enemy; working clone chamber parts.
-- Fit: pre H > post L/M | ports A-C | any | R | no | from 55 Z40
+- Fit: pre H > post L/M | ports A-C | any | R | from 55 Z40
 
 **117. The Relabelled Station** (`relabelled_station`) - Everything has a picture on it.
 - Happened: The crew were forgetting what things were, so they painted on what each thing was for.
@@ -1465,7 +1465,7 @@ Themes for POIs in planet and moon orbits. Each group opens with the world theme
 - Inside: Hand-painted pictures on doors, chairs, cups and people's bunks; pictures that become strange.
 - Occ: EMP 65, SQT 10, HOL 25.
 - Hazards/rewards: Signs you can't trust; a keeper with a very limited idea of the world.
-- Fit: pre H > post L/M | ports A-C | any | R | S | from 92 Z41
+- Fit: pre H > post L/M | ports A-C | any | R | from 92 Z41
 
 ### J. Added themes (second research pass), each filed under its group
 
@@ -1480,7 +1480,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: A sealed box and a tone machine. Its ground partner is a hut with a keypad and a dead listener.
 - Occ: EMP 75, MCH 25.
 - Hazards/rewards: None. Count the tones and they open a keypad vault on a threaded site elsewhere: a code with no writing.
-- Fit: pre M/H > post L/M | ports B-E | any | U | S | from 85 92 Z35
+- Fit: pre M/H > post L/M | ports B-E | any | U | from 85 92 Z35
 
 **119. The Smallest Country** (`sky_micronation`) - Group F, culture. It has a flag, a stamp and a border.
 - Happened: A family took over an old gun platform and declared it a sovereign state. Sometimes it was an old government in exile who did this instead.
@@ -1489,7 +1489,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: A throne on a pallet, a stamp machine, a coin press, a state banquet table for four, a portrait wall.
 - Occ: SQT 70, EMP 20, MCH 10.
 - Hazards/rewards: One old gun they can barely fire; odd coins, stamps and flags as decor, and a toll paid in a token.
-- Fit: pre M/H > post L/M | ports B-E | any | U | S | from 26 83 84 85 Z46
+- Fit: pre M/H > post L/M | ports B-E | any | U | from 26 83 84 85 Z46
 
 **120. The First Passenger** (`first_passenger`) - Group G, low-tech skies. Before any person, they sent an animal.
 - Happened: A world's first rocket carried a small working animal, and there was never a way to bring it home.
@@ -1498,7 +1498,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: A padded cradle, a feeder, a tiny harness, a sensor strap. Ground echo: a statue of the animal in a town square.
 - Occ: EMP 100.
 - Hazards/rewards: None; a small sad find, and first-discovery XP.
-- Fit: pre L/M > post L/M | ports C-E, none | any | U | S | from 93 86
+- Fit: pre L/M > post L/M | ports C-E, none | any | U | from 93 86
 
 **121. The Chop Shop** (`chop_shop`) - Group E, work. Numbers ground off.
 - Happened: Stolen ships came here to lose their names, and some still do.
@@ -1507,7 +1507,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: Paint bays, grinders, racks of swapped plates, a wall of cut-out hull numbers.
 - Occ: GNG 45, SQT 15, EMP 30, BOT 10.
 - Hazards/rewards: Armed mechanics; repaint and refit services for a claimed hull, and hulls with no owner.
-- Fit: pre M/H > post L/M/H | ports B-D | any | U | no | from 31 79 101
+- Fit: pre M/H > post L/M/H | ports B-D | any | U | from 31 79 101
 
 **122. The Frozen Station** (`ice_filled`) - Group D, orbit failed. The whole inside is one block of ice.
 - Happened: A station pumped water through its walls as a radiation shield. A burst flooded the decks, then the power died.
@@ -1516,7 +1516,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: Rooms solid with clear ice, furniture and crew hanging in it, and a route the player has to cut.
 - Occ: EMP 70, SCV 20, NST 10.
 - Hazards/rewards: Cutting opens old pockets of pressure; a lot of water, and preserved rooms nobody has reached.
-- Fit: pre H > post L/M | ports A-D | cold zones Z5 to Z8 | U | S | from 34 67
+- Fit: pre H > post L/M | ports A-D | cold zones Z5 to Z8 | U | from 34 67
 
 **123. The Dead Hand** (`dead_hand`) - Group C, war. If the signal stops, it fires.
 - Happened: A strike platform was built to fire if its orders stopped. On the ground, a machine still sends the all-clear.
@@ -1525,7 +1525,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: An all-clear lamp beating on a wall, a countdown bank that resets on each beat, a disarm room behind armour.
 - Occ: MCH 75, EMP 25.
 - Hazards/rewards: Killing the bunker machine starts a warned countdown, and a strike leaves a lasting crater. Disarm it for rods and a rare key.
-- Fit: pre M/H > post L/M | ports A-D | any | R | no | from 24 30 Z1 Z8
+- Fit: pre M/H > post L/M | ports A-D | any | R | from 24 30 Z1 Z8
 
 **124. The Blackout Station** (`blackout_station`) - Group I, strange. They stopped making any signal, on purpose.
 - Happened: A crew became afraid of being heard, so they silenced and darkened everything they had.
@@ -1534,7 +1534,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: Smashed radios in a neat pile, hooded lamps, felt on the walls, pictograms for silence, boots left at each door.
 - Occ: EMP 75, HOL 25.
 - Hazards/rewards: Nothing shows on a scan, so it's found by eye; what scared them is never shown.
-- Fit: pre H > post L/M | ports A-D | any | R | no | from 54 Z53 Z66
+- Fit: pre H > post L/M | ports A-D | any | R | from 54 Z53 Z66
 
 **125. The Cloud Town** (`cloud_town`) - Group E, work. A town held up by its own air.
 - Happened: On giants and thick-air worlds, a floating town rides the layer where the pressure is kind and the air inside is what keeps it up.
@@ -1543,7 +1543,7 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: A street deck, gas pumps, a railing with a view of nothing but cloud, mooring lines to smaller rigs.
 - Occ: SQT 35, EMP 35, GNG 10, MCH 20.
 - Hazards/rewards: Corrosive cloud, slow leaks rather than bursts; gas, fuel, trade, and a town in a place with no ground.
-- Fit: pre H > post L/M/H | ports A-D | giants, toxic and storm worlds | U | S | from 46 49 81 Z26
+- Fit: pre H > post L/M/H | ports A-D | giants, toxic and storm worlds | U | from 46 49 81 Z26
 
 **126. The Sunken Hull** (`sunk_in_cloud`) - Group D, orbit failed. It sank until it stopped.
 - Happened: A hull fell into a giant's clouds and came to rest at the depth where it floats.
@@ -1552,13 +1552,13 @@ Same format, numbered on from the list above, so no earlier number changes.
 - Inside: Crushed outer rooms, a sound inner core, storm light through the breaches.
 - Occ: EMP 85, SCV 5, NST 10.
 - Hazards/rewards: A warned pressure timer; rich untouched holds, because few can reach it.
-- Fit: pre H > post L/M/H | ports any | giants | R | no | from 81 Z42
+- Fit: pre H > post L/M/H | ports any | giants | R | from 81 Z42
 
 ---
 
 ## 5. Deep space themes
 
-Everything outside a planet or moon orbit. Entries use the same format, with **Where** for the places a theme favours, and Fit reading: builder tech | places | region | rarity | S if a dead form may appear in a start system. A deep site is a record on the system map, reached by warp once it's been found. The budget for a system is 4 to 10 deep sites, plus its belt, Trojan and ring fields. About a third of those fields are empty rocks only, as `solar-systems.md` recommends.
+Everything outside a planet or moon orbit. Entries use the same format, with **Where** for the places a theme favours, and Fit reading: builder tech | places | region | rarity. A deep site is a record on the system map, reached by warp once it's been found. The budget for a system is 4 to 10 deep sites, plus its belt, Trojan and ring fields. About a third of those fields are empty rocks only, as `solar-systems.md` recommends.
 
 The four parts are the owner's: this system's story, a story of its own, passing through, and older than the collapse. Part 5 holds later additions, each marked with the part it belongs to. Each part mixes places, so belts, rings, comets, Trojan points, the star's surroundings and nebulae all appear across the list.
 
@@ -1573,7 +1573,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Pairs of wrecks, last stands, two sets of tally marks, each world's ration tins.
 - Occ: EMP 55, BOT 20, SCV 15, MCH 10.
 - Hazards/rewards: Live rounds, sleeping point defence; arms, charts of each world.
-- Fit: H or M | gap | any | C | S | story: feud
+- Fit: H or M | gap | any | C | story: feud
 
 **D2. The Company Rock** (`company_rock`) - One sigil, deep in the belt.
 - Happened: A company mined the belt and fed one world from it, right up to the last pay day.
@@ -1582,7 +1582,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Drill halls, an ore elevator, a company store, a bunk warren, a spin room for the sick.
 - Occ: EMP 35, SQT 20, GNG 15, NST 15, BOT 15.
 - Hazards/rewards: Cave-ins, bad air; capital ship materials, a Freeholder trade point.
-- Fit: M or H | belt_field | any | C | S | story: one company
+- Fit: M or H | belt_field | any | C | story: one company
 
 **D3. The Trojan Warehouse** (`trojan_warehouse`) - The reserve nobody drew on.
 - Happened: A state kept its emergency stock at a stable point, where it would stay for ever.
@@ -1591,7 +1591,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Numbered bays of crates, inventory lights, a small guard post.
 - Occ: EMP 55, MCH 25, SCV 10, GNG 10.
 - Hazards/rewards: Locks, machine guards; huge stocks of one kind per bay.
-- Fit: H | giant_trojan world_l45 | any | U | S | story: supply line
+- Fit: H | giant_trojan world_l45 | any | U | story: supply line
 
 **D4. Lost Property** (`lost_property`) - Where everything ends up.
 - Happened: Nothing happened. A stable point has been collecting whatever drifted for a thousand years.
@@ -1600,7 +1600,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Mostly open objects: a wing, a bus-sized pod, one small sealed capsule.
 - Occ: EMP 80, SCV 20.
 - Hazards/rewards: Gentle; a layered slice of system history, cheap parts, a strange find.
-- Fit: any | world_l45 moon_l45 | any | C | S | any
+- Fit: any | world_l45 moon_l45 | any | C | any
 
 **D5. The Stalled Train** (`stalled_train`) - Tug and pods, a long way from home.
 - Happened: A tug's reactor failed halfway, and its train of ore or ice has coasted on since.
@@ -1609,7 +1609,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: A tug cabin, a hot-swap room, sealed pods, a line-of-sight lamp.
 - Occ: EMP 65, SCV 20, MCH 15.
 - Hazards/rewards: Low risk; lots of one good thing.
-- Fit: M or H | gap | any | C | S | story: supply line
+- Fit: M or H | gap | any | C | story: supply line
 
 **D6. The Relay Chain** (`relay_chain`) - Each buoy points to the next.
 - Happened: A line of relays carried a system's voice, and it died from one end.
@@ -1618,7 +1618,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Tiny service bays.
 - Occ: EMP 75, MCH 20, SCV 5.
 - Hazards/rewards: A hunt along a line; the end holds something worth the walk.
-- Fit: H | gap outskirts | any | U | S | any
+- Fit: H | gap outskirts | any | U | any
 
 **D7. The Comet Riders** (`comet_rider`) - They come back on a date.
 - Happened: A crew built a base on a comet to ride it round the star, selling water at each pass.
@@ -1627,7 +1627,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Ice tunnels, a thruster room to trim the orbit, a long table.
 - Occ: SQT 35, EMP 40, SCV 15, CLT 10.
 - Hazards/rewards: Jets of gas; ice, frozen gases, and a thing that's only here sometimes.
-- Fit: M or H | comet | any | U | S | any
+- Fit: M or H | comet | any | U | any
 
 **D8. The Sun Tap** (`sun_tap`) - The system's power came from here.
 - Happened: Collectors near the star fed everything else, until the receivers died.
@@ -1636,7 +1636,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Bus halls, cooling fins, a tiny crew cell behind a shield.
 - Occ: MCH 45, EMP 45, BOT 10.
 - Hazards/rewards: Heat, and beams on the clock; emberite, big power parts.
-- Fit: H | sungrazer | any | R | no | story: great work
+- Fit: H | sungrazer | any | R | story: great work
 
 **D9. The Shade Line** (`shade_station`) - Stay behind the shield.
 - Happened: A lab worked close to the star behind one huge shield, and its shield is starting to tilt.
@@ -1645,7 +1645,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Rooms with a hard line of light through them, a burnt half, a frozen half.
 - Occ: EMP 60, MCH 30, SCV 10.
 - Hazards/rewards: Light is the enemy; star data, heat gear, cyber module chance.
-- Fit: H | sungrazer | any | R | no | any
+- Fit: H | sungrazer | any | R | any
 
 **D10. The Arrival Gate** (`arrival_gate`) - Every ship stopped here first.
 - Happened: Every ship jumping in was checked here at the edge of the system.
@@ -1654,7 +1654,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Checkpoints, holding rooms, a charts wall.
 - Occ: EMP 40, FAC 25, MCH 20, SCV 15.
 - Hazards/rewards: Picket fire on a live one; shipping records as bearings.
-- Fit: H | outskirts | inner arm outer arm | U | S | story: last stand
+- Fit: H | outskirts | inner arm outer arm | U | story: last stand
 
 **D11. The Outward Line** (`outward_line`) - All the guns face out.
 - Happened: A system's navy lined up to meet something from outside. There is not one enemy wreck.
@@ -1663,7 +1663,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Battle stations, crews at posts, no breaches from inside.
 - Occ: EMP 70, HOL 15, MCH 15.
 - Hazards/rewards: The unease; arms in fine condition.
-- Fit: H | outskirts | any | R | no | story: last stand
+- Fit: H | outskirts | any | R | story: last stand
 
 **D12. The Muster Point** (`muster_point`) - Everyone who could came here.
 - Happened: Ships from every world met here to jump out together.
@@ -1672,7 +1672,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Ships from every world, joined by tubes, a shared mess, a queue for the jump ship.
 - Occ: EMP 50, SCV 20, HSK 15, SQT 15.
 - Hazards/rewards: Crowded hulks; a bearing to where the others went.
-- Fit: M or H | outskirts | any | U | S | story: evacuation
+- Fit: M or H | outskirts | any | U | story: evacuation
 
 **D13. The Long Commute** (`cycler`) - It never stops at either end.
 - Happened: A great ship was put on a loop between two worlds, with shuttles meeting it at each pass.
@@ -1681,7 +1681,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Cabins, gardens, a town deck, a shuttle bay with worn tracks.
 - Occ: EMP 40, SQT 30, MCH 20, SCV 10.
 - Hazards/rewards: Catch it by warp; a moving home with a view of two worlds.
-- Fit: H | gap | any | R | S | any
+- Fit: H | gap | any | R | any
 
 **D14. The Broken World's Wake** (`shatter_wake`) - A slot with no planet in it.
 - Happened: A world in this slot was broken, and its works were scattered along its old orbit.
@@ -1690,7 +1690,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Tilted streets on a slab, a bunker cut in half.
 - Occ: EMP 65, SCV 15, BOT 10, HOL 10.
 - Hazards/rewards: Tumbling rock; exposed ores, ruin salvage.
-- Fit: H | gap | any | R | no | any
+- Fit: H | gap | any | R | any
 
 **D15. The Black Yard** (`black_yard`) - Not on any map.
 - Happened: A navy built something secret in a dark rock.
@@ -1699,7 +1699,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Unmarked halls, blank name plates, a test cradle, strange blocks.
 - Occ: EMP 45, MCH 35, CYB 10, NST 10.
 - Hazards/rewards: Machines, no map marker; a prototype hull, cyber modules.
-- Fit: H | belt_lane belt_field | any | R | no | any
+- Fit: H | belt_lane belt_field | any | R | any
 
 **D16. The Claim Rush** (`claim_rush`) - Every rock has a stake in it.
 - Happened: A rich find set off a rush, and the belt filled with small claims overnight.
@@ -1708,7 +1708,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: An assay office with scales, a bar, a wall of claim tags, hand-dug tunnels, a stake with a sigil on every rock.
 - Occ: EMP 45, SCV 20, SQT 15, GNG 20.
 - Hazards/rewards: Claim traps, jumpers; rich small pockets, and the assay tags show which rock paid.
-- Fit: M or H | belt_field | outer arm | U | S | any
+- Fit: M or H | belt_field | outer arm | U | any
 
 **D17. The Hermit's Rock** (`hermit_rock`) - One lit window.
 - Happened: Someone chose to be alone out here.
@@ -1717,7 +1717,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: A tidy cabin, a tray of plants, a telescope, a barter shelf.
 - Occ: SQT 70, EMP 30.
 - Hazards/rewards: Safe; barter and a bearing or two.
-- Fit: any | belt_field gap | any | C | S | any
+- Fit: any | belt_field gap | any | C | any
 
 **D18. The Continuity Vault** (`continuity_vault`) - The government's spare room.
 - Happened: A ruling class built a refuge to outlast its people.
@@ -1726,7 +1726,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Council hall, fine cabins, wine, staff warrens below.
 - Occ: EMP 50, MCH 25, HSK 15, HOL 10.
 - Hazards/rewards: Locked doors; high-level keys.
-- Fit: H | giant_trojan world_l45 | any | R | no | any
+- Fit: H | giant_trojan world_l45 | any | R | any
 
 **D19. The Sail Graveyard** (`sail_graveyard`) - Kilometres of silver rags.
 - Happened: Slow sail freighters were left in rags when the war stopped their lasers.
@@ -1735,7 +1735,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Small cabins at the heart of each sail, rigging winches.
 - Occ: EMP 85, SCV 15.
 - Hazards/rewards: Tangling film; a beautiful flight, film salvage.
-- Fit: H | gap | any | U | S | any
+- Fit: H | gap | any | U | any
 
 **D20. The Ice Haven** (`ice_haven`) - Reavers at home.
 - Happened: Clans hollowed out ice rocks at the system's edge and live off passing ships.
@@ -1744,7 +1744,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Ice halls, stolen ships, a chief's table, a treasure room.
 - Occ: GNG 70, FAC 15, EMP 15.
 - Hazards/rewards: A real base raid; contraband, hijackable core.
-- Fit: any | ice_field outskirts | outer arm | C | no | any
+- Fit: any | ice_field outskirts | outer arm | C | any
 
 **D21. The Beachhead** (`vharn_beachhead`) - They've arrived.
 - Happened: A Vharn force has set up in the outer system, and it's growing.
@@ -1753,7 +1753,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Segmented halls, hive-like storerooms.
 - Occ: FAC 90, EMP 10.
 - Hazards/rewards: War; capture target, their tech.
-- Fit: H | outskirts | inner arm core | U | no | any
+- Fit: H | outskirts | inner arm core | U | any
 
 **D22. The Relay Spire** (`relay_spire`) - Machines talking.
 - Happened: Kessari clans keep a relay on a bare rock.
@@ -1762,7 +1762,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Lattice rooms, repair racks.
 - Occ: FAC 75, MCH 20, EMP 5.
 - Hazards/rewards: Calm if you're polite; machine trade, wormhole hints.
-- Fit: H | gap belt_field | any | U | no | any
+- Fit: H | gap belt_field | any | U | any
 
 **D23. The Reclaim Fleet** (`reclaim_fleet`) - Meridian is back.
 - Happened: A Meridian salvage force is rebuilding an old station, piece by piece.
@@ -1771,7 +1771,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: New decks on old, labelled crates, a clean shift canteen.
 - Occ: FAC 75, SCV 15, EMP 10.
 - Hazards/rewards: Friendly; trade, repairs, a look at how the galaxy is recovering.
-- Fit: H | any | inner arm outer arm | U | no | any
+- Fit: H | any | inner arm outer arm | U | any
 
 **D24. The Priced Wrecks** (`priced_wrecks`) - Everything here has a tag on it.
 - Happened: Exchange assessors surveyed an old wreck field and put a price on each hull.
@@ -1780,7 +1780,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Colour-coded tags welded to hulls, a booth with a price board in numerals, a rights token dispenser.
 - Occ: FAC 45, EMP 40, SCV 15.
 - Hazards/rewards: Pay for salvage rights, or take it and lose standing; tagged hulls are honestly graded.
-- Fit: H | any | not rim | U | no | any
+- Fit: H | any | not rim | U | any
 
 **D25. The Rock Homestead** (`rock_homestead`) - A family and a garden in the dark.
 - Happened: Freeholders set up on a rock with a dome and a stove.
@@ -1789,7 +1789,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Kitchen, dome garden, tool shed.
 - Occ: SQT 75, EMP 15, GNG 10.
 - Hazards/rewards: None; trade, safe respawn.
-- Fit: M or H | belt_field ice_field | outer arm | C | S | any
+- Fit: M or H | belt_field ice_field | outer arm | C | any
 
 **D26. The Old Lane** (`old_lane`) - A road, in space.
 - Happened: Traffic between two worlds followed a marked lane with lights and wayside stops.
@@ -1798,7 +1798,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Small roadhouses, a tow service, a mechanic's hut.
 - Occ: EMP 60, SCV 20, SQT 10, GNG 10.
 - Hazards/rewards: Highwaymen; a line of small stops.
-- Fit: H | gap | any | C | S | story: holy route, supply line
+- Fit: H | gap | any | C | story: holy route, supply line
 
 **D27. The Quarantine Ring** (`system_quarantine`) - The whole system is flagged.
 - Happened: Warning buoys were laid round a system by neighbours who would not come in.
@@ -1807,7 +1807,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: A tiny watch post in some.
 - Occ: MCH 50, EMP 40, SCV 10.
 - Hazards/rewards: Warned; if you came in, did you bring it out?
-- Fit: H | outskirts | any | U | no | story: quarantine
+- Fit: H | outskirts | any | U | story: quarantine
 
 **D28. The Fold Scar** (`fold_scar_port`) - Where the drive let go.
 - Happened: A warp accident tore a scar in space and wrecked the port beside it.
@@ -1816,7 +1816,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Warped decks at a sphere's edge, fold crystal growth.
 - Occ: EMP 55, HOL 30, SCV 15.
 - Hazards/rewards: Cheap warps here; odd leaks; fold crystal.
-- Fit: H | fold_scar | any | R | no | any
+- Fit: H | fold_scar | any | R | any
 
 **D29. The Memorial** (`empty_orbit_memorial`) - A chapel for a planet.
 - Happened: Survivors of a lost world built one small place on its old orbit.
@@ -1825,7 +1825,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: A bell, plaques by the hundred, a garden tray.
 - Occ: CLT 40, EMP 50, SQT 10.
 - Hazards/rewards: Calm; a quiet moment.
-- Fit: M or H | gap | any | U | S | any
+- Fit: M or H | gap | any | U | any
 
 **D30. The Mouth Fort** (`mouth_tollhouse`) - Somebody claimed the door.
 - Happened: A wormhole mouth was fortified to tax or block whatever came through.
@@ -1834,7 +1834,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Toll booth halls, guns on the inward side.
 - Occ: FAC 45, EMP 25, GNG 20, MCH 10.
 - Hazards/rewards: Tolls or a fight; a route to another star.
-- Fit: H | mouth | any | U | no | any
+- Fit: H | mouth | any | U | any
 
 **D31. The Lighthouse** (`hazard_light`) - It warns of something real.
 - Happened: A keeper's light marks a danger, and the keeper's gone.
@@ -1843,7 +1843,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: A keeper's room and lamp hall, a lamp chart in pictures.
 - Occ: EMP 55, SQT 25, MCH 20.
 - Hazards/rewards: Ignoring it is on you; fuel, repair kit, a safe route.
-- Fit: M or H | gap | any | U | S | any
+- Fit: M or H | gap | any | U | any
 
 **D32. The Pushed Rock** (`pushed_rock`) - Aimed, and stopped.
 - Happened: A rock was given engines and aimed at a world, and work stopped halfway.
@@ -1852,7 +1852,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Thruster bay, a guidance room, one chair.
 - Occ: EMP 55, MCH 30, HOL 15.
 - Hazards/rewards: It could be restarted, on any world; rock full of ore, big engines.
-- Fit: H | gap | any | R | no | story: the rock
+- Fit: H | gap | any | R | story: the rock
 
 **D33. The Sun Funeral** (`sun_burial`) - A slow fall into the light.
 - Happened: A funeral ship with a people's dead is spiralling toward the star.
@@ -1861,7 +1861,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Biers, flowers frozen in vacuum, plaques.
 - Occ: EMP 75, CLT 25.
 - Hazards/rewards: Heat rises as the date nears; grave goods at a price.
-- Fit: M or H | gap sungrazer | any | R | S | any
+- Fit: M or H | gap sungrazer | any | R | any
 
 **D34. The Listening Post** (`listening_post`) - All dishes on one star.
 - Happened: Someone built a huge array out in the dark to listen to one neighbour.
@@ -1870,7 +1870,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Listening rooms, recording reels, a wall of a star's pulses as marks.
 - Occ: EMP 60, MCH 30, HOL 10.
 - Hazards/rewards: Calm; a lead to that star.
-- Fit: H | dark outskirts | any | U | S | any
+- Fit: H | dark outskirts | any | U | any
 
 **D35. The Star Bridge** (`star_bridge`) - A works between two suns.
 - Happened: A pair of close stars was mined from the point between them.
@@ -1879,7 +1879,7 @@ These read the system's worlds and the system story. They share a thread with an
 - Inside: Cooling halls, an old foundry floor, heat doors.
 - Occ: MCH 55, EMP 35, BOT 10.
 - Hazards/rewards: Extreme heat; emberite, starsilver.
-- Fit: H | barycentre | any | X | no | any
+- Fit: H | barycentre | any | X | any
 
 ### Part 2. A story of its own
 
@@ -1892,7 +1892,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Fine cabin, two chairs at a window, a shared last meal.
 - Occ: EMP 95, HOL 5.
 - Hazards/rewards: None; small luxuries.
-- Fit: H | gap | any | C | S | any
+- Fit: H | gap | any | C | any
 
 **D37. Two Pilots** (`two_pilots`) - They got each other.
 - Happened: Two fighters met out here and neither came home.
@@ -1901,7 +1901,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Two small cockpits, a bullet hole, a chance to read who was better.
 - Occ: EMP 100.
 - Hazards/rewards: None; a small weapon find.
-- Fit: M or H | gap | any | C | S | any
+- Fit: M or H | gap | any | C | any
 
 **D38. The Survey Dig** (`survey_dig`) - They found something in a rock.
 - Happened: A survey crew dug into an asteroid around one strange inclusion.
@@ -1910,7 +1910,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Scaffolds round a cut face, sample trays, tent-like cans.
 - Occ: EMP 60, SCV 15, HOL 15, NST 10.
 - Hazards/rewards: Falling rock; a strange find, survey data.
-- Fit: H | belt_field giant_trojan | any | U | S | any
+- Fit: H | belt_field giant_trojan | any | U | any
 
 **D39. The Reaver Hoard** (`reaver_cache`) - Hidden, and trapped.
 - Happened: A dead Reaver chief hid a hoard and told no one.
@@ -1919,7 +1919,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A trapped corridor, a chest room.
 - Occ: EMP 70, BOT 15, GNG 15.
 - Hazards/rewards: Traps; valuable loot, found by a map on another Reaver site.
-- Fit: any | belt_lane | outer arm | U | S | any
+- Fit: any | belt_lane | outer arm | U | any
 
 **D40. The Second Victim** (`second_victim`) - The salvage crew didn't leave either.
 - Happened: A newer ship boarded an old wreck, and whatever killed the first got the second.
@@ -1928,7 +1928,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Two ages of gear, a linked tube, signs of a hurried retreat that never made it.
 - Occ: NST 40, EMP 25, HSK 20, HOL 15.
 - Hazards/rewards: The player knows it's coming; two loads of loot.
-- Fit: H | any | any | C | no | any
+- Fit: H | any | any | C | any
 
 **D41. The Nest Hulk** (`nest_hulk`) - Holds full of eggs.
 - Happened: Something got in a hull and made it home.
@@ -1937,7 +1937,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Webbed holds, chewed ducts, a brood room near a warm reactor.
 - Occ: NST 80, EMP 10, MUT 10.
 - Hazards/rewards: Fights in ducts; rare organics.
-- Fit: any | any | any | C | no | any
+- Fit: any | any | any | C | any
 
 **D42. Marooned** (`maroon_rock`) - One chair on a rock.
 - Happened: A crew put their captain off on a rock with a chair and a crate.
@@ -1946,7 +1946,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A chair, a crate, a flagpole in the dust, marks.
 - Occ: EMP 95, HOL 5.
 - Hazards/rewards: None; the captain's sealed keys open a hull elsewhere.
-- Fit: any | belt_field | any | C | S | any
+- Fit: any | belt_field | any | C | any
 
 **D43. The Night Market** (`night_market`) - Here this week, gone next.
 - Happened: A travelling black market moves on the clock to stay ahead of everyone.
@@ -1955,7 +1955,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Lit stalls in a hold, private rooms.
 - Occ: GNG 45, SQT 35, FAC 20.
 - Hazards/rewards: Don't start anything; rare goods and cyber modules at a price.
-- Fit: any | gap belt_lane | not rim | U | no | any
+- Fit: any | gap belt_lane | not rim | U | any
 
 **D44. The Pit in the Rock** (`rock_arena`) - Blood sport, low gravity.
 - Happened: Reavers cut a fighting pit in an asteroid.
@@ -1964,7 +1964,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Terraced seats, cages, an armoury of odd weapons.
 - Occ: GNG 60, EMP 30, MUT 10.
 - Hazards/rewards: Fight your way in; prize weapons.
-- Fit: any | belt_field | outer arm | U | no | any
+- Fit: any | belt_field | outer arm | U | any
 
 **D45. The Drifting Monastery** (`drift_monastery`) - Adrift by choice.
 - Happened: An order cut its engines so that no one could leave.
@@ -1973,7 +1973,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Cells, chapel, kitchen garden, a sealed engine room.
 - Occ: CLT 55, EMP 30, HOL 15.
 - Hazards/rewards: Calm; medicine, pilgrim trade.
-- Fit: any | gap | any | U | S | any
+- Fit: any | gap | any | U | any
 
 **D46. The Patient Builder** (`patient_builder`) - It adds one block a day.
 - Happened: A lone machine keeps building a ship for no one, from what it can find.
@@ -1982,7 +1982,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A half-made ship that changes between visits.
 - Occ: MCH 90, EMP 10.
 - Hazards/rewards: Harmless; come back to see it grow. It offers no fight and no trade, and salvage ends it.
-- Fit: H | belt_field gap | any | U | S | any
+- Fit: H | belt_field gap | any | U | any
 
 **D47. The Time Capsule** (`time_capsule`) - Opened by pictures.
 - Happened: A people sent their best to the future, with pictures showing how to open it.
@@ -1991,7 +1991,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A sealed room with seeds, tools, models and art.
 - Occ: EMP 95, MCH 5.
 - Hazards/rewards: Solve the pictures; a good reward with no fight.
-- Fit: M or H | belt_lane dark | any | U | S | any
+- Fit: M or H | belt_lane dark | any | U | any
 
 **D48. The Gravity Lab** (`gravity_lab`) - Which way is down?
 - Happened: A lab tested gravity plates and left them on.
@@ -2000,7 +2000,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Rooms with different floors, test weights hanging at odd angles.
 - Occ: EMP 55, MCH 30, BOT 15.
 - Hazards/rewards: Falls in odd directions; plate parts.
-- Fit: H | gap | any | R | S | any
+- Fit: H | gap | any | R | any
 
 **D49. The Test Range** (`test_range`) - Mannequins and targets.
 - Happened: A navy tested weapons on old hulls full of dummies.
@@ -2009,7 +2009,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Dummy crews at posts, instrument pods, range markers.
 - Occ: EMP 70, MCH 20, BOT 10.
 - Hazards/rewards: A live warhead; test weapons.
-- Fit: H | gap | any | U | S | any
+- Fit: H | gap | any | U | any
 
 **D50. The False Call** (`false_distress`) - It isn't a rescue.
 - Happened: Reavers leave a beacon going on a dead ship and wait.
@@ -2018,7 +2018,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A staged wreck, a hidden hatch.
 - Occ: GNG 60, EMP 30, BOT 10.
 - Hazards/rewards: Trappers lying in wait in the wreck, there from the start (a real ambush, with a tell); their stolen goods.
-- Fit: any | gap | any | C | no | any
+- Fit: any | gap | any | C | any
 
 **D51. The Last Call** (`last_call`) - Someone is really out there.
 - Happened: A pod is calling, and the air runs out on the clock.
@@ -2027,7 +2027,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A pod, one person, a small tank.
 - Occ: SQT 80, EMP 20.
 - Hazards/rewards: Race it; carry them to a port for a reward. No companion.
-- Fit: any | gap | any | U | no | any
+- Fit: any | gap | any | U | any
 
 **D52. Dead Money** (`dead_money`) - A fortune in nothing.
 - Happened: A bank's treasure ship was guarded to the end, and its money is worthless now.
@@ -2036,7 +2036,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A strongroom full of notes and tokens, guards at posts.
 - Occ: MCH 45, EMP 45, GNG 10.
 - Hazards/rewards: Hard vault; dead money as odd decor, and real gold among it.
-- Fit: H | gap | any | U | S | any
+- Fit: H | gap | any | U | any
 
 **D53. The Archive Barge** (`archive_barge`) - A library that floats.
 - Happened: A world's books were put in a barge to keep them safe.
@@ -2045,7 +2045,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Stacks of shelves, a reading room, cold air.
 - Occ: EMP 70, SQT 15, HOL 15.
 - Hazards/rewards: Calm; a place of objects, not text: maps, pictures and survey plates.
-- Fit: M or H | gap | any | U | S | any
+- Fit: M or H | gap | any | U | any
 
 **D54. The Circus Ship** (`circus_ship`) - The show was on the way to the next town.
 - Happened: A travelling show broke down between stars.
@@ -2054,7 +2054,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Big top hold, costumes, cages, a painted wagon.
 - Occ: EMP 60, MUT 15, NST 15, SQT 10.
 - Hazards/rewards: Odd beasts; costumes and decor.
-- Fit: H | gap | any | U | S | any
+- Fit: H | gap | any | U | any
 
 **D55. Open Cells** (`open_cells`) - They opened from inside.
 - Happened: A prison transport's doors all opened at once.
@@ -2063,7 +2063,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Rows of cells, a guard deck shot up, one very thick door.
 - Occ: EMP 50, HSK 20, NST 15, HOL 15.
 - Hazards/rewards: The last cell; guard weapons.
-- Fit: H | gap | any | U | no | any
+- Fit: H | gap | any | U | any
 
 **D56. The Rock Eater** (`rock_eater`) - It makes more of itself.
 - Happened: A self-copying mining machine has been eating a field.
@@ -2072,7 +2072,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Rock turned into neat blocks and machines.
 - Occ: BOT 75, EMP 25.
 - Hazards/rewards: Slow machines that defend themselves; refined stock.
-- Fit: H | belt_field | any | R | no | any
+- Fit: H | belt_field | any | R | any
 
 **D57. The Leviathan Fall** (`leviathan_fall`) - A dead giant, and what eats it.
 - Happened: A void leviathan died out here, and a little world of scavengers grew on it.
@@ -2081,7 +2081,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Rib halls, walkable bones, leech colonies.
 - Occ: NST 55, EMP 30, SCV 15.
 - Hazards/rewards: Leeches; unique bone material.
-- Fit: none | gap nebula_pocket | any | X | no | any
+- Fit: none | gap nebula_pocket | any | X | any
 
 **D58. The Whaler** (`whaler_ship`) - A ship with a harpoon and a flensing deck.
 - Happened: Hunters chased void creatures, and it went badly.
@@ -2090,7 +2090,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A big gun, a cutting deck, tally of kills, jars.
 - Occ: EMP 55, NST 25, SCV 20.
 - Hazards/rewards: Calm; harpoon guns, rare materials.
-- Fit: M or H | gap | any | U | S | any
+- Fit: M or H | gap | any | U | any
 
 **D59. The Ring Grazers** (`ring_grazers`) - Something is eating the ice.
 - Happened: Vacuum-adapted grazers live on a ring.
@@ -2099,7 +2099,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A watcher's hide.
 - Occ: EMP 40, NST 60.
 - Hazards/rewards: Rarely hostile; discovery, survey.
-- Fit: none | ring | any | R | S | any
+- Fit: none | ring | any | R | any
 
 **D60. The Crash in the Rock** (`rock_crash`) - Ship and rock are one thing now.
 - Happened: A ship flew into a big rock and its survivors dug in.
@@ -2108,7 +2108,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Crumpled decks with a dug extension, a stove.
 - Occ: EMP 55, SQT 25, NST 20.
 - Hazards/rewards: Unstable; a claimable half-buried base.
-- Fit: any | belt_field | any | C | S | any
+- Fit: any | belt_field | any | C | any
 
 **D61. The Blind Harbour** (`blind_harbour`) - Nobody sees in here.
 - Happened: A dark nebula hides a harbour that doesn't exist on any map.
@@ -2117,7 +2117,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Moored ships, a blind pilot's guide rope of beacons.
 - Occ: GNG 50, EMP 30, SCV 20.
 - Hazards/rewards: Near-blind flight; contraband.
-- Fit: any | nebula_pocket | any | U | no | any
+- Fit: any | nebula_pocket | any | U | any
 
 **D62. The Blue Garden** (`nebula_garden`) - A research ship in blue dust.
 - Happened: A research crew stayed in a reflection nebula to study its young stars.
@@ -2126,7 +2126,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A dome, specimen rooms, plates of nebula light.
 - Occ: EMP 50, SQT 25, NST 25.
 - Hazards/rewards: Calm; rich survey data.
-- Fit: H | nebula_pocket | any | U | S | any
+- Fit: H | nebula_pocket | any | U | any
 
 **D63. The Magnet Knot** (`magnet_wreck`) - All the steel points one way.
 - Happened: A magnetar's field dragged ships together.
@@ -2135,7 +2135,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Hulls fused, tools on the walls, doors stuck.
 - Occ: EMP 80, BOT 20.
 - Hazards/rewards: Field storms, blinking shields; rare fused metals.
-- Fit: any | near magnetar | any | X | no | any
+- Fit: any | near magnetar | any | X | any
 
 **D64. The Bloom Nest-Ship** (`bloom_nest_ship`) - Something grew a ship.
 - Happened: A grown thing crossed space and stopped here.
@@ -2144,7 +2144,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Grown chambers, sacs, stolen crew.
 - Occ: MUT 50, HOL 40, NST 10.
 - Hazards/rewards: Deadly; unique material.
-- Fit: none | Bloom regions | core | X | no | any
+- Fit: none | Bloom regions | core | X | any
 
 **D65. The Circle** (`nose_in_circle`) - All noses to the middle.
 - Happened: Ships from many eras sit in a perfect ring, each pointing at the same empty spot.
@@ -2153,7 +2153,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Each ship's crew at the windows, facing inward.
 - Occ: EMP 70, HOL 30.
 - Hazards/rewards: The effects build as you approach; old hulls of every era.
-- Fit: any | dark gap | core | X | no | any
+- Fit: any | dark gap | core | X | any
 
 **D66. The Storm Chaser** (`storm_chaser`) - Anchored in the weather.
 - Happened: A crew rode an ion storm through a system to study it.
@@ -2162,7 +2162,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: Instruments, a heavy storm shelter, ground-down wiring.
 - Occ: EMP 55, SQT 25, MCH 20.
 - Hazards/rewards: Shield drain inside the storm; capacitors, stormcore chance.
-- Fit: H | gap | any | U | S | any
+- Fit: H | gap | any | U | any
 
 **D67. The Film Lot** (`film_lot`) - A fake ship inside a real one.
 - Happened: A drama about space was filmed in space, on painted sets.
@@ -2171,7 +2171,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: False doors, painted stars, fake controls, a real control room behind.
 - Occ: EMP 75, SCV 15, MCH 10.
 - Hazards/rewards: A gag; costumes, fake weapons.
-- Fit: H | gap | inner arm | U | S | any
+- Fit: H | gap | inner arm | U | any
 
 **D68. The Carved Rock** (`carved_rock`) - A leader's face, a kilometre high.
 - Happened: A ruler had an asteroid carved into a self-portrait.
@@ -2180,7 +2180,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Inside: A shrine in the head, workers' huts in the neck.
 - Occ: EMP 60, CLT 20, SCV 20.
 - Hazards/rewards: Landmark; a vault in the skull.
-- Fit: H | belt_field gap | any | R | S | any
+- Fit: H | belt_field gap | any | R | any
 
 ### Part 3. Passing through or adrift from a neighbouring system
 
@@ -2193,7 +2193,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Cabins with a wrong-star chart, a queue at the bridge, the local liner's sigil.
 - Occ: EMP 45, HSK 25, NST 15, SCV 15.
 - Hazards/rewards: Large dungeon; a nav chart of its origin star.
-- Fit: H | outskirts | any | U | S | origin: neighbour, misjump
+- Fit: H | outskirts | any | U | origin: neighbour, misjump
 
 **D70. The Neighbours' Refugees** (`neighbour_refugees`) - From the star you can see.
 - Happened: Refugees from a neighbouring system's fall ended up here.
@@ -2202,7 +2202,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Family cabins, a dialect of pictures, a list of those left behind as tally stones.
 - Occ: SQT 35, EMP 40, HSK 15, SCV 10.
 - Hazards/rewards: Wary; a lead home to their world.
-- Fit: M or H | gap | any | U | S | origin: neighbour
+- Fit: M or H | gap | any | U | origin: neighbour
 
 **D71. The Yellow Ghost** (`yellow_ghost`) - Don't let it dock.
 - Happened: A plague ship from a neighbour is still flying its warning flag.
@@ -2211,7 +2211,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Warning stripes, sealed wards, a captain's chair.
 - Occ: HSK 45, EMP 35, NST 20.
 - Hazards/rewards: Warned biohazard; medical loot, a cure hint.
-- Fit: H | gap | any | U | no | origin: neighbour
+- Fit: H | gap | any | U | origin: neighbour
 
 **D72. The Long Way Round** (`generation_passing`) - They don't know it's a ship.
 - Happened: A generation ship is still on its way, its people unaware of the galaxy. Idea 21.
@@ -2220,7 +2220,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Farm decks, a sky painted on a ceiling, deck tribes, sealed bridge.
 - Occ: SQT 50, EMP 20, GNG 15, CLT 15.
 - Hazards/rewards: Huge, and needs large interiors; a culture to meet, without words.
-- Fit: H | gap | any | X | no | origin: slow boat, age sets distance
+- Fit: H | gap | any | X | origin: slow boat, age sets distance
 
 **D73. The Sleeper Coast** (`sleeper_coast`) - Still going, with no one awake to arrive.
 - Happened: A sleeper ship is coasting on to a world that may no longer exist, and everyone aboard died in the pods.
@@ -2229,7 +2229,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Rows of pods holding the dead, one keeper's quarters.
 - Occ: SLP 65, MCH 35.
 - Hazards/rewards: The keeper guards its rows; colony stores, a real star as a goal.
-- Fit: H | gap | any | R | no | origin: slow boat
+- Fit: H | gap | any | R | origin: slow boat
 
 **D74. The Rogue's Station** (`rogue_station`) - Passing through on a dark world.
 - Happened: A research base on a starless world drifted into this system.
@@ -2238,7 +2238,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Geothermal rooms, a dark garden, instruments.
 - Occ: EMP 50, SQT 25, NST 25.
 - Hazards/rewards: Dark and cold; unique finds. Here for a limited time.
-- Fit: H | rogue | any | X | no | origin: wanderer
+- Fit: H | rogue | any | X | origin: wanderer
 
 **D75. The Foreign Comet** (`foreign_comet`) - Not from around here.
 - Happened: A comet from another star passes through with something in it.
@@ -2247,7 +2247,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: A dig camp if someone reached it, or none.
 - Occ: EMP 90, SCV 10.
 - Hazards/rewards: Fast; rare ices once.
-- Fit: none | comet | any | R | S | origin: real star, hyperbolic
+- Fit: none | comet | any | R | origin: real star, hyperbolic
 
 **D76. The Transit Fleet** (`transit_fleet`) - Not stopping.
 - Happened: A Vharn force is crossing through, on its way somewhere else.
@@ -2256,7 +2256,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: War hulls if boarded.
 - Occ: FAC 95, EMP 5.
 - Hazards/rewards: Leave it alone or raid a straggler; a heading to a real war.
-- Fit: H | gap | inner arm core | U | no | origin: neighbour
+- Fit: H | gap | inner arm core | U | origin: neighbour
 
 **D77. The Convoy Stop** (`convoy_stop`) - Traders with a timetable.
 - Happened: Exchange convoys stop here between stars, on a fixed clock.
@@ -2265,7 +2265,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Cargo market at anchor.
 - Occ: FAC 90, EMP 10.
 - Hazards/rewards: Trade; a chance to meet a ship from far off.
-- Fit: H | gap outskirts | not rim | C | no | origin: neighbour
+- Fit: H | gap outskirts | not rim | C | origin: neighbour
 
 **D78. The Pilgrim Fleet** (`pilgrim_fleet`) - All going to one star.
 - Happened: Pilgrims are crossing the map to a holy star, one jump at a time.
@@ -2274,7 +2274,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Crowded holds, shared kitchens, shrines.
 - Occ: CLT 65, SQT 25, EMP 10.
 - Hazards/rewards: Calm; trade, a real star as lead.
-- Fit: any | gap | any | U | no | origin: neighbour, heading real
+- Fit: any | gap | any | U | origin: neighbour, heading real
 
 **D79. The Nomad Raft** (`nomad_raft`) - A town that never stops.
 - Happened: Families live on rafted ships and move on between stars.
@@ -2283,7 +2283,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Street deck, workshops, kids.
 - Occ: SQT 75, EMP 10, FAC 15.
 - Hazards/rewards: Fair traders.
-- Fit: any | gap | any | U | no | origin: neighbour
+- Fit: any | gap | any | U | origin: neighbour
 
 **D80. The Station on the Run** (`station_on_the_run`) - Someone bolted engines to it.
 - Happened: A whole station was given engines to flee.
@@ -2292,7 +2292,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: A town behind an engine room, repurposed halls.
 - Occ: SQT 35, EMP 40, GNG 15, HSK 10.
 - Hazards/rewards: A strange silhouette; big drives.
-- Fit: H | gap | any | R | no | origin: neighbour
+- Fit: H | gap | any | R | origin: neighbour
 
 **D81. The Broken Tow** (`broken_tow`) - One tug, one tow, far apart.
 - Happened: A tow parted in transit between stars.
@@ -2301,7 +2301,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: A tug, a line; the tow elsewhere.
 - Occ: EMP 75, SCV 15, MCH 10.
 - Hazards/rewards: Two-stage find.
-- Fit: H | gap | any | U | S | origin: neighbour
+- Fit: H | gap | any | U | origin: neighbour
 
 **D82. The Old Probe** (`old_probe`) - Still going, with a map on it.
 - Happened: A sublight probe launched long ago from a real star is crossing this system.
@@ -2310,7 +2310,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: None: a plate to read.
 - Occ: EMP 100.
 - Hazards/rewards: Safe; reveals a real star, and a first discovery.
-- Fit: M or H | gap | any | U | S | origin: slow boat, age sets distance
+- Fit: M or H | gap | any | U | origin: slow boat, age sets distance
 
 **D83. The Spill** (`flotsam_spill`) - A million of the same small toy.
 - Happened: A container ship from a neighbour lost a load, and the spill has spread across a system.
@@ -2319,7 +2319,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Open containers.
 - Occ: EMP 95, SCV 5.
 - Hazards/rewards: Comic; a few valuable boxes.
-- Fit: H | gap | any | C | S | origin: neighbour
+- Fit: H | gap | any | C | origin: neighbour
 
 **D84. The Route Keeper** (`route_keeper`) - Waiting for a stop that's gone.
 - Happened: An automatic freighter ran a loop of stars after the fall, until the next stop on its list stopped answering. It's still waiting at this one.
@@ -2328,7 +2328,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: A clean automated hold, a route board of real star bearings, a stowaway's camp.
 - Occ: MCH 75, EMP 15, SCV 10.
 - Hazards/rewards: Cargo machines; loot and bearings. A place only: it carries no one.
-- Fit: H | gap | any | R | no | origin: real loop of stars
+- Fit: H | gap | any | R | origin: real loop of stars
 
 **D85. The Far Spill** (`spill_from_afar`) - It should not be here at all.
 - Happened: A wormhole dropped something from across the galaxy.
@@ -2337,7 +2337,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Foreign fittings, wrong-sized doors.
 - Occ: EMP 75, SCV 15, HOL 10.
 - Hazards/rewards: Strange parts, a far bearing.
-- Fit: any | mouth | any | R | S | origin: far star
+- Fit: any | mouth | any | R | origin: far star
 
 **D86. Half Arrived** (`half_arrived`) - It came through and stopped.
 - Happened: A ship dropped out of a jump only partly.
@@ -2346,7 +2346,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Rooms ending in a soft edge; things half-gone.
 - Occ: EMP 60, HOL 40.
 - Hazards/rewards: Don't touch the edge; a piece of drive.
-- Fit: H | gap | any | R | no | origin: neighbour, misjump
+- Fit: H | gap | any | R | origin: neighbour, misjump
 
 **D87. The Ash Ship** (`ash_ship`) - It saw its star die.
 - Happened: A ship fled a star that blew, and was burnt on one side.
@@ -2355,7 +2355,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Burnt side and cold side, crew at windows.
 - Occ: EMP 65, HSK 15, SCV 20.
 - Hazards/rewards: Radiation; rare star-forged metals.
-- Fit: H | gap | any | R | S | origin: real remnant nebula
+- Fit: H | gap | any | R | origin: real remnant nebula
 
 **D88. The Envoy's Barge** (`envoy_barge`) - The gifts never reached the table.
 - Happened: A diplomatic ship was on the way to a neighbouring star.
@@ -2364,7 +2364,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Fine rooms, gift chests for a real star's government, a sealed treaty case.
 - Occ: EMP 75, SCV 15, MCH 10.
 - Hazards/rewards: Calm; luxury gifts, a sigil of a real system.
-- Fit: H | gap | any | U | S | origin: neighbour
+- Fit: H | gap | any | U | origin: neighbour
 
 **D89. The Seed Fleet** (`seed_fleet`) - Late for a colony.
 - Happened: Automated colony pods are arriving to settle a world that's already taken.
@@ -2373,7 +2373,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Kit pods: tools, seed, fold-out sheds.
 - Occ: MCH 80, EMP 20.
 - Hazards/rewards: Calm; pods land at a date near you, and they make free kit.
-- Fit: H | gap | any | R | S | origin: slow boat
+- Fit: H | gap | any | R | origin: slow boat
 
 **D90. The Wandering Dock** (`wandering_dock`) - Repairs, while you wait.
 - Happened: A Kessari repair clan works its way through systems.
@@ -2382,7 +2382,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: Lattice dock, spare racks.
 - Occ: FAC 90, EMP 10.
 - Hazards/rewards: Paid repair service.
-- Fit: H | gap | any | U | no | origin: neighbour
+- Fit: H | gap | any | U | origin: neighbour
 
 **D91. Bottles** (`bottle_buoys`) - Thrown out by people who knew they were finished.
 - Happened: A dying world threw small pictorial message capsules at its neighbours.
@@ -2391,7 +2391,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: A sealed capsule with a picture plate.
 - Occ: EMP 100.
 - Hazards/rewards: Safe; a lead home to a real star.
-- Fit: M or H | gap | any | U | S | origin: neighbour
+- Fit: M or H | gap | any | U | origin: neighbour
 
 **D92. Still on Approach** (`still_on_approach`) - Their lamp asks for a berth.
 - Happened: A long-haul crew set out before the collapse. Their grandchildren have arrived in the same pressed uniforms, at a dead port. Idea 23, in space, with no pods.
@@ -2400,7 +2400,7 @@ Every entry here uses the star catalogue. `origin` is a real neighbouring star f
 - Inside: New paint, tidy crew, working everything, no idea.
 - Occ: SQT 85, EMP 15.
 - Hazards/rewards: Calm and sad; fresh old-world stock.
-- Fit: H | world_l45 | any | R | S | origin: neighbour, slow
+- Fit: H | world_l45 | any | R | origin: neighbour, slow
 
 ### Part 4. Older than the collapse
 
@@ -2413,7 +2413,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Dark halls of stone-like walls, vast doors.
 - Occ: EMP 75, MCH 20, HOL 5.
 - Hazards/rewards: Guardians; precursor alloy.
-- Fit: Precursor | any | core periphery | X | no | ground echo 107
+- Fit: Precursor | any | core periphery | X | ground echo 107
 
 **D94. The Pointing Beacon** (`pointing_beacon`) - It knows where the next one is.
 - Happened: Precursor beacons point to one another across stars.
@@ -2422,7 +2422,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: One chamber with a line of light.
 - Occ: EMP 100.
 - Hazards/rewards: A bearing to a real star; chain to a vault.
-- Fit: Precursor | dark outskirts | any | R | no | design: Quiet Reach
+- Fit: Precursor | dark outskirts | any | R | design: Quiet Reach
 
 **D95. The Shell** (`shell_monolith`) - A big smooth nothing.
 - Happened: A huge empty shell has hung here longer than the star's planets.
@@ -2431,7 +2431,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: A single vast space.
 - Occ: EMP 95, HOL 5.
 - Hazards/rewards: A landmark and a discovery.
-- Fit: Precursor | gap dark | core | R | no | any
+- Fit: Precursor | gap dark | core | R | any
 
 **D96. The Old Swarm** (`swarm_remnant`) - Panels round a star, by the thousand.
 - Happened: Someone long gone started to wrap a star.
@@ -2440,7 +2440,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: A panel's service tunnel.
 - Occ: EMP 75, MCH 25.
 - Hazards/rewards: Heat; a dim star that's dim for a reason.
-- Fit: Precursor | sungrazer | core | X | no | any
+- Fit: Precursor | sungrazer | core | X | any
 
 **D97. The Nudge** (`star_nudge`) - Something pushes the star.
 - Happened: A structure is slowly moving a star, or was.
@@ -2449,7 +2449,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: None reachable: a spectacle.
 - Occ: EMP 100.
 - Hazards/rewards: Survey data, awe. Never lootable.
-- Fit: Beyond | pole | core | X | no | any
+- Fit: Beyond | pole | core | X | any
 
 **D98. The First Voyage** (`first_voyage`) - Very small, very brave.
 - Happened: One of the first ships out, from an age before fast travel.
@@ -2458,7 +2458,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Cramped cabins, hand-riveted bulkheads.
 - Occ: EMP 85, SLP 5, HOL 10.
 - Hazards/rewards: Calm; a museum piece.
-- Fit: M | gap dark | any | R | S | origin: slow boat
+- Fit: M | gap dark | any | R | origin: slow boat
 
 **D99. The Titan Hull** (`titan_hull`) - It isn't a ship for people.
 - Happened: A hull built for something far larger drifts here.
@@ -2467,7 +2467,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Enormous rooms. Needs a jetpack, as idea 29.
 - Occ: EMP 70, NST 20, HOL 10.
 - Hazards/rewards: Odd scale; alien alloy.
-- Fit: Precursor | gap | core inner arm | X | no | any
+- Fit: Precursor | gap | core inner arm | X | any
 
 **D100. The Sealed Rock** (`sealed_rock`) - They packed and left.
 - Happened: A Precursor vault in a rock was emptied before anyone came.
@@ -2476,7 +2476,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Packed cases, empty plinths.
 - Occ: EMP 80, MCH 20.
 - Hazards/rewards: Traps; echo shards.
-- Fit: Precursor | belt_field | any | R | no | ground echo 110
+- Fit: Precursor | belt_field | any | R | ground echo 110
 
 **D101. The Fossil Reef** (`fossil_reef`) - A stone forest in vacuum.
 - Happened: Something once lived in the rings or the dust here, in huge numbers.
@@ -2485,7 +2485,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Walkable fossil tunnels.
 - Occ: EMP 85, NST 15.
 - Hazards/rewards: Survey data, rare mineral.
-- Fit: none | ring belt_field | any | R | S | any
+- Fit: none | ring belt_field | any | R | any
 
 **D102. The Orrery** (`orrery`) - A model with one body too many.
 - Happened: A Precursor model of this system still turns, and it has a world that doesn't exist now.
@@ -2494,7 +2494,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: A chamber with the system in stone, moving on the clock.
 - Occ: EMP 90, HOL 10.
 - Hazards/rewards: It marks the system's real bodies, and one missing.
-- Fit: Precursor | gap | any | X | no | any
+- Fit: Precursor | gap | any | X | any
 
 **D103. The Tally Stone** (`tally_stone`) - It's counting something.
 - Happened: A stone with a row of marks adds one each game year.
@@ -2503,7 +2503,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: One face.
 - Occ: EMP 95, HOL 5.
 - Hazards/rewards: Nothing, and nobody knows. It's safe to leave it unexplained.
-- Fit: Precursor | belt_field | any | R | S | any
+- Fit: Precursor | belt_field | any | R | any
 
 **D104. The Dead Gate** (`dead_gate`) - A door to where?
 - Happened: A great ring frame stands dark.
@@ -2512,7 +2512,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Service halls in the rim.
 - Occ: EMP 75, MCH 20, HOL 5.
 - Hazards/rewards: Parts; one route in a rare case.
-- Fit: Precursor | outskirts dark | periphery | X | no | design: Sealed Gate
+- Fit: Precursor | outskirts dark | periphery | X | design: Sealed Gate
 
 **D105. The Drifting Cathedral** (`drift_cathedral`) - Too big to be for praying.
 - Happened: An alien cathedral, or something like one, turns slowly.
@@ -2521,7 +2521,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: A nave, an altar, tones through the floor.
 - Occ: EMP 75, CLT 15, HOL 10.
 - Hazards/rewards: Chamber traps; relic.
-- Fit: Precursor | gap | core | X | no | any
+- Fit: Precursor | gap | core | X | any
 
 **D106. The Older War** (`elder_battlefield`) - The scars aren't ours.
 - Happened: A moon is cut by weapons nobody here could have built.
@@ -2530,7 +2530,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Fused wreck remnants.
 - Occ: EMP 90, MCH 10.
 - Hazards/rewards: Odd ores; survey data.
-- Fit: Precursor | any | core | R | no | any
+- Fit: Precursor | any | core | R | any
 
 **D107. The Sentinels** (`sentinel_ring`) - Guards of nothing, still on duty.
 - Happened: Ancient machines still guard a point in space.
@@ -2539,7 +2539,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Their charging bays.
 - Occ: MCH 90, EMP 10.
 - Hazards/rewards: Warned, and they never leave their ring; precursor alloy.
-- Fit: Precursor | dark | core | R | no | any
+- Fit: Precursor | dark | core | R | any
 
 **D108. The Lost Founders** (`lost_founders`) - They never made it.
 - Happened: A colony fleet from the founding age died on the way to a world now settled.
@@ -2548,7 +2548,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Unused landers, frozen seed.
 - Occ: EMP 70, SLP 10, NST 10, HOL 10.
 - Hazards/rewards: Founders-age parts; the ground's oldest legends.
-- Fit: M or H | gap outskirts | any | U | S | ground echo 4 95
+- Fit: M or H | gap outskirts | any | U | ground echo 4 95
 
 **D109. The Great Work** (`great_work`) - An old folly, a thousand years dead.
 - Happened: A human age before the old civilisation began something huge, then gave up.
@@ -2557,7 +2557,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Empty scaffold halls, worn stairs.
 - Occ: EMP 60, SQT 20, SCV 20.
 - Hazards/rewards: Large; old alloys.
-- Fit: H | any | inner arm | R | S | any
+- Fit: H | any | inner arm | R | any
 
 **D110. The First Door** (`first_door`) - Standing in space, with no wall round it.
 - Happened: It's a door. There's nothing else.
@@ -2566,7 +2566,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: A sill, a frame and a dark gap that the suit lamp doesn't reach past.
 - Occ: HOL 100.
 - Hazards/rewards: Effects build as you approach. It doesn't open for anyone.
-- Fit: Beyond | dark | core | X | no | any
+- Fit: Beyond | dark | core | X | any
 
 **D111. The Glimpse** (`passing_glimpse`) - You saw something.
 - Happened: Something is here for seconds, then not.
@@ -2575,7 +2575,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: None. It's an event, not a place.
 - Occ: EMP 100.
 - Hazards/rewards: None. It leaves a mark on the map, and nothing else. No loot, ever.
-- Fit: Beyond | any | core | X | no | any
+- Fit: Beyond | any | core | X | any
 
 **D112. The Nest of Shells** (`nested_shell`) - One inside another inside another.
 - Happened: Spheres within spheres hang around a dim star.
@@ -2584,7 +2584,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Outer halls only. The inner ones are glimpsed.
 - Occ: EMP 75, MCH 15, HOL 10.
 - Hazards/rewards: Heat; echo shards.
-- Fit: Precursor | sungrazer | core | X | no | any
+- Fit: Precursor | sungrazer | core | X | any
 
 **D113. The Disc Graveyard** (`accretion_tomb`) - Ancient hulks in the bright ring.
 - Happened: Old ships circle a black hole in its disc.
@@ -2593,7 +2593,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Stretched decks, hull strain.
 - Occ: EMP 85, HOL 15.
 - Hazards/rewards: tide and radiation, simply deadly toward the hole, with a cockpit warning in the IMPACT warning's look (owner, 2 Dec; F62); unique materials. Design: The Heart.
-- Fit: Precursor | near black hole | core | X | no | design: The Heart
+- Fit: Precursor | near black hole | core | X | design: The Heart
 
 **D114. The Pulse Clock** (`pulsar_clock`) - It keeps time by a dead star.
 - Happened: A timing station round a pulsar still works, between beams.
@@ -2602,7 +2602,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Rooms that are only safe between beats.
 - Occ: EMP 75, MCH 25.
 - Hazards/rewards: Beat-timed radiation; fold crystal.
-- Fit: Precursor | near pulsar | any | R | no | any
+- Fit: Precursor | near pulsar | any | R | any
 
 **D115. The Pole Lantern** (`pole_lantern`) - A sail on a light.
 - Happened: An ancient sail hovers far over a star's pole, held up by light.
@@ -2611,7 +2611,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Tiny hub.
 - Occ: EMP 95, MCH 5.
 - Hazards/rewards: Nobody passes here by accident; old film, a lead.
-- Fit: Precursor | pole | any | R | S | any
+- Fit: Precursor | pole | any | R | any
 
 **D116. The Stone Lattice** (`lattice_of_stones`) - Rocks in a perfect grid.
 - Happened: Rocks hold position in a cube, a kilometre apart, with no engines.
@@ -2620,7 +2620,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: None: fly through it.
 - Occ: EMP 95, HOL 5.
 - Hazards/rewards: A sight; the missing rock is somewhere.
-- Fit: Precursor | belt_lane dark | any | X | no | any
+- Fit: Precursor | belt_lane dark | any | X | any
 
 ### Part 5. Added themes (second research pass), each marked with its part
 
@@ -2631,7 +2631,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Long empty halls of warning pictograms, growing plainer and more urgent, then the sealed store.
 - Occ: EMP 90, HOL 10.
 - Hazards/rewards: The warning is true: heavy radiation; reactor fuel, for those who ignore it.
-- Fit: M or H | dark belt_lane | any | R | no | ground echo: warning_field
+- Fit: M or H | dark belt_lane | any | R | ground echo: warning_field
 
 **D118. The Plug** (`plugged_mouth`) - Part 1, this system's story. They sank ships in the door.
 - Happened: A wormhole mouth was jammed with scuttled hulls to stop something coming through.
@@ -2640,7 +2640,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Hulls welded to one another, charges still set, cabins facing a dark gap.
 - Occ: EMP 65, MCH 20, HOL 15.
 - Hazards/rewards: Clearing it reopens a route, and nobody says what's behind it; drives, and a lasting change.
-- Fit: H | mouth | any | R | no | story: last stand
+- Fit: H | mouth | any | R | story: last stand
 
 **D119. The World Bridge** (`world_bridge`) - Part 1, this system's story. A cable from one world to the other.
 - Happened: Two locked double planets were tied together, and traffic ran along the line.
@@ -2649,7 +2649,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: A halfway hall with no up or down, customs for two worlds, stalled cars.
 - Occ: EMP 50, SQT 20, SCV 15, MCH 15.
 - Hazards/rewards: Whipping ends if parted; a landmark in both worlds' skies.
-- Fit: H | double planets | any | X | no | story: feud, great work
+- Fit: H | double planets | any | X | story: feud, great work
 
 **D120. The Slow Fire** (`slow_fire`) - Part 2, a story of its own. It has been burning for a century.
 - Happened: A sealed hull with a hold of oxidiser caught fire, and it has smouldered ever since on its own cargo.
@@ -2658,7 +2658,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Hot bulkheads, glowing seams, blackened corridors, bad air, frost one wall away.
 - Occ: EMP 85, NST 15.
 - Hazards/rewards: Opening a door feeds it, and a hull breach may end it; intact far holds.
-- Fit: M or H | gap | any | U | S | any
+- Fit: M or H | gap | any | U | any
 
 **D121. The Funeral Fleet** (`funeral_fleet`) - Part 2, a story of its own. Never meant to fly.
 - Happened: A ruler was sealed in a hollow rock with a whole fleet, built to serve in the next life, and with its builders.
@@ -2667,7 +2667,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Rows of perfect unflown hulls, stone crews, a burial chamber, the builders' last room, set behind the wall.
 - Occ: EMP 70, MCH 30.
 - Hazards/rewards: Old automatic guns on trip lines; grave goods, new hulls with no engines fitted.
-- Fit: H | belt_field | any | R | no | any
+- Fit: H | belt_field | any | R | any
 
 **D122. The Ice Carrier** (`ice_carrier`) - Part 2, a story of its own. A warship carved from a berg.
 - Happened: A poor navy, short of steel, cut a huge carrier from ice and packed fibre.
@@ -2676,7 +2676,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Halls cut in pale ice, a hangar, refrigeration pipes, fighters frozen in.
 - Occ: EMP 70, SCV 15, NST 15.
 - Hazards/rewards: Weak walls that can be cut; water, small hulls.
-- Fit: M or H | ice_field outskirts | outer arm | R | S | any
+- Fit: M or H | ice_field outskirts | outer arm | R | any
 
 **D123. The Farthest Hut** (`farthest_hut`) - Part 2, a story of its own. It's here because it's the furthest.
 - Happened: Someone reached the point furthest from anything in this system, and left a hut and a bust to prove it.
@@ -2685,7 +2685,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: One room, a stove, a shelf of tokens from visitors, a bust facing home.
 - Occ: EMP 100.
 - Hazards/rewards: None; first-discovery XP, and the player can leave a token, which stays.
-- Fit: any | dark | any | U | S | any
+- Fit: any | dark | any | U | any
 
 **D124. The Long Clock** (`long_clock`) - Part 2, a story of its own. Built to run ten thousand years.
 - Happened: A group of patient people cut a slow clock into a rock, to be wound by anyone who came.
@@ -2694,7 +2694,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: A shaft of walkable gears, a winding station, a great date dial in numerals.
 - Occ: EMP 75, CLT 15, MCH 10.
 - Hazards/rewards: Moving gears; winding it is its own small reward, and the date dial gives the true age of things.
-- Fit: M or H | belt_field | any | R | S | any
+- Fit: M or H | belt_field | any | R | any
 
 **D125. The Dead Ground** (`dead_ground`) - Part 2, a story of its own. Power fails here.
 - Happened: A patch of space kills machines. Ships that drifted in stayed.
@@ -2703,7 +2703,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: Dark hulks with dead cores, suits at the hatches, a rope line someone strung between two wrecks.
 - Occ: EMP 85, HOL 15.
 - Hazards/rewards: Engines and lights die at the edge, so the player coasts in and carries on out the far side, which always works; hidden wreck at the centre.
-- Fit: any | gap nebula_pocket | any | R | no | any
+- Fit: any | gap nebula_pocket | any | R | any
 
 **D126. The Big Visitor** (`big_visitor`) - Part 4, older than the collapse. It doesn't care that you're here.
 - Happened: Something huge, smooth and sealed is passing through on its own errand, as it did before anyone here was born.
@@ -2712,7 +2712,7 @@ Founders-age human things and Precursor things. These are the oldest and usually
 - Inside: One tiny wrapped zone of an empty inner landscape, stairs too tall, machines that ignore the player.
 - Occ: EMP 65, MCH 35.
 - Hazards/rewards: Leave before it does, with warning; echo shards. It never answers, and it never comes back.
-- Fit: Precursor | gap | core inner arm | X | no | origin: unknown
+- Fit: Precursor | gap | core inner arm | X | origin: unknown
 
 ### Note on moving POIs
 
@@ -3144,7 +3144,7 @@ The ladder from the design and from `StarSystem`: fuel moon (warp fuel and warp 
 | Stars | Neighbouring systems | Emberite, starsilver, faction goods | `sun_tap`, `star_bridge`, `black_yard`, `continuity_vault` | By danger |
 | Frontier | Core, voids, periphery | Precursor alloy, echo shards, unique items | Part 4 | Finite: see below |
 
-**Captured structures must not let a player skip stages.** So a wreck in a start system has its drive room burnt or removed, and a claim hull needs the player's own devices. Zone distance sets the `claim_cap` on what a wreck can hold.
+**Captured structures must not let a player skip stages.** (The stage table above is the usual route, not a start guarantee: a start system holds only the POIs it rolled, and its crashed ships and derelicts may carry drives and drive materials; owner, 9 Dec.) So a wreck's drive room is burnt or removed only where its own roll says so, and a claim hull needs the player's own devices. Zone distance sets the `claim_cap` on what a wreck can hold.
 
 **Nothing restocks.** What's looted or destroyed stays that way, which replaces the design's older regrowth lines for POIs. Unique items stay reachable because there are many sites and rare traders sell them at a premium. The only exception is a maintenance sweep of a long-unvisited planet or system.
 
@@ -3155,7 +3155,7 @@ The ladder from the design and from `StarSystem`: fuel moon (warp fuel and warp 
 - Every rare or exotic site has a chance: rare 8%, exotic 25%. Themes marked with a cyber module chance in their entries double it.
 - A module sits at a keystone: a sealed vault, a locked lab, the bottom of a dangerous hulk.
 - A soft guarantee: each player-reachable region of about 8 systems has a module within reach of the warp stage, placed by adding a keystone to an eligible site, so a skilled player can have their first by the second or third system, or inside the start system with luck.
-- At least one eligible site in each start system, inside the danger cap, but off the map and without any lead. Finding it is the test.
+- (Repealed, owner, 9 Dec: no eligible site is promised in the start system.)
 - Which module: picked by the site's role and era, so a Vharn wreck gives Vharn gear, and a lab gives odd science. Nothing here sets the module list itself: that's the weapons doc and the tree work.
 
 **Other reward types that aren't loot.**
@@ -3260,7 +3260,7 @@ These override anything above.
 3. **No spin gravity.** Rings and spinning hulls can turn as a look, but gravity is the same core gravity as everywhere else, and it's off when the power's dead.
 4. **POIs don't replenish.** What's looted or destroyed stays that way, and changes to a world last. The only exception is a maintenance sweep of a planet or system that's long unvisited and far behind.
 5. **No paid passage for now.** Hitching needs other systems you can arrive in, and fold drive travel, so it waits. Read `route_keeper` and similar as places, with no ride.
-6. **Start system traders** are factionless independents (`trader_anchorage`).
+6. **Traders** follow the same rule in a start system as anywhere (`trader_anchorage`; owner, 9 Dec).
 
 ---
 

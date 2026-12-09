@@ -420,7 +420,7 @@ From 108 planets and moons (`Content/Playfields/*/playfield_static.yaml`, the `P
 - **M7, clusters.** A faction's main place comes with 2 to 6 satellites (defence posts, depots, pads) at 100 to 500 m. Our `Regions` plan already links a town to its works; do the same for faction bases.
 - **M8, markers before places.** Roll region markers (lawless, held, infested, settled) before places, then let families spawn near or avoid them. It is the same idea as our world layers, applied per region, and gives regions character instead of an even scatter.
 - **M9, counts per planet.** The reference floor is about 50 to 140 places on a lived planet (moons about 40, homeworlds about 20 big ones), with 60 to 75% held by a faction on contested worlds and under 40% on moons. Our theme maximum and outlier share sit on top of this.
-- **M10, near the start.** Start-world places within 1 to 2.5 km of the landing site, the first held place no closer than 3 km.
+- **M10, near the start.** (Repealed, owner, 9 Dec: places near the bunker follow the same pattern rules as anywhere.)
 
 ---
 
@@ -447,13 +447,13 @@ GalHack's list is in `docs/space-pois.md` (on `proto/batch2`) and `prototypes/po
 
 | | Empyrion (floor) | GalHack plan | Gap |
 |---|---|---|---|
-| Places per orbit | median 12 (about 8 real destinations) | 0 to 6 per orbit by tech and port; 6 to 12 per system by default, 10 to 16 in a start system | Our high-tech orbits (port A and B: 3 to 6) are **below** Empyrion's floor. Raise high-tech orbits to 6 to 10 destinations and add pickets, beacons and junk as minor objects that don't count. Low-tech orbits stay near empty (our tech rule). |
+| Places per orbit | median 12 (about 8 real destinations) | 0 to 6 per orbit by tech and port; 6 to 12 per system | Our high-tech orbits (port A and B: 3 to 6) are **below** Empyrion's floor. Raise high-tech orbits to 6 to 10 destinations and add pickets, beacons and junk as minor objects that don't count. Low-tech orbits stay near empty (our tech rule). |
 | Places per deep-space sector | median 8 | 15 to 30 sites per whole system | Fine, if a system holds several sectors' worth of space |
 | Station size | 122 m median | M (60 to 150 m) to XL | Matches; keep stations M and up |
 | Satellites, pickets | 50 m | XS (under 20 m) | Ours are smaller; make armed pickets S (20 to 60 m) |
 | Asteroid bases | 134 m, long tunnels | `mining_outpost` | Build them M to L, corridor-heavy (50%+), cut into rock |
 | Wrecks | about 100 m (capital ships), up to 276 m | `Derelicts.cs` about 30 m hulls (class S) | **Below the floor**: capital wrecks should be M (60 to 150 m) to L |
-| Wreck share | about 1 in 8 of all space places | 35% by default, 75% in a start system | Ours is richer in wrecks, which suits salvage play; keep |
+| Wreck share | about 1 in 8 of all space places | 35% | Ours is richer in wrecks, which suits salvage play; keep |
 | Faction share | most bases and stations held | faction stations and pickets in `orbit.txt` | Matches |
 
 **Rule S1.** Space places follow the high-tech room and corridor rules (P1 to P3, P5) with tighter service spaces: corridors 33 to 40% of floor in stations, 55% in asteroid bases, 60 to 70% in pickets and derelicts; headroom 4 m in stations, 2 m only in crawlways. **Rule S2.** Every held space place has turrets (median 2 to 6, p90 16 to 19 on stations) and spawners (median 6 to 8); derelicts have none inside but may carry a nest (section 2). **Rule S3.** Count markers and minor objects (beacons, buoys, junk) separately from destinations; in a busy orbit a real destination lies within 2 to 3 km of another.

@@ -526,7 +526,7 @@ running billboards | name powered billboards still selling | weight 3 | is high 
 running hour_horn | name a great horn sounding once a day | weight 2 | is mid | like sound.hour_horn*20 | off nothing reads it
 ```
 
-**Presences and factions.** Who holds ground now, and who's working the place. Faction rules from the design hold: the rim has none, start worlds have none, and machine presences hold ground, they never come at a base in waves (this describes the presences only: drone waves are allowed since 9 Nov, DESIGN section 17). The Husks' warping is written only as what the player can notice, and `name` never calls it anything.
+**Presences and factions.** Who holds ground now, and who's working the place. Faction rules from the design hold: the rim has none, a start world has no rule of its own (owner, 9 Dec), and machine presences hold ground, they never come at a base in waves (this describes the presences only: drone waves are allowed since 9 Nov, DESIGN section 17). The Husks' warping is written only as what the player can notice, and `name` never calls it anything.
 
 ```layers
 presence vharn_garrison | name a Vharn garrison | weight 4 | is faction | occ FAC 18 | poi vharn_outpost 4 vharn_sam_site 2 | like marks.faction_sigils*3 | orbit patrol | bias strife 0.3
@@ -1449,8 +1449,8 @@ rule port | req port=A,B,C,D,E | why needs a port to happen at
 rule bigport | req port=A,B,C | why needs a big port
 rule living | req people!=none | why needs somebody alive now
 rule settled | req settled=yes | why needs someone to have lived here
-rule faction | req zone!=rim start=no | why the rim has no factions, and start worlds never have a faction holding ground
-rule rough | req sheltered=no | why too hostile for a start world on the rim; the start is always an outer-rim world, and a deeper start is a test setup only (4 Dec)
+rule faction | req zone!=rim | why the rim has no factions (the start=no clause is repealed, owner, 9 Dec)
+rule rough | req sheltered=no | (the start-world exclusion is repealed: any rim world can be a start, owner, 9 Dec)
 rule warped | soft yes | req zone=inner,core | why the Husks' wrongness rises toward the core; a trace of it further out is a rare break
 rule hollow | soft yes | req zone=inner,core | why Hollow growth is rare near the rim
 rule deep | soft yes | req zone=inner,core | why the greatest old works lie deep in the galaxy

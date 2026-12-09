@@ -11,7 +11,7 @@ How to read an entry:
 - **Life/people**: wildlife, Hollow presence, survivors, factions.
 - **Hazards/rewards**: what hurts and what pays.
 - **Occupancy**: who or what is in the places. It is its own layer, separate from layout, with its own section and a per-theme table near the end (shares, including how often places are completely empty).
-- **Fit**: pre-collapse tech band, post-collapse tech band, starport classes, rarity (C common, U uncommon, R rare, X exotic), and whether it can be a start world (S = yes, rim and survivable; no = not a start world).
+- **Fit**: pre-collapse tech band, post-collapse tech band, starport classes, rarity (C common, U uncommon, R rare, X exotic). Any rim world can be a start, so there is no start flag (owner, 9 Dec).
 
 Tech band letters: L low, M mid, H high. "Pre M > post L" means a modern-day world whose survivors now live at a low level.
 
@@ -30,7 +30,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: abandoned_spaceport, evacuation_camp, scrappy_port, landing_clearing, crashed_freighter. NEW: processing_hall, luggage_field. Inside: ticket booths with numbered slips, a hall of unclaimed suitcases, a family's picnic still laid on a bonnet, a lottery drum with the last names drawn.
 - Life/people: Grazers in the verges, scavenger packs on the roads, a few hermits living in the queue itself. Hollow: very faint, a silence that settles over the last kilometre.
 - Hazards/rewards: Little danger on the road; the port is held by gangs or sentries. Rewards: clothes, food tins, passenger manifests, whole ships on the pads.
-- Fit: pre M/H > post L | ports A-C | C | S
+- Fit: pre M/H > post L | ports A-C | C
 
 **2. Lifeboat World** (`lifeboat`) - Hundreds of tiny ships, all pointed at the sky.
 - Happened: The port was too small, so everyone built launch rails and flung improvised craft upward. Few reached orbit.
@@ -39,7 +39,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: scrappy_port, landing_clearing, crashed_freighter, evacuation_camp. NEW: launch_rail, wreck_beach. Inside: hand-welded cabins with names scratched on the bulkhead, launch logs counting down, a field where all the rockets fell short in a neat arc.
 - Life/people: Shore scavengers, sea birds nesting in hulls, Reaver salvage crews working the beach.
 - Hazards/rewards: Unstable half-fuelled wrecks that can burn; cheap engines, thrusters, tanks.
-- Fit: pre M > post L | ports D-E, 0 | U | S
+- Fit: pre M > post L | ports D-E, 0 | U
 
 **3. The Last Train** (`last_train`) - A rail world; every line has a stopped train on it.
 - Happened: Rail was the only way out for a landlocked people; trains were stopped by something at the end of the line.
@@ -48,7 +48,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: rail_yard, coal_plant, steelworks, old_mine, substation. NEW: rail_wreck, terminus_station, signal_box_keep. Inside: carriages full of luggage and sleeping bunks, a dining car with the soup still in bowls, a signalman's log that ends mid-sentence.
 - Life/people: Tunnel dwellers, rail-gang scavengers on handcars, lone drivers who never left.
 - Hazards/rewards: Dark tunnels with ambushers; locomotive parts, rail guns, cargo.
-- Fit: pre L/M > post L | ports C-E | C | S
+- Fit: pre L/M > post L | ports C-E | C
 
 **4. Empty Ark** (`empty_ark`) - A whole colony ship stands on the ground, doors open.
 - Happened: The founders' colony ship landed whole, the colony thrived for a century, then everyone walked out one day.
@@ -57,7 +57,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, survivor_hamlet, exchange_depot, research_lab. NEW: colony_ship_wreck, ark_dome, seed_vault. Inside: cabins with their original manifests, a crew deck frozen mid-handover, a seed vault emptied and relabelled in a different hand.
 - Life/people: Tame-seeming herds, wary survivors who claim the ship is theirs; Hollow visible only as a quiet corridor that no one will walk.
 - Hazards/rewards: Few hazards early; high-tech salvage in the hull, a good start world for the curious.
-- Fit: pre H > post M/L | ports A-C | R | S
+- Fit: pre H > post M/L | ports A-C | R
 
 **5. Hush Suburbs** (`hush_suburbs`) - Rows of houses with the lights left on.
 - Happened: People vanished overnight; no bodies, no breakage, no panic.
@@ -66,7 +66,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: meridian_apartments, survivor_hamlet, water_works, hospital. NEW: shopping_mall, school_campus, estate_house. Inside: dinner on tables, TVs on static, children's drawings on fridges, one house with every door locked from inside.
 - Life/people: Deer-like grazers on lawns, foxlike scavengers; a single survivor family in one house, unsure why. Hollow: strong sense of absence.
 - Hazards/rewards: Almost none, which is the unease; domestic salvage, medicine, kitchens.
-- Fit: pre M/H > post L | ports C-D | U | S
+- Fit: pre M/H > post L | ports C-D | U
 
 **6. Parade Ground** (`parade_ground`) - A festival that never finished.
 - Happened: A planet-wide holiday was in full swing at the moment of the collapse.
@@ -75,7 +75,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_town, exchange_market, old_airfield. NEW: fairground, theme_park, stage_hall. Inside: costumes on racks, food stalls with fossilised cakes, a stage with a half-set band, a rigged prize wheel.
 - Life/people: Stray flocks, bird roosts in the lights; survivors who still hold a smaller festival each year.
 - Hazards/rewards: Collapsed rigging, mild; costumes, instruments, odd decor, a good trading town.
-- Fit: pre M/H > post L | ports B-D | U | S
+- Fit: pre M/H > post L | ports B-D | U
 
 **7. Closed for the Season** (`closed_season`) - Resorts, empty and clean.
 - Happened: Rich holiday worlds were evacuated first and best; they are almost undamaged.
@@ -84,7 +84,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: abandoned_spaceport, docks, hospital, meridian_apartments. NEW: casino_resort, hotel_tower, ferry_terminal, spa_springs. Inside: pool bars with glasses set out, vault rooms in casinos, staff quarters hastily emptied, locked suites with the guests' secrets.
 - Life/people: Sea life, resort grazers gone feral, Reaver crews raiding hotels, a handful of caretakers.
 - Hazards/rewards: Armed security machines still running; luxury goods, rare vintages, fuel.
-- Fit: pre H > post L/M | ports A-B | R | S
+- Fit: pre H > post L/M | ports A-B | R
 
 **8. The Deserted Capital** (`deserted_capital`) - A city for millions, no one home.
 - Happened: The administrative world's government left first and left orders; the bureaucracy kept working for decades.
@@ -93,7 +93,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: ominous_tower, meridian_apartments, command_bunker, telecom_exchange, prison_block. NEW: ministry_hall, data_centre, archive_vault. Inside: ranked filing rooms, orders stamped "evacuate" and "do not evacuate" in rival stacks, an empty council chamber with a vote half taken.
 - Life/people: Rats and carrion fliers; faction patrols of Meridian remnants; sentry machines still guarding.
 - Hazards/rewards: Automated defences; data, archives.
-- Fit: pre H > post M/L | ports A-B | R | no
+- Fit: pre H > post M/L | ports A-B | R
 
 **9. Mining Lock-In** (`lockin`) - Every shaft sealed from outside.
 - Happened: A company sealed its mine towns to save the ore; the miners were never let out.
@@ -102,7 +102,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_mine, abandoned_mine, steelworks, rail_yard, prison_block. NEW: company_town, ore_sorting_hall. Inside: pay tickets with debts, union flyers, barricaded shafts with scratch-marks, a manager's office with a ledger of "reserves".
 - Life/people: Tunnel scavengers; former miners' descendants; Exchange buyers who ask no questions.
 - Hazards/rewards: Cave-ins, bad air; abundant metals, dormant machinery.
-- Fit: pre M > post L | ports D-E | C | S
+- Fit: pre M > post L | ports D-E | C
 
 **10. The Walked-Out Garrison** (`walked_out`) - An army base with no army.
 - Happened: A military world's units were called away to the front; the front closed behind them.
@@ -111,7 +111,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: military_base, old_airfield, command_bunker, deep_bunker, vharn_sam_site. NEW: motor_pool, barracks_town. Inside: weapon racks locked, mess halls set for hundreds, orders on a desk "hold until relieved", a roll-call board where every name has been ticked.
 - Life/people: Predators drawn to stores, squads of Reavers fighting over armouries, Meridian remnants.
 - Hazards/rewards: Armed auto-turrets; weapons, armour, vehicles in working order.
-- Fit: pre M/H > post L/M | ports B-D | U | no
+- Fit: pre M/H > post L/M | ports B-D | U
 
 ---
 
@@ -124,7 +124,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: hospital, biolab, evacuation_camp, cryo_vault. NEW: quarantine_wall, sorting_gate, burial_pits. Inside: triage tents, rows of cots, discharge slips for the dead, a lab that cured it and did not announce it.
 - Life/people: Few animals; masked hermits; Hollow stains inside the zones nearest the core side.
 - Hazards/rewards: Hostile sentries on walls; medical gear and a hint of a cure.
-- Fit: pre M/H > post L | ports C-E | U | S
+- Fit: pre M/H > post L | ports C-E | U
 
 **12. Fever Jungle** (`fever_jungle`) - The forest is the disease.
 - Happened: A lab agent escaped into the canopy and turned the forest into a single organism.
@@ -133,7 +133,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: biolab, research_base, old_farm, hospital. NEW: bloom_garden, fruiting_hall. Inside: grown-through corridors, sample fridges overgrown with pulsing mats, a researcher's desk fused into a tree.
 - Life/people: Mutated climbers, spore swarms, colony ants; hermit botanists.
 - Hazards/rewards: Spore clouds, warned mutagen; rare organics and cures.
-- Fit: pre M/H > post L | ports D-E, 0 | U | no
+- Fit: pre M/H > post L | ports D-E, 0 | U
 
 **13. Sleepwalkers' World** (`sleepwalkers`) - They are still on their feet.
 - Happened: A condition left the population walking their old routines, indefinitely.
@@ -142,7 +142,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, hospital, old_farm, exchange_market. NEW: sleeper_ward, routine_loop_street. Inside: beds with straps, charts of sleep depth, a diner where figures set the table at the same time each cycle.
 - Life/people: Slow, harmless-looking walkers (non-lethal until disturbed in numbers); carers who watch them.
 - Hazards/rewards: Crowd panics; calm tech and medicine.
-- Fit: pre M > post L | ports C-D | R | no
+- Fit: pre M > post L | ports C-D | R
 
 **14. The Pollen Wars** (`pollen_wars`) - Spring is a siege.
 - Happened: Engineered crops escaped and now pollinate everything with sterility.
@@ -151,7 +151,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, grain_elevator, water_works, biolab. NEW: orchard, greenhouse_dome, drone_hive. Inside: seed cabinets, half-built crop drones, a lab fridge of "next year's" seed.
 - Life/people: Bees, great moths; farmers behind sealed doors.
 - Hazards/rewards: Pollen storms reduce visibility and fog the suit; food, seeds, honey.
-- Fit: pre M/H > post L | ports C-D | U | S
+- Fit: pre M/H > post L | ports C-D | U
 
 **15. Blightland** (`blightland`) - Grey grass, black rivers.
 - Happened: A crop blight became general; the soil never recovered.
@@ -160,7 +160,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: grain_elevator, old_farm, evacuation_camp, survivor_town. NEW: ration_depot, seed_vault. Inside: empty silos, ledgers of famine, a seed vault looted in a hurry.
 - Life/people: Scavenger packs, hungry survivors, travelling traders.
 - Hazards/rewards: Starving gangs; seeds and rare clean-water springs.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **16. Drowned by the Bloom** (`bloom_drowned`) - A shimmering growth fills the lowlands.
 - Happened: The Hollow Bloom reached a flat plain and filled it like a lake.
@@ -169,7 +169,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: alien_hive_ruin, research_lab, military_base. NEW: bloom_scar, hollow_shrine. Inside: rooms where the growth presses to the glass, a lab log that asks questions of the growth.
 - Life/people: Corrupted local fauna; Hollow strong; survivors who live at the shore and trade through scouts.
 - Hazards/rewards: Warned mutagen zone; exotic organics, signals.
-- Fit: pre M/H > post L | ports C-E | R | no (rim variants S)
+- Fit: pre M/H > post L | ports C-E | R
 
 **17. Coughing Hills** (`coughing_hills`) - Dust that never settles.
 - Happened: A mill fire released fine toxic dust over one valley system.
@@ -178,7 +178,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: steelworks, refinery, abandoned_factory, old_mine. NEW: dust_mill, mask_depot. Inside: respirator bins, shift logs counting coughs, a mill with its last batch.
 - Life/people: Lung-adapted scavengers; shy fauna in high clean air.
 - Hazards/rewards: Dust zones need filters; metals.
-- Fit: pre L/M > post L | ports D-E | C | S
+- Fit: pre L/M > post L | ports D-E | C
 
 **18. The Mercy Hospitals** (`mercy`) - Every town has one, and each had a long ward.
 - Happened: Healers kept going when everyone else left; their wards ended up a hundred years deep.
@@ -187,7 +187,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: hospital, cryo_vault, research_base, survivor_hamlet. NEW: hospice_ward, mortuary_deep. Inside: bedside notes, supply counts, a nurse's roster running to last day, one bed with fresh sheets.
 - Life/people: Wary caregivers (survivors), feral dogs; Hollow rare but present in the mortuary levels.
 - Hazards/rewards: Low hazard; medical kits, meds, healing booths.
-- Fit: pre M/H > post L/M | ports C-E | U | S
+- Fit: pre M/H > post L/M | ports C-E | U
 
 **19. Flesh Gardens** (`flesh_gardens`) - A farm that grew the wrong things.
 - Happened: A research company cultivated livestock in vats; the vats kept running.
@@ -196,7 +196,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: biolab, abandoned_factory, grain_elevator. NEW: vat_hall, rendering_plant. Inside: vats with half-grown shapes, packing lines, a CEO's menu card.
 - Life/people: Escaped vat-stock, scavenging mutants; Hollow-touched.
 - Hazards/rewards: Biohazard; organics, medicines.
-- Fit: pre H > post L | ports C-D | R | no
+- Fit: pre H > post L | ports C-D | R
 
 **20. The Clinic at the Edge** (`clinic_edge`) - A medical frontier that stayed open.
 - Happened: A rim world cared for refugees from the collapse; the staff outlasted the supplies.
@@ -205,7 +205,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: evacuation_camp, hospital, scrappy_port, survivor_hamlet. NEW: aid_station. Inside: triage logs, children's wards, a shelf of unsent letters.
 - Life/people: Friendly freeholders; Exchange traders; Meridian medics; low Hollow.
 - Hazards/rewards: Calm; heal, trade, intel on the core.
-- Fit: pre L/M > post L | ports D-E | U | S
+- Fit: pre L/M > post L | ports D-E | U
 
 ---
 
@@ -218,7 +218,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: blast_crater, command_bunker, deep_bunker, military_base. NEW: shadow_wall. Inside: silhouettes burnt onto walls, shelters with calendar marks, a hospital where nobody turned up.
 - Life/people: Sparse; sand-swimmers beneath; gangs on bikes.
 - Hazards/rewards: Radiation hot-spots, glare; voidglass.
-- Fit: pre M/H > post L | ports C-E | U | no
+- Fit: pre M/H > post L | ports C-E | U
 
 **22. Rust Armies** (`rust_armies`) - Two machine armies stopped mid-charge.
 - Happened: Two fleets of war machines fought to a standstill and shut down.
@@ -227,7 +227,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: military_base, vharn_sam_site, kessari_works, old_airfield, command_bunker. NEW: battlefield_memorial, trench_line, motor_pool. Inside: stalled walkers with cracked cockpits, ammo dumps, a command tent with a map and two flags.
 - Life/people: Grazers among hulls; scavenger crews; Kessari clans reactivating.
 - Hazards/rewards: Unexploded ordnance, awakened machines; vehicle parts, weapons.
-- Fit: pre M/H > post L/M | ports C-D | U | no
+- Fit: pre M/H > post L/M | ports C-D | U
 
 **23. Wall Cities** (`wall_cities`) - Every town behind a fortress.
 - Happened: Warlords fortified every settlement and sealed them against each other.
@@ -236,7 +236,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_town, scrap_fort, meridian_garrison, old_mine. NEW: wall_city, toll_gate, hilltop_keep. Inside: armoury, granaries, a council room with a broken table, torture-free but harsh prison.
 - Life/people: Armed townsfolk, mercenary bands, hostile gangs between towns; fine horses-like beasts.
 - Hazards/rewards: Raids; fortified bases to claim; trade.
-- Fit: pre L/M > post L | ports D-E | U | S
+- Fit: pre L/M > post L | ports D-E | U
 
 **24. The Missile Fields** (`missile_fields`) - Silos in rows, hatches ajar.
 - Happened: Launch happened; half the missiles never rose.
@@ -245,7 +245,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: command_bunker, deep_bunker, vharn_sam_site, meridian_railgun, military_base. NEW: missile_silo. Inside: launch consoles with blinking keys, crews' bunks, a silo with a live rocket in it.
 - Life/people: Roaming herds in silo shade; survivors using hatches as storm cellars.
 - Hazards/rewards: Armed hardware; high-grade fuel, electronics.
-- Fit: pre M/H > post L | ports D-E | U | S
+- Fit: pre M/H > post L | ports D-E | U
 
 **25. Trench Moon** (`trench_moon`) - A stalemate carved into the land.
 - Happened: A century-old ground war used up a whole generation.
@@ -254,7 +254,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: military_base, hospital, evacuation_camp, command_bunker. NEW: trench_line, battlefield_memorial. Inside: dugouts with letters, boots in rows, a gas shelter.
 - Life/people: Scavenger folk, ravens, hostile gangs; Hollow touched in the oldest line.
 - Hazards/rewards: Trapped ground, bad air; weapons, relics.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **26. The Peace Treaty** (`peace_treaty`) - The war ended; no one saw it.
 - Happened: Both sides signed and left; the world is built for a handover that never came.
@@ -263,7 +263,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: meridian_garrison, meridian_relay, exchange_depot. NEW: border_checkpoint, ministry_hall. Inside: banquet tables set for two delegations, signed copies, an empty vault where the weapons were destroyed on schedule.
 - Life/people: Odd peace of grazers; lone envoys; faction scouts.
 - Hazards/rewards: Calm; trade permits, comms.
-- Fit: pre M/H > post L/M | ports C-D | R | S
+- Fit: pre M/H > post L/M | ports C-D | R
 
 **27. Siege Orbitals** (`siege_orbitals`) - The sky holds a ring of broken stations.
 - Happened: A war in orbit rained its wreckage down.
@@ -272,7 +272,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: crashed_freighter, blast_crater, abandoned_spaceport. NEW: orbital_wreck_site, debris_camp. Inside: tilted deck corridors, vacuum-sealed crews, cargo of ammo.
 - Life/people: Debris diggers; Reaver crews; Vharn patrols in orbit.
 - Hazards/rewards: Debris rain, falling remnants; ship parts.
-- Fit: pre H > post L/M | ports A-C | U | no
+- Fit: pre H > post L/M | ports A-C | U
 
 **28. Decommissioned** (`decommissioned`) - Everything armed was taken apart.
 - Happened: A disarmament programme dismantled arsenals, cleanly, then the collapse hit.
@@ -281,7 +281,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: abandoned_factory, scrap_fort, military_base, steelworks. NEW: breaker_yard, motor_pool. Inside: gutted tanks in rows, workers' tool lockers, the "last gun" in a display case.
 - Life/people: Scrap-picker families, ravens.
 - Hazards/rewards: Calm; scrap, wiring, parts.
-- Fit: pre M/H > post L | ports C-E | C | S
+- Fit: pre M/H > post L | ports C-E | C
 
 **29. Sentry World** (`sentry_world`) - Everything is guarded, nobody is home.
 - Happened: Automated defences stayed on after their owners died.
@@ -290,7 +290,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: kessari_works, kessari_spire, military_base, command_bunker. NEW: sentry_line, drone_factory. Inside: dormant sentries in racks, maintenance bays, a chief engineer's override log.
 - Life/people: Kessari clans (some friendly), roaming drones.
 - Hazards/rewards: Death by auto-turret; AI cores, weapons.
-- Fit: pre H > post H | ports B-D | R | no
+- Fit: pre H > post H | ports B-D | R
 
 **30. The Big Gun** (`big_gun`) - A single weapon the size of a mountain range.
 - Happened: A planetary weapon was built, fired once, and never recovered.
@@ -299,7 +299,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: meridian_railgun, command_bunker, fusion_plant. NEW: breech_hall, ammunition_hall. Inside: control rooms with unspent checklists, ammunition halls, the crew's last log.
 - Life/people: Few; survivors scavenge the supply line; Hollow echoes along the barrel.
 - Hazards/rewards: Radiation; exotic power cells.
-- Fit: pre H > post M/L | ports B-D | X | no
+- Fit: pre H > post M/L | ports B-D | X
 
 ---
 
@@ -312,7 +312,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: scrap_fort, refinery, rail_yard, old_airfield. NEW: gang_arena, fuel_fort, caravan_stop. Inside: shrines to engines, gladiator pits, stacks of jerry cans, a tally board of races.
 - Life/people: Hostile roving convoys with buggies and bikes, rival packs, rare neutral caravans.
 - Hazards/rewards: Chases; fuel, vehicles.
-- Fit: pre M > post L/M | ports D-E | C | no
+- Fit: pre M > post L/M | ports D-E | C
 
 **32. The Water Tax** (`water_tax`) - Whoever holds the well holds the world.
 - Happened: Rivers dried; the last springs became fortresses.
@@ -321,7 +321,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: water_works, scrap_fort, old_farm, survivor_town. NEW: water_tower_keep, drowned_cistern, caravan_stop. Inside: tally rods, barrels, rationing ledgers, a deep cistern kept as a shrine.
 - Life/people: Warlord owners, wandering water-sellers; burrowers.
 - Hazards/rewards: Thirst, ambushes at wells; water, trade.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **33. Salt and Bone** (`salt_and_bone`) - A dried-out sea.
 - Happened: A shallow sea evaporated.
@@ -330,7 +330,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, scrappy_port, crashed_freighter, refinery. NEW: salt_works, beached_liner. Inside: stranded liners, cargo rooms with crystals, harbour offices on stilts.
 - Life/people: Salt-adapted burrowers, scavenger fisherfolk.
 - Hazards/rewards: Glare, dehydration; salt, fuel, hulks.
-- Fit: pre M > post L | ports C-E | U | S
+- Fit: pre M > post L | ports C-E | U
 
 **34. The Long Winter** (`long_winter`) - Snow on every road.
 - Happened: An industrial haze cooled the planet; the thaw never came.
@@ -339,7 +339,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: ice_outpost, survivor_hamlet, coal_plant, old_mine, deep_bunker. NEW: ski_lodge, ice_cutters. Inside: stove rooms, wood stacks, diaries of winters counted.
 - Life/people: Ice beasts, fur-clad survivors; Hollow faint.
 - Hazards/rewards: Cold; coal, furs, tech frozen intact.
-- Fit: pre M > post L | ports D-E | C | S
+- Fit: pre M > post L | ports D-E | C
 
 **35. Ember World** (`ember_world`) - Burning for fifty years.
 - Happened: Coal seams ignited under a continent.
@@ -348,7 +348,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: coal_plant, old_mine, steelworks, rail_yard. NEW: burn_town. Inside: slumped ground, fire-fighters' trucks, a miner's last shift.
 - Life/people: Heat-adapted wildlife, ash-nesters.
 - Hazards/rewards: Burning ground, bad air; coal, geothermal.
-- Fit: pre M > post L | ports D-E | U | no
+- Fit: pre M > post L | ports D-E | U
 
 **36. Bandit Kingdoms** (`bandit_kingdoms`) - Dozens of petty lords.
 - Happened: A fragmented colony slid into feuding fiefdoms.
@@ -357,7 +357,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: scrap_fort, survivor_town, freeholder_farm, old_farm. NEW: hilltop_keep, toll_gate. Inside: feasting halls, trophy rooms, a hostage cell.
 - Life/people: Gangs by territory; neutral pedlars; Freeholders pressed.
 - Hazards/rewards: Raids; tribute, supplies, allies.
-- Fit: pre L/M > post L | ports D-E | C | S
+- Fit: pre L/M > post L | ports D-E | C
 
 **37. Pit Worlds** (`pit_worlds`) - Everything interesting is below.
 - Happened: The surface was unsafe, so everyone built down.
@@ -366,7 +366,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: deep_bunker, old_mine, command_bunker, research_base. NEW: undercity_district, fan_tower. Inside: shop streets, shared kitchens, the "deepest hall" many wouldn't enter.
 - Life/people: Pale underground people, cave fauna.
 - Hazards/rewards: Dark, close combat; big reward at depth.
-- Fit: pre M/H > post L | ports C-E | U | S
+- Fit: pre M/H > post L | ports C-E | U
 
 **38. Floodlines** (`floodlines`) - The sea rose and kept rising.
 - Happened: Storm surges drowned the lowlands.
@@ -375,7 +375,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, water_works, sewage_works, hospital. NEW: barge_town, drowned_cistern. Inside: waterlines on the walls, upper floors lived in, boats hung from ceilings.
 - Life/people: Fisher-folk, eels, birds.
 - Hazards/rewards: Storm surges; boats, salvage.
-- Fit: pre M/H > post L | ports C-E | C | S
+- Fit: pre M/H > post L | ports C-E | C
 
 **39. The Last Garden** (`last_garden`) - One valley still alive.
 - Happened: Every other valley turned to dust; one remained green.
@@ -384,7 +384,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: freeholder_farm, old_farm, survivor_town. NEW: walled_orchard. Inside: seed vaults, communal kitchens, guard towers.
 - Life/people: Freeholders, besiegers, neighbours.
 - Hazards/rewards: Politics; food, allies.
-- Fit: pre M > post L | ports D-E | R | S
+- Fit: pre M > post L | ports D-E | R
 
 **40. Hunger Roads** (`hunger_roads`) - Cannibal rumour and empty larders.
 - Happened: Supply chains died; some towns didn't.
@@ -393,7 +393,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, grain_elevator, old_farm. NEW: ration_depot. Inside: ledgers, barricades, a larder that is still locked.
 - Life/people: Lean gangs, wary pedlars; scavengers.
 - Hazards/rewards: Ambush; food, trade.
-- Fit: pre M > post L | ports D-E | C | S
+- Fit: pre M > post L | ports D-E | C
 
 ---
 
@@ -406,7 +406,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, research_lab, biolab. NEW: bloom_garden, treehouse_village. Inside: grown-through greenhouses, bones in pitcher-like traps.
 - Life/people: Fanged vines, pack animals; hermits.
 - Hazards/rewards: Ambush plants; rare organics.
-- Fit: pre M/H > post L | ports D-E, 0 | U | no
+- Fit: pre M/H > post L | ports D-E, 0 | U
 
 **42. Stalker Reefs** (`stalker_reefs`) - Coral on land, walking.
 - Happened: Sea animals adapted to dry shores.
@@ -415,7 +415,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, scrappy_port, water_works. NEW: pier, lighthouse. Inside: salvaged boats, harbour offices.
 - Life/people: Reef stalkers, schooling swarms.
 - Hazards/rewards: Ambush at tide; pearl-like crystals.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **43. Hive Plains** (`hive_plains`) - Mounds to the horizon.
 - Happened: Social insects grew into dominance.
@@ -424,7 +424,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: alien_hive_ruin, old_farm, survivor_hamlet. NEW: mound_city. Inside: ribbed tunnels, queen chambers.
 - Life/people: Swarms, soldier castes.
 - Hazards/rewards: Swarm attacks; jelly, chitin.
-- Fit: pre M > post L | ports D-E | U | no
+- Fit: pre M > post L | ports D-E | U
 
 **44. Maw Dunes** (`maw_dunes`) - Sand that eats.
 - Happened: Burrowing giants spread.
@@ -433,7 +433,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: abandoned_spaceport, crashed_freighter, old_mine. NEW: sunk_town. Inside: sand-filled halls, shells of old ships.
 - Life/people: Sand worms.
 - Hazards/rewards: Vibration sensing; rare minerals.
-- Fit: pre M > post L | ports D-E | U | no
+- Fit: pre M > post L | ports D-E | U
 
 **45. Thorn Wall** (`thorn_wall`) - Walls of thorn across the land.
 - Happened: Hedges grown as fences became a maze.
@@ -442,7 +442,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, survivor_hamlet, scrap_fort. NEW: maze_manor, estate_house. Inside: hedges, hunting lodges.
 - Life/people: Maze beasts, hunters.
 - Hazards/rewards: Getting lost; hunt trophies.
-- Fit: pre L > post L | ports E | U | S
+- Fit: pre L > post L | ports E | U
 
 **46. Storm Spires** (`storm_spires`) - Lightning highways.
 - Happened: An atmospheric engine broke.
@@ -451,7 +451,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: telecom_exchange, research_base, wind_farm. NEW: weather_engine. Inside: control halls, rods.
 - Life/people: Static-cats, nesters.
 - Hazards/rewards: Lightning; stormcore.
-- Fit: pre H > post L | ports C-E | R | no
+- Fit: pre H > post L | ports C-E | R
 
 **47. Titans' Meadows** (`titans_meadows`) - Gigantic grazers.
 - Happened: Wildlife grew immense in a quiet world.
@@ -460,7 +460,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, survivor_hamlet, landing_clearing. NEW: bone_dig_site. Inside: dig tents, bones.
 - Life/people: Giants; guides.
 - Hazards/rewards: Stampedes; fossils.
-- Fit: pre L/M > post L | ports D-E | R | S
+- Fit: pre L/M > post L | ports D-E | R
 
 **48. Spore Caverns** (`spore_caverns`) - A fungal underworld.
 - Happened: Collapsed caves filled with fungus.
@@ -469,7 +469,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_mine, abandoned_mine, deep_bunker. NEW: crystal_garden, fruiting_hall. Inside: glowing halls.
 - Life/people: Blind crawlers.
 - Hazards/rewards: Spore bursts; organics.
-- Fit: pre M > post L | ports D-E | U | no
+- Fit: pre M > post L | ports D-E | U
 
 **49. Acid Reaches** (`acid_reaches`) - Rain that bites.
 - Happened: Factory skies turned on their makers.
@@ -478,7 +478,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: refinery, abandoned_factory, water_works. NEW: acid_pool_works. Inside: corroded tanks.
 - Life/people: Acid-resistant crawlers.
 - Hazards/rewards: Corrosion; chemicals.
-- Fit: pre M > post L | ports D-E | U | no
+- Fit: pre M > post L | ports D-E | U
 
 **50. Kelp Sea** (`kelp_sea`) - The ocean is thick.
 - Happened: Algae overgrew the ocean.
@@ -487,7 +487,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, scrappy_port, offshore_rig. NEW: offshore_rig, barge_town. Inside: oil rigs, boats.
 - Life/people: Swimmers, drifters.
 - Hazards/rewards: Entanglement; food.
-- Fit: pre M > post L | ports C-E | U | S
+- Fit: pre M > post L | ports C-E | U
 
 ---
 
@@ -500,7 +500,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: research_base, telecom_exchange, alien_library, deep_bunker. NEW: observatory, time_pocket. Inside: star charts with crossed-out entries, a dome whose telescope points at the ground, logs that count nights that did not happen.
 - Life/people: Animals avoid open ground at night; lone astronomers who keep counting; a few pilgrims who sleep outside to watch.
 - Hazards/rewards: Short time slips (a minute lost, never lethal); signal leads, star data, rare optics.
-- Fit: pre M/H > post L | ports C-E | R | no
+- Fit: pre M/H > post L | ports C-E | R
 
 **52. The Folded Town** (`folded_town`) - One street that turns back on itself.
 - Happened: A settlement was folded; walking out brings you back in by the other end.
@@ -509,7 +509,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, hospital, old_farm. NEW: wrong_house, time_pocket. Inside: tables set for dinner, every calendar on the same day, the same note in every house in a different hand.
 - Life/people: Nothing alive; Hollow strong; the unease is the point.
 - Hazards/rewards: Disorientation; unique odd items that do not fit any recipe.
-- Fit: pre M > post L | ports E,0 | X | no
+- Fit: pre M > post L | ports E,0 | X
 
 **53. Hollow Orchards** (`hollow_orchards`) - Trees that grow toward the core.
 - Happened: The Bloom's touch bent every plant coreward; the people who stayed built shrines to the lean.
@@ -518,7 +518,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, alien_cathedral, survivor_hamlet. NEW: hollow_shrine, bloom_garden. Inside: pilgrim cots, offerings of fruit, a pit lined with roots that all point down.
 - Life/people: Pilgrim hermits, bent herd animals that walk one way at dusk.
 - Hazards/rewards: Mutagen patches (warned); rare organics.
-- Fit: pre L/M > post L | ports E,0 | U | S
+- Fit: pre L/M > post L | ports E,0 | U
 
 **54. Whisper Flats** (`whisper_flats`) - Radio carries voices that are not there.
 - Happened: Old relays broadcast a signal nobody sent, in the voices of people who had left.
@@ -527,7 +527,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: meridian_relay, telecom_exchange, deep_bunker. NEW: radio_mast_site. Inside: operator desks with warm headsets, tape logs of conversations that have not yet happened, a booth where the dial only goes one way.
 - Life/people: Lone listeners, strange birds that perch on masts in rows.
 - Hazards/rewards: Voice lures draw you toward masts; intel leads and comms parts.
-- Fit: pre M/H > post L | ports D-E | R | S
+- Fit: pre M/H > post L | ports D-E | R
 
 **55. Mirror Cities** (`mirror_cities`) - Every district has a twin.
 - Happened: The Bloom copied a city onto itself, imperfectly.
@@ -536,7 +536,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: ominous_tower, meridian_apartments, hospital, shopping_mall. NEW: wrong_house, mirror_hall. Inside: duplicate rooms each with one small edit, a lift with a button for a floor that is the same floor.
 - Life/people: Few; Hollow strong; scavengers refuse to cross the river.
 - Hazards/rewards: Lost bearings; odd tech, double-keyed vaults.
-- Fit: pre H > post L | ports A-C | X | no
+- Fit: pre H > post L | ports A-C | X
 
 **56. Choir Canyon** (`choir_canyon`) - Wind plays the rock.
 - Happened: Natural fluting in the stone; the Bloom taught it to repeat in sentences.
@@ -545,7 +545,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: alien_cathedral, survivor_hamlet, old_airfield. NEW: sound_garden, hollow_shrine. Inside: wind chimes tuned to the canyon, listening posts, scratched song notation.
 - Life/people: Pilgrims, canyon fliers that nest in the pipes.
 - Hazards/rewards: Calm; resonant stone and strange materials.
-- Fit: pre L/M > post L | ports E,0 | U | S
+- Fit: pre L/M > post L | ports E,0 | U
 
 **57. Clockwork Hours** (`clockwork_hours`) - Everything runs, slightly off.
 - Happened: Old automata kept their routines after their owners left.
@@ -554,7 +554,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: exchange_market, kessari_works, meridian_apartments. NEW: clock_tower_town, puppet_theatre. Inside: waiters that serve nothing, a theatre rehearsing for no one, a hotel register signed by machines.
 - Life/people: Machines; few people; a handful of repair-folk who keep them going.
 - Hazards/rewards: Calm; working parts and AI cores.
-- Fit: pre H > post H | ports B-D | R | S
+- Fit: pre H > post H | ports B-D | R
 
 **58. The Husks** (`husks`) - The implants never stopped working.
 - Happened: Medical nanites and implants kept running after their owners died, and walk the bodies at night, slowly, recharging at dawn.
@@ -563,7 +563,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: hospital, survivor_hamlet, old_farm. NEW: cemetery_vault, church_chapel. Inside: stacked coffins, barricaded vestries, nailed doors with tally marks.
 - Life/people: Husks by night, cautious hamlets by day.
 - Hazards/rewards: Night swarms; relics, medicine.
-- Fit: pre L/M > post L | ports E | U | no
+- Fit: pre L/M > post L | ports E | U
 
 **59. Eye of the Bloom** (`eye_bloom`) - A bloom front a day away.
 - Happened: The Bloom is arriving now, and a last evacuation is under way.
@@ -572,7 +572,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: evacuation_camp, military_base, research_lab, hospital. NEW: bloom_scar, front_checkpoint. Inside: planning boards, half-burned records, medics still working.
 - Life/people: Military, refugees, Meridian remnants.
 - Hazards/rewards: The front itself; a faction's demands.
-- Fit: pre M/H > post M | ports B-D | R | no
+- Fit: pre M/H > post M | ports B-D | R
 
 **60. Dream Salt** (`dream_salt`) - Sleepers who never left cryo.
 - Happened: Cryo vaults failed slowly; their sleepers dream together.
@@ -581,7 +581,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: cryo_vault, ice_outpost, research_base. NEW: sleeper_barracks. Inside: pods in rows, some empty, some fogged, a door that opens onto a room you remember.
 - Life/people: Few; Hollow touch.
 - Hazards/rewards: Cold; cryo tech, lore.
-- Fit: pre H > post L | ports D-E | U | S
+- Fit: pre H > post L | ports D-E | U
 
 **61. Black Library** (`black_library`) - Knowledge, guarded.
 - Happened: Archivists preserved the dangerous parts of what was known, and walled them in.
@@ -590,7 +590,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: alien_library, deep_bunker. NEW: monastery, archive_vault. Inside: reading rooms, hidden stacks, a card catalogue with entries that are crossed out.
 - Life/people: Keepers, wardens, curious pilgrims.
 - Hazards/rewards: Traps, wardens; data and blueprints.
-- Fit: pre M/H > post L | ports E | R | no
+- Fit: pre M/H > post L | ports E | R
 
 **62. Lamplight World** (`lamplight`) - One lit window in each town.
 - Happened: Something keeps a lamp lit in every settlement.
@@ -599,7 +599,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, old_farm. NEW: hermit_cabin. Inside: an unfinished meal, an unwritten letter, a bed still warm.
 - Life/people: Single kind survivors.
 - Hazards/rewards: Quiet; stories and hospitality.
-- Fit: pre L/M > post L | ports E,0 | U | S
+- Fit: pre L/M > post L | ports E,0 | U
 
 ---
 
@@ -612,7 +612,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: research_lab, landing_clearing. NEW: crystal_garden. Inside: logbooks, sample cases, a lab bench grown through with crystal.
 - Life/people: Light grazers, collectors.
 - Hazards/rewards: Sharp fields; crystals.
-- Fit: pre L/M > post L | ports E,0 | U | S
+- Fit: pre L/M > post L | ports E,0 | U
 
 **64. Moon Lakes** (`moon_lakes`) - Mirror lakes under huge moons.
 - Happened: Lightly settled; summer houses and little else.
@@ -621,7 +621,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: landing_clearing, survivor_hamlet. NEW: lighthouse, pier. Inside: fishing gear, guest books with last entries.
 - Life/people: Wading birds, a few fishers.
 - Hazards/rewards: Calm; fish, quiet building land.
-- Fit: pre L > post L | ports E,0 | C | S
+- Fit: pre L > post L | ports E,0 | C
 
 **65. Terraced Valleys** (`terraced`) - Hillsides carved into steps.
 - Happened: Old farming valleys, kept going by hand.
@@ -630,7 +630,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, freeholder_farm. NEW: water_mill. Inside: stores, shrines, ledgers of harvests.
 - Life/people: Freeholders, goat-like climbers.
 - Hazards/rewards: Calm; food.
-- Fit: pre L > post L | ports E | C | S
+- Fit: pre L > post L | ports E | C
 
 **66. Wildflower Runways** (`wildflower`) - Airfields under flowers.
 - Happened: A world of private flyers.
@@ -639,7 +639,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_airfield, landing_clearing. NEW: aero_club. Inside: planes under tarps, logbooks, a bar with a propeller on the wall.
 - Life/people: Bees, grazers, hobby pilots.
 - Hazards/rewards: Calm; aircraft.
-- Fit: pre M > post L | ports D-E | C | S
+- Fit: pre M > post L | ports D-E | C
 
 **67. Aurora Shelf** (`aurora_shelf`) - Polar lights over quiet stations.
 - Happened: Research stations only; never a colony.
@@ -648,7 +648,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: ice_outpost, research_base, cryo_vault. NEW: observatory. Inside: sleeping bags, notes, a kettle on a cold stove.
 - Life/people: Seal-like grazers, few visitors.
 - Hazards/rewards: Cold; research data.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **68. Archipelago of Bells** (`bells`) - Islands with bell towers.
 - Happened: Island monasteries that rang the hours.
@@ -657,7 +657,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, survivor_hamlet. NEW: monastery, ferry_terminal. Inside: bell ropes, refectories, gardens.
 - Life/people: Monks, sea birds.
 - Hazards/rewards: Calm; boats, food.
-- Fit: pre L > post L | ports E | U | S
+- Fit: pre L > post L | ports E | U
 
 **69. Orchard Moon** (`orchard_moon`) - Low gravity, fruit trees.
 - Happened: An orchard colony.
@@ -666,7 +666,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, freeholder_farm. NEW: orchard. Inside: presses, jars, cider cellars.
 - Life/people: Floating birds.
 - Hazards/rewards: Calm; food.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **70. Amber Steppe** (`amber_steppe`) - Endless grass and herders.
 - Happened: Nomad herding on a thinly settled world.
@@ -675,7 +675,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, old_farm. NEW: yurt_camp. Inside: felts, rails, cheese racks.
 - Life/people: Herds, nomads.
 - Hazards/rewards: Calm; trade.
-- Fit: pre L > post L | ports E,0 | C | S
+- Fit: pre L > post L | ports E,0 | C
 
 **71. Hot Spring Highlands** (`hot_springs`) - Steam and pools.
 - Happened: A spa world.
@@ -684,7 +684,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, hospital. NEW: spa_springs, ski_lodge. Inside: bathhouses, towels folded, locked lockers.
 - Life/people: Steam-loving fauna.
 - Hazards/rewards: Scalding; geothermal heat.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **72. Starfield Desert** (`starfield`) - Clear dark skies.
 - Happened: Observatory world.
@@ -693,7 +693,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: research_base, telecom_exchange. NEW: observatory. Inside: lenses, logs, a lunch left on a console.
 - Life/people: Few.
 - Hazards/rewards: Cold nights; optics.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 ---
 
@@ -706,7 +706,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: steelworks, refinery, rail_yard, coal_plant, old_mine. NEW: ore_sorting_hall. Inside: moulds with the last pour cooled in them, shift boards, locker rooms with names on tags, a foreman's office with a safe.
 - Life/people: Crows, slag-nesting fliers, scavenger crews cutting rails for sale.
 - Hazards/rewards: Molten pits where a furnace still holds heat; plate steel, alloys.
-- Fit: pre M > post L | ports C-D | C | S
+- Fit: pre M > post L | ports C-D | C
 
 **74. The Drone Orchard** (`drone_orchard`) - Autonomous farming at scale.
 - Happened: Machines kept farming long after the farmers left, and kept shipping to nobody.
@@ -715,7 +715,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: grain_elevator, kessari_works, old_farm. NEW: harvester_field, drone_hive. Inside: stalled harvesters, hives where drones dock in rows, silos that are full to the roof and sealed.
 - Life/people: Farming machines, a few Kessari clans who see them as cousins, scavengers who steal grain.
 - Hazards/rewards: Harvesters treat walkers as weeds; food, drone parts, machine cores.
-- Fit: pre H > post H | ports C-D | U | S
+- Fit: pre H > post H | ports C-D | U
 
 **75. Power Down** (`power_down`) - Dark grids.
 - Happened: The grid failed in a cascade; every plant tripped within the hour.
@@ -724,7 +724,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: substation, nuclear_plant, fusion_plant, coal_plant, wind_farm, solar_farm. NEW: dam_hydro. Inside: switch halls, dead control rooms with the cascade replayed on a frozen board, a duty log of the last operator.
 - Life/people: Scavengers stripping copper, nesters in transformer halls.
 - Hazards/rewards: Arc flash and radiation; power cells, cable, transformers.
-- Fit: pre M/H > post L | ports C-D | C | S
+- Fit: pre M/H > post L | ports C-D | C
 
 **76. The Elevator Shadow** (`elevator_shadow`) - A tower reaching orbit, fallen.
 - Happened: The space elevator cable fell and laid itself across a continent.
@@ -733,7 +733,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: abandoned_spaceport, fusion_plant, crashed_freighter. NEW: space_elevator_base. Inside: climber cabins with seats still belted, cable drums, a control room where the last command is still queued.
 - Life/people: Salvagers, Reavers, a faction patrol keeping others away from the base.
 - Hazards/rewards: Unstable debris; exotic alloy cable.
-- Fit: pre H > post L | ports A-B | X | no
+- Fit: pre H > post L | ports A-B | X
 
 **77. Cannery World** (`cannery_world`) - Tins forever.
 - Happened: A food-export world whose lines ran until they ran out of fish.
@@ -742,7 +742,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: abandoned_factory, docks, scrappy_port. NEW: cannery, rendering_plant. Inside: tins stacked to the ceiling, conveyor belts with the last tins half-labelled, offices with a label contest on the wall.
 - Life/people: Gulls, scavenging rats, gang crews guarding tin stores.
 - Hazards/rewards: Rot pockets and gas; food, tin, salvaged boats.
-- Fit: pre M > post L | ports C-E | C | S
+- Fit: pre M > post L | ports C-E | C
 
 **78. Data Tombs** (`data_tombs`) - Server halls, cold.
 - Happened: An archive world chose the polar ice to keep its records cold.
@@ -751,7 +751,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: telecom_exchange, research_base, ice_outpost. NEW: data_centre. Inside: racks in cold aisles, a cooling room with frost flowers, a terminal that offers to restore a backup of something.
 - Life/people: Maintenance machines, a few archivists.
 - Hazards/rewards: Cold; data and AI cores.
-- Fit: pre H > post L | ports C-D | U | S
+- Fit: pre H > post L | ports C-D | U
 
 **79. Shipbreakers** (`shipbreakers`) - Hulls on slipways.
 - Happened: Scrap trade on the shore; the yards kept cutting after the buyers left.
@@ -760,7 +760,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, crashed_freighter, scrappy_port. NEW: breaker_yard. Inside: cutting rigs, half-gutted liners, a foreman's lottery of salvage claims.
 - Life/people: Crews who still cut, rival yards, scavenging gulls.
 - Hazards/rewards: Falling plates; hull plates, engines.
-- Fit: pre M/H > post L | ports B-D | U | S
+- Fit: pre M/H > post L | ports B-D | U
 
 **80. Maglev Spine** (`maglev_spine`) - One line crosses the world.
 - Happened: A transit world built around a single great line that stopped mid-journey.
@@ -769,7 +769,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: rail_yard, substation. NEW: maglev_depot, monorail_station. Inside: gleaming cars with seats full of luggage, ticket gates, a driver's cab with a half-eaten meal.
 - Life/people: Herds beneath the viaduct, tramp scavengers.
 - Hazards/rewards: Calm; maglev parts, whole carriages as bases.
-- Fit: pre H > post L | ports A-C | R | S
+- Fit: pre H > post L | ports A-C | R
 
 **81. Pipeline World** (`pipeline_world`) - Pipes everywhere.
 - Happened: Fuel export world with one network that spans the planet.
@@ -778,7 +778,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: refinery, water_works, scrap_fort. NEW: pump_station. Inside: valves, gauges frozen, a tank yard with one tank still full.
 - Life/people: Gangs, pipeline walkers, burrowers under the line.
 - Hazards/rewards: Fire and leaks; fuel.
-- Fit: pre M > post L | ports D-E | C | S
+- Fit: pre M > post L | ports D-E | C
 
 **82. Geothermal Deep** (`geothermal`) - Drilled for heat.
 - Happened: Power from the ground: wells tapped a whole province.
@@ -787,7 +787,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: fusion_plant, old_mine, substation. NEW: geothermal_plant. Inside: steam halls, turbine floors, a control room with a warm panel.
 - Life/people: Few; heat-lovers in the pools.
 - Hazards/rewards: Steam and sinkholes; power.
-- Fit: pre H > post L | ports C-E | U | S
+- Fit: pre H > post L | ports C-E | U
 
 ---
 
@@ -800,7 +800,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: exchange_market, survivor_town, old_airfield, hospital. NEW: theme_park, museum. Inside: gift shops full of keepsakes, a ride that still turns once if you pull the lever, a museum of the planet's one famous thing with a gift-shop exit, a coach with the tour guide's microphone still on the seat.
 - Life/people: Scavengers who collect souvenirs, birds nesting in the statues, a small town living inside a giant teapot.
 - Hazards/rewards: Rusted ride structures can fall; trinkets sell well, and the planet is a good trading economy.
-- Fit: pre M > post L | ports C-D | U | S
+- Fit: pre M > post L | ports C-D | U
 
 **84. Bureaucracy Moon** (`bureaucracy`) - Forms.
 - Happened: An administrative world processed the evacuation by paperwork and is still processing it.
@@ -809,7 +809,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: meridian_apartments, ominous_tower, exchange_depot, telecom_exchange. NEW: ministry_hall, archive_vault. Inside: stamp rooms, in-trays that never empty, a counter where a clerk machine asks for form nine, a vault of exit permits for people who left without them.
 - Life/people: Clerk machines, a few patient survivors who learned the forms, a Meridian liaison.
 - Hazards/rewards: Low danger; permits, records and travel documents that open doors.
-- Fit: pre H > post H | ports B-D | U | S
+- Fit: pre H > post H | ports B-D | U
 
 **85. Pirate Radio** (`pirate_radio`) - A murmur of radio static that never stops.
 - Happened: A hobbyist station was kept on air by long-life cells and never told it could stop.
@@ -818,7 +818,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: meridian_relay, survivor_hamlet, telecom_exchange. NEW: radio_mast_site. Inside: a transmitter still humming, speakers murmuring static that almost sounds like a voice, a request box stuffed with paper, shelves of unlabelled tapes, a coffee mug left on the desk.
 - Life/people: Friendly survivors who tune in, a hermit who sits by the set all night.
 - Hazards/rewards: Calm; comms parts and tapes to salvage.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **86. Zoo World** (`zoo_world`) - Escaped menagerie.
 - Happened: Zoos opened their doors in the last days so nothing would starve in a cage.
@@ -827,7 +827,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_farm, research_lab, hospital. NEW: zoo_menagerie. Inside: keeper logs with feeding schedules, a night house with sealed doors, a nursery with a notice to be kept warm, a locked house that was never opened.
 - Life/people: Mixed exotic fauna from many worlds that breeds together, a few keepers who stayed.
 - Hazards/rewards: Beasts out of their habitat; creature parts, rare specimens.
-- Fit: pre M/H > post L | ports C-D | U | S
+- Fit: pre M/H > post L | ports C-D | U
 
 **87. Artist Colony** (`artist_colony`) - Murals.
 - Happened: An artists' retreat painted the whole world before leaving.
@@ -836,7 +836,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, docks, old_airfield. NEW: artist_colony, museum. Inside: canvases of the last days, a studio with an unfinished portrait of a stranger who looks like you, a gallery with price tags still on.
 - Life/people: A few artists who stayed, goats on the sculpture trail.
 - Hazards/rewards: Calm; art, pigments, decorative blocks.
-- Fit: pre M > post L | ports E | U | S
+- Fit: pre M > post L | ports E | U
 
 **88. Sporting Planet** (`sporting`) - Stadiums.
 - Happened: A league world whose fans lived in the stadiums at the end.
@@ -845,7 +845,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: evacuation_camp, survivor_town, hospital. NEW: stadium_camp, gang_arena. Inside: locker rooms, trophy halls, a scoreboard frozen mid-final, a camp of bunk tents on the pitch.
 - Life/people: Gangs who still hold matches, wandering fans, club stewards who check tickets.
 - Hazards/rewards: Arena fights; trophies, supplies, a gambling economy.
-- Fit: pre M/H > post L | ports C-D | U | S
+- Fit: pre M/H > post L | ports C-D | U
 
 **89. Casino Dunes** (`casino_dunes`) - Luck.
 - Happened: A gambling world; the last high-rollers never cashed out.
@@ -854,7 +854,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: exchange_market, abandoned_spaceport. NEW: casino_resort, hotel_tower. Inside: vaults, chips under glass, a roulette table still spinning slowly, a penthouse with a host still waiting.
 - Life/people: Gangs holding floors, machine croupiers, tourists' ghosts in lift logs.
 - Hazards/rewards: Vault traps; luxury goods, trade tokens.
-- Fit: pre H > post L | ports B-D | R | S
+- Fit: pre H > post L | ports B-D | R
 
 **90. School Holidays** (`school_holidays`) - Campuses.
 - Happened: An academy world; the term ended and no one came back.
@@ -863,7 +863,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: research_lab, survivor_hamlet, library. NEW: school_campus. Inside: notes passed in class, lockers, a staff room with the kettle still plugged in, a science wing with an unfinished experiment.
 - Life/people: Few; squatters in the boarding houses.
 - Hazards/rewards: Calm; books, lab gear.
-- Fit: pre M > post L | ports D-E | C | S
+- Fit: pre M > post L | ports D-E | C
 
 **91. Ghost Ship Harbour** (`ghost_harbour`) - Liners.
 - Happened: Liners ran aground in the last rush for the coast.
@@ -872,7 +872,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, crashed_freighter, scrappy_port. NEW: beached_liner. Inside: ballrooms, cabins with luggage, a captain's log recording the decision to beach, a casino deck with the tables set.
 - Life/people: Reavers working the hulls, nesters in the lower decks.
 - Hazards/rewards: Unstable decks; cargo and fine goods.
-- Fit: pre M > post L | ports C-D | U | S
+- Fit: pre M > post L | ports C-D | U
 
 **92. Library Towns** (`library_towns`) - Book towns.
 - Happened: Scholarly towns where everyone read to the end.
@@ -881,7 +881,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, alien_library. NEW: public_library. Inside: stacks, reading lamps, notes in margins that answer each other.
 - Life/people: Hermits who read, a cat-like grazer in every window.
 - Hazards/rewards: Calm; books, maps, blueprints.
-- Fit: pre L/M > post L | ports E | C | S
+- Fit: pre L/M > post L | ports E | C
 
 ---
 
@@ -894,7 +894,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_town, rail_yard, freeholder_farm, old_mine. NEW: water_tower_keep. Inside: saloon rooms, telegraph office, sheriff's jail, a livery with tack on the pegs.
 - Life/people: Freeholders, horse-like herd beasts, bandits on the line.
 - Hazards/rewards: Trade, bandits; diesel gear.
-- Fit: pre L > post L | ports E,0 | C | S
+- Fit: pre L > post L | ports E,0 | C
 
 **94. Castle Worlds** (`castle_worlds`) - Stone keeps.
 - Happened: A regressed colony rebuilt feudal order from timber and stone.
@@ -903,7 +903,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: scrap_fort, survivor_town, old_farm. NEW: hilltop_keep. Inside: great halls, dungeons, armouries, a chapel with a lord's tomb.
 - Life/people: Lords, retainers, outlaws.
 - Hazards/rewards: Raids; fortified bases to hold.
-- Fit: pre L > post L | ports 0 | U | S
+- Fit: pre L > post L | ports 0 | U
 
 **95. Barrow Downs** (`barrow_downs`) - Burial mounds.
 - Happened: Old burials whose dead do not rest.
@@ -912,7 +912,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: precursor_vault, alien_cathedral. NEW: tomb_mound. Inside: grave goods, stone doors, bones set in patterns, a chamber that is warm.
 - Life/people: Few; Hollow wights at dusk.
 - Hazards/rewards: Wights; grave goods.
-- Fit: pre L > post L | ports 0 | R | S
+- Fit: pre L > post L | ports 0 | R
 
 **96. Pilgrim Roads** (`pilgrim_roads`) - Hostels.
 - Happened: A pilgrimage world whose roads are walked still.
@@ -921,7 +921,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: survivor_hamlet, alien_cathedral. NEW: pilgrim_hostel, church_chapel. Inside: bunks, prayer boards, hot soup, a donation box.
 - Life/people: Pilgrims, wardens of the road.
 - Hazards/rewards: Calm; food, rumour.
-- Fit: pre L/M > post L | ports E | C | S
+- Fit: pre L/M > post L | ports E | C
 
 **97. Precursor Shelf** (`precursor_shelf`) - Alien platforms.
 - Happened: Precursor platforms stand on a world that never had a settler.
@@ -930,7 +930,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: precursor_vault, alien_library. NEW: megalith_ring. Inside: glyphs, floors that tilt, chambers with no door.
 - Life/people: Guardians, nothing else.
 - Hazards/rewards: Traps; exotic materials.
-- Fit: pre (none) > post L | ports 0 | X | no
+- Fit: pre (none) > post L | ports 0 | X
 
 **98. Lonely Lighthouses** (`lighthouses`) - Beacons.
 - Happened: A beacon chain along a dangerous coast, still lit.
@@ -939,7 +939,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: scrappy_port, docks. NEW: lighthouse. Inside: keepers' logs, spiral stairs, a lamp room with the lens still turning.
 - Life/people: Keepers, sea birds.
 - Hazards/rewards: Storms; views, boats.
-- Fit: pre L > post L | ports E | U | S
+- Fit: pre L > post L | ports E | U
 
 **99. Bone Dig** (`bone_dig`) - Fossils.
 - Happened: A fossil rush dug up something huge, and then dug up more.
@@ -948,7 +948,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: old_mine, abandoned_mine. NEW: bone_dig_site. Inside: casts, field notes, a cradle holding a skull, a tent with a letter home.
 - Life/people: Diggers, nesters in the bones.
 - Hazards/rewards: Cave-ins; fossils.
-- Fit: pre L/M > post L | ports E | U | S
+- Fit: pre L/M > post L | ports E | U
 
 **100. Wind Chime Coast** (`chime_coast`) - Singing wind.
 - Happened: Wind farms tuned to sing in the gale.
@@ -957,7 +957,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: wind_farm, survivor_hamlet. NEW: sound_garden. Inside: chimes, turbine nacelles with nests.
 - Life/people: Birds, a few tuners.
 - Hazards/rewards: Calm; power parts.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 ---
 
@@ -970,7 +970,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: crashed_freighter, scrappy_port, scrap_fort, evacuation_camp. NEW: stilt_village, bog_wreck_field. Inside: flooded holds, crew bunks on the high decks, Reaver tally boards.
 - Life/people: Waders, ambushers, leech swarms; Reavers aboard the patrolling capital ship who drop landing parties.
 - Hazards/rewards: Sinking mud, ship patrols; salvage, ship cores.
-- Fit: pre M/H > post L | ports C-E | U | S
+- Fit: pre M/H > post L | ports C-E | U
 
 **102. Overgrown Metropolis** (`overgrown_metropolis`) - Group E, nature reclaims. A city to the horizon, in leaf.
 - Happened: A city-covered world was left to the green over a century.
@@ -979,7 +979,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: ominous_tower, meridian_apartments, hospital, rail_yard, sewage_works. NEW: shopping_mall, highway_interchange, metro_station. Inside: apartments with trees in the lounge, malls with a canopy, tunnels.
 - Life/people: Climbers, ambushers, flocks in the towers; hermits, rooftop farmers.
 - Hazards/rewards: Falling facades; wide city salvage.
-- Fit: pre H > post L | ports A-C | R | S
+- Fit: pre H > post L | ports A-C | R
 
 **103. Waste World** (`waste_world`) - Group C, war and weapons. Nuclear fallout everywhere.
 - Happened: Every city was hit; the world is radioactive dust.
@@ -988,7 +988,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: blast_crater, deep_bunker, command_bunker, military_base, nuclear_plant. NEW: shadow_wall, fallout_shelter. Inside: shelters with calendars, shadows burnt on walls, Geiger-lit lockers.
 - Life/people: Mutated wildlife, gangs, bunker survivors.
 - Hazards/rewards: Radiation zones; rad-proof gear.
-- Fit: pre M/H > post L | ports C-E | U | S
+- Fit: pre M/H > post L | ports C-E | U
 
 **104. Mutant World** (`mutant_world`) - Group B, plague and bloom. Life gone wrong.
 - Happened: A mutagen from a biolab, fallout or the Bloom twisted all life.
@@ -997,7 +997,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: biolab, hospital, research_base, old_farm. NEW: bloom_garden, vat_hall. Inside: specimen rooms, grown-through labs, notes about "stable" strains.
 - Life/people: Mutants with extra limbs and growths; hermit researchers.
 - Hazards/rewards: Warned mutagen; rare organics.
-- Fit: pre M/H > post L | ports C-E | U | no
+- Fit: pre M/H > post L | ports C-E | U
 
 **105. Never Settled** (`never_settled`) - Group G, quiet and beautiful. A wild world.
 - Happened: No one ever came; the world is entirely natural.
@@ -1006,7 +1006,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: precursor_vault, landing_clearing. NEW: lone_beacon. Inside: a single pre-collapse survey beacon with a log.
 - Life/people: Wildlife in full variety; no people.
 - Hazards/rewards: Predators; pure resources.
-- Fit: pre (none) > post (none) | ports 0 | R | S
+- Fit: pre (none) > post (none) | ports 0 | R
 
 **106. Ocean World** (`ocean_world`) - Group E, nature. Islands and sea.
 - Happened: Water covers most of the world.
@@ -1015,7 +1015,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: docks, scrappy_port, crashed_freighter. NEW: offshore_rig, barge_town, ferry_terminal. Inside: rig control rooms, drowned decks, wrecks.
 - Life/people: Sea life, fisher-folk, pirates.
 - Hazards/rewards: Open water; fold crystal in deep water.
-- Fit: pre M/H > post L | ports C-E | U | S
+- Fit: pre M/H > post L | ports C-E | U
 
 **107. Ring Remnant** (`ring_remnant`) - Group K, Precursor. A megastructure.
 - Happened: A Precursor band wraps the sky.
@@ -1024,7 +1024,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: precursor_vault, alien_library, alien_cathedral. NEW: megalith_ring, ring_lock. Inside: control spires, glyph floors, silent guardians.
 - Life/people: Guardians, a few seekers.
 - Hazards/rewards: Traps; unique tech.
-- Fit: pre (none) > post L | ports 0 | X | no
+- Fit: pre (none) > post L | ports 0 | X
 
 **108. Dome Colonies** (`dome_colonies`) - Group A, exodus. Abandoned domes.
 - Happened: A harsh world colonised under domes, left behind.
@@ -1033,7 +1033,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: research_lab, evacuation_camp, landing_clearing. NEW: habitat_dome, greenhouse_dome. Inside: dead gardens, bunk rows, last-day notes.
 - Life/people: Few; squatters.
 - Hazards/rewards: Thin air; sealed stores.
-- Fit: pre H > post L | ports C-E | U | S
+- Fit: pre H > post L | ports C-E | U
 
 **109. Fire and Ice** (`fire_ice`) - Group E, nature reclaims. A world of zones.
 - Happened: Natural: equatorial fire, polar ice, peaks glaciated, active volcanoes.
@@ -1042,7 +1042,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: ice_outpost, research_base, geothermal_plant, old_mine. NEW: volcano_observatory. Inside: seismographs, lava-flow maps.
 - Life/people: Heat-adapted fauna, ice beasts.
 - Hazards/rewards: Eruptions; geothermal power.
-- Fit: pre M > post L | ports D-E | U | S
+- Fit: pre M > post L | ports D-E | U
 
 **110. Vacated Vaults** (`vacated_vaults`) - Group K, Precursor. They left, and so should you.
 - Happened: Precursor sites emptied before the Bloom.
@@ -1051,7 +1051,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: precursor_vault, alien_hive_ruin, alien_library. NEW: vault_gate. Inside: packed cases left behind.
 - Life/people: Guardians.
 - Hazards/rewards: Traps; relics.
-- Fit: pre (none) > post L | ports 0 | X | no
+- Fit: pre (none) > post L | ports 0 | X
 
 **111. Prison Worlds** (`prison_worlds`) - Group C, war. Alien prisons.
 - Happened: An alien regime used the world as a prison.
@@ -1060,7 +1060,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: prison_block, vharn_outpost, vharn_sam_site. NEW: alien_cellblock. Inside: cells, chains, records.
 - Life/people: Wardens, escaped prisoners.
 - Hazards/rewards: Wardens; captive tech.
-- Fit: pre H > post L | ports D-E | R | no
+- Fit: pre H > post L | ports D-E | R
 
 **112. Alien Shipyards** (`alien_shipyards`) - Group H, industry. Alien slipways.
 - Happened: A shipyard world of the Vharn, half-built hulls on cradles.
@@ -1069,7 +1069,7 @@ Worlds where people left, or tried to. The evidence is paperwork, queues and hal
 - POIs: top: vharn_outpost, crashed_freighter, kessari_works. NEW: alien_slipway. Inside: hulls, jigs.
 - Life/people: Vharn crews.
 - Hazards/rewards: Guard crews; ship parts.
-- Fit: pre H > post H | ports B-D | R | no
+- Fit: pre H > post H | ports B-D | R
 
 ---
 
@@ -1866,11 +1866,11 @@ Note: with apocalypses split out, build the apocalypse layer first for Z1 nuclea
 
 Chosen for three things: they reuse the most existing families, they look and play unlike each other in the first minute, and together they cover every occupancy type.
 
-1. **The Long Queue (1).** The owner's exodus idea made literal; reuses ports, camps and freighters; the jammed highways are visible from orbit. Start world.
+1. **The Long Queue (1).** The owner's exodus idea made literal; reuses ports, camps and freighters; the jammed highways are visible from orbit. Any world can roll it.
 2. **Road Warrens (31).** The owner's brutal gang world. Shows GNG occupancy and vehicle chases; needs only three new families.
 3. **Glass Plains (21).** The owner's nuclear idea; strongest silhouette; reuses craters and bunkers.
 4. **Fever Jungle (12).** The owner's virus and death-flora idea; the only theme that tests NST and MUT with flora hazards at once.
-5. **Hush Suburbs (5).** A quiet start world with no fighting; proves "empty" is a good result and tests sparse-loot dressing.
+5. **Hush Suburbs (5).** A quiet world with no fighting; proves "empty" is a good result and tests sparse-loot dressing.
 6. **Quarantine (11).** Uses hospitals, biolabs and camps; makes the Hollow Bloom feel like a cause; adds the walled-zone look.
 7. **The Last Train (3).** Rail-driven region planner; exercises the infrastructure code harder than any other theme.
 8. **Salt and Bone (33).** A completely different palette and a harbour dry on a plain; cheap, striking, start-capable.
@@ -2046,83 +2046,83 @@ Key. Life: none / low / mid / high. Start: Y yes, R rim only, N no. Rarity: C co
 
 **Temperate and mild**
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Meadow world | plains, hills, river valleys, lakes | blue day, one moon | grass, broadleaf, conifer | mid | storms, floods | titanium, resin | M-L | Y | C | reuse (exists) |
-| 2 | Rainforest world | hills, wetlands, karst, deltas | thick cloud, warm haze | jungle canopy, vines | high | disease, predators | resin, medicine plants | M-L | Y | C | reuse (exists) |
-| 3 | Swamp world | wetlands, deltas, braided channels, low islands | low fog, green-brown light | mangrove, reed, moss | high | boggy footing, insects, gas pockets | resin, carbon, peat | M-L | Y | U | small (wetlands exist; add bog footing and fog) |
-| 4 | Steppe world | endless steppe, plains, shallow valleys | wide sky, strong wind | grass, scrub, few trees | mid | wind, grass fires | iron, titanium | L-XL | Y | C | reuse (steppe exists) |
-| 5 | Archipelago world | islands, coastal cliffs, reefs | bright, fast weather | palms, dune grass, kelp | mid | storms, thin land | silicon, shells | M-XL | Y | U | reuse (a single-landform world already) |
-| 6 | Autumn-tilt world | hills, mixed forest; strong seasons | cool amber light | deciduous, fruit, leaf-fall | mid | cold nights, frost | wood, fruit | M-L | Y | U | small (palette cycle by season) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Meadow world | plains, hills, river valleys, lakes | blue day, one moon | grass, broadleaf, conifer | mid | storms, floods | titanium, resin | M-L | C | reuse (exists) |
+| 2 | Rainforest world | hills, wetlands, karst, deltas | thick cloud, warm haze | jungle canopy, vines | high | disease, predators | resin, medicine plants | M-L | C | reuse (exists) |
+| 3 | Swamp world | wetlands, deltas, braided channels, low islands | low fog, green-brown light | mangrove, reed, moss | high | boggy footing, insects, gas pockets | resin, carbon, peat | M-L | U | small (wetlands exist; add bog footing and fog) |
+| 4 | Steppe world | endless steppe, plains, shallow valleys | wide sky, strong wind | grass, scrub, few trees | mid | wind, grass fires | iron, titanium | L-XL | C | reuse (steppe exists) |
+| 5 | Archipelago world | islands, coastal cliffs, reefs | bright, fast weather | palms, dune grass, kelp | mid | storms, thin land | silicon, shells | M-XL | U | reuse (a single-landform world already) |
+| 6 | Autumn-tilt world | hills, mixed forest; strong seasons | cool amber light | deciduous, fruit, leaf-fall | mid | cold nights, frost | wood, fruit | M-L | U | small (palette cycle by season) |
 
 **Dry and hot**
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 7 | Dune world | dune seas, rocky desert | dust haze, big moon | cactus, oasis palms | low | heat, sandstorms | titanium, gems | M-XL | Y | C | reuse (exists) |
-| 8 | Canyon world | canyonlands, mesas, badlands | red rock, clear air | scrub, cliff plants | low | heat, rockfall | titanium, gems | M-L | Y | C | reuse (exists) |
-| 9 | Salt flat world | dry lake beds, salt pans, small ridges | white glare, mirage | salt scrub only | low | glare, thirst, sudden floods | salt, lithium, sulfur | M-L | Y | U | small (one flat landform, white palette) |
-| 10 | Scorched world | cracked plains, ash badlands; close to its sun | white-orange sun, thin cloud | lichen in shade only | low | heat bursts, flares | metal, rare ore | M | R | U | small (heat profile, extra heat hazard) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 7 | Dune world | dune seas, rocky desert | dust haze, big moon | cactus, oasis palms | low | heat, sandstorms | titanium, gems | M-XL | C | reuse (exists) |
+| 8 | Canyon world | canyonlands, mesas, badlands | red rock, clear air | scrub, cliff plants | low | heat, rockfall | titanium, gems | M-L | C | reuse (exists) |
+| 9 | Salt flat world | dry lake beds, salt pans, small ridges | white glare, mirage | salt scrub only | low | glare, thirst, sudden floods | salt, lithium, sulfur | M-L | U | small (one flat landform, white palette) |
+| 10 | Scorched world | cracked plains, ash badlands; close to its sun | white-orange sun, thin cloud | lichen in shade only | low | heat bursts, flares | metal, rare ore | M | U | small (heat profile, extra heat hazard) |
 
 **Cold**
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 11 | Glacier world | ice plains, ranges, fjords | indigo and pink sky | ice shards, frost rock | low | cold, crevasses | cobalt, sulfur | M-L | Y | C | reuse (exists) |
-| 12 | Tundra world | steppe, hills, frozen lakes, patterned ground | pale low sun | moss, dwarf shrub, lichen | mid | cold, blizzards | iron, peat | L-XL | Y | C | small (new palette and flora on existing landforms) |
-| 13 | Hot-spring ice world | volcanic field on ice, geyser lakes | steam plumes | warm oases in the white | mid | scalding vents | sulfur, minerals | M | Y | U | reuse (exists) |
-| 14 | Deep-freeze world | flat frozen-gas plains, cracked sheets | black sky, stars, thin haze | none | none | extreme cold, thin air | frozen gases, ice | M-L | N | U | new (cold-air rule; reuses vacuum lighting) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 11 | Glacier world | ice plains, ranges, fjords | indigo and pink sky | ice shards, frost rock | low | cold, crevasses | cobalt, sulfur | M-L | C | reuse (exists) |
+| 12 | Tundra world | steppe, hills, frozen lakes, patterned ground | pale low sun | moss, dwarf shrub, lichen | mid | cold, blizzards | iron, peat | L-XL | C | small (new palette and flora on existing landforms) |
+| 13 | Hot-spring ice world | volcanic field on ice, geyser lakes | steam plumes | warm oases in the white | mid | scalding vents | sulfur, minerals | M | U | reuse (exists) |
+| 14 | Deep-freeze world | flat frozen-gas plains, cracked sheets | black sky, stars, thin haze | none | none | extreme cold, thin air | frozen gases, ice | M-L | U | new (cold-air rule; reuses vacuum lighting) |
 
 **Wet**
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 15 | Ocean world | island chains, trenches, floating mats | endless cloud decks | reef, kelp, mat forest | high (sea) | little dry land, big storms | fold crystal, deep ore | L-XL | R | U | new (sea-dominant terrain, boats, depth biomes; in the doc) |
-| 16 | Drowned world | flooded lowlands, hilltop islands, sunken cities | calm, bright | reeds, coral on ruins | mid | deep water, wrecks | salvage, metal | M-L | Y | U | small (high sea level, from an apocalypse; see section 3) |
-| 17 | Tide world | huge tidal flats, shifting sandbars, causeways | pale, giant close moon | salt grass, shellfish beds | mid | fast tides, quicksand | silicon, salt | M | Y | R | small (water-level cycle, then a tide rule) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 15 | Ocean world | island chains, trenches, floating mats | endless cloud decks | reef, kelp, mat forest | high (sea) | little dry land, big storms | fold crystal, deep ore | L-XL | U | new (sea-dominant terrain, boats, depth biomes; in the doc) |
+| 16 | Drowned world | flooded lowlands, hilltop islands, sunken cities | calm, bright | reeds, coral on ruins | mid | deep water, wrecks | salvage, metal | M-L | U | small (high sea level, from an apocalypse; see section 3) |
+| 17 | Tide world | huge tidal flats, shifting sandbars, causeways | pale, giant close moon | salt grass, shellfish beds | mid | fast tides, quicksand | silicon, salt | M | R | small (water-level cycle, then a tide rule) |
 
 **Volcanic and hot rock**
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 18 | Volcanic world | volcanic fields, calderas, basalt plains | red sky, ash | lava rock, obsidian | low | heat, eruptions | thorium, titanium | M-L | R | C | reuse (exists) |
-| 19 | Lava ocean world | volcanic archipelago in magma seas | glowing sky | none | low | lava, heat | emberite, gold | M | N | U | reuse (exists) |
-| 20 | Ash-fall world | grey cinder plains, fumaroles, buried towns | ash cloud, dim sun | grey scrub | low | choking ash, collapses | sulfur, metal | M-L | Y | U | small (ash palette, ash-depth footing) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 18 | Volcanic world | volcanic fields, calderas, basalt plains | red sky, ash | lava rock, obsidian | low | heat, eruptions | thorium, titanium | M-L | C | reuse (exists) |
+| 19 | Lava ocean world | volcanic archipelago in magma seas | glowing sky | none | low | lava, heat | emberite, gold | M | U | reuse (exists) |
+| 20 | Ash-fall world | grey cinder plains, fumaroles, buried towns | ash cloud, dim sun | grey scrub | low | choking ash, collapses | sulfur, metal | M-L | U | small (ash palette, ash-depth footing) |
 
 **Barren and vacuum** (all share one vacuum rule: suit air, starfield sky, hard shadows, no weather, no outside sound)
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 21 | Small cratered moon | crater fields, rilles, low rounded ridges | black, huge parent planet | none | none | vacuum, meteor showers | iron, cobalt, polar ice | S | N | C | new (vacuum rule; craters as stamps) |
-| 22 | Large barren world | craters plus old lava plains and rift ridges | black, starry, thin dust | none | none | vacuum, radiation | metals, rare ore | M-L | N | C | new (shares the vacuum rule) |
-| 23 | Low-gravity moon | wide smooth basins, tall soft ridges | black sky | none | none | long falls, slow stops | ice, volatiles | S | N | U | small (gravity profile; tune jumps, falls, vessels) |
-| 24 | Meteor-pelted world | young craters, ejecta rays, rubble | black, streaks overhead | none | none | meteor showers on a timer | iron-nickel, platinum | S-M | N | U | small (a shower hazard on the vacuum rule) |
-| 25 | Barren metal world | metallic plains, spires, vents | dull, dark | none | none (guarded deposits) | high gravity, vacuum | gravium, starsilver | S-M | N | R | small (palette plus profile) |
-| 26 | Ice moon | frozen plains, cracked sheets, geysers | black, bright ringed giant | none | none | cold, cracking ice | water ice, ammonia | S-M | N | C | small (vacuum rule plus ice landforms; geysers exist) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 21 | Small cratered moon | crater fields, rilles, low rounded ridges | black, huge parent planet | none | none | vacuum, meteor showers | iron, cobalt, polar ice | S | C | new (vacuum rule; craters as stamps) |
+| 22 | Large barren world | craters plus old lava plains and rift ridges | black, starry, thin dust | none | none | vacuum, radiation | metals, rare ore | M-L | C | new (shares the vacuum rule) |
+| 23 | Low-gravity moon | wide smooth basins, tall soft ridges | black sky | none | none | long falls, slow stops | ice, volatiles | S | U | small (gravity profile; tune jumps, falls, vessels) |
+| 24 | Meteor-pelted world | young craters, ejecta rays, rubble | black, streaks overhead | none | none | meteor showers on a timer | iron-nickel, platinum | S-M | U | small (a shower hazard on the vacuum rule) |
+| 25 | Barren metal world | metallic plains, spires, vents | dull, dark | none | none (guarded deposits) | high gravity, vacuum | gravium, starsilver | S-M | R | small (palette plus profile) |
+| 26 | Ice moon | frozen plains, cracked sheets, geysers | black, bright ringed giant | none | none | cold, cracking ice | water ice, ammonia | S-M | C | small (vacuum rule plus ice landforms; geysers exist) |
 
 **Gravity, orbit and sky**
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 27 | High-gravity world | squat ranges, short cliffs, dense forest | thick, heavy air | stubby trees, low plants | mid | hard falls, slow movement, hover fails | dense metals | M | R | U | small (gravity profile; tune movement and vessels) |
-| 28 | Nascent world | broken young crust, shaking ground | dark ash sky | little | low | quakes (gravity from size alone, 0.2 to 5 g: owner, 22 Nov, DESIGN section 8) | rich mixed ore | S-M | N | R | small (doc entry; high gravity plus fresh crust) |
-| 29 | Tidally locked world | day side scorched, night side frozen, a twilight ring of green | sun fixed on the horizon, never sets | life only in the ring | mid (ring) | two lethal faces | rare ore at both extremes | L | R (ring) | U | new (fixed light, latitude-to-face climate map) |
-| 30 | Ringed world | any base terrain; the ring is the show | huge ring arc across the sky | by base | by base | ring shadow bands cool the ground | ring ice (in orbit) | any | by base | U | small (ring look exists; add shadow bands, ring salvage) |
-| 31 | Gas-giant moon | rock or ice with a swollen planet overhead | giant filling a quarter of the sky | by base | low | radiation belts | volatiles | S-M | N | C | small (moons exist; add fixed giant overhead, radiation hazard) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 27 | High-gravity world | squat ranges, short cliffs, dense forest | thick, heavy air | stubby trees, low plants | mid | hard falls, slow movement, hover fails | dense metals | M | U | small (gravity profile; tune movement and vessels) |
+| 28 | Nascent world | broken young crust, shaking ground | dark ash sky | little | low | quakes (gravity from size alone, 0.2 to 5 g: owner, 22 Nov, DESIGN section 8) | rich mixed ore | S-M | R | small (doc entry; high gravity plus fresh crust) |
+| 29 | Tidally locked world | day side scorched, night side frozen, a twilight ring of green | sun fixed on the horizon, never sets | life only in the ring | mid (ring) | two lethal faces | rare ore at both extremes | L | U | new (fixed light, latitude-to-face climate map) |
+| 30 | Ringed world | any base terrain; the ring is the show | huge ring arc across the sky | by base | by base | ring shadow bands cool the ground | ring ice (in orbit) | any | U | small (ring look exists; add shadow bands, ring salvage) |
+| 31 | Gas-giant moon | rock or ice with a swollen planet overhead | giant filling a quarter of the sky | by base | low | radiation belts | volatiles | S-M | C | small (moons exist; add fixed giant overhead, radiation hazard) |
 
 **Chemical and strange**
 
-| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Start | Rar | Effort |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 32 | Toxic world | acid pools, sulfur flats, stained plains | yellow-green haze | tough lichen, bacterial mats | low | bad air (filter or mask), acid rain | sulfur, rare chemicals | M-L | R | U | small (an air-quality value and a mask item) |
-| 33 | Crystal world | shard fields, ringlands, crystal plains | violet sky, glints | giant crystals | low | radiation | crystal | M-L | R | U | reuse (exists) |
-| 34 | Fungal world | dome fields, spore marshes, karst | lime-cream sky, spore haze | giant mushrooms | mid | spores | resin | M-L | R | U | reuse (exists) |
-| 35 | Bioluminescent world | dark forest, cave mouths, glowing seas | night-dominant, dim sun | glowing plants and fauna | high | dark, predators | rare plants | M | R | R | small (glow palette on fungal and rainforest sets; night-first lighting) |
-| 36 | Shell world (hollow) | thin outer crust cut by sinkholes into a lit inner cavern world | surface normal; inside, a glowing roof | surface by base; caves of fungus and crystal | mid (inside) | collapse, dark | rich ore | M | N | R | new (a second terrain layer under the first; heavy) |
-| 37 | Shattered world | tilted slabs, deep gaps, a broken ring | splintered sky, debris | by base, on slabs | low | falls, debris | exposed core ore | S-M | N | R | new (voids in the height field; vessel travel between slabs) |
-| 38 | Graveyard world | wreck fields from old wars over barren ground | by base | scavenger camps | low | unstable wrecks | salvage, unique materials | M | R | U | small (wreck stamps on a barren base; in the doc) |
-| 39 | Terraced farm world | engineered terraces, canals, field grids | clear, orderly | crops, orchards | low | none, apart from whoever tended it | food, tools | M-L | Y | R | small (a human-shaped landform; pairs with abandonment themes) |
-| 40 | Storm world | permanent storm belts, wind-cut ridges | black cloud, lightning | wind-shaped trees, low scrub | low | lightning, gusts | rare gases, metal | M-L | R | U | reuse (perpetual storm modifier exists; promote to a base type) |
+| # | Type | Terrain and landforms | Sky and air | Biomes and flora | Life | Hazards | Resources | Size | Rar | Effort |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 32 | Toxic world | acid pools, sulfur flats, stained plains | yellow-green haze | tough lichen, bacterial mats | low | bad air (filter or mask), acid rain | sulfur, rare chemicals | M-L | U | small (an air-quality value and a mask item) |
+| 33 | Crystal world | shard fields, ringlands, crystal plains | violet sky, glints | giant crystals | low | radiation | crystal | M-L | U | reuse (exists) |
+| 34 | Fungal world | dome fields, spore marshes, karst | lime-cream sky, spore haze | giant mushrooms | mid | spores | resin | M-L | U | reuse (exists) |
+| 35 | Bioluminescent world | dark forest, cave mouths, glowing seas | night-dominant, dim sun | glowing plants and fauna | high | dark, predators | rare plants | M | R | small (glow palette on fungal and rainforest sets; night-first lighting) |
+| 36 | Shell world (hollow) | thin outer crust cut by sinkholes into a lit inner cavern world | surface normal; inside, a glowing roof | surface by base; caves of fungus and crystal | mid (inside) | collapse, dark | rich ore | M | R | new (a second terrain layer under the first; heavy) |
+| 37 | Shattered world | tilted slabs, deep gaps, a broken ring | splintered sky, debris | by base, on slabs | low | falls, debris | exposed core ore | S-M | R | new (voids in the height field; vessel travel between slabs) |
+| 38 | Graveyard world | wreck fields from old wars over barren ground | by base | scavenger camps | low | unstable wrecks | salvage, unique materials | M | U | small (wreck stamps on a barren base; in the doc) |
+| 39 | Terraced farm world | engineered terraces, canals, field grids | clear, orderly | crops, orchards | low | none, apart from whoever tended it | food, tools | M-L | R | small (a human-shaped landform; pairs with abandonment themes) |
+| 40 | Storm world | permanent storm belts, wind-cut ridges | black cloud, lightning | wind-shaped trees, low scrub | low | lightning, gusts | rare gases, metal | M-L | U | reuse (perpetual storm modifier exists; promote to a base type) |
 
 That is 40 types. Rows 1, 2, 4, 5, 7, 8, 11, 13, 18, 19, 33, 34 and 40 need no new engine work.
 
@@ -2172,8 +2172,8 @@ How it feeds the three systems:
 
 Chosen for the widest visible range for the least engine work.
 
-1. **Swamp world (3).** Reuses wetlands and rainforest flora; adds fog and boggy footing. A fresh start world.
-2. **Tundra world (12).** A palette and flora on existing landforms; a common start world unlike the current five.
+1. **Swamp world (3).** Reuses wetlands and rainforest flora; adds fog and boggy footing. Any world can roll it.
+2. **Tundra world (12).** A palette and flora on existing landforms; a common world unlike the current five.
 3. **Salt flat world (9).** One flat landform and a white palette; strange at once, and home of the dried-sea apocalypse.
 4. **Storm world (40).** Exists as a modifier; promoting it costs almost nothing.
 5. **Small cratered moon (21).** Adds the vacuum rule and the crater stamp, the pair of systems that also builds nuclear craters, meteor scars and mined pits. The large barren world (22) follows free.
