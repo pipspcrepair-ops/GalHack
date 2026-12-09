@@ -66,8 +66,8 @@ public partial class BonesTest : Node
     /// <summary>Every frame, once drawn: what is drawn of everyone and every swarm.</summary>
     public override void _Process(double delta)
     {
-        if (_game?.Places == null || _game.Zone?.Wildlife?.Sim == null) return;
-        foreach (Town town in _game.Places.Towns)
+        if (_game?.Zone?.Wildlife?.Sim == null) return;
+        foreach (Town town in _game.Zone.Places.Towns)
             foreach (Town.Person p in town.People)
             {
                 if (p.View is not { Visible: true, Drawn: { } pose }) continue;
@@ -181,8 +181,8 @@ public partial class BonesTest : Node
         PoiGenerator.Gen.Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
-        for (int i = 0; i < 3600 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-        Town town = _game.Places.PlaceOf(site)?.Memory.Town;
+        for (int i = 0; i < 3600 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+        Town town = _game.Zone.Places.PlaceOf(site)?.Memory.Town;
         if (town == null) { Check(false, $"the {family} stands with its people"); yield break; }
         town.Memory.Mood = Mood.Peaceful; // (people about their day, nobody minding you)
         for (int i = 0; i < 900 && town.People.Any(p => p.Looks == null || !p.Dead && p.View == null); i++) yield return 0;

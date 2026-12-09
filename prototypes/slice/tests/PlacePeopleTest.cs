@@ -451,7 +451,7 @@ public partial class PlacePeopleTest : FocusScene
         Check(game.Zone.Wildlife.Sim.Settlements.Any(q => q.Name == site.Name), "and wildlife knows their ground as it knows a town's");
         foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x; // (into the air: a bolt at a floor in reach works it)
         foreach (int x in drive.Wait(10)) yield return x;
-        Check(place.Memory.Mood == Mood.Hostile, $"a shot starts it: they turn on you ({place.Memory.Mood}; the crosshair on '{game.Tool.TargetLabel}', {(game.Places.TownAt(game.Survivor.WorldEye()) != null ? "on" : "not on")} their ground)");
+        Check(place.Memory.Mood == Mood.Hostile, $"a shot starts it: they turn on you ({place.Memory.Mood}; the crosshair on '{game.Tool.TargetLabel}', {(game.Zone.Places.TownAt(game.Survivor.WorldEye()) != null ? "on" : "not on")} their ground)");
         game.QueueFree();
         yield return 0;
     }

@@ -20,11 +20,12 @@ namespace Slice.Places;
 public partial class RuinLoot : Node
 {
     public SurfaceZone Zone;
-    public PoiPlaces Places; // passed in when made (checked as it enters its world): the points its world's places stand round
+    /// <summary>Its world's places: the points they stand round.</summary>
+    PoiPlaces Places => Zone.Places;
 
     public override void _Ready()
     {
-        if (Zone == null || Places == null) throw new InvalidOperationException($"{Name} was made without its world or its places");
+        if (Zone == null) throw new InvalidOperationException($"{Name} was made without its world");
     }
 
     /// <summary>How near a ruin you come before its caches are opened up.</summary>
@@ -39,6 +40,7 @@ public partial class RuinLoot : Node
 
     public override void _Process(double delta)
     {
+        if (!Zone.PlacesIn) return;
         if (_spawn != null)
         {
             if (!_spawn.IsCompleted) return;

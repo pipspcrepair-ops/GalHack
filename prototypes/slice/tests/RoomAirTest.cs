@@ -182,7 +182,7 @@ public partial class RoomAirTest : FocusScene
         Place p = null;
         for (int i = 0; i < 60 * 60 && p is not { Ready: true }; i++)
         {
-            p = _game.Places.PlaceOf(site);
+            p = _game.Zone.Places.PlaceOf(site);
             foreach (int x in Ticks(1)) yield return x;
         }
         if (p is not { Ready: true } || p.Memory.Town == null) yield break;

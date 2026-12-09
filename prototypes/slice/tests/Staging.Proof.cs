@@ -29,7 +29,7 @@ public partial class Staging
     {
         Vector3 from = _game.Survivor.WorldFeet;
         foreach (string family in _args.GetValueOrDefault("family", "").Split(','))
-            if (_game.Zone.Planet.Pois.Where(s => s.Family.Id == family).OrderBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault() is PoiSite site) return site;
+            if (_game.Zone.Planet.Pois.Where(s => s.Family.Id == family).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault() is PoiSite site) return site;
         GD.Print($"(proof: no {_args.GetValueOrDefault("family", "")} on this world)");
         return null;
     }
@@ -63,7 +63,7 @@ public partial class Staging
         PoiSite site = Proofed();
         if (site == null) yield break;
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         string want = _args.GetValueOrDefault("purpose", "drift");
         PlacedModule m = p.Inst.Layout.Modules.Where(q => q.Purpose == want).OrderByDescending(q => q.Cells.Count()).FirstOrDefault()
             ?? p.Inst.Layout.Modules.Where(q => q.Kind is ModuleKind.Room or ModuleKind.Hall).OrderByDescending(q => q.Cells.Count()).First();
@@ -88,7 +88,7 @@ public partial class Staging
         PoiSite site = Proofed();
         if (site == null) yield break;
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         if (p.Doors.Count == 0) { GD.Print("(proof: no door)"); yield break; }
         Place.Door d = p.Doors.Where(q => q.Jammed).Concat(p.Doors).First();
         // Half open, so the leaves' inside edges show.

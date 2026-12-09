@@ -597,23 +597,23 @@ public partial class VehicleGroundTest
         _placeTop = null;
         Vector3 feet = _game.Survivor.WorldFeet;
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
-        var sites = _game.Zone.Planet.Pois.Where(s => s.Instance != null && s.Instance.Blocks != null).OrderBy(s => _game.Places.DistanceTo(s, feet)).Take(8).ToList();
+        var sites = _game.Zone.Planet.Pois.Where(s => s.Instance != null && s.Instance.Blocks != null).OrderBy(s => _game.Zone.Places.DistanceTo(s, feet)).Take(8).ToList();
         foreach (var site in sites)
         {
             var box = site.Footprint;
             Vector3 mid = _game.Zone.Planet.NearestCopy(new Vector3((box.Min.X + box.Max.X) * 0.5f, site.Origin.Y, (box.Min.Z + box.Max.Z) * 0.5f), feet);
             Vector3 stand = mid + new Vector3((box.Max.X - box.Min.X) * 0.5f + 12f, 0f, 0f);
             _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
-            for (int t = 0; t < 1800 && _game.Places.PlaceOf(site) is not { Ready: true }; t++) yield return 0;
+            for (int t = 0; t < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; t++) yield return 0;
             foreach (int x in _drive.UntilSettled(20)) yield return x;
             foreach (int x in _drive.Wait(20)) yield return x;
-            if (_game.Places.PlaceOf(site) is not { Ready: true }) continue;
+            if (_game.Zone.Places.PlaceOf(site) is not { Ready: true }) continue;
             Vector3 lo = _game.Zone.Planet.NearestCopy(new Vector3(box.Min.X, 0f, box.Min.Z), feet);
             float top = site.Origin.Y + 80f;
             Vector3? Hit(float x, float z)
             {
                 var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(x, top, z), new Vector3(x, site.Origin.Y - 30f, z), GalHack.Physics.Layers.World));
-                if (hit.Count == 0 || _game.Places.PlaceOf((GodotObject)hit["collider"]) == null || ((Vector3)hit["normal"]).Y < 0.95f) return null;
+                if (hit.Count == 0 || _game.Zone.Places.PlaceOf((GodotObject)hit["collider"]) == null || ((Vector3)hit["normal"]).Y < 0.95f) return null;
                 return (Vector3)hit["position"];
             }
             for (int i = 2; i < box.Max.X - box.Min.X - 2 && _placeTop == null; i += 2)

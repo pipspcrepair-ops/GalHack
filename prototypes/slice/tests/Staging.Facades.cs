@@ -29,12 +29,12 @@ public sealed partial class Staging
         GD.Print($"families here: {string.Join(" ", planet.Pois.Select(s => s.Family.Id).Distinct().OrderBy(s => s))}");
         string wanted = _args.GetValueOrDefault("families", "all");
         IEnumerable<PoiSite> pick = wanted == "all"
-            ? planet.Pois.GroupBy(s => s.Family.Id).Select(g => g.OrderBy(s => _game.Places.DistanceTo(s, from)).First())
-            : wanted.Split(',').Select(f => planet.Pois.Where(s => s.Family.Id == f).OrderBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault()).Where(s => s != null);
+            ? planet.Pois.GroupBy(s => s.Family.Id).Select(g => g.OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First())
+            : wanted.Split(',').Select(f => planet.Pois.Where(s => s.Family.Id == f).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault()).Where(s => s != null);
         foreach (PoiSite site in pick.Take((int)Num("max", 8)).ToList())
         {
             foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-            Place p = _game.Places.PlaceOf(site);
+            Place p = _game.Zone.Places.PlaceOf(site);
             var cells = p?.Inst.Blocks.Blocks().Where(b => b.Block.Role is Role.Wall or Role.Window && b.Cell.Y >= 0).Select(b => b.Cell).ToList();
             if (cells == null || cells.Count == 0) { GD.Print($"{site.Family.Id}: nothing above ground"); continue; }
             var heart = cells.GroupBy(c => (c.X >> 4, c.Z >> 4)).OrderByDescending(g => g.Count()).First().ToList();

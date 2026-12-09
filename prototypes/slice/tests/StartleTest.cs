@@ -134,8 +134,8 @@ public partial class StartleTest : Node
         Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
-        for (int i = 0; i < 3600 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
-        Place place = _game.Places.PlaceOf(site);
+        for (int i = 0; i < 3600 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
+        Place place = _game.Zone.Places.PlaceOf(site);
         Town town = place?.Memory.Town;
         if (town == null) { Check(false, $"the {family} stands with its people"); yield break; }
         if (town.Memory.Mood == Mood.Hostile) town.Memory.Mood = Mood.Wary;

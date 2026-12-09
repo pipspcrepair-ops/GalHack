@@ -152,11 +152,11 @@ public sealed partial class Staging
 
         // A sealed room in the nearest place that has one.
         _game.FixedCamera = null;
-        foreach (PoiSite site in zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance.Blocks.Min.Y < -4).OrderBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(6))
+        foreach (PoiSite site in zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance.Blocks.Min.Y < -4).OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(6))
         {
             foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
-            Place p = _game.Places.PlaceOf(site);
+            Place p = _game.Zone.Places.PlaceOf(site);
             if (p == null) continue;
             // The field reaches 32 m up and down: look for it from the bottom of the place.
             Int3 deepest = p.Nav().Reachable(p.Inst.Layout.EntranceCell).OrderBy(c => c.Y).First();

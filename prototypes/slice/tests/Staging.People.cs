@@ -213,11 +213,11 @@ public sealed partial class Staging
         string dir = Folder("crowd");
         Vector3 from = _game.Survivor.WorldFeet;
         foreach (int x in _drive.UntilSettled()) yield return x;
-        PlanetSurface.Poi.PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null).OrderBy(s => s.Instance.Mood == Mood.Hostile ? 1 : 0).ThenBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault();
+        PlanetSurface.Poi.PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null).OrderBy(s => s.Instance.Mood == Mood.Hostile ? 1 : 0).ThenBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault();
         if (site == null) { GD.Print($"(no town on this world: {_game.Zone.Planet.Pois.Count} places, {_game.Zone.Planet.Pois.Count(s => s.Instance != null)} planned, settlements {_game.Zone.Planet.Pois.Count(s => s.Family.Tags.Contains("settlement"))})"); yield break; }
         GD.Print($"(town: {site.Name}, {site.Instance.Mood}, {site.Instance.Townsfolk.People.Count} people)");
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         // Local noon here: the hour of the brightest sky at this place.
         double noon = 0.5, brightest = -1;
         for (int k = 0; k < 24; k++)
@@ -286,13 +286,13 @@ public sealed partial class Staging
         string dir = Folder("flee");
         foreach (int x in _drive.UntilSettled()) yield return x;
         PlanetSurface.Poi.PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null).OrderBy(s => s.Instance.Mood == Mood.Hostile ? 1 : 0)
-            .ThenByDescending(s => s.Instance.Townsfolk.People.Count).ThenBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)).FirstOrDefault();
+            .ThenByDescending(s => s.Instance.Townsfolk.People.Count).ThenBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)).FirstOrDefault();
         if (site == null) { GD.Print("(no town on this world)"); yield break; }
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
         Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.Wait(300)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         Town town = p.Memory.Town;
         var people = town.People.Where(q => !q.Dead && q.Looks != null && !p.Roofed(p.ToWorld(q.Pos) + Vector3.Up * 0.1f)).ToList();
         if (people.Count < 3) people = town.People.Where(q => !q.Dead && q.Looks != null).ToList();

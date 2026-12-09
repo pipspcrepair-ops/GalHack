@@ -360,7 +360,7 @@ public partial class Staging
         {
             float r = 18f + i * 6f;
             Vector3 g = _game.Zone.Grounds.NaturalAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
-            if (g.Y < 1.5f || _game.Zone.Water.LiquidAt(g.X, g.Z, out _) || _game.Places?.PlaceAt(g) != null || _game.Zone.Streamer.SolidsNear(g, 20f).Any()) continue;
+            if (g.Y < 1.5f || _game.Zone.Water.LiquidAt(g.X, g.Z, out _) || _game.Zone.Places.PlaceAt(g) != null || _game.Zone.Streamer.SolidsNear(g, 20f).Any()) continue;
             bool open = true;
             for (float d = 6f; d < 2400f && open; d *= 1.35f)
             {
@@ -381,7 +381,7 @@ public partial class Staging
         {
             float r = 18f + i * 3f;
             Vector3 g = _game.Zone.Grounds.NaturalAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
-            if (g.Y > 1.5f && !_game.Zone.Water.LiquidAt(g.X, g.Z, out _) && _game.Places?.PlaceAt(g) == null && !_game.Zone.Streamer.SolidsNear(g, 16f).Any())
+            if (g.Y > 1.5f && !_game.Zone.Water.LiquidAt(g.X, g.Z, out _) && _game.Zone.Places.PlaceAt(g) == null && !_game.Zone.Streamer.SolidsNear(g, 16f).Any())
                 return g;
         }
         return near;

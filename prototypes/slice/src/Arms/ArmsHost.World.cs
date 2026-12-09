@@ -31,8 +31,9 @@ public partial class ArmsHost
     void HarmWorld(in ShotHit hit, Vector3 at, Vector3 n, Vector3 dir, float amount)
     {
         if (amount <= 0f || !HarmsWorld) return;
-        if (hit.Thing is GodotObject collider && Game.Places is { } places)
+        if (hit.Thing is GodotObject collider)
         {
+            PoiPlaces places = Zone.Places;
             if (places.Resolve(collider, at, n, out PoiPlaces.Hit h, hit.CellX)) { places.Struck(h, amount); PlaceHits++; }
             else if (places.SalvageOf(collider) is { } wreck) { places.Work(wreck, amount); WreckHits++; }
         }
@@ -54,9 +55,8 @@ public partial class ArmsHost
     {
         float r = blast.Radius, damage = blast.Damage * blast.Blocks;
         if (damage <= 0f || r <= 0f || !HarmsWorld) return;
-        PoiPlaces places = Game.Places;
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
-        places?.Blast(p, r, damage);
+        Zone.Places.Blast(p, r, damage);
         PlacesMs = Math.Max(PlacesMs, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds);
         if (!Zone.HasGround) return; // space: no plants or ground in its reach
         t = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -72,7 +72,7 @@ public partial class ArmsHost
             if (Zone.Planet.Felled.Contains(s.Id)) PlantsBlasted++;
         }
         PlantsMs = Math.Max(PlantsMs, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds);
-        if (hulls || places?.PlaceAt(p) != null) return;
+        if (hulls || Zone.Places.PlaceAt(p) != null) return;
         t = System.Diagnostics.Stopwatch.GetTimestamp();
         float crater = Table.Rules.Crater * MathF.Cbrt(damage);
         if (Zone.Edits.Blast(p.ToNumerics(), crater).Removed.Count > 0) Craters++;

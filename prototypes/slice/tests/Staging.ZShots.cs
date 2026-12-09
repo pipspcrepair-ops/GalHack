@@ -75,9 +75,9 @@ public sealed partial class Staging
             var planet = _game.Zone.Planet;
             Vector3 from = _game.Survivor.WorldFeet;
             var stops = new List<PoiSite>();
-            if (planet.Infra?.City is { Sites.Count: > 0 } city) stops.Add(city.Sites.OrderBy(s => _game.Places.DistanceTo(s, from)).First());
+            if (planet.Infra?.City is { Sites.Count: > 0 } city) stops.Add(city.Sites.OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First());
             foreach (var g in planet.Pois.Where(s => s.Instance != null && s != home && !stops.Contains(s)).GroupBy(s => s.Family.Id)
-                         .Select(g => g.OrderBy(s => _game.Places.DistanceTo(s, from)).First()).OrderBy(s => _game.Places.DistanceTo(s, from)).Take((int)Num("families", 5)))
+                         .Select(g => g.OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First()).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).Take((int)Num("families", 5)))
                 stops.Add(g);
             foreach (PoiSite site in stops)
             {

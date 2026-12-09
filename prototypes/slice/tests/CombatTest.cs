@@ -145,8 +145,8 @@ public partial class CombatTest : Node
         Int3 f = site.Instance.Layout.EntranceFacing.Vec();
         Vector3 outward = new Vector3(f.X, 0f, f.Z).LengthSquared() > 0.1f ? new Vector3(f.X, 0f, f.Z).Normalized() : Vector3.Right, side = outward.Cross(Vector3.Up);
         game.Survivor.PlaceOutside(Ground(gate + outward * 24f + side * 18f).ToNumerics());
-        for (int i = 0; i < 1800 && game.Places.PlaceOf(site) is not { Ready: true }; i++) { game.Suit.Vitals.Health = max; yield return 0; }
-        Town town = game.Places.PlaceOf(site)?.Memory.Town;
+        for (int i = 0; i < 1800 && game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { game.Suit.Vitals.Health = max; yield return 0; }
+        Town town = game.Zone.Places.PlaceOf(site)?.Memory.Town;
         WildlifePatch patch = game.Zone.Wildlife;
         // A long move swaps the patch's sim: wait for the one round you now to settle.
         for (int i = 0, same = 0; i < 60 * 20 && same < 180; i++)
@@ -212,8 +212,8 @@ public partial class CombatTest : Node
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
         Vector3 camp = game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + site.Instance.Townsfolk.Spots[0].Cell.X + 0.5f, site.Origin.Y + site.Instance.Townsfolk.Spots[0].Cell.Y, site.Origin.Z + site.Instance.Townsfolk.Spots[0].Cell.Z + 0.5f), game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
-        for (int i = 0; i < 3600 && game.Places.PlaceOf(site) is not { Ready: true }; i++) { game.Suit.Vitals.Health = max; yield return 0; }
-        Place place = game.Places.PlaceOf(site);
+        for (int i = 0; i < 3600 && game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { game.Suit.Vitals.Health = max; yield return 0; }
+        Place place = game.Zone.Places.PlaceOf(site);
         Town town = place?.Memory.Town;
         for (int i = 0; i < 600 && town != null && town.People.Any(p => p.Looks == null); i++) { game.Suit.Vitals.Health = max; yield return 0; }
         var outs = town?.People.Where(p => !p.Dead && p.Looks != null).ToList();
@@ -296,8 +296,8 @@ public partial class CombatTest : Node
         Vector3 Local(PoiGenerator.Gen.Int3 c) => game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c.X + 0.5f, site.Origin.Y + c.Y, site.Origin.Z + c.Z + 0.5f), game.Survivor.WorldFeet);
         ActivitySpot camp = site.Instance.Townsfolk.Spots.First();
         game.Survivor.PlaceOutside(Local(camp.Cell).ToNumerics() + System.Numerics.Vector3.UnitY * 0.2f);
-        for (int i = 0; i < 3600 && game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0; // (a minute: a busy machine builds it slower)
-        Place place = game.Places.PlaceOf(site);
+        for (int i = 0; i < 3600 && game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0; // (a minute: a busy machine builds it slower)
+        Place place = game.Zone.Places.PlaceOf(site);
         Town town = place?.Memory.Town;
         Check(town != null, $"it stands with its people ({town?.People.Count}, {place?.Memory.Mood})");
         if (town == null) yield break;
@@ -323,11 +323,11 @@ public partial class CombatTest : Node
         EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs> count = (_, e) => { if (e.Exception is ObjectDisposedException or NullReferenceException) thrown++; };
         AppDomain.CurrentDomain.FirstChanceException += count;
         game.Survivor.PlaceOutside(Local(camp.Cell).ToNumerics() + new System.Numerics.Vector3(3000f, 0f, 0f));
-        for (int i = 0; i < 1200 && game.Places.PlaceOf(site) != null; i++) { game.Suit.Vitals.Health = max; yield return 0; }
-        bool dropped = game.Places.PlaceOf(site) == null;
+        for (int i = 0; i < 1200 && game.Zone.Places.PlaceOf(site) != null; i++) { game.Suit.Vitals.Health = max; yield return 0; }
+        bool dropped = game.Zone.Places.PlaceOf(site) == null;
         game.Survivor.PlaceOutside(Local(camp.Cell).ToNumerics() + System.Numerics.Vector3.UnitY * 0.2f);
-        for (int i = 0; i < 3600 && game.Places.PlaceOf(site) is not { Ready: true }; i++) { game.Suit.Vitals.Health = max; yield return 0; } // (a minute, as at first)
-        place = game.Places.PlaceOf(site);
+        for (int i = 0; i < 3600 && game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { game.Suit.Vitals.Health = max; yield return 0; } // (a minute, as at first)
+        place = game.Zone.Places.PlaceOf(site);
         for (int i = 0; i < 600 && armed.Any(p => !p.Dead && p.View == null); i++) { game.Suit.Vitals.Health = max; yield return 0; }
         for (int i = 0; i < 120; i++) { game.Suit.Vitals.Health = max; yield return 0; }
         AppDomain.CurrentDomain.FirstChanceException -= count;

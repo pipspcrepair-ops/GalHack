@@ -37,7 +37,7 @@ public partial class PlacePerf
             float a = (float)(rng.NextDouble() * Math.Tau), r = 400f + (float)rng.NextDouble() * 3000f;
             Vector3 p = start + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * r;
             if (Ground(p) < 1f) continue;
-            float near = world.Pois.Select(s => _game.Places.DistanceTo(s, p)).DefaultIfEmpty(9999f).Min();
+            float near = world.Pois.Select(s => _game.Zone.Places.DistanceTo(s, p)).DefaultIfEmpty(9999f).Min();
             if (near > far) (far, country) = (near, p);
         }
         string only = _args.GetValueOrDefault("scenes", "country,town,city,air");
@@ -101,7 +101,7 @@ public partial class PlacePerf
             Vector3 eye = best.At + Vector3.Up * (Ground(best.At) - best.At.Y + 1.7f);
             for (int k = 0; k < 4; k++)
                 foreach (int x in OcclusionCheck(shots, $"street{k}", new Transform3D(Basis.LookingAt(best.Way.Rotated(Vector3.Up, k * MathF.PI / 2f) + Vector3.Up * 0.1f, Vector3.Up), eye))) yield return x;
-            var inside = _game.Places.Standing.OrderBy(p => Flat(p.WorldOrigin, best.At)).Select(p =>
+            var inside = _game.Zone.Places.Standing.OrderBy(p => Flat(p.WorldOrigin, best.At)).Select(p =>
             {
                 var reach = p.Nav().Reachable(p.Inst.Layout.EntranceCell);
                 var roofed = reach.Where(c => p.Roofed(p.WorldOf(c, 0.2f))).ToList();
@@ -114,7 +114,7 @@ public partial class PlacePerf
                 foreach (int x in OcclusionCheck(shots, "inside", new Transform3D(Basis.LookingAt(door - at, Vector3.Up), at))) yield return x;
             }
             // From outside: through a ground-floor window and through the way in, into the rooms behind.
-            var near = _game.Places.Standing.OrderBy(p => Flat(p.WorldOrigin, best.At)).ToList();
+            var near = _game.Zone.Places.Standing.OrderBy(p => Flat(p.WorldOrigin, best.At)).ToList();
             foreach (var p in near)
             {
                 var g = p.Inst.Blocks;
@@ -263,15 +263,15 @@ public partial class PlacePerf
             double t = clock.Elapsed.TotalSeconds;
             if (ground < 0 && zone.Streamer.Settled) ground = t;
             if (merged < 0 && t > 1 && !zone.Pois.MidPending) merged = t;
-            quiet = _game.Places.Idle ? quiet + 1 : 0;
+            quiet = _game.Zone.Places.Idle ? quiet + 1 : 0;
             if (stood < 0 && quiet > 60) stood = t - 1;
             if (ground >= 0 && merged >= 0 && stood >= 0) break;
         }
-        var log = _game.Places.BuildLog;
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF load {name,-12} ground {ground,5:F1} s, places' merged blocks {merged,5:F1} s, places stood up {stood,5:F1} s ({_game.Places.Standing.Count} standing; each took {(log.Count > 0 ? $"{log.Average(b => b.Seconds):F1} s on average, at worst {log.Max(b => b.Seconds):F1} s" : "-")}); worst build step {_game.Places.WorstStepMs:F1} ms ({string.Join(", ", _game.Places.StageWorst.OrderByDescending(k => k.Value).Take(3).Select(k => $"{k.Key} {k.Value:F1}"))})"));
+        var log = _game.Zone.Places.BuildLog;
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF load {name,-12} ground {ground,5:F1} s, places' merged blocks {merged,5:F1} s, places stood up {stood,5:F1} s ({_game.Zone.Places.Standing.Count} standing; each took {(log.Count > 0 ? $"{log.Average(b => b.Seconds):F1} s on average, at worst {log.Max(b => b.Seconds):F1} s" : "-")}); worst build step {_game.Zone.Places.WorstStepMs:F1} ms ({string.Join(", ", _game.Zone.Places.StageWorst.OrderByDescending(k => k.Value).Take(3).Select(k => $"{k.Key} {k.Value:F1}"))})"));
         log.Clear();
-        _game.Places.ResetWorst();
-        _game.Places.StageWorst.Clear();
+        _game.Zone.Places.ResetWorst();
+        _game.Zone.Places.StageWorst.Clear();
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in Measure(name)) yield return x;
         Census(_game);

@@ -41,7 +41,7 @@ public partial class PlaceBuildCostTest : FocusScene
         var seat = new PlaceSeat();
         foreach (int x in PlaceSeat.Up(this, seat, World, family, PoiState.Abandoned, new OccupancyRoll(occ))) yield return x;
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
-        PoiPlaces places = game.Places;
+        PoiPlaces places = game.Zone.Places;
         GD.Print($"-- a {family} held by {occ} --");
         PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family);
         if (site == null) { new Wanted($"{family} seated near the start").Lacked(World.ToString()); yield break; }

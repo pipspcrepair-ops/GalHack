@@ -197,7 +197,7 @@ public partial class PlacePerf : Node
         if (_times == null) return;
         _times.Add(ms);
         _script.Add(_probe.LastMs);
-        foreach (Slice.Places.Place pl in _game.Places.Standing)
+        foreach (Slice.Places.Place pl in _game.Zone.Places.Standing)
             if (pl.Memory.Town is { } town) { _townTick += town.LastTickMs; _townPose += town.LastPoseMs; }
         // Places drawn as their plain far lump (not yet their merged blocks) in view within 600 m: the stand-ins a player sees.
         if (_game.Camera is { } cam)
@@ -207,7 +207,7 @@ public partial class PlacePerf : Node
             {
                 Vector3 at = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X, site.Origin.Y + 4f, site.Origin.Z), cam.GlobalPosition);
                 if (at.DistanceTo(cam.GlobalPosition) > 600f || !cam.IsPositionInFrustum(at)) continue;
-                if (_game.Zone.Pois.Shows(site) == 1 && _game.Places.PlaceOf(site) is not { Ready: true }) plain++;
+                if (_game.Zone.Pois.Shows(site) == 1 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }) plain++;
             }
             if (plain > 0) _plainFrames++;
             _plainSites += plain;
@@ -376,7 +376,7 @@ public partial class PlacePerf : Node
     IEnumerable<int> Stand()
     {
         foreach (int x in _drive.UntilPlaying(300)) yield return x;
-        _split = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place };
+        _split = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Zone.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place };
         if (_args.ContainsKey("audit") || _args.ContainsKey("allocs")) _allocs = new AllocCensus { On = true }; // --allocs=1: what is allocated, by type, each stage
         var zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;
@@ -397,8 +397,8 @@ public partial class PlacePerf : Node
         foreach (int x in Stand()) yield return x;
         var zone = _game.Zone;
         GD.Print($"PERF world {_game.World}; places {zone.Planet.Pois.Count}, grand {zone.Planet.Pois.Count(s => s.Family.Tags.Contains("grand"))}");
-        foreach (var s in zone.Planet.Pois.OrderBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)))
-            GD.Print($"PERF site {s.Family.Id} '{s.Name}' {s.State} {_game.Places.DistanceTo(s, _game.Survivor.WorldFeet):F0} m, footprint {s.Footprint.Max.X - s.Footprint.Min.X}x{s.Footprint.Max.Z - s.Footprint.Min.Z}, {(s.Built is { } b ? $"blocks {b.Blocks.CountBlocks()}" : "not built yet")}");
+        foreach (var s in zone.Planet.Pois.OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)))
+            GD.Print($"PERF site {s.Family.Id} '{s.Name}' {s.State} {_game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet):F0} m, footprint {s.Footprint.Max.X - s.Footprint.Min.X}x{s.Footprint.Max.Z - s.Footprint.Min.Z}, {(s.Built is { } b ? $"blocks {b.Blocks.CountBlocks()}" : "not built yet")}");
         foreach (int x in Measure("start", 120)) yield return x;
         if (_args.ContainsKey("audit"))
         {
@@ -407,7 +407,7 @@ public partial class PlacePerf : Node
         }
 
         string family = _args.GetValueOrDefault("family");
-        var sites = zone.Planet.Pois.Where(s => (family != null ? s.Family.Id == family : s.Family.Tags.Contains("grand")) && (s.Whole == null || s.Whole.Anchor == s)).OrderBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(int.Parse(_args.GetValueOrDefault("sites", "1")));
+        var sites = zone.Planet.Pois.Where(s => (family != null ? s.Family.Id == family : s.Family.Tags.Contains("grand")) && (s.Whole == null || s.Whole.Anchor == s)).OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(int.Parse(_args.GetValueOrDefault("sites", "1")));
         foreach (PoiSite site in sites.ToList())
         {
             if (_args.ContainsKey("fly")) foreach (int x in FlyIn(site)) yield return x;
@@ -513,7 +513,7 @@ public partial class PlacePerf : Node
     IEnumerable<int> OnePlace(PoiSite site)
     {
         var zone = _game.Zone;
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         GD.Print($"PERF place {site.Family.Id} '{site.Name}' {site.State}");
         Vector3 Centre() => zone.Planet.NearestCopy(new Vector3((site.Footprint.Min.X + site.Footprint.Max.X) * 0.5f, site.Origin.Y + 8f, (site.Footprint.Min.Z + site.Footprint.Max.Z) * 0.5f), _game.Survivor.WorldFeet);
         Vector3 Gate() => zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), _game.Survivor.WorldFeet);

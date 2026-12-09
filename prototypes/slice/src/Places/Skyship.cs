@@ -290,7 +290,7 @@ public sealed class Skyship
     /// <summary>Away from the sleeper flat out, climbing, on the boost when it's ready; then on to a place away from them.</summary>
     void Run(float dt)
     {
-        N.Vector3 p = Vessel.Body.Position, away = MathX.Flat(p - _traffic.Threat());
+        N.Vector3 p = Vessel.Body.Position, away = MathX.Flat(p - _traffic.Threat(p));
         N.Vector3 dir = away.LengthSquared() > 1f ? N.Vector3.Normalize(away) : MathX.Forward(Vessel.Body.Rotation);
         float top = Vessel.Stats?.TopSpeed ?? 50f;
         Hold(dir, top, 500f, Clearance + 120f, dt, boost: true);

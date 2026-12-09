@@ -62,7 +62,7 @@ public partial class PlacementTest : FocusScene
         if (Zone.HasGround && Zone.Planet.Terrain.Store.SampleDensity(p.ToNumerics()) > 0f) return "the ground";
         foreach (Vessel v in Zone.Vessels)
             if (v.Structure.SolidAt(v.Body.ToLocal(p.ToNumerics()) / v.Structure.Grid.CellSize)) return v.Name;
-        return G.Places.SolidAt(p) ? "a place's blocks" : null;
+        return G.Zone.Places.SolidAt(p) ? "a place's blocks" : null;
     }
 
     /// <summary>What a shape standing on its feet there is in (an upright capsule: its axis, and round it just inside its skin, from its foot to its head), or null when clear.</summary>

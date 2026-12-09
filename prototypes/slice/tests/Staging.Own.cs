@@ -38,8 +38,8 @@ public sealed partial class Staging
         Vector3 from = _game.Survivor.WorldFeet;
         // A ruin nobody lives in (a lived-in place keeps the wild out of its streets, and its own too).
         PoiSite site = _game.Zone.Planet.Pois.Where(p => p.Instance != null && p != _game.Bunker.Poi && p.Instance.State != PoiState.Active && p.Instance.Townsfolk == null && !p.Family.Tags.Contains("city"))
-            .OrderBy(p => Math.Abs(_game.Places.DistanceTo(p, from) - 250f)).FirstOrDefault()
-            ?? _game.Zone.Planet.Pois.Where(p => p.Instance != null && p != _game.Bunker.Poi).OrderBy(p => _game.Places.DistanceTo(p, from)).First();
+            .OrderBy(p => Math.Abs(_game.Zone.Places.DistanceTo(p, from) - 250f)).FirstOrDefault()
+            ?? _game.Zone.Planet.Pois.Where(p => p.Instance != null && p != _game.Bunker.Poi).OrderBy(p => _game.Zone.Places.DistanceTo(p, from)).First();
         Vector3 gate = Gate(site);
         PoiGenerator.Gen.Int3 f = PoiGenerator.Gen.Dirs.Vec(site.Instance.Layout.EntranceFacing);
         Vector3 outward = new Vector3(f.X, 0f, f.Z);
@@ -109,11 +109,11 @@ public sealed partial class Staging
         Vector3 from = _game.Survivor.WorldFeet;
         // The forced place if it was seated; else the nearest abandoned place with rooms below ground, held as asked (STAGING, printed).
         PoiSite site = _game.Zone.Planet.Pois.Where(p => p.Instance != null && (family == null || p.Family.Id == family) && p != _game.Bunker.Poi)
-            .OrderBy(p => _game.Places.DistanceTo(p, from)).FirstOrDefault();
+            .OrderBy(p => _game.Zone.Places.DistanceTo(p, from)).FirstOrDefault();
         if (site == null)
         {
-            site = _game.Zone.Planet.Pois.Where(p => p.Instance != null && p != _game.Bunker.Poi && p.Instance.State is PoiState.Abandoned or PoiState.Ruined && !_game.Places.MemoryOf(p).Prepared
-                    && p.Instance.Layout.Modules.Any(m => m.Storey < 0)).OrderBy(p => _game.Places.DistanceTo(p, from)).First();
+            site = _game.Zone.Planet.Pois.Where(p => p.Instance != null && p != _game.Bunker.Poi && p.Instance.State is PoiState.Abandoned or PoiState.Ruined && !_game.Zone.Places.MemoryOf(p).Prepared
+                    && p.Instance.Layout.Modules.Any(m => m.Storey < 0)).OrderBy(p => _game.Zone.Places.DistanceTo(p, from)).First();
             if (PlanetSurface.Poi.PoiSiting.ForceOccupancy is { } occ) site.Instance.Occupancy = occ;
             GD.Print($"(STAGING: no {family} was seated; {site.Name} [{site.Family.Id}] held by {site.Instance.Occupancy} instead)");
         }
@@ -122,7 +122,7 @@ public sealed partial class Staging
         PoiGenerator.Gen.Int3 f = PoiGenerator.Gen.Dirs.Vec(site.Instance.Layout.EntranceFacing);
         foreach (int x in GoTo(site, Ground(gate + new Vector3(f.X, 0f, f.Z) * 12f) + Vector3.Up * 0.2f)) yield return x;
         foreach (int x in Daylight()) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         for (int i = 0; i < 900 && _game.Zone.Wildlife.Sites.All(s => s.Sim != p.Memory.Fauna?.Sim); i++) yield return 0;
         DeepSite deep = _game.Zone.Wildlife.Sites.FirstOrDefault(s => s.Sim == p.Memory.Fauna?.Sim);
         if (deep == null) throw new InvalidOperationException("the place's creatures never stood");

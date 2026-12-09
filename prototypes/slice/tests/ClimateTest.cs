@@ -337,7 +337,7 @@ public partial class ClimateTest : Node
         for (int i = 0; i < 16; i++)
         {
             Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(i * 0.39f) * r, near.Z + MathF.Sin(i * 0.39f) * r);
-            if (g.Y > 1.5f && !zone.Water.LiquidAt(g.X, g.Z, out _) && game.Places?.PlaceAt(g) == null) return g;
+            if (g.Y > 1.5f && !zone.Water.LiquidAt(g.X, g.Z, out _) && game.Zone.Places.PlaceAt(g) == null) return g;
         }
         return zone.Grounds.NaturalAt(near.X, near.Z);
     }

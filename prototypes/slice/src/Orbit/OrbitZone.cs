@@ -179,6 +179,7 @@ public partial class OrbitZone : SurfaceZone
         AddChild(Blood);
         Loot = new Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
+        MakePlaces(); // its places stack, holding nothing: no ground
         // The globe and the moons stand in the globe's frame; the sky turns with it.
         Home.Sphere = new Node3D { Name = "Sphere" };
         AddChild(Home.Sphere);

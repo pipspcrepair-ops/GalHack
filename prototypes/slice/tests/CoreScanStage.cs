@@ -24,14 +24,14 @@ public sealed class CoreScanStage
         Vector3 start = game.Survivor.WorldFeet;
         var space = game.Zone.GetWorld3D().DirectSpaceState;
         var sites = game.Zone.Planet.Pois.Where(s => s.Instance.HasCore && s.Instance.State != PoiGenerator.Gen.PoiState.Ruined)
-            .OrderBy(s => game.Places.DistanceTo(s, start)).Take(8).ToList();
+            .OrderBy(s => game.Zone.Places.DistanceTo(s, start)).Take(8).ToList();
         GD.Print($"  (corescan: {sites.Count} places with cores, of {game.Zone.Planet.Pois.Count})");
         foreach (PoiSite site in sites)
         {
             Vector3 gate = game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), start);
             game.Survivor.PlaceOutside((gate + Vector3.Up * 2f).ToNumerics());
-            for (int i = 0; i < 1800 && game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-            Place place = game.Places.PlaceOf(site);
+            for (int i = 0; i < 1800 && game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+            Place place = game.Zone.Places.PlaceOf(site);
             if (place == null) continue;
             foreach (int x in drive.UntilSettled()) yield return x;
             Vector3 core = place.WorldOf(site.Instance.CoreCell);

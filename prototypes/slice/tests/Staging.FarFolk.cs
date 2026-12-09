@@ -72,7 +72,7 @@ public sealed partial class Staging
             _game.Survivor.PlaceOutside(Ground(c + Vector3.Back * 3f).ToNumerics());
             foreach (int x in _drive.Wait(20)) yield return x;
             foreach (int x in _drive.UntilSettled()) yield return x;
-            if (_game.Zone.Water.LiquidAt(c.X, c.Z, out _) || _game.Places?.PlaceAt(c) != null || _game.Zone.Streamer.SolidsNear(c, 15f).Any()) continue;
+            if (_game.Zone.Water.LiquidAt(c.X, c.Z, out _) || _game.Zone.Places.PlaceAt(c) != null || _game.Zone.Streamer.SolidsNear(c, 15f).Any()) continue;
             spot = c;
             float best = float.MinValue;
             for (int a = 0; a < 48; a++)

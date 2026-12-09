@@ -70,7 +70,7 @@ public sealed partial class Staging
             }
             foreach (int x in Timed($"{mark:0} m")) yield return x;
             Snap($"{mark:0}m");
-            GD.Print($"(city {mark:0} m: eye {eye}, settled {_game.Zone.Streamer.Settled}, merged blocks pending {_game.Zone.Pois.MidPending}, places standing {_game.Places.Standing.Count})");
+            GD.Print($"(city {mark:0} m: eye {eye}, settled {_game.Zone.Streamer.Settled}, merged blocks pending {_game.Zone.Pois.MidPending}, places standing {_game.Zone.Places.Standing.Count})");
         }
         // From the air over its edge, looking down across it: the ground between its buildings.
         if (_args.GetValueOrDefault("air", "1") != "0")

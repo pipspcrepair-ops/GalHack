@@ -24,7 +24,7 @@ public sealed partial class Staging
     IEnumerable<int> GoTo(PoiSite site, Vector3 feet)
     {
         _game.Survivor.PlaceOutside(feet.ToNumerics());
-        for (int i = 0; i < 1800 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+        for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
     }
@@ -33,7 +33,7 @@ public sealed partial class Staging
     {
         Vector3 from = _game.Survivor.WorldFeet;
         if (_args.TryGetValue("family", out string family))
-            return _game.Zone.Planet.Pois.Where(s => s.Family.Id == family).OrderBy(s => _game.Places.DistanceTo(s, from)).First();
+            return _game.Zone.Planet.Pois.Where(s => s.Family.Id == family).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First();
         return _game.Bunker.Poi;
     }
 
@@ -114,7 +114,7 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         var (room, eye, look) = RoomView(p);
         _game.Survivor.PlaceOutside((eye + Vector3.Down * 1.55f).ToNumerics());
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -130,7 +130,7 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         DeepSite deep = _game.Zone.Wildlife.Sites.First(s => s.Sim == p.Memory.Fauna.Sim);
         var nav = p.Nav();
         var open = nav.Reachable(p.Inst.Layout.EntranceCell);
@@ -181,7 +181,7 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         var nav = p.Nav();
         LootCache cache = p.Inst.Caches.Where(c => !c.Secret && c.Items.Count > 0 && nav.AccessCell(c.Cell) is Int3).OrderByDescending(c => c.Items.Count).First();
         _game.Survivor.PlaceOutside(PlaceWalk.Feet(p, nav.AccessCell(cache.Cell).Value).ToNumerics());
@@ -197,9 +197,9 @@ public sealed partial class Staging
         Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 from = _game.Survivor.WorldFeet;
-        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null).OrderBy(s => _game.Places.DistanceTo(s, from)).First();
+        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         foreach (int x in _drive.Wait(600)) yield return x;
         // A street with people on it: the one with most others near, seen from a few metres off along the way they stand.
         var people = p.Memory.Town.People.Where(q => !q.Dead && !p.Roofed(p.ToWorld(q.Pos) + Vector3.Up * 0.1f)).ToList();
@@ -229,14 +229,14 @@ public sealed partial class Staging
         Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 from = _game.Survivor.WorldFeet;
-        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Family.Tier == PoiTier.Wreck || s.Family.Tags.Contains("wreck") || s.Family.Tags.Contains("ship") || s.Family.Id == "abandoned_spaceport").OrderBy(s => _game.Places.DistanceTo(s, from)).First();
+        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Family.Tier == PoiTier.Wreck || s.Family.Tags.Contains("wreck") || s.Family.Tags.Contains("ship") || s.Family.Id == "abandoned_spaceport").OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First();
         GD.Print($"salvaging {site.Name}");
         Vector3 gate = Gate(site);
         foreach (int x in GoTo(site, gate + Vector3.Up * 0.2f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         // The nearest block of its hull at chest height, from where you stand.
         Int3 here = p.CellAt(_game.Survivor.WorldFeet);
-        var (cell, block) = p.Inst.Blocks.Blocks().Where(b => b.Block.Type == BlockType.Cube && _game.Places.Yield(b.Block) != null && b.Cell.Y >= here.Y && b.Cell.Y <= here.Y + 2)
+        var (cell, block) = p.Inst.Blocks.Blocks().Where(b => b.Block.Type == BlockType.Cube && _game.Zone.Places.Yield(b.Block) != null && b.Cell.Y >= here.Y && b.Cell.Y <= here.Y + 2)
             .OrderBy(b => b.Cell.Manhattan(here)).First();
         Vector3 at = p.WorldOf(cell);
         Vector3 back = (_game.Survivor.WorldFeet - at) with { Y = 0f };

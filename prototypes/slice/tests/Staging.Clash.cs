@@ -93,7 +93,7 @@ public sealed partial class Staging
 
         // A living town's edge: raiders come up to it, and its guards shoot.
         var site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null && s.Instance.State == PoiState.Active)
-            .OrderBy(s => _game.Places.DistanceTo(s, feet)).FirstOrDefault();
+            .OrderBy(s => _game.Zone.Places.DistanceTo(s, feet)).FirstOrDefault();
         if (site == null) { GD.Print("(no living town on this world: no town edge to show)"); yield break; }
         if (site.Instance.Mood == Mood.Hostile)
         {
@@ -104,8 +104,8 @@ public sealed partial class Staging
         Int3 f = site.Instance.Layout.EntranceFacing.Vec();
         Vector3 outward = new Vector3(f.X, 0f, f.Z).LengthSquared() > 0.1f ? new Vector3(f.X, 0f, f.Z).Normalized() : Vector3.Right;
         _game.Survivor.PlaceOutside((Ground(gate + outward * 22f + outward.Cross(Vector3.Up) * 16f) + Vector3.Up * 0.3f).ToNumerics());
-        for (int i = 0; i < 1800 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) { _game.Suit.Vitals.Health = max; yield return 0; }
-        Town town = _game.Places.PlaceOf(site)?.Memory.Town;
+        for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { _game.Suit.Vitals.Health = max; yield return 0; }
+        Town town = _game.Zone.Places.PlaceOf(site)?.Memory.Town;
         foreach (int x in Settled(patch)) yield return x;
         if (town?.Memory.Mood == Mood.Hostile) town.Memory.Mood = Mood.Wary;
         bool Out(Town.Person q) => q.Role == "guard" && !q.Dead && q.Looks != null && Weapons.Armed(q.Figure.Prop);

@@ -74,7 +74,7 @@ public sealed partial class Staging
             foreach (int x in _drive.Wait(20)) yield return x;
             foreach (int x in StandAndLook(foot + new Vector3(0.4f, 0f, 3.4f), new Vector3(foot.X, top - 1.3f, foot.Z - 0.7f))) yield return x;
             foreach (int x in Shot($"{dir}/poi-{n}-dug.png")) yield return x;
-            Place p = _game.Places.PlaceOf(site);
+            Place p = _game.Zone.Places.PlaceOf(site);
             if (p != null && p.Memory.Rooms.Count > 0)
             {
                 var (room, eye, look) = RoomView(p);

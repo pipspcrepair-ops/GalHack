@@ -26,7 +26,7 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         if (p?.Memory.Rooms == null) { GD.PrintErr("decorooms: the place has no dressed rooms"); yield break; }
         GD.Print($"decorooms: {site.Family.Id} {site.Instance.State}, rooms {string.Join(", ", p.Memory.Rooms.Values.GroupBy(r => r.Room.RoomId).Select(g => $"{g.Key} {g.Count()}"))}");
         string dir = _args.GetValueOrDefault("dir", ".");

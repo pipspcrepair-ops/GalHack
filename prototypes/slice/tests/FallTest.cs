@@ -179,8 +179,8 @@ public partial class FallTest : Node
         Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
-        for (int i = 0; i < 3600 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
-        Place place = _game.Places.PlaceOf(site);
+        for (int i = 0; i < 3600 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
+        Place place = _game.Zone.Places.PlaceOf(site);
         Town town = place?.Memory.Town;
         if (town == null) { Check(false, $"the {family} stands with its people"); yield break; }
         if (town.Memory.Mood == Mood.Hostile) town.Memory.Mood = Mood.Wary;
@@ -283,7 +283,7 @@ public partial class FallTest : Node
         int y = (int)MathF.Floor(feet.Y + 0.05f) - 1;
         for (int dz = -r; dz <= r; dz++)
             for (int dx = -r; dx <= r; dx++)
-                _game.Places.Struck(new PoiPlaces.Hit(place, new Int3((int)MathF.Floor(feet.X) + dx, y, (int)MathF.Floor(feet.Z) + dz), null, null), 1e6f);
+                _game.Zone.Places.Struck(new PoiPlaces.Hit(place, new Int3((int)MathF.Floor(feet.X) + dx, y, (int)MathF.Floor(feet.Z) + dz), null, null), 1e6f);
         int left = 0;
         for (int dz = -r; dz <= r; dz++)
             for (int dx = -r; dx <= r; dx++)
@@ -365,7 +365,7 @@ public partial class FallTest : Node
             Vector3 mid = town.World(who.Pos + Vector3.Up * 0.5f);
             var held = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(mid, mid + Vector3.Down * 0.8f, Layers.World | Layers.Hull | Layers.Interior));
             GD.Print($"    (held up by {(held.Count == 0 ? "nothing under their middle" : $"{(held["collider"].AsGodotObject() as Node)?.GetPath()} shape {held["shape"]} at {held["position"]}")}, asleep {who.Asleep}, sitting {who.Sitting}, check {Get(who, "CheckFor")})");
-            if (held.Count > 0 && _game.Places.PlaceOf(town.Memory.Site) is { } pl && pl.PieceOf(held["collider"].AsGodotObject(), (int)held["shape"]) is { } piece)
+            if (held.Count > 0 && _game.Zone.Places.PlaceOf(town.Memory.Site) is { } pl && pl.PieceOf(held["collider"].AsGodotObject(), (int)held["shape"]) is { } piece)
             {
                 Int3 at = pl.CellAt(piece.Node.GlobalPosition + Vector3.Up * 0.05f);
                 var placed = piece.Room.Plan.Placements[piece.Index];
@@ -678,8 +678,8 @@ public partial class FallTest : Node
             if (k >= 0)
             {
                 _game.Survivor.PlaceOutside((others[k].at + Vector3.Up * 0.5f).ToNumerics());
-                for (int i = 0; i < 2400 && _game.Places.PlaceOf(others[k].s) is not { Ready: true }; i++) { TopUp(); yield return 0; }
-                if (_game.Places.PlaceOf(others[k].s) is not { Ready: true } p) continue;
+                for (int i = 0; i < 2400 && _game.Zone.Places.PlaceOf(others[k].s) is not { Ready: true }; i++) { TopUp(); yield return 0; }
+                if (_game.Zone.Places.PlaceOf(others[k].s) is not { Ready: true } p) continue;
                 place = p;
             }
             for (int t = 0; t < 15 * 60 && who == null; t++)

@@ -470,12 +470,13 @@ public sealed class Harness
         Sys("placement", Of(() => w.Placement));
         Part("blood", Of(() => w.Blood) as Node);
         Part("sound effects", Of(() => w.Sfx) as Node);
-        Part("places", g.Places);
-        Sys("place fauna", g.Places?.Fauna);
-        Part("hulks", g.Hulks);
-        Part("sky traffic", g.Sky);
-        Part("caves", g.Caves);
-        Part("underworld", g.Underworld);
+        Part("places", Of(() => w.Places) as Node);
+        if (w.HasLife) Sys("place fauna", Of(() => w.Places.Fauna)); // (a world without life has none to put in its places)
+        Part("ruin loot", Of(() => w.RuinLoot) as Node);
+        Part("hulks", Of(() => w.Hulks) as Node);
+        Part("sky traffic", Of(() => w.Traffic) as Node);
+        Part("caves", Of(() => w.Caves) as Node);
+        Part("underworld", Of(() => w.Underworld) as Node);
         Part("block doors", g.Doors);
         Sys("force fields", g.Fields, g.Fields?.CanProcess() == true, g.Fields?.ZoneOf?.Invoke() == w);
         Sys("sleeper tool", g.Tool, attached: g.Tool?.Zone == w);

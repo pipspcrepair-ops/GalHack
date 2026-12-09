@@ -178,9 +178,9 @@ public partial class OccupantTest
                         PlacedModule first = inst.Layout.Modules.FirstOrDefault(mm => mm.Kind != ModuleKind.Outdoor && mm.Kind != ModuleKind.Entrance) ?? inst.Layout.Modules[0];
                         look = new Vector3((first.Min.X + first.Max.X) * 0.5f, eye.Y, (first.Min.Z + first.Max.Z) * 0.5f) - eye;
                         look = look.LengthSquared() > 0.01f ? look.Normalized() : Vector3.Forward;
-                        deep.Eye = new PlaceFauna.Deep.Viewer(eye, look);
+                        deep.Eyes = new[] { new PlaceFauna.Deep.Viewer(eye, look) };
                         fair = PlaceFauna.Fair(deep, null, Vector3.Zero, space);
-                        deep.Eye = null;
+                        deep.Eyes = null;
                     }
                     int planned = pop.Spawns.Count;
                     List<Creature> cs = PoiFauna.Spawn(sim, pop, space, fair);

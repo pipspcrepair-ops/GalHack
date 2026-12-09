@@ -83,8 +83,8 @@ public partial class PlaceWalkInTest
             if (!landside) foreach (int x in Watched(drive.WalkTo(way + front * 30f, 2f, 120f, dig: false, hop: false))) yield return x;
             leave = landside ? null : way + front * 30f;
             foreach (int x in Watched(drive.WalkTo(way, 1.2f, 120f, sprint: false, dig: false, hop: false))) yield return x;
-            for (int i = 0; i < 1800 && game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-            Place place = game.Places.PlaceOf(site);
+            for (int i = 0; i < 1800 && game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+            Place place = game.Zone.Places.PlaceOf(site);
             if (place == null) { Fail($"the {kind} stood up as a place"); continue; }
             var nav = place.Nav();
             var room = goals.Select(g => place.Inst.Layout.Modules.FirstOrDefault(m => m.Purpose == g)).FirstOrDefault(m => m != null);

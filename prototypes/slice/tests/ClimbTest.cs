@@ -119,8 +119,8 @@ public partial class ClimbTest : Node
         Vector3 entrance = game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y + 0.2f, site.Entrance.Z + 0.5f), game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside(entrance.ToNumerics());
         var waited = Stopwatch.StartNew();
-        while (waited.Elapsed.TotalSeconds < 120 && game.Places.PlaceOf(site) is not { Ready: true }) yield return 0;
-        Place place = game.Places.PlaceOf(site);
+        while (waited.Elapsed.TotalSeconds < 120 && game.Zone.Places.PlaceOf(site) is not { Ready: true }) yield return 0;
+        Place place = game.Zone.Places.PlaceOf(site);
         Check(place is { Ready: true }, $"{site.Name} stands up");
         if (place is { Ready: true })
             foreach (int x in walk(game, drive, place)) yield return x;

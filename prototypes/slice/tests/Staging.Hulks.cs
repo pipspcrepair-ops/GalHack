@@ -33,9 +33,9 @@ public sealed partial class Staging
         PoiSite site = HulkTest.SiteOf(_game);
         GD.Print($"hulk: {site.Family.Name} '{site.Instance.Layout.Variant?.Name}' {site.Instance.State}");
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        for (int i = 0; i < 3600 && !_game.Hulks.Down.ContainsKey(site); i++) yield return 0;
+        for (int i = 0; i < 3600 && !_game.Zone.Hulks.Down.ContainsKey(site); i++) yield return 0;
         foreach (int x in _drive.Wait(240)) yield return x;
-        List<Vessel> wrecks = _game.Hulks.Down[site];
+        List<Vessel> wrecks = _game.Zone.Hulks.Down[site];
         Vessel v = wrecks.OrderByDescending(w => w.Structure.Count).First();
         var (lo, hi) = v.Structure.Bounds();
         Vector3 Local(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z));

@@ -107,7 +107,7 @@ public static class MusicScenes
         DayPart day = DayOf(g.Surface.Sky.TimeOfDay);
 
         Place inside = null;
-        foreach (Place p in g.Places.Standing)
+        foreach (Place p in g.Surface.Places.Standing)
             if (p.Roofed(eye))
             {
                 inside = p;
@@ -121,7 +121,7 @@ public static class MusicScenes
         else if (aboard != null && !s.OnOuterHull) place = aboard.IsBase ? MusicPlace.Base : MusicPlace.Ship;
         else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;
-        else if (g.Places.TownAt(eye) != null) place = MusicPlace.Town;
+        else if (g.Surface.Places.TownAt(eye) != null) place = MusicPlace.Town;
         else if (eye.Y < planet.Terrain.Natural(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;
         return new MusicScene(place, ground, day, hollow);
     }

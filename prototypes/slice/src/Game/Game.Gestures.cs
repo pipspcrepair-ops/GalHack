@@ -44,7 +44,7 @@ public partial class Game
     }
 
     /// <summary>The settlement you stand in, if any.</summary>
-    public Town TownHere => Local == null ? null : System.Linq.Enumerable.FirstOrDefault(_towns, t => t.Covers(Local.Body.WorldFeet));
+    public Town TownHere => Local == null ? null : System.Linq.Enumerable.FirstOrDefault(Local.Body.Zone.Places.Met, t => t.Covers(Local.Body.WorldFeet));
 
     /// <summary>Robbed someone (tests).</summary>
     public int Robbed { get; private set; }
@@ -72,7 +72,7 @@ public partial class Game
         LastGestureAt = Time.GetTicksMsec() / 1000.0;
         SinceGesture = 0f;
         Vector3 eye = Local.Body.WorldEye(), look = Local.Body.WorldLook();
-        foreach (Town t in _towns) t.Heard(g, eye, look);
+        foreach (Town t in Local.Body.Zone.Places.Met) t.Heard(g, eye, look);
         Zone.Wildlife.Heard(g, eye, look);
         Gestured?.Invoke(g);
     }

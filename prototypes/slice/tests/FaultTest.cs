@@ -104,7 +104,7 @@ public partial class FaultTest : Node
     void ToolNeedsItsCollaborators()
     {
         Game.Game g = _game;
-        object[] all = { g.Places, g.Zone.Dust, g.Zone.Sfx, g.Shots, g.Arms, g.Builder };
+        object[] all = { g.Zone.Places, g.Zone.Dust, g.Zone.Sfx, g.Shots, g.Arms, g.Builder };
         string[] names = { "places", "debris", "sfx", "fx", "arms", "builder" };
         var let = new List<string>();
         for (int i = 0; i < all.Length; i++)
@@ -117,7 +117,7 @@ public partial class FaultTest : Node
             }
             catch (ArgumentNullException e) when (e.ParamName == names[i]) { }
         }
-        Check(let.Count == 0 && all.All(c => c != null) && g.Tool.Places == g.Places && g.Tool.Arms == g.Arms && g.Tool.Builder == g.Builder,
+        Check(let.Count == 0 && all.All(c => c != null) && g.Tool.Places == g.Zone.Places && g.Tool.Arms == g.Arms && g.Tool.Builder == g.Builder,
             $"a sleeper tool can't be made without its places, debris, sounds, effects, arms or build tool, each left out in turn ({(let.Count == 0 ? "refused every time, naming it" : string.Join(", ", let))}); the game's tool holds its own");
     }
 }

@@ -49,7 +49,7 @@ public sealed partial class Staging
         {
             var places = world.Pois.Where(s => s.Instance != null).ToList();
             PoiSite site = places.Where(s => places.Count(o => o != s && (o.Origin.X - s.Origin.X) * (o.Origin.X - s.Origin.X) + (o.Origin.Z - s.Origin.Z) * (o.Origin.Z - s.Origin.Z) < 400 * 400) >= 2)
-                .OrderBy(s => _game.Places.DistanceTo(s, at)).FirstOrDefault() ?? places.OrderBy(s => _game.Places.DistanceTo(s, at)).FirstOrDefault();
+                .OrderBy(s => _game.Zone.Places.DistanceTo(s, at)).FirstOrDefault() ?? places.OrderBy(s => _game.Zone.Places.DistanceTo(s, at)).FirstOrDefault();
             if (site != null)
             {
                 var lo = site.Footprint.Min;
@@ -71,7 +71,7 @@ public sealed partial class Staging
             _game.FixedCamera = new Transform3D(Basis.LookingAt(look, Vector3.Up), eye);
         }
         var settle = System.Diagnostics.Stopwatch.StartNew();
-        while (settle.Elapsed.TotalSeconds < 40 && (settle.Elapsed.TotalSeconds < 4 || !streamer.Settled || _game.Places.Building != null || _game.Zone.Pois.MidPending))
+        while (settle.Elapsed.TotalSeconds < 40 && (settle.Elapsed.TotalSeconds < 4 || !streamer.Settled || _game.Zone.Places.Building != null || _game.Zone.Pois.MidPending))
         {
             Put(start);
             yield return 0;

@@ -84,8 +84,8 @@ public partial class CombatTest
             Check(game.Zone.Planet.Felled.Contains(tree.Id), $"a blast at its foot fells it ({arms.PlantsBlasted} plants a blast took so far)");
         }
         IEnumerable<int> Hold(int ticks) { for (int i = 0; i < ticks; i++) { game.Suit.Vitals.Health = max; yield return 0; } }
-        Place place = game.Places.Standing.Where(p => p.Ready && WorldFire.Wall(p, _rng, out _, out _)).OrderBy(p => p.WorldOf(p.Inst.Blocks.Min).DistanceTo(game.Survivor.WorldFeet)).FirstOrDefault();
-        Check(place != null, $"a place stands with an outside wall to fire at ({game.Places.Standing.Count} standing)");
+        Place place = game.Zone.Places.Standing.Where(p => p.Ready && WorldFire.Wall(p, _rng, out _, out _)).OrderBy(p => p.WorldOf(p.Inst.Blocks.Min).DistanceTo(game.Survivor.WorldFeet)).FirstOrDefault();
+        Check(place != null, $"a place stands with an outside wall to fire at ({game.Zone.Places.Standing.Count} standing)");
         if (place == null) yield break;
         WorldFire.Wall(place, _rng, out Int3 cell, out Int3 o);
         Vector3 outward = new(o.X, o.Y, o.Z), face = place.WorldOf(cell) + outward * 0.5f;
@@ -103,7 +103,7 @@ public partial class CombatTest
         // A rocket: blocks broken, nothing left hanging, rebuilt within a few frames.
         BlockGrid g = place.Inst.Blocks;
         var anchors = place.Inst.Layout.Extras.InSpace ? LayoutCheck.StationAnchors(place.Inst.Layout) : null;
-        int floating = PoiGenerator.Gen.Structure.Floating(g, place.Inst.Layout.Occupied, anchors).Count, broken = game.Places.BlocksBroken, fallen = game.Places.BlocksFallen;
+        int floating = PoiGenerator.Gen.Structure.Floating(g, place.Inst.Layout.Occupied, anchors).Count, broken = game.Zone.Places.BlocksBroken, fallen = game.Zone.Places.BlocksFallen;
         for (int i = 0; i < 3; i++)
         {
             WorldFire.Fire(game, rocket, face + outward * 7f, face);
@@ -111,8 +111,8 @@ public partial class CombatTest
         }
         foreach (int x in Hold(30)) yield return x;
         int after = PoiGenerator.Gen.Structure.Floating(g, place.Inst.Layout.Occupied, anchors).Count;
-        Check(game.Places.BlocksBroken > broken && after <= floating && place.Stale == 0,
-            $"three of the heaviest blast ({rocket.Id}, {rocket.Blast.Damage * rocket.Blast.Blocks:F0} to blocks over {rocket.Blast.Radius} m) on the wall: {game.Places.BlocksBroken - broken} blocks broken, {game.Places.BlocksFallen - fallen} gone for want of support, floating blocks {floating} before and {after} after, {place.Stale} chunks still to rebuild");
+        Check(game.Zone.Places.BlocksBroken > broken && after <= floating && place.Stale == 0,
+            $"three of the heaviest blast ({rocket.Id}, {rocket.Blast.Damage * rocket.Blast.Blocks:F0} to blocks over {rocket.Blast.Radius} m) on the wall: {game.Zone.Places.BlocksBroken - broken} blocks broken, {game.Zone.Places.BlocksFallen - fallen} gone for want of support, floating blocks {floating} before and {after} after, {place.Stale} chunks still to rebuild");
 
         // Open ground: a crater, there after its chunks go and come back.
         Vector3 feet = game.Survivor.WorldFeet, spot = default;
@@ -121,7 +121,7 @@ public partial class CombatTest
         {
             float a = k * MathF.Tau / 24f, ring = 45f + 30f * (k / 24);
             Vector3 p = game.Zone.Grounds.NaturalAt(feet.X + MathF.Cos(a) * ring, feet.Z + MathF.Sin(a) * ring);
-            if (game.Places.PlaceAt(p) == null && game.Places.PlaceAt(p + Vector3.Up * 3f) == null && game.Zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(p) > 20f)) spot = p;
+            if (game.Zone.Places.PlaceAt(p) == null && game.Zone.Places.PlaceAt(p + Vector3.Up * 3f) == null && game.Zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(p) > 20f)) spot = p;
         }
         Check(spot != default, $"open ground {(spot == default ? 0f : spot.DistanceTo(feet)):F0} m off, clear of places and structures");
         if (spot == default) yield break;
@@ -145,7 +145,7 @@ public partial class CombatTest
 
         // A tree: a shot wears it, a blast fells it.
         feet = game.Survivor.WorldFeet;
-        var tree = game.Zone.Streamer.FloraNear(feet, 250f).Where(s => TreeFx.IsTree(s.Kind) && s.Variant >= 0 && !game.Zone.Planet.Felled.Contains(s.Id) && game.Places.PlaceAt(s.Root) == null)
+        var tree = game.Zone.Streamer.FloraNear(feet, 250f).Where(s => TreeFx.IsTree(s.Kind) && s.Variant >= 0 && !game.Zone.Planet.Felled.Contains(s.Id) && game.Zone.Places.PlaceAt(s.Root) == null)
             .OrderBy(s => s.Root.DistanceTo(feet)).FirstOrDefault();
         if (tree.Id == 0) GD.Print("  (no tree within 250 m on this world: the tree's checks wait for another)");
         else foreach (int x in Tree(tree)) yield return x;

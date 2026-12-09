@@ -37,7 +37,8 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
 
     /// <summary>
     /// A zone into play in a Godot world of its own (ARCHITECTURE.md rule 2): its own World3D, physics space and scene root,
-    /// under the game beside the view, parked till a point is on it (<see cref="Settle"/>).
+    /// under the game beside the view, parked till a point is on it (<see cref="Settle"/>), the game's hooks on it joined
+    /// (<see cref="Slice.Game.Game.Join"/>).
     /// </summary>
     internal void AddWorld(SurfaceZone zone)
     {
@@ -45,6 +46,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
         world.Park();
         Game.AddChild(world);
         world.AddChild(zone);
+        Game.Join(zone);
     }
 
     // ---- The worlds in play ----------------------------------------------------------------------------------------
@@ -82,6 +84,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     {
         Freeing?.Invoke(z);
         _pointsOn.Remove(z);
+        _sleepersOn.Remove(z);
         if (!IsInstanceValid(z)) return;
         if (OwnWorld.Of(z) is { } world) world.Park(); // out of play: nothing in it waits on a job again
         z.Generation.Stop();

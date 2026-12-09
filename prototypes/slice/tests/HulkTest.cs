@@ -75,7 +75,7 @@ public partial class HulkTest : Node
     public static PoiSite SiteOf(Game.Game game)
     {
         var all = game.Zone.Planet.Pois.Where(s => s.Family.Id == "crashed_freighter").ToList();
-        PoiSite site = all.Where(s => s.Instance != null && CapitalHull.Of(s.Instance.Layout) != null).OrderBy(s => game.Places.DistanceTo(s, game.Survivor.WorldFeet)).FirstOrDefault();
+        PoiSite site = all.Where(s => s.Instance != null && CapitalHull.Of(s.Instance.Layout) != null).OrderBy(s => game.Zone.Places.DistanceTo(s, game.Survivor.WorldFeet)).FirstOrDefault();
         if (site == null) GD.PrintErr($"no crashed capital hulk: {all.Count} crashed freighter sites, {all.Count(s => s.Instance != null)} with a place, {all.Count(s => s.Instance != null && CapitalHull.Of(s.Instance.Layout) != null)} with a vessel plan; forced {PoiSiting.ForceFamily}/{PoiSiting.ForceVariant}");
         return site ?? throw new InvalidOperationException("no crashed capital hulk on this world");
     }
@@ -117,14 +117,14 @@ public partial class HulkTest : Node
     {
         PoiSite site = SiteOf(_game);
         CapitalHull.HullPlan plan = CapitalHull.Of(site.Instance.Layout);
-        GD.Print($"-- {site.Family.Name} '{site.Instance.Layout.Variant?.Name}' ({site.Instance.State}), {plan.Pieces.Count} piece(s), {_game.Places.DistanceTo(site, _game.Survivor.WorldFeet):F0} m off --");
+        GD.Print($"-- {site.Family.Name} '{site.Instance.Layout.Variant?.Name}' ({site.Instance.State}), {plan.Pieces.Count} piece(s), {_game.Zone.Places.DistanceTo(site, _game.Survivor.WorldFeet):F0} m off --");
         Vector3 gate = _game.Zone.Planet.NearestCopy(new Vector3(site.Instance.Layout.EntranceCell.X + site.Origin.X + 0.5f, site.Origin.Y, site.Instance.Layout.EntranceCell.Z + site.Origin.Z + 0.5f), _game.Survivor.WorldFeet);
         gate.Y = _game.Zone.Grounds.Natural(gate.X, gate.Z) + 0.3f;
         _game.Survivor.PlaceOutside(gate.ToNumerics());
-        for (int i = 0; i < 3600 && !_game.Hulks.Down.ContainsKey(site); i++) yield return 0;
+        for (int i = 0; i < 3600 && !_game.Zone.Hulks.Down.ContainsKey(site); i++) yield return 0;
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
-        Check(_game.Hulks.Down.TryGetValue(site, out List<Vessel> wrecks) && wrecks.Count == plan.Pieces.Count, $"set down as {wrecks?.Count ?? 0} wreck(s) once the sleeper came near (built on a worker, {_game.Hulks.LastSetDownMs:F0} ms on the main thread, dressed a few pieces a tick)");
+        Check(_game.Zone.Hulks.Down.TryGetValue(site, out List<Vessel> wrecks) && wrecks.Count == plan.Pieces.Count, $"set down as {wrecks?.Count ?? 0} wreck(s) once the sleeper came near (built on a worker, {_game.Zone.Hulks.LastSetDownMs:F0} ms on the main thread, dressed a few pieces a tick)");
         if (wrecks == null || wrecks.Count == 0) yield break;
         Vessel v = wrecks.FirstOrDefault(w => w.Derelict.Hull?.CoreSlot != null) ?? wrecks[0];
 
@@ -172,8 +172,8 @@ public partial class HulkTest : Node
         Check(up > weight && stats.Powered && stats.PowerOut >= stats.PowerUse * 0.99,
             $"thrust {up / 1000:F0} MN up against {weight / 1000:F0} MN of weight, {stats.PowerOut:F0} MW for {stats.PowerUse:F0} MW drawn");
 
-        for (int i = 0; i < 1800 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-        GD.Print($"-- lifted off, the ground crumbling away (its place stood up: {_game.Places.PlaceOf(site)?.Ready ?? false}) --");
+        for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+        GD.Print($"-- lifted off, the ground crumbling away (its place stood up: {_game.Zone.Places.PlaceOf(site)?.Ready ?? false}) --");
         N.Vector3 start = v.Body.Position;
         // Its pilot throttles up: lifted by its engines, the ground it lies in crumbles through the spool-up and it climbs.
         _game.Survivor.Sit(v);

@@ -101,14 +101,14 @@ public partial class Staging
         Vector3 here = _game.Survivor.WorldFeet;
         var named = _args.GetValueOrDefault("family", "").Split(',');
         PoiSite site = _game.Zone.Planet.Pois.Where(x => named.Contains(x.Family.Id) && x.Instance?.State is not PoiGenerator.Gen.PoiState.Ruined)
-            .OrderBy(x => Array.IndexOf(named, x.Family.Id)).ThenBy(x => _game.Places.DistanceTo(x, here)).FirstOrDefault() ?? Proofed();
+            .OrderBy(x => Array.IndexOf(named, x.Family.Id)).ThenBy(x => _game.Zone.Places.DistanceTo(x, here)).FirstOrDefault() ?? Proofed();
         if (site == null)
         {
             GD.Print($"(doorway: this world has {string.Join(", ", _game.Zone.Planet.Pois.GroupBy(x => x.Family.Id).Select(g => $"{g.Key} {g.Count()}"))})");
             yield break;
         }
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         var layout = p.Inst.Layout;
         var cells = layout.ExitCells.Count > 0 ? layout.ExitCells : layout.Doorways.OrderBy(d => (new Vector3(d.Cells[0].X, 0, d.Cells[0].Z) - new Vector3(layout.EntranceCell.X, 0, layout.EntranceCell.Z)).Length()).First().Cells;
         PoiGenerator.Gen.Int3 lo = cells.Aggregate(PoiGenerator.Gen.Int3.Min), hi = cells.Aggregate(PoiGenerator.Gen.Int3.Max);

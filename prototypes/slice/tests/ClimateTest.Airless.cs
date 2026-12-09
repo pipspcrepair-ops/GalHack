@@ -21,7 +21,7 @@ public partial class ClimateTest
         GD.Print($"-- an airless world, started on: {Zone.Planet.Spec} --");
         Check(Zone.Planet.Spec.Airless && Zone.Planet.Sky.Density < SurfaceWeather.NoAir && !Zone.HasAir && Zone.Weather.Sim.IsStill && Zone.Wildlife.Sim.Creatures.Count == 0,
             $"its sky has no air (density {Zone.Planet.Sky.Density:F2}): its weather is still air and its wildlife holds nothing, as its moons' do");
-        Check(_game.Underworld != null && _game.Tool.Places != null && _game.Places.Fauna == null, "the start finished setting up all the same: places, caves and the underworld, with no creatures in them");
+        Check(_game.Tool.Places == _game.Zone.Places && _game.Zone.Places.Fauna == null, "the start finished setting up all the same: places, caves and the underworld, with no creatures in them");
         foreach (int x in OnOpenGround(Me.WorldFeet)) yield return x;
         if (!_game.Suit.Sim.Player.Gear.HelmetOn) _game.Suit.Sim.ToggleHelmet();
         foreach (int x in _drive.Wait(10)) yield return x;

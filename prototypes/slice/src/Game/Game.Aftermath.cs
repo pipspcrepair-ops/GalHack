@@ -61,7 +61,7 @@ public partial class Game
         Vector3 things = BagOf(dead, dead.Body.Zone, feet)?.Position ?? feet; // (what there is to go through)
         foreach (LifePatch p in patch.Patches) Brain.TargetDied(p.Sim, dead.Target, p.PatchLocal(things));
         foreach (DeepSite site in patch.Sites) Brain.TargetDied(site.Sim, site.FrameOf(dead.Target), site.Local(things));
-        foreach (Town t in _towns) t.StandDown();
+        foreach (Town t in dead.Body.Zone.Places.Met) t.StandDown();
         return body;
     }
 

@@ -127,7 +127,7 @@ public partial class BodyTest : Node
 
     /// <summary>Whether a ray's hit is this piece (by the place's own resolution of the body and shape).</summary>
     static bool Meets(Game.Game game, Godot.Collections.Dictionary ray, DecoHit h) =>
-        ray.Count > 0 && game.Places.Resolve(ray["collider"].AsGodotObject(), (Vector3)ray["position"], (Vector3)ray["normal"], out PoiPlaces.Hit r, (int)ray["shape"]) && r.Piece?.Index == h.Index && r.Piece.Room == h.Room;
+        ray.Count > 0 && game.Zone.Places.Resolve(ray["collider"].AsGodotObject(), (Vector3)ray["position"], (Vector3)ray["normal"], out PoiPlaces.Hit r, (int)ray["shape"]) && r.Piece?.Index == h.Index && r.Piece.Room == h.Room;
 
     /// <summary>A short ray in at a piece's middle from the first side that meets the piece itself.</summary>
     static (Vector3 From, Vector3 To) Aim(Game.Game game, DecoHit h)
@@ -150,7 +150,7 @@ public partial class BodyTest : Node
             foreach (int x in drive.UntilPlaying()) yield return x;
             PoiSite site = null;
             List<(PlaceRoom Room, int Index)> picks = null;
-            foreach (PoiSite s in game.Zone.Planet.Pois.OrderBy(s => game.Places.DistanceTo(s, game.Start)).Take(150))
+            foreach (PoiSite s in game.Zone.Planet.Pois.OrderBy(s => game.Zone.Places.DistanceTo(s, game.Start)).Take(150))
             {
                 var memory = new PlaceMemory(s);
                 memory.Rooms = Decor.Shared.Plan(memory);
@@ -174,7 +174,7 @@ public partial class BodyTest : Node
             for (int k = 0; k < Kinds.Length; k++)
                 while (hits.Count == k && watch.Elapsed.TotalSeconds < 240)
                 {
-                    place = game.Places.PlaceOf(site);
+                    place = game.Zone.Places.PlaceOf(site);
                     var (room, index) = picks[k];
                     DecoPlacement pl = room.Plan.Placements[index];
                     if (moved != k)
@@ -256,7 +256,7 @@ public partial class BodyTest : Node
                         q.Transform = new Transform3D(Basis.Identity, from + q.Motion * cast[1]);
                         var rest = space.GetRestInfo(q);
                         if (rest.Count == 0 || GodotObject.InstanceFromId((ulong)rest["collider_id"]) is not CollisionObject3D body
-                            || !(game.Places.Resolve(body, q.Transform.Origin, Vector3.Up, out PoiPlaces.Hit r, (int)rest["shape"]) && r.Piece?.Index == h.Index && r.Piece.Room == h.Room)) continue;
+                            || !(game.Zone.Places.Resolve(body, q.Transform.Origin, Vector3.Up, out PoiPlaces.Hit r, (int)rest["shape"]) && r.Piece?.Index == h.Index && r.Piece.Room == h.Room)) continue;
                         tried++;
                         float off = MathF.Abs((cast[0] - want[0]) * q.Motion.Length());
                         if (off <= Tolerance) matched++;

@@ -112,13 +112,13 @@ public partial class AttachTest : Node
             yield break;
         }
         wanted.Have();
-        List<Vessel> down = _game.Hulks.SetDown(site);
+        List<Vessel> down = _game.Zone.Hulks.SetDown(site);
         if (!Check(down.Count > 0, $"the {site.Family.Name}'s hulk set down at its site ({down.Count} piece(s))")) yield break;
         foreach (int x in drive.Wait(3)) yield return x;
-        List<Vessel> all = _game.Hulks.Down.Values.SelectMany(l => l).ToList();
+        List<Vessel> all = _game.Zone.Hulks.Down.Values.SelectMany(l => l).ToList();
         foreach (Vessel hulk in all) start.Remove(hulk);
         foreach (Vessel hulk in all) Gone(start, hulk, $"a freed hulk piece ({hulk.Name})");
-        Check(_game.Hulks.Down.Values.All(l => l.Count == 0), $"every site's record of its hulks is empty once they are freed ({all.Count} freed)");
+        Check(_game.Zone.Hulks.Down.Values.All(l => l.Count == 0), $"every site's record of its hulks is empty once they are freed ({all.Count} freed)");
     }
 
     /// <summary>A small coreless wreck set down on the moon's ground as a hulk is, then freed: no list of the moon's holds it.</summary>
@@ -165,7 +165,7 @@ public partial class AttachTest : Node
         if (w.Weather.Bridge?.Tracks(v.Body) == true) held.Add("weather forces");
         if (w is OrbitZone o && o.Wrecks.Contains(v)) held.Add("orbit's wrecks");
         if (_game.Spaceflight.Fades(v)) held.Add("wreck fades");
-        if (_game.Hulks.Down.Values.Any(list => list.Contains(v))) held.Add("crash site's hulks");
+        if (_game.Zone.Hulks.Down.Values.Any(list => list.Contains(v))) held.Add("crash site's hulks");
         Check(held.Count == 0, $"{what} is gone from every list ({(held.Count == 0 ? "none holds it" : "still in its " + string.Join(", ", held))})");
     }
 }

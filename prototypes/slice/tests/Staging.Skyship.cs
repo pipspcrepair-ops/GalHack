@@ -24,9 +24,9 @@ public sealed partial class Staging
         System.IO.Directory.CreateDirectory(dir);
         _game.Zone.Wildlife.Frozen = true;
         _game.Visor.Visible = false;
-        for (int i = 0; i < 600 && _game.Sky.Ship == null && _game.Sky.Missing == null; i++) yield return 0;
-        Skyship ship = _game.Sky.Ship;
-        if (ship == null) { GD.PrintErr($"skyship: none ({_game.Sky.Missing})"); yield break; }
+        for (int i = 0; i < 600 && _game.Zone.Traffic.Ship == null && _game.Zone.Traffic.Missing == null; i++) yield return 0;
+        Skyship ship = _game.Zone.Traffic.Ship;
+        if (ship == null) { GD.PrintErr($"skyship: none ({_game.Zone.Traffic.Missing})"); yield break; }
         Vessel v = ship.Vessel;
         ship.Stay(120f); // landed for the first shot
         var sky = _game.Zone.Sky;
@@ -34,7 +34,7 @@ public sealed partial class Staging
         _game.ClockScale = 0;
 
         // Landed by its home place: from the ground off its flank, the place beyond it.
-        Vector3 at = v.Body.Position.ToGodot(), home = _game.Sky.CentreOf(ship.At, v.Body.Position).ToGodot();
+        Vector3 at = v.Body.Position.ToGodot(), home = _game.Zone.Traffic.CentreOf(ship.At, v.Body.Position).ToGodot();
         Vector3 away = (at - home) with { Y = 0f };
         away = away.LengthSquared() > 1f ? away.Normalized() : Vector3.Back;
         Vector3 side = away.Cross(Vector3.Up).Normalized();

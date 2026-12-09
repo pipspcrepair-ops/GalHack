@@ -83,7 +83,7 @@ public partial class HazardTest : Node
             Vector3 start = game.Start;
             PoiSite site = null;
             (PlaceRoom Room, int First, int Next) pair = default;
-            foreach (PoiSite s in game.Zone.Planet.Pois.OrderBy(s => game.Places.DistanceTo(s, start)).Take(30))
+            foreach (PoiSite s in game.Zone.Planet.Pois.OrderBy(s => game.Zone.Places.DistanceTo(s, start)).Take(30))
             {
                 var memory = new PlaceMemory(s);
                 memory.Rooms = Decor.Shared.Plan(memory);
@@ -117,7 +117,7 @@ public partial class HazardTest : Node
             var watch = Stopwatch.StartNew();
             while (watch.Elapsed.TotalSeconds < 90)
             {
-                place = game.Places.PlaceOf(site);
+                place = game.Zone.Places.PlaceOf(site);
                 if (place is { Ready: true })
                 {
                     a = place.Pieces().FirstOrDefault(h => h.Room.Module == pair.Room.Module && h.Index == pair.First);
@@ -135,20 +135,20 @@ public partial class HazardTest : Node
             // A bolt's hurt, as the tool's shot lands it: through the place's own resolution of what was hit.
             double health = game.Suit.Vitals.Health;
             float off = (game.Survivor.WorldFeet + Vector3.Up * 0.9f).DistanceTo(a.Node.GlobalPosition + Vector3.Up * (a.Piece.Height * 0.5f));
-            int blocks = place.Memory.BlockDamage.Count, explosions = game.Places.Explosions;
+            int blocks = place.Memory.BlockDamage.Count, explosions = game.Zone.Places.Explosions;
             var bodyAt = a.Node.GlobalPosition + Vector3.Up * 0.3f;
             // The way the tool's ray meets it: down onto the piece from above, the body and shape that answer.
             var down = PhysicsRayQueryParameters3D.Create(bodyAt + Vector3.Up * (a.Piece.Height + 1f), bodyAt - Vector3.Up * 0.2f, Layers.World | Layers.Scenery);
             var met = game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(down);
             PoiPlaces.Hit hit = default;
-            Check(met.Count > 0 && game.Places.Resolve(met["collider"].AsGodotObject(), bodyAt, Vector3.Up, out hit, (int)met["shape"]) && hit.Piece?.Index == a.Index, $"a shot at the {a.Piece.Name} lands on it");
+            Check(met.Count > 0 && game.Zone.Places.Resolve(met["collider"].AsGodotObject(), bodyAt, Vector3.Up, out hit, (int)met["shape"]) && hit.Piece?.Index == a.Index, $"a shot at the {a.Piece.Name} lands on it");
             float shots = 0f;
-            while (game.Places.Explosions == explosions && shots < 40)
+            while (game.Zone.Places.Explosions == explosions && shots < 40)
             {
-                game.Places.Shot(hit, game.Zone.Data.Rules.Tool.ShotDamage);
+                game.Zone.Places.Shot(hit, game.Zone.Data.Rules.Tool.ShotDamage);
                 shots++;
             }
-            Check(game.Places.Explosions == explosions + 1 && !a.Node.Visible, $"shot through its {a.Piece.Hp} hit points ({shots} shots) it goes up, and is gone");
+            Check(game.Zone.Places.Explosions == explosions + 1 && !a.Node.Visible, $"shot through its {a.Piece.Hp} hit points ({shots} shots) it goes up, and is gone");
             Check(b.Node.Visible, "its neighbour isn't set off in the same instant");
             Check(place.Memory.BlockDamage.Count > blocks || place.Memory.Modified, $"the place's blocks round it take the blast ({place.Memory.BlockDamage.Count - blocks} hurt)");
             // Game time, not the wall clock: under --fixed-fps a headless frame can take far less than its 1/60 s.
@@ -157,7 +157,7 @@ public partial class HazardTest : Node
             foreach (int x in drive.Wait(3)) yield return x;
             Check(game.Suit.Vitals.Health < health, $"the survivor beside it is hurt ({health:F0} to {game.Suit.Vitals.Health:F0} health, {off:F1} m from it, reach {a.Piece.Blast.Radius:F1} m)");
             while (b.Node.Visible && GameSecondsSince() < 3) yield return 0;
-            Check(!b.Node.Visible && game.Places.Explosions >= explosions + 2 && GameSecondsSince() >= PoiPlaces.ChainDelay * 0.8f,
+            Check(!b.Node.Visible && game.Zone.Places.Explosions >= explosions + 2 && GameSecondsSince() >= PoiPlaces.ChainDelay * 0.8f,
                 $"and a moment later its neighbour, the {b.Piece.Name}, follows ({GameSecondsSince():F2} s on)");
             game.QueueFree();
             yield break;

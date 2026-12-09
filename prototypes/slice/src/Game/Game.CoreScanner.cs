@@ -34,9 +34,8 @@ public partial class Game
             float a = Mathf.Clamp((range - from.DistanceTo(at)) / CoreFade, 0f, 1f);
             if (a > 0f) found.Add(new CoreSighting(at, a));
         }
-        if (Places != null)
-            foreach (var p in Places.Standing)
-                if (p.CoreStands) Add(p.WorldOf(p.Inst.CoreCell));
+        foreach (var p in Zone.Places.Standing)
+            if (p.CoreStands) Add(p.WorldOf(p.Inst.CoreCell));
         foreach (Vessel v in Zone.Vessels)
             if (v.Structure.Core is GalHack.Structures.Int3 core) Add(v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, core)));
         return found;

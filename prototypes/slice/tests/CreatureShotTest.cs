@@ -260,8 +260,8 @@ public partial class CreatureShotTest : FocusScene
         var here = walk.Here(place, nav);
         var cell = nav.Reachable(here).Where(q => q.Y == here.Y && new Vector2(q.X - here.X, q.Z - here.Z).Length() is > 5f and < 10f).OrderBy(_ => Rolled.Next()).FirstOrDefault(PoiGenerator.Gen.Int3.Zero);
         if (cell == PoiGenerator.Gen.Int3.Zero) { new Wanted($"floor 5 to 10 m from the {site.Family.Id}'s way in").Lacked(World.ToString()); yield break; }
-        Species prowler = _game.Places.Fauna.Fauna.For(DeepRole.Prowler, PoiTheme.Industrial, 0);
-        prowler = _game.Places.Fauna.Fauna.Fitted(prowler, 1.5f, 3f) ?? prowler;
+        Species prowler = _game.Zone.Places.Fauna.Fauna.For(DeepRole.Prowler, PoiTheme.Industrial, 0);
+        prowler = _game.Zone.Places.Fauna.Fauna.Fitted(prowler, 1.5f, 3f) ?? prowler;
         GD.Print($"  (set-up: a {prowler.CommonName} set down at {cell} of the {site.Family.Id}, {new Vector2(cell.X - here.X, cell.Z - here.Z).Length():F1} m from the sleeper, facing them; the place's own creatures held still; health kept up)");
         foreach (Creature c in s.Sim.Creatures.ToList()) s.Sim.Remove(c);
         Creature hunter = s.Sim.SpawnIn(prowler, rooms, new Vector3(cell.X + 0.5f, cell.Y + 0.3f, cell.Z + 0.5f));
@@ -286,33 +286,10 @@ public partial class CreatureShotTest : FocusScene
     IEnumerable<int> Cave()
     {
         Vector3 c0 = _game.Bunker.Outside; // (round the start, wherever the walk before left the sleeper)
-        var source = _game.Zone.Planet.Source;
         var tried = new List<Vector3>();
-        // Something living in a cave round you (a cave's spawns are never in your sight: one can be filled with nothing, so the next).
-        int Living() => W.Sites.Where(s => s.GetParent() == _game.Caves && s.GlobalPosition.DistanceTo(Feet) < 40f).Sum(s => s.Sim.Creatures.Count);
-        for (float r = 20f; r < 900f && Living() == 0 && tried.Count < 8; r += 12f)
-            for (int a = 0; a < 24 && Living() == 0 && tried.Count < 8; a++)
-            {
-                float px = c0.X + MathF.Cos(a * MathF.Tau / 24f) * r, pz = c0.Z + MathF.Sin(a * MathF.Tau / 24f) * r, h = _game.Zone.Grounds.Natural(px, pz);
-                int x = (int)MathF.Floor((float)Planets.Gen.Mathx.WrapX(px, _game.Zone.Planet.Width)), z = (int)MathF.Floor((float)Planets.Gen.Mathx.Wrap(pz, _game.Zone.Planet.Height));
-                for (float d = 6f; d < 34f; d += 1f)
-                {
-                    int y = (int)MathF.Floor(h - d);
-                    // A floor with head room and room about it (a chamber, not a crack: the finder fills the roomiest round you).
-                    if (!(source.CellDensity(x, y - 1, z) > 0f && Enumerable.Range(0, 4).All(k => source.CellDensity(x, y + k, z) < 0f)
-                          && new[] { (2, 0), (-2, 0), (0, 2), (0, -2) }.All(o => source.CellDensity(x + o.Item1, y + 1, z + o.Item2) < 0f))) continue;
-                    // A chamber under a place or too shallow to count as underground: the next one out, as a player would try.
-                    if (tried.Any(t => t.DistanceTo(new Vector3(px, y, pz)) < 50f)) break;
-                    tried.Add(new Vector3(px, y, pz));
-                    _game.Survivor.PlaceOutside(new Vector3(px, y + 0.4f, pz).ToNumerics());
-                    int found = _game.Caves.Found;
-                    for (int i = 0; i < 600 && _game.Caves.Found == found; i++) yield return 0;
-                    // (Its creatures are put down on a worker once it is found: by the clock.)
-                    for (var sw = System.Diagnostics.Stopwatch.StartNew(); _game.Caves.Found > found && sw.Elapsed.TotalSeconds < 10 && Living() == 0;) yield return 0;
-                    break;
-                }
-            }
+        int Living() => CaveSeat.Living(_game);
+        foreach (int x in CaveSeat.Into(_game, c0, tried)) yield return x;
         if (tried.Count == 0) { new Wanted("cave within 900 m of the start").Lacked(World.ToString()); yield break; }
-        Check(_game.Caves.Found > 0 && Living() > 0, $"set down in a chamber of the planet's own (the {tried.Count} tried, the last {tried[^1].DistanceTo(c0):F0} m off), it is found round you and something lives in it: {Living()} creatures, {_game.Caves.Found} caves found; the search took {_game.Caves.WorstMs:F1} ms at worst, on a worker");
+        Check(_game.Zone.Caves.Found > 0 && Living() > 0, $"set down in a chamber of the planet's own (the {tried.Count} tried, the last {tried[^1].DistanceTo(c0):F0} m off), it is found round you and something lives in it: {Living()} creatures, {_game.Zone.Caves.Found} caves found; the search took {_game.Zone.Caves.WorstMs:F1} ms at worst, on a worker");
     }
 }

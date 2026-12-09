@@ -240,7 +240,7 @@ public partial class ClimateTest
             Place p = null;
             for (int i = 0; i < 60 * 40 && p is not { Ready: true }; i++)
             {
-                p = _game.Places.PlaceOf(site);
+                p = _game.Zone.Places.PlaceOf(site);
                 yield return 0;
             }
             if (p is not { Ready: true }) continue;

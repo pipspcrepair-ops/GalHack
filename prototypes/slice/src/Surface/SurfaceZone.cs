@@ -314,6 +314,10 @@ public partial class SurfaceZone : Node3D
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
         Streamer.AddSolidSource(points => Infra.WantSolids(Streamer.Arrivals, points)); // its solids on the world's ticks, after the ground's
+        MakePlaces();
+        Pois.Keeps = Places.Keeps;
+        Infra.WreckSolid += Places.WreckSolid;
+        Light.Places = () => Places.Standing;
         if (!MakeLater) Make();
     }
 
@@ -367,6 +371,7 @@ public partial class SurfaceZone : Node3D
         Infra.Broke += foot => { if (Dust != null) Dust.Puff(foot, Grit(foot), 1.4f); }; // it crumbles away with its ground
         Edits.Edited += edit => DugDry(edit.Removed);
         Edits.Edited += edit => Wildlife.Dug(edit.Removed); // what stood over it falls in
+        Edits.Edited += edit => Places.Dug(edit.Removed); // a town's people over it fall in
         Edits.Edited += _ => Light.Touch();
         Physics.Terrain = Edits;
         Grounds.Add(Planet.Terrain);
@@ -392,6 +397,7 @@ public partial class SurfaceZone : Node3D
         // In one piece: each reads the other as it steps (the wind on the creatures, the creatures in the wind).
         Weather.SetWorld();
         Wildlife.SetWorld(Planet, landing);
+        PlacesLive();
         yield return "weather and wildlife";
     }
 

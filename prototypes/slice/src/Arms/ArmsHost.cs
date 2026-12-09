@@ -427,22 +427,20 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 }
             }
         }
-        PoiPlaces places = Game.Places;
-        if (places != null)
-            foreach (Town t in places.Towns)
+        foreach (Town t in Zone.Places.Towns)
+        {
+            foreach (Town.Person p in t.People)
             {
-                foreach (Town.Person p in t.People)
-                {
-                    if (p.Dead || p == source) continue;
-                    Vector3 at = t.World(p.Pos) + Vector3.Up;
-                    if (!ShotPool.InCone(o, nd, cos, cone.Range, at.ToNumerics()) || SolidBetween(origin, at)) continue;
-                    ConeHits++;
-                    PersonHits++;
-                    t.Hit(p, at, dir, 0.3f, Slice.Game.Game.EndOf(d.Kill));
-                    t.Struck(p, d.Damage, d.Class, source);
-                    Dealt?.Invoke(HitKind.Person, p, d.Damage);
-                }
+                if (p.Dead || p == source) continue;
+                Vector3 at = t.World(p.Pos) + Vector3.Up;
+                if (!ShotPool.InCone(o, nd, cos, cone.Range, at.ToNumerics()) || SolidBetween(origin, at)) continue;
+                ConeHits++;
+                PersonHits++;
+                t.Hit(p, at, dir, 0.3f, Slice.Game.Game.EndOf(d.Kill));
+                t.Struck(p, d.Damage, d.Class, source);
+                Dealt?.Invoke(HitKind.Person, p, d.Damage);
             }
+        }
         // A worm mass in the wedge catches.
         foreach (DeepSite s in w.Sites)
             foreach (WormMass m in s.Sim.Masses)
@@ -1009,17 +1007,15 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             BlockHits++;
             Dealt?.Invoke(HitKind.Block, v, blast.Damage * blast.Blocks);
         }
-        PoiPlaces places = Game.Places;
-        if (places != null)
-            foreach (Town t in places.Towns)
+        foreach (Town t in Zone.Places.Towns)
+        {
+            foreach (Town.Person person in t.People)
             {
-                foreach (Town.Person person in t.People)
-                {
-                    if (person.Dead) continue;
-                    float d = t.World(person.Pos).DistanceTo(p);
-                    if (d < r) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), 1f - d / r, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * (1f - d / r), DamageClass.Explosive, s.Source); PersonHits++; caught++; if (person.Dead) killed++; }
-                }
+                if (person.Dead) continue;
+                float d = t.World(person.Pos).DistanceTo(p);
+                if (d < r) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), 1f - d / r, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * (1f - d / r), DamageClass.Explosive, s.Source); PersonHits++; caught++; if (person.Dead) killed++; }
             }
+        }
         BlastWorld(p, n, blast, hulls);
         if (caught > 0) Confirm(s.Source as Sleeper, killed > 0);
         Fx.Blast(p, r * 0.55f);

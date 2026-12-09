@@ -7,6 +7,7 @@ using GalHack.Physics.Engine;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Places;
+using Slice.Surface;
 using Slice.Ui;
 using Slice.Vessels;
 using Layers = GalHack.Physics.Layers;
@@ -15,128 +16,88 @@ using Survivor = Slice.Player.Survivor;
 namespace Slice.Game;
 
 /// <summary>
-/// The planet's places as part of the game: they stand up as real structures as you come near
-/// (<see cref="PoiPlaces"/>), E opens their doors and their caches,
-/// the Sleeper tool salvages them and breaks their hidden walls, ladders and lift shafts carry
-/// you, their creatures and caves live and hunt, and their towns go about their day.
+/// Each world's places as part of the game (their stack is the world's own: <see cref="SurfaceZone.Places"/>): E opens their doors
+/// and their caches, the Sleeper tool salvages them and breaks their hidden walls, ladders and lift shafts carry you, and their
+/// towns' guns, falls and blasts reach the game.
 /// </summary>
 public partial class Game
 {
-    public PoiPlaces Places { get; private set; }
-
-    /// <summary>The crashed capital ships, set down as real vessels as the survivor nears them.</summary>
-    public Hulks Hulks { get; private set; }
-
-    /// <summary>The start world's lone trader or scout in the sky.</summary>
-    public SkyTraffic Sky { get; private set; }
-    public Caves Caves { get; private set; }
-    /// <summary>What lives in the sewers and drains under the start town.</summary>
-    public Underworld Underworld { get; private set; }
-
     /// <summary>Door blocks on bases and vessels: the same doors, E and sliding leaves, opening for you on your own.</summary>
     public BlockDoors Doors { get; private set; }
 
     /// <summary>Force fields on every structure, placed ones and the open outer doors' own.</summary>
     public ForceFields Fields { get; private set; }
 
-    readonly HashSet<Town> _towns = new();
-
-    void SetUpPlaces()
+    void SetUpDoors()
     {
-        PlaceRules rules = PlaceRules.Shared;
-        Places = new PoiPlaces
-        {
-            Name = "Places", Zone = Zone, Points = () => Worlds.PointsOn(Zone), Sleepers = SleepersFaction,
-            BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs, AheadSeconds = rules.AheadSeconds,
-            Fauna = !Zone.HasLife || Zone.Wildlife.Life == null ? null : new PlaceFauna.Deep(Zone.Wildlife.Life, Zone.Planet, Zone.Wildlife.Livable) { Paths = Zone.Paths }, // no creatures on an airless world (its people are still planned)
-        };
-        Zone.AddChild(Places);
-        Zone.AddChild(new RuinLoot { Name = "Ruin loot", Zone = Zone, Places = Places });
-        Hulks = new Hulks { Name = "Hulks", Zone = Zone, Places = Places };
-        Zone.AddChild(Hulks);
-        Sky = new SkyTraffic { Name = "SkyTraffic", Zone = Zone, Focus = () => Local.Body.WorldFeet, Eye = () => Camera.GlobalPosition };
-        Zone.AddChild(Sky);
-        Caves = new Caves
-        {
-            Name = "Caves", Zone = Zone, Feet = () => Local.Body.WorldFeet, Look = () => Local.Body.WorldLook(), Deep = Places.Fauna,
-            OnFoot = () => Local.Body.Seated == null && Local.Body.Body.Frame == null && !Local.Suit.Dead,
-            Indoors = () => Places.PlaceAt(Local.Body.WorldFeet) != null || Bunker.Inside(Local.Body.WorldFeet, Zone),
-            // The bunker is dug rock, but it is not a cave: no cave creature is put in it, nor in rock near it.
-            Keep = p => Bunker != null && Bunker.Over(p, Slice.Start.Bunker.KeepClear),
-        };
-        Zone.AddChild(Caves);
-        Underworld = new Underworld { Name = "Underworld", Zone = Zone, Feet = () => Local.Body.WorldFeet, Look = () => Local.Body.WorldLook(), Deep = Places.Fauna };
-        Zone.AddChild(Underworld);
         Doors = new BlockDoors { Name = "BlockDoors", Zone = Zone, Feet = () => Local.Body.WorldFeet };
         Zone.AddChild(Doors);
         Fields = new ForceFields { Name = "ForceFields", ZoneOf = () => Zone, Feet = () => Local.Body.WorldFeet, Doors = Doors };
         AddChild(Fields);
-        Zone.Wildlife.SolidAt = Places.SolidAt;
-        Zone.Placement.Places = Places.SolidAt;
-        Zone.Wildlife.StandingAt = p => Places.TownHolding(p, BandReach)?.Standing ?? 0f;
-        Zone.Light.Places = () => Places.Standing;
-        Places.WallBroken += (p, s) => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, p.WorldOf(s.WallCells[0], 1f), 0.5f, -2f);
-        Places.Stood += OnPlaceStood;
-        Places.Exploded += OnExploded;
     }
 
-    /// <summary>Every shot, blow and blast (yours, a structure's guns, anyone's) is heard by the towns standing in earshot.</summary>
-    void OnLoud(Vector3 at, float radius, Vector3 dir, object by)
+    /// <summary>
+    /// The game's hooks on a world's places, joined as the world comes into play (<see cref="Slice.Worlds.WorldManager.AddWorld"/>),
+    /// the same for every world: its towns' guns and falls, its blasts, and every shot and blow its towns hear. The world holds
+    /// them (nothing of it is kept here), so they go with it.
+    /// </summary>
+    internal void Join(SurfaceZone world)
     {
-        foreach (Town t in _towns) t.Gunfire(at, radius, dir, by);
+        world.Places.TownMet += t => OnTownMet(world, t);
+        world.Places.Exploded += (at, radius, damage) => OnExploded(world, at, radius, damage);
+        world.Wildlife.Loud += (at, radius, dir, by) =>
+        {
+            foreach (Town t in world.Places.Met) t.Gunfire(at, radius, dir, by); // every town in earshot hears it
+        };
     }
-
-    /// <summary>Ground dug: a town's people over it fall in.</summary>
-    void OnDug(GalHack.Terrain.PlanetEdit edit) => Places.Dug(edit.Removed);
 
     /// <summary>The share of a hazard's damage the survivor takes: a suit stands it better than a wall.</summary>
     const float BlastOnSurvivor = 0.5f;
 
     /// <summary>
-    /// A hazard went up in a place (a blasting crate, a fuel drum, gas): a flash, a bang and a cloud of grit,
-    /// and every sleeper, creature and structure within its reach takes it by how near they are, as
-    /// a structure's blocks do (the place's own blocks already have). Its neighbours follow on their own.
+    /// A hazard went up in a world's place (a blasting crate, a fuel drum, gas): a flash, a bang and a cloud of grit, and every
+    /// sleeper, creature and structure of that world within its reach takes it by how near they are, as a structure's blocks do
+    /// (the place's own blocks already have). Its neighbours follow on their own.
     /// </summary>
-    void OnExploded(Vector3 at, float radius, float damage)
+    void OnExploded(SurfaceZone world, Vector3 at, float radius, float damage)
     {
         float Falloff(float d) => 1f - d / radius * 0.75f;
         foreach (Slice.Player.Sleeper s in Sleepers)
         {
             float near = (s.Body.WorldFeet + Vector3.Up * 0.9f).DistanceTo(at);
-            if (s.Body.Zone == Places.Zone && near < radius) s.Hurt(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit, at);
+            if (s.Body.Zone == world && near < radius) s.Hurt(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit, at);
         }
         var caught = new List<Wildlife.Creature>();
-        for (int i = 0; i < Zone.Wildlife.SimCount; i++) caught.AddRange(Zone.Wildlife.SimAt(i, out _).Creatures);
+        for (int i = 0; i < world.Wildlife.SimCount; i++) caught.AddRange(world.Wildlife.SimAt(i, out _).Creatures);
         foreach (Wildlife.Creature c in caught)
         {
-            float d = Zone.Wildlife.WorldOf(c).DistanceTo(at);
-            if (!c.Dead && d < radius) Zone.Wildlife.Damage(c, damage * Falloff(d), source: null);
+            float d = world.Wildlife.WorldOf(c).DistanceTo(at);
+            if (!c.Dead && d < radius) world.Wildlife.Damage(c, damage * Falloff(d), source: null);
         }
         var point = new System.Numerics.Vector3(at.X, at.Y, at.Z);
-        foreach (Vessel v in Zone.Vessels)
+        foreach (Vessel v in world.Vessels)
             if (v.DistanceFromHull(v.Body.ToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage);
         var rng = new RandomNumberGenerator();
         for (int i = 0; i < 5; i++)
-            Zone.Dust?.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);
-        Zone.Dust?.Sparks(at, Vector3.Up, new Color(1f, 0.62f, 0.25f));
-        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Boom, at, 0.75f, 6f);
+            world.Dust?.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);
+        world.Dust?.Sparks(at, Vector3.Up, new Color(1f, 0.62f, 0.25f));
+        world.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Boom, at, 0.75f, 6f);
         SoundCues.Cue(at, 1.5f);
         var flash = new OmniLight3D { Name = "Blast flash", LightColor = new Color(1f, 0.72f, 0.4f), LightEnergy = 10f, OmniRange = radius * 3f };
-        Zone.AddChild(flash);
+        world.AddChild(flash);
         flash.GlobalPosition = at;
         Tween fade = flash.CreateTween();
         fade.TweenProperty(flash, "light_energy", 0f, 0.45f);
         fade.TweenCallback(Callable.From(flash.QueueFree));
     }
 
-    void OnPlaceStood(Place p)
+    void OnTownMet(SurfaceZone world, Town t)
     {
-        if (p.Memory.Town is not Town t || !_towns.Add(t)) return;
         t.Aimed += from =>
         {
             Visor.Threat(from);
             Alerts.Attack("hostile", from);
-            Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, from, 0.5f, -4f);
+            world.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, from, 0.5f, -4f);
         };
         // Their own weapon, fired (or swung) from their own hands at you or at whatever they're fighting: the same shots and blows as the player's.
         t.ShotFired += (who, def, muzzle, dir, unsteady, meant) => Arms?.FireFrom(def, muzzle, dir, unsteady, who, who.Now > 0.6f, who.Model, meant);
@@ -162,7 +123,7 @@ public partial class Game
     public bool Sheltered(Vector3 feet)
     {
         if (feet.Y < Zone.Grounds.Natural(feet.X, feet.Z) - 2.5f) return true;
-        return Places?.PlaceAt(feet) is Place p && p.Roofed(feet);
+        return Zone.Places.PlaceAt(feet) is Place p && p.Roofed(feet);
     }
 
     /// <summary>
@@ -186,15 +147,16 @@ public partial class Game
         {
             s.Legs.Climb = ClimbMode.Ladder;
             s.Legs.Ladder = built;
-            if (Places != null && s.Body.Frame == null) foreach (Place p in Places.Standing) p.Ride(-1, 0f);
+            if (s.Body.Frame == null) foreach (Place p in s.Zone.Places.Standing) p.Ride(-1, 0f);
             return;
         }
         s.Legs.Ladder = default;
-        if (Places == null || s.Body.Frame != null) { s.Legs.Climb = ClimbMode.None; return; }
-        ClimbMode mode = Places.ClimbAt(s.WorldFeet, s.Body.Shape.Height, out Place place, out int lift, out LadderHold ladder);
+        if (s.Body.Frame != null) { s.Legs.Climb = ClimbMode.None; return; }
+        PoiPlaces places = s.Zone.Places;
+        ClimbMode mode = places.ClimbAt(s.WorldFeet, s.Body.Shape.Height, out Place place, out int lift, out LadderHold ladder);
         s.Legs.Climb = mode;
         s.Legs.Ladder = ladder;
-        foreach (Place p in Places.Standing) p.Ride(p == place && mode == ClimbMode.Shaft ? lift : -1, place == p ? p.FromWorld(s.WorldFeet).Y : 0f);
+        foreach (Place p in places.Standing) p.Ride(p == place && mode == ClimbMode.Shaft ? lift : -1, place == p ? p.FromWorld(s.WorldFeet).Y : 0f);
         if (mode != ClimbMode.Shaft || s.Legs.Vertical != 0f) return;
         float y = place.FromWorld(s.WorldFeet).Y, stop = place.NearestStop(lift, y);
         s.Legs.Vertical = Mathf.Clamp((stop + 0.05f - y) * 1.5f, -0.5f, 0.5f);

@@ -650,7 +650,7 @@ public partial class GalaxyTest : Node
         StarSystem system = _game.Surface.Planet.StarSystem;
         Check(system.StarKey == s.Galaxy.SystemSeed(s.Home), "and the system model is built from that star's own catalogue seed");
         var crashed = _game.Surface.Planet.Pois.Where(p => p.Family.Id == "crashed_freighter").ToList();
-        Check(crashed.Count == 0, $"no crashed ship on this start world: {crashed.Count} crashed-freighter sites{(crashed.Count > 0 ? $", the nearest {crashed.Min(p => _game.Places.DistanceTo(p, _game.Survivor.WorldFeet)):F0} m off" : "")}");
+        Check(crashed.Count == 0, $"no crashed ship on this start world: {crashed.Count} crashed-freighter sites{(crashed.Count > 0 ? $", the nearest {crashed.Min(p => _game.Zone.Places.DistanceTo(p, _game.Survivor.WorldFeet)):F0} m off" : "")}");
         Check(system.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8 && system.Meets(_game.Place.Set) == null, "with all a start system promises");
         GD.Print($"timings: galaxy made in {s.MakeMs:F0} ms and sky baked in {s.BakeMs:F0} ms on workers; {s.UploadMs:F1} ms on the main thread to upload {s.TextureBytes / 1024} KB");
         Check(s.UploadMs < 12.0, "the upload is no visible hitch: one texture a frame");

@@ -30,7 +30,7 @@ public partial class PlacePerf
         // (UntilPlaying waits ten ticks past the world showing: the clock below starts at that frame.)
         double load = _loading.Elapsed.TotalSeconds;
         var zone = _game.Zone;
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         zone.Weather.Bridge.Calm = true;
         Harness.TimeOfDay(zone, 0.4);
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
@@ -110,7 +110,7 @@ public partial class PlacePerf
     int Unstood(float range, Vector3 from)
     {
         var zone = _game.Zone;
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         float stand = places.BuildRadius * DetailReach.StandScale;
         float mid = DetailReach.Toward(zone.Pois.MidRadius), city = DetailReach.Toward(zone.Pois.CityMidRadius);
         int count = 0;
