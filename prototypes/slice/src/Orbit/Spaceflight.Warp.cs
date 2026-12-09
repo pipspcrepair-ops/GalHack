@@ -157,7 +157,7 @@ public partial class Spaceflight
         {
             o.Space.Show(false, 0f);
             o.Space.Light(0f);
-            foreach (Celestial c in o.Bodies.Concat(o.Neighbours))
+            foreach (Celestial c in o.Bodies)
                 if (c.Globe != null) c.Globe.Visible = false; // its globes hang outside the zone (the far land from its surfaces): none stays in another orbit's view
         }
         from.Visible = false;
@@ -245,7 +245,7 @@ public partial class Spaceflight
 
         public void Dropped(Spaceflight flight)
         {
-            if (_made) flight.Worlds.Unmake(_making); // started for this warp: it goes with it (a flight near it starts it again)
+            if (_made) flight.Worlds.Unmake(_making); // started for this warp: it goes with it (the next jump there starts it again)
             LetGo();
         }
 

@@ -51,23 +51,6 @@ public partial class OrbitZone
         return c;
     }
 
-    /// <summary>
-    /// The anchor of an orbit world this one touches (<see cref="Slice.Worlds.WorldManager.Touches"/>), seen from here: its one
-    /// globe drawn whole where the system has it, so it looks the same from either side of the seam between them. Not solid
-    /// here and never landed on from here: flying to it crosses into its own world first.
-    /// </summary>
-    public void See(Celestial other)
-    {
-        if (Neighbours.Exists(n => n.Across == other)) return;
-        Neighbours.Add(new Celestial(other.Body, home: false)
-        {
-            Across = other, Seen = Home.Seen.SeenFrom(other.Body), World = other.World, Globe = other.Globe, Map = other.Map,
-            GlobeRadius = other.GlobeRadius, AtmosphereRadius = other.AtmosphereRadius, ShellRadius = other.ShellRadius, Ceiling = other.Ceiling,
-            Sea = other.Sea,
-        });
-        Move();
-    }
-
     /// <summary>Its nodes: its solid sphere in the zone, its globe in the view (<see cref="View"/>).</summary>
     void Hang(Celestial c)
     {
@@ -99,8 +82,9 @@ public partial class OrbitZone
     }
 
     /// <summary>
-    /// The bodies with no ground here whose orbits bring them within the zone (the giant a moon circles): solid at their true
-    /// radius all the same. A body with ground is an orbit world's (its own, or this one's as a moon), never a bare shell here.
+    /// The bodies with no ground here whose orbits bring them within the zone (the giant a moon circles, a far moon of its own
+    /// orbit world just past what stays in this one): solid at their true radius all the same, never flown into. Only this zone's
+    /// own bodies have ground here.
     /// </summary>
     readonly List<(Orbiter Body, Node3D Shell)> _solids = new();
     public IReadOnlyList<(Orbiter Body, Node3D Shell)> OtherSolids => _solids;
@@ -112,7 +96,7 @@ public partial class OrbitZone
         foreach (Orbiter b in model.Bodies)
         {
             double closest = b.Parent == home ? b.Orbit : host == null ? double.MaxValue : b == host ? home.Orbit : b.Parent == host ? Math.Abs(b.Orbit - home.Orbit) : double.MaxValue;
-            if (closest - b.Radius - Home.Shift.Length() > Rules.Space.ZoneRadius || b == home || b.Radius <= 0.0 || b.Spec != null) continue;
+            if (closest - b.Radius - Home.Shift.Length() > Rules.Space.ZoneRadius || b == home || b.Radius <= 0.0 || Bodies.Exists(c => c.Body == b)) continue;
             StaticBody3D shell = Shell((float)b.Radius);
             AddChild(shell);
             _solids.Add((b, shell));
@@ -161,18 +145,16 @@ public partial class OrbitZone
     /// </summary>
     public void Move()
     {
-        if (Bodies.Count < 2 && Neighbours.Count == 0) return;
+        if (Bodies.Count < 2 && _solids.Count == 0) return;
         double days = Days;
         StarSystem model = Home.Seen;
         Celestial a = Home;
         StarSystem.Orientation oa = a.Orient(days);
         D3 pa = model.Position(a.Body, days);
         foreach (Celestial c in Bodies) Place(c);
-        foreach (Celestial c in Neighbours) Place(c);
         void Place(Celestial c)
         {
             if (c == a) return;
-            if (c.Across != null) c.Ready = c.Across.Ready;
             StarSystem.Orientation oc = c.Orient(days);
             N.Vector3 pos = G(oa.ToGlobe(model.Position(c.Body, days) - pa));
             N.Quaternion q = FromAxes(G(oa.ToGlobe(oc.X)), G(oa.ToGlobe(oc.Y)), G(oa.ToGlobe(oc.Z)));

@@ -61,9 +61,6 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>Every body with ground in the zone, the start world first.</summary>
     public readonly List<Celestial> Bodies = new();
 
-    /// <summary>The anchors of the orbit worlds this one touches, seen from here: drawn whole (their own globes), never solid or landed on.</summary>
-    public readonly List<Celestial> Neighbours = new();
-
     /// <summary>The start world's globe's mapping between its directions and the map's points.</summary>
     public GlobeMap Map => Home.Map;
 
@@ -271,8 +268,8 @@ public partial class OrbitZone : SurfaceZone
 
     /// <summary>
     /// Nothing goes past the zone's edge, its radius round its fixed centre (<see cref="OrbitRules.SpaceRules.ZoneRadius"/>): a free
-    /// body that would is held there with its way out taken off, as the cap holds a climb. A flight to a world this one touches
-    /// crosses into it well inside the edge; a farther one is a short warp.
+    /// body that would is held there with its way out taken off, as the cap holds a climb. Any world past it is reached by warp
+    /// (owner, 7 Dec: far moons are warp-only).
     /// </summary>
     public void HoldAtEdge()
     {

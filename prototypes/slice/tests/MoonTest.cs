@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -126,6 +126,9 @@ public partial class MoonTest : Node
         Check(centre <= home * PlanetSurface.Skies.StarSystem.ThrusterMoonTo * 1.01 && gap is > 6000 and < 14000,
             $"the thruster moon is {moon.Name}, {centre / 1000:F1} km from the world's centre ({centre / home:F1} radii): {gap / 1000:F1} km of open space from the top of the climb to its ground, Empyrion's 8.3 to 12.3 km");
         Check(moon.Spec != null && moon.Spec.Airless, $"it is a vacuum world you can land on: {moon.Spec}");
+        double apart = WorldManager.Apart(model.Home, moon), reach = apart + WorldManager.ReachOf(OrbitRules.Shared, moon);
+        Check(WorldManager.Stays(OrbitRules.Shared, model.Home, moon),
+            $"the vacuum moon stays in the start world's orbit world, flown to: {apart / 1000:F1} km from it at most, its reach to {reach / 1000:F1} km, within the {OrbitRules.Shared.Space.ZoneRadius / 1000:F0} km edge (T2.10)");
         // It goes round its world at no more than the system's cap, and over the turning world it moves slower than a
         // vessel flies in space (checked once the Skiff is built, from its own handling), so it is caught in a short flight.
         double day = _game.Surface.Planet.Sky.DayMinutes * 60.0, round = Math.Tau * moon.Orbit / (moon.Period * day);

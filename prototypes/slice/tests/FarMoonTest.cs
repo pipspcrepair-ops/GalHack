@@ -20,29 +20,29 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// One fixed frame per world (root-fix task T2.2, slice 3; #7). A moon too far from the start world to stay in its orbit world,
-/// but whose own world touches it (the rules' one radius: <see cref="WorldManager.Stays"/>, <see cref="WorldManager.Touches"/>), is an
-/// orbit world of its own: the Skiff, flown out from the start orbit by the game's own controls, crosses into that world with no
-/// jump in where it is or in where the moon stands in its pilot's view, and comes down onto the moon and lands. Nothing in any
-/// orbit world stands farther from its frame's centre than the radius, in the start orbit and all the way. Before the climb it
-/// crosses the surface's wrap seam, a body waiting on the far side of it (#144: it doesn't move), and after the landing it climbs
-/// back off and warps to another world.
+/// Far moons are warp-only (root-fix task T2.10; owner, 7 Dec; ARCHITECTURE.md decision 10). A moon of the start world too far to
+/// stay in its orbit world (the rules' one radius: <see cref="WorldManager.Stays"/>) is an orbit world of its own: the Skiff, flown
+/// at it from the start orbit by the game's own controls, is held at the start orbit's edge as the cap holds a climb, then warps
+/// to the moon, arrives in the moon's own orbit world, comes down onto it and lands. Nothing in any orbit world stands farther
+/// from its frame's centre than the radius, in the start orbit and all the way. Before the climb it crosses the surface's wrap
+/// seam, a body waiting on the far side of it (#144: it doesn't move), and after the landing it climbs back off and warps to
+/// another world. (The start world's vacuum moon, which stays in its orbit world and is flown to, is MoonTest's.)
 ///
-/// With --minspec=1, windowed, it times the worst frame of the surface wrap, the climb's crossing, the crossing into the moon's
-/// world and the warp's arrival (<see cref="FrameWindow"/>). Setting up is the harness's (the ship set down beside the sleeper,
-/// printed), and the Skiff is put at the wrap seam's edge to cross it, a wreck set down on the far side (printed).
+/// With --minspec=1, windowed, it times the worst frame of the surface wrap, the climb's crossing and the warps' arrivals
+/// (<see cref="FrameWindow"/>). Setting up is the harness's (the ship set down beside the sleeper, printed), and the Skiff is put
+/// at the wrap seam's edge to cross it, a wreck set down on the far side (printed).
 ///
 /// Fresh world every run: a system with no such moon of the start world that the Skiff can lift off is rolled again, each seed
 /// printed (<c>--seed N</c> replays one).
 ///
 /// Run: .\tools\test.ps1 -Scene res://tests/FarMoonTest.tscn  (timing: .\tools\godot-q.ps1 -Console -After --minspec=1 --fixed-fps 60 --path prototypes/slice res://tests/FarMoonTest.tscn;
-/// --only=wrap stops after the wrap, --only=warp goes from the start orbit straight to the warp)
+/// --only=wrap stops after the wrap)
 /// </summary>
 public partial class FarMoonTest : Node
 {
     const int WatchdogMinutes = 40;
-    /// <summary>The crossing's tolerances: where the Skiff is in the system's frame before and after it (m), and where the moon stands in the pilot's view (degrees).</summary>
-    const float PlaceJump = 0.5f, ViewJump = 0.05f;
+    /// <summary>How long the Skiff is flown at the moon against the edge, s.</summary>
+    const int HeldSeconds = 5;
 
     Game.Game _game;
     Driver _drive;
@@ -96,9 +96,12 @@ public partial class FarMoonTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    /// <summary>The start world's moon past what stays in its orbit world, whose own world touches it, that the Skiff can lift off again (the nearest such), or null.</summary>
+    /// <summary>
+    /// The start world's moon past what stays in its orbit world, its ground past the start orbit's edge (so a flight at it meets the
+    /// edge first), that the Skiff can lift off again (the nearest such), or null.
+    /// </summary>
     static Orbiter FarMoon(StarSystem model) => model.Bodies
-        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home && b.Spec is { HighGravity: false } && !Stays(model.Home, b) && Touches(model.Home, b))
+        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home && b.Spec is { HighGravity: false } && !Stays(model.Home, b) && b.Orbit - b.Radius > ZoneRadius)
         .OrderBy(b => b.Orbit).FirstOrDefault();
 
     /// <summary>The run's world, or the first of its kind's rolls from it with such a moon (each roll printed); null when 80 have none.</summary>
@@ -109,7 +112,7 @@ public partial class FarMoonTest : Node
             StarSystem model = w.Place().System;
             Orbiter far = FarMoon(model);
             string moons = string.Join(", ", model.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b.Parent == model.Home).Select(b => $"{b.Orbit / 1000:F1} km{(b.Spec?.HighGravity == true ? " (heavy)" : "")}"));
-            GD.Print($"  seed {w.Seed}: the start world's moons at {(moons == "" ? "none" : moons)}{(far != null ? $": {Charts.Tidy(far.Name)} at {far.Orbit / 1000:F1} km, flown to" : ": none past what stays in its world and within a flight, rolled again")}");
+            GD.Print($"  seed {w.Seed}: the start world's moons at {(moons == "" ? "none" : moons)}{(far != null ? $": {Charts.Tidy(far.Name)} at {far.Orbit / 1000:F1} km, warped to" : ": none past what stays in its world, rolled again")}");
             if (far != null) return w;
         }
         return null;
@@ -117,9 +120,13 @@ public partial class FarMoonTest : Node
 
     IEnumerable<int> Scenario()
     {
-        string only = _args.GetValueOrDefault("only"); // --only=wrap or --only=warp: that timing alone, on any world
+        string only = _args.GetValueOrDefault("only"); // --only=wrap: that timing alone, on any world
         WorldChoice world = only != null ? WorldChoice.Tested : Rolled();
-        if (!Check(world != null && (only != null || FarMoon(world.Place().System) != null), $"a world with a moon too far to stay in its orbit world and near enough to fly to was rolled ({ZoneRadius / 1000:F0} km zones)")) yield break;
+        if (world == null)
+        {
+            Fail($"SET-UP MISS, no start world of the run's kind with a moon past its orbit world's {ZoneRadius / 1000:F0} km edge in 80 rolls");
+            yield break;
+        }
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "far-moon-test-zones") };
         AddChild(_game);
         _drive = new Driver(_game);
@@ -127,7 +134,7 @@ public partial class FarMoonTest : Node
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")}, {(Windowed ? "windowed" : "headless")})");
         _model = _game.Surface.Planet.StarSystem;
         _moon = FarMoon(_model);
-        if (_moon != null) GD.Print($"  the moon flown to: {Charts.Tidy(_moon.Name)}, {_moon.Orbit / 1000:F1} km from the start world's centre, {_moon.Radius / 1000:F1} km in radius, {_moon.Spec}");
+        if (_moon != null) GD.Print($"  the far moon: {Charts.Tidy(_moon.Name)}, {_moon.Orbit / 1000:F1} km from the start world's centre, {_moon.Radius / 1000:F1} km in radius, {_moon.Spec}");
         _frames = new FrameWindow(this);
         foreach (int x in _drive.Harness.Aboard()) yield return x;
         _skiff = _game.Survivor.Seated;
@@ -137,11 +144,10 @@ public partial class FarMoonTest : Node
         foreach (int x in Climb()) yield return x;
         if (!_game.InOrbit) yield break;
         Zones("in the start orbit");
-        if (only != "warp")
-        {
-            foreach (int x in ToTheMoon()) yield return x;
-            foreach (int x in DownOntoIt()) yield return x;
-        }
+        foreach (int x in AtTheEdge()) yield return x;
+        foreach (int x in WarpToTheMoon()) yield return x;
+        if (_game.Zone is not OrbitZone { Home.Body: var arrived } || arrived != _moon) yield break;
+        foreach (int x in DownOntoIt()) yield return x;
         foreach (int x in WarpOn()) yield return x;
         Check(_farthest <= ZoneRadius + 0.01f, $"nothing in any orbit world stood more than {ZoneRadius / 1000:F0} km from its frame's centre, in the start orbit and all the way ({_farthest / 1000:F2} km at most: {_farthestWhat})");
         _frames.Remove();
@@ -232,55 +238,62 @@ public partial class FarMoonTest : Node
     /// <summary>The moon's centre in the world the Skiff is in, where the system has it now.</summary>
     Vector3 MoonAt() => Spaceflight.FromSystem(_game.Orbit, _model.Position(_moon, _game.Orbit.Days)).ToGodot();
 
-    /// <summary>Over the moon on the Skiff's side, clear of its band: where the flight out stops.</summary>
-    Vector3 OverTheMoon()
-    {
-        Vector3 c = MoonAt(), up = (_skiff.Body.Position.ToGodot() - c).Normalized();
-        return c + up * (float)(_moon.Radius + 1060f + 1000f + 1500f);
-    }
-
     /// <summary>
-    /// Flown from the start orbit to over the moon: on the way it crosses into the moon's own world. The crossing's own record
-    /// gives where the Skiff was and is (each in its world's frame, read on the tick it crossed, the one clock's same moment): its
-    /// place in the system's frame, and the moon's direction from the pilot's seat, may not jump.
+    /// Flown at the moon from inside the start orbit, at full thrust: the start orbit's edge holds the Skiff as the cap holds a climb,
+    /// its way out taken off, for <see cref="HeldSeconds"/> against it. No crossing: the moon is reached by warp. SETUP SHORTCUT
+    /// (printed): the Skiff put still 4 km inside the edge on the line from the start world to the moon (the cruise out is MoonTest's).
     /// </summary>
-    IEnumerable<int> ToTheMoon()
+    IEnumerable<int> AtTheEdge()
     {
-        GD.Print($"-- out to {Charts.Tidy(_moon.Name)} --");
+        GD.Print($"-- flown at {Charts.Tidy(_moon.Name)}, out to the start orbit's edge --");
         Vessel v = _skiff;
         OrbitZone start = _game.Orbit;
-        Celestial home = start.Home;
-        Vector3 from = v.Body.Position.ToGodot(), side = home.Centre + (MoonAt() - home.Centre).Normalized() * (home.ShellRadius + 2500f);
-        foreach (Vector3 way in OrbitTest.RoundTheGlobe(home, from, side))
-            foreach (int x in _drive.Pilot.FlyTo(v, () => way, 300f, 120f, through: true)) { Zones("on the way out"); yield return x; }
-        OrbitZone was = _game.Orbit;
-        float placeJump = -1f, viewJump = -1f;
-        int ticks = 0;
-        foreach (int x in _drive.Pilot.FlyTo(v, OverTheMoon, 300f, 900f))
+        float farthest = 0f, edge = ZoneRadius;
+        Vector3 inside = (MoonAt() - start.Home.Centre).Normalized() * (edge - 4000f); // the zone's fixed centre is its frame's origin
+        GD.Print($"  (setup: the Skiff put still at {inside}, 4 km inside the start orbit's edge towards the moon)");
+        Put(inside);
+        int crossings = Flight.Crossings.Count, ticks = 0, held = 0;
+        foreach (int x in _drive.Pilot.FlyTo(v, MoonAt, 300f, 900f))
         {
-            Zones("on the way to the moon");
-            if (_game.Zone != was && _game.Zone is OrbitZone into && into.Home.Body == _moon && Flight.Crossings.Count > 0)
-            {
-                Crossing c = Flight.Crossings[^1];
-                D3 moon = _model.Position(_moon, into.Days);
-                placeJump = (float)(Spaceflight.ToSystem(was, c.PositionBefore) - Spaceflight.ToSystem(into, c.PositionAfter)).Length;
-                N.Vector3 Seat(OrbitZone o, N.Vector3 at, N.Quaternion turn) => N.Vector3.Transform(N.Vector3.Normalize(Spaceflight.FromSystem(o, moon) - at), N.Quaternion.Conjugate(turn));
-                viewJump = Mathf.RadToDeg(Seat(was, c.PositionBefore, c.RotationBefore).ToGodot().AngleTo(Seat(into, c.PositionAfter, c.RotationAfter).ToGodot()));
-                _frames.Mark("the crossing into the moon's world");
-                GD.Print($"  (crossed into {into.Name} {v.Body.Position.ToGodot().DistanceTo(MoonAt()) / 1000:F1} km from the moon's centre, {ticks / 60} s out)");
-            }
-            if (_game.Zone is OrbitZone now) was = now;
+            Zones("flown at the moon");
+            float d = v.Body.Position.Length(); // the zone's fixed centre is its frame's origin
+            farthest = MathF.Max(farthest, d);
+            if (d >= edge - 1f) held++;
             if (++ticks % 1200 == 0)
-                GD.Print($"  ({ticks / 60} s: {v.Body.Position.ToGodot().DistanceTo(OverTheMoon()) / 1000:F1} km to go at {v.Body.Velocity.Length():F0} m/s, in {_game.Zone.Name} over {Flight.Here?.Name}, {MoonAt().DistanceTo(v.Body.Position.ToGodot()) / 1000:F1} km from the moon's centre)");
+                GD.Print($"  ({ticks / 60} s: {(edge - d) / 1000:F1} km to the edge at {v.Body.Velocity.Length():F0} m/s, {MoonAt().DistanceTo(v.Body.Position.ToGodot()) / 1000:F1} km from the moon's centre)");
+            if (held >= 60 * HeldSeconds) break;
             yield return x;
         }
         _game.Controls.ReleaseAll();
-        bool crossed = placeJump >= 0f;
-        Check(crossed, $"flown out from the start orbit, the Skiff crossed into {Charts.Tidy(_moon.Name)}'s own orbit world ({(_game.Zone is OrbitZone o ? $"in {o.Name}, round {o.Home.Name}" : _game.Zone.Name)})");
-        Check(crossed && placeJump <= PlaceJump, $"its place didn't jump as it crossed: {placeJump:F4} m apart in the system's frame, before and after (tolerance {PlaceJump} m)");
-        Check(crossed && viewJump <= ViewJump, $"the moon's place in the pilot's view didn't jump: {viewJump:F5} degrees apart, before and after (tolerance {ViewJump} degrees)");
+        GD.Print($"  (flown at the moon {ticks / 60} s, against the edge {held / 60f:F1} s, {MoonAt().DistanceTo(v.Body.Position.ToGodot()) / 1000:F1} km from its centre)");
+        Check(held >= 60 * HeldSeconds && farthest <= edge + 0.01f && _game.Zone == start && Flight.Crossings.Count == crossings,
+            $"flown at {Charts.Tidy(_moon.Name)}, the Skiff held at its orbit world's edge: {farthest:F1} m from its centre at most against the {edge:F0} m edge, {held / 60f:F1} s against it, no crossing, in {_game.Zone.Name}");
         Check(_unseen == null, $"the moon was drawn every frame of the way ({_unseen ?? "never lost"})");
-        Check(v.Body.Position.ToGodot().DistanceTo(OverTheMoon()) < 300f, $"the Skiff stopped over the moon, {v.Body.Position.ToGodot().DistanceTo(OverTheMoon()):F0} m off the point");
+    }
+
+    /// <summary>From the edge, nose turned back in (the edge takes off any way out) and up to a short warp's speed: the warp to the moon, into its own orbit world.</summary>
+    IEnumerable<int> WarpToTheMoon()
+    {
+        Vessel v = _skiff;
+        foreach (int x in _drive.Pilot.Stop()) yield return x;
+        Vector3 inward = -v.Body.Position.ToGodot().Normalized();
+        foreach (int x in _drive.Pilot.TurnTo(v, inward, inward.Cross(Vector3.Right).Length() > 0.1f ? inward.Cross(Vector3.Right).Normalized() : Vector3.Up)) yield return x;
+        foreach (int x in _drive.Harness.WarpSpeed(v, _moon)) yield return x;
+        string no = Flight.Warp(_moon);
+        Slice.Orbit.Jump j = no == null ? Flight.Jumping : null;
+        SurfaceZone was = _game.Zone;
+        for (int i = 0; i < 60 * 240 && j?.Running == true; i++)
+        {
+            if (_game.Zone != was)
+            {
+                _frames.Mark("the warp's arrival at the moon");
+                was = _game.Zone;
+            }
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        Check(j?.Now == Slice.Orbit.Jump.Stage.Done && _game.Zone is OrbitZone { Home.Body: var b } && b == _moon && v.Zone == _game.Zone,
+            $"warped to {Charts.Tidy(_moon.Name)}: arrived in its own orbit world ({no ?? j.Now.ToString()}, in {_game.Zone.Name}; the arrival's own ticks at most {Flight.WorstArrivalMs:F1} ms)");
     }
 
     /// <summary>The moon drawn this frame: by its own globe, or by the sky's far look of it. The first frame it wasn't, why.</summary>
@@ -290,7 +303,7 @@ public partial class FarMoonTest : Node
     {
         if (_unseen != null || !_game.InOrbit || Flight.Band < 1f) return;
         OrbitZone o = _game.Orbit;
-        bool globe = o.Bodies.Concat(o.Neighbours).Any(c => c.Body == _moon && c.Globe is { Visible: true, Hidden: false });
+        bool globe = o.Bodies.Any(c => c.Body == _moon && c.Globe is { Visible: true, Hidden: false });
         float fade = o.Space.FadeOf(_moon);
         if (globe || o.Space.BodiesShown && fade > 0.002f) return;
         _unseen = $"in {o.Name} {_skiff.Body.Position.ToGodot().DistanceTo(MoonAt()) / 1000:F1} km from it: no globe of it shown, its far look at {fade:P0}";
@@ -348,7 +361,7 @@ public partial class FarMoonTest : Node
         Check(j.Now == Slice.Orbit.Jump.Stage.Done && WorldManager.CelestialOf(_game.Orbit, to) != null, $"the warp arrived in the orbit world {Charts.Tidy(to.Name)} is in ({j.Now}, in {_game.Zone.Name}; the arrival's own ticks at most {Flight.WorstArrivalMs:F1} ms)");
     }
 
-    // ---- 32 km -----------------------------------------------------------------------------------------------------------------
+    // ---- 64 km -----------------------------------------------------------------------------------------------------------------
 
     float _farthest;
     string _farthestWhat = "nothing measured";
@@ -376,8 +389,6 @@ public partial class FarMoonTest : Node
     static float ZoneRadius => OrbitRules.Shared.Space.ZoneRadius;
 
     static bool Stays(Orbiter world, Orbiter b) => WorldManager.Stays(OrbitRules.Shared, world, b);
-
-    static bool Touches(Orbiter a, Orbiter b) => WorldManager.Touches(OrbitRules.Shared, a, b);
 
     /// <summary>Things on a surface gone round its map so far.</summary>
     static int WrapsOn(SurfaceZone s) => s.Wraps;
