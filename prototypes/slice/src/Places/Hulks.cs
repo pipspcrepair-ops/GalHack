@@ -159,13 +159,13 @@ public partial class Hulks : Node
         return list;
     }
 
-    /// <summary>The holds' salvage: a few rolls of the wreck tables for the containers that came through, fewer the worse its state, its drives' materials with them (<see cref="Slice.Orbit.OrbitRules.Roll"/>).</summary>
+    /// <summary>The holds' salvage: a few rolls of the wreck tables for the containers that came through, fewer the worse its state, its drives' materials with them (<see cref="Slice.Orbit.OrbitRules.Hold"/>).</summary>
     static void Stock(Vessel v, Random rng, PoiSite site)
     {
         int containers = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).IsContainer);
         int rolls = Math.Min(24, containers / 12 + 2) * (site.State == PoiState.Ruined ? 1 : 2) / 2;
         var bill = new GalHack.Items.Bill();
-        for (int i = 0; i < rolls; i++) Slice.Orbit.OrbitRules.Shared.Roll(bill, i % 4 == 0 ? "military" : "salvage", site.Family.Tags, rng, v.Zone.Data.Items);
+        Slice.Orbit.OrbitRules.Shared.Hold(bill, rolls, i => i % 4 == 0 ? "military" : "salvage", site.Family.Tags, rng, v.Zone.Data.Items);
         if (!bill.IsEmpty) v.Storage.AddAll(bill);
     }
 }

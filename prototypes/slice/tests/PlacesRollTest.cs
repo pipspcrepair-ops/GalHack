@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Planets.Gen;
+using PlanetSurface.Infra;
+using PlanetSurface.Poi;
+using PlanetSurface.Skies;
+using PlanetSurface.World;
+using PoiGenerator.Gen;
+using Slice.Game;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// Every world's places come from its own layer roll (root-fix task T2.6, slice 1a): the start world, its system's other bodies and
+/// plain worlds of the run's kind, each built as the game builds it (<see cref="PlanetWorld.Build"/> with the places' catalogue), and
+/// every place on each is one its roll accounts for: a family its roll names (or that family's own age's form), a place a roll fact
+/// or region names (a port and its camps, shanties, a wreck field's crashed freighter), a city its roll wants, or one of its roll's
+/// share of places that don't belong (Director, 9 Dec). Different rolls give different mixes. Each world's places are printed, a line
+/// a world ("places |"), for the places-per-kind table. Fresh worlds every run.
+///
+/// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacesRollTest.tscn
+/// </summary>
+public partial class PlacesRollTest : Node
+{
+    IEnumerator<int> _run;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    /// <summary>The roles a plan gives a place drawn from a family its roll names (hub, need, industry, plant, depot, farm, fill, cover; the start's landmark).</summary>
+    static readonly HashSet<string> NamedRoles = new() { "hub", "landmark", "fill", "cover", "industry", "plant", "farm", "need", "depot" };
+
+    public override void _Ready()
+    {
+        Backstop.Limit(14);
+        ProcessPhysicsPriority = 100;
+        _run = Scenario().GetEnumerator();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        bool more;
+        try { more = _run.MoveNext(); }
+        catch (Exception e)
+        {
+            Check(false, $"scenario threw: {e}");
+            more = false;
+        }
+        if (more) return;
+        GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
+        SetPhysicsProcess(false);
+        Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
+    }
+
+    static string KindOf(PlanetSpec s) =>
+        WorldChoice.LayerTypes.FirstOrDefault(t => t.Archetype == s.Archetype && t.Variant == s.Variant).Id ?? s.Archetype.ToString().ToLowerInvariant();
+
+    IEnumerable<int> Scenario()
+    {
+        PoiCatalog catalog = Slice.Surface.SurfaceZone.PoiCatalog;
+        PoiLibrary lib = catalog.Library;
+        // The run's start and its system's other worlds (a moon, a planet), as the game makes them; then plain worlds of the run's kind.
+        StartPlace place = WorldChoice.Tested.Place();
+        var asked = new List<(string Body, PlanetSpec Spec, BuildContext Context)> { ("start", place.Body.Spec, place.Context()) };
+        foreach (Orbiter b in place.System.Bodies.Where(b => b != place.Body && b.Spec != null && b.Kind is OrbiterKind.Planet or OrbiterKind.Moon).Take(3))
+            asked.Add((b.Kind.ToString().ToLowerInvariant(), b.Spec, new BuildContext { Share = place.Share(b) }));
+        foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Skip(1).Take(2))
+            asked.Add(("plain", PlanetSpec.Roll(w.Seed, w.Archetype, w.Variant), new BuildContext()));
+
+        var mixes = new List<(string Roll, string Mix)>();
+        int places = 0, wrong = 0, breaksOver = 0;
+        string firstWrong = null, firstOver = null;
+        foreach (var (body, spec, context) in asked)
+        {
+            Task<PlanetWorld> build = Task.Run(() => PlanetWorld.Build(spec, catalog, context));
+            while (!build.IsCompleted) yield return 0;
+            PlanetWorld w = build.Result;
+            WorldRoll roll = w.Layers;
+            var named = roll.Named.ToHashSet();
+            foreach (string n in roll.Named) named.UnionWith(lib.Family(n).Instead);
+            int shanties = RegionPlan.ShantiesWanted(roll, w.Profile);
+            bool port = w.Profile.PortFamily(lib) != null, city = CityPlan.Wanted(roll, w.Profile), wrecks = roll.Regions.GetValueOrDefault("wreck_field") > 0f;
+
+            // Why its roll doesn't account for a place, or null where it does.
+            string Unaccounted(PoiSite s)
+            {
+                if (s.Siting == "city") return city ? null : "a city lot where its roll wants no city";
+                if (s.Planned is not { } p) return "set down by nothing in its roll's plan";
+                if (s.Whole == null && s.Family.Id != p.Family) return $"a {s.Family.Id} where its plan asked for a {p.Family}";
+                if (p.Breaks) return null; // its roll's share of places that don't belong: counted below
+                return p.Role switch
+                {
+                    _ when NamedRoles.Contains(p.Role) => named.Contains(p.Family) ? null : $"a {p.Role} its roll names nowhere",
+                    "shanty" => p.Family == "survivor_hamlet" && shanties > 0 ? null : "shacks where its roll wants none",
+                    "port" => port ? null : "a port on a world with no starport",
+                    "camp" => port && (lib.Family(p.Family).Tags.Contains("scrappy") || lib.Family(p.Family).Tags.Contains("evacuation")) ? null : "a port's camp with no port",
+                    "wreck" => p.Family == "crashed_freighter" && wrecks ? null : "a crash where its roll has no wreck field",
+                    _ => $"a place of role '{p.Role}'",
+                };
+            }
+
+            var planned = w.Pois.Where(s => s.Planned != null).Select(s => s.Planned).Distinct().ToList();
+            int breaks = planned.Count(p => p.Breaks), most = Math.Max(1, (int)Math.Round(planned.Count * roll.Break));
+            if (breaks > most)
+            {
+                breaksOver++;
+                firstOver ??= $"{body} {KindOf(spec)} (seed {spec.Seed}): {breaks} of {planned.Count}, its share {roll.Break:F2}";
+            }
+            foreach (PoiSite s in w.Pois)
+            {
+                places++;
+                if (Unaccounted(s) is not { } why) continue;
+                wrong++;
+                firstWrong ??= $"{s.Family.Id} ({why}) on the {body} {KindOf(spec)} (seed {spec.Seed}), roll {roll}";
+            }
+            // A place a world: the whole, once (a typed place's parts and a city's lots are one place each).
+            var wholes = planned.Select(p => p.Family).Concat(w.Pois.Where(s => s.Siting == "city").Select(_ => "city lot")).ToList();
+            string mix = string.Join(", ", wholes.GroupBy(f => f).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
+            string roles = string.Join(", ", planned.GroupBy(p => p.Breaks ? "break" : p.Role).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
+            mixes.Add((roll.ToString(), mix));
+            GD.Print($"places | {body} | {KindOf(spec)} | seed {spec.Seed} | {(w.Profile.Inhabited ? "lived on" : "wild")} | {wholes.Count} | {roles} | {mix} | {roll}");
+        }
+        Check(wrong == 0, $"every place on {asked.Count} worlds ({places} places) is one its world's roll accounts for ({wrong} not{(firstWrong != null ? ", first " + firstWrong : "")})");
+        Check(breaksOver == 0, $"every world's places that don't belong are within its roll's break share ({breaksOver} over{(firstOver != null ? ", first " + firstOver : "")})");
+        int rolls = mixes.Select(m => m.Roll).Distinct().Count(), mixed = mixes.Select(m => m.Mix).Distinct().Count();
+        Check(rolls >= 2 && mixed >= 2, $"different rolls give different mixes: {rolls} rolls, {mixed} mixes of places on {mixes.Count} worlds");
+    }
+}

@@ -96,15 +96,15 @@
     "salvageSecondsPerTonne": 0.6,
     "salvageMinSeconds": 1.2,
     "salvageReach": 4.0,
-    // A wreck's hold, by its salvage grade: item, least, most (each container block holds one roll); and, roll for roll, the table of
+    // A wreck's hold, by its salvage grade: item, least, most (each container block holds one roll); and once in a hold, the table of
     // each drive it had (orbit.txt's and families.txt's warp_drive and fold_drive tags): no grade's table holds a drive's materials (#746).
     "loot": {
       "scrap":    [ [ "iron-bar", 2, 8 ], [ "hull-plate", 1, 4 ], [ "copper-wire", 1, 5 ], [ "air-cell", 0, 2 ], [ "polymer", 0, 3 ] ],
       "salvage":  [ [ "hull-plate", 2, 6 ], [ "circuit-board", 1, 3 ], [ "servo", 0, 2 ], [ "air-cell", 1, 3 ], [ "trail-ration", 0, 2 ], [ "patch-kit", 0, 2 ], [ "energy-cell", 0, 2 ], [ "warp-cell", 0, 2 ] ],
       "military": [ [ "hull-plate", 2, 6 ], [ "gun-barrel", 0, 2 ], [ "control-unit", 0, 1 ], [ "explosive-charge", 0, 2 ], [ "air-cell", 1, 2 ], [ "patch-kit", 1, 2 ] ],
       "rare":     [ [ "circuit-board", 1, 4 ], [ "logic-module", 0, 2 ], [ "field-emitter", 0, 1 ], [ "warp-cell", 0, 3 ], [ "air-cell", 1, 2 ] ],
-      "warp_drive": [ [ "starsilver-bar", 0, 1 ] ],
-      "fold_drive": [ [ "fold-crystal", 0, 1 ] ]
+      "warp_drive": [ [ "starsilver-bar", 1, 2 ] ],
+      "fold_drive": [ [ "fold-crystal", 1, 1 ] ]
     }
   },
 

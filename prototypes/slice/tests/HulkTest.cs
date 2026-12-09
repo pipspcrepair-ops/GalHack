@@ -135,6 +135,8 @@ public partial class HulkTest : Node
         int chairs = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).IsCommandChair);
         Check(wrecks.Sum(w => w.Structure.Blocks().Count(b => w.Structure.TypeOf(b.block).IsCommandChair)) >= 1, "command chairs came through");
         Check(!v.Storage.IsEmpty, "its holds carry salvage");
+        int starsilver = wrecks.Sum(w => w.Storage.Count("starsilver-bar")), crystal = wrecks.Sum(w => w.Storage.Count("fold-crystal"));
+        Check(starsilver > 0 && crystal > 0, $"#746: its holds carry its drives' materials: {starsilver} starsilver bars (its warp drive), {crystal} fold crystals (its fold drive)");
         float pitch = MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation), N.Vector3.UnitY) * 180f / MathF.PI;
         float cell = v.Structure.Grid.CellSize, ground = site.Origin.Y;
         int buried = v.Structure.Blocks().Count(b => v.ToWorld(StructureBridge.CellCenter(v.Structure, b.pos)).Y + cell * 0.5f < ground);

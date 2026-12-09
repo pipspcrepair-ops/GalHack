@@ -129,17 +129,23 @@ public sealed class OrbitRules
     public static readonly string[] Drives = { "warp_drive", "fold_drive" };
 
     /// <summary>
-    /// One roll of a wreck's hold, every wreck's alike (orbit's derelicts, a world's crashed hulks): its grade's table, and the table of
-    /// each drive its kind had (<see cref="Drives"/>: starsilver for a warp drive, fold crystal for a fold drive; #746).
+    /// A wreck's hold, every wreck's alike (orbit's derelicts, a world's crashed hulks): <paramref name="rolls"/> rolls of its grade's
+    /// table (the nth roll's grade <paramref name="grade"/>(n)), and where it has a hold, one of the table of each drive its kind had
+    /// (<see cref="Drives"/>: starsilver for a warp drive, fold crystal for a fold drive; #746).
     /// </summary>
-    public void Roll(GalHack.Items.Bill into, string grade, IEnumerable<string> tags, Random rng, GalHack.Items.ItemCatalogue items)
+    public void Hold(GalHack.Items.Bill into, int rolls, Func<int, string> grade, IEnumerable<string> tags, Random rng, GalHack.Items.ItemCatalogue items)
     {
-        foreach (string table in tags.Where(Drives.Contains).Prepend(grade))
-            foreach (var (item, least, most) in LootFor(table))
-            {
-                if (!items.Has(item)) continue;
-                int n = rng.Next(least, most + 1);
-                if (n > 0) into.Add(item, n);
-            }
+        for (int i = 0; i < rolls; i++) Table(into, grade(i), rng, items);
+        if (rolls > 0) foreach (string drive in tags.Where(Drives.Contains)) Table(into, drive, rng, items);
+    }
+
+    void Table(GalHack.Items.Bill into, string table, Random rng, GalHack.Items.ItemCatalogue items)
+    {
+        foreach (var (item, least, most) in LootFor(table))
+        {
+            if (!items.Has(item)) continue;
+            int n = rng.Next(least, most + 1);
+            if (n > 0) into.Add(item, n);
+        }
     }
 }
