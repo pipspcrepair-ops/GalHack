@@ -187,3 +187,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 ## 9 Dec
 
 - Triggered ambush rooms (place-patterns.md Rule E8), asked whether they stay or go: "Remove them, only real enemies"
+- Session shape, "The Session shape is out of date", then, offered the journey and early-path wording with no hours: "Your propose replacement is suitable"

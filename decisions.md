@@ -12,6 +12,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Custom starts**: setting depth and world size is a test feature only. "this feature is for testing only" (4 Dec) → §19
 - **No tutorial, no glossary**: "There is no tutorial at all... And there is no glossary, either" (4 Dec) → §1 Scope
 - **Early path**: ship, moon, starsilver and warp drive, explore the system, warp to the high-gravity world, fold crystal and fold drive, neighbouring stars; wrecks carry starsilver or fold crystal as a stranded player's safety net (1 Dec) → §7, root-fix-tasks.md T6.1
+- **Session shape**: the journey from rim to core and the early path, with no hour figures; the small-vessel and capital-ship times went with size classes. The same day, DESIGN.md's other size-class leftovers (structure class, stage names, accuracy rows) and found-only items were brought in line with the earlier rulings. "Your propose replacement is suitable" (9 Dec) → §1 table
 - **Journey to the core**: rim (quiet), faction space, war zone, Vharn space, core, accretion disc. "there is a rythm on the players journey to the core" (15 Nov) → §1 "The journey to the core"
 - **Vharn early**: their scouts and outposts may appear on rim and start worlds, once their ships, POIs and AI exist. "it's for later" (4 Dec) → §1, §7
 

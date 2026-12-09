@@ -12,7 +12,7 @@ GalHack is an open-world space survival sandbox: the player wakes from cryosleep
 | Perspective | First and third person, switchable at any time; seated vehicle view |
 | World | Seeded procedural galaxy of star systems; every planet, orbit and space sector is its own instanced zone (a "playfield") |
 | Modes | Survival and Creative; single player and co-op over Steam for a group of friends; all players share one faction |
-| Session shape | Open-ended; an experienced player flies a small vessel within 1–2 hours and a capital ship within about 10, and exploring the galaxy never runs out |
+| Session shape | Open-ended: a journey from the quiet rim toward the galaxy's core. The first flight takes the sleeper to the moon for starsilver and a warp drive, then across the system, to a high-gravity world for fold crystal and a fold drive, and on to the neighbouring stars (section 7); exploring the galaxy never runs out |
 | Player fantasy | "From sleeper to captain": find what's out there, survive it, and build the ship that takes you further |
 | Primary platform | PC, mouse and keyboard |
 | Visual style | 1970s sci-fi paperback art inspired by Chris Foss: huge, chunky, boldly painted ships; alien designs get stranger the more alien their builders (section 5) |
@@ -490,7 +490,7 @@ Structures are ominous and mysterious. There are never any written logs or dialo
 | Wrecks and derelicts | Crashed shuttles, broken freighters, silent hulks with no power, ghost ships with ultra-rare crates, derelict stations that can be repaired and claimed | Surface, orbit, deep space | Salvage, loot, claim |
 | Abandoned sites | Mines, factories, farms, failed colonies, mines that turn into dungeons deeper down | Most planets | Early loot, shelter, salvage |
 | Faction sites | Dominion garrisons, fortresses, relay towers and mining facilities; Meridian stations and refineries; Ledger trading stations; Carrion Reaver havens hollowed out of ice asteroids; Kessari machine villages and relay spires; Freeholder settlements | By territory | Trade, fights, raids, capture; no scripted missions (owner, 4 Dec) |
-| Dungeons | Underground labs, buried temples, a pyramid whose defenses wake when entered, infested freighters, corrupted outposts | Hostile and alien worlds; orbits | Multi-room fights, traps, puzzle doors, a boss room |
+| Dungeons | Underground labs, buried temples, a pyramid still guarded by its old defenses, infested freighters, corrupted outposts | Hostile and alien worlds; orbits | Multi-room fights, traps, puzzle doors, a boss room |
 | Ruins and digs | Excavations over bombarded cities, half-buried capital ships, graveyards, precursor shrines | Dead, graveyard and alien worlds | Unique materials, codex entries |
 | Space features | Resource asteroid fields, ice rings, comets with debris tails, broken moons, nebula orbits, mining convoys with tug ships, distress beacons | Orbits and deep space | Mining, salvage, signal leads |
 | Anomalies and spectacles | Crystal forests, floating rock fields, megastructure fragments, giant fossils, pulsar storms | Rare systems and archetypes | Discovery XP, survey data, screenshots |
@@ -621,7 +621,7 @@ Procedural breadcrumbs point players at content: distress beacons, buried-cache 
 
 ## 7. Progression structure
 
-Progression runs on three tracks. **Character level** buys recipes through the tech tree. **Structure class** opens new spaces. **Exploration finds** supply the parts and materials that no recipe can make. A player can't climb the ladder on any one track alone. Early stages are short in play, though levels come slowly: a player who knows what they're doing has a small spacefaring vessel within one to two hours.
+Progression runs on three tracks. **Character level** buys recipes through the tech tree. **Core mode and drives** open new spaces. **Exploration finds** supply the parts and materials that no recipe can make. A player can't climb the ladder on any one track alone. Early stages are short in play, though levels come slowly.
 
 &#91;embedded content: escalation ladder · 6 stages, crash to frontier\]
 
@@ -646,7 +646,7 @@ Progression runs on three tracks. **Character level** buys recipes through the t
   - **Owned by the Sleepers faction:** every player's structures and bags. A teammate's base or death bag is yours too.
   - **Shared by the faction:** star charts (visited stars, marks, wrecks seen) and town and faction standing.
 
-**Exploration-gated items** (no recipe; found or bought only)
+**Exploration-gated items** (no recipe until a sleeper first finds or buys one; holding it reveals its branch, whose nodes then cost skill points)
 
 - Lattice cores and lattice arrays, precursor alloy, echo shards and epic-tier gear.
 - Unique weapons and boosters from faction rewards and rare containers.
@@ -814,8 +814,8 @@ The generator checks every seed against these rules. If a guarantee fails, it ad
 
 | Progress stage | Materials it needs | Guarantee |
 | --- | --- | --- |
-| Wake to Wings (everything up to and including small vessels) | Iron, copper, silicon, stone, burnstone, cobalt, magnesium, neodymium | Every planet has deposits of all of them. Uncommon ores are smaller and fewer there, but never absent |
-| Capital (first capital vessel and first fold drive jump) | The above, plus gravium, gold and fold crystal | All of them can be gathered inside the start system by small vessel, and the start system's trading station stocks some fold crystal (section 18) |
+| Wake to Wings (everything up to and including the first Flight vessel) | Iron, copper, silicon, stone, burnstone, cobalt, magnesium, neodymium | Every planet has deposits of all of them. Uncommon ores are smaller and fewer there, but never absent |
+| Capital (first fold drive jump) | The above, plus gravium, gold and fold crystal | All of them can be gathered inside the start system by the first Flight vessel, and the start system's trading station stocks some fold crystal (section 18) |
 | Warp (first warp drive) | Pentaxite, starsilver | Every vacuum world has both, the start's moon included (solar-systems.md 8 item 7). A crashed ship that would have had a warp drive carries starsilver in its loot, and one that would have had a fold drive carries fold crystal (owner, 1 Dec): a safety net for a sleeper stranded on a world with no vacuum moon |
 | Frontier | Emberite | At least one system rich in it lies within one T1 jump (about 30 LY) of every start system |
 | Unique items | Precursor alloy, echo shards, lattice cores and arrays | Many rare POIs hold them, none of which regenerate, and rare traders sell them at a premium, so a looted site never blocks anyone's progress on a shared server |
@@ -925,7 +925,7 @@ Ships and structures are built from blocks and components: blocks form the hull 
 | Precursor alloy | About 870 | Heavy | Salvage only, from alien structures; can't be crafted | Prize armor; mildly radioactive |
 | Windows | T0 clear polymer, then transparent platings, glass first (owner, 12 Nov) | Light | T0 free; each plating is its own unlock | Visibility; weak points |
 
-Precursor alloy and charged armor tie top-tier building to discovery: the best armor comes from exploring alien sites, not from a recipe.
+Precursor alloy and charged armor tie top-tier building to discovery: the best armor's branch opens only once a sleeper holds a find from an alien site.
 
 Each material in the table is a plating (owner, 12 Nov): plates of it sprayed onto the base block, not a block of its own, and the bare base block is the cheapest and weakest of all. **Windows:** a T0 window is clear polymer, free, and breaks from one shot of any weapon. Glass plates are its first real plating, and only transparent plates go on windows, which replaces window tiers.
 
@@ -1263,20 +1263,20 @@ Fights should feel punchy and readable: tight, responsive shooting with heavy fe
 
 **Warned, never ambushed: inaccuracy and warning shots**
 
-Hostile fire is deadly when it lands: a capital-class turret will vaporise a player on foot. What keeps that fair is that it never lands without warning, and that big guns struggle to hit small targets. Damage is never scaled down.
+Hostile fire is deadly when it lands: a heavy turret will vaporise a player on foot. What keeps that fair is that it never lands without warning, and that big guns struggle to hit small targets. Damage is never scaled down.
 
 - **Warning shots:** when any hostile opens fire on a player, its first shots are deliberately wild. They're guaranteed to miss, but land close enough to see and hear, so the player always gets a moment to react.
 - **Accuracy ramps up:** after the warning shots, accuracy climbs quickly (reference: over about 2 seconds) to the baseline for that shooter against that target. Breaking line of sight resets it.
 - **Scale sets the baseline:** every weapon has an accuracy stat for its class and type, and the size gap between shooter and target decides how well it hits.
 
-| Shooter's weapon class | Target on foot | Hover vessel | Small vessel | Capital ship or base |
+| Shooter's weapon class | Target on foot | Small craft | Mid-size vessel | Large ship or base |
 | --- | --- | --- | --- | --- |
 | Infantry small arms | Good | Fair | Poor | Very poor |
-| Hover and small-vessel guns | Fair | Good | Good | Good |
-| Capital and base turrets | Very poor | Poor | Fair | Very good |
+| Fixed guns | Fair | Good | Good | Good |
+| Turrets and heavy turrets | Very poor | Poor | Fair | Very good |
 
 - **Weapon type adjusts it:** miniguns spray (lower accuracy, high rate of fire), rail guns and lasers are precise, rockets track slowly, and artillery only hits big, slow targets well.
-- **Slower projectiles:** shots travel at a visible speed, and capital-class guns are the slowest (reference: about 250–350 m/s, against about 600 m/s for small-craft guns), so a fast ship can jink and dodge heavy fire.
+- **Slower projectiles:** shots travel at a visible speed, and heavy guns are the slowest (reference: about 250–350 m/s, against about 600 m/s for small-craft guns), so a fast ship can jink and dodge heavy fire.
 - **Creatures** follow the same idea: their first attack is a telegraphed lunge or charge that can be dodged.
 - The IMPACT warning shows only while piloting, as a cockpit warning. On foot, falling, jetpacking or flung, there is none (owner, 8 Nov).
 - All accuracy, ramp and projectile-speed values live in data, so the deadliness can be tuned.
@@ -1363,7 +1363,7 @@ Any enemy structure with a core (an outpost, a fortress, a small vessel or a cap
 
 - **Hijack Tool.** A handheld device in three tiers, unlocked in the tech tree. Its tier must equal or beat the core's security level.
 - **Channel.** The player holds interact at the core. Taking damage pauses progress; progress decays slowly while nobody is channeling. Up to 3 players can channel together for a shorter time, with diminishing returns.
-- **Staged cores.** Level 3 cores hijack in three stages; each stage completion triggers a defensive response (guards, a sealed bulkhead, a power surge), so the squad must hold the room.
+- **Staged cores.** Level 3 cores hijack in three stages; each stage completion triggers a defensive response (the guards already there converge, a bulkhead seals, a power surge), so the squad must hold the room.
 - **No hijack while powered shields cover the core room.** The squad must cut power, destroy the shield generator, or sabotage it from inside.
 
 **Interior defenses**
