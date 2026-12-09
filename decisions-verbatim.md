@@ -189,3 +189,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Triggered ambush rooms (place-patterns.md Rule E8), asked whether they stay or go: "Remove them, only real enemies"
 - The same, clarified: "when I said no ambusher's, I mean the sort from 7 Days or Empyrion, where they're scripted to burst from a fake wall, closet or ceiling. Ambushing behavior itself is accesptable"
 - Session shape, "The Session shape is out of date", then, offered the journey and early-path wording with no hours: "Your propose replacement is suitable"
+- The Claude Doc, asked whether it gets a full catch-up from DESIGN.md or stays a shorter version: "Everything"

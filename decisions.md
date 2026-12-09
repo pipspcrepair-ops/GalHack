@@ -167,6 +167,10 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Nothing bespoke**: everything emerges from generated parts. "nothing should be bespoke" (7 Nov) → §4, §5
 - **Discovery card**: a brief, non-blocking card on first meeting a species (Nov) → §6
 
+### Docs
+
+- **The Claude Doc carries everything**: it gets a full catch-up from DESIGN.md, not a shorter version; DESIGN.md stays the working copy and changes are copied into the Doc. "Everything" (9 Dec)
+
 ## Open
 
 - None.
