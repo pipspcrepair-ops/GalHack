@@ -2017,7 +2017,7 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Families: top: derelict_freighter. NEW: beacon_mast.
 - Inside: A staged wreck, a hidden hatch.
 - Occ: GNG 60, EMP 30, BOT 10.
-- Hazards/rewards: Trappers in plain sight in the wreck from the start; their stolen goods.
+- Hazards/rewards: Trappers lying in wait in the wreck, there from the start (a real ambush, with a tell); their stolen goods.
 - Fit: any | gap | any | C | no | any
 
 **D51. The Last Call** (`last_call`) - Someone is really out there.
