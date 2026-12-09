@@ -255,25 +255,36 @@ public partial class TickMatchTest : Node
         }
         foreach (int x in Recorded("walk", Out(), _drive.WalkTo(start + new Vector3(600f, 0f, 0f), 3f, WalkTicks / 60f), WalkTicks)) yield return x;
 
-        // The town (--undrawn): the sleeper by the nearest place with townsfolk, stood there while they deal with them.
+        // The town (--undrawn): the sleeper among the people of the nearest place with townsfolk who carry weapons, stood there while
+        // they deal with them.
         double health = _game.Suit.Sim.Data.Vitals.Health.Max;
         IEnumerable<int> ByTown()
         {
-            // SETUP SHORTCUT (printed): the sleeper set down 30 m out from the gate of the nearest place with townsfolk, and kept alive
-            // from here to the end of the stand (a sleeper killed isn't a sample).
+            // SETUP SHORTCUT (printed): the sleeper set down at the first of a place's activity spots, among its people, the nearest
+            // four with townsfolk tried in turn till one has both a grown-up with a weapon (who stands and fights) and someone without
+            // (who runs); the place told where the sleeper stands, as a shot fired there would (behind a wall or a shut gate, nobody
+            // saw them, nobody fought and nobody ran); kept alive from here to the end of the stand (a sleeper killed isn't a sample).
             Vector3 feet = _game.Survivor.WorldFeet;
-            PlanetSurface.Poi.PoiSite site = zone.Planet.Pois.Where(s => s.Layout != null && s.Instance?.Townsfolk != null).OrderBy(s => _game.Places.DistanceTo(s, feet)).FirstOrDefault();
-            if (site == null) yield break;
-            Vector3 gate = zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), feet);
-            var f = PoiGenerator.Gen.Dirs.Vec(site.Instance.Layout.EntranceFacing);
-            Vector3 at = gate + (new Vector3(f.X, 0f, f.Z).LengthSquared() > 0.1f ? new Vector3(f.X, 0f, f.Z).Normalized() : Vector3.Right) * 30f;
-            _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.3f).ToNumerics());
-            GD.Print($"  (setup: the sleeper set down 30 m out from {site.Name}'s gate, {site.Instance.Mood}, and kept alive)");
-            for (int i = 0; i < 60 * 30 && _game.Places.PlaceOf(site)?.Memory.Town is not { People: [{ Looks: not null }, ..] }; i++)
+            foreach (PlanetSurface.Poi.PoiSite site in zone.Planet.Pois.Where(s => s.Layout != null && s.Instance?.Townsfolk?.Spots.Count > 0).OrderBy(s => _game.Places.DistanceTo(s, feet)).Take(4))
             {
-                _game.Suit.Vitals.Health = health;
-                yield return 0;
+                var cell = site.Instance.Townsfolk.Spots[0].Cell;
+                Vector3 at = zone.Planet.NearestCopy(new Vector3(site.Origin.X + cell.X + 0.5f, site.Origin.Y + cell.Y, site.Origin.Z + cell.Z + 0.5f), feet);
+                _game.Survivor.PlaceOutside((at + Vector3.Up * 0.2f).ToNumerics());
+                for (int i = 0; i < 60 * 30 && _game.Places.PlaceOf(site)?.Memory.Town is not { People: [{ Looks: not null }, ..] }; i++)
+                {
+                    _game.Suit.Vitals.Health = health;
+                    yield return 0;
+                }
+                Town town = _game.Places.PlaceOf(site)?.Memory.Town;
+                var people = town?.People.Where(q => !q.Dead && q.Looks != null).ToList() ?? new List<Town.Person>();
+                int armed = people.Count(q => q.Figure.Stage == LifeStage.Adult && Weapons.Armed(q.Figure.Prop)), others = people.Count - armed;
+                bool fit = armed > 0 && others > 0;
+                GD.Print($"  (setup: the sleeper set down among {site.Name}'s people, {site.Instance.Mood}, {armed} grown-ups armed and {others} not{(fit ? ", told where the sleeper stands, and the sleeper kept alive" : ": the next place")})");
+                if (!fit) continue;
+                town.Provoked(_game.Survivor.WorldFeet);
+                yield break;
             }
+            if (against == null) Fail($"SET-UP MISS, none of the nearest four places with townsfolk on {zone.Name} has both a grown-up with a weapon and someone without: no town fight to judge");
         }
         IEnumerable<int> Stand()
         {
