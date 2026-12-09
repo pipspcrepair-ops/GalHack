@@ -207,3 +207,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On F66's exceptions, "placing the bunker and searching for a non-hostile world to start on" (relayed by the Director): "as well as it being in the rim"
 - "Yes, the rim exception will be the default, but for the current test build, we can select any band relative to the core"
 - "Test also allows us to select which planet type and such, but those are also exceptions"
+
+## 10 Dec
+
+- Asked to add two checks to F66's proof (test choices feed the one generator; some runs use the real start search): "Yes, add them. We should never have a second path"
