@@ -85,6 +85,11 @@ public partial class PlacesRollTest : Node
             int shanties = RegionPlan.ShantiesWanted(roll, w.Profile);
             bool port = w.Profile.PortFamily(lib) != null, city = CityPlan.Wanted(roll, w.Profile), wrecks = roll.Regions.GetValueOrDefault("wreck_field") > 0f;
 
+            // A family asked for, or its age's own form (a plan gets that where the family's tech doesn't fit the world).
+            bool Form(string placed, IEnumerable<string> asked) => asked.Any(f => f == placed || lib.Family(f).Instead.Contains(placed));
+            var ports = lib.Families.Where(f => f.Tier == PoiTier.Spaceport).Select(f => f.Id).ToList();
+            var camps = lib.Families.Where(f => f.Tags.Contains("scrappy") || f.Tags.Contains("evacuation")).Select(f => f.Id).ToList();
+
             // Why its roll doesn't account for a place, or null where it does.
             string Unaccounted(PoiSite s)
             {
@@ -95,10 +100,10 @@ public partial class PlacesRollTest : Node
                 return p.Role switch
                 {
                     _ when NamedRoles.Contains(p.Role) => named.Contains(p.Family) ? null : $"a {p.Role} its roll names nowhere",
-                    "shanty" => p.Family == "survivor_hamlet" && shanties > 0 ? null : "shacks where its roll wants none",
-                    "port" => port ? null : "a port on a world with no starport",
-                    "camp" => port && (lib.Family(p.Family).Tags.Contains("scrappy") || lib.Family(p.Family).Tags.Contains("evacuation")) ? null : "a port's camp with no port",
-                    "wreck" => p.Family == "crashed_freighter" && wrecks ? null : "a crash where its roll has no wreck field",
+                    "shanty" => shanties > 0 && Form(p.Family, new[] { "survivor_hamlet" }) ? null : "shacks where its roll wants none",
+                    "port" => port && Form(p.Family, ports) ? null : "a port on a world with no starport",
+                    "camp" => port && Form(p.Family, camps) ? null : "a port's camp with no port",
+                    "wreck" => wrecks && Form(p.Family, new[] { "crashed_freighter" }) ? null : "a crash where its roll has no wreck field",
                     _ => $"a place of role '{p.Role}'",
                 };
             }
