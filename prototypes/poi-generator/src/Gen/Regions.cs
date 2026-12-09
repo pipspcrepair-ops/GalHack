@@ -283,7 +283,7 @@ public sealed class RegionPlan
                 .Where(kv => !_lib.Family(kv.Key).Tags.Contains("settlement")).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.First().Value);
             // One of the large works stands within a fair walk: the first big place of a game.
             // (A city's lots are built by its planner, lot by lot, never as works on their own.)
-            var large = _lib.Families.Where(f => f.Tags.Contains("grand") && !f.Tags.Contains("city") && Stands(f.Id)).Select(f => f.Id).OrderBy(id => id, StringComparer.Ordinal).ToList();
+            var large = _roll.Named.Where(id => _lib.Family(id).Tags is var t && t.Contains("grand") && !t.Contains("city") && Stands(id)).OrderBy(id => id, StringComparer.Ordinal).ToList();
             bool seated = false;
             foreach (string id in large.OrderBy(_ => _r.Float()))
                 if (!seated && Spot(_landing.X, _landing.Z, 700, 1300, id) is { } near)
@@ -374,9 +374,8 @@ public sealed class RegionPlan
                 bool town = n < towns;
                 Region region = AddRegion(town ? RegionKind.Town : RegionKind.Hamlet, s.X, s.Z, town ? 900 : 500);
                 region.Town = region.Index;
-                // A world's old heart, or whatever of the theme's places its tech can stand, or anyone who stayed.
-                string? hub = Choose(_roll.Hub) ?? Choose(_roll.Farm) ?? Choose(_roll.Poi) ?? Choose(_roll.Industry)
-                              ?? _lib.Families.Where(f => (f.Tags.Contains("settlement") || f.Tags.Contains("farm")) && Stands(f.Id)).Select(f => f.Id).FirstOrDefault();
+                // A world's old heart, or whatever else of its roll's places its tech can stand (none: no town stands there).
+                string? hub = Choose(_roll.Hub) ?? Choose(_roll.Farm) ?? Choose(_roll.Poi) ?? Choose(_roll.Industry);
                 if (hub == null) continue;
                 PlannedPlace? place = Add(hub, s.X, s.Z, region, "hub", town ? "the heart of a town" : "a hamlet");
                 if (place != null) made.Add((region, place));
@@ -423,10 +422,9 @@ public sealed class RegionPlan
                     PlannedPlace? pp = Serves(plant, ps, town, "plant", "feeds the town's lines", hub, "road");
                     if (pp != null) _p.Links.Add(new PlannedLink(pp.Index, hub.Index, "power", "the plant feeds its town"));
                 }
-                // A world that ran railways has a depot at each town's end of the line: its trade's own, or else a rail yard
-                // (a railway with nowhere built for it to end was never laid, so without this a rail world whose trade
-                // named no depot had no rail at all).
-                string? depot = _roll.Depot ?? _lib.Families.Where(f => f.Tags.Contains("rail") && Stands(f.Id)).Select(f => f.Id).OrderBy(id => id, StringComparer.Ordinal).FirstOrDefault();
+                // A world that ran railways has a depot at each town's end of the line: its trade's own, or else a rail yard its roll names
+                // (a railway with nowhere built for it to end was never laid).
+                string? depot = _roll.Depot ?? _roll.Named.Where(id => _lib.Family(id).Tags.Contains("rail") && Stands(id)).OrderBy(id => id, StringComparer.Ordinal).FirstOrDefault();
                 if (Railed && depot != null && _profile.Before != TechLevel.High && Stands(depot) && Spot(town.X, town.Z, 460, 800, depot) is { } ds)
                     Serves(depot, ds, town, "depot", "where the town's railway ends", hub, "road");
             }
@@ -581,8 +579,8 @@ public sealed class RegionPlan
                 foreach (PlannedPlace p in _p.Places) near[i] = Math.Min(near[i], _p.Dist(p.X, p.Z, land[i].X, land[i].Z));
             }
             double Allow(int i) => Reach * (land[i].Wet ? 0.85 : land[i].Rough < 0 || land[i].Rough > 40 ? 1.2 : 1.0);
-            // The small places of the world's other kinds, for wild country the theme has nothing for.
-            var small = _lib.Families.Where(f => !f.Space && f.Tier <= PoiTier.Outpost && !f.Tags.Contains("grand") && !f.Tags.Contains("flavour") && !f.Tags.Contains("city")
+            // The small places its roll names, for country its other tables have nothing for.
+            var small = _roll.Named.Select(_lib.Family).Where(f => !f.Space && f.Tier <= PoiTier.Outpost && !f.Tags.Contains("grand") && !f.Tags.Contains("flavour") && !f.Tags.Contains("city")
                                                  && !f.Tags.Contains("scrappy") && !f.Tags.Contains("evacuation") && !Blast(f.Id) && Stands(f.Id)
                                                  && (!_noFactionGround || !ThemeDef.FactionOwned(f) || f.StateWeights[(int)PoiState.Ruined] > 0f)).Select(f => f.Id).ToList();
             for (int guard = 0; guard < land.Count; guard++)

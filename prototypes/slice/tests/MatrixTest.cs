@@ -234,7 +234,7 @@ public partial class MatrixTest : Node
             yield break;
         }
         var planet = game.Zone.Planet;
-        WorldRoll roll = planet.Roll;
+        WorldRoll roll = planet.Layers;
         float depth = planet.Depth;
         string Id(LayerKind k) => roll?.One(k)?.Id ?? "-";
         GD.Print($"  (depth {depth:0.00} {Galaxy.Band(depth)}, star {planet.Catalogue.Name(planet.HomeStar)}; {roll}; {planet.Profile})");

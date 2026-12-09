@@ -190,7 +190,7 @@ public partial class GalaxyTest : Node
             var (g, star, system, body) = (place.Galaxy, place.Star, place.System, place.Body);
             // Its world's layer roll as the game rolls it (a coarse map is the same planet to the roll), and its orbit's places.
             BuildContext context = place.Context();
-            PoiGenerator.Gen.WorldRoll roll = PlanetSurface.Poi.PoiSiting.RollOf(WorldChoice.Library, BodySurfaces.Coarse(body.Spec), PlanetWorld.ProfileOf(body.Spec, context), context, context.Share.Depth);
+            PoiGenerator.Gen.WorldRoll roll = PlanetSurface.Poi.PoiSiting.LayersOf(WorldChoice.Library, BodySurfaces.Coarse(body.Spec), PlanetWorld.ProfileOf(body.Spec, context), context, context.Share.Depth);
             if (roll?.Rolled.FirstOrDefault(l => l.Poi.ContainsKey("crashed_freighter") || l.Regions.ContainsKey("wreck_field")) is { } crash)
             {
                 crashing++;

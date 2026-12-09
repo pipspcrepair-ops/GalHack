@@ -255,6 +255,10 @@ public sealed class WorldRoll
 
     public int RegionCount(string kind) => (int)MathF.Round(Regions.GetValueOrDefault(kind));
 
+    /// <summary>Every family this world's roll names by name: its hubs, works, plants, farms, places, needs and depot (what its places are drawn from).</summary>
+    public IEnumerable<string> Named =>
+        Hub.Keys.Concat(Industry.Keys).Concat(Plant.Keys).Concat(Farm.Keys).Concat(Poi.Keys).Concat(Needs).Concat(Depot is { } d ? new[] { d } : Array.Empty<string>()).Distinct();
+
     public override string ToString() => string.Join(" + ", Rolled.Select(l => $"{l.Kind.ToString().ToLowerInvariant()}.{l.Id}"));
 
     static string Band(TechLevel t) => t switch { TechLevel.Low => "L", TechLevel.High => "H", _ => "M" };

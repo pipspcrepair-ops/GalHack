@@ -68,7 +68,7 @@ public sealed partial class Staging
         MapLevels levels = _game.Menu.Root.Map.Levels;
         for (int i = 0; i < 90; i++) yield return 0;
         Galaxy g = Stars.Galaxy;
-        GD.Print($"(depth: you are at {g.Name(Stars.Here)}, depth {g.DepthOf(Stars.Here):0.00} {Galaxy.Band(g.DepthOf(Stars.Here))}; the world rolled {_game.Zone.Planet.Roll?.One(PoiGenerator.Gen.LayerKind.Zone)?.Id})");
+        GD.Print($"(depth: you are at {g.Name(Stars.Here)}, depth {g.DepthOf(Stars.Here):0.00} {Galaxy.Band(g.DepthOf(Stars.Here))}; the world rolled {_game.Zone.Planet.Layers?.One(PoiGenerator.Gen.LayerKind.Zone)?.Id})");
         Snap("a-here");
         foreach (int x in _drive.ClickWidget("map:whole")) yield return x;
         int core = Enumerable.Range(0, g.Stars.Length).Where(id => g.DepthOf(id) is > 0.82f and < 0.9f && g.Stars[id].Region != Region.Satellite).OrderBy(id => g.Stars[id].Light).LastOrDefault();

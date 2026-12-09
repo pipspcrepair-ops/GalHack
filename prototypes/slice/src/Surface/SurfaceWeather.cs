@@ -560,7 +560,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     /// <summary>A world's weather dials: its rolled facts (climate, water) and layers lean its type's weights.</summary>
     public static WorldWeather WorldOf(WeatherData data, PlanetWorld planet)
     {
-        var roll = planet.Roll;
+        var roll = planet.Layers;
         var layers = new List<string>();
         if (roll != null) foreach (var l in roll.Rolled) layers.Add(l.Id);
         return WorldWeather.Roll(data.Worlds, roll?.Facts, layers, planet.Spec.Seed);

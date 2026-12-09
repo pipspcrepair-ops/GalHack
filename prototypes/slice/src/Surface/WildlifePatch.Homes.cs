@@ -45,7 +45,7 @@ public partial class WildlifePatch
         _homes = new List<Home>();
         _homeCells = new();
         if (_planet?.Infra is not { } net) return;
-        string people = _planet.Roll?.Fact("people") ?? (_planet.Profile is { Inhabited: true } ? "" : "none");
+        string people = _planet.Layers?.Fact("people") ?? "none";
         float share = Life?.World.Peopled == false ? 0f : LivedShare(people);
         foreach (FlavourRuin r in net.Ruins)
         {

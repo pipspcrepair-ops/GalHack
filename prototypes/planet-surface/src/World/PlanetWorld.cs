@@ -49,10 +49,7 @@ public sealed partial class PlanetWorld
     public GalHack.Stars.Galaxy Catalogue => Context?.Share?.Catalogue;
     public int HomeStar => Context?.Share?.Star ?? -1;
 
-    /// <summary>What this world rolled, layer by layer (null for a world nobody ever lived on): its places are laid out from it.</summary>
-    public PoiGenerator.Gen.WorldRoll Roll { get; private set; }
-
-    /// <summary>What this world rolled, lived on or not (null only where no layers are compiled in): the same roll as <see cref="Roll"/> where there is one.</summary>
+    /// <summary>What this world rolled, layer by layer, lived on or not (null only for a world built without its places' catalogue, a tool's): its places are laid out from it.</summary>
     public PoiGenerator.Gen.WorldRoll Layers { get; private set; }
 
     /// <summary>How it was built: its place in its system, what the new game forced onto its roll, and its load's counts.</summary>
@@ -233,9 +230,9 @@ public sealed partial class PlanetWorld
     /// (its place in its system and what its set requires, what was forced onto its roll, its load's counts) comes from
     /// <paramref name="context"/>, its own; none given: a lone world, nothing forced.
     /// </summary>
-    /// <param name="catalog">its places' catalogue; null for a world made without places (another body's, T2.6's to place)</param>
-    /// <param name="library">without a catalogue, the library its own layers are rolled from (its flora, creatures, sky and sound read them)</param>
-    public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog, BuildContext context = null, PoiGenerator.Gen.PoiLibrary library = null)
+    /// <param name="catalog">its places' catalogue, which every game world is built with (T2.6: one build for every world); null only for a
+    /// tool's or a test's bare ground (no roll, no places)</param>
+    public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog, BuildContext context = null)
     {
         context ??= new BuildContext();
         var watch = Stopwatch.StartNew();
@@ -247,8 +244,8 @@ public sealed partial class PlanetWorld
         double tMap = Lap();
         LandingSite landing = Planets.Gen.Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
         var bare = new PlanetTerrainSource(map);
-        PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.RollOf(catalog.Library, map, profile, context, rollDepth);
-        PoiGenerator.Gen.WorldRoll layers = roll ?? PoiSiting.LayersOf(catalog?.Library ?? library, map, profile, context, rollDepth);
+        // Every world's one roll, lived on or not: its places, flora, creatures, sky and sound all read it.
+        PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth);
         if (roll != null) profile = profile with { Barred = roll.Barred };
         List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, context, profile, rollDepth);
         // From here until the game first plays there, a place laid out or built because something read it unasked counts on this world's load.
@@ -289,7 +286,7 @@ public sealed partial class PlanetWorld
         }
         double tEnd = Lap();
         LastTimes = $"map {tMap / 1000:F1} s, places {(tPlaces - tMap) / 1000:F1} s (plan {PoiSiting.LastPlanMs / 1000:F1}, layouts {PoiSiting.LastLayoutMs / 1000:F1}, seats {PoiSiting.LastSeatMs / 1000:F1} s), around {(tAround - tPlaces) / 1000:F1} s [{LastAroundTimes}], finish {(tEnd - tAround) / 1000:F1} s";
-        var world = new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(layers), blasts) { Depth = depth, Roll = roll, Layers = layers, Library = catalog?.Library, Context = context };
+        var world = new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(roll), blasts) { Depth = depth, Layers = roll, Library = catalog?.Library, Context = context };
         // Tests: build every place while the world loads, as a world did before places were built when wanted (to time one against the other).
         if (BuildPlacesAtLoad) System.Threading.Tasks.Parallel.ForEach(pois, p => p.Build());
         // Its clock is its system's, whichever world of it this is.

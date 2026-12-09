@@ -223,7 +223,7 @@ public partial class OccupantTest : Node
                 WorldProfile profile = WorldProfile.Roll(spec.Seed, Arch, false);
                 if (!profile.Inhabited) profile = profile with { Inhabited = true };
                 profile = build.Force.Apply(profile);
-                roll = PoiSiting.RollOf(_lib, map, profile, build);
+                roll = PoiSiting.LayersOf(_lib, map, profile, build);
                 LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
                 sites = PoiSiting.Place(catalog, map, new GalHack.Terrain.PlanetTerrainSource(map), landing, build, profile);
                 held = sites.Where(s => s.Instance != null && OccupancyLayer.Applies(s.Family, s.Instance.State)).ToList();
