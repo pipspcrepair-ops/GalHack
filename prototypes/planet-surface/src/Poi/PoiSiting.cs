@@ -50,8 +50,8 @@ public sealed class PoiSite
 
     /// <summary>
     /// The place as laid out: what the world is set down by. A part of a typed place (<see cref="Whole"/>) is laid out only when it is
-    /// built (<see cref="Build"/>): a read never lays one out (null while <see cref="Pending"/>), so nothing that looks over a world's
-    /// places makes their layouts (T2.6). One laid out while its world loads is counted (<see cref="PlaceLoad.Layouts"/>).
+    /// built (<see cref="Build"/>, both under one lock): a read never lays one out (null while <see cref="Pending"/>), so nothing that
+    /// looks over a world's places makes their layouts (T2.6; <see cref="LaidUnbuilt"/> is the proof's).
     /// </summary>
     public Layout Layout
     {
@@ -65,7 +65,6 @@ public sealed class PoiSite
         lock (_building)
         {
             if (_layout != null || Lay == null) return;
-            Load.Laid();
             // A layout that throws leaves the place with none (the world is set down round it), and building the place throws
             // that fault, so whatever builds it reports it with its world: never a place gone with no word why.
             try { _layout = Lay(); }
@@ -80,6 +79,8 @@ public sealed class PoiSite
     public bool Pending => _layout == null && Lay != null;
     /// <summary>It has a layout, or one waiting to be made when it is built (false only for a place whose layout failed).</summary>
     public bool Laid => _layout != null || Lay != null;
+    /// <summary>A typed place's part laid out but not built: only a read laying it out could leave one so (tests; read under its lock, so never mid-build).</summary>
+    public bool LaidUnbuilt { get { lock (_building) return Whole != null && _layout != null && _inst == null && _layoutFault == null; } }
     /// <summary>The load of the world it was set down on, which counts what is laid out or built unasked while it loads.</summary>
     public PlaceLoad Load = PlaceLoad.None;
     /// <summary>The typed place it is a part of (an airfield's terminal, a hangar, a fence run), or null.</summary>
@@ -244,13 +245,13 @@ public sealed class PoiSite
 public readonly record struct PoiGate(string Kind, TInt3 Cell, int OutX, int OutZ);
 
 /// <summary>
-/// One world's load (StartTest's counts): from its build until the game first plays there (<see cref="End"/>), a typed place's part
-/// laid out, and a place built because something read it unasked, are counted. Each world's own, in its <see cref="PlanetSurface.World.BuildContext"/>.
+/// One world's load (StartTest's counts): from its build until the game first plays there (<see cref="End"/>), a place built because
+/// something read it unasked is counted. Each world's own, in its <see cref="PlanetSurface.World.BuildContext"/>.
 /// </summary>
 public sealed class PlaceLoad
 {
     volatile bool _ended;
-    int _unasked, _layouts;
+    int _unasked;
 
     /// <summary>A place set down by no world's build (a test's own): nothing counted.</summary>
     public static readonly PlaceLoad None = new() { _ended = true };
@@ -259,9 +260,6 @@ public sealed class PlaceLoad
 
     /// <summary>Places built by a read of their <see cref="PoiSite.Instance"/> nobody asked for while it loaded: must stay 0.</summary>
     public int UnaskedBuilds => System.Threading.Volatile.Read(ref _unasked);
-
-    /// <summary>Layouts made while it loaded (a typed place's parts, laid out only as they are built, must make none).</summary>
-    public int Layouts => System.Threading.Volatile.Read(ref _layouts);
 
     /// <summary>The game plays there now: what is built from here on isn't counted.</summary>
     public void End() => _ended = true;
@@ -274,7 +272,6 @@ public sealed class PlaceLoad
         if (_ended) return;
         if (System.Threading.Interlocked.Increment(ref _unasked) == 1) FirstUnasked = Environment.StackTrace;
     }
-    internal void Laid() { if (!_ended) System.Threading.Interlocked.Increment(ref _layouts); }
 
     int _regrids, _unlike;
 
