@@ -243,7 +243,7 @@ public sealed partial class PlanetWorld
         WorldMap map = PlanetGenerator.Generate(spec);
         double tMap = Lap();
         LandingSite landing = Planets.Gen.Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
-        var bare = new PlanetTerrainSource(map);
+        var bare = new PlanetTerrainSource(map, bare: true);
         // Every world's one roll, lived on or not: its places, flora, creatures, sky and sound all read it.
         PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth);
         if (roll != null) profile = profile with { Barred = roll.Barred };

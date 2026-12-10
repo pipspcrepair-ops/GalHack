@@ -77,7 +77,7 @@ public partial class SurfaceTest
                     }
                 // The grading alone (the world's road to the gate has banks of its own).
                 var graded = new PlanetTerrainSource(w.Map, place.Parts.SelectMany(p => p.Stamps).Distinct().ToList());
-                var land = new PlanetTerrainSource(w.Map);
+                var land = new PlanetTerrainSource(w.Map, bare: true);
                 float reach = place.Stamp.Blend + 20f;
                 for (int a = 0; a < 96; a++)
                 {

@@ -250,7 +250,6 @@ public static partial class PoiFauna
         {
             PoiPopulation pop = PopulateHeld(poi, fauna, rules);
             if (poi.Crawlers) WallCrawlers(poi, pop, fauna);
-            pop.Spawns.RemoveAll(s => fauna.Forbids(s.Species));
             return pop;
         }
         finally { fauna.Variant = 0; }
@@ -402,9 +401,13 @@ public static partial class PoiFauna
                 pop.Cracks.Add(new Crack { Id = pop.Cracks.Count, Kind = CrackKind.Vent, Position = at, Normal = n, Network = 2, Size = 0.45f });
             if (room.Kind is RoomKind.Vent or RoomKind.Duct) continue;
             int food = rng.Int(pr.Food);
-            Diet diet = fauna.For(DeepRole.Subsister, theme, room.Depth, infested).Diet;
+            // Food for its grazers; where the world keeps none it is still rolled and dropped, as the cracks are.
+            Species grazer = fauna.For(DeepRole.Subsister, theme, room.Depth, infested);
             for (int i = 0; i < food; i++)
-                pop.Food.Add(new FoodPatch { Position = FloorPoint(room, rng, 0.8f), Kind = diet, Amount = rng.Range(0.6f, 1f), Radius = rng.Range(0.6f, 1.1f) });
+            {
+                var patch = new FoodPatch { Position = FloorPoint(room, rng, 0.8f), Kind = grazer?.Diet ?? default, Amount = rng.Range(0.6f, 1f), Radius = rng.Range(0.6f, 1.1f) };
+                if (grazer != null) pop.Food.Add(patch);
+            }
         }
 
         var corridors = new List<PoiRoom>();

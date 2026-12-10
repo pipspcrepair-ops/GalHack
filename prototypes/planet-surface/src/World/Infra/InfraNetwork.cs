@@ -117,6 +117,8 @@ public sealed class InfraNetwork
     public readonly List<LandingSpot> LandingSpots = new();
     /// <summary>A start world's ruined town by the landing site, where the start begins (null elsewhere).</summary>
     public StartTown Town;
+    /// <summary>What runs under the world's towns, each planned and built with it: the start town's today, the one town that has one.</summary>
+    public readonly List<UnderTown> Undergrounds = new();
     /// <summary>A ruined city, on a world whose layers built one (null otherwise; see CityPlan).</summary>
     public CityPlan City;
     /// <summary>
