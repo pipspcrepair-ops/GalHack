@@ -414,6 +414,7 @@ public static partial class PoiSiting
         why = null;
         FamilyDef family = lib.Families.FirstOrDefault(f => f.Id == want.Family) ?? throw new InvalidOperationException($"a wanted place: no family {want.Family}");
         if (want.Type != null && !family.Types.Contains(want.Type)) { why = $"{family.Id} is never a {want.Type}"; return null; }
+        if (want.Mood != null && !family.Tags.Contains("settlement")) { why = $"{family.Id} is no settlement: only a settlement's people have a temper"; return null; }
         if (want.Variant is int asked && (asked < 0 || asked >= family.Variants.Count)) { why = $"{family.Id} has {family.Variants.Count} variants"; return null; }
         double w = map.WidthMeters, h = map.HeightMeters;
         bool InBand(PoiSite p) => Dist(p.Origin.X, p.Origin.Z, landing.X, landing.Y, w, h) <= want.To;
@@ -428,13 +429,14 @@ public static partial class PoiSiting
         {
             // (A typed place is built by people and served by their roads: never on a world nobody lived on, which lays none.)
             if (profile is not { Inhabited: true }) { why = "a typed place on a world nobody lived on"; return null; }
+            // (Its search weighs the whole world's ground, nearest the point asked first: none there is none anywhere.)
             double r = want.From ?? 2000;
             for (int k = 0; k < 8; k++)
             {
                 double a = k * Math.PI / 4;
-                if (SeatTypeNear(lib, family, variant, state, spawn, profile, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites, want.Type) is { } typed
-                    && InBand(typed.Anchor))
-                    return typed.Parts;
+                TypedPlace typed = SeatTypeNear(lib, family, variant, state, spawn, profile, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites, want.Type);
+                if (typed == null) break;
+                if (InBand(typed.Anchor)) return typed.Parts;
             }
             why = $"no ground for its type within {want.To:F0} m ({LastTypedRejects})";
             return null;

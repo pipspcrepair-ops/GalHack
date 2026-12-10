@@ -111,7 +111,8 @@ public partial class TickMatchTest : Node
         var worlds = new List<string>();
         _entered.Clear();
         _enteredTicks = 0;
-        foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
+        // (Each world's start wants a town, wary, whose people the town stand is among: nothing is promised near a start.)
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Select(w => w with { Places = new[] { new PlanetSurface.Skies.PlaceWant("survivor_town") { Mood = PoiGenerator.Gen.Mood.Wary } } }))
         {
             var normal = new List<Print>();
             (_fought, _ran) = (0, 0);

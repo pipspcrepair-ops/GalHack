@@ -172,9 +172,9 @@ public static partial class PoiSiting
         Sketch first = type != null && family.Types.Contains(type) && lib.Types.FirstOrDefault(t => t.Id == type) is { } asked
             ? PlaceTypes.Plan(asked, spawn, map.WidthMeters, map.HeightMeters)
             : PlaceTypes.PlanFor(lib, family, age, spawn, map.WidthMeters, map.HeightMeters, family.Variants.ElementAtOrDefault(variant)?.Port ?? profile?.Starport);
-        // (Where no ground takes it as rolled, the same type at its low ends: a real one still, only shorter; then the
-        // smaller types after it, never a bigger one.)
-        var sketches = family.Types.SkipWhile(t => t != first.Type.Id).Skip(1).Select(t => PlaceTypes.Plan(lib.Types.First(x => x.Id == t), spawn, map.WidthMeters, map.HeightMeters)).Where(s => !s.TooBig)
+        // (Where no ground takes it as rolled, the same type at its low ends: a real one still, only shorter; then, unless its type
+        // was asked for, the smaller types after it, never a bigger one.)
+        var sketches = family.Types.SkipWhile(t => t != first.Type.Id).Skip(1).Where(_ => type == null).Select(t => PlaceTypes.Plan(lib.Types.First(x => x.Id == t), spawn, map.WidthMeters, map.HeightMeters)).Where(s => !s.TooBig)
             .Prepend(first.Fitted > 0f ? PlaceTypes.Plan(first.Type, spawn, map.WidthMeters, map.HeightMeters, 0f) : null).Where(s => s != null).Prepend(first);
         foreach (Sketch sketch in sketches)
         {
