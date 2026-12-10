@@ -160,8 +160,11 @@ public sealed class RegionPlan
 
         double Wrap(double v, double size) => (v % size + size) % size;
 
-        /// <summary>How rough ground is across a square, or -1 if any of it is wet or runs into a seam.</summary>
-        float Roughness(double x, double z, double half)
+        /// <summary>
+        /// How rough ground is across a square, or -1 if it runs into a seam or any of it is wet; or, <paramref name="shore"/>, if its middle
+        /// is wet (its relief then read over its dry ground: a square of open country may run down to a lake).
+        /// </summary>
+        float Roughness(double x, double z, double half, bool shore = false)
         {
             if (x < Margin + half * 0.4 || x > _land.Width - Margin - half * 0.4 || z < Margin + half * 0.4 || z > _land.Depth - Margin - half * 0.4) return -1;
             float lo = float.MaxValue, hi = float.MinValue;
@@ -170,7 +173,8 @@ public sealed class RegionPlan
                 {
                     double sx = x + a * half / 2, sz = z + b * half / 2;
                     var (h, wet) = _land.Ground(Wrap(sx, _land.Width), Wrap(sz, _land.Depth));
-                    if (wet) return -1;
+                    if (wet && (!shore || a == 0 && b == 0)) return -1;
+                    if (wet) continue;
                     lo = MathF.Min(lo, h);
                     hi = MathF.Max(hi, h);
                 }
@@ -186,7 +190,7 @@ public sealed class RegionPlan
             {
                 double x = Margin + i % cols * 240, z = Margin + i / cols * 240;
                 if (x >= _land.Width - Margin || z >= _land.Depth - Margin) return;
-                float rough = Roughness(x, z, 240);
+                float rough = Roughness(x, z, 240, shore: true);
                 open[i] = rough >= 0 && rough < 26;
             });
             for (int i = 0; i < open.Length; i++)
