@@ -56,7 +56,8 @@ function varies(game, id) {
   return [2, 3, 4].some((seed) => print(seed) !== first);
 }
 
-export function serve(game, { port = 8765, onReady } = {}) {
+/** One game's places, built on request. */
+function library(game) {
   let places;
   const built = new Map(); // "id|seed|variant" -> result, the last few only
   const random = new Map(); // id -> whether Randomise does anything
@@ -113,6 +114,20 @@ export function serve(game, { port = 8765, onReady } = {}) {
     return result;
   };
 
+  const list = () => (places ??= listPois(game).map(({ id, kind, category, w, h, pieced }) => ({ id, kind, category, w, h, pieced })));
+  return { open, list };
+}
+
+/** `sources` is [{ key, title, load }]; `current` is the one loaded at the start. */
+export function serve(sources, { port = 8765, current = sources[0].key, onReady } = {}) {
+  const loaded = new Map();
+  const use = (wanted) => {
+    const source = sources.find((x) => x.key === wanted) ?? sources.find((x) => x.key === current);
+    if (!loaded.has(source.key)) loaded.set(source.key, library(source.load()));
+    return { key: source.key, ...loaded.get(source.key) };
+  };
+  use(current); // so a missing or broken data folder shows at once
+
   const server = http.createServer((req, res) => {
     const send = (status, type, body) => {
       const zipped = zlib.gzipSync(body, { level: 1 });
@@ -128,12 +143,13 @@ export function serve(game, { port = 8765, onReady } = {}) {
       const args = () => [q.get('id'), Number(q.get('seed') ?? 1), q.has('variant') ? Number(q.get('variant')) : undefined];
       if (url.pathname === '/') return send(200, 'text/html; charset=utf-8', fs.readFileSync(PAGE));
       if (url.pathname === '/api/places') {
-        places ??= listPois(game).map(({ id, kind, category, w, h, pieced }) => ({ id, kind, category, w, h, pieced }));
-        return json({ places, colours: COLOURS, useColours: USE_COLOURS, spawnColours: SPAWN_COLOURS });
+        const { key, list } = use(q.get('game'));
+        const games = sources.map(({ key: k, title }) => ({ key: k, title }));
+        return json({ places: list(), games, game: key, colours: COLOURS, useColours: USE_COLOURS, spawnColours: SPAWN_COLOURS });
       }
-      if (url.pathname === '/api/place') return json(open(...args()).meta);
+      if (url.pathname === '/api/place') return json(use(q.get('game')).open(...args()).meta);
       if (url.pathname === '/api/level') {
-        const cells = open(...args()).levels.get(Number(q.get('z')));
+        const cells = use(q.get('game')).open(...args()).levels.get(Number(q.get('z')));
         if (!cells) return json({ error: 'no such level' }, 404);
         return send(200, 'application/octet-stream', Buffer.from(cells.buffer));
       }

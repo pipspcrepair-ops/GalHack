@@ -7,6 +7,9 @@ const HALL = 100;
 /** A square's real furniture. Crops and the region's flowers and weeds are plants, though the game files them here. */
 export const furnitureId = (square) => (/^f_(region|plant)_/.test(square?.f ?? '') ? undefined : square?.f);
 
+/** Dark Days Ahead flags indoor floors; Bright Nights has no flag, and a floor that takes a roof is indoors. */
+const isIndoors = (game, def) => !!def && (game.roofMeansIndoors ? !!def.roof : def.flags.includes('INDOORS'));
+
 /** What a square is, from its terrain's flags and id. */
 export function classify(game, square) {
   if (!square || (!square.t && !square.f)) return 'none';
@@ -24,7 +27,7 @@ export function classify(game, square) {
   if (flags.includes('TREE') || /tree|shrub|underbrush|hedge/.test(id)) return 'plant';
   if (flags.includes('LIQUID') || flags.includes('SWIMMABLE')) return 'water';
   if (flags.includes('WALL') || (def && def.move_cost === 0)) return /^t_rock$|soil|t_rock_(?!floor)/.test(id) ? 'rock' : 'wall';
-  if (flags.includes('INDOORS')) return 'floor';
+  if (isIndoors(game, def)) return 'floor';
   if (/roof|shingle|gutter|skylight|chimney/.test(id)) return 'roof';
   if (flags.includes('ROAD') || /pavement|sidewalk|concrete|asphalt|gravel/.test(id)) return 'paved';
   return 'ground';
@@ -121,7 +124,7 @@ export function analyse(game, place) {
       const k = kind[i];
       if (k === 'floor' || k.startsWith('stairs')) {
         // Outdoor stairs are not room floor.
-        if (k === 'floor' || game.terrain.get(s.t)?.flags.includes('INDOORS')) floor[i] = 1;
+        if (k === 'floor' || isIndoors(game, game.terrain.get(s.t))) floor[i] = 1;
       }
       if (k === 'window') windows++;
       if (k === 'wall') count(walls, material(s.t));

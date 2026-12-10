@@ -1,4 +1,5 @@
-// Loads a Cataclysm: DDA source tree's JSON into the indexes the inspector needs. Read only.
+// Loads a Cataclysm source tree's JSON (Dark Days Ahead or Bright Nights) into the indexes the inspector needs.
+// Read only.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -47,9 +48,11 @@ function walk(dir, out = []) {
 class Table {
   raw = new Map();
   cache = new Map();
+  aliases = new Map(); // Bright Nights: old id -> the terrain or furniture that now answers to it
 
   add(o) {
     const ids = [].concat(o.id ?? o.abstract ?? []);
+    for (const alias of [].concat(o.alias ?? [])) this.aliases.set(alias, ids[0]);
     for (const id of ids) {
       const prev = this.raw.get(id);
       // A mod that copies an id from itself builds on the definition loaded before it.
@@ -60,7 +63,10 @@ class Table {
   get(id, seen = new Set()) {
     if (this.cache.has(id)) return this.cache.get(id);
     const own = this.raw.get(id);
-    if (!own) return undefined;
+    if (!own) {
+      const target = this.aliases.get(id);
+      return target && this.raw.has(target) ? this.get(target, seen) : undefined;
+    }
     const out = this.resolve(own, id, seen);
     this.cache.set(id, out);
     return out;
@@ -108,6 +114,7 @@ export function loadGame(gameDir, mods = []) {
   const omMapgen = new Map(); // overmap terrain id -> [{ object, bx, by, grid, weight, file }]
   const nests = new Map(); // nested_mapgen_id -> [{ object, w, h, weight, file }]
   const cityLists = new Map(); // city building / special id -> 'houses' | 'shops' | 'parks' | ...
+  const scripted = new Set(); // overmap terrain ids whose map a Lua script makes (Bright Nights)
   const push = (map, key, value) => (map.get(key) ?? map.set(key, []).get(key)).push(value);
 
   for (const root of roots) {
@@ -152,6 +159,7 @@ export function loadGame(gameDir, mods = []) {
   }
 
   function addMapgen(o, file) {
+    if (o.method === 'lua') for (const id of [o.om_terrain].flat(2)) scripted.add(id);
     const object = o.object;
     if (!object) return;
     const weight = typeof o.weight === 'number' ? o.weight : 1000;
@@ -189,7 +197,22 @@ export function loadGame(gameDir, mods = []) {
     return !!loc && (loc.terrains.has(type) || loc.flags.some((f) => oter.get(type)?.flags.includes(f)));
   });
 
-  return { gameDir, terrain, furniture, oter, specials, palettes, omMapgen, nests, cityLists, splitRotation, typeOf, amongst };
+  // The level each nested special is most often put on, relative to the one that holds it.
+  const nestLevels = new Map();
+  for (const id of specials.ids()) {
+    for (const n of specials.get(id).place_nested ?? []) push(nestLevels, n.special, n.point?.[2] ?? 0);
+  }
+  const nestedAt = new Map([...nestLevels].map(([id, zs]) => {
+    const often = (z) => zs.filter((v) => v === z).length;
+    return [id, specials.get(id)?.subtype === 'mutable' ? zs.reduce((a, b) => (often(b) > often(a) ? b : a)) : 0];
+  }));
+
+  const roofMeansIndoors = !terrain.ids().some((id) => terrain.get(id)?.flags.includes('INDOORS'));
+
+  return {
+    roofMeansIndoors, gameDir, terrain, furniture, oter, specials, palettes, omMapgen, nests, cityLists, scripted, nestedAt,
+    splitRotation, typeOf, amongst,
+  };
 }
 
 function mergeRaw(a, b) {
@@ -235,6 +258,7 @@ export function categoryOf(game, id) {
 /** Does a roll of the dice change how this place is put together (not just its furnishings' contents)? */
 export function isPieced(game, special) {
   if (special.subtype === 'mutable') return true;
+  if ((special.place_nested ?? []).some((n) => game.specials.get(n.special) && isPieced(game, game.specials.get(n.special)))) return true;
   const hasNests = (object, depth = 0) => !!(object.place_nested || object.nested)
     || (depth < 6 && (object.palettes ?? []).some((p) => typeof p !== 'string' || hasNests(game.palettes.get(p) ?? {}, depth + 1)));
   return (special.overmaps ?? []).some((e) => {
@@ -248,13 +272,22 @@ export function isPieced(game, special) {
 export function listPois(game) {
   // Specials with no tiles are stubs the game keeps for old saves.
   const real = (id) => game.specials.get(id).subtype === 'mutable' || game.specials.get(id).overmaps?.length;
+  // A fixed special's own tiles and those of the fixed specials nested in it.
+  const pointsOf = (s, at = [0, 0, 0], depth = 0) => {
+    if (!s || s.subtype === 'mutable' || depth > 4) return [];
+    const move = (p) => [p[0] + at[0], p[1] + at[1], (p[2] ?? 0) + at[2]];
+    return [
+      ...(s.overmaps ?? []).filter((e) => e.point).map((e) => move(e.point)),
+      ...(s.place_nested ?? []).flatMap((n) => pointsOf(game.specials.get(n.special), move(n.point), depth + 1)),
+    ];
+  };
   return game.specials.ids().filter(real).sort().map((id) => {
     const s = game.specials.get(id);
     const mutable = s.subtype === 'mutable';
-    const points = mutable ? [] : (s.overmaps ?? []).filter((e) => e.point);
-    const xs = points.map((p) => p.point[0]);
-    const ys = points.map((p) => p.point[1]);
-    const zs = points.map((p) => p.point[2] ?? 0);
+    const points = pointsOf(s);
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    const zs = points.map((p) => p[2]);
     const span = (v) => (v.length ? Math.max(...v) - Math.min(...v) + 1 : 0);
     return {
       id,

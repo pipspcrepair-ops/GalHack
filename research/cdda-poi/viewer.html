@@ -16,7 +16,7 @@
   button { cursor: pointer; }
   button:disabled { opacity: .4; cursor: default; }
   button.on { background: #3b5bdb; border-color: #3b5bdb; }
-  #search, #category { width: 100%; margin-bottom: 6px; }
+  #game, #search, #category { width: 100%; margin-bottom: 6px; }
   #list { overflow: auto; flex: 1; margin-top: 6px; }
   #list div { padding: 2px 6px; border-radius: 3px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #list div:hover { background: #2a2c36; }
@@ -41,6 +41,7 @@
 </head>
 <body>
 <aside id="left">
+  <select id="game" title="Which game's places"></select>
   <input id="search" type="search" placeholder="Search places">
   <select id="category"></select>
   <label><input id="piecedOnly" type="checkbox"> Pieced at random only</label>
@@ -71,7 +72,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const ctx = canvas.getContext('2d');
 const state = {
-  places: [], id: null, seed: 1, history: [], meta: null, cells: new Map(), z: 0,
+  places: [], game: new URLSearchParams(location.search).get('game') ?? '', id: null, seed: 1, history: [], meta: null, cells: new Map(), z: 0,
   zoom: 4, x: 0, y: 0, base: null, colours: {}, useColours: {}, spawnColours: {}, ticket: 0,
 };
 
@@ -106,7 +107,7 @@ async function load(id, seed, refit) {
   $('busy').style.display = 'block';
   $('randomise').disabled = true;
   try {
-    const q = `id=${encodeURIComponent(id)}&seed=${seed}`;
+    const q = `game=${state.game}&id=${encodeURIComponent(id)}&seed=${seed}`;
     const meta = await get(`/api/place?${q}`);
     const cells = new Map();
     for (const z of meta.zs) cells.set(z, new Uint32Array(await get(`/api/level?${q}&z=${z}`, true)));
@@ -142,7 +143,7 @@ async function load(id, seed, refit) {
 
 /** Ground level, unless nearly all of the place is somewhere else (mines, ant hills). */
 function openingLevel(meta, cells) {
-  const size = (z) => cells.get(z)?.reduce((n, k) => n + (['none', 'air', 'rock'].includes(meta.kinds[k].cls) ? 0 : 1), 0) ?? 0;
+  const size = (z) => cells.get(z)?.reduce((n, k) => n + (['none', 'air', 'rock', 'ground'].includes(meta.kinds[k].cls) ? 0 : 1), 0) ?? 0;
   const most = meta.zs.reduce((best, z) => (size(z) > size(best) ? z : best), meta.zs[0]);
   return cells.has(0) && size(0) * 4 >= size(most) ? 0 : most;
 }
@@ -358,6 +359,8 @@ $('seed').onchange = () => {
 $('fit').onclick = fit;
 $('showPieces').onchange = render;
 $('showSpawns').onchange = render;
+// The other game on the same place, at its first roll.
+$('game').onchange = () => location.assign(`/?game=${$('game').value}${location.hash.replace(/\/\d+$/, '/1')}`);
 $('search').oninput = drawList;
 $('category').onchange = drawList;
 $('piecedOnly').onchange = drawList;
@@ -367,8 +370,12 @@ window.addEventListener('keydown', (e) => {
 });
 
 (async () => {
-  const data = await get('/api/places');
+  const data = await get(`/api/places?game=${encodeURIComponent(state.game)}`);
   Object.assign(state, data);
+  $('game').replaceChildren(...data.games.map((g) => el('option', g.title, { value: g.key })));
+  $('game').value = data.game;
+  $('game').hidden = data.games.length < 2;
+  document.title = `Cataclysm place inspector: ${$('game').selectedOptions[0].textContent}`;
   const categories = [...new Set(data.places.map((p) => p.category))].sort();
   $('category').replaceChildren(el('option', 'All categories', { value: '' }), ...categories.map((c) => el('option', c, { value: c })));
   drawList();

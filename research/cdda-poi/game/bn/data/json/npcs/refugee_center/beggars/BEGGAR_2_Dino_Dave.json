@@ -1,0 +1,119 @@
+[
+ {
+  "type": "mapgen",
+  "update_mapgen_id": "cardboard_castle_1_main",
+  "method": "json",
+  "object": {
+   "translate_ter": [
+    {
+     "from": "t_door_metal_locked",
+     "to": "t_door_metal_c",
+     "x": [
+      0,
+      23
+     ],
+     "y": [
+      0,
+      23
+     ]
+    }
+   ],
+   "place_nested": [
+    {
+     "chunks": [
+      "cardboard_castle_1_main"
+     ],
+     "x": 0,
+     "y": 17
+    }
+   ]
+  }
+ },
+ {
+  "type": "mapgen",
+  "update_mapgen_id": "cardboard_castle_1_roof",
+  "method": "json",
+  "object": {
+   "place_nested": [
+    {
+     "chunks": [
+      "cardboard_castle_1_roof"
+     ],
+     "x": 0,
+     "y": 16
+    }
+   ]
+  }
+ },
+ {
+  "type": "mapgen",
+  "method": "json",
+  "nested_mapgen_id": "cardboard_castle_1_main",
+  "//": "First iteration of Dino Dave's cardboard castle - main floor.",
+  "object": {
+   "mapgensize": [
+    6,
+    6
+   ],
+   "rows": [
+    "||-|||",
+    "|__CC|",
+    "|____|",
+    "||-|||",
+    "|__BB|",
+    "||||||"
+   ],
+   "furniture": {
+    "|": "f_cardboard_wall",
+    "-": "f_cardboard_door",
+    "_": "f_cardboard_floor",
+    "C": "f_cardboard_box",
+    "B": "f_floor_mattress"
+   }
+  }
+ },
+ {
+  "type": "mapgen",
+  "method": "json",
+  "nested_mapgen_id": "cardboard_castle_1_roof",
+  "//": "First iteration of Dino Dave's cardboard castle - roof.",
+  "object": {
+   "mapgensize": [
+    6,
+    6
+   ],
+   "rows": [
+    "______",
+    "______",
+    "______",
+    "______",
+    "______",
+    "______"
+   ],
+   "furniture": {
+    "_": "f_cardboard_roof"
+   }
+  }
+ },
+ {
+  "type": "mapgen",
+  "update_mapgen_id": "refcenter_unlock_roofstairs",
+  "method": "json",
+  "object": {
+   "translate_ter": [
+    {
+     "from": "t_door_metal_locked",
+     "to": "t_door_metal_c",
+     "x": 1,
+     "y": 14
+    },
+    {
+     "from": "t_door_metal_locked",
+     "to": "t_door_metal_c",
+     "x": 21,
+     "y": 14
+    }
+   ]
+  }
+ }
+]

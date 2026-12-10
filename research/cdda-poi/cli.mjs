@@ -1,4 +1,4 @@
-// Inspector for Cataclysm: Dark Days Ahead places. See README.md beside this file.
+// Inspector for Cataclysm places (Dark Days Ahead and Bright Nights). See README.md beside this file.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,17 +10,33 @@ import { textMap, pngPlan } from './render.mjs';
 import { serve } from './server.mjs';
 import { spawn } from 'node:child_process';
 
-const HELP = `Cataclysm: DDA place inspector (read only)
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '..', '..');
+const tool = path.relative(repo, path.join(here, 'cli.mjs')).replaceAll('\\', '/');
 
-  node research/cdda-poi/cli.mjs view [id]          the viewer in your browser, with a Randomise button
-  node research/cdda-poi/cli.mjs list [text]        places: id, kind, category, size in map tiles, levels
-  node research/cdda-poi/cli.mjs show <id>          text map per level, rooms, furniture, spawns
-  node research/cdda-poi/cli.mjs render <id>        a PNG floor plan per level
-  node research/cdda-poi/cli.mjs stats [text]       figures for every place (CSV) and medians per category
+const GAMES = {
+  dda: { title: 'Dark Days Ahead', folder: 'Cataclysm-DDA-0.I-1' },
+  bn: { title: 'Bright Nights', folder: 'Cataclysm-BN-main' },
+};
+const hasData = (dir) => fs.existsSync(path.join(dir, 'data', 'json'));
+/** The data kept beside the tool, else the source tree beside the repo (which mods need). */
+const folderOf = (name, mods) => {
+  const bundled = path.join(here, 'game', name);
+  const source = path.resolve(repo, '..', GAMES[name].folder);
+  return !mods.length && hasData(bundled) ? bundled : source;
+};
+
+const HELP = `Cataclysm place inspector (read only): Dark Days Ahead and Bright Nights
+
+  node ${tool} view [id]          the viewer in your browser, with a Randomise button
+  node ${tool} list [text]        places: id, kind, category, size in map tiles, levels
+  node ${tool} show <id>          text map per level, rooms, furniture, spawns
+  node ${tool} render <id>        a PNG floor plan per level
+  node ${tool} stats [text]       figures for every place (CSV) and medians per category
 
 <id> is a place from "list", an overmap terrain id, or nest:<id> for one nested room piece.
 
-  --game <dir>     Cataclysm source or install folder (or set CDDA_DIR)
+  --game <which>   dda (default), bn, or a Cataclysm source or install folder (or set CDDA_DIR)
   --mods a,b       also load these folders of data/mods
   --seed N         which roll of the random parts (default 1)
   --variant N      take the Nth layout wherever a tile has several
@@ -30,11 +46,7 @@ const HELP = `Cataclysm: DDA place inspector (read only)
   --spawns         render: mark monsters (red), vehicles (magenta), NPCs (white), traps (orange)
   --port N         view: port on this machine (default 8765)
   --open           view: open the browser too
-  --out <dir>      render/stats: output folder (default .tools-local/cdda in the repo, which git ignores)`;
-
-const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-// The data committed beside the tool (see game/NOTICE.md).
-const DEFAULT_GAME = fileURLToPath(new URL('./game', import.meta.url));
+  --out <dir>      render/stats: output folder (default .tools-local/cdda or cdda-bn, which git ignores)`;
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -58,8 +70,13 @@ const safeName = (s) => s.replace(/[^a-z0-9_-]+/gi, '_');
 
 function main() {
   if (!command || opt.help) return console.log(HELP);
-  const game = loadGame(opt.game ?? process.env.CDDA_DIR ?? DEFAULT_GAME, opt.mods?.split(',') ?? []);
-  const outDir = path.resolve(opt.out ?? path.join(repo, '.tools-local', 'cdda'));
+  const wanted = opt.game ?? process.env.CDDA_DIR ?? 'dda';
+  const named = Object.hasOwn(GAMES, wanted);
+  const mods = opt.mods?.split(',') ?? [];
+  const title = named ? GAMES[wanted].title : path.basename(path.resolve(wanted));
+  // The viewer loads each game when it is first asked for.
+  const game = command === 'view' ? null : loadGame(named ? folderOf(wanted, mods) : wanted, mods);
+  const outDir = path.resolve(opt.out ?? path.join(repo, '.tools-local', wanted === 'bn' ? 'cdda-bn' : 'cdda'));
   const options = {
     seed: Number(opt.seed ?? 1),
     variant: opt.variant === undefined ? undefined : Number(opt.variant),
@@ -77,10 +94,21 @@ function main() {
   const wantedLevels = () => opt.z?.split(',').map(Number);
 
   if (command === 'view') {
-    serve(game, {
+    // Every game whose data is here, for the choice in the viewer. Mods belong to the chosen game only.
+    const sources = !named ? [{ key: 'custom', title, load: () => loadGame(wanted, mods) }]
+      : Object.keys(GAMES)
+        .filter((name) => name === wanted || hasData(folderOf(name, [])))
+        .map((name) => ({
+          key: name,
+          title: GAMES[name].title,
+          load: () => loadGame(folderOf(name, name === wanted ? mods : []), name === wanted ? mods : []),
+        }));
+    const current = named ? wanted : 'custom';
+    serve(sources, {
       port: Number(opt.port ?? 8765),
+      current,
       onReady: (url) => {
-        const page = target ? `${url}/#${encodeURIComponent(target)}/${options.seed}` : url;
+        const page = target ? `${url}/?game=${current}#${encodeURIComponent(target)}/${options.seed}` : `${url}/?game=${current}`;
         console.log(`Viewer at ${page}\nCtrl+C to stop.`);
         if (opt.open) {
           const [cmd, args] = process.platform === 'win32' ? ['explorer', [page]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [page]];
@@ -130,7 +158,7 @@ nested pieces: ${top(place.nestsUsed, 20)}`);
     }
     if (place.problems.length) console.log(`not modelled: ${place.problems.join('; ')}`);
   } else if (command === 'stats') {
-    stats(game, matching(), options, outDir);
+    stats(game, matching(), options, outDir, title);
   } else {
     console.log(HELP);
     process.exitCode = 1;
@@ -143,7 +171,7 @@ const COLUMNS = [
   'groundEntrances', 'windows', 'stairs', 'lootSpots', 'monsterSpots', 'vehicleSpots',
 ];
 
-function stats(game, pois, options, outDir) {
+function stats(game, pois, options, outDir, title) {
   const rows = [];
   const failed = [];
   const kinds = new Map();
@@ -177,7 +205,7 @@ function stats(game, pois, options, outDir) {
     table.push(`| ${category} | ${set.length} | ${m('footprintW')} x ${m('footprintH')} | ${m('floorArea')} | ${m('levels')} | ${pct(mean('belowShare'))} | ${m('rooms')} | ${m('roomMedian')} | ${pct(mean('corridorShare'))} | ${m('entrances')} | ${mix} |`);
   }
   const summary = path.join(outDir, 'cdda-summary.md');
-  fs.writeFileSync(summary, `Cataclysm: DDA places, medians per category (seed ${options.seed}).\n\n${table.join('\n')}\n`);
+  fs.writeFileSync(summary, `Cataclysm ${title} places, medians per category (seed ${options.seed}).\n\n${table.join('\n')}\n`);
   console.log(table.join('\n'));
   console.log(`\n${rows.length} places -> ${file}\nsummary -> ${summary}`);
   if (failed.length) console.log(`\n${failed.length} failed:\n${failed.slice(0, 20).join('\n')}`);

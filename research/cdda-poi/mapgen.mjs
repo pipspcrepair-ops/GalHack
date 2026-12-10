@@ -46,6 +46,8 @@ function value(v, ctx) {
     return value(v.cases?.[key] ?? v.fallback, ctx);
   }
   if (v.param) return param(v.param, ctx) ?? value(v.fallback, ctx);
+  // Bright Nights: a terrain or furniture with a colour palette, which a plan has no use for.
+  if (v.ter ?? v.furn) return value(v.ter ?? v.furn, ctx);
   return undefined;
 }
 
@@ -424,7 +426,8 @@ export function build(game, entries, { seed = 1, variant, surround = 'field' } =
     } else {
       // No JSON mapgen: the game makes these in code. Fill with what the level would be.
       const t = z > 0 ? 't_open_air' : z < 0 ? 't_rock' : 't_region_groundcover';
-      if (!/^(open_air|empty_rock|solid_earth|field|forest.*)$/.test(id)) problems.add(`no JSON mapgen for ${id}`);
+      if (game.scripted.has(id)) problems.add(`${id} is made by a Lua script, so it is not drawn`);
+      else if (!/^(open_air|empty_rock|solid_earth|field|forest.*)$/.test(id)) problems.add(`no JSON mapgen for ${id}`);
       ops = [];
       for (let py = 0; py < OMT; py++) for (let px = 0; px < OMT; px++) ops.push({ x: px, y: py, z: 0, t });
     }
@@ -442,15 +445,45 @@ export function build(game, entries, { seed = 1, variant, surround = 'field' } =
 }
 
 /**
+ * A special's tiles, with those of any special nested inside it (Bright Nights "place_nested"), put at `at`.
+ * A nested special may build over tiles its "locations" allow (the parent marks its spot with plain rock);
+ * otherwise it is left out. `taken` is what the enclosing specials have built.
+ */
+function specialEntries(game, special, seed, at = [0, 0, 0], taken = []) {
+  const shift = (p) => [p[0] + at[0], p[1] + at[1], (p[2] ?? 0) + at[2]];
+  let entries;
+  let open = 0;
+  const openIds = [];
+  if (special.subtype === 'mutable') {
+    const grown = grow(game, special, seed, { origin: at, outside: taken });
+    ({ entries, open } = grown);
+    openIds.push(...grown.openIds);
+  } else {
+    entries = (special.overmaps ?? []).filter((e) => e.point).map((e) => ({ ...e, point: shift(e.point) }));
+    const used = new Map(taken.map((e) => [e.point.join(), game.typeOf(e.overmap)]));
+    const blocked = (e) => used.has(e.point.join()) && !game.amongst(used.get(e.point.join()), e.locations ?? special.locations ?? []);
+    if (entries.some(blocked)) entries = [];
+  }
+  (special.place_nested ?? []).forEach((n, i) => {
+    const inner = game.specials.get(n.special);
+    if (!inner || !n.point) return;
+    const found = specialEntries(game, inner, seed + 7919 * (i + 1), shift(n.point), [...taken, ...entries]);
+    const replaced = new Set(found.entries.map((e) => e.point.join()));
+    entries = entries.filter((e) => !replaced.has(e.point.join())).concat(found.entries);
+    open += found.open;
+    openIds.push(...found.openIds);
+  });
+  return { entries, open, openIds: [...new Set(openIds)] };
+}
+
+/**
  * The tiles for an id: a special or city building, or one overmap terrain's mapgen.
  * A grown special is a different set for each seed; "open" counts the joins the growth could not close.
  */
 export function entriesFor(game, id, { seed = 1 } = {}) {
   const special = game.specials.get(id);
-  if (special) {
-    if (special.subtype !== 'mutable') return { entries: special.overmaps, open: 0 };
-    return grow(game, special, seed);
-  }
+  // A mutable special that Bright Nights only ever nests starts on the level it is usually nested at.
+  if (special) return specialEntries(game, special, seed, [0, 0, game.nestedAt.get(id) ?? 0]);
   const { id: oterId, turns } = game.splitRotation(id);
   const variants = game.omMapgen.get(oterId);
   if (!variants) return null;
