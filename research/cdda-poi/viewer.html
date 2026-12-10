@@ -37,6 +37,7 @@
   td + td { text-align: right; padding-left: 8px; white-space: nowrap; }
   .key { display: inline-flex; align-items: center; margin: 0 8px 2px 0; }
   .key i { width: 11px; height: 11px; margin-right: 4px; border-radius: 2px; }
+  .glyph { display: inline-block; width: 15px; text-align: center; margin-right: 5px; border-radius: 2px; background: #3a3a42; font: bold 12px/15px ui-monospace, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -59,6 +60,12 @@
   <div class="bar">
     <span>Level</span> <span id="levels"></span>
     <button id="fit">Fit</button>
+    <select id="mode" title="How squares are coloured">
+      <option value="detail">Materials and furniture</option>
+      <option value="rooms">Room uses</option>
+    </select>
+    <label><input id="showVehicles" type="checkbox" checked> Vehicles</label>
+    <label><input id="showLoot" type="checkbox" checked> Loot</label>
     <label><input id="showPieces" type="checkbox"> Show map tiles</label>
     <label><input id="showSpawns" type="checkbox"> Show spawns</label>
   </div>
@@ -73,7 +80,7 @@ const canvas = $('view');
 const ctx = canvas.getContext('2d');
 const state = {
   places: [], game: new URLSearchParams(location.search).get('game') ?? '', id: null, seed: 1, history: [], meta: null, cells: new Map(), z: 0,
-  zoom: 4, x: 0, y: 0, base: null, colours: {}, useColours: {}, spawnColours: {}, ticket: 0,
+  zoom: 4, x: 0, y: 0, base: null, colours: {}, useColours: {}, spawnColours: {}, lootColour: [], vehicleColours: {}, ticket: 0,
 };
 
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -173,7 +180,7 @@ function changed(a, b) {
 function drawLevels() {
   $('levels').replaceChildren(...[...state.meta.zs].reverse().map((z) => {
     const b = el('button', String(z), { className: z === state.z ? 'on' : '' });
-    b.onclick = () => { state.z = z; drawLevels(); paint(); render(); };
+    b.onclick = () => { state.z = z; drawLevels(); drawPanel(); paint(); render(); };
     return b;
   }));
 }
@@ -198,19 +205,62 @@ function keyList(colours) {
   });
 }
 
+/** Counts the squares of this level by a label, with a swatch for each. */
+function legend(pick) {
+  const { meta } = state;
+  const counts = new Map();
+  const perKind = new Map();
+  for (const n of state.cells.get(state.z)) perKind.set(n, (perKind.get(n) ?? 0) + 1);
+  for (const [n, count] of perKind) {
+    const found = pick(meta.kinds[n]);
+    if (!found) continue;
+    const entry = counts.get(found.label) ?? counts.set(found.label, { ...found, count: 0 }).get(found.label);
+    entry.count += count;
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count);
+}
+
+function legendTable(entries) {
+  const t = el('table');
+  for (const e of entries) {
+    const tr = t.insertRow();
+    const mark = el('span', e.glyph ?? '', { className: 'glyph' });
+    if (e.fill) mark.style.background = rgb(e.fill);
+    if (e.ink) mark.style.color = rgb(e.ink);
+    tr.insertCell().append(mark, e.label);
+    tr.insertCell().textContent = e.count;
+  }
+  return t;
+}
+
 function drawPanel() {
   const m = state.meta;
   const parts = [el('h2', 'Figures'), table(Object.entries(m.stats))];
   const section = (title, rows) => { if (rows.length) parts.push(el('h2', title), table(rows)); };
+  const detail = $('mode').value === 'detail';
+  const parked = new Map();
+  for (const v of m.vehicles) parked.set(v.name, (parked.get(v.name) ?? 0) + 1);
+  if (detail) {
+    const listed = (title, entries) => { if (entries.length) parts.push(el('h2', title), legendTable(entries.slice(0, 40))); };
+    listed('Furniture on this level', legend((k) => k.f && { label: k.fName, glyph: k.glyph, ink: k.ink, fill: k.back }));
+    listed('Walls and floors', legend((k) => ['wall', 'floor', 'fence', 'door', 'window'].includes(k.cls) && { label: k.tName, fill: k.base }));
+  }
+  section('Vehicles this roll', [...parked]);
+  section('Monsters around the place', m.around);
   section('Room kinds', m.roomKinds);
   section('Nested pieces used', m.nests);
   section('Loot groups', m.loot);
   section('Monsters', m.monsters);
-  parts.push(el('h2', 'Furniture colours'), ...keyList(state.useColours));
   const c = state.colours;
-  parts.push(el('h2', 'Squares'), ...keyList({
-    wall: c.wall, door: c.door, window: c.window, floor: c.floor, stairs: c['stairs-up'], ground: c.ground, paved: c.paved, water: c.water, rock: c.rock,
-  }));
+  if (!detail) {
+    parts.push(el('h2', 'Furniture colours'), ...keyList(state.useColours));
+    parts.push(el('h2', 'Squares'), ...keyList({
+      wall: c.wall, door: c.door, window: c.window, floor: c.floor, stairs: c['stairs-up'], ground: c.ground, paved: c.paved, water: c.water, rock: c.rock,
+    }));
+  } else {
+    parts.push(el('h2', 'Squares'), ...keyList({ door: c.door, window: c.window, stairs: c['stairs-up'], loot: state.lootColour }));
+  }
+  parts.push(el('h2', 'Vehicle colours'), ...keyList(state.vehicleColours));
   parts.push(el('h2', 'Spawn colours'), ...keyList(state.spawnColours));
   section('Source files', m.sources.slice(0, 12).map((s) => [s, '']));
   section('Not modelled', m.problems.map((p) => [p, '']));
@@ -225,7 +275,12 @@ function paint() {
   base.width = meta.width;
   base.height = meta.height;
   const image = base.getContext('2d').createImageData(meta.width, meta.height);
-  const lut = meta.kinds.map((k) => (k.f ? state.useColours[k.use] : state.colours[k.cls]));
+  const detail = $('mode').value === 'detail';
+  // Zoomed out, furniture is its colour; zoomed in, render() draws its symbol over the floor.
+  const lut = meta.kinds.map((k) => {
+    if (!detail) return k.f ? state.useColours[k.use] : state.colours[k.cls];
+    return k.f ? k.back ?? k.ink : k.base ?? state.colours.none;
+  });
   cells.forEach((n, i) => {
     const colour = lut[n];
     image.data.set([colour[0], colour[1], colour[2], 255], i * 4);
@@ -253,28 +308,48 @@ function render() {
   const y1 = Math.min(meta.height, Math.ceil((h - oy) / zoom));
   const cells = state.cells.get(state.z);
   const spawns = $('showSpawns').checked;
-  if (zoom >= 6 || spawns) {
+  const loot = $('showLoot').checked;
+  const detail = $('mode').value === 'detail';
+  const dot = (sx, sy, radius, colour) => {
+    ctx.fillStyle = rgb(colour);
+    ctx.beginPath();
+    ctx.arc(sx, sy, radius, 0, 7);
+    ctx.fill();
+  };
+  if (zoom >= 5 || spawns) {
+    ctx.font = `bold ${Math.round(zoom * 0.82)}px ui-monospace, Consolas, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
         const k = meta.kinds[cells[y * meta.width + x]];
         const sx = ox + x * zoom;
         const sy = oy + y * zoom;
-        if (zoom >= 6 && k.f) {
+        if (detail && zoom >= 9 && k.glyph) {
+          if (k.f) {
+            ctx.fillStyle = rgb(k.base);
+            ctx.fillRect(sx, sy, zoom + 0.5, zoom + 0.5);
+          }
+          if (k.f && k.back) {
+            ctx.fillStyle = rgb(k.back);
+            ctx.fillRect(sx + 1, sy + 1, zoom - 2, zoom - 2);
+          }
+          ctx.fillStyle = rgb(k.ink);
+          ctx.fillText(k.glyph, sx + zoom / 2, sy + zoom / 2 + zoom * 0.04);
+        } else if (zoom >= 6 && k.f) {
           const edge = zoom / 5;
-          ctx.fillStyle = rgb(state.colours[k.cls]);
+          ctx.fillStyle = rgb(detail ? k.base : state.colours[k.cls]);
           ctx.fillRect(sx, sy, zoom, zoom);
-          ctx.fillStyle = rgb(state.useColours[k.use]);
+          ctx.fillStyle = rgb(detail ? k.back ?? k.ink : state.useColours[k.use]);
           ctx.fillRect(sx + edge, sy + edge, zoom - 2 * edge, zoom - 2 * edge);
         }
-        if (spawns && k.mark) {
-          ctx.fillStyle = rgb(state.spawnColours[k.mark]);
-          ctx.beginPath();
-          ctx.arc(sx + zoom / 2, sy + zoom / 2, Math.max(2, zoom / 3), 0, 7);
-          ctx.fill();
-        }
+        if (loot && k.loot && zoom >= 5) dot(sx + zoom * 0.82, sy + zoom * 0.82, Math.max(1.2, zoom * 0.13), state.lootColour);
+        if (spawns && k.mark) dot(sx + zoom / 2, sy + zoom / 2, Math.max(2, zoom / 3), state.spawnColours[k.mark]);
       }
     }
   }
+  if ($('showVehicles').checked) drawVehicles(ox, oy, zoom);
+  drawConnections(ox, oy, zoom);
   if ($('showPieces').checked) {
     const size = meta.tileSize * zoom;
     ctx.strokeStyle = '#ffd43b99';
@@ -289,6 +364,55 @@ function render() {
       if (size > 110) ctx.fillText(t.oter, sx + 3, sy + 12, size - 6);
     }
   }
+}
+
+/** Each square a vehicle covers, with a line around the whole vehicle. */
+function drawVehicles(ox, oy, zoom) {
+  for (const v of state.meta.vehicles) {
+    if (v.z !== state.z) continue;
+    const covered = new Set(v.cells.map(([x, y]) => `${x},${y}`));
+    for (const [x, y, kind] of v.cells) {
+      ctx.fillStyle = rgb(state.vehicleColours[kind]);
+      const inset = zoom > 8 ? 0.5 : 0;
+      ctx.fillRect(ox + x * zoom + inset, oy + y * zoom + inset, zoom - 2 * inset, zoom - 2 * inset);
+    }
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(1, zoom / 10);
+    ctx.beginPath();
+    for (const [x, y] of v.cells) {
+      const sx = ox + x * zoom;
+      const sy = oy + y * zoom;
+      for (const [dx, dy, x1, y1, x2, y2] of [[0, -1, 0, 0, 1, 0], [1, 0, 1, 0, 1, 1], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1]]) {
+        if (covered.has(`${x + dx},${y + dy}`)) continue;
+        ctx.moveTo(sx + x1 * zoom, sy + y1 * zoom);
+        ctx.lineTo(sx + x2 * zoom, sy + y2 * zoom);
+      }
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+}
+
+/** Where a road or tunnel is joined on: usually the map tile just outside the place. */
+function drawConnections(ox, oy, zoom) {
+  const { meta } = state;
+  const size = meta.tileSize * zoom;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = '#74c0fc';
+  ctx.fillStyle = '#74c0fc';
+  ctx.font = '11px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const c of meta.connections) {
+    if (c.z !== state.z) continue;
+    const sx = ox + (c.x - meta.origin[0]) * size;
+    const sy = oy + (c.y - meta.origin[1]) * size;
+    ctx.strokeRect(sx + 2, sy + 2, size - 4, size - 4);
+    ctx.fillText(c.id.replaceAll('_', ' '), sx + size / 2, sy + size / 2, size - 8);
+  }
+  ctx.setLineDash([]);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
 }
 
 function fit() {
@@ -323,8 +447,16 @@ canvas.addEventListener('pointermove', (e) => {
   const k = meta.kinds[state.cells.get(state.z)[y * meta.width + x]];
   const tile = meta.tiles.find((t) => t.z === state.z
     && t.x === meta.origin[0] + Math.floor(x / meta.tileSize) && t.y === meta.origin[1] + Math.floor(y / meta.tileSize));
+  let parked = '';
+  if ($('showVehicles').checked) {
+    for (const v of meta.vehicles) {
+      const cell = v.z === state.z && v.cells.find((c) => c[0] === x && c[1] === y);
+      if (cell) parked = `${v.name}: ${cell[3]}`;
+    }
+  }
   $('hover').textContent = [
     `${x},${y}`,
+    parked,
     k.tName ? `${k.tName} (${k.t})` : 'nothing',
     k.fName ? `${k.fName} (${k.f})` : '',
     k.spawns?.join(', ') ?? '',
@@ -359,6 +491,9 @@ $('seed').onchange = () => {
 $('fit').onclick = fit;
 $('showPieces').onchange = render;
 $('showSpawns').onchange = render;
+$('showVehicles').onchange = render;
+$('showLoot').onchange = render;
+$('mode').onchange = () => { if (state.meta) { drawPanel(); paint(); render(); } };
 // The other game on the same place, at its first roll.
 $('game').onchange = () => location.assign(`/?game=${$('game').value}${location.hash.replace(/\/\d+$/, '/1')}`);
 $('search').oninput = drawList;

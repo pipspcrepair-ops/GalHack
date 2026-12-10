@@ -1,5 +1,15 @@
 [
  {
+  "id": "football_vehicles",
+  "type": "vehicle_group",
+  "vehicles": [
+   [
+    "water_cart",
+    100
+   ]
+  ]
+ },
+ {
   "method": "json",
   "object": {
    "fill_ter": "t_grass",

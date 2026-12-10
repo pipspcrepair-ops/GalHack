@@ -2,10 +2,11 @@
 // Not the game's own code: builtin (C++) generators, vehicles' shapes and post-process damage are not run.
 import { OMT } from './data.mjs';
 import { grow } from './mutable.mjs';
+import { placeVehicle } from './vehicles.mjs';
 
 const SPECIAL_KINDS = [
   'items', 'item', 'monster', 'monsters', 'vehicles', 'toilets', 'vendingmachines', 'gaspumps',
-  'computers', 'signs', 'traps', 'liquids', 'sealed_item', 'nested', 'npcs', 'fields', 'rubble',
+  'computers', 'signs', 'traps', 'liquids', 'sealed_item', 'nested', 'npcs', 'fields', 'rubble', 'graffiti', 'remove_all',
   'graffiti', 'corpses',
 ];
 
@@ -126,7 +127,8 @@ function spawnName(data, ctx) {
 
 /**
  * Generates one chunk (an overmap tile or a nest) as a list of operations in its own coordinates:
- * { x, y, z, t?, f?, spawn? }. blockX/blockY pick this tile out of a multi-tile "rows".
+ * { x, y, z, t?, f?, spawn?, veh?, clear? }. blockX/blockY pick this tile out of a multi-tile "rows".
+ * Rolls that only add detail (vehicles, traps, writing) use ctx.side, so they do not disturb the layout.
  */
 function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, depth = 0 }) {
   const ops = [];
@@ -166,8 +168,21 @@ function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, dept
     }
   }
 
+  /** Will a vehicle spawn here this roll, and which way does it face? */
+  const vehicle = (data, group, x, y, z) => {
+    const chance = data?.chance === undefined ? ctx.game.vehicleChance : range(data.chance, ctx.side);
+    if (ctx.side() * 100 >= chance) return;
+    const turns = [].concat(data?.rotation ?? 0);
+    put(x, y, z, { veh: { group, angle: turns[Math.floor(ctx.side() * turns.length)] } });
+  };
+  const graffiti = (data, x, y, z) => put(x, y, z, { spawn: { kind: 'graffiti', id: data?.text ?? data?.snippet ?? 'writing' } });
+
   const placeSpecial = (kind, data, x, y, z) => {
-    const spawn = (what, extra = {}) => put(x, y, z, { spawn: { kind: what, id: spawnName(data, ctx), chance: data?.chance, ...extra } });
+    const spawn = (what, extra = {}) => {
+      const id = spawnName(data, ctx);
+      put(x, y, z, { spawn: { kind: what, id, chance: data?.chance, ...extra } });
+      return id;
+    };
     switch (kind) {
       case 'nested': ops.push(...nest(data, x, y, z, ctx, depth)); break;
       case 'items': spawn('items'); break;
@@ -175,7 +190,8 @@ function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, dept
       case 'monster': case 'monsters': spawn('monster'); break;
       case 'corpses': spawn('corpse'); break;
       case 'npcs': spawn('npc'); break;
-      case 'vehicles': spawn('vehicle'); break;
+      case 'vehicles': vehicle(data, spawn('vehicle'), x, y, z); break;
+      case 'graffiti': graffiti(data, x, y, z); break;
       case 'fields': spawn('field'); break;
       case 'traps': spawn('trap', { id: typeof data === 'string' ? data : spawnName(data, ctx) }); break;
       case 'liquids': spawn('liquid'); break;
@@ -199,6 +215,13 @@ function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, dept
   // The drawn map.
   const rows = object.rows ?? [];
   const nestedSquares = [];
+  // "remove_all" clears what was there before this chunk draws over it.
+  for (let y = 0; y < h; y++) {
+    const row = graphemes(rows[oy + y] ?? '');
+    for (let x = 0; x < w; x++) {
+      if (syms.extra.get(row[ox + x] ?? ' ')?.some((e) => e.kind === 'remove_all')) put(x, y, 0, { clear: true });
+    }
+  }
   for (let y = 0; y < h; y++) {
     const row = graphemes(rows[oy + y] ?? '');
     for (let x = 0; x < w; x++) {
@@ -208,19 +231,19 @@ function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, dept
       if (t || f) put(x, y, 0, { t, f, erase: erase && !!t });
       for (const e of syms.extra.get(sym) ?? []) {
         if (e.kind === 'nested') nestedSquares.push([e, x, y]);
-        else placeSpecial(e.kind, e.data, x, y, 0);
+        else if (e.kind !== 'remove_all') placeSpecial(e.kind, e.data, x, y, 0);
       }
     }
   }
 
   // Things placed by coordinate. Only those that start in this tile's block of a multi-tile map.
-  const placements = (list, fn) => {
+  const placements = (list, fn, dice = rng) => {
     for (const p of list ?? []) {
       const bx = lowest(p.x) - ox;
       const by = lowest(p.y) - oy;
       if (bx < 0 || by < 0 || bx >= w || by >= h) continue;
-      const times = p.repeat === undefined ? 1 : range(p.repeat, rng);
-      for (let i = 0; i < times; i++) fn(p, range(p.x, rng) - ox, range(p.y, rng) - oy, p.z ?? 0);
+      const times = p.repeat === undefined ? 1 : range(p.repeat, dice);
+      for (let i = 0; i < times; i++) fn(p, range(p.x, dice) - ox, range(p.y, dice) - oy, p.z ?? 0);
     }
   };
   placements(object.place_terrain, (p, x, y, z) => put(x, y, z, { t: ter(p.ter), erase }));
@@ -230,18 +253,20 @@ function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, dept
     const shape = s.point ? 'point' : s.line ? 'line' : s.square ? 'square' : null;
     const what = shape && s[shape];
     const key = what === 'terrain' ? 't' : what === 'furniture' ? 'f' : null;
-    if (!key || lowest(s.x) - ox < 0 || lowest(s.x) - ox >= w || lowest(s.y) - oy < 0 || lowest(s.y) - oy >= h) continue;
-    const times = s.repeat === undefined ? 1 : range(s.repeat, rng);
+    const mark = { trap: 'trap', radiation: 'radiation', bash: 'damage' }[what];
+    const dice = mark ? ctx.side : rng;
+    if ((!key && !mark) || lowest(s.x) - ox < 0 || lowest(s.x) - ox >= w || lowest(s.y) - oy < 0 || lowest(s.y) - oy >= h) continue;
+    const times = s.repeat === undefined ? 1 : range(s.repeat, dice);
     for (let i = 0; i < times; i++) {
-      if (s.chance > 1 && rng() * s.chance >= 1) continue; // "chance" here is one in N
-      const id = value(s.id, ctx);
-      const x = range(s.x, rng) - ox;
-      const y = range(s.y, rng) - oy;
-      const set = (px, py) => put(px, py, s.z ?? 0, { [key]: id });
+      if (s.chance > 1 && dice() * s.chance >= 1) continue; // "chance" here is one in N
+      const id = mark ? (typeof s.id === 'string' ? s.id : what) : value(s.id, ctx);
+      const x = range(s.x, dice) - ox;
+      const y = range(s.y, dice) - oy;
+      const set = (px, py) => put(px, py, s.z ?? 0, mark ? { spawn: { kind: mark, id } } : { [key]: id });
       if (shape === 'point') set(x, y);
       else {
-        const x2 = range(s.x2, rng) - ox;
-        const y2 = range(s.y2, rng) - oy;
+        const x2 = range(s.x2, dice) - ox;
+        const y2 = range(s.y2, dice) - oy;
         if (shape === 'square') {
           for (let py = Math.min(y, y2); py <= Math.max(y, y2); py++) for (let px = Math.min(x, x2); px <= Math.max(x, x2); px++) set(px, py);
         } else {
@@ -259,7 +284,11 @@ function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, dept
   spawnList(object.add, 'item');
   spawnList(object.place_monster, 'monster');
   spawnList(object.place_monsters, 'monster');
-  spawnList(object.place_vehicles, 'vehicle');
+  placements(object.place_vehicles, (p, x, y, z) => {
+    const id = spawnName(p, ctx);
+    put(x, y, z, { spawn: { kind: 'vehicle', id, chance: p.chance } });
+    vehicle(p, id, x, y, z);
+  });
   spawnList(object.place_npcs, 'npc');
   spawnList(object.place_fields, 'field');
   spawnList(object.place_traps, 'trap');
@@ -270,6 +299,8 @@ function chunk(object, ctx, { w, h, blockX = 0, blockY = 0, isNest = false, dept
   placements(object.place_computers, (p, x, y, z) => placeSpecial('computers', p, x, y, z));
   placements(object.place_signs, (p, x, y, z) => placeSpecial('signs', p, x, y, z));
   placements(object.place_rubble, (p, x, y, z) => placeSpecial('rubble', p, x, y, z));
+  placements(object.place_gaspumps, (p, x, y, z) => placeSpecial('gaspumps', p, x, y, z), ctx.side);
+  placements(object.place_graffiti, (p, x, y, z) => graffiti(p, x, y, z), ctx.side);
 
   // Nests last, so they land on the finished walls and floor.
   for (const [e, x, y] of nestedSquares) ops.push(...nest(e.data, x, y, 0, ctx, depth));
@@ -304,7 +335,9 @@ function nest(spec, x, y, z, ctx, depth) {
 function rotate(ops, turns, w, h) {
   const t = ((turns % 4) + 4) % 4;
   if (!t) return ops;
-  return ops.map((o) => {
+  return ops.map((op) => {
+    // A vehicle turns with the map it was placed by.
+    const o = op.veh ? { ...op, veh: { ...op.veh, angle: op.veh.angle + 90 * t } } : op;
     const { x, y } = o;
     if (t === 1) return { ...o, x: h - 1 - y, y: x };
     if (t === 2) return { ...o, x: w - 1 - x, y: h - 1 - y };
@@ -384,6 +417,8 @@ export function build(game, entries, { seed = 1, variant, surround = 'field' } =
   const levels = new Map();
   const tiles = [];
   const overlays = [];
+  const side = makeRng(seed ^ 0xc0ffee);
+  let vehicles = [];
 
   const level = (z) => {
     if (!levels.has(z)) levels.set(z, new Array(width * height).fill(null));
@@ -393,6 +428,14 @@ export function build(game, entries, { seed = 1, variant, surround = 'field' } =
     const squares = level(z);
     const i = (baseY + op.y) * width + baseX + op.x;
     const s = (squares[i] ??= { t: undefined, f: undefined, spawns: null });
+    if (op.clear) {
+      s.f = undefined;
+      s.spawns = uncleared(s.spawns);
+      const px = baseX + op.x;
+      const py = baseY + op.y;
+      vehicles = vehicles.filter((v) => v.z !== z || !v.cells.some((c) => c.x === px && c.y === py));
+    }
+    if (op.veh) addVehicle(vehicles, game, op, baseX + op.x, baseY + op.y, z, side);
     if (op.t) {
       s.t = op.t;
       if (op.erase || game.terrain.get(op.t)?.flags.includes('WALL')) s.f = undefined;
@@ -411,7 +454,7 @@ export function build(game, entries, { seed = 1, variant, surround = 'field' } =
     const baseY = (y - minY) * OMT;
     const tile = { x, y, z, turns, joins: entry.joins };
     const ctx = {
-      game, rng, special, problems, nestsUsed,
+      game, rng, side, special, problems, nestsUsed,
       defs: new Map(), omt: new Map(), nest: new Map(),
       env: surroundings(game, oterAt, tile, surround),
     };
@@ -441,7 +484,21 @@ export function build(game, entries, { seed = 1, variant, surround = 'field' } =
   // Anything a tile put on another level goes on top of that level's own tile.
   for (const [op, baseX, baseY, z] of overlays) apply(op, baseX, baseY, z);
 
-  return { width, height, origin: [minX, minY], levels, tiles, problems: [...problems], nestsUsed, seed };
+  return { width, height, origin: [minX, minY], levels, tiles, vehicles, problems: [...problems], nestsUsed, seed };
+}
+
+/** What "remove_all" leaves behind: creatures and radiation stay; items, traps, fields and writing go. */
+function uncleared(spawns) {
+  const kept = spawns?.filter((s) => ['monster', 'npc', 'radiation'].includes(s.kind));
+  return kept?.length ? kept : null;
+}
+
+/** Sets down the vehicle an op asks for, unless it would stand on one already there. */
+function addVehicle(vehicles, game, op, x, y, z, rng) {
+  const found = placeVehicle(game, op.veh.group, x, y, op.veh.angle, rng);
+  if (!found) return;
+  const taken = new Set(vehicles.filter((v) => v.z === z).flatMap((v) => v.cells.map((c) => `${c.x},${c.y}`)));
+  if (!found.cells.some((c) => taken.has(`${c.x},${c.y}`))) vehicles.push({ ...found, z });
 }
 
 /**
@@ -464,16 +521,21 @@ function specialEntries(game, special, seed, at = [0, 0, 0], taken = []) {
     const blocked = (e) => used.has(e.point.join()) && !game.amongst(used.get(e.point.join()), e.locations ?? special.locations ?? []);
     if (entries.some(blocked)) entries = [];
   }
+  const inside = [];
   (special.place_nested ?? []).forEach((n, i) => {
     const inner = game.specials.get(n.special);
     if (!inner || !n.point) return;
     const found = specialEntries(game, inner, seed + 7919 * (i + 1), shift(n.point), [...taken, ...entries]);
+    if (found.entries.length) inside.push(found);
     const replaced = new Set(found.entries.map((e) => e.point.join()));
     entries = entries.filter((e) => !replaced.has(e.point.join())).concat(found.entries);
     open += found.open;
     openIds.push(...found.openIds);
   });
-  return { entries, open, openIds: [...new Set(openIds)] };
+  const connections = (special.connections ?? []).filter((c) => c.point)
+    .map((c) => ({ point: shift(c.point), id: c.connection ?? c.terrain ?? 'road' }));
+  const spawns = special.spawns?.group ? [special.spawns] : [];
+  return { entries, open, openIds: [...new Set(openIds)], connections: connections.concat(inside.flatMap((f) => f.connections)), spawns: spawns.concat(inside.flatMap((f) => f.spawns)) };
 }
 
 /**
@@ -499,8 +561,22 @@ export function openPlace(game, id, options = {}) {
   const found = entriesFor(game, id, options);
   if (!found) return null;
   const place = build(game, found.entries, options);
+  place.connections = found.connections ?? [];
+  place.around = monstersAround(game, found.spawns ?? [], place.tiles);
   if (found.open) place.problems.push(`${found.open} joins left open by the growth (${found.openIds.join(', ')})`);
   return place;
+}
+
+/** Monster groups tied to the whole place or to its map tiles rather than to a square: [group, where]. */
+function monstersAround(game, whole, tiles) {
+  const span = (v) => (Array.isArray(v) ? v.join('-') : v ?? '?');
+  const out = whole.map((s) => [s.group, `pop. ${span(s.population)}`]);
+  const perTile = new Map();
+  for (const t of tiles) {
+    const group = game.oter.get(game.typeOf(t.oter))?.spawns?.group;
+    if (group) perTile.set(group, (perTile.get(group) ?? 0) + 1);
+  }
+  return out.concat([...perTile].map(([group, n]) => [group, `${n} tile${n > 1 ? 's' : ''}`]));
 }
 
 /** One nested chunk on its own, for looking at a room piece. */
@@ -513,20 +589,23 @@ export function buildNest(game, id, { seed = 1, variant } = {}) {
   const problems = new Set();
   const nestsUsed = new Map();
   const ctx = {
-    game, rng, problems, nestsUsed, special: new Map(), defs: new Map(), omt: new Map(), nest: new Map(),
+    game, rng, side: makeRng(seed ^ 0xc0ffee), problems, nestsUsed, special: new Map(), defs: new Map(), omt: new Map(), nest: new Map(),
     env: { matches: () => true },
   };
   const ops = chunk(e.object, ctx, { w: e.w, h: e.h, isNest: true });
   const levels = new Map();
+  let vehicles = [];
   for (const op of ops) {
+    if (op.veh) addVehicle(vehicles, game, op, op.x, op.y, op.z, ctx.side);
     if (op.x < 0 || op.y < 0 || op.x >= e.w || op.y >= e.h) continue;
     if (!levels.has(op.z)) levels.set(op.z, new Array(e.w * e.h).fill(null));
     const s = (levels.get(op.z)[op.y * e.w + op.x] ??= { t: undefined, f: undefined, spawns: null });
+    if (op.clear) Object.assign(s, { f: undefined, spawns: uncleared(s.spawns) });
     if (op.t) s.t = op.t;
     if (op.f ?? op.fSoft) s.f = op.f ?? op.fSoft;
     if (op.tSoft) s.t = op.tSoft;
     if (op.spawn) (s.spawns ??= []).push(op.spawn);
   }
   const tiles = [{ x: 0, y: 0, z: 0, oter: `nest:${id}`, variant: chosen, variants: variants.length, file: e.file }];
-  return { width: e.w, height: e.h, levels, tiles, problems: [...problems], nestsUsed, seed };
+  return { width: e.w, height: e.h, levels, tiles, vehicles, connections: [], around: [], problems: [...problems], nestsUsed, seed };
 }

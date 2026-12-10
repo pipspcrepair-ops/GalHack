@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { listPois, categoryOf, isPieced, OMT } from './data.mjs';
 import { openPlace } from './mapgen.mjs';
 import { analyse, classify, furnitureId, furnitureUse } from './analyse.mjs';
-import { COLOURS, USE_COLOURS, SPAWN_COLOURS } from './render.mjs';
+import { COLOURS, USE_COLOURS, SPAWN_COLOURS, LOOT_COLOUR, VEHICLE_COLOURS, lookOf, hasLoot } from './render.mjs';
 
 const PAGE = fileURLToPath(new URL('./viewer.html', import.meta.url));
 const nameOf = (def, id) => def?.name?.str ?? def?.name?.str_sp ?? (typeof def?.name === 'string' ? def.name : id);
@@ -22,13 +22,16 @@ function encode(game, place) {
     squares.forEach((s, i) => {
       if (!s) return;
       const spawns = s.spawns ? [...new Set(s.spawns.map((sp) => `${sp.kind}: ${sp.id}`))].sort() : [];
-      const key = `${s.t}|${s.f}|${spawns.join(';')}`;
+      const key = `${s.t}|${s.f}|${spawns.join(';')}|${hasLoot(s)}`;
       let n = index.get(key);
       if (n === undefined) {
         n = kinds.length;
         const f = furnitureId(s);
+        const cls = classify(game, s);
         kinds.push({
-          cls: classify(game, s),
+          cls,
+          ...lookOf(game, s, cls),
+          loot: hasLoot(s),
           t: s.t,
           tName: s.t && nameOf(game.terrain.get(s.t), s.t),
           f,
@@ -50,7 +53,8 @@ function encode(game, place) {
 function varies(game, id) {
   const print = (seed) => {
     const p = openPlace(game, id, { seed });
-    return [...p.levels].map(([z, sq]) => `${z}:${sq.map((s) => (s ? `${s.t},${s.f}` : '')).join()}`).join();
+    const parked = p.vehicles.map((v) => `${v.id}@${v.cells[0].x},${v.cells[0].y}`).join();
+    return [...p.levels].map(([z, sq]) => `${z}:${sq.map((s) => (s ? `${s.t},${s.f}` : '')).join()}`).join() + parked;
   };
   const first = print(1);
   return [2, 3, 4].some((seed) => print(seed) !== first);
@@ -89,6 +93,11 @@ function library(game) {
         tiles: place.tiles.map((t) => ({ x: t.x, y: t.y, z: t.z, oter: t.oter, variant: t.variant, variants: t.variants })),
         sources: [...new Set(place.tiles.map((t) => t.file).filter(Boolean))],
         problems: place.problems,
+        vehicles: place.vehicles.map((v) => ({
+          id: v.id, name: v.name, z: v.z, cells: v.cells.map((c) => [c.x, c.y, c.kind, c.parts.join(', ')]),
+        })),
+        connections: place.connections.map((c) => ({ x: c.point[0], y: c.point[1], z: c.point[2], id: c.id })),
+        around: place.around,
         nests: named(place.nestsUsed),
         stats: {
           'Built (squares)': `${a.footprintW} x ${a.footprintH}`,
@@ -145,7 +154,10 @@ export function serve(sources, { port = 8765, current = sources[0].key, onReady 
       if (url.pathname === '/api/places') {
         const { key, list } = use(q.get('game'));
         const games = sources.map(({ key: k, title }) => ({ key: k, title }));
-        return json({ places: list(), games, game: key, colours: COLOURS, useColours: USE_COLOURS, spawnColours: SPAWN_COLOURS });
+        return json({
+          places: list(), games, game: key, colours: COLOURS, useColours: USE_COLOURS, spawnColours: SPAWN_COLOURS,
+          lootColour: LOOT_COLOUR, vehicleColours: VEHICLE_COLOURS,
+        });
       }
       if (url.pathname === '/api/place') return json(use(q.get('game')).open(...args()).meta);
       if (url.pathname === '/api/level') {

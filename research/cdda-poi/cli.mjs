@@ -43,7 +43,9 @@ const HELP = `Cataclysm place inspector (read only): Dark Days Ahead and Bright 
   --z 0,1,-1       only these levels
   --category c     list/stats: only this category
   --scale N        render: pixels per square (default 8)
-  --spawns         render: mark monsters (red), vehicles (magenta), NPCs (white), traps (orange)
+  --spawns         render: mark monsters (red), vehicle spots (magenta), NPCs (white), traps (orange), radiation,
+                   damage and writing
+  --plain          render: colour by kind of square and furniture's use, not by material
   --port N         view: port on this machine (default 8765)
   --open           view: open the browser too
   --out <dir>      render/stats: output folder (default .tools-local/cdda or cdda-bn, which git ignores)`;
@@ -58,7 +60,7 @@ const { values: opt, positionals } = parseArgs({
   }, []),
   options: {
     game: { type: 'string' }, mods: { type: 'string' }, seed: { type: 'string' }, variant: { type: 'string' },
-    z: { type: 'string' }, category: { type: 'string' }, scale: { type: 'string' }, spawns: { type: 'boolean' },
+    z: { type: 'string' }, category: { type: 'string' }, scale: { type: 'string' }, spawns: { type: 'boolean' }, plain: { type: 'boolean' },
     out: { type: 'string' }, help: { type: 'boolean', short: 'h' }, port: { type: 'string' }, open: { type: 'boolean' },
   },
 });
@@ -142,7 +144,10 @@ walls: ${top(a.walls)}
 furniture: ${top(a.furniture, 20)}
 loot (item groups): ${top(new Map([...(a.spawns.get('items') ?? []), ...(a.spawns.get('item') ?? [])]), 20)}
 monsters: ${top(a.spawns.get('monster') ?? new Map())}
-vehicles: ${top(a.spawns.get('vehicle') ?? new Map())}
+vehicle spots (groups): ${top(a.spawns.get('vehicle') ?? new Map())}
+vehicles this roll: ${top(place.vehicles.reduce((n, v) => n.set(v.name, (n.get(v.name) ?? 0) + 1), new Map()))}
+monsters around the place: ${place.around.map(([g, where]) => `${g} (${where})`).join(', ') || 'none'}
+roads and tunnels in: ${place.connections.map((x) => `${x.id} at tile ${x.point.join(',')}`).join('; ') || 'none'}
 nested pieces: ${top(place.nestsUsed, 20)}`);
     if (place.problems.length) console.log(`not modelled: ${place.problems.join('; ')}`);
   } else if (command === 'render') {
@@ -153,7 +158,7 @@ nested pieces: ${top(place.nestsUsed, 20)}`);
       if (wanted && !wanted.includes(z)) continue;
       if (!place.levels.get(z).some((s) => s && s.t !== 't_open_air')) continue;
       const file = path.join(outDir, `${safeName(target)}_z${z}.png`);
-      pngPlan(game, place, z, file, { scale: Number(opt.scale ?? 8), spawns: opt.spawns });
+      pngPlan(game, place, z, file, { scale: Number(opt.scale ?? 8), spawns: opt.spawns, plain: opt.plain });
       console.log(file);
     }
     if (place.problems.length) console.log(`not modelled: ${place.problems.join('; ')}`);
@@ -187,7 +192,11 @@ function stats(game, pois, options, outDir, title) {
   }
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, 'cdda-stats.csv');
-  const cell = (v) => (typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(3) : v);
+  // Categories hold commas, and ids may, so those cells are quoted.
+  const cell = (v) => {
+    if (typeof v === 'number') return Number.isInteger(v) ? v : v.toFixed(3);
+    return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
+  };
   fs.writeFileSync(file, [COLUMNS.join(','), ...rows.map((r) => COLUMNS.map((c) => cell(r[c])).join(','))].join('\n') + '\n');
 
   // Medians per category, over places that have at least one room.

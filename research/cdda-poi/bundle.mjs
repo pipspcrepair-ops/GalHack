@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const TYPES = new Set([
   'terrain', 'furniture', 'overmap_terrain', 'overmap_location', 'overmap_special', 'city_building', 'palette',
-  'mapgen', 'region_settings', 'region_settings_city',
+  'mapgen', 'region_settings', 'region_settings_city', 'vehicle', 'vehicle_group',
 ]);
 const GAMES = {
   dda: ['Cataclysm: Dark Days Ahead', 'https://github.com/CleverRaven/Cataclysm-DDA'],
@@ -52,8 +52,8 @@ ${url}
 Licence: Creative Commons Attribution-ShareAlike 3.0 Unported,
 https://creativecommons.org/licenses/by-sa/3.0/ (the game's own \`LICENSE.txt\` is beside this file).
 
-Changes: each file keeps only the object types the inspector reads (terrain, furniture, overmap, palette, mapgen and
-region settings), rewritten with new indentation. Made by \`../../bundle.mjs\`.
+Changes: each file keeps only the object types the inspector reads (terrain, furniture, overmap, palette, mapgen,
+region settings and vehicles), rewritten with new indentation. Made by \`../../bundle.mjs\`.
 
 Reference only: GalHack takes rules and numbers from it, never its content.
 `);

@@ -115,6 +115,8 @@ export function loadGame(gameDir, mods = []) {
   const nests = new Map(); // nested_mapgen_id -> [{ object, w, h, weight, file }]
   const cityLists = new Map(); // city building / special id -> 'houses' | 'shops' | 'parks' | ...
   const scripted = new Set(); // overmap terrain ids whose map a Lua script makes (Bright Nights)
+  const vehicles = new Map(); // vehicle prototype (or abstract) id -> definition
+  const vehicleGroups = new Map(); // vehicle_group id -> [[vehicle id, weight]]
   const push = (map, key, value) => (map.get(key) ?? map.set(key, []).get(key)).push(value);
 
   for (const root of roots) {
@@ -145,6 +147,12 @@ export function loadGame(gameDir, mods = []) {
             break;
           }
           case 'mapgen': addMapgen(o, rel); break;
+          case 'vehicle': vehicles.set(o.id ?? o.abstract, o); break;
+          case 'vehicle_group': {
+            const list = (o.vehicles ?? []).map((v) => (Array.isArray(v) ? v : [v, 1]));
+            vehicleGroups.set(o.id, [...(vehicleGroups.get(o.id) ?? []), ...list]);
+            break;
+          }
           case 'region_settings':
           case 'region_settings_city': {
             const city = o.city ?? o;
@@ -209,8 +217,12 @@ export function loadGame(gameDir, mods = []) {
 
   const roofMeansIndoors = !terrain.ids().some((id) => terrain.get(id)?.flags.includes('INDOORS'));
 
+  // A vehicle spawn that states no chance: always in Dark Days Ahead, one time in a hundred in Bright Nights
+  // (told apart the same way as their indoor floors).
+  const vehicleChance = roofMeansIndoors ? 1 : 100;
+
   return {
-    roofMeansIndoors, gameDir, terrain, furniture, oter, specials, palettes, omMapgen, nests, cityLists, scripted, nestedAt,
+    vehicles, vehicleGroups, vehicleChance, roofMeansIndoors, gameDir, terrain, furniture, oter, specials, palettes, omMapgen, nests, cityLists, scripted, nestedAt,
     splitRotation, typeOf, amongst,
   };
 }
