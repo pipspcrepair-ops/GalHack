@@ -6,3 +6,5 @@
 /research/*.pdf
 /reference-photos/
 /empyrion-refs/
+# Output of research tools (floor plans, figures)
+.tools-local/

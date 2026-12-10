@@ -1,0 +1,9 @@
+[
+ {
+  "type": "mapgen",
+  "om_terrain": "rock_border",
+  "object": {
+   "fill_ter": "t_rock"
+  }
+ }
+]

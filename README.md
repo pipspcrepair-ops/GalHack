@@ -18,6 +18,7 @@ The one copy of every GalHack document, for every branch (owner, 26 Nov: "one po
 - `solar-systems.md`: stars, worlds, scale and interstellar travel rules (section 8).
 - `world-layers.md` and `world-themes.md`: what a world rolls, its layers and themes.
 - `place-patterns.md`: rules and ranges for generated places.
+- `research/cdda-poi/`: inspector for Cataclysm: DDA's places (viewer with Randomise, floor plans, figures), with the game data it reads (CC BY-SA, reference only).
 - `one-metre-grid.md` and `grid-figures.md`: the one 1 m block grid and its figures.
 - `tech-tree-pacing.md`: the tech tree and its pacing.
 - `weapon-ideas.md`: weapon types and the weapon tab.

@@ -1,0 +1,82 @@
+# Cataclysm: Dark Days Ahead place inspector
+
+Reads Cataclysm's JSON (the part it needs is in `game/`) and shows its places (overmap specials and city buildings): floor plans, text maps and
+figures comparable with the 7 Days to Die and Empyrion ones. It needs Node 22 and nothing else.
+
+**Cataclysm's content is CC BY-SA 3.0: reference only.** Take rules and numbers into GalHack, never layouts. The
+data in `game/` stays under that licence (see `game/NOTICE.md`) and never goes into a code branch. Output goes to
+`.tools-local/cdda/`, which git ignores; don't commit it.
+
+## The viewer
+
+Double-click `view.cmd`, or:
+
+```
+node research/cdda-poi/cli.mjs view --open
+```
+
+- Pick a place on the left. "Pieced at random" ones are marked with a die.
+- **Randomise** (or `R`) rolls it again; **Back** returns to the last roll. The note beside it says how many squares changed.
+- The same place and roll number always give the same result. The address (`#anthill/1234`) holds both.
+- Drag to move, wheel to zoom, point at a square to see what it is. "Show map tiles" draws the 24 x 24 pieces and names them.
+
+It listens on this machine only. Very large places (the farms, kelp forest, stream) take several seconds to build.
+
+## Commands
+
+```
+node research/cdda-poi/cli.mjs list police          places matching "police"
+node research/cdda-poi/cli.mjs show house_01        text map, rooms, furniture, loot, monsters
+node research/cdda-poi/cli.mjs show nest:<id>       one nested room piece
+node research/cdda-poi/cli.mjs render police_dept   a PNG floor plan per level
+node research/cdda-poi/cli.mjs stats                CSV of every place and medians per category
+```
+
+`--seed N` picks the roll, `--variant N` a layout, `--mods Aftershock,Magiclysm` adds mods, `--game <folder>` (or
+`CDDA_DIR`) points at another install; mods need one, as `game/` holds only the base game. `--help` lists the rest.
+
+To refresh `game/` from a newer Cataclysm:
+
+```
+node research/cdda-poi/bundle.mjs "<Cataclysm folder>"
+```
+
+## What is randomised
+
+- Several layouts for one map tile, picked by weight.
+- Nested pieces: rooms, sheds, damage, graffiti.
+- Parameters and palettes: wall and floor materials, which furniture a symbol stands for.
+- "Mutable" specials (ant hills, mines, microlabs, some farms and camps), grown piece by piece.
+
+## How the figures are measured
+
+- A square is about 1 m. A room is connected indoor floor split by walls, doors and windows, of 6 squares or more.
+- A corridor is indoor floor 1 or 2 squares wide, 4 or more long.
+- A way in is a door with indoor floor on one side and outdoors on the other. A double or garage door counts once.
+- Room kinds and place categories are guesses, from furniture and from ids.
+- Loot, monster and vehicle figures count the squares that *can* spawn something, not what will.
+
+## What is not modelled
+
+This is a reading of the JSON, not the game's own code.
+
+- Terrain the game generates in code (forests, some water and roads) is filled with plain ground.
+- Vehicles are listed, not drawn. Fire, burn and bash damage passes are not run.
+- Anything outside the place counts as open field.
+- Grown places ignore what the surrounding ground would allow.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `data.mjs` | loads the game's JSON |
+| `mapgen.mjs` | runs a place's mapgen into squares |
+| `mutable.mjs` | grows the mutable specials |
+| `analyse.mjs` | rooms, corridors, ways in, spawns |
+| `render.mjs` | text maps and PNG plans |
+| `server.mjs`, `viewer.html` | the viewer |
+| `cli.mjs` | the commands |
+| `bundle.mjs`, `game/` | copies the data the tool reads; the copy |
+
+The 7 Days to Die and Empyrion readers are not in git: the docs record them in `floorplan-refs/tools-09`, outside
+the repo.
