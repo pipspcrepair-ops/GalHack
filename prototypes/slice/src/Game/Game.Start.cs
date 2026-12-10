@@ -27,17 +27,17 @@ public partial class Game
     /// <summary>Where the start site's stairs come out on the ground (the start, for anything that needs one).</summary>
     public Vector3 Start => Bunker?.Outside ?? (Zone.IsBuilt ? Zone.LandingSite : Vector3.Zero);
 
-    Bunker.Site? _site;
-
-    /// <summary>Before any ground streams in: the bunker's site on this world, near the generator's landing site. Its way out is where the world centres.</summary>
-    Vector3? PickStart()
+    /// <summary>
+    /// Before anything lives there: the bunker set down at its world's start site (the start's want, sleeper_bunker, sited by its
+    /// family's rule as the world was built), its way out where the world centres.
+    /// </summary>
+    void SetDownBunker()
     {
-        _site = Bunker.FindSite(Zone, Bunker.TemperateNear(Zone, Zone.LandingSite), out int tried);
-        if (_site is not Bunker.Site site) return null;
-        Bunker.Reserve(Zone, site);
-        Vector3 exit = Bunker.ExitOf(site);
-        GD.Print($"start site: {World}; {site.FromLanding:F0} m from the landing site, {site.Steps} steps up to {exit.Y:F0} m ({Zone.AirAt(exit + Vector3.Up * Survivor.EyeHeight).Oxygen:F1}% oxygen){(site.Landmark is Vector3 l ? $", facing {site.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}; {tried} of {Bunker.Budget} candidates tried");
-        return Bunker.ExitOf(site);
+        PlanetSurface.Poi.PoiSite site = Zone.StartSite ?? throw new InvalidOperationException($"no {PlanetSurface.Skies.Requirements.Bunker.Family} on {World}: its set never wanted one");
+        Bunker = Bunker.SetDown(Zone, site);
+        PlanetSurface.Poi.BuriedPlan plan = site.Buried;
+        Vector3 exit = Bunker.Outside;
+        GD.Print($"start site: {World}; {plan.FromLanding:F0} m from the landing site, {plan.Steps} steps up to {exit.Y:F0} m ({Zone.AirAt(exit + Vector3.Up * Survivor.EyeHeight).Oxygen:F1}% oxygen){(Bunker.Landmark is Vector3 l ? $", facing {Bunker.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}; {plan.Tried} of {PlanetSurface.Poi.PoiSiting.Budget} candidates tried");
     }
 
     /// <summary>Creative: every player weapon (guns and the rest) and the ammo each mode takes, in the locker.</summary>
@@ -52,13 +52,10 @@ public partial class Game
         }
     }
 
-    /// <summary>The bunker dug, its pods given IDs, and the local sleeper in their cryopod.</summary>
+    /// <summary>The bunker's pods given IDs, and the local sleeper in their cryopod.</summary>
     void WakeInBunker()
     {
-        if (_site is not Bunker.Site site) throw new InvalidOperationException($"no start site for a bunker on {World} ({Zone.Planet.Pois.Count} places on the planet: {string.Join(", ", System.Linq.Enumerable.Select(Zone.Planet.Pois, q => $"{q.Name} {q.State} {new Vector2(q.Origin.X - Zone.LandingSite.X, q.Origin.Z - Zone.LandingSite.Z).Length():F0} m off, {q.Siting}"))})");
-        Bunker = Bunker.Dig(Zone, site);
         foreach (CryoPod pod in Bunker.Pods) pod.Id = new PodId(++_pods);
-        Zone.Wildlife.SetBunker(Bunker);
         Local = AddSleeper();
         if (SkipIntro) PodOf(Local).OpenLid();
     }

@@ -12,10 +12,11 @@ public sealed partial class PlanetWorld
     /// <summary>
     /// What the world stands on the ground within a circle (centre x, z; metres), a kind for each thing that reaches it: "place",
     /// "city" (a lot of the ruined city), "ruin", "town" (a house of the start town), "wreck", "road", "rail", "street"
-    /// (the town's or the city's), "pole", "pylon", "power" (a substation), "crater", "ore tell" (the rocks over a deposit), "landing". The planet lays all of these out
-    /// before anything else is sited, so whatever sites something later (the start bunker) asks here.
+    /// (the town's or the city's), "pole", "pylon", "power" (a substation), "crater", "ore tell" (the rocks over a deposit), "landing". The places and all that is planned
+    /// round them keep clear of one another; tests ask here what stands by one (the bunker).
     /// </summary>
-    public IEnumerable<string> Occupants(double x, double z, float radius)
+    /// <param name="besides">a place not to count (the one asking)</param>
+    public IEnumerable<string> Occupants(double x, double z, float radius, Poi.PoiSite besides = null)
     {
         InfraNetwork net = Infra;
         bool Reaches(double cx, double cz, double halfX, double halfZ)
@@ -25,7 +26,7 @@ public sealed partial class PlanetWorld
         }
         bool Stamped(TerrainStamp s) => Reaches((s.MinX + s.MaxX) * 0.5, (s.MinZ + s.MaxZ) * 0.5, s.ReachX, s.ReachZ);
         foreach (Poi.PoiSite p in Pois)
-            if (p.Stamps.Any(Stamped)) yield return net.City?.Sites.Contains(p) == true ? "city" : "place";
+            if (p != besides && p.Stamps.Any(Stamped)) yield return net.City?.Sites.Contains(p) == true ? "city" : "place";
         foreach (FlavourRuin r in net.Ruins)
             if (Stamped(r.Stamp)) yield return net.Town?.Houses.Contains(r) == true ? "town" : "ruin";
         foreach (WreckSite w in net.Wrecks)

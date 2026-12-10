@@ -103,11 +103,15 @@ public sealed class PoiSite
     /// <summary>The fingerprint of the place's grid as first built (<see cref="BlockGrid.Print"/>): one made again must match it.</summary>
     public ulong GridPrint { get; private set; }
 
-    /// <summary>The place, built now if it isn't yet, its blocks made again if they were let go (blocking): for whatever really needs its blocks.</summary>
+    /// <summary>
+    /// The place, built now if it isn't yet, its blocks made again if they were let go (blocking): for whatever really needs its blocks.
+    /// Null for a place its siting rule made (<see cref="Generated"/> false: no generator's place to build).
+    /// </summary>
     public PoiInstance Instance
     {
         get
         {
+            if (!Generated) return null;
             if (_inst == null) Load.Unasked();
             return Build();
         }
@@ -224,7 +228,7 @@ public sealed class PoiSite
     public bool FactionHeld => Family.HasCore(State) || (Family.Faction != GalHack.Claims.Faction.None && State == PoiState.Active);
 
     /// <summary>A blast site's ground zero in world metres (its radii are in <c>Layout.Extras.Blast</c>): for the dead-zone ground tint and the world work.</summary>
-    public (double X, double Z)? GroundZero => !Pending && Layout.Extras.Blast is { } z ? (Origin.X + z.Center.X + 0.5, Origin.Z + z.Center.Z + 0.5) : null;
+    public (double X, double Z)? GroundZero => !Pending && Layout?.Extras.Blast is { } z ? (Origin.X + z.Center.X + 0.5, Origin.Z + z.Center.Z + 0.5) : null;
 
     /// <summary>A settlement's or civilian place's townsfolk data (spots, links, routes, people, animals, area), in local cells; null elsewhere.</summary>
     public Townsfolk Townsfolk => Instance.Townsfolk;
@@ -237,6 +241,18 @@ public sealed class PoiSite
 
     /// <summary>The plan the place was set down by (null on a world without one).</summary>
     public RegionPlan Plan;
+
+    /// <summary>The want of its world's set it answers (the start's bunker, a test's place), or null for a place of the roll's plan.</summary>
+    public PlanetSurface.Skies.PlaceWant Want;
+
+    /// <summary>A place its siting rule made (siting buried: the sleepers' bunker), which whoever plays the world sets down; null for any other.</summary>
+    public BuriedPlan Buried;
+
+    /// <summary>
+    /// The place generator's: laid out, built and drawn by the world's place layers. False for a place its siting rule made
+    /// (<see cref="Buried"/>), which has no layout of the generator's.
+    /// </summary>
+    public bool Generated => Buried == null;
 }
 
 /// <summary>A way into a place, for a network to connect to: where you stand outside it, and which way is out (a fence gate gives the axis through it; 0, 0 when any way is).</summary>
@@ -382,10 +398,17 @@ public static partial class PoiSiting
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();
         // The places its set wants (a start's, a test's), each by its family's own rule, before the plan's: the roll and plan drew
-        // nothing for them, so the plan's places only keep clear of them.
+        // nothing for them, so the plan's places only keep clear of them. A want whose rule needs what stands (siting buried) is sited
+        // once the plan's places are, in the set's order.
+        bool Buried(PlanetSurface.Skies.PlaceWant want) => lib.Families.FirstOrDefault(f => f.Id == want.Family)?.Buried == true;
+        void Want(int n)
+        {
+            List<PoiSite> made = SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out string why) ?? throw new PlaceWantUnmet(spec, set.Places[n], why);
+            foreach (PoiSite s in made) s.Want = set.Places[n];
+            sites.AddRange(made);
+        }
         for (int n = 0; n < set.Places.Length; n++)
-            sites.AddRange(SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, set, sites, out string why)
-                ?? throw new InvalidOperationException($"{spec}: its set wants {set.Places[n]}, and none stands: {why}"));
+            if (!Buried(set.Places[n])) Want(n);
         // Every world is set down from its own roll's plan, lived on or not (T2.6): a plan with few places sets down those, and none is a world with none.
         if (plan != null)
         {
@@ -393,7 +416,17 @@ public static partial class PoiSiting
             SetDown(lib, plan, roll, map, bare, landing, profile, set, sites);
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
         }
+        for (int n = 0; n < set.Places.Length; n++)
+            if (Buried(set.Places[n])) Want(n);
         return sites;
+    }
+
+    /// <summary>A world's set wants a place that cannot stand there (its want, and why): the world is never built. A start's game counts it no start.</summary>
+    public sealed class PlaceWantUnmet : InvalidOperationException
+    {
+        public readonly PlanetSurface.Skies.PlaceWant Want;
+
+        public PlaceWantUnmet(PlanetSpec spec, PlanetSurface.Skies.PlaceWant want, string why) : base($"{spec}: its set wants {want}, and none stands: {why}") => Want = want;
     }
 
     /// <summary>
@@ -403,10 +436,12 @@ public static partial class PoiSiting
     /// its family has them. Its parts, or null when none stands.
     /// </summary>
     static List<PoiSite> SeatWanted(PoiLibrary lib, PlanetSurface.Skies.PlaceWant want, int n, WorldMap map, PlanetTerrainSource bare, LandingSite landing,
-        WorldProfile profile, PlanetSurface.Skies.Requirements set, List<PoiSite> sites, out string why)
+        WorldProfile profile, BuildContext build, List<PoiSite> sites, out string why)
     {
         why = null;
+        PlanetSurface.Skies.Requirements set = build.Set;
         FamilyDef family = lib.Families.FirstOrDefault(f => f.Id == want.Family) ?? throw new InvalidOperationException($"a wanted place: no family {want.Family}");
+        if (family.Buried) return SeatBuried(family, map, bare, landing, build.FreeAir, sites, out why);
         if (want.Type != null && !family.Types.Contains(want.Type)) { why = $"{family.Id} is never a {want.Type}"; return null; }
         if (want.Mood != null && !family.Tags.Contains("settlement")) { why = $"{family.Id} is no settlement: only a settlement's people have a temper"; return null; }
         if (want.Variant is int asked && (asked < 0 || asked >= family.Variants.Count)) { why = $"{family.Id} has {family.Variants.Count} variants"; return null; }

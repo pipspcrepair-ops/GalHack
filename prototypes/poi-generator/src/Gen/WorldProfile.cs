@@ -75,8 +75,8 @@ public sealed record WorldProfile
     public static bool Living(FamilyDef f, PoiState state) =>
         f.Tags.Contains("settlement") || (ThemeDef.FactionOwned(f) && state == PoiState.Active);
 
-    /// <summary>Places no one from this world built: alien and precursor sites, and wrecks that fell from the sky. Any world can have them.</summary>
-    public static bool Unbuilt(FamilyDef f) => f.Tags.Contains("alien") || f.Tags.Contains("precursor") || f.Tags.Contains("wreck");
+    /// <summary>Places no one from this world built: alien and precursor sites, wrecks that fell from the sky, and the Sleepers' own (outsiders). Any world can have them.</summary>
+    public static bool Unbuilt(FamilyDef f) => f.Tags.Contains("alien") || f.Tags.Contains("precursor") || f.Tags.Contains("wreck") || f.Tags.Contains("sleepers");
 
     /// <summary>Built by survivors after the fall (a scrap fort, a camp), lived in or not: it is of the living's age, never the old world's.</summary>
     public static bool SurvivorBuilt(FamilyDef f) => f.Tags.Contains("settlement") || f.Tags.Contains("survivor");

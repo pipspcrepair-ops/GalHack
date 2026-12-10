@@ -37,7 +37,7 @@ public partial class InfraLayer
     public static bool HasTell(PlanetWorld world, Deposit d)
     {
         double x = Mathx.WrapX(d.X, world.Width), z = Mathx.Wrap(d.Y, world.Height);
-        if (world.Source.StampWeight(x, z) > 0f || world.Source.WaterSurfaceAt(x, z, out _)) return false;
+        if (world.Source.StampWeight(x, z) > 0f || world.Source.Reserved(x, z, GTerrain.PlanetTerrainSource.OreRadius(d) * 1.05f) || world.Source.WaterSurfaceAt(x, z, out _)) return false;
         Biome biome = world.Palette.BiomeAt(x, z);
         bool rocky = biome is Biome.Cliff or Biome.RedRock or Biome.Badlands or Biome.MesaTop or Biome.Basalt or Biome.Obsidian or Biome.Tundra or Biome.IceTundra;
         return Hash.Unit(Hash.Of((ulong)(long)(d.X * 10), (long)(d.Y * 10), (long)d.Kind, 0x7E11)) < (rocky ? RockyShare : OpenShare);

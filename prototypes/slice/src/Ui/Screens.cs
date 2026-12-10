@@ -96,7 +96,7 @@ public partial class CockpitConsole : Node3D
             HandlingStats st = Vessel.Stats;
             if (st == null || Vessel.Spec?.Thrusters.Count == 0)
             {
-                if (!Vessel.IsRuin && Vessel.Structure.Core != null)
+                if (Vessel.Structure.Core != null)
                 {
                     // A core with nothing to fly on: what it is set to, and what its mode lacks.
                     this.Header(w, Vessel.Name.ToUpperInvariant(), ModeFit.Name(Vessel.Structure.Mode), C.Accent2);

@@ -191,18 +191,11 @@ public sealed partial class Vessel
     public bool IsWreck => Body.Kind == BodyKind.Wreck || GroundWreck && Structure.Core == null;
 
     /// <summary>
-    /// The start's bunker: an ordinary structure of ordinary blocks, flagged only so it is named
-    /// and marked as the bunker. Build onto it, make it part of your first base, or take it apart
-    /// for its materials (every block refunds its bill).
-    /// </summary>
-    public bool IsRuin { get; set; }
-
-    /// <summary>
-    /// One of the Sleepers' core structures: its core's claim is ours (no core, no claim), and it is not a wreck or the bunker.
+    /// One of the Sleepers' core structures (the bunker among them): its core's claim is ours (no core, no claim), and it is not a wreck.
     /// (A vessel whose hull points ran out is a wreck by <c>PhysicsWorld.MakeWreck</c> yet keeps its core and so its claim: the four
     /// definitions of a wreck become "no core" in T4.3, which drops <see cref="IsWreck"/> here.)
     /// </summary>
-    public bool IsPlayers => Structure.Claim.Ours && !IsWreck && !IsRuin;
+    public bool IsPlayers => Structure.Claim.Ours && !IsWreck;
     /// <summary>A structure anchored in Base Mode: it never moves (shared physics' fixed body). One switched to Base Mode in flight is anchored only once it has come to rest.</summary>
     public bool IsBase => Body.Kind == BodyKind.Base;
     public HandlingStats Stats => Flight?.Stats;

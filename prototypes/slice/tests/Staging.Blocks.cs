@@ -44,7 +44,7 @@ public sealed partial class Staging
     IEnumerable<int> MachineScreenView()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
         _game.MachineScreens.Sync();
@@ -70,7 +70,7 @@ public sealed partial class Staging
     IEnumerable<int> HandView()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
         string hardened = Play.BlockItem("hardened");
@@ -89,7 +89,7 @@ public sealed partial class Staging
     IEnumerable<int> StorageFilter()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
         b0.Storage.CapacitySu = 2_000_000; // STAGING: a very big base

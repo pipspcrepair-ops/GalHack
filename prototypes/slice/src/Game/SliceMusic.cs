@@ -32,7 +32,6 @@ public partial class SliceMusic : Node
     DroneMix _mix;
     SceneDwell _ground, _sky;
     AudioStreamPlayer _drone;
-    AudioStreamGeneratorPlayback _playback;
     Thread _worker;
     volatile bool _running;
     long _pushed;
@@ -64,9 +63,9 @@ public partial class SliceMusic : Node
         };
         AddChild(_drone);
         _drone.Play();
-        _playback = (AudioStreamGeneratorPlayback)_drone.GetStreamPlayback();
+        var playback = (AudioStreamGeneratorPlayback)_drone.GetStreamPlayback();
         _running = true;
-        _worker = new Thread(Work) { Name = "Music", IsBackground = true, Priority = ThreadPriority.BelowNormal };
+        _worker = new Thread(() => Work(playback)) { Name = "Music", IsBackground = true, Priority = ThreadPriority.BelowNormal };
         _worker.Start();
     }
 
@@ -74,8 +73,12 @@ public partial class SliceMusic : Node
     public static int Workers => Volatile.Read(ref _workers);
     static int _workers;
 
-    /// <summary>The worker: tops the buffer up, then sleeps. A new scene's engine is made here, off the main thread.</summary>
-    void Work()
+    /// <summary>
+    /// The worker: tops the buffer up, then sleeps. A new scene's engine is made here, off the main thread. The playback handle is
+    /// its own: it lets it go on its way out, so a game torn down while a scene is still being made (past the join's wait) never
+    /// pushes to a handle already gone.
+    /// </summary>
+    void Work(AudioStreamGeneratorPlayback playback)
     {
         Interlocked.Increment(ref _workers);
         try
@@ -85,17 +88,21 @@ public partial class SliceMusic : Node
             var frames = new Vector2[Chunk];
             while (_running)
             {
-                while (_running && _playback.GetFramesAvailable() >= Chunk)
+                while (_running && playback.GetFramesAvailable() >= Chunk)
                 {
                     _mix.Render(left, right, Chunk);
                     for (int i = 0; i < Chunk; i++) frames[i] = new Vector2(left[i], right[i]);
-                    _playback.PushBuffer(frames);
+                    playback.PushBuffer(frames);
                     Interlocked.Add(ref _pushed, Chunk);
                 }
                 Thread.Sleep(40);
             }
         }
-        finally { Interlocked.Decrement(ref _workers); }
+        finally
+        {
+            playback.Dispose();
+            Interlocked.Decrement(ref _workers);
+        }
     }
 
     public override void _Process(double delta)
@@ -120,13 +127,11 @@ public partial class SliceMusic : Node
 
     public void StopAll() => _drone?.Stop();
 
-    /// <summary>The worker goes first, then the playback handle, or the engine reports it leaked at exit.</summary>
+    /// <summary>The worker is told to stop and waited on: it lets the playback handle go, or the engine reports it leaked at exit.</summary>
     public override void _ExitTree()
     {
         _running = false;
         _worker?.Join(2000); // a worker that is stuck must not hold the way out
         _worker = null;
-        _playback?.Dispose();
-        _playback = null;
     }
 }

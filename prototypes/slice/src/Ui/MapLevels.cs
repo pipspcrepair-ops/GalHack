@@ -327,8 +327,9 @@ public sealed partial class MapLevels
                 Mark(m.X, m.Z, m.Kind == "deposit" ? m.Label.ToUpperInvariant() : m.Label.ToUpperInvariant(), m.Kind switch { "mark" => C.Danger, "deposit" => C.Holo, _ => C.Accent2 }, m.Kind == "mark" ? 6f : 4f, m.Kind switch { "place" => 2, "mark" => 3, _ => 4 });
             foreach (Vessel v in _game.Surface.Vessels)
             {
-                Vector3 p = v.IsRuin ? _game.Start : v.Body.Position.ToGodot();
-                Mark(p.X, p.Z, v.IsRuin ? "BUNKER" : v.Name.ToUpperInvariant(), v.IsRuin ? C.Accent : v.IsBase ? C.Good : C.Text, 6f, 1);
+                bool bunker = v == _game.Bunker?.Ruin; // (marked at its way out)
+                Vector3 p = bunker ? _game.Start : v.Body.Position.ToGodot();
+                Mark(p.X, p.Z, bunker ? "BUNKER" : v.Name.ToUpperInvariant(), bunker ? C.Accent : v.IsBase ? C.Good : C.Text, 6f, 1);
             }
             Mark(ux, uz, "YOU", C.Accent, 7f, 0);
             labels.Flush(g, panel);

@@ -181,7 +181,7 @@ public sealed class StartTown
     public static bool Deep(Layout l) => Rooms(l) >= 8 && (Below(l) >= 2 || Levels(l) >= 5);
 
     /// <summary>A place set down deep, by what its layout is: a typed place's part is laid out only when it is built, so until then it is no dungeon (T2.6: a read never lays a place out).</summary>
-    public static bool Deep(PoiSite p) => !p.Pending && Deep(p.Layout);
+    public static bool Deep(PoiSite p) => p.Layout is { } l && Deep(l);
 
     static int Rooms(Layout l) => l.Modules.Count(m => m.Kind is not (ModuleKind.Outdoor or ModuleKind.Stair));
     static int Below(Layout l) => l.Modules.Count(m => m.Kind != ModuleKind.Outdoor && (m.Storey < 0 || m.Underground));
@@ -207,7 +207,7 @@ public sealed class StartTown
         var deep = pois.Where(p => Deep(p) && Dist(p) <= DungeonReach).OrderBy(p => Below(p.Layout) >= 2 ? 0 : 1).ThenBy(Dist).ToList();
         if (deep.FirstOrDefault(Lived) is { } lived) return lived;
         PoiSite empty = deep.FirstOrDefault(p => OccupancyLayer.Applies(p.Family, p.State))
-            ?? pois.Where(p => !p.Pending && Dist(p) <= DungeonReach && Rooms(p.Layout) >= 6 && OccupancyLayer.Applies(p.Family, p.State)).OrderByDescending(p => Rooms(p.Layout)).FirstOrDefault();
+            ?? pois.Where(p => p.Layout != null && Dist(p) <= DungeonReach && Rooms(p.Layout) >= 6 && OccupancyLayer.Applies(p.Family, p.State)).OrderByDescending(p => Rooms(p.Layout)).FirstOrDefault();
         if (empty == null) return null;
         var mix = (net.RegionPlan?.Roll.Occupancy ?? new Dictionary<string, float>()).Where(kv => kv.Key != "EMP" && kv.Value > 0f).ToDictionary(kv => kv.Key, kv => kv.Value);
         OccupancyRoll occ = OccupancyLayer.Roll(mix, empty.Family, seed);

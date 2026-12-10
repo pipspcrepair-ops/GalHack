@@ -222,3 +222,15 @@ family precursor_vault
     path entrance hall corridor room vault
     branches 1-2 tower room
     grow corridor hall
+
+# The sleepers' bunker: the cryopod chamber every start wakes in (Requirements.Start wants one). Its rule, siting buried, finds
+# its site on the bare ground once the world's places stand (PlanetSurface's PoiSiting.Buried) and makes its own structure
+# there, set down by the game as the Sleepers' base: no generator's layout, and never rolled on any world, only wanted.
+family sleeper_bunker
+  name Cryo Bunker
+  pitch A cryopod chamber buried at the start, its stairwell fallen open to the sky.
+  siting buried
+  faction none
+  core owned
+  tags sleepers
+  states active 0 abandoned 0 infested 0 ruined 0

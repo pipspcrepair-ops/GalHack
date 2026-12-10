@@ -144,7 +144,7 @@ public sealed class PoiLibrary
     {
         foreach (var f in Families)
         {
-            if (!Rosters.ContainsKey(f.Roster)) throw new FormatException($"family {f.Id}: no roster [{f.Roster}]");
+            if (!f.Buried && !Rosters.ContainsKey(f.Roster)) throw new FormatException($"family {f.Id}: no roster [{f.Roster}]"); // (a buried family has no defenders)
             if (f.Generator == Generator.Kit)
             {
                 foreach (var (_, r) in f.Kits)

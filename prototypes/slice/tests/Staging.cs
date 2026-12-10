@@ -297,7 +297,7 @@ public sealed partial class Staging
     Vessel BuiltSkiff()
     {
         foreach (Vessel v in _game.Zone.Vessels)
-            if (!v.IsRuin && v.Structure.Count == _game.StarterPlan.Count) return v;
+            if (v != _game.Bunker?.Ruin && v.Structure.Count == _game.StarterPlan.Count) return v;
         return null;
     }
 

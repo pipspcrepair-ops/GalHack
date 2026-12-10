@@ -998,7 +998,7 @@ public sealed class Playthrough
                 }
                 worst = MathF.Max(worst, rise - 1f);
                 Vector3 g = zone.Grounds.NaturalAt(p.X, p.Z);
-                bool clear = zone.Vessels.All(v => v.IsWreck || v.IsRuin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
+                bool clear = zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
                              && (Game.Bunker == null || !Game.Bunker.Over(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
                 if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
             }

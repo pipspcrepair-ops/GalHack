@@ -77,11 +77,6 @@ public partial class StartTest : Node
         PoiGenerator.Gen.SiteRoads.Enabled = !args.Contains("--no-site-roads");
         // --place=FAMILY: each world's start also wants one of these (an airfield, to time a world's load with one).
         var seeds = new List<ulong>();
-        if (args.Contains("--crowd"))
-        {
-            foreach (int x in Crowd(random)) yield return x;
-            yield break;
-        }
 
         // A player's new game rolls a new world: WAKE UP on the start screen (its pickers as they stand), twice, the player's own
         // path to a game (a test's games play the run's world instead).
@@ -141,37 +136,6 @@ public partial class StartTest : Node
     }
 
     readonly List<string> _failedWorlds = new();
-
-    /// <summary>
-    /// -- --crowd --seeds N: no walk, no physics. On N fresh worlds the start site is found without keeping clear of the
-    /// planet's things, and what each kind of them would have crowded is counted (what the guard is for).
-    /// </summary>
-    IEnumerable<int> Crowd(int worlds)
-    {
-        var counts = new SortedDictionary<string, int>();
-        int crowded = 0, found = 0;
-        Bunker.KeepsClear = false;
-        foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(worlds))
-        {
-            var game = new Game.Game { Interactive = false, World = rolled };
-            AddChild(game);
-            var watch = Stopwatch.StartNew();
-            while (game.Bunker == null && watch.Elapsed.TotalSeconds < 120) yield return 0;
-            if (game.Bunker != null)
-            {
-                found++;
-                List<string> kinds = game.Bunker.Crowding(game.Zone).Distinct().ToList();
-                if (kinds.Count > 0) crowded++;
-                foreach (string k in kinds) counts[k] = counts.GetValueOrDefault(k) + 1;
-                GD.Print($"  {game.World}: {(kinds.Count == 0 ? "clear" : string.Join(", ", kinds))}");
-            }
-            game.QueueFree();
-            for (int k = 0; k < 5; k++) yield return 0;
-        }
-        Bunker.KeepsClear = true;
-        GD.Print($"crowded: {crowded} of {found} sites; by kind: {string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}"))}");
-        Checks.Passes++;
-    }
 
     /// <summary>-- --exit-only: just the way-out check on each world (cheap, for many worlds).</summary>
     bool _exitOnly;

@@ -200,7 +200,7 @@ public partial class BlockDoors : Node3D, ILookTargets
         Vector3 feet = Feet();
         foreach (Vessel v in Zone.Vessels)
         {
-            if (v.Body.Kind == BodyKind.Wreck || v.IsRuin || v.Structure.Count == 0) continue; // your own bases and vessels, and hulks on the ground
+            if (v.Body.Kind == BodyKind.Wreck || v.Structure.Count == 0) continue; // your own bases and vessels, and hulks on the ground
             var (min, max) = v.Structure.Bounds();
             float reach = (max - min).ToVector3().Length() * v.Structure.Grid.CellSize * 0.6f + ShutRange + 2f;
             if (v.Body.WorldPosition.ToGodot().DistanceTo(feet) > reach) continue;

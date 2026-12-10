@@ -54,7 +54,7 @@ public partial class FarLights : Node3D
     /// <summary>How many lamps a lived-in place shows, by its size (its lights are only known once built; this is known from the start).</summary>
     public static float Lamps(PoiSite s)
     {
-        if (!Lived(s)) return 0f;
+        if (!s.Generated || !Lived(s)) return 0f; // (a place its siting rule made has no lamps of the generator's)
         float area = (s.Footprint.Max.X - s.Footprint.Min.X + 1f) * (s.Footprint.Max.Z - s.Footprint.Min.Z + 1f);
         float lamps = Math.Clamp(area / 300f, 1f, 60f) * (s.State == PoiState.Active ? 1f : 0.6f);
         return s.Primary ? lamps * 2f : lamps;
