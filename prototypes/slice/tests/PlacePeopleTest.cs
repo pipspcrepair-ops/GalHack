@@ -369,7 +369,7 @@ public partial class PlacePeopleTest : FocusScene
     {
         place.Memory.Mood = Mood.Peaceful;
         GD.Print("  (TEST: the place made peaceful again for the shot)");
-        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x;
+        foreach (int x in play.ShootIntoTheAir()) yield return x;
         Check(place.Memory.Mood == Mood.Hostile, "a shot in a peaceful place turns it hostile");
         var told = town.People.Where(q => !q.Dead && !q.Gone && q.Run == null).ToList();
         var reacts = told.Select(q => q.ReactAt).ToList();
@@ -451,7 +451,7 @@ public partial class PlacePeopleTest : FocusScene
         int hunters = pop == null || pop.Silent ? 0 : pop.Spawns.Count(s => s.Role != Wildlife.DeepRole.Subsister && (kept?.Contains(s.Room) ?? true));
         Check(hunters == 0, $"nothing that hunts lives where they do ({pop?.Note ?? "nothing"}; {kept?.Count.ToString() ?? "all"} of {place.Memory.Fauna?.Rooms.Rooms.Count} rooms theirs)");
         Check(game.Zone.Wildlife.Sim.Settlements.Any(q => q.Name == site.Name), "and wildlife knows their ground as it knows a town's");
-        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x; // (into the air: a bolt at a floor in reach works it)
+        foreach (int x in play.ShootIntoTheAir()) yield return x;
         foreach (int x in drive.Wait(10)) yield return x;
         Check(place.Memory.Mood == Mood.Hostile, $"a shot starts it: they turn on you ({place.Memory.Mood}; the crosshair on '{game.Tool.TargetLabel}', {(game.Zone.Places.TownAt(game.Survivor.WorldEye()) != null ? "on" : "not on")} their ground)");
         game.QueueFree();
