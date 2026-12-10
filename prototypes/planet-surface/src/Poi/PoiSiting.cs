@@ -420,7 +420,10 @@ public static partial class PoiSiting
         // Its spawn from a salt of its own; the first of that and its next rolls with the temper asked.
         ulong spawn = GHash.Of(map.Spec.Seed, 0xF0CE + n);
         if (want.Mood is Mood mood)
-            for (ulong k = 1; Dressing.MoodFor(spawn) != mood; k++) spawn = PoiGenerator.Gen.Hash.Combine(GHash.Of(map.Spec.Seed, 0xF0CE + n), k);
+        {
+            for (ulong k = 1; k < 64 && Dressing.MoodFor(spawn) != mood; k++) spawn = PoiGenerator.Gen.Hash.Combine(GHash.Of(map.Spec.Seed, 0xF0CE + n), k);
+            if (Dressing.MoodFor(spawn) != mood) { why = $"no spawn of temper {mood} in 64 rolls"; return null; }
+        }
         int variant = want.Variant ?? (profile != null && family.Variants.Count > 1 ? profile.Variant(family, state, new PRng(spawn)) : 0);
         if (family.Types.Count > 0)
         {
