@@ -45,7 +45,7 @@ public sealed class Driver
     public IEnumerable<int> UntilPlaying(double timeout = 120)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (Game.Phase != Phase.Playing)
+        while (!Game.Playing)
         {
             if (watch.Elapsed.TotalSeconds > timeout) throw new TimeoutException($"still {Game.Phase} after {timeout} s");
             yield return 0;

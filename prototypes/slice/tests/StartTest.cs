@@ -75,8 +75,7 @@ public partial class StartTest : Node
         _exitOnly = args.Contains("--exit-only");
         // --no-site-roads: the places without their planned roads, to time a world's load against.
         PoiGenerator.Gen.SiteRoads.Enabled = !args.Contains("--no-site-roads");
-        // --force=FAMILY: each world also has one of these near the landing site (an airfield, to time a world's load with one).
-        foreach (string a in args) if (a.StartsWith("--force=")) PlanetSurface.Poi.PoiSiting.ForceFamily = a["--force=".Length..];
+        // --place=FAMILY: each world's start also wants one of these (an airfield, to time a world's load with one).
         var seeds = new List<ulong>();
         if (args.Contains("--crowd"))
         {
@@ -108,18 +107,34 @@ public partial class StartTest : Node
             yield return 0;
         }
 
+        // A world whose build throws ends the wait on it by name, not by the clock (a want with no ground: a band a metre wide).
+        {
+            GalHack.Testing.Checks.Plant("and none stands"); // (its fault is the one asked for: heard, not failed)
+            var game = new Game.Game { Interactive = false, World = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("survivor_town") { To = 1f } } } };
+            AddChild(game);
+            var watch = Stopwatch.StartNew();
+            string said = null;
+            while (said == null && watch.Elapsed.TotalSeconds < 120)
+            {
+                try { if (game.Playing) break; }
+                catch (InvalidOperationException e) { said = e.Message; }
+                yield return 0;
+            }
+            Check(said?.Contains("and none stands") == true && GalHack.Testing.Checks.Planted.Count == 1, $"a world whose build throws ends the wait on it by name in {watch.Elapsed.TotalSeconds:F0} s, named once ({said ?? $"still {game.Phase}"}; {GalHack.Testing.Checks.Planted.Count} heard)");
+            GalHack.Testing.Checks.Plant(null);
+            game.QueueFree();
+            yield return 0;
+        }
+
         // The worlds: the run's, then more of its kind rolled from it.
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList();
-        // --compare-force (with --force=FAMILY): each world loaded twice, without the forced family and then with it.
-        bool withAndWithout = args.Contains("--compare-force");
-        string force = PlanetSurface.Poi.PoiSiting.ForceFamily;
+        // --compare-place (with --place=FAMILY): each world loaded twice, without the wanted place and then with it.
+        bool withAndWithout = args.Contains("--compare-place");
         foreach (WorldChoice rolled in worlds)
         {
-            if (withAndWithout) PlanetSurface.Poi.PoiSiting.ForceFamily = null;
-            foreach (int x in OneWorld(rolled, seeds)) yield return x;
+            foreach (int x in OneWorld(withAndWithout ? rolled with { Places = null } : rolled, seeds)) yield return x;
             if (!withAndWithout) continue;
-            PlanetSurface.Poi.PoiSiting.ForceFamily = force;
-            foreach (int x in OneWorld(_lastWorld, seeds)) yield return x;
+            foreach (int x in OneWorld(_lastWorld with { Places = rolled.Places }, seeds)) yield return x;
         }
         int failedWorlds = _failedWorlds.Count;
         GD.Print($"worlds: {seeds.Count - failedWorlds} of {seeds.Count} passed{(failedWorlds > 0 ? $" (failed: {string.Join(", ", _failedWorlds)})" : "")}");
@@ -320,7 +335,7 @@ public partial class StartTest : Node
         seeds.Add(world.Seed);
         GD.Print($"-- {world} --");
         var watch = Stopwatch.StartNew();
-        while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 120)
+        while (!game.Playing && watch.Elapsed.TotalSeconds < 120)
         {
             if (game.Zone != null && game.Zone.IsBuilt && game.Bunker == null) break; // no start site: Woke never comes (and no world at all till the start is found, on a worker)
             yield return 0;

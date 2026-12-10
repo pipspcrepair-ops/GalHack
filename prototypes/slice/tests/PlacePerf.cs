@@ -18,9 +18,10 @@ namespace Slice.Tests;
 /// Frame times at a large place, as a player would see them. Run windowed, never headless: nothing
 /// else measures what a frame really costs. Vsync is off and the cap lifted, so a frame takes what
 /// it takes.
-///   godot --path prototypes/slice res://tests/PlacePerf.tscn -- --family=sewage_works [--seed=N --type=K] [--variant=0]
-/// --as=airport: the forced family planned as that type. --fly=1: a typed place (an airfield) is held back from the builder until a craft at top speed flies in from where it
-/// first comes into view; --compare-force=1: then the same world without it, over the same routes. --fire=1: guns fired at each stop inside (PlacePerf.Fire).
+///   godot --path prototypes/slice res://tests/PlacePerf.tscn -- --place=sewage_works[,variant=0,state=active,type=airport] [--seed=N --type=K]
+/// --family=X: X's places as the world rolled them (else the wanted one's). --fly=1: a typed place wanted past the builder's reach
+/// (a world 64 km round, unless --size), flown in to at top speed from where it first comes into view; --compare-place=1: then the
+/// same world without it, over the same routes. --fire=1: guns fired at each stop inside (PlacePerf.Fire).
 /// One PERF line per stage: far off, riding in from a kilometre out, at the gate, inside. Prints each
 /// frame's visible time (average, 95th, 99th, worst), the renderer's own CPU and GPU time, and what
 /// was drawn.
@@ -127,18 +128,17 @@ public partial class PlacePerf : Node
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
             Engine.MaxFps = 0;
         }
-        if (_args.TryGetValue("family", out string family) && !_args.ContainsKey("asrolled")) PoiSiting.ForceFamily = family;
         if (_args.ContainsKey("audit") || _args.ContainsKey("city")) PlanetSurface.Infra.CityPlan.Force = true;
-        if (_args.TryGetValue("as", out string type)) PoiSiting.ForceType = type;
-        if (_args.ContainsKey("fly")) PoiBuilds.Withhold = s => s.Whole != null;
         if (_args.ContainsKey("noease")) Wildlife.DrawSmoother.Off = true; // --noease=1: bodies drawn as the sim has them (the A side of an A/B)
         if (_args.ContainsKey("allawake")) Surface.DeepSite.AllAwake = true; // --allawake=1: places' unseen creatures step wherever they are (the A side)
         if (_args.GetValueOrDefault("bodies") == "pieces") Wildlife.CreatureView.Merged = false;
-        if (_args.TryGetValue("variant", out string v)) PoiSiting.ForceVariant = int.Parse(v);
-        if (_args.TryGetValue("state", out string st)) PoiSiting.ForceState = Enum.Parse<PoiState>(st, true);
         ProcessPhysicsPriority = 100;
         ProcessPriority = 1_000_000;
-        NewGame(WorldChoice.Tested);
+        WorldChoice tested = WorldChoice.Tested;
+        // (A flight in: the wanted place past the builder's reach, the camera's far plane of 12 km, on a world wide enough for that.)
+        if (_args.ContainsKey("fly") && tested.Places is { Length: > 0 } wanted)
+            tested = tested with { WidthKm = _args.ContainsKey("size") ? tested.WidthKm : Planets.Gen.PlanetSpec.Widths[^1], Places = wanted.Select(w => w with { From = 12_500f }).ToArray() };
+        NewGame(tested);
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         AddChild(new TickEdge { Perf = this, Start = true, ProcessPhysicsPriority = -3_000_000, ProcessPriority = -3_000_000 });
         AddChild(new TickEdge { Perf = this, Start = false, ProcessPhysicsPriority = 3_000_000, ProcessPriority = 3_000_000 });
@@ -158,15 +158,14 @@ public partial class PlacePerf : Node
     IEnumerable<int> Runs()
     {
         foreach (int x in _args.ContainsKey("bands") ? BandScene() : _args.ContainsKey("standing") ? Standing() : Scenario()) yield return x;
-        if (_args.ContainsKey("compare-force") && _flyTo != Vector3.Zero)
+        if (_args.ContainsKey("compare-place") && _flyTo != Vector3.Zero)
         {
-            // The same world without the forced place, over the same routes.
-            WorldChoice same = _game.World;
+            // The same world without the wanted place, over the same routes.
+            WorldChoice same = _game.World with { Places = null };
             _game.QueueFree();
             for (int i = 0; i < 10; i++) yield return 0;
-            (PoiSiting.ForceFamily, PoiSiting.ForceType, PoiBuilds.Withhold) = (null, null, null);
             NewGame(same);
-            GD.Print("PERF mode: the same world without the forced place, the same routes");
+            GD.Print("PERF mode: the same world without the wanted place, the same routes");
             foreach (int x in Stand()) yield return x;
             foreach (int x in FlyIn(null)) yield return x;
             foreach (int x in Ride("ride in (none)", _rideFrom, _rideTo, _rideTo)) yield return x;
@@ -385,7 +384,7 @@ public partial class PlacePerf : Node
             yield break;
         }
 
-        string family = _args.GetValueOrDefault("family");
+        string family = _args.GetValueOrDefault("family") ?? _game.World.Places?.FirstOrDefault()?.Family;
         var sites = zone.Planet.Pois.Where(s => (family != null ? s.Family.Id == family : s.Family.Tags.Contains("grand")) && (s.Whole == null || s.Whole.Anchor == s)).OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(int.Parse(_args.GetValueOrDefault("sites", "1")));
         foreach (PoiSite site in sites.ToList())
         {
@@ -400,7 +399,7 @@ public partial class PlacePerf : Node
 
     /// <summary>
     /// A craft at top speed flying in to a typed place from where it first comes into view (the builder's range, the far
-    /// plane, or as far off as the world allows), the place held back from the builder until then: the frames on the way,
+    /// plane, or as far off as the world allows), the place wanted past that reach so nothing has built it yet: the frames on the way,
     /// and when every part of it stood built, no plain block left, against when the craft is over its edge. Wall-clock:
     /// a slow frame doesn't slow the craft. With no place, the same route again (the last one flown).
     /// </summary>
@@ -418,7 +417,6 @@ public partial class PlacePerf : Node
         }
         _game.Survivor.PlaceOutside((_flyFrom + Vector3.Up * FlyUp).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
-        PoiBuilds.Withhold = null;
         Begin();
         var clock = Stopwatch.StartNew();
         double standAt = -1;

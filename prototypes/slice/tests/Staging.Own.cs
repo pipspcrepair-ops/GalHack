@@ -105,7 +105,8 @@ public sealed partial class Staging
         // STAGING: crawlers held where they were put (they'd scatter from the sleeper walking up).
         if (_args.GetValueOrDefault("who", "") == "crawler") _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _drive.UntilSettled()) yield return x;
-        string family = PlanetSurface.Poi.PoiSiting.ForceFamily;
+        PlanetSurface.Skies.PlaceWant want = _game.World.Places?.FirstOrDefault();
+        string family = want?.Family;
         Vector3 from = _game.Survivor.WorldFeet;
         // The forced place if it was seated; else the nearest abandoned place with rooms below ground, held as asked (STAGING, printed).
         PoiSite site = _game.Zone.Planet.Pois.Where(p => p.Instance != null && (family == null || p.Family.Id == family) && p != _game.Bunker.Poi)
@@ -114,7 +115,7 @@ public sealed partial class Staging
         {
             site = _game.Zone.Planet.Pois.Where(p => p.Instance != null && p != _game.Bunker.Poi && p.Instance.State is PoiState.Abandoned or PoiState.Ruined && !_game.Zone.Places.MemoryOf(p).Prepared
                     && p.Instance.Layout.Modules.Any(m => m.Storey < 0)).OrderBy(p => _game.Zone.Places.DistanceTo(p, from)).First();
-            if (PlanetSurface.Poi.PoiSiting.ForceOccupancy is { } occ) site.Instance.Occupancy = occ;
+            if (want?.Occupancy is { } occ) site.Instance.Occupancy = occ;
             GD.Print($"(STAGING: no {family} was seated; {site.Name} [{site.Family.Id}] held by {site.Instance.Occupancy} instead)");
         }
         GD.Print($"({site.Name} [{site.Family.Id}], held by {site.Instance.Occupancy}, {site.Instance.State})");

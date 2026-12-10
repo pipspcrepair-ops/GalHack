@@ -519,6 +519,22 @@ public sealed class Playthrough
         }
     }
 
+    /// <summary>Fires the tool into the air: 4 m up, 8 m out on the first of eight headings with nothing in its reach (a bolt at
+    /// a block, a piece or the ground in reach works it instead of firing).</summary>
+    public IEnumerable<int> ShootIntoTheAir()
+    {
+        foreach (int x in Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        Vector3 ahead = Game.Survivor.WorldLook() with { Y = 0f }, at = default;
+        for (int k = 0; k < 8; k++)
+        {
+            at = Game.Survivor.WorldEye() + ahead.Normalized().Rotated(Vector3.Up, k * Mathf.Pi / 4f) * 8f + Vector3.Up * 4f;
+            foreach (int x in Drive.LookAt(at, 4)) yield return x;
+            yield return 0;
+            if (!Game.Tool.HasTarget && !Game.Tool.OnPlace && !Game.Tool.OnBlock) break;
+        }
+        foreach (int x in ShootAt(() => at)) yield return x;
+    }
+
     // ---- Gathering ---------------------------------------------------------------------------
 
     readonly HashSet<(int, int)> _triedDeposits = new();

@@ -97,8 +97,8 @@ public partial class PlaceWalkInTest : FocusScene
         }
 
         // The ladders' place: from its way in to a ladder's foot, up its rungs and over its top, and on to a cache.
-        PoiSite climbing = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == climbs);
-        if (climbing == null) new GalHack.Testing.Wanted($"{climbs} seated near the start").Lacked(World.ToString());
+        PoiSite climbing = PlaceSeat.Wanted(game, climbs);
+        if (climbing == null) Fail($"the {climbs} its start wanted stands");
         else
         {
             foreach (int x in seat.Arrive(climbing)) yield return x;

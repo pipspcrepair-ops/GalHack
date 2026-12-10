@@ -50,16 +50,17 @@ public partial class PlacePeopleTest : FocusScene
     IEnumerable<int> Settlement(string family)
     {
         var seat = new PlaceSeat();
-        foreach (int x in PlaceSeat.Up(this, seat, World, family)) yield return x;
+        foreach (int x in PlaceSeat.Up(this, seat, World, family, mood: Mood.Wary)) yield return x;
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         var play = new Playthrough(game);
         GD.Print($"-- a {family}, {World} --");
-        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family && p.Instance.Townsfolk != null);
-        if (site == null) { new Wanted($"{family} with people seated near the start").Lacked(World.ToString()); game.QueueFree(); yield break; }
+        PoiSite site = PlaceSeat.Wanted(game, family);
+        Check(site?.Instance.Townsfolk != null, $"the {family} its start wanted stands with people");
+        if (site?.Instance.Townsfolk == null) { game.QueueFree(); yield break; }
         foreach (int x in seat.Arrive(site)) yield return x;
         Place place = seat.Place;
         Town town = place?.Memory.Town;
-        Check(town != null && town.People.Count > 0 && place.Memory.Mood != Mood.Hostile, $"it stands as a structure, its people about ({town?.People.Count}), and is not hostile ({place?.Memory.Mood}: a start world's settlements near the landing site never are)");
+        Check(town != null && town.People.Count > 0 && place.Memory.Mood == Mood.Wary, $"it stands as a structure, its people about ({town?.People.Count}), and wary as its want asked ({place?.Memory.Mood})");
         if (town == null) { game.QueueFree(); yield break; }
         GD.Print($"  (TEST: the place made peaceful (it rolled {place.Memory.Mood}); creatures held still; the clock set to the middle of the day (it was {game.Zone.Sky.TimeOfDay:F2}), when every job is out)");
         place.Memory.Mood = Mood.Peaceful;
@@ -67,6 +68,9 @@ public partial class PlacePeopleTest : FocusScene
         game.Zone.Wildlife.Frozen = true;
         foreach (int x in ToolInHand(play)) yield return x;
         for (var rolled = System.Diagnostics.Stopwatch.StartNew(); rolled.Elapsed.TotalSeconds < 60 && town.People.Any(p => p.Looks == null);) yield return 0; // (rolled on a worker: by the clock)
+        // (Its own rolled carriers would rise as Husks among the scenes below, alone with someone, and a guard's gun goes up at one.)
+        GD.Print($"  (TEST: its {town.CarriersAtStart} rolled carriers made clean: no Husk rises here but the one the carrier scene makes)");
+        foreach (Town.Person q in town.People) q.Carrier = false;
 
         // Ten seconds among them: they go about their day, and what their bodies say changes cleanly.
         var before = town.People.ToDictionary(q => q, q => q.Pos);
@@ -368,7 +372,7 @@ public partial class PlacePeopleTest : FocusScene
     {
         place.Memory.Mood = Mood.Peaceful;
         GD.Print("  (TEST: the place made peaceful again for the shot)");
-        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x;
+        foreach (int x in play.ShootIntoTheAir()) yield return x;
         Check(place.Memory.Mood == Mood.Hostile, "a shot in a peaceful place turns it hostile");
         var told = town.People.Where(q => !q.Dead && !q.Gone && q.Run == null).ToList();
         var reacts = told.Select(q => q.ReactAt).ToList();
@@ -427,8 +431,9 @@ public partial class PlacePeopleTest : FocusScene
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         var play = new Playthrough(game);
         GD.Print($"-- scavengers camped in a {family}, {world} --");
-        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family && s.Instance.Occupancy?.Main == Occupant.Scavengers);
-        if (site == null) { new Wanted($"{family} held by scavengers seated near the start").Lacked(world.ToString()); game.QueueFree(); yield break; }
+        PoiSite site = PlaceSeat.Wanted(game, family);
+        Check(site?.Instance.Occupancy?.Main == Occupant.Scavengers, $"the {family} its start wanted stands, held by scavengers");
+        if (site?.Instance.Occupancy?.Main != Occupant.Scavengers) { game.QueueFree(); yield break; }
         ActivitySpot camp = site.Instance.Townsfolk?.Spots.FirstOrDefault();
         Check(camp != null && site.Instance.Mood == Mood.Wary && site.Instance.Enemies.Count == 0, $"they are in the place as people, not enemies: {site.Instance.Townsfolk?.People.Count} people, {site.Instance.Mood}, {site.Instance.Enemies.Count} enemies");
         if (camp == null) { game.QueueFree(); yield break; }
@@ -449,7 +454,7 @@ public partial class PlacePeopleTest : FocusScene
         int hunters = pop == null || pop.Silent ? 0 : pop.Spawns.Count(s => s.Role != Wildlife.DeepRole.Subsister && (kept?.Contains(s.Room) ?? true));
         Check(hunters == 0, $"nothing that hunts lives where they do ({pop?.Note ?? "nothing"}; {kept?.Count.ToString() ?? "all"} of {place.Memory.Fauna?.Rooms.Rooms.Count} rooms theirs)");
         Check(game.Zone.Wildlife.Sim.Settlements.Any(q => q.Name == site.Name), "and wildlife knows their ground as it knows a town's");
-        foreach (int x in play.ShootAt(() => game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 8f + Vector3.Up * 4f)) yield return x; // (into the air: a bolt at a floor in reach works it)
+        foreach (int x in play.ShootIntoTheAir()) yield return x;
         foreach (int x in drive.Wait(10)) yield return x;
         Check(place.Memory.Mood == Mood.Hostile, $"a shot starts it: they turn on you ({place.Memory.Mood}; the crosshair on '{game.Tool.TargetLabel}', {(game.Zone.Places.TownAt(game.Survivor.WorldEye()) != null ? "on" : "not on")} their ground)");
         game.QueueFree();

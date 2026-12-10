@@ -3,6 +3,7 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
 using PlanetSurface.Poi;
+using PlanetSurface.Skies;
 using PoiGenerator.Gen;
 using Slice.Game;
 using Slice.Places;
@@ -12,9 +13,9 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// A place seated for a test, set up directly (the place scenes and InsideTest): a fresh world's game with one of a family seated
-/// near the start (PoiSiting's forced family, in the state and held by whom the test asks), and the sleeper put at a place's way
-/// in until it stands round them (<see cref="Arrive"/>). <see cref="Place"/> is null when it never stood; a failed check says so.
+/// A place seated for a test, set up directly (the place scenes and InsideTest): a fresh world's game whose start wants one of a
+/// family (<see cref="PlaceWant"/>, in the state, held by whom and of the temper the test asks), and the sleeper put at a place's
+/// way in until it stands round them (<see cref="Arrive"/>). <see cref="Place"/> is null when it never stood; a failed check says so.
 /// </summary>
 public sealed class PlaceSeat
 {
@@ -24,28 +25,28 @@ public sealed class PlaceSeat
     public Place Place;
 
     /// <summary>
-    /// The game on a world, with one of a family (null: none forced) seated near the start in a state, held by an occupancy (null: as
-    /// rolled); for a typed family, of that type; and one each of <paramref name="more"/> families seated beside it, as it is.
+    /// The game on a world whose start wants one of a family (null: none) in a state, held by an occupancy, of a temper (null: as
+    /// rolled); for a typed family, of that type; and one each of <paramref name="more"/> families after it, as it is.
     /// </summary>
-    public static IEnumerable<int> Up(Node host, PlaceSeat s, WorldChoice world, string family = null, PoiState? state = null, OccupancyRoll occ = null, string type = null, string[] more = null)
+    public static IEnumerable<int> Up(Node host, PlaceSeat s, WorldChoice world, string family = null, PoiState? state = null, OccupancyRoll occ = null, string type = null, string[] more = null, Mood? mood = null)
     {
-        (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy, PoiSiting.ForceType, PoiSiting.ForceMore) = (family, state, occ, type, more ?? System.Array.Empty<string>());
-        try
-        {
-            s.Game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
-            host.AddChild(s.Game);
-            s.Drive = new Driver(s.Game);
-            foreach (int x in s.Drive.UntilPlaying()) yield return x;
-        }
-        finally { (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy, PoiSiting.ForceType, PoiSiting.ForceMore) = (null, null, null, null, System.Array.Empty<string>()); }
+        if (family != null)
+            world = world with { Places = (more ?? System.Array.Empty<string>()).Prepend(family).Select((f, i) => new PlaceWant(f) { State = state, Occupancy = occ, Mood = mood, Type = i == 0 ? type : null }).ToArray() };
+        s.Game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
+        host.AddChild(s.Game);
+        s.Drive = new Driver(s.Game);
+        foreach (int x in s.Drive.UntilPlaying()) yield return x;
         if (s.Game.Zone.Weather?.Bridge is { } weather) weather.Calm = true; // (a world of thin air has none)
     }
 
-    /// <summary>The forced family's place, seated near the start (a failed check if it couldn't be), and the sleeper at its way in.</summary>
-    public IEnumerable<int> AtForced(string family)
+    /// <summary>The place of a family its world's set wanted: one no plan set down (the plan's own of that family can stand too).</summary>
+    public static PoiSite Wanted(Game.Game game, string family) => game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family && p.Planned == null);
+
+    /// <summary>The wanted family's place (a failed check if there is none), and the sleeper at its way in.</summary>
+    public IEnumerable<int> AtWanted(string family)
     {
-        PoiSite site = Game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family);
-        Check(site != null, $"a {family} is seated near the start");
+        PoiSite site = Wanted(Game, family);
+        Check(site != null, $"a {family} stands where the start wanted it");
         if (site == null) yield break;
         foreach (int x in Arrive(site)) yield return x;
     }

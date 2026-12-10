@@ -530,7 +530,7 @@ public partial class PoiLayer
 
     /// <summary>Places within <paramref name="range"/> of the camera not drawn as themselves yet: a place not built, or a city tile still waiting for its buildings (tests).</summary>
     public int Unshown(float range) =>
-        _places.Count(p => p.Node == null && !_tileOf.ContainsKey(p) && Away(p, _focus) < range && PoiBuilds.Withhold?.Invoke(p.Site) != true) + _tiles.Count(t => t.Node == null && t.Members.Min(p => Away(p, _focus)) < range);
+        _places.Count(p => p.Node == null && !_tileOf.ContainsKey(p) && Away(p, _focus) < range) + _tiles.Count(t => t.Node == null && t.Members.Min(p => Away(p, _focus)) < range);
 
     /// <summary>Whether a place in reach still waits for its merged blocks (tests and proof frames wait for none).</summary>
     public bool MidPending { get; private set; } = true;

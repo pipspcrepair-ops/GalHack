@@ -30,28 +30,18 @@ public partial class SurfaceTest
     async Task EraChecks()
     {
         var rand = new Random();
-        double fixedMs = 0, freshMs = 0;
-        int worlds = 0, repeats = 0, pairs = 0, overTech = 0, lowLaunch = 0, lowFabric = 0, lowModern = 0, highFabric = 0, highStellar = 0, houses = 0, mixedRegions = 0, regions = 0, strangeRegions = 0;
+        int repeats = 0, pairs = 0, overTech = 0, lowLaunch = 0, lowFabric = 0, lowModern = 0, highFabric = 0, highStellar = 0, houses = 0, mixedRegions = 0, regions = 0, strangeRegions = 0;
         string first = "";
         void Note(string s) { if (first.Length == 0) first = $" (first: {s})"; }
         var modern = new HashSet<Material> { Material.Concrete, Material.Steel, Material.Alloy, Material.Resin, Material.Armour };
         var stellar = new HashSet<Material> { Material.Alloy, Material.Resin, Material.Glass, Material.Lumen };
-        try
         {
             foreach (TechLevel era in new[] { TechLevel.Low, TechLevel.Mid, TechLevel.High, TechLevel.Low })
             {
                 var context = new BuildContext { Force = new WorldForce { Before = era } };
                 var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Temperate, 0);
-                // The same world laid out the old way (most families from one authored seed) and the new, timed side by side.
-                PoiSiting.FixedLayouts = true;
-                await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context));
-                double was = PoiSiting.LastLayoutMs;
-                PoiSiting.FixedLayouts = false;
                 PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context));
                 double now = PoiSiting.LastLayoutMs;
-                fixedMs += was;
-                freshMs += now;
-                worlds++;
                 WorldProfile profile = w.Profile;
                 var places = w.Pois.Where(p => p.Siting != "city").ToList();
                 foreach (var g in places.GroupBy(p => p.Family.Id).Where(g => g.Count() > 1))
@@ -91,12 +81,8 @@ public partial class SurfaceTest
                 regions += byRegion.Count;
                 strangeRegions += byRegion.Values.Count(v => v.Strange > 0 && v.Regular == 0);
                 mixedRegions += byRegion.Values.Count(v => v.Strange > 0 && v.Regular > 0);
-                GD.Print($"      {WorldProfile.Tag(era)} world: {w.Pois.Count} places, {w.Infra.Ruins.Count} ruins, laid out in {was:F0} ms the old way and {now:F0} ms each its own");
+                GD.Print($"      {WorldProfile.Tag(era)} world: {w.Pois.Count} places, {w.Infra.Ruins.Count} ruins, laid out in {now:F0} ms");
             }
-        }
-        finally
-        {
-            PoiSiting.FixedLayouts = false;
         }
         Check(repeats == 0 && pairs > 0, $"no two spawns of a family are one building: {repeats} alike in {pairs} pairs{first}");
         Check(overTech == 0, $"no place needs more tech than its world had: {overTech} over{first}");
@@ -104,6 +90,5 @@ public partial class SurfaceTest
         Check(lowFabric > 0 && lowModern < lowFabric * 0.08, $"low-tech places read low: {lowModern} of {lowFabric} wall and roof blocks modern");
         Check(highFabric > 0 && highStellar > highFabric * 0.55, $"high-tech places read high: {highStellar} of {highFabric} wall and roof blocks alloy, resin, glass or light");
         Check(mixedRegions == 0 && houses > 0, $"no region mixes strange and regular houses: {mixedRegions} mixed of {regions} ({strangeRegions} strange) over {houses} houses");
-        Check(freshMs <= fixedMs * 1.35 + 400, $"laying out each spawn afresh keeps its time: {freshMs / worlds:F0} ms a world against {fixedMs / worlds:F0} ms the old way");
     }
 }

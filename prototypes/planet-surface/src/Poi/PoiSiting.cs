@@ -308,24 +308,11 @@ public static partial class PoiSiting
     const float CellSize = 40f;
     /// <summary>Placement cells over the whole planet, in metres.</summary>
     const float WorldCell = 160f;
-    /// <summary>Tests and screenshots: also place one of this family near the landing site.</summary>
-    public static string ForceFamily;
-    /// <summary>Tests and screenshots: the state and layout of the forced family, when they matter.</summary>
-    public static PoiState? ForceState;
-    public static int? ForceVariant;
-    /// <summary>Tests: who is in the forced place.</summary>
-    public static OccupancyRoll ForceOccupancy;
-    /// <summary>Tests: more families each seated near the landing site as the forced one is (its state and occupancy too), so a test stages several places on one world.</summary>
-    public static string[] ForceMore = Array.Empty<string>();
     const float Apron = 4f;
     const float MaxCutFill = 16f;
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
-    /// <summary>
-    /// What the planet already is, for its world roll: the type its terrain was made as, and the air its record has; and
-    /// what its set says its ground never holds, barred before the roll (every value that brings one).
-    /// </summary>
     /// <summary>A body's air as the layers name it (open, thin, foul or none); null for an exotic air, which no type rules out.</summary>
     public static string AirOf(PlanetSpec spec) => spec.Air.Kind switch
     {
@@ -340,6 +327,7 @@ public static partial class PoiSiting
     public static WorldLayer LinkedType(PoiLibrary lib, PlanetSpec spec, string variant) =>
         lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}");
 
+    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its record has.</summary>
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
@@ -347,9 +335,6 @@ public static partial class PoiSiting
         if (air != null) given.Set(LayerKind.Air, air);
         // Its type is the one its kind links to, unless its body's air rules that out (a heated moon with none): then rolled.
         if (LinkedType(lib, spec, variant) is { } type && type.Allowing("air", air)) given.Set(LayerKind.Type, type.Id);
-        string[] without = build.Set.GroundWithout;
-        foreach (WorldLayer l in lib.Layers)
-            if (new[] { l.Poi, l.Regions, l.Hub, l.Industry, l.Plant, l.Farm }.Any(d => without.Any(d.ContainsKey))) given.Without(l.Kind, l.Id);
         // What a new game or a test forces (the theme, the fall, mid-collapse or not).
         build.Force.Into(given);
         return given;
@@ -396,52 +381,11 @@ public static partial class PoiSiting
         LastPlanMs = planClock.Elapsed.TotalMilliseconds;
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();
-        // (A typed place is built by people and served by their roads: never on a world nobody lived on, which lays none.)
-        if (ForceFamily != null && profile is { Inhabited: true } && lib.Families.FirstOrDefault(f => f.Id == ForceFamily) is { Types.Count: > 0 } forcedType)
-        {
-            // A typed screenshot's subject: sited by its own rule, from a kilometre or two out round the landing site.
-            PoiState state = ForceState ?? (set.StartTown ? PoiState.Ruined : PoiState.Abandoned);
-            for (int k = 0; k < 8 && sites.Count == 0; k++)
-            {
-                double a = k * Math.PI / 4;
-                TypedPlace typed = SeatTypeNear(lib, forcedType, 0, state, GHash.Of(map.Spec.Seed, 0xF0CE), profile, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * 2000, map.WidthMeters), Mathx.Wrap(landing.Y + Math.Sin(a) * 2000, map.HeightMeters), landing, sites);
-                if (typed != null) sites.AddRange(typed.Parts);
-            }
-        }
-        else if (ForceFamily != null && lib.Families.FirstOrDefault(f => f.Id == ForceFamily) is { Types.Count: 0 } forced) SeatForced(forced, 0);
-        for (int n = 0; n < ForceMore.Length; n++)
-            if (lib.Families.FirstOrDefault(f => f.Id == ForceMore[n]) is { Types.Count: 0 } more) SeatForced(more, n + 1);
-        // A forced family's place (a screenshot's or a test's subject): the first spot round the landing site, from 700 m out, where it
-        // can be seated clear of those already there, the nth forced one's layout from a salt of its own.
-        void SeatForced(FamilyDef forced, int n)
-        {
-            PoiState state = set.NoFactionGround && ThemeDef.FactionOwned(forced) ? PoiState.Ruined : forced.Core == CoreRule.Owned || forced.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned;
-            state = ForceState ?? state;
-            int forcedVariant = ForceVariant ?? (profile != null && forced.Variants.Count > 1 ? profile.Variant(forced, state, new PRng(7)) : 0);
-            TechLevel? forcedAge = profile == null || WorldProfile.Unbuilt(forced) ? null : profile.LevelFor(forced, state);
-            Layout forcedLayout = PoiFactory.SpawnLayout(lib, forced, forcedVariant, forced.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, forcedAge, Ruin: profile?.Ruin), out string why);
-            if (forcedLayout == null) Godot.GD.PushWarning($"forced place skipped: {why}");
-            // A start world's settlements near the landing site are never hostile (as Make has it below): the forced one too.
-            ulong forcedSpawn = set.StartTown && forced.Tags.Contains("settlement") ? NeverHostile(7) : 7;
-            bool seated = false;
-            for (int k = 0; forcedLayout != null && k < 60 && !seated; k++)
-            {
-                double a = k * Math.PI / 6, r = 700 + k / 12 * 240;
-                PoiSite site = Seat(forcedLayout, state, forced, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(landing.Y + Math.Sin(a) * r, map.HeightMeters), landing, sites);
-                if (site == null) continue;
-                site.Occupancy = ForceOccupancy;
-                site.Make = () => PoiFactory.Spawn(lib, forcedLayout, state, forcedSpawn, profile, ForceOccupancy);
-                sites.Add(site);
-                seated = true;
-            }
-        }
-        // The first of a spawn seed and its next rolls whose mood isn't hostile: a start world's near settlements.
-        static ulong NeverHostile(ulong seed)
-        {
-            ulong s = seed;
-            for (ulong k = 1; k < 32 && Dressing.MoodFor(s) == Mood.Hostile; k++) s = PoiGenerator.Gen.Hash.Combine(seed, k);
-            return s;
-        }
+        // The places its set wants (a start's, a test's), each by its family's own rule, before the plan's: the roll and plan drew
+        // nothing for them, so the plan's places only keep clear of them.
+        for (int n = 0; n < set.Places.Length; n++)
+            sites.AddRange(SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, set, sites, out string why)
+                ?? throw new InvalidOperationException($"{spec}: its set wants {set.Places[n]}, and none stands: {why}"));
         // Every world is set down from its own roll's plan, lived on or not (T2.6): a plan with few places sets down those, and none is a world with none.
         if (plan != null)
         {
@@ -450,6 +394,71 @@ public static partial class PoiSiting
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
         }
         return sites;
+    }
+
+    /// <summary>
+    /// A wanted place (<see cref="PlanetSurface.Skies.PlaceWant"/>) set down by its family's own rule, nearest the landing site its
+    /// band allows: a typed family planned as its type round a point of the band's near edge; any other laid out from a salt of its
+    /// own and seated on the first ring of the band, outward, with room. Its state, variant, people and temper as asked, else as
+    /// its family has them. Its parts, or null when none stands.
+    /// </summary>
+    static List<PoiSite> SeatWanted(PoiLibrary lib, PlanetSurface.Skies.PlaceWant want, int n, WorldMap map, PlanetTerrainSource bare, LandingSite landing,
+        WorldProfile profile, PlanetSurface.Skies.Requirements set, List<PoiSite> sites, out string why)
+    {
+        why = null;
+        FamilyDef family = lib.Families.FirstOrDefault(f => f.Id == want.Family) ?? throw new InvalidOperationException($"a wanted place: no family {want.Family}");
+        if (want.Type != null && !family.Types.Contains(want.Type)) { why = $"{family.Id} is never a {want.Type}"; return null; }
+        if (want.Mood != null && !family.Tags.Contains("settlement")) { why = $"{family.Id} is no settlement: only a settlement's people have a temper"; return null; }
+        if (want.Variant is int asked && (asked < 0 || asked >= family.Variants.Count)) { why = $"{family.Id} has {family.Variants.Count} variants"; return null; }
+        double w = map.WidthMeters, h = map.HeightMeters;
+        // Its band as asked (none asked: anywhere); its search starting where it would stand first, 2 km out for a typed place, 700 m for one alone.
+        double from = want.From ?? (family.Types.Count > 0 ? 2000 : 700);
+        double Away(PoiSite p) => Dist(p.Center.X, p.Center.Z, landing.X, landing.Y, w, h);
+        bool InBand(PoiSite p) => Away(p) >= (want.From ?? 0) && Away(p) <= want.To;
+        PoiState state = want.State ?? (set.NoFactionGround && ThemeDef.FactionOwned(family) ? PoiState.Ruined
+            : family.Core == CoreRule.Owned || family.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned);
+        // Its spawn from a salt of its own; the first of that and its next rolls with the temper asked.
+        ulong spawn = GHash.Of(map.Spec.Seed, 0xF0CE + n);
+        if (want.Mood is Mood mood)
+        {
+            for (ulong k = 1; k < 64 && Dressing.MoodFor(spawn) != mood; k++) spawn = PoiGenerator.Gen.Hash.Combine(GHash.Of(map.Spec.Seed, 0xF0CE + n), k);
+            if (Dressing.MoodFor(spawn) != mood) { why = $"no spawn of temper {mood} in 64 rolls"; return null; }
+        }
+        int variant = want.Variant ?? (profile != null && family.Variants.Count > 1 ? profile.Variant(family, state, new PRng(spawn)) : 0);
+        if (family.Types.Count > 0)
+        {
+            // (A typed place is built by people and served by their roads: never on a world nobody lived on, which lays none.)
+            if (profile is not { Inhabited: true }) { why = "a typed place on a world nobody lived on"; return null; }
+            // (Its search weighs the whole world's ground, nearest the point asked first: none there is none anywhere.)
+            TypedPlace last = null;
+            for (int k = 0; k < 8; k++)
+            {
+                double a = k * Math.PI / 4;
+                TypedPlace typed = SeatTypeNear(lib, family, variant, state, spawn, profile, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * from, w), Mathx.Wrap(landing.Y + Math.Sin(a) * from, h), landing, sites, want.Type);
+                if (typed == null) break;
+                if (InBand(typed.Anchor)) return typed.Parts;
+                last = typed;
+            }
+            why = last != null ? $"its {last.Sketch.Type.Id} stands only {Away(last.Anchor):F0} m from the landing site, out of its band" : $"no ground anywhere for its type ({LastTypedRejects})";
+            return null;
+        }
+        TechLevel? age = profile == null || WorldProfile.Unbuilt(family) ? null : profile.LevelFor(family, state);
+        Layout layout = PoiFactory.SpawnLayout(lib, family, variant, family.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out why);
+        if (layout == null) return null;
+        // Rings 240 m apart from the band's near edge, twelve spots round each, out to its far edge or half the world; a spot taken
+        // is one whose middle stands in the band (a seat moves a little to fit).
+        double most = Math.Min(want.To, h / 2);
+        for (double r = from; r <= most; r += 240)
+            for (int k = 0; k < 12; k++)
+            {
+                double a = k * Math.PI / 6;
+                if (Seat(layout, state, family, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites) is not { } site || !InBand(site)) continue;
+                site.Occupancy = want.Occupancy;
+                site.Make = () => PoiFactory.Spawn(lib, layout, state, spawn, profile, want.Occupancy);
+                return new List<PoiSite> { site };
+            }
+        why = $"no ground for it from {from:F0} to {most:F0} m";
+        return null;
     }
 
     /// <summary>Each blast site's own blast, at world scale: its crater is the place, its reach the land round it.</summary>
@@ -550,6 +559,12 @@ public static partial class PoiSiting
     /// <summary>What ground a family looks for, from its data (siting): shape follows purpose.</summary>
     static string Preference(FamilyDef family) => family.Siting is { Length: > 0 } s ? s : "any";
 
+    /// <summary>How near another place's ground a place <paramref name="half"/> across from its middle may stand: stamps never pile up.</summary>
+    static double Gap(TerrainStamp o, double half) => Math.Max(140, Math.Max(o.ReachX, o.ReachZ) + half + Apron + 50);
+
+    /// <summary>How far from the spot it was asked at a place's seat can feel another's ground: its widest search, half again, and the gap.</summary>
+    public static double Felt(TerrainStamp o, double half) => SearchRadius * 3 + Gap(o, half);
+
     static PoiSite Seat(Layout layout, PoiState state, FamilyDef family, PlanetTerrainSource bare, WorldMap map, double wantX, double wantZ,
         LandingSite landing, List<PoiSite> others)
     {
@@ -568,7 +583,7 @@ public static partial class PoiSiting
         // Only the places that could crowd this one are looked at, and every spot is weighed side by side.
         // (A typed place crowds by its whole graded ground, once.)
         var close = others.Select(o => o.Whole?.Stamp ?? o.Stamp).Distinct().Where(t => Dist(wantX, wantZ, (t.MinX + t.MaxX) * 0.5, (t.MinZ + t.MaxZ) * 0.5, width, height)
-                                      < search * 1.5 + Math.Max(140, Math.Max(t.ReachX, t.ReachZ) + Math.Max(halfX, halfZ) + Apron + 50)).ToList();
+                                      < search * 1.5 + Gap(t, Math.Max(halfX, halfZ))).ToList();
         int span = (int)Math.Floor(search / step + 1e-9) * 2 + 1;
         var found = new (double Score, double X, double Z, int Pad, float Cut, string Kind)[span * span];
         System.Threading.Tasks.Parallel.For(0, span * span, idx =>
@@ -581,8 +596,7 @@ public static partial class PoiSiting
             if (Dist(cx, cz, landing.X, landing.Y, width, height) < Math.Max(160, Math.Max(halfX, halfZ) + 80)) return;
             bool crowded = false;
             foreach (TerrainStamp o in close)
-                crowded |= Dist(cx, cz, (o.MinX + o.MaxX) * 0.5, (o.MinZ + o.MaxZ) * 0.5, width, height)
-                           < Math.Max(140, Math.Max(o.ReachX, o.ReachZ) + Math.Max(halfX, halfZ) + Apron + 50); // stamps never pile up
+                crowded |= Dist(cx, cz, (o.MinX + o.MaxX) * 0.5, (o.MinZ + o.MaxZ) * 0.5, width, height) < Gap(o, Math.Max(halfX, halfZ));
             if (crowded) return;
             // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
             bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;

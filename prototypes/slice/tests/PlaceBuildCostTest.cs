@@ -43,8 +43,9 @@ public partial class PlaceBuildCostTest : FocusScene
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         PoiPlaces places = game.Zone.Places;
         GD.Print($"-- a {family} held by {occ} --");
-        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family);
-        if (site == null) { new Wanted($"{family} seated near the start").Lacked(World.ToString()); yield break; }
+        PoiSite site = PlaceSeat.Wanted(game, family);
+        Check(site != null, $"the {family} its start wanted stands");
+        if (site == null) yield break;
 
         // Creature bodies in budget: the world's biggest walker set down 8 m from the sleeper by the bunker, where the wild already
         // is (printed), standing in its capsules a while.

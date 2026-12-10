@@ -121,12 +121,18 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// </summary>
     public bool? HasAir { get; init; }
 
-    /// <summary>What this choice's start requires (<see cref="Requirements.Start"/>): its kind, air and size, the depth a new game asked for.</summary>
+    /// <summary>
+    /// Tests and shots: the places the start world must hold (<c>--place</c>, <see cref="PlaceWant"/>), fixed before its roll as any
+    /// requirement is and set down by the one generator; null: none.
+    /// </summary>
+    public PlaceWant[] Places { get; init; }
+
+    /// <summary>What this choice's start requires (<see cref="Requirements.Start"/>): its kind, air and size, the depth a new game asked for, the places it wants.</summary>
     public Requirements Set
     {
         get
         {
-            Requirements set = Requirements.Start(Vacuum ? null : Archetype, Variant, Vacuum, WidthKm, Force?.Depth ?? 0f);
+            Requirements set = Requirements.Start(Vacuum ? null : Archetype, Variant, Vacuum, WidthKm, Force?.Depth ?? 0f) with { Places = Places ?? Array.Empty<PlaceWant>() };
             if (HasAir is bool air) set = set with { Airless = !air };
             return Star is GalHack.Stars.StarKind k ? set with { Stars = new[] { k } } : set;
         }
@@ -226,13 +232,14 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>Its kind, as <see cref="Kinds"/> names it and <c>--type</c> takes it: its world-layer type, or its archetype's name.</summary>
     public string Kind => TypeId ?? Archetype.ToString().ToLowerInvariant();
 
-    public override string ToString() => $"seed {Seed}, {Kind}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Vacuum ? ", vacuum" : "")}{(Start is WorldKey s ? $", start at {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}";
+    public override string ToString() => $"seed {Seed}, {Kind}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Vacuum ? ", vacuum" : "")}{(Start is WorldKey s ? $", start at {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}{(Places is { Length: > 0 } p ? $", wanting {string.Join("; ", p.Select(w => w.ToString()))}" : "")}";
 
     /// <summary>
     /// What the command line pins, rolling everything it leaves out: <c>--seed N</c>, <c>--planet</c>
     /// or <c>--type</c> (a key such as temperate, or a world-layer type such as meadow), <c>--size 32x16</c>,
     /// <c>--depth 0.7</c> (or random), <c>--theme id</c>, <c>--fall id</c>, <c>--mid-collapse</c> or
-    /// <c>--mid-collapse=no</c>, <c>--era-old high</c>, <c>--era-now low</c>, <c>--pop-old billions</c> and <c>--pop-now survivors</c>. Each takes
+    /// <c>--mid-collapse=no</c>, <c>--era-old high</c>, <c>--era-now low</c>, <c>--pop-old billions</c> and <c>--pop-now survivors</c>; and
+    /// <c>--place=family,...</c>, each a place the start must hold (<see cref="PlaceWant.Parse"/>). Each takes
     /// <c>--name value</c> or <c>--name=value</c>. Null when it pins nothing, so the start screen
     /// (or a fresh roll) decides. Unknown values are printed and left to the roll.
     /// </summary>
@@ -241,6 +248,8 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
         string seedText = Value(args, "--seed"), planet = Value(args, "--type") ?? Value(args, "--planet");
         string size = Value(args, "--size");
         WorldForce force = ForceFromArgs(args);
+        PlaceWant[] places = PlacesFromArgs(args);
+        if (places != null) fallback = fallback == null ? null : fallback with { Places = places };
         if (seedText == null && planet == null && size == null && force == null) return fallback;
         ulong? seed = ulong.TryParse(seedText, out ulong s) ? s : fallback?.Seed;
         WorldChoice picked = planet == null && fallback != null ? fallback with { Seed = seed ?? fallback.Seed } : Fresh(planet ?? "temperate", seed);
@@ -252,7 +261,20 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
             if (Size(size) is int width) picked = picked with { WidthKm = width };
             else Godot.GD.PrintErr($"--size {size}: one of {string.Join(", ", PlanetSpec.Widths.Select(w => $"{w}x{w / 2}"))}");
         }
+        if (places != null) picked = picked with { Places = places };
         return force == null ? picked : picked with { Force = force };
+    }
+
+    /// <summary>Every <c>--place=family,...</c> on the command line, in order (<see cref="PlaceWant.Parse"/>); null when there are none.</summary>
+    public static PlaceWant[] PlacesFromArgs(IReadOnlyList<string> args)
+    {
+        var wants = new List<PlaceWant>();
+        foreach (string a in args.Where(a => a.StartsWith("--place=", StringComparison.Ordinal)))
+        {
+            if (PlaceWant.Parse(a["--place=".Length..], out string why) is { } want) wants.Add(want);
+            else Godot.GD.PrintErr($"{a}: {why}");
+        }
+        return wants.Count == 0 ? null : wants.ToArray();
     }
 
     /// <summary>The forced options on the command line, checked against the world-layer data; null when there are none.</summary>

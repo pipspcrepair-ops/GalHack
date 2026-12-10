@@ -59,7 +59,8 @@ public partial class AttachTest : Node
 
     IEnumerable<int> Scenario()
     {
-        WorldChoice world = WorldChoice.Tested;
+        // (Its crash site asked of the start, as any place a test needs: owner, 9 Dec, crashed ships may be at the start.)
+        WorldChoice world = WorldChoice.Tested with { Places = new[] { HulkTest.Want() } };
         GD.Print($"-- {world}, then to the thruster moon --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);
@@ -104,14 +105,8 @@ public partial class AttachTest : Node
     /// </summary>
     IEnumerable<int> FreedHulks(SurfaceZone start, Driver drive)
     {
-        var wanted = new Wanted("crashed capital hulk on the start world");
-        PoiSite site = start.Planet.Pois.FirstOrDefault(s => s.Layout != null && CapitalHull.Of(s.Layout) != null);
-        if (site == null)
-        {
-            wanted.Lacked(_game.World.ToString());
-            yield break;
-        }
-        wanted.Have();
+        PoiSite site = start.Planet.Pois.FirstOrDefault(s => s.Planned == null && s.Layout != null && CapitalHull.Of(s.Layout) != null);
+        if (!Check(site != null, "the crashed capital hulk its start wanted stands")) yield break;
         List<Vessel> down = start.Hulks.SetDown(site);
         if (!Check(down.Count > 0, $"the {site.Family.Name}'s hulk set down at its site ({down.Count} piece(s))")) yield break;
         foreach (int x in drive.Wait(3)) yield return x;

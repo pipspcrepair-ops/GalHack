@@ -113,12 +113,10 @@ public partial class FallTest : Node
     IEnumerable<int> World(bool first, WorldChoice world)
     {
         const string family = "survivor_town";
-        PlanetSurface.Poi.PoiSiting.ForceFamily = family;
-        _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
+        _game = new Game.Game { Interactive = false, World = world with { Places = new[] { new PlanetSurface.Skies.PlaceWant(family) } }, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         Harness.TimeOfDay(_game.Zone, 0.42);

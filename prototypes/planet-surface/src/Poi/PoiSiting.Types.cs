@@ -90,8 +90,6 @@ public static partial class PoiSiting
     /// <summary>Tests: what the last world's typed places cost to site, ms, and how many there were.</summary>
     public static double LastTypedMs;
     public static int LastTyped;
-    /// <summary>Tests and screenshots: the type a typed family is planned as, whatever its world's age.</summary>
-    public static string ForceType;
     /// <summary>Tests: why the last typed place's spots were turned down.</summary>
     public static string LastTypedRejects = "";
 
@@ -166,17 +164,17 @@ public static partial class PoiSiting
     /// ground itself, a batch at a time, until one takes it. Another of its types follows where none of the first fits.
     /// </summary>
     static TypedPlace SeatTypeNear(PoiLibrary lib, FamilyDef family, int variant, PoiState state, ulong spawn, WorldProfile profile, PlanetTerrainSource bare, WorldMap map,
-        double x, double z, LandingSite landing, List<PoiSite> others)
+        double x, double z, LandingSite landing, List<PoiSite> others, string type = null)
     {
-        // Its type as the world's age and size pick it, then any other of its types that fits the world (an airport with no
+        // Its type as asked, or as the world's age and size pick it, then any other of its types that fits the world (an airport with no
         // ground anywhere for it gives way to an airstrip).
         TechLevel? age = profile?.LevelFor(family, state);
-        Sketch first = ForceType is { } forced && family.Types.Contains(forced) && lib.Types.FirstOrDefault(t => t.Id == forced) is { } type
-            ? PlaceTypes.Plan(type, spawn, map.WidthMeters, map.HeightMeters)
+        Sketch first = type != null && family.Types.Contains(type) && lib.Types.FirstOrDefault(t => t.Id == type) is { } asked
+            ? PlaceTypes.Plan(asked, spawn, map.WidthMeters, map.HeightMeters)
             : PlaceTypes.PlanFor(lib, family, age, spawn, map.WidthMeters, map.HeightMeters, family.Variants.ElementAtOrDefault(variant)?.Port ?? profile?.Starport);
-        // (Where no ground takes it as rolled, the same type at its low ends: a real one still, only shorter; then the
-        // smaller types after it, never a bigger one.)
-        var sketches = family.Types.SkipWhile(t => t != first.Type.Id).Skip(1).Select(t => PlaceTypes.Plan(lib.Types.First(x => x.Id == t), spawn, map.WidthMeters, map.HeightMeters)).Where(s => !s.TooBig)
+        // (Where no ground takes it as rolled, the same type at its low ends: a real one still, only shorter; then, unless its type
+        // was asked for, the smaller types after it, never a bigger one.)
+        var sketches = family.Types.SkipWhile(t => t != first.Type.Id).Skip(1).Where(_ => type == null).Select(t => PlaceTypes.Plan(lib.Types.First(x => x.Id == t), spawn, map.WidthMeters, map.HeightMeters)).Where(s => !s.TooBig)
             .Prepend(first.Fitted > 0f ? PlaceTypes.Plan(first.Type, spawn, map.WidthMeters, map.HeightMeters, 0f) : null).Where(s => s != null).Prepend(first);
         foreach (Sketch sketch in sketches)
         {
@@ -225,18 +223,24 @@ public static partial class PoiSiting
         var order = new PriorityQueue<(double Score, double X, double Z, int Turn), double>(rank.Length / 2);
         foreach (var r in rank) if (r.Score < double.MaxValue) order.Enqueue(r, r.Score);
         double rankMs = clock.Elapsed.TotalMilliseconds - coarseMs;
+        // (A batch is the next eight spots apart, whatever stands on them: a crowded one takes its place in the batch and is turned
+        // down there, so another place only ever moves this one by standing where it would have stood. The search ends with
+        // 80 spots weighed: a crowded one costs no weighing, so it costs none of the search's reach.)
         var tried = new List<(double X, double Z)>();
         (double Score, double X, double Z, int Turn, int Pad, float Cut) best = (double.MaxValue, 0, 0, 0, 0, 0);
-        for (int batch = 0; batch < 10 && best.Score == double.MaxValue && order.Count > 0; batch++)
+        for (int spent = 0; spent < 80 && best.Score == double.MaxValue && order.Count > 0;)
         {
             var pick = new List<(double Score, double X, double Z, int Turn)>();
-            while (pick.Count < 8 && order.TryDequeue(out var r, out _))
+            int taken = 0;
+            while (taken < 8 && order.TryDequeue(out var r, out _))
             {
                 if (tried.Any(t => Dist(t.X, t.Z, r.X, r.Z, width, height) < step * 1.5)) continue;
-                if (Crowded(sketch, r.Turn, r.X, r.Z, others, width, height)) { counts[(int)Reject.Crowd]++; continue; }
                 tried.Add((r.X, r.Z));
+                taken++;
+                if (Crowded(sketch, r.Turn, r.X, r.Z, others, width, height)) { counts[(int)Reject.Crowd]++; continue; }
                 pick.Add(r);
             }
+            spent += pick.Count;
             var weighed = new (double Score, int Pad, float Cut, Reject Why)[pick.Count];
             System.Threading.Tasks.Parallel.For(0, pick.Count, k => weighed[k] = Weigh(sketch, pick[k].Turn, pick[k].X, pick[k].Z, width, height, bare));
             for (int k = 0; k < pick.Count; k++)

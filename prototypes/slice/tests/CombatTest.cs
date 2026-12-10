@@ -74,17 +74,11 @@ public partial class CombatTest : Node
             foreach (int x in Squatters()) yield return x;
             yield break;
         }
-        PlanetSurface.Poi.PoiSiting.ForceFamily = "sewage_works";
-        PlanetSurface.Poi.PoiSiting.ForceState = PoiState.Abandoned;
-        PlanetSurface.Poi.PoiSiting.ForceOccupancy = new OccupancyRoll(Occupant.Gang);
-        WorldChoice world = WorldChoice.Tested;
+        WorldChoice world = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("sewage_works") { State = PoiState.Abandoned, Occupancy = new OccupancyRoll(Occupant.Gang) } } };
         var game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
-        PlanetSurface.Poi.PoiSiting.ForceState = null;
-        PlanetSurface.Poi.PoiSiting.ForceOccupancy = null;
         game.Zone.Weather.Bridge.Calm = true;
         Rows(game.Zone.Data.Arms, game.Zone.Data.Items);
         foreach (int x in Gang(game, drive, world)) yield return x;
@@ -124,12 +118,11 @@ public partial class CombatTest : Node
 
     IEnumerable<int> TownEdge(WorldChoice world)
     {
-        PlanetSurface.Poi.PoiSiting.ForceFamily = "survivor_town";
+        world = world with { Places = new[] { new PlanetSurface.Skies.PlaceWant("survivor_town") } };
         var game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         GD.Print($"-- raiders at a town's edge, {world} --");
         game.Zone.Weather.Bridge.Calm = true;
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
@@ -194,17 +187,11 @@ public partial class CombatTest : Node
     /// </summary>
     IEnumerable<int> Squatters()
     {
-        PlanetSurface.Poi.PoiSiting.ForceFamily = "sewage_works";
-        PlanetSurface.Poi.PoiSiting.ForceState = PoiState.Abandoned;
-        PlanetSurface.Poi.PoiSiting.ForceOccupancy = new OccupancyRoll(Occupant.Squatters);
-        WorldChoice world = WorldChoice.Tested;
+        WorldChoice world = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("sewage_works") { State = PoiState.Abandoned, Occupancy = new OccupancyRoll(Occupant.Squatters) } } };
         var game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
-        PlanetSurface.Poi.PoiSiting.ForceState = null;
-        PlanetSurface.Poi.PoiSiting.ForceOccupancy = null;
         game.Zone.Weather.Bridge.Calm = true;
         GD.Print($"-- squatters and their place's beasts, {world} --");
         var site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == "sewage_works" && s.Instance.Occupancy?.Main == Occupant.Squatters);

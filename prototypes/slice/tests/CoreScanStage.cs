@@ -65,13 +65,11 @@ public sealed class CoreScanStage
         }
     }
 
-    /// <summary>Seats a place that keeps a core near the start of the next world: a random family of those that do.</summary>
-    public static string ForceCoreFamily()
+    /// <summary>A place that keeps a core, for a start to want: a random family of those that do, still active.</summary>
+    public static PlanetSurface.Skies.PlaceWant CoreWant()
     {
         var families = Slice.Surface.SurfaceZone.PoiCatalog.Library.Families.Where(f => f.Core == PoiGenerator.Gen.CoreRule.Owned).ToList();
-        PlanetSurface.Poi.PoiSiting.ForceFamily = families[Random.Shared.Next(families.Count)].Id;
-        PlanetSurface.Poi.PoiSiting.ForceState = PoiGenerator.Gen.PoiState.Active;
-        return PlanetSurface.Poi.PoiSiting.ForceFamily;
+        return new PlanetSurface.Skies.PlaceWant(families[Random.Shared.Next(families.Count)].Id) { State = PoiGenerator.Gen.PoiState.Active };
     }
 
     /// <summary>The item in the bag put on a toolbar slot, and that slot in hand (the slot, or -1 if it would not go).</summary>

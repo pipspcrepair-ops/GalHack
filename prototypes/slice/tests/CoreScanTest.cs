@@ -49,14 +49,13 @@ public partial class CoreScanTest : Node
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
-        string family = CoreScanStage.ForceCoreFamily();
-        var game = new Game.Game { Interactive = false, World = WorldChoice.Tested, SkipIntro = true };
+        PlanetSurface.Skies.PlaceWant want = CoreScanStage.CoreWant();
+        string family = want.Family;
+        var game = new Game.Game { Interactive = false, World = WorldChoice.Tested with { Places = new[] { want } }, SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         var play = new Playthrough(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
-        PlanetSurface.Poi.PoiSiting.ForceState = null;
         game.Zone.Weather.Bridge.Calm = true;
         game.Zone.Wildlife.Frozen = true;
         GD.Print($"-- the hand scanner, a {family} near the start, {game.World} --");

@@ -53,12 +53,10 @@ public partial class RoomAirTest : FocusScene
         foreach (WorldChoice world in World.Rerolls())
         {
             if (!wanted.Again) yield break;
-            PoiSiting.ForceFamily = TownFamily;
-            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
+            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world with { Places = new[] { new PlanetSurface.Skies.PlaceWant(TownFamily) } } };
             AddChild(_game);
             _drive = new Driver(_game);
             foreach (int x in _drive.UntilPlaying()) yield return x;
-            PoiSiting.ForceFamily = null;
             Quiet(_game);
             if (!_shared)
             {

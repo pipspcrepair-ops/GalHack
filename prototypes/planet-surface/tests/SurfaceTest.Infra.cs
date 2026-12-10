@@ -8,6 +8,7 @@ using Godot;
 using Planets.Gen;
 using PlanetSurface.Infra;
 using PlanetSurface.Terrain;
+using PlaceWant = PlanetSurface.Skies.PlaceWant;
 using PlanetSurface.World;
 using PoiGenerator.Gen;
 using Archetype = Planets.Gen.Archetype;
@@ -1205,23 +1206,19 @@ public partial class SurfaceTest
         double nearKm = 0, farKm = 0;
         int nearJams = 0, farJams = 0;
         var notes = new List<string>();
-        var seeds = new List<(int A, ulong Seed)>();
-        // Worlds with what we're after: rolled until there are enough of each.
-        for (ulong s = 200; s < 900 && seeds.Count < 6; s++)
+        var seeds = new List<(int A, PlanetSpec Spec, BuildContext Context)>();
+        // Worlds with what we're after, each wanting a survivor town for its clearing: rolled until there are enough of each.
+        foreach (var (spec, context) in Wanting(new Random(), (Archetype)0, 0, new PlaceWant("survivor_town")).Take(700))
         {
-            var spec = PlanetSpec.Roll(s, (Archetype)0, 0);
+            if (seeds.Count == 6) break;
             WorldProfile p = PlanetWorld.ProfileFor(spec, false);
-            if (p.Exodus && p.Before != TechLevel.Low && seeds.Count(x => x.A == 1) < 3) seeds.Add((1, s));
-            else if (!p.Exodus && p.Starport >= Starport.C && seeds.Count(x => x.A == 0) < 3) seeds.Add((0, s));
+            if (p.Exodus && p.Before != TechLevel.Low && seeds.Count(x => x.A == 1) < 3) seeds.Add((1, spec, context));
+            else if (!p.Exodus && p.Starport >= Starport.C && seeds.Count(x => x.A == 0) < 3) seeds.Add((0, spec, context));
         }
-        foreach (var (kind, seed) in seeds)
+        foreach (var (kind, spec, context) in seeds)
         {
-            // Each world gets a survivor town, for its clearing.
-            string wasForced = PlanetSurface.Poi.PoiSiting.ForceFamily;
-            PlanetSurface.Poi.PoiSiting.ForceFamily = "survivor_town";
-            PlanetWorld w;
-            try { w = PlanetWorld.Build(PlanetSpec.Roll(seed, (Archetype)0, 0), Main.Catalog); }
-            finally { PlanetSurface.Poi.PoiSiting.ForceFamily = wasForced; }
+            ulong seed = spec.Seed;
+            PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, context);
             InfraNetwork net = w.Infra;
             worlds++;
             if (w.Profile.Starport != Starport.None) withPort++;
@@ -1590,12 +1587,10 @@ public partial class SurfaceTest
 
     async Task BlastChecks()
     {
-        string forced = PlanetSurface.Poi.PoiSiting.ForceFamily;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = "blast_crater";
-        try
         {
-            var spec = PlanetSpec.Roll(61, Archetype.Temperate, 0);
-            PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog);
+            // (On a world someone lived on: a blast's ring is of their ruins.)
+            var (spec, context) = Wanting(new Random(), Archetype.Temperate, 0, new PlaceWant("blast_crater")).First(w => PlanetWorld.ProfileFor(w.Spec).Inhabited);
+            PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, context);
             PoiSite crater = w.Pois.FirstOrDefault(p => p.GroundZero != null);
             if (crater == null) { Fail("no blast site to check"); return; }
             var (gx, gz) = crater.GroundZero.Value;
@@ -1617,10 +1612,6 @@ public partial class SurfaceTest
             }
             Check(ring.Count >= 4 && strongest > 0.3f,
                 $"a ring of flattened ruins round ground zero: {ring.Count} ruins took the blast (strongest {strongest:F2}), {flattened} spawned flattened outward");
-        }
-        finally
-        {
-            PlanetSurface.Poi.PoiSiting.ForceFamily = forced;
         }
         await Frames(1);
     }

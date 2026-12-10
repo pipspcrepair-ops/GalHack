@@ -66,28 +66,19 @@ public partial class Screenshot : Node
         }
         if (_view == "city" || _view == "facades" && _args.ContainsKey("city")) PlanetSurface.Infra.CityPlan.Force = true; // a city on any lived-in world
         if (_view == "craters" && _args.GetValueOrDefault("pick", "gz") == "gz") { PlanetSurface.Infra.CityPlan.Force = true; PoiGenerator.Gen.StrikePlan.Force = "capital"; } // a city for the war to hit, and its first strike on it
-        if (_view == "corescan") CoreScanStage.ForceCoreFamily(); // a place that keeps a core, near the start
-        if (_view == "hulk") HulkTest.Force(_args.TryGetValue("variant", out string hv) ? int.Parse(hv) : null); // a crashed freighter down near the start
+        // The places a view stages, wanted by its start after any the command line wants (--place=family,who=Keepers,state=active...).
+        var wants = new System.Collections.Generic.List<PlanetSurface.Skies.PlaceWant>();
+        if (_view == "corescan") wants.Add(CoreScanStage.CoreWant()); // a place that keeps a core, near the start
+        if (_view == "hulk") wants.Add(HulkTest.Want(_args.TryGetValue("variant", out string hv) ? int.Parse(hv) : null)); // a crashed freighter down near the start
         // A city and a hulk among the stops (--hulk poses the hulk as ZFightTest's seed does: its world, place for place).
-        if (_view is "zfight" or "zshots") { PlanetSurface.Infra.CityPlan.Force = true; HulkTest.Force(_args.TryGetValue("hulk", out string zv) ? int.Parse(zv) : null); }
-        if (_view == "placesurf")
-        {
-            // The place surfaces proof: a city to frame, and an alien place set down near the start.
-            PlanetSurface.Infra.CityPlan.Force = true;
-            PlanetSurface.Poi.PoiSiting.ForceFamily = _args.GetValueOrDefault("force", "alien_cathedral");
-        }
-        // A place of a family near the landing, and who is in it (--force-family or --force, --force-occupant=Keepers).
+        if (_view is "zfight" or "zshots") { PlanetSurface.Infra.CityPlan.Force = true; wants.Add(HulkTest.Want(_args.TryGetValue("hulk", out string zv) ? int.Parse(zv) : null)); }
+        // The place surfaces proof: a city to frame, and an alien place set down near the start (unless --place names another).
+        if (_view == "placesurf") PlanetSurface.Infra.CityPlan.Force = true;
         if (_args.GetValueOrDefault("who", "") == "crawler") Wildlife.PoiFauna.StageBig = true; // STAGING: a big crawler among the small ones
-        if (_args.TryGetValue("force-family", out string ff) || _args.TryGetValue("force", out ff)) PlanetSurface.Poi.PoiSiting.ForceFamily = ff;
-        if (_args.TryGetValue("force-occupant", out string fo) && Enum.TryParse(fo, true, out PoiGenerator.Gen.Occupant who))
-        {
-            PlanetSurface.Poi.PoiSiting.ForceOccupancy = new PoiGenerator.Gen.OccupancyRoll(who);
-            PlanetSurface.Poi.PoiSiting.ForceState = PoiGenerator.Gen.PoiState.Abandoned;
-        }
-        // The forced place in a state of its own (--force-state=active: still powered, its lamps lit).
-        if (_args.TryGetValue("force-state", out string fs) && Enum.TryParse(fs, true, out PoiGenerator.Gen.PoiState forcedState)) PlanetSurface.Poi.PoiSiting.ForceState = forcedState;
         string[] cmd = OS.GetCmdlineUserArgs();
         WorldChoice world = WorldChoice.Tested;
+        if (_view == "placesurf" && world.Places == null) wants.Add(new PlanetSurface.Skies.PlaceWant("alien_cathedral"));
+        if (wants.Count > 0) world = world with { Places = (world.Places ?? Array.Empty<PlanetSurface.Skies.PlaceWant>()).Concat(wants).ToArray() };
         if (Array.IndexOf(cmd, "--ringed=1") >= 0) world = Rolled(w => w.Place().System.Neighbour?.Ring != null, "rings");
         // The same world under another star (--force-star=Orange), as planet-surface's shots take it.
         if (_args.TryGetValue("force-star", out string forced)) world = world with { Star = Enum.Parse<GalHack.Stars.StarKind>(forced, true) };

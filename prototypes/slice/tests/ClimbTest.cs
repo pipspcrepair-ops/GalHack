@@ -101,15 +101,11 @@ public partial class ClimbTest : Node
 
     IEnumerable<int> Place(string family, Func<Game.Game, Driver, Place, IEnumerable<int>> walk, Wanted seated)
     {
-        PoiSiting.ForceFamily = family;
-        PoiSiting.ForceState = P.PoiState.Abandoned;
         // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
-        var game = new Game.Game { FreePower = true, Interactive = false, World = WorldChoice.Tested, SkipIntro = true };
+        var game = new Game.Game { FreePower = true, Interactive = false, World = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant(family) { State = P.PoiState.Abandoned } } }, SkipIntro = true };
         AddChild(game);
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
-        PoiSiting.ForceFamily = null;
-        PoiSiting.ForceState = null;
         game.Zone.Weather.Bridge.Calm = true;
         game.Zone.Wildlife.Frozen = true;
         GD.Print($"-- {family}, {game.World} --");

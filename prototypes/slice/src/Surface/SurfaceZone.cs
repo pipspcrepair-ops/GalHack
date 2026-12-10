@@ -221,6 +221,9 @@ public partial class SurfaceZone : Node3D
 
     public bool IsBuilt => Planet != null;
 
+    /// <summary>Why its world's build threw (null while it builds, and once it is built); named as it threw (<see cref="Make"/>).</summary>
+    public Exception BuildFault => _building is { IsFaulted: true } b ? b.Exception.InnerException : null;
+
     /// <summary>Bodies that have gone round the map so far, one at a time (<see cref="Wrap"/>; tests read it).</summary>
     public int Wraps { get; private set; }
 
@@ -331,12 +334,22 @@ public partial class SurfaceZone : Node3D
         PlanetSpec spec = Spec;
         PlanetSurface.World.BuildContext context = Context;
         PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
+        // A build that throws is named as it throws, before anyone sees it fail, whether or not its world runs (a parked one doesn't).
+        string name = Name;
         _buildingOf = Generation.Now;
         _building = Generation.Run(_ =>
         {
-            PlanetWorld w = PlanetWorld.Build(spec, catalog, context);
-            PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
-            return w;
+            try
+            {
+                PlanetWorld w = PlanetWorld.Build(spec, catalog, context);
+                PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
+                return w;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                GalHack.Testing.Checks.Fault(name, spec.Seed, "building its world", e);
+                throw;
+            }
         });
     }
 
@@ -361,7 +374,6 @@ public partial class SurfaceZone : Node3D
     /// <summary>Setting the world up on the main thread, a piece at a time (each piece's name as it is done).</summary>
     IEnumerable<string> Arriving()
     {
-        if (_building.IsFaulted) throw new InvalidOperationException("the planet failed to build", _building.Exception);
         Planet = _building.Result;
         _building = null;
         if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
@@ -415,7 +427,7 @@ public partial class SurfaceZone : Node3D
         if (Arrived) return true;
         if (_arriving == null)
         {
-            if (_building is not { IsCompleted: true, IsCanceled: false }) return false; // (cancelled: the world is going)
+            if (_building is not { IsCompletedSuccessfully: true }) return false; // (cancelled: the world is going; threw: named, and it never comes)
             _arriving = Arriving().GetEnumerator();
         }
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -630,7 +642,7 @@ public partial class SurfaceZone : Node3D
     {
         if (_building != null)
         {
-            if (_building is not { IsCompleted: true, IsCanceled: false }) return;
+            if (!_building.IsCompletedSuccessfully) return; // a build that threw was named as it threw (Make), and holds its BuildFault
             Arrive();
         }
         if (!Arrived) return;

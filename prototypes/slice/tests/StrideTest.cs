@@ -262,13 +262,11 @@ public partial class StrideTest : Node
     IEnumerable<int> Round(Tally wild, Tally folk, Tally drawn)
     {
         const string family = "survivor_town";
-        PlanetSurface.Poi.PoiSiting.ForceFamily = family;
-        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_round++);
+        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_round++) with { Places = new[] { new PlanetSurface.Skies.PlaceWant(family) } };
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         Harness.TimeOfDay(_game.Zone, 0.42);
