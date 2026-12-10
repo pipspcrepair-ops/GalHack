@@ -54,9 +54,9 @@ public partial class PlacePeopleTest : FocusScene
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         var play = new Playthrough(game);
         GD.Print($"-- a {family}, {World} --");
-        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family && p.Instance.Townsfolk != null);
-        Check(site != null, $"the {family} its start wanted stands with people");
-        if (site == null) { game.QueueFree(); yield break; }
+        PoiSite site = PlaceSeat.Wanted(game, family);
+        Check(site?.Instance.Townsfolk != null, $"the {family} its start wanted stands with people");
+        if (site?.Instance.Townsfolk == null) { game.QueueFree(); yield break; }
         foreach (int x in seat.Arrive(site)) yield return x;
         Place place = seat.Place;
         Town town = place?.Memory.Town;
@@ -428,9 +428,9 @@ public partial class PlacePeopleTest : FocusScene
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         var play = new Playthrough(game);
         GD.Print($"-- scavengers camped in a {family}, {world} --");
-        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family && s.Instance.Occupancy?.Main == Occupant.Scavengers);
-        Check(site != null, $"the {family} its start wanted stands, held by scavengers");
-        if (site == null) { game.QueueFree(); yield break; }
+        PoiSite site = PlaceSeat.Wanted(game, family);
+        Check(site?.Instance.Occupancy?.Main == Occupant.Scavengers, $"the {family} its start wanted stands, held by scavengers");
+        if (site?.Instance.Occupancy?.Main != Occupant.Scavengers) { game.QueueFree(); yield break; }
         ActivitySpot camp = site.Instance.Townsfolk?.Spots.FirstOrDefault();
         Check(camp != null && site.Instance.Mood == Mood.Wary && site.Instance.Enemies.Count == 0, $"they are in the place as people, not enemies: {site.Instance.Townsfolk?.People.Count} people, {site.Instance.Mood}, {site.Instance.Enemies.Count} enemies");
         if (camp == null) { game.QueueFree(); yield break; }

@@ -417,7 +417,8 @@ public static partial class PoiSiting
         if (want.Mood != null && !family.Tags.Contains("settlement")) { why = $"{family.Id} is no settlement: only a settlement's people have a temper"; return null; }
         if (want.Variant is int asked && (asked < 0 || asked >= family.Variants.Count)) { why = $"{family.Id} has {family.Variants.Count} variants"; return null; }
         double w = map.WidthMeters, h = map.HeightMeters;
-        bool InBand(PoiSite p) => Dist(p.Origin.X, p.Origin.Z, landing.X, landing.Y, w, h) <= want.To;
+        double from = want.From ?? (family.Types.Count > 0 ? 2000 : 700);
+        bool InBand(PoiSite p) => Dist(p.Center.X, p.Center.Z, landing.X, landing.Y, w, h) is var d && d >= from && d <= want.To;
         PoiState state = want.State ?? (set.NoFactionGround && ThemeDef.FactionOwned(family) ? PoiState.Ruined
             : family.Core == CoreRule.Owned || family.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned);
         // Its spawn from a salt of its own; the first of that and its next rolls with the temper asked.
@@ -430,11 +431,10 @@ public static partial class PoiSiting
             // (A typed place is built by people and served by their roads: never on a world nobody lived on, which lays none.)
             if (profile is not { Inhabited: true }) { why = "a typed place on a world nobody lived on"; return null; }
             // (Its search weighs the whole world's ground, nearest the point asked first: none there is none anywhere.)
-            double r = want.From ?? 2000;
             for (int k = 0; k < 8; k++)
             {
                 double a = k * Math.PI / 4;
-                TypedPlace typed = SeatTypeNear(lib, family, variant, state, spawn, profile, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites, want.Type);
+                TypedPlace typed = SeatTypeNear(lib, family, variant, state, spawn, profile, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * from, w), Mathx.Wrap(landing.Y + Math.Sin(a) * from, h), landing, sites, want.Type);
                 if (typed == null) break;
                 if (InBand(typed.Anchor)) return typed.Parts;
             }
@@ -444,13 +444,14 @@ public static partial class PoiSiting
         TechLevel? age = profile == null || WorldProfile.Unbuilt(family) ? null : profile.LevelFor(family, state);
         Layout layout = PoiFactory.SpawnLayout(lib, family, variant, family.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out why);
         if (layout == null) return null;
-        // Rings 240 m apart from the band's near edge, twelve spots round each, out to its far edge or half the world.
-        double from = want.From ?? 700, most = Math.Min(want.To, h / 2);
+        // Rings 240 m apart from the band's near edge, twelve spots round each, out to its far edge or half the world; a spot taken
+        // is one whose middle stands in the band (a seat moves a little to fit).
+        double most = Math.Min(want.To, h / 2);
         for (double r = from; r <= most; r += 240)
             for (int k = 0; k < 12; k++)
             {
                 double a = k * Math.PI / 6;
-                if (Seat(layout, state, family, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites) is not { } site) continue;
+                if (Seat(layout, state, family, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites) is not { } site || !InBand(site)) continue;
                 site.Occupancy = want.Occupancy;
                 site.Make = () => PoiFactory.Spawn(lib, layout, state, spawn, profile, want.Occupancy);
                 return new List<PoiSite> { site };

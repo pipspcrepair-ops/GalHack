@@ -142,7 +142,7 @@ public partial class PlaceWantTest : Node
     static string Unlike(PlaceWant want, PoiSite site, PlanetWorld w)
     {
         double d = Away(site, w);
-        if (d < (want.From ?? 0f) - 1 || d > want.To + 1) return $"{d:F0} m from the landing site, out of its band";
+        if (d < (want.From ?? 0f) - 1 || d > want.To + 1) return $"its middle {d:F0} m from the landing site, out of its band";
         if (want.State is PoiState state && site.State != state) return $"{site.State}, not {state}";
         if (want.Type != null && site.Whole?.Sketch.Type.Id != want.Type) return $"a {site.Whole?.Sketch.Type.Id ?? "plain place"}, not a {want.Type}";
         if (site.Whole != null) return null;
@@ -152,7 +152,7 @@ public partial class PlaceWantTest : Node
         return null;
     }
 
-    static double Away(PoiSite s, PlanetWorld w) => Dist(s.Origin.X, s.Origin.Z, w.Landing.X, w.Landing.Y, w);
+    static double Away(PoiSite s, PlanetWorld w) => Dist(s.Center.X, s.Center.Z, w.Landing.X, w.Landing.Y, w);
     static double Dist(PoiSite a, List<PoiSite> to, PlanetWorld w) => to.Count == 0 ? double.PositiveInfinity : to.Min(b => Dist(a.Origin.X, a.Origin.Z, b.Origin.X, b.Origin.Z, w));
 
     static double Dist(double x0, double z0, double x1, double z1, PlanetWorld w)

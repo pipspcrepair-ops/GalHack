@@ -39,10 +39,13 @@ public sealed class PlaceSeat
         if (s.Game.Zone.Weather?.Bridge is { } weather) weather.Calm = true; // (a world of thin air has none)
     }
 
+    /// <summary>The place of a family its world's set wanted: one no plan set down (the plan's own of that family can stand too).</summary>
+    public static PoiSite Wanted(Game.Game game, string family) => game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family && p.Planned == null);
+
     /// <summary>The wanted family's place (a failed check if there is none), and the sleeper at its way in.</summary>
     public IEnumerable<int> AtWanted(string family)
     {
-        PoiSite site = Game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family);
+        PoiSite site = Wanted(Game, family);
         Check(site != null, $"a {family} stands where the start wanted it");
         if (site == null) yield break;
         foreach (int x in Arrive(site)) yield return x;

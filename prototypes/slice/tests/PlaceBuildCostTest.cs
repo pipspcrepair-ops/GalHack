@@ -43,7 +43,7 @@ public partial class PlaceBuildCostTest : FocusScene
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         PoiPlaces places = game.Zone.Places;
         GD.Print($"-- a {family} held by {occ} --");
-        PoiSite site = game.Zone.Planet.Pois.FirstOrDefault(p => p.Family.Id == family);
+        PoiSite site = PlaceSeat.Wanted(game, family);
         Check(site != null, $"the {family} its start wanted stands");
         if (site == null) yield break;
 
