@@ -69,7 +69,7 @@ public sealed record Requirements
 /// <summary>
 /// A place a world must hold (<see cref="Requirements.Places"/>): its family, and whatever of it is fixed; each fact left null is
 /// rolled as for any place. It stands nearest the landing site its family's rule allows within its band of metres from the landing
-/// site (<see cref="From"/> null: the rule's own, 700 m out for a place, 2 km for a typed one).
+/// site (<see cref="From"/> null: no near edge; its search starts where its rule does, 700 m out for a place, 2 km for a typed one).
 /// </summary>
 public sealed record PlaceWant(string Family)
 {

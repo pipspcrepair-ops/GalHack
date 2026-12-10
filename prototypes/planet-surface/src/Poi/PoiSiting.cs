@@ -411,8 +411,10 @@ public static partial class PoiSiting
         if (want.Mood != null && !family.Tags.Contains("settlement")) { why = $"{family.Id} is no settlement: only a settlement's people have a temper"; return null; }
         if (want.Variant is int asked && (asked < 0 || asked >= family.Variants.Count)) { why = $"{family.Id} has {family.Variants.Count} variants"; return null; }
         double w = map.WidthMeters, h = map.HeightMeters;
+        // Its band as asked (none asked: anywhere); its search starting where it would stand first, 2 km out for a typed place, 700 m for one alone.
         double from = want.From ?? (family.Types.Count > 0 ? 2000 : 700);
-        bool InBand(PoiSite p) => Dist(p.Center.X, p.Center.Z, landing.X, landing.Y, w, h) is var d && d >= from && d <= want.To;
+        double Away(PoiSite p) => Dist(p.Center.X, p.Center.Z, landing.X, landing.Y, w, h);
+        bool InBand(PoiSite p) => Away(p) >= (want.From ?? 0) && Away(p) <= want.To;
         PoiState state = want.State ?? (set.NoFactionGround && ThemeDef.FactionOwned(family) ? PoiState.Ruined
             : family.Core == CoreRule.Owned || family.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned);
         // Its spawn from a salt of its own; the first of that and its next rolls with the temper asked.
@@ -425,14 +427,16 @@ public static partial class PoiSiting
             // (A typed place is built by people and served by their roads: never on a world nobody lived on, which lays none.)
             if (profile is not { Inhabited: true }) { why = "a typed place on a world nobody lived on"; return null; }
             // (Its search weighs the whole world's ground, nearest the point asked first: none there is none anywhere.)
+            TypedPlace last = null;
             for (int k = 0; k < 8; k++)
             {
                 double a = k * Math.PI / 4;
                 TypedPlace typed = SeatTypeNear(lib, family, variant, state, spawn, profile, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * from, w), Mathx.Wrap(landing.Y + Math.Sin(a) * from, h), landing, sites, want.Type);
                 if (typed == null) break;
                 if (InBand(typed.Anchor)) return typed.Parts;
+                last = typed;
             }
-            why = $"no ground for its type within {want.To:F0} m ({LastTypedRejects})";
+            why = last != null ? $"its {last.Sketch.Type.Id} stands only {Away(last.Anchor):F0} m from the landing site, out of its band" : $"no ground anywhere for its type ({LastTypedRejects})";
             return null;
         }
         TechLevel? age = profile == null || WorldProfile.Unbuilt(family) ? null : profile.LevelFor(family, state);
