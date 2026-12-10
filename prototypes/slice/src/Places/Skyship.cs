@@ -235,11 +235,14 @@ public sealed class Skyship
         }
     }
 
+    /// <summary>
+    /// Down onto its spot, over the ground's height there that its search found the spot flat by (<see cref="Spot"/>): no column of the
+    /// ground is walked on a tick (that walk, every tick of a descent, was its main-thread spikes).
+    /// </summary>
     void Descend()
     {
         Vessel v = Vessel;
-        float ground = _traffic.GroundUnder(v.Body.Position);
-        float height = v.Body.Position.Y - FeetBelow(v) - ground;
+        float height = v.Body.Position.Y - FeetBelow(v) - Spot.Y;
         if (v.Controller is { Frozen: true })
         {
             Arrive(landed: true);
@@ -248,7 +251,7 @@ public sealed class Skyship
         if (!_traffic.Collides(v.Body.Position) && height < 0.4f)
         {
             // No collision under it yet (out of the sleeper's reach): set down on the ground's height, as a hull out there is.
-            v.Controller.PlaceLanded(v.Body, new N.Vector3(v.Body.Position.X, ground + FeetBelow(v) + 0.02f, v.Body.Position.Z), _heading);
+            v.Controller.PlaceLanded(v.Body, new N.Vector3(v.Body.Position.X, Spot.Y + FeetBelow(v) + 0.02f, v.Body.Position.Z), _heading);
             v.Binding.Teleport();
             Arrive(landed: true);
             return;

@@ -17,11 +17,12 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Places;
 
 /// <summary>
-/// The start world's sky (design, "The journey to the core": a start world has a lone trader or scout in its sky). One
-/// generated Freeholder vessel (<see cref="SmallCraft"/>, never a stock blueprint) takes off from a settlement or port
-/// near where the sleeper woke, flies between the world's places and lands at the inhabited ones for a while, a scout
-/// circling the places it looks at on the way. Its lights are on at night; far off it is drawn as a cheap stand-in.
-/// Trading at its stops waits for the trade system: <see cref="Stopped"/> is where that hooks in.
+/// A world's sky (design, "The journey to the core": a start world has a lone trader or scout in its sky). How much traffic a
+/// world has is its own (T2.6; F6 replaces this ruling): one lone ship where its roll is settled and it has stops (two at
+/// least, somewhere to fly between), none anywhere else. That ship, one generated Freeholder vessel (<see cref="SmallCraft"/>, never a stock blueprint), takes off
+/// from a settlement or port near the world's start or first point, flies between the world's places and lands at the
+/// inhabited ones for a while, a scout circling the places it looks at on the way. Its lights are on at night; far off it is
+/// drawn as a cheap stand-in. Trading at its stops waits for the trade system: <see cref="Stopped"/> is where that hooks in.
 /// </summary>
 public partial class SkyTraffic : Node
 {
@@ -44,17 +45,19 @@ public partial class SkyTraffic : Node
     /// <summary>Beyond this from the eye it is drawn as its stand-in, m.</summary>
     public float StandInFrom = 900f;
 
-    /// <summary>Tests: the role to roll (null: the world's own roll); no ship at all (a baseline run).</summary>
-    public static CraftRole? ForceRole;
-    public static bool Off;
-
     public Skyship Ship { get; private set; }
 
     /// <summary>It came down at a place and stands there a while: where a trade at its stop would open.</summary>
     public event Action<Skyship, PoiSite> Stopped;
 
-    /// <summary>Why there is no ship, when there is none (tests).</summary>
+    /// <summary>Why there is no ship where its world's roll gives one: a fault, never the world having none (tests).</summary>
     public string Missing { get; private set; }
+
+    /// <summary>Its traffic is worked out from its world: a ship, none, or a fault (<see cref="Missing"/>).</summary>
+    public bool Rolled { get; private set; }
+
+    /// <summary>The stops it would put down at (tests).</summary>
+    public int StopCount => _stops?.Count ?? 0;
 
     List<PoiSite> _settled, _looks, _stops;
     StandIn _standIn;
@@ -104,7 +107,7 @@ public partial class SkyTraffic : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Off || !Zone.PlacesIn || Missing != null) return;
+        if (!Zone.PlacesIn || Ship == null && Rolled) return;
         double start = Clock();
         int gcs = GC.CollectionCount(0);
         string what;
@@ -125,27 +128,24 @@ public partial class SkyTraffic : Node
 
     void Spawn()
     {
+        Rolled = true;
         ulong seed = Zone.Spec.Seed;
         _rng = new Random(unchecked((int)(seed ^ (seed >> 32)) ^ 0x5c1f7));
         _start = Zone.Places.NearestPoint(Zone.Start); // where the world's sleeper is (its start's own point before play)
         Stops();
-        CraftRole role = ForceRole ?? (_rng.Next(2) == 0 ? CraftRole.Trader : CraftRole.Scout);
+        if (!Zone.Planet.Reading.Settled || _stops.Count < 2) return; // none: a valid answer
+        CraftRole role = _rng.Next(2) == 0 ? CraftRole.Trader : CraftRole.Scout;
         float gravity = Zone.Physics.Zone.Strength;
         Structure s = null;
         for (int i = 0; i < 8 && s == null; i++) s = SmallCraft.Roll(Zone.Data.Catalogue, role, CraftStyle.Freeholder, _rng.Next(), gravity);
         if (s == null) { Missing = "no roll met its needs"; return; }
         // Its home: the nearest inhabited place to the start that isn't on top of it.
-        PoiSite home = _stops.OrderBy(p => (_settled.Contains(p) ? 0f : 1500f) + (Distance(p, _start) < 400f ? 1e6f : Distance(p, _start))).FirstOrDefault();
-        N.Vector3? at = null;
-        if (home != null)
-        {
-            SpotSearch q = Search(home, s, null);
-            q.Now = true;
-            Advance(q, int.MaxValue);
-            at = q.Spot;
-        }
-        if (at == null) { Missing = home == null ? "no places on the world" : "no clear ground by its home"; return; }
-        Vessel v = Vessel.Spawn(Zone, s, at.Value + N.Vector3.UnitY * 3f, (float)(_rng.NextDouble() * Math.Tau), landed: true);
+        PoiSite home = _stops.OrderBy(p => (_settled.Contains(p) ? 0f : 1500f) + (Distance(p, _start) < 400f ? 1e6f : Distance(p, _start))).First();
+        SpotSearch q = Search(home, s, null);
+        q.Now = true;
+        Advance(q, int.MaxValue);
+        if (q.Spot is not N.Vector3 at) { Missing = "no clear ground by its home"; return; }
+        Vessel v = Vessel.Spawn(Zone, s, at + N.Vector3.UnitY * 3f, (float)(_rng.NextDouble() * Math.Tau), landed: true);
         v.Settle();
         v.Roles.Sat(PilotName, v.Chairs.First());
         Stock(v, role);
@@ -397,9 +397,6 @@ public partial class SkyTraffic : Node
 
     /// <summary>The height a place's buildings may reach over its pad, m: a city's towers stand tall.</summary>
     static float Buildings(PoiSite s) => s.Tier >= PoiTier.City ? 90f : s.Tier >= PoiTier.Town ? 40f : 25f;
-
-    /// <summary>The ground's height under a point as it stands (seed and edits), collision or none.</summary>
-    public float GroundUnder(N.Vector3 p) => Zone.Grounds.Top(p.X, p.Z);
 
     public bool Collides(N.Vector3 p) => Zone.Streamer.CollidesAt(p.ToGodot());
 }
