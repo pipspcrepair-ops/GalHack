@@ -20,11 +20,12 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// The start world's lone trader or scout (owner, 15 Nov). First the generator on its own: many rolls of both roles at
+/// A world's lone trader or scout (owner, 15 Nov). First the generator on its own: many rolls of both roles at
 /// random gravities, each built only of the catalogue's blocks as a player builds, passing the player's blueprint
 /// validation and flight standards (lift, push, brake, slide, turn, power, fuel) with a positive lift margin, in the
 /// Freeholder look, never a stock blueprint; losing a thruster costs it what it would cost a player. Then on a fresh
-/// random start world: the ship is there, generated, flying under its own thrust between at least three places and
+/// random start world whose own roll gives it a ship (settled, with stops; rolled again while it gives none, or not the role
+/// --role asks for): the ship is there, generated, flying under its own thrust between at least three places and
 /// landing at one, above the ground and clear of structures, its lights on at night; shot at, it runs; destroyed, it
 /// leaves a wreck with its cargo; and what it costs stays within the frame budget.
 ///
@@ -196,38 +197,41 @@ public partial class SkyshipTest : Node
 
     // ---- On a start world -------------------------------------------------------------------------------
 
+    /// <summary>Fresh worlds rolled at most for one whose own roll gives it a ship (of the role asked for).</summary>
+    const int Tries = 6;
+
     IEnumerable<int> InWorld()
     {
-        if (_args.TryGetValue("role", out string r) && Enum.TryParse(r, true, out CraftRole role)) SkyTraffic.ForceRole = role;
         Skyship.WaitScale = 0.12f;
-        SkyTraffic.Off = _args.ContainsKey("noship");
         // The ship's own cost is the main thread's time in it: a stall while the OS ran something else is not the ship's.
         if (PlanetSurface.FrameProbe.CyclesPerMs > 0) SkyTraffic.Clock = () => PlanetSurface.FrameProbe.Cycles() / PlanetSurface.FrameProbe.CyclesPerMs;
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
-        AddChild(_game);
-        _drive = new Driver(_game);
+        CraftRole? role = _args.TryGetValue("role", out string r) && Enum.TryParse(r, true, out CraftRole asked) ? asked : null;
         var probe = new PlanetSurface.FrameProbe(this);
-        foreach (int x in _drive.UntilPlaying()) yield return x;
-        GD.Print($"-- world: {_game.World} (the same again: --seed={_game.World.Seed} --type={_game.World.Kind}) --");
-        _game.Zone.Wildlife.Frozen = true;
-        SkyTraffic sky = _game.Zone.Traffic;
-        if (SkyTraffic.Off)
+        var lacked = new List<string>();
+        SkyTraffic sky = null;
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
         {
-            // The baseline: the same world and the same wait with no ship in its sky.
-            foreach (int x in _drive.Wait(240)) yield return x;
-            var still = new List<double>();
-            for (int t = 0; t < Window; t++)
+            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
+            AddChild(_game);
+            _drive = new Driver(_game);
+            foreach (int x in _drive.UntilPlaying()) yield return x;
+            GD.Print($"-- world: {world} (the same again: --seed={world.Seed} --type={world.Kind}) --");
+            sky = _game.Zone.Traffic;
+            for (int i = 0; i < 600 && !sky.Rolled; i++) yield return 0;
+            if (sky.Missing != null || sky.Ship != null && (role == null || sky.Ship.Role == role)) break;
+            lacked.Add($"{world}: {(sky.Ship != null ? $"a {sky.Ship.Role}" : $"none ({(_game.Zone.Planet.Reading.Settled ? "settled" : "unsettled")}, {sky.StopCount} stops)")}");
+            if (lacked.Count >= Tries)
             {
-                yield return 0;
-                if (probe.LastMs > 0) still.Add(probe.LastMs);
+                Fail($"SET-UP MISS, no world whose roll gives it {(role == null ? "a ship" : $"a {role}")} in {lacked.Count} ({string.Join("; ", lacked)})");
+                yield break;
             }
-            Check(_game.Zone.Vessels.Count(x => x.Roles.Pilot == SkyTraffic.PilotName) == 0, "no ship in the sky (baseline)");
-            Report("no ship", still);
-            yield break;
+            GD.Print($"  (rolled again: {lacked[^1]})");
+            _game.QueueFree();
+            yield return 0;
         }
-        for (int i = 0; i < 600 && sky.Ship == null && sky.Missing == null; i++) yield return 0;
+        _game.Zone.Wildlife.Frozen = true;
         Skyship ship = sky.Ship;
-        if (!Check(ship != null, $"the start world has its ship in the sky{(sky.Missing != null ? ": " + sky.Missing : "")}")) yield break;
+        if (!Check(ship != null, $"its roll gives the world a ship (settled, {sky.StopCount} stops), and it is in the sky{(sky.Missing != null ? ": " + sky.Missing : "")}")) yield break;
         Vessel v = ship.Vessel;
         Structure s = v.Structure;
         GD.Print($"-- a {ship.Role}, {s.BlockCount} blocks, {v.Stats?.Mass:F1} t, top {v.Stats?.TopSpeed:F0} m/s, home {ship.At?.Family.Name} --");
@@ -357,7 +361,7 @@ public partial class SkyshipTest : Node
             $"the ship costs little (the main thread's own time in it): {skyMs / Math.Max(1, skyTicks):F3} ms a tick, 99.9th {sky99:F2} ms, {skyWorst:F2} ms at worst ({sky.WorstWhat}; {collected} ticks with a garbage collection in them left out)");
     }
 
-    /// <summary>The frames measured for the baseline and the ship alike (150 s).</summary>
+    /// <summary>The frames measured with the ship flying (150 s).</summary>
     const int Window = 60 * 150;
 
     void Report(string what, List<double> frames)
