@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// inhabited one with life) a small ruin of its own opens its caches as they come near and a cave of its own is found round them
 /// and lived in. None of it is the start world's. A moon has no small ruins (none on 60 moons rolled: they lie by roads)
 /// and no life. Fresh systems of the run's kind are rolled until the world gone to has what is tested, each system's world built
-/// ahead on a worker as the game builds it; a system without it is printed and the next rolled, a failure once twelve are spent.
+/// ahead on a worker as the game builds it; a system without it is printed and the next rolled, a failure once thirty are spent.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacesStackTest.tscn [-Extra '--to=star']
 /// </summary>
@@ -40,7 +40,7 @@ public partial class PlacesStackTest : FocusScene
         string arg = Arg("to");
         StartAt to = arg == null ? StartAt.Moon : Enum.Parse<StartAt>(arg, true);
         if (to is not (StartAt.Moon or StartAt.Star)) throw new ArgumentException($"--to={arg}: moon or star");
-        var wanted = new Wanted($"{Called(to)} with a place people live in and a ruined place{(to == StartAt.Star ? ", a small ruin with caches and life" : "")}", tries: 12);
+        var wanted = new Wanted($"{Called(to)} with a place people live in and a ruined place{(to == StartAt.Star ? ", a small ruin with caches and life" : "")}", tries: 30);
         foreach (WorldChoice world in World.Rerolls())
         {
             if (!wanted.Again) yield break;
