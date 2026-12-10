@@ -42,7 +42,7 @@ public sealed class PlaceFauna
         /// <summary>
         /// Where each sleeper on the world has their eye and which way they look (world frame), as last seen on the main thread
         /// (<see cref="See"/>): a place filled on a worker puts nothing where any of them would see it appear, or beside them.
-        /// Null until known (tests, the start).
+        /// Null until known (tests); a world's own is seen as it is made (SurfaceZone.PlacesLive).
         /// </summary>
         public volatile Viewer[] Eyes;
 
