@@ -72,9 +72,10 @@ This is a reading of the JSON, not the game's own code.
 - Vehicles are listed, not drawn. Fire, burn and bash damage passes are not run.
 - Anything outside the place counts as open field.
 - Grown places ignore what the surrounding ground would allow.
-- **Bright Nights builds its main labs, ice labs and slime pit with Lua scripts, which are not run.** Those tiles
-  show as solid rock or bare ground, so figures for the Lab, Central Lab, Ice Lab, hidden tower lab and Slime Pit
-  cover only their other parts.
+- **Bright Nights makes some maps in code, which is not run**, so those tiles show as solid rock or bare ground and
+  the figures cover only the other parts. About 20 of its places are affected: 11 with Lua-made lab or slime tiles
+  (the Lab, Central Lab, Ice Lab, Slime Pit and places holding a lab basement or hidden lab), the mine tunnels under
+  its mines, the office tower, the Bee Hive, the Strangle Temple's lower levels and the Crater.
 - Some rolls of the big farms leave a path unfinished (about one in four for Bright Nights' farm), because the
   data runs out of end pieces. The viewer says so.
 
