@@ -20,13 +20,17 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// The places nobody marked: over fresh worlds and each one's moon (reached by the game's own travel), what lives in the sewers
+/// The places nobody marked: over fresh worlds and a moon (reached by the game's own travel), what lives in the sewers
 /// and drains under each world's towns (people first, threats, then a few vermin: counted by role and by kind), that none of it
 /// is in a sealed pocket and every cell keeps its budget; that the sections are shaped (no square step left in an arched bore,
 /// every slope held by a wall, every face coloured); what lives about the world's ruins and wrecks; and what all of it costs.
 /// Each world's own underworld serves its own undergrounds, and its caves take their life from its own roster: on the airless
 /// moon its searches run and nothing that breathes is put in them, on a world with life they fill. A stampless moon, built as
-/// the game builds it, has its cave mouths in the first chunk columns read.
+/// the game builds it, has its cave mouths in the first chunk columns read. Every street grid a once-inhabited world's towns laid
+/// has its underground, on the start worlds, a moon and another star's world (built ahead as the game builds them, fresh rolls of
+/// the run's kind till one has a town); a world never inhabited has none. On each world played, a sleeper set down on the surface
+/// at its first underground's way in walks down into it; the moon gone to is the first rolled whose underground is reached. An
+/// underground is surveyed once a sleeper comes within the spawn distance of it, and not before.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/IncidentalTest.tscn  (-- --seeds N)
 /// </summary>
 public partial class IncidentalTest : Node
@@ -35,7 +39,14 @@ public partial class IncidentalTest : Node
     const int WorldsPerRun = 3;
     IEnumerator<int> _run;
     readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    const int MoonTries = 6, StarTries = 4;
     int _withTown, _people, _threats, _ambient, _cells, _pockets, _ruinsFilled, _wrecksFilled, _moons, _moonsWithUnder;
+    /// <summary>The run's towns and hamlets: planned, their hubs seated, their grids laid (the start town's aside).</summary>
+    int _towns, _hubs, _gridded;
+    /// <summary>Undergrounds within the spawn distance of a sleeper (a few looks after arriving, or walked into), and over twice it from every one on arriving; how many of each were surveyed.</summary>
+    int _nearUnders, _nearSurveyed, _farUnders, _farSurveyed;
+    /// <summary>Every laid grid's underground, world by world: what was seen, and what was wrong; the moons rolled for one with a town.</summary>
+    readonly List<string> _laid = new(), _laidWrong = new(), _moonsRolled = new();
     readonly Dictionary<string, int> _kinds = new();
     /// <summary>Each world's own underworld serving its own list, and each world's caves by its air: what was seen, and what was wrong.</summary>
     readonly List<string> _own = new(), _notOwn = new(), _airless = new(), _airlessWrong = new(), _living = new(), _livingWrong = new(), _airlessUnder = new(), _airlessUnderWrong = new();
@@ -65,14 +76,26 @@ public partial class IncidentalTest : Node
         int random = WorldsPerRun;
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList(); // the run's world and more of its kind
+        // The moon gone to: the first of fresh rolls of the run's kind whose start system's moon has a town (the run's own if none has).
+        WorldChoice toMoon = null;
+        foreach (int x in MoonWithTown(w => toMoon = w)) yield return x;
+        if (toMoon != null && !worlds.Contains(toMoon)) worlds[^1] = toMoon;
+        toMoon ??= worlds[0];
+        bool startTown = false;
         foreach (WorldChoice w in worlds)
-            foreach (int x in OneWorld(w, toMoon: w == worlds[0])) yield return x;
+            foreach (int x in OneWorld(w, toMoon: w == toMoon, laid => startTown |= laid)) yield return x;
+        if (!startTown) Fail($"SET-UP MISS, no town on a start world in {worlds.Count} fresh rolls ({string.Join("; ", worlds)})");
+        foreach (int x in StarWorld()) yield return x;
+        Check(_laid.Count > 0 && _laidWrong.Count == 0, $"every laid grid on a once-inhabited world has an underground, its own, in grid order; a world never inhabited has none: {string.Join("; ", _laidWrong.Concat(_laid))}");
+        GD.Print($"  (towns and hamlets planned {_towns}, their hubs seated {_hubs}, grids laid {_gridded}: {_hubs - _gridded} seated hubs laid no grid)");
+        Check(_nearUnders > 0 && _nearSurveyed == _nearUnders && _farSurveyed == 0,
+            $"an underground is surveyed once a sleeper comes within the spawn distance of it, and not before: {_nearSurveyed} of {_nearUnders} within it surveyed, {_farSurveyed} of {_farUnders} over twice it");
         Check(_withTown > 0, $"some world had a town with an underground to look at ({_withTown} of {worlds.Count}: {string.Join("; ", worlds)})");
         Check(_cells > 0 && _people + _threats + _ambient > 0, $"people {_people}, threats {_threats}, vermin {_ambient} in {_cells} cells of the network; {_pockets} sealed pockets left empty");
         GD.Print($"  by kind: {string.Join(", ", _kinds.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}"))}");
         Check(_ruinsFilled + _wrecksFilled > 0, $"ruins picked over {_ruinsFilled}, wrecks picked over {_wrecksFilled} (creatures found within reach of one, over the worlds {string.Join("; ", worlds)})");
         Check(_own.Count > 0 && _notOwn.Count == 0, $"a moon's Underworld is its own and serves its own list, the start world's its own: {_own.Count} moons ({string.Join("; ", _own.Concat(_notOwn))})");
-        if (_moonsWithUnder == 0) Fail($"SET-UP MISS, no underground on a moon ({_moons} moons reached)");
+        if (_moonsWithUnder == 0) Fail($"SET-UP MISS, no underground on a moon ({_moons} moons reached, {_moonsRolled.Count} rolled: {string.Join("; ", _moonsRolled)})");
         // One path: an airless world's caves and a living one's take their life from the world's roster alike.
         bool airless = _airless.Count + _airlessWrong.Count > 0, living = _living.Count + _livingWrong.Count > 0;
         Check(_airless.Count > 0 && _airlessWrong.Count == 0 && _living.Count > 0 && _livingWrong.Count == 0, !airless || !living
@@ -87,8 +110,65 @@ public partial class IncidentalTest : Node
     /// <summary>What breathes, by the surface's own rule for a world with no air (Bestiary.FitToWorld, PeopleGenerator's vacuum dress): an animal that is neither sealed nor a machine.</summary>
     static bool Breathes(Species s) => s.Figure == null && !s.Hardened && !s.Mechanical;
 
-    /// <summary>A world's undergrounds, ruins, wrecks and caves; then, for the run's own world, its moon's.</summary>
-    IEnumerable<int> OneWorld(WorldChoice pinned, bool toMoon)
+    /// <summary>
+    /// The rule on a built world: every street grid its towns laid has an underground, its own, in the world's list in grid order;
+    /// a world never inhabited has none. What was seen is listed; true if the world laid a grid to judge it by.
+    /// </summary>
+    bool Laid(PlanetWorld w, string tag)
+    {
+        List<StreetGrid> grids = w.Infra.Grids;
+        RegionPlan plan = w.Infra.RegionPlan;
+        bool Townish(PlannedPlace p) => p.Role == "hub" && p.Region >= 0 && plan.Regions[p.Region].Kind is RegionKind.Town or RegionKind.Hamlet;
+        int towns = plan?.Regions.Count(r => r.Kind is RegionKind.Town or RegionKind.Hamlet) ?? 0, hubs = plan?.Places.Count(p => Townish(p) && p.Seated != null) ?? 0;
+        int gridded = grids.Count(g => g != w.StartTown?.Grid);
+        (_towns, _hubs, _gridded) = (_towns + towns, _hubs + hubs, _gridded + gridded);
+        string seen = $"{tag}: {(w.Profile.Inhabited ? "" : "never inhabited, ")}{grids.Count} grids laid ({string.Join(", ", grids.Select(g => $"{g.Blocks * 2 + 1}-block, {g.Crossings.Count} cross streets{(g.Back ? "" : ", no back street")}"))}; {towns} towns and hamlets, {hubs} hubs seated), {w.Undergrounds.Count} undergrounds";
+        bool ok = w.Profile.Inhabited
+            ? grids.Select(g => g.Under).SequenceEqual(w.Undergrounds) && w.Undergrounds.All(u => u?.Built != null) && w.Undergrounds.Distinct().Count() == grids.Count
+            : w.Undergrounds.Count == 0 && grids.All(g => g.Under == null);
+        (ok ? _laid : _laidWrong).Add(seen);
+        GD.Print($"  ({seen})");
+        return w.Profile.Inhabited && grids.Count > 0;
+    }
+
+    /// <summary>
+    /// The first of fresh rolls of the run's kind whose start system's moon has a town, the rule read on each moon built ahead as the game
+    /// builds it; null if none in <see cref="MoonTries"/>.
+    /// </summary>
+    IEnumerable<int> MoonWithTown(Action<WorldChoice> found)
+    {
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(MoonTries))
+        {
+            Task<(PlanetSurface.Skies.Orbiter Body, PlanetWorld World)> built = Task.Run(() => PlacesStackTest.BuiltAhead(world, StartAt.Moon));
+            while (!built.IsCompleted) yield return 0;
+            if (built.IsFaulted) { _moonsRolled.Add($"{world}: {built.Exception?.InnerException?.Message}"); continue; }
+            var (body, w) = built.Result;
+            bool town = Laid(w, $"the moon {body.Spec} of {world}");
+            _moonsRolled.Add($"{world}: {body.Spec}, {w.Undergrounds.Count} undergrounds");
+            if (!town) continue;
+            found(world);
+            yield break;
+        }
+    }
+
+    /// <summary>Another star's world with a town, built ahead as the game builds it, rolled fresh till one has: the rule on each.</summary>
+    IEnumerable<int> StarWorld()
+    {
+        var lacked = new List<string>();
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(StarTries))
+        {
+            Task<(PlanetSurface.Skies.Orbiter Body, PlanetWorld World)> built = Task.Run(() => PlacesStackTest.BuiltAhead(world, StartAt.Star));
+            while (!built.IsCompleted) yield return 0;
+            if (built.IsFaulted) { lacked.Add($"{world}: {built.Exception?.InnerException?.Message}"); continue; }
+            var (body, w) = built.Result;
+            if (Laid(w, $"another star's world {body.Spec} of {world}")) yield break;
+            lacked.Add($"{world}: {body.Spec}, {w.Infra.Grids.Count} grids");
+        }
+        Fail($"SET-UP MISS, no town on another star's world in {lacked.Count} fresh rolls ({string.Join("; ", lacked)})");
+    }
+
+    /// <summary>A world's undergrounds, ruins, wrecks and caves; then, for the one picked, its moon's.</summary>
+    IEnumerable<int> OneWorld(WorldChoice pinned, bool toMoon, Action<bool> laid)
     {
         var game = new Game.Game { Interactive = false, World = pinned, SkipIntro = true };
         AddChild(game);
@@ -103,8 +183,9 @@ public partial class IncidentalTest : Node
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying(300)) yield return x;
         Vector3 home = game.Survivor.WorldFeet; // where the trip to the moon leaves from, as a sleeper's first does
+        laid(Laid(game.Zone.Planet, $"the start world {tag}"));
         int under = 0;
-        foreach (int x in Undergrounds(game, tag, n => under = n)) yield return x;
+        foreach (int x in Undergrounds(drive, tag, n => under = n)) yield return x;
         if (under > 0) _withTown++;
         else GD.Print($"  (no underground on {tag})");
         foreach (int x in Outdoors(game, tag)) yield return x;
@@ -128,22 +209,36 @@ public partial class IncidentalTest : Node
         (moon != start && moon.Underworld.Zone == moon && moon.Underworld.Undergrounds == moon.Planet.Undergrounds && start.Underworld.Undergrounds == start.Planet.Undergrounds ? _own : _notOwn)
             .Add($"{at}: {(moon == start ? "never reached" : $"its underworld's world {moon.Underworld.Zone.Name}, serving {moon.Underworld.Undergrounds.Count} undergrounds of its {moon.Planet.Undergrounds.Count}, the start world's {start.Underworld.Undergrounds.Count} of its {start.Planet.Undergrounds.Count}")}");
         int under = 0;
-        foreach (int x in Undergrounds(game, at, n => under = n)) yield return x;
+        foreach (int x in Undergrounds(drive, at, n => under = n)) yield return x;
         if (under > 0) _moonsWithUnder++;
         foreach (int x in CaveLife(game, at)) yield return x;
     }
 
-    /// <summary>Every underground of the world the sleeper is on, as its underworld serves them: filled, looked at, and stood in at the first's way in.</summary>
-    IEnumerable<int> Undergrounds(Game.Game game, string tag, Action<int> count)
+    /// <summary>Every underground of the world the sleeper is on, as its underworld serves them: filled, looked at, and walked into at the first's way in.</summary>
+    IEnumerable<int> Undergrounds(Driver drive, string tag, Action<int> count)
     {
+        Game.Game game = drive.Game;
         IReadOnlyList<UnderTown> list = game.Zone.Underworld.Undergrounds;
         count(list.Count);
+        // A few looks on, those near the sleeper just arrived are surveyed and none far from them is.
+        for (int i = 0; i < 200; i++) yield return 0;
+        Vector3 feet = game.Survivor.WorldFeet;
+        float stand = game.Zone.Settings.SpawnDistance;
+        foreach (UnderTown u in list)
+        {
+            PInt3 lo = u.Built.Min, hi = u.Built.Max;
+            var mid = new Vector3((lo.X + hi.X + 1) * 0.5f, (lo.Y + hi.Y + 1) * 0.5f, (lo.Z + hi.Z + 1) * 0.5f);
+            float gap = game.Zone.Planet.NearestCopy(mid, feet).DistanceTo(feet) - new Vector3(hi.X - lo.X + 1, hi.Y - lo.Y + 1, hi.Z - lo.Z + 1).Length() * 0.5f;
+            bool surveyed = game.Zone.Underworld.Surveyed(u.Built);
+            if (gap < stand) { _nearUnders++; if (surveyed) _nearSurveyed++; }
+            else if (gap > stand * 2) { _farUnders++; if (surveyed) _farSurveyed++; }
+        }
         foreach (UnderTown under in list)
         {
             foreach (int x in Sewers(game, under.Built, tag)) yield return x;
             foreach (int x in Looks(under, under.Built, tag)) yield return x;
         }
-        if (list.Count > 0) foreach (int x in Standing(game, list[0].Built, tag)) yield return x;
+        if (list.Count > 0) foreach (int x in Standing(drive, list[0], tag)) yield return x;
     }
 
     /// <summary>
@@ -309,14 +404,48 @@ public partial class IncidentalTest : Node
         yield return 0;
     }
 
-    /// <summary>The survivor at a way in: the cells near them stand, are drawn and cost little on the main thread.</summary>
-    IEnumerable<int> Standing(Game.Game game, UnderBuilt built, string tag)
+    /// <summary>
+    /// The way in a sleeper takes: a station's stairs where there are any, else the culvert, else a manhole; where to stand on the surface
+    /// outside it, and a spot down inside it to walk to.
+    /// </summary>
+    static (string Way, PInt3 Outside, PInt3 Inside) WayIn(UnderPlan plan)
     {
-        if (built.WaysIn.Count == 0) yield break;
-        PInt3 way = built.WaysIn[0];
-        var feet = new Vector3(way.X + 0.5f, way.Y, way.Z + 0.5f);
-        feet = game.Zone.Planet.NearestCopy(feet, game.Survivor.WorldFeet);
+        if (plan.Stairs.FirstOrDefault() is { } s)
+        {
+            PInt3 d = s.Down.Vec();
+            int n = s.TopY - s.FootY + 2;
+            return ("the station's stairs", new PInt3(s.X - d.X * 2, s.TopY, s.Z - d.Z * 2), new PInt3(s.X + d.X * n, s.FootY, s.Z + d.Z * n));
+        }
+        if (plan.Outfalls.FirstOrDefault() is { } o)
+            return ("the culvert", new PInt3(o.X + o.DirX * (UnderOutfall.Apron - 1), o.Y, o.Z + o.DirZ * (UnderOutfall.Apron - 1)), new PInt3(o.X - o.DirX * 10, o.Y, o.Z - o.DirZ * 10));
+        UnderShaft m = plan.Shafts.First(k => k.ToSurface);
+        return ("a manhole", new PInt3(m.Foot.X - 1, m.TopY, m.Foot.Z), m.Foot);
+    }
+
+    /// <summary>
+    /// A sleeper set down on the surface at a way in walks down into the network by the harness's own walk (never put inside, no digging);
+    /// then the cells near them stand, are drawn and cost little on the main thread.
+    /// </summary>
+    IEnumerable<int> Standing(Driver drive, UnderTown under, string tag)
+    {
+        Game.Game game = drive.Game;
+        UnderBuilt built = under.Built;
+        var (way, outside, inside) = WayIn(under.Scheme);
+        var feet = game.Zone.Planet.NearestCopy(new Vector3(outside.X + 0.5f, outside.Y + 0.2f, outside.Z + 0.5f), game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside(new System.Numerics.Vector3(feet.X, feet.Y, feet.Z));
+        for (int i = 0; i < 30; i++) yield return 0;
+        // (the copy of the way in nearest where the sleeper now stands: the world reads their feet on its own wrap)
+        var spot = new Vector3(inside.X + 0.5f, inside.Y, inside.Z + 0.5f);
+        Vector3 target = game.Zone.Planet.NearestCopy(spot, game.Survivor.WorldFeet);
+        var walk = System.Diagnostics.Stopwatch.StartNew();
+        foreach (int x in drive.WalkTo(target, 1.2f, seconds: 60f, dig: false)) yield return x;
+        Vector3 at = game.Zone.Planet.NearestCopy(game.Survivor.WorldFeet, spot);
+        PInt3 cell = new((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y + 0.3f), (int)MathF.Floor(at.Z));
+        bool down = built.Open.Contains(cell) && !built.Daylight.Contains(cell) && drive.Below() > 1.5f;
+        // Walked into, it is near them: surveyed.
+        _nearUnders++;
+        if (game.Zone.Underworld.Surveyed(built)) _nearSurveyed++;
+        Check(down, $"{tag}: a sleeper set down on the surface at {way} walked down into the network ({(at - spot).Length():F1} m from the spot inside, {drive.Below():F1} m under the ground, {(built.Open.Contains(cell) ? "in" : "not in")} its tunnels, in {walk.Elapsed.TotalSeconds:F0} s)");
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 1800 && game.Zone.Underworld.Standing == 0; i++) yield return 0;
         int made = game.Zone.Underworld.All.Count();

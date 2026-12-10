@@ -796,15 +796,25 @@ public partial class PoiTest : Node
             ("tilted", (x, z) => 60f - (x - 1000) * 0.06f - (z - 1000) * 0.03f),
             ("rolling", (x, z) => 50f + 7f * MathF.Sin(x / 47f) * MathF.Cos(z / 61f) - (x - 1000) * 0.03f),
         };
+        // The grids a town lays: a small one whole, a town's whole, and a hamlet's with a cross street and its back street never laid.
+        var grids = new (string Name, int Half, int Block, int Arm, int Blocks, int[] Crossings, bool Back)[]
+        {
+            ("small", 130, 65, 85, 1, null, true), ("town", 330, 110, 220, 3, null, true), ("hamlet, part laid", 110, 110, 110, 1, new[] { 0, 1 }, false),
+        };
         foreach (TechLevel tech in new[] { TechLevel.Low, TechLevel.Mid, TechLevel.High })
             foreach (var (name, ground) in grounds)
+            foreach (var grid in grids)
                 foreach (var (ax, az, back) in new[] { (1, 0, 1), (-1, 0, -1), (0, 1, -1), (0, -1, 1) })
                 {
-                    var site = new UnderSite { X = 1000, Z = 1000, AlongX = ax, AlongZ = az, BackSide = back, Tech = tech, Seed = (ulong)(plans + 3), Ground = ground };
+                    var site = new UnderSite
+                    {
+                        X = 1000, Z = 1000, AlongX = ax, AlongZ = az, BackSide = back, Tech = tech, Seed = (ulong)(plans + 3), Ground = ground,
+                        MainHalf = grid.Half, Block = grid.Block, Arm = grid.Arm, Blocks = grid.Blocks, Crossings = grid.Crossings, Back = grid.Back,
+                    };
                     UnderPlan plan = Underground.Plan(site);
                     UnderBuilt built = Underground.Build(plan);
                     plans++;
-                    string where = $"{tech} {name} ({ax},{az})";
+                    string where = $"{tech} {name} {grid.Name} ({ax},{az})";
                     if (plan.HasMetro != UnderPlan.Metro(tech)) { wrongTech++; notes.Add("metro on " + where); }
                     // Brick sewers on a low-tech world: none of the higher levels' poured concrete or composite.
                     if (tech == TechLevel.Low && built.Blocks.Values.Any(b => b.Type == BlockType.Cube && b.Role == Role.Wall && b.Material is PoiGenerator.Gen.Material.Concrete or PoiGenerator.Gen.Material.Alloy)) { wrongTech++; notes.Add("concrete on " + where); }
@@ -820,8 +830,8 @@ public partial class PoiTest : Node
                                 int rx = k.Foot.X + dx - site.X, rz = k.Foot.Z + dz - site.Z;
                                 int along = rx * ax + rz * az, across = -rx * az + rz * ax;
                                 bool inRoad = Math.Abs(across) <= 4 && Math.Abs(along) <= site.MainHalf + 4;
-                                for (int c = -1; c <= 1; c++) inRoad |= Math.Abs(along - c * site.Block) <= 4 && Math.Abs(across) <= site.Arm + 4;
-                                inRoad |= Math.Abs(across - back * site.Arm) <= 4 && Math.Abs(along) <= site.Block + 4;
+                                foreach (int c in site.Laid) inRoad |= Math.Abs(along - c * site.Block) <= 4 && Math.Abs(across) <= site.Arm + 4;
+                                inRoad |= site.Back && Math.Abs(across - back * site.Arm) <= 4 && Math.Abs(along) <= site.Blocks * site.Block + 4;
                                 if (inRoad) { badHoles++; notes.Add($"manhole in the road at {k.Foot} on {where}"); dx = dz = 9; }
                             }
                     outfalls += plan.Outfalls.Count;
@@ -849,12 +859,12 @@ public partial class PoiTest : Node
                     }
                     foreach (UnderRun r in plan.Runs)
                     {
-                        // The far end of a run that stops in a fall of rock is the fall of rock.
-                        int end = r.Length - (plan.Collapses.Any(k => k.X == r.Column(r.Length - 1).X && k.Z == r.Column(r.Length - 1).Z) ? 6 : 0);
-                        for (int i = 0; i < end; i += 3)
+                        for (int i = 0; i < r.Length; i += 3)
                         {
-                            columns++;
                             var (x, z) = r.Column(i);
+                            // A fall of rock is no stretch to walk to: where a run stops in one, or the heap across it where its roof came in.
+                            if (plan.Collapses.Any(k => Math.Abs(k.X - x) + Math.Abs(k.Z - z) < 6 && Math.Abs(k.Y - r.Floors[i]) <= 2)) continue;
+                            columns++;
                             if (!Reached(x, r.Floors[i], z, Math.Abs(r.DirZ), Math.Abs(r.DirX), r.HalfWidth)) { unreached++; notes.Add($"{r.Kind} column {i}/{r.Length} at {x},{z} on {where}"); break; }
                         }
                     }

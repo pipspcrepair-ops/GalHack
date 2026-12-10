@@ -44,11 +44,16 @@ public sealed partial class PlanetWorld
         var laps = new List<string>();
         void Lap(string what) { laps.Add($"{what} {clock.Elapsed.TotalSeconds:F1}"); clock.Restart(); }
         var infra = InfraNetwork.Plan(map, bare, pois, profile, Hash.Of(spec.Seed, 0x1AF7));
+        // Every street grid laid has what runs under it, from the grid, the world's old tech and how long ago and how hard it fell:
+        // reserved now, so nothing built along the streets stands where its ways come up (none on a world never inhabited).
+        PoiGenerator.Gen.RuinAge age = roll == null ? PoiGenerator.Gen.RuinAge.Default : PoiGenerator.Gen.RuinAge.Of(roll);
+        for (int i = 0; i < infra.Grids.Count; i++)
+            infra.Grids[i].Under = UnderTown.Reserve(infra.Grids[i], profile, age, PoiGenerator.Gen.Hash.Combine(Hash.Of(spec.Seed, 0x5E3E), (ulong)i));
         Lap("roads");
         // A start world begins at the edge of a ruined town by the landing site.
         var ruins = new List<FlavourRuin>();
         if (context.Set.StartTown)
-            infra.Town = StartTown.Plan(context, infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0x57A2), ruins);
+            infra.Town = StartTown.Plan(context, infra, catalog?.Library, map, bare, pois, profile, age, landing, Hash.Of(spec.Seed, 0x57A2), ruins);
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
         Lap("town");
         infra.City = CityPlan.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0xC171));
@@ -79,18 +84,25 @@ public sealed partial class PlanetWorld
         stamps.AddRange(infra.Stamps());
         foreach (FlavourRuin ruin in infra.Ruins) if (ruin.Drive != null) stamps.Add(ruin.Drive);
         Lap("ruins");
-        // What runs under a town: its ways in on pads of their own, after the roads so they win there.
-        if (infra.Town is StartTown town)
+        // What runs under each town, planned on the ground its streets, houses and ruins left: side by side on the cores, added in
+        // grid order, so a seed makes the same world on every run; its ways in on pads of their own, after the roads so they win there.
+        var unders = infra.Grids.Select(g => g.Under).Where(u => u != null).ToList();
+        if (unders.Count > 0 || infra.Town != null)
         {
             var ground = new PlanetTerrainSource(map, stamps, bare: true);
-            town.FindEdge(ground);
-            if (town.Under is UnderTown under)
+            infra.Town?.FindEdge(ground);
+            var pads = pois.Select(p => p.Stamp).Concat(infra.Ruins.Select(r => r.Stamp)).ToList();
+            var wall = System.Diagnostics.Stopwatch.StartNew();
+            System.Threading.Tasks.Parallel.For(0, unders.Count, i => unders[i].Plan(ground, pads));
+            foreach (UnderTown under in unders)
             {
-                under.Plan(ground, pois);
                 stamps.AddRange(under.Stamps);
                 infra.Undergrounds.Add(under);
             }
+            if (unders.Count > 0)
+                Godot.GD.Print($"under: {unders.Count} towns in {wall.Elapsed.TotalMilliseconds:F0} ms on {System.Environment.ProcessorCount} cores, {unders.Sum(u => u.PlanMs):F0} ms of work (each {string.Join(", ", unders.Select(u => $"{u.PlanMs:F0}"))} ms)");
         }
+        Lap("under");
         // The ground each place's people made round it, painted by the terrain shader: its pads are marked so the mesh leaves them to it.
         infra.Grounds = MadeGrounds.Plan(infra, pois, stamps, profile, map.WidthMeters, map.HeightMeters);
         Lap("grounds");

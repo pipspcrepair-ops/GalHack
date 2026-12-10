@@ -176,7 +176,7 @@ public static class InfraViews
         // A ruined town and what runs under it.
         if (w.StartTown is StartTown town)
         {
-            UnderTown under = town.Under;
+            UnderTown under = town.Grid?.Under;
             if (what == "town")
             {
                 // Standing at the edge, looking back down the main street into the town.
@@ -321,7 +321,7 @@ public static class InfraViews
             oz = town.CenterZ;
             float c = G(town.CenterX, town.CenterZ);
             // On the main street near its end, looking down it into the town.
-            double gx = town.CenterX - town.AlongX * (town.MainHalf - 12) + town.AlongZ * 1.5, gz = town.CenterZ - town.AlongZ * (town.MainHalf - 12) - town.AlongX * 1.5;
+            double gx = town.CenterX - town.AlongX * (town.Grid.Half - 12) + town.AlongZ * 1.5, gz = town.CenterZ - town.AlongZ * (town.Grid.Half - 12) - town.AlongX * 1.5;
             Add("town-ground", gx, gz, G(gx, gz) + 1.8f, town.CenterX + town.AlongX * 30, town.CenterZ + town.AlongZ * 30, c + 0.5f);
             double bx = town.CenterX + (town.AlongX * 0.6 + town.AlongZ * 0.8) * 150, bz = town.CenterZ + (town.AlongZ * 0.6 - town.AlongX * 0.8) * 150;
             Add("town-low", bx, bz, c + 45f, town.CenterX, town.CenterZ, c);
@@ -329,8 +329,8 @@ public static class InfraViews
             Add("town-high", hx, hz, c + 400f, town.CenterX, town.CenterZ, c);
             // A corner of the grid from above, where the back street turns into a cross street.
             double sx0 = -town.AlongZ, sz0 = town.AlongX;
-            double kx = town.CenterX + town.AlongX * town.Block + sx0 * town.BackSide * town.Arm, kz = town.CenterZ + town.AlongZ * town.Block + sz0 * town.BackSide * town.Arm;
-            Add("town-corner", kx - town.AlongX * 14 - sx0 * town.BackSide * 14, kz - town.AlongZ * 14 - sz0 * town.BackSide * 14, G(kx, kz) + 55f, kx, kz, G(kx, kz));
+            double kx = town.CenterX + town.AlongX * town.Grid.Block + sx0 * town.Grid.Side * town.Grid.Arm, kz = town.CenterZ + town.AlongZ * town.Grid.Block + sz0 * town.Grid.Side * town.Grid.Arm;
+            Add("town-corner", kx - town.AlongX * 14 - sx0 * town.Grid.Side * 14, kz - town.AlongZ * 14 - sz0 * town.Grid.Side * 14, G(kx, kz) + 55f, kx, kz, G(kx, kz));
         }
         else GD.Print("ROADS: no start town on this world");
         // A ground stretch that bends and runs off the map's axes, a little way from the town.

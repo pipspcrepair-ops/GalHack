@@ -178,14 +178,27 @@ public sealed class UnderView : IBlockStructure
     }
 }
 
-/// <summary>The street grid of a town, as the underground planner needs it: axes, sizes and the heights that matter.</summary>
+/// <summary>The street grid of a town, as the underground planner needs it: axes, sizes, what of it was laid, and the heights that matter.</summary>
 public sealed class UnderSite
 {
     /// <summary>The grid's centre cell and the main street's direction (a map axis).</summary>
     public int X, Z, AlongX = 1, AlongZ;
+    /// <summary>The main street's half-length, the cross streets' spacing and reach, metres, and the side (+1 or -1 across) they and the back street run on.</summary>
     public int MainHalf = 130, Block = 65, Arm = 85, BackSide = 1;
+    /// <summary>Cross streets each side of the middle one (1 or 3): the back street runs that many blocks each way.</summary>
+    public int Blocks = 1;
+    /// <summary>The cross streets laid, by block from the middle (null: all of them), and whether the back street was.</summary>
+    public int[]? Crossings;
+    public bool Back = true;
     public TechLevel Tech = TechLevel.Mid;
+    /// <summary>How long ago and how hard the world fell: where roofs came in and chambers stand flooded.</summary>
+    public RuinAge Ruin = RuinAge.Default;
     public ulong Seed;
+
+    /// <summary>The cross streets laid, in order along the main street.</summary>
+    public int[] Laid => (Crossings ?? Enumerable.Range(-Blocks, 2 * Blocks + 1).ToArray()).OrderBy(c => c).ToArray();
+    /// <summary>A metro where the builders ran one: its station lies under the middle crossing, its service shaft off that cross sewer.</summary>
+    public bool Metro => UnderPlan.Metro(Tech) && Laid.Contains(0);
     /// <summary>The ground's height at a cell (any copy of the planet): the street's deck where one runs.</summary>
     public Func<int, int, float> Ground = (_, _) => 40f;
     /// <summary>Cells a pipe must keep out from under (a place's pad, water).</summary>
@@ -223,10 +236,10 @@ public static class Underground
     {
         foreach (var (a, hs) in Manholes(s))
             yield return (a - 5, a + 5, Math.Min(hs * 5, hs * (ManholeAcross + 5)), Math.Max(hs * 5, hs * (ManholeAcross + 5)));
-        if (!UnderPlan.Metro(s.Tech)) yield break;
+        if (!s.Metro) yield break;
         int side = -s.BackSide;
         yield return (-s.Block - 1, -s.Block + 41, Math.Min(side * 6, side * 16), Math.Max(side * 6, side * 16));
-        yield return (-3, 11, 9, 17);
+        yield return (-3, 11, Math.Min(s.BackSide * 9, s.BackSide * 17), Math.Max(s.BackSide * 9, s.BackSide * 17));
     }
 
     /// <summary>How far off the street's centre a manhole comes up: past the carriageway, on the footpath.</summary>
@@ -250,31 +263,33 @@ public static class Underground
             return (int)MathF.Floor(s.Ground(x, z));
         }
 
+        // How the years kept it: chambers standing flooded on a wet world, roofs come in on an old one (the one decay reading every place uses).
+        var years = new Rng(Hash.Combine(s.Seed, 0xC011A95EUL));
+        bool Floods() => years.Chance(s.Ruin.Water * 0.6f);
+        int[] laid = s.Laid;
+
         // The main sewer: follows the street at its cover, a ramp at a time, level through each junction.
         int Hold = JunctionHalf + 2;
-        bool Junction(int along) => Math.Abs(along) >= s.MainHalf - Hold || Math.Abs(Math.Abs(along) - s.Block) <= Hold || Math.Abs(along) <= Hold;
+        bool Junction(int along) => Math.Abs(along) >= s.MainHalf - Hold || laid.Any(c => Math.Abs(along - c * s.Block) <= Hold);
         int[] main = Track(s.MainHalf * 2 + 1, i => Deck(i - s.MainHalf, 0) - Cover, i => Junction(i - s.MainHalf));
         int Main(int along) => main[along + s.MainHalf];
         var first = s.At(-s.MainHalf, 0);
         plan.Runs.Add(new UnderRun { Kind = UnderKind.Sewer, X = first.X, Z = first.Z, DirX = s.AlongX, DirZ = s.AlongZ, Floors = main, HalfWidth = SewerHalf, Height = SewerHeight, Arched = true });
 
-        // Cross sewers: from a junction under each crossing out along the arms, level at both ends.
-        var tips = new Dictionary<(int C, int Side), int>();
-        for (int c = -1; c <= 1; c++)
+        // Cross sewers: from a junction under each crossing out under its cross street to the back street, level at both ends.
+        var tips = new Dictionary<int, int>();
+        foreach (int c in laid)
         {
-            int along = c * s.Block, jy = Main(along);
-            foreach (int side in new[] { -1, 1 })
+            int along = c * s.Block, jy = Main(along), side = s.BackSide;
+            int n = s.Arm + 1;
+            int[] arm = Track(n, i => Deck(along, side * i) - Cover, i => i < 12 || i >= n - 10, jy);
+            var from = s.At(along, 0);
+            plan.Runs.Add(new UnderRun
             {
-                int n = s.Arm + 1;
-                int[] arm = Track(n, i => Deck(along, side * i) - Cover, i => i < 12 || i >= n - 10, jy);
-                var from = s.At(along, 0);
-                plan.Runs.Add(new UnderRun
-                {
-                    Kind = UnderKind.Sewer, X = from.X, Z = from.Z, DirX = -s.AlongZ * side, DirZ = s.AlongX * side, Floors = arm, HalfWidth = SewerHalf, Height = SewerHeight, Arched = true,
-                });
-                tips[(c, side)] = arm[^1];
-            }
-            AddJunction(plan, s, along, 0, jy, UnderSpaceKind.Junction, UnderKind.Sewer, JunctionHalf, JunctionHeight, false);
+                Kind = UnderKind.Sewer, X = from.X, Z = from.Z, DirX = -s.AlongZ * side, DirZ = s.AlongX * side, Floors = arm, HalfWidth = SewerHalf, Height = SewerHeight, Arched = true,
+            });
+            tips[c] = arm[^1];
+            AddJunction(plan, s, along, 0, jy, UnderSpaceKind.Junction, UnderKind.Sewer, JunctionHalf, JunctionHeight, Floods());
         }
 
         // A couple of manholes, off the carriageway on the footpath, each up a short side passage from the main sewer.
@@ -289,29 +304,44 @@ public static class Underground
             plan.Shafts.Add(new UnderShaft { Network = UnderKind.Sewer, Foot = new Int3(mx, y, mz), TopY = (int)MathF.Round(s.Ground(mx, mz)), Facing = Dir.East });
         }
 
-        // The storm drain under the back street, level where it joins the arms' tips.
-        int back = s.BackSide * s.Arm;
-        const int Flat = 6;
-        int d0 = tips[(-1, s.BackSide)], d1 = tips[(0, s.BackSide)], d2 = tips[(1, s.BackSide)];
-        var drain = new int[s.Block * 2 + 1];
-        for (int i = 0; i <= s.Block; i++)
+        // The storm drain the length of the back street, level where it joins the arms' tips and sloping between them.
+        if (s.Back && tips.Count > 0)
         {
-            float t = Math.Clamp((i - Flat) / (float)(s.Block - Flat * 2), 0f, 1f);
-            drain[i] = d0 + (int)MathF.Round((d1 - d0) * t);
-            drain[s.Block + i] = d1 + (int)MathF.Round((d2 - d1) * t);
+            int back = s.BackSide * s.Arm, span = s.Blocks * s.Block;
+            const int Flat = 6;
+            bool AtJoin(int along) => laid.Any(c => Math.Abs(along - c * s.Block) <= Flat);
+            var drain = new int[span * 2 + 1];
+            for (int i = 0; i < drain.Length; i++)
+            {
+                int along = i - span, k = Array.FindLastIndex(laid, c => c * s.Block <= along);
+                if (k < 0 || k == laid.Length - 1) { drain[i] = tips[laid[Math.Max(k, 0)]]; continue; }
+                int a0 = laid[k] * s.Block, a1 = laid[k + 1] * s.Block, y0 = tips[laid[k]], y1 = tips[laid[k + 1]];
+                float t = Math.Clamp((along - a0 - Flat) / (float)(a1 - a0 - Flat * 2), 0f, 1f);
+                drain[i] = y0 + (int)MathF.Round((y1 - y0) * t);
+            }
+            // Between its joins it keeps under the ground, however the street above goes.
+            for (int i = Flat; i <= drain.Length - 1 - Flat; i++)
+                if (!AtJoin(i - span)) drain[i] = Math.Min(drain[i], Deck(i - span, back) - DrainHeight - 2);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = Flat; i <= drain.Length - 1 - Flat; i++) drain[i] = Math.Min(drain[i], drain[i - 1] + 1);
+                for (int i = drain.Length - 1 - Flat; i >= Flat; i--) drain[i] = Math.Min(drain[i], drain[i + 1] + 1);
+            }
+            var dStart = s.At(-span, back);
+            plan.Runs.Add(new UnderRun { Kind = UnderKind.Drain, X = dStart.X, Z = dStart.Z, DirX = s.AlongX, DirZ = s.AlongZ, Floors = drain, HalfWidth = DrainHalf, Height = DrainHeight, Arched = true });
+            foreach (int c in laid)
+                AddJunction(plan, s, c * s.Block, back, tips[c], UnderSpaceKind.Junction, UnderKind.Drain, 3, 4, Floods());
+            // Where the roof came in between two joins: a heap of it across the bore, the way round by the cross sewers either side.
+            for (int k = 0; k + 1 < laid.Length; k++)
+            {
+                if (!years.Chance(s.Ruin.Wear * 0.5f)) continue;
+                int i = (laid[k] + laid[k + 1]) * s.Block / 2 + span;
+                var (x0, z0) = s.At(i - span, back);
+                var (x1, z1) = s.At(i + 1 - span, back);
+                plan.Collapses.Add(new UnderCollapse(x0, drain[i], z0, s.AlongX, s.AlongZ, DrainHalf, DrainHeight));
+                plan.Collapses.Add(new UnderCollapse(x1, drain[i + 1], z1, -s.AlongX, -s.AlongZ, DrainHalf, DrainHeight));
+            }
         }
-        // Between its joins it keeps under the ground, however the street above goes.
-        for (int i = Flat; i <= drain.Length - 1 - Flat; i++)
-            if (Math.Abs(i - s.Block) > Flat) drain[i] = Math.Min(drain[i], Deck(i - s.Block, back) - DrainHeight - 2);
-        for (int pass = 0; pass < 2; pass++)
-        {
-            for (int i = Flat; i <= drain.Length - 1 - Flat; i++) drain[i] = Math.Min(drain[i], drain[i - 1] + 1);
-            for (int i = drain.Length - 1 - Flat; i >= Flat; i--) drain[i] = Math.Min(drain[i], drain[i + 1] + 1);
-        }
-        var dStart = s.At(-s.Block, back);
-        plan.Runs.Add(new UnderRun { Kind = UnderKind.Drain, X = dStart.X, Z = dStart.Z, DirX = s.AlongX, DirZ = s.AlongZ, Floors = drain, HalfWidth = DrainHalf, Height = DrainHeight, Arched = true });
-        foreach (int c in new[] { -1, 0, 1 })
-            AddJunction(plan, s, c * s.Block, back, tips[(c, s.BackSide)], UnderSpaceKind.Junction, UnderKind.Drain, 3, 4, false);
 
         // The sump: the lowest end of the grid, where it all gathers; the outfall pipe leaves from it.
         var ends = new List<(int Along, int Across, int Y, int DirA, int DirU)>
@@ -319,7 +349,7 @@ public static class Underground
             (-s.MainHalf, 0, Main(-s.MainHalf), -1, 0),
             (s.MainHalf, 0, Main(s.MainHalf), 1, 0),
         };
-        foreach (var ((c, side), y) in tips) ends.Add((c * s.Block, side * s.Arm, y, 0, side));
+        foreach (var (c, y) in tips) ends.Add((c * s.Block, s.BackSide * s.Arm, y, 0, s.BackSide));
         ends = ends.OrderBy(e => e.Y).ThenBy(e => e.Along).ThenBy(e => e.Across).ToList();
         var sump = ends[0];
         AddJunction(plan, s, sump.Along, sump.Across, sump.Y, UnderSpaceKind.Sump, UnderKind.Sewer, SumpHalf, SumpHeight, true);
@@ -327,16 +357,17 @@ public static class Underground
         plan.Sump = new Int3(sumpAt.X, sump.Y, sumpAt.Z);
         AddOutfall(plan, s, sump);
 
-        // The service gallery beside the main sewer on worlds that ran one, opening into each chamber.
-        if (s.Tech != TechLevel.Low)
+        // The service gallery beside the main sewer on worlds that ran one, from the first crossing to the last, opening into each chamber.
+        if (s.Tech != TechLevel.Low && laid.Length >= 2)
         {
-            int[] floors = Enumerable.Range(0, s.Block * 2 + 1).Select(i => Main(i - s.Block)).ToArray();
-            var g = s.At(-s.Block, s.BackSide * GalleryAcross);
+            int g0 = laid[0] * s.Block, g1 = laid[^1] * s.Block;
+            int[] floors = Enumerable.Range(g0, g1 - g0 + 1).Select(Main).ToArray();
+            var g = s.At(g0, s.BackSide * GalleryAcross);
             plan.Runs.Add(new UnderRun { Kind = UnderKind.Service, X = g.X, Z = g.Z, DirX = s.AlongX, DirZ = s.AlongZ, Floors = floors, HalfWidth = 1, Height = 3 });
         }
 
         // The metro, where the world's builders had one.
-        if (UnderPlan.Metro(s.Tech)) AddMetro(plan, s, main);
+        if (s.Metro) AddMetro(plan, s, main);
         return plan;
     }
 
@@ -468,18 +499,19 @@ public static class Underground
         Array.Fill(through, y);
         plan.Runs.Add(new UnderRun { Kind = UnderKind.Metro, X = at.X, Z = at.Z, DirX = s.AlongZ * side, DirZ = -s.AlongX * side, Floors = through, HalfWidth = 1, Height = 3 });
 
-        // The service shaft: a passage off the arm of the middle crossing, a ladder down, a doorway into the hall.
+        // The service shaft: a passage off the middle crossing's cross sewer, a ladder down, a doorway into the hall.
         const int Passage = 13, Along = 7;
-        UnderRun arm = plan.Runs.First(r => r.Kind == UnderKind.Sewer && r.DirX == -s.AlongZ && r.DirZ == s.AlongX && r.X == c.X && r.Z == c.Z);
+        int b = s.BackSide;
+        UnderRun arm = plan.Runs.First(r => r.Kind == UnderKind.Sewer && r.DirX == -s.AlongZ * b && r.DirZ == s.AlongX * b && r.X == c.X && r.Z == c.Z);
         int passageY = arm.Floors[Passage];
-        var start = s.At(0, Passage);
+        var start = s.At(0, b * Passage);
         var stub = new int[Along + 1];
         Array.Fill(stub, passageY);
         plan.Runs.Add(new UnderRun { Kind = UnderKind.Service, X = start.X, Z = start.Z, DirX = s.AlongX, DirZ = s.AlongZ, Floors = stub, HalfWidth = 1, Height = 3, Arched = true });
-        var shaftFoot = s.At(Along, Passage);
+        var shaftFoot = s.At(Along, b * Passage);
         var into = new int[Passage - UnderStation.HalfSpan + 1];
         Array.Fill(into, y);
-        plan.Runs.Add(new UnderRun { Kind = UnderKind.Service, X = shaftFoot.X, Z = shaftFoot.Z, DirX = s.AlongZ, DirZ = -s.AlongX, Floors = into, HalfWidth = 1, Height = 3 });
+        plan.Runs.Add(new UnderRun { Kind = UnderKind.Service, X = shaftFoot.X, Z = shaftFoot.Z, DirX = s.AlongZ * b, DirZ = -s.AlongX * b, Floors = into, HalfWidth = 1, Height = 3 });
         plan.Shafts.Add(new UnderShaft { Network = UnderKind.Service, Foot = new Int3(shaftFoot.X, y, shaftFoot.Z), TopY = passageY, Facing = Dir.East, ToSurface = false });
     }
 

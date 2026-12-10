@@ -56,6 +56,29 @@ public sealed class InfraRoute
     public int Count => X.Length;
 }
 
+/// <summary>
+/// A town's street grid as it was laid: a main street on a map axis through its middle, cross streets every block off one side
+/// of it, and a back street along their ends. Its underground runs under it (<see cref="UnderTown.Reserve"/>).
+/// </summary>
+public sealed class StreetGrid
+{
+    /// <summary>The main street's middle, and its direction (a map axis).</summary>
+    public double X, Z;
+    public int AlongX, AlongZ;
+    /// <summary>Which side the cross streets and the back street run on: +1 or -1 along the across axis (-<see cref="AlongZ"/>, <see cref="AlongX"/>).</summary>
+    public int Side;
+    /// <summary>The main street's half-length, the cross streets' spacing and their reach, metres.</summary>
+    public double Half, Block, Arm;
+    /// <summary>Cross streets each side of the middle one: 3 in a town, 1 in a hamlet.</summary>
+    public int Blocks;
+    /// <summary>The cross streets laid, by block from the middle (-<see cref="Blocks"/> to <see cref="Blocks"/>), in order.</summary>
+    public readonly List<int> Crossings = new();
+    /// <summary>Whether the back street was laid.</summary>
+    public bool Back;
+    /// <summary>What runs under it (null on a world never inhabited).</summary>
+    public UnderTown Under;
+}
+
 /// <summary>A flattened clearing a vessel can set down on, and the town it serves.</summary>
 public sealed record LandingSpot(double X, double Z, float Y, float Radius, PoiSite Town);
 
@@ -117,7 +140,9 @@ public sealed class InfraNetwork
     public readonly List<LandingSpot> LandingSpots = new();
     /// <summary>A start world's ruined town by the landing site, where the start begins (null elsewhere).</summary>
     public StartTown Town;
-    /// <summary>What runs under the world's towns, each planned and built with it: the start town's today, the one town that has one.</summary>
+    /// <summary>The street grids laid in the plan's towns (and the start town's), in the order laid: each has its underground.</summary>
+    public readonly List<StreetGrid> Grids = new();
+    /// <summary>What runs under the world's towns, one under each grid, planned and built with the world, in grid order.</summary>
     public readonly List<UnderTown> Undergrounds = new();
     /// <summary>A ruined city, on a world whose layers built one (null otherwise; see CityPlan).</summary>
     public CityPlan City;
@@ -434,6 +459,9 @@ public sealed class InfraNetwork
         if (main == null) return;
         _mainStreets[hub] = main;
         TownStreets++;
+        // The across axis the underground reads is (-along z, along x): the side streets run out on whichever side of it the gate faces away from.
+        var grid = new StreetGrid { X = ox, Z = oz, AlongX = (int)ux, AlongZ = (int)uz, Side = Math.Sign(-uz * vx + ux * vz), Half = half, Block = Block, Arm = arm, Blocks = blocks };
+        Grids.Add(grid);
         const float SideWidth = 2.6f;
         // The back street turns down at each end into the last side streets, round corners and not elbows.
         bool ring = Free(At(-half, arm), At(half, arm)) && Free(At(-half, 0), At(-half, arm)) && Free(At(half, 0), At(half, arm));
@@ -441,18 +469,23 @@ public sealed class InfraNetwork
         {
             back.HalfWidth = SideWidth;
             TownStreets++;
+            grid.Back = true;
+            grid.Crossings.AddRange(new[] { -blocks, blocks });
         }
         else if (Free(At(-half, arm), At(half, arm)) && Street(new List<(double X, double Z)> { At(-half, arm), At(half, arm) }, RouteKind.Road) is { } straightBack)
         {
             straightBack.HalfWidth = SideWidth;
             TownStreets++;
+            grid.Back = true;
         }
         for (int c = -blocks; c <= blocks; c++)
             if ((!ring || Math.Abs(c) < blocks) && Free(At(c * Block, 0), At(c * Block, arm)) && Street(new List<(double X, double Z)> { At(c * Block, 0), At(c * Block, arm) }, RouteKind.Road) is { } side)
             {
                 side.HalfWidth = SideWidth;
                 TownStreets++;
+                grid.Crossings.Add(c);
             }
+        grid.Crossings.Sort();
         // Its way in, straight off the main street to its gate.
         if (Street(new List<(double X, double Z)> { At(0, 0), (g.X, g.Z) }, RouteKind.Road, (g.Index, g.Y)) is { } drive)
         {

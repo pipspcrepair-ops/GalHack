@@ -14,8 +14,9 @@ using WTerrain = Wildlife.Terrain;
 namespace Slice.Places;
 
 /// <summary>
-/// What lives under its world's towns: their sewers, drains and galleries, each underground surveyed once on a worker and filled cell
-/// by cell (<see cref="IncidentalFauna"/>) as a sleeper on the world comes within the spawn distance, in sims anchored where the cell
+/// What lives under its world's towns: their sewers, drains and galleries, each underground surveyed once on a worker when a sleeper on
+/// the world first comes within the spawn distance of it, and filled cell by cell (<see cref="IncidentalFauna"/>) as a sleeper comes within
+/// the spawn distance of the cell, in sims anchored where the cell
 /// is, so a creature keeps to its tunnel for the whole game. A cell's sim stands (is drawn and stepped) only while a sleeper is within
 /// reach, and at most three stand at once on the world.
 /// </summary>
@@ -37,10 +38,15 @@ public partial class Underworld : Node3D
         public List<IncidentalFauna.Made> Made = new();
     }
 
-    /// <summary>One underground: its open air and cells, surveyed once on a worker, and its cells filled so far.</summary>
+    /// <summary>One underground: its open air and cells, surveyed once on a worker (none till a sleeper comes near it), and its cells filled so far.</summary>
     sealed class Network
     {
         public UnderBuilt Built;
+        /// <summary>Its middle, and how far its corners lie from it.</summary>
+        public Vector3 Middle;
+        public float Reach;
+        /// <summary>A sleeper is within the spawn distance of it, this look.</summary>
+        public bool Near;
         public Task<(HashSet<PInt3> Air, List<(int X, int Z)> Cells)> Survey;
         public readonly Dictionary<(int, int), Spot> Spots = new();
     }
@@ -54,6 +60,9 @@ public partial class Underworld : Node3D
     public IEnumerable<IncidentalFauna.Made> All => Spots.SelectMany(s => s.Made);
 
     public int Standing => Spots.Count(s => s.Site != null);
+
+    /// <summary>Whether an underground's survey has been started: once a sleeper came within the spawn distance of it (tests).</summary>
+    public bool Surveyed(UnderBuilt built) => _networks?.Any(n => n.Built == built && n.Survey != null) == true;
 
     IEnumerable<Spot> Spots => _networks?.SelectMany(n => n.Spots.Values) ?? Enumerable.Empty<Spot>();
 
@@ -85,13 +94,24 @@ public partial class Underworld : Node3D
         _networks ??= Undergrounds.Select(u => new Network
         {
             Built = u.Built,
-            Survey = Zone.Generation.Run(_ => { var air = IncidentalFauna.OpenAir(u.Built); return (air, IncidentalFauna.Cells(u.Built, air).ToList()); }),
+            Middle = new Vector3((u.Built.Min.X + u.Built.Max.X + 1) * 0.5f, (u.Built.Min.Y + u.Built.Max.Y + 1) * 0.5f, (u.Built.Min.Z + u.Built.Max.Z + 1) * 0.5f),
+            Reach = new Vector3(u.Built.Max.X - u.Built.Min.X + 1, u.Built.Max.Y - u.Built.Min.Y + 1, u.Built.Max.Z - u.Built.Min.Z + 1).Length() * 0.5f,
         }).ToList();
-        // An underground whose survey threw is reported, and left empty.
-        _networks.RemoveAll(n => n.Survey.IsFaulted && Reported(n.Survey.Exception));
         // Nearer than the spawn distance a cell fills and its sim stands; past it and the wildlife's own drop margin, it is let go.
         float stand = Zone.Settings.SpawnDistance, free = stand + WildlifePatch.DropMargin;
         IReadOnlyList<Slice.Player.Sleeper> on = Zone.Game.Worlds.SleepersOn(Zone);
+        // An underground is surveyed once a sleeper first comes within the spawn distance of it, and only its cells are looked over while one is.
+        foreach (Network n in _networks)
+        {
+            n.Near = PlaceFauna.Nearest(Zone.Planet, n.Middle, on).D - n.Reach < stand;
+            if (n.Near && n.Survey == null)
+            {
+                UnderBuilt built = n.Built;
+                n.Survey = Zone.Generation.Run(_ => { var air = IncidentalFauna.OpenAir(built); return (air, IncidentalFauna.Cells(built, air).ToList()); });
+            }
+        }
+        // An underground whose survey threw is reported, and left empty.
+        _networks.RemoveAll(n => n.Survey is { IsFaulted: true } && Reported(n.Survey.Exception));
         // At most one sim stood up a look: its bodies are built on the main thread.
         int standing = Standing;
         bool raised = false;
@@ -108,7 +128,7 @@ public partial class Underworld : Node3D
         float best = stand;
         foreach (Network n in _networks)
         {
-            if (!n.Survey.IsCompletedSuccessfully) continue;
+            if (!n.Near || n.Survey is not { IsCompletedSuccessfully: true }) continue;
             foreach (var key in n.Survey.Result.Cells)
             {
                 if (n.Spots.ContainsKey(key)) continue;

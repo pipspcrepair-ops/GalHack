@@ -1501,77 +1501,81 @@ public partial class SurfaceTest
             {
                 var spec = PlanetSpec.Roll(seed, (Archetype)a, 0);
                 PlanetWorld w = Main.StartOf(spec, Main.Catalog);
-                UnderTown under = w.StartTown?.Under;
-                if (under == null) { notes.Add($"no underground on {spec.Archetype} {seed}"); continue; }
-                worlds++;
-                UnderBuilt built = under.Built;
-                PlanetTerrainSource source = w.Source;
-                if (UnderPlan.Metro(w.Profile.Before) != under.Scheme.HasMetro) notes.Add($"metro wrong for {w.Profile.Before} on {seed}");
-                stations += under.Scheme.Stations.Count;
-                outfalls += under.Scheme.Outfalls.Count;
-                spaces += built.Spaces.Count;
-                // A sample of every open cell: carved out of the ground, by a stamp, on the map.
-                int n = 0;
-                foreach (PoiGenerator.Gen.Int3 c in built.Open)
+                // Every town's own, each walked and dug the same.
+                if (w.Undergrounds.Count == 0) { notes.Add($"no underground on {spec.Archetype} {seed}"); continue; }
+                foreach (UnderTown under in w.Undergrounds)
                 {
-                    if (n++ % 53 != 0) continue;
-                    cells++;
-                    int cx = (int)Math.Floor(Mathx.WrapX(c.X + 0.5, w.Width)), cz = (int)Math.Floor(Mathx.Wrap(c.Z + 0.5, w.Height));
-                    if (source.CellDensity(cx, c.Y, cz) > 0f) closed++;
-                }
-                // Over the tunnels the ground stays the street's, and they keep some rock over them.
-                foreach (UnderRun r in under.Scheme.Runs.Where(r => r.Kind != UnderKind.Metro))
-                    for (int i = 6; i + 6 < r.Length; i += 11)
-                    {
-                        var (x, z) = r.Column(i);
-                        double gx = Mathx.WrapX(x + 0.5, w.Width), gz = Mathx.Wrap(z + 0.5, w.Height);
-                        float g = source.SurfaceHeight(gx, gz);
-                        if (float.IsNaN(g) || g > 4000) moved++;
-                        if (g - (r.Floors[i] + r.Height) < 0.5f && !under.Scheme.Outfalls.Any(o => Math.Abs(o.X - x) + Math.Abs(o.Z - z) < 20))
-                        {
-                            shallow++;
-                            if (notes.Count < 6) notes.Add($"{r.Kind} {g - (r.Floors[i] + r.Height):F1} m under the ground at {x},{z}");
-                        }
-                    }
-                // Every way in opens to the sky at the ground's own level.
-                foreach (PoiGenerator.Gen.Int3 p in built.WaysIn)
-                {
-                    float g = source.SurfaceHeight(Mathx.WrapX(p.X + 0.5, w.Width), Mathx.Wrap(p.Z + 0.5, w.Height));
-                    if (Math.Abs(g - p.Y) <= 1.6f) surfaced++;
-                    else
-                    {
-                        buried++;
-                        notes.Add($"way in at {p} with the ground at {g:F1}");
-                    }
-                }
-                // Walked from the first way in, on the real plan.
-                var view = new UnderView(built);
-                var nav = new PoiGenerator.Gen.NavGrid(view, view.Mask());
-                HashSet<PoiGenerator.Gen.Int3> reach = nav.Reachable(view.Local(built.WaysIn[0]));
-                foreach (PoiGenerator.Gen.Int3 p in built.WaysIn) { tested++; if (!reach.Contains(view.Local(p))) unreached++; }
-                foreach (UnderRoom r in under.Scheme.Rooms)
-                {
-                    tested++;
-                    int mx = (r.Min.X + r.Max.X) / 2, mz = (r.Min.Z + r.Max.Z) / 2;
-                    bool ok = false;
-                    for (int k = -3; k <= 3 && !ok; k++)
-                        for (int v = -1; v <= 1 && !ok; v++)
-                            ok = reach.Contains(view.Local(new PoiGenerator.Gen.Int3(mx + k, r.Min.Y + v, mz))) || reach.Contains(view.Local(new PoiGenerator.Gen.Int3(mx, r.Min.Y + v, mz + k)));
-                    if (!ok) unreached++;
-                }
-                houses += w.StartTown.Houses.Count;
-                // No house stands on the underground: its cellars and the tunnels never meet.
-                foreach (FlavourRuin h in w.StartTown.Houses)
-                {
-                    var (hx, hz) = h.Center;
-                    double half = Math.Max(h.Stamp.MaxX - h.Stamp.MinX, h.Stamp.MaxZ - h.Stamp.MinZ) * 0.5;
+                    worlds++;
+                    UnderBuilt built = under.Built;
+                    PlanetTerrainSource source = w.Source;
+                    if (UnderPlan.Metro(w.Profile.Before) != under.Scheme.HasMetro) notes.Add($"metro wrong for {w.Profile.Before} on {seed}");
+                    stations += under.Scheme.Stations.Count;
+                    outfalls += under.Scheme.Outfalls.Count;
+                    spaces += built.Spaces.Count;
+                    // A sample of every open cell: carved out of the ground, by a stamp, on the map.
+                    int n = 0;
                     foreach (PoiGenerator.Gen.Int3 c in built.Open)
-                        if (Math.Abs(Mathx.WrapDelta(c.X - hx, w.Width)) < h.Stamp.MaxX - hx && Math.Abs(Mathx.WrapDelta(c.Z - hz, w.Height)) < h.Stamp.MaxZ - hz && c.Y > h.OriginY - 9)
+                    {
+                        if (n++ % 53 != 0) continue;
+                        cells++;
+                        int cx = (int)Math.Floor(Mathx.WrapX(c.X + 0.5, w.Width)), cz = (int)Math.Floor(Mathx.Wrap(c.Z + 0.5, w.Height));
+                        if (source.CellDensity(cx, c.Y, cz) > 0f) closed++;
+                    }
+                    // Over the tunnels the ground stays the street's, and they keep some rock over them.
+                    foreach (UnderRun r in under.Scheme.Runs.Where(r => r.Kind != UnderKind.Metro))
+                        for (int i = 6; i + 6 < r.Length; i += 11)
                         {
-                            if (notes.Count < 6) notes.Add($"tunnels under a house at {hx:F0},{hz:F0}: {c}");
-                            moved++;
-                            break;
+                            var (x, z) = r.Column(i);
+                            double gx = Mathx.WrapX(x + 0.5, w.Width), gz = Mathx.Wrap(z + 0.5, w.Height);
+                            float g = source.SurfaceHeight(gx, gz);
+                            if (float.IsNaN(g) || g > 4000) moved++;
+                            if (g - (r.Floors[i] + r.Height) < 0.5f && !under.Scheme.Outfalls.Any(o => Math.Abs(o.X - x) + Math.Abs(o.Z - z) < 20))
+                            {
+                                shallow++;
+                                if (notes.Count < 6) notes.Add($"{r.Kind} {g - (r.Floors[i] + r.Height):F1} m under the ground at {x},{z}");
+                            }
                         }
+                    // Every way in opens to the sky at the ground's own level.
+                    foreach (PoiGenerator.Gen.Int3 p in built.WaysIn)
+                    {
+                        float g = source.SurfaceHeight(Mathx.WrapX(p.X + 0.5, w.Width), Mathx.Wrap(p.Z + 0.5, w.Height));
+                        if (Math.Abs(g - p.Y) <= 1.6f) surfaced++;
+                        else
+                        {
+                            buried++;
+                            notes.Add($"way in at {p} with the ground at {g:F1}");
+                        }
+                    }
+                    // Walked from the first way in, on the real plan.
+                    var view = new UnderView(built);
+                    var nav = new PoiGenerator.Gen.NavGrid(view, view.Mask());
+                    HashSet<PoiGenerator.Gen.Int3> reach = nav.Reachable(view.Local(built.WaysIn[0]));
+                    foreach (PoiGenerator.Gen.Int3 p in built.WaysIn) { tested++; if (!reach.Contains(view.Local(p))) unreached++; }
+                    foreach (UnderRoom r in under.Scheme.Rooms)
+                    {
+                        tested++;
+                        int mx = (r.Min.X + r.Max.X) / 2, mz = (r.Min.Z + r.Max.Z) / 2;
+                        bool ok = false;
+                        for (int k = -3; k <= 3 && !ok; k++)
+                            for (int v = -1; v <= 1 && !ok; v++)
+                                ok = reach.Contains(view.Local(new PoiGenerator.Gen.Int3(mx + k, r.Min.Y + v, mz))) || reach.Contains(view.Local(new PoiGenerator.Gen.Int3(mx, r.Min.Y + v, mz + k)));
+                        if (!ok) unreached++;
+                    }
+                    // No house or ruin stands on the underground: its cellars and the tunnels never meet.
+                    List<FlavourRuin> over = w.Infra.Ruins.Where(h => h.Stamp.MaxX >= built.Min.X && h.Stamp.MinX <= built.Max.X && h.Stamp.MaxZ >= built.Min.Z && h.Stamp.MinZ <= built.Max.Z).ToList();
+                    houses += over.Count;
+                    foreach (FlavourRuin h in over)
+                    {
+                        var (hx, hz) = h.Center;
+                        double half = Math.Max(h.Stamp.MaxX - h.Stamp.MinX, h.Stamp.MaxZ - h.Stamp.MinZ) * 0.5;
+                        foreach (PoiGenerator.Gen.Int3 c in built.Open)
+                            if (Math.Abs(Mathx.WrapDelta(c.X - hx, w.Width)) < h.Stamp.MaxX - hx && Math.Abs(Mathx.WrapDelta(c.Z - hz, w.Height)) < h.Stamp.MaxZ - hz && c.Y > h.OriginY - 9)
+                            {
+                                if (notes.Count < 6) notes.Add($"tunnels under a house at {hx:F0},{hz:F0}: {c}");
+                                moved++;
+                                break;
+                            }
+                    }
                 }
                 await Frames(1);
             }
