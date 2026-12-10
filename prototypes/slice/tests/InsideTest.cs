@@ -70,7 +70,7 @@ public partial class InsideTest : Node
     {
         foreach (int x in PlaceSeat.Up(this, s, world, family, PoiState.Abandoned, new OccupancyRoll(occ))) yield return x;
         GD.Print($"-- {family} held by {occ}, {world} --");
-        foreach (int x in s.AtForced(family)) yield return x;
+        foreach (int x in s.AtWanted(family)) yield return x;
     }
 
     IEnumerable<int> Scenario()

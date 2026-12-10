@@ -90,8 +90,6 @@ public static partial class PoiSiting
     /// <summary>Tests: what the last world's typed places cost to site, ms, and how many there were.</summary>
     public static double LastTypedMs;
     public static int LastTyped;
-    /// <summary>Tests and screenshots: the type a typed family is planned as, whatever its world's age.</summary>
-    public static string ForceType;
     /// <summary>Tests: why the last typed place's spots were turned down.</summary>
     public static string LastTypedRejects = "";
 
@@ -166,13 +164,13 @@ public static partial class PoiSiting
     /// ground itself, a batch at a time, until one takes it. Another of its types follows where none of the first fits.
     /// </summary>
     static TypedPlace SeatTypeNear(PoiLibrary lib, FamilyDef family, int variant, PoiState state, ulong spawn, WorldProfile profile, PlanetTerrainSource bare, WorldMap map,
-        double x, double z, LandingSite landing, List<PoiSite> others)
+        double x, double z, LandingSite landing, List<PoiSite> others, string type = null)
     {
-        // Its type as the world's age and size pick it, then any other of its types that fits the world (an airport with no
+        // Its type as asked, or as the world's age and size pick it, then any other of its types that fits the world (an airport with no
         // ground anywhere for it gives way to an airstrip).
         TechLevel? age = profile?.LevelFor(family, state);
-        Sketch first = ForceType is { } forced && family.Types.Contains(forced) && lib.Types.FirstOrDefault(t => t.Id == forced) is { } type
-            ? PlaceTypes.Plan(type, spawn, map.WidthMeters, map.HeightMeters)
+        Sketch first = type != null && family.Types.Contains(type) && lib.Types.FirstOrDefault(t => t.Id == type) is { } asked
+            ? PlaceTypes.Plan(asked, spawn, map.WidthMeters, map.HeightMeters)
             : PlaceTypes.PlanFor(lib, family, age, spawn, map.WidthMeters, map.HeightMeters, family.Variants.ElementAtOrDefault(variant)?.Port ?? profile?.Starport);
         // (Where no ground takes it as rolled, the same type at its low ends: a real one still, only shorter; then the
         // smaller types after it, never a bigger one.)

@@ -48,14 +48,10 @@ public partial class SleepersTest : FocusScene
         foreach (WorldChoice world in World.Rerolls())
         {
             if (!wanted.Again) yield break;
-            PoiSiting.ForceFamily = "sewage_works";
-            PoiSiting.ForceState = PoiState.Abandoned;
-            PoiSiting.ForceOccupancy = new OccupancyRoll(Occupant.Gang);
-            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
+            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world with { Places = new[] { new PlanetSurface.Skies.PlaceWant("sewage_works") { State = PoiState.Abandoned, Occupancy = new OccupancyRoll(Occupant.Gang) } } } };
             AddChild(_game);
             _drive = new Driver(_game);
             foreach (int x in _drive.UntilPlaying()) yield return x;
-            (PoiSiting.ForceFamily, PoiSiting.ForceState, PoiSiting.ForceOccupancy) = (null, null, null);
             PoiSite works = Z.Planet.Pois.FirstOrDefault(s => s.Family.Id == "sewage_works" && s.Instance?.Occupancy?.Main == Occupant.Gang);
             if (works?.Instance.Townsfolk == null) wanted.Lacked(world.ToString());
             else

@@ -46,7 +46,7 @@ public partial class StartleTest : Node
     /// <summary>--notes=N: how many of each kind of fault are described (default 3).</summary>
     readonly int _notes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--notes=")) is { } n ? int.Parse(n[8..]) : 3;
     int _round;
-    Wanted _town, _folk;
+    Wanted _folk;
     Game.Game _game;
     Driver _drive;
     double _max;
@@ -92,7 +92,7 @@ public partial class StartleTest : Node
         int rounds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--rounds=")) is { } r ? int.Parse(r[9..]) : 4;
         int nights = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--nights=")) is { } n ? int.Parse(n[9..]) : 2;
         int runs = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--runs=")) is { } u ? int.Parse(u[7..]) : 1;
-        (_town, _folk) = (new("survivor_town with people seated (forced)", rounds + nights + runs), new("wild folk", rounds + nights + runs));
+        _folk = new("wild folk", rounds + nights + runs);
         for (int i = 0; i < rounds; i++)
             foreach (int x in Round(inside: i % 2 == 1, night: false)) yield return x;
         for (int i = 0; i < nights; i++)
@@ -106,13 +106,11 @@ public partial class StartleTest : Node
     {
         // (A town with its people in its buildings as well as out in its streets: one under a roof, one in the open.)
         const string family = "survivor_town";
-        PlanetSurface.Poi.PoiSiting.ForceFamily = family;
-        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_round++); // the run's world, then more of its kind
+        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_round++) with { Places = new[] { new PlanetSurface.Skies.PlaceWant(family) } }; // the run's world, then more of its kind
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         Harness.TimeOfDay(_game.Zone, 0.42);
@@ -128,8 +126,7 @@ public partial class StartleTest : Node
     IEnumerable<int> Startle(string family, bool inside, bool night, bool runs)
     {
         var site = _game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == family && s.Instance?.Townsfolk != null);
-        if (site == null) { _town.Lacked(_game.World.ToString()); yield break; }
-        _town.Have();
+        if (site == null) { Fail($"the {family} its start wanted stands with people"); yield break; }
         if (site.Instance.Mood == Mood.Hostile) site.Instance.Mood = Mood.Wary; // (people about their day, not at you)
         Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);

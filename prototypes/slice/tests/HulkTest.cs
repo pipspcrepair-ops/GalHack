@@ -64,19 +64,15 @@ public partial class HulkTest : Node
     }
 
 
-    /// <summary>A crashed freighter near the start, abandoned, in one of its four poses (a fresh pick each run unless given). Set before the world is made.</summary>
-    public static void Force(int? variant = null)
-    {
-        PoiSiting.ForceFamily = "crashed_freighter";
-        PoiSiting.ForceVariant = variant ?? Random.Shared.Next(4);
-        PoiSiting.ForceState = PoiState.Abandoned;
-    }
+    /// <summary>A crashed freighter for a start to want, abandoned, in one of its four poses (a fresh pick each run unless given).</summary>
+    public static PlanetSurface.Skies.PlaceWant Want(int? variant = null) =>
+        new("crashed_freighter") { Variant = variant ?? Random.Shared.Next(4), State = PoiState.Abandoned };
 
     public static PoiSite SiteOf(Game.Game game)
     {
         var all = game.Zone.Planet.Pois.Where(s => s.Family.Id == "crashed_freighter").ToList();
         PoiSite site = all.Where(s => s.Instance != null && CapitalHull.Of(s.Instance.Layout) != null).OrderBy(s => game.Zone.Places.DistanceTo(s, game.Survivor.WorldFeet)).FirstOrDefault();
-        if (site == null) GD.PrintErr($"no crashed capital hulk: {all.Count} crashed freighter sites, {all.Count(s => s.Instance != null)} with a place, {all.Count(s => s.Instance != null && CapitalHull.Of(s.Instance.Layout) != null)} with a vessel plan; forced {PoiSiting.ForceFamily}/{PoiSiting.ForceVariant}");
+        if (site == null) GD.PrintErr($"no crashed capital hulk: {all.Count} crashed freighter sites, {all.Count(s => s.Instance != null)} with a place, {all.Count(s => s.Instance != null && CapitalHull.Of(s.Instance.Layout) != null)} with a vessel plan; wanted {string.Join("; ", game.World.Places ?? System.Array.Empty<PlanetSurface.Skies.PlaceWant>())}");
         return site ?? throw new InvalidOperationException("no crashed capital hulk on this world");
     }
 
@@ -100,8 +96,7 @@ public partial class HulkTest : Node
     IEnumerable<int> Scenarios()
     {
         string variant = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--variant="))?[10..];
-        Force(variant != null ? int.Parse(variant) : null);
-        _game = new Game.Game { Interactive = false, SkipIntro = true, Mode = GalHack.Items.GameMode.Creative, World = WorldChoice.Tested };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, Mode = GalHack.Items.GameMode.Creative, World = WorldChoice.Tested with { Places = new[] { Want(variant != null ? int.Parse(variant) : null) } } };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;

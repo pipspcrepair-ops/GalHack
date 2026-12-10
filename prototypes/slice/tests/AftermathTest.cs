@@ -85,18 +85,12 @@ public partial class AftermathTest : Node
     IEnumerable<int> Scenario()
     {
         // A gang's place on the world (as CombatTest seats one), to be killed in.
-        PlanetSurface.Poi.PoiSiting.ForceFamily = "sewage_works";
-        PlanetSurface.Poi.PoiSiting.ForceState = PoiGenerator.Gen.PoiState.Abandoned;
-        PlanetSurface.Poi.PoiSiting.ForceOccupancy = new PoiGenerator.Gen.OccupancyRoll(PoiGenerator.Gen.Occupant.Gang);
-        WorldChoice world = WorldChoice.Tested;
+        WorldChoice world = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("sewage_works") { State = PoiGenerator.Gen.PoiState.Abandoned, Occupancy = new PoiGenerator.Gen.OccupancyRoll(PoiGenerator.Gen.Occupant.Gang) } } };
         GD.Print($"-- {world} --");
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
-        PlanetSurface.Poi.PoiSiting.ForceState = null;
-        PlanetSurface.Poi.PoiSiting.ForceOccupancy = null;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         Harness.TimeOfDay(_game.Zone, 0.42);

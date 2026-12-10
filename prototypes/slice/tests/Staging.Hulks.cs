@@ -17,7 +17,7 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Tests;
 
 /// <summary>
-/// A crashed capital ship, a real vessel, on the world as it rolled (HulkTest.Force: a crashed freighter near the start,
+/// A crashed capital ship, a real vessel, on the world as it rolled (HulkTest.Want: a crashed freighter near the start,
 /// any of its poses, or --variant=N): from the ground at a distance, then claimed with a core so its lights come on, a
 /// dressed room and a corridor inside. "derelict-hull" does the same for a derelict capital ship in orbit, flown up to
 /// in the Skiff. Frames into --dir, led by --tag; --room names the room to look into.

@@ -284,7 +284,7 @@ A family names a `style` to re-skin its program or site. That is how the alien f
 - **Alien deco on the planet.** `PoiLayer` dresses alien rooms from `shared/Deco` (no collision), as the viewer does.
 - **Dig anywhere.** Stamps are shape only. Faction places lay armoured foundations (`Material.Armour`), so tunnelling in is slow but a valid way in.
 - **Far rings.** `FarBuilder` samples `SurfaceHeight`, which already includes the stamps, so pads show in the distance. Underground carves and crater bowls below the pad don't show in the far heightfield. To show a crater there, the far ring's height sampling needs its bowl (a stamp target below the pad), not only the voxel carve mask.
-- **Screenshots and caps.** `PoiSiting.ForceFamily` seats one family near the landing site, for screenshots. `MaxSites` caps how many places are seated: the nearest half first, then an even spread to the far side.
+- **Wanted places.** A world's set can want places (`Requirements.Places`, a `PlaceWant` each: a start's, a test's or a shot's, `--place=`): each is set down first by its family's own rule round the landing site, and the roll and plan draw nothing for it.
 
 ## Light colour and animation (PoiLights)
 

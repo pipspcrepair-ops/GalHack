@@ -75,8 +75,7 @@ public partial class StartTest : Node
         _exitOnly = args.Contains("--exit-only");
         // --no-site-roads: the places without their planned roads, to time a world's load against.
         PoiGenerator.Gen.SiteRoads.Enabled = !args.Contains("--no-site-roads");
-        // --force=FAMILY: each world also has one of these near the landing site (an airfield, to time a world's load with one).
-        foreach (string a in args) if (a.StartsWith("--force=")) PlanetSurface.Poi.PoiSiting.ForceFamily = a["--force=".Length..];
+        // --place=FAMILY: each world's start also wants one of these (an airfield, to time a world's load with one).
         var seeds = new List<ulong>();
         if (args.Contains("--crowd"))
         {
@@ -110,16 +109,13 @@ public partial class StartTest : Node
 
         // The worlds: the run's, then more of its kind rolled from it.
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList();
-        // --compare-force (with --force=FAMILY): each world loaded twice, without the forced family and then with it.
-        bool withAndWithout = args.Contains("--compare-force");
-        string force = PlanetSurface.Poi.PoiSiting.ForceFamily;
+        // --compare-place (with --place=FAMILY): each world loaded twice, without the wanted place and then with it.
+        bool withAndWithout = args.Contains("--compare-place");
         foreach (WorldChoice rolled in worlds)
         {
-            if (withAndWithout) PlanetSurface.Poi.PoiSiting.ForceFamily = null;
-            foreach (int x in OneWorld(rolled, seeds)) yield return x;
+            foreach (int x in OneWorld(withAndWithout ? rolled with { Places = null } : rolled, seeds)) yield return x;
             if (!withAndWithout) continue;
-            PlanetSurface.Poi.PoiSiting.ForceFamily = force;
-            foreach (int x in OneWorld(_lastWorld, seeds)) yield return x;
+            foreach (int x in OneWorld(_lastWorld with { Places = rolled.Places }, seeds)) yield return x;
         }
         int failedWorlds = _failedWorlds.Count;
         GD.Print($"worlds: {seeds.Count - failedWorlds} of {seeds.Count} passed{(failedWorlds > 0 ? $" (failed: {string.Join(", ", _failedWorlds)})" : "")}");

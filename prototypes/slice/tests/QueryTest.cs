@@ -86,12 +86,10 @@ public partial class QueryTest : Node
     IEnumerable<int> Scenario()
     {
         NoStrayQueryPath();
-        PlanetSurface.Poi.PoiSiting.ForceFamily = "survivor_town";
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("survivor_town") } } };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        PlanetSurface.Poi.PoiSiting.ForceFamily = null;
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         _game.Zone.Weather.Bridge.Calm = true;
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")})");

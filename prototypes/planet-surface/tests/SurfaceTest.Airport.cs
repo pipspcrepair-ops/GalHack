@@ -7,6 +7,7 @@ using GalHack.Terrain;
 using Godot;
 using Planets.Gen;
 using PlanetSurface.Poi;
+using PlanetSurface.Skies;
 using PlanetSurface.World;
 using PoiGenerator.Gen;
 using GalHack.Testing;
@@ -25,7 +26,6 @@ public partial class SurfaceTest
     async Task TypedChecks(string family, params string[] types)
     {
         var rand = new Random();
-        string forced = PoiSiting.ForceFamily;
         int worlds = 0, sited = 0, loadLayouts = 0, roads = 0, shared = 0, onGround = 0, walks = 0, walked = 0, junctions = 0, joined = 0;
         float worstOff = 0f, worstGrade = 0f;
         string worstAt = "", firstOn = "", offAt = "";
@@ -34,22 +34,21 @@ public partial class SurfaceTest
         var notes = new List<string>();
         try
         {
-            PoiSiting.ForceFamily = family;
             for (int k = 0; k < 3; k++)
             {
                 // (The first an arid world, where the biggest of a type finds dry ground: on a temperate one it gives way to a smaller.)
                 // (On a world someone lived on: nobody built one anywhere else.)
-                PlanetSpec spec;
-                do spec = PlanetSpec.Roll((ulong)rand.NextInt64(1, long.MaxValue), k == 0 ? Archetype.Arid : Archetype.Temperate, 0);
-                while (!PlanetWorld.ProfileFor(spec).Inhabited);
-                PoiSiting.ForceType = types[k % types.Length];
+                // (Each its type, wanted by its world's set.)
+                var want = new PlaceWant(family) { Type = types[k % types.Length] };
+                (PlanetSpec spec, BuildContext context) = Wanting(rand, k == 0 ? Archetype.Arid : Archetype.Temperate, 0, want).First(w => PlanetWorld.ProfileFor(w.Spec).Inhabited);
                 // (The first world's airport with its second runway, so the junction is always looked at.)
                 if (k == 0) PlaceTypes.Always.Add("crosswind"); else PlaceTypes.Always.Remove("crosswind");
-                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
                 worlds++;
+                PlanetWorld w;
+                try { w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context)); }
+                catch (InvalidOperationException e) { notes.Add(e.Message); continue; }
                 loadLayouts += w.Pois.Count(p => p.Whole != null && p.Layout != null);
                 TypedPlace place = w.Pois.Select(p => p.Whole).FirstOrDefault(t => t != null);
-                if (place == null) { notes.Add($"{spec}: no {family} sited (last search: {PoiSiting.LastTypedRejects})"); continue; }
                 sited++;
                 notes.Add($"{spec} ({w.Map.WidthMeters / 1000:F0} x {w.Map.HeightMeters / 1000:F0} km): {place.Why}; {PoiSiting.LastTyped} typed places on the world sited in {PoiSiting.LastTypedMs:F0} ms (the last: {PoiSiting.LastTypedRejects}); {place.Parts.Count} parts, {place.Parts.Count(p => p.Pending)} not laid out at load");
                 if (w.Infra.Routes.Any(r => r.From == place.Anchor || r.To == place.Anchor)) roads++;
@@ -178,7 +177,7 @@ public partial class SurfaceTest
                 }
             }
         }
-        finally { (PoiSiting.ForceFamily, PoiSiting.ForceType) = (forced, null); PlaceTypes.Always.Remove("crosswind"); }
+        finally { PlaceTypes.Always.Remove("crosswind"); }
         foreach (string n in notes) GD.Print($"      {n}");
         foreach (string b in bad.Distinct().Take(8)) GD.Print($"      {b}");
         Check(sited == worlds, $"a {family} sited on {sited} of {worlds} fresh worlds");

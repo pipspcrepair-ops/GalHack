@@ -1,6 +1,7 @@
 using System;
 using GalHack.Stars;
 using Planets.Gen;
+using PoiGenerator.Gen;
 
 namespace PlanetSurface.Skies;
 
@@ -56,6 +57,13 @@ public sealed record Requirements
     /// </summary>
     public string[] GroundWithout { get; init; } = Array.Empty<string>();
 
+    /// <summary>
+    /// The places its anchor's ground must hold (<see cref="PlaceWant"/>), each set down by its family's own rule before the plan's,
+    /// in this order, round the landing site. The world's roll and plan draw nothing for them: the same world with and without a
+    /// want differs only where the want stands. One that cannot stand fails the build by name.
+    /// </summary>
+    public PlaceWant[] Places { get; init; } = Array.Empty<PlaceWant>();
+
     public static Requirements Start(Archetype? archetype, int? variant, bool vacuum, int widthKm, float depth) => new()
     {
         GroundWithout = new[] { "crashed_freighter", "wreck_field" },
@@ -63,4 +71,56 @@ public sealed record Requirements
         Archetype = archetype, Variant = archetype == null ? null : variant, Airless = vacuum || archetype == Planets.Gen.Archetype.Barren,
         WidthKm = widthKm, VacuumMoon = true, StartTown = true, NoFactionGround = true, SalvageTheme = "start",
     };
+}
+
+/// <summary>
+/// A place a world must hold (<see cref="Requirements.Places"/>): its family, and whatever of it is fixed; each fact left null is
+/// rolled as for any place. It stands nearest the landing site its family's rule allows within its band of metres from the landing
+/// site (<see cref="From"/> null: the rule's own, 700 m out for a place, 2 km for a typed one).
+/// </summary>
+public sealed record PlaceWant(string Family)
+{
+    /// <summary>A typed family's type (airport, airstrip...), or null for the one its world's age picks.</summary>
+    public string Type { get; init; }
+    public int? Variant { get; init; }
+    public PoiState? State { get; init; }
+    /// <summary>Who holds it, or null as rolled.</summary>
+    public OccupancyRoll Occupancy { get; init; }
+    /// <summary>Its people's temper, or null as its spawn rolls it.</summary>
+    public Mood? Mood { get; init; }
+    public float? From { get; init; }
+    public float To { get; init; } = float.PositiveInfinity;
+
+    /// <summary>
+    /// A want as the command line gives it (<c>--place=family[,type=][,variant=][,state=][,who=][,mood=][,from=][,to=]</c>), or
+    /// null with why.
+    /// </summary>
+    public static PlaceWant Parse(string text, out string why)
+    {
+        why = null;
+        string[] parts = text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0 || parts[0].Contains('=')) { why = "a family first"; return null; }
+        var want = new PlaceWant(parts[0]);
+        foreach (string part in parts[1..])
+        {
+            string[] kv = part.Split('=', 2);
+            string key = kv[0].ToLowerInvariant(), value = kv.Length > 1 ? kv[1] : "";
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            switch (key)
+            {
+                case "type": want = want with { Type = value }; break;
+                case "variant" when int.TryParse(value, out int v): want = want with { Variant = v }; break;
+                case "state" when Enum.TryParse(value, true, out PoiState st): want = want with { State = st }; break;
+                case "who" when Enum.TryParse(value, true, out Occupant who): want = want with { Occupancy = new OccupancyRoll(who) }; break;
+                case "mood" when Enum.TryParse(value, true, out Mood m): want = want with { Mood = m }; break;
+                case "from" when float.TryParse(value, System.Globalization.NumberStyles.Float, ci, out float f): want = want with { From = f }; break;
+                case "to" when float.TryParse(value, System.Globalization.NumberStyles.Float, ci, out float t): want = want with { To = t }; break;
+                default: why = $"{part}: not type, variant, state, who, mood, from or to with a value they take"; return null;
+            }
+        }
+        return want;
+    }
+
+    public override string ToString() => Family + (Type != null ? $" as {Type}" : "") + (Variant is int v ? $" variant {v}" : "") + (State is PoiState s ? $", {s}" : "")
+        + (Occupancy != null ? $", held by {Occupancy}" : "") + (Mood is Mood m ? $", {m}" : "") + (From is float f ? $", from {f:F0} m" : "") + (float.IsFinite(To) ? $", within {To:F0} m" : "");
 }

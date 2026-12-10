@@ -79,9 +79,8 @@ public partial class ZFightTest : Node
         // A city and a capital hulk among the stops, as the zfight view asks (the hulk's pose is the seed's: it seats every place round it).
         PlanetSurface.Infra.CityPlan.Force = true;
         int hulk = _rng.Next(4);
-        HulkTest.Force(hulk);
         GD.Print($"-- the stops drawn again: Screenshot --view=zfight (or zshots) --seed={world.Seed} --hulk={hulk} --");
-        _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
+        _game = new Game.Game { Interactive = false, World = world with { Places = new[] { HulkTest.Want(hulk) } }, SkipIntro = true };
         AddChild(_game);
         GD.Print($"-- z-fighting, {_game.World} --");
         var drive = new Driver(_game);

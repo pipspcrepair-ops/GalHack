@@ -963,6 +963,7 @@ public sealed class StarSystem
     /// </summary>
     public string Meets(Requirements set)
     {
+        if (Array.Find(set.Places, w => Array.IndexOf(set.GroundWithout, w.Family) >= 0) is { } barred) return $"it wants a {barred.Family} its ground never holds";
         if (set.Stars.Length > 0 && Array.IndexOf(set.Stars, Kind) < 0) return $"its star a {Kind}, not one of {string.Join(", ", set.Stars)}";
         PlanetSpec a = Home.Spec;
         if (set.Archetype is Archetype t && (a.Archetype != t || set.Variant is int v && a.Variant != v)) return $"its world {a.Archetype} {a.Variant}, not {t} {set.Variant}";

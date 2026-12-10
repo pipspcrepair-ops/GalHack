@@ -39,6 +39,21 @@ public partial class SurfaceTest : Node
     readonly HashSet<string> _only = new();
     readonly Stopwatch _total = Stopwatch.StartNew();
 
+    /// <summary>
+    /// Worlds of a kind holding the places they want, without end: each the anchor of one of a fresh galaxy's stars, from a random
+    /// one on, its system carrying the set and its share made as any system's is (<see cref="StartPlace"/>), and how it is built.
+    /// </summary>
+    static IEnumerable<(PlanetSpec Spec, BuildContext Context)> Wanting(Random rand, Archetype kind, int variant, params PlaceWant[] wants)
+    {
+        var set = new Requirements { Archetype = kind, Variant = variant, WidthKm = PlanetSpec.StartWidthKm, Places = wants };
+        GalHack.Stars.Galaxy galaxy = GalHack.Stars.Galaxy.Make((ulong)rand.NextInt64(1, long.MaxValue));
+        for (int star = rand.Next(galaxy.Stars.Length); ; star = (star + 1) % galaxy.Stars.Length)
+        {
+            var place = new StartPlace(galaxy, star, StarSystem.Of(galaxy, star, set), set);
+            yield return (place.Body.Spec, place.Context());
+        }
+    }
+
     public override async void _Ready()
     {
         foreach (string arg in OS.GetCmdlineUserArgs())

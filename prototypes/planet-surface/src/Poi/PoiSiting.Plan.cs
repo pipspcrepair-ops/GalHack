@@ -48,9 +48,6 @@ public static partial class PoiSiting
         }
     }
 
-    /// <summary>Tests only: lay places out the old way (most families from their variant's one authored seed), to time against.</summary>
-    public static bool FixedLayouts;
-
     /// <summary>How long the last world's places took to lay out and spawn, side by side (tests read it).</summary>
     public static double LastLayoutMs;
 
@@ -126,9 +123,7 @@ public static partial class PoiSiting
             var hints = new LayoutHints(front, age, Ruin: profile.Ruin);
             // Every spawn its own layout, from its own seed: the family's variants are what it draws from, never one building.
             string why;
-            Layout layout = FixedLayouts
-                ? PoiFactory.TryLayout(lib, j.Family, j.Variant, rarity, j.Family.Tags.Contains("grand") || j.Family.Tags.Contains("underground") ? PoiGenerator.Gen.Hash.Combine(j.Spawn, 0x6A11UL) : null, new LayoutHints(front), out why)
-                : PoiFactory.SpawnLayout(lib, j.Family, j.Variant, rarity, j.Spawn, hints, out why);
+            Layout layout = PoiFactory.SpawnLayout(lib, j.Family, j.Variant, rarity, j.Spawn, hints, out why);
             // A place that won't lay out is left off the map with a warning, never a crash.
             if (layout == null) { Godot.GD.PushWarning($"place skipped: {why}"); return; }
             layout.Name = j.Family.Variants[j.Variant].Name;

@@ -155,11 +155,11 @@ public partial class Main : Node3D
 
     /// <summary>
     /// The world a choice of kind and seed starts on, as a new game's start is found (T2.9): the galaxy from the seed, a rim star its
-    /// set allows, its system carrying the set, the world the set fixed, built with its share.
+    /// set allows, its system carrying the set (and any places a shot wants), the world the set fixed, built with its share.
     /// </summary>
-    public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog)
+    public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog, params PlanetSurface.Skies.PlaceWant[] places)
     {
-        StartPlace place = StartPlace.Of(choice.Seed, PlanetSurface.Skies.Requirements.Start(choice.Archetype, choice.Variant, false, choice.WidthKm, 0f));
+        StartPlace place = StartPlace.Of(choice.Seed, PlanetSurface.Skies.Requirements.Start(choice.Archetype, choice.Variant, false, choice.WidthKm, 0f) with { Places = places });
         return PlanetWorld.Build(place.Body.Spec, catalog, place.Context());
     }
 

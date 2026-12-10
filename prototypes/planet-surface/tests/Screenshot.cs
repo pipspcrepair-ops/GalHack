@@ -35,7 +35,7 @@ public partial class Screenshot : Node
     /// <summary>One named view: the planet, where to stand, when, and in what weather.</summary>
     public sealed record ViewSpec(PlanetSpec Planet, Func<Main, (Vector3 pos, float heading, float pitch)> Place, double Time,
         WeatherKind? Weather = null, GroundCover? Ground = null, Action<Main> Prepare = null, Action<Main> BeforeCapture = null,
-        Func<Main, double> TimeFor = null, string Force = null, Func<Main, List<Shot>> Series = null, Func<PlanetSurface.World.PlanetWorld> World = null);
+        Func<Main, double> TimeFor = null, PlanetSurface.Skies.PlaceWant Want = null, Func<Main, List<Shot>> Series = null, Func<PlanetSurface.World.PlanetWorld> World = null);
 
     /// <summary>One frame of a series: a name for its file (FILE-name.png) and where the camera stands.</summary>
     public sealed record Shot(string Name, Vector3 Pos, float Heading, float Pitch);
@@ -84,10 +84,9 @@ public partial class Screenshot : Node
             GalHack.Testing.Backstop.Quit(this, 1);
             return;
         }
-        PlanetSurface.Poi.PoiSiting.ForceFamily = _spec.Force;
         _main = new Main { Interactive = false };
         AddChild(_main);
-        _main.Arrive(_spec.Planet, _spec.World);
+        _main.Arrive(_spec.Planet, _spec.World ?? (_spec.Want is { } want ? () => Main.StartOf(_spec.Planet, Main.Catalog, want) : null));
     }
 
     ViewSpec Look()
@@ -100,11 +99,16 @@ public partial class Screenshot : Node
         if (_args.ContainsKey("airless")) planet = PlanetSpec.Roll(seed, (Archetype)a, variant, airless: true, star: planet.Star); // the same world with no air (an ice or lava one cratered)
         WeatherKind? weather = _args.TryGetValue("weather", out string w) ? Enum.Parse<WeatherKind>(w) : null;
         _args.TryGetValue("force", out string force);
-        if (_args.TryGetValue("place-type", out string type)) (PlanetSurface.Poi.PoiSiting.ForceType, force) = (type, Main.Catalog.Library.Families.First(f => f.Types.Contains(type)).Id);
+        _args.TryGetValue("place-type", out string type);
+        if (type != null) force = Main.Catalog.Library.Families.First(f => f.Types.Contains(type)).Id;
         if (_args.ContainsKey("airfield")) force ??= "airfield";
         if (_args.ContainsKey("tee")) PoiGenerator.Gen.PlaceTypes.Always.Add("crosswind");
-        if (_args.TryGetValue("state", out string state)) PlanetSurface.Poi.PoiSiting.ForceState = Enum.Parse<PoiGenerator.Gen.PoiState>(state, true);
-        if (_args.ContainsKey("forcevariant")) PlanetSurface.Poi.PoiSiting.ForceVariant = Int("forcevariant", 0);
+        PlanetSurface.Skies.PlaceWant want = force == null ? null : new PlanetSurface.Skies.PlaceWant(force)
+        {
+            Type = type,
+            State = _args.TryGetValue("state", out string state) ? Enum.Parse<PoiGenerator.Gen.PoiState>(state, true) : null,
+            Variant = _args.ContainsKey("forcevariant") ? Int("forcevariant", 0) : null,
+        };
         if (_args.ContainsKey("tiered")) PlanetSurface.Poi.PoiLayer.Tiered = true;
         _args.TryGetValue("city", out string cityView);
         if (cityView != null) PlanetSurface.Infra.CityPlan.Force = true;
@@ -145,7 +149,7 @@ public partial class Screenshot : Node
             double x = Num("x", m.World.Landing.X), z = Num("z", m.World.Landing.Y);
             float ground = m.World.Terrain.Natural(x, z);
             return (new Vector3((float)x, ground + (float)Num("up", 20), (float)z), (float)Num("heading", 0), (float)Num("pitch", -8));
-        }, Num("time", 0.42), weather, Force: force, BeforeCapture: AddFigure,
+        }, Num("time", 0.42), weather, Want: want, BeforeCapture: AddFigure,
             Prepare: _args.ContainsKey("airfield") ? m => { foreach (var p in m.World.Pois.Where(p => p.Whole != null)) p.Build(); } : null,
             Series: _args.TryGetValue("airfield", out string airfieldView) ? m => AirfieldShots(m, airfieldView)
                 : _args.TryGetValue("ground", out string groundView) ? m => GroundShots(m, groundView)
@@ -477,7 +481,7 @@ public partial class Screenshot : Node
     List<Shot> AirfieldShots(Main m, string which)
     {
         // (The type asked for, where the world has others of its own too.)
-        var place = m.World.Pois.Select(p => p.Whole).Where(t => t != null).OrderBy(t => t.Sketch.Type.Id == PlanetSurface.Poi.PoiSiting.ForceType ? 0 : 1).First();
+        var place = m.World.Pois.Select(p => p.Whole).Where(t => t != null).OrderBy(t => t.Sketch.Type.Id == _spec.Want?.Type ? 0 : 1).First();
         var pieces = PoiGenerator.Gen.PlaceTypes.Pieces(place.Sketch, place.Turn);
         var fb = PoiGenerator.Gen.PlaceTypes.Turn(place.Sketch.Footprint, place.Turn);
         float y = place.PadY;
@@ -948,7 +952,7 @@ public static class Views
         string when = a[^1];
         double time = when switch { "dusk" => 0.738, "night" => 0.9, _ => 0.4 };
         string family = a[1];
-        return new(PlanetSpec.Roll(61, arch, variant), m => FarPlace(m, family), time, WeatherKind.Clear, Force: family);
+        return new(PlanetSpec.Roll(61, arch, variant), m => FarPlace(m, family), time, WeatherKind.Clear, Want: new PlanetSurface.Skies.PlaceWant(family));
     }
 
     static (Vector3, float, float) FarPlace(Main m, string family)
