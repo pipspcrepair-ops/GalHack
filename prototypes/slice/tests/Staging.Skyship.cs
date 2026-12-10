@@ -11,10 +11,9 @@ using N = System.Numerics;
 namespace Slice.Tests;
 
 /// <summary>
-/// The start world's lone trader or scout, from the ground: landed by its home place, passing overhead in daylight,
-/// passing over at night with its lights on, and at night from about 800 m. Frames into --dir (skyship-landed, skyship-overhead,
-/// skyship-night, skyship-night-far);
-/// --role=trader|scout picks the role.
+/// The world's lone trader or scout (whichever its roll gives), from the ground: landed by its home place, passing overhead in
+/// daylight, passing over at night with its lights on, and at night from about 800 m. Frames into --dir (skyship-landed,
+/// skyship-overhead, skyship-night, skyship-night-far).
 /// </summary>
 public sealed partial class Staging
 {
@@ -24,9 +23,9 @@ public sealed partial class Staging
         System.IO.Directory.CreateDirectory(dir);
         _game.Zone.Wildlife.Frozen = true;
         _game.Visor.Visible = false;
-        for (int i = 0; i < 600 && _game.Zone.Traffic.Ship == null && _game.Zone.Traffic.Missing == null; i++) yield return 0;
+        for (int i = 0; i < 600 && !_game.Zone.Traffic.Rolled; i++) yield return 0;
         Skyship ship = _game.Zone.Traffic.Ship;
-        if (ship == null) { GD.PrintErr($"skyship: none ({_game.Zone.Traffic.Missing})"); yield break; }
+        if (ship == null) { GD.PrintErr($"skyship: none ({_game.Zone.Traffic.Missing ?? "its world's roll gives it none"})"); yield break; }
         Vessel v = ship.Vessel;
         ship.Stay(120f); // landed for the first shot
         var sky = _game.Zone.Sky;
