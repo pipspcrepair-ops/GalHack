@@ -75,6 +75,9 @@ public sealed class RegionPlan
 
     public PlannedPlace? ByRole(string role) => Places.FirstOrDefault(p => p.Role == role);
 
+    /// <summary>The most places that break from the theme a world of so many places has (at least one): its roll's share of them.</summary>
+    public static int BreaksAllowed(int places, float share) => Math.Max(1, (int)Math.Round(places * share));
+
     public double Dist(double ax, double az, double bx, double bz)
     {
         double dx = Math.Abs(ax - bx), dz = Math.Abs(az - bz);
@@ -624,7 +627,7 @@ public sealed class RegionPlan
         /// <summary>A share of places from outside the theme, out in the empty land: something that doesn't belong.</summary>
         void Breaks()
         {
-            int count = Math.Max(1, (int)Math.Round(_p.Places.Count * _roll.Break));
+            int count = RegionPlan.BreaksAllowed(_p.Places.Count, _roll.Break);
             var known = new HashSet<string>(_p.Places.Select(p => p.Family));
             // On a world a war struck, its blasts came down on what they aimed at: never one out in the empty land.
             bool war = _roll.All(LayerKind.Fall).Any(f => _lib.Strikes.For(f.Id) != null);

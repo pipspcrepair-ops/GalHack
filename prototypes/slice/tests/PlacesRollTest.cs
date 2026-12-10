@@ -141,7 +141,7 @@ public partial class PlacesRollTest : Node
             }
             var planned = w.Pois.Where(s => s.Planned != null).Select(s => s.Planned).Distinct().ToList();
             judged += planned.Count;
-            int breaks = planned.Count(p => p.Breaks), most = Math.Max(1, (int)Math.Round(planned.Count * roll.Break));
+            int breaks = planned.Count(p => p.Breaks), most = RegionPlan.BreaksAllowed(planned.Count, roll.Break);
             if (breaks > most)
             {
                 breaksOver++;

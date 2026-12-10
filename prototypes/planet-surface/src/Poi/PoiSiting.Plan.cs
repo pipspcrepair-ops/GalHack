@@ -105,6 +105,9 @@ public static partial class PoiSiting
             OccupancyRoll occ = OccupancyLayer.Applies(f, state) ? OccupancyLayer.Roll(roll.Occupancy, f, spawn, null, peopled && OccupancyLayer.Livable(f, state)) with { Tags = roll.Tags } : null;
             jobs.Add((p, f, state, variant, spawn, occ));
         }
+        // The places that break from the theme are seated last, as their roll's share of what stands: a place the plan asked for that
+        // finds no ground (or is left off) takes its share of the breaks with it.
+        jobs = jobs.OrderBy(j => j.Place.Breaks).ToList();
         // Whole works take a moment each: they're laid out side by side, then seated in order; each is spawned when it is first wanted.
         var made = new Layout[jobs.Count];
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -136,10 +139,11 @@ public static partial class PoiSiting
         LastSkipped = made.Where((m, i) => m == null && jobs[i].Family.Types.Count == 0).Count();
         LastUnseated = 0;
         var seatClock = System.Diagnostics.Stopwatch.StartNew();
-        int mark = sites.Count;
+        int mark = sites.Count, stood = 0, broke = 0;
         for (int i = 0; i < jobs.Count; i++)
         {
             var j = jobs[i];
+            if (j.Place.Breaks && broke + 1 > RegionPlan.BreaksAllowed(stood + broke + 1, roll.Break)) continue;
             double x = Mathx.WrapX(j.Place.X, map.WidthMeters), z = Mathx.Wrap(j.Place.Z, map.HeightMeters);
             if (j.Family.Types.Count > 0)
             {
@@ -148,6 +152,7 @@ public static partial class PoiSiting
                 foreach (PoiSite part in typed.Parts) { part.Planned = j.Place; part.Plan = plan; sites.Add(part); }
                 typed.Anchor.Primary = j.Place.Primary;
                 j.Place.Seated = typed.Anchor;
+                if (j.Place.Breaks) broke++; else stood++;
                 continue;
             }
             if (made[i] == null) continue;
@@ -167,6 +172,7 @@ public static partial class PoiSiting
             site.Plan = plan;
             j.Place.Seated = site;
             sites.Add(site);
+            if (j.Place.Breaks) broke++; else stood++;
         }
         LastSeatMs = seatClock.Elapsed.TotalMilliseconds;
         return sites.Skip(mark).ToList();
