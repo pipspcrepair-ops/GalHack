@@ -8,7 +8,7 @@ The one copy of every GalHack document, for every branch (owner, 26 Nov: "one po
 
 ## Start here
 
-- `computer-notes.md`: messages between the owner and sessions on different computers. Read it after each pull.
+- `computer-notes.md`: messages between the owner, while away, and the planning agent. The planner reads it after each pull.
 - `decisions.md`: every owner ruling, one line each, sorted by topic, with a pointer to where it lives. Grep it before asking the owner anything. Full answers word for word: `decisions-verbatim.md`.
 - `working-rules.md`: the owner's rules for how work is run (asking, planning, briefing agents, tests, merging, docs), one line each. Check it with decisions.md before briefing a job.
 - `DESIGN.md`: the game design, section by section.
