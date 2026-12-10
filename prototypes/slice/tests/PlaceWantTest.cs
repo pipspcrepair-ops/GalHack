@@ -85,13 +85,19 @@ public partial class PlaceWantTest : Node
         int asked = 0, stood = 0, sameRolls = 0, samePlans = 0, away = 0, awayKept = 0, worlds = 0;
         var missed = new List<string>();
         var moved = new List<string>();
-        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(2))
+        var unheld = new List<string>();
+        // Two worlds that hold their wants: one whose ground holds none (an airstrip on an archipelago) fails its build by name, and the next is tried.
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(6))
         {
+            if (worlds == 2) break;
             PlaceWant[] wants = Wants(lib);
             StartPlace bare = (world with { Places = null }).Place(), wanting = (world with { Places = wants }).Place();
-            PlanetWorld without = PlanetWorld.Build(bare.Body.Spec, catalog, bare.Context(world.Force));
+            PlanetWorld with = null;
+            try { with = PlanetWorld.Build(wanting.Body.Spec, catalog, wanting.Context(world.Force)); }
+            catch (InvalidOperationException e) when (e.Message.Contains("and none stands")) { unheld.Add(e.Message); }
             yield return 0;
-            PlanetWorld with = PlanetWorld.Build(wanting.Body.Spec, catalog, wanting.Context(world.Force));
+            if (with == null) continue;
+            PlanetWorld without = PlanetWorld.Build(bare.Body.Spec, catalog, bare.Context(world.Force));
             yield return 0;
             worlds++;
             GD.Print($"-- {world}, {KindOf(with.Spec)}: wanting {string.Join("; ", wants.Select(w => w.ToString()))} --");
@@ -123,7 +129,8 @@ public partial class PlaceWantTest : Node
             }
             yield return 0;
         }
-        foreach (string m in missed.Concat(moved)) GD.Print($"      {m}");
+        foreach (string m in unheld.Concat(missed).Concat(moved)) GD.Print($"      {m}");
+        if (worlds < 2) Check(false, $"nothing to test: {unheld.Count} of {unheld.Count + worlds} worlds held no ground for their wants");
         Check(asked > 0 && stood == asked, $"(f1) every want stands as asked (family, type, variant, state, holders, temper, band): {stood} of {asked} on {worlds} worlds");
 
         // A want its own set bars: the set fails by name, the world is never built.

@@ -26,7 +26,7 @@ public partial class SurfaceTest
     async Task TypedChecks(string family, params string[] types)
     {
         var rand = new Random();
-        int worlds = 0, sited = 0, loadLayouts = 0, roads = 0, shared = 0, onGround = 0, walks = 0, walked = 0, junctions = 0, joined = 0;
+        int worlds = 0, rolled = 0, sited = 0, loadLayouts = 0, roads = 0, shared = 0, onGround = 0, walks = 0, walked = 0, junctions = 0, joined = 0;
         float worstOff = 0f, worstGrade = 0f;
         string worstAt = "", firstOn = "", offAt = "";
         var bad = new List<string>();
@@ -36,17 +36,23 @@ public partial class SurfaceTest
         {
             for (int k = 0; k < 3; k++)
             {
-                // (The first an arid world, where the biggest of a type finds dry ground: on a temperate one it gives way to a smaller.)
+                // (The first an arid world, where the biggest of a type finds dry ground.)
                 // (On a world someone lived on: nobody built one anywhere else.)
                 // (Each its type, wanted by its world's set.)
+                // (A world with no ground for the type asked fails its build by name: the next world of its kind is tried, four at most.)
                 var want = new PlaceWant(family) { Type = types[k % types.Length] };
-                (PlanetSpec spec, BuildContext context) = Wanting(rand, k == 0 ? Archetype.Arid : Archetype.Temperate, 0, want).First(w => PlanetWorld.ProfileFor(w.Spec).Inhabited);
                 // (The first world's airport with its second runway, so the junction is always looked at.)
                 if (k == 0) PlaceTypes.Always.Add("crosswind"); else PlaceTypes.Always.Remove("crosswind");
                 worlds++;
-                PlanetWorld w;
-                try { w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, context)); }
-                catch (InvalidOperationException e) { notes.Add(e.Message); continue; }
+                PlanetWorld w = null;
+                foreach (var (s, c) in Wanting(rand, k == 0 ? Archetype.Arid : Archetype.Temperate, 0, want).Where(x => PlanetWorld.ProfileFor(x.Spec).Inhabited).Take(4))
+                {
+                    rolled++;
+                    try { w = await Task.Run(() => PlanetWorld.Build(s, Main.Catalog, c)); break; }
+                    catch (InvalidOperationException e) { notes.Add(e.Message); }
+                }
+                if (w == null) continue;
+                PlanetSpec spec = w.Spec;
                 loadLayouts += w.Pois.Count(p => p.Whole != null && p.Layout != null);
                 TypedPlace place = w.Pois.Select(p => p.Whole).FirstOrDefault(t => t != null);
                 sited++;
@@ -180,7 +186,7 @@ public partial class SurfaceTest
         finally { PlaceTypes.Always.Remove("crosswind"); }
         foreach (string n in notes) GD.Print($"      {n}");
         foreach (string b in bad.Distinct().Take(8)) GD.Print($"      {b}");
-        Check(sited == worlds, $"a {family} sited on {sited} of {worlds} fresh worlds");
+        Check(sited == worlds, $"a {family} sited on {sited} of {worlds} fresh worlds, as asked ({rolled} rolled)");
         Check(loadLayouts == 0, $"its share of a new world's load is no layouts: {loadLayouts} made while the worlds loaded");
         Check(roads == sited, $"the world's road comes to its gate on {roads} of {sited}");
         Check(worstOff < 1.01f && worstGrade < 0.35f, $"graded: the ground across it within {worstOff:F2} m of its level{(worstOff >= 1.01f ? $" (at {offAt})" : "")}, the run out to the land at most {worstGrade:P0} steeper than the land's own ({worstAt})");

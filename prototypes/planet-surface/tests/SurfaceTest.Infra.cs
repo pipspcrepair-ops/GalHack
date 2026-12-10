@@ -1588,7 +1588,8 @@ public partial class SurfaceTest
     async Task BlastChecks()
     {
         {
-            var (spec, context) = Wanting(new Random(), Archetype.Temperate, 0, new PlaceWant("blast_crater")).First();
+            // (On a world someone lived on: a blast's ring is of their ruins.)
+            var (spec, context) = Wanting(new Random(), Archetype.Temperate, 0, new PlaceWant("blast_crater")).First(w => PlanetWorld.ProfileFor(w.Spec).Inhabited);
             PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, context);
             PoiSite crater = w.Pois.FirstOrDefault(p => p.GroundZero != null);
             if (crater == null) { Fail("no blast site to check"); return; }
