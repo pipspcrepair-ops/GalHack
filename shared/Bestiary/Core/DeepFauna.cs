@@ -50,10 +50,6 @@ public sealed class DeepFauna
     public int Band(int depth) => depth < _data.Deep.Depth.PaleFrom ? 0 : depth < _data.Deep.Depth.BlindFrom ? 1 : 2;
 
     /// <summary>
-    /// The species that fills a role in this kind of place at this depth. Nesters (and wreck
-    /// nesters) grow with depth within a band: the same species, bigger and tougher further down.
-    /// </summary>
-    /// <summary>
     /// Which of a world's several kinds for each role a place draws (0 to 2, set by the place from its
     /// seed): one world's places differ from each other, not one creature per job on the whole world.
     /// </summary>
@@ -69,10 +65,11 @@ public sealed class DeepFauna
     public bool Vacuum;
 
     /// <summary>
-    /// A creature the world has no air for (on a world with none, all but a sealed body or a machine: what its roster keeps there), or an
-    /// insect-bodied one it has no air or warmth for (a swarm's own excepted).
+    /// A creature the world has no air for, by its surface's own rule (Bestiary.FitToWorld; people go in vacuum dress): on a world with
+    /// none, any animal but a sealed body or a machine; or an insect-bodied one it has no air or warmth for (a swarm's own excepted).
+    /// Nothing it forbids is ever handed out (<see cref="For"/>, <see cref="Holding"/>): what fills a place, a cave or a tunnel has none to put down.
     /// </summary>
-    public bool Forbids(Species s) => Vacuum && !s.Hardened && !s.Mechanical || !Insects && !InsectsDefend && Insect(s.Form);
+    bool Forbids(Species s) => Vacuum && s.Figure == null && !s.Hardened && !s.Mechanical || !Insects && !InsectsDefend && Insect(s.Form);
 
     /// <summary>The bodies a place's insects come in: they crawl its walls and keep to themselves.</summary>
     public static bool Insect(string form) => form is "creeper" or "ducteel" or "mossgrub" or "scrapper" or "skitterer";
@@ -80,7 +77,14 @@ public sealed class DeepFauna
     /// <summary>The insect bodies that crawl walls and ceilings (the crawler rig): what a passive insect comes as.</summary>
     static readonly List<string> CrawlingInsects = new() { "creeper", "ducteel", "scrapper" };
 
-    public Species For(DeepRole role, PoiTheme theme, int depth, bool infested = false)
+    /// <summary>
+    /// The species that fills a role in this kind of place at this depth, none where the world forbids it. Nesters (and wreck
+    /// nesters) grow with depth within a band: the same species, bigger and tougher further down.
+    /// </summary>
+    public Species For(DeepRole role, PoiTheme theme, int depth, bool infested = false) => RollFor(role, theme, depth, infested) is var s && Forbids(s) ? null : s;
+
+    /// <summary>The species rolled for a role, whether or not the world keeps it (<see cref="For"/> hands out only what it does).</summary>
+    Species RollFor(DeepRole role, PoiTheme theme, int depth, bool infested)
     {
         DepthRules dr = _data.Deep.Depth;
         depth = Math.Clamp(depth, 0, dr.MaxLevel);
@@ -89,7 +93,7 @@ public sealed class DeepFauna
         string key = $"{role}/{theme}/{band}/{(infested ? 1 : 0)}/{(scales ? depth : -1)}/{Variant}";
         if (_cache.TryGetValue(key, out Species cached)) return cached;
         int floor = BandFloor(band);
-        Species s = scales && depth != floor ? Deeper(For(role, theme, floor, infested), depth) : Roll(role, theme, band, scales ? floor : depth, infested);
+        Species s = scales && depth != floor ? Deeper(RollFor(role, theme, floor, infested), depth) : Roll(role, theme, band, scales ? floor : depth, infested);
         _cache[key] = s;
         return s;
     }
@@ -121,10 +125,11 @@ public sealed class DeepFauna
 
     /// <summary>
     /// One of a place's holders (a machine, a twisted beast, a Hollow, one of the fall's own) given
-    /// a job in it: the same body, a copy of its own, with the role's senses and reach. Once each.
+    /// a job in it: the same body, a copy of its own, with the role's senses and reach. Once each. None where the world forbids it.
     /// </summary>
     public Species Holding(Species s, DeepRole role, PoiTheme theme)
     {
+        if (Forbids(s)) return null;
         if (_holding.TryGetValue((s.Id, role, theme), out Species found)) return found;
         Species One(Species x)
         {
@@ -303,6 +308,7 @@ public sealed class DeepFauna
     /// </summary>
     public Species Indoor(Species s)
     {
+        if (s == null) return null; // (none handed out)
         if (s.Figure != null || s.Passive) return s;
         float h = s.BodyHeight;
         if (h >= IndoorMin && h <= IndoorMax) return s;

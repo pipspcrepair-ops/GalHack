@@ -36,9 +36,9 @@ public static class CaveFauna
         }
         if (floors.Count == 0) return made;
 
-        // Moss on the floor; its grazers and the ceiling's crawlers none where the world keeps no insects and they come as one.
+        // Moss on the floor and its grazers, and the ceiling's crawlers: none where the world keeps none (DeepFauna.For).
         Species grazer = fauna.For(DeepRole.Subsister, PoiTheme.Natural, depth);
-        if (!fauna.Forbids(grazer))
+        if (grazer != null)
         {
             floors.RemoveAll(f => !Roomy(space, SpaceMath.Center(f), grazer));
             if (floors.Count == 0) return made;
@@ -65,8 +65,8 @@ public static class CaveFauna
             sim.Colonies.Add(colony);
         }
         Species crawler = fauna.For(DeepRole.Crawler, PoiTheme.Natural, depth);
-        if (fauna.Forbids(crawler)) crawlers = 0;
-        ceilings.RemoveAll(k => !Roomy(space, SpaceMath.Center(k) + Vector3.Down, crawler));
+        if (crawler == null) crawlers = 0;
+        else ceilings.RemoveAll(k => !Roomy(space, SpaceMath.Center(k) + Vector3.Down, crawler));
         var taken = new List<Vector3>();
         for (int i = 0; i < crawlers && ceilings.Count > 0; i++)
         {
@@ -83,7 +83,7 @@ public static class CaveFauna
         if (dark is { Count: > 0 } && rng.Chance(0.7f))
         {
             Species kind = dark[rng.Int(0, dark.Count - 1)];
-            if (fauna.Indoor(fauna.Holding(kind, DeepRole.Lurker, PoiTheme.Natural)) is { } sized && fauna.Fitted(sized, 4f, 3.2f) is { } sp && !fauna.Forbids(sp) && (sp.Figure != null || sp.BodyHeight >= DeepFauna.IndoorMin - 0.05f))
+            if (fauna.Indoor(fauna.Holding(kind, DeepRole.Lurker, PoiTheme.Natural)) is { } sized && fauna.Fitted(sized, 4f, 3.2f) is { } sp && (sp.Figure != null || sp.BodyHeight >= DeepFauna.IndoorMin - 0.05f))
             {
                 var room = floors.FindAll(f => Roomy(space, SpaceMath.Center(f), sp));
                 if (room.Count > 0)

@@ -57,8 +57,14 @@ public partial class Underworld : Node3D
 
     IEnumerable<Spot> Spots => _networks?.SelectMany(n => n.Spots.Values) ?? Enumerable.Empty<Spot>();
 
-    /// <summary>The longest one look over the networks took on the main thread, ms (tests).</summary>
+    /// <summary>The longest one look over the networks took on the main thread, ms, and that look's parts (tests).</summary>
     public double WorstMs { get; private set; }
+    public string WorstSplit { get; private set; } = "";
+
+    // The look's parts so far, ms: starting a cell's fill, standing a sim up.
+    double _startMs, _raiseMs;
+    bool _firstRaise;
+    static int _raisedEver; // (sims stood up in this process: the first pays for the code's first run)
 
     public override void _PhysicsProcess(double delta)
     {
@@ -67,8 +73,13 @@ public partial class Underworld : Node3D
         if (_timer > 0) return;
         _timer = 1.0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        int gcs = GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2);
+        (_startMs, _raiseMs, _firstRaise) = (0, 0, false);
         Look();
-        WorstMs = Math.Max(WorstMs, clock.Elapsed.TotalMilliseconds);
+        double ms = clock.Elapsed.TotalMilliseconds;
+        if (ms <= WorstMs) return;
+        WorstMs = ms;
+        WorstSplit = $"scan {ms - _startMs - _raiseMs:F2}, start {_startMs:F2}, raise {_raiseMs:F2} ms; {GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2) - gcs} collections; {Spots.Count()} cells filled{(_firstRaise ? "; the process's first sim stood up" : "")}";
     }
 
     void Look()
@@ -90,7 +101,7 @@ public partial class Underworld : Node3D
         {
             var (at, d) = PlaceFauna.Nearest(Zone.Planet, Canon(spot.Anchor), on);
             if (spot.Site != null && d > free) { spot.Site.QueueFree(); spot.Site = null; standing--; }
-            else if (!raised && spot.Site == null && spot.Filling is { IsCompleted: true } && spot.Sim != null && d < stand && standing < MostStanding && spot.Made.Count > 0) { Raise(spot, at); standing++; raised = true; }
+            else if (!raised && spot.Site == null && spot.Filling is { IsCompleted: true } && spot.Sim != null && d < stand && standing < MostStanding && spot.Made.Count > 0) { long t = System.Diagnostics.Stopwatch.GetTimestamp(); Raise(spot, at); _raiseMs += System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds; standing++; raised = true; }
             else if (spot.Site != null) spot.Site.Position = at;
         }
         if (Spots.Any(s => s.Filling is { IsCompleted: false })) return;
@@ -107,7 +118,10 @@ public partial class Underworld : Node3D
                 if (d < best) { best = d; next = (n, key); }
             }
         }
-        if (next is { } pick) Start(pick.Item1, pick.Item2);
+        if (next is not { } pick) return;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        Start(pick.Item1, pick.Item2);
+        _startMs += System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
     }
 
     bool Reported(Exception e)
@@ -151,6 +165,7 @@ public partial class Underworld : Node3D
 
     void Raise(Spot spot, Vector3 at)
     {
+        _firstRaise |= _raisedEver++ == 0;
         spot.Site = DeepSite.Create(Zone.Wildlife, spot.Sim, "Under");
         AddChild(spot.Site);
         spot.Site.GlobalPosition = at;
