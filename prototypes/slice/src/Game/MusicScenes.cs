@@ -59,10 +59,10 @@ public static class MusicScenes
 
     public static float TechOf(TechLevel level) => level switch { TechLevel.Low => 0.1f, TechLevel.High => 0.9f, _ => 0.5f };
 
-    /// <summary>The fixed facts of the world being played.</summary>
+    /// <summary>The fixed facts of the world the listener is on.</summary>
     public static MusicWorld WorldOf(Game game)
     {
-        var planet = game.Surface.Planet;
+        var planet = game.Local.Body.Zone.Planet;
         WorldMap map = planet.Map;
         float heat = 0f, damp = 0f;
         int cells = map.Temperature.Length, step = Math.Max(1, cells / 512), count = 0;
