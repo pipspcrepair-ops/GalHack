@@ -63,8 +63,6 @@ public partial class Underworld : Node3D
 
     // The look's parts so far, ms: starting a cell's fill, standing a sim up.
     double _startMs, _raiseMs;
-    bool _firstRaise;
-    static int _raisedEver; // (sims stood up in this process: the first pays for the code's first run)
 
     public override void _PhysicsProcess(double delta)
     {
@@ -74,12 +72,12 @@ public partial class Underworld : Node3D
         _timer = 1.0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         int gcs = GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2);
-        (_startMs, _raiseMs, _firstRaise) = (0, 0, false);
+        (_startMs, _raiseMs) = (0, 0);
         Look();
         double ms = clock.Elapsed.TotalMilliseconds;
         if (ms <= WorstMs) return;
         WorstMs = ms;
-        WorstSplit = $"scan {ms - _startMs - _raiseMs:F2}, start {_startMs:F2}, raise {_raiseMs:F2} ms; {GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2) - gcs} collections; {Spots.Count()} cells filled{(_firstRaise ? "; the process's first sim stood up" : "")}";
+        WorstSplit = $"scan {ms - _startMs - _raiseMs:F2}, start {_startMs:F2}, raise {_raiseMs:F2} ms; {GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2) - gcs} collections; {Spots.Count()} cells filled";
     }
 
     void Look()
@@ -165,7 +163,6 @@ public partial class Underworld : Node3D
 
     void Raise(Spot spot, Vector3 at)
     {
-        _firstRaise |= _raisedEver++ == 0;
         spot.Site = DeepSite.Create(Zone.Wildlife, spot.Sim, "Under");
         AddChild(spot.Site);
         spot.Site.GlobalPosition = at;
