@@ -38,7 +38,7 @@ public partial class IncidentalTest : Node
     int _withTown, _people, _threats, _ambient, _cells, _pockets, _ruinsFilled, _wrecksFilled, _moons, _moonsWithUnder;
     readonly Dictionary<string, int> _kinds = new();
     /// <summary>Each world's own underworld serving its own list, and each world's caves by its air: what was seen, and what was wrong.</summary>
-    readonly List<string> _own = new(), _notOwn = new(), _airless = new(), _airlessWrong = new(), _living = new(), _livingWrong = new();
+    readonly List<string> _own = new(), _notOwn = new(), _airless = new(), _airlessWrong = new(), _living = new(), _livingWrong = new(), _airlessUnder = new(), _airlessUnderWrong = new();
 
     public override void _Ready()
     {
@@ -78,8 +78,14 @@ public partial class IncidentalTest : Node
         Check(_airless.Count > 0 && _airlessWrong.Count == 0 && _living.Count > 0 && _livingWrong.Count == 0, !airless || !living
             ? $"caves take their life from the world's roster: SET-UP MISS, {(airless ? "" : "no airless world reached")}{(airless || living ? "" : ", ")}{(living ? "" : "no world with life reached")}"
             : $"caves take their life from the world's roster: on an airless world the searches run and nothing that breathes is put in them ({string.Join("; ", _airless.Concat(_airlessWrong))}); the same path fills a world with life's ({string.Join("; ", _living.Concat(_livingWrong))})");
+        Check(_airlessUnder.Count > 0 && _airlessUnderWrong.Count == 0, _airlessUnder.Count + _airlessUnderWrong.Count == 0
+            ? "under an airless world nothing breathes but what its surface keeps: SET-UP MISS, no airless world reached"
+            : $"under an airless world nothing breathes but what its surface keeps (people in vacuum dress, sealed bodies, machines): {string.Join("; ", _airlessUnder.Concat(_airlessUnderWrong))}");
         foreach (int x in BareMoon()) yield return x;
     }
+
+    /// <summary>What breathes, by the surface's own rule for a world with no air (Bestiary.FitToWorld, PeopleGenerator's vacuum dress): an animal that is neither sealed nor a machine.</summary>
+    static bool Breathes(Species s) => s.Figure == null && !s.Hardened && !s.Mechanical;
 
     /// <summary>A world's undergrounds, ruins, wrecks and caves; then, for the run's own world, its moon's.</summary>
     IEnumerable<int> OneWorld(WorldChoice pinned, bool toMoon)
@@ -156,9 +162,13 @@ public partial class IncidentalTest : Node
         foreach (int x in CaveSeat.Into(game, back, tried)) { game.Suit.Vitals.Health = max; yield return x; }
         bool roster = w.Places.Fauna?.Life == w.Wildlife.Life;
         List<Wildlife.Creature> lives = w.Wildlife.Sites.Where(s => s.GetParent() == w.Caves).SelectMany(s => s.Sim.Creatures).Where(c => !c.Removed).ToList();
-        int breathing = lives.Count(c => !c.Species.Hardened && !c.Species.Mechanical);
+        int breathing = lives.Count(c => Breathes(c.Species));
         string seen = $"{tag}: {(roster ? "its roster's" : "NOT its roster's")} deep fauna, {w.Caves.Searched - searched} searches from {tried.Count} chambers, {w.Caves.Found - found} caves filled ({w.Caves.Found} on the world), {lives.Count} living in them, {breathing} breathing";
-        if (!w.HasAir) (roster && w.Caves.Searched > searched && breathing == 0 ? _airless : _airlessWrong).Add(seen);
+        if (!w.HasAir)
+        {
+            (roster && w.Caves.Searched > searched && breathing == 0 ? _airless : _airlessWrong).Add(seen);
+            (breathing == 0 ? _airlessUnder : _airlessUnderWrong).Add($"{tag}: {lives.Count} in its caves, {breathing} breathing");
+        }
         else (roster && w.Caves.Found > 0 && lives.Count > 0 ? _living : _livingWrong).Add(seen); // (filled now or as the sleeper came by before)
         GD.Print($"  ({seen})");
         game.Survivor.PlaceOutside(new System.Numerics.Vector3(back.X, back.Y + 0.2f, back.Z));
@@ -234,7 +244,16 @@ public partial class IncidentalTest : Node
         Check(budget, $"{tag}: every cell keeps its budget ({IncidentalFauna.Budget}: people {IncidentalFauna.PeopleMax}, threats {IncidentalFauna.ThreatMax}, vermin {IncidentalFauna.AmbientMax})");
         int inPocket = all.Count(m => !air.Contains(m.Cell) || !built.Open.Contains(m.Cell));
         Check(inPocket == 0, $"{tag}: nobody in a sealed pocket or in rock ({all.Count} creatures, {pocket} sealed open cells)");
-        Check(air.Count > 0 && all.Count(m => m.Role == IncidentalFauna.Role.Ambient) > 0, $"{tag}: something lives in the drains ({air.Count} open cells) ({all.Count} in {_cells} cells so far: {string.Join(", ", all.GroupBy(m => m.Net).Select(g => $"{g.Key} {g.Count()}"))})");
+        // Vermin where the world's roster has any (a world with no air has none: they breathe).
+        bool vermin;
+        lock (deep.Lock) vermin = deep.Fauna.For(DeepRole.Subsister, PoiTheme.Industrial, 1) != null;
+        int ambient = all.Count(m => m.Role == IncidentalFauna.Role.Ambient);
+        Check(air.Count > 0 && all.Count > 0 && ambient > 0 == vermin, $"{tag}: something lives in the drains ({air.Count} open cells) ({all.Count} in {_cells} cells so far: {string.Join(", ", all.GroupBy(m => m.Net).Select(g => $"{g.Key} {g.Count()}"))}; {ambient} vermin, {(vermin ? "its roster has some" : "its roster has none")})");
+        if (!game.Zone.HasAir)
+        {
+            int breathing = all.Count(m => Breathes(m.Creature.Species));
+            (breathing == 0 ? _airlessUnder : _airlessUnderWrong).Add($"{tag}: {all.Count} in its underworld's cells, {breathing} breathing{(breathing > 0 ? $" (e.g. {all.First(m => Breathes(m.Creature.Species)).Creature.Species.CommonName})" : "")}");
+        }
     }
 
     static PlanetSurface.World.PlanetWorld planet(Game.Game g) => g.Zone.Planet;
@@ -303,7 +322,7 @@ public partial class IncidentalTest : Node
         int made = game.Zone.Underworld.All.Count();
         Check(game.Zone.Underworld.Standing > 0, $"{tag}: a sim stands near the way in ({game.Zone.Underworld.Standing} standing, {made} filled in {watch.Elapsed.TotalSeconds:F1} s)");
         for (int i = 0; i < 300; i++) yield return 0;
-        Check(game.Zone.Underworld.WorstMs < 8.0, $"{tag}: the main thread's look over the network took {game.Zone.Underworld.WorstMs:F2} ms at worst");
+        Check(game.Zone.Underworld.WorstMs < 8.0, $"{tag}: the main thread's look over the network took {game.Zone.Underworld.WorstMs:F2} ms at worst ({game.Zone.Underworld.WorstSplit})");
         Check(game.Zone.Underworld.Standing <= 3, $"{tag}: at most three cells stand at once ({game.Zone.Underworld.Standing})");
     }
 
