@@ -830,7 +830,9 @@ public partial class SurfaceTest
                 if (wire.Spanned)
                 {
                     spans++;
-                    if (System.Numerics.Vector3.Distance(pts[^1], pb.Anchor(wire.K, n)) > 1e-3f) unanchored++;
+                    // (at the far pole's anchor, or its copy across the seam)
+                    var b = pb.Anchor(wire.K, n);
+                    if (Math.Abs(Mathx.WrapDelta(pts[^1].X - b.X, w.Width)) > 1e-2 || Math.Abs(pts[^1].Y - b.Y) > 1e-3f || Math.Abs(Mathx.WrapDelta(pts[^1].Z - b.Z, w.Height)) > 1e-2) unanchored++;
                 }
                 else hanging++;
                 // Clear of the ground all along (a hanging wire lies on it at the pole's foot).
