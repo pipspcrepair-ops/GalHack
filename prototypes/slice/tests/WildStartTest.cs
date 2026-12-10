@@ -65,7 +65,7 @@ public partial class WildStartTest : Node
         WorldChoice world = game.World;
         GD.Print($"-- {world} --");
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 120)
+        while (!game.Playing && watch.Elapsed.TotalSeconds < 120)
         {
             if (game.Zone != null && game.Zone.IsBuilt && game.Bunker == null) break; // (no world till the start is found, on a worker)
             yield return 0;

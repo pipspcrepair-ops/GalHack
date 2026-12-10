@@ -107,6 +107,23 @@ public partial class StartTest : Node
             yield return 0;
         }
 
+        // A world whose build throws ends the wait on it by name, not by the clock (a want with no ground: a band a metre wide).
+        {
+            var game = new Game.Game { Interactive = false, World = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("survivor_town") { To = 1f } } } };
+            AddChild(game);
+            var watch = Stopwatch.StartNew();
+            string said = null;
+            while (said == null && watch.Elapsed.TotalSeconds < 120)
+            {
+                try { if (game.Playing) break; }
+                catch (InvalidOperationException e) { said = e.Message; }
+                yield return 0;
+            }
+            Check(said?.Contains("and none stands") == true, $"a world whose build throws ends the wait on it by name in {watch.Elapsed.TotalSeconds:F0} s ({said ?? $"still {game.Phase}"})");
+            game.QueueFree();
+            yield return 0;
+        }
+
         // The worlds: the run's, then more of its kind rolled from it.
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList();
         // --compare-place (with --place=FAMILY): each world loaded twice, without the wanted place and then with it.
@@ -316,7 +333,7 @@ public partial class StartTest : Node
         seeds.Add(world.Seed);
         GD.Print($"-- {world} --");
         var watch = Stopwatch.StartNew();
-        while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 120)
+        while (!game.Playing && watch.Elapsed.TotalSeconds < 120)
         {
             if (game.Zone != null && game.Zone.IsBuilt && game.Bunker == null) break; // no start site: Woke never comes (and no world at all till the start is found, on a worker)
             yield return 0;

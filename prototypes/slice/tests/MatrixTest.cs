@@ -220,7 +220,7 @@ public partial class MatrixTest : Node
         AddChild(game);
         yield return 0;
         var watch = Stopwatch.StartNew();
-        while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 150)
+        while (!game.Playing && watch.Elapsed.TotalSeconds < 150)
         {
             if (game.Zone != null && game.Zone.IsBuilt && game.Bunker == null) break; // (no world till the start is found, on a worker)
             yield return 0;

@@ -65,7 +65,7 @@ public partial class ClimateTest : Node
         AddChild(_game);
         _play = new Playthrough(_game);
         _drive = _play.Drive;
-        while (_game.Phase != Phase.Playing) yield return 0;
+        while (!_game.Playing) yield return 0;
         if (Zone.Weather.Bridge != null) Zone.Weather.Bridge.Calm = true;
         Zone.Weather.Sim?.Snap(WeatherKind.Clear); // an airless world has no weather
         Zone.Wildlife.Frozen = true;

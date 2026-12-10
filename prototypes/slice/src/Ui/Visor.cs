@@ -168,6 +168,11 @@ public partial class Visor : CanvasLayer
         if (_hud.Size.Y < 100f) return; // headless: no window to draw on
         float s = S;
         Vector2 size = _hud.Size;
+        if (Game.Fault != null)
+        {
+            Banner("PLANET FAILED", Game.Fault.Message, C.Danger);
+            return;
+        }
         if (Game.Phase == Phase.Generating)
         {
             Banner("GENERATING PLANET", Game.World == null ? "" : $"{Game.World.Name} · seed {Game.World.Seed}", C.Accent);

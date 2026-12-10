@@ -77,7 +77,7 @@ public partial class GunFeelTest : Node
         AddChild(_game);
         _play = new Playthrough(_game);
         _drive = _play.Drive;
-        while (_game.Phase != Phase.Playing) yield return 0;
+        while (!_game.Playing) yield return 0;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _drive.UntilPlaying()) yield return x;

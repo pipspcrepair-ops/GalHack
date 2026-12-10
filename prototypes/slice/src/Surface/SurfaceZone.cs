@@ -221,6 +221,9 @@ public partial class SurfaceZone : Node3D
 
     public bool IsBuilt => Planet != null;
 
+    /// <summary>Why its world's build threw (null while it builds, and once it is built).</summary>
+    public Exception BuildFault => _building is { IsFaulted: true } b ? b.Exception.InnerException : null;
+
     /// <summary>Bodies that have gone round the map so far, one at a time (<see cref="Wrap"/>; tests read it).</summary>
     public int Wraps { get; private set; }
 
@@ -361,7 +364,6 @@ public partial class SurfaceZone : Node3D
     /// <summary>Setting the world up on the main thread, a piece at a time (each piece's name as it is done).</summary>
     IEnumerable<string> Arriving()
     {
-        if (_building.IsFaulted) throw new InvalidOperationException("the planet failed to build", _building.Exception);
         Planet = _building.Result;
         _building = null;
         if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
@@ -630,7 +632,7 @@ public partial class SurfaceZone : Node3D
     {
         if (_building != null)
         {
-            if (_building is not { IsCompleted: true, IsCanceled: false }) return;
+            if (!_building.IsCompletedSuccessfully) return; // a build that threw holds its BuildFault for whoever waits on it
             Arrive();
         }
         if (!Arrived) return;

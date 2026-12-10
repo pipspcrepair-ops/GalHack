@@ -86,7 +86,7 @@ public partial class WildlifeTest : Node
         GD.Print($"-- {world} --");
         var watch = Stopwatch.StartNew();
         bool spawned = false;
-        while (game.Phase != Phase.Playing && watch.Elapsed.TotalSeconds < 150)
+        while (!game.Playing && watch.Elapsed.TotalSeconds < 150)
         {
             if (!spawned && game.Zone?.Wildlife?.Sim is WildSim first)
             {

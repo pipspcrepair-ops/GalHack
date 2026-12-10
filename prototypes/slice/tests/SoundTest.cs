@@ -67,7 +67,7 @@ public partial class SoundTest : Node
         AddChild(_game);
         _play = new Playthrough(_game);
         _drive = _play.Drive;
-        while (_game.Phase != Phase.Playing) yield return 0;
+        while (!_game.Playing) yield return 0;
         Zone.Weather.Bridge.Calm = true;
         Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Zone.Wildlife.Frozen = true;

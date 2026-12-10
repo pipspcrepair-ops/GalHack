@@ -74,6 +74,12 @@ public partial class Game : Node3D
     public Camera3D Camera { get; private set; }
     public Phase Phase { get; private set; } = Phase.Generating;
 
+    /// <summary>Why the world never came up: its start's search or its build threw. Generating ends with it (nothing waits on).</summary>
+    public Exception Fault { get; private set; }
+
+    /// <summary>Whether play has begun; a wait on it ends with the world's <see cref="Fault"/>, by name, the moment there is one.</summary>
+    public bool Playing => Phase == Phase.Playing || (Fault is { } f ? throw new InvalidOperationException($"the world never came up: {f.Message}", f) : false);
+
     /// <summary>Every sleeper in the game (ARCHITECTURE.md rule 4), made by <see cref="AddSleeper"/>, the local one first.</summary>
     public IReadOnlyList<Sleeper> Sleepers => _sleepers;
     readonly List<Sleeper> _sleepers = new();
@@ -276,11 +282,20 @@ public partial class Game : Node3D
         _finding = System.Threading.Tasks.Task.Run(world.Place);
     }
 
+    /// <summary>The world won't come up: the fault is kept and said once, and the game stays where it was.</summary>
+    void Failed(Exception fault)
+    {
+        Fault = fault;
+        GD.PushError($"the world never came up: {fault}");
+    }
+
     /// <summary>The start found (<see cref="Place"/>): its world generated there, and everything that lives in it.</summary>
     void Made()
     {
-        Place = _finding.GetAwaiter().GetResult(); // a search that failed throws here, as it would have on the main thread
+        System.Threading.Tasks.Task<PlanetSurface.World.StartPlace> found = _finding;
         _finding = null;
+        if (found.IsFaulted) { Failed(found.Exception.InnerException); return; }
+        Place = found.Result;
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Game = this, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
@@ -522,7 +537,8 @@ public partial class Game : Node3D
         }
         if (Phase == Phase.Generating)
         {
-            if (Zone.IsBuilt) Waking();
+            if (Fault == null && Zone.BuildFault is { } fault) Failed(fault);
+            else if (Zone.IsBuilt) Waking();
             return;
         }
         Controls c = Controls;
