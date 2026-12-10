@@ -114,7 +114,7 @@ public partial class ScavTest : Node
     IEnumerable<int> Round(Action<bool> found)
     {
         const string family = "survivor_town";
-        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_rounds++) with { Places = new[] { new PlanetSurface.Skies.PlaceWant(family) } }; // the run's world, then more of its kind
+        WorldChoice world = WorldChoice.Tested.Rerolls().ElementAt(_rounds++) with { Places = new[] { new PlanetSurface.Skies.PlaceWant(family) { Mood = Mood.Wary } } }; // the run's world, then more of its kind (its town wary, not raiders: raiders go on no runs)
         _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);
@@ -132,11 +132,9 @@ public partial class ScavTest : Node
 
     IEnumerable<int> Runs(string family, Action<bool> found)
     {
-        // (One not held by raiders: their people are all raiders, and raiders do not go on runs.)
-        var site = _game.Zone.Planet.Pois.Where(s => s.Family.Id == family).Take(4).Where(s => s.Instance?.Townsfolk != null).OrderBy(s => s.Instance.Mood == Mood.Hostile ? 1 : 0).FirstOrDefault();
+        var site = PlaceSeat.Wanted(_game, family);
         _tried.Add(_game.World.ToString());
-        if (site == null) { GD.Print($"  (no {family} with people on this world: on to the next)"); yield break; }
-        if (site.Instance.Mood == Mood.Hostile) site.Instance.Mood = Mood.Wary;
+        if (site?.Instance?.Townsfolk == null) { Fail($"the {family} its start wanted stands with people ({_game.World})"); yield break; }
         Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
@@ -144,7 +142,6 @@ public partial class ScavTest : Node
         Place place = _game.Zone.Places.PlaceOf(site);
         Town town = place?.Memory.Town;
         if (town == null) { GD.Print("  (the settlement never stood with its people)"); yield break; }
-        if (town.Memory.Mood == Mood.Hostile) town.Memory.Mood = Mood.Wary;
         for (int i = 0; i < 900 && town.People.Any(p => p.Looks == null || !p.Dead && p.View == null); i++) { TopUp(); yield return 0; }
         var runners = town.People.Where(Scavenger).ToList();
         if (runners.Count == 0) { GD.Print($"  (none of its {town.People.Count} go on runs: jobs {string.Join(", ", town.People.GroupBy(p => p.Job).Select(g => $"{g.Count()} {g.Key}"))})"); yield break; }

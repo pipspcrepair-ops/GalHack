@@ -68,6 +68,9 @@ public partial class PlacePeopleTest : FocusScene
         game.Zone.Wildlife.Frozen = true;
         foreach (int x in ToolInHand(play)) yield return x;
         for (var rolled = System.Diagnostics.Stopwatch.StartNew(); rolled.Elapsed.TotalSeconds < 60 && town.People.Any(p => p.Looks == null);) yield return 0; // (rolled on a worker: by the clock)
+        // (Its own rolled carriers would rise as Husks among the scenes below, alone with someone, and a guard's gun goes up at one.)
+        GD.Print($"  (TEST: its {town.CarriersAtStart} rolled carriers made clean: no Husk rises here but the one the carrier scene makes)");
+        foreach (Town.Person q in town.People) q.Carrier = false;
 
         // Ten seconds among them: they go about their day, and what their bodies say changes cleanly.
         var before = town.People.ToDictionary(q => q, q => q.Pos);
