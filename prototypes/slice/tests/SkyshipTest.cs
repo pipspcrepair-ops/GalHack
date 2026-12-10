@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// random gravities, each built only of the catalogue's blocks as a player builds, passing the player's blueprint
 /// validation and flight standards (lift, push, brake, slide, turn, power, fuel) with a positive lift margin, in the
 /// Freeholder look, never a stock blueprint; losing a thruster costs it what it would cost a player. Then on a fresh
-/// random start world whose own roll gives it a ship (settled, with stops; rolled again while it gives none, or not the role
+/// random start world whose own roll gives it a ship (settled, with two stops or more; rolled again while it gives none, or not the role
 /// --role asks for): the ship is there, generated, flying under its own thrust between at least three places and
 /// landing at one, above the ground and clear of structures, its lights on at night; shot at, it runs; destroyed, it
 /// leaves a wreck with its cargo; and what it costs stays within the frame budget.

@@ -18,8 +18,8 @@ namespace Slice.Places;
 
 /// <summary>
 /// A world's sky (design, "The journey to the core": a start world has a lone trader or scout in its sky). How much traffic a
-/// world has is its own (T2.6; F6 replaces this ruling): one lone ship where its roll is settled and it has stops, none
-/// anywhere else. That ship, one generated Freeholder vessel (<see cref="SmallCraft"/>, never a stock blueprint), takes off
+/// world has is its own (T2.6; F6 replaces this ruling): one lone ship where its roll is settled and it has stops (two at
+/// least, somewhere to fly between), none anywhere else. That ship, one generated Freeholder vessel (<see cref="SmallCraft"/>, never a stock blueprint), takes off
 /// from a settlement or port near the world's start or first point, flies between the world's places and lands at the
 /// inhabited ones for a while, a scout circling the places it looks at on the way. Its lights are on at night; far off it is
 /// drawn as a cheap stand-in. Trading at its stops waits for the trade system: <see cref="Stopped"/> is where that hooks in.
@@ -133,7 +133,7 @@ public partial class SkyTraffic : Node
         _rng = new Random(unchecked((int)(seed ^ (seed >> 32)) ^ 0x5c1f7));
         _start = Zone.Places.NearestPoint(Zone.Start); // where the world's sleeper is (its start's own point before play)
         Stops();
-        if (!Zone.Planet.Reading.Settled || _stops.Count == 0) return; // none: a valid answer
+        if (!Zone.Planet.Reading.Settled || _stops.Count < 2) return; // none: a valid answer
         CraftRole role = _rng.Next(2) == 0 ? CraftRole.Trader : CraftRole.Scout;
         float gravity = Zone.Physics.Zone.Strength;
         Structure s = null;
