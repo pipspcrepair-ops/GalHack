@@ -282,19 +282,12 @@ public partial class Game : Node3D
         _finding = System.Threading.Tasks.Task.Run(world.Place);
     }
 
-    /// <summary>The world won't come up: the fault is kept and said once, and the game stays where it was.</summary>
-    void Failed(Exception fault)
-    {
-        Fault = fault;
-        GD.PushError($"the world never came up: {fault}");
-    }
-
     /// <summary>The start found (<see cref="Place"/>): its world generated there, and everything that lives in it.</summary>
     void Made()
     {
         System.Threading.Tasks.Task<PlanetSurface.World.StartPlace> found = _finding;
         _finding = null;
-        if (found.IsFaulted) { Failed(found.Exception.InnerException); return; }
+        if (found.IsFaulted) { Fault = found.Exception.InnerException; GalHack.Testing.Checks.Fault(World.ToString(), World.Seed, "finding its start", Fault); return; }
         Place = found.Result;
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
@@ -537,7 +530,7 @@ public partial class Game : Node3D
         }
         if (Phase == Phase.Generating)
         {
-            if (Fault == null && Zone.BuildFault is { } fault) Failed(fault);
+            if (Fault == null && Zone.BuildFault is { } fault) Fault = fault; // (the zone has named it)
             else if (Zone.IsBuilt) Waking();
             return;
         }

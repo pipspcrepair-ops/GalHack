@@ -109,6 +109,7 @@ public partial class StartTest : Node
 
         // A world whose build throws ends the wait on it by name, not by the clock (a want with no ground: a band a metre wide).
         {
+            GalHack.Testing.Checks.Plant("and none stands"); // (its fault is the one asked for: heard, not failed)
             var game = new Game.Game { Interactive = false, World = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("survivor_town") { To = 1f } } } };
             AddChild(game);
             var watch = Stopwatch.StartNew();
@@ -119,7 +120,8 @@ public partial class StartTest : Node
                 catch (InvalidOperationException e) { said = e.Message; }
                 yield return 0;
             }
-            Check(said?.Contains("and none stands") == true, $"a world whose build throws ends the wait on it by name in {watch.Elapsed.TotalSeconds:F0} s ({said ?? $"still {game.Phase}"})");
+            Check(said?.Contains("and none stands") == true && GalHack.Testing.Checks.Planted.Count == 1, $"a world whose build throws ends the wait on it by name in {watch.Elapsed.TotalSeconds:F0} s, named once ({said ?? $"still {game.Phase}"}; {GalHack.Testing.Checks.Planted.Count} heard)");
+            GalHack.Testing.Checks.Plant(null);
             game.QueueFree();
             yield return 0;
         }
