@@ -1740,6 +1740,12 @@ GalHack is built in Godot 4 with C#, by a team of AI agents directed by a human 
 - Ship and base blocks merge into one mesh per chunk (reference: 16 × 16 × 16 blocks) with compound box colliders; greebles are instanced; distant ships use simplified meshes.
 - Terrain is a heightfield in the distance and chunked voxels only near players; edits are stored as small change lists (section 10). The far ground is drawn by the GPU, real ground out to about 3 km with no level swaps.
 - Draw distance is one radius round the eye, the same in every direction: half the world's north-south size, a quarter of the way round its globe (2 km on 8 × 4 km, 4 km on 16 × 8 km), up to 7.6 km of land, so no ground is seen twice (owner, 8 Dec; this replaces the 22 Nov acceptance of distant repeats). It is seamless: nothing pops, things fade in by dither near the edge, and with air the far land takes the colour of the sky behind it by the air's own scattering, never a fog wall. On airless worlds the edge is the horizon, and from height its rim is accepted (owner, 8 Dec).
+  - **Worlds feel huge on foot** (owner, 10 Dec):
+    - Terrain hides most of the world at any moment. With no curvature to make a horizon, ridges, valleys and forests do that job, so cresting a rise shows more land.
+    - Places have real gaps between them, so after a long empty stretch the next town is an arrival.
+    - The view is layered: detail close up, a feature in the middle distance, then a hazy giant on the skyline.
+    - Things of known size give the eye a ruler: pylons, roads and railways shrinking into the distance.
+    - Distance takes time: a storm visibly crosses a plain, cloud shadows slide over hills, and a far strike's thunder follows its flash.
 - Trees are drawn out to the detail distance, and a tree distance slider sets it from 300 m up to that limit.
 - Places and ruins are seen from 1,200 m on a planet and 3,000 m in space, Empyrion's defaults, and never less than 600 m and 1,500 m on the lowest preset; a draw-distance slider pushes flora, land, places and ruins toward the horizon (owner, 9 and 17 Nov).
 - Spawning is a fixed game rule, never a player setting; only draw distances are on sliders (owner, 26 Nov).
