@@ -76,11 +76,13 @@ public partial class ZFightTest : Node
         // A place's own meshes against each other, set up directly, on rolls of their own.
         Section = "places";
         PlaceCases(Rolls.From(world.Seed ^ 0x9A7E5));
-        // A city and a capital hulk among the stops, as the zfight view asks (the hulk's pose is the seed's: it seats every place round it).
-        PlanetSurface.Infra.CityPlan.Force = true;
+        // A city and a capital hulk among the stops, as the zfight view asks (the hulk's pose is the seed's: it seats every place round it): the world rolled
+        // crowded, fresh worlds of its kind until the generator plans a city (or the run's set-up misses).
         int hulk = _rng.Next(4);
+        world = CityWorld.Of(world with { Places = new[] { HulkTest.Want(hulk) } }, "z-fighting");
+        if (world == null) yield break;
         GD.Print($"-- the stops drawn again: Screenshot --view=zfight (or zshots) --seed={world.Seed} --hulk={hulk} --");
-        _game = new Game.Game { Interactive = false, World = world with { Places = new[] { HulkTest.Want(hulk) } }, SkipIntro = true };
+        _game = new Game.Game { Interactive = false, World = world, SkipIntro = true };
         AddChild(_game);
         GD.Print($"-- z-fighting, {_game.World} --");
         var drive = new Driver(_game);

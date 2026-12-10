@@ -96,7 +96,7 @@ public static class Sites
             }
         }
         c.Blocks.Object = 0; // (the roads are the place's own)
-        if (!site.Space && SiteRoads.Enabled)
+        if (!site.Space)
             using (Prof.Time("site roads")) SiteRoads.Plan(c, fam, x.Tech ?? (fam.Techs.Count > 0 ? WorldProfile.Parse(fam.Techs[0]) : TechLevel.Mid), e, site.EntranceFacing, x.Runways, x.Wants, x.Doors);
         c.VaultModule = x.VaultModule >= 0 ? x.VaultModule : x.DeepestModule >= 0 ? x.DeepestModule : x.Yard;
         // Levels for the whole site: the union of every building's storeys.

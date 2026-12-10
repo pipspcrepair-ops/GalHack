@@ -47,13 +47,14 @@ public partial class PopRoute : Node
         if (_args.TryGetValue("screen", out string screen)) DisplayServer.WindowSetCurrentScreen(int.Parse(screen)); // --screen=N: full screen on that one
         DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled); // after the move: set before it, a 60 Hz screen ran unsynced
-        // --force-city=1: a city planned on any lived-in world (the city routes' own runs, on fresh seeds).
-        if (_args.ContainsKey("force-city")) PlanetSurface.Infra.CityPlan.Force = true;
         if (_args.TryGetValue("merge", out string mc) && mc == "0") Slice.Places.Place.MergeCubes = false; // --merge=0: places' cubes a mesh a chunk
         if (_args.TryGetValue("deco-shadows", out string ds) && ds == "0") GalHack.Deco.Engine.DecoShadows.On = false; // --deco-shadows=0: every piece casts
         ProcessPhysicsPriority = 100;
         _bare = MemoryCensus.Now(); // the memory check's floor (--only=worlds)
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
+        // --only=city: the world is rolled crowded, as the city routes' own runs ask, and fresh worlds of its kind roll until the generator plans a city (or the run's set-up misses).
+        WorldChoice world = _args.GetValueOrDefault("only", "").Split(',').Contains("city") ? CityWorld.Of(WorldChoice.Tested, "ROUTE city") : WorldChoice.Tested;
+        if (world == null) { SetProcess(false); SetPhysicsProcess(false); Wildlife.Shutdown.Quit(this, 1); return; }
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
         AddChild(_game);
         _drive = new Driver(_game);
         _pacing = new FramePacing { Name = "Pacing", Camera = () => _game.Camera };
@@ -487,7 +488,7 @@ public partial class PopRoute : Node
         ["bike"] = new(88, 350, 220, 150, 60, 21, 10, 20, MoveOffLimit),
         ["fly"] = new(72, 350, 360, 250, 150, 25, 10, 35, MoveOffLimit),
         ["space"] = new(72, 350, 360, 250, 150, 25, 10), // (the fly route's, at a vessel's top speed in space)
-        // The largest city or town (--only=city --force-city=1), from where it stood on the 16 Nov build with the city tricks
+        // The largest city or town (--only=city), from where it stood on the 16 Nov build with the city tricks
         // (seed 550338, a forced city of 200 buildings): it paces at 60 a second (CPU-bound: the places' main-thread work, physics,
         // the renderer, and 110 to 260 MB a second allocated), so these hold it from drifting, not to where it should be.
         // Frames over 16.7 ms mean nothing at 60 a second. Measured: p99 27.0, 27.6, 38.5 ms; frames off the most common 53, 36,

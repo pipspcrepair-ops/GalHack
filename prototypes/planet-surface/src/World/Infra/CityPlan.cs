@@ -69,12 +69,6 @@ public sealed class CityPlan
     /// <summary>A world this crowded before its fall had a city, whatever its layers (a power of ten: 6 is a million).</summary>
     public const int CrowdedFrom = 6;
 
-    /// <summary>Tests and proof frames: plan a city on any lived-in world, whatever its layers; and, if set, how far it fell.</summary>
-    public static bool Force;
-    public static float? ForceFall;
-    /// <summary>Proof frames: build its waterfronts as a world of this tech would.</summary>
-    public static TechLevel? ForceTech;
-
     public double CenterX, CenterZ, Radius;
     /// <summary>Which way from the middle the most water lies (a unit vector; zero with no water near).</summary>
     public double WaterX, WaterZ;
@@ -107,7 +101,7 @@ public sealed class CityPlan
     /// people built under breathable air).
     /// </summary>
     public static bool Wanted(WorldRoll roll, WorldProfile profile, PoiLibrary lib) =>
-        roll != null && (Force || profile?.Population >= CrowdedFrom || roll.Rolled.Any(l => Layers.Contains(l.Id))) && Standing(lib, profile).Count > 0;
+        roll != null && (profile?.Population >= CrowdedFrom || roll.Rolled.Any(l => Layers.Contains(l.Id))) && Standing(lib, profile).Count > 0;
 
     /// <summary>The lot families (tag <c>lot</c>, the ones the planner lays lot by lot) that can stand on a world, by id.</summary>
     static Dictionary<string, FamilyDef> Standing(PoiLibrary lib, WorldProfile profile) =>
@@ -171,7 +165,7 @@ public sealed class CityPlan
 
         // How far it fell: the world's fall layers and their weight, the dead-ash city most of all.
         int falls = roll.All(LayerKind.Fall).Count();
-        city.Fall = ForceFall ?? Math.Clamp(0.25f + 0.12f * falls + (roll.Rolled.Any(l => l.Id == "dead_city_ash") ? 0.3f : 0f) + (profile.Current == PopulationNow.None ? 0.15f : 0f), 0.2f, 0.95f);
+        city.Fall = Math.Clamp(0.25f + 0.12f * falls + (roll.Rolled.Any(l => l.Id == "dead_city_ash") ? 0.3f : 0f) + (profile.Current == PopulationNow.None ? 0.15f : 0f), 0.2f, 0.95f);
         bool lived = profile.Current is PopulationNow.Settled or PopulationNow.Outposts;
 
         // The water's side: which way from the middle the most water lies; the avenues run along it.
@@ -247,7 +241,7 @@ public sealed class CityPlan
         if (city.Streets.Count == 0) { city.Why = "no street would lie"; return city; }
 
         // ---- the waterfronts: a highway along the main bank and promenades along the rest, each on a wall over the water.
-        Waterfronts(city, net, cx, cz, radius, WetAt, (x, z) => G(x, z).Height, Dist, w, h, ForceTech ?? profile.Before, seed);
+        Waterfronts(city, net, cx, cz, radius, WetAt, (x, z) => G(x, z).Height, Dist, w, h, profile.Before, seed);
         // The city joined to the old network: from the far ends of its two longest avenues out to the nearest road.
         var own = new HashSet<InfraRoute>(city.Streets);
         foreach (Seawall s in city.Waterfront) own.Add(s.Road);

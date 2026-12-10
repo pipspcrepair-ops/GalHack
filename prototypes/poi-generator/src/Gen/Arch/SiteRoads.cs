@@ -36,9 +36,6 @@ public sealed record RoadDoor(List<Int3> Cells, Dir Out, bool Forecourt = false)
 /// </summary>
 public static class SiteRoads
 {
-    /// <summary>Off for the tests that measure what the planner costs (and for comparing with the place unplanned).</summary>
-    public static bool Enabled = true;
-
     /// <summary>Something vehicles use: the ground cells a road may end on (y -1), what it paves once reached, and whether the road ends in a turning place.</summary>
     public sealed record Want(string Kind, List<Int3> Goal, List<Int3> Pave, bool Turn = false, int Clear = 3);
 

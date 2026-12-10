@@ -26,9 +26,7 @@ public partial class PoiTest
             .Where(p => !notObjects.Contains(p.Kind)).GroupBy(p => p.Kind).Select(g => g.First()).OrderBy(p => p.Kind).ToList();
         FamilyDef fam = _lib.Families.First(f => f.Site != null && !f.Space && _lib.Sites[f.Site].Parts.Any(p => p.Kind == "tanks"));
         SitePart shed = _lib.Sites.Values.SelectMany(s => s.Parts).First(p => p.Kind == "building");
-        bool roads = SiteRoads.Enabled;
-        SiteRoads.Enabled = false; // (a road would route round what stands beside: only the objects are judged)
-        int altered = 0, cases = 0, cells = 0, shaped = 0, diffs = 0, through = 0, failed = 0;
+        int altered = 0, onRoads = 0, cases = 0, cells = 0, shaped = 0, diffs = 0, through = 0, failed = 0;
         var bad = new List<string>();
         try
         {
@@ -40,7 +38,11 @@ public partial class PoiTest
                     SitePart one = Moved(kind, 0, 0, single: true);
                     var alone = Build(seed, tech, new[] { one }, null);
                     if (alone == null) { failed++; continue; }
-                    var mine = alone.Value.Shaped.Layout.Objects.Keys.ToList();
+                    // (The site's roads are laid by the one generator, and one routes round what stands beside it: the objects are judged on the cells no road takes.)
+                    HashSet<Int3> aloneRoaded = Paved(alone.Value.Plain);
+                    var all = alone.Value.Shaped.Layout.Objects.Keys.ToList();
+                    var mine = all.Where(p => !aloneRoaded.Contains(p)).ToList();
+                    onRoads += all.Count - mine.Count;
                     if (mine.Count == 0) continue;
                     Int3 lo = mine.Aggregate(Int3.Min), hi = mine.Aggregate(Int3.Max);
                     var near = new List<(string, IEnumerable<SitePart>, Action<Canvas>?)>
@@ -66,17 +68,20 @@ public partial class PoiTest
                     {
                         var with = Build(seed, tech, parts, extra);
                         if (with == null) { failed++; continue; }
-                        // (A neighbour that took cells of this one, a front step dug through its wall, changed the object: not judged.)
-                        if (mine.Any(p => with.Value.Plain.Blocks.Get(p) is var w && alone.Value.Plain.Blocks.Get(p) is var o && (w.Type != o.Type || w.Material != o.Material))) { altered++; continue; }
+                        // (A neighbour that took cells of this one, a front step dug through its wall, changed the object: not judged. Nor are the cells a road takes beside it.)
+                        HashSet<Int3> roaded = Paved(with.Value.Plain);
+                        List<Int3> judged = mine.Where(p => !roaded.Contains(p)).ToList();
+                        onRoads += mine.Count - judged.Count;
+                        if (judged.Any(p => with.Value.Plain.Blocks.Get(p) is var w && alone.Value.Plain.Blocks.Get(p) is var o && (w.Type != o.Type || w.Material != o.Material))) { altered++; continue; }
                         cases++;
                         int d = 0;
-                        foreach (Int3 p in mine)
+                        foreach (Int3 p in judged)
                         {
                             Block a = alone.Value.Shaped.Blocks.Get(p), b = with.Value.Shaped.Blocks.Get(p);
                             if (a.Type != b.Type || a.Facing != b.Facing) d++;
                         }
-                        cells += mine.Count;
-                        shaped += mine.Count(p => alone.Value.Shaped.Blocks.Get(p).Type != alone.Value.Plain.Blocks.Get(p).Type);
+                        cells += judged.Count;
+                        shaped += judged.Count(p => alone.Value.Shaped.Blocks.Get(p).Type != alone.Value.Plain.Blocks.Get(p).Type);
                         diffs += d;
                         int t = ShowsThrough(with.Value.Plain, with.Value.Shaped);
                         through += t;
@@ -93,8 +98,8 @@ public partial class PoiTest
                 }
             }
         }
-        finally { SiteRoads.Enabled = roads; Shaping.Enabled = true; }
-        GD.Print($"      objects: {kinds.Count} kinds and a building, {cases} cases, {cells} cells judged ({shaped} shaped alone), {diffs} shaped otherwise, {through} seen through, {failed} not built, {altered} cut into by the neighbour");
+        finally { Shaping.Enabled = true; }
+        GD.Print($"      objects: {kinds.Count} kinds and a building, {cases} cases, {cells} cells judged ({shaped} shaped alone, {onRoads} on a road left out), {diffs} shaped otherwise, {through} seen through, {failed} not built, {altered} cut into by the neighbour");
         foreach (string b in bad) GD.Print("      " + b);
         Check(cases > 0 && diffs == 0 && through == 0, "an object's shape comes from the object alone: alone, against a wall or against another, every cell is shaped the same; nothing shows through (Objects)");
 
@@ -122,6 +127,9 @@ public partial class PoiTest
             catch (Exception e) { if (bad.Count < 8) bad.Add($"not built: {e.Message}"); return null; }
         }
     }
+
+    /// <summary>The cells of an instance's finished layout its roads, paths and aprons take (ground cells, y -1).</summary>
+    static HashSet<Int3> Paved(PoiInstance i) => i.Layout.Extras.Roads is { } r ? r.Road.Concat(r.Path).Concat(r.Apron).ToHashSet() : new();
 
     /// <summary>A site part set at a cell, its ranges at their least, and (<paramref name="single"/>) one of it where it would make several.</summary>
     static SitePart Moved(SitePart p, int x, int z, bool single = false)

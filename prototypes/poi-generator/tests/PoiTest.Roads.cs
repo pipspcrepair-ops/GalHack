@@ -94,21 +94,19 @@ public partial class PoiTest
     }
 
     /// <summary>
-    /// What the road planner costs a place's worker: every composed site laid out, validated and meshed on the same seeds
-    /// with the planner on and off, alternating; median and worst per place each way, the slowest named, and the
-    /// planner's own time. The planner itself takes no more than a twentieth of the median place, and never 50 ms in any one.
+    /// What the road planner costs a place's worker: every composed site laid out, validated and meshed; median and worst per place,
+    /// the slowest named, and the planner's own time within it. The planner itself takes no more than a twentieth of the median place,
+    /// and never 50 ms in any one.
     /// </summary>
     void RoadCost()
     {
         var mats = new BlockMaterials();
         var rand = new Random();
-        var on = new List<double>();
-        var off = new List<double>();
+        var places = new List<double>();
         var own = new List<double>();
-        string worstOn = "", worstOff = "", worstOwn = "";
-        double Run(FamilyDef f, int v, ulong seed, bool roads, out string name, bool warm = false)
+        string worstPlace = "", worstOwn = "";
+        double Run(FamilyDef f, int v, ulong seed, out string name, bool warm = false)
         {
-            SiteRoads.Enabled = roads;
             Prof.Ticks.Clear();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var p = PoiFactory.Generate(_lib, f, v, f.Rarity, PoiState.Abandoned, seed, customSeed: seed);
@@ -117,35 +115,26 @@ public partial class PoiTest
 
             name = $"{f.Id} ({p.Blocks.CountBlocks()} blocks, {p.Blocks.Size.X}x{p.Blocks.Size.Z} m)";
             double mine = Prof.Ticks.TryGetValue("site roads", out long t) ? Prof.Ms(t) : 0;
-            if (roads && !warm) { if (own.Count == 0 || mine > own.Max()) worstOwn = name; own.Add(mine); }
+            if (!warm) { if (own.Count == 0 || mine > own.Max()) worstOwn = name; own.Add(mine); }
             return sw.Elapsed.TotalMilliseconds;
         }
-        try
-        {
-            foreach (FamilyDef f in _lib.Families.Where(f => f.Site != null || f.Variants.Any(v => v.Site != null)))
-                for (int i = 0; i < 3; i++)
-                {
-                    int v = rand.Next(f.Variants.Count);
-                    ulong seed = (ulong)rand.NextInt64();
-                    SiteRoads.Enabled = true;
-                    Layout probe;
-                    try { probe = PoiFactory.BuildLayout(_lib, f, v, f.Rarity, seed); } catch (Exception) { continue; }
-                    if (probe.Extras.Roads == null) break;
-                    if (on.Count == 0) Run(f, v, seed, true, out _, warm: true);   // warm: the first place pays for the JIT
-                    bool first = i % 2 == 0;
-                    double a = Run(f, v, seed, first, out string na), b = Run(f, v, seed, !first, out string nb);
-                    var (t1, n1, t0, n0) = first ? (a, na, b, nb) : (b, nb, a, na);
-                    if (on.Count == 0 || t1 > on.Max()) worstOn = n1;
-                    if (off.Count == 0 || t0 > off.Max()) worstOff = n0;
-                    on.Add(t1);
-                    off.Add(t0);
-                }
-        }
-        finally { SiteRoads.Enabled = true; }
+        foreach (FamilyDef f in _lib.Families.Where(f => f.Site != null || f.Variants.Any(v => v.Site != null)))
+            for (int i = 0; i < 3; i++)
+            {
+                int v = rand.Next(f.Variants.Count);
+                ulong seed = (ulong)rand.NextInt64();
+                Layout probe;
+                try { probe = PoiFactory.BuildLayout(_lib, f, v, f.Rarity, seed); } catch (Exception) { continue; }
+                if (probe.Extras.Roads == null) break;
+                if (places.Count == 0) Run(f, v, seed, out _, warm: true);   // warm: the first place pays for the JIT
+                double t = Run(f, v, seed, out string name);
+                if (places.Count == 0 || t > places.Max()) worstPlace = name;
+                places.Add(t);
+            }
         double Median(List<double> x) => x.OrderBy(t => t).ElementAt(x.Count / 2);
-        GD.Print($"    {on.Count} places, each laid out, validated and meshed with the road planner and without");
-        GD.Print($"    with roads: median {Median(on):F0} ms, worst {on.Max():F0} ms ({worstOn}); without: median {Median(off):F0} ms, worst {off.Max():F0} ms ({worstOff})");
+        GD.Print($"    {places.Count} places, each laid out, validated and meshed with its roads");
+        GD.Print($"    median {Median(places):F0} ms, worst {places.Max():F0} ms ({worstPlace})");
         GD.Print($"    the planner itself: median {Median(own):F1} ms, worst {own.Max():F1} ms ({worstOwn})");
-        Check(Median(own) <= Median(off) * 0.05 && own.Max() < 50, $"the road planner itself costs at most a twentieth of the median place and under 50 ms in any (median {Median(own):F1} ms, worst {own.Max():F1} ms)");
+        Check(Median(own) <= Median(places) * 0.05 && own.Max() < 50, $"the road planner itself costs at most a twentieth of the median place and under 50 ms in any (median {Median(own):F1} ms, worst {own.Max():F1} ms)");
     }
 }
