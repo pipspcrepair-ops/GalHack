@@ -635,7 +635,7 @@ public sealed class CityPlan
         {
             Extra = extra,
             Name = $"{family.Name}: {lot.District} ({state.ToString().ToLowerInvariant()})",
-            Family = family, Layout = layout, State = state, Origin = origin, Footprint = footprint, Stamp = stamp, Recarve = () => { },
+            Family = family, Layout = layout, State = state, Origin = origin, Footprint = footprint, Stamp = stamp,
             Siting = "city", Entrance = entrance, Gates = new List<PoiGate> { new("entrance", entrance, outward.X, outward.Z) },
         };
     }
