@@ -101,19 +101,19 @@ public partial class PlaceWantTest : Node
             foreach (PlaceWant want in wants)
             {
                 asked++;
-                PoiSite site = with.Pois.FirstOrDefault(s => s.Family.Id == want.Family && (s.Whole == null || s.Whole.Anchor == s) && !wanted.Contains(s));
+                PoiSite site = with.Pois.FirstOrDefault(s => s.Planned == null && s.Family.Id == want.Family && (s.Whole == null || s.Whole.Anchor == s) && !wanted.Contains(s));
                 string why = site == null ? "none stands" : Unlike(want, site, with);
                 if (why == null) { stood++; wanted.Add(site); }
                 else missed.Add($"{want} on {world}: {why}");
             }
 
-            // (f2) The roll and the plan drew the same; the places away from the wants stand as they stood.
+            // (f2) The roll and the plan drew the same; the places away from the wants (every place no plan set down, as asked or not) stand as they stood.
             if (without.Layers?.ToString() == with.Layers?.ToString() && Facts(without.Layers) == Facts(with.Layers)) sameRolls++;
             else moved.Add($"{world}: the roll {without.Layers} [{Facts(without.Layers)}] became {with.Layers} [{Facts(with.Layers)}]");
             string planWithout = Plan(without), planWith = Plan(with);
             if (planWithout == planWith) samePlans++;
             else moved.Add($"{world}: the plan changed ({planWithout.Length} against {planWith.Length} characters)");
-            List<PoiSite> theirs = with.Pois.Where(s => wanted.Any(w => w == s || w.Whole != null && w.Whole == s.Whole)).ToList();
+            List<PoiSite> theirs = with.Pois.Where(s => s.Planned == null).ToList();
             var standing = with.Pois.Except(theirs).Select(Print).ToHashSet();
             foreach (PoiSite s in without.Pois.Where(s => Dist(s, theirs, with) > Displaced))
             {
