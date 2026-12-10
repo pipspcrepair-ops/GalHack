@@ -243,16 +243,19 @@ public partial class SkyshipTest : Node
             "it carries no weapon: it never fires");
         Check(!v.Storage.IsEmpty, "its holds carry cargo and fuel");
 
-        // Its lights by the time of day.
-        var skyRig = _game.Zone.Sky;
-        double noon = Staging.HighSun(_game), night = Staging.HighSun(_game, highest: false);
+        // Its lights by the time of day where it stands: the world's day there, which its lights follow, not the sky's at the eye.
+        Slice.Surface.SurfaceZone z = _game.Zone;
+        double Hour(bool highest) => Enumerable.Range(0, 48).Select(i => i / 48.0)
+            .OrderBy(t => (highest ? -1f : 1f) * z.ToSunAt(v.Body.Position.ToGodot(), Math.Floor(z.Days) + t).Y).First();
+        float Daylight() => PlanetSurface.Skies.SkyRig.DaylightOf(z.ToSunAt(v.Body.Position.ToGodot()).Y);
+        double noon = Hour(true), night = Hour(false);
         int Lit() => s.Blocks().Count(b => s.TypeOf(b.block).IsLight && !b.block.Off);
-        Harness.TimeOfDay(_game.Zone, night);
+        Harness.TimeOfDay(z, night);
         for (int i = 0; i < 240 && !v.LightsOn; i++) yield return 0;
-        Check(v.LightsOn && Lit() >= 4, $"its lights come on at night ({Lit()} lit, daylight {skyRig.Daylight:F2})");
-        Harness.TimeOfDay(_game.Zone, noon);
+        Check(v.LightsOn && Lit() >= 4, $"its lights come on at night ({Lit()} lit, daylight {Daylight():F2} where it stands)");
+        Harness.TimeOfDay(z, noon);
         for (int i = 0; i < 240 && v.LightsOn; i++) yield return 0;
-        Check(!v.LightsOn && Lit() == 0, $"and go off by day (daylight {skyRig.Daylight:F2})");
+        Check(!v.LightsOn && Lit() == 0, $"and go off by day (daylight {Daylight():F2} where it stands)");
 
         // Its business: under its own thrust between places, landing at them.
         var places = new HashSet<PlanetSurface.Poi.PoiSite> { ship.At };
