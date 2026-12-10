@@ -747,11 +747,14 @@ public partial class SurfaceZone : Node3D
     /// The world's sun at a point of it, on the galaxy clock: its way in that point's east, up and south, as its sky has it from there.
     /// What its simulation reads (the air's warmth by day, the panels' sun), never the sky drawn from the eye.
     /// </summary>
-    public Vector3 ToSunAt(Vector3 p)
+    public Vector3 ToSunAt(Vector3 p) => ToSunAt(p, Days);
+
+    /// <summary>The same at a moment, in days on the galaxy clock.</summary>
+    public Vector3 ToSunAt(Vector3 p, double days)
     {
         var (longitude, colatitude) = GlobeAt(p);
         var (e, u, s) = StarSystem.FrameAt(longitude, colatitude);
-        D3 to = Seen.ToStar(Days, u * (Seen.Home.Radius + p.Y));
+        D3 to = Seen.ToStar(days, u * (Seen.Home.Radius + p.Y));
         return new Vector3((float)to.Dot(e), (float)to.Dot(u), (float)to.Dot(s)).Normalized();
     }
 
