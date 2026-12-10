@@ -94,14 +94,14 @@ public sealed partial class Staging
         Vector3 from = Gate(home);
         var stops = new List<(PoiSite Site, string Name)>();
         var lot = new Wanted("city lot");
-        if (planet.Infra?.City is { Sites.Count: > 0 } city) { stops.Add((city.Sites.OrderBy(s => _game.Places.DistanceTo(s, from)).First(), "a city lot")); lot.Have(); }
+        if (planet.Infra?.City is { Sites.Count: > 0 } city) { stops.Add((city.Sites.OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First(), "a city lot")); lot.Have(); }
         else lot.Lacked(_game.World.ToString());
         var hulked = new Wanted("capital hulk");
-        PoiSite hulk = planet.Pois.Where(s => s.Family.Id == "crashed_freighter" && s.Instance != null).OrderBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault();
+        PoiSite hulk = planet.Pois.Where(s => s.Family.Id == "crashed_freighter" && s.Instance != null).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault();
         if (hulk != null) { stops.Add((hulk, "the capital hulk")); hulked.Have(); }
         else hulked.Lacked(_game.World.ToString());
         foreach (var g in planet.Pois.Where(s => s.Instance != null && s != home && stops.All(t => t.Site != s)).GroupBy(s => s.Family.Id)
-                     .Select(g => g.OrderBy(s => _game.Places.DistanceTo(s, from)).First()).OrderBy(s => _game.Places.DistanceTo(s, from)).ThenBy(s => s.Family.Id).Take((int)Num("families", 5)))
+                     .Select(g => g.OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First()).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).ThenBy(s => s.Family.Id).Take((int)Num("families", 5)))
             stops.Add((g, "a place"));
         foreach (var (site, name) in stops)
             foreach (int x in AtPlace(site, $"{name} ({site.Family.Id} {site.Instance.State})")) yield return x;
@@ -185,8 +185,8 @@ public sealed partial class Staging
     {
         foreach (PoiSite s in _game.Zone.Planet.Pois)
         {
-            if (s.Layout == null || _game.Places.DistanceTo(s, at) > within) continue;
-            Place p = _game.Places.PlaceOf(s);
+            if (s.Layout == null || _game.Zone.Places.DistanceTo(s, at) > within) continue;
+            Place p = _game.Zone.Places.PlaceOf(s);
             if (p is not { Ready: true }) return "places standing up";
             if (p.Dressing) return "rooms dressing";
         }
@@ -194,13 +194,13 @@ public sealed partial class Staging
     }
 
     /// <summary>Where a place's stop is seen from: its fullest room's view, else its gate at eye height.</summary>
-    Vector3 Spot(PoiSite site) => _game.Places.PlaceOf(site) is Place p && p.Memory.Rooms?.Count > 0 ? RoomView(p).Eye : Gate(site) + Vector3.Up * 1.6f;
+    Vector3 Spot(PoiSite site) => _game.Zone.Places.PlaceOf(site) is Place p && p.Memory.Rooms?.Count > 0 ? RoomView(p).Eye : Gate(site) + Vector3.Up * 1.6f;
 
     /// <summary>Into a place's fullest room once the place stands (its room is known then), looking along it (nothing if it has no rooms).</summary>
     IEnumerable<int> IntoRoom(PoiSite site)
     {
-        for (int i = 0; i < 60 * 60 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-        if (_game.Places.PlaceOf(site) is not Place p || !(p.Memory.Rooms?.Count > 0)) yield break;
+        for (int i = 0; i < 60 * 60 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+        if (_game.Zone.Places.PlaceOf(site) is not Place p || !(p.Memory.Rooms?.Count > 0)) yield break;
         var (_, eye, look) = RoomView(p);
         _game.Survivor.PlaceOutside((eye + Vector3.Down * 1.55f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;

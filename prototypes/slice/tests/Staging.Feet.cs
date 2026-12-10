@@ -67,7 +67,7 @@ public sealed partial class Staging
                     off++;
                     if (examples.Count < 8 && seen.Add(who)) examples.Add($"{kind} {who} at {w.X:F1},{w.Y:F2},{w.Z:F1}: {gap:+0.00;-0.00} m off, {(w - feet).Length():F0} m from you, land {world.Terrain.Natural(w.X, w.Z):F2}{more} ({what})");
                 }
-                foreach (Place place in _game.Places.Standing)
+                foreach (Place place in _game.Zone.Places.Standing)
                 {
                     if (place.Memory.Town is not { } town || !place.Ready) continue;
                     foreach (Town.Person p in town.People)

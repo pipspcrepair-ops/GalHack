@@ -201,8 +201,8 @@ public partial class SleepersTest : FocusScene
         Vector3 camp = Cell(works.Instance.Townsfolk.Spots.First().Cell) + Vector3.Up * 0.2f;
         A.Body.PlaceOutside(camp.ToNumerics());
         _b.Body.PlaceOutside((camp + Side).ToNumerics());
-        for (int i = 0; i < 3600 && _game.Places.PlaceOf(works) is not { Ready: true }; i++) { TopUp(); yield return 0; } // (a minute: a busy machine builds it slower)
-        Town town = _game.Places.PlaceOf(works)?.Memory.Town;
+        for (int i = 0; i < 3600 && _game.Zone.Places.PlaceOf(works) is not { Ready: true }; i++) { TopUp(); yield return 0; } // (a minute: a busy machine builds it slower)
+        Town town = _game.Zone.Places.PlaceOf(works)?.Memory.Town;
         for (int i = 0; i < 600 && town != null && town.People.Any(p => p.Looks == null || p.View == null); i++) { TopUp(); yield return 0; }
         var people = town?.People.Where(p => !p.Dead && !p.Gone && p.Run == null).ToList() ?? new List<Town.Person>();
         var pair = people.SelectMany(p => people.Select(q => (P: p, Q: q))).Where(x => x.P != x.Q).OrderByDescending(x => (x.P.Pos - x.Q.Pos).Length()).FirstOrDefault();

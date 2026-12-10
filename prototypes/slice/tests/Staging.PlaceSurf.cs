@@ -34,7 +34,7 @@ public sealed partial class Staging
         Vector3 start = _game.Survivor.WorldFeet;
         GD.Print($"placesurf: families here: {string.Join(" ", planet.Pois.Select(s => s.Family.Id).Distinct().OrderBy(s => s))}");
         string Name(string what) => $"{dir}/{tag}-{what}.png";
-        float Away(PoiSite s) => _game.Places.DistanceTo(s, start);
+        float Away(PoiSite s) => _game.Zone.Places.DistanceTo(s, start);
 
         if (Want("street")) foreach (int x in SurfStreet(Name("street"))) yield return x;
 
@@ -43,12 +43,12 @@ public sealed partial class Staging
         if (planet.Infra?.City is { Sites.Count: > 0 } city && Want("square"))
         {
             Vector3 middle = planet.NearestCopy(new Vector3((float)city.CenterX, 0f, (float)city.CenterZ), start);
-            PoiSite first = planet.Pois.Where(s => s.Siting == "city").OrderBy(s => _game.Places.DistanceTo(s, middle)).First();
+            PoiSite first = planet.Pois.Where(s => s.Siting == "city").OrderBy(s => _game.Zone.Places.DistanceTo(s, middle)).First();
             Vector3 feet = middle with { Y = _game.Zone.Grounds.Natural(middle.X, middle.Z) + 0.2f };
             foreach (int x in GoTo(first, feet)) yield return x;
             foreach (int x in _drive.Wait(240)) yield return x;
             // Out into the open: the clearest of a few spots round the middle, looking at the nearest buildings.
-            var near = planet.Pois.Where(s => s.Siting == "city").OrderBy(s => _game.Places.DistanceTo(s, middle)).Take(4).ToList();
+            var near = planet.Pois.Where(s => s.Siting == "city").OrderBy(s => _game.Zone.Places.DistanceTo(s, middle)).Take(4).ToList();
             Vector3 aim = near.Aggregate(Vector3.Zero, (a, s) => a + planet.NearestCopy(new Vector3((float)s.Center.X, 0f, (float)s.Center.Z), middle)) / near.Count;
             Vector3 eye = middle;
             float best = -1f;
@@ -79,7 +79,7 @@ public sealed partial class Staging
         {
             GD.Print($"placesurf: town {town.Family.Id} '{town.Name}' {town.Instance.State}, {Away(town):F0} m");
             foreach (int x in GoTo(town, Gate(town) + Vector3.Up * 0.1f)) yield return x;
-            Place p = _game.Places.PlaceOf(town);
+            Place p = _game.Zone.Places.PlaceOf(town);
             if (p != null)
             {
                 if (Want("square") && planet.Infra?.City is not { Sites.Count: > 0 }) foreach (int x in SurfSquare(p, Name("square"))) yield return x;
@@ -101,7 +101,7 @@ public sealed partial class Staging
             {
                 GD.Print($"placesurf: office in {site.Family.Id} '{site.Name}' {site.Instance.State}");
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                Place p = _game.Places.PlaceOf(site);
+                Place p = _game.Zone.Places.PlaceOf(site);
                 PlacedModule room = site.Instance.Layout.Modules.Where(m => offices.Contains(m.Purpose) && m.Min.Y >= 0).OrderByDescending(m => Lit(site, m)).ThenBy(m => Array.IndexOf(offices, m.Purpose)).ThenByDescending(m => m.Cells.Count()).First();
                 if (p != null) foreach (int x in SurfInside(p, room, Name("office"))) yield return x;
             }
@@ -119,7 +119,7 @@ public sealed partial class Staging
             {
                 GD.Print($"placesurf: ruin {site.Family.Id} '{site.Name}' {site.Instance.State}, kit {site.Instance.Kit.Id}");
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                Place p = _game.Places.PlaceOf(site);
+                Place p = _game.Zone.Places.PlaceOf(site);
                 if (p != null) foreach (int x in SurfFacade(p, 2.6f, Name("ruin"))) yield return x;
             }
         }
@@ -133,7 +133,7 @@ public sealed partial class Staging
             {
                 GD.Print($"placesurf: industrial {site.Family.Id} '{site.Name}' {site.Instance.State}");
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                Place p = _game.Places.PlaceOf(site);
+                Place p = _game.Zone.Places.PlaceOf(site);
                 if (p != null) foreach (int x in SurfFacade(p, 32f, Name("industrial"))) yield return x;
             }
         }
@@ -148,7 +148,7 @@ public sealed partial class Staging
             {
                 GD.Print($"placesurf: alien {site.Family.Id} '{site.Name}' {site.Instance.State}, kit {site.Instance.Kit.Id}");
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                Place p = _game.Places.PlaceOf(site);
+                Place p = _game.Zone.Places.PlaceOf(site);
                 if (p != null)
                 {
                     foreach (int x in SurfFacade(p, 18f, Name("alien"))) yield return x;
@@ -166,7 +166,7 @@ public sealed partial class Staging
             else
             {
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                Place p = _game.Places.PlaceOf(site);
+                Place p = _game.Zone.Places.PlaceOf(site);
                 RoadPlan plan = site.Instance.Layout.Extras.Roads;
                 RoadRun run = plan.Runs.Where(r => r.Kind == "road").Skip(1).FirstOrDefault() ?? plan.Runs[0];
                 if (p != null)
@@ -187,7 +187,7 @@ public sealed partial class Staging
             {
                 GD.Print($"placesurf: fence of {site.Family.Id} '{site.Name}' {site.Instance.State}");
                 foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-                Place p = _game.Places.PlaceOf(site);
+                Place p = _game.Zone.Places.PlaceOf(site);
                 var g = site.Instance.Blocks;
                 bool Rail(Int3 c) => g.Get(c).Type == BlockType.Rail;
                 // A rail in a straight run with open ground on one side of it.

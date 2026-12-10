@@ -31,7 +31,7 @@ public partial class PopRoute
         _frameSplit ??= new FrameSplit(GetTree().Root, GetViewport().GetViewportRid());
         if (_args.TryGetValue("hitch", out string hitch)) _frameSplit.HitchMs = double.Parse(hitch, CultureInfo.InvariantCulture);
         // --deeper=1: each place split into its children by class too (heavy: a marker a child).
-        _systemSplit ??= new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place };
+        _systemSplit ??= new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Zone.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place };
         _frameSplit.Systems = _systemSplit;
         _frameSplit.Doing = Doing;
         _frameSplit.Reset();
@@ -54,9 +54,9 @@ public partial class PopRoute
         var sim = zone.Wildlife.Sim;
         sim.Profile = true;
         (_stepMs0, _viewMs0, _think0, _move0, _rig0) = (zone.Wildlife.StepMs, zone.Wildlife.ViewMs, sim.ThinkMs, sim.MoveMs, sim.RigMs);
-        _game.Places.ResetWorst();
-        _game.Places.StageWorst.Clear();
-        _game.Places.SlowSteps.Clear();
+        _game.Zone.Places.ResetWorst();
+        _game.Zone.Places.StageWorst.Clear();
+        _game.Zone.Places.SlowSteps.Clear();
     }
 
     /// <summary>A sample of what is live (every third tick of a route).</summary>
@@ -77,7 +77,7 @@ public partial class PopRoute
             _siteStepped += s.Sim.Stepped;
             _siteDrawn += s.DrawnCount;
         }
-        foreach (var p in _game.Places.Standing)
+        foreach (var p in _game.Zone.Places.Standing)
             if (p.Memory.Town is { } town)
             {
                 _people += town.People.Count;
@@ -91,8 +91,8 @@ public partial class PopRoute
     {
         var w = _game.Zone.Wildlife;
         var site = w.Sites.MaxBy(s => s.LastStepMs);
-        var town = _game.Places.Standing.Select(p => p.Memory.Town).Where(t => t != null).MaxBy(t => t.LastTickMs);
-        return string.Create(CultureInfo.InvariantCulture, $"building {_game.Places.Building ?? "nothing"}, slowest site step {site?.LastStepMs ?? 0:F1} ms ({site?.Name}, {site?.Sim.Creatures.Count} creatures), slowest town tick {town?.LastTickMs ?? 0:F1} ms, patches {w.Baked}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, streamer {_game.Zone.Streamer.LastFrameMs:F1} ms");
+        var town = _game.Zone.Places.Standing.Select(p => p.Memory.Town).Where(t => t != null).MaxBy(t => t.LastTickMs);
+        return string.Create(CultureInfo.InvariantCulture, $"building {_game.Zone.Places.Building ?? "nothing"}, slowest site step {site?.LastStepMs ?? 0:F1} ms ({site?.Name}, {site?.Sim.Creatures.Count} creatures), slowest town tick {town?.LastTickMs ?? 0:F1} ms, patches {w.Baked}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, streamer {_game.Zone.Streamer.LastFrameMs:F1} ms");
     }
 
     AllocCensus _allocTypes;
@@ -144,7 +144,7 @@ public partial class PopRoute
         double n = Math.Max(1, _samplesTaken), t = Math.Max(1, ticks);
         string sections = string.Join(", ", TerrainStreamer.SectionNames.Select((sec, i) => string.Create(CultureInfo.InvariantCulture, $"{sec} {(s.SectionTotals[i] - _sections0[i]) / Math.Max(1, _frameSplit.Frames.Count):F2}")));
         int paths = w.Sim.Paths + w.Sites.Sum(q => q.Sim.Paths) - _paths0;
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         GD.Print($"SPLIT {name} frames: {_frameSplit.Report()}");
         foreach (string h in _frameSplit.Hitches) GD.Print($"SPLIT {name} hitch {h}");
         double frames = Math.Max(1, _frameSplit.Frames.Count);
@@ -153,8 +153,8 @@ public partial class PopRoute
         GD.Print($"SPLIT {name} drawn at the end: {DrawnCensus()}");
         if (_allocTypes != null) GD.Print($"SPLIT {name} {(_allocTypes.MainOnly ? "the main thread" : "every thread")} allocated, by type: {_allocTypes.Take(24)}");
         GD.Print($"SPLIT {name} places' frame work, ms a frame (worst one): {string.Join(", ", Slice.Places.Place.PartNames.Select((p, i) => string.Create(CultureInfo.InvariantCulture, $"{p} {Slice.Places.Place.PartMs[i] / Math.Max(1, _frameSplit.Frames.Count):F2} ({Slice.Places.Place.PartWorst[i]:F1})")))}");
-        GD.Print($"SPLIT {name} places' longest single steps: {string.Join(", ", Slice.Places.Place.PartNames.Select((p, i) => string.Create(CultureInfo.InvariantCulture, $"{p} {Slice.Places.Place.StepWorst[i]:F1} ({Slice.Places.Place.StepWhat[i] ?? "-"})")))}; looks found cold by the dressing {_game.Places.ColdLooks} (most {_game.Places.ColdWorstMs:F1} ms)");
-        (_game.Places.ColdLooks, _game.Places.ColdWorstMs) = (0, 0);
+        GD.Print($"SPLIT {name} places' longest single steps: {string.Join(", ", Slice.Places.Place.PartNames.Select((p, i) => string.Create(CultureInfo.InvariantCulture, $"{p} {Slice.Places.Place.StepWorst[i]:F1} ({Slice.Places.Place.StepWhat[i] ?? "-"})")))}; looks found cold by the dressing {_game.Zone.Places.ColdLooks} (most {_game.Zone.Places.ColdWorstMs:F1} ms)");
+        (_game.Zone.Places.ColdLooks, _game.Zone.Places.ColdWorstMs) = (0, 0);
         var down = Slice.Places.PoiPlaces.TakenDown;
         if (down.Count > 0) GD.Print(string.Create(CultureInfo.InvariantCulture, $"SPLIT {name} places taken down: {down.Count}, ms each mean {down.Average(d => d.Ms):F1} (most {down.Max(d => d.Ms):F1}), pieces each mean {down.Average(d => d.Pieces):F0}, longest piece {down.Max(d => d.Worst):F2} ms ({down.MaxBy(d => d.Worst).Name})"));
         down.Clear();

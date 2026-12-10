@@ -134,7 +134,7 @@ public partial class Pacing : Node
         // --split=1: each frame's main thread by stage and by system, and every hitch written down whole (as PopRoute's).
         if (_args.ContainsKey("split"))
         {
-            _split ??= new FrameSplit(GetTree().Root, GetViewport().GetViewportRid()) { Systems = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Places) };
+            _split ??= new FrameSplit(GetTree().Root, GetViewport().GetViewportRid()) { Systems = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Zone.Places) };
             _split.Systems.Reset();
             _split.Reset();
         }

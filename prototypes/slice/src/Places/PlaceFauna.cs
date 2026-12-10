@@ -40,13 +40,21 @@ public sealed class PlaceFauna
         public readonly WorldLife Life;
 
         /// <summary>
-        /// Where the survivor's eye is and which way they look (world frame), as last seen on the main
-        /// thread: a place filled on a worker puts nothing where they'd see it appear, or beside them.
+        /// Where each sleeper on the world has their eye and which way they look (world frame), as last seen on the main thread
+        /// (<see cref="See"/>): a place filled on a worker puts nothing where any of them would see it appear, or beside them.
         /// Null until known (tests, the start).
         /// </summary>
-        public volatile Viewer Eye;
+        public volatile Viewer[] Eyes;
 
         public sealed record Viewer(Vector3 At, Vector3 Look);
+
+        /// <summary>The sleepers on its world seen now, on the main thread (a fresh snapshot: workers read the one they took).</summary>
+        public void See(IReadOnlyList<Slice.Player.Sleeper> on)
+        {
+            var eyes = new Viewer[on.Count];
+            for (int i = 0; i < eyes.Length; i++) eyes[i] = new Viewer(on[i].Body.WorldEye(), on[i].Body.WorldLook());
+            Eyes = eyes;
+        }
 
         /// <summary>Its world's path searches through caves and places (its zone's own: <see cref="SurfaceZone.Paths"/>).</summary>
         public Wildlife.SpaceNav Paths { get; init; } = new();
@@ -486,19 +494,42 @@ public sealed class PlaceFauna
     }
 
     /// <summary>
-    /// Fair spawning, in a place's frame: never within the clearance of the survivor, never behind or
-    /// beside them close by, and never where they can see it from where they stand (in their view cone,
-    /// with a clear line). Null (anything goes) while nobody is about.
+    /// Fair spawning, in a place's frame: never within the clearance of any sleeper on the world, never behind or beside one
+    /// close by, and never where one can see it from where they stand (in their view cone, with a clear line). Null (anything
+    /// goes) while nobody is about.
     /// </summary>
     public static Func<Vector3, bool> Fair(Deep deep, PlanetSurface.World.PlanetWorld planet, Vector3 origin, ISolidSpace space)
     {
-        if (deep.Eye is not { } v) return null;
-        Vector3 eye = (planet != null ? planet.NearestCopy(v.At, origin) : v.At) - origin;
-        Vector3 look = new Vector3(v.Look.X, 0f, v.Look.Z);
-        look = look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;
+        if (deep.Eyes is not { Length: > 0 } eyes) return null;
+        var seen = new (Vector3 Eye, Vector3 Look)[eyes.Length];
+        for (int i = 0; i < eyes.Length; i++) seen[i] = ((planet != null ? planet.NearestCopy(eyes[i].At, origin) : eyes[i].At) - origin, Flat(eyes[i].Look));
         SpawnRules rules = deep.Data.Spawning;
         float cone = MathF.Cos(Mathf.DegToRad(rules.ViewConeDegrees));
-        return p => Unseen(eye, look, cone, rules.ViewDistance, rules.CaveClearance, space, p);
+        return p =>
+        {
+            foreach (var (eye, look) in seen)
+                if (!Unseen(eye, look, cone, rules.ViewDistance, rules.CaveClearance, space, p)) return false;
+            return true;
+        };
+    }
+
+    /// <summary>A look along the ground, of unit length (forward when straight up or down).</summary>
+    public static Vector3 Flat(Vector3 look)
+    {
+        look.Y = 0f;
+        return look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;
+    }
+
+    /// <summary>A world spot (a cave's or a cell's anchor) at its copy nearest any sleeper on the world, and how far that is (infinite with nobody there).</summary>
+    public static (Vector3 At, float D) Nearest(PlanetSurface.World.PlanetWorld planet, Vector3 anchor, IReadOnlyList<Slice.Player.Sleeper> on)
+    {
+        (Vector3 At, float D) best = (anchor, float.PositiveInfinity);
+        foreach (Slice.Player.Sleeper s in on)
+        {
+            Vector3 feet = s.Body.WorldFeet, at = planet.NearestCopy(anchor, feet);
+            if (at.DistanceTo(feet) < best.D) best = (at, at.DistanceTo(feet));
+        }
+        return best;
     }
 
     /// <summary>Whether a spot is fair to put something down at, seen from an eye looking one way (tests too).</summary>
@@ -566,24 +597,15 @@ public sealed class PlaceFauna
 }
 
 /// <summary>
-/// The planet's caves: as the survivor walks, on the surface or underground, the roomiest chamber
-/// ahead of them is filled once with crawlers on its walls and ceiling and grazers at its moss
-/// (wildlife's <see cref="CaveFauna"/>), living in the planet's own rock, so a cave is lived in
-/// before you get there and nothing turns up behind you. Each cave keeps its creatures for the
-/// game; its sim stands only while you are near it.
+/// A world's caves: as each sleeper on it walks, on the surface or underground, the roomiest chamber ahead of them is filled once
+/// with crawlers on its walls and ceiling and grazers at its moss (wildlife's <see cref="CaveFauna"/>), living in the planet's own
+/// rock, so a cave is lived in before you get there and nothing turns up behind anyone. Each cave keeps its creatures for the game;
+/// its sim stands only while a sleeper is near it.
 /// </summary>
 public partial class Caves : Node3D
 {
     public SurfaceZone Zone;
-    public Func<Vector3> Feet;
-    public Func<bool> OnFoot;
-    /// <summary>Which way the survivor is looking.</summary>
-    public Func<Vector3> Look = () => Vector3.Forward;
-    /// <summary>In somewhere that isn't a cave: a place's rooms, the bunker.</summary>
-    public Func<bool> Indoors = () => false;
-    /// <summary>Whether a world point is ground kept clear of caves (round the start bunker): its rock is read as solid.</summary>
-    public Func<Vector3, bool> Keep;
-    public PlaceFauna.Deep Deep;
+    PlaceFauna.Deep Deep => Zone.Places.Fauna;
 
     /// <summary>The longest search for a chamber so far, on its worker, ms (tests).</summary>
     public double WorstMs { get; private set; }
@@ -597,7 +619,8 @@ public partial class Caves : Node3D
 
     readonly Dictionary<(int, int, int), Cave> _caves = new();
     double _timer;
-    Vector3? _searchedFrom;
+    /// <summary>Where each sleeper last had a search made from.</summary>
+    readonly Dictionary<Slice.Player.Sleeper, Vector3> _searchedFrom = new();
 
     /// <summary>How far ahead of you the search looks, and how far you walk between searches, m.</summary>
     const float Ahead = 14f, SearchEvery = 12f;
@@ -608,21 +631,21 @@ public partial class Caves : Node3D
     /// <summary>Caves found and filled so far (tests).</summary>
     public int Found => _caves.Count;
 
+    /// <summary>Somewhere that isn't a cave: a place's rooms, the world's bunker.</summary>
+    bool Indoors(Vector3 feet) => Zone.Places.PlaceAt(feet) != null || Zone.Wildlife.Bunker is { } bunker && bunker.Inside(feet, Zone);
+
     public override void _PhysicsProcess(double delta)
     {
-        if (Deep == null) return;
-        // Where you are and look, for the places filled on workers (fair spawning).
-        Deep.Eye = new PlaceFauna.Deep.Viewer(Feet() + Vector3.Up * 1.6f, Look());
+        if (!Zone.PlacesIn || Deep is not { } deep) return;
         _timer -= delta;
         if (_timer > 0) return;
         _timer = 2.0;
-        PlaceFauna.PutWaiting(Deep);
-        Vector3 feet = Feet();
+        PlaceFauna.PutWaiting(deep);
+        IReadOnlyList<Slice.Player.Sleeper> on = Zone.Game.Worlds.SleepersOn(Zone);
         var planet = Zone.Planet;
         foreach (Cave c in _caves.Values)
         {
-            Vector3 at = planet.NearestCopy(c.Anchor, feet);
-            float d = at.DistanceTo(feet);
+            var (at, d) = PlaceFauna.Nearest(planet, c.Anchor, on);
             if (c.Site != null && d > 160f) { c.Site.QueueFree(); c.Site = null; }
             else if (c.Site == null && d < 100f) Stand(c, at);
             else if (c.Site != null) c.Site.Position = at;
@@ -637,29 +660,37 @@ public partial class Caves : Node3D
             if (found != null && !_caves.ContainsKey(key))
             {
                 _caves[key] = found;
-                Stand(found, planet.NearestCopy(found.Anchor, feet));
+                Stand(found, PlaceFauna.Nearest(planet, found.Anchor, on).At);
             }
             return;
         }
-        if (!OnFoot() || Indoors()) return;
-        if (_searchedFrom is { } from && from.DistanceTo(feet) < SearchEvery) return;
-        // Repeat spawns capped: while enough caves stand round you, no more are filled.
-        int near = 0;
-        foreach (Cave c in _caves.Values) if (c.Site != null && planet.NearestCopy(c.Anchor, feet).DistanceTo(feet) < NearCaves) near++;
-        if (near >= MostNear) return;
-        _searchedFrom = feet;
-        float surface = Zone.Grounds.Natural(feet.X, feet.Z);
-        var anchor = new Vector3(MathF.Round(feet.X), MathF.Round(feet.Y), MathF.Round(feet.Z));
-        var space = new TickVoxels(planet, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z), Keep);
-        float time = Zone.Wildlife.Time;
-        Vector3 look = Look();
-        look.Y = 0f;
-        look = look.LengthSquared() > 1e-4f ? look.Normalized() : Vector3.Forward;
-        _search = Zone.Later(_ => Search(planet, space, anchor, feet - anchor, look, surface, time), SearchLead, "a cave search"); // taken at the next look
+        // One search at a time, from the first sleeper in the game's order out on foot in the open who has walked on since theirs.
+        foreach (Slice.Player.Sleeper s in on)
+        {
+            Slice.Player.Survivor b = s.Body;
+            Vector3 feet = b.WorldFeet;
+            if (b.Seated != null || b.Body.Frame != null || s.Suit.Dead || Indoors(feet)) continue;
+            if (_searchedFrom.TryGetValue(s, out Vector3 from) && from.DistanceTo(feet) < SearchEvery) continue;
+            // Repeat spawns capped: while enough caves stand round them, no more are filled.
+            int near = 0;
+            foreach (Cave c in _caves.Values) if (c.Site != null && planet.NearestCopy(c.Anchor, feet).DistanceTo(feet) < NearCaves) near++;
+            if (near >= MostNear) continue;
+            _searchedFrom[s] = feet;
+            float surface = Zone.Grounds.Natural(feet.X, feet.Z);
+            var anchor = new Vector3(MathF.Round(feet.X), MathF.Round(feet.Y), MathF.Round(feet.Z));
+            // The bunker is dug rock, but it is not a cave: no cave creature is put in it, nor in rock near it.
+            Func<Vector3, bool> keep = Zone.Wildlife.Bunker is { } bunker ? p => bunker.Over(p, Slice.Start.Bunker.KeepClear) : null;
+            var space = new TickVoxels(planet, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z), keep);
+            float time = Zone.Wildlife.Time;
+            Vector3 look = PlaceFauna.Flat(b.WorldLook());
+            Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, planet, anchor, space); // never beside or behind anyone on the world, never in their sight
+            _search = Zone.Later(_ => Search(planet, deep, space, anchor, look, surface, time, unseen), SearchLead, "a cave search"); // taken at the next look
+            return;
+        }
     }
 
     /// <summary>Looks for the roomiest chamber round a point and fills it, off the main thread (a private sim, its rock only read).</summary>
-    (Cave, (int, int, int)) Search(PlanetSurface.World.PlanetWorld planet, TickVoxels space, Vector3 anchor, Vector3 feet, Vector3 look, float surface, float time)
+    (Cave, (int, int, int)) Search(PlanetSurface.World.PlanetWorld planet, PlaceFauna.Deep deep, TickVoxels space, Vector3 anchor, Vector3 look, float surface, float time, Func<Vector3, bool> unseen)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         float Height(float x, float z) => planet.Terrain.Natural(anchor.X + x, anchor.Z + z) - anchor.Y;
@@ -671,17 +702,12 @@ public partial class Caves : Node3D
         if (_caves.ContainsKey(key)) return (null, default);
         var cave = new Cave { Anchor = planet.Canonical(anchor) };
         var terrain = new WTerrain(Height, 40f);
-        cave.Sim = new WildSim(Deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = Deep.Paths };
+        cave.Sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths };
         ulong seed = (ulong)(key.Item1 * 73856093L ^ key.Item2 * 19349663L ^ key.Item3 * 83492791L) ^ planet.Spec.Seed;
         int depth = Math.Max(1, (int)((surface - (anchor.Y + floor.Y)) / 12f) + 1);
-        SpawnRules rules = Deep.Data.Spawning;
-        Vector3 eye = feet + Vector3.Up * 1.6f;
-        float cone = MathF.Cos(Mathf.DegToRad(rules.ViewConeDegrees));
-        // Never beside or behind you, never in your sight (PlaceFauna.Unseen).
-        bool Unseen(Vector3 p) => PlaceFauna.Unseen(eye, look, cone, rules.ViewDistance, rules.CaveClearance, space, p);
         List<Creature> made;
-        lock (Deep.Lock) made = CaveFauna.Populate(cave.Sim, space, Deep.Fauna, floor + Vector3.Up, 16f, seed, depth, crawlers: 1, subsisters: (int)MathF.Round(3f * Deep.Livable), allow: Unseen, dark: Deep.Life.Dark);
-        if (made.Count == 0) return (null, default); // nowhere out of your sight: the next search may do better
+        lock (deep.Lock) made = CaveFauna.Populate(cave.Sim, space, deep.Fauna, floor + Vector3.Up, 16f, seed, depth, crawlers: 1, subsisters: (int)MathF.Round(3f * deep.Livable), allow: unseen, dark: deep.Life.Dark);
+        if (made.Count == 0) return (null, default); // nowhere out of anyone's sight: the next search may do better
         return (cave, key);
     }
 

@@ -25,8 +25,8 @@ public sealed partial class Staging
         if (site == null) { GD.Print("(shotdamage: no place on this world)"); yield break; }
         Vector3 gate = _game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), from);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(gate.X + 20f, gate.Z) + Vector3.Up).ToNumerics());
-        for (int i = 0; i < 3600 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-        Place place = _game.Places.PlaceOf(site);
+        for (int i = 0; i < 3600 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+        Place place = _game.Zone.Places.PlaceOf(site);
         if (place == null || !WorldFire.Wall(place, rng, out Int3 cell, out Int3 o)) { GD.Print($"(shotdamage: {site.Name} has no outside wall to fire at)"); yield break; }
         Vector3 outward = new(o.X, o.Y, o.Z), face = place.WorldOf(cell) + outward * 0.5f, across = outward.Cross(Vector3.Up);
         _game.Survivor.PlaceOutside((face + outward * 14f + across * 8f).ToNumerics());
@@ -45,7 +45,7 @@ public sealed partial class Staging
         Vector3 spot = _game.Zone.Grounds.NaturalAt(face.X + outward.X * 24f + across.X * 10f, face.Z + outward.Z * 24f + across.Z * 10f);
         WorldFire.Fire(_game, rocket, spot + new Vector3(2f, 6f, 1f), spot);
         foreach (int x in _drive.Wait(60)) yield return x;
-        GD.Print($"(shotdamage: {site.Name}, wall {place.Inst.Blocks.Get(cell).Material}; {_game.Places.BlocksBroken} blocks broken, {_game.Places.BlocksFallen} fallen; craters {_game.Arms.Craters})");
+        GD.Print($"(shotdamage: {site.Name}, wall {place.Inst.Blocks.Get(cell).Material}; {_game.Zone.Places.BlocksBroken} blocks broken, {_game.Zone.Places.BlocksFallen} fallen; craters {_game.Arms.Craters})");
         Harness.TimeOfDay(_game.Zone, HighSun(_game)); // (by day: the setting-up can run into the night)
         foreach (var (tag, eye, look) in new[] { ("wall", face + outward * 7f + across * 3f + Vector3.Up * 0.8f, face), ("crater", spot + (outward + across * 0.5f).Normalized() * 6f + Vector3.Up * 3.5f, spot) })
         {

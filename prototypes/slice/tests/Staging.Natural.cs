@@ -50,8 +50,8 @@ public sealed partial class Staging
         Vector3 start = _game.Survivor.WorldFeet;
 
         // A ruin that grew trees, nearest first; the camera lifted a little, far enough back to take in the land round it.
-        PoiSite site = planet.Pois.Where(s => Grown(s) > 0).OrderBy(s => _game.Places.DistanceTo(s, start)).FirstOrDefault()
-            ?? planet.Pois.OrderBy(s => _game.Places.DistanceTo(s, start)).First();
+        PoiSite site = planet.Pois.Where(s => Grown(s) > 0).OrderBy(s => _game.Zone.Places.DistanceTo(s, start)).FirstOrDefault()
+            ?? planet.Pois.OrderBy(s => _game.Zone.Places.DistanceTo(s, start)).First();
         GD.Print($"NAT ruin {site.Family.Id} {site.Instance.State} {site.Instance.Age}, {Grown(site)} trees, biome {planet.Palette.BiomeAt(site.Origin.X, site.Origin.Z)}, {planet.Pois.Count(s => Grown(s) > 0)} of {planet.Pois.Count} places grew trees");
         Vector3 gate = Gate(site);
         Int3 size = site.Instance.Blocks.Size, f = site.Instance.Layout.EntranceFacing.Vec();

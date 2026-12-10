@@ -145,7 +145,7 @@ public partial class InsideTest
             Intruders();
             Posed();
         }
-        GD.Print($"  round it outside: {game.Caves.Found} caves filled so far, {patch.Sites.Count} sites standing");
+        GD.Print($"  round it outside: {game.Zone.Caves.Found} caves filled so far, {patch.Sites.Count} sites standing");
 
         // In, the roomiest room on each level in (the deepest four, down or up), shallowest first: a walk, or a step there where the walk can't go.
         game.Survivor.PlaceOutside((door + Vector3.Up * 0.2f).ToNumerics());
@@ -181,7 +181,7 @@ public partial class InsideTest
                 subject = null;
                 nextShot = i + 150; // the next a while on
             }
-            GD.Print($"  {(ok ? "at" : "put in")} the {r.Purpose} {r.Kind} {r.Level} in, storey {r.Storey}: {log.Blows - before} blows; {patch.Sites.Count} sites standing, {game.Caves.Found} caves");
+            GD.Print($"  {(ok ? "at" : "put in")} the {r.Purpose} {r.Kind} {r.Level} in, storey {r.Storey}: {log.Blows - before} blows; {patch.Sites.Count} sites standing, {game.Zone.Caves.Found} caves");
         }
         patch.Attacked -= Blow;
     }

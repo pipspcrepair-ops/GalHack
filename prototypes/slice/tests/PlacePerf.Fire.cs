@@ -35,7 +35,7 @@ public partial class PlacePerf
             int shots = 0, ticks = 0;
             // The last stage's stir (and its report's own frame) gone first.
             foreach (int x in _drive.Wait(120)) yield return x;
-            Slice.Places.PoiPlaces places = _game.Places;
+            Slice.Places.PoiPlaces places = _game.Zone.Places;
             var (broken, fallen, taken, blasts) = (places.BlocksBroken, places.BlocksFallen, places.Salvaged, places.Explosions);
             Begin();
             while (_times.Count < Frames)

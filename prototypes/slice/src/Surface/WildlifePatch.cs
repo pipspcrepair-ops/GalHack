@@ -38,7 +38,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// The patch round the world's view focus, and its sim, frame and numbers: what the view draws, and what tests and readouts
     /// read. The simulation reads the patch at a point (<see cref="PatchAt"/>, <see cref="SimOf"/>) or every patch.
     /// </summary>
-    public LifePatch Near => PatchAt(Zone.Focus()) ?? throw new InvalidOperationException($"wildlife {Name} was never given its world");
+    public LifePatch Near => (Zone == null ? null : PatchAt(Zone.Focus())) ?? throw new InvalidOperationException($"wildlife {Name} was never given its world");
     public WildSim Sim => Near.Sim;
     public Vector3 Origin => Near.Origin;
     public Vector3 PatchLocal(Vector3 frame) => Near.PatchLocal(frame);

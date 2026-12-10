@@ -197,7 +197,7 @@ public partial class PlacePerf : Node
         if (_times == null) return;
         _times.Add(ms);
         _script.Add(_probe.LastMs);
-        foreach (Slice.Places.Place pl in _game.Places.Standing)
+        foreach (Slice.Places.Place pl in _game.Zone.Places.Standing)
             if (pl.Memory.Town is { } town) { _townTick += town.LastTickMs; _townPose += town.LastPoseMs; }
         // Places drawn as their plain far lump (not yet their merged blocks) in view within 600 m: the stand-ins a player sees.
         if (_game.Camera is { } cam)
@@ -207,7 +207,7 @@ public partial class PlacePerf : Node
             {
                 Vector3 at = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X, site.Origin.Y + 4f, site.Origin.Z), cam.GlobalPosition);
                 if (at.DistanceTo(cam.GlobalPosition) > 600f || !cam.IsPositionInFrustum(at)) continue;
-                if (_game.Zone.Pois.Shows(site) == 1 && _game.Places.PlaceOf(site) is not { Ready: true }) plain++;
+                if (_game.Zone.Pois.Shows(site) == 1 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }) plain++;
             }
             if (plain > 0) _plainFrames++;
             _plainSites += plain;
@@ -263,31 +263,10 @@ public partial class PlacePerf : Node
         if (_game?.Zone?.Wildlife is { } patch) foreach (Surface.DeepSite s in patch.Sites) s.Sim.WorstStepMs = 0;
         if (_game?.Zone is { } zone) zone.Paths.WorstMs = 0;
         _stepped = _siteCreatures = _awakeBusy = _awakeNear = _awakeSeen = 0;
-        _threads0 = ThreadTimes();
-        _wall.Restart();
+        _cores.Restart();
     }
 
-    /// <summary>Each of the process's threads' CPU time so far, ms.</summary>
-    static Dictionary<int, double> ThreadTimes()
-    {
-        var t = new Dictionary<int, double>();
-        foreach (ProcessThread th in Process.GetCurrentProcess().Threads)
-            try { t[th.Id] = th.TotalProcessorTime.TotalMilliseconds; }
-            catch (Exception) { } // (one that ended as it was read)
-        return t;
-    }
-
-    Dictionary<int, double> _threads0 = new();
-    readonly Stopwatch _wall = new();
-
-    /// <summary>The busiest threads over the stage, each as a share of one core, and the whole process in cores.</summary>
-    string ThreadUse()
-    {
-        double wall = _wall.Elapsed.TotalMilliseconds;
-        var used = ThreadTimes().Select(kv => (kv.Key, Ms: kv.Value - _threads0.GetValueOrDefault(kv.Key))).OrderByDescending(x => x.Ms).ToList();
-        int main = (int)AppDomain.GetCurrentThreadId();
-        return string.Create(CultureInfo.InvariantCulture, $"{used.Sum(x => x.Ms) / wall:F2} cores in all; busiest threads {string.Join(", ", used.Take(6).Select(x => $"{(x.Key == main ? "main " : "")}{100 * x.Ms / wall:F0}%"))}");
-    }
+    readonly CoreUse _cores = new();
 
     /// <summary>Every place's, cave's and underworld's creatures together: their sims' steps (brains, moving, rigs), quiet sounds and bodies, ms so far.</summary>
     double[] SiteTotals()
@@ -334,7 +313,7 @@ public partial class PlacePerf : Node
         double[] sites = SiteTotals();
         double S(int i) => (sites[i] - _sites0[i]) / t.Count;
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF {stage,-16} places' creatures a frame: {_stepped / (double)t.Count:F0} stepped of {_siteCreatures / (double)t.Count:F0} (awake: {_awakeBusy / (double)t.Count:F0} busy, {_awakeNear / (double)t.Count:F0} within 30 m, {_awakeSeen / (double)t.Count:F0} further); sims {S(0):F2} ms (brains {S(1):F2}, moving {S(2):F2}, rigs {S(3):F2}), quiet {S(4):F2}, bodies {S(5):F2}"));
-        GD.Print($"PERF {stage,-16} cpu use: {ThreadUse()}");
+        GD.Print($"PERF {stage,-16} cpu use: {_cores}");
         if (_game.Zone.Wildlife.Sites.MaxBy(s => s.Sim.WorstStepMs) is { } slow) GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF {stage,-16} slowest creature step {slow.Sim.WorstStepMs:F1} ms: {slow.Sim.WorstStep}"));
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF {stage,-16} slowest path search inside {_game.Zone.Paths.WorstMs:F1} ms: {_game.Zone.Paths.Worst}"));
         if (_split != null) GD.Print($"PERF {stage,-16} script by system, cpu ms: {_split.Report()}");
@@ -376,7 +355,7 @@ public partial class PlacePerf : Node
     IEnumerable<int> Stand()
     {
         foreach (int x in _drive.UntilPlaying(300)) yield return x;
-        _split = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place };
+        _split = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Zone.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place };
         if (_args.ContainsKey("audit") || _args.ContainsKey("allocs")) _allocs = new AllocCensus { On = true }; // --allocs=1: what is allocated, by type, each stage
         var zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;
@@ -397,8 +376,8 @@ public partial class PlacePerf : Node
         foreach (int x in Stand()) yield return x;
         var zone = _game.Zone;
         GD.Print($"PERF world {_game.World}; places {zone.Planet.Pois.Count}, grand {zone.Planet.Pois.Count(s => s.Family.Tags.Contains("grand"))}");
-        foreach (var s in zone.Planet.Pois.OrderBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)))
-            GD.Print($"PERF site {s.Family.Id} '{s.Name}' {s.State} {_game.Places.DistanceTo(s, _game.Survivor.WorldFeet):F0} m, footprint {s.Footprint.Max.X - s.Footprint.Min.X}x{s.Footprint.Max.Z - s.Footprint.Min.Z}, {(s.Built is { } b ? $"blocks {b.Blocks.CountBlocks()}" : "not built yet")}");
+        foreach (var s in zone.Planet.Pois.OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)))
+            GD.Print($"PERF site {s.Family.Id} '{s.Name}' {s.State} {_game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet):F0} m, footprint {s.Footprint.Max.X - s.Footprint.Min.X}x{s.Footprint.Max.Z - s.Footprint.Min.Z}, {(s.Built is { } b ? $"blocks {b.Blocks.CountBlocks()}" : "not built yet")}");
         foreach (int x in Measure("start", 120)) yield return x;
         if (_args.ContainsKey("audit"))
         {
@@ -407,7 +386,7 @@ public partial class PlacePerf : Node
         }
 
         string family = _args.GetValueOrDefault("family");
-        var sites = zone.Planet.Pois.Where(s => (family != null ? s.Family.Id == family : s.Family.Tags.Contains("grand")) && (s.Whole == null || s.Whole.Anchor == s)).OrderBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(int.Parse(_args.GetValueOrDefault("sites", "1")));
+        var sites = zone.Planet.Pois.Where(s => (family != null ? s.Family.Id == family : s.Family.Tags.Contains("grand")) && (s.Whole == null || s.Whole.Anchor == s)).OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(int.Parse(_args.GetValueOrDefault("sites", "1")));
         foreach (PoiSite site in sites.ToList())
         {
             if (_args.ContainsKey("fly")) foreach (int x in FlyIn(site)) yield return x;
@@ -513,7 +492,7 @@ public partial class PlacePerf : Node
     IEnumerable<int> OnePlace(PoiSite site)
     {
         var zone = _game.Zone;
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         GD.Print($"PERF place {site.Family.Id} '{site.Name}' {site.State}");
         Vector3 Centre() => zone.Planet.NearestCopy(new Vector3((site.Footprint.Min.X + site.Footprint.Max.X) * 0.5f, site.Origin.Y + 8f, (site.Footprint.Min.Z + site.Footprint.Max.Z) * 0.5f), _game.Survivor.WorldFeet);
         Vector3 Gate() => zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), _game.Survivor.WorldFeet);

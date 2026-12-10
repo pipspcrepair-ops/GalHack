@@ -77,7 +77,26 @@ public partial class PlacesRollTest : Node
         var mixes = new List<(string Roll, string Mix)>();
         int places = 0, judged = 0, wrong = 0, breaksOver = 0, airless = 0, typeWrong = 0, sealedWorlds = 0, sealedPlaces = 0, openOnSealed = 0;
         string firstWrong = null, firstOver = null, firstType = null, firstOpen = null;
-        foreach (var (body, spec, context) in asked)
+        // A world whose old air bars open building is wanted too: past the run's own worlds, other systems' airless and foul-aired
+        // bodies are rolled until one comes up (each judged as the rest, and counted with them).
+        var sealedWanted = new Wanted("world whose old air bars open building", tries: 12);
+        IEnumerable<(string Body, PlanetSpec Spec, BuildContext Context)> Worlds()
+        {
+            int own = asked.Count;
+            for (int i = 0; i < own; i++) yield return asked[i];
+            foreach (WorldChoice other in WorldChoice.Tested.Rerolls().Skip(3).Take(30))
+            {
+                StartPlace sys = other.Place();
+                foreach (Orbiter b in sys.System.Bodies.Where(b => b != sys.Body && b.Spec != null && b.Kind is OrbiterKind.Planet or OrbiterKind.Moon && PoiSiting.AirOf(b.Spec) is "none" or "foul"))
+                {
+                    if (sealedWorlds > 0 || !sealedWanted.Again) yield break;
+                    var more = ($"other {b.Kind.ToString().ToLowerInvariant()}", b.Spec, new BuildContext { Share = sys.Share(b) });
+                    asked.Add(more);
+                    yield return more;
+                }
+            }
+        }
+        foreach (var (body, spec, context) in Worlds())
         {
             Task<PlanetWorld> build = Task.Run(() => PlanetWorld.Build(spec, catalog, context));
             while (!build.IsCompleted) yield return 0;
@@ -122,6 +141,7 @@ public partial class PlacesRollTest : Node
 
             // Open-air building where the old air bars it: every place and roadside ruin, by its family's own words, and a city's
             // streets (open, built or not).
+            if (body.StartsWith("other ") && !roll.Barred.Contains("open")) sealedWanted.Lacked($"{body} {KindOf(spec)} (seed {spec.Seed}, air0 {roll.Fact("air0")})");
             if (roll.Barred.Contains("open"))
             {
                 sealedWorlds++;
@@ -141,7 +161,7 @@ public partial class PlacesRollTest : Node
             }
             var planned = w.Pois.Where(s => s.Planned != null).Select(s => s.Planned).Distinct().ToList();
             judged += planned.Count;
-            int breaks = planned.Count(p => p.Breaks), most = Math.Max(1, (int)Math.Round(planned.Count * roll.Break));
+            int breaks = planned.Count(p => p.Breaks), most = RegionPlan.BreaksAllowed(planned.Count, roll.Break);
             if (breaks > most)
             {
                 breaksOver++;

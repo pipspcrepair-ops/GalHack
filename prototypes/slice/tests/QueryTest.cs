@@ -215,8 +215,8 @@ public partial class QueryTest : Node
         if (!Check(site != null, "a survivor town stands on this world")) yield break;
         Vector3 gate = _game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside(Ground(gate + Vector3.Right * 30f).ToNumerics());
-        for (int i = 0; i < 1800 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
-        Town town = _game.Places.PlaceOf(site)?.Memory.Town;
+        for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+        Town town = _game.Zone.Places.PlaceOf(site)?.Memory.Town;
         if (!Check(town != null, $"its town stands ({site.Name})")) yield break;
         MethodInfo seen = TownLine("Seen"), open = TownLine("Open");
         GD.Print($"  (the town's eyes: {seen.Name}, its firing line: {open.Name})");

@@ -112,10 +112,12 @@ public sealed class PowerLines
     public int WiresOn(PowerPole p) => p.Pylon ? 6 : 3;
     /// <summary>For tests: the route each run of poles follows.</summary>
     public readonly List<(InfraRoute Route, int FirstPole, int LastPole)> Runs = new();
+    /// <summary>The world's size, metres: a pole's x and z are any copy's (a pylon line keeps its own, unwrapped, end to end).</summary>
+    double _w, _h;
 
     public static PowerLines Plan(InfraNetwork net, PlanetTerrainSource source, ulong seed)
     {
-        var lines = new PowerLines();
+        var lines = new PowerLines { _w = net.Width, _h = net.Height };
         WorldProfile profile = net.Profile;
         if (profile == null || !profile.Inhabited) return lines;
         var rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(seed, 0x90E7UL));
@@ -1037,9 +1039,11 @@ public sealed class PowerLines
         PowerPole pa = Poles[w.A], pb = Poles[w.B];
         int n = WiresOn(pa);
         Vector3 a = pa.Anchor(w.K, n);
-        if (w.Spanned) return GalHack.Deco.DecoCables.Span(a, pb.Anchor(w.K, n), w.Slack, 16);
+        // The far pole's copy on this one's side of the seam.
+        var toB = new Vector3((float)(Mathx.WrapDelta(pb.X - pa.X, _w) - (pb.X - pa.X)), 0, (float)(Mathx.WrapDelta(pb.Z - pa.Z, _h) - (pb.Z - pa.Z)));
+        if (w.Spanned) return GalHack.Deco.DecoCables.Span(a, pb.Anchor(w.K, n) + toB, w.Slack, 16);
         float radius = pa.Pylon ? 0.04f : 0.022f;
-        var pts = GalHack.Deco.DecoCables.Drop(a, ground(a.X, a.Z), new Vector3((float)(pb.X - pa.X), 0, (float)(pb.Z - pa.Z)), 2.5f, radius);
+        var pts = GalHack.Deco.DecoCables.Drop(a, ground(a.X, a.Z), new Vector3((float)Mathx.WrapDelta(pb.X - pa.X, _w), 0, (float)Mathx.WrapDelta(pb.Z - pa.Z, _h)), 2.5f, radius);
         for (int i = 2; i < pts.Count; i++) pts[i] = pts[i] with { Y = ground(pts[i].X, pts[i].Z) + radius };
         return pts;
     }

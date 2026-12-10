@@ -83,18 +83,18 @@ public sealed partial class Staging
         bool severe = _args.GetValueOrDefault("den", "severe") != "light";
         string tag = severe ? "" : "-light";
         Vector3 from = _game.Survivor.WorldFeet;
-        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance != null && s != _game.Bunker.Poi && _game.Places.PlaceOf(s) == null && s.Instance.Townsfolk == null
+        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance != null && s != _game.Bunker.Poi && _game.Zone.Places.PlaceOf(s) == null && s.Instance.Townsfolk == null
                 && s.Instance.Layout.Modules.Count(m => m.Kind is ModuleKind.Room or ModuleKind.Hall or ModuleKind.Corridor) >= (int)Num("rooms", 9) && !s.Family.Tags.Contains("camp")
                 && s.Instance.State is PoiGenerator.Gen.PoiState.Abandoned or PoiGenerator.Gen.PoiState.Ruined)
-            .OrderBy(s => _game.Places.DistanceTo(s, from)).First(s => _game.Places.DistanceTo(s, from) > 250f && !_game.Places.MemoryOf(s).Prepared);
+            .OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First(s => _game.Zone.Places.DistanceTo(s, from) > 250f && !_game.Zone.Places.MemoryOf(s).Prepared);
         site.Instance.Occupancy = severe ? new OccupancyRoll(Occupant.Turned) : new OccupancyRoll(Occupant.Empty, null, Sharing.Layers, Occupant.Turned);
-        GD.Print($"(STAGING: {site.Name} [{site.Family.Id}], {_game.Places.DistanceTo(site, from):F0} m off, held by the Turned {(severe ? "alone" : "as a trace")})");
+        GD.Print($"(STAGING: {site.Name} [{site.Family.Id}], {_game.Zone.Places.DistanceTo(site, from):F0} m off, held by the Turned {(severe ? "alone" : "as a trace")})");
         Vector3 gate = Gate(site);
         Int3 f = PoiGenerator.Gen.Dirs.Vec(site.Instance.Layout.EntranceFacing);
         Vector3 stand = gate + new Vector3(f.X, 0f, f.Z) * (float)Num("off", 16);
         stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         foreach (int x in GoTo(site, stand)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         foreach (int x in Daylight()) yield return x;
         for (int i = 0; i < 600 && _game.Zone.Wildlife.Sites.All(s => s.Sim != p.Memory.Fauna?.Sim); i++) yield return 0;
         DeepSite deep = _game.Zone.Wildlife.Sites.FirstOrDefault(s => s.Sim == p.Memory.Fauna?.Sim);
@@ -296,10 +296,10 @@ public sealed partial class Staging
         Vector3 from = _game.Survivor.WorldFeet;
         // A living town at peace: its people out about it.
         PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null && s.Instance.State == PoiGenerator.Gen.PoiState.Active && s.Instance.Mood != PoiGenerator.Gen.Mood.Hostile)
-            .OrderBy(s => _game.Places.DistanceTo(s, from)).First();
+            .OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
         foreach (int x in Daylight()) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         Town town = p.Memory.Town;
         foreach (int x in _drive.Wait(600)) yield return x;
         // A street with people on it: the one with most others near, seen from a few metres off (the town view's way).

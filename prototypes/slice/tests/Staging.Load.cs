@@ -24,7 +24,7 @@ public sealed partial class Staging
         float speed = (float)Num("speed", mode switch { "foot" => 7, "bike" => 38, _ => 70 }), over = mode == "vessel" ? 200f : 1.2f;
         Harness.TimeOfDay(_game.Zone, 0.42);
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         var world = _game.Surface.Planet;
         // The route: place to place, each the nearest not yet passed.
         Vector3 at = _game.Survivor.WorldFeet;

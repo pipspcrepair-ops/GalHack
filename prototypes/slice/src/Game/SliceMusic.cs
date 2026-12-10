@@ -47,8 +47,8 @@ public partial class SliceMusic : Node
     /// <summary>The scene playing on the ground.</summary>
     public MusicScene GroundScene => _mix?.Ground ?? default;
 
-    /// <summary>The game's world is generated after this node exists, so a game's music starts when there is a world to read.</summary>
-    bool WorldReady => Game == null || (Game.Surface?.Planet != null && Game.Survivor != null && Game.Places != null);
+    /// <summary>The game's world is generated after this node exists, so a game's music starts when the listener has a world to read.</summary>
+    bool WorldReady => Game == null || Game.Local is { Body.Zone.Planet: not null };
 
     void Start()
     {

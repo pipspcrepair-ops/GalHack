@@ -197,9 +197,6 @@ public sealed class PoiSite
     /// <summary>Every stamp this place lays, pad first.</summary>
     public IEnumerable<TerrainStamp> Stamps => Extra.Prepend(Stamp);
 
-    /// <summary>Works its stamp's opened cells out again, after something took more of it down.</summary>
-    public Action Recarve;
-
     /// <summary>A ruin sunk into rising ground (its back walls are meant to be in the earth; its rooms stay open).</summary>
     public bool HalfBuried;
 
@@ -665,29 +662,26 @@ public static partial class PoiSiting
         int carveMin = PoiGenerator.Gen.Structure.OpensFrom(occupied);
         int carveH = Math.Max(0, -carveMin) + buryTop;
         bool[] carve = null, walls = null;
-        PoiSite seated = null;   // (the site, once made: carving reads it as built, where it has been)
-        // Under the pad, from the place as it was built: where decay took a wall the ground it held back comes up to where the wall
-        // stood and shows in the gap; carved by what stands now, that gap opened a pit in the ground outside, down into the rooms.
-        // Over the pad (a half-buried ruin) from the place as it stands: its rooms stay open, a gap in the wall with them.
-        void Recarve()
+        // From the place as it is laid out, under the pad and over it (a half-buried ruin): where decay took an outer wall the ground it
+        // held back comes up to where the wall stood and shows in the gap (carved by what stands, that gap opened a pit in the ground
+        // outside, down into the rooms); its rooms stay open. (A place is built when it is wanted, long after its ground is laid.)
+        void Carve()
         {
-            if (carve == null) return;
             for (int y = 0; y < carveH; y++)
             for (int z = 0; z < occupied.Size.Z; z++)
             for (int x = 0; x < occupied.Size.X; x++)
             {
                 var cell = new PInt3(occupied.Min.X + x, carveMin + y, occupied.Min.Z + z);
                 int i = (y * occupied.Size.Z + z) * occupied.Size.X + x;
-                BlockGrid by = cell.Y < 0 || seated?.Built is not { } built ? layout.Blocks : built.Blocks;
-                carve[i] = PoiGenerator.Gen.Structure.Opens(by, occupied, cell);
-                walls[i] = PoiGenerator.Gen.Structure.OuterWall(by, occupied, cell);
+                carve[i] = PoiGenerator.Gen.Structure.Opens(layout.Blocks, occupied, cell);
+                walls[i] = PoiGenerator.Gen.Structure.OuterWall(layout.Blocks, occupied, cell);
             }
         }
         if (carveH > 0)
         {
             carve = new bool[carveH * occupied.Size.Z * occupied.Size.X];
             walls = new bool[carve.Length];
-            Recarve();
+            Carve();
         }
         // Wide enough that cut and fill slopes stay walkable: the further the ground round the pad is
         // from the pad's height (a slope rising behind it, a drop below it), the longer the blend.
@@ -783,11 +777,11 @@ public static partial class PoiSiting
         foreach (Breach b in layout.Extras.Breaches)
             gates.Add(new PoiGate("breach", W(b.SurfaceCell), 0, 0));
         PInt3 e = layout.EntranceCell;
-        return seated = new PoiSite
+        return new PoiSite
         {
             Name = family.Name, // the kind of place only: the layout's own name repeats across worlds and the state shows when you get there
             Family = family, Layout = layout, State = state, Origin = origin, Footprint = footprint, Stamp = stamp,
-            Recarve = Recarve, Siting = bestKind, CutFill = bestCut, Entrance = new TInt3(ox + e.X, bestPad + e.Y, oz + e.Z), Gates = gates, Extra = extra, HalfBuried = ruin,
+            Siting = bestKind, CutFill = bestCut, Entrance = new TInt3(ox + e.X, bestPad + e.Y, oz + e.Z), Gates = gates, Extra = extra, HalfBuried = ruin,
         };
     }
 

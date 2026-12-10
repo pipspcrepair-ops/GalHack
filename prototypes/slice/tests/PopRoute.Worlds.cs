@@ -5,6 +5,7 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Testing;
 using Godot;
+using PlanetSurface;
 using Slice.Places;
 using Slice.Surface;
 
@@ -26,8 +27,6 @@ public partial class PopRoute
         public SurfaceZone Zone;
         /// <summary>The planet's own world, made by the route (the moon's is the game's).</summary>
         public OwnWorld Holder;
-        public PoiPlaces Places;
-        public Hulks Hulks;
         public Vector3 Home;
         public float Angle;
         public bool Running;
@@ -51,11 +50,11 @@ public partial class PopRoute
     {
         int count = Math.Clamp(int.Parse(_args.GetValueOrDefault("worlds", "4")), 1, 4);
         GD.Print($"WORLDS {count} worlds, live, renderer {RenderingServer.GetCurrentRenderingMethod()}, {System.Environment.ProcessorCount} logical CPUs; GC server {System.Runtime.GCSettings.IsServerGC}, latency {System.Runtime.GCSettings.LatencyMode}");
-        var w0 = new World { Key = "W0", Zone = _game.Zone, Places = _game.Places, Hulks = _game.Hulks, Running = true };
+        var w0 = new World { Key = "W0", Zone = _game.Zone, Running = true };
         _worlds.Add(w0);
         _hold = null;
         GD.Print($"WORLDS before the game was made: {_bare}");
-        foreach (int x in Walking(600, start, way)) yield return x;
+        foreach (int x in Timed("1 world", start, way)) yield return x;
         foreach (int x in Read("1 world", start, way, w0)) yield return x;
         if (_args.ContainsKey("census"))
         {
@@ -84,18 +83,21 @@ public partial class PopRoute
         if (peak.Private > AimBytes) GD.Print(string.Create(CultureInfo.InvariantCulture, $"WORLDS over the aim: {peak.Private / (double)Gb:F2} GB private against about {AimBytes / Gb} GB"));
         if (count == 1) yield break;
         var extra = _worlds.Skip(1).ToList();
+        foreach (int x in Timed($"{count} worlds running", start, way)) yield return x;
+        double running = _mainMs;
         foreach (World w in extra)
         {
             OwnWorld.Of(w.Zone).Park();
             w.Running = false;
         }
-        foreach (int x in Walking(180, start, way)) yield return x;
+        foreach (int x in Timed($"{count} worlds, {extra.Count} frozen", start, way)) yield return x;
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"WORLDS each undrawn world running: {(running - _mainMs) / extra.Count:F2} ms a frame of main-thread CPU ({running:F2} with all running, {_mainMs:F2} with them frozen; its share is 1.5 ms)"));
         foreach (int x in Read($"{count} worlds, {extra.Count} frozen", start, way)) yield return x;
         // Freed: the planets this route made (the moon stays: the start orbit holds it, as ParkHome does), by the game's own path.
         var gone = new List<(string Key, WeakReference Planet, WeakReference Places)>();
         foreach (World w in extra.Where(w => w.Holder != null))
         {
-            gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Places)));
+            gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Zone.Places)));
             _game.Worlds.Free(w.Zone); // its world with it
             _worlds.Remove(w);
         }
@@ -159,36 +161,15 @@ public partial class PopRoute
         zone.Streamer.FocusOf = () => StandIn(w); // (not a sleeper of the game's: its drawing staged round it)
         w.Sleeper = _game.AddSleeper();
         _drive.Harness.MoveSleeper(w.Sleeper, zone, StandIn(w));
-        if (!zone.IsOtherBody && zone.HasAir) StandPlaces(w);
         foreach (WorldEnvironment e in zone.Sky.GetChildren().OfType<WorldEnvironment>()) e.Environment = null; // as a parked body's: it draws and lights nothing
         zone.Light.Active = false;
         OwnWorld.Of(zone).Run();
         w.Running = true;
         _worlds.Add(w);
         for (int i = 0; i < 1200 && !zone.Streamer.Settled || i < 600; i++) { Walk(start, way); yield return 0; }
-        foreach (int x in Step($"{key} running and settled ({w.Places?.Standing.Count ?? 0} places standing)", start, way)) yield return x;
+        foreach (int x in Step($"{key} running and settled ({zone.Places.Standing.Count} places standing)", start, way)) yield return x;
         GD.Print($"WORLDS {key} ({kind}) in all: {_was.Less(before)}");
         foreach (int x in Read($"{k + 1} worlds", start, way, w)) yield return x;
-    }
-
-    /// <summary>A planet's places stand round its stand-in sleeper, as the game's own do round you (Game.SetUpPlaces' own pieces).</summary>
-    void StandPlaces(World w)
-    {
-        SurfaceZone z = w.Zone;
-        PlaceRules rules = PlaceRules.Shared;
-        w.Places = new PoiPlaces
-        {
-            Name = "Places", Zone = z, Points = () => _game.Worlds.PointsOn(z), Sleepers = _game.SleepersFaction,
-            BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs, AheadSeconds = rules.AheadSeconds,
-            Fauna = z.Wildlife.Life == null ? null : new PlaceFauna.Deep(z.Wildlife.Life, z.Planet, z.Wildlife.Livable),
-        };
-        z.AddChild(w.Places);
-        z.Infra.WreckSolid += w.Places.WreckSolid;
-        z.Edits.Edited += edit => w.Places.Dug(edit.Removed);
-        w.Hulks = new Hulks { Name = "Hulks", Zone = z, Places = w.Places };
-        z.AddChild(w.Hulks);
-        z.Wildlife.SolidAt = w.Places.SolidAt;
-        z.Light.Places = () => w.Places.Standing;
     }
 
     /// <summary>Where a world's stand-in sleeper is: walking a 60 m circle round where the world starts, at a walk.</summary>
@@ -220,6 +201,23 @@ public partial class PopRoute
     IEnumerable<int> Walking(int ticks, Vector3 start, Vector3 way)
     {
         for (int i = 0; i < ticks; i++) { Walk(start, way); yield return 0; }
+    }
+
+    FrameProbe _probe;
+
+    /// <summary>The main thread's mean CPU a frame over the last timed walk, ms.</summary>
+    double _mainMs;
+
+    /// <summary>A timed walk of 10 s: the main thread's CPU a frame (mean, 95th, worst) and the process's use of the cores.</summary>
+    IEnumerable<int> Timed(string label, Vector3 start, Vector3 way)
+    {
+        _probe ??= new FrameProbe(this);
+        var cpu = new List<double>();
+        var cores = new CoreUse();
+        for (int i = 0; i < 600; i++) { Walk(start, way); yield return 0; cpu.Add(_probe.LastCpuMs); }
+        cpu.Sort();
+        _mainMs = cpu.Average();
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"WORLDS {label}, timed over 600 ticks: main thread {_mainMs:F2} ms a frame (95th {cpu[(int)(cpu.Count * 0.95)]:F2}, worst {cpu[^1]:F2}); {cores}"));
     }
 
     /// <summary>Everything unreachable collected, a few frames for the engine to free what the finalizers let go of, then the process read.</summary>
@@ -316,8 +314,8 @@ public partial class PopRoute
         yield return ("planet (the rest)", p);
         yield return ("terrain streamer (chunks, far chunks, flora, cover)", z.Streamer);
         yield return ("edits, ground, water", (z.Edits, z.Stuck, z.Water));
-        yield return ("places standing", w.Places);
-        yield return ("hulks", w.Hulks);
+        yield return ("places standing", z.Places);
+        yield return ("hulks", z.Hulks);
         yield return ("POI layer", z.Pois);
         yield return ("infra layer", z.Infra);
         yield return ("wildlife", z.Wildlife);

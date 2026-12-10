@@ -176,9 +176,10 @@ public partial class PoiPlaces : Node3D
     {
         ProcessPhysicsPriority = 60; // after the zone's wrap round the map (50)
         if (Zone == null || Points == null) throw new InvalidOperationException($"{Name} was made without its world or its points");
-        // A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).
-        Zone.Pois.Keeps = site => _placeOf.ContainsKey(site) || _job?.Site == site || _ahead?.Site == site;
     }
+
+    /// <summary>A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).</summary>
+    public bool Keeps(PoiSite site) => _placeOf.ContainsKey(site) || _job?.Site == site || _ahead?.Site == site;
 
     /// <summary>
     /// Its world's tick: places looked for and stood up round the points, a few pieces a tick (T1.11: what the simulation touches comes in
@@ -186,6 +187,8 @@ public partial class PoiPlaces : Node3D
     /// </summary>
     public override void _PhysicsProcess(double delta)
     {
+        if (!Zone.PlacesIn) return;
+        Fauna?.See(Zone.Game.Worlds.SleepersOn(Zone)); // where everyone on the world looks, for what is filled on workers
         if (--_scanIn <= 0)
         {
             _scanIn = ScanTicks;
@@ -484,10 +487,17 @@ public partial class PoiPlaces : Node3D
         _job = null;
         _scanIn = 0; // the next one starts on the next tick, not at the next look round
         Stood?.Invoke(p);
+        if (p.Memory.Town is Town t && Met.Add(t)) TownMet?.Invoke(t);
     }
 
     /// <summary>A place finished standing up (tests, the game's messages).</summary>
     public event Action<Place> Stood;
+
+    /// <summary>Every town of the world's that has stood so far (standing now or not): who hears, sees and remembers.</summary>
+    public readonly HashSet<Town> Met = new();
+
+    /// <summary>A town stood for the first time.</summary>
+    public event Action<Town> TownMet;
 
     void Drop(Place p)
     {

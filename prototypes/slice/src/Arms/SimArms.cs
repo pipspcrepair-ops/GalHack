@@ -112,7 +112,7 @@ public sealed class SimArms
             Vector3 from = Muzzle(c, k, origin);
             k.Clear = Patch.Zone.Query.Clear(from, aim, Mask.ShotStop); // (what stops a shot: a trunk it took cover by, a crown's leaves)
             // And no body in it but its target's: it never fires through a friend (FireLine).
-            k.Masked = k.Clear && FireLine.Masked(Patch, _host.Game.Places, from, aim, c, MeantOf(t));
+            k.Masked = k.Clear && FireLine.Masked(Patch, Zone.Places, from, aim, c, MeantOf(t));
             k.Clear &= !k.Masked;
         }
         return k.Clear ? range : 0f;
@@ -190,7 +190,7 @@ public sealed class SimArms
             Vector3 muzzle = Muzzle(c, k, origin);
             Vector3 aim = mark + origin;
             // Someone in the line by now (a friend, a bystander, you when it isn't at you): the round isn't fired, and the burst is over.
-            if (FireLine.Masked(Patch, _host.Game.Places, muzzle, aim, c, MeantOf(k.Target))) { k.Pending = 0; k.Masked = true; FireLine.Held++; continue; }
+            if (FireLine.Masked(Patch, Zone.Places, muzzle, aim, c, MeantOf(k.Target))) { k.Pending = 0; k.Masked = true; FireLine.Held++; continue; }
             k.Held = 0f;
             k.LastOff = off;
             k.Next = k.Clip.Def.SecondsPerShot;

@@ -705,7 +705,7 @@ public partial class WorldsTest : Node
     /// </summary>
     IEnumerable<int> PlacesRoundEach(SurfaceZone surface)
     {
-        PoiPlaces places = _game.Places;
+        PoiPlaces places = surface.Places;
         Vector3 here = _game.Survivor.WorldFeet, by = Vector3.Zero;
         float sea = surface.Planet.Source.WaterLevel;
         PlanetSurface.Poi.PoiSite site = null;

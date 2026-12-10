@@ -180,7 +180,7 @@ public partial class Staging
             {
                 Vector3 q = p + along * (j * 25f);
                 Ground g = sim.GroundAt(q);
-                flat = !g.Water && (woods || g.Forest < 0.05f) && g.Slope < 0.06f && !_game.Zone.Water.LiquidAt(q.X, q.Z, out _) && _game.Places?.PlaceAt(q) == null
+                flat = !g.Water && (woods || g.Forest < 0.05f) && g.Slope < 0.06f && !_game.Zone.Water.LiquidAt(q.X, q.Z, out _) && _game.Zone.Places.PlaceAt(q) == null
                     && (woods || !_game.Zone.Streamer.SolidsNear(_game.Zone.Grounds.NaturalAt(q.X, q.Z), 14f).Any());
             }
             if (flat && (!woods || _game.Zone.Streamer.SolidsNear(_game.Zone.Grounds.NaturalAt(p.X, p.Z), 30f).Count(s => s.solid.Fellable) >= 6)) { row = p; break; }
@@ -250,7 +250,7 @@ public partial class Staging
         {
             float a = k * 2.399f, r = 40f + k * 6f;
             Vector3 p = _game.Zone.Grounds.NaturalAt(start.X + MathF.Cos(a) * r, start.Z + MathF.Sin(a) * r);
-            if (_game.Zone.Water.LiquidAt(p.X, p.Z, out _) || _game.Places?.PlaceAt(p) != null) continue;
+            if (_game.Zone.Water.LiquidAt(p.X, p.Z, out _) || _game.Zone.Places.PlaceAt(p) != null) continue;
             int n = _game.Zone.Streamer.FloraNear(p, 25f).Count(s => s.Kind is Planets.Look.Flora.Conifer or Planets.Look.Flora.Broadleaf or Planets.Look.Flora.JungleTree or Planets.Look.Flora.Palm); // the scatter, near or far: no need to go there to look
             if (n > most) (most, stand) = (n, p);
         }

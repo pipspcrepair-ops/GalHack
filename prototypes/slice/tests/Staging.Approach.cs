@@ -21,7 +21,7 @@ public sealed partial class Staging
         _game.Visor.Visible = false;
         float speed = (float)Num("speed", 38);
         float[] marks = _args.GetValueOrDefault("at", "700,500,350,250,150").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         var world = _game.Surface.Planet;
         Vector3 at = _game.Survivor.WorldFeet;
         PoiSite site = world.Pois.Where(s => s.Instance != null && places.DistanceTo(s, at) > 900f).OrderBy(s => places.DistanceTo(s, at)).FirstOrDefault();

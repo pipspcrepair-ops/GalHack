@@ -98,6 +98,20 @@ public partial class WorldManager
     }
 
     readonly Dictionary<SurfaceZone, List<TerrainStreamer.Interest>> _pointsOn = new();
+    readonly Dictionary<SurfaceZone, List<Sleeper>> _sleepersOn = new();
+
+    /// <summary>
+    /// The connected sleepers on a world (to any cabin depth), in the game's order: who its places, caves and underworld stand round and
+    /// keep their spawns out of sight of. One list per world, filled again on each read, nothing allocated.
+    /// </summary>
+    public IReadOnlyList<Sleeper> SleepersOn(SurfaceZone z)
+    {
+        if (!_sleepersOn.TryGetValue(z, out List<Sleeper> on)) _sleepersOn[z] = on = new();
+        on.Clear();
+        foreach (Sleeper s in Game.Sleepers)
+            if (s.Connected && s.Body.Zone == z) on.Add(s);
+        return on;
+    }
 
     /// <summary>
     /// Where a world streams its collision, read on its own ticks (ARCHITECTURE.md 2: "Collision streams around every interest
@@ -110,8 +124,7 @@ public partial class WorldManager
         if (!_pointsOn.TryGetValue(z, out List<TerrainStreamer.Interest> points)) _pointsOn[z] = points = new();
         points.Clear();
         bool playing = Game.Phase == Slice.Game.Phase.Playing;
-        foreach (Sleeper s in Game.Sleepers)
-            if (s.Connected && s.Body.Zone == z) points.Add(PointOf(s, !playing));
+        foreach (Sleeper s in SleepersOn(z)) points.Add(PointOf(s, !playing));
         if (Game.Local == null && z == Home.First) points.Add(new TerrainStreamer.Interest(z.IsBuilt ? Game.Start : Vector3.Zero, TerrainStreamer.Interest.Columns, Still: true));
         return points;
     }

@@ -93,7 +93,7 @@ public partial class IncidentalTest : Node
     /// <summary>Every cell of the network filled: roles, kinds, budget, and nothing in a sealed pocket.</summary>
     IEnumerable<int> Sewers(Game.Game game, UnderBuilt built, string tag)
     {
-        var deep = game.Places.Fauna;
+        var deep = game.Zone.Places.Fauna;
         HashSet<PInt3> air = IncidentalFauna.OpenAir(built);
         int pocket = built.Open.Count(c => !air.Contains(c));
         _pockets += pocket;
@@ -187,12 +187,12 @@ public partial class IncidentalTest : Node
         feet = game.Surface.Planet.NearestCopy(feet, game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside(new System.Numerics.Vector3(feet.X, feet.Y, feet.Z));
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        for (int i = 0; i < 1800 && game.Underworld.Standing == 0; i++) yield return 0;
-        int made = game.Underworld.All.Count();
-        Check(game.Underworld.Standing > 0, $"{tag}: a sim stands near the way in ({game.Underworld.Standing} standing, {made} filled in {watch.Elapsed.TotalSeconds:F1} s)");
+        for (int i = 0; i < 1800 && game.Zone.Underworld.Standing == 0; i++) yield return 0;
+        int made = game.Zone.Underworld.All.Count();
+        Check(game.Zone.Underworld.Standing > 0, $"{tag}: a sim stands near the way in ({game.Zone.Underworld.Standing} standing, {made} filled in {watch.Elapsed.TotalSeconds:F1} s)");
         for (int i = 0; i < 300; i++) yield return 0;
-        Check(game.Underworld.WorstMs < 8.0, $"{tag}: the main thread's look over the network took {game.Underworld.WorstMs:F2} ms at worst");
-        Check(game.Underworld.Standing <= 3, $"{tag}: at most three cells stand at once ({game.Underworld.Standing})");
+        Check(game.Zone.Underworld.WorstMs < 8.0, $"{tag}: the main thread's look over the network took {game.Zone.Underworld.WorstMs:F2} ms at worst");
+        Check(game.Zone.Underworld.Standing <= 3, $"{tag}: at most three cells stand at once ({game.Zone.Underworld.Standing})");
     }
 
     /// <summary>A wreck and a ruin, the survivor beside each: the creatures that come to pick it over.</summary>

@@ -89,7 +89,7 @@ public partial class PopTest : Node
         AddChild(_game);
         var drive = new Driver(_game);
         foreach (int x in drive.UntilPlaying(240)) yield return x;
-        _split = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Places);
+        _split = new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Zone.Places);
         var zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
@@ -139,7 +139,7 @@ public partial class PopTest : Node
     IEnumerable<int> Route(string name, PoiSite site, float speed, float height, float from, float to)
     {
         var world = _game.Surface.Planet;
-        var places = _game.Places;
+        var places = _game.Zone.Places;
         Vector3 at = _game.Survivor.WorldFeet;
         Vector3 goal;
         if (site != null)
@@ -163,7 +163,7 @@ public partial class PopTest : Node
 
         // Stand at the start until the world round it has come in, as it would have for someone who'd been there.
         var settle = Stopwatch.StartNew();
-        while (settle.Elapsed.TotalSeconds < 40 && (settle.Elapsed.TotalSeconds < 4 || !_game.Zone.Streamer.Settled || _game.Places.Building != null || _game.Zone.Pois.MidPending))
+        while (settle.Elapsed.TotalSeconds < 40 && (settle.Elapsed.TotalSeconds < 4 || !_game.Zone.Streamer.Settled || _game.Zone.Places.Building != null || _game.Zone.Pois.MidPending))
         {
             Put(start);
             yield return 0;
@@ -276,7 +276,7 @@ public partial class PopTest : Node
         JudgeArrivals(name, pops);
         frames.Sort();
         double p99 = frames.Count > 0 ? frames[(int)(frames.Count * 0.99)] : 0;
-        GD.Print($"  {name}: {length:F0} m at {speed:F0} m/s toward {site?.Name ?? "open land"}{(site != null ? $" ({site.Siting})" : "")}; {pops.Count} changes logged, {bad.Count} seen as pops; frame 99th pct {p99:F1} ms, streaming worst {_game.Zone.Streamer.WorstFrameMs:F1} ms, places worst {_game.Places.WorstFrameMs:F1} ms; far chunks built on the way {_game.Zone.Streamer.FarBuilds.Sum() - _farBuilt}, nearest ring behind at the end {_game.Zone.Streamer.FarBehindNearest}; worst streaming frame: {_game.Zone.Streamer.WorstBreakdown}; worst far node put in {_game.Zone.Streamer.WorstFarNodeMs:F1} ms");
+        GD.Print($"  {name}: {length:F0} m at {speed:F0} m/s toward {site?.Name ?? "open land"}{(site != null ? $" ({site.Siting})" : "")}; {pops.Count} changes logged, {bad.Count} seen as pops; frame 99th pct {p99:F1} ms, streaming worst {_game.Zone.Streamer.WorstFrameMs:F1} ms, places worst {_game.Zone.Places.WorstFrameMs:F1} ms; far chunks built on the way {_game.Zone.Streamer.FarBuilds.Sum() - _farBuilt}, nearest ring behind at the end {_game.Zone.Streamer.FarBehindNearest}; worst streaming frame: {_game.Zone.Streamer.WorstBreakdown}; worst far node put in {_game.Zone.Streamer.WorstFarNodeMs:F1} ms");
         if (_gpu.Count > 0)
         {
             GD.Print($"  {name}: frame mean {frames.Average():F1} ms; GPU mean {_gpu.Average():F2} ms (99th {_gpu.OrderBy(x => x).ElementAt((int)(_gpu.Count * 0.99)):F1}), render CPU mean {_cpu.Average():F2} ms (99th {_cpu.OrderBy(x => x).ElementAt((int)(_cpu.Count * 0.99)):F1}), draw calls mean {_draws.Average():F0} ({_shadowDraws.Average():F0} in shadows), primitives {_prims.Average() / 1000:F0}k, objects {_objects.Average():F0}; nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}; {(GC.GetAllocatedBytesForCurrentThread() - _alloc) / 1024.0 / frames.Count:F0} KB allocated a frame on the main thread, collections gen0 {GC.CollectionCount(0) - _gc0} gen2 {GC.CollectionCount(2) - _gc2}");

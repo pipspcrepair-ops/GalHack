@@ -23,7 +23,7 @@ public sealed partial class Staging
         string dir = _args.GetValueOrDefault("out", "ladder");
         PoiSite site = Named();
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         ClimbTest.Run run = ClimbTest.Runs(p).Where(r => r.Foot != null).ElementAt((int)Num("ladder", 0));
         Vector3 foot = PlaceWalk.Feet(p, run.Foot.Value), column = p.ToWorld(new Vector3(run.Low.X + 0.5f, run.Low.Y, run.Low.Z + 0.5f));
         _game.Survivor.PlaceOutside((foot + Vector3.Up * 0.05f).ToNumerics());

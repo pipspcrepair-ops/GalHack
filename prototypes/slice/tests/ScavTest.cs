@@ -142,8 +142,8 @@ public partial class ScavTest : Node
         Int3 c0 = site.Instance.Townsfolk.Spots[0].Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + c0.X + 0.5f, site.Origin.Y + c0.Y, site.Origin.Z + c0.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside((camp + Vector3.Up * 0.2f).ToNumerics());
-        for (int i = 0; i < 3600 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
-        Place place = _game.Places.PlaceOf(site);
+        for (int i = 0; i < 3600 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
+        Place place = _game.Zone.Places.PlaceOf(site);
         Town town = place?.Memory.Town;
         if (town == null) { GD.Print("  (the settlement never stood with its people)"); yield break; }
         if (town.Memory.Mood == Mood.Hostile) town.Memory.Mood = Mood.Wary;
@@ -347,7 +347,7 @@ public partial class ScavTest : Node
         {
             TopUp();
             yield return 0;
-            down |= _game.Places.PlaceOf(site) == null;
+            down |= _game.Zone.Places.PlaceOf(site) == null;
             moved += new Vector2(who.Pos.X - left.X, who.Pos.Z - left.Z).Length();
             left = who.Pos;
             if (Get(town, "LastRunsMs") is float ms && OnRun(who) && t > 600) { if (ms > worstMs) (worstMs, worstNote) = (ms, Get(town, "LastRunsNote") as string ?? ""); sumMs += ms; samples++; }
@@ -367,7 +367,7 @@ public partial class ScavTest : Node
             TopUp();
             _drive.Face(town.World(who.Pos + Vector3.Up));
             yield return 0;
-            if (_game.Places.PlaceOf(site) is not { Ready: true }) { was = who.Pos; shown = who.View is { Visible: true }; continue; }
+            if (_game.Zone.Places.PlaceOf(site) is not { Ready: true }) { was = who.Pos; shown = who.View is { Visible: true }; continue; }
             Watch(t);
             float out_ = new Vector2(who.Pos.X - gate.X, who.Pos.Z - gate.Z).Length();
             if (out_ < 6f && out_ > 1f && who.Now > 0.3f) walking = true;
@@ -375,7 +375,7 @@ public partial class ScavTest : Node
             if (who.Dead) break;
         }
         object r = Get(who, "Run");
-        if (!home) GD.Print($"  (not home: {new Vector2(who.Pos.X - gate.X, who.Pos.Z - gate.Z).Length():F1} m from the way in, on a run {OnRun(who)}, homeward {Get(r, "Home")}, way {Get(r, "Leg")}/{(Get(r, "Way") as System.Collections.ICollection)?.Count}, searching {Get(r, "Searching")}, now {who.Now:F2}, the place {(_game.Places.PlaceOf(site) is { Ready: true } ? "up" : "down")}, drawn {who.View is { Visible: true }})");
+        if (!home) GD.Print($"  (not home: {new Vector2(who.Pos.X - gate.X, who.Pos.Z - gate.Z).Length():F1} m from the way in, on a run {OnRun(who)}, homeward {Get(r, "Home")}, way {Get(r, "Leg")}/{(Get(r, "Way") as System.Collections.ICollection)?.Count}, searching {Get(r, "Searching")}, now {who.Now:F2}, the place {(_game.Zone.Places.PlaceOf(site) is { Ready: true } ? "up" : "down")}, drawn {who.View is { Visible: true }})");
         Check(home && walking, $"the one not watched came home walking through the way in (home {home}, walking in {walking}{(Laden(who) ? ", carrying what they found" : "")})");
         Check(popped == 0, $"they never appeared in view within {Near} m ({popped} times)");
         Check(jumps == 0, $"no step longer than a run's in a tick while watched ({jumps} jumps)");

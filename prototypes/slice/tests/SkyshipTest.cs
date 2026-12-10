@@ -210,7 +210,7 @@ public partial class SkyshipTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         GD.Print($"-- world: {_game.World} (the same again: --seed={_game.World.Seed} --type={_game.World.Kind}) --");
         _game.Zone.Wildlife.Frozen = true;
-        SkyTraffic sky = _game.Sky;
+        SkyTraffic sky = _game.Zone.Traffic;
         if (SkyTraffic.Off)
         {
             // The baseline: the same world and the same wait with no ship in its sky.

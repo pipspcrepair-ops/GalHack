@@ -29,7 +29,7 @@ public partial class PopRoute
         }
         Under(_game.Zone.Pois, 18);
         Under(_game.Zone.Infra, 18);
-        Under(_game.Places, 18);
+        Under(_game.Zone.Places, 18);
         Under(_game.Zone.Wildlife, 19);
     }
 
@@ -45,13 +45,12 @@ public partial class PopRoute
                 if (n.GetType().Name == "PersonView") return true;
             return false;
         }
-        if (_game.Places != null)
-            foreach (Node n in _game.Places.FindChildren("*", "GeometryInstance3D", true, false))
-            {
-                var g = (GeometryInstance3D)n;
-                string kind = InPerson(g) ? "people" : g.Name.ToString() is var nm && (nm.StartsWith("Chunk") || nm.StartsWith("Cube")) ? "blocks" : "dressing";
-                kinds[kind].Add((g, g.CastShadow, g.Visible));
-            }
+        foreach (Node n in _game.Zone.Places.FindChildren("*", "GeometryInstance3D", true, false))
+        {
+            var g = (GeometryInstance3D)n;
+            string kind = InPerson(g) ? "people" : g.Name.ToString() is var nm && (nm.StartsWith("Chunk") || nm.StartsWith("Cube")) ? "blocks" : "dressing";
+            kinds[kind].Add((g, g.CastShadow, g.Visible));
+        }
         if (_game.Zone.Pois != null)
             foreach (Node n in _game.Zone.Pois.FindChildren("*", "GeometryInstance3D", true, false))
                 kinds["far places"].Add(((GeometryInstance3D)n, ((GeometryInstance3D)n).CastShadow, ((GeometryInstance3D)n).Visible));
@@ -78,7 +77,7 @@ public partial class PopRoute
             int idleFor = 0;
             for (int i = 0; i < 3600 && (i < 300 || !zone.Streamer.Settled || idleFor < 180); i++)
             {
-                idleFor = _game.Places == null || _game.Places.Idle ? idleFor + 1 : 0;
+                idleFor = _game.Zone.Places.Idle ? idleFor + 1 : 0;
                 _game.Survivor.PlaceOutside((eye - way * 6f + Vector3.Down * 1.6f).ToNumerics());
                 yield return 0;
             }
@@ -130,7 +129,7 @@ public partial class PopRoute
             int idleFor = 0;
             for (int i = 0; i < 3600 && (i < 300 || !zone.Streamer.Settled || idleFor < 180); i++)
             {
-                idleFor = _game.Places == null || _game.Places.Idle ? idleFor + 1 : 0;
+                idleFor = _game.Zone.Places.Idle ? idleFor + 1 : 0;
                 _game.Survivor.PlaceOutside((eye - way * 6f + Vector3.Down * 1.6f).ToNumerics());
                 yield return 0;
             }

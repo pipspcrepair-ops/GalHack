@@ -61,7 +61,7 @@ public partial class Game
     public Aimed Aim()
     {
         if (Zone.Look(Local.Body, UseReach, Mask.Use, out LookHit look) && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
-        if (Places != null && Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
+        if (Local.Body.Zone.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
         return default;
     }
 
@@ -85,7 +85,7 @@ public partial class Game
                 : type.IsLight ? UseKind.Light : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
-        if (Places != null && Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
+        if (Zone.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
             return new Aimed(UseKind.Place, h, look);
         return default;
     }
@@ -380,7 +380,7 @@ public partial class Game
         Credit(by, s);
         // One of a band out on a town's ground that never came for them: its people hear of it.
         if (s.Behaviour == Behaviour.Folk && c.Herd?.Party?.Temper.Stance is { } rolled && rolled != Stance.Hostile)
-            Places.TownHolding(Zone.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill, by.Body.WorldFeet);
+            Zone.Places.TownHolding(Zone.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill, by.Body.WorldFeet);
     }
 
     /// <summary>A kill is worth its experience to the sleeper who made it (none: nobody's); the Stats tab counts the local sleeper's.</summary>

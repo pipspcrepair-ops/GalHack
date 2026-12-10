@@ -6,6 +6,7 @@ using Planets.Gen;
 using PoiGenerator.Gen;
 using Slice.Orbit;
 using Slice.Places;
+using Slice.Surface;
 using Slice.Vessels;
 using Biome = Planets.Gen.Biome;
 
@@ -58,10 +59,10 @@ public static class MusicScenes
 
     public static float TechOf(TechLevel level) => level switch { TechLevel.Low => 0.1f, TechLevel.High => 0.9f, _ => 0.5f };
 
-    /// <summary>The fixed facts of the world being played.</summary>
+    /// <summary>The fixed facts of the world the listener is on.</summary>
     public static MusicWorld WorldOf(Game game)
     {
-        var planet = game.Surface.Planet;
+        var planet = game.Local.Body.Zone.Planet;
         WorldMap map = planet.Map;
         float heat = 0f, damp = 0f;
         int cells = map.Temperature.Length, step = Math.Max(1, cells / 512), count = 0;
@@ -100,14 +101,15 @@ public static class MusicScenes
     {
         var s = g.Survivor;
         Vector3 eye = s.WorldEye();
-        var planet = g.Surface.Planet;
+        SurfaceZone w = g.Zone; // the world they are on
+        var planet = w.Planet;
         WorldMap map = planet.Map;
         int cell = map.Index((int)(eye.X / map.WidthMeters * map.Width), (int)(eye.Z / map.HeightMeters * map.Height));
         MusicGround ground = (map.Flags[cell] & CellFlags.Coast) != 0 ? MusicGround.Shore : GroundOf((Biome)map.Biome[cell]);
-        DayPart day = DayOf(g.Surface.Sky.TimeOfDay);
+        DayPart day = DayOf(w.Sky.TimeOfDay);
 
         Place inside = null;
-        foreach (Place p in g.Places.Standing)
+        foreach (Place p in w.Places.Standing)
             if (p.Roofed(eye))
             {
                 inside = p;
@@ -121,7 +123,7 @@ public static class MusicScenes
         else if (aboard != null && !s.OnOuterHull) place = aboard.IsBase ? MusicPlace.Base : MusicPlace.Ship;
         else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;
-        else if (g.Places.TownAt(eye) != null) place = MusicPlace.Town;
+        else if (w.Places.TownAt(eye) != null) place = MusicPlace.Town;
         else if (eye.Y < planet.Terrain.Natural(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;
         return new MusicScene(place, ground, day, hollow);
     }

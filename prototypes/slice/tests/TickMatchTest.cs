@@ -168,7 +168,7 @@ public partial class TickMatchTest : Node
         {
             // SETUP SHORTCUT (printed): every place's people hostile to the sleeper (a start world's are never rolled so near it).
             foreach (PlanetSurface.Poi.PoiSite s in zone.Planet.Pois) if (s.Instance != null) s.Instance.Mood = PoiGenerator.Gen.Mood.Hostile;
-            foreach (Town t in _game.Places.Towns) t.Memory.Mood = PoiGenerator.Gen.Mood.Hostile;
+            foreach (Town t in _game.Zone.Places.Towns) t.Memory.Mood = PoiGenerator.Gen.Mood.Hostile;
             GD.Print("  (setup: every place's people hostile to the sleeper)");
         }
         if (undrawn)
@@ -224,7 +224,7 @@ public partial class TickMatchTest : Node
             (p.Route, p.Column) = (routing, streamer.SolidsFocus);
             into.Add(p);
             if (routing && phase == "town" && against == null)
-                foreach (Town t in _game.Places.Towns)
+                foreach (Town t in _game.Zone.Places.Towns)
                     foreach (Town.Person q in t.People)
                     {
                         if (q.Aim >= 0f || q.Pending > 0 || q.Engaged) _fought++;
@@ -265,17 +265,17 @@ public partial class TickMatchTest : Node
             // (who runs); the place told where the sleeper stands, as a shot fired there would (behind a wall or a shut gate, nobody
             // saw them, nobody fought and nobody ran); kept alive from here to the end of the stand (a sleeper killed isn't a sample).
             Vector3 feet = _game.Survivor.WorldFeet;
-            foreach (PlanetSurface.Poi.PoiSite site in zone.Planet.Pois.Where(s => s.Layout != null && s.Instance?.Townsfolk?.Spots.Count > 0).OrderBy(s => _game.Places.DistanceTo(s, feet)).Take(4))
+            foreach (PlanetSurface.Poi.PoiSite site in zone.Planet.Pois.Where(s => s.Layout != null && s.Instance?.Townsfolk?.Spots.Count > 0).OrderBy(s => _game.Zone.Places.DistanceTo(s, feet)).Take(4))
             {
                 var cell = site.Instance.Townsfolk.Spots[0].Cell;
                 Vector3 at = zone.Planet.NearestCopy(new Vector3(site.Origin.X + cell.X + 0.5f, site.Origin.Y + cell.Y, site.Origin.Z + cell.Z + 0.5f), feet);
                 _game.Survivor.PlaceOutside((at + Vector3.Up * 0.2f).ToNumerics());
-                for (int i = 0; i < 60 * 30 && _game.Places.PlaceOf(site)?.Memory.Town is not { People: [{ Looks: not null }, ..] }; i++)
+                for (int i = 0; i < 60 * 30 && _game.Zone.Places.PlaceOf(site)?.Memory.Town is not { People: [{ Looks: not null }, ..] }; i++)
                 {
                     _game.Suit.Vitals.Health = health;
                     yield return 0;
                 }
-                Town town = _game.Places.PlaceOf(site)?.Memory.Town;
+                Town town = _game.Zone.Places.PlaceOf(site)?.Memory.Town;
                 var people = town?.People.Where(q => !q.Dead && q.Looks != null).ToList() ?? new List<Town.Person>();
                 int armed = people.Count(q => q.Figure.Stage == LifeStage.Adult && Weapons.Armed(q.Figure.Prop)), others = people.Count - armed;
                 bool fit = armed > 0 && others > 0;
@@ -339,7 +339,7 @@ public partial class TickMatchTest : Node
             if (_game.Survivor.OnBike != null) foreach (int x in _drive.Tap(Key.F)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
             // Staged clear of the places, as a player walks clear to take off: set down first at a flat spot 120 m from any.
-            bool NearPlace(Vector3 p) => zone.Planet.Pois.Any(site => site.Instance != null && _game.Places.DistanceTo(site, p) < 120f);
+            bool NearPlace(Vector3 p) => zone.Planet.Pois.Any(site => site.Instance != null && _game.Zone.Places.DistanceTo(site, p) < 120f);
             if (NearPlace(_game.Survivor.WorldFeet))
             {
                 var play = new Playthrough(_game);
@@ -438,13 +438,12 @@ public partial class TickMatchTest : Node
         foreach (LifePatch patch in zone.Wildlife.Patches)
             foreach (Creature c in patch.Sim.Creatures.OrderBy(c => c.Id))
                 p.Creatures.Add(($"creature {c.Id} {c.Species.CommonName} of the patch at {patch.Origin}", Bits(c.Position.X, c.Position.Y, c.Position.Z, c.Velocity.X, c.Velocity.Y, c.Velocity.Z)));
-        if (_game.Places != null)
-            foreach (Town town in _game.Places.Towns.OrderBy(t => t.Memory.Site.Name, StringComparer.Ordinal))
-                for (int i = 0; i < town.People.Count; i++)
-                {
-                    Town.Person who = town.People[i];
-                    p.People.Add(($"person {i} of {town.Memory.Site.Name}", Bits(who.Pos.X, who.Pos.Y, who.Pos.Z, who.Dead ? 1f : 0f, 0f, 0f)));
-                }
+        foreach (Town town in zone.Places.Towns.OrderBy(t => t.Memory.Site.Name, StringComparer.Ordinal))
+            for (int i = 0; i < town.People.Count; i++)
+            {
+                Town.Person who = town.People[i];
+                p.People.Add(($"person {i} of {town.Memory.Site.Name}", Bits(who.Pos.X, who.Pos.Y, who.Pos.Z, who.Dead ? 1f : 0f, 0f, 0f)));
+            }
         return p;
     }
 

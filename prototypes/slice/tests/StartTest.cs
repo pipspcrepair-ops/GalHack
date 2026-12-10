@@ -357,13 +357,13 @@ public partial class StartTest : Node
         }
         Check(game.WorldStanding, $"{world}: at waking everything round the start stands: {game.Zone.Infra.TileCount} tiles of ruins, wrecks and bridges, {game.Zone.Planet.Pois.Count} places");
         // The wrecks round the start are the tool's to strip: worked through, one comes apart, and stays gone.
-        if (game.Zone.Planet.Infra.Wrecks.Count > 0 && game.Places.SalvageSites.FirstOrDefault() is Slice.Places.SalvageSite wreck)
+        if (game.Zone.Planet.Infra.Wrecks.Count > 0 && game.Zone.Places.SalvageSites.FirstOrDefault() is Slice.Places.SalvageSite wreck)
         {
-            int count = game.Places.SalvageSites.Count();
+            int count = game.Zone.Places.SalvageSites.Count();
             Godot.CollisionObject3D body = wreck.Body;
-            for (int k = 0; k < 40 && !wreck.Empty; k++) game.Places.Work(wreck, wreck.HitPoints);
+            for (int k = 0; k < 40 && !wreck.Empty; k++) game.Zone.Places.Work(wreck, wreck.HitPoints);
             yield return 0;
-            Check(wreck.Empty && game.Places.SalvageSites.Count() == count - 1 && !Godot.GodotObject.IsInstanceValid(body), $"{world}: a wreck comes apart under the tool ({count} to salvage round the start) and is gone");
+            Check(wreck.Empty && game.Zone.Places.SalvageSites.Count() == count - 1 && !Godot.GodotObject.IsInstanceValid(body), $"{world}: a wreck comes apart under the tool ({count} to salvage round the start) and is gone");
         }
         if (game.Zone.Weather.Bridge != null) game.Zone.Weather.Bridge.Calm = true; // an airless start has no weather
         game.Zone.Wildlife.Frozen = true;
@@ -423,11 +423,11 @@ public partial class StartTest : Node
         foreach (int x in Watched(play.WakeAndLeave((ok, what) => Check(ok, what), $"{world.Name}, seed {world.Seed}: "))) yield return x;
         Check(rescues == 0 && worstStep < 1.5f, $"{world.Name}, seed {world.Seed}: no teleports (largest move in a tick {worstStep:F2} m), never rescued");
         Bunker b = game.Bunker;
-        // A world may have no place to face (none, or every one held): then the stairs face none.
-        int faceable = game.Zone.Planet.Pois.Count(q => q.State != PoiGenerator.Gen.PoiState.Active);
-        Check(faceable == 0 ? b.Landmark == null : b.Poi != null && b.SeesPoi(game.Zone) && b.Landmark is Vector3 seen && new Vector2(seen.X - b.Outside.X, seen.Z - b.Outside.Z).Length() is >= 300f and <= 1200f
+        // The search's own preference: a site facing a place in view wherever it found one, else one facing none (a world may have
+        // no place, or none any site sees).
+        Check(b.Landmark == null || b.Poi != null && b.SeesPoi(game.Zone) && b.Landmark is Vector3 seen && new Vector2(seen.X - b.Outside.X, seen.Z - b.Outside.Z).Length() is >= 300f and <= 1200f
               && b.Poi.Instance?.State != PoiGenerator.Gen.PoiState.Active,
-            faceable == 0 ? $"{world.Name}, seed {world.Seed}: no place on the world to face, and the way out faces none"
+            b.Landmark == null ? $"{world.Name}, seed {world.Seed}: no site on the ladder saw a place ({game.Zone.Planet.Pois.Count} on the world), and the way out faces none"
                 : $"{world.Name}, seed {world.Seed}: from the way out, {b.Poi?.Name} ({b.Poi?.Instance?.State}) in clear view {(b.Landmark is Vector3 lm ? new Vector2(lm.X - b.Outside.X, lm.Z - b.Outside.Z).Length() : 0):F0} m off");
         GD.Print($"  ({b.Steps} steps; {game.Stats.Seconds:F0} s of play)");
         if (Checks.Failures > failuresBefore) _failedWorlds.Add($"{world.Key} {world.Seed}");

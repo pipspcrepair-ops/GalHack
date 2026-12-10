@@ -123,8 +123,8 @@ public partial class AftermathTest : Node
         var cell = site.Instance.Townsfolk.Spots.First().Cell;
         Vector3 camp = _game.Zone.Planet.NearestCopy(new Vector3(site.Origin.X + cell.X + 0.5f, site.Origin.Y + cell.Y, site.Origin.Z + cell.Z + 0.5f), _game.Survivor.WorldFeet);
         _game.Survivor.PlaceOutside(camp.ToNumerics() + System.Numerics.Vector3.UnitY * 0.2f);
-        for (int i = 0; i < 3600 && _game.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
-        Slice.Places.Town town = _game.Places.PlaceOf(site)?.Memory.Town;
+        for (int i = 0; i < 3600 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) { TopUp(); yield return 0; }
+        Slice.Places.Town town = _game.Zone.Places.PlaceOf(site)?.Memory.Town;
         if (town == null) { Check(false, "the gang's place stands with its people"); yield break; }
         for (int i = 0; i < 600 && town.People.Any(p => p.Looks == null || p.View == null); i++) { TopUp(); yield return 0; }
         int shots = 0;

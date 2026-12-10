@@ -339,14 +339,15 @@ public partial class SurfaceTest : Node
                     if (!store.IsSolid(site.World(local)) && floating++ == floatingBefore) firstFloat = $"{local} under {inst.Blocks.Get(local + PInt3.Up * (-y)).Type}";
                 }
                 if (floating > floatingBefore && floatNotes.Count < 6) floatNotes.Add($"{site.Family.Id} {site.Siting} {site.Name} at {site.Origin}: {floating - floatingBefore} cells (first {firstFloat}), rooms {occ.Min}..{occ.Min + occ.Size}");
-                // A half-buried ruin keeps every room open however deep the ground rises round it.
+                // A half-buried ruin keeps every room open however deep the ground rises round it (its rooms: what its layout opens, the
+                // siting's own rule; where decay took an outer wall the ground it held back shows in the gap).
                 if (site.HalfBuried)
                     for (int y = 0; y < occ.Min.Y + occ.Size.Y; y++)
                     for (int z = 0; z < occ.Size.Z; z++)
                     for (int x = 0; x < occ.Size.X; x++)
                     {
                         var local = new PInt3(occ.Min.X + x, y, occ.Min.Z + z);
-                        if (occ[local] && inst.Blocks.Get(local).IsAir && store.IsSolid(site.World(local))) roomsFilled++;
+                        if (PoiGenerator.Gen.Structure.Opens(inst.Layout.Blocks, occ, local) && inst.Blocks.Get(local).IsAir && store.IsSolid(site.World(local))) roomsFilled++;
                     }
                 foreach (TerrainStamp extraStamp in site.Extra) shapes[extraStamp.Shape] = shapes.TryGetValue(extraStamp.Shape, out int sc) ? sc + 1 : 1;
                 // Made ground: the surface its purpose calls for; never grass on a desert world; eased in, never a hard edge.

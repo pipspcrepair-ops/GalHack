@@ -223,12 +223,12 @@ public sealed partial class Staging
     {
         foreach (int x in _drive.UntilSettled()) yield return x;
         Vector3 from = _game.Survivor.WorldFeet;
-        PlanetSurface.Poi.PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null && s.Instance.Mood != Mood.Hostile).OrderBy(s => s.Family.Tags.Contains("settlement") ? 0 : 1).ThenByDescending(s => Math.Min(s.Instance.Townsfolk.People.Count, 12)).ThenBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault();
+        PlanetSurface.Poi.PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Instance?.Townsfolk != null && s.Instance.Mood != Mood.Hostile).OrderBy(s => s.Family.Tags.Contains("settlement") ? 0 : 1).ThenByDescending(s => Math.Min(s.Instance.Townsfolk.People.Count, 12)).ThenBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault();
         if (site == null) { GD.Print("(no town on this world)"); yield break; }
         GD.Print($"(town: {site.Name}, {site.Instance.Mood}, {site.Instance.Townsfolk.People.Count} people)");
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
         foreach (int x in _drive.Wait(240)) yield return x;
-        found(_game.Places.PlaceOf(site));
+        found(_game.Zone.Places.PlaceOf(site));
     }
 
     IEnumerable<int> TownNightView()

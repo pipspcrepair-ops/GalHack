@@ -37,7 +37,7 @@ public sealed partial class Staging
         PrintLayers();
         Vector3 from = _game.Survivor.WorldFeet;
         PoiSite site = _args.ContainsKey("family") ? Named()
-            : _game.Zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance.Blocks.Size.X > 16).OrderBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault() ?? _game.Bunker.Poi;
+            : _game.Zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance.Blocks.Size.X > 16).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault() ?? _game.Bunker.Poi;
         GD.Print($"LAYERS looking at {site.Family.Id} ({site.Instance.State})");
         Vector3 gate = Gate(site);
         Int3 f = site.Instance.Layout.EntranceFacing.Vec();
@@ -59,14 +59,14 @@ public sealed partial class Staging
         PrintLayers();
         string family = _args.GetValueOrDefault("force-family", _args.GetValueOrDefault("family", ""));
         Vector3 from = _game.Survivor.WorldFeet;
-        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Family.Id == family && s.Instance.Markers.Any(IsMark)).OrderBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault();
+        PoiSite site = _game.Zone.Planet.Pois.Where(s => s.Family.Id == family && s.Instance.Markers.Any(IsMark)).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault();
         if (site == null)
         {
             GD.Print($"LAYERS no {family} with a mark on this world");
             yield break;
         }
         foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-        Place p = _game.Places.PlaceOf(site);
+        Place p = _game.Zone.Places.PlaceOf(site);
         Marker mark = p.Inst.Markers.First(IsMark);
         GD.Print($"LAYERS mark {mark.Kind} {mark.Note} at {mark.Cell} in {site.Family.Id}, occupancy {p.Inst.Occupancy}");
         var at = new Vector3(mark.Cell.X + 0.5f, mark.Cell.Y + 0.5f, mark.Cell.Z + 0.5f);

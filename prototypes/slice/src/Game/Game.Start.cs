@@ -81,7 +81,7 @@ public partial class Game
         var suit = new Suit(world, data.Survival(), (int)world.Spec.Seed)
         {
             Sheltered = () => Bunker.Inside(sleeper.Body.WorldFeet, sleeper.Body.Zone),
-            PlaceAir = feet => Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,
+            PlaceAir = feet => sleeper.Body.Zone.Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,
             UnderCover = () => UnderCover(sleeper.Body),
         };
         var pack = new PlayerInventory(data.Items);

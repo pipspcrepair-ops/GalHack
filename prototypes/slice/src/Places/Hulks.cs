@@ -27,11 +27,12 @@ namespace Slice.Places;
 public partial class Hulks : Node
 {
     public SurfaceZone Zone;
-    public PoiPlaces Places; // passed in when made (checked as it enters its world): the points its world's places stand round
+    /// <summary>Its world's places: the points they stand round.</summary>
+    PoiPlaces Places => Zone.Places;
 
     public override void _Ready()
     {
-        if (Zone == null || Places == null) throw new InvalidOperationException($"{Name} was made without its world or its places");
+        if (Zone == null) throw new InvalidOperationException($"{Name} was made without its world");
     }
 
     /// <summary>How near a hulk's place the sleeper comes before its vessel is built and set down, m.</summary>
@@ -65,6 +66,7 @@ public partial class Hulks : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        if (!Zone.PlacesIn) return;
         LiftClear();
         if (_dressing.TryPeek(out var dressing) && !dressing.MoveNext()) _dressing.Dequeue();
         foreach (var (site, task) in _building.Where(kv => kv.Value.IsCompleted).ToList())
@@ -117,7 +119,7 @@ public partial class Hulks : Node
             {
                 if (v.Lifting == null || v.Node is not PhysicsBody3D hull) continue;
                 bool climbing = v.Lifting.Phase != CapitalBase.World.LiftOffPhase.Done;
-                if (Places?.PlaceOf(site) is not { } place) continue;
+                if (Places.PlaceOf(site) is not { } place) continue;
                 foreach (Node n in place.GetChildren())
                 {
                     if (n is not CollisionObject3D body) continue;

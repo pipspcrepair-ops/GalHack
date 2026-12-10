@@ -60,7 +60,7 @@ public partial class PlaceLootTest : FocusScene
     /// <summary>A place's cache that isn't hidden, has something in it, and has a cell to stand at it from.</summary>
     static LootCache Stocked(Game.Game game, PoiSite site)
     {
-        var nav = Place.NavOf(game.Places.MemoryOf(site));
+        var nav = Place.NavOf(game.Zone.Places.MemoryOf(site));
         return site.Instance.Caches.FirstOrDefault(c => !c.Secret && c.Items.Count > 0 && nav.AccessCell(c.Cell) is Int3);
     }
 
@@ -192,7 +192,7 @@ public partial class PlaceLootTest : FocusScene
         // A block of a built wall at chest height beside a floor you can get to, that the crosshair meets from there (dressing can stand before the nearest).
         PoiInstance inst = place.Inst;
         var walls = open.OrderBy(c => c.Manhattan(place.CellAt(game.Survivor.WorldFeet))).SelectMany(c => Dirs.Horizontal.Select(d => (Stand: c, Wall: c + d.Vec() + Int3.Up)))
-            .Where(w => inst.Blocks.Get(w.Wall) is { Type: BlockType.Cube } b && game.Places.Yield(b) != null).Take(8).ToList();
+            .Where(w => inst.Blocks.Get(w.Wall) is { Type: BlockType.Cube } b && game.Zone.Places.Yield(b) != null).Take(8).ToList();
         Int3? wallCell = null;
         foreach (var (at, cell) in walls)
         {
@@ -205,7 +205,7 @@ public partial class PlaceLootTest : FocusScene
         Block was = inst.Blocks.Get(wall);
         int had = game.Pack.Storage.Contents.Total;
         foreach (int x in drive.HoldPrimary(place.WorldOf(wall), 1200, () => inst.Blocks.Get(wall).IsAir)) yield return x;
-        Check(inst.Blocks.Get(wall).IsAir && place.Memory.Modified, $"and a {was.Material.ToString().ToLowerInvariant()} block of the wall comes away, finite: {BlockInfo.HitPoints(was)} hit points worked through ({game.Pack.Storage.Contents.Total - had} items, {game.Places.Salvaged} pieces salvaged)");
+        Check(inst.Blocks.Get(wall).IsAir && place.Memory.Modified, $"and a {was.Material.ToString().ToLowerInvariant()} block of the wall comes away, finite: {BlockInfo.HitPoints(was)} hit points worked through ({game.Pack.Storage.Contents.Total - had} items, {game.Zone.Places.Salvaged} pieces salvaged)");
     }
 
     /// <summary>A wreck the POI agent's flavour layer registers (set down for the test outside the bunker, printed): finite, taken a share at a time.</summary>
@@ -223,7 +223,7 @@ public partial class PlaceLootTest : FocusScene
         hull.GlobalPosition = hullAt;
         bool emptied = false;
         var wreck = new SalvageSite { Name = "Hauler", Body = hull, Left = new GalHack.Items.Bill().Add("iron-bar", 12).Add("copper-wire", 6), Shares = 3, HitPoints = 120f, Emptied = _ => emptied = true };
-        game.Places.AddSalvage(wreck);
+        game.Zone.Places.AddSalvage(wreck);
         foreach (int x in drive.Wait(5)) yield return x;
         int had = game.Pack.Storage.Contents.Total, bars = game.Pack["iron-bar"], wire = game.Pack["copper-wire"];
         foreach (int x in play.Tool(Slice.Player.ToolMode.Gather)) yield return x;

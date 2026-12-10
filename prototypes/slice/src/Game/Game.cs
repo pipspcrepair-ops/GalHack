@@ -395,8 +395,8 @@ public partial class Game : Node3D
         Builder = new BuildTool(Zone, Local);
         Builder.Said += Say;
         Builder.Spilled += SetDown;
-        SetUpPlaces();
-        Tool = new SleeperTool(Zone, Local, Places, debris, Zone.Sfx, Shots, Arms, Builder);
+        SetUpDoors();
+        Tool = new SleeperTool(Zone, Local, Zone.Places, debris, Zone.Sfx, Shots, Arms, Builder);
         Tool.Said += Say;
         Tool.Overflowed += left => SetDown(left, Local.Body.WorldFeet);
         Tool.CreatureHit += c => Arms.Confirm(Local, c.Dead);
@@ -441,7 +441,7 @@ public partial class Game : Node3D
         Figure.TopLevel = true;
         AddChild(Figure);
         Hooks = Attach(Zone);
-        Places.WarmUp(); // still loading: the first build's one-off costs are paid now
+        Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
     }
 
     /// <summary>The game's own hooks on the start world (<see cref="Attach"/>), undone by their Detach.</summary>
@@ -449,8 +449,8 @@ public partial class Game : Node3D
 
     /// <summary>
     /// The game's own hooks on a world, behind one handle (ARCHITECTURE.md 5): its creatures' and weather's events on the sleeper,
-    /// the Husks' holds, what is offered at gunpoint, and its places' wrecks, digging and gunfire. On the start world only: they move
-    /// onto the sleeper's world with root-fix task T2.5.
+    /// the Husks' holds and what is offered at gunpoint. On the start world only: they move onto the sleeper's world with root-fix
+    /// task T2.5 (its places' are every world's: <see cref="Join"/>).
     /// </summary>
     Attachment Attach(SurfaceZone world)
     {
@@ -473,15 +473,9 @@ public partial class Game : Node3D
         Action<SeizeEvent> turned = e => OnTurned(world, e);
         world.Wildlife.Turned += turned;
         a.OnDetach(() => life.Turned -= turned);
-        world.Wildlife.Loud += OnLoud;
-        a.OnDetach(() => life.Loud -= OnLoud);
         Action<WeatherEvent> weather = e => OnWeather(world, e);
         world.Weather.Happened += weather;
         a.OnDetach(() => world.Weather.Happened -= weather);
-        world.Infra.WreckSolid += Places.WreckSolid;
-        a.OnDetach(() => world.Infra.WreckSolid -= Places.WreckSolid);
-        world.Edits.Edited += OnDug;
-        a.OnDetach(() => world.Edits.Edited -= OnDug);
         return a;
     }
 

@@ -27,16 +27,10 @@ public partial class SkyTraffic : Node
 {
     public SurfaceZone Zone;
 
-    /// <summary>The sleeper: where the ship keeps its routes near, and what it runs from.</summary>
-    public Func<Vector3> Focus; // passed in when made (checked as it enters its world)
-
     public override void _Ready()
     {
-        if (Zone == null || Focus == null) throw new InvalidOperationException($"{Name} was made without its world or its focus");
+        if (Zone == null) throw new InvalidOperationException($"{Name} was made without its world");
     }
-
-    /// <summary>Where the world is seen from (the camera), for the stand-in.</summary>
-    public Func<Vector3> Eye;
 
     /// <summary>Who holds the pilot role aboard.</summary>
     public const string PilotName = "skyship-pilot";
@@ -110,7 +104,7 @@ public partial class SkyTraffic : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Off || !Zone.Arrived || Missing != null) return;
+        if (Off || !Zone.PlacesIn || Missing != null) return;
         double start = Clock();
         int gcs = GC.CollectionCount(0);
         string what;
@@ -133,7 +127,7 @@ public partial class SkyTraffic : Node
     {
         ulong seed = Zone.Spec.Seed;
         _rng = new Random(unchecked((int)(seed ^ (seed >> 32)) ^ 0x5c1f7));
-        _start = Focus();
+        _start = Zone.Places.NearestPoint(Zone.Start); // where the world's sleeper is (its start's own point before play)
         Stops();
         CraftRole role = ForceRole ?? (_rng.Next(2) == 0 ? CraftRole.Trader : CraftRole.Scout);
         float gravity = Zone.Physics.Zone.Strength;
@@ -189,7 +183,7 @@ public partial class SkyTraffic : Node
         float day = PlanetSurface.Skies.SkyRig.DaylightOf(Zone.ToSunAt(v.Body.Position.ToGodot()).Y); // the world's day there, not the sky's at the eye
         if (_night ? day > 0.4f : day < 0.3f) _night = !_night;
         if (Ship.Phase != SkyPhase.Wrecked && v.LightsOn != _night) v.LightsOn = _night;
-        Vector3 eye = Eye?.Invoke() ?? Focus();
+        Vector3 eye = Zone.Places.EyeAt();
         bool far = v.Body.Position.ToGodot().DistanceTo(eye) > StandInFrom;
         if (far) _standIn.Build(v.Structure);
         _standIn.Visible = far;
@@ -204,8 +198,8 @@ public partial class SkyTraffic : Node
 
     public void Landed(Skyship ship) => Stopped?.Invoke(ship, ship.At);
 
-    /// <summary>What it runs from.</summary>
-    public N.Vector3 Threat() => Focus().ToNumerics();
+    /// <summary>What it runs from: the sleeper on the world nearest it.</summary>
+    public N.Vector3 Threat(N.Vector3 from) => Zone.Places.NearestPoint(from.ToGodot()).ToNumerics();
 
     // ---- Places ---------------------------------------------------------------------------------------------
 
@@ -239,7 +233,7 @@ public partial class SkyTraffic : Node
     /// </summary>
     public PoiSite NextStop(Skyship ship, bool lands, bool awayFromThreat = false)
     {
-        N.Vector3 p = ship.Vessel.Body.Position, threat = Threat();
+        N.Vector3 p = ship.Vessel.Body.Position, threat = Threat(p);
         List<PoiSite> pool = lands || _looks.Count < 2 ? _stops : _looks;
         var ranked = pool.Where(s => s != ship.At && s != ship.Bound).Select(s =>
         {

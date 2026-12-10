@@ -65,8 +65,8 @@ public sealed class PlaceSeat
         Vector3 at = Local(site, site.Layout.EntranceCell) + Vector3.Up * 0.2f;
         Game.Survivor.PlaceOutside(at.ToNumerics());
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clock.Elapsed.TotalSeconds < 120 && (Game.Places.PlaceOf(site) is not { Ready: true } || !Game.Zone.Streamer.ReadyAround(at, 1, needCollision: true))) yield return 0;
-        Place place = Game.Places.PlaceOf(site);
+        while (clock.Elapsed.TotalSeconds < 120 && (Game.Zone.Places.PlaceOf(site) is not { Ready: true } || !Game.Zone.Streamer.ReadyAround(at, 1, needCollision: true))) yield return 0;
+        Place place = Game.Zone.Places.PlaceOf(site);
         Check(place is { Ready: true }, $"the {site.Family.Id} stands as a structure round the sleeper at its way in");
         if (place is { Ready: true }) Place = place;
     }
