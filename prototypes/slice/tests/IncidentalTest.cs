@@ -1,10 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using GalHack.Terrain;
 using Godot;
+using PlanetSurface.Infra;
+using PlanetSurface.World;
 using PoiGenerator.Gen;
 using Slice.Game;
 using Slice.Places;
+using Slice.Surface;
 using Wildlife;
 using PInt3 = PoiGenerator.Gen.Int3;
 using WNav = Wildlife.NavGrid;
@@ -15,20 +20,25 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// The places nobody marked: over fresh worlds, what lives in the sewers and drains under the start town (people first,
-/// threats, then a few vermin: counted by role and by kind), that none of it is in a sealed pocket and every cell keeps
-/// its budget; that the sections are shaped (no square step left in an arched bore, every slope held by a wall, every face
-/// coloured); what lives about the world's ruins and wrecks; and what all of it costs.
+/// The places nobody marked: over fresh worlds and each one's moon (reached by the game's own travel), what lives in the sewers
+/// and drains under each world's towns (people first, threats, then a few vermin: counted by role and by kind), that none of it
+/// is in a sealed pocket and every cell keeps its budget; that the sections are shaped (no square step left in an arched bore,
+/// every slope held by a wall, every face coloured); what lives about the world's ruins and wrecks; and what all of it costs.
+/// Each world's own underworld serves its own undergrounds, and its caves take their life from its own roster: on the airless
+/// moon its searches run and nothing that breathes is put in them, on a world with life they fill. A stampless moon, built as
+/// the game builds it, has its cave mouths in the first chunk columns read.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/IncidentalTest.tscn  (-- --seeds N)
 /// </summary>
 public partial class IncidentalTest : Node
 {
-    const int WatchdogMinutes = 25;
+    const int WatchdogMinutes = 45;
     const int WorldsPerRun = 3;
     IEnumerator<int> _run;
     readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
-    int _withTown, _people, _threats, _ambient, _cells, _pockets, _ruinsFilled, _wrecksFilled;
+    int _withTown, _people, _threats, _ambient, _cells, _pockets, _ruinsFilled, _wrecksFilled, _moons, _moonsWithUnder;
     readonly Dictionary<string, int> _kinds = new();
+    /// <summary>Each world's own underworld serving its own list, and each world's caves by its air: what was seen, and what was wrong.</summary>
+    readonly List<string> _own = new(), _notOwn = new(), _airless = new(), _airlessWrong = new(), _living = new(), _livingWrong = new();
 
     public override void _Ready()
     {
@@ -56,14 +66,23 @@ public partial class IncidentalTest : Node
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList(); // the run's world and more of its kind
         foreach (WorldChoice w in worlds)
-            foreach (int x in OneWorld(w)) yield return x;
+            foreach (int x in OneWorld(w, toMoon: w == worlds[0])) yield return x;
         Check(_withTown > 0, $"some world had a town with an underground to look at ({_withTown} of {worlds.Count}: {string.Join("; ", worlds)})");
         Check(_cells > 0 && _people + _threats + _ambient > 0, $"people {_people}, threats {_threats}, vermin {_ambient} in {_cells} cells of the network; {_pockets} sealed pockets left empty");
         GD.Print($"  by kind: {string.Join(", ", _kinds.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}"))}");
         Check(_ruinsFilled + _wrecksFilled > 0, $"ruins picked over {_ruinsFilled}, wrecks picked over {_wrecksFilled} (creatures found within reach of one, over the worlds {string.Join("; ", worlds)})");
+        Check(_own.Count > 0 && _notOwn.Count == 0, $"a moon's Underworld is its own and serves its own list, the start world's its own: {_own.Count} moons ({string.Join("; ", _own.Concat(_notOwn))})");
+        if (_moonsWithUnder == 0) Fail($"SET-UP MISS, no underground on a moon ({_moons} moons reached)");
+        // One path: an airless world's caves and a living one's take their life from the world's roster alike.
+        bool airless = _airless.Count + _airlessWrong.Count > 0, living = _living.Count + _livingWrong.Count > 0;
+        Check(_airless.Count > 0 && _airlessWrong.Count == 0 && _living.Count > 0 && _livingWrong.Count == 0, !airless || !living
+            ? $"caves take their life from the world's roster: SET-UP MISS, {(airless ? "" : "no airless world reached")}{(airless || living ? "" : ", ")}{(living ? "" : "no world with life reached")}"
+            : $"caves take their life from the world's roster: on an airless world the searches run and nothing that breathes is put in them ({string.Join("; ", _airless.Concat(_airlessWrong))}); the same path fills a world with life's ({string.Join("; ", _living.Concat(_livingWrong))})");
+        foreach (int x in BareMoon()) yield return x;
     }
 
-    IEnumerable<int> OneWorld(WorldChoice pinned)
+    /// <summary>A world's undergrounds, ruins, wrecks and caves; then, for the run's own world, its moon's.</summary>
+    IEnumerable<int> OneWorld(WorldChoice pinned, bool toMoon)
     {
         var game = new Game.Game { Interactive = false, World = pinned, SkipIntro = true };
         AddChild(game);
@@ -74,20 +93,113 @@ public partial class IncidentalTest : Node
         while ((game.Zone == null || !game.Zone.IsBuilt) && watch.Elapsed.TotalSeconds < 180) yield return 0; // (no world till the start is found, on a worker)
         string tag = $"{world.Name}, seed {world.Seed}";
         if (game.Zone == null || !game.Zone.IsBuilt) { Check(false, $"{tag}: the world never built"); game.QueueFree(); yield return 0; yield break; }
-        var planet = game.Zone.Planet;
         game.Zone.Wildlife.Frozen = false;
-        UnderBuilt built = planet.StartTown?.Under?.Built;
-        if (built == null) GD.Print($"  (no underground on {tag})");
-        else
-        {
-            _withTown++;
-            foreach (int x in Sewers(game, built, tag)) yield return x;
-            foreach (int x in Looks(planet.StartTown.Under, built, tag)) yield return x;
-            foreach (int x in Standing(game, built, tag)) yield return x;
-        }
+        var drive = new Driver(game);
+        foreach (int x in drive.UntilPlaying(300)) yield return x;
+        Vector3 home = game.Survivor.WorldFeet; // where the trip to the moon leaves from, as a sleeper's first does
+        int under = 0;
+        foreach (int x in Undergrounds(game, tag, n => under = n)) yield return x;
+        if (under > 0) _withTown++;
+        else GD.Print($"  (no underground on {tag})");
         foreach (int x in Outdoors(game, tag)) yield return x;
+        foreach (int x in CaveLife(game, tag)) yield return x;
+        if (toMoon) foreach (int x in Moon(drive, home, tag)) yield return x;
         game.QueueFree();
         for (int i = 0; i < 10; i++) yield return 0;
+    }
+
+    /// <summary>The start world's moon, by the game's own travel: its own underworld, serving its own undergrounds, and its own caves.</summary>
+    IEnumerable<int> Moon(Driver drive, Vector3 home, string tag)
+    {
+        Game.Game game = drive.Game;
+        SurfaceZone start = game.Surface;
+        game.Survivor.PlaceOutside(new System.Numerics.Vector3(home.X, home.Y + 0.2f, home.Z));
+        for (int i = 0; i < 10; i++) yield return 0;
+        foreach (int x in drive.Harness.Travel(StartAt.Moon)) yield return x;
+        SurfaceZone moon = game.Zone;
+        string at = $"the moon {moon.Spec} of {tag}";
+        _moons++;
+        (moon != start && moon.Underworld.Zone == moon && moon.Underworld.Undergrounds == moon.Planet.Undergrounds && start.Underworld.Undergrounds == start.Planet.Undergrounds ? _own : _notOwn)
+            .Add($"{at}: {(moon == start ? "never reached" : $"its underworld's world {moon.Underworld.Zone.Name}, serving {moon.Underworld.Undergrounds.Count} undergrounds of its {moon.Planet.Undergrounds.Count}, the start world's {start.Underworld.Undergrounds.Count} of its {start.Planet.Undergrounds.Count}")}");
+        int under = 0;
+        foreach (int x in Undergrounds(game, at, n => under = n)) yield return x;
+        if (under > 0) _moonsWithUnder++;
+        foreach (int x in CaveLife(game, at)) yield return x;
+    }
+
+    /// <summary>Every underground of the world the sleeper is on, as its underworld serves them: filled, looked at, and stood in at the first's way in.</summary>
+    IEnumerable<int> Undergrounds(Game.Game game, string tag, Action<int> count)
+    {
+        IReadOnlyList<UnderTown> list = game.Zone.Underworld.Undergrounds;
+        count(list.Count);
+        foreach (UnderTown under in list)
+        {
+            foreach (int x in Sewers(game, under.Built, tag)) yield return x;
+            foreach (int x in Looks(under, under.Built, tag)) yield return x;
+        }
+        if (list.Count > 0) foreach (int x in Standing(game, list[0].Built, tag)) yield return x;
+    }
+
+    /// <summary>
+    /// The world's caves, the sleeper set down in its own chambers nearest them in turn (set-up, <see cref="CaveSeat"/>): its deep fauna
+    /// is its roster's; on a world with no air the searches run and nothing that breathes is put in its caves, on one with life a cave
+    /// fills. The sleeper is put back where they stood after.
+    /// </summary>
+    IEnumerable<int> CaveLife(Game.Game game, string tag)
+    {
+        SurfaceZone w = game.Zone;
+        int searched = w.Caves.Searched, found = w.Caves.Found;
+        var tried = new List<Vector3>();
+        Vector3 back = game.Survivor.WorldFeet;
+        double max = game.Suit.Sim.Data.Vitals.Health.Max;
+        GD.Print($"  (setup: the sleeper set down in {tag}'s own chambers nearest them in turn, kept alive; {(game.Suit.Dead ? "dead" : "alive")}, {(game.Survivor.Seated != null ? "seated" : "on foot")}, {(game.Survivor.Body.Frame != null ? "aboard" : "on the ground")})");
+        foreach (int x in CaveSeat.Into(game, back, tried)) { game.Suit.Vitals.Health = max; yield return x; }
+        bool roster = w.Places.Fauna?.Life == w.Wildlife.Life;
+        List<Wildlife.Creature> lives = w.Wildlife.Sites.Where(s => s.GetParent() == w.Caves).SelectMany(s => s.Sim.Creatures).Where(c => !c.Removed).ToList();
+        int breathing = lives.Count(c => !c.Species.Hardened && !c.Species.Mechanical);
+        string seen = $"{tag}: {(roster ? "its roster's" : "NOT its roster's")} deep fauna, {w.Caves.Searched - searched} searches from {tried.Count} chambers, {w.Caves.Found - found} caves filled ({w.Caves.Found} on the world), {lives.Count} living in them, {breathing} breathing";
+        if (!w.HasAir) (roster && w.Caves.Searched > searched && breathing == 0 ? _airless : _airlessWrong).Add(seen);
+        else (roster && w.Caves.Found > 0 && lives.Count > 0 ? _living : _livingWrong).Add(seen); // (filled now or as the sleeper came by before)
+        GD.Print($"  ({seen})");
+        game.Survivor.PlaceOutside(new System.Numerics.Vector3(back.X, back.Y + 0.2f, back.Z));
+        for (int i = 0; i < 30; i++) yield return 0;
+    }
+
+    /// <summary>
+    /// A start system's moon with no stamps (no place, road or ruin on it), built as the game builds it, rolled fresh till one is found:
+    /// its cave mouths are in the first chunk columns read round its landing, as a fresh source of its ground has them.
+    /// </summary>
+    IEnumerable<int> BareMoon()
+    {
+        var wanted = new Wanted("start system's moon with no stamps", tries: 40);
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
+        {
+            if (!wanted.Again) yield break;
+            Task<PlanetWorld> built = Task.Run(() => PlacesStackTest.BuiltAhead(world, StartAt.Moon).World);
+            while (!built.IsCompleted) yield return 0;
+            PlanetWorld w = built.Result;
+            if (w.Source.Stamps.Count > 0) { wanted.Lacked($"{world}: {w.Spec}, {w.Source.Stamps.Count} stamps"); continue; }
+            wanted.Have();
+            Task<string> read = Task.Run(() => FirstColumns(w));
+            while (!read.IsCompleted) yield return 0;
+            Check(read.Result == null, $"a stampless moon's cave mouths are in the first chunk columns read, as a fresh source has them: {read.Result ?? "so"} ({world}: {w.Spec})");
+        }
+    }
+
+    /// <summary>What differs between a world's ground read first round its landing and a fresh source of the same ground (null: nothing), with the mouths on it.</summary>
+    static string FirstColumns(PlanetWorld w)
+    {
+        PlanetTerrainSource source = w.Source, fresh = new(w.Map, source.Stamps);
+        const int Reach = 8, S = TerrainDigging.Terrain.ChunkStore.Size; // (the streamer's first reach round the landing)
+        int lx = (int)Math.Floor(w.Landing.X / S), lz = (int)Math.Floor(w.Landing.Y / S);
+        int differ = 0;
+        for (int z = lz - Reach; z <= lz + Reach; z++)
+        for (int x = lx - Reach; x <= lx + Reach; x++)
+            if (source.MeshRange(x, z) != fresh.MeshRange(x, z)) differ++;
+        var mouths = source.CaveMouths(0, 0, source.Width, source.Height).Select(m => (m.X, m.Z)).ToHashSet();
+        var freshMouths = fresh.CaveMouths(0, 0, fresh.Width, fresh.Height).Select(m => (m.X, m.Z)).ToHashSet();
+        string what = $"{mouths.Count} mouths on it, {freshMouths.Count} on a fresh source, {differ} of the first {(2 * Reach + 1) * (2 * Reach + 1)} columns' depths differ";
+        return mouths.Count > 0 && mouths.SetEquals(freshMouths) && differ == 0 ? null : what;
     }
 
     /// <summary>Every cell of the network filled: roles, kinds, budget, and nothing in a sealed pocket.</summary>
@@ -184,7 +296,7 @@ public partial class IncidentalTest : Node
         if (built.WaysIn.Count == 0) yield break;
         PInt3 way = built.WaysIn[0];
         var feet = new Vector3(way.X + 0.5f, way.Y, way.Z + 0.5f);
-        feet = game.Surface.Planet.NearestCopy(feet, game.Survivor.WorldFeet);
+        feet = game.Zone.Planet.NearestCopy(feet, game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside(new System.Numerics.Vector3(feet.X, feet.Y, feet.Z));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 1800 && game.Zone.Underworld.Standing == 0; i++) yield return 0;
