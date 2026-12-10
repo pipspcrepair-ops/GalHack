@@ -83,7 +83,7 @@ public static class CaveFauna
         if (dark is { Count: > 0 } && rng.Chance(0.7f))
         {
             Species kind = dark[rng.Int(0, dark.Count - 1)];
-            if (fauna.Indoor(fauna.Holding(kind, DeepRole.Lurker, PoiTheme.Natural)) is { } sized && fauna.Fitted(sized, 4f, 3.2f) is { } sp && (sp.Figure != null || sp.BodyHeight >= DeepFauna.IndoorMin - 0.05f))
+            if (fauna.Indoor(fauna.Holding(kind, DeepRole.Lurker, PoiTheme.Natural)) is { } sized && fauna.Fitted(sized, 4f, 3.2f) is { } sp && !fauna.Forbids(sp) && (sp.Figure != null || sp.BodyHeight >= DeepFauna.IndoorMin - 0.05f))
             {
                 var room = floors.FindAll(f => Roomy(space, SpaceMath.Center(f), sp));
                 if (room.Count > 0)

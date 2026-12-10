@@ -12,11 +12,10 @@ namespace PlanetSurface.Infra;
 
 public partial class InfraLayer
 {
-    /// <summary>What runs under a town: a piece for each patch of it, drawn with the tiles over it, and the dark it stands in.</summary>
+    /// <summary>What runs under the world's towns: a piece for each patch of each, drawn with the tiles over it, and the dark it stands in.</summary>
     public static IEnumerable<Piece> UnderPieces(PlanetWorld world)
     {
-        UnderTown under = world.Infra.Town?.Under;
-        if (under == null) yield break;
+        foreach (UnderTown under in world.Undergrounds)
         foreach (var (key, cells) in under.Tiles)
             yield return new UnderPiece
             {

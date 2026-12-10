@@ -24,7 +24,7 @@ public sealed partial class Staging
         string what = _args.GetValueOrDefault("what", "sewer");
         (Vector3 target, Vector3 dir)? spot = null;
         var spots = new List<(Vector3 target, Vector3 dir)>();
-        if (what == "sewer" && world.StartTown?.Under?.Built is { } built)
+        if (what == "sewer" && world.Undergrounds.FirstOrDefault()?.Built is { } built)
         {
             // The first junction chamber on a long enough arm: look at it down the bore that leads there.
             foreach (UnderRoom room in built.Plan.Rooms.Where(r => r.Kind == UnderSpaceKind.Junction && r.Network == UnderKind.Sewer))

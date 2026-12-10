@@ -45,6 +45,9 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     public readonly SurfaceSampler Sampler;
     public readonly IReadOnlyList<TerrainStamp> Stamps;
 
+    /// <summary>The bare land a world's places are planned on (its build's planning sources say so): no caves yet, and nothing kept from it.</summary>
+    public readonly bool Bare;
+
     /// <summary>Planet size in metres (= cells), and in chunks.</summary>
     public readonly int Width, Height, ChunksX, ChunksZ;
 
@@ -168,9 +171,10 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
         return (MathF.Max(0f, At(column.ReliefMax) - y), MathF.Max(0f, y - At(column.ReliefMin)));
     }
 
-    public PlanetTerrainSource(WorldMap map, IReadOnlyList<TerrainStamp> stamps = null, IReadOnlyList<PoiSite> pois = null)
+    public PlanetTerrainSource(WorldMap map, IReadOnlyList<TerrainStamp> stamps = null, IReadOnlyList<PoiSite> pois = null, bool bare = false)
     {
         Map = map;
+        Bare = bare;
         Sampler = new SurfaceSampler(map);
         Stamps = stamps ?? Array.Empty<TerrainStamp>();
         PointsOfInterest = pois ?? Array.Empty<PoiSite>();

@@ -260,8 +260,8 @@ public partial class SurfaceTest
                 holes++;
                 if (first.Length == 0) first = $" (first: an open hole at {x:F0}, {z:F0}, ground {h:F1})";
             }
-            // What runs under a town is covered too, where it isn't meant to see the sky.
-            if (w.Infra?.Town?.Under?.Built is { } built)
+            // What runs under the towns is covered too, where it isn't meant to see the sky.
+            foreach (UnderBuilt built in w.Undergrounds.Select(u => u.Built))
                 foreach (PoiGenerator.Gen.Int3 c in built.Open)
                 {
                     if (built.Daylight.Contains(c)) continue;

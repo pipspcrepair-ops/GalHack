@@ -136,7 +136,7 @@ public static partial class PoiSiting
     /// </summary>
     public static IEnumerable<(string Rule, bool Kept)> BuriedRules(PlanetSurface.World.PlanetWorld world, PoiSite site)
     {
-        var ground = new BuriedGround(world.Map, new PlanetTerrainSource(world.Map), world.Pois.Where(p => p != site).ToList());
+        var ground = new BuriedGround(world.Map, new PlanetTerrainSource(world.Map, bare: true), world.Pois.Where(p => p != site).ToList());
         return ground.Rules(site.Buried);
     }
 

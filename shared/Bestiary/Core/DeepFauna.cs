@@ -65,8 +65,14 @@ public sealed class DeepFauna
     /// <summary>The world keeps insects (<see cref="WorldConditions.Insects"/>): where it doesn't, no place or cave holds any.</summary>
     public bool Insects = true;
 
-    /// <summary>An insect-bodied creature the world has no air or warmth for (a swarm's own excepted).</summary>
-    public bool Forbids(Species s) => !Insects && !InsectsDefend && Insect(s.Form);
+    /// <summary>The world has no air (<see cref="WorldConditions.Vacuum"/>): as on its surface, nothing that breathes lives in its places or caves.</summary>
+    public bool Vacuum;
+
+    /// <summary>
+    /// A creature the world has no air for (on a world with none, all but a sealed body or a machine: what its roster keeps there), or an
+    /// insect-bodied one it has no air or warmth for (a swarm's own excepted).
+    /// </summary>
+    public bool Forbids(Species s) => Vacuum && !s.Hardened && !s.Mechanical || !Insects && !InsectsDefend && Insect(s.Form);
 
     /// <summary>The bodies a place's insects come in: they crawl its walls and keep to themselves.</summary>
     public static bool Insect(string form) => form is "creeper" or "ducteel" or "mossgrub" or "scrapper" or "skitterer";
