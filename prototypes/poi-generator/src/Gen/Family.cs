@@ -23,6 +23,7 @@ public enum Generator : byte
     Kit,        // the socket assembler joins faction-kit modules
     Building,   // the architect plans one building from a purpose program
     Site,       // the architect composes a whole site: buildings, yards, wrecks and features
+    Siting,     // none of the generator's: its siting rule makes its structure where it finds its site (siting buried: the sleepers' bunker)
 }
 
 /// <summary>
@@ -118,9 +119,13 @@ public sealed class FamilyDef
     public string Pitch = "";
     /// <summary>
     /// The ground it wants on a planet: peak, ridge, hillside, valley, flat, open or any (planet
-    /// surface siting reads it; empty means it falls back to its own guess).
+    /// surface siting reads it; empty means it falls back to its own guess); or buried, a rule that sites and makes its own
+    /// structure under the ground once the world's places stand (<see cref="Generator.Siting"/>).
     /// </summary>
     public string Siting = "";
+
+    /// <summary>Its siting rule needs what stands: it is sited once the world's other places are.</summary>
+    public bool Buried => Siting == "buried";
     /// <summary>How far its landmark should stand above the ground it sits on, in metres (tests).</summary>
     public int Rise = 6;
     /// <summary>
@@ -142,7 +147,7 @@ public sealed class FamilyDef
     /// <summary>A port's lesser ports, where they are another kind of place (data: lesser): a launch site's airports.</summary>
     public string? Lesser;
 
-    public Generator Generator => Site != null || Types.Count > 0 ? Generator.Site : Program != null ? Generator.Building : Generator.Kit;
+    public Generator Generator => Buried ? Generator.Siting : Site != null || Types.Count > 0 ? Generator.Site : Program != null ? Generator.Building : Generator.Kit;
 
     /// <summary>The rosters.txt section its defenders come from; the faction id unless set.</summary>
     public string Roster
@@ -272,7 +277,9 @@ public static class FamilyParser
             fam.DefaultCore();
             bool kit = fam.Generator == Generator.Kit;
             if (kit && !fam.Kits.ContainsKey("main")) throw new FormatException($"{source}: family {fam.Id} has no kit");
-            if (fam.Variants.Count is < 3 or > 6) throw new FormatException($"{source}: family {fam.Id} needs 3 to 6 variants, has {fam.Variants.Count}");
+            // (A family its siting rule makes has no layouts of the generator's: none to count.)
+            if (fam.Generator == Generator.Siting ? fam.Variants.Count > 0 : fam.Variants.Count is < 3 or > 6)
+                throw new FormatException($"{source}: family {fam.Id} needs {(fam.Generator == Generator.Siting ? "no" : "3 to 6")} variants, has {fam.Variants.Count}");
             foreach (var vr in fam.Variants)
             {
                 if (kit && (vr.Path.Count < 2 || vr.Path[0].Kind != ModuleKind.Entrance || vr.Path[^1].Kind != ModuleKind.Vault))

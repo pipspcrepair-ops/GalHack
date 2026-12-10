@@ -37,7 +37,7 @@ public sealed partial class Staging
         PrintLayers();
         Vector3 from = _game.Survivor.WorldFeet;
         PoiSite site = _args.ContainsKey("family") ? Named()
-            : _game.Zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance.Blocks.Size.X > 16).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault() ?? _game.Bunker.Poi;
+            : _game.Zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance is { } i && i.Blocks.Size.X > 16).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault() ?? _game.Bunker.Poi;
         GD.Print($"LAYERS looking at {site.Family.Id} ({site.Instance.State})");
         Vector3 gate = Gate(site);
         Int3 f = site.Instance.Layout.EntranceFacing.Vec();

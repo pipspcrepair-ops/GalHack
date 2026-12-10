@@ -83,7 +83,7 @@ public sealed partial class PlanetTerrainSource
     CaveMouth TryMouth(double x, double z)
     {
         float h = SurfaceHeight(x, z);
-        if (h < WaterLevel + 4f || CaveStrength(x, z, h) <= 0.02f || StampWeight(x, z) > 0f || WaterSurfaceAt(x, z, out _)) return null;
+        if (h < WaterLevel + 4f || CaveStrength(x, z, h) <= 0.02f || StampWeight(x, z) > 0f || Reserved(x, z, 20f) || WaterSurfaceAt(x, z, out _)) return null;
 
         // Which way the land rises, and how it lies either side.
         const int Dirs = 12;

@@ -78,6 +78,7 @@ public partial class PoiLayer
         var grid = new Terrain.TileGrid(TileSize, world.Map.WidthMeters, world.Map.HeightMeters);
         foreach (PoiSite site in world.Pois)
         {
+            if (!site.Generated) continue; // (no layout of the generator's to draw: whoever plays the world sets it down)
             var place = new Place { Site = site };
             _places.Add(place);
             // Its far mesh is made once it has been built (PoiBuilds builds the nearest first); nothing stands in for it before then.

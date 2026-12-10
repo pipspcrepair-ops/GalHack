@@ -181,6 +181,25 @@ public partial class SurfaceZone : Node3D
     /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
     public bool Breathable => AirAt(new Vector3(0f, Spec.Sea.Level, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
 
+    /// <summary>
+    /// The highest a standing eye breathes freely, m (<see cref="PlanetSurface.World.BuildContext.FreeAir"/>), worked out from the world's
+    /// air, which only thins with height (<see cref="WorldRules.ThicknessAt"/>): the last float height its air is free at. Minus infinity
+    /// where it isn't free even as low as a standing eye over any way out of a buried site can be (toxic, or too thin).
+    /// </summary>
+    float FreeCeiling()
+    {
+        bool Free(float y) => AirAt(new Vector3(0f, y, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.FreelyBreathable(oxygen, toxic, hardAir: 0);
+        float lo = Spec.Sea.Level + PlanetSurface.Poi.PoiSiting.LowestEye, hi = Physics.Zone.Ceiling; // no air at all at the air's ceiling
+        if (!Free(lo)) return float.NegativeInfinity;
+        while (true)
+        {
+            float mid = lo + (hi - lo) * 0.5f;
+            if (mid <= lo || mid >= hi) return lo;
+            if (Free(mid)) lo = mid;
+            else hi = mid;
+        }
+    }
+
     /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
     public bool HasLife => HasAir;
 
@@ -333,6 +352,7 @@ public partial class SurfaceZone : Node3D
         if (Making) return;
         PlanetSpec spec = Spec;
         PlanetSurface.World.BuildContext context = Context;
+        context.FreeAir = FreeCeiling(); // the game's breathing rule, for whatever its places want of the air
         PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
         // A build that throws is named as it throws, before anyone sees it fail, whether or not its world runs (a parked one doesn't).
         string name = Name;
@@ -398,7 +418,7 @@ public partial class SurfaceZone : Node3D
         yield return "places";
         Infra.Build(Planet);
         yield return "infrastructure";
-        Vector3 landing = Start = PickStart?.Invoke() ?? LandingSite;
+        Vector3 landing = Start = StartSite is { Buried: { } start } ? start.Exit.ToGodot() : LandingSite;
         foreach (string part in Streamer.Setting(Planet, landing, _riverMaterial = WaterMaterial(sea: false))) yield return part;
         Sea.MaterialOverride = _seaMaterial = WaterMaterial(sea: true);
         yield return "sea";
@@ -408,6 +428,7 @@ public partial class SurfaceZone : Node3D
         yield return "underwater";
         // In one piece: each reads the other as it steps (the wind on the creatures, the creatures in the wind).
         Weather.SetWorld();
+        SetDown?.Invoke(); // (before anything lives there: what it sets down keeps them off)
         Wildlife.SetWorld(Planet, landing);
         PlacesLive();
         yield return "weather and wildlife";
@@ -465,11 +486,13 @@ public partial class SurfaceZone : Node3D
     }
 
     /// <summary>
-    /// Picks where the game starts, once the planet is generated and before any ground streams
-    /// in (the game's bunker site); the streaming and the creatures' calm opening centre there.
-    /// Null, or returning null: the generator's landing site.
+    /// The world's start site, if it has one: its start's want (the sleepers' bunker), sited by its rule as the world was built. The
+    /// streaming and the creatures' calm opening centre on its way out; a world with none, on the generator's landing site.
     /// </summary>
-    public Func<Vector3?> PickStart;
+    public PlanetSurface.Poi.PoiSite StartSite => Planet == null ? null : System.Linq.Enumerable.FirstOrDefault(Planet.Pois, p => p.Want == PlanetSurface.Skies.Requirements.Bunker);
+
+    /// <summary>Sets the game's structures down at their sites (the start's bunker) once its ground and weather are set, before anything lives there.</summary>
+    public Action SetDown;
 
     /// <summary>The places on the planet (ruins, wrecks, abandoned works), drawn by planet-surface's POI layer.</summary>
     public PlanetSurface.Poi.PoiLayer Pois { get; private set; }

@@ -249,8 +249,25 @@ public sealed class TerrainStamp
         StampShape.Furrow => Math.Max(_halfX, _halfZ) + Length + Width + StripBlend,
         StampShape.Pit => Radius + Length + Width + Depth * 2,
         StampShape.Road => Math.Max(_halfX, _halfZ) + HalfWidth + BankMax + StripBlend,
-        _ => 0,
+        _ => Clear > 0f ? Clear + ClearReach : 0,
     };
+
+    /// <summary>
+    /// A circle round its middle, m, that nothing set down as the ground streams in (a crown, a boulder, an ore tell, the world's
+    /// dressing) reaches into: its ground and the sky over it kept clear (a buried bunker's way out). 0: none.
+    /// </summary>
+    public float Clear { get; init; }
+
+    /// <summary>The widest reach anything set down asks <see cref="Clears"/> with (a big crown), m: the stamp is found that far past its circle.</summary>
+    const float ClearReach = 24f;
+
+    /// <summary>Whether something this far across (a crown, a boulder, a stall) at a point reaches into its clear circle.</summary>
+    public bool Clears(double x, double z, float reach)
+    {
+        if (Clear <= 0f) return false;
+        Offset(x, z, out double dx, out double dz);
+        return dx * dx + dz * dz < (double)(Clear + reach) * (Clear + reach);
+    }
 
     /// <summary>Along the stamp's direction from the footprint's edge (t), and across it (s).</summary>
     void Strip(double x, double z, out double t, out double s)
@@ -445,13 +462,20 @@ public sealed class TerrainStamp
     /// Cells opened underground with the surface left as it is: a stretch of sewer, a station. carve
     /// holds height layers of sizeZ rows of sizeX cells. Its weight is the merest trace over a column
     /// it opens, and nothing elsewhere, so chunks look for its cells and the ground, flora and made
-    /// surfaces above go on as they were.
+    /// surfaces above go on as they were. <paramref name="clear"/> (m, 0 none) keeps that far round its cells clear: its
+    /// <see cref="Clear"/> circle round them, and its footprint the square round that circle, so what is planned round places
+    /// (which keeps off their footprints) keeps off it.
     /// </summary>
-    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight)
+    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight, int clear = 0)
     {
-        var t = new TerrainStamp(name, minX, minZ, minX + sizeX, minZ + sizeZ, bottomY + height, 0f, 0f, planetWidth, planetHeight, minX, bottomY, minZ, sizeX, height, sizeZ, carve)
+        // (The circle's square: about the cells' middle, a whole number of metres each way.)
+        int reach = clear > 0 ? (int)Math.Ceiling(Math.Sqrt((double)sizeX * sizeX + (double)sizeZ * sizeZ) * 0.5 + clear) : 0;
+        int cx = minX + sizeX / 2, cz = minZ + sizeZ / 2;
+        var t = new TerrainStamp(name, clear > 0 ? cx - reach : minX, clear > 0 ? cz - reach : minZ, clear > 0 ? cx + reach : minX + sizeX, clear > 0 ? cz + reach : minZ + sizeZ,
+            bottomY + height, 0f, 0f, planetWidth, planetHeight, minX, bottomY, minZ, sizeX, height, sizeZ, carve)
         {
             Shape = StampShape.Buried,
+            Clear = reach,
         };
         var columns = new bool[sizeX * sizeZ];
         for (int y = 0; y < height; y++)

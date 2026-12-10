@@ -184,7 +184,7 @@ public sealed partial class Staging
         Vector3 site = Play.FlatSpot(_game.Start, 24f, 1.0f, 0.6f);
         foreach (int x in Play.StandOff(site, _game.Start, 7f)) yield return x;
         foreach (int x in Play.PlaceOnGround(3, site)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         var steps = new (int slot, Int3 on, Dir face)[]
         {
@@ -233,7 +233,7 @@ public sealed partial class Staging
         Vector3 pad = Play.FlatSpot(_game.Start, 20f, 2.0f, 0.3f);
         foreach (int x in Play.StandOff(pad, _game.Start, 5f)) yield return x;
         foreach (int x in Play.PlaceOnGround(3, pad)) yield return x;
-        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && !x.IsRuin);
+        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && x != _game.Bunker?.Ruin);
         if (v == null) yield break;
         v.SwitchMode(CoreMode.Flight);
         foreach (int x in Play.BuildVessel(v, slots, _ => { })) yield return x;

@@ -125,7 +125,7 @@ public partial class WildStartTest : Node
                 total++;
                 float e = Edge(p);
                 nearest = MathF.Min(nearest, e);
-                bool bad = e < Bunker.KeepClear - 0.5f;
+                bool bad = e < patch.Sim.Data.Spawning.BaseClearance - 0.5f;
                 if (bad) tooNear++;
                 if (c.Species.Temperament == Temperament.Aggressive)
                 {
@@ -141,7 +141,7 @@ public partial class WildStartTest : Node
             yield return 0;
         }
         Check(inside == 0, $"{tag}: {WildSeconds:F0} s loose at the start, no creature ever inside the bunker's walls or interior ({inside} samples)");
-        Check(tooNear == 0, $"{tag}: none of {total} creatures first seen within {Bunker.KeepClear:F0} m of the bunker (nearest {nearest:F0} m)");
+        Check(tooNear == 0, $"{tag}: none of {total} creatures first seen within {patch.Sim.Data.Spawning.BaseClearance:F0} m of the bunker (nearest {nearest:F0} m)");
         Check(aggressive == 0, $"{tag}: aggressive creatures spawned near the start: {aggressive} ({aggressiveAnywhere} further out, {patch.Sites.Count} cave sims)");
 
         // Put against the outside and inside: walkers never end a step in the walls.

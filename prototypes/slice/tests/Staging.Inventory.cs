@@ -18,7 +18,7 @@ public sealed partial class Staging
     IEnumerable<int> RemoteBarView()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
         ItemCatalogue items = _game.Zone.Data.Items;
@@ -46,7 +46,7 @@ public sealed partial class Staging
     IEnumerable<int> DecoGalleryView()
     {
         foreach (int x in BaseView()) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
         _game.Progress.AllOpen = true;

@@ -155,7 +155,7 @@ and in `Remove(Vessel v, Int3 cell)`, let go of every block that leaves the base
 
 The two existing `ClearGround` calls (a new base's core in `StartStructure`, each block in `TryPlace`) stay as they are. Checked on a scratch copy of the slice branch (9d6f974) with this terrain core: it builds, its `PlayerTest` passes all 76 checks (a base founded, five blocks built onto it, one taken down), and its `base` view goes from a sag ring round the base to grass meeting the blocks. If vessels are ever saved and loaded, call `ClearGround` for each block of a restored base: its cells are already cleared, so that only re-registers the volumes.
 
-Optional tidying in the slice: `Player/SurvivalTool.cs` (the "ANCHORED" message) and `Start/Bunker.cs` (`Diggable`) test `Verdict.Anchored`, which compiles with an obsolete warning and is never true; drop those branches. `Bunker.Dig` digs the bunker's whole volume plus a margin on purpose (rooms underground); registering its blocks with `ClearForStructure` as well would make its stairwell meet the ground flush.
+Optional tidying in the slice: `Player/SurvivalTool.cs` (the "ANCHORED" message) tests `Verdict.Anchored`, which compiles with an obsolete warning and is never true; drop that branch.
 
 **planet-surface and `shared/Terrain`** (the POI agent's): nothing needed. `PlanetTerrain.PlaceStructure` goes through `Store.PlaceStructure` and `RestoreStructure`, so its blocks and their seam copies are flush already. `PlanetTerrain.Check`'s copy check and `PlanetEdit.Anchored` still mention `Verdict.Anchored` (obsolete warnings, dead code now) and can be dropped; `PlanetWorld` still passes POI footprints as `PoiSite`s, which no longer anchor anything.
 

@@ -159,7 +159,8 @@ public partial class Main : Node3D
     /// </summary>
     public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog, params PlanetSurface.Skies.PlaceWant[] places)
     {
-        StartPlace place = StartPlace.Of(choice.Seed, PlanetSurface.Skies.Requirements.Start(choice.Archetype, choice.Variant, false, choice.WidthKm, 0f) with { Places = places });
+        PlanetSurface.Skies.Requirements set = PlanetSurface.Skies.Requirements.Start(choice.Archetype, choice.Variant, false, choice.WidthKm, 0f);
+        StartPlace place = StartPlace.Of(choice.Seed, set with { Places = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(set.Places, places)) });
         return PlanetWorld.Build(place.Body.Spec, catalog, place.Context());
     }
 

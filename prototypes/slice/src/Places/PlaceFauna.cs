@@ -42,15 +42,19 @@ public sealed class PlaceFauna
         /// <summary>
         /// Where each sleeper on the world has their eye and which way they look (world frame), as last seen on the main thread
         /// (<see cref="See"/>): a place filled on a worker puts nothing where any of them would see it appear, or beside them.
-        /// Null until known (tests, the start).
+        /// Null until known (tests); a world's own is seen as it is made (SurfaceZone.PlacesLive).
         /// </summary>
         public volatile Viewer[] Eyes;
 
+        /// <summary>The bases on its world (world frame), as last seen with <see cref="Eyes"/>: nothing is put within their clearance (design 310).</summary>
+        public volatile Wildlife.Structure[] Bases;
+
         public sealed record Viewer(Vector3 At, Vector3 Look);
 
-        /// <summary>The sleepers on its world seen now, on the main thread (a fresh snapshot: workers read the one they took).</summary>
-        public void See(IReadOnlyList<Slice.Player.Sleeper> on)
+        /// <summary>The sleepers and bases on its world seen now, on the main thread (a fresh snapshot: workers read the one they took).</summary>
+        public void See(IReadOnlyList<Slice.Player.Sleeper> on, List<Wildlife.Structure> bases)
         {
+            Bases = bases.ToArray();
             var eyes = new Viewer[on.Count];
             for (int i = 0; i < eyes.Length; i++) eyes[i] = new Viewer(on[i].Body.WorldEye(), on[i].Body.WorldLook());
             Eyes = eyes;
@@ -495,18 +499,23 @@ public sealed class PlaceFauna
 
     /// <summary>
     /// Fair spawning, in a place's frame: never within the clearance of any sleeper on the world, never behind or beside one
-    /// close by, and never where one can see it from where they stand (in their view cone, with a clear line). Null (anything
-    /// goes) while nobody is about.
+    /// close by, and never where one can see it from where they stand (in their view cone, with a clear line); nor within a base's
+    /// clearance (design 310), as on the surface. Null (anything goes) while nobody and no base is about.
     /// </summary>
     public static Func<Vector3, bool> Fair(Deep deep, PlanetSurface.World.PlanetWorld planet, Vector3 origin, ISolidSpace space)
     {
-        if (deep.Eyes is not { Length: > 0 } eyes) return null;
+        Deep.Viewer[] eyes = deep.Eyes ?? [];
+        Wildlife.Structure[] bases = deep.Bases ?? [];
+        if (eyes.Length == 0 && bases.Length == 0) return null;
+        Vector3 Here(Vector3 world) => (planet != null ? planet.NearestCopy(world, origin) : world) - origin;
         var seen = new (Vector3 Eye, Vector3 Look)[eyes.Length];
-        for (int i = 0; i < eyes.Length; i++) seen[i] = ((planet != null ? planet.NearestCopy(eyes[i].At, origin) : eyes[i].At) - origin, Flat(eyes[i].Look));
+        for (int i = 0; i < eyes.Length; i++) seen[i] = (Here(eyes[i].At), Flat(eyes[i].Look));
+        var near = Array.ConvertAll(bases, b => new Wildlife.Structure { Name = b.Name, Mode = b.Mode, Center = Here(b.Center), HalfExtents = b.HalfExtents, Yaw = b.Yaw });
         SpawnRules rules = deep.Data.Spawning;
         float cone = MathF.Cos(Mathf.DegToRad(rules.ViewConeDegrees));
         return p =>
         {
+            if (BaseZones.Blocks(near, p, rules.BaseClearance)) return false;
             foreach (var (eye, look) in seen)
                 if (!Unseen(eye, look, cone, rules.ViewDistance, rules.CaveClearance, space, p)) return false;
             return true;
@@ -631,8 +640,8 @@ public partial class Caves : Node3D
     /// <summary>Caves found and filled so far (tests).</summary>
     public int Found => _caves.Count;
 
-    /// <summary>Somewhere that isn't a cave: a place's rooms, the world's bunker.</summary>
-    bool Indoors(Vector3 feet) => Zone.Places.PlaceAt(feet) != null || Zone.Wildlife.Bunker is { } bunker && bunker.Inside(feet, Zone);
+    /// <summary>Somewhere that isn't a cave: a place's rooms.</summary>
+    bool Indoors(Vector3 feet) => Zone.Places.PlaceAt(feet) != null;
 
     public override void _PhysicsProcess(double delta)
     {
@@ -678,12 +687,10 @@ public partial class Caves : Node3D
             _searchedFrom[s] = feet;
             float surface = Zone.Grounds.Natural(feet.X, feet.Z);
             var anchor = new Vector3(MathF.Round(feet.X), MathF.Round(feet.Y), MathF.Round(feet.Z));
-            // The bunker is dug rock, but it is not a cave: no cave creature is put in it, nor in rock near it.
-            Func<Vector3, bool> keep = Zone.Wildlife.Bunker is { } bunker ? p => bunker.Over(p, Slice.Start.Bunker.KeepClear) : null;
-            var space = new TickVoxels(planet, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z), keep);
+            var space = new TickVoxels(planet, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z));
             float time = Zone.Wildlife.Time;
             Vector3 look = PlaceFauna.Flat(b.WorldLook());
-            Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, planet, anchor, space); // never beside or behind anyone on the world, never in their sight
+            Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, planet, anchor, space); // never beside or behind anyone on the world, never in their sight, never by a base
             _search = Zone.Later(_ => Search(planet, deep, space, anchor, look, surface, time, unseen), SearchLead, "a cave search"); // taken at the next look
             return;
         }
@@ -732,17 +739,15 @@ public partial class Caves : Node3D
         readonly GalHack.Terrain.PlanetTerrainSource _source;
         readonly Dictionary<TD.Int3, ulong[]> _dug;
         readonly Vector3I _offset;
-        readonly Func<Vector3, bool> _keep;
 
         /// <summary>Chunks out from the anchor whose digging is read, across and up or down: past every ray and chamber a search casts.</summary>
         const int Across = 8, Up = 4;
 
-        public TickVoxels(PlanetSurface.World.PlanetWorld planet, Vector3I offset, Func<Vector3, bool> keep = null)
+        public TickVoxels(PlanetSurface.World.PlanetWorld planet, Vector3I offset)
         {
             _store = planet.Terrain.Store;
             _source = planet.Source;
             _offset = offset;
-            _keep = keep;
             TD.Int3 at = TD.ChunkStore.ChunkOf(new TD.Int3(offset.X, offset.Y, offset.Z));
             var round = new List<TD.Int3>();
             for (int y = -Up; y <= Up; y++)
@@ -752,12 +757,11 @@ public partial class Caves : Node3D
             _dug = _store.RemovedNow(round);
         }
 
-        // Rock to them: ground kept clear, and what a place, a sewer or a station digs out below the ground (its walls
-        // and floors are blocks the voxels don't hold, and its own creatures live there): no cave is ever found in it,
-        // and nothing of a cave walks, lies or strikes through it.
+        // Rock to them: what a place, a sewer, a station or a buried bunker digs out below the ground (its walls and floors
+        // are blocks the voxels don't hold, and its own creatures live there): no cave is ever found in it, and nothing of a
+        // cave walks, lies or strikes through it.
         bool Kept(float x, float y, float z) =>
-            _source.Dug((int)MathF.Floor(x) + _offset.X, (int)MathF.Floor(y) + _offset.Y, (int)MathF.Floor(z) + _offset.Z)
-            || _keep != null && _keep(new Vector3(x + _offset.X, y + _offset.Y, z + _offset.Z));
+            _source.Dug((int)MathF.Floor(x) + _offset.X, (int)MathF.Floor(y) + _offset.Y, (int)MathF.Floor(z) + _offset.Z);
 
         public float Density(Vector3 p) =>
             Kept(p.X, p.Y, p.Z) ? 1f : _store.SampleDensity(new System.Numerics.Vector3(p.X + _offset.X, p.Y + _offset.Y, p.Z + _offset.Z), _dug);

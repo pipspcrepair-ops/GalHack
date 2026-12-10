@@ -600,8 +600,8 @@ public partial class WildlifePatch : Node3D, ILookTargets
         sim.GreetStyle = Gestures.FriendlyStyle(Life?.World.Seed ?? 0);
         // Places standing on the surface are solid to everything walking out there.
         // And so are the houses and farmsteads along the roads: nothing walks through their walls.
-        // So is the start bunker, chamber and stairwell: its walls, floor and roof are not the ground's.
-        sim.SolidAt = q => SolidAt != null && SolidAt(p.FromPatch(q)) || InHome(p.FromPatch(q)) || Bunker != null && Bunker.Over(p.FromPatch(q), 0.3f);
+        // So are the bases' blocks (the sleepers' bunker among them): their walls, floors and roofs are not the ground's.
+        sim.SolidAt = q => SolidAt != null && SolidAt(p.FromPatch(q)) || InHome(p.FromPatch(q)) || InBase(p.FromPatch(q));
         // Creatures see by the same light the eye does; scent goes with the weather.
         sim.LightAt = q => Zone.Light?.LightAt(p.FromPatch(q)) ?? 1f;
         // Its sounds are heard from its own frame (only the drawn world's are heard at all).
@@ -992,60 +992,65 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>How likely a kind is to be the one that comes back: how common it is, giants half as often.</summary>
     static float Weight(Species s) => s.Domestic != DomesticKind.None ? 0f : s.Scarcity * (s.Plan == BodyPlan.Giant ? 0.5f : 1f);
 
-    /// <summary>The start bunker: a base to the spawn clearance, and solid to everything that walks.</summary>
-    public Slice.Start.Bunker Bunker;
-
-    /// <summary>The bunker is dug: it becomes a base to the clearance, and whatever was put down within it (the patch is made first) goes.</summary>
-    public void SetBunker(Slice.Start.Bunker bunker)
-    {
-        Bunker = bunker;
-        foreach (LifePatch p in _patches)
-        {
-            SyncBases(p);
-            foreach (Creature c in p.Sim.Creatures.ToArray())
-                if (!c.Removed && p.Sim.InBaseZone(c.Position)) p.Sim.Remove(c);
-        }
-    }
-
     /// <summary>
-    /// Tells a patch's sim where the bases stand, so nothing spawns within the data's clearance of one, measured from each footprint's
-    /// edge (design 310). A structure counts while its core is in base mode; a capital vessel blocks nothing. Run on every new patch
-    /// and once a second.
+    /// The bases where they stand (a structure counts while its core is in base mode; a capital vessel blocks nothing), each with its
+    /// blocks' bounds in its own frame, m, as <see cref="Bases"/> last read them.
     /// </summary>
-    void SyncBases(LifePatch p)
+    readonly List<(Vessels.Vessel Base, System.Numerics.Vector3 Lo, System.Numerics.Vector3 Hi)> _bases = new();
+
+    void ReadBases()
     {
-        WildSim sim = p.Sim;
-        sim.Structures.Clear();
+        _bases.Clear();
         foreach (Vessels.Vessel v in Zone.Vessels)
         {
             GalHack.Structures.Structure s = v.Structure;
             if (!v.IsBase || s.Core == null || s.Count == 0) continue;
             var (min, max) = s.Bounds();
-            float half = s.Grid.CellSize * 0.5f;
-            System.Numerics.Vector3 lo = PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, min), hi = PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, max);
+            var half = new System.Numerics.Vector3(s.Grid.CellSize * 0.5f);
+            _bases.Add((v, PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, min) - half, PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, max) + half));
+        }
+    }
+
+    /// <summary>Whether a world point is within <paramref name="margin"/> of a base's footprint, up to its top: solid to anything walking, as a home is (<see cref="InHome"/>).</summary>
+    bool InBase(Vector3 at, float margin = 0.3f)
+    {
+        foreach (var (v, lo, hi) in _bases)
+        {
+            System.Numerics.Vector3 l = v.Body.ToLocal(Zone.NearestCopy(at, v.Body.Position.ToGodot()).ToNumerics());
+            if (l.X >= lo.X - margin && l.X <= hi.X + margin && l.Z >= lo.Z - margin && l.Z <= hi.Z + margin && l.Y < hi.Y) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Tells a patch's sim where the bases stand, so nothing spawns within the data's clearance of one, measured from each footprint's
+    /// edge (design 310). Run on every new patch and once a second.
+    /// </summary>
+    void SyncBases(LifePatch p)
+    {
+        p.Sim.Structures.Clear();
+        p.Sim.Structures.AddRange(Bases(c => p.PatchLocal(Zone.NearestCopy(c, p.Origin))));
+    }
+
+    /// <summary>The bases' footprints, read again, each one's middle put in a sim's frame by <paramref name="local"/> (from the world's).</summary>
+    public List<Wildlife.Structure> Bases(Func<Vector3, Vector3> local)
+    {
+        ReadBases();
+        var bases = new List<Wildlife.Structure>();
+        foreach (var (v, lo, hi) in _bases)
+        {
             System.Numerics.Vector3 middle = (lo + hi) * 0.5f;
             Vector3 centre = v.ToWorld(middle), along = v.ToWorld(middle + System.Numerics.Vector3.UnitX) - centre;
-            sim.Structures.Add(new Wildlife.Structure
+            bases.Add(new Wildlife.Structure
             {
                 Name = v.Name,
                 Mode = CoreMode.Base,
-                Center = p.PatchLocal(Zone.NearestCopy(centre, p.Origin)),
-                HalfExtents = new Vector2(MathF.Abs(hi.X - lo.X) * 0.5f + half, MathF.Abs(hi.Z - lo.Z) * 0.5f + half),
+                Center = local(centre),
+                HalfExtents = new Vector2(MathF.Abs(hi.X - lo.X) * 0.5f, MathF.Abs(hi.Z - lo.Z) * 0.5f),
                 Yaw = MathF.Atan2(-along.Z, along.X),
             });
         }
-        if (Bunker != null)
-        {
-            var (centre, along, hx, hz) = Bunker.Footprint();
-            sim.Structures.Add(new Wildlife.Structure
-            {
-                Name = "Bunker",
-                Mode = CoreMode.Base,
-                Center = p.PatchLocal(Zone.NearestCopy(centre, p.Origin)),
-                HalfExtents = new Vector2(hx, hz),
-                Yaw = MathF.Atan2(-along.Z, along.X),
-            });
-        }
+        return bases;
     }
 
     /// <summary>Every patch's bases read again (a base set down or taken up).</summary>

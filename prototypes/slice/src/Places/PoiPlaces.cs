@@ -188,7 +188,7 @@ public partial class PoiPlaces : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if (!Zone.PlacesIn) return;
-        Fauna?.See(Zone.Game.Worlds.SleepersOn(Zone)); // where everyone on the world looks, for what is filled on workers
+        Fauna?.See(Zone.Game.Worlds.SleepersOn(Zone), Zone.Wildlife.Bases(c => c)); // where everyone on the world looks and the bases stand, for what is filled on workers
         if (--_scanIn <= 0)
         {
             _scanIn = ScanTicks;

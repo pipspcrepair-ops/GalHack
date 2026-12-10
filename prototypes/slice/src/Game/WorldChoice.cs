@@ -132,7 +132,8 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     {
         get
         {
-            Requirements set = Requirements.Start(Vacuum ? null : Archetype, Variant, Vacuum, WidthKm, Force?.Depth ?? 0f) with { Places = Places ?? Array.Empty<PlaceWant>() };
+            Requirements set = Requirements.Start(Vacuum ? null : Archetype, Variant, Vacuum, WidthKm, Force?.Depth ?? 0f);
+            set = set with { Places = set.Places.Concat(Places ?? Array.Empty<PlaceWant>()).ToArray() };
             if (HasAir is bool air) set = set with { Airless = !air };
             return Star is GalHack.Stars.StarKind k ? set with { Stars = new[] { k } } : set;
         }
@@ -142,7 +143,10 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// The start this choice makes (T2.9): the galaxy from its seed, the star its set's search finds there, that star's system
     /// carrying the set, the world it starts on. Made anew each call (a galaxy and a search, about a quarter of a second).
     /// </summary>
-    public StartPlace Place() => StartPlace.Of(Seed, Set);
+    public StartPlace Place() => StartPlace.Of(Seed, Set, Skip);
+
+    /// <summary>The start search's candidates passed over (<see cref="StartPlace.Of"/>): worlds a game counted no start, its bunker unable to stand there.</summary>
+    public int Skip { get; init; }
 
     /// <summary>
     /// This choice, started where the command line's <c>--start</c> says (its world's key, from its start: <see cref="KeyOf"/>), or
@@ -232,7 +236,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
     /// <summary>Its kind, as <see cref="Kinds"/> names it and <c>--type</c> takes it: its world-layer type, or its archetype's name.</summary>
     public string Kind => TypeId ?? Archetype.ToString().ToLowerInvariant();
 
-    public override string ToString() => $"seed {Seed}, {Kind}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Vacuum ? ", vacuum" : "")}{(Start is WorldKey s ? $", start at {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}{(Places is { Length: > 0 } p ? $", wanting {string.Join("; ", p.Select(w => w.ToString()))}" : "")}";
+    public override string ToString() => $"seed {Seed}, {Kind}{(WidthKm != 16 ? $", {WidthKm}x{WidthKm / 2} km" : "")}{(Force is { Empty: false } f ? $", {f}" : "")}{(Vacuum ? ", vacuum" : "")}{(Start is WorldKey s ? $", start at {s}" : "")}{(Star is GalHack.Stars.StarKind k ? $", under a {k}" : "")}{(Places is { Length: > 0 } p ? $", wanting {string.Join("; ", p.Select(w => w.ToString()))}" : "")}{(Skip > 0 ? $", its start search's candidate {Skip + 1}" : "")}";
 
     /// <summary>
     /// What the command line pins, rolling everything it leaves out: <c>--seed N</c>, <c>--planet</c>

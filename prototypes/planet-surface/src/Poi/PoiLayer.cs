@@ -73,7 +73,7 @@ public partial class PoiLayer : Node3D
     /// The builder's thread runs only while the layer has a world and is in the scene (or was built out of it): left running,
     /// it held the whole world it builds for, and all its holders reach, after the world was freed (T1.8).
     /// </summary>
-    void StartBuilds() => Builds ??= new PoiBuilds(_world.Pois, _world.Map.WidthMeters, _world.Map.HeightMeters, _focus.X, _focus.Z, Fault);
+    void StartBuilds() => Builds ??= new PoiBuilds(_world.Pois.Where(s => s.Generated).ToList(), _world.Map.WidthMeters, _world.Map.HeightMeters, _focus.X, _focus.Z, Fault);
 
     string _worldName = "";
     ulong _worldSeed;
@@ -132,6 +132,7 @@ public partial class PoiLayer : Node3D
         }
         foreach (PoiSite site in world.Pois)
         {
+            if (!site.Generated) continue; // (no layout of the generator's to draw: whoever plays the world sets it down)
             var place = new Place { Site = site };
             _places.Add(place);
             _building.Add(Task.Run(() => GalHack.Testing.AllocMeter.Measure("far places", () => (place, Mesh(site)))));

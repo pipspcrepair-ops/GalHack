@@ -14,10 +14,11 @@ public sealed record StartPlace(Galaxy Galaxy, int Star, StarSystem System, Requ
     /// <summary>The body the start is on: its system's anchor.</summary>
     public Orbiter Body => System.Home;
 
-    public static StartPlace Of(ulong seed, Requirements set)
+    /// <param name="skip">the search's candidates passed over first: starts a game counted no start (its bunker could not stand)</param>
+    public static StartPlace Of(ulong seed, Requirements set, int skip = 0)
     {
         Galaxy galaxy = Galaxy.Make(seed);
-        int star = galaxy.Find(set.Stars, set.Depth, seed);
+        int star = galaxy.Find(set.Stars, set.Depth, seed, skip);
         StarSystem system = StarSystem.Of(galaxy, star, set);
         if (system.Meets(set) is string fault) throw new InvalidOperationException($"the start (galaxy {seed}, star {star}, a {galaxy.Stars[star].Kind}) doesn't meet its set: {fault}");
         return new StartPlace(galaxy, star, system, set);

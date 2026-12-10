@@ -95,7 +95,7 @@ public sealed class StatsSection : IMenuSection
             ("DEPOSITS FOUND", $"{s.DepositsFound}"),
             ("ITEMS CRAFTED", $"{s.Crafted}"),
             ("BLOCKS PLACED / TAKEN DOWN", $"{_game.Builder.Placed} / {_game.Builder.TakenDown}"),
-            ("STRUCTURES", string.Join(", ", _game.Zone.Vessels.Where(v => !v.IsWreck && !v.IsRuin).Select(v => v.Name))),
+            ("STRUCTURES", string.Join(", ", _game.Zone.Vessels.Where(v => !v.IsWreck).Select(v => v.Name))),
             ("SUPPLIES USED", $"{s.Used}"),
             ("DEATHS", $"{s.Deaths}"),
         };
@@ -180,7 +180,7 @@ public sealed class MapSection : IMenuSection
                 Mark(l.Position, l.Claim.Ours ? "YOUR BAG" : null, l.Claim.Ours ? C.Danger : C.Accent2, l.Claim.Ours ? 8 : 4, 2);
         foreach (Device d in _game.Zone.Devices) Mark(d.GlobalPosition, d.Label.ToUpperInvariant(), C.Accent2, 6f, 4);
         foreach (Vessel v in _game.Zone.Vessels)
-            if (v.IsRuin) Mark(_game.Start, "BUNKER", C.Accent, 7, 1);
+            if (v == _game.Bunker?.Ruin) Mark(_game.Start, "BUNKER", C.Accent, 7, 1); // (marked at its way out)
             else if (!v.IsWreck) Mark(v.Body.Position.ToGodot(), v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 7, 1);
         // Places you have found, and your own marks.
         if (!_game.InOrbit)

@@ -23,7 +23,7 @@ public sealed class CoreScanStage
     {
         Vector3 start = game.Survivor.WorldFeet;
         var space = game.Zone.GetWorld3D().DirectSpaceState;
-        var sites = game.Zone.Planet.Pois.Where(s => s.Instance.HasCore && s.Instance.State != PoiGenerator.Gen.PoiState.Ruined)
+        var sites = game.Zone.Planet.Pois.Where(s => s.Instance is { HasCore: true } i && i.State != PoiGenerator.Gen.PoiState.Ruined)
             .OrderBy(s => game.Zone.Places.DistanceTo(s, start)).Take(8).ToList();
         GD.Print($"  (corescan: {sites.Count} places with cores, of {game.Zone.Planet.Pois.Count})");
         foreach (PoiSite site in sites)

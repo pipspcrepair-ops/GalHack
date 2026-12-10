@@ -251,8 +251,8 @@ Screenshot views:
   3. Call `Infra.Clear()` where it clears the POI layer.
 
   Until then, roads in the slice reach the edge of each river and ravine and stop there: their bridges are missing.
-- **Start-site search.** The bunker's `Fit` and `WalkableWays` read `GroundAt` and `Terrain`, which include the roads.
-  - To start at the edge of the ruined town, search from the town's edge instead of the landing site: `Bunker.FindSite(zone, new Vector3((float)town.EdgeX, 0, (float)town.EdgeZ))` with `town = zone.Planet.StartTown` (fall back to `Zone.LandingSite` when it is null).
+- **Start-site search.** The sleepers' bunker is a place family (`sleeper_bunker`, `siting buried`), sited by its rule as the world is built (`src/Poi/PoiSiting.Buried.cs`): its `Fit` and `WalkableWays` read the bare ground and keep clear of the places already seated.
+  - To start at the edge of the ruined town, search from the town's edge instead of the landing site (`BuriedGround.Find`'s `near`).
   - The search's own rules still apply (a place in view, walkable ways). The town's edge is chosen to pass them, with `StartTown.Landmark` the place in view.
 - **Under the town.** Comes with `InfraLayer`. Ways in are in `StartTown.Under.Built.WaysIn` (world cells, on the surface). Players climb its ladders, so the slice's walker needs the POI ladder rule there. The head torch (L) is what lights it.
 - **Flavour ruins and ore tells** are drawn by the same `InfraLayer`, so they come with it. Salvage: `FlavourRuin.Yields(ruin.Spawn(world.Profile))`, and `WreckSite` for vehicles.

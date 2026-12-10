@@ -45,25 +45,30 @@ public sealed record Requirements
     public static readonly Requirements None = new();
 
     /// <summary>
-    /// A new game's start (DESIGN, docs/solar-systems.md section 8): a G or K star at <paramref name="depth"/> (the rim unless a
-    /// new game asked for deeper), its anchor the chosen kind (any its star suits when null), airless if <paramref name="vacuum"/>
-    /// or barren and with its kind's air if not, the chosen size, with a vacuum moon in thruster reach; a ruined town by the
-    /// landing in quiet country, no faction holding ground; salvage close by in orbit.
-    /// </summary>
-    /// <summary>
-    /// The places its anchor's ground must hold (<see cref="PlaceWant"/>), each set down by its family's own rule before the plan's,
-    /// in this order, round the landing site. The world's roll and plan draw nothing for them; the plan's places keep clear of them,
-    /// and what is planned round the places (roads, a city, strikes, ruins) takes them as any place. One that cannot stand fails the
-    /// build by name.
+    /// The places its anchor's ground must hold (<see cref="PlaceWant"/>), each set down by its family's own rule before the plan's
+    /// (one whose rule needs what stands, siting buried, after them), in this order, round the landing site. The world's roll and
+    /// plan draw nothing for them; the plan's places keep clear of them, and what is planned round the places (roads, a city,
+    /// strikes, ruins) takes them as any place. One that cannot stand fails the build by name.
     /// </summary>
     public PlaceWant[] Places { get; init; } = Array.Empty<PlaceWant>();
 
+    /// <summary>
+    /// A new game's start (DESIGN, docs/solar-systems.md section 8): a G or K star at <paramref name="depth"/> (the rim unless a
+    /// new game asked for deeper), its anchor the chosen kind (any its star suits when null), airless if <paramref name="vacuum"/>
+    /// or barren and with its kind's air if not, the chosen size, with a vacuum moon in thruster reach; a ruined town by the
+    /// landing in quiet country, no faction holding ground; salvage close by in orbit; and the sleepers' bunker, where every
+    /// sleeper wakes (the start's one want: sleeper_bunker).
+    /// </summary>
     public static Requirements Start(Archetype? archetype, int? variant, bool vacuum, int widthKm, float depth) => new()
     {
         Stars = new[] { StarKind.YellowDwarf, StarKind.OrangeDwarf }, Depth = depth,
         Archetype = archetype, Variant = archetype == null ? null : variant, Airless = vacuum || archetype == Planets.Gen.Archetype.Barren,
         WidthKm = widthKm, VacuumMoon = true, StartTown = true, NoFactionGround = true, SalvageTheme = "start",
+        Places = new[] { Bunker },
     };
+
+    /// <summary>The start's one want: the sleepers' bunker, sited by its family's rule (siting buried).</summary>
+    public static readonly PlaceWant Bunker = new("sleeper_bunker");
 }
 
 /// <summary>

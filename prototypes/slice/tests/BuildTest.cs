@@ -423,7 +423,7 @@ public partial class BuildTest : Node
         // The base this test founds: the world may already hold others (a hulk, a faction's, a claimable one).
         var existing = new HashSet<Vessel>(_game.Zone.Vessels);
         foreach (int x in _play.PlaceOnGround(4, _site)) yield return x;
-        _base = _game.Zone.Vessels.FirstOrDefault(v => !existing.Contains(v) && v.IsBase && !v.IsRuin && !v.IsWreck);
+        _base = _game.Zone.Vessels.FirstOrDefault(v => !existing.Contains(v) && v.IsBase && v != _game.Bunker?.Ruin && !v.IsWreck);
         Check(_base != null && _base.Structure.Mode == CoreMode.Base && Pack["core"] == 0,
             "the core founds a base (anchored), and is used up");
         if (_base == null) yield break;
@@ -803,7 +803,7 @@ public partial class BuildTest : Node
         patch.SyncBases();
         Wildlife.WildSim sim = patch.Sim;
         float clearance = sim.Data.Spawning.BaseClearance;
-        Check(clearance > 0 && sim.Structures.Count(s => s.IsBase) == _game.Zone.Vessels.Count(v => v.IsBase && v.Structure.Core != null) + (patch.Bunker != null ? 1 : 0),
+        Check(clearance > 0 && sim.Structures.Count(s => s.IsBase) == _game.Zone.Vessels.Count(v => v.IsBase && v.Structure.Core != null) && _game.Zone.Vessels.Contains(_game.Bunker.Ruin) && _game.Bunker.Ruin.IsBase,
             $"the wildlife sim knows every base and the start bunker ({sim.Structures.Count}), and keeps {clearance:F0} m clear of each");
         var (min, max) = _base.Structure.Bounds();
         Vector3 Edge(float past) => patch.PatchLocal(_base.ToWorld(StructureBridge.CellCenter(_base.Structure, max) + new N.Vector3(_base.Structure.Grid.CellSize * 0.5f + past, 0, 0)));

@@ -418,8 +418,8 @@ public partial class Visor : CanvasLayer
         }
         // Your own: the bunker on its world, your structures, your bag (owner, 17 Nov: "we should always show the bag, our structures and the bunker if it's in the world we're on").
         if (Game.Bunker != null && Game.Zone == Game.Surface) marks.Add(new("BUNKER", Game.Start, C.Accent2, 1f, "bunker"));
-        foreach (Vessel v in Game.Zone.Vessels)
-            if (v.IsPlayers && (v.Seat != null || v.IsBase) && survivor.Aboard != v) marks.Add(new(v.Name.ToUpperInvariant(), v.Body.Position.ToGodot(), C.Good, 1f, v.IsBase ? "base" : "vessel"));
+        foreach (Vessel v in Game.Zone.Vessels) // (the bunker: marked above, at its way out)
+            if (v.IsPlayers && (v.Seat != null || v.IsBase) && survivor.Aboard != v && v != Game.Bunker?.Ruin) marks.Add(new(v.Name.ToUpperInvariant(), v.Body.Position.ToGodot(), C.Good, 1f, v.IsBase ? "base" : "vessel"));
         // Every bag of theirs (labelled with them) until it is emptied: whatever a sleeper drops follows the death bag's rule (DESIGN.md 705).
         foreach (Slice.Items.Lootable l in Game.Zone.Loot.All)
             if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.Position, C.Danger, 1f, "bag"));

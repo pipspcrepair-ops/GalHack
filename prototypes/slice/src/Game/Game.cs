@@ -193,7 +193,8 @@ public partial class Game : Node3D
         }
         // Where a test asked to start (--start): a vacuum start rolls an airless world, the rest the harness travels to.
         World = World.StartingFrom(args);
-        Begin();
+        if (_settling is { IsCompleted: false }) BeginSettled();
+        else Begin();
     }
 
     /// <summary>The new-game screen while it is up (at launch, and after NEW GAME), or null.</summary>
@@ -232,7 +233,24 @@ public partial class Game : Node3D
     {
         if (Next != null || !IsInsideTree()) return;
         SaveSettings();
-        Next = new Game { Interactive = Interactive, SkipIntro = SkipIntro, CraftTimeScale = CraftTimeScale, SettingsPath = SettingsPath, AskWorld = true };
+        HandTo(new Game { Interactive = Interactive, SkipIntro = SkipIntro, CraftTimeScale = CraftTimeScale, SettingsPath = SettingsPath, AskWorld = true });
+    }
+
+    /// <summary>
+    /// A start whose world can't hold its bunker (its want unmet) is no start: the game moves on to its search's next candidate, by
+    /// the rule that passes over any world that is no start (<see cref="WorldChoice.Skip"/>), and starts there instead.
+    /// </summary>
+    void NextStart()
+    {
+        GD.Print($"no start on {World}: {Zone.BuildFault.Message}; its search's next");
+        HandTo(new Game { Interactive = Interactive, SkipIntro = SkipIntro, CraftTimeScale = CraftTimeScale, SettingsPath = SettingsPath, AskWorld = true, Mode = Mode, World = World with { Skip = World.Skip + 1 } });
+    }
+
+    /// <summary>This game torn down and <paramref name="next"/> put in its place (deferred).</summary>
+    void HandTo(Game next)
+    {
+        if (Next != null || !IsInsideTree()) return;
+        Next = next;
         if (!Name.ToString().Contains('@')) Next.Name = Name; // the running scene's "Game" (an engine-given name is the engine's to give again)
         Callable.From(HandOver).CallDeferred();
     }
@@ -291,7 +309,7 @@ public partial class Game : Node3D
         Place = found.Result;
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
-        Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Game = this, Spec = Place.Body.Spec, Context = Place.Context(World.Force), PickStart = PickStart };
+        Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Game = this, Spec = Place.Body.Spec, Context = Place.Context(World.Force), SetDown = SetDownBunker };
         Worlds.AddStart(Zone);
         StartTimeOfDay = Zone.Data.Rules.Planet.StartTimeOfDay;
         Draw(Zone);
@@ -530,7 +548,11 @@ public partial class Game : Node3D
         }
         if (Phase == Phase.Generating)
         {
-            if (Fault == null && Zone.BuildFault is { } fault) Fault = fault; // (the zone has named it)
+            if (Fault == null && Zone.BuildFault is { } fault)
+            {
+                if (fault is PlanetSurface.Poi.PoiSiting.PlaceWantUnmet && Interactive) NextStart(); // (a test's start is the one it forced: it throws by name)
+                else Fault = fault; // (the zone has named it)
+            }
             else if (Zone.IsBuilt) Waking();
             return;
         }

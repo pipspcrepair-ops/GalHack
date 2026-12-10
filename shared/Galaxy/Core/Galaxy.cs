@@ -244,14 +244,26 @@ public sealed class Galaxy
     /// hole, as near <paramref name="depth"/> as there is one (0 the rim, the arms' outer tips; design: every game begins on a border
     /// world unless a new game asks for deeper). The band round that depth widens from 0.02 until something fits, and in it the
     /// first that do: inside an arm with neighbours in jump reach; then with a neighbour; then any. <paramref name="key"/> (the
-    /// game's seed) picks among them, so the same seed always finds the same star.
+    /// game's seed) picks among them, so the same seed always finds the same star. <paramref name="skip"/>: the candidates passed
+    /// over first (a start whose world is no start, its search's next), each found by the same search among the stars left.
     /// </summary>
-    public int Find(StarKind[] kinds, float depth, ulong key)
+    public int Find(StarKind[] kinds, float depth, ulong key, int skip = 0)
+    {
+        var passed = new HashSet<int>();
+        for (int k = 0; ; k++)
+        {
+            int star = Find(kinds, depth, key, passed);
+            if (k == skip) return star;
+            passed.Add(star);
+        }
+    }
+
+    int Find(StarKind[] kinds, float depth, ulong key, HashSet<int> passed)
     {
         var mine = new List<int>();
         foreach (ref readonly Star s in Stars.AsSpan())
-            if ((kinds.Length == 0 || Array.IndexOf(kinds, s.Kind) >= 0) && s.Region != Region.Satellite && Vector3.Distance(s.Position, Hole.Position) > Heart.Reach) mine.Add(s.Id);
-        if (mine.Count == 0) throw new InvalidOperationException($"galaxy {Seed} has no star of {string.Join(", ", kinds)}");
+            if ((kinds.Length == 0 || Array.IndexOf(kinds, s.Kind) >= 0) && s.Region != Region.Satellite && Vector3.Distance(s.Position, Hole.Position) > Heart.Reach && !passed.Contains(s.Id)) mine.Add(s.Id);
+        if (mine.Count == 0) throw new InvalidOperationException($"galaxy {Seed} has no star of {string.Join(", ", kinds)}{(passed.Count > 0 ? $" past the {passed.Count} passed over" : "")}");
         int Pick(List<int> list) => list[(int)(Mix.Hash(key ^ 0x46494E44) % (ulong)list.Count)];
         for (float within = 0.02f; ; within *= 2f)
         {
