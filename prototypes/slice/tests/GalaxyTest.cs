@@ -174,28 +174,21 @@ public partial class GalaxyTest : Node
     /// an arm's tip, its system carrying the start's set and meeting it: its world the kind, air and size chosen, a vacuum
     /// moon in thruster reach with the warp drive's materials, the fold drive's and the capital ship's a warp away. That
     /// system is the one the galaxy gives that star (built again from the galaxy alone), and another rim G or K star's
-    /// system, carrying the same set, meets it too. No start world's layer roll takes a value that brings a crashed ship,
-    /// and every derelict in its orbit is of a kind that never had a warp or fold drive (owner, 1 Dec: the drive materials
-    /// are found by exploring). And a world's orbit outside the start's system gets no start salvage.
+    /// system, carrying the same set, meets it too. Every derelict in its orbit is of a kind that never had a warp or fold drive
+    /// (owner, 1 Dec: the drive materials are found by exploring). And a world's orbit outside the start's system gets no start
+    /// salvage. (Its ground may hold crashed ships: owner, 9 Dec, "We can have crashed ships, radiation, and hostiles at the door".)
     /// </summary>
     void Starts()
     {
         var choices = WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Select(c => (Id: c.Kind, Choice: c))
             .Append((Id: "vacuum", Choice: WorldChoice.Tested.StartingFrom(new[] { "--start", "vacuum" }))).ToList();
-        int wrong = 0, crashing = 0, drives = 0, derelicts = 0;
-        string first = null, firstCrash = null, firstDrive = null;
+        int wrong = 0, drives = 0, derelicts = 0;
+        string first = null, firstDrive = null;
         foreach (var (id, choice) in choices)
         {
             StartPlace place = choice.Place();
             var (g, star, system, body) = (place.Galaxy, place.Star, place.System, place.Body);
-            // Its world's layer roll as the game rolls it (a coarse map is the same planet to the roll), and its orbit's places.
-            BuildContext context = place.Context();
-            PoiGenerator.Gen.WorldRoll roll = PlanetSurface.Poi.PoiSiting.LayersOf(WorldChoice.Library, BodySurfaces.Coarse(body.Spec), PlanetWorld.ProfileOf(body.Spec, context), context, context.Share.Depth);
-            if (roll?.Rolled.FirstOrDefault(l => l.Poi.ContainsKey("crashed_freighter") || l.Regions.ContainsKey("wreck_field")) is { } crash)
-            {
-                crashing++;
-                firstCrash ??= $"{id} (seed {choice.Seed}): {crash.Kind.ToString().ToLowerInvariant()}.{crash.Id}";
-            }
+            // Its orbit's places.
             foreach (var p in PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, OrbitZone.OrbitSeed(system, body), place.Set.SalvageTheme).Where(p => p.Site.IsWreck))
             {
                 derelicts++;
@@ -214,7 +207,6 @@ public partial class GalaxyTest : Node
             first ??= $"{id} (seed {choice.Seed}): {why}";
         }
         Check(wrong == 0, $"starts: all {choices.Count} kinds of start, each on a fresh seed, stand on a rim G or K star, their world as chosen and their set met ({wrong} not{(first != null ? ": " + first : "")})");
-        Check(crashing == 0, $"starts: no start world's layer roll takes a value that brings a crashed ship (crashed_freighter, a wreck_field region): {crashing} of {choices.Count} did{(firstCrash != null ? ", first " + firstCrash : "")}");
         Check(derelicts > 0 && drives == 0, $"starts: every derelict in a start world's orbit is of a kind that never had a warp or fold drive: {drives} of {derelicts} had one{(firstDrive != null ? ", first " + firstDrive : "")}");
 
         // The start system is the one the galaxy gives its star, and another rim G or K star carrying the same set meets it.
@@ -649,8 +641,6 @@ public partial class GalaxyTest : Node
         Check(s.Galaxy.Stars[s.Home].Kind == _game.Surface.Planet.Sky.Star, $"this world's home star is a {s.Galaxy.Stars[s.Home].Kind}, the class of its own sun; id {s.Home}, {s.Galaxy.Name(s.Home)}");
         StarSystem system = _game.Surface.Planet.StarSystem;
         Check(system.StarKey == s.Galaxy.SystemSeed(s.Home), "and the system model is built from that star's own catalogue seed");
-        var crashed = _game.Surface.Planet.Pois.Where(p => p.Family.Id == "crashed_freighter").ToList();
-        Check(crashed.Count == 0, $"no crashed ship on this start world: {crashed.Count} crashed-freighter sites{(crashed.Count > 0 ? $", the nearest {crashed.Min(p => _game.Surface.Places.DistanceTo(p, _game.Survivor.WorldFeet)):F0} m off" : "")}");
         Check(system.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) >= 8 && system.Meets(_game.Place.Set) == null, "with all a start system promises");
         GD.Print($"timings: galaxy made in {s.MakeMs:F0} ms and sky baked in {s.BakeMs:F0} ms on workers; {s.UploadMs:F1} ms on the main thread to upload {s.TextureBytes / 1024} KB");
         Check(s.UploadMs < 12.0, "the upload is no visible hitch: one texture a frame");

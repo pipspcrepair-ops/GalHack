@@ -313,10 +313,6 @@ public static partial class PoiSiting
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
-    /// <summary>
-    /// What the planet already is, for its world roll: the type its terrain was made as, and the air its record has; and
-    /// what its set says its ground never holds, barred before the roll (every value that brings one).
-    /// </summary>
     /// <summary>A body's air as the layers name it (open, thin, foul or none); null for an exotic air, which no type rules out.</summary>
     public static string AirOf(PlanetSpec spec) => spec.Air.Kind switch
     {
@@ -331,6 +327,7 @@ public static partial class PoiSiting
     public static WorldLayer LinkedType(PoiLibrary lib, PlanetSpec spec, string variant) =>
         lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}");
 
+    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its record has.</summary>
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
@@ -338,9 +335,6 @@ public static partial class PoiSiting
         if (air != null) given.Set(LayerKind.Air, air);
         // Its type is the one its kind links to, unless its body's air rules that out (a heated moon with none): then rolled.
         if (LinkedType(lib, spec, variant) is { } type && type.Allowing("air", air)) given.Set(LayerKind.Type, type.Id);
-        string[] without = build.Set.GroundWithout;
-        foreach (WorldLayer l in lib.Layers)
-            if (new[] { l.Poi, l.Regions, l.Hub, l.Industry, l.Plant, l.Farm }.Any(d => without.Any(d.ContainsKey))) given.Without(l.Kind, l.Id);
         // What a new game or a test forces (the theme, the fall, mid-collapse or not).
         build.Force.Into(given);
         return given;
@@ -558,6 +552,12 @@ public static partial class PoiSiting
     /// <summary>What ground a family looks for, from its data (siting): shape follows purpose.</summary>
     static string Preference(FamilyDef family) => family.Siting is { Length: > 0 } s ? s : "any";
 
+    /// <summary>How near another place's ground a place <paramref name="half"/> across from its middle may stand: stamps never pile up.</summary>
+    static double Gap(TerrainStamp o, double half) => Math.Max(140, Math.Max(o.ReachX, o.ReachZ) + half + Apron + 50);
+
+    /// <summary>How far from the spot it was asked at a place's seat can feel another's ground: its widest search, half again, and the gap.</summary>
+    public static double Felt(TerrainStamp o, double half) => SearchRadius * 3 + Gap(o, half);
+
     static PoiSite Seat(Layout layout, PoiState state, FamilyDef family, PlanetTerrainSource bare, WorldMap map, double wantX, double wantZ,
         LandingSite landing, List<PoiSite> others)
     {
@@ -576,7 +576,7 @@ public static partial class PoiSiting
         // Only the places that could crowd this one are looked at, and every spot is weighed side by side.
         // (A typed place crowds by its whole graded ground, once.)
         var close = others.Select(o => o.Whole?.Stamp ?? o.Stamp).Distinct().Where(t => Dist(wantX, wantZ, (t.MinX + t.MaxX) * 0.5, (t.MinZ + t.MaxZ) * 0.5, width, height)
-                                      < search * 1.5 + Math.Max(140, Math.Max(t.ReachX, t.ReachZ) + Math.Max(halfX, halfZ) + Apron + 50)).ToList();
+                                      < search * 1.5 + Gap(t, Math.Max(halfX, halfZ))).ToList();
         int span = (int)Math.Floor(search / step + 1e-9) * 2 + 1;
         var found = new (double Score, double X, double Z, int Pad, float Cut, string Kind)[span * span];
         System.Threading.Tasks.Parallel.For(0, span * span, idx =>
@@ -589,8 +589,7 @@ public static partial class PoiSiting
             if (Dist(cx, cz, landing.X, landing.Y, width, height) < Math.Max(160, Math.Max(halfX, halfZ) + 80)) return;
             bool crowded = false;
             foreach (TerrainStamp o in close)
-                crowded |= Dist(cx, cz, (o.MinX + o.MaxX) * 0.5, (o.MinZ + o.MaxZ) * 0.5, width, height)
-                           < Math.Max(140, Math.Max(o.ReachX, o.ReachZ) + Math.Max(halfX, halfZ) + Apron + 50); // stamps never pile up
+                crowded |= Dist(cx, cz, (o.MinX + o.MaxX) * 0.5, (o.MinZ + o.MaxZ) * 0.5, width, height) < Gap(o, Math.Max(halfX, halfZ));
             if (crowded) return;
             // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
             bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;

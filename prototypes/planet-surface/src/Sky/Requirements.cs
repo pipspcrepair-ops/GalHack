@@ -51,22 +51,15 @@ public sealed record Requirements
     /// landing in quiet country, no faction holding ground; salvage close by in orbit.
     /// </summary>
     /// <summary>
-    /// What the world's ground never holds: place families and region kinds. A layer value that brings any of them is never
-    /// rolled for the world, and no family named stands there. A start's: no crashed ship (owner, 1 Dec: "wrecked ships
-    /// shouldn't be in the starter world POI list"; their loot carries drive materials, so those are found by exploring).
-    /// </summary>
-    public string[] GroundWithout { get; init; } = Array.Empty<string>();
-
-    /// <summary>
     /// The places its anchor's ground must hold (<see cref="PlaceWant"/>), each set down by its family's own rule before the plan's,
-    /// in this order, round the landing site. The world's roll and plan draw nothing for them: the same world with and without a
-    /// want differs only where the want stands. One that cannot stand fails the build by name.
+    /// in this order, round the landing site. The world's roll and plan draw nothing for them; the plan's places keep clear of them,
+    /// and what is planned round the places (roads, a city, strikes, ruins) takes them as any place. One that cannot stand fails the
+    /// build by name.
     /// </summary>
     public PlaceWant[] Places { get; init; } = Array.Empty<PlaceWant>();
 
     public static Requirements Start(Archetype? archetype, int? variant, bool vacuum, int widthKm, float depth) => new()
     {
-        GroundWithout = new[] { "crashed_freighter", "wreck_field" },
         Stars = new[] { StarKind.YellowDwarf, StarKind.OrangeDwarf }, Depth = depth,
         Archetype = archetype, Variant = archetype == null ? null : variant, Airless = vacuum || archetype == Planets.Gen.Archetype.Barren,
         WidthKm = widthKm, VacuumMoon = true, StartTown = true, NoFactionGround = true, SalvageTheme = "start",

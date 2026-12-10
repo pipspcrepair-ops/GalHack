@@ -88,15 +88,11 @@ public partial class WorldBuildTest : Node
     /// <summary>Where each place was seated, to the metre.</summary>
     static string Seats(PlanetWorld w) => string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} at {p.Origin}"));
 
-    /// <summary>
-    /// Two profiles are the same roll: alike in every field but what a roll of layers adds (Barred, Ruin, Paint), and the families
-    /// their ground never holds the same by content (a set: each world's build makes its own, so the record's == alone, which
-    /// compares sets by reference, calls every world unlike).
-    /// </summary>
+    /// <summary>Two profiles are the same roll: alike in every field but what a roll of layers adds (Barred, Ruin, Paint).</summary>
     static bool SameRoll(WorldProfile a, WorldProfile b)
     {
-        static WorldProfile Own(WorldProfile p) => p with { Barred = null, Ruin = null, Paint = null, Without = null };
-        return Own(a) == Own(b) && a.Without.SetEquals(b.Without);
+        static WorldProfile Own(WorldProfile p) => p with { Barred = null, Ruin = null, Paint = null };
+        return Own(a) == Own(b);
     }
 
     static IEnumerable<int> Wait(Task t)
