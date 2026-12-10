@@ -9,6 +9,7 @@ using PlanetSurface.Skies;
 using PlanetSurface.World;
 using PoiGenerator.Gen;
 using Slice.Game;
+using GalHack.Terrain;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
 
@@ -18,9 +19,11 @@ namespace Slice.Tests;
 /// The places a world's set wants (root-fix task T2.6, slice 2a; <see cref="Requirements.Places"/>), on the run's start and one more
 /// world of its kind, each built as the game builds it, once without its wants and once with them:
 /// (f1) every want stands as asked: its family, its type, variant, state, holders and temper, inside its band round the landing site;
-/// a want its own set bars fails the set by name.
+/// a typed want is a hub like a rolled one of its type, the world's road to its gate.
 /// (f2) wanting a place changes no draw: the world's layer roll and its region plan are the same with the wants and without, and
-/// every place set down away from the wants stands where it stood, as it stood.
+/// every job of the plan is set down as it was, but those a want displaces (and those they displace in turn) within the reach of
+/// their seat's search. What is planned after the places (the city, the roads, the strikes, the ruins) reacts to a want as to any
+/// place, so it is not held to stand as it stood: a city keeps clear of a spaceport, wanted or rolled (one generator).
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceWantTest.tscn
 /// </summary>
@@ -29,9 +32,6 @@ public partial class PlaceWantTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rolls = Rolls.From(WorldChoice.Tested.Seed ^ 0x9A47u);
-
-    /// <summary>How far round a want a place of the plan may stand elsewhere with the want there (it keeps clear of it, and its retries reach this far), m.</summary>
-    const double Displaced = 1000;
 
     public override void _Ready()
     {
@@ -82,7 +82,7 @@ public partial class PlaceWantTest : Node
     {
         PoiCatalog catalog = Slice.Surface.SurfaceZone.PoiCatalog;
         PoiLibrary lib = catalog.Library;
-        int asked = 0, stood = 0, sameRolls = 0, samePlans = 0, away = 0, awayKept = 0, worlds = 0;
+        int asked = 0, stood = 0, typed = 0, roads = 0, sameRolls = 0, samePlans = 0, jobs = 0, jobsKept = 0, worlds = 0;
         var missed = new List<string>();
         var moved = new List<string>();
         var unheld = new List<string>();
@@ -111,37 +111,54 @@ public partial class PlaceWantTest : Node
                 string why = site == null ? "none stands" : Unlike(want, site, with);
                 if (why == null) { stood++; wanted.Add(site); }
                 else missed.Add($"{want} on {world}: {why}");
+                if (site?.Whole == null) continue;
+                typed++;
+                if (with.Infra.Routes.Any(r => r.From == site || r.To == site)) roads++;
+                else missed.Add($"{want} on {world}: no road to its gate ({with.Infra.Routes.Count} routes, {with.Infra.Unrouted} links unrouted)");
             }
 
-            // (f2) The roll and the plan drew the same; the places away from the wants (every place no plan set down, as asked or not) stand as they stood.
+            // (f2) The roll and the plan drew the same, and the plan's jobs were set down as they were but where a want (every place no plan
+            // set down, as asked or not) or a job it displaced was in reach of their seat's search.
             if (without.Layers?.ToString() == with.Layers?.ToString() && Facts(without.Layers) == Facts(with.Layers)) sameRolls++;
             else moved.Add($"{world}: the roll {without.Layers} [{Facts(without.Layers)}] became {with.Layers} [{Facts(with.Layers)}]");
             string planWithout = Plan(without), planWith = Plan(with);
             if (planWithout == planWith) samePlans++;
             else moved.Add($"{world}: the plan changed ({planWithout.Length} against {planWith.Length} characters)");
-            List<PoiSite> theirs = with.Pois.Where(s => s.Planned == null).ToList();
-            var standing = with.Pois.Except(theirs).Select(Print).ToHashSet();
-            foreach (PoiSite s in without.Pois.Where(s => Dist(s, theirs, with) > Displaced))
+            if (planWithout == planWith && PlanOf(without) is { } before && PlanOf(with) is { } after)
             {
-                away++;
-                if (standing.Contains(Print(s))) awayKept++;
-                else if (moved.Count < 12) moved.Add($"{world}: {s.Family.Id} at {s.Origin.X}, {s.Origin.Z} ({s.State}) is gone or moved, {Dist(s, theirs, with):F0} m from the nearest want");
+                // (The wants are set down first, before any job of the plan: the city and the rest come after.)
+                var blockers = with.Pois.TakeWhile(s => s.Planned == null).Where(s => s.Whole == null || s.Whole.Anchor == s).ToList();
+                var unlike = Enumerable.Range(0, before.Places.Count).Where(i => Seated(before.Places[i]) != Seated(after.Places[i])).ToList();
+                jobs += before.Places.Count;
+                // Displaced in reach of a want, or of a job displaced so: its seat as it stood without the wants (or the spot the plan
+                // asked, where it stood nowhere) within what its search could feel.
+                for (bool more = true; more;)
+                {
+                    more = false;
+                    foreach (int i in unlike.ToList())
+                    {
+                        PlannedPlace job = before.Places[i];
+                        (double x, double z, double reach) = job.Seated is PoiSite s ? (Mid(s).X, Mid(s).Z, Reach(s)) : (job.X, job.Z, 0);
+                        if (!blockers.Any(b => Dist(x, z, Mid(b).X, Mid(b).Z, with) < PoiSiting.Felt(Ground(b), reach))) continue;
+                        unlike.Remove(i);
+                        if (after.Places[i].Seated is PoiSite now) blockers.Add(now);
+                        more = true;
+                    }
+                }
+                jobsKept += before.Places.Count - unlike.Count;
+                foreach (int i in unlike.Take(Math.Max(0, 12 - moved.Count)))
+                    moved.Add($"{world}: the plan's {before.Places[i].Family} ({before.Places[i].Role}) stood {Seated(before.Places[i])}, now {Seated(after.Places[i])}, out of every want's reach");
             }
             yield return 0;
         }
         foreach (string m in unheld.Concat(missed).Concat(moved)) GD.Print($"      {m}");
         if (worlds < 2) Check(false, $"nothing to test: {unheld.Count} of {unheld.Count + worlds} worlds held no ground for their wants");
         Check(asked > 0 && stood == asked, $"(f1) every want stands as asked (family, type, variant, state, holders, temper, band): {stood} of {asked} on {worlds} worlds");
-
-        // A want its own set bars: the set fails by name, the world is never built.
-        string barred = null;
-        try { _ = (WorldChoice.Tested with { Places = new[] { new PlaceWant("crashed_freighter") } }).Place(); }
-        catch (InvalidOperationException e) { barred = e.Message; }
-        Check(barred?.Contains("crashed_freighter its ground never holds") == true, $"(f1) a want its set bars fails the set: {barred ?? "it was built"}");
+        Check(typed > 0 && roads == typed, $"(f1) a typed want is a hub like a rolled one: the world's road comes to its gate on {roads} of {typed}");
 
         Check(sameRolls == worlds, $"(f2) wanting places changes no draw of the roll: {sameRolls} of {worlds} worlds rolled the same layers and facts");
         Check(samePlans == worlds, $"(f2) nor of the region plan: {samePlans} of {worlds} plans the same, place for place");
-        Check(away > 0 && awayKept == away, $"(f2) every place over {Displaced:F0} m from a want stands where and as it stood: {awayKept} of {away}");
+        Check(jobs > 0 && jobsKept == jobs, $"(f2) every job of the plan is set down as it was, but those displaced in a want's reach: {jobsKept} of {jobs}");
         yield return 0;
     }
 
@@ -160,7 +177,15 @@ public partial class PlaceWantTest : Node
     }
 
     static double Away(PoiSite s, PlanetWorld w) => Dist(s.Center.X, s.Center.Z, w.Landing.X, w.Landing.Y, w);
-    static double Dist(PoiSite a, List<PoiSite> to, PlanetWorld w) => to.Count == 0 ? double.PositiveInfinity : to.Min(b => Dist(a.Origin.X, a.Origin.Z, b.Origin.X, b.Origin.Z, w));
+    /// <summary>Where a job of the plan stood (family, corner, state), or "nowhere".</summary>
+    static string Seated(PlannedPlace job) => job.Seated is PoiSite s ? Print(s) : "nowhere";
+
+    /// <summary>A place's ground (a typed place's, its whole graded ground): its middle and its reach.</summary>
+    static TerrainStamp Ground(PoiSite s) => s.Whole?.Stamp ?? s.Stamp;
+    static (double X, double Z) Mid(PoiSite s) => ((Ground(s).MinX + Ground(s).MaxX) * 0.5, (Ground(s).MinZ + Ground(s).MaxZ) * 0.5);
+    static double Reach(PoiSite s) => Math.Max(Ground(s).ReachX, Ground(s).ReachZ);
+
+    static RegionPlan PlanOf(PlanetWorld w) => w.Pois.Select(s => s.Plan).FirstOrDefault(p => p != null);
 
     static double Dist(double x0, double z0, double x1, double z1, PlanetWorld w)
     {
@@ -173,7 +198,7 @@ public partial class PlaceWantTest : Node
     static string Facts(WorldRoll roll) => roll == null ? "" : string.Join(",", roll.Facts.OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => $"{f.Key}={f.Value}"));
 
     /// <summary>The world's region plan, place for place: family, spot, role, whether it breaks the pattern.</summary>
-    static string Plan(PlanetWorld w) => w.Pois.Select(s => s.Plan).FirstOrDefault(p => p != null) is { } plan
+    static string Plan(PlanetWorld w) => PlanOf(w) is { } plan
         ? string.Join(";", plan.Places.Select(p => $"{p.Family}@{p.X:F1},{p.Z:F1}:{p.Role}{(p.Breaks ? "!" : "")}"))
         : "";
 
