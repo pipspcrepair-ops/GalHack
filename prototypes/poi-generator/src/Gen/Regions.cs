@@ -160,25 +160,30 @@ public sealed class RegionPlan
 
         double Wrap(double v, double size) => (v % size + size) % size;
 
-        /// <summary>
-        /// How rough ground is across a square, or -1 if it runs into a seam or any of it is wet; or, <paramref name="shore"/>, if its middle
-        /// is wet (its relief then read over its dry ground: a square of open country may run down to a lake).
-        /// </summary>
-        float Roughness(double x, double z, double half, bool shore = false)
+        /// <summary>What a square of ground is: its relief over its dry ground, whether its middle is wet and whether any of it is.</summary>
+        readonly record struct Square(float Relief, bool WetMiddle, bool AnyWet);
+
+        /// <summary>A square of ground, read on a 5 by 5 grid; null where it runs into a seam.</summary>
+        Square? Survey(double x, double z, double half)
         {
-            if (x < Margin + half * 0.4 || x > _land.Width - Margin - half * 0.4 || z < Margin + half * 0.4 || z > _land.Depth - Margin - half * 0.4) return -1;
+            if (x < Margin + half * 0.4 || x > _land.Width - Margin - half * 0.4 || z < Margin + half * 0.4 || z > _land.Depth - Margin - half * 0.4) return null;
             float lo = float.MaxValue, hi = float.MinValue;
+            bool middle = false, any = false;
             for (int a = -2; a <= 2; a++)
                 for (int b = -2; b <= 2; b++)
                 {
                     double sx = x + a * half / 2, sz = z + b * half / 2;
                     var (h, wet) = _land.Ground(Wrap(sx, _land.Width), Wrap(sz, _land.Depth));
-                    if (wet && (!shore || a == 0 && b == 0)) return -1;
-                    if (wet) continue;
+                    if (wet)
+                    {
+                        any = true;
+                        middle |= a == 0 && b == 0;
+                        continue;
+                    }
                     lo = MathF.Min(lo, h);
                     hi = MathF.Max(hi, h);
                 }
-            return hi - lo;
+            return new Square(hi >= lo ? hi - lo : 0f, middle, any);
         }
 
         public void Run()
@@ -190,8 +195,8 @@ public sealed class RegionPlan
             {
                 double x = Margin + i % cols * 240, z = Margin + i / cols * 240;
                 if (x >= _land.Width - Margin || z >= _land.Depth - Margin) return;
-                float rough = Roughness(x, z, 240, shore: true);
-                open[i] = rough >= 0 && rough < 26;
+                // Open country: a dry middle and level dry ground round it (it may run down to a lake).
+                open[i] = Survey(x, z, 240) is { WetMiddle: false } sq && sq.Relief < 26;
             });
             for (int i = 0; i < open.Length; i++)
                 if (open[i]) _open.Add((Margin + i % cols * 240, Margin + i / cols * 240));
@@ -270,9 +275,9 @@ public sealed class RegionPlan
             {
                 double a = start + n * 2.399963, t = (n + 0.5) / 72.0, r = r0 + (r1 - r0) * Math.Sqrt(t);
                 double x = Wrap(cx + Math.Cos(a) * r, _land.Width), z = Wrap(cz + Math.Sin(a) * r, _land.Depth);
-                float rough = Roughness(x, z, half);
-                if (rough < 0 || rough > steepest || !Clear(x, z, half)) continue;
-                float score = rough + (prefer?.Invoke(x, z) ?? 0f) + _r.Float() * 4f;
+                // A place's square: dry all over, level enough, clear of the rest.
+                if (Survey(x, z, half) is not { AnyWet: false } sq || sq.Relief > steepest || !Clear(x, z, half)) continue;
+                float score = sq.Relief + (prefer?.Invoke(x, z) ?? 0f) + _r.Float() * 4f;
                 if (score < bestScore) { bestScore = score; best = (x, z); }
             }
             return best;
@@ -573,7 +578,7 @@ public sealed class RegionPlan
                 for (double x = Margin; x < _land.Width - Margin; x += Step)
                 {
                     if (_land.Wet(x, z)) continue;
-                    float rough = Roughness(x, z, 400);
+                    float rough = Survey(x, z, 400) is { AnyWet: false } sq ? sq.Relief : -1; // (-1: wet in part, or by a seam)
                     bool wet = false;
                     for (int a = 0; a < 6 && !wet; a++) wet = _land.Wet(Wrap(x + Math.Cos(a * Math.PI / 3) * 700, _land.Width), Wrap(z + Math.Sin(a * Math.PI / 3) * 700, _land.Depth));
                     land.Add((x, z, rough, wet));
