@@ -18,6 +18,9 @@ public sealed partial class PlanetWorld
     /// <summary>A start world's ruined town, where the start begins: the slice's start-site search starts from its <see cref="StartTown.Edge"/>.</summary>
     public StartTown StartTown => Infra.Town;
 
+    /// <summary>What runs under the world's towns (sewers, drains, galleries), each built with the world; none on a world whose towns have none.</summary>
+    public IReadOnlyList<UnderTown> Undergrounds => Infra.Undergrounds;
+
     /// <summary>This world's decorations library (its abandoned vehicles' looks and meshes), loaded on first need, gone with the world.</summary>
     public InfraDeco Deco { get; } = new();
 
@@ -79,12 +82,13 @@ public sealed partial class PlanetWorld
         // What runs under a town: its ways in on pads of their own, after the roads so they win there.
         if (infra.Town is StartTown town)
         {
-            var ground = new PlanetTerrainSource(map, stamps);
+            var ground = new PlanetTerrainSource(map, stamps, bare: true);
             town.FindEdge(ground);
             if (town.Under is UnderTown under)
             {
                 under.Plan(ground, pois);
                 stamps.AddRange(under.Stamps);
+                infra.Undergrounds.Add(under);
             }
         }
         // The ground each place's people made round it, painted by the terrain shader: its pads are marked so the mesh leaves them to it.

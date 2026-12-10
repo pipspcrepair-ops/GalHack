@@ -900,8 +900,11 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>How far off a town's people count as near a sleeper, m: the spawn distance, never under 340 m (their bodies are drawn as far: <see cref="WildlifeView.PeopleFar"/>).</summary>
     public float PeopleFar => MathF.Max(340f, AroundYou);
 
-    /// <summary>One point's patch half, m: the lively ring and a margin, so nothing in it is dropped when the patch moves on (never less than the data's).</summary>
-    public float PatchHalf => MathF.Max(Zone.Data.Rules.Wildlife.PatchHalfSize, AroundYou + 50f);
+    /// <summary>One point's patch half, m: the lively ring and its drop margin, so nothing in it is dropped when the patch moves on (never less than the data's).</summary>
+    public float PatchHalf => MathF.Max(Zone.Data.Rules.Wildlife.PatchHalfSize, AroundYou + DropMargin);
+
+    /// <summary>How far past the spawn distance what was made round a point is kept before it is let go, m.</summary>
+    public const float DropMargin = 50f;
 
     /// <summary>How many more a patch holds than the data's: as its ground grows, at most six times (far life thins, it doesn't cost what near life does).</summary>
     static float HoldScale(float half, float data) => MathF.Min(half * half / (data * data), 6f);

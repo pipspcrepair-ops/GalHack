@@ -44,7 +44,7 @@ public partial class SurfaceTest
             PlanetSpec spec = start.Body.Spec;
             PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, start.Context()));
             // The water as the places were sited by it: the land's own, no place's pad raised over a channel (a river's sheet is drawn there still).
-            var bare = new PlanetTerrainSource(w.Map);
+            var bare = new PlanetTerrainSource(w.Map, bare: true);
             int here = 0;
             foreach (TerrainStamp st in w.Source.Stamps.Where(s => s.Shape != StampShape.Buried))
             {

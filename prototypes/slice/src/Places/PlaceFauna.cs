@@ -640,15 +640,19 @@ public partial class Caves : Node3D
     /// <summary>Caves found and filled so far (tests).</summary>
     public int Found => _caves.Count;
 
+    /// <summary>Searches for a chamber made so far, whether or not one was found and filled (tests).</summary>
+    public int Searched { get; private set; }
+
     /// <summary>Somewhere that isn't a cave: a place's rooms.</summary>
     bool Indoors(Vector3 feet) => Zone.Places.PlaceAt(feet) != null;
 
     public override void _PhysicsProcess(double delta)
     {
-        if (!Zone.PlacesIn || Deep is not { } deep) return;
+        if (!Zone.PlacesIn) return;
         _timer -= delta;
         if (_timer > 0) return;
         _timer = 2.0;
+        PlaceFauna.Deep deep = Deep;
         PlaceFauna.PutWaiting(deep);
         IReadOnlyList<Slice.Player.Sleeper> on = Zone.Game.Worlds.SleepersOn(Zone);
         var planet = Zone.Planet;
@@ -692,6 +696,7 @@ public partial class Caves : Node3D
             Vector3 look = PlaceFauna.Flat(b.WorldLook());
             Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, planet, anchor, space); // never beside or behind anyone on the world, never in their sight, never by a base
             _search = Zone.Later(_ => Search(planet, deep, space, anchor, look, surface, time, unseen), SearchLead, "a cave search"); // taken at the next look
+            Searched++;
             return;
         }
     }

@@ -28,9 +28,6 @@ public partial class RuinLoot : Node
         if (Zone == null) throw new InvalidOperationException($"{Name} was made without its world");
     }
 
-    /// <summary>How near a ruin you come before its caches are opened up.</summary>
-    public const float Reach = 70f;
-
     readonly HashSet<FlavourRuin> _done = new();
     Task<(FlavourRuin Ruin, PoiInstance Inst)> _spawn;
     double _scan;
@@ -52,13 +49,15 @@ public partial class RuinLoot : Node
         }
         if ((_scan -= delta) > 0) return;
         _scan = 1;
+        // A ruin's caches are opened up as a point comes within the spawn distance of it.
+        float reach = Zone.Settings.SpawnDistance;
         foreach (FlavourRuin ruin in Zone.Planet.Infra.Ruins)
         {
             if (_done.Contains(ruin)) continue;
             var (cx, cz) = ruin.Center;
             var middle = new Vector3((float)cx, 0f, (float)cz);
             Vector3 point = Places.NearestPoint(middle);
-            if (new Vector2(point.X - middle.X, point.Z - middle.Z).Length() > Reach) continue;
+            if (new Vector2(point.X - middle.X, point.Z - middle.Z).Length() > reach) continue;
             _done.Add(ruin);
             WorldProfile profile = Zone.Planet.Profile;
             _spawn = Zone.Generation.Run(_ => (ruin, ruin.Spawn(profile)));

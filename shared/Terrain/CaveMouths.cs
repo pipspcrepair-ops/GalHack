@@ -42,7 +42,7 @@ public sealed partial class PlanetTerrainSource
 
     CaveMouth MouthIn(int cx, int cz)
     {
-        if (Stamps.Count == 0) return null; // the bare land a world is planned on: its caves come later
+        if (Bare) return null; // the bare land a world is planned on: its caves come later
         int nx = Width / MouthCell, nz = Height / MouthCell;
         int wx = Mod(cx, nx), wz = Mod(cz, nz);
         return _mouths.GetOrAdd((long)wx << 32 | (uint)wz, static (k, self) => new Lazy<CaveMouth>(() => self.FindMouth((int)(k >> 32), (int)(k & 0xFFFFFFFF))), this).Value;
@@ -51,7 +51,7 @@ public sealed partial class PlanetTerrainSource
     /// <summary>The mouths whose passages can touch a chunk column, or null. Asked for every cell sampled, so kept a column at a time (nothing made per ask).</summary>
     List<CaveMouth> MouthsNear(int ox, int oz)
     {
-        if (Stamps.Count == 0) return null; // the bare land: no caves yet, and nothing kept from it
+        if (Bare) return null; // the bare land: no caves yet, and nothing kept from it
         long key = (long)ox << 32 | (uint)oz;
         if (_mouthsNear.TryGetValue(key, out List<CaveMouth> near)) return near;
         int cx0 = (int)Math.Floor((ox - MouthReach) / MouthCell), cx1 = (int)Math.Floor((ox + S + MouthReach) / MouthCell);

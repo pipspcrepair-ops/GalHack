@@ -90,6 +90,7 @@ public static class IncidentalFauna
 
         List<Creature> Put(Species sp, int n, IEnumerable<(PInt3 C, UnderSpace Room)> where, Role role, bool ceiling = false)
         {
+            if (sp == null) return new List<Creature>(); // none of it on this world (DeepFauna.For)
             var spots = ceiling ? ceilings.Select(c => (C: c, Room: (UnderSpace)null)).ToList() : where.Where(f => CaveFauna.Roomy(space, Local(f.C, anchor), sp)).ToList();
             var group = new List<Creature>();
             if (spots.Count == 0) return group;

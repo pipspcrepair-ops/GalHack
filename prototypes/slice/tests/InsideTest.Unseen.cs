@@ -24,7 +24,8 @@ namespace Slice.Tests;
 /// posed within half a metre of where the sim has it, (b) a line through the world's collision is clear from its striking part
 /// to the sleeper's middle (and, for a body living in a cave's or a place's space, from its middle to that part), and (c) the
 /// shot sweep from the sleeper's eye meets it. None may fail; nothing of a cave's or a tunnel's sim is ever in a place's dug
-/// rooms; and nothing shown within 14 m of the eye is drawn over a metre from where it is. --shots=dir: up to three pictures of
+/// rooms (on worlds where caves fill: where none filled round the place walked outside, the sleeper is set down in the world's
+/// own chambers nearest it till one does); and nothing shown within 14 m of the eye is drawn over a metre from where it is. --shots=dir: up to three pictures of
 /// attackers below ground; --occ=kind: who holds the underground place.
 /// </summary>
 public partial class InsideTest
@@ -46,6 +47,7 @@ public partial class InsideTest
         var deep = SurfaceZone.PoiCatalog.Library.Families.Where(f => f.Underground && f.Types.Count == 0 && !f.Space && !WorldProfile.Unbuilt(f) && f.StateWeights.Any(w => w > 0f)).Select(f => f.Id).ToList();
         GD.Print($"-- the unseen attacker: {worlds} worlds of the run's kind, each with one of the {deep.Count} families that go underground --");
         var log = new BlowLog();
+        int caves = 0;
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(worlds))
         {
             var stood = new PlaceSeat();
@@ -58,13 +60,15 @@ public partial class InsideTest
                 .OrderBy(p => stood.Game.Zone.Planet.NearestCopy(new Vector3((float)p.Center.X, feet.Y, (float)p.Center.Z), feet).DistanceTo(feet)).FirstOrDefault();
             if (next != null) foreach (int x in stood.Arrive(next)) yield return x;
             if (next != null && stood.Place != null) foreach (int x in UnseenWalk(stood, log)) yield return x;
+            caves += stood.Game.Zone.Caves.Found;
             stood.Game.QueueFree();
             for (int i = 0; i < 10; i++) yield return 0;
         }
         foreach (string e in log.Examples) GD.Print($"    e.g. {e}");
         Check(log.Blows > 0, $"blows on the sleeper logged: {log.Blows}, {log.Below} of them below ground");
         Check(log.Hidden + log.Through + log.Unshot == 0, $"every blow by something drawn where it is, through nothing solid, and that a shot can meet: of {log.Blows}, {log.Hidden} not (a), {log.Through} not (b), {log.Unshot} not (c)");
-        Check(log.Dug.Count == 0, $"nothing of a cave's or a tunnel's sim in a place's dug rooms: {log.Dug.Count}");
+        Check(log.Dug.Count == 0 && caves > 0, caves == 0 ? $"nothing of a cave's or a tunnel's sim in a place's dug rooms: SET-UP MISS, no cave filled in {worlds} worlds"
+            : $"nothing of a cave's or a tunnel's sim in a place's dug rooms: {log.Dug.Count} ({caves} caves filled on {worlds} worlds)");
         Check(log.Misposed.Count == 0, $"nothing shown within 14 m of the eye drawn over a metre from where it is: {log.Misposed.Count}");
     }
 
@@ -106,6 +110,8 @@ public partial class InsideTest
         }
 
         // What lives in a cave or a tunnel never comes into a place's dug rooms: their walls and floors aren't in its rock.
+        // (A tunnel's own cells are dug too: the world's undergrounds' stamps are theirs, not a place's.)
+        bool PlaceDug(int x, int y, int z) => planet.Source.Dug(x, y, z) && !planet.Undergrounds.Any(u => u.Stamps.Any(t => t.IsCarved(x, y, z)));
         void Intruders()
         {
             foreach (DeepSite d in patch.Sites)
@@ -114,7 +120,7 @@ public partial class InsideTest
                 foreach (Creature c in d.Sim.Creatures)
                 {
                     Vector3 at = d.World(Interpenetration.Middle(c));
-                    if (c.Removed || c.Dead || !planet.Source.Dug(Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y), Mathf.FloorToInt(at.Z)) || !log.Dug.Add(c)) continue;
+                    if (c.Removed || c.Dead || !PlaceDug(Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y), Mathf.FloorToInt(at.Z)) || !log.Dug.Add(c)) continue;
                     log.Note($"a {c.Species.CommonName} of the {d.Name} in {s.Site.Family.Id}'s dug rooms at {at}");
                 }
             }
@@ -146,6 +152,14 @@ public partial class InsideTest
             Posed();
         }
         GD.Print($"  round it outside: {game.Zone.Caves.Found} caves filled so far, {patch.Sites.Count} sites standing");
+        // Caves round it filled: where none were round it outside, the world's own chambers nearest it tried in turn (set-up), watched a while.
+        if (game.Zone.Caves.Found == 0)
+        {
+            var tried = new List<Vector3>();
+            foreach (int x in CaveSeat.Into(game, middle, tried)) { game.Suit.Vitals.Health = max; yield return x; }
+            for (int i = 0; i < 300; i++) { game.Suit.Vitals.Health = max; if (i % 30 == 0) { Intruders(); Posed(); } yield return 0; }
+            GD.Print($"  (setup: set down in {tried.Count} of the world's chambers nearest it: {game.Zone.Caves.Found} caves filled, {CaveSeat.Living(game)} living round the sleeper)");
+        }
 
         // In, the roomiest room on each level in (the deepest four, down or up), shallowest first: a walk, or a step there where the walk can't go.
         game.Survivor.PlaceOutside((door + Vector3.Up * 0.2f).ToNumerics());

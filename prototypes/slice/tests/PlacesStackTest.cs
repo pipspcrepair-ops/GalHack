@@ -67,8 +67,8 @@ public partial class PlacesStackTest : FocusScene
     /// <summary>A world's first ruined place, or null.</summary>
     static PoiSite Ruined(PlanetWorld w) => w.Pois.FirstOrDefault(s => s.State == PoiState.Ruined);
 
-    /// <summary>What the world gone to lacks of what is tested (null: nothing), from its build as the game makes it (its body's share of its system, the start's set only on the start's star).</summary>
-    static string Lacks(WorldChoice world, StartAt to)
+    /// <summary>The world a word of <c>--start</c> names from a world choice's start, built as the game builds it (its body's share of its system, the start's set only on the start's star).</summary>
+    internal static (Orbiter Body, PlanetWorld World) BuiltAhead(WorldChoice world, StartAt to)
     {
         StartPlace place = world.Place();
         WorldKey key = WorldChoice.KeyOf(to, place, world.Seed);
@@ -76,7 +76,13 @@ public partial class PlacesStackTest : FocusScene
         StarSystem system = home ? place.System : StarSystem.Of(place.Galaxy, key.Star, Requirements.None);
         Orbiter body = system.Bodies[key.Body];
         var share = new SystemShare(place.Galaxy, key.Star, system, body, home ? place.Set : Requirements.None);
-        PlanetWorld w = PlanetWorld.Build(body.Spec, SurfaceZone.PoiCatalog, new BuildContext { Share = share });
+        return (body, PlanetWorld.Build(body.Spec, SurfaceZone.PoiCatalog, new BuildContext { Share = share }));
+    }
+
+    /// <summary>What the world gone to lacks of what is tested (null: nothing), from its build as the game makes it (<see cref="BuiltAhead"/>).</summary>
+    static string Lacks(WorldChoice world, StartAt to)
+    {
+        var (body, w) = BuiltAhead(world, to);
         PoiSite peopled = Peopled(w), ruined = Ruined(w);
         if (to == StartAt.Moon) return peopled != null && ruined != null ? null : $"{body.Spec}: {(peopled == null ? "nobody lives in any of its places" : "people")}, {(ruined == null ? "no ruined place" : "a ruined place")}";
         int cached = w.Infra.Ruins.Count(r => r.Spawn(w.Profile).Caches.Count > 0);

@@ -471,7 +471,7 @@ public sealed class Harness
         Part("blood", Of(() => w.Blood) as Node);
         Part("sound effects", Of(() => w.Sfx) as Node);
         Part("places", Of(() => w.Places) as Node);
-        if (w.HasLife) Sys("place fauna", Of(() => w.Places.Fauna)); // (a world without life has none to put in its places)
+        if (w.HasGround) Sys("place fauna", Of(() => w.Places.Fauna)); // (from its roster, on every world with ground: space has none)
         Part("ruin loot", Of(() => w.RuinLoot) as Node);
         Part("hulks", Of(() => w.Hulks) as Node);
         Part("sky traffic", Of(() => w.Traffic) as Node);

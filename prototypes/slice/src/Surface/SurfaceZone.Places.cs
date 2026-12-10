@@ -49,12 +49,13 @@ public partial class SurfaceZone
     }
 
     /// <summary>
-    /// Its places' deep fauna, from its own life once it is set up (none on a world without life), seeing its sleepers and bases from
-    /// the start: what fills a cave or cell first (the caves tick before the places stack, which looks again each tick) keeps their clearance.
+    /// Its places' deep fauna, from its own life's roster once it is set up (on a world with no air, nothing that breathes), seeing its
+    /// sleepers and bases from the start: what fills a cave or cell first (the caves tick before the places stack, which looks again each
+    /// tick) keeps their clearance.
     /// </summary>
     void PlacesLive()
     {
-        Places.Fauna = !HasLife || Wildlife.Life == null ? null : new PlaceFauna.Deep(Wildlife.Life, Planet, Wildlife.Livable) { Paths = Paths };
-        Places.Fauna?.See(Game.Worlds.SleepersOn(this), Wildlife.Bases(c => c));
+        Places.Fauna = new PlaceFauna.Deep(Wildlife.Life, Planet, Wildlife.Livable) { Paths = Paths };
+        Places.Fauna.See(Game.Worlds.SleepersOn(this), Wildlife.Bases(c => c));
     }
 }

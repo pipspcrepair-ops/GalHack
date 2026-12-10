@@ -190,7 +190,7 @@ public sealed partial class WorldLife
     /// <summary>What lives in this world's caves and places, with its husks.</summary>
     public DeepFauna Deep()
     {
-        var deep = new DeepFauna(Data, Fauna) { InsectsDefend = World.Fall == "parasite_swarm", Insects = World.Insects };
+        var deep = new DeepFauna(Data, Fauna) { InsectsDefend = World.Fall == "parasite_swarm", Insects = World.Insects, Vacuum = World.Vacuum };
         deep.Husks = theme => Husk(Rng.For(Seed, "husk", (long)theme));
         return deep;
     }
