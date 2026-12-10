@@ -223,16 +223,20 @@ public static partial class PoiSiting
         var order = new PriorityQueue<(double Score, double X, double Z, int Turn), double>(rank.Length / 2);
         foreach (var r in rank) if (r.Score < double.MaxValue) order.Enqueue(r, r.Score);
         double rankMs = clock.Elapsed.TotalMilliseconds - coarseMs;
+        // (A batch is the next eight spots apart, whatever stands on them: a crowded one takes its place in the batch and is turned
+        // down there, so another place only ever moves this one by standing where it would have stood.)
         var tried = new List<(double X, double Z)>();
         (double Score, double X, double Z, int Turn, int Pad, float Cut) best = (double.MaxValue, 0, 0, 0, 0, 0);
         for (int batch = 0; batch < 10 && best.Score == double.MaxValue && order.Count > 0; batch++)
         {
             var pick = new List<(double Score, double X, double Z, int Turn)>();
-            while (pick.Count < 8 && order.TryDequeue(out var r, out _))
+            int taken = 0;
+            while (taken < 8 && order.TryDequeue(out var r, out _))
             {
                 if (tried.Any(t => Dist(t.X, t.Z, r.X, r.Z, width, height) < step * 1.5)) continue;
-                if (Crowded(sketch, r.Turn, r.X, r.Z, others, width, height)) { counts[(int)Reject.Crowd]++; continue; }
                 tried.Add((r.X, r.Z));
+                taken++;
+                if (Crowded(sketch, r.Turn, r.X, r.Z, others, width, height)) { counts[(int)Reject.Crowd]++; continue; }
                 pick.Add(r);
             }
             var weighed = new (double Score, int Pad, float Cut, Reject Why)[pick.Count];
