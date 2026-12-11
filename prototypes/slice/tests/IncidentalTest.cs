@@ -238,7 +238,9 @@ public partial class IncidentalTest : Node
             foreach (int x in Sewers(game, under.Built, tag)) yield return x;
             foreach (int x in Looks(under, under.Built, tag)) yield return x;
         }
-        if (list.Count > 0) foreach (int x in Standing(drive, list[0], tag)) yield return x;
+        // Walked into by the first way a sleeper can walk down (no ladder under the ground is climbed yet: a manhole's is not a way in).
+        if (list.FirstOrDefault(u => WayIn(u.Scheme) != null) is { } walked) foreach (int x in Standing(drive, walked, tag)) yield return x;
+        else if (list.Count > 0) GD.Print($"  (no way in on {tag} a sleeper can walk down: manholes only)");
     }
 
     /// <summary>
@@ -258,10 +260,10 @@ public partial class IncidentalTest : Node
         bool roster = w.Places.Fauna?.Life == w.Wildlife.Life;
         List<Wildlife.Creature> lives = w.Wildlife.Sites.Where(s => s.GetParent() == w.Caves).SelectMany(s => s.Sim.Creatures).Where(c => !c.Removed).ToList();
         int breathing = lives.Count(c => Breathes(c.Species));
-        string seen = $"{tag}: {(roster ? "its roster's" : "NOT its roster's")} deep fauna, {w.Caves.Searched - searched} searches from {tried.Count} chambers, {w.Caves.Found - found} caves filled ({w.Caves.Found} on the world), {lives.Count} living in them, {breathing} breathing";
+        string seen = $"{tag}: {(roster ? "its roster's" : "NOT its roster's")} deep fauna, {w.Caves.Searched - searched} searches from {tried.Count} chambers ({w.Caves.Searched} on the world), {w.Caves.Found - found} caves filled ({w.Caves.Found} on the world), {lives.Count} living in them, {breathing} breathing";
         if (!w.HasAir)
         {
-            (roster && w.Caves.Searched > searched && breathing == 0 ? _airless : _airlessWrong).Add(seen);
+            (roster && w.Caves.Searched > 0 && breathing == 0 ? _airless : _airlessWrong).Add(seen); // (searched now or as the sleeper came by before)
             (breathing == 0 ? _airlessUnder : _airlessUnderWrong).Add($"{tag}: {lives.Count} in its caves, {breathing} breathing");
         }
         else (roster && w.Caves.Found > 0 && lives.Count > 0 ? _living : _livingWrong).Add(seen); // (filled now or as the sleeper came by before)
@@ -405,10 +407,10 @@ public partial class IncidentalTest : Node
     }
 
     /// <summary>
-    /// The way in a sleeper takes: a station's stairs where there are any, else the culvert, else a manhole; where to stand on the surface
-    /// outside it, and a spot down inside it to walk to.
+    /// The way in a sleeper walks down: a station's stairs where there are any, else the culvert (none, with only manholes); where to stand
+    /// on the surface outside it, and a spot down inside it to walk to.
     /// </summary>
-    static (string Way, PInt3 Outside, PInt3 Inside) WayIn(UnderPlan plan)
+    static (string Way, PInt3 Outside, PInt3 Inside)? WayIn(UnderPlan plan)
     {
         if (plan.Stairs.FirstOrDefault() is { } s)
         {
@@ -418,8 +420,7 @@ public partial class IncidentalTest : Node
         }
         if (plan.Outfalls.FirstOrDefault() is { } o)
             return ("the culvert", new PInt3(o.X + o.DirX * (UnderOutfall.Apron - 1), o.Y, o.Z + o.DirZ * (UnderOutfall.Apron - 1)), new PInt3(o.X - o.DirX * 10, o.Y, o.Z - o.DirZ * 10));
-        UnderShaft m = plan.Shafts.First(k => k.ToSurface);
-        return ("a manhole", new PInt3(m.Foot.X - 1, m.TopY, m.Foot.Z), m.Foot);
+        return null;
     }
 
     /// <summary>
@@ -430,7 +431,7 @@ public partial class IncidentalTest : Node
     {
         Game.Game game = drive.Game;
         UnderBuilt built = under.Built;
-        var (way, outside, inside) = WayIn(under.Scheme);
+        var (way, outside, inside) = WayIn(under.Scheme).Value;
         var feet = game.Zone.Planet.NearestCopy(new Vector3(outside.X + 0.5f, outside.Y + 0.2f, outside.Z + 0.5f), game.Survivor.WorldFeet);
         game.Survivor.PlaceOutside(new System.Numerics.Vector3(feet.X, feet.Y, feet.Z));
         for (int i = 0; i < 30; i++) yield return 0;

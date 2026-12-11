@@ -124,7 +124,7 @@ public sealed class UnderBuilt
     public readonly Dictionary<Int3, Block> Blocks = new();
     /// <summary>Cells inside the tunnels: air, or something you can walk through or stand on.</summary>
     public readonly HashSet<Int3> Open = new();
-    /// <summary>Open cells above the ground or in front of a mouth: never lined.</summary>
+    /// <summary>Cells open to the sky: above the ground and in front of a mouth (never lined), and a way up's top metre (lined like the rest of it).</summary>
     public readonly HashSet<Int3> Daylight = new();
     public readonly List<UnderSpace> Spaces = new();
     /// <summary>Cells to stand on at the surface end of each way in, for walk tests: outside the tunnels, in the open.</summary>
@@ -223,6 +223,11 @@ public static class Underground
 
     /// <summary>Cover over a sewer's walk level under the deck, metres.</summary>
     public const int Cover = 7;
+    /// <summary>
+    /// How far round its line what hangs on a sewer reaches (a chamber, the sump, the gallery, a manhole's passage, the
+    /// station's hall), metres: the deck it keeps its cover under is the lowest ground that far round, not its centre line's.
+    /// </summary>
+    public const int Reach = 9;
     const int SewerHalf = 2, SewerHeight = 4, DrainHalf = 2, DrainHeight = 3, JunctionHalf = 5, JunctionHeight = 5, SumpHalf = 6, SumpHeight = 6;
     /// <summary>How far off the main street's centre the service gallery and the station stairs run, metres.</summary>
     public const int GalleryAcross = 5, EntranceAcross = 11;
@@ -245,22 +250,34 @@ public static class Underground
     /// <summary>How far off the street's centre a manhole comes up: past the carriageway, on the footpath.</summary>
     public const int ManholeAcross = 8;
 
-    /// <summary>The sewer's ways up, as along and side: one near each end of the main sewer, a third mid-block in a big town.</summary>
+    /// <summary>
+    /// The sewer's ways up, as along and side: one near each end of the main sewer, a third mid-block in a big town. The
+    /// front one is at the far end from the station's stairs, which come up on that side at the near end of the middle block.
+    /// </summary>
     public static IEnumerable<(int Along, int Side)> Manholes(UnderSite s)
     {
         int front = -s.BackSide;
-        yield return (-(s.MainHalf - 12), front);
-        yield return (s.MainHalf - 12, s.BackSide);
+        yield return (s.MainHalf - 12, front);
+        yield return (-(s.MainHalf - 12), s.BackSide);
         if (s.MainHalf >= 120) yield return (s.Block / 2, front);
     }
 
     public static UnderPlan Plan(UnderSite s)
     {
         var plan = new UnderPlan { Tech = s.Tech, Seed = s.Seed };
+        // The lowest ground within r of a cell: what a level keeps its cover under.
+        float Low(int x, int z, int r)
+        {
+            float lo = float.MaxValue;
+            for (int dz = -r; dz <= r; dz++)
+                for (int dx = -r; dx <= r; dx++)
+                    lo = MathF.Min(lo, s.Ground(x + dx, z + dz));
+            return lo;
+        }
         int Deck(int along, int across)
         {
             var (x, z) = s.At(along, across);
-            return (int)MathF.Floor(s.Ground(x, z));
+            return (int)MathF.Floor(Low(x, z, Reach));
         }
 
         // How the years kept it: chambers standing flooded on a wet world, roofs come in on an old one (the one decay reading every place uses).
@@ -301,7 +318,7 @@ public static class Underground
             Array.Fill(level, y);
             plan.Runs.Add(new UnderRun { Kind = UnderKind.Sewer, X = from.X, Z = from.Z, DirX = -s.AlongZ * side, DirZ = s.AlongX * side, Floors = level, HalfWidth = 1, Height = 3 });
             var (mx, mz) = s.At(along, side * ManholeAcross);
-            plan.Shafts.Add(new UnderShaft { Network = UnderKind.Sewer, Foot = new Int3(mx, y, mz), TopY = (int)MathF.Round(s.Ground(mx, mz)), Facing = Dir.East });
+            plan.Shafts.Add(new UnderShaft { Network = UnderKind.Sewer, Foot = new Int3(mx, y, mz), TopY = (int)MathF.Round(Low(mx, mz, 1)), Facing = Dir.East });
         }
 
         // The storm drain the length of the back street, level where it joins the arms' tips and sloping between them.
@@ -320,7 +337,7 @@ public static class Underground
                 drain[i] = y0 + (int)MathF.Round((y1 - y0) * t);
             }
             // Between its joins it keeps under the ground, however the street above goes.
-            for (int i = Flat; i <= drain.Length - 1 - Flat; i++)
+            for (int i = 0; i < drain.Length; i++)
                 if (!AtJoin(i - span)) drain[i] = Math.Min(drain[i], Deck(i - span, back) - DrainHeight - 2);
             for (int pass = 0; pass < 2; pass++)
             {
@@ -355,7 +372,7 @@ public static class Underground
         AddJunction(plan, s, sump.Along, sump.Across, sump.Y, UnderSpaceKind.Sump, UnderKind.Sewer, SumpHalf, SumpHeight, true);
         var sumpAt = s.At(sump.Along, sump.Across);
         plan.Sump = new Int3(sumpAt.X, sump.Y, sumpAt.Z);
-        AddOutfall(plan, s, sump);
+        AddOutfall(plan, s, sump, Low);
 
         // The service gallery beside the main sewer on worlds that ran one, from the first crossing to the last, opening into each chamber.
         if (s.Tech != TechLevel.Low && laid.Length >= 2)
@@ -367,7 +384,7 @@ public static class Underground
         }
 
         // The metro, where the world's builders had one.
-        if (s.Metro) AddMetro(plan, s, main);
+        if (s.Metro) AddMetro(plan, s, main, Low);
         return plan;
     }
 
@@ -403,6 +420,9 @@ public static class Underground
         return o;
     }
 
+    /// <summary>A bore keeps its cover where the lowest ground over it (and its lining) stands two metres over its top open cell.</summary>
+    static bool Covered(Func<int, int, int, float> low, int x, int z, int half, int y, int height) => low(x, z, half + 1) >= y + height + 1;
+
     static void AddJunction(UnderPlan plan, UnderSite s, int along, int across, int y, UnderSpaceKind kind, UnderKind network, int half, int height, bool flooded)
     {
         var (x, z) = s.At(along, across);
@@ -415,9 +435,9 @@ public static class Underground
     /// The drainage pipe: leaves the sump the shortest way out of town that the ground falls away to
     /// it, and comes out there through a culvert's headwall. If no way fits, it ends in a fall of rock.
     /// </summary>
-    static void AddOutfall(UnderPlan plan, UnderSite s, (int Along, int Across, int Y, int DirA, int DirU) sump)
+    static void AddOutfall(UnderPlan plan, UnderSite s, (int Along, int Across, int Y, int DirA, int DirU) sump, Func<int, int, int, float> low)
     {
-        (int Len, int DirX, int DirZ, int X, int Z, int Y)? best = null;
+        (int Len, int DirX, int DirZ, int X, int Z)? best = null;
         var (sx, sz) = s.At(sump.Along, sump.Across);
         foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
         {
@@ -427,20 +447,23 @@ public static class Underground
             {
                 int cx = sx + dx * d, cz = sz + dz * d, y = sump.Y - 1 - d / OutfallFall;
                 if (y < 1 || s.Avoid(cx, cz)) break;
-                // Under the bank the pipe has its cover; where the ground comes down to it, it's out.
-                if (s.Ground(cx, cz) > y + 2.5f) continue;
-                if (d >= SumpHalf + 12 && (best == null || d < best.Value.Len)) best = (d, dx, dz, cx, cz, y);
+                // Under the bank the pipe has its cover; where that gives out, the headwall stands at the last column that had it.
+                if (Covered(low, cx, cz, UnderOutfall.Mouth, y, UnderOutfall.Height)) continue;
+                int len = d - 1;
+                if (len >= SumpHalf + 12 && (best == null || len < best.Value.Len)) best = (len, dx, dz, cx - dx, cz - dz);
                 break;
             }
         }
         if (best == null)
         {
-            // Nowhere to go: a short stub that ends where the roof came in.
+            // Nowhere to go: a short stub, as far as it keeps its cover, that ends where the roof came in.
             int dx = s.AlongX * sump.DirA - s.AlongZ * sump.DirU, dz = s.AlongZ * sump.DirA + s.AlongX * sump.DirU;
-            var stub = new int[SumpHalf + 24];
+            int n = SumpHalf + 1;
+            while (n < SumpHalf + 24 && Covered(low, sx + dx * n, sz + dz * n, UnderOutfall.Mouth, sump.Y, UnderOutfall.Height)) n++;
+            var stub = new int[n];
             Array.Fill(stub, sump.Y);
-            plan.Runs.Add(new UnderRun { Kind = UnderKind.Drain, X = sx, Z = sz, DirX = dx, DirZ = dz, Floors = stub, HalfWidth = 1, Height = 3, Arched = true });
-            plan.Collapses.Add(new UnderCollapse(sx + dx * (stub.Length - 1), sump.Y, sz + dz * (stub.Length - 1), dx, dz, 1, 3));
+            plan.Runs.Add(new UnderRun { Kind = UnderKind.Drain, X = sx, Z = sz, DirX = dx, DirZ = dz, Floors = stub, HalfWidth = UnderOutfall.Mouth, Height = UnderOutfall.Height, Arched = true });
+            plan.Collapses.Add(new UnderCollapse(sx + dx * (n - 1), sump.Y, sz + dz * (n - 1), dx, dz, UnderOutfall.Mouth, UnderOutfall.Height));
             return;
         }
         var b = best.Value;
@@ -453,10 +476,10 @@ public static class Underground
     /// <summary>
     /// A station under the main street and its running tunnels, deep enough to pass under the sewers.
     /// Stairs come down beside the street to a doorway in the hall's wall; a service shaft joins it to
-    /// the sewers; both tunnels run out until the sewers come too low, or past the town, and end where
-    /// their roofs came in.
+    /// the sewers; both tunnels run out until the sewers come too low, their cover gives out or they are
+    /// past the town, and end where their roofs came in.
     /// </summary>
-    static void AddMetro(UnderPlan plan, UnderSite s, int[] main)
+    static void AddMetro(UnderPlan plan, UnderSite s, int[] main, Func<int, int, int, float> low)
     {
         const int Half = 30, Under = UnderStation.Height + 4;
         int MainAt(int along) => main[Math.Clamp(along + s.MainHalf, 0, main.Length - 1)];
@@ -472,7 +495,12 @@ public static class Underground
                 var (ax, az) = s.At(dir * Half, track * UnderStation.Track);
                 int n = 0;
                 int reach = s.MainHalf + 60 - Half + (dir * track > 0 ? 12 : 0);
-                while (n < reach && MainAt(dir * (Half + n)) >= y + 7) n++;
+                while (n < reach && MainAt(dir * (Half + n)) >= y + 7)
+                {
+                    var (tx, tz) = s.At(dir * (Half + n), track * UnderStation.Track);
+                    if (!Covered(low, tx, tz, 2, y, 5)) break;
+                    n++;
+                }
                 if (n < 8) continue;
                 var floors = new int[n];
                 Array.Fill(floors, y);
@@ -643,8 +671,9 @@ public static class Underground
                 for (int v = 0; v < 4; v++)
                 {
                     Int3 c = new(s.X + d.X * k + lx * w, feet + v, s.Z + d.Z * k + lz * w);
-                    if (c.Y >= s.TopY) b.U.Daylight.Add(c);
-                    else b.Open(c, UnderKind.Metro);
+                    if (c.Y < s.TopY) b.Open(c, UnderKind.Metro);
+                    // The flight's top metre is in the open as much as the air over it.
+                    if (c.Y >= s.TopY - 1) b.U.Daylight.Add(c);
                 }
             }
         // Open air round the head of the flight, so what stands there is seen, and the approach clear.
@@ -661,6 +690,10 @@ public static class Underground
                 for (int dx = 0; dx < 2; dx++)
                     b.Open(new Int3(s.Foot.X + dx, y, s.Foot.Z + dz), s.Network);
         if (!s.ToSurface) return;
+        // Its top metre, under the street's surface, is in the open.
+        for (int dz = 0; dz < 2; dz++)
+            for (int dx = 0; dx < 2; dx++)
+                b.U.Daylight.Add(new Int3(s.Foot.X + dx, s.TopY - 1, s.Foot.Z + dz));
         // The hole in the street and the air over it: you step off onto the ground beside it.
         for (int v = 0; v < 3; v++)
             for (int dz = -1; dz <= 2; dz++)
@@ -699,14 +732,12 @@ public static class Underground
         // Floors and roofs first, so a corner cell takes the role of what it mostly is.
         foreach (Int3 p in u.Open.ToList())
         {
-            if (u.Daylight.Contains(p)) continue;
             UnderKind k = b.Owner[p];
             Put(p + Int3.Down, k, Role.Floor);
             Put(p + Int3.Up, k, Role.Roof);
         }
         foreach (Int3 p in u.Open.ToList())
         {
-            if (u.Daylight.Contains(p)) continue;
             UnderKind k = b.Owner[p];
             for (int dy = -1; dy <= 1; dy++)
                 for (int dz = -1; dz <= 1; dz++)
@@ -746,13 +777,15 @@ public static class Underground
     /// </summary>
     static void Stain(UnderBuilt u)
     {
+        // Each block at the water's edge darkens once, however much water it touches (a floor under a flooded chamber went black).
+        var wet = new HashSet<Int3>();
         foreach (Int3 p in u.Water)
             for (int dz = -1; dz <= 1; dz++)
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dy = -1; dy <= 1; dy++)
                     {
                         Int3 c = new(p.X + dx, p.Y + dy, p.Z + dz);
-                        if (!u.Blocks.TryGetValue(c, out Block b) || b.Type is not (BlockType.Cube or BlockType.Chamfer) || b.Role == Role.Floor && dy >= 0) continue;
+                        if (!u.Blocks.TryGetValue(c, out Block b) || b.Type is not (BlockType.Cube or BlockType.Chamfer) || b.Role == Role.Floor && dy >= 0 || !wet.Add(c)) continue;
                         b.Color = new Rgb((byte)(b.Color.R * 0.62f), (byte)(b.Color.G * 0.74f), (byte)(b.Color.B * 0.56f));
                         u.Blocks[c] = b;
                     }

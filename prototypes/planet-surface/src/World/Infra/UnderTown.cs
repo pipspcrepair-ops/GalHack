@@ -67,7 +67,13 @@ public sealed class UnderTown
         // Only the pads the pipe could reach.
         double reach = _site.MainHalf + _site.Arm + Underground.OutfallReach;
         var near = pads.Where(p => Math.Abs(Mathx.WrapDelta(p.CenterX - _site.X, w)) < reach + p.ReachX && Math.Abs(Mathx.WrapDelta(p.CenterZ - _site.Z, h)) < reach + p.ReachZ).ToList();
-        _site.Ground = (x, z) => ground.SurfaceHeight(Mathx.WrapX(x + 0.5, w), Mathx.Wrap(z + 0.5, h));
+        // Each column of ground looked at once, for the plan (which levels against all the ground round its runs) and the build.
+        var heights = new Dictionary<(int, int), float>();
+        _site.Ground = (x, z) =>
+        {
+            if (!heights.TryGetValue((x, z), out float g)) heights[(x, z)] = g = ground.SurfaceHeight(Mathx.WrapX(x + 0.5, w), Mathx.Wrap(z + 0.5, h));
+            return g;
+        };
         _site.Avoid = (x, z) =>
         {
             double cx = Mathx.WrapX(x + 0.5, w), cz = Mathx.Wrap(z + 0.5, h);
@@ -117,14 +123,19 @@ public sealed class UnderTown
             PInt3 d = s.Down.Vec();
             Stamps.Add(Pad("Station entrance", s.X - d.X * 3 - 4, s.Z - d.Z * 3 - 4, 9, 9, s.TopY, w, h, StampSurface.Concrete));
         }
+        // The apron's out in front of the headwall, its blend ending there: the bank the headwall holds back keeps its cover over the pipe.
+        const int Half = 6, Out = Half + PadApron + PadBlend + 1;
         foreach (UnderOutfall o in Scheme.Outfalls)
-            Stamps.Add(Pad("Outfall", o.X + o.DirX * 4 - 6, o.Z + o.DirZ * 4 - 6, 13, 13, o.Y, w, h, StampSurface.Natural));
+            Stamps.Add(Pad("Outfall", o.X + o.DirX * Out - Half, o.Z + o.DirZ * Out - Half, Half * 2 + 1, Half * 2 + 1, o.Y, w, h, StampSurface.Natural));
     }
+
+    /// <summary>A pad's apron (level with it) and its blend into the ground round it, metres.</summary>
+    const int PadApron = 1, PadBlend = 8;
 
     static TerrainStamp Pad(string name, int x, int z, int sx, int sz, int y, double w, double h, StampSurface surface)
     {
         int cx = WrapCell(x, w), cz = WrapCell(z, h);
-        return new TerrainStamp(name, cx, cz, cx + sx, cz + sz, y, 1f, 8f, w, h) { Surface = surface, Wear = 0.9f };
+        return new TerrainStamp(name, cx, cz, cx + sx, cz + sz, y, PadApron, PadBlend, w, h) { Surface = surface, Wear = 0.9f };
     }
 
     static int WrapCell(int v, double size) => (int)Math.Floor(Mathx.Wrap(v + 0.5, size));

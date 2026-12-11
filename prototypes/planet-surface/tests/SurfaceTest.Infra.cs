@@ -231,7 +231,9 @@ public partial class SurfaceTest
         for (int roll = 0; roll < 12 && (roll < sorts.Length || mouths < 12); roll++)
         {
             Archetype kind = sorts[roll % sorts.Length];
-            PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll((ulong)rand.NextInt64(), kind, 0), Main.Catalog);
+            ulong seed = (ulong)rand.NextInt64();
+            PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(seed, kind, 0), Main.Catalog);
+            GD.Print($"      caves: {kind} {seed}, {w.Undergrounds.Count} town undergrounds");
             PlanetTerrainSource s = w.Source;
             foreach (CaveMouth m in s.CaveMouths(0, 0, w.Width, w.Height))
             {
