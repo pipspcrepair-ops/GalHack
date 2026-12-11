@@ -99,13 +99,13 @@ public static partial class PoiSiting
 
     /// <summary>
     /// A wanted place of a family whose rule is siting buried, on the bare ground among the places seated so far: the search
-    /// (<see cref="Within"/>) from the nearest temperate country to the landing site, its site's carve as its stamp, its structure
-    /// as blueprint text. Its one site, or null (with why) where none stands.
+    /// (<see cref="Within"/>) out from the landing site, as every want stands nearest the landing site its rule allows, its site's
+    /// carve as its stamp, its structure as blueprint text. Its one site, or null (with why) where none stands.
     /// </summary>
     static List<PoiSite> SeatBuried(FamilyDef family, WorldMap map, PlanetTerrainSource bare, LandingSite landing, float freeAir, List<PoiSite> sites, out string why)
     {
         var world = new BuriedGround(map, bare, sites);
-        N.Vector3 near = world.TemperateNear(new N.Vector3((float)landing.X, 0f, (float)landing.Y));
+        var near = new N.Vector3((float)landing.X, 0f, (float)landing.Y);
         BuriedPlan plan = world.Find(near, freeAir, out int tried);
         if (plan == null)
         {
@@ -277,12 +277,11 @@ public static partial class PoiSiting
     }
 
     /// <summary>
-    /// The bare ground a buried site is searched on, among the places seated so far: heights, the sea, what is dug and flooded, the
-    /// biomes, and what stands (each seated place's stamps, as far as they reach).
+    /// The bare ground a buried site is searched on, among the places seated so far: heights, the sea, what is dug and flooded, and
+    /// what stands (each seated place's stamps, as far as they reach).
     /// </summary>
     sealed class BuriedGround
     {
-        readonly WorldMap _map;
         readonly PlanetTerrainSource _bare;
         readonly IReadOnlyList<PoiSite> _sites;
         readonly double _w, _h;
@@ -291,7 +290,7 @@ public static partial class PoiSiting
 
         public BuriedGround(WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> sites)
         {
-            (_map, _bare, _sites) = (map, bare, sites);
+            (_bare, _sites) = (bare, sites);
             (_w, _h) = (map.WidthMeters, map.HeightMeters);
             _sea = bare.WaterLevel;
         }
@@ -303,32 +302,6 @@ public static partial class PoiSiting
         Ground Terrain => _ground ??= new Ground(_bare);
 
         N.Vector3 OnGround(N.Vector3 p) => new(p.X, Height(p.X, p.Z), p.Z);
-
-        /// <summary>
-        /// Where a start belongs: the nearest temperate country to a point, with plants and trees about (a planet has tundra and desert
-        /// too). The point itself on a world without any.
-        /// </summary>
-        public N.Vector3 TemperateNear(N.Vector3 near)
-        {
-            bool Green(float x, float z) => Planets.Look.BiomeLook.FloraOf((Planets.Gen.Biome)_map.Biome[_map.CellAt(Mathx.WrapX(x, _w), Mathx.Wrap(z, _h))])
-                .Any(r => r.Density >= 0.25f && r.Kind is Planets.Look.Flora.Broadleaf or Planets.Look.Flora.JungleTree);
-            for (int ring = 0; ring <= 100; ring++)
-            {
-                float r = ring * 40f;
-                int around = ring == 0 ? 1 : 8 + ring * 2;
-                for (int i = 0; i < around; i++)
-                {
-                    float a = i * MathF.Tau / around;
-                    float x = near.X + MathF.Cos(a) * r, z = near.Z + MathF.Sin(a) * r;
-                    if (!Green(x, z)) continue;
-                    int green = 0;
-                    for (int k = 0; k < 8; k++)
-                        if (Green(x + MathF.Cos(k * MathF.Tau / 8f) * 90f, z + MathF.Sin(k * MathF.Tau / 8f) * 90f)) green++;
-                    if (green >= 6) return new N.Vector3(x, near.Y, z);
-                }
-            }
-            return near;
-        }
 
         /// <summary>
         /// Searches outward from a point for a site: the first ring that has one wins, and on it the stairs that face a place in view

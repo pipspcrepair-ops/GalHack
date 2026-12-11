@@ -1,31 +1,48 @@
 using System;
+using System.Linq;
 using GalHack.Stars;
 using PlanetSurface.Skies;
 
 namespace PlanetSurface.World;
 
 /// <summary>
-/// A new game's start (T2.9): the galaxy made from the game's seed, the star its set's search finds there
-/// (<see cref="Galaxy.Find"/>), that star's system generated carrying the set (<see cref="StarSystem.Of"/>), and the body the set
-/// fixed, its anchor. A set its system doesn't meet throws: a generator fault is loud, never a bad start.
+/// A new game's start (T2.9, F66): the galaxy made from the game's seed, the first star of its set's search
+/// (<see cref="Galaxy.Search"/>) whose system, generated carrying the set (<see cref="StarSystem.Of"/>), has a body to start on
+/// (<see cref="StartOn"/>), and that body. The search picks; it never makes (decisions.md: a start world is an ordinary world). A set
+/// its system doesn't meet throws: a generator fault is loud, never a bad start.
 /// </summary>
-public sealed record StartPlace(Galaxy Galaxy, int Star, StarSystem System, Requirements Set)
+public sealed record StartPlace(Galaxy Galaxy, int Star, StarSystem System, Orbiter Body, Requirements Set)
 {
-    /// <summary>The body the start is on: its system's anchor.</summary>
-    public Orbiter Body => System.Home;
+    /// <param name="skip">the starts the search passes over first: starts a game counted no start (its bunker could not stand)</param>
+    public static StartPlace Of(ulong seed, Requirements set, int skip = 0) => In(Galaxy.Make(seed), seed, set, skip);
 
-    /// <param name="skip">the search's candidates passed over first: starts a game counted no start (its bunker could not stand)</param>
-    public static StartPlace Of(ulong seed, Requirements set, int skip = 0)
+    /// <summary>The start a seed's search finds in a galaxy (<see cref="Of"/>: the galaxy made from the same seed).</summary>
+    public static StartPlace In(Galaxy galaxy, ulong seed, Requirements set, int skip = 0)
     {
-        Galaxy galaxy = Galaxy.Make(seed);
-        int star = galaxy.Find(set.Stars, set.Depth, seed, skip);
-        StarSystem system = StarSystem.Of(galaxy, star, set);
-        if (system.Meets(set) is string fault) throw new InvalidOperationException($"the start (galaxy {seed}, star {star}, a {galaxy.Stars[star].Kind}) doesn't meet its set: {fault}");
-        return new StartPlace(galaxy, star, system, set);
+        foreach (int star in galaxy.Search(set.Stars, set.Depth, seed))
+        {
+            StarSystem system = StarSystem.Of(galaxy, star, set);
+            if (system.Meets(set) is string fault) throw new InvalidOperationException($"the start (galaxy {galaxy.Seed}, star {star}, a {galaxy.Stars[star].Kind}) doesn't meet its set: {fault}");
+            if (StartOn(system, set) is Orbiter body && skip-- == 0) return new StartPlace(galaxy, star, system, body, set);
+        }
+        throw new InvalidOperationException($"galaxy {galaxy.Seed} has no start its set allows");
     }
 
-    /// <summary>What its system gives a body of it made as a world.</summary>
-    public SystemShare Share(Orbiter body) => new(Galaxy, Star, System, body, Set);
+    /// <summary>
+    /// The body of a system a start is on, or null: the first, in its list's order, with ground that a sleeper lives out on (owner,
+    /// 9 Dec: a non-hostile world; <see cref="BreathingRule.Livable"/>). A set that fixes its world (a test's or a custom start:
+    /// its kind, air or size, each fixed on the anchor before the roll) starts on the anchor; a fixed kind or air waives the
+    /// breathing rule (the owner's test exception, decisions.md "Custom starts").
+    /// </summary>
+    public static Orbiter StartOn(StarSystem system, Requirements set)
+    {
+        bool waived = set.Archetype != null || set.Airless != null;
+        bool Takes(Orbiter b) => b.Spec != null && (waived || BreathingRule.Shared.Livable(b.Spec));
+        return waived || set.WidthKm != null ? (Takes(system.Home) ? system.Home : null) : system.Bodies.FirstOrDefault(Takes);
+    }
+
+    /// <summary>What its system gives a body of it made as a world: its set's ground on the body the start is on.</summary>
+    public SystemShare Share(Orbiter body) => new(Galaxy, Star, System, body, Set, Body);
 
     /// <summary>How its start world is built: its share, and what a new game forced onto its roll.</summary>
     public BuildContext Context(PoiGenerator.Gen.WorldForce force = null) => new() { Share = Share(Body), Force = force };

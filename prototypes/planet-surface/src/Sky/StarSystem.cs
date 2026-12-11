@@ -906,9 +906,8 @@ public sealed class StarSystem
     public static bool TidallyHeated(Orbiter b) => b.Kind == OrbiterKind.Moon && b.Parent.Kind == OrbiterKind.GasGiant && b.Orbit / b.Parent.Radius < 12.0;
 
     /// <summary>
-    /// The first of a set's requirements this system doesn't hold, or null: its star's kind; its anchor's kind, air and size;
-    /// and what every system holds (the recipe's guarantees: at least eight worlds, a giant out past the frost line, a belt, a
-    /// cold neighbour). A start that doesn't meet its own set is a generator fault.
+    /// The first of a set's requirements this system doesn't hold, or null: the facts a set fixes, its star's kind and its anchor's
+    /// kind, air and size. A start that doesn't meet its own set is a generator fault.
     /// </summary>
     public string Meets(Requirements set)
     {
@@ -916,11 +915,6 @@ public sealed class StarSystem
         PlanetSpec a = Home.Spec;
         if (set.Archetype is Archetype t && (a.Archetype != t || set.Variant is int v && a.Variant != v)) return $"its world {a.Archetype} {a.Variant}, not {t} {set.Variant}";
         if (set.Airless is bool none && a.Airless != none) return none ? "its world has air" : "its world has no air";
-        if (set.WidthKm is int w && a.WidthKm != w) return $"its world {a.WidthKm} km, not {w}";
-        if (_bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) < 8) return "fewer than eight worlds";
-        if (!_bodies.Exists(b => b.Parent == Star && b.Kind == OrbiterKind.GasGiant && b.Habitable > FrostLine)) return "no giant out past the frost line";
-        if (!_bodies.Exists(b => b.Kind == OrbiterKind.Belt)) return "no belt";
-        if (!_bodies.Exists(b => b.Zone is 5 or 6 && b.Kind != OrbiterKind.Belt && b.Kind != OrbiterKind.GasGiant)) return "no cold neighbour";
-        return null;
+        return set.WidthKm is int w && a.WidthKm != w ? $"its world {a.WidthKm} km, not {w}" : null;
     }
 }

@@ -74,7 +74,7 @@ public partial class OccupantTest
         {
             lived = 0;
             var build = new PlanetSurface.World.BuildContext { Force = new WorldForce { Fall = fall } };
-            var spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None };
+            var spec = PlanetSpec.Roll(Seed(), Slice.Game.WorldChoice.TestedType.Archetype, Slice.Game.WorldChoice.TestedType.Variant) with { Modifiers = Modifier.None };
             WorldMap map = PlanetGenerator.Generate(spec);
             WorldProfile profile = build.Force.Apply(WorldProfile.Roll(spec.Seed, Arch) with { Inhabited = true });
             LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
@@ -98,16 +98,16 @@ public partial class OccupantTest
             // more) foul any world's water, whatever its fall, and a fresh roll can bring them.
             WorldLife life = Life(fall);
             for (int i = 0; i < 20 && (life.World.Mutagen >= 0.5f || life.World.Radiation >= 2f); i++) life = Life(fall);
-            if (Schools.Clean(Run.Archetype, life.World, null)) cleanOk++;
+            if (Schools.Clean(Slice.Game.WorldChoice.TestedType.Archetype, life.World, null)) cleanOk++;
         }
         foreach (string fall in new[] { "nuclear_war", "chemical_war", "industrial_collapse" })
         {
             ulong seed = Seed();
             WorldRoll roll = Roll(seed, Arch, new WorldRoll.Given().Set(LayerKind.Fall, fall));
-            if (!Schools.Clean(Run.Archetype, Conditions(roll, seed), roll)) taintOk++;
+            if (!Schools.Clean(Slice.Game.WorldChoice.TestedType.Archetype, Conditions(roll, seed), roll)) taintOk++;
         }
         bool lava = !Schools.Clean(Archetype.Lava, new WorldConditions(), null);
-        var water = new PlanetTerrainSource(PlanetGenerator.Generate(PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None }));
+        var water = new PlanetTerrainSource(PlanetGenerator.Generate(PlanetSpec.Roll(Seed(), Slice.Game.WorldChoice.TestedType.Archetype, Slice.Game.WorldChoice.TestedType.Variant) with { Modifiers = Modifier.None }));
         var r = Wildlife.Rng.For(Seed(), "fish-test");
         int placed = 0, inWater = 0;
         for (int i = 0; i < 4000 && placed < 40; i++)

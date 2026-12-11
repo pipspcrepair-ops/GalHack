@@ -41,7 +41,7 @@ public partial class PlacesStackTest : FocusScene
         StartAt to = arg == null ? StartAt.Moon : Enum.Parse<StartAt>(arg, true);
         if (to is not (StartAt.Moon or StartAt.Star)) throw new ArgumentException($"--to={arg}: moon or star");
         var wanted = new Wanted($"{Called(to)} with a place people live in and a ruined place{(to == StartAt.Star ? ", a small ruin with caches and life" : "")}", tries: 30);
-        foreach (WorldChoice world in to == StartAt.Moon ? World.WithMoon() : World.Rerolls())
+        foreach (WorldChoice world in to == StartAt.Moon ? World.WithMoon() : World.WithNeighbour())
         {
             if (!wanted.Again) yield break;
             Task<string> rolled = Task.Run(() => Lacks(world, to));
@@ -75,7 +75,7 @@ public partial class PlacesStackTest : FocusScene
         bool home = key.Star == place.Star;
         StarSystem system = home ? place.System : StarSystem.Of(place.Galaxy, key.Star, Requirements.None);
         Orbiter body = system.Bodies[key.Body];
-        var share = new SystemShare(place.Galaxy, key.Star, system, body, home ? place.Set : Requirements.None);
+        SystemShare share = home ? place.Share(body) : new SystemShare(place.Galaxy, key.Star, system, body, Requirements.None, null);
         return (body, PlanetWorld.Build(body.Spec, SurfaceZone.PoiCatalog, new BuildContext { Share = share }));
     }
 

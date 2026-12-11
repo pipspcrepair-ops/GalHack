@@ -312,9 +312,9 @@ public partial class GlobeTest : Node
     {
         Slice.Boot.ResourceMount.Mount();
         var rng = new Random();
-        // Crystal starts on the rim G and K stars of a fresh galaxy, as a new game would find them, the first that fits each case.
+        // Crystal worlds fixed on the rim G and K stars of a fresh galaxy (the stars a warm giant comes round), the first that fits each case.
         var galaxy = GalHack.Stars.Galaxy.Make((ulong)rng.NextInt64(1, long.MaxValue));
-        var crystal = PlanetSurface.Skies.Requirements.Start(Planets.Gen.Archetype.Alien, 0, false, Planets.Gen.PlanetSpec.StartWidthKm, 0f);
+        var crystal = PlanetSurface.Skies.Requirements.Start(0f).OfKind(Planets.Gen.Archetype.Alien, 0) with { WidthKm = Planets.Gen.PlanetSpec.StartWidthKm };
         var rim = Enumerable.Range(0, galaxy.Stars.Length).Where(id => galaxy.Stars[id].Kind is GalHack.Stars.StarKind.YellowDwarf or GalHack.Stars.StarKind.OrangeDwarf && galaxy.DepthOf(id) < 0.25f)
             .OrderBy(_ => rng.Next()).Take(256).ToList();
         PlanetSurface.World.PlanetWorld Rolled(string what, Func<PlanetSurface.Skies.StarSystem, bool> wanted)
@@ -324,7 +324,7 @@ public partial class GlobeTest : Node
                 var system = PlanetSurface.Skies.StarSystem.Of(galaxy, star, crystal);
                 if (!wanted(system)) continue;
                 GD.Print($"  (rings: a crystal world {what}: galaxy {galaxy.Seed}, star {star}, {system.Home.Spec})");
-                return PlanetSurface.World.PlanetWorld.Build(system.Home.Spec, null, new PlanetSurface.World.BuildContext { Share = new PlanetSurface.World.SystemShare(galaxy, star, system, system.Home, crystal) });
+                return PlanetSurface.World.PlanetWorld.Build(system.Home.Spec, null, new PlanetSurface.World.BuildContext { Share = new PlanetSurface.World.SystemShare(galaxy, star, system, system.Home, crystal, system.Home) });
             }
             Check(false, $"rings: nothing to test: no crystal start {what} round {rim.Count} rim stars of galaxy {galaxy.Seed}");
             return null;

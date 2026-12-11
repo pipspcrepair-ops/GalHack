@@ -60,7 +60,7 @@ public partial class LayersTest
             settledNear += near.Count;
             if (near.Any(s => s.Instance.Mood == Mood.Hostile)) hostile++;
         }
-        string kind = Run.Archetype.ToString();
+        string kind = WorldChoice.TestedType.Archetype.ToString();
         GD.Print($"  ({kind}: of {sited} sited starts, {faction} with a faction holding a place, {radiation} with radiation within 3 km, {hostile} with a hostile settlement within 4 km of the bunker (of {settledNear} settlements there); {rough} of {compared} rolled a rough layer)");
         Check(differ == 0 && compared == Starts, $"a start world's roll is its world's: the same profile, facts and layers under the start's set and under none, on {compared} fresh {kind} starts ({differ} differ{(first != null ? ", first " + first : "")})");
         Check(rough > 0 && faction > 0, $"a start can roll what any world can: of {Starts} fresh {kind} starts, {rough} rolled a rough layer and {faction} had a faction holding a place");
@@ -113,7 +113,7 @@ public partial class LayersTest
                 firstCrossed ??= $"seed {spec.Seed}: the bunker {d:F0} m off a grid at {g.X:F0},{g.Z:F0} (its clear circle {site.Stamp.Clear:F0} m)";
             }
         }
-        string kind = Run.Archetype.ToString();
+        string kind = WorldChoice.TestedType.Archetype.ToString();
         if (gridded == 0) Fail($"SET-UP MISS, no {kind} start with a town in {rolled.Count} fresh starts ({string.Join("; ", rolled)})");
         Check(differ == 0 && compared >= Starts, $"a start world's towns are its roll's: the same regions, grids and undergrounds built under the start's set and wanting only the bunker, on {compared} fresh {kind} starts ({differ} differ{(first != null ? ", first " + first : "")})");
         Check(gridded > 0 && crossed == 0, $"the bunker keeps off every town's streets: {grids} grids on {gridded} {kind} starts with a town, {crossed} within its clear circle{(firstCrossed != null ? ", first " + firstCrossed : "")}");

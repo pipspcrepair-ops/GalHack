@@ -1,21 +1,23 @@
+using System;
 using GalHack.Stars;
 using PlanetSurface.Skies;
+using PlanetSurface.World;
 using Slice.Game;
 
 namespace Slice.Tests;
 
 /// <summary>
-/// Start systems for tests that need thousands of them, without a galaxy each (T2.9): the system a start's set makes round a
-/// star of a kind it allows, from a seed. The game's own start is <see cref="WorldChoice.Place"/> (the galaxy, its search, the
-/// catalogue's seed); this is the same generator carrying the same set, so its statistics are a start's.
+/// Start systems for tests that need thousands of them, without a galaxy each (T2.9, F66): the start a choice's seed and set find
+/// by the one start search (<see cref="StartPlace.In"/>) in one galaxy made for the run, not one from each seed as the game's
+/// own start (<see cref="WorldChoice.Place"/>). The same search and generator carrying the same set, so its statistics are a start's.
 /// </summary>
 public static class Starts
 {
-    /// <summary>The system a choice's set makes round a star its search allows (picked by the choice's seed), from that seed.</summary>
-    public static StarSystem SystemOf(WorldChoice w)
-    {
-        Requirements set = w.Set;
-        StarKind kind = set.Stars.Length == 0 ? StarKind.YellowDwarf : set.Stars[(int)(w.Seed % (ulong)set.Stars.Length)];
-        return StarSystem.Generate(kind, w.Seed, set);
-    }
+    static readonly Lazy<Galaxy> _galaxy = new(() => Galaxy.Make(WorldChoice.Tested.Seed));
+
+    /// <summary>The start a choice's set and seed find in the run's galaxy.</summary>
+    public static StartPlace Of(WorldChoice w) => StartPlace.In(_galaxy.Value, w.Seed, w.Set);
+
+    /// <summary>The system of <see cref="Of"/>.</summary>
+    public static StarSystem SystemOf(WorldChoice w) => Of(w).System;
 }

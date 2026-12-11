@@ -118,18 +118,6 @@ static class GalaxyGen
     /// <summary>A spiral arm's width at a radius (ly): the density's own.</summary>
     static float ArmWidth(float r) => 16f + r * 0.085f;
 
-    /// <summary>
-    /// How far a place lies across from the nearest spiral arm's centre line, as a share of the arm's
-    /// width there: 0 on it, about 1 at its edge, more out in the gap between arms. 0 for a galaxy whose
-    /// shape isn't known (one read back rather than made).
-    /// </summary>
-    public static float ArmShare(Galaxy g, Vector3 p)
-    {
-        if (!Shapes.TryGetValue(g, out Shape s)) return 0f;
-        float r = new Vector2(p.X, p.Z).Length();
-        return s.ArmOffset(r, MathF.Atan2(p.Z, p.X)) / ArmWidth(r);
-    }
-
     /// <summary>The region a place in the galaxy lies in.</summary>
     public static Region RegionOf(Galaxy g, Vector3 p)
     {

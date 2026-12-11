@@ -85,7 +85,7 @@ public partial class OccupantTest : Node
 
     /// <summary>The run's world (T1.15): its kind is every roll's here, its archetype's name as the layer rolls take it.</summary>
     static WorldChoice Run => WorldChoice.Tested;
-    static string Arch => Run.Archetype.ToString();
+    static string Arch => WorldChoice.TestedType.Archetype.ToString();
 
     ulong Seed() => (ulong)_rng.NextInt64();
 
@@ -218,7 +218,7 @@ public partial class OccupantTest : Node
             // A small world can have nothing to hold (every place a survivor hamlet, a faction's farm or infested): another world of that fall.
             for (int tries = 0; tries < 6 && (held == null || held.Count == 0); tries++)
             {
-                var spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None };
+                var spec = PlanetSpec.Roll(Seed(), WorldChoice.TestedType.Archetype, WorldChoice.TestedType.Variant) with { Modifiers = Modifier.None };
                 WorldMap map = PlanetGenerator.Generate(spec);
                 WorldProfile profile = WorldProfile.Roll(spec.Seed, Arch);
                 if (!profile.Inhabited) profile = profile with { Inhabited = true };

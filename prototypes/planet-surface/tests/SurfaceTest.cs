@@ -45,12 +45,13 @@ public partial class SurfaceTest : Node
     /// </summary>
     static IEnumerable<(PlanetSpec Spec, BuildContext Context)> Wanting(Random rand, Archetype kind, int variant, params PlaceWant[] wants)
     {
-        // (With air unless barren, as a start's: a world of a kind is that kind's, its air too, or nobody built on it.)
-        var set = new Requirements { Archetype = kind, Variant = variant, Airless = kind == Archetype.Barren, WidthKm = PlanetSpec.StartWidthKm, Places = wants };
+        // (With its kind's air (Requirements.OfKind): a world of a kind is that kind's, its air too, or nobody built on it.)
+        Requirements set = Requirements.None.OfKind(kind, variant) with { WidthKm = PlanetSpec.StartWidthKm, Places = wants };
         GalHack.Stars.Galaxy galaxy = GalHack.Stars.Galaxy.Make((ulong)rand.NextInt64(1, long.MaxValue));
         for (int star = rand.Next(galaxy.Stars.Length); ; star = (star + 1) % galaxy.Stars.Length)
         {
-            var place = new StartPlace(galaxy, star, StarSystem.Of(galaxy, star, set), set);
+            StarSystem system = StarSystem.Of(galaxy, star, set);
+            var place = new StartPlace(galaxy, star, system, StartPlace.StartOn(system, set), set);
             yield return (place.Body.Spec, place.Context());
         }
     }

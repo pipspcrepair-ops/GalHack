@@ -154,14 +154,15 @@ public partial class Main : Node3D
     // ---- Planets --------------------------------------------------------------------------
 
     /// <summary>
-    /// The world a choice of kind and seed starts on, as a new game's start is found (T2.9): the galaxy from the seed, a rim star its
-    /// set allows, its system carrying the set (and any places a shot wants), the world the set fixed, built with its share and with
+    /// The world a choice of kind and seed starts on, found by the one start search (T2.9, F66: <see cref="StartPlace.Of"/>): the
+    /// galaxy from the seed, the rim's first star whose system, carrying the start's set with the choice's kind and size fixed (a
+    /// test's start: its kind waives the breathing rule) and any places a shot wants, has the world, built with its share and with
     /// what a test asked of its roll (<paramref name="force"/>, fixed before the roll like any requirement).
     /// </summary>
     public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog, PoiGenerator.Gen.WorldForce force = null, params PlanetSurface.Skies.PlaceWant[] places)
     {
-        PlanetSurface.Skies.Requirements set = PlanetSurface.Skies.Requirements.Start(choice.Archetype, choice.Variant, false, choice.WidthKm, 0f);
-        StartPlace place = StartPlace.Of(choice.Seed, set with { Places = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(set.Places, places)) });
+        PlanetSurface.Skies.Requirements set = PlanetSurface.Skies.Requirements.Start(0f).OfKind(choice.Archetype, choice.Variant);
+        StartPlace place = StartPlace.Of(choice.Seed, set with { WidthKm = choice.WidthKm, Places = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(set.Places, places)) });
         return PlanetWorld.Build(place.Body.Spec, catalog, place.Context(force));
     }
 
