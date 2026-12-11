@@ -262,7 +262,7 @@ public partial class FoldTest : Node
         Check(same, $"home waited as it was left: {homeLeft.Count} holders, the same items and blocks in the same zones{changed}");
 
         // The warp on to the start world: its high orbit, its zones waking as they were.
-        foreach (int x in Warp(Worlds.HomeSystem.Home)) yield return x;
+        foreach (int x in Warp(_game.Place.Body)) yield return x;
         foreach (int x in Settle()) yield return x;
         Check(_game.Orbit == Worlds.FirstOrbit && _ship.Zone == _game.Orbit && _game.Survivor.Seated == _ship, "back in the start world's orbit, at the ship's controls");
         Check(OnlySky(_game.Orbit) && _game.Orbit.Space.Sun.Visible, "the orbit's own sky and sun are the ones shown again");
