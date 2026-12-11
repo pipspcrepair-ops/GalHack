@@ -401,7 +401,7 @@ public sealed class WorldDress
                 foreach (int k in new[] { 0, r.Count - 1, r.Count / 2 })
                     if (InTown(r.X[k], r.Z[k])) spots.Add((r.X[k], r.Z[k]));
             if (_net.Town is StartTown t)
-                for (int c = -1; c <= 1; c++) spots.Add((t.CenterX + t.AlongX * c * t.Block, t.CenterZ + t.AlongZ * c * t.Block));
+                for (int c = -1; c <= 1; c++) spots.Add((t.CenterX + t.AlongX * c * t.Grid.Block, t.CenterZ + t.AlongZ * c * t.Grid.Block));
             // Each crossing once.
             var crossings = new List<(double X, double Z)>();
             foreach (var s in spots)

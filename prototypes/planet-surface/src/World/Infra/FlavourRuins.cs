@@ -594,6 +594,10 @@ public static class FlavourRuins
             double reach = Math.Max(ps.ReachX, ps.ReachZ) + Math.Max(halfX, halfZ) + 12;
             if (dx < reach && dz < reach) return null;
         }
+        // Nor on a lot a town's underground comes up through (its manholes, its station's stairs).
+        double lotReach = Math.Max(halfX, halfZ) + 2;
+        foreach (StreetGrid g in net.Grids)
+            if (g.Under?.Takes(cx, cz, lotReach, w, h) == true) return null;
         // Nor in a crater: nothing stood where a strike punched one.
         foreach (TerrainStamp c in net.Craters)
         {

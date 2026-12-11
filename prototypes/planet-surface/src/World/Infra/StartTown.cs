@@ -22,8 +22,6 @@ public sealed class StartTown
     public double CenterX, CenterZ;
     /// <summary>The main street's direction, a unit vector on a map axis, toward the place in view.</summary>
     public double AlongX, AlongZ;
-    /// <summary>Which side of the main street (+1 or -1 across) the back street runs on.</summary>
-    public int BackSide = 1;
     /// <summary>A point on open ground just past the town's last houses, on the side facing <see cref="Landmark"/>.</summary>
     public double EdgeX, EdgeZ;
     /// <summary>Which way from the edge the place in view lies (radians: the slice's heading convention, atan2(-dx, -dz)).</summary>
@@ -32,13 +30,12 @@ public sealed class StartTown
     public PoiSite Landmark;
     public readonly List<InfraRoute> Streets = new();
     public readonly List<FlavourRuin> Houses = new();
-    /// <summary>What runs under the streets: sewers, a storm drain, a service gallery, a metro station (null if none could be planned).</summary>
-    public UnderTown Under;
+    /// <summary>Its street grid, one of the network's, with what runs under it like any town's.</summary>
+    public StreetGrid Grid;
 
     /// <summary>How far the town keeps from any living settlement, metres (the bunker sits at its edge).</summary>
     public const double NoSettlement = 1500;
-    /// <summary>The grid: the main street's half-length, the spacing of its cross streets and their reach to each side, metres. Rough country gets a smaller town.</summary>
-    public double MainHalf = 130, Block = 65, Arm = 85;
+    /// <summary>The grid's sizes: the main street's half-length, the spacing of its cross streets and their reach to each side, metres. Rough country gets a smaller town.</summary>
     static readonly (double Main, double Block, double Arm)[] Sizes = { (130, 65, 85), (100, 50, 65), (78, 39, 52) };
 
     /// <summary>
@@ -47,7 +44,7 @@ public sealed class StartTown
     /// the network by a spur), houses along them, a stalled jam on the main street. Null if no spot fits.
     /// </summary>
     public static StartTown Plan(BuildContext context, InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile,
-        LandingSite landing, ulong seed, List<FlavourRuin> ruins)
+        RuinAge age, LandingSite landing, ulong seed, List<FlavourRuin> ruins)
     {
         if (profile == null || !profile.Inhabited || lib == null) return null;
         double w = map.WidthMeters, h = map.HeightMeters;
@@ -93,7 +90,7 @@ public sealed class StartTown
         }
         }
         if (bestMark == null || bestScore > 85) return null;
-        var town = new StartTown { Landmark = bestMark, MainHalf = mainHalf, Block = block, Arm = arm };
+        var town = new StartTown { Landmark = bestMark };
 
         // The streets: a grid on the map's axes, as a town is surveyed and its sewers laid: a main street
         // toward the place in view, three cross streets, a back street along their ends on one side.
@@ -118,15 +115,19 @@ public sealed class StartTown
             foreach (int side in new[] { -1, 1 })
                 if (side != backSide || c == 0) Lay(At(c * block, 0), At(c * block, side * arm));
         Lay(At(-block, 0), At(-block, backSide * arm), At(block, backSide * arm), At(block, 0));
-        town.BackSide = backSide;
         // Joined to the old network: a spur from the town's far end to the nearest road.
         net.Spur(At(-mainHalf, 0), kind, 2500);
         // A century on: the streets uncared for.
         foreach (InfraRoute s in town.Streets) { s.Kept = false; s.Wear = 0.92f; }
 
-        // What runs under them. Its stairs and passages come up through lots the houses leave free.
-        town.Under = UnderTown.Reserve(town, profile, PoiGenerator.Gen.Hash.Combine(seed, 0x5E3EUL));
-        var reserved = town.Under?.Reserved ?? new List<(int A0, int A1, int U0, int U1)>();
+        // Its grid, with what runs under it as under every town's. Its stairs and passages come up through lots the houses leave free (FlavourRuins.Try).
+        town.Grid = new StreetGrid
+        {
+            X = bx, Z = bz, AlongX = (int)ux, AlongZ = (int)uz, Side = backSide, Half = mainHalf, Block = block, Arm = arm, Blocks = 1, Back = true,
+        };
+        town.Grid.Crossings.AddRange(new[] { -1, 0, 1 });
+        town.Grid.Under = UnderTown.Reserve(town.Grid, profile, age, PoiGenerator.Gen.Hash.Combine(seed, 0x5E3EUL));
+        net.Grids.Add(town.Grid);
 
         // Shops along the main street, houses along the rest, set back from the kerb, both sides, a shed now and then.
         // Through the one filter every place goes through (its tech, the world's old air): no open street houses where it bars them.
@@ -154,9 +155,6 @@ public sealed class StartTown
                         double half = Math.Abs(dz) > Math.Abs(dx) ? lot.Occupied.Size.X * 0.5 : lot.Occupied.Size.Z * 0.5;
                         double clear = s.HalfWidth + half + 2;
                         double lotX = s.X[i] + nx * (clear + 2), lotZ = s.Z[i] + nz * (clear + 2);
-                        double la = Mathx.WrapDelta(lotX - bx, w) * ux + Mathx.WrapDelta(lotZ - bz, h) * uz, lu = Mathx.WrapDelta(lotX - bx, w) * sx + Mathx.WrapDelta(lotZ - bz, h) * sz;
-                        double reach = Math.Max(lot.Occupied.Size.X, lot.Occupied.Size.Z) * 0.5 + 2;
-                        if (reserved.Any(k => la + reach > k.A0 && la - reach < k.A1 && lu + reach > k.U0 && lu - reach < k.U1)) continue;
                         FlavourRuin r = FlavourRuins.Try(lib, type, lot, lotX, lotZ, bare, net, pois, ruins, w, h, rng,
                             spacing: 0, maxCut: 8f, clearance: clear);
                         if (r == null) continue;
@@ -227,7 +225,7 @@ public sealed class StartTown
     {
         double w = ground.Width, h = ground.Height;
         double bx = CenterX, bz = CenterZ, ux = AlongX, uz = AlongZ, sx = -uz, sz = ux;
-        double ex = bx + ux * (MainHalf + 40), ez = bz + uz * (MainHalf + 40);
+        double ex = bx + ux * (Grid.Half + 40), ez = bz + uz * (Grid.Half + 40);
         float At(double x, double z) => ground.SurfaceHeight(Mathx.WrapX(x, w), Mathx.Wrap(z, h));
         bool Walkable(double px, double pz)
         {
@@ -250,7 +248,7 @@ public sealed class StartTown
         }
         bool found = false;
         // Toward the place in view first, then anywhere round the town's edge.
-        for (double along = MainHalf + 30; along <= MainHalf + 190 && !found; along += 20)
+        for (double along = Grid.Half + 30; along <= Grid.Half + 190 && !found; along += 20)
             foreach (double across in new[] { 0.0, 30.0, -30.0, 60.0, -60.0, 100.0, -100.0 })
             {
                 double tx = bx + ux * along + sx * across, tz = bz + uz * along + sz * across;
@@ -260,7 +258,7 @@ public sealed class StartTown
             }
         for (int k = 0; k < 24 && !found; k++)
         {
-            double a = k * Math.PI / 12, tx = bx + Math.Cos(a) * (MainHalf + 60), tz = bz + Math.Sin(a) * (MainHalf + 60);
+            double a = k * Math.PI / 12, tx = bx + Math.Cos(a) * (Grid.Half + 60), tz = bz + Math.Sin(a) * (Grid.Half + 60);
             if (Walkable(tx, tz)) (ex, ez, found) = (tx, tz, true);
         }
         EdgeX = Mathx.WrapX(ex, w);
