@@ -49,7 +49,8 @@ public abstract partial class FocusScene : Node
             more = false;
         }
         if (more) return;
-        if (Total == 0) Fail("no check ran");
+        // A named failure (a set-up miss) is a report too: only a run that said nothing at all ran no check.
+        if (Total == 0 && Failures == 0) Fail("no check ran");
         GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Failures} CHECK(S) FAILED ({Passes} passed, {_clock.Elapsed.TotalSeconds:F1} s)");
         SetPhysicsProcess(false);
         Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
