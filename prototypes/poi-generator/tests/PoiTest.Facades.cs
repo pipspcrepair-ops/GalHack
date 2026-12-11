@@ -22,7 +22,7 @@ public partial class PoiTest
         int walls = 0, lonely = 0;
         string worst = "";
         float worstShare = 0f;
-        foreach (FamilyDef f in _lib.Families)
+        foreach (FamilyDef f in _lib.Laid)
         {
             Layout layout = PoiFactory.BuildLayout(_lib, f, rand.Next(f.Variants.Count), Rarity.Common, (ulong)rand.NextInt64());
             int w = 0, alone = 0;
@@ -39,6 +39,6 @@ public partial class PoiTest
             lonely += alone;
             if (w > 100 && (float)alone / w > worstShare) { worstShare = (float)alone / w; worst = $"{f.Id} ({layout.Kit.Id})"; }
         }
-        Check(worstShare < 0.08f, $"of {walls} wall cells in {_lib.Families.Count} fresh families, {100f * lonely / Math.Max(1, walls):F2}% match none of their neighbours, at worst {100f * worstShare:F1}% in {worst}");
+        Check(worstShare < 0.08f, $"of {walls} wall cells in {_lib.Laid.Count} fresh families, {100f * lonely / Math.Max(1, walls):F2}% match none of their neighbours, at worst {100f * worstShare:F1}% in {worst}");
     }
 }

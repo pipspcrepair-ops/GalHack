@@ -17,7 +17,7 @@ namespace PoiGenerator;
 /// </summary>
 public partial class PoiTest
 {
-    IEnumerable<FamilyDef> Below => _lib.Families.Where(f => f.Variants.Any(v => (v.Site ?? f.Site) is { } s && _lib.Sites[s].Parts.Any(p => p.Kind == "below" || p.Kind == "grand" && p.Arg("what") == "below")));
+    IEnumerable<FamilyDef> Below => _lib.Laid.Where(f => f.Variants.Any(v => (v.Site ?? f.Site) is { } s && _lib.Sites[s].Parts.Any(p => p.Kind == "below" || p.Kind == "grand" && p.Arg("what") == "below")));
 
     /// <summary>What one place's plan measures.</summary>
     sealed record Shape(float Branching, float Loops, float Levels, float RoomSpread, float WidthSpread, float Rooms, string Parts)

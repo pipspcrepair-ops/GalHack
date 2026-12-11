@@ -65,7 +65,7 @@ public partial class PoiTest
         var rand = new Random();
         int rails = 0, stray = 0;
         string first = "";
-        foreach (FamilyDef f in _lib.Families.Where(f => f.Id.StartsWith("city_") || f.Id is "sewage_works" or "old_farm").OrderBy(_ => rand.Next()).Take(8))
+        foreach (FamilyDef f in _lib.Laid.Where(f => f.Id.StartsWith("city_") || f.Id is "sewage_works" or "old_farm").OrderBy(_ => rand.Next()).Take(8))
         {
             PoiInstance inst;
             try { inst = PoiFactory.Generate(_lib, f, rand.Next(f.Variants.Count), f.Rarity, PoiState.Abandoned, (ulong)rand.NextInt64()); }

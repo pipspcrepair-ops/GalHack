@@ -23,7 +23,7 @@ public partial class PoiTest
         int places = 0, runs = 0, atWall = 0, loose = 0, under = 0, unserved = 0, serves = 0, doors = 0, pathless = 0;
         var byFam = new Dictionary<string, int[]>();
         string first = "", firstUnserved = "", firstPathless = "";
-        foreach (FamilyDef f in _lib.Families)
+        foreach (FamilyDef f in _lib.Laid)
         {
             for (int i = 0; i < 3; i++)
             {
@@ -122,7 +122,7 @@ public partial class PoiTest
         }
         try
         {
-            foreach (FamilyDef f in _lib.Families.Where(f => f.Site != null || f.Variants.Any(v => v.Site != null)))
+            foreach (FamilyDef f in _lib.Laid.Where(f => f.Site != null || f.Variants.Any(v => v.Site != null)))
                 for (int i = 0; i < 3; i++)
                 {
                     int v = rand.Next(f.Variants.Count);

@@ -71,7 +71,7 @@ public partial class PoiTest
         var rand = new Random();
         var tallies = new Dictionary<TechLevel, TechTally>();
         var shapes = new Dictionary<string, (int Places, long Seen, long[] By)>();
-        foreach (FamilyDef f in _lib.Families.Where(f => !f.Tags.Contains("city") && !f.Space))
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Tags.Contains("city") && !f.Space))
             for (int i = 0; i < (f.Tags.Contains("grand") ? 2 : 3); i++)
             {
                 TechLevel tech = f.Techs.Count > 0 ? WorldProfile.Parse(f.Techs[rand.Next(f.Techs.Count)]) : (TechLevel)rand.Next(3);
@@ -164,7 +164,7 @@ public partial class PoiTest
         var footprints = new Dictionary<string, List<(int W, int D)>>();
         var glazing = new Dictionary<string, float>();
         var clears = new Dictionary<string, List<int>>();
-        foreach (FamilyDef f in _lib.Families.Where(f => !f.Tags.Contains("city") && !f.Space))
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Tags.Contains("city") && !f.Space))
         {
             int n = f.Tags.Contains("grand") ? 2 : 4;
             for (int i = 0; i < n; i++)

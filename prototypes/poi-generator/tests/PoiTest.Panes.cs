@@ -188,7 +188,7 @@ public partial class PoiTest
         int meshedPlaces = 0, meshOff = 0, skipped = 0;
         string meshExample = "";
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (FamilyDef f in _lib.Families)
+        foreach (FamilyDef f in _lib.Laid)
         {
             bool city = f.Id.StartsWith("city_");
             string kind = city ? f.Id["city_".Length..] : "";

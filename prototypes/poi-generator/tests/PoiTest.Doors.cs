@@ -33,7 +33,7 @@ public partial class PoiTest
         string[]? only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--doors="))?["--doors=".Length..].Split(',');
         Layout? layout0 = null;
         string Room(Int3 c) => layout0?.Modules.FirstOrDefault(m => m.Cells.Contains(c)) is { } m ? $"{m.Purpose}/{m.Kind}" : "no room";
-        foreach (FamilyDef f in _lib.Families.Where(f => f.Id != "flavour_house" && (only == null || only.Contains(f.Id))))
+        foreach (FamilyDef f in _lib.Laid.Where(f => f.Id != "flavour_house" && (only == null || only.Contains(f.Id))))
             for (int k = 0; k < (only == null ? 4 : 12); k++)
             {
                 Layout layout;
@@ -186,7 +186,7 @@ public partial class PoiTest
             return bad.Count;
         }
         string oldNote = "";
-        foreach (FamilyDef f in _lib.Families)
+        foreach (FamilyDef f in _lib.Laid)
             foreach (PoiState state in new[] { PoiState.Abandoned, PoiState.Ruined })
             {
                 Layout layout;

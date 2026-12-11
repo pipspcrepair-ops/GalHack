@@ -35,7 +35,7 @@ public partial class PoiTest
     void Eras()
     {
         var rand = new Random();
-        var families = _lib.Families.Where(f => !f.Space).ToList();
+        var families = _lib.Laid.Where(f => !f.Space).ToList();
 
         // ---- every spawn its own layout
         int differ = 0, same = 0, failed = 0;
