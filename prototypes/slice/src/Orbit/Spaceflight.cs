@@ -210,7 +210,7 @@ public partial class Spaceflight : Node
         if (g.InOrbit)
         {
             OrbitZone o = Orbit;
-            if (o != Worlds.FirstOrbit) return; // the map charts the start world's wrecks round it; another world's wait for their own chart
+            if (o != Worlds.FirstOrbit) return; // the map charts only the start orbit's wrecks (F66 stray, the owner's to rule); another world's wait for their own chart
             foreach (Vessel w in o.Wrecks)
             {
                 Vector3 p = w.Body.Position.ToGodot();

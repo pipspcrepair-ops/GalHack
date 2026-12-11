@@ -26,7 +26,7 @@ public sealed class BodySurfaces
 {
     /// <summary>
     /// A moon's far look hands over to its own globe about 9 km off, where its disc is a couple of hundred
-    /// pixels across, and the start world seen from its moon is as big: half this width is the hemisphere
+    /// pixels across, and a world seen from its moon is as big: half this width is the hemisphere
     /// in view, so at those sizes it is about a texel to a pixel, never smeared (owner, 17 Nov).
     /// </summary>
     public const int Width = 512, Height = 256, Layers = 32;

@@ -467,7 +467,7 @@ public partial class MoonTest : Node
         }
         if (c.Globe is { Visible: true, Hidden: false } globe && c.Height(globe.DrawnFrom) >= c.Ceiling + g.Orbit.Rules.Crossing.Band) Look("its globe", globe.Angular, globe.DrawnFrom);
         SpaceSky sky = g.Orbit.Space;
-        if (!c.IsHome && sky.BodiesShown && sky.FadeOf(c.Body) > 0.002f)
+        if (!c.IsOrbitBody && sky.BodiesShown && sky.FadeOf(c.Body) > 0.002f)
             foreach (var (body, _, angular) in sky.Drawn)
                 if (body == c.Body) Look("the far look", angular, sky.Eye);
         what = said;

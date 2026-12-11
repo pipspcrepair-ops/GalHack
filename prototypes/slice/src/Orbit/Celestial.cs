@@ -9,7 +9,7 @@ using N = System.Numerics;
 namespace Slice.Orbit;
 
 /// <summary>
-/// One body with ground in the orbit zone: the start world or one of its moons. Its globe is drawn
+/// One body with ground in the orbit zone: the orbit world or one of its moons. Its globe is drawn
 /// from its own map (<see cref="Globe"/>), it stands where the system has it (<see cref="StarSystem"/>,
 /// on the one clock), and under its crossing it has a surface of its own to land on (<see cref="Surface"/>).
 ///
@@ -23,13 +23,13 @@ public sealed class Celestial
     /// <summary>The body in the system.</summary>
     public readonly Orbiter Body;
 
-    /// <summary>The start world (the first body, which owns the system).</summary>
-    public readonly bool IsHome;
+    /// <summary>This orbit world's own body, the one its <see cref="OrbitZone"/> is the orbit of (the first body, which owns the system); moons are made with it false.</summary>
+    public readonly bool IsOrbitBody;
 
     /// <summary>The world its surface is made from, once made.</summary>
     public PlanetWorld World { get; internal set; }
 
-    /// <summary>The zone you land in: the start world's surface, or the moon's own.</summary>
+    /// <summary>The zone you land in: this orbit world's surface, or the moon's own.</summary>
     public SurfaceZone Surface { get; internal set; }
 
     public GlobeMap Map { get; internal set; }
@@ -61,7 +61,7 @@ public sealed class Celestial
     internal N.Vector3 ShiftWas;
     internal bool Moved;
 
-    /// <summary>The system as seen from it (its own spin): the start world's own model for the start world.</summary>
+    /// <summary>The system as seen from it (its own spin): the orbit world's own model for the orbit world.</summary>
     internal StarSystem Seen;
 
     /// <summary>The node its ring and other globe-framed things hang on.</summary>
@@ -74,11 +74,11 @@ public sealed class Celestial
     public Celestial(Orbiter body, bool home)
     {
         Body = body;
-        IsHome = home;
+        IsOrbitBody = home;
     }
 
-    /// <summary>"world" for the start world (the system's own model sees from it); any other body by its name.</summary>
-    public string Name => IsHome && Seen?.Origin == null ? "world" : Charts.Tidy(Body.Name);
+    /// <summary>Its body's name, the same from everywhere.</summary>
+    public string Name => Charts.Tidy(Body.Name);
 
     public N.Vector3 ToWorld(N.Vector3 globe) => Shift + N.Vector3.Transform(globe, Turn);
     public N.Vector3 ToGlobe(N.Vector3 world) => N.Vector3.Transform(world - Shift, N.Quaternion.Conjugate(Turn));

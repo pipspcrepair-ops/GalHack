@@ -8,7 +8,7 @@ using PlanetSurface.Skies;
 namespace Slice.Orbit;
 
 /// <summary>
-/// Space round the start world: planet-generator's space sky (the galaxy's stars and nebulae, from
+/// Space round the orbit world: planet-generator's space sky (the galaxy's stars and nebulae, from
 /// the one catalogue, and the sun's glare), the sun as the one light (hard shadows, so a dead hull's
 /// inside is dark), a faint ambient, and every body in the system, read from the same
 /// <see cref="StarSystem"/> as the surface's sky at the same moment, so nothing moves or changes at

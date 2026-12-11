@@ -42,7 +42,7 @@ public sealed class DerelictPlan
 /// with a core:
 /// <list type="bullet">
 /// <item>a capital ship (any site orbit.txt gives a "hull": derelict freighters, warships, drifting and generation hulks): the one hull builder the planet's crashed hulks are built by (HullVessel), adrift, its rooms dressed and lit</item>
-/// <item>a broken station (broken, and any dead station or outpost: a start system holds no live faction): modules on truss tubes, a hull door, one module torn off and drifting</item>
+/// <item>a broken station (broken, and any dead station or outpost: no live faction holds a system's orbit): modules on truss tubes, a hull door, one module torn off and drifting</item>
 /// <item>a wreck field (field): hull fragments and loose cargo boxes tumbling apart</item>
 /// <item>an escape pod cluster (field): pods that launched and were never picked up</item>
 /// </list>

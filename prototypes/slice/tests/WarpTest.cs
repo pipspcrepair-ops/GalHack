@@ -548,8 +548,8 @@ public partial class WarpTest : Node
         N.Vector3 p = _ship.Body.Position;
         N.Vector3 centre = c.Centre.ToNumerics();
         float edge = Flight.HighOrbit(o, c), off = N.Vector3.Distance(p, centre);
-        Check(MathF.Abs(off - edge) < 25f, $"at its highest orbit's edge: {off:F0} m from its centre, the edge {edge:F0} m ({(o.HasGlobe || !c.IsHome ? $"{(off - c.GlobeRadius) / 1000:F1} km over its ground, inside where it takes over within {c.GlobeRadius + c.Ceiling + o.Rules.Crossing.Band + o.Rules.Space.ReachPast:F0} m" : $"{off / (float)target.Radius:F2} radii out, {2 * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off))):F0}° across")})");
-        if (!o.HasGlobe && c.IsHome && target.Radius > 0)
+        Check(MathF.Abs(off - edge) < 25f, $"at its highest orbit's edge: {off:F0} m from its centre, the edge {edge:F0} m ({(o.HasGlobe || !c.IsOrbitBody ? $"{(off - c.GlobeRadius) / 1000:F1} km over its ground, inside where it takes over within {c.GlobeRadius + c.Ceiling + o.Rules.Crossing.Band + o.Rules.Space.ReachPast:F0} m" : $"{off / (float)target.Radius:F2} radii out, {2 * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off))):F0}° across")})");
+        if (!o.HasGlobe && c.IsOrbitBody && target.Radius > 0)
         {
             float across = 2f * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off)));
             Check(across is >= 40f and <= 50f && off > target.Radius * (target.Ring?.Outer ?? 1.0), $"{Charts.Tidy(target.Name)} fills the view on arrival: {across:F0}° across, {off / (float)target.Radius:F2} radii out{(target.Ring != null ? ", past its rings" : "")}");

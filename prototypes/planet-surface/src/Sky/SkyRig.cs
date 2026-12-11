@@ -305,7 +305,7 @@ public partial class SkyRig : Node3D
         Air = Atmosphere.Compute(SkySystem.For(Planets.Gen.PlanetSpec.Roll(1, Planets.Gen.Archetype.Temperate, 0) with { Modifiers = 0 }), Atmosphere.Clear(), 0.5f);
     }
 
-    /// <param name="surfaces">The far looks another sky of the same system already paints (a moon's sky takes the start world's), or null to paint them.</param>
+    /// <param name="surfaces">The far looks another sky of the same system already paints (a moon's sky takes its world's), or null to paint them.</param>
     public void SetWorld(PlanetWorld world, BodySurfaces surfaces = null)
     {
         _world = world;
@@ -328,7 +328,7 @@ public partial class SkyRig : Node3D
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("density"), s.Density);
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("stars_by_day"), s.StarsByDay);
         // The galaxy is the world's system's, its star the system's, and it stands by the system's seed: one frame for every world of it.
-        Stars = new GalaxySky(world.Catalogue, world.HomeStar, world.StarSystem.StarKey);
+        Stars = new GalaxySky(world.Catalogue, world.StarId, world.StarSystem.StarKey);
         Stars.Bind(_sky);
         // The noise tile must divide the planet both ways, so clouds join across the seams.
         float W = (float)world.Width, H = (float)world.Height;

@@ -132,7 +132,7 @@ public partial class Spaceflight
     /// </summary>
     public float HighOrbit(OrbitZone o, Celestial c)
     {
-        if (o.HasGlobe || !c.IsHome)
+        if (o.HasGlobe || !c.IsOrbitBody)
             return c.RadiusFor(c.Ceiling + Rules.Crossing.Band) + Rules.Space.ReachPast - Warping.Inside;
         return c.Body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(c.Body, Warping) : 0f;
     }

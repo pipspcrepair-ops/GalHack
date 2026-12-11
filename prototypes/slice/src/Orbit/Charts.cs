@@ -142,7 +142,7 @@ public sealed class Charts
         return list;
     }
 
-    /// <summary>Every body's key on the system map: "star", "world" (the start world), then "body2" on in the system's order.</summary>
+    /// <summary>Every body's key on the system map: "star", "world" (the orbit world), then "body2" on in the system's order.</summary>
     public static Dictionary<Orbiter, string> Keys(StarSystem system)
     {
         var keys = new Dictionary<Orbiter, string> { [system.Star] = "star", [system.Home] = "world" };

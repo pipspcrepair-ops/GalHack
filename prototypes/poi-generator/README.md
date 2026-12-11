@@ -336,7 +336,7 @@ The tests run headless and exit 0 or 1. Add `-- --only=Name,Name` to run only th
   - Programs keep their must-have rooms.
   - Old-world places hold no food outside sealed rooms, and trees grow through them.
   - Factories and farms match their world's tech level.
-- **Placement**: biome, territory, near and avoid rules; regrowth and reveal; themed sets with outliers in range; whole-planet cover; start worlds with no faction ground; and start systems full of wrecks.
+- **Placement**: biome, territory, near and avoid rules; regrowth and reveal; themed sets with outliers in range; whole-planet cover; and systems full of wrecks.
 - **Distance**: each family's landmark rises as high as its purpose wants, and something on it is lit.
 - **Performance**: generate, validate and mesh 100 POIs (printed, with a ceiling).
 - **Walks**: a physics body walks from outside to the deepest point and back. It does this in the airfield, the research base, the tower (top and bottom), the deep bunker, the old mine, and to a Vharn garrison's vault.
