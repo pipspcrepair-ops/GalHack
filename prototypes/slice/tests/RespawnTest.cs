@@ -247,6 +247,27 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Ticks(10)) yield return x;
     }
 
+    /// <summary>
+    /// Ground near a point where a bag set down stays where it lands: the placement's own spot for it, on every side within a bag's toss,
+    /// is the point itself (a slope or a rock there shoves it aside to the nearest clear spot, on a crater's wall metres off). Null if none.
+    /// </summary>
+    Vector3? BagGround(Vector3 near)
+    {
+        for (int i = 0; i < 60; i++)
+        {
+            Vector3 g = _play.FlatSpot(near, 20f + 5f * i, i * 0.9f, span: 6f);
+            bool steady = true;
+            for (int k = 0; k < 4 && steady; k++)
+            {
+                Vector3 at = _game.Zone.Grounds.NaturalAt(g.X + MathF.Cos(k * MathF.PI / 2f) * 0.45f, g.Z + MathF.Sin(k * MathF.PI / 2f) * 0.45f);
+                Vector3 spot = _game.Zone.Placement.Spot(at, null, Lootables.BagShape);
+                steady = new Vector2(spot.X - at.X, spot.Z - at.Z).Length() < 0.2f;
+            }
+            if (steady) return g;
+        }
+        return null;
+    }
+
     // ---- A death on the moon ------------------------------------------------------------------------------------------------
 
     IEnumerable<int> Moon()
@@ -257,6 +278,8 @@ public partial class RespawnTest : FocusScene
         SurfaceZone moon = _game.Zone;
         if (moon == start || A.Body.Zone != moon) { Check(false, $"set-up: A on the moon ({moon.Name}, A in {A.Body.Zone.Name})"); yield break; }
         foreach (int x in Ticks(30)) yield return x;
+        if (BagGround(A.Body.WorldFeet) is not Vector3 open) { Fail("SET-UP MISS, no ground on the moon where a bag set down stays where it lands"); yield break; }
+        foreach (int x in StandAt(_game, open)) yield return x;
         Vector3 feet = A.Body.WorldFeet;
         Bill bag = Load(A, out Bill stays);
         (Creature, Lootable)? met = null;

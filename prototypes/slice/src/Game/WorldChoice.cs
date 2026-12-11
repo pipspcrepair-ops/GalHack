@@ -197,7 +197,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
 
     /// <summary>
     /// This choice, started where the command line's <c>--start</c> says (its world's key, from its start: <see cref="KeyOf"/>), or
-    /// as it is. A vacuum start is the same choice with no air, its kind left to its star, on the same seed.
+    /// as it is. A vacuum start is the same choice with no air, its kind left to its star, on the same seed; a moon start is the first of this one and its fresh rolls that has a moon (<see cref="WithMoon"/>).
     /// </summary>
     public WorldChoice StartingFrom(IReadOnlyList<string> args)
     {
@@ -208,7 +208,9 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
             return this;
         }
         WorldChoice choice = at == StartAt.Vacuum ? this with { Vacuum = true } : this;
-        return choice with { Start = KeyOf(at, choice.Place(), Seed) };
+        if (at == StartAt.Moon && WithMoon().FirstOrDefault() is { } moony) choice = moony; // (this start, or the first fresh one with a moon)
+        else if (at == StartAt.Moon) return this; // (WithMoon named the miss)
+        return choice with { Start = KeyOf(at, choice.Place(), choice.Seed) };
     }
 
     /// <summary>
