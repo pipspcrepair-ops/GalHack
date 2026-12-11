@@ -34,8 +34,8 @@ public partial class PlacesRollTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    /// <summary>The roles a plan gives a place drawn from a family its roll names (hub, need, industry, plant, depot, farm, fill, cover; the start's landmark).</summary>
-    static readonly HashSet<string> NamedRoles = new() { "hub", "landmark", "fill", "cover", "industry", "plant", "farm", "need", "depot" };
+    /// <summary>The roles a plan gives a place drawn from a family its roll names (hub, need, industry, plant, depot, farm, fill, cover).</summary>
+    static readonly HashSet<string> NamedRoles = new() { "hub", "fill", "cover", "industry", "plant", "farm", "need", "depot" };
 
     public override void _Ready()
     {
@@ -124,6 +124,8 @@ public partial class PlacesRollTest : Node
             // Why its roll doesn't account for a place, or null where it does.
             string Unaccounted(PoiSite s)
             {
+                // A place its world's set asked for before the roll (a want) is accounted for by that want, whatever its family.
+                if (s.Want != null) return context.Set.Places.Contains(s.Want) ? null : $"wanting {s.Want}, which its world's set never asked for";
                 if (s.Siting == "city") return city ? null : "a city lot where its roll wants no city";
                 if (s.Planned is not { } p) return "set down by nothing in its roll's plan";
                 if (s.Whole == null && s.Family.Id != p.Family) return $"a {s.Family.Id} where its plan asked for a {p.Family}";

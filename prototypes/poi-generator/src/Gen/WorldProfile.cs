@@ -61,6 +61,9 @@ public sealed record WorldProfile
     public WorldPaint? Paint { get; init; }
     static readonly HashSet<string> Nothing = new();
 
+    /// <summary>The profile as its world's roll has it: what the roll bars, how long ago and how hard the world fell, its colours' fading (null: as rolled).</summary>
+    public WorldProfile With(WorldRoll roll) => roll == null ? this : this with { Barred = roll.Barred, Ruin = RuinAge.Of(roll), Paint = WorldReading.Of(roll).Paint };
+
     /// <summary>The data tag of a level (low, mid, high), as families' variants and the deco library name them.</summary>
     public static string Tag(TechLevel t) => t switch { TechLevel.Low => "low", TechLevel.High => "high", _ => "mid" };
 

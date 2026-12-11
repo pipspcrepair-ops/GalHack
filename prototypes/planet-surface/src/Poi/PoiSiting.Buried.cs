@@ -564,17 +564,23 @@ public static partial class PoiSiting
             return true;
         }
 
-        /// <summary>What of the places seated so far stands on or by a site of this many steps, given its frame (a point on its axis, by z).</summary>
+        /// <summary>
+        /// What of the places seated so far stands on or by a site of this many steps, given its frame (a point on its axis, by z), or the
+        /// street grid a town's or a hamlet's hub among them lays later (<see cref="TownGridSize"/>): kept off as a place is, so no street moves for it.
+        /// </summary>
         bool Crowded(Func<float, N.Vector3> onAxis, int steps)
         {
             var (mid, radius) = Circle(onAxis, steps);
             foreach (PoiSite p in _sites)
+            {
+                double grid = p.Planned != null && p.Plan?.GridOf(p.Planned) is { } size ? size.Reach : 0;
                 foreach (TerrainStamp s in p.Stamps)
                 {
-                    double dx = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinX + s.MaxX) * 0.5 - mid.X, _w)) - s.ReachX, 0);
-                    double dz = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinZ + s.MaxZ) * 0.5 - mid.Z, _h)) - s.ReachZ, 0);
+                    double dx = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinX + s.MaxX) * 0.5 - mid.X, _w)) - s.ReachX - grid, 0);
+                    double dz = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinZ + s.MaxZ) * 0.5 - mid.Z, _h)) - s.ReachZ - grid, 0);
                     if (dx * dx + dz * dz < (double)radius * radius) return true;
                 }
+            }
             return false;
         }
 

@@ -175,18 +175,17 @@ public partial class DressSweep : Node
         return w;
     }
 
-    /// <summary>Where a game starts on it (the start town's edge) and the nearest other town (a settled place, a city, a town's streets).</summary>
+    /// <summary>Where a game starts on it (the landing site) and the nearest town (a settled place, a city, a town's streets).</summary>
     static ((double X, double Z) Start, (double X, double Z)? Town) Spots(PlanetWorld w)
     {
-        (double X, double Z) start = w.StartTown is StartTown t ? (t.EdgeX, t.EdgeZ) : (w.Landing.X, w.Landing.Y);
-        (double, double)? own = w.StartTown is StartTown s ? (s.CenterX, s.CenterZ) : null;
+        (double X, double Z) start = (w.Landing.X, w.Landing.Y);
         var towns = new List<(double X, double Z)>();
         foreach (var p in w.Pois)
             if (p.Tier is PoiTier.Town or PoiTier.City or PoiTier.Spaceport || p.Family.Tags.Contains("settlement")) towns.Add(p.Center);
         if (w.Infra.City is CityPlan c) towns.Add((c.CenterX, c.CenterZ));
         foreach (FlavourRuin f in w.Infra.Ruins.Where(f => f.Route != null && f.Family.Tags.Contains("house"))) towns.Add(f.Center);
-        var others = towns.Where(t => own is not { } o || Dist(w, t.X, t.Z, o.Item1, o.Item2) > 400).OrderBy(t => Dist(w, t.X, t.Z, start.X, start.Z)).ToList();
-        return (start, others.Count > 0 ? others[0] : null);
+        var nearest = towns.OrderBy(t => Dist(w, t.X, t.Z, start.X, start.Z)).ToList();
+        return (start, nearest.Count > 0 ? nearest[0] : null);
     }
 
     Counted Count(string theme, PlanetWorld w, double ms)

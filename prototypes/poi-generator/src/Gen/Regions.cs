@@ -18,6 +18,23 @@ public sealed class Region
     public int Town = -1;
 }
 
+/// <summary>
+/// The street grid a town's or a hamlet's hub has (the planet lays it, InfraNetwork.TownGrid): a main street <see cref="Blocks"/> blocks of
+/// <see cref="Block"/> m either side of its middle, <see cref="Off"/> m out from the hub's gate, its side streets <see cref="Arm"/> m to one side.
+/// </summary>
+public readonly record struct TownGridSize(int Blocks, double Arm)
+{
+    public const double Block = 110, Off = 34;
+    /// <summary>What a street keeps round its line, m: its half-width, the margin a road keeps off a pad and one routing cell (16 m).</summary>
+    public const double Kept = 24;
+    /// <summary>The main street's half-length, m.</summary>
+    public double Half => Blocks * Block;
+    /// <summary>The farthest any of its streets reaches past its hub's own ground, m, with what they keep: what keeps clear of a planned town.</summary>
+    public double Reach => Off + Math.Sqrt(Half * Half + Arm * Arm) + Kept;
+    /// <summary>A region's grid: a town's three blocks a side, a hamlet's one; none for any other region.</summary>
+    public static TownGridSize? Of(RegionKind kind) => kind switch { RegionKind.Town => new(3, 220), RegionKind.Hamlet => new(1, 110), _ => null };
+}
+
 /// <summary>A place the plan wants, with its reason: nothing stands anywhere without one.</summary>
 public sealed class PlannedPlace
 {
@@ -75,6 +92,9 @@ public sealed class RegionPlan
 
     public PlannedPlace? ByRole(string role) => Places.FirstOrDefault(p => p.Role == role);
 
+    /// <summary>The street grid a planned place lays round it: a town's or a hamlet's hub's; none for any other place.</summary>
+    public TownGridSize? GridOf(PlannedPlace p) => p.Role == "hub" && p.Region >= 0 ? TownGridSize.Of(Regions[p.Region].Kind) : null;
+
     /// <summary>The most places that break from the theme a world of so many places has (at least one): its roll's share of them.</summary>
     public static int BreaksAllowed(int places, float share) => Math.Max(1, (int)Math.Round(places * share));
 
@@ -108,11 +128,10 @@ public sealed class RegionPlan
         return 1 + (uprooted ? 2 : 0) + (poor ? 1 : 0);
     }
 
-    /// <param name="startTown">a ruined town stands by the landing site, its country the first sight (a start world's)</param>
-    public static RegionPlan Make(PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, ulong seed, (double X, double Z) landing, bool startTown)
+    public static RegionPlan Make(PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, ulong seed, (double X, double Z) landing)
     {
         var plan = new RegionPlan { Roll = roll, _w = land.Width, _h = land.Depth };
-        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Combine(seed, 0x4E610AUL)), landing, startTown).Run();
+        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Combine(seed, 0x4E610AUL)), landing).Run();
         return plan;
     }
 
@@ -125,7 +144,6 @@ public sealed class RegionPlan
         readonly WorldProfile _profile;
         readonly Rng _r;
         readonly (double X, double Z) _landing;
-        readonly bool _startTown;
         readonly List<(double X, double Z)> _open = new();
         /// <summary>
         /// How many places a world of this size and these people wants, against a 16 x 8 km world of
@@ -152,9 +170,9 @@ public sealed class RegionPlan
             return rolled >= 0.5f ? Math.Max(1, n) : n;
         }
 
-        public Planner(RegionPlan p, PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, Rng r, (double, double) landing, bool startTown)
+        public Planner(RegionPlan p, PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, Rng r, (double, double) landing)
         {
-            (_p, _lib, _land, _roll, _profile, _r, _landing, _startTown) = (p, lib, land, roll, profile, r, landing, startTown);
+            (_p, _lib, _land, _roll, _profile, _r, _landing) = (p, lib, land, roll, profile, r, landing);
         }
 
         double Wrap(double v, double size) => (v % size + size) % size;
@@ -201,7 +219,6 @@ public sealed class RegionPlan
                 if (open[i]) _open.Add((Margin + i % cols * 240, Margin + i / cols * 240));
             if (_open.Count == 0) return;
             var towns = Hubs();
-            if (_startTown) StartCountry();
             foreach (var t in towns) Serve(t);
             Shanties(towns);
             Ports();
@@ -283,33 +300,6 @@ public sealed class RegionPlan
         }
 
         /// <summary>
-        /// A start world's first sight: the ruined town by the landing site (the planet lays that out itself) is a
-        /// town too, and has what it lived on standing in view beyond it.
-        /// </summary>
-        void StartCountry()
-        {
-            Region home = AddRegion(RegionKind.Town, _landing.X, _landing.Z, 1300);
-            home.Town = home.Index;
-            var options = _roll.Industry.Concat(_roll.Farm).Concat(_roll.Poi)
-                .Where(kv => !_lib.Family(kv.Key).Tags.Contains("settlement")).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.First().Value);
-            // One of the large works stands within a fair walk: the first big place of a game.
-            // (A city's lots are built by its planner, lot by lot, never as works on their own.)
-            var large = _roll.Named.Where(id => _lib.Family(id).Tags is var t && t.Contains("grand") && !t.Contains("city") && Stands(id)).OrderBy(id => id, StringComparer.Ordinal).ToList();
-            bool seated = false;
-            foreach (string id in large.OrderBy(_ => _r.Float()))
-                if (!seated && Spot(_landing.X, _landing.Z, 700, 1300, id) is { } near)
-                    seated = Add(id, near.X, near.Z, home, "landmark", "the works the old town by the landing lived on") != null;
-            // Rough country round the landing: the nearest level ground that will take one.
-            if (!seated)
-                foreach (string id in large)
-                    if (!seated && Spot(_landing.X, _landing.Z, 1300, 2600, id) is { } further)
-                        seated = Add(id, further.X, further.Z, home, "landmark", "the works the old town by the landing lived on") != null;
-            for (int n = seated ? 1 : 0; n < 2; n++)
-                if (Choose(options) is { } id && Spot(_landing.X, _landing.Z, 800, 1500, id) is { } s)
-                    Add(id, s.X, s.Z, home, "landmark", "what the old town by the landing lived on");
-        }
-
-        /// <summary>
         /// Shanty towns: survivors' shacks of salvage (the survivor hamlet's kit, laid out by the architect)
         /// where survivors would gather: round an old town's edge, by water, on the way in. One on a world
         /// where people survive, more where its fall left many with nothing and where it is poor; none
@@ -346,7 +336,7 @@ public sealed class RegionPlan
             var made = new List<(Region, PlannedPlace)>();
             int towns = Count("town"), hamlets = Count("hamlet");
             var spots = new List<(double X, double Z)>();
-            bool Far(double x, double z, double d) => spots.All(s => _p.Dist(s.X, s.Z, x, z) >= d) && _p.Dist(_landing.X, _landing.Z, x, z) >= (_startTown ? 1700 : 500);
+            bool Far(double x, double z, double d) => spots.All(s => _p.Dist(s.X, s.Z, x, z) >= d) && _p.Dist(_landing.X, _landing.Z, x, z) >= 500;
             var order = _open.OrderBy(o => _r.Float()).ToList();
             // A big town wants big flat ground: the middle of the open land first (counted by 720 m buckets: a big world has tens of thousands of open spots).
             var buckets = new Dictionary<(int, int), List<(double X, double Z)>>();

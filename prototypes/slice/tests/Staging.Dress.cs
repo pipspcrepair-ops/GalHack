@@ -34,7 +34,7 @@ public sealed partial class Staging
         Vector3 Near(double x, double z) => world.NearestCopy(new Vector3((float)x, 0f, (float)z), from);
         var pieces = d.Items.Select(it => (It: it, At: Near(it.X, it.Z))).Where(p => ((p.At - from) with { Y = 0f }).Length() < 4200f).ToList();
         var housed = new HashSet<InfraRoute>(world.Infra.Ruins.Where(f => f.Route != null && f.Family.Tags.Contains("house")).Select(f => f.Route));
-        var streets = world.Infra.Routes.Where(r => r.Kind != RouteKind.Rail && (housed.Contains(r) || world.StartTown?.Streets.Contains(r) == true)).ToList();
+        var streets = world.Infra.Routes.Where(r => r.Kind != RouteKind.Rail && housed.Contains(r)).ToList();
         // A world with no town's street in reach: its roads, whatever lies along them.
         bool InReach(InfraRoute r) => Enumerable.Range(0, r.Count).Any(k => ((Near(r.X[k], r.Z[k]) - from) with { Y = 0f }).Length() < 4000f);
         if (!streets.Any(InReach)) streets = world.Infra.Routes.Where(r => r.Kind != RouteKind.Rail).ToList();

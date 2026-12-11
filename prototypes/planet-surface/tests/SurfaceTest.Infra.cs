@@ -1143,57 +1143,6 @@ public partial class SurfaceTest
             $"no road painted on the ground far under a bridge or over a tunnel: {spanPainted} of {spans} points");
     }
 
-    // ---- the start: the edge of a ruined town -----------------------------------------------------
-
-    async Task StartTownChecks()
-    {
-        int worlds = 0, towns = 0, houses = 0, streets = 0, jams = 0, settlementsNear = 0, landmarks = 0, walkable = 0;
-        var notes = new List<string>();
-        {
-            foreach (var (a, seed) in new[] { (0, 31UL), (1, 32UL), (2, 33UL), (0, 34UL) })
-            {
-                var spec = PlanetSpec.Roll(seed, (Archetype)a, 0);
-                PlanetWorld w = Main.StartOf(spec, Main.Catalog);
-                worlds++;
-                StartTown town = w.StartTown;
-                if (town == null) { notes.Add($"no town on {spec.Archetype} {seed}"); continue; }
-                towns++;
-                houses += town.Houses.Count;                streets += town.Streets.Count;
-                if (w.Infra.Wrecks.Any(k => town.Streets.Contains(k.Route))) jams++;
-                // No living settlement within 1.5 km of the town's edge (where the bunker goes).
-                foreach (PoiSite p in w.Pois)
-                    if (p.Family.Tags.Contains("settlement") && Dist(w, p.Center.X, p.Center.Z, town.EdgeX, town.EdgeZ) < StartTown.NoSettlement) settlementsNear++;
-                // A place on the horizon, nobody's, 300 to 1,200 m from the edge.
-                double ld = Dist(w, town.Landmark.Center.X, town.Landmark.Center.Z, town.EdgeX, town.EdgeZ);
-                if (town.Landmark.Instance.State != PoiState.Active && ld >= 300 && ld <= 1200) landmarks++;
-                else notes.Add($"the landmark on {spec.Archetype} {seed} is {ld:F0} m off");
-                // Walkable 60 m out from the edge in at least three of eight directions (the slice's rule: dry, no rise over 1.2 m in 2 m).
-                int ways = 0;
-                for (int d = 0; d < 8; d++)
-                {
-                    double ang = d * Math.PI / 4;
-                    bool ok = true;
-                    float prev = w.Terrain.Natural(town.EdgeX, town.EdgeZ);
-                    for (double s = 2; s <= 60 && ok; s += 2)
-                    {
-                        double x = Mathx.WrapX(town.EdgeX + Math.Cos(ang) * s, w.Width), z = Mathx.Wrap(town.EdgeZ + Math.Sin(ang) * s, w.Height);
-                        float g = w.Terrain.Natural(x, z);
-                        ok = Math.Abs(g - prev) <= 1.2f && g > 1.5f && !w.Source.WaterSurfaceAt(x, z, out _);
-                        prev = g;
-                    }
-                    if (ok) ways++;
-                }
-                if (ways >= 3) walkable++;
-                else notes.Add($"only {ways} walkable ways from the edge on {spec.Archetype} {seed}");
-                await Frames(1);
-            }
-        }
-        Check(towns == worlds && houses >= towns * 6 && streets >= towns * 2 && jams == towns,
-            $"start worlds begin at a ruined town by the landing site: {towns} of {worlds} worlds, {houses} abandoned houses on {streets} streets, rusted cars on the main street of {jams}{(notes.Count > 0 ? "; " + string.Join("; ", notes.Take(3)) : "")}");
-        Check(settlementsNear == 0 && landmarks == towns && walkable == towns,
-            $"the town's edge keeps the start's rules: no living settlement within {StartTown.NoSettlement:F0} m ({settlementsNear}), a place nobody holds in view 300 to 1,200 m off ({landmarks} of {towns}), walkable 60 m in three of eight directions ({walkable} of {towns})");
-    }
-
     // ---- ports, and the people who tried to leave ---------------------------------------------------
 
     /// <summary>
@@ -1496,19 +1445,22 @@ public partial class SurfaceTest
     {
         int worlds = 0, cells = 0, closed = 0, moved = 0, surfaced = 0, buried = 0, unreached = 0, stations = 0, outfalls = 0, shallow = 0, tested = 0, spaces = 0, houses = 0;
         var notes = new List<string>();
+        var rand = new Random();
+        // Towns are asked of the roll before it is rolled (a hundred thousand lived there before the fall), on fresh worlds of three kinds.
+        var peopled = new BuildContext { Force = new PoiGenerator.Gen.WorldForce { Population = 5 } };
         {
-            foreach (var (a, seed) in new[] { (0, 31UL), (1, 32UL), (2, 33UL), (0, 34UL) })
+            foreach (Archetype a in new[] { Archetype.Temperate, Archetype.Arid, Archetype.Ice, Archetype.Temperate })
             {
-                var spec = PlanetSpec.Roll(seed, (Archetype)a, 0);
-                PlanetWorld w = Main.StartOf(spec, Main.Catalog);
+                var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), a, 0);
+                PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, peopled));
                 // Every town's own, each walked and dug the same.
-                if (w.Undergrounds.Count == 0) { notes.Add($"no underground on {spec.Archetype} {seed}"); continue; }
+                if (w.Undergrounds.Count == 0) { notes.Add($"no underground on {spec}"); continue; }
                 foreach (UnderTown under in w.Undergrounds)
                 {
                     worlds++;
                     UnderBuilt built = under.Built;
                     PlanetTerrainSource source = w.Source;
-                    if (UnderPlan.Metro(w.Profile.Before) != under.Scheme.HasMetro) notes.Add($"metro wrong for {w.Profile.Before} on {seed}");
+                    if (under.Scheme.Tech != w.Profile.Before || under.Scheme.HasMetro && !UnderPlan.Metro(w.Profile.Before)) notes.Add($"{under.Scheme.Tech} town{(under.Scheme.HasMetro ? " with a metro" : "")} on a {w.Profile.Before} world, {spec}");
                     stations += under.Scheme.Stations.Count;
                     outfalls += under.Scheme.Outfalls.Count;
                     spaces += built.Spaces.Count;
