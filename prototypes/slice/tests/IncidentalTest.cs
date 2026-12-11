@@ -77,12 +77,11 @@ public partial class IncidentalTest : Node
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList(); // the run's world and more of its kind
         // What the proofs need, asked of fresh rolls of the run's kind as the game builds them (a start's roll is any world's, and some never
-        // settle): the moon gone to, the first whose start system's moon has a town (the run's own if none has); and a start world with a town among those played.
+        // settle): the moon gone to, the first whose start system's moon has a town (a start with no moon in its orbit world is no roll for it: its set-up miss if none has); and a start world with a town among those played.
         WorldChoice toMoon = null, town = null;
-        foreach (int x in WithTown(MoonOf, _moonsRolled, w => toMoon = w)) yield return x;
-        foreach (int x in WithTown(StartOf, _startsRolled, w => town = w)) yield return x;
+        foreach (int x in WithTown(WorldChoice.Tested.WithMoon().Take(TownTries), MoonOf, _moonsRolled, w => toMoon = w)) yield return x;
+        foreach (int x in WithTown(WorldChoice.Tested.Rerolls().Take(TownTries), StartOf, _startsRolled, w => town = w)) yield return x;
         if (toMoon != null && !worlds.Contains(toMoon)) worlds[^1] = toMoon;
-        toMoon ??= worlds[0];
         if (town != null && !worlds.Contains(town)) worlds.Add(town);
         bool startTown = false;
         foreach (WorldChoice w in worlds)
@@ -149,12 +148,12 @@ public partial class IncidentalTest : Node
     }
 
     /// <summary>
-    /// The first of fresh rolls of the run's kind (its own first) whose world, built by <paramref name="build"/>, laid a town, the rule
-    /// read on each; each roll noted in <paramref name="rolled"/>; none found if none in <see cref="TownTries"/>.
+    /// The first of these <paramref name="rolls"/> whose world, built by <paramref name="build"/>, laid a town, the rule
+    /// read on each; each roll noted in <paramref name="rolled"/>; none found if none has.
     /// </summary>
-    IEnumerable<int> WithTown(Func<WorldChoice, (string Tag, PlanetWorld World)> build, List<string> rolled, Action<WorldChoice> found)
+    IEnumerable<int> WithTown(IEnumerable<WorldChoice> rolls, Func<WorldChoice, (string Tag, PlanetWorld World)> build, List<string> rolled, Action<WorldChoice> found)
     {
-        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(TownTries))
+        foreach (WorldChoice world in rolls)
         {
             Task<(string Tag, PlanetWorld World)> built = Task.Run(() => build(world));
             while (!built.IsCompleted) yield return 0;
@@ -296,7 +295,7 @@ public partial class IncidentalTest : Node
     IEnumerable<int> BareMoon()
     {
         var wanted = new Wanted("start system's moon with no stamps", tries: 40);
-        foreach (WorldChoice world in WorldChoice.Tested.Rerolls())
+        foreach (WorldChoice world in WorldChoice.Tested.WithMoon())
         {
             if (!wanted.Again) yield break;
             Task<PlanetWorld> built = Task.Run(() => PlacesStackTest.BuiltAhead(world, StartAt.Moon).World);

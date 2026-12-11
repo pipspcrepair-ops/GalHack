@@ -29,9 +29,6 @@ public sealed record Requirements
     /// <summary>Its anchor world's size, km, or null for a rolled one.</summary>
     public int? WidthKm { get; init; }
 
-    /// <summary>A vacuum moon in thruster reach of the anchor, holding the warp drive's materials and warp fuel, marked for them.</summary>
-    public bool VacuumMoon { get; init; }
-
     /// <summary>A ruined town by its anchor's landing site, the country round it quiet: no living settlement or blast site near, the strikes sparing it.</summary>
     public bool StartTown { get; init; }
 
@@ -49,7 +46,7 @@ public sealed record Requirements
     /// <summary>
     /// A new game's start (DESIGN, docs/solar-systems.md section 8): a G or K star at <paramref name="depth"/> (the rim unless a
     /// new game asked for deeper), its anchor the chosen kind (any its star suits when null), airless if <paramref name="vacuum"/>
-    /// or barren and with its kind's air if not, the chosen size, with a vacuum moon in thruster reach; a ruined town by the
+    /// or barren and with its kind's air if not, the chosen size; a ruined town by the
     /// landing in quiet country; and the sleepers' bunker, where every
     /// sleeper wakes (the start's one want: sleeper_bunker).
     /// </summary>
@@ -57,7 +54,7 @@ public sealed record Requirements
     {
         Stars = new[] { StarKind.YellowDwarf, StarKind.OrangeDwarf }, Depth = depth,
         Archetype = archetype, Variant = archetype == null ? null : variant, Airless = vacuum || archetype == Planets.Gen.Archetype.Barren,
-        WidthKm = widthKm, VacuumMoon = true, StartTown = true,
+        WidthKm = widthKm, StartTown = true,
         Places = new[] { Bunker },
     };
 

@@ -7,6 +7,7 @@ using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
 using PlanetSurface.Skies;
+using Slice.Game;
 using Slice.Orbit;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -358,7 +359,7 @@ public sealed partial class Staging
         Basis turn = o.Turn.ToBasis();
         foreach (Orbiter b in model.Bodies)
             GD.Print($"(body: {b.Name}, {b.Kind}, {b.Radius / 1000:F1} km, zone {b.Zone}, {b.Spec?.Archetype.ToString() ?? "-"}{(b.Spec != null ? " " + b.Spec.Variant + " on " + b.Spec.WidthKm + " km" : "")}, layer {sky.Surfaces.LayerOf(b)})");
-        Orbiter moon = model.FuelMoon, giant = model.Bodies.FirstOrDefault(b => b.Kind == OrbiterKind.GasGiant);
+        Orbiter moon = WorldChoice.MoonOf(_game.Place), giant = model.Bodies.FirstOrDefault(b => b.Kind == OrbiterKind.GasGiant);
         Orbiter planet = model.Bodies.Where(b => b.Kind == OrbiterKind.Planet && b.Parent == model.Star && b != model.Home).OrderBy(b => (model.Position(b, days) - model.Position(model.Home, days)).Length).First();
         foreach (var (tag, body, radii) in new (string, Orbiter, double[])[]
         {

@@ -224,7 +224,7 @@ public partial class PowerTest : Node
         PlanetSpec Spec(Archetype a, Modifier m, int km = 16) => PlanetSpec.Roll((ulong)Random.Shared.NextInt64(), a, 0, km, m.HasFlag(Modifier.Cratered) && PlanetSpec.Craters(a)) with { Modifiers = m };
         Check(DepositField.DriveKinds(Spec(Archetype.Barren, Modifier.Cratered, 8)).Contains(DepositKind.WarpFuel) && DepositField.DriveKinds(Spec(Archetype.Ice, Modifier.Cratered)).Contains(DepositKind.WarpFuel)
               && !DepositField.DriveKinds(Spec(Archetype.Temperate, Modifier.None)).Contains(DepositKind.WarpFuel) && !DepositField.DriveKinds(Spec(Archetype.Ice, Modifier.None)).Contains(DepositKind.WarpFuel),
-            "pentaxite lies on airless bodies only (the start's fuel moon is always one), not on a world with air, icy or living");
+            "pentaxite lies on airless bodies only, not on a world with air, icy or living");
         Check(DepositField.DriveKinds(Spec(Archetype.Ice, Modifier.None, 32)).Contains(DepositKind.Crystal), "fold crystal lies on the dangerous high-gravity worlds");
         Check(data.Power.Drives["warp-drive"].Item == cell.Id && data.Power.Drives["fold-drive"].Item == fold.Id, "the warp drive burns warp cells and the fold drive fold crystal, three fuels apart");
 

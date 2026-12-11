@@ -35,7 +35,7 @@ public partial class OrbitZone
     }
 
     /// <summary>
-    /// Adds a moon you can fly to (the first is the thruster moon), its surface made or to be made
+    /// Adds a moon you can fly to (the first is the nearest), its surface made or to be made
     /// (<paramref name="surface"/>, parked): its globe is painted from that surface's own map once it
     /// is there, and set up a piece a frame.
     /// </summary>

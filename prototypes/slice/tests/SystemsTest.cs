@@ -27,8 +27,8 @@ namespace Slice.Tests;
 /// you could land on, have bands, storms and spots and no ground; warp fuel lies on vacuum worlds only (as a
 /// deposit, plus loot in space places and ships), fold fuel on the dangerous high-gravity ones (plus ships), and
 /// the drives' materials with them: each drive's whole bill, walked down to ore, comes from its own worlds and is dug
-/// and made there (SystemsTest.Drives.cs); every system holds a high-gravity world; every start has a vacuum moon with
-/// enough warp fuel for a first jump; moons have no rings, and a ring's look follows the frost line and its
+/// and made there (SystemsTest.Drives.cs); every system holds a high-gravity world; a start system is any system (no moon is
+/// made for it, as the owner ruled 9 Dec); moons have no rings, and a ring's look follows the frost line and its
 /// giant's moons; every landable world holds what the cheapest flyer the recipe tree allows takes; and nothing
 /// marks a planet for a jump fuel. The rules on the systems' bodies run over thousands of systems; the ones
 /// that need a world's map over the first <see cref="Mapped"/>.
@@ -79,6 +79,7 @@ public partial class SystemsTest : Node
         Barren(systems);
         OneRecord(systems);
         Moons(systems);
+        StartMoons(systems);
         Planes(systems);
         Rings(systems);
         SunsAndGiants(systems);
@@ -88,7 +89,6 @@ public partial class SystemsTest : Node
         Memory("the systems made");
         List<Ground> ground = Survey(mapped);
         Memory($"{ground.Count} worlds' maps read");
-        StartMoons(ground);
         Fuels(ground);
         NoWaterOnBareWorlds(ground, mapped);
         DriveBills(ground);
@@ -112,7 +112,7 @@ public partial class SystemsTest : Node
     void MoonSpeeds(List<StarSystem> systems, List<double> daySeconds)
     {
         int moons = 0, fast = 0, unlocked = 0, years = 0, offYear = 0;
-        double fastest = 0, nearFrom = double.MaxValue, nearTo = 0, oldFrom = double.MaxValue, oldTo = 0, monthFrom = double.MaxValue, monthTo = 0;
+        double fastest = 0;
         for (int i = 0; i < systems.Count; i++)
         {
             StarSystem s = systems[i];
@@ -132,16 +132,9 @@ public partial class SystemsTest : Node
                     if (Math.Abs(b.Period / (StarSystem.TemperateYearDays * Math.Pow(b.Habitable, 1.5)) - 1) > 1e-9) offYear++;
                 }
             }
-            Orbiter near = s.FuelMoon;
-            if (near.Parent != s.Home) continue;
-            // The near moon's month as it was before the cap (rockMonth), for the record.
-            double was = 3.8 * Math.Pow(near.Orbit / s.Home.Radius / 16.0, 1.5), speed = Math.Tau * near.Orbit / (near.Period * daySeconds[i]);
-            nearFrom = Math.Min(nearFrom, speed); nearTo = Math.Max(nearTo, speed);
-            oldFrom = Math.Min(oldFrom, Math.Tau * near.Orbit / (was * daySeconds[i])); oldTo = Math.Max(oldTo, Math.Tau * near.Orbit / (was * daySeconds[i]));
-            monthFrom = Math.Min(monthFrom, near.Period); monthTo = Math.Max(monthTo, near.Period);
         }
         Check(moons > systems.Count && fast == 0,
-            $"moons: all {moons} go round their parents at {StarSystem.MoonSpeedCap:F0} m/s at most, fastest {fastest:F1} m/s ({fast} over); the near moon {nearFrom:F0}-{nearTo:F0} m/s on a {monthFrom:F2}-{monthTo:F2} day month (uncapped {oldFrom:F0}-{oldTo:F0} m/s)");
+            $"moons: all {moons} go round their parents at {StarSystem.MoonSpeedCap:F0} m/s at most, fastest {fastest:F1} m/s ({fast} over)");
         Check(unlocked == 0, $"moons: every one keeps one face to its parent, its day its month ({unlocked} did not)");
         Check(years > systems.Count && offYear == 0, $"moons: all {years} planets, giants and belts keep the year their distance gives ({offYear} did not)");
     }
@@ -174,15 +167,13 @@ public partial class SystemsTest : Node
         var total = new SortedDictionary<int, int>();
         var airless = new SortedDictionary<int, int>();
         var thick = new SortedDictionary<int, (float Min, float Max)>();
-        int fuelMoons = 0, fuelMoonsBare = 0, homeMoons = 0, homeMoonsBare = 0, kindsThinner = 0;
+        int homeMoons = 0, homeMoonsBare = 0, kindsThinner = 0;
         foreach (StarSystem s in systems)
             foreach (Orbiter b in Landable(s))
             {
                 if (b == s.Home) continue;
                 int w = b.Spec.WidthKm;
                 if (b.Parent == s.Home) { homeMoons++; homeMoonsBare += b.Spec.Airless ? 1 : 0; }
-                if (b == s.FuelMoon) { fuelMoons++; fuelMoonsBare += b.Spec.Airless ? 1 : 0; }
-                if (b == s.FuelMoon) continue; // made airless, so not in the size's odds
                 total[w] = total.GetValueOrDefault(w) + 1;
                 if (b.Spec.Airless)
                 {
@@ -205,10 +196,9 @@ public partial class SystemsTest : Node
         Check(falling, $"vacuum: the bigger the body the likelier it keeps its air ({rates})");
         bool inRange = thick.Count == 4 && thick.All(p => PlanetSpec.AirThicknessRanges[PlanetSpec.ClassOf(p.Key)] is var (low, high) && p.Value.Min >= low && p.Value.Max <= high);
         Check(inRange && kindsThinner == 0, $"air: every body's thickness inside its size's range ({string.Join(", ", thick.Select(p => $"{p.Key} km {p.Value.Min:F2} to {p.Value.Max:F2}"))}); the same world's air is denser made bigger ({kindsThinner} were not)");
-        Check(fuelMoons == systems.Count && fuelMoonsBare == fuelMoons, $"vacuum: every start's thruster moon is airless ({fuelMoonsBare} of {fuelMoons})");
         // The owner's bug (17 Nov): three small moons round a start world, every one with air. A start world's own
         // moons are smaller than it, so 8 km, and those are almost all airless.
-        Check(homeMoons > systems.Count / 2 && homeMoonsBare >= homeMoons * 0.92, $"vacuum: a start world's own moons are small and {homeMoonsBare} of {homeMoons} airless");
+        Check(homeMoons > systems.Count / 20 && homeMoonsBare >= homeMoons * 0.92, $"vacuum: a start world's own moons are small and {homeMoonsBare} of {homeMoons} airless");
     }
 
     // ---- 3. Moons: smaller than what they orbit; a giant's any size, with moons of their own -------------
@@ -358,18 +348,14 @@ public partial class SystemsTest : Node
 
     void DriveMaterials(List<StarSystem> systems)
     {
-        int faults = 0, warpWrong = 0, foldWrong = 0;
+        int faults = 0, foldWrong = 0;
         foreach (StarSystem s in systems)
         {
             if (s.Meets(Sets[s]) is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
-            foreach (Orbiter b in s.Bodies)
-            {
-                if (b.Deposits.Contains(PlanetSurface.Skies.Deposit.WarpDrive) && b.Spec is not { Airless: true }) warpWrong++;
-                if (b.Deposits.Contains(PlanetSurface.Skies.Deposit.FoldDriveMaterials) && b.Spec is not { HighGravity: true }) foldWrong++;
-            }
+            foldWrong += s.Bodies.Count(b => b.Deposits.Contains(PlanetSurface.Skies.Deposit.FoldDriveMaterials) && b.Spec is not { HighGravity: true });
         }
-        Check(faults == 0 && warpWrong == 0 && foldWrong == 0,
-            $"drives: in all {systems.Count} systems the start's thruster moon holds warp fuel and the warp drive's materials, and a dangerous high-gravity world a warp away the fold drive's ({faults} faults, {warpWrong} warp drive materials on a world with air, {foldWrong} fold drive materials on a light world)");
+        Check(faults == 0 && foldWrong == 0,
+            $"drives: in all {systems.Count} systems a start meets what it was made to carry, and the fold drive's materials are marked on dangerous high-gravity worlds only ({faults} faults, {foldWrong} fold drive materials on a light world)");
     }
 
     // ---- 3. Suns and gas giants -----------------------------------------------------------------------
@@ -416,29 +402,19 @@ public partial class SystemsTest : Node
         Check(heavyHome == 0, $"the start world itself is never the dangerous one ({heavyHome} were)");
     }
 
-    // ---- 7. A start has a vacuum moon with warp fuel for a first jump ----------------------------------------
+    // ---- 7. A start's moons are as any system rolls them -----------------------------------------------------
 
-    void StartMoons(List<Ground> ground)
+    /// <summary>
+    /// A start system is generated as any system is (owner, 9 Dec): no moon is made for it, so a start world may have no vacuum moon
+    /// in thruster reach (the old guarantee: within seven of the world's radii, past the world's own, and the sister of a giant's moon)
+    /// and the way off is whatever the galaxy rolled. Counted over the fresh starts.
+    /// </summary>
+    void StartMoons(List<StarSystem> systems)
     {
-        int moons = 0, noMoon = 0, notVacuum = 0, thin = 0, faults = 0, unreachable = 0;
-        long least = long.MaxValue;
-        foreach (Ground g in ground.Where(g => g.Body == g.System.FuelMoon))
-        {
-            moons++;
-            StarSystem s = g.System;
-            Orbiter moon = g.Body;
-            if (moon.Parent != s.Home && moon.Parent != s.Home.Parent) noMoon++;
-            if (moon.Spec is not { Airless: true }) notVacuum++;
-            double cells = g.Ore.GetValueOrDefault(DepositKind.WarpFuel);
-            least = Math.Min(least, (long)cells);
-            if (cells < FirstJumpCells || g.BiggestWarp < FirstJumpCells) thin++;
-            if (s.Meets(Sets[s]) is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
-            if ((s.Position(moon, 0) - s.Position(s.Home, 0)).Length > s.Home.Radius * (StarSystem.ThrusterReachRadii + 1.0) && moon.Parent == s.Home) unreachable++;
-        }
-        noMoon += Mapped - moons;
-        Check(noMoon == 0 && notVacuum == 0, $"start: every system has a vacuum moon to start from ({noMoon} none, {notVacuum} with air)");
-        Check(thin == 0, $"start: each of the {moons} moons holds warp fuel for a first jump ({FirstJumpCells} cells) in one deposit and the whole ({thin} too thin; the least {least} cells)");
-        Check(faults == 0 && unreachable == 0, $"start: the moon is within thrusters' reach and nothing else the design promises is missing ({faults} faults, {unreachable} out of reach)");
+        const double Reach = 8.0;
+        int near = systems.Count(s => s.Bodies.Any(b => b.Kind == OrbiterKind.Moon && b != s.Home && b.Spec is { Airless: true } && Slice.Worlds.WorldManager.Apart(s.Home, b) <= s.Home.Radius * Reach));
+        int inOrbit = systems.Count(s => Slice.Worlds.WorldManager.MoonsIn(Slice.Orbit.OrbitRules.Shared, s, s.Home).Any());
+        Check(near < systems.Count, $"start: a start is an ordinary system, no vacuum moon made for it: {near} of {systems.Count} fresh starts ({near * 100.0 / systems.Count:F1}%) have one within {Reach:F0} of their world's radii; {inOrbit} ({inOrbit * 100.0 / systems.Count:F1}%) have a moon in their world's orbit world");
     }
 
     /// <summary>What a deposit yields dug out, in ore: its sphere of ore at the terrain's radius, a dug cell giving 12 (the poorest grade, 0.6).</summary>
@@ -601,13 +577,14 @@ public partial class SystemsTest : Node
             if (!g.Dry) wet++;
             if ((g.Body.Spec.Archetype == Archetype.Ice || g.Body.Spec is { Archetype: Archetype.Barren, Variant: Archetypes.Icy }) && g.Ore.ContainsKey(DepositKind.Water)) ice++;
         }
-        // The same at the game's own resolution, on every start's moon (each map dropped once read).
-        var full = new bool[systems.Count];
-        System.Threading.Tasks.Parallel.For(0, systems.Count, i => full[i] = Dry(PlanetGenerator.Generate(systems[i].FuelMoon.Spec)));
+        // The same at the game's own resolution, on each system's smallest airless world (each map dropped once read).
+        List<PlanetSpec> bare8 = systems.Select(s => Landable(s).Where(b => b.Spec.Airless).MinBy(b => b.Spec.WidthKm)?.Spec).Where(p => p != null).ToList();
+        var full = new bool[bare8.Count];
+        System.Threading.Tasks.Parallel.For(0, full.Length, i => full[i] = Dry(PlanetGenerator.Generate(bare8[i])));
         wetOnes = full.Count(d => !d);
         Check(bare > 0 && wet == 0, $"no water: none of {bare} airless worlds has a sea, lake or river, or ground under the waterline ({wet} had) ; {withAir} worlds with air keep theirs ({watery} have some)");
         Check(watery > 0, "no water: the worlds with air still have their seas and rivers (the rule is the vacuum's alone)");
-        Check(wetOnes == 0, $"no water: and at the game's own resolution none of the {full.Length} start moons has any ({wetOnes} had)");
+        Check(full.Length > 0 && wetOnes == 0, $"no water: and at the game's own resolution none of the {full.Length} airless worlds made has any ({wetOnes} had)");
         Check(ice > 0, $"no water: ice deposits stay on airless ice worlds ({ice} such worlds had them)");
     }
 

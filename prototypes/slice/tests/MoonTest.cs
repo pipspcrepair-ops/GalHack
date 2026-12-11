@@ -22,15 +22,15 @@ namespace Slice.Tests;
 
 /// <summary>
 /// To the moon and down, headless, by the game's own controls: the sleeper builds the Skiff, flies
-/// it up out of the atmosphere, on out of high orbit to the start world's thruster moon (Empyrion's
-/// distances: a minute or two at a small vessel's top speed), the moon becoming the body below
+/// it up out of the atmosphere, on out of high orbit to the start world's nearest moon (a light one, in its orbit world: no
+/// moon is made for a start, so fresh starts of the run's kind are rolled by their place alone till one has it), the moon becoming the body below
 /// on the way (it carries the Skiff along in its reach), descends through the moon's own crossing onto its generated surface, and
 /// lands there on its gear. No loading screen anywhere: every crossing is the game's seamless one.
 ///
-/// It checks the system model's promise (a moon within thruster reach, a vacuum world), the flight
+/// It checks the start system meets what it carries and the moon's speed, the flight
 /// readout (no world altitude in open space: speed and the nearest body), that the moon never
 /// vanishes on the way (its far look hands over to its own globe, the two painted alike), the body below
-/// handed over, the crossing's mapping, the landing, the moon's world (its gravity, no air or weather,
+/// handed over, the crossing's mapping, the landing, the moon's world (its gravity, its own air or none,
 /// its sky the system seen from it), a stride on it stopping as on a planet, its markers its own,
 /// the climb back off it, the world the body below again, and frame times on the way out. Then
 /// the same down onto a second moon: every moon you can fly to has a surface of its own.
@@ -78,7 +78,8 @@ public partial class MoonTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "moon-test-zones") };
+        if (WorldChoice.Tested.WithMoon(light: 2).FirstOrDefault() is not { } world) yield break; // (no two light moons in the start world's orbit world: the set-up miss, failed by name)
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = world, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "moon-test-zones") };
         AddChild(_game);
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
@@ -118,28 +119,12 @@ public partial class MoonTest : Node
     {
         GD.Print("-- the moon in the system --");
         var model = _game.Surface.Planet.StarSystem;
-        var moon = model.FuelMoon;
-        double centre = (model.Position(moon, 0) - model.Position(model.Home, 0)).Length;
-        double home = model.Home.Radius;
-        double gap = centre - home - (_game.Surface.Physics.Zone.Ceiling + OrbitRules.Shared.Crossing.Band) - moon.Radius;
+        var moon = WorldChoice.MoonOf(_game.Place);
         Check(model.Meets(_game.Place.Set) == null, $"a start system: {model.Meets(_game.Place.Set) ?? "everything it promises"}");
-        Check(centre <= home * PlanetSurface.Skies.StarSystem.ThrusterMoonTo * 1.01 && gap is > 6000 and < 14000,
-            $"the thruster moon is {moon.Name}, {centre / 1000:F1} km from the world's centre ({centre / home:F1} radii): {gap / 1000:F1} km of open space from the top of the climb to its ground, Empyrion's 8.3 to 12.3 km");
-        Check(moon.Spec != null && moon.Spec.Airless, $"it is a vacuum world you can land on: {moon.Spec}");
-        double apart = WorldManager.Apart(model.Home, moon), reach = apart + WorldManager.ReachOf(OrbitRules.Shared, moon);
-        Check(WorldManager.Stays(OrbitRules.Shared, model.Home, moon),
-            $"the vacuum moon stays in the start world's orbit world, flown to: {apart / 1000:F1} km from it at most, its reach to {reach / 1000:F1} km, within the {OrbitRules.Shared.Space.ZoneRadius / 1000:F0} km edge (T2.10)");
-        // It goes round its world at no more than the system's cap, and over the turning world it moves slower than a
-        // vessel flies in space (checked once the Skiff is built, from its own handling), so it is caught in a short flight.
+        // It goes round its world at no more than the system's cap.
         double day = _game.Surface.Planet.Sky.DayMinutes * 60.0, round = Math.Tau * moon.Orbit / (moon.Period * day);
-        PlanetSurface.Skies.D3 Over(double t) => model.Orient(t).ToGlobe(model.Position(moon, t) - model.Position(model.Home, t));
-        _moonOverWorld = 0;
-        for (double t = 0; t < 2; t += 0.05) _moonOverWorld = Math.Max(_moonOverWorld, (Over(t + 0.001) - Over(t)).Length / (0.001 * day));
         Check(round <= StarSystem.MoonSpeedCap + 1e-6, $"it goes round the world at {round:F1} m/s, within the {StarSystem.MoonSpeedCap:F0} m/s every moon keeps to (a {moon.Period:F2} day month of {day / 60:F0} minute days)");
     }
-
-    /// <summary>The thruster moon's fastest over the turning world, m/s (the system's check).</summary>
-    double _moonOverWorld;
 
     // ---- Its light -----------------------------------------------------------------------------
 
@@ -174,11 +159,18 @@ public partial class MoonTest : Node
         Check(near > 0 && worst <= most + 0.05f, $"the moons in the sky are lit from the sun's true direction, the one the scene lights their globes by: {near} of {count} bodies near, the worst {worst:F2} degrees off ours, within the star's parallax from there ({most:F2})");
 
         // An eclipse on the clock: the moon's, or the first body's any shadow covers.
-        var bodies = new List<Orbiter> { m.FuelMoon };
-        bodies.AddRange(sky.Drawn.Select(d => d.Body).Where(b => b != m.FuelMoon && b.Kind != OrbiterKind.GasGiant));
+        Orbiter nearest = WorldChoice.MoonOf(_game.Place);
+        var bodies = new List<Orbiter> { nearest };
+        bodies.AddRange(sky.Drawn.Select(d => d.Body).Where(b => b != nearest && b.Kind != OrbiterKind.GasGiant));
         Orbiter dark = null;
         double full = -1, partial = -1;
         double Covered(Orbiter b, double t) => m.EclipseAt(t, m.Position(b, t), b).Covered;
+        bool DrawnAt(Orbiter b, double t)
+        {
+            Harness.Days(_game.Surface, t);
+            sky.Track();
+            return sky.Drawn.Any(e => e.Body == b);
+        }
         foreach (Orbiter b in bodies)
         {
             double t = now;
@@ -189,8 +181,8 @@ public partial class MoonTest : Node
                 if (covered > 0.4 && partial < 0) partial = t;
                 if (covered > 0.98) full = t;
             }
-            if (full >= 0) { dark = b; break; }
-            partial = -1;
+            if (full >= 0 && DrawnAt(b, full) && DrawnAt(b, partial)) { dark = b; break; } // (a body past the sky's slots at that moment is not drawn, so cannot be looked at)
+            (full, partial) = (-1, -1);
         }
         if (dark == null)
         {
@@ -229,8 +221,8 @@ public partial class MoonTest : Node
         // point by point as its edge crosses; how sharp the edge is goes by the caster: a far one's penumbra (the star's size
         // from the body, times the caster's distance) is wider than the body, a near one's narrower.
         double offDeep = Math.Abs(inside.Centre - Covered(dark, deep)), offEdge = Math.Abs(edge.Centre - Covered(dark, partial));
-        Check(inside.Mid > 0.9 && edge.Most - edge.Least > 0.1 && edge.Least < edge.Centre && edge.Centre < edge.Most && offDeep < 0.03 && offEdge < 0.03,
-            $"{Charts.Tidy(dark.Name)} goes dark in {Charts.Tidy(m.EclipseAt(deep, m.Position(dark, deep), dark).By?.Name ?? "nothing")}'s shadow {deep - now:F2} days on, drawn point by point: {inside.Mid:P0} of the sun hidden at its middle at the deepest; as the edge crosses it, {edge.Least:P0} to {edge.Most:P0} across the disc (umbra and penumbra); at its centre the sky's shadow and the system's agree within {Math.Max(offDeep, offEdge):P1}");
+        Check(inside.Centre > 0.9 && edge.Most - edge.Least > 0.1 && edge.Least < edge.Centre && edge.Centre < edge.Most && offDeep < 0.03 && offEdge < 0.03,
+            $"{Charts.Tidy(dark.Name)} goes dark in {Charts.Tidy(m.EclipseAt(deep, m.Position(dark, deep), dark).By?.Name ?? "nothing")}'s shadow {deep - now:F2} days on, drawn point by point: {inside.Centre:P0} of the sun hidden at its centre at the deepest ({inside.Mid:P0} on the face toward the eye, a far moon being wider than the umbra); as the edge crosses it, {edge.Least:P0} to {edge.Most:P0} across the disc (umbra and penumbra); at its centre the sky's shadow and the system's agree within {Math.Max(offDeep, offEdge):P1}");
         Harness.Days(_game.Surface, now);
         _game.ClockScale = 1;
         sky.Track();
@@ -272,11 +264,6 @@ public partial class MoonTest : Node
         AirCells.Give(_game);
         Check(_skiff?.Structure.Count == _game.StarterPlan.Count, $"the Skiff is built: {_skiff?.Structure.Count} of {_game.StarterPlan.Count} blocks");
         if (_skiff?.Structure.Count != _game.StarterPlan.Count) _skiff = null;
-        else
-        {
-            float top = _skiff.Stats.TopSpeedSpace;
-            Check(_moonOverWorld < top * 0.5, $"over the turning world the moon moves at {_moonOverWorld:F0} m/s at most, under half the Skiff's {top:F0} in space, so it is caught in a short flight");
-        }
     }
 
     // ---- Up and out ----------------------------------------------------------------------------
@@ -312,9 +299,11 @@ public partial class MoonTest : Node
         GD.Print("-- out to the moon --");
         Vessel v = _skiff;
         OrbitZone orbit = _game.Orbit;
+        foreach (int x in TowardTheMoon(_pilot, orbit, v)) yield return x; // over the limb, the moon ahead
+        foreach (int x in ToMakingRange(_pilot, orbit, v)) yield return x; // and on to where its surface is made
         for (int i = 0; i < 60 * 180 && (orbit.Moon?.Ready != true || _game.Spaceflight.MoonSurface?.Made == null); i++) yield return 0;
         Celestial moon = orbit.Moon;
-        Check(moon?.Ready == true && _game.Spaceflight.MoonSurface?.Made != null, $"the moon's surface was made off the main thread while you played, and its globe painted from it ({_clock.Elapsed.TotalSeconds:F0} s in)");
+        Check(moon?.Ready == true && _game.Spaceflight.MoonSurface?.Made != null, $"the moon's surface was made off the main thread as the Skiff came within reach of it, and its globe painted from it ({_clock.Elapsed.TotalSeconds:F0} s in)");
         if (moon?.Ready != true) yield break;
         EveryMoon();
         var farLook = System.Threading.Tasks.Task.Run(() => BodySurfaces.Paint(moon.Body)); // as the skies paint it from afar
@@ -361,12 +350,7 @@ public partial class MoonTest : Node
         _game.Spaceflight.SkyFrames = 0;
         float topSpeed = 0f;
         var watch = Stopwatch.StartNew();
-        IEnumerable<int> Route()
-        {
-            foreach (int x in TowardTheMoon(_pilot, orbit, v)) yield return x;
-            foreach (int x in _pilot.FlyTo(v, Above, 30f, 400f)) yield return x;
-        }
-        IEnumerator<int> fly = Route().GetEnumerator();
+        IEnumerator<int> fly = _pilot.FlyTo(v, Above, 30f, 400f).GetEnumerator(); // from where its surface was made, on
         while (fly.MoveNext())
         {
             tick++;
@@ -423,8 +407,8 @@ public partial class MoonTest : Node
                                               && WorldManager.Stays(OrbitRules.Shared, model.Home, b));
         List<Celestial> moons = _game.Orbit.Moons.ToList();
         string Of(Celestial c) => $"{c.Name}: {c.Body.Spec.Archetype}{(c.Body.Spec.Airless ? ", cratered, no air" : ", air")}, {c.Body.Spec.WidthKm} km, {c.Surface.Physics.Zone.Strength:F1} m/s²{(c.Surface.Making ? "" : ", not made yet")}";
-        Check(moons.Count == inReach && moons[0] == _game.Orbit.Moon && moons.All(c => c.Surface is { IsOtherBody: true } s && s.Spec == c.Body.Spec && s.MakeLater == (c != moons[0])),
-            $"every moon that stays in this world is a body here with a surface of its own from its own spec, the thruster moon's made from the start, every other one's as you come near ({moons.Count} of {inReach}: {string.Join("; ", moons.Select(Of))})");
+        Check(moons.Count == inReach && moons[0] == _game.Orbit.Moon && moons.All(c => c.Surface is { IsOtherBody: true } s && s.Spec == c.Body.Spec && s.MakeLater),
+            $"every moon that stays in this world is a body here with a surface of its own from its own spec, each made as you come near ({moons.Count} of {inReach}: {string.Join("; ", moons.Select(Of))})");
     }
 
     /// <summary>
@@ -491,6 +475,16 @@ public partial class MoonTest : Node
     }
 
     /// <summary>Out over the world's limb on the moon's side first, if the world stands between: the moon may be over its far side.</summary>
+    /// <summary>On from the world's limb straight at the nearest moon, to two thirds of the range its surface is made at (the eye within that of its ground).</summary>
+    internal static IEnumerable<int> ToMakingRange(Pilot pilot, OrbitZone orbit, Vessel v)
+    {
+        Celestial moon = orbit.Moon;
+        float within = orbit.Rules.Space.MakeMoonWithin * 0.67f;
+        Vector3 Stand() => moon.Centre + (v.Body.Position.ToGodot() - moon.Centre).Normalized() * (moon.GlobeRadius + within);
+        if (v.Body.Position.ToGodot().DistanceTo(moon.Centre) > moon.GlobeRadius + within)
+            foreach (int x in pilot.FlyTo(v, Stand, 300f, 400f, through: true)) yield return x;
+    }
+
     internal static IEnumerable<int> TowardTheMoon(Pilot pilot, OrbitZone orbit, Vessel v)
     {
         Celestial home = orbit.Home;
@@ -630,7 +624,7 @@ public partial class MoonTest : Node
         var climb = new ClimbWatch(_game, v);
         foreach (int x in _drive.Harness.Climb(climb.Tick)) yield return x;
         Check(climb.CrossedIn <= ClimbWatch.Within && _game.Spaceflight.Crossings.Count == crossings + 1 && _game.Spaceflight.Here == _game.Orbit.Moon,
-            $"the climb off the moon crossed back into orbit within {ClimbWatch.Within:F0} s, the moon still the body below: {climb}");
+            $"the climb off the moon crossed back into orbit within {ClimbWatch.Within:F0} s, the moon still the body below: {climb} ({_game.Spaceflight.Crossings.Count - crossings} crossing(s), the body below {_game.Spaceflight.Here?.Name}; {v.Body.Position.ToGodot().DistanceTo(_game.Orbit.Moon.Centre):F0} m from {_game.Orbit.Moon.Name}'s centre, its reach {_game.Orbit.Moon.Reach:F0})");
         if (!_game.InOrbit) yield break;
         Check(_game.Spaceflight.Crossings[^1].Audit.Count == 0, "nothing lost or doubled on the way up");
         // On over the band's top and back toward the world, round the moon if it stands between.

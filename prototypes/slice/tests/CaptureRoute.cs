@@ -235,9 +235,7 @@ public partial class CaptureRoute : Node
     // ---- The world --------------------------------------------------------------------------------------------------------------
 
     /// <summary>The moon of the start world that stays in its orbit world (the nearest with ground), or null.</summary>
-    static Orbiter MoonOf(StarSystem m) => m.Bodies
-        .Where(b => b.Kind == OrbiterKind.Moon && b.Parent == m.Home && b.Spec is { HighGravity: false } && WorldManager.Stays(OrbitRules.Shared, m.Home, b))
-        .OrderBy(b => b.Orbit).FirstOrDefault();
+    static Orbiter MoonOf(StarSystem m) => WorldManager.MoonsIn(OrbitRules.Shared, m, m.Home).FirstOrDefault(WorldChoice.Light);
 
     /// <summary>The run's world, or the first of its kind's rolls from it with such a moon (each roll printed); none in 40 fails the route.</summary>
     static WorldChoice RollMoon()

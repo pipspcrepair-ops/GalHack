@@ -171,8 +171,8 @@ public partial class GalaxyTest : Node
     /// <summary>
     /// The start (T2.9, docs/solar-systems.md): for every kind of world a player can choose (each world-layer type the
     /// generator makes) and a vacuum start, each on its own fresh seed, the game's start is a rim star of G or K, out at
-    /// an arm's tip, its system carrying the start's set and meeting it: its world the kind, air and size chosen, a vacuum
-    /// moon in thruster reach with the warp drive's materials, the fold drive's and the capital ship's a warp away. That
+    /// an arm's tip, its system carrying the start's set and meeting it: its world the kind, air and size chosen, and what every
+    /// system holds (no moon is made for it). That
     /// system is the one the galaxy gives that star (built again from the galaxy alone), and another rim G or K star's
     /// system, carrying the same set, meets it too.
     /// </summary>

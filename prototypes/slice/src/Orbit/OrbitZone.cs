@@ -52,10 +52,10 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>The start world as a body of this zone: its globe, its frame, its surface.</summary>
     public Celestial Home { get; }
 
-    /// <summary>The start world's moon within reach of thrusters, once it is being made (null till then): the first of the moons.</summary>
+    /// <summary>The start world's nearest moon in this orbit world (null if it has none): the first of the moons.</summary>
     public Celestial Moon { get; private set; }
 
-    /// <summary>Every moon with ground in the zone, the thruster moon first.</summary>
+    /// <summary>Every moon with ground in the zone, the nearest first.</summary>
     public IEnumerable<Celestial> Moons => Bodies.Where(c => !c.IsHome);
 
     /// <summary>Every body with ground in the zone, the start world first.</summary>
