@@ -40,10 +40,7 @@ public partial class WorldManager
     {
         SurfaceZone s = Game.Surface;
         (Home.Light, Home.Stars, Home.Surfaces) = (s.Planet.Sky, s.Sky.Stars, s.Sky.Surfaces);
-        float altitude = Rules.OrbitAltitude(s.Planet.Sky.Air.Kind.ToString());
-        s.Physics.Zone.Ceiling = altitude;
-        s.Stuck.Ceiling = altitude;
-        GD.Print($"orbit starts at {altitude:F0} m on this world ({s.Planet.Sky.Air.Kind} air, highest ground {s.Planet.Map.Elevation.Max():F0} m)");
+        GD.Print($"orbit starts at {s.Physics.Zone.Ceiling:F0} m on this world ({s.Planet.Sky.Air.Kind} air, highest ground {s.Planet.Map.Elevation.Max():F0} m)");
     }
 
     /// <summary>
@@ -92,7 +89,7 @@ public partial class WorldManager
         SurfaceZone home = Game.Surface;
         StarSystem model = home.Planet.StarSystem;
         if (orbit.Moon != null) return;
-        float ceiling = Rules.OrbitAltitude("default");
+        float ceiling = PlanetSurface.World.BreathingRule.Shared.Climate.AirCeiling;
         foreach (Orbiter moon in MoonsIn(Rules, model, model.Home)) orbit.AddMoon(moon, BodyZone(moon, Home, now: false), ceiling);
     }
 
@@ -120,7 +117,7 @@ public partial class WorldManager
     /// stand in another's world by, or to be flown to.
     /// </summary>
     public static float ReachOf(OrbitRules rules, Orbiter b) => b.Spec == null ? float.PositiveInfinity
-        : OrbitZone.GlobeRadiusOf(b.Spec.WidthMeters, rules) + rules.OrbitAltitude("default") + rules.Crossing.Band - b.Spec.Sea.Level + rules.Space.ReachPast;
+        : OrbitZone.GlobeRadiusOf(b.Spec.WidthMeters, rules) + PlanetSurface.World.BreathingRule.Shared.Climate.AirCeiling + rules.Crossing.Band - b.Spec.Sea.Level + rules.Space.ReachPast;
 
     /// <summary>A body stays in the orbit world of another while it, and its reach, never stand farther from it than the zone's radius.</summary>
     public static bool Stays(OrbitRules rules, Orbiter world, Orbiter b) => Apart(world, b) + ReachOf(rules, b) <= rules.Space.ZoneRadius;
@@ -175,7 +172,6 @@ public partial class WorldManager
     SurfaceZone BodyZone(Orbiter body, SystemInPlay system, bool now)
     {
         SurfaceZone home = Game.Surface;
-        float ceiling = Rules.OrbitAltitude("default");
         var zone = new SurfaceZone
         {
             Name = Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings, Game = Game, Data = home.Data, Spec = body.Spec, Context = new BuildContext { Share = system.ShareFor(body) }, SkySurfaces = system.Surfaces, Body = body,
@@ -183,10 +179,8 @@ public partial class WorldManager
         };
         AddWorld(zone);
         Mute(zone);
-        zone.Physics.Zone.Ceiling = ceiling;
         zone.Built += () =>
         {
-            zone.Stuck.Ceiling = ceiling;
             LightBodies(zone);
             Mute(zone);
             GD.Print($"{Charts.Tidy(body.Name)} is made: {body.Spec}, gravity {zone.Physics.Zone.Strength:F1} m/sÃ‚Â²");
@@ -208,7 +202,7 @@ public partial class WorldManager
         Orbiter root = making.Root;
         SystemInPlay system = SystemOf(root);
         StarSystem model = system.System;
-        float ceiling = Rules.OrbitAltitude("default");
+        float ceiling = PlanetSurface.World.BreathingRule.Shared.Climate.AirCeiling;
         OrbitZone orbit;
         if (root.Spec != null)
         {

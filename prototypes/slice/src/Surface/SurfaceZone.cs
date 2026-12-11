@@ -176,7 +176,7 @@ public partial class SurfaceZone : Node3D
     /// dressing for a place's height and, through the suit, the visor. (T4.4 puts the sealed volume a point is in ahead of the
     /// world's air, in this same call.)
     /// </summary>
-    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y, Physics.Zone.Ceiling)), Toxic);
+    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y)), Toxic);
 
     /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
     public bool Breathable => AirAt(new Vector3(0f, Spec.Sea.Level, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
@@ -291,7 +291,7 @@ public partial class SurfaceZone : Node3D
 
         Physics = new PhysicsWorld(Data.Physics);
         Physics.Zone.Strength = WorldRules.Gravity;
-        Physics.Zone.Ceiling = Data.Rules.Planet.Ceiling;
+        Physics.Zone.Ceiling = WorldRules.AirCeiling; // the world's own crossing, from its making on
         Host = new PhysicsHost(Physics);
         AddChild(Host);
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
