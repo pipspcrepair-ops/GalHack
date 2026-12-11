@@ -215,3 +215,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 ## 11 Dec
 
 - On Empyrion's capital ships having a bridge high on a decked hull, which ship-forms.md ruled out: "look, it's fine, ships can have that, it just isn't supposed to be the default for every ship wreck out there"
+- Asked whether a ruin collapse may cut a town's underground tunnels in two (the Director: "whether a collapse may do that is a design call"): "honestly that sounds ok"

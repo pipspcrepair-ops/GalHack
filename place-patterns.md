@@ -237,26 +237,35 @@ DESIGN.md's "Ruins fit their world's air" sets the rule: on airless, poisonous, 
 - Habitation pods are round or octagonal, 14 to 24 m across, 3 to 6 per site; a dome hall is 30 to 35 m across. Floor to floor is 4 to 6 m in pods and 8 to 10 m in cores and big halls.
 - Bunker-first sites put a small hut or dome (4 x 4 to 5 x 4 m) over a shaft, with most of the volume underground: the first buried level 5 to 10 m down, levels 5 to 7 m apart, about 3 m ceilings below ground.
 
-**Empyrion's places on airless worlds (measured).** Of Empyrion's place groups on planets and moons, 186 appear on both breathable and airless or poisonous worlds, 283 only on breathable ones, and 68 only on airless or poisonous ones. So Empyrion mostly reuses one set of places everywhere. The 41 lived-in places found only on airless worlds (mining hubs and outposts, research camps, a lava shelter, moon outposts and shipyards, a prison, settlements on ice) compare with 150 civil places that appear on any world:
+**Empyrion's places on airless and poisonous worlds (measured).** Of Empyrion's place groups on planets and moons, 186 appear on both breathable and airless or poisonous worlds, 283 only on breathable ones, and 68 only on airless or poisonous ones: 22 only on airless worlds, 40 only on poisonous ones (unbreathable air, lava worlds among them) and 6 on both. So Empyrion mostly reuses one set of places everywhere. The lived-in places among them compare with 150 civil places that appear on any world:
 
-| | Airless-only places | Civil places (any world) |
-|---|---|---|
-| Footprint (median, blocks read as 1 m cells) | 36 x 35 m | 35 x 33 m |
-| Blocks (median) | 7,200 | 2,800 |
-| Fill of the bounding box | 29% | 20% |
-| Windows per 1,000 blocks | 12 | 38 |
-| Doors per 1,000 blocks | 3.0 | 4.5 |
-| Lights per 1,000 blocks | 2.3 | 4.0 |
-| Places with no windows | 5 of 41 | 10 of 150 |
+| | Airless only | Poisonous only | Civil places (any world) |
+|---|---|---|---|
+| Places measured | 18: moon outposts and shipyards, settlements on ice, a research camp, military bases, miners | 24: mining hubs, drill sites and mines, pirate bases, a prison, a lava shelter, a trading post | 150 |
+| Footprint (median, blocks read as 1 m cells) | 49 x 43 m | 32 x 35 m | 35 x 33 m |
+| Blocks (median) | 7,300 | 6,900 | 2,800 |
+| Fill of the bounding box | 20% | 34% | 20% |
+| Windows per 1,000 blocks | 22 | 12 | 38 |
+| Doors per 1,000 blocks | 3.1 | 3.3 | 4.5 |
+| Lights per 1,000 blocks | 1.9 | 2.9 | 4.0 |
+| Places with no windows | 4 of 18 | 1 of 24 | 10 of 150 |
 
-Some airless places come as their own variants, named for having no oxygen (a mine and a mining outpost). The sealed place is not a different footprint: it is the same size of place, built heavier and more closed, with a third of the windows and fewer doors per block.
+One outpost appears in both columns: it is placed by an airless group and a poisonous one. Some poisonous-world places come as their own variants, named for having no oxygen (two mines and a mining outpost).
+
+Both kinds are bigger in blocks than an open place and more closed: fewer windows and doors per block. They differ in how: airless places are larger in footprint at the same fill, with about 60% of an open place's windows; poisonous places are the same footprint, much heavier (34% fill) and keep only a third of the windows. The poisonous set leans to mines and drill sites, which are heavy anyway, so part of that weight is their kind, not their air.
 
 **Rules for sealed places, when they are built.**
-- **S1, same kit, closed.** A sealed settlement uses the same place kinds and sizes as an open one on its tech level, built from sealed parts: modules, pods, domes and buried halls joined by tubes and tunnels, never open streets. Solid walls about one and a half times as heavy, a third of the windows, and fewer doors.
+- **S1, same kit, closed.** A sealed settlement uses the same place kinds and sizes as an open one on its tech level, built from sealed parts: modules, pods, domes and buried halls joined by tubes and tunnels, never open streets. Fewer windows (about 60% of an open place's on airless worlds, a third on poisonous ones) and fewer doors; on poisonous worlds walls about one and a half times as heavy.
 - **S2, locks at every way in.** Every way in from outside is two doors in series with a small lobby (about 2 x 2 to 3 x 3 m); every module or pod has a second way out. Doors open by hand (no locks, DESIGN.md section 16).
 - **S3, a spine.** Modules join along a line, round a hub, or as a cluster round a plaza dome, by tubes or tunnels about 2 to 4 m wide; never a scatter of separate buildings with open air between.
 - **S4, a breach takes the outside air** (DESIGN.md). A breached module is open to the world's air, and its doors in series are what keep the rest sealed; space-pois.md's states for pressure doors (open, shut, shut with people behind, welded) and its vacuum rule (nothing that breathes roams in vacuum) apply on the ground too.
 - **S5, what is above shows what is below.** On airless worlds most of a place may be buried: a hut, dome or lock over a shaft or ramp, with levels 5 to 7 m apart below it.
+- **S6, scales, the same as open settlements (M1, M2).** The table above measures single places, one blueprint each (35 to 50 m across); Empyrion has no sealed towns or cities, and its largest sealed-world places are 70 to 90 m across. A sealed settlement is laid on the same 150 m street tiles as an open one, by one plan (no second path), with each tile built sealed:
+  - **a tile** is a cluster of 3 to 7 pods, modules or domes (14 to 100 m across) round a plaza dome, joined by tubes and tunnels about 2 to 4 m wide where an open tile has its streets;
+  - **tiles join** by buried streets and tunnels along the open plan's roads, part of the town's underground (F66), with a lock wherever one comes up at the surface;
+  - **an outpost** is one walled block or a line of modules, 20 to 65 m (Empyrion's colonies; the Antarctic stations);
+  - **a hamlet** (2 to 6 tiles) is a few clusters; **a town** (7 to 15 tiles, 0.5 to 0.8 km) many clusters round one larger plaza dome;
+  - **a city** (15 to 40 tiles, up to 1.2 km) adds city pieces: an arcology (60 to 200 m tall, a central atrium, bridges every third floor, lifts every 40 m or so), a biosphere (a habitat block with biome pods round it, up to about 1.3 ha under cover), or a ring of districts most of whose volume is buried, under huts and domes.
 
 ---
 
