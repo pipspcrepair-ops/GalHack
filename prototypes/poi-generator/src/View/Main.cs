@@ -78,7 +78,7 @@ public partial class Main : Node3D
         AddChild(_stageRoot);
         BuildHud();
         BuildAerial();
-        _family = Library.Families.FindIndex(f => f.Id == "vharn_outpost");
+        _family = Library.Laid.FindIndex(f => f.Id == "vharn_outpost");
         SetMode(Mode.Aerial);
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
@@ -115,14 +115,14 @@ public partial class Main : Node3D
     /// <summary>Shows one place in the inspector stage. Screenshots and the aerial view use this.</summary>
     public void Inspect(string familyId, int variant, Rarity rarity, PoiState state, ulong spawnSeed, ulong? customSeed = null, Biome? biome = null)
     {
-        _family = Library.Families.FindIndex(f => f.Id == familyId);
+        _family = Library.Laid.FindIndex(f => f.Id == familyId);
         _variant = variant;
         _rarity = rarity;
         _state = state;
         _spawnSeed = spawnSeed;
         _useCustom = customSeed != null;
         _customSeed = customSeed ?? 0;
-        _biome = biome ?? Library.Families[_family].Biomes[0];
+        _biome = biome ?? Library.Laid[_family].Biomes[0];
         Rebuild();
         SetMode(Mode.Inspect);
     }
@@ -130,9 +130,9 @@ public partial class Main : Node3D
     /// <summary>Shows a place spawned elsewhere (a city lot from its planner's hints, a spawn on a given world) in the inspector stage.</summary>
     public void Show(PoiInstance poi)
     {
-        _family = Library.Families.FindIndex(f => f.Id == poi.Family.Id);
+        _family = Library.Laid.FindIndex(f => f.Id == poi.Family.Id);
         _state = poi.State;
-        _biome = Library.Families[_family].Biomes[0];
+        _biome = Library.Laid[_family].Biomes[0];
         _given = poi;
         Rebuild();
         _given = null;
@@ -150,7 +150,7 @@ public partial class Main : Node3D
     void Rebuild()
     {
         foreach (Node n in _stageRoot.GetChildren()) n.QueueFree();
-        var family = Library.Families[_family];
+        var family = Library.Laid[_family];
         var poi = _given ?? PoiFactory.Generate(Library, family, _variant, _rarity, _state, _spawnSeed, _useCustom ? _customSeed : null);
         var ground = Look.ToColor(Look.Ground(_biome));
         Stage = PoiView.Build(poi, _biome, new PoiView.Options(), (x, z) => ground);
@@ -297,7 +297,7 @@ public partial class Main : Node3D
         }
         else if (CurrentMode == Mode.Inspect)
         {
-            var families = Library.Families;
+            var families = Library.Laid;
             switch (key.PhysicalKeycode)
             {
                 case Key.F:

@@ -23,7 +23,7 @@ public partial class OccupantTest
     {
         GD.Print("-- crawlers in places nobody marked --");
         var flavour = _lib.Families.Where(f => f.Id.StartsWith("flavour_", StringComparison.Ordinal)).ToList();
-        var marked = _lib.Families.Except(flavour).ToList();
+        var marked = _lib.Laid.Except(flavour).ToList();
         int places = 0, keptPlaces = 0, keptWith = 0, crawlers = 0, forbidden = 0, forbiddenWorlds = 0, harmful = 0, floating = 0, settled = 0;
         int asRuins = 0, asLived = 0, ruinMore = 0, ruinFewer = 0;
         string fewerExample = "";

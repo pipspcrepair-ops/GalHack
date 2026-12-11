@@ -190,7 +190,7 @@ public static class Placement
     static void PlaceSome(PoiLibrary lib, PlanetMap map, SystemContext sys, PlayerKnowledge knowledge, Rng rng,
         List<PlacedPoi> placed, Rarity rarity, int count)
     {
-        var families = lib.Families.Where(f => f.Rarity == rarity).ToList();
+        var families = lib.Laid.Where(f => f.Rarity == rarity).ToList();
         for (int n = 0; n < count; n++)
         {
             // Try families in a random order until one has an unused layout and somewhere to go.

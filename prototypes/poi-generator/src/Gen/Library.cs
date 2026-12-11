@@ -41,6 +41,8 @@ public sealed class PoiLibrary
 {
     public Dictionary<string, Kit> Kits = new();
     public List<FamilyDef> Families = new();
+    /// <summary>The families the poi factory lays out (<see cref="FamilyDef.Laid"/>): the ones to ask it for a layout. <see cref="Families"/> also holds those the world build lays out itself.</summary>
+    public List<FamilyDef> Laid => Families.Where(f => f.Laid).ToList();
     public Dictionary<string, List<EnemyDef>> Rosters = new();
     public List<LootItem> Loot = new();
     public Dictionary<string, RoomDef> Rooms = new();

@@ -105,9 +105,9 @@ public partial class FurnitureTest : Node
     {
         var all = new List<Room>();
         made = 0;
-        var held = _lib.Families.Where(f => OccupancyLayer.Applies(f, PoiState.Abandoned)).ToList();
-        var settled = _lib.Families.Where(f => f.Tags.Contains("settlement")).ToList();
-        var any = _lib.Families.ToList();
+        var held = _lib.Laid.Where(f => OccupancyLayer.Applies(f, PoiState.Abandoned)).ToList();
+        var settled = _lib.Laid.Where(f => f.Tags.Contains("settlement")).ToList();
+        var any = _lib.Laid;
         for (int w = 0; w < 3; w++)
         {
             ulong seed = Seed();

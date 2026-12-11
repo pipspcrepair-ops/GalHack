@@ -148,6 +148,8 @@ public sealed class FamilyDef
     public string? Lesser;
 
     public Generator Generator => Buried ? Generator.Siting : Site != null || Types.Count > 0 ? Generator.Site : Program != null ? Generator.Building : Generator.Kit;
+    /// <summary>Whether the poi factory lays the family out: every family but those the world build lays out itself (<see cref="Generator.Siting"/>).</summary>
+    public bool Laid => Generator != Generator.Siting;
 
     /// <summary>The rosters.txt section its defenders come from; the faction id unless set.</summary>
     public string Roster

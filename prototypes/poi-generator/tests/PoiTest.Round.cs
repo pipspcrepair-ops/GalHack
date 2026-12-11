@@ -86,7 +86,7 @@ public partial class PoiTest
         double worst = 0;
         string worstAt = "";
         var shares = new List<double>();
-        foreach (FamilyDef fam in _lib.Families.Where(f => !f.Tags.Contains("city") && !f.Space))
+        foreach (FamilyDef fam in _lib.Laid.Where(f => !f.Tags.Contains("city") && !f.Space))
         {
             PoiInstance inst;
             try

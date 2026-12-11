@@ -34,7 +34,7 @@ public partial class PoiTest
         var rows = new List<(string Id, double Area, List<double> Build, List<double> Mesh)>();
         var layouts = new List<double>();
         bool warm = false;
-        foreach (FamilyDef f in _lib.Families)
+        foreach (FamilyDef f in _lib.Laid)
         {
             var build = new List<double>();
             var mesh = new List<double>();
@@ -70,6 +70,6 @@ public partial class PoiTest
             GD.Print($"      {r.Id}: {r.Area:F0} | {Median(r.Build):F0}/{r.Build.Max():F0} | {Median(r.Mesh):F0}/{r.Mesh.Max():F0} | {(Median(r.Build) + Median(r.Mesh)) / Math.Max(0.01, r.Area / 10000):F0}");
         var all = rows.SelectMany(r => r.Build.Zip(r.Mesh, (b, m) => b + m)).ToList();
         GD.Print($"    every type: build+mesh median {Median(all):F0} ms, worst {all.Max():F0} ms; build median {Median(rows.SelectMany(r => r.Build).ToList()):F0} ms (of it the layout {Median(layouts):F0} ms, worst {layouts.Max():F0} ms), mesh median {Median(rows.SelectMany(r => r.Mesh).ToList()):F0} ms");
-        Check(rows.Count == _lib.Families.Count, $"every type of place measured: {rows.Count} of {_lib.Families.Count}");
+        Check(rows.Count == _lib.Laid.Count, $"every type of place measured: {rows.Count} of {_lib.Laid.Count}");
     }
 }

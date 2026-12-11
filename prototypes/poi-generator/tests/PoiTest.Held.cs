@@ -32,7 +32,7 @@ public partial class PoiTest
         void Fault(string kind, string where) { if (!faults.TryGetValue(kind, out var l)) faults[kind] = l = new(); l.Add(where); }
         int places = 0, cased = 0;
         var sizes = new List<int>();
-        foreach (FamilyDef f in _lib.Families.Where(f => f.Program != null && _lib.Programs[f.Program].Bands.Values.SelectMany(b => b).Any(d => d.Room == "core-vault")))
+        foreach (FamilyDef f in _lib.Laid.Where(f => f.Program != null && _lib.Programs[f.Program].Bands.Values.SelectMany(b => b).Any(d => d.Room == "core-vault")))
             for (int i = 0; i < 8; i++)
             {
                 TechLevel tech = f.Techs.Count > 0 ? WorldProfile.Parse(f.Techs[rand.Next(f.Techs.Count)]) : (TechLevel)rand.Next(3);
