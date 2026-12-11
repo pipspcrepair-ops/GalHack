@@ -19,10 +19,10 @@ namespace Slice.Orbit;
 /// </summary>
 public partial class OrbitZone
 {
-    /// <summary>The radius of a body's globe from its map's width, m: true scale, as the start world's.</summary>
+    /// <summary>The radius of a body's globe from its map's width, m: true scale, as the orbit world's.</summary>
     public static float GlobeRadiusOf(double width, OrbitRules rules) => (float)(width / (2 * Math.PI) * rules.Globe.RadiusScale);
 
-    /// <summary>A body's sizes in the zone, from its map: true scale, as the start world's.</summary>
+    /// <summary>A body's sizes in the zone, from its map: true scale, as the orbit world's.</summary>
     void Size(Celestial c, double width, double height, float ceiling, float sea)
     {
         c.GlobeRadius = GlobeRadiusOf(width, Rules);
@@ -31,7 +31,7 @@ public partial class OrbitZone
         c.Ceiling = ceiling;
         c.ShellRadius = c.RadiusFor(ceiling - Rules.Crossing.Gap);
         c.Map = new GlobeMap(width, height, c.GlobeRadius);
-        c.Reach = c.IsHome ? float.PositiveInfinity : c.RadiusFor(ceiling + Rules.Crossing.Band) + Rules.Space.ReachPast;
+        c.Reach = c.IsOrbitBody ? float.PositiveInfinity : c.RadiusFor(ceiling + Rules.Crossing.Band) + Rules.Space.ReachPast;
     }
 
     /// <summary>
@@ -131,11 +131,11 @@ public partial class OrbitZone
         }
     }
 
-    /// <summary>The body whose reach a point is in: a moon near it, otherwise the start world.</summary>
+    /// <summary>The body whose reach a point is in: a moon near it, otherwise the orbit world's own body.</summary>
     public Celestial OwnerOf(Vector3 world)
     {
         foreach (Celestial c in Bodies)
-            if (!c.IsHome && world.DistanceTo(c.Centre) < c.Reach) return c;
+            if (!c.IsOrbitBody && world.DistanceTo(c.Centre) < c.Reach) return c;
         return Home;
     }
 

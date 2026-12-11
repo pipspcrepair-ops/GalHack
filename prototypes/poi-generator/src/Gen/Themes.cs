@@ -21,6 +21,6 @@ public static class ThemeDef
         return w;
     }
 
-    /// <summary>Whether a family belongs to a faction (its people, its core): on a start world it may only lie in ruins.</summary>
+    /// <summary>Whether a family belongs to a faction (its people, its core).</summary>
     public static bool FactionOwned(FamilyDef f) => f.Core == CoreRule.Owned || f.Faction != Faction.None;
 }

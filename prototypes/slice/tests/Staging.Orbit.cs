@@ -96,7 +96,7 @@ public sealed partial class Staging
             foreach (int x in FlyRound(Skiff, at + up * 200f, 200f, 90f)) yield return x;
             Hurry(1);
             for (int i = 0; i < 70; i++) yield return 0;
-            _game.Local.Destination = _game.SleepersFaction.Charts.Wrecks.FirstOrDefault()?.Key;
+            _game.Local.Destination = _game.SleepersFaction.Charts.WrecksAt(_game.Spaceflight.StarHere).FirstOrDefault()?.Key;
         }
         else
         {

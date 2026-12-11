@@ -47,7 +47,7 @@ public sealed partial class PlanetWorld
 
     /// <summary>The galaxy this world is in, and its star there (null and -1 for a lone world).</summary>
     public GalHack.Stars.Galaxy Catalogue => Context?.Share?.Catalogue;
-    public int HomeStar => Context?.Share?.Star ?? -1;
+    public int StarId => Context?.Share?.Star ?? -1;
 
     /// <summary>What this world rolled, layer by layer, lived on or not (null only for a world built without its places' catalogue, a tool's): its places are laid out from it.</summary>
     public PoiGenerator.Gen.WorldRoll Layers { get; private set; }

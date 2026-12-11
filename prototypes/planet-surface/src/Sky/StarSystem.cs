@@ -80,8 +80,8 @@ public sealed record Orbiter
     public Ring? Ring { get; internal set; }
     /// <summary>
     /// Its axis in the system's frame: it turns on it (<see cref="StarSystem.Turned"/>), and its equator is the plane its ring
-    /// and its near moons lie in. A giant's is tilted from the system's pole (<see cref="StarSystem.GiantAxis"/>); the start
-    /// world's is its own (<see cref="StarSystem.Axis"/>); every other world's and moon's is the pole.
+    /// and its near moons lie in. A giant's is tilted from the system's pole (<see cref="StarSystem.GiantAxis"/>); the home
+    /// body's is its own (<see cref="StarSystem.Axis"/>); every other world's and moon's is the pole.
     /// </summary>
     public D3 Axis { get; internal set; } = new(0, 1, 0);
 }
@@ -215,16 +215,16 @@ public sealed class StarSystem
 
     readonly List<Orbiter> _bodies = new();
 
-    /// <summary>Seen from a body other than the start world: its globe turns by its own spin (<see cref="Turned"/>).</summary>
+    /// <summary>Seen from a body other than its home body: its globe turns by its own spin (<see cref="Turned"/>).</summary>
     bool _spun;
 
-    /// <summary>The system as its start world sees it (itself, unless this is <see cref="SeenFrom"/> another body).</summary>
+    /// <summary>The system as its home body sees it (itself, unless this is <see cref="SeenFrom"/> another body).</summary>
     public StarSystem Origin { get; private set; }
 
     /// <summary>
     /// The same system, the same bodies on the same clock, seen from another of its bodies: that
     /// body is <see cref="Home"/>, and its globe's frame is its own map's (its axis, its spin). A
-    /// moon's surface sky reads this, so from the moon the start world hangs where it really is.
+    /// moon's surface sky reads this, so from the moon the home body hangs where it really is.
     /// </summary>
     public StarSystem SeenFrom(Orbiter body)
     {
@@ -814,7 +814,7 @@ public sealed class StarSystem
     /// <summary>Where every ring starts, and where a small one, a rock and dust one and an ice one end, in its body's radii.</summary>
     public const double RingInner = 1.45, SmallRing = 1.75, RockRing = 2.1, IceRing = 2.42;
 
-    /// <summary>A giant's axis, from its seed: tilted from the system's pole by 5 to 30 degrees (the start world's own range), toward any side.</summary>
+    /// <summary>A giant's axis, from its seed: tilted from the system's pole by 5 to 30 degrees (the home body's own range), toward any side.</summary>
     public static D3 GiantAxis(ulong seed)
     {
         var rng = new Rng(Hash.Of(seed, 0x41584953));
@@ -851,7 +851,7 @@ public sealed class StarSystem
             PlanetSpec spec = PlanetSpec.Roll(b.Seed, type, variant, width, vacuum, Kind);
             // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
             b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
-            // A rocky world's ring, the start world's too: rare (only the ringed kinds, start-sized or bigger); a moon never has one (owner, 17 Nov).
+            // A rocky world's ring, the home body's too: rare (only the ringed kinds, start-sized or bigger); a moon never has one (owner, 17 Nov).
             ArchetypeLook look = ArchetypeLook.For(b.Spec);
             b.Ring = RingOf(b, b.Kind == OrbiterKind.Planet && width >= PlanetSpec.StartWidthKm && look.Ring, look.RingColor, widths);
         }

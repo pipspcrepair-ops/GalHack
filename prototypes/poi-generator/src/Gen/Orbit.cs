@@ -27,7 +27,7 @@ public sealed class SpaceSiteDef
     public Faction Faction = Faction.None;
     /// <summary>A faction holds it while it's live (its core, its defenders).</summary>
     public bool Held;
-    /// <summary>Where it turns up: near (close to the start world), orbit, belt, moon, deep.</summary>
+    /// <summary>Where it turns up: near (close to the orbit world), orbit, belt, moon, deep.</summary>
     public List<string> Zones = new();
     public List<string> Tags = new();
     /// <summary>Only over a world with a main starport of this class (data: port a): its highport and yards. None: anywhere.</summary>
@@ -52,7 +52,7 @@ public sealed class OrbitPoi
 {
     public SpaceSiteDef Site = null!;
     public string Zone = "";
-    /// <summary>Distance from the system's start world (or its star), in kilometres, and the bearing in degrees.</summary>
+    /// <summary>Distance from the system's orbit world (or its star), in kilometres, and the bearing in degrees.</summary>
     public float RadiusKm, Bearing;
     public PoiState State;
     public ulong Seed;

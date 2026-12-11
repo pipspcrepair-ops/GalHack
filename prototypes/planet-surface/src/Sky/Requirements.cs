@@ -9,7 +9,7 @@ namespace PlanetSurface.Skies;
 /// What a system must hold, as data any system can carry into the one generator (<see cref="StarSystem.Generate"/>; T2.9). A fact
 /// it fixes is fixed before the roll; every fact it leaves out is rolled as for any system. <see cref="StarSystem.Meets"/> says
 /// whether a system holds them. A new game's set (<see cref="Start"/>) fixes nothing of the system: its search half
-/// (<see cref="Stars"/>, <see cref="Depth"/>) is where the start's search looks, and its places are the start world's.
+/// (<see cref="Stars"/>, <see cref="Depth"/>) is where the start's search looks, and its one place is the bunker.
 /// </summary>
 public sealed record Requirements
 {
@@ -33,7 +33,7 @@ public sealed record Requirements
     public static readonly Requirements None = new();
 
     /// <summary>
-    /// The places its start world's ground must hold (<see cref="PlaceWant"/>; the body its start is on, PlanetSurface.World.StartPlace), each set down by its family's own rule before the plan's
+    /// The places the ground of the world its set is built for must hold (<see cref="PlaceWant"/>; the body its start is on, PlanetSurface.World.StartPlace), each set down by its family's own rule before the plan's
     /// (one whose rule needs what stands, siting buried, after them), in this order, round the landing site. The world's roll and
     /// plan draw nothing for them; the plan's places keep clear of them, and what is planned round the places (roads, a city,
     /// strikes, ruins) takes them as any place. One that cannot stand fails the build by name.

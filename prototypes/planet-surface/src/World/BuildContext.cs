@@ -16,7 +16,7 @@ public sealed class BuildContext
     /// <summary>Its place in a system (the galaxy, its star, the system, the body it is), or null for a lone world (a tool's), which has none.</summary>
     public SystemShare Share { get; init; }
 
-    /// <summary>What its system's set requires of its ground (the places it wants): the start world's; none on any other world, or a lone one.</summary>
+    /// <summary>What its system's set requires of its ground (the places it wants): the bunker's, on the world the start is on; none on any other world, or a lone one.</summary>
     public Requirements Set => Share?.Ground ?? Requirements.None;
 
     /// <summary>What the new game (or a test) forced onto this world's roll (depth, theme, fall, mid-collapse, eras, population); null sets nothing.</summary>
