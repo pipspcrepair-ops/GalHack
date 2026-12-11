@@ -80,6 +80,33 @@ Owner, 26 Nov: every ship, of every size and faction, is laid out as a working v
 - **Getting about:** corridors link every space; airlocks at every hatch; ladders or lifts between decks; and a crew can reach every drive, tank and plant room for repair (one of the reference plans, as first published, had no access hatch to its drives).
 - **Starting point:** the hull builder's room fitting today (`HullVessel.Rooms.cs`, `HullVessel.Fit.cs`: bays, corridors, purposes such as `engine-room`), which already fits rooms inside a hull.
 
+## What Empyrion's ship blueprints show
+
+Source: the Empyrion inspector (local, `floorplan-refs/tools-09/inspector`), its ship figures over every ship blueprint: the game's own ships in `Content/Prefabs` (56 small vessels, 18 hover vessels, 460 capital vessels) and the stock player designs in `Content/PrefabsStock` (26 small, 26 hover, 16 capital). Sizes are in blocks, which the 1 m grid's count rule reads as metres (grid-figures.md section 6). Thrusters are counted as devices, one per thruster, by the way they push; ship axes are +z forward, +y up. Numbers and habits only: nothing is copied, and where Empyrion differs from the rules above, the rules above win.
+
+| | Small vessel (stock / game) | Hover vessel (stock / game) | Capital vessel (stock / game) |
+|---|---|---|---|
+| Length x width x height (median, cells) | 20 x 21 x 6 / 26 x 18 x 8 | 13 x 9 x 6 / 14 x 9 x 5 | 35 x 21 x 9 / 48 x 25 x 13 |
+| Length range (p10 to p90) | 12 to 35 / 12 to 47 | 8 to 20 / 8 to 20 | 17 to 59 / 14 to 87 |
+| Blocks (median) | 422 / 362 | 209 / 167 | 1,950 / 3,260 |
+| Fill of the bounding box | 23% / 15% | 33% / 31% | 26% / 20% |
+| Thrusters per 100 blocks | 4.4 / 2.4 | 5.3 / 5.0 | 1.7 / 1.1 |
+| Thrust by direction (share of thrusters) | forward 25, up 23, down 16, back 14, sides 11 each | up 51, forward 15, back and sides 10 each | up 28, down 19, forward 17, back 14, sides 11 each |
+| Cockpit along the length (0 stern, 1 bow) and height | 0.73, 0.46 / 0.71, 0.38 | 0.67, 0.43 / 0.58, 0.50 | 0.91, 0.64 / 0.53, 0.62 |
+| Block centre along the length | 0.45 / 0.45 | 0.47 / 0.47 | 0.45 / 0.46 |
+| Per ship: generators, weapons, doors, containers | 4.5, 4, 0, 1 / 1, 0, 0, 2 | 3, 0, 0, 1 / 1, 0, 0, 1.5 | 12.5, 8, 11.5, 6 / 4, 6, 8.5, 10 |
+
+**What they teach.**
+- **Thrust on all six faces.** Every class carries thrusters pushing every way, and no ship is a stern drive alone: a capital ship has about as many thrusters pushing forward as back, plus a share of lift. Our generated ships fly by the same rules as the player's (rule 4), so they carry manoeuvring thrust on every face, sized to their mass (grid-figures.md section 5). Rule 2's "drives at the stern" is the main drive; the small ones sit all round.
+- **Lift outweighs its opposite.** Up-pushing thrust is the largest share on hover and capital vessels (51% and 22 to 28%), above down-pushing (1% and 19 to 20%): ships are built to hold themselves against gravity. A hover vessel is half lift.
+- **Small craft are wide and flat; hover craft compact.** A small vessel is nearly as wide as it is long (1.1 to 1.3 to 1) and two to three times wider than tall: wings and side pods. A hover vessel is about 1.6 to 1.8 long per wide and short. Capital vessels are about 1.7 long per wide and twice as wide as tall.
+- **Mostly empty boxes.** Only 15 to 33% of a ship's bounding box is block: hulls are shells with wings, pods and gaps, not solid bricks. A generated hull that fills its box reads as a brick.
+- **The pilot sits forward; the weight sits aft of centre.** Cockpits sit at 0.7 of the length on small craft and 0.9 on the stock capital ships, while the block centre sits just behind the middle (0.45), where the drives and tanks are.
+- **Player designs carry more of everything.** Stock player ships carry 3 to 4 times the generators of the game's own (4.5 against 1 on small craft, 12.5 against 4 on capital ships), more weapons, and twice the thrusters per block on small craft. The game's own ships include wrecks and dressing, so the stock designs are the better guide to a working, flown ship.
+- **Gimballed thrusters are common.** Directional (gimballed) thrusters are the most used kind on small vessels and a large share on capital and hover vessels. Their counted direction is their mounting only.
+
+**Where Empyrion differs from these rules.** Empyrion's capital ships put the bridge high (0.6 of the height) and many read as decked hulls with a superstructure: the sea ship that rule 2 and rule 3 rule out. Its proportions and thrust habits are used here; its silhouettes are not.
+
 ## Gates
 
 1. **Forms.** Before any interior, livery or test work, build only the six outer forms plus a Husk one, five rolls each, greyed out, at a 3/4 view from a little above. Put them on one contact sheet. The lead checks it, then the owner sees it.

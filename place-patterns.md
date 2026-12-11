@@ -186,6 +186,40 @@ Empyrion places are sparser on the floor: about 0.05 dressing blocks per m² of 
 
 **Rule P8 (loot by room).** Containers per m²: shop floors, kitchens, lockers and studies 0.25 to 0.33; bathrooms 0.25 (medicine and small caches); offices, clinics and armouries 0.14 to 0.2; bedrooms, living, dining, storage, workshops 0.09 to 0.11; halls 0.03. So a place's loot follows its room program: shops, clinics and offices are rich, industry and caves poor. The reward cache rule is in 2.9.
 
+### 1.7 Cataclysm cross-check (low tech)
+
+Source: the Cataclysm place inspector (local, `floorplan-refs/cdda-poi`), its `stats` run over every overmap special and city building, seed 1: 705 places in Dark Days Ahead (DDA), 654 in Bright Nights (BN). One square is about 1 m. Cataclysm is CC BY-SA 3.0: these are our own measurements, and no layout is taken. Its room kinds and categories are guesses from furniture and ids, as in 1.2. Loot, monster and vehicle figures count squares that *can* spawn something.
+
+| Category (DDA) | n | Built | Floor m² | Levels | Below | Rooms | Room m² (p10 / median / p90) | Corridor | Ways in (at ground) | Windows per 100 m² |
+|---|---|---|---|---|---|---|---|---|---|---|
+| House | 186 | 22 x 20 | 324 | 2 | 24% | 7 | 8 / 24 / 125 | 7% | 3 (2) | 4.7 |
+| Shop | 157 | 22 x 20 | 253 | 1 | 1% | 3 | 8 / 32 / 169 | 7% | 2 (2) | 1.7 |
+| Office, tower | 20 | 22 x 23 | 408 | 3 | 3% | 6 | 7 / 36 / 136 | 10% | 2 (2) | 0.3 |
+| Industry, utility | 44 | 24 x 20 | 233 | 1 | 3% | 6 | 12 / 28 / 122 | 9% | 2 (2) | 1.0 |
+| Hospital | 9 | 22 x 21 | 287 | 2 | 5% | 14 | 6 / 15 / 83 | 16% | 3 (2) | 2.4 |
+| Police | 7 | 48 x 53 | 1,564 | 2 | 4% | 78 | 6 / 12 / 46 | 26% | 7 (7) | 3.8 |
+| School | 10 | 24 x 48 | 2,310 | 3 | 0% | 8 | 10 / 49 / 354 | 2% | 2 (2) | 1.1 |
+| Military | 17 | 23 x 22 | 323 | 2 | 45% | 11 | 7 / 21 / 91 | 12% | 3 (2) | 0 |
+| Lab | 34 | 66 x 48 | 2,350 | 2 | 73% | 37 | 8 / 21 / 80 | 18% | 2 (0) | 0 |
+| Mine, cave | 9 | 120 x 24 | 2,049 | 3 | 85% | 19 | 8 / 158 / about 160, tunnels and chambers | 41% | 0 (0) | 0 |
+| Settlement, farm, camp | 74 | 17 x 17 | 219 | 1 | 19% | 5 | 9 / 16 / 92 | 9% | 2 (2) | 3.2 |
+
+BN gives the same picture within a few percent; where it differs it is noted below.
+
+**What it confirms.**
+- **Room sizes (rule P2).** The median room is 24 m² in a house, against 23 m² in 7 Days to Die; rooms run 8 to about 125 m², with one hall over 100 m² in shops, schools and offices. Three games built by different people land on the same rooms.
+- **Basements.** A quarter of a house's floor is below ground in both (24% and 24%); military sites are half to two thirds below (45% here, 63% in 7 Days), labs three quarters, mines almost all.
+- **Ways in (rule P4).** Houses and shops have 2 or 3, all but one at ground level; police have 7. A lab's ways in are all below ground or behind its own stairs (0 at ground in DDA, 1 in BN).
+- **Room shape.** A room's long side is 1.3 to 1.7 times its short side; fire stations' halls reach 2 to 1. Rooms are near-square boxes, never long strips.
+
+**What it adds.**
+- **Small houses, few corridors.** A Cataclysm house has 7 rooms on about 320 m², against 14 rooms on about 390 m² in 7 Days to Die, and only 7% of its floor is corridor, against 21%. Rooms open into each other: 1.4 to 2 doors per room, so a house is walked room to room. Corridors carry real weight only in hospitals (16%), labs (18%), police (26%) and mines (41%). Low-tech homes and shops may skip the hall and join rooms directly; P3's 10 to 25% applies to the bigger institutions.
+- **Windows mark who lived there.** Homes have about 5 windows per 100 m² of floor, police 4, settlements 3, shops and hospitals 2, offices and industry 1, and military sites, labs and mines none. The window rate is a cheap tell of a place's purpose from outside.
+- **Residents come from the world, not the building.** Houses, shops, industry and settlements carry no monster spots of their own; only labs (1.1 per 100 m²), mines (4.7; 49 in BN), parks (2.4), hospitals, police, offices and military sites do. Ordinary buildings get their occupants from the city's own spawns. This matches GalHack's occupancy, rolled once per place from the world's mix (world-layers.md, "Occupancy"): a plain house plan holds no creatures of its own; a special site may.
+- **Loot by room purpose, dense in homes and armouries.** Loot-capable squares per 100 m² of floor: military 100, house 86 (50 in BN), police 82, industry 68, settlement 57, shop 32, office 31, hospital 28, lab 26, school 9. Schools and offices are picked-over boxes; homes and armouries are where things sit.
+- **Vehicles where the work was.** Fire stations have about 2 vehicle spots, hospitals up to 6 (ambulance bays), a house 1 (the driveway); nowhere else has any. A vehicle spot belongs to the place's job.
+- **Randomised by parts, not by whole layouts** (research/cdda-mapgen.md). A place keeps one or a few plans and varies its materials, furniture, nested rooms and damage per roll, which is how 7 rooms on a 22 x 20 lot stay fresh. That is F10's variety push for GalHack's own generator, not a template to copy.
+
 ---
 
 ## 2. Encounters
