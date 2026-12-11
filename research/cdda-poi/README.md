@@ -104,5 +104,4 @@ This is a reading of the JSON, not the game's own code.
 | `cli.mjs` | the commands |
 | `bundle.mjs`, `game/` | copies the data the tool reads; the copies |
 
-The 7 Days to Die and Empyrion readers are not in git: the docs record them in `floorplan-refs/tools-09`, outside
-the repo.
+The 7 Days to Die and Empyrion readers are in `../empyrion-7dtd-poi/`.
