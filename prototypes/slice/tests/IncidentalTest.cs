@@ -31,7 +31,7 @@ namespace Slice.Tests;
 /// the run's kind till one has a town); a world never inhabited has none. On each world played, a sleeper set down on the surface
 /// at its first underground's way in walks down into it; the moon gone to is the first rolled whose underground is reached. An
 /// underground is surveyed once a sleeper comes within the spawn distance of it, and not before.
-/// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/IncidentalTest.tscn  (-- --seeds N, --city: a crowded world too, its city walked into)
+/// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/IncidentalTest.tscn  (-- --seeds N; -- --city: a crowded world alone, its city walked into, IncidentalTest.passes)
 /// </summary>
 public partial class IncidentalTest : Node
 {
@@ -75,6 +75,14 @@ public partial class IncidentalTest : Node
         string[] args = OS.GetCmdlineUserArgs();
         int random = WorldsPerRun;
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
+        // The --city pass: a crowded world of the run's kind alone, played as any world is, its city's underground walked into as a town's is.
+        if (args.Contains("--city"))
+        {
+            Task<WorldChoice> city = Task.Run(() => CityWorld.Of(WorldChoice.Tested, "INCIDENTAL"));
+            while (!city.IsCompleted) yield return 0;
+            if (city.Result != null) foreach (int x in OneWorld(city.Result, toMoon: false, _ => { })) yield return x;
+            yield break;
+        }
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList(); // the run's world and more of its kind
         // What the proofs need, asked of fresh rolls of the run's kind as the game builds them (a start's roll is any world's, and some never
         // settle): the moon gone to, the first whose start system's moon has a town (the run's own if none has); and a start world with a town among those played.
@@ -84,13 +92,6 @@ public partial class IncidentalTest : Node
         if (toMoon != null && !worlds.Contains(toMoon)) worlds[^1] = toMoon;
         toMoon ??= worlds[0];
         if (town != null && !worlds.Contains(town)) worlds.Add(town);
-        // With --city, a crowded world of the run's kind too, its city's underground walked into as a town's is.
-        if (args.Contains("--city"))
-        {
-            Task<WorldChoice> city = Task.Run(() => CityWorld.Of(WorldChoice.Tested, "INCIDENTAL"));
-            while (!city.IsCompleted) yield return 0;
-            if (city.Result != null) worlds.Add(city.Result);
-        }
         bool startTown = false;
         foreach (WorldChoice w in worlds)
             foreach (int x in OneWorld(w, toMoon: w == toMoon, laid => startTown |= laid)) yield return x;
