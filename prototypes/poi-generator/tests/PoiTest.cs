@@ -800,10 +800,31 @@ public partial class PoiTest : Node
             ("tilted", (x, z) => 60f - (x - 1000) * 0.06f - (z - 1000) * 0.03f),
             ("rolling", (x, z) => 50f + 7f * MathF.Sin(x / 47f) * MathF.Cos(z / 61f) - (x - 1000) * 0.03f),
         };
-        // The grids a town lays: a small one whole, a town's whole, and a hamlet's with a cross street and its back street never laid.
-        var grids = new (string Name, int Half, int Block, int Arm, int Blocks, int[] Crossings, bool Back)[]
+        // The streets laid: a small town's whole, a town's whole, a hamlet's with a cross street and its back street never laid, and a city's
+        // middle blocks with a few of its streets never laid. A town's main street is row 0, its cross streets run to its back street on one side.
+        static HashSet<(int A, int B, bool Along)> Town(int half, int[] crossings, int span, bool back, int side)
         {
-            ("small", 130, 65, 85, 1, null, true), ("town", 330, 110, 220, 3, null, true), ("hamlet, part laid", 110, 110, 110, 1, new[] { 0, 1 }, false),
+            var t = new HashSet<(int A, int B, bool Along)>();
+            for (int a = -half; a < half; a++) t.Add((a, 0, true));
+            foreach (int c in crossings) t.Add((c, side > 0 ? 0 : -1, false));
+            for (int a = -span; a < span && back; a++) t.Add((a, side, true));
+            return t;
+        }
+        static HashSet<(int A, int B, bool Along)> City(int side)
+        {
+            var t = new HashSet<(int A, int B, bool Along)>();
+            for (int a = -3; a <= 3; a++)
+                for (int b = -3; b <= 3; b++)
+                {
+                    if (a < 3 && (a * 7 + b * 3 + 50) % 9 != 0) t.Add((a, b, true));
+                    if (b < 3 && (a * 5 - b + 50) % 11 != 0) t.Add((a, b, false));
+                }
+            return t;
+        }
+        var grids = new (string Name, int PitchA, int PitchU, Func<int, HashSet<(int A, int B, bool Along)>> Streets)[]
+        {
+            ("small", 65, 85, side => Town(2, new[] { -1, 0, 1 }, 1, true, side)), ("town", 110, 220, side => Town(3, new[] { -3, -2, -1, 0, 1, 2, 3 }, 3, true, side)),
+            ("hamlet, part laid", 110, 110, side => Town(1, new[] { 0, 1 }, 1, false, side)), ("city", 84, 84, City),
         };
         foreach (TechLevel tech in new[] { TechLevel.Low, TechLevel.Mid, TechLevel.High })
             foreach (var (name, ground) in grounds)
@@ -812,8 +833,8 @@ public partial class PoiTest : Node
                 {
                     var site = new UnderSite
                     {
-                        X = 1000, Z = 1000, AlongX = ax, AlongZ = az, BackSide = back, Tech = tech, Seed = (ulong)(plans + 3), Ground = ground,
-                        MainHalf = grid.Half, Block = grid.Block, Arm = grid.Arm, Blocks = grid.Blocks, Crossings = grid.Crossings, Back = grid.Back,
+                        X = 1000, Z = 1000, AlongX = ax, AlongZ = az, Tech = tech, Seed = (ulong)(plans + 3), Ground = ground,
+                        PitchA = grid.PitchA, PitchU = grid.PitchU, Streets = grid.Streets(back),
                     };
                     UnderPlan plan = Underground.Plan(site);
                     UnderBuilt built = Underground.Build(plan);
@@ -833,9 +854,9 @@ public partial class PoiTest : Node
                             {
                                 int rx = k.Foot.X + dx - site.X, rz = k.Foot.Z + dz - site.Z;
                                 int along = rx * ax + rz * az, across = -rx * az + rz * ax;
-                                bool inRoad = Math.Abs(across) <= 4 && Math.Abs(along) <= site.MainHalf + 4;
-                                foreach (int c in site.Laid) inRoad |= Math.Abs(along - c * site.Block) <= 4 && Math.Abs(across) <= site.Arm + 4;
-                                inRoad |= site.Back && Math.Abs(across - back * site.Arm) <= 4 && Math.Abs(along) <= site.Blocks * site.Block + 4;
+                                bool inRoad = site.Streets.Any(t => t.Along
+                                    ? Math.Abs(across - t.B * site.PitchU) <= 4 && along >= t.A * site.PitchA - 4 && along <= (t.A + 1) * site.PitchA + 4
+                                    : Math.Abs(along - t.A * site.PitchA) <= 4 && across >= t.B * site.PitchU - 4 && across <= (t.B + 1) * site.PitchU + 4);
                                 if (inRoad) { badHoles++; notes.Add($"manhole in the road at {k.Foot} on {where}"); dx = dz = 9; }
                             }
                     outfalls += plan.Outfalls.Count;

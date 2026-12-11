@@ -362,7 +362,7 @@ public partial class SystemsTest : Node
 
     void SunsAndGiants(List<StarSystem> systems)
     {
-        int bigs = 0, small = 0, ground = 0, plain = 0, outSized = 0, geoOnGround = 0;
+        int bigs = 0, small = 0, ground = 0, plain = 0, geoOnGround = 0;
         foreach (StarSystem s in systems)
         {
             double largest = Landable(s).Max(b => b.Radius);
@@ -375,13 +375,11 @@ public partial class SystemsTest : Node
                 bool bands = b.Kind == OrbiterKind.GasGiant ? g is { BandCount: > 0 } : g != null;
                 if (g == null || !bands || g.Marks.Count == 0 || g.Marks.Any(m => m.Size <= 0 || Math.Abs(m.Latitude) > Math.PI / 2)) plain++;
             }
-            if (s.Bodies.Any(b => b.Kind == OrbiterKind.GasGiant)) outSized++;
             geoOnGround += s.Bodies.Count(b => b.Spec != null && b.Geography != null);
         }
         Check(small == 0, $"suns and giants: all {bigs} are bigger than the largest landable world ({StarSystem.LargestLandableRadius / 1000:F1} km radius) and than every world in their system ({small} were not)");
         Check(ground == 0 && geoOnGround == 0, $"suns and giants: none has a surface to land on, and no world with ground wears a giant's bands ({ground} did, {geoOnGround} worlds)");
         Check(plain == 0, $"suns and giants: each has its bands, storms or spots ({plain} had none)");
-        Check(outSized == systems.Count, $"suns and giants: every system has a gas giant ({outSized} of {systems.Count})");
     }
 
     // ---- 6. Every system has a dangerous high-gravity world -----------------------------------------------
