@@ -65,10 +65,13 @@ public sealed class CoreScanStage
         }
     }
 
-    /// <summary>A place that keeps a core, for a start to want: a random family of those that do, still active.</summary>
+    /// <summary>
+    /// A place that keeps a core, for a start to want: a random family of those that do, still active, of those a roll can lay
+    /// (<see cref="PoiGenerator.Gen.PoiLibrary.Laid"/>): a start may want only what a roll can lay.
+    /// </summary>
     public static PlanetSurface.Skies.PlaceWant CoreWant()
     {
-        var families = Slice.Surface.SurfaceZone.PoiCatalog.Library.Families.Where(f => f.Core == PoiGenerator.Gen.CoreRule.Owned).ToList();
+        var families = Slice.Surface.SurfaceZone.PoiCatalog.Library.Laid.Where(f => f.Core == PoiGenerator.Gen.CoreRule.Owned).ToList();
         return new PlanetSurface.Skies.PlaceWant(families[Random.Shared.Next(families.Count)].Id) { State = PoiGenerator.Gen.PoiState.Active };
     }
 

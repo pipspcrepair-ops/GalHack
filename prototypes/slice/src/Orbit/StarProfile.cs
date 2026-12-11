@@ -15,7 +15,7 @@ namespace Slice.Orbit;
 public sealed class StarProfile
 {
     readonly Galaxy _galaxy;
-    readonly Dictionary<int, Requirements> _carried = new();
+    readonly StartPlace _start;
     readonly Dictionary<int, StarSystem> _systems = new();
     readonly Dictionary<int, string[]> _lines = new();
 
@@ -25,12 +25,15 @@ public sealed class StarProfile
     /// <summary>The galaxy of a game's start: its star carries the start's set, and its system is the one the start made.</summary>
     public StarProfile(StartPlace start) : this(start.Galaxy)
     {
-        _carried[start.Star] = start.Set;
+        _start = start;
         _systems[start.Star] = start.System;
     }
 
     /// <summary>What a star's system carries: the start's set at the start's star, nothing anywhere else (the game's record, as a save would hold it).</summary>
-    public Requirements Carried(int id) => _carried.GetValueOrDefault(id, Requirements.None);
+    public Requirements Carried(int id) => id == _start?.Star ? _start.Set : Requirements.None;
+
+    /// <summary>What a star's system gives a body of it made as a world: the start's share at the start's star (<see cref="StartPlace.Share"/>), nothing carried anywhere else.</summary>
+    public SystemShare Share(int id, Orbiter body) => id == _start?.Star ? _start.Share(body) : new SystemShare(_galaxy, id, System(id), body, Requirements.None, null);
 
     /// <summary>
     /// The system of a star: its kind and catalogue seed, carrying what it carries (<see cref="StarSystem.Of"/>), made once and kept.

@@ -72,7 +72,7 @@ public partial class PlacesRollTest : Node
         foreach (Orbiter b in place.System.Bodies.Where(b => b != place.Body && b.Spec != null && b.Kind is OrbiterKind.Planet or OrbiterKind.Moon).Take(3))
             asked.Add((b.Kind.ToString().ToLowerInvariant(), b.Spec, new BuildContext { Share = place.Share(b) }));
         foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Skip(1).Take(2))
-            asked.Add(("plain", PlanetSpec.Roll(w.Seed, w.Archetype, w.Variant), new BuildContext()));
+            asked.Add(("plain", PlanetSpec.Roll(w.Seed, w.Type.Archetype, w.Type.Variant), new BuildContext()));
 
         var mixes = new List<(string Roll, string Mix)>();
         int places = 0, judged = 0, wrong = 0, breaksOver = 0, airless = 0, typeWrong = 0, sealedWorlds = 0, sealedPlaces = 0, openOnSealed = 0;

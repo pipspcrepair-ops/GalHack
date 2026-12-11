@@ -117,14 +117,26 @@ public partial class FoldTest : Node
     readonly List<string> _foldFrames = new();
 
 
+    /// <summary>The stars in reach of home, each with those in reach of it and of home: a fold route's first and second legs.</summary>
+    static IEnumerable<(int a, List<int> bs)> Legs(Galaxy g, int home, float reach)
+    {
+        var homeSide = new HashSet<int>(g.Neighbours(home, reach));
+        return homeSide.Select(s => (a: s, bs: g.Neighbours(s, reach).Where(o => o != home && homeSide.Contains(o)).ToList())).Where(p => p.bs.Count > 0);
+    }
+
+    /// <summary>Whether a start has a fold route out of its star (<see cref="Legs"/>).</summary>
+    static bool Route(Galaxy g, int home, float reach) => Legs(g, home, reach).Any();
+
     Spaceflight Flight => _game.Spaceflight;
     WorldManager Worlds => _game.Worlds;
     Galaxy Catalogue => Flight.Stars.Galaxy;
 
     IEnumerable<int> Scenario()
     {
+        // A start with a route: two stars in the first fold drive's reach of the start's and of each other (no start is made to have one).
+        if (WorldChoice.Tested.Having("two stars in the fold drive's first reach of the start's and of each other", p => Route(p.Galaxy, p.Star, Galaxy.JumpT1)).FirstOrDefault() is not { } world) yield break;
         // The min-spec stand-in plays at the stand-in's own settings (tests/minspec.cfg: the lowest, 1080p, vsync), as PopRoute's.
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested, SettingsPath = _args.GetValueOrDefault("settings"), LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "fold-test-zones") };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = world, SettingsPath = _args.GetValueOrDefault("settings"), LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "fold-test-zones") };
         _rng = Rolls.From(_game.World.Seed);
         AddChild(_game);
         _drive = new Driver(_game);
@@ -158,10 +170,8 @@ public partial class FoldTest : Node
 
         float reach = (float)_ship.Power.JumpReach(Spaceflight.FoldDrive);
         List<int> nearHome = Catalogue.Neighbours(home, reach);
-        if (!Check(nearHome.Count > 0, $"stars within the drive's reach of home ({reach:F0} LY): {nearHome.Count}")) yield break;
         // A and B at random, so that each leg is one jump: home to A, A to B, B back home.
-        var homeSide = new HashSet<int>(nearHome);
-        var legs = nearHome.OrderBy(_ => _rng.Next()).Select(s => (a: s, bs: Catalogue.Neighbours(s, reach).Where(o => o != home && homeSide.Contains(o)).ToList())).FirstOrDefault(p => p.bs.Count > 0);
+        var legs = Legs(Catalogue, home, reach).OrderBy(_ => _rng.Next()).FirstOrDefault();
         if (!Check(legs.bs != null, $"two stars in reach of home and of each other ({nearHome.Count} in reach of home)")) yield break;
         int a = legs.a, b = legs.bs[_rng.Next(legs.bs.Count)];
         GD.Print($"route: home {Catalogue.Name(home)} ({home}) → A {Catalogue.Name(a)} ({a}) → B {Catalogue.Name(b)} ({b}) → home → A");
@@ -252,7 +262,7 @@ public partial class FoldTest : Node
         Check(same, $"home waited as it was left: {homeLeft.Count} holders, the same items and blocks in the same zones{changed}");
 
         // The warp on to the start world: its high orbit, its zones waking as they were.
-        foreach (int x in Warp(Worlds.HomeSystem.Home)) yield return x;
+        foreach (int x in Warp(_game.Place.Body)) yield return x;
         foreach (int x in Settle()) yield return x;
         Check(_game.Orbit == Worlds.FirstOrbit && _ship.Zone == _game.Orbit && _game.Survivor.Seated == _ship, "back in the start world's orbit, at the ship's controls");
         Check(OnlySky(_game.Orbit) && _game.Orbit.Space.Sun.Visible, "the orbit's own sky and sun are the ones shown again");

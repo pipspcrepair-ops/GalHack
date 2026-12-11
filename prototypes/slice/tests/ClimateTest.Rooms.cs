@@ -51,7 +51,7 @@ public partial class ClimateTest
     }
 
     /// <summary>STAGING: the world's climate pinned to one temperature (a cold or a hot world) without leaving this one.</summary>
-    static (double, double) Pin(Game.SliceRules.ClimateRules climate, double c)
+    static (double, double) Pin(PlanetSurface.World.ClimateRules climate, double c)
     {
         var was = (climate.ColdestC, climate.HottestC);
         climate.ColdestC = climate.HottestC = c;

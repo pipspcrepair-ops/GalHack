@@ -232,7 +232,7 @@ public partial class EscapeRoot : MenuPanel
         if (g.Drawing) g.Canvas.Stripes(new Rect2(header.Position + new Vector2(header.Size.X - 300, 0), new Vector2(300, header.Size.Y)), C.Accent, C.Accent2, 16);
         g.Text(Page == EscapePage.Options ? "OPTIONS" : "MENU", header.Position + new Vector2(24, 14), C.Glass, 30, UiTheme.Display);
         if (Game.World is WorldChoice w)
-            g.TextIn($"{w.Name.ToUpperInvariant()}   SEED {w.Seed}", new Rect2(header.Position.X + 620, header.Position.Y + 20, 640, 34), C.Glass, 18, HorizontalAlignment.Right, UiTheme.Mono);
+            g.TextIn($"{WorldName.ToUpperInvariant()}   SEED {w.Seed}", new Rect2(header.Position.X + 620, header.Position.Y + 20, 640, 34), C.Glass, 18, HorizontalAlignment.Right, UiTheme.Mono);
 
         // What you can do, down the left.
         float x = area.Position.X + 20, y = area.Position.Y + 96;
@@ -266,6 +266,9 @@ public partial class EscapeRoot : MenuPanel
         g.TextIn("NOT YET", new Rect2(r.End.X - 110, r.Position.Y + 6, 100, 22), C.Warn, 14, HorizontalAlignment.Right);
     }
 
+    /// <summary>The start world's type: the world its start is on once found, else the type its choice fixed.</summary>
+    string WorldName => Game.Place?.Body.Spec is { } spec ? WorldChoice.NameOf(spec.Archetype, spec.Variant) : Game.World.Name;
+
     /// <summary>This world: what it is, how long you have been here, and the keys that matter most.</summary>
     void WorldCard(Gui g, Rect2 area)
     {
@@ -273,7 +276,7 @@ public partial class EscapeRoot : MenuPanel
         WorldChoice w = Game.World;
         var rows = new (string, string)[]
         {
-            ("WORLD", w?.Name ?? "-"),
+            ("WORLD", w != null ? WorldName : "-"),
             ("SEED", w != null ? $"{w.Seed}" : "-"),
             ("DEPTH", Game.Zone?.Planet is { Depth: >= 0f } p ? $"{p.Depth:0.00}  {GalHack.Stars.Galaxy.Band(p.Depth)}" : "-"),
             ("MODE", Game.Mode == GalHack.Items.GameMode.Creative ? "Creative" : "Survival"),

@@ -31,7 +31,7 @@ public partial class SurfaceZone
             raw = space.Temperature;
             return space;
         }
-        SliceRules.ClimateRules climate = Data.Rules.Climate;
+        PlanetSurface.World.ClimateRules climate = Data.Rules.Climate;
         PlanetWorld planet = Planet;
         double x = Mathx.WrapX(p.X, planet.Width), z = Mathx.Wrap(p.Z, planet.Height);
         float field = planet.Map.Sample(planet.Map.Temperature, x, z);

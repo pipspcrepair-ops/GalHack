@@ -14,7 +14,7 @@ namespace Slice.Tests;
 /// Every world has a start site (T1.13, T2.6): on the run's world and more of every kind rolled from it, the start's want (the
 /// sleeper_bunker family, siting buried) is sited by its rule as the world is built, within its candidate budget; the site, read
 /// from the build, keeps every site rule; and the game sets the bunker down there, the Sleepers' base with its core live and its
-/// life support on. The worst count is printed. No walk: each game is freed once its sleeper wakes.
+/// life support on; the bunker stands by the landing site, its search gone out from there (F66). The worst count is printed. No walk: each game is freed once its sleeper wakes.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/StartSiteTest.tscn
 /// (-- --seeds=N: that many worlds, the sweep; --minspec=1: on the 4-core stand-in; --seed=N --type=K: replay a run)
@@ -23,6 +23,9 @@ public partial class StartSiteTest : Node
 {
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    /// <summary>How far a bunker's chamber may stand from the spot its search took, m: its room and stairwell.</summary>
+    const double NearLanding = 40;
 
     /// <summary>Worlds in a plain run: the run's own, then one each of the next kinds.</summary>
     const int WorldsPerRun = 5;
@@ -75,6 +78,16 @@ public partial class StartSiteTest : Node
             foreach (var (rule, kept) in rules) GD.Print($"  {(kept ? "kept" : "BROKEN")}  {rule}");
             Check(site != null && rules.All(r => r.Kept), $"{world}: its site keeps every site rule ({rules.Count(r => r.Kept)} of {rules.Count})");
             Check(site != null && game.Bunker?.Site == site, $"{world}: the game sets its bunker down at that site");
+            // F66: the bunker's search goes out from the landing site, so it stands by it: as far from it as the search went, a room's length aside.
+            double off = -1;
+            if (site != null)
+            {
+                var planet = game.Zone.Planet;
+                double dx = Planets.Gen.Mathx.WrapDelta(site.Buried.Origin.X - planet.Landing.X, planet.Map.WidthMeters), dz = Planets.Gen.Mathx.WrapDelta(site.Buried.Origin.Z - planet.Landing.Y, planet.Map.HeightMeters);
+                off = Math.Sqrt(dx * dx + dz * dz);
+            }
+            Check(site != null && off <= site.Buried.FromLanding + NearLanding,
+                $"{world}: the bunker stands by the landing site, {off:F0} m off, its search {site?.Buried.FromLanding ?? -1:F0} m out from it");
             Vessels.Vessel ruin = game.Bunker?.Ruin;
             Check(ruin != null && ruin.IsPlayers && ruin.IsBase && ruin.LifeSupport,
                 $"{world}: the bunker is the Sleepers' base, its core live and its life support on (ours {ruin?.IsPlayers}, base {ruin?.IsBase}, powered {ruin?.Powered}, life support {ruin?.LifeSupport})");

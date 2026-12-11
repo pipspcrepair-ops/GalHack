@@ -138,9 +138,8 @@ public sealed class GameData
         return data;
     }
 
-    /// <summary>The body's rules (survival-vitals' vitals.json), read once: the free-breathing figure, the floor and the hard-to-breathe heat and cold every world's air is read against.</summary>
-    public VitalsRules Breathing => _breathing ??= Survival().Vitals;
-    VitalsRules _breathing;
+    /// <summary>The body's rules (survival-vitals' vitals.json), read once: the free-breathing figure, the floor and the hard-to-breathe heat and cold every world's air is read against (<see cref="PlanetSurface.World.BreathingRule"/>, the one read every build shares).</summary>
+    public VitalsRules Breathing => PlanetSurface.World.BreathingRule.Shared.Body;
 
     /// <summary>The replicators' tiers (survival-vitals' food.json), read once.</summary>
     public FoodCatalog Food => _food ??= Survival().Food;
@@ -160,7 +159,7 @@ public sealed class SliceRules
 {
     public PlanetRules Planet { get; set; } = new();
     public MaterialRules Materials { get; set; } = new();
-    public ClimateRules Climate { get; set; } = new();
+    public PlanetSurface.World.ClimateRules Climate { get; set; } = new();
     public ClimateNodeRules ClimateNode { get; set; } = new();
     public ToolRules Tool { get; set; } = new();
     public PlantRules Plants { get; set; } = new();
@@ -214,46 +213,6 @@ public sealed class SliceRules
         public Dictionary<string, int> StartKit { get; set; } = new();
         /// <summary>What the sleeper starts with on the toolbar, by item id, in slot order.</summary>
         public List<string> Toolbar { get; set; } = new();
-    }
-
-    public sealed class ClimateRules
-    {
-        public double ColdestC { get; set; } = -45;
-        public double HottestC { get; set; } = 65;
-        public double DayNightSwing { get; set; } = 7;
-        public double LapsePerKm { get; set; } = 6.5;
-        /// <summary>Oxygen in a world's air, %, by its kind of air: every kind has its figure (<see cref="Slice.Surface.WorldRules.Oxygen"/>).</summary>
-        public Dictionary<Planets.Gen.AirKind, double> OxygenByAir { get; set; } = new();
-        /// <summary>Whether a kind of air is toxic, never breathed without the helmet whatever its oxygen: every kind has its flag (<see cref="Slice.Surface.WorldRules.Toxic"/>).</summary>
-        public Dictionary<Planets.Gen.AirKind, bool> ToxicByAir { get; set; } = new();
-        /// <summary>Air thins with height by e every this many metres, on every world, and fades to none over the last <see cref="AirFadeMetres"/> under its ceiling (<see cref="Slice.Surface.WorldRules.ThicknessAt"/>).</summary>
-        public double AirScaleHeight { get; set; } = 2206.4;
-        public double AirFadeMetres { get; set; } = 100;
-        public Dictionary<string, double> RadiationByArchetype { get; set; } = new();
-        /// <summary>The share of a nuclear-blasted world's strongest crater reading that a dust storm's lifted fallout carries, deep inside it.</summary>
-        public double DustFallout { get; set; } = 0.25;
-        public double SealedRoomC { get; set; } = 20;
-        /// <summary>The oxygen, %, of a room its life support keeps full (and the bunker's).</summary>
-        public double SealedRoomOxygen { get; set; }
-
-        /// <summary>A sealed room's air, seconds: how fast its life support brings it to sealedRoomC (the gap shrinks by e each), how long it holds once the power is off, and how fast it then drifts to the outside's.</summary>
-        public double RoomEaseSeconds { get; set; } = 30;
-        public double RoomHoldSeconds { get; set; } = 120;
-        public double RoomDriftSeconds { get; set; } = 180;
-
-        /// <summary>A shut room in a place: the share of the way from the outside's temperature to sealedRoomC its walls take it, and how fast it gets there, seconds.</summary>
-        public double PlaceShelter { get; set; } = 0.5;
-        public double PlaceEaseSeconds { get; set; } = 60;
-
-        /// <summary>The weather's exposure (weather.json) at which the visor warns and at which an exposed body loses health, and how fast: health per second per exposure.</summary>
-        public double StormWarnFrom { get; set; } = 0.5;
-        public double StormHarmFrom { get; set; } = 1;
-        public double StormHealthPerSecond { get; set; } = 3;
-
-        /// <summary>Water colder than this is ice water: past the warning it takes health at this rate, whatever the suit.</summary>
-        public double IceWaterC { get; set; } = 2;
-        public double IceWaterHealthPerSecond { get; set; } = 7;
-        public double IceWaterWarnSeconds { get; set; } = 1.5;
     }
 
     public sealed class ClimateNodeRules

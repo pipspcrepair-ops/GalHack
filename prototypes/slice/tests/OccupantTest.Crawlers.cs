@@ -43,7 +43,7 @@ public partial class OccupantTest
                     with { Modifiers = cratered ? Modifier.Cratered : Modifier.None };
                 WorldRoll roll = Roll(seed, a.ToString());
                 WorldConditions w = WorldConditions.Of(spec);
-                w.Oxygen = (float)new Slice.Surface.WorldRules(spec, Slice.Game.GameData.Shared.Rules.Climate).Oxygen; // its oxygen as its world gives it
+                w.Oxygen = (float)new PlanetSurface.World.WorldRules(spec, Slice.Game.GameData.Shared.Rules.Climate).Oxygen; // its oxygen as its world gives it
                 WorldReading reading = WorldReading.Of(roll);
                 w.Density = reading.Density;
                 Slice.Surface.WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, a.ToString()), reading);

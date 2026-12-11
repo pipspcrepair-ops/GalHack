@@ -196,7 +196,8 @@ public partial class GlobeTest : Node
             var (e2, u2, _) = PlanetSurface.Skies.StarSystem.FrameAt(Math.PI, Math.PI / 3);
             worstNoon = Math.Max(worstNoon, Math.Abs(s.ToStar(Math.Floor(days) + 0.5, u2 * radius).Dot(e2)));
             var at = s.Locate(1.0, 1.0, 500.0, days);
-            if (s.Up(s.Home).Last() != s.Star || Math.Abs((at.InSystem - s.Position(s.Home, days)).Length - radius - 500.0) > 0.01) unresolved++;
+            // At its own radius: a world's size is its roll's or its set's, not the map's above.
+            if (s.Up(s.Home).Last() != s.Star || Math.Abs((at.InSystem - s.Position(s.Home, days)).Length - s.Home.Radius - 500.0) > 0.01) unresolved++;
         }
         Check(worstFrame < 0.01, $"globe: the sky's frame over a map point is the globe's own ({worstFrame:F4} degrees off at worst)");
         Check(worstSight < 0.02, $"globe: {bodies} bodies on fresh worlds stand in the same direction from the ground, under the cap, over it and in space, past the true parallax ({worstSight:F4} degrees at worst; {giants} worlds with a giant, {ringed} ringed, {moons} moons)");
@@ -312,9 +313,9 @@ public partial class GlobeTest : Node
     {
         Slice.Boot.ResourceMount.Mount();
         var rng = new Random();
-        // Crystal starts on the rim G and K stars of a fresh galaxy, as a new game would find them, the first that fits each case.
+        // Crystal worlds fixed on the rim G and K stars of a fresh galaxy (the stars a warm giant comes round), the first that fits each case.
         var galaxy = GalHack.Stars.Galaxy.Make((ulong)rng.NextInt64(1, long.MaxValue));
-        var crystal = PlanetSurface.Skies.Requirements.Start(Planets.Gen.Archetype.Alien, 0, false, Planets.Gen.PlanetSpec.StartWidthKm, 0f);
+        var crystal = PlanetSurface.Skies.Requirements.Start(0f).OfKind(Planets.Gen.Archetype.Alien, 0) with { WidthKm = Planets.Gen.PlanetSpec.StartWidthKm };
         var rim = Enumerable.Range(0, galaxy.Stars.Length).Where(id => galaxy.Stars[id].Kind is GalHack.Stars.StarKind.YellowDwarf or GalHack.Stars.StarKind.OrangeDwarf && galaxy.DepthOf(id) < 0.25f)
             .OrderBy(_ => rng.Next()).Take(256).ToList();
         PlanetSurface.World.PlanetWorld Rolled(string what, Func<PlanetSurface.Skies.StarSystem, bool> wanted)
@@ -324,7 +325,7 @@ public partial class GlobeTest : Node
                 var system = PlanetSurface.Skies.StarSystem.Of(galaxy, star, crystal);
                 if (!wanted(system)) continue;
                 GD.Print($"  (rings: a crystal world {what}: galaxy {galaxy.Seed}, star {star}, {system.Home.Spec})");
-                return PlanetSurface.World.PlanetWorld.Build(system.Home.Spec, null, new PlanetSurface.World.BuildContext { Share = new PlanetSurface.World.SystemShare(galaxy, star, system, system.Home, crystal) });
+                return PlanetSurface.World.PlanetWorld.Build(system.Home.Spec, null, new PlanetSurface.World.BuildContext { Share = new PlanetSurface.World.SystemShare(galaxy, star, system, system.Home, crystal, system.Home) });
             }
             Check(false, $"rings: nothing to test: no crystal start {what} round {rim.Count} rim stars of galaxy {galaxy.Seed}");
             return null;

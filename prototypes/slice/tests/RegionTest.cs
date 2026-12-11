@@ -257,7 +257,7 @@ public partial class RegionTest : Node
     {
         for (int attempt = 0; attempt < 12; attempt++)
         {
-            World w = Roll(new() { (Slice.Game.WorldChoice.Tested.Kind, Slice.Game.WorldChoice.Tested.Archetype, Slice.Game.WorldChoice.Tested.Variant) }); // the run's kind: its storm profile is staged
+            World w = Roll(new() { (Slice.Game.WorldChoice.Tested.Kind, Slice.Game.WorldChoice.TestedType.Archetype, Slice.Game.WorldChoice.TestedType.Variant) }); // the run's kind: its storm profile is staged
             var sim = new WeatherSim(_data, "storm", (ulong)_rng.NextInt64(), WeatherKind.Clear)
             {
                 Land = w.Land, OpenWater = w.Sea, WorldSize = new Vector2((float)w.Map.WidthMeters, (float)w.Map.HeightMeters),

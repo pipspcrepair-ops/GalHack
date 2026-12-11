@@ -36,13 +36,13 @@ public static class BarrenViews
         var rng = new Random();
         for (int tries = 0; tries < 40; tries++)
         {
-            StartPlace start = StartPlace.Of((ulong)rng.NextInt64(1, long.MaxValue), Requirements.Start(Archetype.Temperate, 0, false, PlanetSpec.StartWidthKm, 0f));
+            StartPlace start = StartPlace.Of((ulong)rng.NextInt64(1, long.MaxValue), Requirements.Start(0f));
             // Out of the nebulae: inside one its glow washes even a vacuum's black sky (the system's truth, not this rule's).
             if (start.Galaxy.Stars[start.Star].Nebula >= 0) continue;
             StarSystem system = start.System;
-            var barren = system.Bodies.Where(b => b != system.Home && b.Spec is { Archetype: Archetype.Barren } s && s.Variant == variant).ToList();
+            var barren = system.Bodies.Where(b => b != start.Body && b.Spec is { Archetype: Archetype.Barren } s && s.Variant == variant).ToList();
             Orbiter pick = variant == Archetypes.Regolith
-                ? barren.Where(b => b.Parent == system.Home).OrderBy(b => b.Spec.WidthKm).FirstOrDefault()
+                ? barren.Where(b => b.Parent == start.Body).OrderBy(b => b.Spec.WidthKm).FirstOrDefault()
                 : barren.OrderBy(b => b.Kind == OrbiterKind.Moon ? 0 : 1).FirstOrDefault();
             if (pick != null) return (start, pick);
         }

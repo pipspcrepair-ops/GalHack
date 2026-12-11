@@ -23,7 +23,7 @@ public abstract partial class FocusScene : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>This run's world, and the test's picks from its seed (which family, which place, which cache).</summary>
-    protected WorldChoice World { get; private set; }
+    protected WorldChoice World { get; set; }
     protected Random Rolled { get; private set; }
 
     protected abstract double WatchdogMinutes { get; }

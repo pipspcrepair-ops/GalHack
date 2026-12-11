@@ -73,7 +73,7 @@ public partial class WorldBuildTest : Node
     }
 
     /// <summary>A plain world of the run's kind, built alone, with no system.</summary>
-    static PlanetSpec Fresh() => Next() is var w ? PlanetSpec.Roll(w.Seed, w.Archetype, w.Variant) : null;
+    static PlanetSpec Fresh() => Next() is var w && w.Type is var (kind, variant) ? PlanetSpec.Roll(w.Seed, kind, variant) : null;
 
     /// <summary>A start of the run's kind, as a new game finds it.</summary>
     static StartPlace FreshStart() => Next().Place();
@@ -185,12 +185,7 @@ public partial class WorldBuildTest : Node
     IEnumerable<int> Travelled(StartAt to)
     {
         WorldChoice rolled = WorldChoice.Tested with { Force = Forced };
-        if (to == StartAt.Moon)
-        {
-            if (rolled.WithMoon().FirstOrDefault() is not { } withMoon) yield break; // (no moon in the start world's orbit world: the set-up miss, failed by name)
-            rolled = withMoon;
-        }
-        WorldChoice world = rolled;
+        if ((to == StartAt.Moon ? rolled.WithMoon() : rolled.WithNeighbour()).FirstOrDefault() is not { } world) yield break; // (none to go to: the set-up miss, failed by name)
         GD.Print($"-- {world}, then to the {to} --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);

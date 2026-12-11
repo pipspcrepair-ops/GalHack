@@ -54,7 +54,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     /// <summary>The start world: its system's first world, the start of the list (made once its start is found).</summary>
     internal void AddStart(SurfaceZone start)
     {
-        _systems.Add(new SystemInPlay { Star = HomeStar, System = HomeSystem, Share = Game.Place.Share(HomeSystem.Home), First = start, Arrived = true });
+        _systems.Add(new SystemInPlay { Star = HomeStar, System = HomeSystem, Share = Game.Place.Share(Game.Place.Body), First = start, Arrived = true });
         AddWorld(start);
     }
 
@@ -145,12 +145,12 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
 
     /// <summary>
     /// A world's key (ARCHITECTURE.md 4): the game's seed, the star whose system holds it, its body there and its layer. A world with
-    /// no body of its own is its system's home world.
+    /// no body of its own is its system's first world (the start world, in the start system).
     /// </summary>
     public Slice.Game.WorldKey WorldKeyOf(SurfaceZone z)
     {
         SystemInPlay of = SystemOf(z) ?? Home;
-        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? of.System.Home;
+        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? of.Share.Body;
         return Slice.Game.WorldKey.At(Game.World.Seed, of.Star, IndexOf(of.System, body), z is OrbitZone ? Slice.Game.Layer.Orbit : Slice.Game.Layer.Surface);
     }
 

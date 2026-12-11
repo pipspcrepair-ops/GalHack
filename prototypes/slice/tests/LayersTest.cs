@@ -88,7 +88,7 @@ public partial class LayersTest : Node
 
     /// <summary>The run's world (T1.15): its kind is every roll's here, its archetype's name as the layer rolls take it.</summary>
     static WorldChoice Run => WorldChoice.Tested;
-    static string Arch => Run.Archetype.ToString();
+    static string Arch => WorldChoice.TestedType.Archetype.ToString();
 
     ulong Seed() => (ulong)_rng.NextInt64();
 
@@ -127,14 +127,14 @@ public partial class LayersTest : Node
     {
         GD.Print("-- flora --");
         // Strangeness within one type.
-        foreach (Archetype a in new[] { Run.Archetype })
+        foreach (Archetype a in new[] { WorldChoice.TestedType.Archetype })
         {
             var values = new List<float>();
             for (int i = 0; i < 80; i++)
             {
                 ulong seed = Seed();
                 WorldRoll r = Roll(seed, a.ToString(), null, (float)_rng.NextDouble());
-                values.Add(PlanetFlora.StrangenessOf(PlanetSpec.Roll(seed, a, Run.Variant) with { Modifiers = Modifier.None }, WorldReading.Of(r).Alien));
+                values.Add(PlanetFlora.StrangenessOf(PlanetSpec.Roll(seed, a, WorldChoice.TestedType.Variant) with { Modifiers = Modifier.None }, WorldReading.Of(r).Alien));
             }
             float spread = values.Max() - values.Min();
             int distinct = values.Select(v => MathF.Round(v, 3)).Distinct().Count();

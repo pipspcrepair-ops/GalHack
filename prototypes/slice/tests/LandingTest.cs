@@ -41,6 +41,9 @@ public partial class LandingTest : FocusScene
 
     protected override IEnumerable<int> Scenario()
     {
+        // A start with another star in the fold drive's first reach, for the star case (no start is made to have one).
+        if (World.WithNeighbour().FirstOrDefault() is not { } world) yield break;
+        World = world;
         foreach (int x in Begin()) yield return x;
         Game.Game game = Play.Game;
         Harness harness = Play.Drive.Harness;

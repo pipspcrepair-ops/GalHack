@@ -318,7 +318,7 @@ public partial class LayersTest
     /// </summary>
     (Archetype, int) Living()
     {
-        if (!PlanetSpec.Craters(Run.Archetype)) return (Run.Archetype, Run.Variant);
+        if (!PlanetSpec.Craters(Slice.Game.WorldChoice.TestedType.Archetype)) return Slice.Game.WorldChoice.TestedType;
         var living = Slice.Game.WorldChoice.LayerTypes.Where(t => !PlanetSpec.Craters(t.Archetype)).ToList();
         var t = living[_rng.Next(living.Count)];
         return (t.Archetype, t.Variant);

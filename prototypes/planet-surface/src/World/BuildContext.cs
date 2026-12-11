@@ -16,7 +16,7 @@ public sealed class BuildContext
     /// <summary>Its place in a system (the galaxy, its star, the system, the body it is), or null for a lone world (a tool's), which has none.</summary>
     public SystemShare Share { get; init; }
 
-    /// <summary>What its system's set requires of its ground (the places it wants): its anchor's; none on any other world, or a lone one.</summary>
+    /// <summary>What its system's set requires of its ground (the places it wants): the start world's; none on any other world, or a lone one.</summary>
     public Requirements Set => Share?.Ground ?? Requirements.None;
 
     /// <summary>What the new game (or a test) forced onto this world's roll (depth, theme, fall, mid-collapse, eras, population); null sets nothing.</summary>
@@ -39,14 +39,14 @@ public sealed class BuildContext
 
 /// <summary>
 /// What a system gives each body of it made as a world: the galaxy's catalogue, its star there, the system's model
-/// (<see cref="StarSystem"/>), the body, and the set the system carries (<see cref="Requirements"/>), whose ground rules hold on
-/// its anchor.
+/// (<see cref="StarSystem"/>), the body, the set the system carries (<see cref="Requirements"/>) and the body its set's ground rules
+/// hold on (<paramref name="Start"/>: a start's, the body its search took; null where they hold on none).
 /// </summary>
-public sealed record SystemShare(Galaxy Catalogue, int Star, StarSystem System, Orbiter Body, Requirements Set)
+public sealed record SystemShare(Galaxy Catalogue, int Star, StarSystem System, Orbiter Body, Requirements Set, Orbiter Start)
 {
     /// <summary>How deep in the galaxy its star lies, 0 on the rim to 1 at the core.</summary>
     public float Depth => Catalogue.DepthOf(Star);
 
-    /// <summary>What the set requires of this body's ground: the set's own on its anchor, nothing on any other.</summary>
-    public Requirements Ground => Body == System.Home ? Set : Requirements.None;
+    /// <summary>What the set requires of this body's ground: the set's own on the body the start is on, nothing on any other.</summary>
+    public Requirements Ground => Body == Start ? Set : Requirements.None;
 }

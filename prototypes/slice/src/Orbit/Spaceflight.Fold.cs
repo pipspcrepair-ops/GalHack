@@ -198,7 +198,7 @@ public partial class Spaceflight
                 SkySystem light = SkySystem.For(system.Home.Spec);
                 _away = new WorldManager.SystemInPlay
                 {
-                    Star = _star, System = system, Light = light, Share = new SystemShare(galaxy, _star, system, system.Home, worlds.Profile.Carried(_star)),
+                    Star = _star, System = system, Light = light, Share = worlds.Profile.Share(_star, system.Home),
                     Stars = new GalaxySky(galaxy, _star, galaxy.SystemSeed(_star)), // baked on a worker from now
                 };
                 worlds.Add(_away); // in play from now, its things put back once the fold arrives
