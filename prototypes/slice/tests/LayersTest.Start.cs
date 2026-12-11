@@ -81,7 +81,7 @@ public partial class LayersTest
         var rolled = new List<string>();
         static string Towns(PlanetWorld w) =>
             string.Join("; ", (w.Infra.RegionPlan?.Regions ?? new List<Region>()).Select(r => $"{r.Kind} {r.X:F0},{r.Z:F0}")) + " | "
-            + string.Join("; ", w.Infra.Grids.Select(g => $"grid {g.X:F1},{g.Z:F1} {g.AlongX},{g.AlongZ} side {g.Side} {g.Blocks} blocks, crossings {string.Join(",", g.Crossings)}{(g.Back ? ", back" : "")}")) + " | "
+            + string.Join("; ", w.Infra.Grids.Select(g => $"grid {g.X:F1},{g.Z:F1} {g.AlongX},{g.AlongZ}: {string.Join(",", g.Streets.OrderBy(t => t.A).ThenBy(t => t.B).ThenBy(t => t.Along).Select(t => $"{t.A}/{t.B}{(t.Along ? "a" : "u")}"))}")) + " | "
             + string.Join("; ", w.Undergrounds.Select(u => $"under {u.Scheme.Runs.Count} runs, {u.Scheme.Rooms.Count} rooms, {u.Built?.Open.Count} open"));
         foreach (WorldChoice world in Run.Rerolls().Take(Tries))
         {
@@ -105,8 +105,10 @@ public partial class LayersTest
             {
                 grids++;
                 double dx = Mathx.WrapDelta(cx - g.X, a.Width), dz = Mathx.WrapDelta(cz - g.Z, a.Height);
-                double along = dx * g.AlongX + dz * g.AlongZ, across = (-dx * g.AlongZ + dz * g.AlongX) * g.Side;
-                double outAlong = Math.Max(Math.Abs(along) - g.Half, 0), outAcross = Math.Max(Math.Max(-TownGridSize.Off - across, across - g.Arm), 0);
+                // (A town's drive leaves its main street on the side away from its side streets: past the box's far edge across.)
+                var (a0, a1, u0, u1) = g.Box;
+                double along = dx * g.AlongX + dz * g.AlongZ, across = -dx * g.AlongZ + dz * g.AlongX;
+                double outAlong = Math.Max(Math.Max(a0 - along, along - a1), 0), outAcross = Math.Max(Math.Max(u0 - across, across - u1 - TownGridSize.Off), 0);
                 double d = Math.Sqrt(outAlong * outAlong + outAcross * outAcross);
                 if (d >= site.Stamp.Clear + 4) continue;
                 crossed++;

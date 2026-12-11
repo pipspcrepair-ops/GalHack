@@ -184,7 +184,7 @@ public static class InfraViews
             if (what == "town")
             {
                 // Standing past the main street's end, looking back down it into the town.
-                double ex = town.X + town.AlongX * (town.Half + 40), ez = town.Z + town.AlongZ * (town.Half + 40);
+                double ex = town.X + town.AlongX * (town.Box.A1 + 40), ez = town.Z + town.AlongZ * (town.Box.A1 + 40);
                 return Look(w, ex, ez, w.Terrain.Natural(ex, ez) + 2.2f, town.X, town.Z, w.Terrain.Natural(town.X, town.Z) + 3f);
             }
             if (under != null && what == "sewer" && under.Scheme.Rooms.FirstOrDefault(r => r.Kind == UnderSpaceKind.Junction && r.Network == UnderKind.Sewer) is UnderRoom room)
@@ -327,16 +327,17 @@ public static class InfraViews
             oz = town.Z;
             float c = G(town.X, town.Z);
             // On the main street near its end, looking down it into the town.
-            double gx = town.X - town.AlongX * (town.Half - 12) + town.AlongZ * 1.5, gz = town.Z - town.AlongZ * (town.Half - 12) - town.AlongX * 1.5;
+            double gx = town.X + town.AlongX * (town.Box.A0 + 12) + town.AlongZ * 1.5, gz = town.Z + town.AlongZ * (town.Box.A0 + 12) - town.AlongX * 1.5;
             Add("town-ground", gx, gz, G(gx, gz) + 1.8f, town.X + town.AlongX * 30, town.Z + town.AlongZ * 30, c + 0.5f);
             double bx = town.X + (town.AlongX * 0.6 + town.AlongZ * 0.8) * 150, bz = town.Z + (town.AlongZ * 0.6 - town.AlongX * 0.8) * 150;
             Add("town-low", bx, bz, c + 45f, town.X, town.Z, c);
             double hx = town.X + (town.AlongX * 0.6 + town.AlongZ * 0.8) * 520, hz = town.Z + (town.AlongZ * 0.6 - town.AlongX * 0.8) * 520;
             Add("town-high", hx, hz, c + 400f, town.X, town.Z, c);
             // A corner of the grid from above, where the back street turns into a cross street.
-            double sx0 = -town.AlongZ, sz0 = town.AlongX;
-            double kx = town.X + town.AlongX * town.Block + sx0 * town.Side * town.Arm, kz = town.Z + town.AlongZ * town.Block + sz0 * town.Side * town.Arm;
-            Add("town-corner", kx - town.AlongX * 14 - sx0 * town.Side * 14, kz - town.AlongZ * 14 - sz0 * town.Side * 14, G(kx, kz) + 55f, kx, kz, G(kx, kz));
+            var box = town.Box;
+            double uc = Math.Abs(box.U0) > Math.Abs(box.U1) ? box.U0 : box.U1, sx0 = -town.AlongZ * Math.Sign(uc), sz0 = town.AlongX * Math.Sign(uc);
+            double kx = town.X + town.AlongX * town.PitchA + sx0 * Math.Abs(uc), kz = town.Z + town.AlongZ * town.PitchA + sz0 * Math.Abs(uc);
+            Add("town-corner", kx - town.AlongX * 14 - sx0 * 14, kz - town.AlongZ * 14 - sz0 * 14, G(kx, kz) + 55f, kx, kz, G(kx, kz));
         }
         else GD.Print("ROADS: no town on this world");
         // A ground stretch that bends and runs off the map's axes, a little way from the town.

@@ -1436,25 +1436,52 @@ public partial class SurfaceTest
 
     // ---- what runs under a town ------------------------------------------------------------------
 
+    /// <summary>How long a city's underground may take to plan and build on its own, ms.</summary>
+    const double CityUnderBudgetMs = 2000;
+
     /// <summary>
-    /// The networks under real towns: the terrain opens every cell they take and none of the ground
+    /// The networks under real towns and cities: the terrain opens every cell they take and none of the ground
     /// over them changes; they keep their cover; every way in reaches the sky; walking from the first
-    /// way in reaches all the others and every chamber; the metro only where the world had one.
+    /// way in reaches all the others and every chamber; the metro only where the world had one; a city's
+    /// under its middle streets, planned and built in its time.
     /// </summary>
     async Task UnderChecks()
     {
-        int worlds = 0, cells = 0, closed = 0, moved = 0, surfaced = 0, buried = 0, unreached = 0, stations = 0, outfalls = 0, shallow = 0, tested = 0, spaces = 0, houses = 0;
+        int worlds = 0, cells = 0, closed = 0, moved = 0, surfaced = 0, buried = 0, unreached = 0, stations = 0, outfalls = 0, shallow = 0, tested = 0, spaces = 0, houses = 0, cities = 0, bare = 0;
+        double slowest = 0;
+        string slowestWhat = "";
         var notes = new List<string>();
         var rand = new Random();
-        // Towns are asked of the roll before it is rolled (a hundred thousand lived there before the fall), on fresh worlds of three kinds.
-        var peopled = new BuildContext { Force = new PoiGenerator.Gen.WorldForce { Population = 5 } };
+        // Towns and a city are asked of the roll before it is rolled (a million lived there before the fall), on fresh worlds of five kinds
+        // in a fresh order, the last of the largest size.
+        var peopled = new BuildContext { Force = new PoiGenerator.Gen.WorldForce { Population = CityPlan.CrowdedFrom } };
         {
-            foreach (Archetype a in new[] { Archetype.Temperate, Archetype.Arid, Archetype.Ice, Archetype.Temperate })
+            Archetype[] kinds = { Archetype.Temperate, Archetype.Arid, Archetype.Ice, Archetype.Lava, Archetype.Alien };
+            rand.Shuffle(kinds);
+            foreach (Archetype a in kinds)
             {
-                var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), a, 0);
+                var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), a, rand.Next(Archetypes.Variants(a)), a == kinds[^1] ? PlanetSpec.Widths[^1] : PlanetSpec.StartWidthKm);
                 PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, peopled));
-                // Every town's own, each walked and dug the same.
+                // Every town's own and the city's, each walked and dug the same.
                 if (w.Undergrounds.Count == 0) { notes.Add($"no underground on {spec}"); continue; }
+                // A city's middle streets, within two blocks of its middle, have a tunnel under them.
+                if (w.Infra.City is { Sites.Count: > 0 } city)
+                {
+                    cities++;
+                    double Off(double v, double from, double size) => Mathx.WrapDelta(v - from, size);
+                    var middle = city.Streets.SelectMany(r => Enumerable.Range(0, r.Count).Select(i => (X: r.X[i], Z: r.Z[i])))
+                        .Where(p => Math.Abs(Off(p.X, city.CenterX, w.Width)) < CityPlan.Block * 2 && Math.Abs(Off(p.Z, city.CenterZ, w.Height)) < CityPlan.Block * 2).ToList();
+                    bool Under(UnderTown u) => u.Scheme.Runs.Any(r => middle.Any(p =>
+                        r.Holds((int)Math.Floor(r.X + Off(p.X, r.X, w.Width)), (int)Math.Floor(r.Z + Off(p.Z, r.Z, w.Height)), 2)));
+                    if (!w.Undergrounds.Any(Under)) { bare++; notes.Add($"no tunnel under the middle streets of the city at {city.CenterX:F0},{city.CenterZ:F0} on {spec}"); }
+                    // Its plan timed on its own: the world's build plans it beside every town's, sharing the cores.
+                    if (UnderTown.Reserve(city.Grid, w.Profile, w.Profile.Ruin, (ulong)rand.NextInt64()) is { } alone)
+                    {
+                        alone.Plan(w.Source, Array.Empty<TerrainStamp>());
+                        GD.Print($"  the city's underground on {spec}: {alone.Scheme.Runs.Count} runs, planned and built alone in {alone.PlanMs:F0} ms");
+                        if (alone.PlanMs > slowest) (slowest, slowestWhat) = (alone.PlanMs, $"{alone.Scheme.Runs.Count} runs on {spec}");
+                    }
+                }
                 foreach (UnderTown under in w.Undergrounds)
                 {
                     worlds++;
@@ -1536,6 +1563,8 @@ public partial class SurfaceTest
             $"under {worlds} towns the ground is opened for every tunnel ({cells} cells sampled, {closed} still solid), their cover kept ({shallow} too shallow), no cellar in the way ({moved}){(notes.Count > 0 ? "; " + string.Join("; ", notes.Take(4)) : "")}");
         Check(buried == 0 && unreached == 0 && tested > 0,
             $"walked in from the surface: {surfaced} ways in at the ground's level ({buried} not), {tested} ways and chambers reached from the first ({unreached} not){(buried > 0 ? "; " + string.Join("; ", notes.Where(k => k.StartsWith("way in")).Take(3)) : "")}");
+        Check(cities > 0 && bare == 0, cities == 0 ? "every city has its underground: SET-UP MISS, no city on a crowded world" : $"every city has its underground under its middle streets: {cities} cities, {bare} with none");
+        Check(cities > 0 && slowest < CityUnderBudgetMs, $"a city's underground plans and builds on its own in under {CityUnderBudgetMs} ms ({slowest:F0} ms at most, {slowestWhat})");
         Check(spaces > 0, $"{spaces} spaces underground for creatures, {stations} stations, {outfalls} outfall culverts over {worlds} towns");
     }
 
