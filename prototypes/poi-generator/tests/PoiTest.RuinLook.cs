@@ -21,7 +21,7 @@ public partial class PoiTest
         int spawns = 0, places = 0, stray = 0, flat = 0, hanging = 0;
         var flatBy = new Dictionary<string, int>();
         string first = "";
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             for (int i = 0, n = Roadside(f) ? 40 : 2; i < n; i++)
             {
                 var tech = (TechLevel)rand.Next(3);

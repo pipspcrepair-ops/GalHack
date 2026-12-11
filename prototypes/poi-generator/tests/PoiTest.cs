@@ -68,7 +68,7 @@ public partial class PoiTest : Node
 
     // ---- the large places --------------------------------------------------------------------
 
-    IEnumerable<FamilyDef> Large => _lib.Families.Where(f => f.Tags.Contains("grand"));
+    IEnumerable<FamilyDef> Large => _lib.Laid.Where(f => f.Tags.Contains("grand"));
 
     /// <summary>
     /// The large places on fresh seeds: a layout per tech variant passes the layout checks, each spawned
@@ -126,7 +126,7 @@ public partial class PoiTest : Node
     {
         ulong seed = (ulong)Random.Shared.NextInt64();
         int steady = 0, flicker = 0, dead = 0, red = 0, hostile = 0, strips = 0, unstyled = 0;
-        foreach (FamilyDef f in _lib.Families.Where(f => !f.Space && f.Faction == Faction.None))
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && f.Faction == Faction.None))
         {
             Layout layout = PoiFactory.BuildLayout(_lib, f, 0, f.Rarity, seed);
             if (f.StateWeights[(int)PoiState.Abandoned] > 0f)
@@ -155,7 +155,7 @@ public partial class PoiTest : Node
     /// <summary>Every faction place lays itself out on any roll: every family, many fresh seeds, every turn and rarity, with no failure at all.</summary>
     void FactionRolls()
     {
-        var families = _lib.Families.Where(f => f.Site is { } s && _lib.Sites[s].Parts.Count > 0 && _lib.Sites[s].Parts[0].Kind == "grand" && f.Faction != Faction.None || f.Site?.StartsWith("faction_") == true).Distinct().ToList();
+        var families = _lib.Laid.Where(f => f.Site is { } s && _lib.Sites[s].Parts.Count > 0 && _lib.Sites[s].Parts[0].Kind == "grand" && f.Faction != Faction.None || f.Site?.StartsWith("faction_") == true).Distinct().ToList();
         ulong fresh = (ulong)Random.Shared.NextInt64();
         int rolls = 0, failed = 0;
         var why = new Dictionary<string, int>();
@@ -255,7 +255,7 @@ public partial class PoiTest : Node
     {
         ulong seed = (ulong)Random.Shared.NextInt64();
         var bad = new Dictionary<string, int>();
-        foreach (FamilyDef f in _lib.Families.Where(f => !f.Space))
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space))
             for (int v = 0; v < f.Variants.Count; v++)
             {
                 BlockGrid g = PoiFactory.BuildLayout(_lib, f, v, f.Rarity, seed).Blocks;
@@ -515,8 +515,8 @@ public partial class PoiTest : Node
     }
 
     /// <summary>The planned places the mass runs walk through in their hundreds. The large places are whole works and have their own check (<see cref="GrandPlaces"/>).</summary>
-    IEnumerable<FamilyDef> Arch => _lib.Families.Where(f => f.Generator != Generator.Kit && !f.Tags.Contains("grand"));
-    IEnumerable<FamilyDef> Kits => _lib.Families.Where(f => f.Generator == Generator.Kit);
+    IEnumerable<FamilyDef> Arch => _lib.Laid.Where(f => f.Generator != Generator.Kit && !f.Tags.Contains("grand"));
+    IEnumerable<FamilyDef> Kits => _lib.Laid.Where(f => f.Generator == Generator.Kit);
 
     // ---- data ---------------------------------------------------------------------------
 
@@ -540,9 +540,16 @@ public partial class PoiTest : Node
         };
         Check(refused.All(e => e?.Contains("never the Sleepers'") == true),
             $"no family, space site or kit may name the Sleepers as its faction ({string.Join("; ", refused.Select(e => e ?? "accepted"))})");
-        Check(_lib.Families.Count >= 20 && _lib.Families.All(f => f.Variants.Count is >= 3 and <= 6),
-            $"{_lib.Families.Count} families ({Arch.Count()} built by the architect, {_lib.Families.Count(f => f.Landmark)} hand-authored landmarks), " +
-            $"each with 3 to 6 named layouts ({_lib.Families.Sum(f => f.Variants.Count)} layouts)");
+        Check(_lib.Laid.Count >= 20 && _lib.Laid.All(f => f.Variants.Count is >= 3 and <= 6),
+            $"{_lib.Laid.Count} of {_lib.Families.Count} families laid out by the factory ({Arch.Count()} built by the architect, {_lib.Laid.Count(f => f.Landmark)} hand-authored landmarks), " +
+            $"each with 3 to 6 named layouts ({_lib.Laid.Sum(f => f.Variants.Count)} layouts)");
+        // A family the world build lays out itself is never given to the factory: asked, it says so plainly (not a division by its no variants).
+        FamilyDef sited = _lib.Families.FirstOrDefault(f => !f.Laid);
+        string refusal = null;
+        try { PoiFactory.BuildLayout(_lib, sited, 0, Rarity.Common); }
+        catch (Exception e) { refusal = e is InvalidOperationException ? e.Message : $"{e.GetType().Name}: {e.Message}"; }
+        Check(sited != null && refusal != null && refusal.Contains(sited.Id) && refusal.Contains("world build"),
+            $"the factory refuses a family the world build lays out, naming it: {refusal ?? "it laid one out"}");
         Check(_lib.Rooms.Count >= 30 && _lib.Programs.Count >= 12 && _lib.Sites.Count >= 5,
             $"shared library: {_lib.Rooms.Count} room types, {_lib.Programs.Count} building programs, {_lib.Sites.Count} site plans, " +
             $"{_lib.Kits.Count} style kits");
@@ -582,7 +589,7 @@ public partial class PoiTest : Node
     void Determinism()
     {
         bool same = true, differ = false;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in new[] { PoiState.Active, PoiState.Infested })
             {
                 var a = PoiFactory.Generate(_lib, f, 1, Rarity.Uncommon, s, 42);
@@ -925,7 +932,7 @@ public partial class PoiTest : Node
             WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5], false);
             if (!w.Inhabited) continue;
             if (w.Current == PopulationNow.None) emptyWorlds++;
-            foreach (FamilyDef f in _lib.Families.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
+            foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
                 for (int st = 0; st < f.StateWeights.Length; st++)
                 {
                     if (w.StateWeights(f)[st] <= 0f || !WorldProfile.Living(f, (PoiState)st)) continue;
@@ -1036,7 +1043,7 @@ public partial class PoiTest : Node
     {
         bool rule = true, wrecks = true, bases = true;
         string firstBad = "";
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in Enum.GetValues<PoiState>())
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Common, s, 11);
@@ -1061,7 +1068,7 @@ public partial class PoiTest : Node
         bool abandonedQuiet = true, infestedBloom = true, ruinedOk = true;
         float minRemoved = 1f;
         string ruinFirst = "";
-        foreach (var f in _lib.Families.Where(f => !Marker(f)))
+        foreach (var f in _lib.Laid.Where(f => !Marker(f)))
         {
             int v = 0;
             var ab = PoiFactory.Generate(_lib, f, v, Rarity.Rare, PoiState.Abandoned, 3);
@@ -1093,7 +1100,7 @@ public partial class PoiTest : Node
         {
             double sum = 0;
             int n = 0;
-            foreach (var f in _lib.Families)
+            foreach (var f in _lib.Laid)
                 for (int i = 0; i < 3; i++)
                 {
                     var p = PoiFactory.Generate(_lib, f, i % f.Variants.Count, r, (PoiState)(i % 4), (ulong)(100 + i));
@@ -1105,7 +1112,7 @@ public partial class PoiTest : Node
         bool rising = true;
         for (int i = 1; i < 5; i++) rising &= means[i] > means[i - 1];
         Check(rising, $"vault value rises with the place's rarity: {string.Join(", ", Enum.GetValues<Rarity>().Select(r => $"{r.ToString().ToLowerInvariant()} {means[(int)r]:F0}"))}");
-        var every = _lib.Families.All(f => PoiFactory.Generate(_lib, f, 0, Rarity.Common, PoiState.Abandoned, 5).Caches.Any(c => c.InVault && c.Value > 0));
+        var every = _lib.Laid.All(f => PoiFactory.Generate(_lib, f, 0, Rarity.Common, PoiState.Abandoned, 5).Caches.Any(c => c.InVault && c.Value > 0));
         Check(every, "every place has a vault cache worth the trip");
     }
 
@@ -1153,7 +1160,7 @@ public partial class PoiTest : Node
     void Carved()
     {
         int places = 0, carved = 0, walls = 0, holes = 0, leaks = 0, deepest = 0;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
         {
             var inst = PoiFactory.Generate(_lib, f, 0, Rarity.Rare, PoiState.Abandoned, 9);
             var occ = inst.Layout.Occupied;
@@ -1330,7 +1337,7 @@ public partial class PoiTest : Node
 
     void SeenWeighting()
     {
-        var family = _lib.Families.OrderByDescending(f => f.Variants.Count).First();
+        var family = _lib.Laid.OrderByDescending(f => f.Variants.Count).First();
         var knowledge = new PlayerKnowledge();
         knowledge.Seen.Add(family.Variants[0].Key);
         var rng = new Rng(77);
@@ -1405,7 +1412,7 @@ public partial class PoiTest : Node
             WorldProfile w = WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind, false);
             if (WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind, false) == w) same++;
             worlds++;
-            foreach (FamilyDef f in _lib.Families.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
+            foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
                 for (int st = 0; st < f.StateWeights.Length; st++)
                 {
                     if (w.StateWeights(f)[st] <= 0f) continue;
@@ -1458,7 +1465,7 @@ public partial class PoiTest : Node
     void Ages()
     {
         int oldCaches = 0, rottenFood = 0, sealedFood = 0, trees = 0, blockTrees = 0, badSpots = 0, strayBloom = 0, ruins = 0, timberStanding = 0;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             for (int s = 0; s < 3; s++)
             {
                 var p = PoiFactory.Generate(_lib, f, s % f.Variants.Count, Rarity.Uncommon, s == 2 ? PoiState.Ruined : PoiState.Abandoned, (ulong)(60 + s));
@@ -1487,7 +1494,7 @@ public partial class PoiTest : Node
     void FactionMix()
     {
         int noCore = 0, working = 0;
-        foreach (var f in _lib.Families.Where(f => f.Core == CoreRule.Owned && f.Tags.Contains("working")))
+        foreach (var f in _lib.Laid.Where(f => f.Core == CoreRule.Owned && f.Tags.Contains("working")))
         {
             var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, PoiState.Active, 5);
             working++;
@@ -1502,7 +1509,7 @@ public partial class PoiTest : Node
         var moods = new Dictionary<Mood, int>();
         int places = 0, bad = 0, hostileFriendly = 0, workingAnimalsHighTech = 0;
         string first = "";
-        foreach (var f in _lib.Families.Where(f => f.Tags.Contains("settlement") || f.Tags.Contains("civilian")))
+        foreach (var f in _lib.Laid.Where(f => f.Tags.Contains("settlement") || f.Tags.Contains("civilian")))
             for (int s = 0; s < 8; s++)
             {
                 var p = PoiFactory.Generate(_lib, f, s % f.Variants.Count, Rarity.Common, PoiState.Active, (ulong)(400 + s));
@@ -1544,7 +1551,7 @@ public partial class PoiTest : Node
     {
         int buildings = 0, missing = 0, demands = 0;
         string first = "";
-        foreach (var f in _lib.Families.Where(f => f.Generator == Generator.Building))
+        foreach (var f in _lib.Laid.Where(f => f.Generator == Generator.Building))
         {
             var program = _lib.Programs[f.Program!];
             var musts = program.Bands.Values.SelectMany(b => b).Where(d => d.Must).GroupBy(d => d.Room).Select(g => (Room: g.Key, Min: 1)).ToList();
@@ -1572,7 +1579,7 @@ public partial class PoiTest : Node
     {
         int places = 0, stray = 0, triangles = 0;
         string first = "";
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in Enum.GetValues<PoiState>())
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, s, 13);
@@ -1647,7 +1654,7 @@ public partial class PoiTest : Node
     void Tethers()
     {
         int places = 0, hanging = 0, loose = 0, longRuns = 0, buried = 0, sideways = 0;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in Enum.GetValues<PoiState>())
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, s, 31);
@@ -1657,7 +1664,7 @@ public partial class PoiTest : Node
             }
         // No spans: a hanging run is one straight drop under its anchor, never longer than a tall hall,
         // never in the ground, and never a strand strung sideways from one cell to the next.
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
         {
             var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, PoiState.Infested, 31);
             var g = p.Blocks;
@@ -1715,7 +1722,7 @@ public partial class PoiTest : Node
         string first = "", faceFirst = "";
         void Note(string s) { if (first.Length == 0) first = " (first: " + s + ")"; }
         var rand = new Random();
-        foreach (var f in _lib.Families.Where(f => f.Tags.Contains("flavour") && f.Id.StartsWith("flavour_")))
+        foreach (var f in _lib.Laid.Where(f => f.Tags.Contains("flavour") && f.Id.StartsWith("flavour_")))
             foreach (var v in f.Variants)
                 foreach (TechLevel tech in Enum.GetValues<TechLevel>())
                     foreach (Dir front in Dirs.Horizontal)
@@ -1867,7 +1874,7 @@ public partial class PoiTest : Node
     void Landmarks()
     {
         var bad = new List<string>();
-        foreach (var f in _lib.Families.Where(f => !Marker(f)))
+        foreach (var f in _lib.Laid.Where(f => !Marker(f)))
             foreach (var s in new[] { PoiState.Abandoned, PoiState.Ruined })
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, s, 21);
@@ -1902,7 +1909,7 @@ public partial class PoiTest : Node
         double gen = 0, val = 0, mesh = 0, worst = 0;
         string worstName = "";
         long blocks = 0, quads = 0;
-        var fams = _lib.Families;
+        var fams = _lib.Laid;
         for (int i = 0; i < 100; i++)
         {
             var f = fams[i % fams.Count];

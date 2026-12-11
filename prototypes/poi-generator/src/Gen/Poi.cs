@@ -165,6 +165,7 @@ public static class PoiFactory
     /// <summary>A family's authored layout, or a fresh one from <paramref name="customSeed"/>.</summary>
     public static Layout BuildLayout(PoiLibrary lib, FamilyDef family, int variant, Rarity rarity, ulong? customSeed = null, LayoutHints? hints = null)
     {
+        if (!family.Laid) throw new System.InvalidOperationException($"family {family.Id} is not laid out by the poi factory: the world build lays out its {family.Siting} siting");
         var v = family.Variants[variant % family.Variants.Count];
         Layout layout;
         using (Prof.Time("assemble"))

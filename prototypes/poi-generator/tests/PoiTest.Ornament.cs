@@ -34,7 +34,7 @@ public partial class PoiTest
         var vocab = new Dictionary<ulong, string>();
         int unlike = 0;
         var perTech = new SortedDictionary<TechLevel, (int Places, int Pieces, int Carry3)>();
-        foreach (FamilyDef f in _lib.Families.Where(f => !f.Tags.Contains("city") && !f.Space))
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Tags.Contains("city") && !f.Space))
             foreach (TechLevel tech in f.Techs.Count > 0 ? f.Techs.Select(WorldProfile.Parse).Distinct() : Enum.GetValues<TechLevel>())
             {
                 PoiInstance inst;

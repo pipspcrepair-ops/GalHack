@@ -51,8 +51,8 @@ public partial class DressPlanTest : Node
     {
         PoiLibrary lib = WorldChoice.Library;
         Random rng = Rolls.From(RunSeed);
-        var settled = lib.Families.Where(f => f.Tags.Contains("settlement") || f.Tags.Contains("civilian")).ToList();
-        var any = lib.Families.Where(f => f.Variants.Count > 0 && !settled.Contains(f)).ToList();
+        var settled = lib.Laid.Where(f => f.Tags.Contains("settlement") || f.Tags.Contains("civilian")).ToList();
+        var any = lib.Laid.Where(f => !settled.Contains(f)).ToList();
         var places = settled.Select(f => (Family: f, State: PoiState.Active)).ToList();
         for (int i = 0; i < Others; i++) places.Add((any[rng.Next(any.Count)], (PoiState)rng.Next(4)));
         // Each place's seeds drawn in turn; the Market dressed last, as one among many the game has dressed (the library loaded, its
