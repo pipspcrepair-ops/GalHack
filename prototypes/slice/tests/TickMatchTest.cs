@@ -443,6 +443,7 @@ public partial class TickMatchTest : Node
             + $"build latency in ticks: {Latencies()} (leads: {SolidQueue.Lead}, an infra tile's 180); most put back by the cap {q.WorstLate} ticks; "
             + $"put live: {string.Join(", ", q.Applied.Select(a => $"{a.Key} {a.Value.Count} (worst {a.Value.Worst:F2} ms, mean {a.Value.Total / Math.Max(1, a.Value.Count):F2} ms)"))}; "
             + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(streamer.ColumnBuildMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}; by route: {string.Join("; ", held.Values)}");
+        GD.Print($"  structures' collision built: {zone.ShapesWorstTickMs:F2} ms a tick at most ({zone.ShapesWorstChunksMs:F2} ms without a compound put in, {SurfaceZone.ShapesPerTick} chunks a tick)");
         _entered.Add($"{(disturbed ? "under load" : "paced normally")} {streamer.EnteredUnlive - entered0} (put live ahead of their tick as it came near: {q.Hurried})");
         _enteredTicks += streamer.EnteredUnlive - entered0;
         if (disturbed) StopLoad();

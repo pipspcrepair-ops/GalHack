@@ -251,18 +251,21 @@ public partial class WorldManager
             orbit.BuildStep();
             yield return false;
         }
-        // Its wrecks made solid before you arrive (nothing there can touch them yet), each a tick's chunks a step.
-        while (orbit.Wrecks.Any(w => w.PendingShapes > 0))
+        // Its wrecks made solid before you arrive (nothing there can touch them yet), a tick's chunks a step (SurfaceZone.BuildShapes).
+        int solidChunks = orbit.Wrecks.Sum(w => w.PendingShapes), solidSteps = 0;
+        long solidFrom = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (; orbit.Wrecks.Any(w => w.PendingShapes > 0); solidSteps++)
         {
             Doing = $"its wrecks made solid ({orbit.Wrecks.Sum(w => w.PendingShapes)} chunks to go)";
-            foreach (Vessel w in orbit.Wrecks) w.BuildPendingShapes();
+            orbit.BuildShapes();
             yield return false;
         }
+        double solidSeconds = System.Diagnostics.Stopwatch.GetElapsedTime(solidFrom).TotalSeconds;
         Doing = "waiting on its life";
         while (orbit.Home.Surface is { } rolling && !rolling.Wildlife.LifeReady) yield return false;
         if (orbit.Home.Surface is { } surface)
             for (Doing = "its surface arriving"; !surface.TryArrive(); Doing = "its surface arriving: " + surface.ArriveSteps.Split(", ").Where(s => s != "").LastOrDefault()) yield return false;
-        GD.Print($"[{orbit.Name} made: {orbit.Bodies.Count} bodies with ground or frame, {orbit.Wrecks.Count()} wrecks, setting up {orbit.LongestBuildMs:F1} ms at most; its surface arrived {(orbit.Home.Surface is { } ground ? ground.ArriveSteps : "(none: a giant, the star or a belt has no ground)")}]");
+        GD.Print($"[{orbit.Name} made: {orbit.Bodies.Count} bodies with ground or frame, {orbit.Wrecks.Count()} wrecks, setting up {orbit.LongestBuildMs:F1} ms at most, its collision {orbit.ShapesWorstTickMs:F2} ms a tick at most ({orbit.ShapesWorstChunksMs:F2} without a compound put in), {solidChunks} chunks made solid over {solidSteps} steps, {solidSeconds:F1} s; its surface arrived {(orbit.Home.Surface is { } ground ? ground.ArriveSteps : "(none: a giant, the star or a belt has no ground)")}]");
         yield return true;
     }
 

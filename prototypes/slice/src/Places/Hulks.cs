@@ -160,7 +160,7 @@ public partial class Hulks : Node
             v.Attached.OnDetach(() => list.Remove(v)); // freed (or claimed and flown off), it is no longer the site's
             Set?.Invoke(site, v);
         }
-        GD.Print($"hulk: {site.Family.Name} '{site.Layout.Variant?.Name}' ({site.State}) set down as {list.Count} wreck(s), {list.Sum(v => v.Structure.Count)} blocks, {pieces.Sum(p => p.Decor.Count)} pieces of dressing, {clock.Elapsed.TotalMilliseconds:F0} ms on the main thread");
+        GD.Print($"hulk: {site.Family.Name} '{site.Layout.Variant?.Name}' ({site.State}) set down as {list.Count} wreck(s), {list.Sum(v => v.Structure.Count)} blocks, {list.Sum(v => v.PendingShapes)} collision chunks to build (one a tick, SurfaceZone.BuildShapes), {pieces.Sum(p => p.Decor.Count)} pieces of dressing, {clock.Elapsed.TotalMilliseconds:F0} ms on the main thread");
         LastSetDownMs = clock.Elapsed.TotalMilliseconds;
         return list;
     }

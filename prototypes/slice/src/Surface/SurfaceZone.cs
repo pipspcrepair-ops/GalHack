@@ -714,6 +714,7 @@ public partial class SurfaceZone : Node3D
     protected void TickHolders()
     {
         for (int i = 0; i < Vessels.Count; i++) Vessels[i].Hits.Flush(); // (by index: what breaks away joins the list, a hull lost leaves it)
+        BuildShapes();
         double clock = Game.Clock, step = double.IsNaN(_heldAt) ? 0 : Math.Max(0, clock - _heldAt);
         _heldAt = clock;
         foreach (Device d in Devices)
@@ -726,6 +727,33 @@ public partial class SurfaceZone : Node3D
     }
 
     double _heldAt = double.NaN;
+
+    /// <summary>
+    /// Collision chunks built a tick of its world, all its structures together: a count, never a time (T1.11), so the tick a hulk, a wreck
+    /// or a structure set down whole collides is the seed's on any machine, and a world arriving with many wrecks spreads them over ticks.
+    /// One: a chunk is some 2 ms on this machine and up to 17 on the minimum spec's stand-in under load (WarpTest), what test-build's 2 ms
+    /// budget let through at the least.
+    /// </summary>
+    public const int ShapesPerTick = 1;
+
+    /// <summary>The most one tick's collision building took, ms: any tick, and one that put no structure's whole compound in (measured, never a limit).</summary>
+    public double ShapesWorstTickMs { get; private set; }
+    public double ShapesWorstChunksMs { get; private set; }
+
+    /// <summary>
+    /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the first of its <see cref="Vessels"/> with any to build, so at
+    /// most one structure's compound goes into the physics space a tick (its last chunk's, <see cref="Vessel.BuildPendingShapes"/>).
+    /// </summary>
+    public void BuildShapes()
+    {
+        Vessel next = Vessels.Find(v => v.PendingShapes > 0);
+        if (next == null) return;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        next.BuildPendingShapes(ShapesPerTick);
+        double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        ShapesWorstTickMs = Math.Max(ShapesWorstTickMs, ms);
+        if (next.PendingShapes > 0) ShapesWorstChunksMs = Math.Max(ShapesWorstChunksMs, ms);
+    }
 
     /// <summary>
     /// Its sky on its tick (T1.11), at the galaxy clock's hour (its <see cref="SkyRig.Clock"/>), stood at the eye (the camera; the focus

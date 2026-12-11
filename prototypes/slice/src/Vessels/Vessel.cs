@@ -415,16 +415,10 @@ public sealed partial class Vessel
     public int PendingShapes => _pendingShapes.Count;
 
     /// <summary>
-    /// Collision chunks a structure builds a tick of its world: a count, never a time (T1.11), so the tick a hulk or a structure set down
-    /// whole collides is the seed's, whatever the machine.
+    /// Builds up to <paramref name="most"/> chunks of the collision still to build (its world's tick's: <see cref="SurfaceZone.BuildShapes"/>).
+    /// The hull stays out of its space till its last chunk is in (<see cref="StructureShapes.Hold"/>): its compound is built once.
     /// </summary>
-    const int ShapesPerTick = 2;
-
-    /// <summary>
-    /// Builds up to <paramref name="most"/> chunks of the collision still to build (a tick's: <see cref="ShapesPerTick"/>). The hull
-    /// stays out of its space till its last chunk is in (<see cref="StructureShapes.Hold"/>): its compound is built once.
-    /// </summary>
-    public void BuildPendingShapes(int most = ShapesPerTick)
+    public void BuildPendingShapes(int most)
     {
         if (_pendingShapes.Count == 0) return;
         HullShapes.Hold();
