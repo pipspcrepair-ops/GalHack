@@ -39,14 +39,14 @@ public partial class IncidentalTest : Node
     const int WorldsPerRun = 3;
     IEnumerator<int> _run;
     readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
-    const int MoonTries = 6, StarTries = 4;
+    const int TownTries = 6, StarTries = 4;
     int _withTown, _people, _threats, _ambient, _cells, _pockets, _ruinsFilled, _wrecksFilled, _moons, _moonsWithUnder;
     /// <summary>The run's towns and hamlets: planned, their hubs seated, their grids laid (the start town's aside).</summary>
     int _towns, _hubs, _gridded;
     /// <summary>Undergrounds within the spawn distance of a sleeper (a few looks after arriving, or walked into), and over twice it from every one on arriving; how many of each were surveyed.</summary>
     int _nearUnders, _nearSurveyed, _farUnders, _farSurveyed;
-    /// <summary>Every laid grid's underground, world by world: what was seen, and what was wrong; the moons rolled for one with a town.</summary>
-    readonly List<string> _laid = new(), _laidWrong = new(), _moonsRolled = new();
+    /// <summary>Every laid grid's underground, world by world: what was seen, and what was wrong; the moons and start worlds rolled for one with a town.</summary>
+    readonly List<string> _laid = new(), _laidWrong = new(), _moonsRolled = new(), _startsRolled = new();
     readonly Dictionary<string, int> _kinds = new();
     /// <summary>Each world's own underworld serving its own list, and each world's caves by its air: what was seen, and what was wrong.</summary>
     readonly List<string> _own = new(), _notOwn = new(), _airless = new(), _airlessWrong = new(), _living = new(), _livingWrong = new(), _airlessUnder = new(), _airlessUnderWrong = new();
@@ -76,15 +76,18 @@ public partial class IncidentalTest : Node
         int random = WorldsPerRun;
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
         List<WorldChoice> worlds = WorldChoice.Tested.Rerolls().Take(random).ToList(); // the run's world and more of its kind
-        // The moon gone to: the first of fresh rolls of the run's kind whose start system's moon has a town (the run's own if none has).
-        WorldChoice toMoon = null;
-        foreach (int x in MoonWithTown(w => toMoon = w)) yield return x;
+        // What the proofs need, asked of fresh rolls of the run's kind as the game builds them (a start's roll is any world's, and some never
+        // settle): the moon gone to, the first whose start system's moon has a town (the run's own if none has); and a start world with a town among those played.
+        WorldChoice toMoon = null, town = null;
+        foreach (int x in WithTown(MoonOf, _moonsRolled, w => toMoon = w)) yield return x;
+        foreach (int x in WithTown(StartOf, _startsRolled, w => town = w)) yield return x;
         if (toMoon != null && !worlds.Contains(toMoon)) worlds[^1] = toMoon;
         toMoon ??= worlds[0];
+        if (town != null && !worlds.Contains(town)) worlds.Add(town);
         bool startTown = false;
         foreach (WorldChoice w in worlds)
             foreach (int x in OneWorld(w, toMoon: w == toMoon, laid => startTown |= laid)) yield return x;
-        if (!startTown) Fail($"SET-UP MISS, no town on a start world in {worlds.Count} fresh rolls ({string.Join("; ", worlds)})");
+        if (!startTown) Fail($"SET-UP MISS, no town on a start world in {_startsRolled.Count} fresh rolls ({string.Join("; ", _startsRolled)})");
         foreach (int x in StarWorld()) yield return x;
         Check(_laid.Count > 0 && _laidWrong.Count == 0, $"every laid grid on a once-inhabited world has an underground, its own, in grid order; a world never inhabited has none: {string.Join("; ", _laidWrong.Concat(_laid))}");
         GD.Print($"  (towns and hamlets planned {_towns}, their hubs seated {_hubs}, grids laid {_gridded}: {_hubs - _gridded} seated hubs laid no grid)");
@@ -131,20 +134,34 @@ public partial class IncidentalTest : Node
         return w.Profile.Inhabited && grids.Count > 0;
     }
 
-    /// <summary>
-    /// The first of fresh rolls of the run's kind whose start system's moon has a town, the rule read on each moon built ahead as the game
-    /// builds it; null if none in <see cref="MoonTries"/>.
-    /// </summary>
-    IEnumerable<int> MoonWithTown(Action<WorldChoice> found)
+    /// <summary>A roll's start system's moon, built ahead as the game builds it.</summary>
+    static (string Tag, PlanetWorld World) MoonOf(WorldChoice world)
     {
-        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(MoonTries))
+        var (body, w) = PlacesStackTest.BuiltAhead(world, StartAt.Moon);
+        return ($"the moon {body.Spec} of {world}", w);
+    }
+
+    /// <summary>A roll's start world, built as the game builds it.</summary>
+    static (string Tag, PlanetWorld World) StartOf(WorldChoice world)
+    {
+        StartPlace place = world.Place();
+        return ($"the start world {world}", PlanetWorld.Build(place.Body.Spec, SurfaceZone.PoiCatalog, place.Context(world.Force)));
+    }
+
+    /// <summary>
+    /// The first of fresh rolls of the run's kind (its own first) whose world, built by <paramref name="build"/>, laid a town, the rule
+    /// read on each; each roll noted in <paramref name="rolled"/>; none found if none in <see cref="TownTries"/>.
+    /// </summary>
+    IEnumerable<int> WithTown(Func<WorldChoice, (string Tag, PlanetWorld World)> build, List<string> rolled, Action<WorldChoice> found)
+    {
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(TownTries))
         {
-            Task<(PlanetSurface.Skies.Orbiter Body, PlanetWorld World)> built = Task.Run(() => PlacesStackTest.BuiltAhead(world, StartAt.Moon));
+            Task<(string Tag, PlanetWorld World)> built = Task.Run(() => build(world));
             while (!built.IsCompleted) yield return 0;
-            if (built.IsFaulted) { _moonsRolled.Add($"{world}: {built.Exception?.InnerException?.Message}"); continue; }
-            var (body, w) = built.Result;
-            bool town = Laid(w, $"the moon {body.Spec} of {world}");
-            _moonsRolled.Add($"{world}: {body.Spec}, {w.Undergrounds.Count} undergrounds");
+            if (built.IsFaulted) { rolled.Add($"{world}: {built.Exception?.InnerException?.Message}"); continue; }
+            var (tag, w) = built.Result;
+            bool town = Laid(w, tag);
+            rolled.Add($"{tag}, {w.Undergrounds.Count} undergrounds");
             if (!town) continue;
             found(world);
             yield break;
