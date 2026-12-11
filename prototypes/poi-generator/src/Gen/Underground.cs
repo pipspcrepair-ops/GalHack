@@ -47,6 +47,8 @@ public sealed class UnderShaft
     public Int3 Foot;
     /// <summary>First cell above the last rung: where you step off (on the surface, the ground's level).</summary>
     public int TopY;
+    /// <summary>To the surface, its lowest cell open to the sky: a metre under the lowest ground round its head, which covers what's below.</summary>
+    public int SkyFrom;
     /// <summary>Which way the climber faces: the rungs sit on the wall behind that. Step off the top this way.</summary>
     public Dir Facing = Dir.North;
     /// <summary>Reaches the sky: the surface round its top is opened and it counts as a way in.</summary>
@@ -75,6 +77,12 @@ public sealed class UnderOutfall
 {
     public int X, Z, DirX, DirZ, Y;
     public const int Mouth = 1, Height = 3, Wall = 4, Apron = 6;
+    /// <summary>
+    /// The ground laid level with its floor in front: a square Laid metres each side of a point Out metres out from the
+    /// headwall, blending into the land over Blend metres more, so the blend ends at the headwall and the bank it holds
+    /// back keeps its cover. The pipe only comes out where all of that is clear (<see cref="UnderSite.Avoid"/>).
+    /// </summary>
+    public const int Laid = 6, Blend = 9, Out = Laid + Blend + 1;
 }
 
 /// <summary>A dead end where the roof came in.</summary>
@@ -124,7 +132,7 @@ public sealed class UnderBuilt
     public readonly Dictionary<Int3, Block> Blocks = new();
     /// <summary>Cells inside the tunnels: air, or something you can walk through or stand on.</summary>
     public readonly HashSet<Int3> Open = new();
-    /// <summary>Cells open to the sky: above the ground and in front of a mouth (never lined), and a way up's top metre (lined like the rest of it).</summary>
+    /// <summary>Cells open to the sky: above the ground and in front of a mouth (never lined), and a way up's top, as far down as the ground doesn't cover it (lined like the rest of it).</summary>
     public readonly HashSet<Int3> Daylight = new();
     public readonly List<UnderSpace> Spaces = new();
     /// <summary>Cells to stand on at the surface end of each way in, for walk tests: outside the tunnels, in the open.</summary>
@@ -318,7 +326,7 @@ public static class Underground
             Array.Fill(level, y);
             plan.Runs.Add(new UnderRun { Kind = UnderKind.Sewer, X = from.X, Z = from.Z, DirX = -s.AlongZ * side, DirZ = s.AlongX * side, Floors = level, HalfWidth = 1, Height = 3 });
             var (mx, mz) = s.At(along, side * ManholeAcross);
-            plan.Shafts.Add(new UnderShaft { Network = UnderKind.Sewer, Foot = new Int3(mx, y, mz), TopY = (int)MathF.Round(Low(mx, mz, 1)), Facing = Dir.East });
+            plan.Shafts.Add(new UnderShaft { Network = UnderKind.Sewer, Foot = new Int3(mx, y, mz), TopY = (int)MathF.Round(s.Ground(mx, mz)), SkyFrom = (int)MathF.Round(Low(mx, mz, 1)) - 1, Facing = Dir.East });
         }
 
         // The storm drain the length of the back street, level where it joins the arms' tips and sloping between them.
@@ -447,10 +455,11 @@ public static class Underground
             {
                 int cx = sx + dx * d, cz = sz + dz * d, y = sump.Y - 1 - d / OutfallFall;
                 if (y < 1 || s.Avoid(cx, cz)) break;
-                // Under the bank the pipe has its cover; where that gives out, the headwall stands at the last column that had it.
+                // Under the bank the pipe has its cover; where that gives out, the headwall stands at the last column that had it,
+                // if the ground it lays in front is clear.
                 if (Covered(low, cx, cz, UnderOutfall.Mouth, y, UnderOutfall.Height)) continue;
                 int len = d - 1;
-                if (len >= SumpHalf + 12 && (best == null || len < best.Value.Len)) best = (len, dx, dz, cx - dx, cz - dz);
+                if (len >= SumpHalf + 12 && (best == null || len < best.Value.Len) && Clear(s, cx - dx, cz - dz, dx, dz)) best = (len, dx, dz, cx - dx, cz - dz);
                 break;
             }
         }
@@ -471,6 +480,16 @@ public static class Underground
         for (int i = 0; i <= b.Len; i++) floors[i] = sump.Y - (i <= SumpHalf ? 0 : 1 + i / OutfallFall);
         plan.Runs.Add(new UnderRun { Kind = UnderKind.Drain, X = sx, Z = sz, DirX = b.DirX, DirZ = b.DirZ, Floors = floors, HalfWidth = UnderOutfall.Mouth, Height = UnderOutfall.Height, Arched = true });
         plan.Outfalls.Add(new UnderOutfall { X = b.X, Z = b.Z, DirX = b.DirX, DirZ = b.DirZ, Y = floors[^1] });
+    }
+
+    /// <summary>Whether the ground a culvert lays in front of its headwall at x, z, facing dx, dz, is clear, looked at every two metres.</summary>
+    static bool Clear(UnderSite s, int x, int z, int dx, int dz)
+    {
+        const int Far = UnderOutfall.Out + UnderOutfall.Laid + UnderOutfall.Blend, Side = UnderOutfall.Laid + UnderOutfall.Blend;
+        for (int a = 1; a <= Far; a += 2)
+            for (int w = -Side; w <= Side; w += 2)
+                if (s.Avoid(x + dx * a - dz * w, z + dz * a + dx * w)) return false;
+        return true;
     }
 
     /// <summary>
@@ -690,10 +709,11 @@ public static class Underground
                 for (int dx = 0; dx < 2; dx++)
                     b.Open(new Int3(s.Foot.X + dx, y, s.Foot.Z + dz), s.Network);
         if (!s.ToSurface) return;
-        // Its top metre, under the street's surface, is in the open.
-        for (int dz = 0; dz < 2; dz++)
-            for (int dx = 0; dx < 2; dx++)
-                b.U.Daylight.Add(new Int3(s.Foot.X + dx, s.TopY - 1, s.Foot.Z + dz));
+        // Its top, as far down as the ground round it doesn't cover, is in the open.
+        for (int y = s.SkyFrom; y < s.TopY; y++)
+            for (int dz = 0; dz < 2; dz++)
+                for (int dx = 0; dx < 2; dx++)
+                    b.U.Daylight.Add(new Int3(s.Foot.X + dx, y, s.Foot.Z + dz));
         // The hole in the street and the air over it: you step off onto the ground beside it.
         for (int v = 0; v < 3; v++)
             for (int dz = -1; dz <= 2; dz++)
@@ -703,9 +723,9 @@ public static class Underground
 
     static void CarveOutfall(B b, UnderOutfall o)
     {
-        // The pit in front of the headwall, open to the sky: a slab with wing walls either side.
+        // The cut in front of the headwall, open to the sky out to the ground it lays: a slab with wing walls either side.
         int lx = Math.Abs(o.DirZ), lz = Math.Abs(o.DirX);
-        for (int a = 1; a <= UnderOutfall.Apron + 2; a++)
+        for (int a = 1; a <= UnderOutfall.Blend; a++)
             for (int w = -UnderOutfall.Wall - 1; w <= UnderOutfall.Wall + 1; w++)
                 for (int v = 0; v < UnderOutfall.Height + 6; v++)
                     b.U.Daylight.Add(new Int3(o.X + o.DirX * a + lx * w, o.Y + v, o.Z + o.DirZ * a + lz * w));
@@ -1063,7 +1083,8 @@ public static class Underground
         foreach (int side in new[] { -1, 1 })
             for (int v = 0; v < 2; v++)
                 u.Blocks[At(0, side * UnderOutfall.Mouth, v)] = new Block(BlockType.Rail, Material.Rust, new Rgb(0x5a, 0x38, 0x24), Role.Decor, FacingOf(o.DirX, o.DirZ));
-        u.WaysIn.Add(At(UnderOutfall.Apron - 1, 0, 0));
+        // You come to it off the ground it lays, at the cut's end.
+        u.WaysIn.Add(At(UnderOutfall.Blend, 0, 0));
     }
 
     static void DressCollapse(B b, UnderCollapse c)

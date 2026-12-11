@@ -123,14 +123,14 @@ public sealed class UnderTown
             PInt3 d = s.Down.Vec();
             Stamps.Add(Pad("Station entrance", s.X - d.X * 3 - 4, s.Z - d.Z * 3 - 4, 9, 9, s.TopY, w, h, StampSurface.Concrete));
         }
-        // The apron's out in front of the headwall, its blend ending there: the bank the headwall holds back keeps its cover over the pipe.
-        const int Half = 6, Out = Half + PadApron + PadBlend + 1;
+        // The ground the culvert lays in front of its headwall (UnderOutfall.Laid).
+        const int Half = UnderOutfall.Laid, Out = UnderOutfall.Out;
         foreach (UnderOutfall o in Scheme.Outfalls)
             Stamps.Add(Pad("Outfall", o.X + o.DirX * Out - Half, o.Z + o.DirZ * Out - Half, Half * 2 + 1, Half * 2 + 1, o.Y, w, h, StampSurface.Natural));
     }
 
-    /// <summary>A pad's apron (level with it) and its blend into the ground round it, metres.</summary>
-    const int PadApron = 1, PadBlend = 8;
+    /// <summary>A pad's apron (level with it) and its blend into the ground round it, metres: together, the culvert's.</summary>
+    const int PadApron = 1, PadBlend = UnderOutfall.Blend - PadApron;
 
     static TerrainStamp Pad(string name, int x, int z, int sx, int sz, int y, double w, double h, StampSurface surface)
     {
