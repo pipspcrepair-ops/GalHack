@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using Godot;
 using PlanetSurface.Infra;
 using PoiGenerator.Gen;
@@ -34,7 +33,8 @@ public partial class Underworld : Node3D
         public WildSim Sim;
         public DeepSite Site;
         public ISolidSpace Space;
-        public Task<List<IncidentalFauna.Made>> Filling;
+        /// <summary>Its fill on a worker, taken on its tick (null once taken).</summary>
+        public TickJob<(WildSim Sim, List<IncidentalFauna.Made> Made)> Filling;
         public List<IncidentalFauna.Made> Made = new();
     }
 
@@ -47,7 +47,9 @@ public partial class Underworld : Node3D
         public float Reach;
         /// <summary>A sleeper is within the spawn distance of it, this look.</summary>
         public bool Near;
-        public Task<(HashSet<PInt3> Air, List<(int X, int Z)> Cells)> Survey;
+        /// <summary>Its survey on a worker, taken on its tick (null once taken), and what it found then.</summary>
+        public TickJob<(HashSet<PInt3> Air, List<(int X, int Z)> Cells)> Survey;
+        public (HashSet<PInt3> Air, List<(int X, int Z)> Cells)? Surveyed;
         public readonly Dictionary<(int, int), Spot> Spots = new();
     }
 
@@ -56,13 +58,16 @@ public partial class Underworld : Node3D
 
     const int MostStanding = 3;
 
+    /// <summary>Ticks from a survey or a cell's fill asked for on a worker to the tick it is taken (the next look): on the world's tick, never when the worker is done (T1.11).</summary>
+    const int Lead = 60;
+
     /// <summary>Everyone filled so far, with the role they were put down for (tests).</summary>
     public IEnumerable<IncidentalFauna.Made> All => Spots.SelectMany(s => s.Made);
 
     public int Standing => Spots.Count(s => s.Site != null);
 
     /// <summary>Whether an underground's survey has been started: once a sleeper came within the spawn distance of it (tests).</summary>
-    public bool Surveyed(UnderBuilt built) => _networks?.Any(n => n.Built == built && n.Survey != null) == true;
+    public bool Surveyed(UnderBuilt built) => _networks?.Any(n => n.Built == built && (n.Survey != null || n.Surveyed != null)) == true;
 
     IEnumerable<Spot> Spots => _networks?.SelectMany(n => n.Spots.Values) ?? Enumerable.Empty<Spot>();
 
@@ -101,35 +106,48 @@ public partial class Underworld : Node3D
         float stand = Zone.Settings.SpawnDistance, free = stand + WildlifePatch.DropMargin;
         IReadOnlyList<Slice.Player.Sleeper> on = Zone.Game.Worlds.SleepersOn(Zone);
         // An underground is surveyed once a sleeper first comes within the spawn distance of it, and only its cells are looked over while one is.
-        foreach (Network n in _networks)
+        // An underground whose survey threw is reported, and left empty.
+        foreach (Network n in _networks.ToList())
         {
             n.Near = PlaceFauna.Nearest(Zone.Planet, n.Middle, on).D - n.Reach < stand;
-            if (n.Near && n.Survey == null)
+            if (n.Near && n.Survey == null && n.Surveyed == null)
             {
                 UnderBuilt built = n.Built;
-                n.Survey = Zone.Generation.Run(_ => { var air = IncidentalFauna.OpenAir(built); return (air, IncidentalFauna.Cells(built, air).ToList()); });
+                n.Survey = Zone.Later(_ => { var air = IncidentalFauna.OpenAir(built); return (air, IncidentalFauna.Cells(built, air).ToList()); }, Lead, "an underground's survey");
             }
+            if (n.Survey == null || !n.Survey.Taken(Zone.Tick)) continue;
+            if (n.Survey.Task.IsFaulted)
+            {
+                Zone.Fault("surveying an underground", n.Survey.Task.Exception);
+                _networks.Remove(n);
+            }
+            else n.Surveyed = n.Survey.Task.Result;
+            n.Survey = null;
         }
-        // An underground whose survey threw is reported, and left empty.
-        _networks.RemoveAll(n => n.Survey is { IsFaulted: true } && Reported(n.Survey.Exception));
         // At most one sim stood up a look: its bodies are built on the main thread.
         int standing = Standing;
         bool raised = false;
         foreach (Spot spot in Spots)
         {
+            if (spot.Filling?.Taken(Zone.Tick) == true)
+            {
+                if (spot.Filling.Task.IsFaulted) Zone.Fault("filling an underground's cell", spot.Filling.Task.Exception);
+                else (spot.Sim, spot.Made) = spot.Filling.Task.Result;
+                spot.Filling = null;
+            }
             var (at, d) = PlaceFauna.Nearest(Zone.Planet, Canon(spot.Anchor), on);
-            if (spot.Site != null && d > free) { spot.Site.QueueFree(); spot.Site = null; standing--; }
-            else if (!raised && spot.Site == null && spot.Filling is { IsCompleted: true } && spot.Sim != null && d < stand && standing < MostStanding && spot.Made.Count > 0) { long t = System.Diagnostics.Stopwatch.GetTimestamp(); Raise(spot, at); _raiseMs += System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds; standing++; raised = true; }
+            if (spot.Site != null && d > free) { spot.Site.Release(); spot.Site = null; standing--; }
+            else if (!raised && spot.Site == null && spot.Sim != null && d < stand && standing < MostStanding && spot.Made.Count > 0) { long t = System.Diagnostics.Stopwatch.GetTimestamp(); Raise(spot, at); _raiseMs += System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds; standing++; raised = true; }
             else if (spot.Site != null) spot.Site.Position = at;
         }
-        if (Spots.Any(s => s.Filling is { IsCompleted: false })) return;
+        if (Spots.Any(s => s.Filling != null)) return;
         // The cell nearest a sleeper that is within reach and not yet filled, of any underground surveyed.
         (Network, (int, int))? next = null;
         float best = stand;
         foreach (Network n in _networks)
         {
-            if (!n.Near || n.Survey is not { IsCompletedSuccessfully: true }) continue;
-            foreach (var key in n.Survey.Result.Cells)
+            if (!n.Near || n.Surveyed is not { } surveyed) continue;
+            foreach (var key in surveyed.Cells)
             {
                 if (n.Spots.ContainsKey(key)) continue;
                 float d = PlaceFauna.Nearest(Zone.Planet, Canon(AnchorOf(n.Built, key)), on).D;
@@ -140,12 +158,6 @@ public partial class Underworld : Node3D
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Start(pick.Item1, pick.Item2);
         _startMs += System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-    }
-
-    bool Reported(Exception e)
-    {
-        Zone.Fault("surveying an underground", e);
-        return true;
     }
 
     static Vector3 Canon(Vector3I a) => new(a.X, a.Y, a.Z);
@@ -166,19 +178,19 @@ public partial class Underworld : Node3D
         net.Spots[key] = spot;
         float time = Zone.Wildlife.Time;
         PlaceFauna.Deep deep = Deep;
-        Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, planet, Canon(anchor), spot.Space); // nothing put where anyone on the world would see it appear
-        HashSet<PInt3> air = net.Survey.Result.Air;
+        Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, deep.Seen, planet, Canon(anchor), spot.Space); // nothing put where anyone on the world would see it appear
+        HashSet<PInt3> air = net.Surveyed.Value.Air;
         ulong seed = Zone.Planet.Spec.Seed ^ 0x5E3E;
-        spot.Filling = Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("underworld", () =>
+        ISolidSpace space = spot.Space;
+        spot.Filling = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("underworld", () =>
         {
             // The sim and its ground are made here too: its terrain reads the planet at hundreds of points.
             var terrain = new WTerrain(Height, 40f);
-            spot.Sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths };
+            var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths };
             List<IncidentalFauna.Made> made;
-            lock (deep.Lock) made = IncidentalFauna.Fill(spot.Sim, b, air, spot.Space, anchor, key, deep, seed, unseen);
-            spot.Made = made;
-            return made;
-        }));
+            lock (deep.Lock) made = IncidentalFauna.Fill(sim, b, air, space, anchor, key, deep, seed, unseen);
+            return (sim, made);
+        }), Lead, "an underground cell's fill");
     }
 
     void Raise(Spot spot, Vector3 at)

@@ -276,7 +276,7 @@ public partial class OccupantTest : Node
                 hollowPlaces++;
                 int hollows = pop.Spawns.Count(s => s.Species.Corrupted && life.Hollows.Any(h => s.Species.Id.StartsWith(h.Id, StringComparison.Ordinal)));
                 if (hollows >= 2) hollowOk++;
-                foreach (WildlifePatch.Haunt h in WildlifePatch.HauntsOf(new[] { new PoiSite { Instance = taken, Family = f, Name = f.Id } }, life))
+                foreach (WildlifePatch.Haunt h in WildlifePatch.HauntsOf(new[] { new PoiSite { Instance = taken, Family = f, Name = f.Id, State = PoiState.Infested } }, life))
                 {
                     haunts++;
                     if (h.Want >= 3 && h.Kinds.Count > 0 && h.Kinds.All(k => k.Corrupted && !k.Flies)) hauntsOk++;

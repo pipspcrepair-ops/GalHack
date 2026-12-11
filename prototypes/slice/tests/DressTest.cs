@@ -68,14 +68,14 @@ public partial class DressTest : Node
             catch (Exception) { continue; } // a place that can't lay itself out is left out of the world too
             var memory = new PlaceMemory(site);
             var watch = Stopwatch.StartNew();
-            PoiPlaces.Prepare(memory, Decor.Shared, null, null, new Slice.Player.FactionRecord());
+            PoiPlaces.Prepare(memory, Decor.Shared, null, null, null, new Slice.Player.FactionRecord());
             PlanMs.Add((watch.Elapsed.TotalMilliseconds, site.Name));
             if (again)
             {
                 // As the game stands it again: its instance first (its blocks made again), then what it worked out once.
                 site.DropGrid();
                 inst = memory.Inst;
-                PoiPlaces.Prepare(memory, Decor.Shared, null, null, new Slice.Player.FactionRecord());
+                PoiPlaces.Prepare(memory, Decor.Shared, null, null, null, new Slice.Player.FactionRecord());
             }
             made++;
             yield return new Rolled(f, inst, memory, site.Name);

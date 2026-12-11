@@ -50,8 +50,11 @@ public partial class Hulks : Node
     /// <summary>Crash sites whose hulk faulted as it was built (reported): left as they were.</summary>
     readonly HashSet<PoiSite> _faulted = new();
 
-    /// <summary>Hulks being built off the main thread, by site.</summary>
-    readonly Dictionary<PoiSite, System.Threading.Tasks.Task<List<HullVessel.Result>>> _building = new();
+    /// <summary>Hulks being built off the main thread, by site, each set down on its tick (<see cref="BuildLead"/>).</summary>
+    readonly Dictionary<PoiSite, TickJob<List<HullVessel.Result>>> _building = new();
+
+    /// <summary>Ticks from a hulk's vessel asked for on a worker to the tick it is set down: on the world's tick, never when the worker is done (T1.11).</summary>
+    const int BuildLead = 240;
 
     int _tick;
 
@@ -69,16 +72,17 @@ public partial class Hulks : Node
         if (!Zone.PlacesIn) return;
         LiftClear();
         if (_dressing.TryPeek(out var dressing) && !dressing.MoveNext()) _dressing.Dequeue();
-        foreach (var (site, task) in _building.Where(kv => kv.Value.IsCompleted).ToList())
+        foreach (var (site, job) in _building)
         {
+            if (!job.Taken(Zone.Tick)) continue;
             _building.Remove(site);
-            if (task.IsFaulted)
+            if (job.Task.IsFaulted)
             {
-                Zone.Fault($"building the hulk at {site.Origin} (hull seed {site.Layout.Seed})", task.Exception);
+                Zone.Fault($"building the hulk at {site.Origin} (hull seed {site.Layout.Seed})", job.Task.Exception);
                 _faulted.Add(site); // kept as it was: never set down, and not tried again
-                continue;
+                return;
             }
-            SetDown(site, task.Result);
+            SetDown(site, job.Task.Result);
             return; // one a tick at most: each is tens of thousands of blocks
         }
         if (++_tick % 30 != 0) return;
@@ -92,7 +96,7 @@ public partial class Hulks : Node
             PoiState state = site.State;
             ulong seed = site.Layout.Seed;
             _ = Decor.Shared; // (the library loaded here, on the main thread)
-            _building[site] = Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("hulks", () => HullSpace.Of(plan, state, seed).Pieces));
+            _building[site] = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("hulks", () => HullSpace.Of(plan, state, seed).Pieces), BuildLead, "a hulk's vessel");
         }
     }
 
@@ -156,7 +160,7 @@ public partial class Hulks : Node
             v.Attached.OnDetach(() => list.Remove(v)); // freed (or claimed and flown off), it is no longer the site's
             Set?.Invoke(site, v);
         }
-        GD.Print($"hulk: {site.Family.Name} '{site.Layout.Variant?.Name}' ({site.State}) set down as {list.Count} wreck(s), {list.Sum(v => v.Structure.Count)} blocks, {pieces.Sum(p => p.Decor.Count)} pieces of dressing, {clock.Elapsed.TotalMilliseconds:F0} ms on the main thread");
+        GD.Print($"hulk: {site.Family.Name} '{site.Layout.Variant?.Name}' ({site.State}) set down as {list.Count} wreck(s), {list.Sum(v => v.Structure.Count)} blocks, {list.Sum(v => v.PendingShapes)} collision chunks to build (one a tick, SurfaceZone.BuildShapes), {pieces.Sum(p => p.Decor.Count)} pieces of dressing, {clock.Elapsed.TotalMilliseconds:F0} ms on the main thread");
         LastSetDownMs = clock.Elapsed.TotalMilliseconds;
         return list;
     }
