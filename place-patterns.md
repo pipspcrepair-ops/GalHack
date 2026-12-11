@@ -220,6 +220,44 @@ BN gives the same picture within a few percent; where it differs it is noted bel
 - **Vehicles where the work was.** Fire stations have about 2 vehicle spots, hospitals up to 6 (ambulance bays), a house 1 (the driveway); nowhere else has any. A vehicle spot belongs to the place's job.
 - **Randomised by parts, not by whole layouts** (research/cdda-mapgen.md). A place keeps one or a few plans and varies its materials, furniture, nested rooms and damage per roll, which is how 7 rooms on a 22 x 20 lot stay fresh. That is F10's variety push for GalHack's own generator, not a template to copy.
 
+### 1.8 Sealed places (airless, poisonous, lava and frozen worlds)
+
+DESIGN.md's "Ruins fit their world's air" sets the rule: on airless, poisonous, lava and frozen worlds, settlements are sealed (domes, habitat modules, buried tunnels, airlocks and pressure doors), and a breached place takes the outside air. Sealed settlements aren't built yet (owner, 11 Dec). This section gathers what we have for when they are: real habitats (floor-plan notes 04, local), Empyrion's futuristic places (the layout digest, local), and a measurement of Empyrion's places on airless worlds (the inspector, 11 Dec). Numbers and habits only; nothing is copied.
+
+**Real sealed habitats (floor-plan notes 04).**
+- **A kit, not a plan.** Every family is a small catalogue of parts with fixed footprints, a rule for how they join, a spine to move along, and size variants made by repeating parts. This is the same rule-built model as the rest of this document.
+- **Modules in a line or a cluster.** Antarctic stations set 6 to 8 modules (about 24 x 7 m, 2 floors of 2.7 m) in a line, with a bigger social hub in the middle, plant at one end and labs at the other, and sleeping between. Undersea and orbital habitats are cylinders end to end on one axis (4 to 8 m across, decks 2.2 to 2.5 m). Twin-tower stations join two round towers (about 17 m across, rooms round a core stair) by a covered bridge.
+- **Two doors in series, and a second way out.** Every habitat has one lock (about 2 x 2 m, two hatches in series) and a second exit; stations put a cold lobby (about 2 x 2 m) at every outside door and two exits per module. A dome's vestibule is two doors in series (about 3 x 3 m).
+- **Domes.** A dome spans 30 to 100 m and stands 0.4 to 0.5 of its width high, with a service tunnel ring below. Clusters of 3 to 7 domes join by tunnels about 4 m wide; paths run out from the airlock to a central plaza and a ring road. Biospheres set biome pods (10 to 30 m high) round a 3-floor habitat block, with an empty lung dome.
+- **Bunkers.** Blast door, a dogleg tunnel (3 m wide, a turn every 20 m or so), a decontamination lobby with showers (about 3 x 4 m), a gas lock (2 x 2 m), then the filtered zone; the plant room is kept away from the sleeping rooms, and there is an escape shaft.
+- **Small rooms.** Cabins about 3 x 3.5 m; a dome's cabins as 2 x 2 m slices round its rim (about 40% of its floor), with the kitchen and lab shared in the middle.
+
+**Empyrion's futuristic places (layout digest).**
+- Colonies come in three scales: an outpost (20 to 65 m a side, one walled block), a settlement (85 to 100 m, 7 to 14 detached buildings round one plaza) and a compound (150 to 200 m, 8 to 10 large halls). Buildings cover 30 to 40% of the site.
+- Habitation pods are round or octagonal, 14 to 24 m across, 3 to 6 per site; a dome hall is 30 to 35 m across. Floor to floor is 4 to 6 m in pods and 8 to 10 m in cores and big halls.
+- Bunker-first sites put a small hut or dome (4 x 4 to 5 x 4 m) over a shaft, with most of the volume underground: the first buried level 5 to 10 m down, levels 5 to 7 m apart, about 3 m ceilings below ground.
+
+**Empyrion's places on airless worlds (measured).** Of Empyrion's place groups on planets and moons, 186 appear on both breathable and airless or poisonous worlds, 283 only on breathable ones, and 68 only on airless or poisonous ones. So Empyrion mostly reuses one set of places everywhere. The 41 lived-in places found only on airless worlds (mining hubs and outposts, research camps, a lava shelter, moon outposts and shipyards, a prison, settlements on ice) compare with 150 civil places that appear on any world:
+
+| | Airless-only places | Civil places (any world) |
+|---|---|---|
+| Footprint (median, blocks read as 1 m cells) | 36 x 35 m | 35 x 33 m |
+| Blocks (median) | 7,200 | 2,800 |
+| Fill of the bounding box | 29% | 20% |
+| Windows per 1,000 blocks | 12 | 38 |
+| Doors per 1,000 blocks | 3.0 | 4.5 |
+| Lights per 1,000 blocks | 2.3 | 4.0 |
+| Places with no windows | 5 of 41 | 10 of 150 |
+
+Some airless places come as their own variants, named for having no oxygen (a mine and a mining outpost). The sealed place is not a different footprint: it is the same size of place, built heavier and more closed, with a third of the windows and fewer doors per block.
+
+**Rules for sealed places, when they are built.**
+- **S1, same kit, closed.** A sealed settlement uses the same place kinds and sizes as an open one on its tech level, built from sealed parts: modules, pods, domes and buried halls joined by tubes and tunnels, never open streets. Solid walls about one and a half times as heavy, a third of the windows, and fewer doors.
+- **S2, locks at every way in.** Every way in from outside is two doors in series with a small lobby (about 2 x 2 to 3 x 3 m); every module or pod has a second way out. Doors open by hand (no locks, DESIGN.md section 16).
+- **S3, a spine.** Modules join along a line, round a hub, or as a cluster round a plaza dome, by tubes or tunnels about 2 to 4 m wide; never a scatter of separate buildings with open air between.
+- **S4, a breach takes the outside air** (DESIGN.md). A breached module is open to the world's air, and its doors in series are what keep the rest sealed; space-pois.md's states for pressure doors (open, shut, shut with people behind, welded) and its vacuum rule (nothing that breathes roams in vacuum) apply on the ground too.
+- **S5, what is above shows what is below.** On airless worlds most of a place may be buried: a hut, dome or lock over a shaft or ramp, with levels 5 to 7 m apart below it.
+
 ---
 
 ## 2. Encounters
