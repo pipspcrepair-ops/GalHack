@@ -26,9 +26,6 @@ public partial class StructureMesh : Node3D
 
     public Structure Structure { get; private set; }
 
-    /// <summary>Runs first thing each frame: the vessel applies the frame's hits.</summary>
-    public System.Action BeforeDraw;
-
     /// <summary>Whether the structure has power, asked a few times a second: its devices' lights and screens dim without it. Null: always powered.</summary>
     public System.Func<bool> PowerSource;
 
@@ -100,7 +97,6 @@ public partial class StructureMesh : Node3D
         AnimateLights();
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
-        BeforeDraw?.Invoke();
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
         if ((_sinceLit += delta) > 0.25)
         {

@@ -393,7 +393,7 @@ public sealed partial class Vessel
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
         if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(hull);
-        View = new StructureMesh { Name = "View", BeforeDraw = Hits.Flush, PowerSource = () => Powered };
+        View = new StructureMesh { Name = "View", PowerSource = () => Powered };
         owner.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
@@ -408,42 +408,33 @@ public sealed partial class Vessel
         Structure.DirtyChunks.Clear();
     }
 
-    /// <summary>Collision still to build, a chunk a tick, hull first then cabin (a structure set down whole builds it over a few ticks, inside the frame's budget).</summary>
+    /// <summary>Collision still to build, hull first then cabin (a structure set down whole builds it over a few ticks).</summary>
     readonly Queue<(StructureShapes shapes, ChunkColliders chunk)> _pendingShapes = new();
 
     /// <summary>Collision chunks still to build.</summary>
     public int PendingShapes => _pendingShapes.Count;
 
-    /// <summary>What building collision a chunk at a time may take of one tick, every structure's together, ms: a zone that
-    /// arrives with many wrecks to make solid (a warp's destination) shares it rather than each taking a chunk a tick.</summary>
-    const double ShapesBudgetMs = 2.0;
-    static ulong _shapesTick;
-    static double _shapesSpent;
+    /// <summary>
+    /// Collision chunks a structure builds a tick of its world: a count, never a time (T1.11), so the tick a hulk or a structure set down
+    /// whole collides is the seed's, whatever the machine.
+    /// </summary>
+    const int ShapesPerTick = 2;
 
     /// <summary>
-    /// Builds the collision still to build, chunk by chunk while the tick's shared budget lasts, or all of it now. The hull
+    /// Builds up to <paramref name="most"/> chunks of the collision still to build (a tick's: <see cref="ShapesPerTick"/>). The hull
     /// stays out of its space till its last chunk is in (<see cref="StructureShapes.Hold"/>): its compound is built once.
     /// </summary>
-    public void BuildPendingShapes(bool all = false)
+    public void BuildPendingShapes(int most = ShapesPerTick)
     {
         if (_pendingShapes.Count == 0) return;
-        if (!all)
-        {
-            ulong tick = Engine.GetPhysicsFrames();
-            if (tick != _shapesTick) (_shapesTick, _shapesSpent) = (tick, 0.0);
-            if (_shapesSpent >= ShapesBudgetMs) return;
-        }
-        long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        double Spent() => System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         HullShapes.Hold();
         Cabin.Shapes.Hold();
-        while ((all || _shapesSpent + Spent() < ShapesBudgetMs) && _pendingShapes.TryDequeue(out var next)) next.shapes.Apply(new[] { next.chunk });
+        for (int built = 0; built < most && _pendingShapes.TryDequeue(out var next); built++) next.shapes.Apply(new[] { next.chunk });
         if (_pendingShapes.Count == 0)
         {
             HullShapes.Return();
             Cabin.Shapes.Return();
         }
-        if (!all) _shapesSpent += Spent();
     }
 
     /// <summary>Its registrations with the world it is in (<see cref="Attach"/>), undone by their Detach when it moves on or is freed.</summary>
@@ -489,7 +480,7 @@ public sealed partial class Vessel
     public void ApplyEdits()
     {
         if (Structure.DirtyChunks.Count == 0) return;
-        BuildPendingShapes(all: true); // never an older chunk's collision over a newer one
+        BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);

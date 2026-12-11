@@ -251,7 +251,7 @@ public partial class WorldManager
             orbit.BuildStep();
             yield return false;
         }
-        // Its wrecks made solid before you arrive (nothing there can touch them yet), within the ticks' shared budget.
+        // Its wrecks made solid before you arrive (nothing there can touch them yet), each a tick's chunks a step.
         while (orbit.Wrecks.Any(w => w.PendingShapes > 0))
         {
             Doing = $"its wrecks made solid ({orbit.Wrecks.Sum(w => w.PendingShapes)} chunks to go)";

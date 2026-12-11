@@ -707,11 +707,13 @@ public partial class SurfaceZone : Node3D
     }
 
     /// <summary>
-    /// Its holders on its own tick, against the galaxy clock, whether it is drawn or not: each climate pod's fuel, each structure's power and fuel, then its rooms'
-    /// air, each by the clock's step since its last tick in one step (a parked world's gap too, till T3.2's segments).
+    /// Its holders on its own tick, against the galaxy clock, whether it is drawn or not: each structure's hits since its last tick
+    /// (T1.11: what a crash or a shot breaks off lands on the tick, never a frame), each climate pod's fuel, each structure's power and
+    /// fuel, then its rooms' air, each by the clock's step since its last tick in one step (a parked world's gap too, till T3.2's segments).
     /// </summary>
     protected void TickHolders()
     {
+        for (int i = 0; i < Vessels.Count; i++) Vessels[i].Hits.Flush(); // (by index: what breaks away joins the list, a hull lost leaves it)
         double clock = Game.Clock, step = double.IsNaN(_heldAt) ? 0 : Math.Max(0, clock - _heldAt);
         _heldAt = clock;
         foreach (Device d in Devices)

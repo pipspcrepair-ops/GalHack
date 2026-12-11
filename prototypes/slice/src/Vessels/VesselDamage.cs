@@ -24,8 +24,8 @@ namespace Slice.Vessels;
 /// <see cref="Shot"/> and <see cref="Blast"/>, and what they deal goes back through the same path,
 /// so hull points count every kind of harm.
 ///
-/// Hits are queued as they happen and applied once a frame (<see cref="Flush"/>), however many
-/// physics ticks or hits there were. Hits that only wear blocks away just redraw the chunks they
+/// Hits are queued as they happen and applied once a tick of its world (<see cref="Flush"/>), however many
+/// hits there were: on the same tick on any machine, drawn or not (T1.11). Hits that only wear blocks away just redraw the chunks they
 /// touched; colliders, mass and the rest are only rebuilt when a block is actually gone.
 /// </summary>
 public sealed class VesselDamage : ILocatedDamageSink
@@ -117,7 +117,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         return true;
     }
 
-    // ---- Once a frame -------------------------------------------------------------------------
+    // ---- Once a tick of its world (SurfaceZone.TickHolders) ------------------------------------
 
     /// <summary>The hit points a whole hull's integrity stands for: this share of the hull's points is this share of its blocks' health.</summary>
     float HpPerRaw()
@@ -131,7 +131,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         return _v.Body.Integrity > 0f ? _totalHp / _v.Body.Integrity : 0f;
     }
 
-    /// <summary>Applies everything queued since the last frame, in one go.</summary>
+    /// <summary>Applies everything queued since its world's last tick, in one go.</summary>
     public void Flush()
     {
         if (_queue.Count == 0) return;
