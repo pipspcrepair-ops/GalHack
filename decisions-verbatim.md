@@ -216,3 +216,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 
 - On Empyrion's capital ships having a bridge high on a decked hull, which ship-forms.md ruled out: "look, it's fine, ships can have that, it just isn't supposed to be the default for every ship wreck out there"
 - Asked whether a ruin collapse may cut a town's underground tunnels in two (the Director: "whether a collapse may do that is a design call"): "honestly that sounds ok"
+- Asked whether to make the Hollow bloom's patch rule general in F11, for other foreign biomes too (a fungal region on a temperate world, a desert band on an ice world): "Yes, generalise it"
+- On where patches of another biome sit: "In cases like patches of sand on ice worlds, we should consider it's place relative to an equator, with desert trending towards the middle, or tidally locked planet is another instance, where the face towards the sun is desert, the face away is ice, and the narrow twilight band between is lush jungle."

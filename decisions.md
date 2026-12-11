@@ -95,6 +95,8 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Fold crystal sources**: high-gravity worlds, dead stars, deep oceans, traders; survivor traders carry much less than station traders, by world layer (4 Dec) → §4, §18
 - **No weather telegraphs**: lightning, debris and any weather hit land with no warning. "get rid of telegraphed hits for weather effects in every situation" (24 Nov) → §4
 - **Four looks**: earthy, today's look, vivid 70s and mixes on one world; ore colours never change. "we want to accomodate both" (23 Nov) → §4, §5, solar-systems.md §8 item 14
+- **Patches of other biomes**: a world may carry patches of another world type's or kind's biome; Hollow blooms are one kind of the rule. "Yes, generalise it" (11 Dec) → §4 "Patches of other biomes", F11, F15
+- **Patches follow climate; locked worlds by face**: a patch leans to the climate that suits it (desert toward the equator on an ice world); a tidally locked world is desert on its day face, ice on its night face, with a narrow lush jungle ring in the twilight band (11 Dec) → §4 "Patches of other biomes", F11
 - **Insects are decoration**: "Don't refill insects", "they're decorative" (24 Nov) → §4 "Life where it belongs"
 
 ### Husks
