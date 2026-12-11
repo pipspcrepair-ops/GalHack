@@ -115,8 +115,7 @@ public readonly record struct Sighting(Orbiter Body, D3 Direction, double Distan
 ///
 /// The build follows docs/solar-systems.md: everything is worked in h, the habitable distance, then
 /// squeezed once for the chart, and bodies keep the 1:2,500 ruler of the worlds. Not yet in: the
-/// 40 world types read from the zones, trojans, the system exceptions and binaries, and a start star
-/// that doesn't still suit the planet (<c>SkySystem.PickStar</c> runs the old way round). Add to
+/// 40 world types read from the zones, trojans, the system exceptions and binaries. Add to
 /// <see cref="Bodies"/> however the recipe grows, and every view picks them up.
 /// </summary>
 public sealed class StarSystem
@@ -204,6 +203,9 @@ public sealed class StarSystem
     /// <summary>The chart's spread for this star: chart distance = spread × h^0.7 AU.</summary>
     public double Spread { get; private set; }
     public double Tilt { get; private set; }
+
+    /// <summary>Whether its inner chain was scaled to put its nearest slot on h 1.0 to 1.3 (step 3: 70% of systems), or onto the slot a set's kind fixes.</summary>
+    public bool ChainScaled { get; private set; }
 
     /// <summary>A full day-night cycle on its anchor, real minutes: the clock every world of it keeps (its moons' months are capped by it).</summary>
     public float DayMinutes { get; private set; } = 24f;
@@ -461,7 +463,7 @@ public sealed class StarSystem
     /// <summary>A world's temperature with no air, K.</summary>
     public static double TemperatureAt(double h) => 278.0 / Math.Sqrt(h);
 
-    /// <summary>Where a world of this type belongs: position decides type, so its anchor's kind picks the slot it can only have come from.</summary>
+    /// <summary>Where a world of this type belongs: position decides type, so an anchor's kind a set fixes picks the slot it can only have come from.</summary>
     static double HomeHabitable(Archetype type, float roll) => type switch
     {
         Archetype.Temperate => 0.97 + 0.36 * roll,
@@ -477,18 +479,17 @@ public sealed class StarSystem
     /// <summary>
     /// The one generator (T2.9; docs/solar-systems.md sections 4 and 6): a star's system from its kind and seed, carrying a
     /// set's fixed facts (<see cref="Requirements"/>; <see cref="Requirements.None"/>: a system as its star makes it), every
-    /// other fact rolled. The same star, seed and set always give the same system. Its anchor, the world its frames hang on, is
-    /// the set's kind or one its star suits (<see cref="AnchorTypes"/>), placed where a world of that kind can only have come
-    /// from, the set's size or a rolled one.
+    /// other fact rolled. The same star, seed and set always give the same system. Its anchor, the world its frames hang on, is its
+    /// inner chain's slot nearest the temperate band and the kind its zone makes it (<see cref="TypeOf"/>), as every body; a set
+    /// that fixes its kind places it where a world of that kind can only have come from (<see cref="HomeHabitable"/>). Its size
+    /// is the set's or a rolled one.
     /// </summary>
     public static StarSystem Generate(StarKind kind, ulong seed, Requirements set)
     {
         var rng = new Rng(Hash.Of(seed, 0x535953));
         float next() => rng.NextFloat();
         StarModel model = StarModel.Of(kind);
-        Archetype[] suits = AnchorTypes(kind);
-        (Archetype Type, int Variant) anchorKind = set.Archetype is Archetype fixedType
-            ? (fixedType, set.Variant ?? rng.Next(PlanetSpec.VariantCount)) : (suits[rng.Next(suits.Length)], rng.Next(PlanetSpec.VariantCount));
+        (Archetype Type, int Variant)? anchorKind = set.Archetype is Archetype fixedType ? (fixedType, set.Variant ?? rng.Next(PlanetSpec.VariantCount)) : null;
         int anchorWidth = set.WidthKm ?? PlanetSpec.RollWidthKm(Hash.Of(seed, 0x414E43));
         double L = model.Brightness, homeRadius = RadiusOf(anchorWidth * 1000.0), spread = SpreadOf(L);
         var s = new StarSystem { Kind = kind, Luminosity = L, StarKey = seed, Spread = spread, DayMinutes = 18f + 14f * next() };
@@ -519,11 +520,9 @@ public sealed class StarSystem
         // Every body's seed is its place in the list, given as it is added; every world with ground has its size from
         // the start, so its moons are sized smaller and spaced round its true radius (owner, 22 Nov).
         var widths = new Dictionary<Orbiter, int>(ReferenceEqualityComparer.Instance); // by the body itself: a record's value changes as it is dressed
-        // Facts fixed before the roll (Dress): air a requirement fixed (the anchor's), the anchor's kind, and
-        // which kinds the set fixed (the rest of an airless body turns barren); the size rule and the zone roll the rest.
+        // Facts fixed before the roll (Dress): air and kind a requirement fixed (the anchor's); the size rule and the zone roll the rest.
         var airFixed = new Dictionary<Orbiter, bool>(ReferenceEqualityComparer.Instance);
         var kinds = new Dictionary<Orbiter, (Archetype, int)>(ReferenceEqualityComparer.Instance);
-        var kindFixed = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
         // The giants that rolled a ring as they were placed: what it is is decided once every moon is (Dress).
         var ringed = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
         ulong upcoming() => Hash.Of(seed, 0x424F4459, s._bodies.Count);
@@ -548,17 +547,23 @@ public sealed class StarSystem
         s.Star = star;
         add(star);
 
-        // The chains, in h. Starting from the home world's slot keeps the whole chain's spacing.
-        double homeH = HomeHabitable(anchorKind.Type, next());
+        // The chains, in h (step 3). The anchor is the inner slot nearest the temperate band's aim, h 1.0 to 1.3, or a fixed kind's
+        // own slot; 70% of chains, and every one whose anchor's kind is fixed, are scaled to put it there, keeping their spacing.
+        double aim = anchorKind is (Archetype fixedKind, _) ? HomeHabitable(fixedKind, next()) : 1.0 + 0.3 * next();
         var inner = new List<double>();
         double ratio = 1.45 + 0.5 * next();
         for (double h = 0.28 + 0.14 * next(); h < 2.4; h *= ratio) inner.Add(h);
         int nearest = 0;
         for (int i = 1; i < inner.Count; i++)
-            if (Math.Abs(Math.Log(inner[i] / homeH)) < Math.Abs(Math.Log(inner[nearest] / homeH))) nearest = i;
-        double scale = homeH / inner[nearest];
-        for (int i = 0; i < inner.Count; i++) inner[i] *= scale;
-        inner[nearest] = homeH;
+            if (Math.Abs(Math.Log(inner[i] / aim)) < Math.Abs(Math.Log(inner[nearest] / aim))) nearest = i;
+        s.ChainScaled = anchorKind != null || next() < ScaledChains;
+        if (s.ChainScaled)
+        {
+            double scale = aim / inner[nearest];
+            for (int i = 0; i < inner.Count; i++) inner[i] *= scale;
+            inner[nearest] = aim;
+        }
+        double homeH = inner[nearest];
         var outer = new List<double>();
         // Past the home world, and with the belt that comes of it clear of any home outside the temperate band.
         double oh = Math.Max(3.4 + 2.1 * next(), homeH > 1.7 ? homeH * 2.75 : homeH * LeastOrbitStep);
@@ -628,8 +633,7 @@ public sealed class StarSystem
         };
         s.Home = home;
         widths[home] = anchorWidth;
-        kinds[home] = anchorKind;
-        if (set.Archetype != null) kindFixed.Add(home);
+        if (anchorKind is { } fixedAnchor) kinds[home] = fixedAnchor;
         if (set.Airless is bool anchorAirless) airFixed[home] = anchorAirless;
         add(home);
 
@@ -785,7 +789,7 @@ public sealed class StarSystem
             moonOf(hosts[rng.Next(hosts.Count)], radii, rockMonth(radii));
         }
 
-        s.Dress(widths, airFixed, kinds, kindFixed, ringed);
+        s.Dress(widths, airFixed, kinds, ringed);
 
         // The way on out of the system, a warp away (owner, 22 Nov): fold drive materials on a dangerous high-gravity
         // world (every system has one: above), capital ship materials in the rock belt. The jump fuels are no marker:
@@ -795,18 +799,8 @@ public sealed class StarSystem
         return s;
     }
 
-    /// <summary>
-    /// The world types a star's light suits, by its temperature (<see cref="StarModel.Kelvin"/>), for an anchor no set fixed.
-    /// The bands fall between the M, K, G, F and blue stars' temperatures.
-    /// </summary>
-    static Archetype[] AnchorTypes(StarKind star) => StarModel.Of(star).Kelvin switch
-    {
-        < 3850f => new[] { Archetype.Lava, Archetype.Alien },
-        < 5100f => new[] { Archetype.Temperate, Archetype.Lava, Archetype.Ice },
-        < 6400f => new[] { Archetype.Temperate, Archetype.Arid, Archetype.Alien },
-        < 8000f => new[] { Archetype.Arid, Archetype.Ice, Archetype.Alien },
-        _ => new[] { Archetype.Ice, Archetype.Alien },
-    };
+    /// <summary>The share of systems whose inner chain is scaled to put its nearest slot on h 1.0 to 1.3 (step 3); the rest take their chances.</summary>
+    public const float ScaledChains = 0.7f;
 
     /// <summary>The chance of a warm giant round a G, K or F star whose anchor's slot is in its band (step 5), and of a giant's ring.</summary>
     public const float WarmGiantChance = 0.2f, GiantRingChance = 0.45f;
@@ -852,24 +846,25 @@ public sealed class StarSystem
     /// Every body with ground becomes the world its zone makes it, the anchor too: one zone table, for what you see from afar and
     /// what you land on. Its size (rolled where it was placed, <paramref name="widths"/>) sets its gravity
     /// (<see cref="PlanetSpec.Gravities"/>), whether it has air (<see cref="PlanetSpec.RollsAirless"/>, unless a requirement fixed it:
-    /// <paramref name="airFixed"/>) and how thick. Its kind is its zone's, or the anchor's (<paramref name="kinds"/>); an airless body
-    /// whose kind no set fixed (<paramref name="kindFixed"/>) is barren. Every body is lit by the system's star. The star and the giants
+    /// <paramref name="airFixed"/>) and how thick. Its kind is its zone's, or the one a set fixed (<paramref name="kinds"/>); an airless
+    /// body whose kind no set fixed is barren. Every body is lit by the system's star. The star and the giants
     /// get their geography instead, and a giant that rolled one (<paramref name="ringed"/>) its ring. Every ring is decided here, once
     /// every moon is placed (<see cref="RingOf"/>).
     /// </summary>
-    void Dress(Dictionary<Orbiter, int> widths, Dictionary<Orbiter, bool> airFixed, Dictionary<Orbiter, (Archetype, int)> kinds, HashSet<Orbiter> kindFixed, HashSet<Orbiter> ringed)
+    void Dress(Dictionary<Orbiter, int> widths, Dictionary<Orbiter, bool> airFixed, Dictionary<Orbiter, (Archetype, int)> kinds, HashSet<Orbiter> ringed)
     {
         foreach (Orbiter b in _bodies)
         {
             b.Geography = Geography.Of(b);
             if (b.Kind == OrbiterKind.GasGiant) b.Ring = RingOf(b, ringed.Contains(b), b.Color, widths);
             if (!widths.TryGetValue(b, out int width)) continue;
-            var (type, variant) = kinds.TryGetValue(b, out var placed) ? placed : TypeOf(b);
+            bool kindFixed = kinds.TryGetValue(b, out var placed);
+            var (type, variant) = kindFixed ? placed : TypeOf(b);
             // Vacuum or not: small bodies can't hold air. A body with none is barren (owner, 22 Nov: grey cratered
             // moonscapes, never dunes), icy out in the cold and metal on a heavy world; only a giant's tidally
             // heated moon, or a kind a set fixed, keeps its own kind without air.
             bool vacuum = airFixed.TryGetValue(b, out bool fixedAir) ? fixedAir : PlanetSpec.RollsAirless(b.Seed, width);
-            if (vacuum && !kindFixed.Contains(b) && !TidallyHeated(b)) (type, variant) = (Archetype.Barren, Archetypes.BarrenVariant(b.Zone >= 5, PlanetSpec.Heavy(width)));
+            if (vacuum && !kindFixed && !TidallyHeated(b)) (type, variant) = (Archetype.Barren, Archetypes.BarrenVariant(b.Zone >= 5, PlanetSpec.Heavy(width)));
             PlanetSpec spec = PlanetSpec.Roll(b.Seed, type, variant, width, vacuum, Kind);
             // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
             b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
