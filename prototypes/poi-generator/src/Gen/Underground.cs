@@ -603,7 +603,7 @@ public static class Underground
         foreach (UnderShaft s in plan.Shafts) CarveShaft(b, s);
         foreach (UnderOutfall o in plan.Outfalls) CarveOutfall(b, o);
         Line(b);
-        if (Rounded) foreach (UnderRun r in plan.Runs) if (r.Arched) Arch(b, r);
+        if (Rounded) Arch(b, plan.Runs.Where(r => r.Arched));
         foreach (UnderRun r in plan.Runs) DressRun(b, r);
         foreach (UnderRoom r in plan.Rooms) DressRoom(b, r);
         foreach (UnderStation s in plan.Stations) DressStation(b, s);
@@ -768,26 +768,37 @@ public static class Underground
     }
 
     /// <summary>
-    /// An arched bore's top corners as slopes, not square steps: each corner of the lining turned into a hung chamfer (its full
+    /// Arched bores' top corners as slopes, not square steps: each corner of the lining turned into a hung chamfer (its full
     /// height at the wall), so the section reads as the round pipe or the vault it is, in planes the mesher draws and collides as built.
+    /// A slope only stands against solid wall that stays solid: where another bore crosses or meets it, or its back is another
+    /// bore's corner turning to a slope, the corner stays a square one. Every bore's corners are weighed on the lining before any turns.
     /// </summary>
-    static void Arch(B b, UnderRun r)
+    static void Arch(B b, IEnumerable<UnderRun> runs)
     {
-        var (lx, lz) = Across(r);
-        for (int i = 0; i < r.Length; i++)
+        var corners = new Dictionary<Int3, Dir>();
+        foreach (UnderRun r in runs)
         {
-            var (x, z) = r.Column(i);
-            foreach (int side in new[] { -1, 1 })
+            var (lx, lz) = Across(r);
+            for (int i = 0; i < r.Length; i++)
             {
-                Int3 c = new(x + lx * side * r.HalfWidth, r.Floors[i] + r.Height - 1, z + lz * side * r.HalfWidth);
-                if (b.U.Open.Contains(c) || !b.U.Blocks.TryGetValue(c, out Block old) || old.Type != BlockType.Cube) continue;
-                Dir out_ = FacingOf(lx * side, lz * side);
-                // Only against solid wall: where another bore crosses, the corner stays a square one.
-                if (b.U.Open.Contains(c + out_.Vec()) || !b.U.Blocks.TryGetValue(c + out_.Vec(), out Block back) || back.Type != BlockType.Cube) continue;
-                old.Type = BlockType.Chamfer;
-                old.Facing = out_;
-                b.U.Blocks[c] = old;
+                var (x, z) = r.Column(i);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Int3 c = new(x + lx * side * r.HalfWidth, r.Floors[i] + r.Height - 1, z + lz * side * r.HalfWidth);
+                    if (b.U.Open.Contains(c) || !b.U.Blocks.TryGetValue(c, out Block old) || old.Type != BlockType.Cube) continue;
+                    Dir out_ = FacingOf(lx * side, lz * side);
+                    if (b.U.Open.Contains(c + out_.Vec()) || !b.U.Blocks.TryGetValue(c + out_.Vec(), out Block back) || back.Type != BlockType.Cube) continue;
+                    corners[c] = out_;
+                }
             }
+        }
+        foreach (var (c, facing) in corners)
+        {
+            if (corners.ContainsKey(c + facing.Vec())) continue;
+            Block old = b.U.Blocks[c];
+            old.Type = BlockType.Chamfer;
+            old.Facing = facing;
+            b.U.Blocks[c] = old;
         }
     }
 
