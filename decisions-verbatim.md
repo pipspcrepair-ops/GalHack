@@ -211,7 +211,3 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 ## 10 Dec
 
 - Asked to add two checks to F66's proof (test choices feed the one generator; some runs use the real start search): "Yes, add them. We should never have a second path"
-
-## 11 Dec
-
-- Asked whether barren and lava worlds can hold a city (the city route plans none there, even on a crowded world): "The are no sealed forms at this stage"
