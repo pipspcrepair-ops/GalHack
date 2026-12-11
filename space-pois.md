@@ -3133,12 +3133,12 @@ Rules for the loader, as for world themes: theme tables are shifted by the apoca
 
 ## 9. Reward and progression fit
 
-The ladder from the design and from `StarSystem`: fuel moon (warp fuel and warp drive materials), then warp drive, then fold drive materials and fuel and capital ship materials, then the stars. Deposits are guaranteed as the code has them. Space POIs add routes, never replace them.
+The usual ladder from the design: a moon in reach where the system rolled one (warp fuel and warp drive materials; every vacuum world has both), then warp drive, then fold drive materials and fuel and capital ship materials, then the stars. Nothing is guaranteed to a start system (owner, 9 Dec); the start's fuel moon is gone (F66 slice 4, 11 Dec), and crashed ships, derelicts and traders are other ways off. Space POIs add routes, never replace them.
 
 | Stage | Where | What POIs give | Example themes | Cap |
 | --- | --- | --- | --- | --- |
 | First flight | Low shell of the start world | Scrap, salvage grade, air cells, patch kits, repair kits, first claimable small hull | `holding_pattern`, `jettison_trail`, `lifeboat_raft`, `graveyard_shell`, `national_capsule` | No drives |
-| Fuel moon | The moon, its shells and its L points | Warp cells, a few warp parts, ore stocks, a catcher to claim | `catcher`, `fuel_stop`, `lost_property`, `quarried_moon` | Warp drive parts, never a whole drive |
+| A moon in reach | Where the start system rolled one: the moon, its shells and its L points | Warp cells, a few warp parts, ore stocks, a catcher to claim | `catcher`, `fuel_stop`, `lost_property`, `quarried_moon` | Warp drive parts, never a whole drive |
 | Warp | The rest of the start system | Fold drive materials and fuel in stock form, gravium, gold, fold crystal in small amounts | `scoop_rig`, `fuel_stop`, `company_rock`, `trojan_warehouse`, `unfinished_keel` | Capital hull with no core, no drive, no fuel |
 | Capital | First capital hull, claimed or built | Claim targets, components (no CPU parts: there is no CPU, DESIGN section 13, owner, 12 Nov) | `alert_fleet`, `unfinished_keel`, `rush_ark`, `founder_carrier`, `breakers_orbit` | Claimed hulls need your own core and your own fold drive |
 | Stars | Neighbouring systems | Emberite, starsilver, faction goods | `sun_tap`, `star_bridge`, `black_yard`, `continuity_vault` | By danger |
