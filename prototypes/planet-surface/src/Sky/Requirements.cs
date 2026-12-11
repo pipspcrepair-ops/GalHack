@@ -35,12 +35,6 @@ public sealed record Requirements
     /// <summary>A ruined town by its anchor's landing site, the country round it quiet: no living settlement or blast site near, the strikes sparing it.</summary>
     public bool StartTown { get; init; }
 
-    /// <summary>No faction holds ground on its anchor: their places only as ruins of the old days, no stellar tech brought in, someone to find.</summary>
-    public bool NoFactionGround { get; init; }
-
-    /// <summary>Its orbits' salvage theme (poi-generator data/orbit.txt), or null for the default's.</summary>
-    public string SalvageTheme { get; init; }
-
     /// <summary>Nothing required: a system as its star makes it.</summary>
     public static readonly Requirements None = new();
 
@@ -56,14 +50,14 @@ public sealed record Requirements
     /// A new game's start (DESIGN, docs/solar-systems.md section 8): a G or K star at <paramref name="depth"/> (the rim unless a
     /// new game asked for deeper), its anchor the chosen kind (any its star suits when null), airless if <paramref name="vacuum"/>
     /// or barren and with its kind's air if not, the chosen size, with a vacuum moon in thruster reach; a ruined town by the
-    /// landing in quiet country, no faction holding ground; salvage close by in orbit; and the sleepers' bunker, where every
+    /// landing in quiet country; and the sleepers' bunker, where every
     /// sleeper wakes (the start's one want: sleeper_bunker).
     /// </summary>
     public static Requirements Start(Archetype? archetype, int? variant, bool vacuum, int widthKm, float depth) => new()
     {
         Stars = new[] { StarKind.YellowDwarf, StarKind.OrangeDwarf }, Depth = depth,
         Archetype = archetype, Variant = archetype == null ? null : variant, Airless = vacuum || archetype == Planets.Gen.Archetype.Barren,
-        WidthKm = widthKm, VacuumMoon = true, StartTown = true, NoFactionGround = true, SalvageTheme = "start",
+        WidthKm = widthKm, VacuumMoon = true, StartTown = true,
         Places = new[] { Bunker },
     };
 

@@ -91,9 +91,9 @@ public partial class OccupantTest : Node
 
     WorldRoll Roll(ulong seed, string arch, WorldRoll.Given given = null)
     {
-        WorldProfile profile = WorldProfile.Roll(seed, arch, false);
-        if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, arch, true);
-        return WorldRoll.Roll(_lib, seed, arch, profile, false, given, (float)_rng.NextDouble());
+        WorldProfile profile = WorldProfile.Roll(seed, arch);
+        if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, arch, forcePopulation: 4);
+        return WorldRoll.Roll(_lib, seed, arch, profile, given, (float)_rng.NextDouble());
     }
 
     List<FamilyDef> Applicable() => _lib.Families.Where(f => OccupancyLayer.Applies(f, PoiState.Abandoned)).ToList();
@@ -161,7 +161,7 @@ public partial class OccupantTest : Node
         {
             ulong seed = Seed();
             WorldRoll roll = Roll(seed, Arch);
-            WorldProfile profile = WorldProfile.Roll(seed, Arch, false);
+            WorldProfile profile = WorldProfile.Roll(seed, Arch);
             if (roll == null || !OccupancyLayer.Peopled(roll, profile)) continue;
             for (int j = 0; j < 12; j++)
             {
@@ -220,7 +220,7 @@ public partial class OccupantTest : Node
             {
                 var spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None };
                 WorldMap map = PlanetGenerator.Generate(spec);
-                WorldProfile profile = WorldProfile.Roll(spec.Seed, Arch, false);
+                WorldProfile profile = WorldProfile.Roll(spec.Seed, Arch);
                 if (!profile.Inhabited) profile = profile with { Inhabited = true };
                 profile = build.Force.Apply(profile);
                 roll = PoiSiting.LayersOf(_lib, map, profile, build);

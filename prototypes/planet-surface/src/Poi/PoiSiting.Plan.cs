@@ -60,10 +60,9 @@ public static partial class PoiSiting
     static Dir Toward(double dx, double dz) => Math.Abs(dx) >= Math.Abs(dz) ? (dx > 0 ? Dir.East : Dir.West) : (dz > 0 ? Dir.South : Dir.North);
 
     /// <summary>The sites a plan asks for, built side by side and seated in order. Empty if the plan found no land.</summary>
-    static List<PoiSite> SetDown(PoiLibrary lib, RegionPlan plan, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, PlanetSurface.Skies.Requirements set, List<PoiSite> sites)
+    static List<PoiSite> SetDown(PoiLibrary lib, RegionPlan plan, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, List<PoiSite> sites)
     {
         var rng = new PRng(GHash.Of(map.Spec.Seed, 0x5E7D0));
-        double Away(PlannedPlace p) => Dist(p.X, p.Z, landing.X, landing.Y, map.WidthMeters, map.HeightMeters);
         var jobs = new List<(PlannedPlace Place, FamilyDef Family, PoiState State, int Variant, ulong Spawn, OccupancyRoll Occ)>();
         int living = 0, cap = profile.LivingCap;
         // Where people survive, a home standing whole is usually lived in.
@@ -71,15 +70,11 @@ public static partial class PoiSiting
         foreach (PlannedPlace p in plan.Places)
         {
             FamilyDef f = lib.Family(p.Family);
-            if (set.StartTown && f.Tags.Contains("radiation") && Away(p) < 3000) continue;
-            if (set.StartTown && f.Tags.Contains("settlement") && Away(p) < 3000) continue;
             // The world's odds for its places, where the family can be in that state at all.
             float[] w = profile.StateWeights(f);
             if (roll.States is { } s)
                 for (int i = 0; i < w.Length; i++) w[i] = w[i] > 0f ? s[i] : 0f;
             if (w.All(v => v <= 0f)) w = profile.StateWeights(f);
-            if (set.NoFactionGround && ThemeDef.FactionOwned(f))
-                for (int i = 0; i < w.Length; i++) if (i != (int)PoiState.Ruined) w[i] = 0f;
             if (w.All(v => v <= 0f)) continue;
             var state = (PoiState)Math.Max(0, rng.PickWeighted(w.ToList()));
             // A shanty town is where the survivors live: lived in wherever people survive, the few as much as the many.
@@ -97,8 +92,6 @@ public static partial class PoiSiting
             }
             int variant = profile.Variant(f, state, rng, p.Port);
             ulong spawn = rng.NextU64();
-            if (set.StartTown && f.Tags.Contains("settlement") && Away(p) < 4000)
-                for (ulong k = 1; k < 32 && Dressing.MoodFor(spawn) == Mood.Hostile; k++) spawn = PoiGenerator.Gen.Hash.Combine(spawn, k);
             OccupancyRoll occ = OccupancyLayer.Applies(f, state) ? OccupancyLayer.Roll(roll.Occupancy, f, spawn, null, peopled && OccupancyLayer.Livable(f, state)) with { Tags = roll.Tags } : null;
             jobs.Add((p, f, state, variant, spawn, occ));
         }

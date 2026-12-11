@@ -61,8 +61,8 @@ public partial class OccupantTest
         {
             ulong seed = Seed();
             string fall = new[] { "tide_of_refugees", "great_migration", "exodus", "supply_cutoff", "slow_fade", "neglect" }[i % 6];
-            WorldProfile profile = WorldProfile.Roll(seed, Arch, false);
-            WorldRoll roll = WorldRoll.Roll(_lib, seed, Arch, profile, false, new WorldRoll.Given().Set(LayerKind.Fall, fall), -1f);
+            WorldProfile profile = WorldProfile.Roll(seed, Arch);
+            WorldRoll roll = WorldRoll.Roll(_lib, seed, Arch, profile, new WorldRoll.Given().Set(LayerKind.Fall, fall), -1f);
             if (roll == null) continue;
             int want = RegionPlan.ShantiesWanted(roll, profile);
             if (!profile.Inhabited || roll.Fact("people") == "none" || profile.Current == PopulationNow.None) { nobody++; if (want == 0) nobodyWants++; continue; }
@@ -76,7 +76,7 @@ public partial class OccupantTest
             var build = new PlanetSurface.World.BuildContext { Force = new WorldForce { Fall = fall } };
             var spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant) with { Modifiers = Modifier.None };
             WorldMap map = PlanetGenerator.Generate(spec);
-            WorldProfile profile = build.Force.Apply(WorldProfile.Roll(spec.Seed, Arch, false) with { Inhabited = true });
+            WorldProfile profile = build.Force.Apply(WorldProfile.Roll(spec.Seed, Arch) with { Inhabited = true });
             LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
             List<PoiSite> sites = PoiSiting.Place(SurfaceZone.PoiCatalog, map, new PlanetTerrainSource(map, bare: true), landing, build, profile);
             wanted = PoiSiting.LayersOf(_lib, map, profile, build) is { } r ? RegionPlan.ShantiesWanted(r, profile) : 0;

@@ -71,7 +71,7 @@ public partial class OccupantTest
             string arch = Arch;
             ulong seed = Seed();
             WorldRoll roll = Roll(seed, arch);
-            WorldProfile profile = WorldProfile.Roll(seed, arch, false);
+            WorldProfile profile = WorldProfile.Roll(seed, arch);
             WorldConditions cond = Conditions(roll, seed);
             Slice.Surface.WildlifePatch.Story(cond, roll, profile, WorldReading.Of(roll));
             WorldLife life = Bestiary.Roll(_data, cond);

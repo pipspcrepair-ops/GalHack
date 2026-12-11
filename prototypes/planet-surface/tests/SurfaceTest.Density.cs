@@ -25,7 +25,7 @@ public partial class SurfaceTest
             var spec = PlanetSpec.Roll((ulong)rand.NextInt64(), Archetype.Lava, 0, 8);
             int pop = rand.Next(0, 11);
             var now = (PoiGenerator.Gen.PopulationNow)rand.Next(0, 4);
-            var p = PlanetWorld.ProfileFor(spec, rand.Next(2) == 0, new PoiGenerator.Gen.WorldForce { Population = pop, PopulationNow = now });
+            var p = PlanetWorld.ProfileFor(spec, new PoiGenerator.Gen.WorldForce { Population = pop, PopulationNow = now });
             if (p.Population == pop && p.Inhabited == pop > 0 && p.Current == now) took++;
         }
         Check(took == 40, $"forced populations reach the profile: {took}/40");

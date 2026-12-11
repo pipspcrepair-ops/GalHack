@@ -147,7 +147,7 @@ PoiTest's Patterns check holds each manner and kind of place (`shapes` in `data/
 ### Placement
 
 - **Places per world** come from its layer roll (`world-layers.txt`) and its region plan (`RegionPlan`): one roll, one placer.
-- **Space** (`orbit.txt`, `OrbitPlacement`): places in space, as data, sited per system. A start system gets plenty of wrecks close to home, with danger 2 at most and no live faction.
+- **Space** (`orbit.txt`, `OrbitPlacement`): places in space, as data, sited per system. Every system's orbit is filled from the one theme.
 - **Siting by purpose**: each family names the ground it wants (`siting`: peak, ridge, hillside, valley, flat, open or any), how high its landmark stands (`rise`), and its importance tier (`tier`).
 - **Tech level**: a theme names its world's tech level (`tech low|mid|high`). Families with layouts per tech level (factories, farms) pick that level's layout.
 - **The world profile** (`WorldProfile`, design doc "Tech level comes first"): rolled first from a world's seed and kind, with ideas from the Traveller tabletop RPG's world profiles under GalHack's own names.
@@ -265,8 +265,7 @@ A family names a `style` to re-skin its program or site. That is how the alien f
   - `FactionHeld`: its core is live or its faction is home, so its own infrastructure works.
 
   Approach stamps stay local to each place: the pad, its apron, and the blend back to natural ground.
-- **Start worlds.** Set `PoiSiting.StartWorld = true` before building a start world, or pass `startWorld: true` to `PoiSiting.Place`. Then no faction-held place and no core is sited. Any blast site lies at least 3 km from the bunker, and settlements within 1.5 km of it are never hostile.
-- **The world profile.** `PlanetWorld.Profile` (rolled by `PlanetWorld.ProfileFor(spec, startWorld)`, the first thing a world build does) is the world's `WorldProfile`. `PoiSiting.Place(..., profile:)` places by it, and `PoiFactory.Generate(..., world:)` gives each place its world, so `PoiInstance.Tech` is the level it is built at and `PoiInstance.NewOnOld` says a living place of a higher level stands on older ruins. Map deco's tech tags straight across: low, mid, high. Animal gating reads the post-collapse level (`WorldProfile.Now`).
+- **The world profile.** `PlanetWorld.Profile` (rolled by `PlanetWorld.ProfileFor(spec)`, the first thing a world build does) is the world's `WorldProfile`. `PoiSiting.Place(..., profile:)` places by it, and `PoiFactory.Generate(..., world:)` gives each place its world, so `PoiInstance.Tech` is the level it is built at and `PoiInstance.NewOnOld` says a living place of a higher level stands on older ruins. Map deco's tech tags straight across: low, mid, high. Animal gating reads the post-collapse level (`WorldProfile.Now`).
 - **Townsfolk hooks** (`PoiInstance.Townsfolk`, `PoiSite.Townsfolk`, local cells). Lived-in places carry data for a light ambient routine:
   - `Spots`: activity spots tagged stall, work, sit, chat, garden or home.
   - `Links` between spots, and `Routes` for rushers.

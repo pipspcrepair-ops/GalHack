@@ -246,7 +246,7 @@ public partial class PoiTest
         string[] kinds = { "temperate", "arid", "ice", "lava", "alien" };
         for (int k = 0; k < 1500; k++)
         {
-            WorldProfile w = WorldProfile.Roll(FreshSeed(rand), kinds[k % 5], false);
+            WorldProfile w = WorldProfile.Roll(FreshSeed(rand), kinds[k % 5]);
             if (w.PortFamily(_lib) is not { } fam) continue;
             // The ages it can stand at here, and what each ought to have been.
             var ages = Enum.GetValues<PoiState>().Where(st => w.StateWeights(fam)[(int)st] > 0f).Select(st => w.LevelFor(fam, st)).Distinct().ToList();
