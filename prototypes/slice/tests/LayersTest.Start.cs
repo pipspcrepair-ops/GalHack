@@ -71,7 +71,7 @@ public partial class LayersTest
     /// make the same regions, street grids and undergrounds; and the bunker keeps off every grid as it keeps off places, so no street
     /// moves for it. Fresh starts of the run's kind, each built twice, until one has a town (else its set-up miss).
     /// </summary>
-    void StartTowns()
+    void RolledTowns()
     {
         GD.Print("-- a start world's towns are its roll's --");
         const int Starts = 3, Tries = 10;

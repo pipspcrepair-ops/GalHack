@@ -204,12 +204,7 @@ Each road site lies on a straight, nearly level stretch with its lane down the r
 - the ground burnt ash-grey to three times the site's dead radius, fading back to the land's own colours by four times its fade radius;
 - nothing grows in the dead zone, and little where it fades (`GroundPalette.DeadZones`, `Deadness`).
 
-**The start: the edge of a ruined town** (`src/World/Infra/StartTown.cs`, `PlanetWorld.StartTown`). A start world is built with `PoiSiting.StartWorld` set, and it always has a ruined town:
-- It sits on a flat, dry spot 200 m to 1.2 km from the landing site, with a ruin or wreck that nobody holds 420 m to 1.15 km beyond it.
-- Its streets are a grid on the map's axes, joined to the old network by a spur: a main street toward that place, three cross streets, a back street along their ends. (The sewers run under them.)
-- Abandoned houses line the streets, a stalled jam of rusted cars stands on the main street, and grass and shrubs are taking it all back.
-- No living settlement stands within 3 km of the landing site, so none is within 1.5 km of the town's edge (`StartTown.NoSettlement`).
-- `StartTown.EdgeX`/`EdgeZ` is a point on the town's edge, toward the place in view, that a person can walk out from: open 60 m in at least three of eight directions. `StartTown.Heading` faces the place.
+**Towns** (`InfraNetwork.TownGrid`, `TownGridSize` in the POI generator). A world's towns are its region plan's Town and Hamlet regions, from its roll alone: each seated hub lays a street grid (a main street, cross streets, a back street) where its ground lets it, and an underground under it. A start world is no different; one that rolled uninhabited has no town.
 
 **Under the town** (`Underground` in the POI generator, `src/World/Infra/UnderTown.cs`, `src/Infra/UnderPieces.cs`). A pure function of the street grid and the ground, built in one-metre blocks on the map's axes:
 - Sewers under every street to a flooded sump at the grid's lowest end, with a junction chamber and a manhole at each crossing.
@@ -236,7 +231,7 @@ Each road site lies on a straight, nearly level stretch with its lane down the r
 
 Screenshot views:
 - `infra:<road|highway|track|rail|bridge|viaduct|tunnel>:<archetype>[:<seed>]` frames the nearest one to the landing site.
-- `infra:<town|sewer|drain|metro|culvert>:<archetype>[:<seed>]` frames a start world's ruined town and what runs under it, with a torch at the eye underground.
+- `infra:<town|sewer|drain|metro|culvert>:<archetype>[:<seed>]` frames the town nearest the landing site on a world asked peopled, and what runs under it, with a torch at the eye underground.
 - `infra:<crossing|padwater|portal|portalfar>:<archetype>[:<seed>]`: a road over a river, a place beside water, a tunnel mouth from the road and from 300 m off.
 - `infra:at:<archetype>:<seed>:<x>:<z>:<back>:<up>[:<bearing>[:start]]` looks at a point on the map.
 - `infra:<house|farmstead|shed|wayside|shop|ore>:<archetype>[:<seed>]` frames the nearest flavour ruin of that kind, or an ore outcrop.
@@ -252,9 +247,8 @@ Screenshot views:
 
   Until then, roads in the slice reach the edge of each river and ravine and stop there: their bridges are missing.
 - **Start-site search.** The sleepers' bunker is a place family (`sleeper_bunker`, `siting buried`), sited by its rule as the world is built (`src/Poi/PoiSiting.Buried.cs`): its `Fit` and `WalkableWays` read the bare ground and keep clear of the places already seated.
-  - To start at the edge of the ruined town, search from the town's edge instead of the landing site (`BuriedGround.Find`'s `near`).
-  - The search's own rules still apply (a place in view, walkable ways). The town's edge is chosen to pass them, with `StartTown.Landmark` the place in view.
-- **Under the town.** Comes with `InfraLayer`. Ways in are in `StartTown.Under.Built.WaysIn` (world cells, on the surface). Players climb its ladders, so the slice's walker needs the POI ladder rule there. The head torch (L) is what lights it.
+  - It keeps off every planned town's and hamlet's street grid as it keeps off places (`TownGridSize.Reach`), so no street moves for it.
+- **Under the town.** Comes with `InfraLayer`. Ways in are in each grid's `StreetGrid.Under.Built.WaysIn` (world cells, on the surface). Players climb its ladders, so the slice's walker needs the POI ladder rule there. The head torch (L) is what lights it.
 - **Flavour ruins and ore tells** are drawn by the same `InfraLayer`, so they come with it. Salvage: `FlavourRuin.Yields(ruin.Spawn(world.Profile))`, and `WreckSite` for vehicles.
 
 ## How it fits together

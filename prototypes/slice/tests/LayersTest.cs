@@ -58,13 +58,13 @@ public partial class LayersTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--starts"))
             {
                 StartRolls();
-                StartTowns();
+                RolledTowns();
                 goto done;
             }
             Data();
             Off();
             StartRolls();
-            StartTowns();
+            RolledTowns();
             var worlds = RollMany(700);
             Flora(worlds);
             Creatures();

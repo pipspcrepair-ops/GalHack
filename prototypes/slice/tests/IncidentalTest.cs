@@ -249,6 +249,17 @@ public partial class IncidentalTest : Node
             if (gap < stand) { _nearUnders++; if (surveyed) _nearSurveyed++; }
             else if (gap > stand * 2) { _farUnders++; if (surveyed) _farSurveyed++; }
         }
+        // One not surveyed yet is once the sleeper comes to it: set down on the ground over its middle (a world's towns lie anywhere on it).
+        if (list.FirstOrDefault(u => !game.Zone.Underworld.Surveyed(u.Built)) is { } unseen)
+        {
+            PInt3 lo = unseen.Built.Min, hi = unseen.Built.Max;
+            Vector3 over = game.Zone.Planet.NearestCopy(new Vector3((lo.X + hi.X + 1) * 0.5f, 0f, (lo.Z + hi.Z + 1) * 0.5f), feet);
+            over.Y = game.Zone.Planet.Terrain.Natural(over.X, over.Z) + 0.5f;
+            game.Survivor.PlaceOutside(new System.Numerics.Vector3(over.X, over.Y, over.Z));
+            for (int i = 0; i < 200; i++) yield return 0;
+            _nearUnders++;
+            if (game.Zone.Underworld.Surveyed(unseen.Built)) _nearSurveyed++;
+        }
         foreach (UnderTown under in list)
         {
             foreach (int x in Sewers(game, under.Built, tag)) yield return x;
