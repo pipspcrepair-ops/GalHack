@@ -505,7 +505,7 @@ Ranges for the places agent to turn into generator settings and `LayoutCheck`-st
 | G3 | Room area (median, band) | about 24 m²; 9 to 110 m² | about 90 m²; 36 to 400 m² | about 80 m²; 30 to 400 m² |
 | G4 | Room narrowest span | 3 m minimum (bathrooms 2 m) | 6 m (closets and stores less) | 4 m |
 | G5 | Corridor clear width | 2 m | 2 to 4 m | 2 to 4 m |
-| G6 | Corridor share of floor | 10 to 28% | 23 to 38% | 33 to 70% |
+| G6 | Corridor share of floor | homes and shops 7 to 21%, rooms may open into each other (1.7); institutions 10 to 28% | 23 to 38% | 33 to 70% |
 | G7 | Big halls (over 100 m²) | 1 to 4 per civic place | 1+ per place | 1+ per station |
 | G8 | Ways in | 2 to 4 homes, 3 to 6 offices and schools, 8 to 12 hospitals and police | 1 main, 1 vehicle, 1 to 2 service | 1 to 3 docks plus airlocks |
 | G9 | Shape shares | cube 35 to 55%; slopes 15 to 20% with pitched roofs, 4 to 8% flat; thin parts 20 to 30% | cube 50 to 67%; slopes 15 to 23%; corners 4 to 10% | as high tech |
@@ -515,6 +515,13 @@ Ranges for the places agent to turn into generator settings and `LayoutCheck`-st
 | G13 | Encounters | section 2.10 | section 2.10 | section 2.10 at half density |
 | G14 | Spacing on the map | town places 30 to 60 m apart; wilderness 130 to 150 m median | satellites 100 to 500 m from their main | real destinations within 2 to 3 km of each other in a busy orbit |
 | G15 | Hidden features | excluded from G3 and G4; no hidden spawns or triggered rooms; 1 place in 10 with a secret cache | same | same |
+| G16 | Below ground (share of floor, 1.7) | homes about a quarter; military 45 to 63%; labs about 75%; mines 85% and over | | |
+| G17 | Windows per 100 m² of floor (1.7) | homes about 5; police 4; settlements 3; shops and hospitals 2; offices and industry 1; military, labs and mines none | | |
+| G18 | Doors per room (1.7) | 1.4 to 2 | | |
+| G19 | Room shape (1.7) | long side 1.3 to 1.7 times the short; halls up to 2 | | |
+| G20 | Creatures in the plan (1.7) | none in plain homes, shops, industry and settlements (occupants come from the world's mix); special sites (labs, mines, military, hospitals, police) may carry their own | | |
+| G21 | Loot by purpose (1.7) | richest in armouries and homes, then police, industry and settlements; offices, hospitals and labs about a third of a home's; schools the least | | |
+| G22 | Vehicle spots (1.7) | only where the place's job had vehicles: about 2 at a fire station, up to 6 at a hospital, 1 at a house; none elsewhere | | |
 
 ## 7. The standard a redone place must pass
 

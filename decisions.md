@@ -62,6 +62,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Everything is destructible** (18 and 22 Nov) → §11
 - **Nothing floats on a world**: severed pieces fall on a planet or in a cabin space; in space loose pieces may drift (12 Nov) → §11
 - **Generated vessels**: every vessel and structure the player meets is generated in its faction's style and flies only by its build (15 Nov) → §5
+- **A sea-ship form is allowed, never the default**: a decked hull with its bridge high on it is one form a ship or wreck may have, not what every ship or wreck looks like. "look, it's fine, ships can have that, it just isn't supposed to be the default for every ship wreck out there" (11 Dec), on Empyrion's capital ships → ship-forms.md rules 2 and 3, §5 "A spaceship, not a sea ship"
 
 ### Devices, tiers and unlocks
 

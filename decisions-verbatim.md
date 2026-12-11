@@ -211,3 +211,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 ## 10 Dec
 
 - Asked to add two checks to F66's proof (test choices feed the one generator; some runs use the real start search): "Yes, add them. We should never have a second path"
+
+## 11 Dec
+
+- On Empyrion's capital ships having a bridge high on a decked hull, which ship-forms.md ruled out: "look, it's fine, ships can have that, it just isn't supposed to be the default for every ship wreck out there"
