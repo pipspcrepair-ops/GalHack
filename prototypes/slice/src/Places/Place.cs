@@ -230,6 +230,13 @@ public partial class Place : Node3D
 
     public int ChunkCount => _chunks.Count;
 
+    /// <summary>Every chunk of it with live collision, in a fixed order, with its count of collision pieces (a test's fingerprint of what collides).</summary>
+    public IEnumerable<(string What, ulong Hash)> LiveSolids()
+    {
+        foreach (var (key, chunk) in _chunks.Where(c => c.Value.Shapes is { Count: > 0 }).OrderBy(c => (c.Key.X, c.Key.Y, c.Key.Z)))
+            yield return ($"place {Site.Name} chunk {key}", (ulong)chunk.Shapes.Count);
+    }
+
     /// <summary>
     /// Some cells changed: the chunks they touch (and the ones whose faces and shading border them)
     /// are meshed again from the grid, here and now. A chunk is small, so this is a moment's work.
