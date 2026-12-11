@@ -74,10 +74,14 @@ public sealed class CityPlan
     public double WaterX, WaterZ;
     /// <summary>The grid's pitch, centre line to centre line, and how far a lot's line stands back from a street's centre line, metres.</summary>
     public const double Block = 84, Inset = 8;
+    /// <summary>How many blocks each way from its middle the city's underground runs under: as far as a town's reaches.</summary>
+    public const int UnderBlocks = 3;
     public const float Avenue = 5.5f, Side = 4f;
     /// <summary>How far back from the water a lot keeps, metres: no building at the very edge.</summary>
     public const double Setback = 12;
     public readonly List<InfraRoute> Streets = new();
+    /// <summary>The streets round its middle as a grid, and what runs under them (<see cref="InfraNetwork.Record"/>).</summary>
+    public StreetGrid Grid;
     /// <summary>The highway along the bank (null where the city has no bank to run along).</summary>
     public InfraRoute Bank;
     public readonly List<CityLotPlan> Lots = new();
@@ -239,6 +243,10 @@ public sealed class CityPlan
         }
         if (city.Streets.Count == 0) { city.Why = "no street would lie"; return city; }
 
+        // ---- what runs under it, reserved now as a town's is, so no lot stands where a way comes up.
+        StreetGrid under = city.Grid = UnderGrid(laid, waterAlongX, cx, cz, w, h);
+        net.Record(under);
+
         // ---- the waterfronts: a highway along the main bank and promenades along the rest, each on a wall over the water.
         Waterfronts(city, net, cx, cz, radius, WetAt, (x, z) => G(x, z).Height, Dist, w, h, profile.Before, seed);
         // The city joined to the old network: from the far ends of its two longest avenues out to the nearest road.
@@ -304,6 +312,7 @@ public sealed class CityPlan
                     if (WetAt(x, z)) return false;
             foreach (var (x, z, reach) in other)
                 if (x > x0 - reach && x < x1 + reach && z > z0 - reach && z < z1 + reach) return false;
+            if (under.Under?.Takes((x0 + x1) / 2, (z0 + z1) / 2, Math.Max(x1 - x0, z1 - z0) / 2, w, h) == true) return false;
             foreach (PoiSite p in pois)
             {
                 double px = cx + Mathx.WrapDelta(p.Center.X - cx, w), pz = cz + Mathx.WrapDelta(p.Center.Z - cz, h);
@@ -694,6 +703,26 @@ public sealed class CityPlan
     }
 
     /// <summary>How many stretches meet at a grid node.</summary>
+    /// <summary>
+    /// The streets its underground runs under: those within <see cref="UnderBlocks"/> of the node nearest its middle on a line along the
+    /// avenues, which is the grid's middle node and row 0 its main street.
+    /// </summary>
+    static StreetGrid UnderGrid(HashSet<(int A, int B, bool X)> laid, bool alongX, double cx, double cz, double w, double h)
+    {
+        bool OnLine((int A, int B) n) => alongX ? laid.Contains((n.A, n.B, true)) || laid.Contains((n.A - 1, n.B, true)) : laid.Contains((n.A, n.B, false)) || laid.Contains((n.A, n.B - 1, false));
+        var (oa, ob) = laid.Select(t => (t.A, t.B)).Where(OnLine).OrderBy(n => Math.Abs(n.A) + Math.Abs(n.B)).ThenBy(n => n.A).ThenBy(n => n.B).First();
+        // The grid's own axes: along the avenues, across 90 degrees to the left of them.
+        (int A, int B) Turn(int a, int b) => alongX ? (a - oa, b - ob) : (b - ob, oa - a);
+        var grid = new StreetGrid { X = Mathx.WrapX(cx + oa * Block, w), Z = Mathx.Wrap(cz + ob * Block, h), AlongX = alongX ? 1 : 0, AlongZ = alongX ? 0 : 1, PitchA = (int)Block, PitchU = (int)Block };
+        foreach (var (a, b, x) in laid)
+        {
+            var (p, q) = (Turn(a, b), x ? Turn(a + 1, b) : Turn(a, b + 1));
+            if (new[] { p.A, p.B, q.A, q.B }.Any(v => Math.Abs(v) > UnderBlocks)) continue;
+            grid.Streets.Add(p.A == q.A ? (p.A, Math.Min(p.B, q.B), false) : (Math.Min(p.A, q.A), p.B, true));
+        }
+        return grid;
+    }
+
     static int Degree(HashSet<(int A, int B, bool X)> laid, int a, int b) =>
         (laid.Contains((a, b, true)) ? 1 : 0) + (laid.Contains((a - 1, b, true)) ? 1 : 0) + (laid.Contains((a, b, false)) ? 1 : 0) + (laid.Contains((a, b - 1, false)) ? 1 : 0);
 

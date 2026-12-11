@@ -31,7 +31,7 @@ namespace Slice.Tests;
 /// the run's kind till one has a town); a world never inhabited has none. On each world played, a sleeper set down on the surface
 /// at its first underground's way in walks down into it; the moon gone to is the first rolled whose underground is reached. An
 /// underground is surveyed once a sleeper comes within the spawn distance of it, and not before.
-/// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/IncidentalTest.tscn  (-- --seeds N)
+/// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/IncidentalTest.tscn  (-- --seeds N, --city: a crowded world too, its city walked into)
 /// </summary>
 public partial class IncidentalTest : Node
 {
@@ -84,6 +84,13 @@ public partial class IncidentalTest : Node
         if (toMoon != null && !worlds.Contains(toMoon)) worlds[^1] = toMoon;
         toMoon ??= worlds[0];
         if (town != null && !worlds.Contains(town)) worlds.Add(town);
+        // With --city, a crowded world of the run's kind too, its city's underground walked into as a town's is.
+        if (args.Contains("--city"))
+        {
+            Task<WorldChoice> city = Task.Run(() => CityWorld.Of(WorldChoice.Tested, "INCIDENTAL"));
+            while (!city.IsCompleted) yield return 0;
+            if (city.Result != null) worlds.Add(city.Result);
+        }
         bool startTown = false;
         foreach (WorldChoice w in worlds)
             foreach (int x in OneWorld(w, toMoon: w == toMoon, laid => startTown |= laid)) yield return x;
@@ -124,7 +131,7 @@ public partial class IncidentalTest : Node
         bool Townish(PlannedPlace p) => p.Role == "hub" && p.Region >= 0 && plan.Regions[p.Region].Kind is RegionKind.Town or RegionKind.Hamlet;
         int towns = plan?.Regions.Count(r => r.Kind is RegionKind.Town or RegionKind.Hamlet) ?? 0, hubs = plan?.Places.Count(p => Townish(p) && p.Seated != null) ?? 0;
         (_towns, _hubs, _gridded) = (_towns + towns, _hubs + hubs, _gridded + grids.Count);
-        string seen = $"{tag}: {(w.Profile.Inhabited ? "" : "never inhabited, ")}{grids.Count} grids laid ({string.Join(", ", grids.Select(g => $"{g.Blocks * 2 + 1}-block, {g.Crossings.Count} cross streets{(g.Back ? "" : ", no back street")}"))}; {towns} towns and hamlets, {hubs} hubs seated), {w.Undergrounds.Count} undergrounds";
+        string seen = $"{tag}: {(w.Profile.Inhabited ? "" : "never inhabited, ")}{grids.Count} grids laid ({string.Join(", ", grids.Select(g => $"{g.Streets.Count} streets"))}; {towns} towns and hamlets, {hubs} hubs seated), {w.Undergrounds.Count} undergrounds";
         bool ok = w.Profile.Inhabited
             ? grids.Select(g => g.Under).SequenceEqual(w.Undergrounds) && w.Undergrounds.All(u => u?.Built != null) && w.Undergrounds.Distinct().Count() == grids.Count
             : w.Undergrounds.Count == 0 && grids.All(g => g.Under == null);
@@ -268,6 +275,10 @@ public partial class IncidentalTest : Node
         // Walked into by the first way a sleeper can walk down (no ladder under the ground is climbed yet: a manhole's is not a way in).
         if (list.FirstOrDefault(u => WayIn(u.Scheme) != null) is { } walked) foreach (int x in Standing(drive, walked, tag)) yield return x;
         else if (list.Count > 0) GD.Print($"  (no way in on {tag} a sleeper can walk down: manholes only)");
+        // A city's too, by its first way down.
+        if (game.Zone.Planet.Infra?.City?.Grid?.Under is { } cityUnder && cityUnder != list.FirstOrDefault(u => WayIn(u.Scheme) != null))
+            if (WayIn(cityUnder.Scheme) != null) foreach (int x in Standing(drive, cityUnder, $"{tag}, its city")) yield return x;
+            else Check(false, $"{tag}, its city: no way in a sleeper can walk down");
     }
 
     /// <summary>

@@ -41,11 +41,6 @@ public sealed partial class PlanetWorld
         var laps = new List<string>();
         void Lap(string what) { laps.Add($"{what} {clock.Elapsed.TotalSeconds:F1}"); clock.Restart(); }
         var infra = InfraNetwork.Plan(map, bare, pois, profile, Hash.Of(spec.Seed, 0x1AF7));
-        // Every street grid laid has what runs under it, from the grid, the world's old tech and how long ago and how hard it fell:
-        // reserved now, so nothing built along the streets stands where its ways come up (none on a world never inhabited).
-        PoiGenerator.Gen.RuinAge age = profile?.Ruin ?? PoiGenerator.Gen.RuinAge.Default;
-        for (int i = 0; i < infra.Grids.Count; i++)
-            infra.Grids[i].Under = UnderTown.Reserve(infra.Grids[i], profile, age, PoiGenerator.Gen.Hash.Combine(Hash.Of(spec.Seed, 0x5E3E), (ulong)i));
         Lap("roads");
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
         infra.City = CityPlan.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0xC171));

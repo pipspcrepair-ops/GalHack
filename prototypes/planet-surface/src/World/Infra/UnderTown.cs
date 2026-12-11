@@ -33,8 +33,9 @@ public sealed class UnderTown
     List<(int A0, int A1, int U0, int U1)> _reserved;
 
     /// <summary>
-    /// A town's underground before its ground is known, from the grid its streets were laid on, the world's old tech and how long ago
-    /// and how hard it fell: which lots it needs (<see cref="Takes"/>). Plan it once the roads, houses and ruins are down. None on a world never inhabited.
+    /// The underground of a town or a city before its ground is known, from the streets it laid, the world's old tech and how long ago
+    /// and how hard it fell: which lots it needs (<see cref="Takes"/>). Plan it once the roads, houses and ruins are down. None on a world
+    /// never inhabited, nor under streets with no main street through their middle.
     /// </summary>
     public static UnderTown Reserve(StreetGrid grid, WorldProfile profile, RuinAge age, ulong seed)
     {
@@ -42,9 +43,9 @@ public sealed class UnderTown
         var site = new UnderSite
         {
             X = (int)Math.Floor(grid.X), Z = (int)Math.Floor(grid.Z), AlongX = grid.AlongX, AlongZ = grid.AlongZ,
-            MainHalf = (int)grid.Half, Block = (int)grid.Block, Arm = (int)grid.Arm, BackSide = grid.Side,
-            Blocks = grid.Blocks, Crossings = grid.Crossings.ToArray(), Back = grid.Back, Tech = profile.Before, Ruin = age, Seed = seed,
+            PitchA = grid.PitchA, PitchU = grid.PitchU, Streets = grid.Streets, Tech = profile.Before, Ruin = age, Seed = seed,
         };
+        if (site.Main.From == site.Main.To) return null;
         return new UnderTown { _site = site, _reserved = Underground.Reserved(site).ToList() };
     }
 
@@ -65,13 +66,31 @@ public sealed class UnderTown
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         double w = ground.Width, h = ground.Height;
         // Only the pads the pipe could reach.
-        double reach = _site.MainHalf + _site.Arm + Underground.OutfallReach;
+        double reach = _site.Streets.Max(t => Math.Abs(t.A) + Math.Abs(t.B) + 2) * Math.Max(_site.PitchA, _site.PitchU) + Underground.OutfallReach;
         var near = pads.Where(p => Math.Abs(Mathx.WrapDelta(p.CenterX - _site.X, w)) < reach + p.ReachX && Math.Abs(Mathx.WrapDelta(p.CenterZ - _site.Z, h)) < reach + p.ReachZ).ToList();
-        // Each column of ground looked at once, for the plan (which levels against all the ground round its runs) and the build.
+        // Each column of ground looked at once, for the plan (which levels against all the ground round its runs) and the build: those
+        // under its streets and as far round them as it levels against, first, split between the cores; any other when it is wanted.
+        float Height(int x, int z) => ground.SurfaceHeight(Mathx.WrapX(x + 0.5, w), Mathx.Wrap(z + 0.5, h));
+        const int Band = Underground.Reach + 2;
+        var bands = _site.Streets.Select(t =>
+        {
+            var (px, pz) = _site.At(t.A * _site.PitchA, t.B * _site.PitchU);
+            var (qx, qz) = t.Along ? _site.At((t.A + 1) * _site.PitchA, t.B * _site.PitchU) : _site.At(t.A * _site.PitchA, (t.B + 1) * _site.PitchU);
+            return (X0: Math.Min(px, qx) - Band, Z0: Math.Min(pz, qz) - Band, X1: Math.Max(px, qx) + Band, Z1: Math.Max(pz, qz) + Band);
+        }).ToList();
+        int bx = bands.Min(r => r.X0), bz = bands.Min(r => r.Z0), bw = bands.Max(r => r.X1) - bx + 1, bh = bands.Max(r => r.Z1) - bz + 1;
+        var under = new float[bw * bh];
+        Array.Fill(under, float.NaN);
+        System.Threading.Tasks.Parallel.ForEach(bands, r =>
+        {
+            for (int z = r.Z0; z <= r.Z1; z++)
+                for (int x = r.X0; x <= r.X1; x++) under[(z - bz) * bw + x - bx] = Height(x, z);
+        });
         var heights = new Dictionary<(int, int), float>();
         _site.Ground = (x, z) =>
         {
-            if (!heights.TryGetValue((x, z), out float g)) heights[(x, z)] = g = ground.SurfaceHeight(Mathx.WrapX(x + 0.5, w), Mathx.Wrap(z + 0.5, h));
+            if ((uint)(x - bx) < (uint)bw && (uint)(z - bz) < (uint)bh && under[(z - bz) * bw + x - bx] is var u && !float.IsNaN(u)) return u;
+            if (!heights.TryGetValue((x, z), out float g)) heights[(x, z)] = g = Height(x, z);
             return g;
         };
         _site.Avoid = (x, z) =>
