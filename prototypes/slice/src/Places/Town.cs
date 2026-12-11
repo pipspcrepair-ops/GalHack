@@ -1705,11 +1705,12 @@ public sealed partial class Town : IKeeper
         Owe(p, who, away, dt);
     }
 
-    /// <summary>The sim's, read by its falls and fights, drawn or not: seated, and the weapon up through the burst too.</summary>
+    /// <summary>The sim's, read by its falls, fights and turns, drawn or not: seated, the weapon up through the burst too, and the time left looking where they were shown.</summary>
     static void Ease(Person p, float dt)
     {
         p.Seated = Mathf.MoveToward(p.Seated, p.Sitting ? 1f : 0f, 2.5f * dt);
         p.Raised = Mathf.MoveToward(p.Raised, p.Aim >= 0f || p.Holding || p.Pending > 0 ? 1f : 0f, 3f * dt);
+        p.LookFor = MathF.Max(0f, p.LookFor - dt);
     }
 
     /// <summary>A pose owed their body, for the next drawn frame (<see cref="PoseFrame"/>).</summary>
@@ -1853,7 +1854,6 @@ public sealed partial class Town : IKeeper
             Far = p.PoseAway >= 30f && !p.Engaged,
         });
         if (p.Swimming) LayOut(p);
-        p.LookFor = MathF.Max(0f, p.LookFor - dt);
         p.View.Sync(p.Pos, p.Yaw, p.Now, PoseKey(p));
         PoseWeapon(p);
         PoseSack(p);

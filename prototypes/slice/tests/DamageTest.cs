@@ -269,17 +269,21 @@ public partial class DamageTest : Node
         for (int window = 0; window < 3; window++)
         {
             for (int i = 0; i < 200; i++) Shoot(v, new Int3(rng.Next(64), rng.Next(12), 0), 10.5f, DamageType.Kinetic);
+            // The hits land on the world's next tick (SurfaceZone.TickHolders, before this test's tick) and are drawn from that frame
+            // on: frames count from there, and that frame's cost is the landing's and the draw's.
+            yield return 0;
+            double landing = v.Hits.LastFlushMs;
             int rebuilt = v.View.Rebuilt, frames = 0;
             double worst = 0;
             var trace = new List<string>();
-            // Real frames: each one, StructureMesh's _Process applies the hits and redraws, and says what it spent.
+            // Real frames: each one, StructureMesh's _Process redraws and says what it spent.
             do
             {
                 int was = v.View.Rebuilt;
                 yield return 0;
-                frames++;
-                worst = Math.Max(worst, v.View.LastFrameMs);
-                trace.Add($"{v.View.Rebuilt - was} chunks {v.View.LastFrameMs:F2} ms");
+                double ms = v.View.LastFrameMs + (frames++ == 0 ? landing : 0.0);
+                worst = Math.Max(worst, ms);
+                trace.Add($"{v.View.Rebuilt - was} chunks {ms:F2} ms");
             }
             while ((v.View.Waiting > 0 || v.Hits.Queued > 0) && frames < 30);
             GD.Print($"      {label} barrage {window + 1}: {string.Join(", ", trace)}");
@@ -336,8 +340,11 @@ public partial class DamageTest : Node
         {
             for (int i = 0; i < 200; i++) Shoot(w, new Int3(rng.Next(64), rng.Next(12), 0), 40f, DamageType.Kinetic);
             int before = w.Hits.BlocksLost;
+            yield return 0; // landed on the world's tick (the edit path with it), drawn in that frame
+            double landing = w.Hits.LastFlushMs;
             yield return 0;
-            lost = w.View.LastFrameMs < lost.ms ? (w.View.LastFrameMs, w.Hits.BlocksLost - before) : lost;
+            double ms = landing + w.View.LastFrameMs;
+            lost = ms < lost.ms ? (ms, w.Hits.BlocksLost - before) : lost;
             foreach (int x in _drive.Wait(6)) yield return x;
         }
         GD.Print($"      a barrage that destroys {lost.gone} blocks at once: {lost.ms:F2} ms (best of three), {w.Structure.Count} blocks left");

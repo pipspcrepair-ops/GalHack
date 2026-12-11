@@ -87,6 +87,36 @@ public partial class TickMatchTest : Node
         public List<(string Key, ulong Hash)> Solids, Rider, World, Bodies, Creatures, People;
         /// <summary>The sleeper as it stands, readable (told where the runs part).</summary>
         public string Sleeper;
+        /// <summary>Each person's state, <see cref="PersonFields"/> a person in the order of <see cref="People"/> (told where a person parts).</summary>
+        public float[] PeopleState;
+    }
+
+    /// <summary>What is kept of each person's sim every tick (never their drawn pose), to tell where one parted first and in what (only their feet and life are judged).</summary>
+    static readonly string[] PersonFields = { "x", "y", "z", "yaw", "spin", "spot", "step", "path", "wait", "speed", "now", "saved", "aim", "seated", "raised", "down", "look for", "act", "act amount", "fleeing", "sitting", "asleep", "blocked", "stuck for", "yield", "shoved for", "halt", "facing", "scared for", "avoid for", "refuge", "health" };
+
+    static float[] StateOf(Town.Person q) => new[]
+    {
+        q.Pos.X, q.Pos.Y, q.Pos.Z, q.Yaw, q.Spin, q.Spot, q.Step, q.Path?.Count ?? -1, q.Wait, q.Speed, q.Now, q.Saved, q.Aim, q.Seated, q.Raised, q.Down, q.LookFor,
+        (float)q.Act, q.ActAmount, q.Fleeing ? 1f : 0f, q.Sitting ? 1f : 0f, q.Asleep ? 1f : 0f, q.Blocked, q.StuckFor, q.Yield, q.ShovedFor, q.Halt, q.Facing, q.ScaredFor, q.AvoidFor,
+        q.Refuge, q.Health.Current,
+    };
+
+    /// <summary>
+    /// Where a person who parted first parted, looking back over the ticks of both runs: the first tick any of their state differs, and
+    /// in what (normal against under load); null if it isn't a person.
+    /// </summary>
+    static string FirstOfPerson(List<Print> normal, List<Print> other, string key)
+    {
+        int n = PersonFields.Length;
+        for (int t = 0; t < other.Count && t < normal.Count; t++)
+        {
+            int i = normal[t].People.FindIndex(e => e.Key == key), j = other[t].People.FindIndex(e => e.Key == key);
+            if (i < 0 || j < 0) continue;
+            var diffs = Enumerable.Range(0, n).Where(f => normal[t].PeopleState[i * n + f] != other[t].PeopleState[j * n + f])
+                .Select(f => $"{PersonFields[f]} {normal[t].PeopleState[i * n + f]} against {other[t].PeopleState[j * n + f]}").ToList();
+            if (diffs.Count > 0) return $"{key} first differs at tick {t} ({normal[t].Phase}): {string.Join(", ", diffs)}";
+        }
+        return null;
     }
 
     static readonly string[] Parts = { "solids", "sleeper and vehicle", "bodies", "world's clock and weather", "creatures", "people" };
@@ -147,7 +177,7 @@ public partial class TickMatchTest : Node
         }
         Check(_enteredTicks == 0, $"nothing the sleeper walks, rides or flies enters a column before its collision is live, at any speed: ticks one round them wasn't live as they moved: {string.Join(", ", _entered)}");
         Check(pending.Count == 0,
-            $"two runs of one seed match tick for tick (every live terrain, tree and infra collider and its shapes' hash, the sleeper, their vehicle, every body, the clock and weather, every creature and every person, every tick) through {(_undrawn ? "a walk and a stand by a town" : "a walk, a bike ride, a flight and a fly-in")}{(_hostile ? ", every place hostile" : "")}, one paced normally and one {(_undrawn ? "with another world drawn, this one simulated only" : "on the stand-in under load")} (judged: {string.Join("; ", Played.Select(r => $"{r} on {judgedOn[r]}"))}; {TickJobs.Report})");
+            $"two runs of one seed match tick for tick (every live terrain, tree, infra and place collider and its shapes' hash, every structure's collision built so far, the sleeper, their vehicle, every body, the clock and weather, every creature (a place's, a cave's and an underground's too) and every person, every tick) through {(_undrawn ? "a walk and a stand by a town" : "a walk, a bike ride, a flight and a fly-in")}{(_hostile ? ", every place hostile" : "")}, one paced normally and one {(_undrawn ? "with another world drawn, this one simulated only" : "on the stand-in under load")} (judged: {string.Join("; ", Played.Select(r => $"{r} on {judgedOn[r]}"))}; {TickJobs.Report})");
     }
 
     /// <summary>
@@ -236,7 +266,9 @@ public partial class TickMatchTest : Node
             if (against == null || stop) return;
             if (tick >= against.Count) { failed?.Invoke("the normal run had ended"); stop = true; return; }
             if (Differs(against[tick], p) is not { } line) return;
-            failed?.Invoke($"parted at tick {tick}: {line}");
+            // (A person first: where any of their state parted, looking back.)
+            string person = p.People.Zip(against[tick].People).Where(e => e.First != e.Second).Select(e => FirstOfPerson(against, into, e.First.Key)).FirstOrDefault(s => s != null);
+            failed?.Invoke($"parted at tick {tick}: {line}{(person != null ? $"; {person}" : "")}");
             stop = true;
         }
 
@@ -411,6 +443,7 @@ public partial class TickMatchTest : Node
             + $"build latency in ticks: {Latencies()} (leads: {SolidQueue.Lead}, an infra tile's 180); most put back by the cap {q.WorstLate} ticks; "
             + $"put live: {string.Join(", ", q.Applied.Select(a => $"{a.Key} {a.Value.Count} (worst {a.Value.Worst:F2} ms, mean {a.Value.Total / Math.Max(1, a.Value.Count):F2} ms)"))}; "
             + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(streamer.ColumnBuildMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}; by route: {string.Join("; ", held.Values)}");
+        GD.Print($"  structures' collision built: {zone.ShapesWorstTickMs:F2} ms a tick at most ({zone.ShapesWorstChunksMs:F2} ms without a compound put in, {SurfaceZone.ShapesPerTick} chunks a tick)");
         _entered.Add($"{(disturbed ? "under load" : "paced normally")} {streamer.EnteredUnlive - entered0} (put live ahead of their tick as it came near: {q.Hurried})");
         _enteredTicks += streamer.EnteredUnlive - entered0;
         if (disturbed) StopLoad();
@@ -431,6 +464,10 @@ public partial class TickMatchTest : Node
         p.Sleeper = $"feet {_game.Survivor.Body.Position}, moving {_game.Survivor.Body.Velocity}, health {vitals.Health:F3}, food {vitals.Food:F3}, stamina {vitals.Stamina:F3}, body {vitals.BodyTemperature:F3} °C, time of day {zone.Sky.TimeOfDay:F5}, wind {zone.Weather.Wind2D}";
         foreach (var s in zone.Streamer.LiveSolids()) p.Solids.Add(s);
         foreach (var s in zone.Infra.LiveSolids()) p.Solids.Add(s);
+        foreach (PlanetSurface.Poi.PoiSite site in zone.Planet.Pois)
+            if (zone.Places.PlaceOf(site) is { } place) p.Solids.AddRange(place.LiveSolids());
+        foreach (Vessel s in zone.Vessels.OrderBy(x => x.Body.Id))
+            p.Solids.Add(($"structure {s.Body.Id} {s.Structure.Name}: its collision pieces, and its chunks still to build", Bits(s.HullShapes?.ShapeCount ?? -1, s.PendingShapes)));
         var rider = new HashSet<Body> { _game.Survivor.Body };
         if (_game.Survivor.OnBike is { } bike) p.Rider.Add(("the bike", Bits(bike.Position.X, bike.Position.Y, bike.Position.Z, bike.Velocity.X, bike.Velocity.Y, bike.Velocity.Z)));
         if (_game.Survivor.Seated is Vessel v) rider.Add(v.Body);
@@ -439,12 +476,19 @@ public partial class TickMatchTest : Node
         foreach (LifePatch patch in zone.Wildlife.Patches)
             foreach (Creature c in patch.Sim.Creatures.OrderBy(c => c.Id))
                 p.Creatures.Add(($"creature {c.Id} {c.Species.CommonName} of the patch at {patch.Origin}", Bits(c.Position.X, c.Position.Y, c.Position.Z, c.Velocity.X, c.Velocity.Y, c.Velocity.Z)));
+        // (A place's, a cave's and an underground's own sims: each site by what holds it and where it stands, never its node's name, which the engine numbers.)
+        foreach (var (site, at) in zone.Wildlife.Sites.Select(s => (s, $"{s.GetParent()?.GetType().Name ?? "lone"} site at {s.GlobalPosition}")).OrderBy(s => s.Item2, StringComparer.Ordinal))
+            foreach (Creature c in site.Sim.Creatures.OrderBy(c => c.Id))
+                p.Creatures.Add(($"creature {c.Id} {c.Species.CommonName} of the {at}", Bits(c.Position.X, c.Position.Y, c.Position.Z, c.Velocity.X, c.Velocity.Y, c.Velocity.Z)));
+        var state = new List<float>();
         foreach (Town town in zone.Places.Towns.OrderBy(t => t.Memory.Site.Name, StringComparer.Ordinal))
             for (int i = 0; i < town.People.Count; i++)
             {
                 Town.Person who = town.People[i];
                 p.People.Add(($"person {i} of {town.Memory.Site.Name}", Bits(who.Pos.X, who.Pos.Y, who.Pos.Z, who.Dead ? 1f : 0f, 0f, 0f)));
+                state.AddRange(StateOf(who));
             }
+        p.PeopleState = state.ToArray();
         return p;
     }
 
@@ -458,17 +502,20 @@ public partial class TickMatchTest : Node
     /// <summary>The first thing that differs between two ticks' fingerprints, the streamed solids first, told with what owns it.</summary>
     static string Differs(Print a, Print b)
     {
+        string told = null;
+        var also = new List<string>();
         for (int i = 0; i < Parts.Length; i++)
         {
             List<(string Key, ulong Hash)> x = Part(a, i), y = Part(b, i);
             if (x.SequenceEqual(y)) continue;
             var xs = x.ToDictionary(e => e.Key, e => e.Hash);
             var ys = y.ToDictionary(e => e.Key, e => e.Hash);
-            string first = x.Concat(y).Select(e => e.Key).Distinct().First(k => !xs.TryGetValue(k, out ulong h) || !ys.TryGetValue(k, out ulong g) || h != g);
-            string what = !xs.ContainsKey(first) ? "only in the run under load" : !ys.ContainsKey(first) ? "only in the run paced normally" : "differs";
-            return $"{Parts[i]} first, in the {b.Phase}: {first} {what} ({x.Count} against {y.Count}); the sleeper then: {b.Sleeper}";
+            var keys = x.Concat(y).Select(e => e.Key).Distinct().Where(k => !xs.TryGetValue(k, out ulong h) || !ys.TryGetValue(k, out ulong g) || h != g).ToList();
+            string What(string k) => $"{k} {(!xs.ContainsKey(k) ? "only in the run under load" : !ys.ContainsKey(k) ? "only in the run paced normally" : "differs")}";
+            if (told != null) { also.Add($"{Parts[i]}: {string.Join(", ", keys.Take(6).Select(What))}"); continue; }
+            told = $"{Parts[i]} first, in the {b.Phase}: {What(keys[0])} ({x.Count} against {y.Count}){(keys.Count > 1 ? $" (and {string.Join(", ", keys.Skip(1).Take(6).Select(What))})" : "")}";
         }
-        return null;
+        return told == null ? null : $"{told}{(also.Count > 0 ? $"; on the same tick also {string.Join("; ", also)}" : "")}; the sleeper then: {b.Sleeper}";
     }
 
     void StartLoad()
