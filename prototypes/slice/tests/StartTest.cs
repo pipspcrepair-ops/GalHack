@@ -73,8 +73,6 @@ public partial class StartTest : Node
         int random = WorldsPerRun;
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--seeds") int.TryParse(args[i + 1], out random);
         _exitOnly = args.Contains("--exit-only");
-        // --no-site-roads: the places without their planned roads, to time a world's load against.
-        PoiGenerator.Gen.SiteRoads.Enabled = !args.Contains("--no-site-roads");
         // --place=FAMILY: each world's start also wants one of these (an airfield, to time a world's load with one).
         var seeds = new List<ulong>();
 

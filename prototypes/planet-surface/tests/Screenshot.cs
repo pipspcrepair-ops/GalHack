@@ -86,7 +86,7 @@ public partial class Screenshot : Node
         }
         _main = new Main { Interactive = false };
         AddChild(_main);
-        _main.Arrive(_spec.Planet, _spec.World ?? (_spec.Want is { } want ? () => Main.StartOf(_spec.Planet, Main.Catalog, want) : null));
+        _main.Arrive(_spec.Planet, _spec.World ?? (_spec.Want is { } want ? () => Main.StartOf(_spec.Planet, Main.Catalog, null, want) : null));
     }
 
     ViewSpec Look()
@@ -111,10 +111,14 @@ public partial class Screenshot : Node
         };
         if (_args.ContainsKey("tiered")) PlanetSurface.Poi.PoiLayer.Tiered = true;
         _args.TryGetValue("city", out string cityView);
-        if (cityView != null) PlanetSurface.Infra.CityPlan.Force = true;
-        if (_args.ContainsKey("cityfall")) PlanetSurface.Infra.CityPlan.ForceFall = (float)Num("cityfall", 0.5);
+        // What a shot asks of its world's roll, fixed before it: --pop-old (a --city view asks crowded, as a city is rolled), --fall=ID, --era-old=low|mid|high.
+        var asked = new PoiGenerator.Gen.WorldForce
+        {
+            Population = PoiGenerator.Gen.WorldForce.Pop(_args.GetValueOrDefault("pop-old")) ?? (cityView != null ? PlanetSurface.Infra.CityPlan.CrowdedFrom : null),
+            Fall = _args.GetValueOrDefault("fall"),
+            Before = PoiGenerator.Gen.WorldForce.Era(_args.GetValueOrDefault("era-old")),
+        };
         PlanetSurface.Infra.MadeGrounds.Off = _args.GetValueOrDefault("made") == "0";
-        if (_args.TryGetValue("citytech", out string ct)) PlanetSurface.Infra.CityPlan.ForceTech = Enum.Parse<PoiGenerator.Gen.TechLevel>(ct, true);
         PlanetSurface.Infra.InfraNetwork.NoLanes = _args.GetValueOrDefault("lanes") == "0";
         return new ViewSpec(planet, m =>
         {
@@ -150,11 +154,20 @@ public partial class Screenshot : Node
             float ground = m.World.Terrain.Natural(x, z);
             return (new Vector3((float)x, ground + (float)Num("up", 20), (float)z), (float)Num("heading", 0), (float)Num("pitch", -8));
         }, Num("time", 0.42), weather, Want: want, BeforeCapture: AddFigure,
+            World: asked.Empty ? null : () => Main.StartOf(planet, Main.Catalog, asked, want == null ? Array.Empty<PlanetSurface.Skies.PlaceWant>() : new[] { want }),
             Prepare: _args.ContainsKey("airfield") ? m => { foreach (var p in m.World.Pois.Where(p => p.Whole != null)) p.Build(); } : null,
             Series: _args.TryGetValue("airfield", out string airfieldView) ? m => AirfieldShots(m, airfieldView)
                 : _args.TryGetValue("ground", out string groundView) ? m => GroundShots(m, groundView)
                 : _args.TryGetValue("shores", out string shoreView) ? m => ShoreShots(m, shoreView)
-                : cityView == null ? null : m => m.World.Infra.City is { Sites.Count: > 0 } city ? CityShots(m, city, cityView) : null);
+                : cityView == null ? null : m => m.World.Infra.City is { Sites.Count: > 0 } city ? CityShots(m, city, cityView) : NoCity(planet));
+    }
+
+    /// <summary>A --city view of a world the generator planned no city on: its set-up missed, and the run fails, never a city made to be.</summary>
+    List<Shot> NoCity(PlanetSpec planet)
+    {
+        GD.PrintErr($"SET-UP MISS, no city on {planet}: pick another --seed or --archetype");
+        GalHack.Testing.Backstop.Quit(this, 1);
+        return null;
     }
 
     /// <summary>--ore=KIND: 14 m from the deposit of that ore breaking the surface nearest the landing, 5 m up, looking down at it.</summary>

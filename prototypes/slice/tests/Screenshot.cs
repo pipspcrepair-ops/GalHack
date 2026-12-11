@@ -64,16 +64,13 @@ public partial class Screenshot : Node
             Quit(1);
             return;
         }
-        if (_view == "city" || _view == "facades" && _args.ContainsKey("city")) PlanetSurface.Infra.CityPlan.Force = true; // a city on any lived-in world
-        if (_view == "craters" && _args.GetValueOrDefault("pick", "gz") == "gz") { PlanetSurface.Infra.CityPlan.Force = true; PoiGenerator.Gen.StrikePlan.Force = "capital"; } // a city for the war to hit, and its first strike on it
         // The places a view stages, wanted by its start after any the command line wants (--place=family,who=Keepers,state=active...).
         var wants = new System.Collections.Generic.List<PlanetSurface.Skies.PlaceWant>();
         if (_view == "corescan") wants.Add(CoreScanStage.CoreWant()); // a place that keeps a core, near the start
         if (_view == "hulk") wants.Add(HulkTest.Want(_args.TryGetValue("variant", out string hv) ? int.Parse(hv) : null)); // a crashed freighter down near the start
         // A city and a hulk among the stops (--hulk poses the hulk as ZFightTest's seed does: its world, place for place).
-        if (_view is "zfight" or "zshots") { PlanetSurface.Infra.CityPlan.Force = true; wants.Add(HulkTest.Want(_args.TryGetValue("hulk", out string zv) ? int.Parse(zv) : null)); }
+        if (_view is "zfight" or "zshots") { wants.Add(HulkTest.Want(_args.TryGetValue("hulk", out string zv) ? int.Parse(zv) : null)); }
         // The place surfaces proof: a city to frame, and an alien place set down near the start (unless --place names another).
-        if (_view == "placesurf") PlanetSurface.Infra.CityPlan.Force = true;
         if (_args.GetValueOrDefault("who", "") == "crawler") Wildlife.PoiFauna.StageBig = true; // STAGING: a big crawler among the small ones
         string[] cmd = OS.GetCmdlineUserArgs();
         WorldChoice world = WorldChoice.Tested;
@@ -84,6 +81,15 @@ public partial class Screenshot : Node
         if (_args.TryGetValue("force-star", out string forced)) world = world with { Star = Enum.Parse<GalHack.Stars.StarKind>(forced, true) };
         if (_args.TryGetValue("star", out string star))
             world = world with { Star = Enum.Parse<GalHack.Stars.StarKind>(star, true) };
+        // A city to frame, or for a war to hit (--view=craters --pick=gz, as --fall nuclear_war unless another is given): the world rolled crowded, fresh worlds of its kind until the
+        // generator plans a city (or the shot's set-up misses).
+        bool war = _view == "craters" && _args.GetValueOrDefault("pick", "gz") == "gz";
+        if (war && world.Force?.Fall == null) world = world with { Force = (world.Force ?? new PoiGenerator.Gen.WorldForce()) with { Fall = "nuclear_war" } };
+        if (war || _view is "city" or "zfight" or "zshots" or "placesurf" || _view == "facades" && _args.ContainsKey("city"))
+        {
+            world = CityWorld.Of(world, $"screenshot '{_view}'");
+            if (world == null) { Quit(1); return; }
+        }
         _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
         AddChild(_game);
         // --nan=DIR: any view's frames probed for NaN and Inf pixels (NANPIXEL lines), the first frames with any saved there.
