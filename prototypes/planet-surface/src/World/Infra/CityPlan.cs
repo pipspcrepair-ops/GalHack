@@ -132,7 +132,6 @@ public sealed class CityPlan
                 double ang = a * Math.Tau / 40 + ring * 0.37, d = 1300 + ring * 650;
                 double x = landing.X + Math.Cos(ang) * d, z = landing.Y + Math.Sin(ang) * d;
                 if (pois.Any(p => Dist(p.Center.X, p.Center.Z, x, z) < radius * 0.8 + Math.Max(p.Stamp.ReachX, p.Stamp.ReachZ))) continue;
-                if (net.Town is StartTown t && Dist(t.CenterX, t.CenterZ, x, z) < radius + 400) continue;
                 int land = 0, n = 0, coast = 0, coastN = 0, river = 0;
                 double sum = 0, sq = 0;
                 for (double sz = -radius; sz <= radius; sz += radius / 5)

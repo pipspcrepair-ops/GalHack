@@ -21,9 +21,6 @@ public static class StrikeSites
     /// <summary>Craters keep clear of the band either side of a seam, as places do.</summary>
     const double SeamMargin = 320;
 
-    /// <summary>On a start world no strike's flattened ring reaches within this of the landing (the bunker and the town by it), nor its faint fade the landing itself.</summary>
-    public const double StartSpared = 1800;
-
     /// <summary>How far round a target the roads that lead to it are its approaches, metres past its edge.</summary>
     const double ApproachReach = 1600;
 
@@ -40,20 +37,14 @@ public static class StrikeSites
     /// it are cut there.
     /// </summary>
     public static List<Strike> Plan(StrikeBook book, WorldRoll roll, InfraNetwork net, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois,
-        WorldProfile profile, LandingSite landing, IReadOnlyList<FlavourRuin> ruins, bool start, ulong seed, List<TerrainStamp> stamps = null)
+        WorldProfile profile, ulong seed, List<TerrainStamp> stamps = null)
     {
         if (Off || book == null || roll == null || profile is not { Inhabited: true } || !roll.All(LayerKind.Fall).Any(f => book.For(f.Id) != null)) return new List<Strike>();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         double w = map.WidthMeters, h = map.HeightMeters;
         List<StrikeTarget> targets = Targets(book, net, pois, profile.Before, w, h);
-        var spare = new List<(double X, double Z, double R)>();
-        if (start)
-        {
-            spare.Add((landing.X, landing.Y, StartSpared));
-            if (net.Town is StartTown town) spare.Add((town.CenterX, town.CenterZ, StartSpared * 0.6));
-        }
-        var land = new Land(map, bare, net, pois, ruins, Approaches(net, targets, w, h));
-        List<Strike> strikes = StrikePlan.Make(book, roll, profile.Before, targets, land, seed, spare);
+        var land = new Land(map, bare, net, pois, Approaches(net, targets, w, h));
+        List<Strike> strikes = StrikePlan.Make(book, roll, profile.Before, targets, land, seed);
         foreach (Strike s in strikes.Where(s => s.Bowl && s.Within)) Raze(s, net, pois, stamps, w, h);
         // A bowl punched into low land is shallower: its floor stays above the sea.
         foreach (Strike s in strikes.Where(s => s.Bowl))
@@ -231,11 +222,10 @@ public static class StrikeSites
         readonly float _sea;
         readonly InfraNetwork _net;
         readonly IReadOnlyList<PoiSite> _pois;
-        readonly IReadOnlyList<FlavourRuin> _ruins;
 
-        public Land(WorldMap map, PlanetTerrainSource bare, InfraNetwork net, IReadOnlyList<PoiSite> pois, IReadOnlyList<FlavourRuin> ruins, List<(double X, double Z)> approaches)
+        public Land(WorldMap map, PlanetTerrainSource bare, InfraNetwork net, IReadOnlyList<PoiSite> pois, List<(double X, double Z)> approaches)
         {
-            (_map, _bare, _net, _pois, _ruins) = (map, bare, net, pois, ruins);
+            (_map, _bare, _net, _pois) = (map, bare, net, pois);
             _sea = bare.WaterLevel;
             Width = map.WidthMeters;
             Depth = map.HeightMeters;
@@ -246,7 +236,7 @@ public static class StrikeSites
         public double Depth { get; }
         public IReadOnlyList<(double X, double Z)> Approaches { get; }
 
-        /// <summary>In a city's or a town's middle: dry, firm ground clear of the seams and the water, never on the main port, a blast site or the start town, whatever else stands on it.</summary>
+        /// <summary>In a city's or a town's middle: dry, firm ground clear of the seams and the water, never on the main port or a blast site, whatever else stands on it.</summary>
         public bool Within(double x, double z, float radius, float depth)
         {
             x = Mathx.WrapX(x, Width);
@@ -255,7 +245,6 @@ public static class StrikeSites
             if (x < SeamMargin + reach || x > Width - SeamMargin - reach || z < SeamMargin + reach || z > Depth - SeamMargin - reach) return false;
             foreach (PoiSite p in _pois)
                 if ((p.Primary || p.GroundZero != null) && Dist(p.Center.X, p.Center.Z, x, z, Width, Depth) < Math.Max(p.Stamp.ReachX, p.Stamp.ReachZ) + reach + 10) return false;
-            if (_net.Town is StartTown town && Dist(town.CenterX, town.CenterZ, x, z, Width, Depth) < 450 + reach) return false;
             // Its bowl dry and its thrown rim off the sea (a river past its rim keeps its banks); not so steep the bowl turns into a terrace; its floor above the sea (on low land the bowl is shallower: Plan holds it there).
             var (pad, low, high, _) = Ground(x, z, radius, radius * 1.5f);
             for (double f = 0; f <= 1.5; f += 0.25)
@@ -327,14 +316,8 @@ public static class StrikeSites
             // Beside a place, never under it: clear of every pad and the ground it blends.
             foreach (PoiSite p in _pois)
                 if (Dist(p.Center.X, p.Center.Z, x, z, Width, Depth) < Math.Max(p.Stamp.ReachX, p.Stamp.ReachZ) + reach + 10) return false;
-            // Out of the city's streets and the start town's.
+            // Out of the city's streets.
             if (_net.City is { } city && Dist(city.CenterX, city.CenterZ, x, z, Width, Depth) < city.Radius + reach + 40) return false;
-            if (_net.Town is StartTown town && Dist(town.CenterX, town.CenterZ, x, z, Width, Depth) < 450 + reach) return false;
-            foreach (FlavourRuin r in _ruins)
-            {
-                var (rx, rz) = r.Center;
-                if (Dist(rx, rz, x, z, Width, Depth) < Math.Max(r.Stamp.MaxX - r.Stamp.MinX, r.Stamp.MaxZ - r.Stamp.MinZ) + reach) return false;
-            }
             // Off every road's bed and banks.
             if (!_net.OffRoad(x, z, reach + 12)) return false;
             // Dry, firm ground: no river or sea in it, not so steep the bowl turns into a terrace, its floor above the water.

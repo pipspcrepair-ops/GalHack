@@ -138,9 +138,7 @@ public sealed class InfraNetwork
     public List<WreckSite> Wrecks = new();
     /// <summary>Where a trader can set down: the clearings at survivor towns' edges, for live traders to plug into later.</summary>
     public readonly List<LandingSpot> LandingSpots = new();
-    /// <summary>A start world's ruined town by the landing site, where the start begins (null elsewhere).</summary>
-    public StartTown Town;
-    /// <summary>The street grids laid in the plan's towns (and the start town's), in the order laid: each has its underground.</summary>
+    /// <summary>The street grids laid in the plan's towns, in the order laid: each has its underground.</summary>
     public readonly List<StreetGrid> Grids = new();
     /// <summary>What runs under the world's towns, one under each grid, planned and built with the world, in grid order.</summary>
     public readonly List<UnderTown> Undergrounds = new();
@@ -306,9 +304,9 @@ public sealed class InfraNetwork
             .OrderBy(l => l.Kind).ThenBy(l => l.D).ToList();
         // A town has its streets before any road comes to it.
         if (net.RegionPlan != null)
-            foreach (PoiSite hub in places.Where(p => p.Planned?.Role == "hub").ToList())
-                if (hub.Planned.Region >= 0 && net.RegionPlan.Regions[hub.Planned.Region].Kind is RegionKind.Town or RegionKind.Hamlet)
-                    net.TownGrid(router, hub, net.RegionPlan.Regions[hub.Planned.Region].Kind == RegionKind.Town);
+            foreach (PoiSite hub in places.Where(p => p.Planned != null).ToList())
+                if (net.RegionPlan.GridOf(hub.Planned) is { } size)
+                    net.TownGrid(router, hub, size);
         // On a planned world only the spine goes place to place; everything else comes off what's laid (below).
         var branches = new List<(int A, int B, double D, RouteKind Kind)>();
         foreach (var l in all)
@@ -431,15 +429,15 @@ public sealed class InfraNetwork
     /// block, and a back street closing them. Narrower than the main street, as a side street is. Where the
     /// ground won't take a street, it wasn't built.
     /// </summary>
-    void TownGrid(Router router, PoiSite hub, bool town)
+    void TownGrid(Router router, PoiSite hub, TownGridSize size)
     {
         var g = GateToward(hub, hub.Center);
         bool outX = Math.Abs(g.OutX) >= Math.Abs(g.OutZ);
         double vx = outX ? Math.Sign(g.OutX) : 0, vz = outX ? 0 : Math.Sign(g.OutZ), ux = -vz, uz = vx;
-        double ox = Math.Floor(g.X + vx * 34) + 0.5, oz = Math.Floor(g.Z + vz * 34) + 0.5;
-        const double Block = 110;
-        int blocks = town ? 3 : 1;
-        double arm = town ? 220 : 110, half = blocks * Block;
+        double ox = Math.Floor(g.X + vx * TownGridSize.Off) + 0.5, oz = Math.Floor(g.Z + vz * TownGridSize.Off) + 0.5;
+        const double Block = TownGridSize.Block;
+        int blocks = size.Blocks;
+        double arm = size.Arm, half = size.Half;
         (double X, double Z) At(double a, double b) => (ox + ux * a + vx * b, oz + uz * a + vz * b);
         bool Free((double X, double Z) a, (double X, double Z) b)
         {
@@ -1183,7 +1181,7 @@ public sealed class InfraNetwork
         return false;
     }
 
-    // ---- streets and spurs for other planners (the start town) ----------------------------------------
+    // ---- streets and spurs for other planners (the city, the ruins) ----------------------------------------
 
     /// <summary>
     /// A street laid along given points (continuous, the short way round the seams): smoothed and

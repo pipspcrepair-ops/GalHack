@@ -32,7 +32,7 @@ public static class WorldPrint
             ("pois", w.Pois),
             ("routes", infra.Routes), ("structures", infra.Structures), ("ruins", infra.Ruins), ("places", infra.Places),
             ("lots", infra.Lots), ("planned", infra.PlannedRoutes), ("isolated", infra.Isolated), ("wrecks", infra.Wrecks),
-            ("landing spots", infra.LandingSpots), ("town", infra.Town), ("city", infra.City), ("power", infra.Power),
+            ("landing spots", infra.LandingSpots), ("grids", infra.Grids), ("city", infra.City), ("power", infra.Power),
             ("blasts", infra.Blasts), ("craters", infra.Craters), ("targets", infra.Targets), ("grounds", infra.Grounds),
             ("counts", new int[] { infra.Unrouted, infra.SeaSeparated, infra.TownStreets, infra.NeighbourLanes, infra.Spurs, infra.RailDropped }),
         };

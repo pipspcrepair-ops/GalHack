@@ -91,11 +91,9 @@ public partial class SurfaceTest : Node
             await Run("CaveMouths", CaveChecks);
             await Run("Profile", ProfileChecks);
             await Run("Infra", InfraChecks);
-            await Run("StartTown", StartTownChecks);
             await Run("City", CityChecks);
             await Run("Eras", EraChecks);
             await Run("Ground", GroundChecks);
-            await Run("Dungeons", DungeonChecks);
             await Run("Dug", DugChecks);
             await Run("Under", UnderChecks);
             await Run("Water", WaterChecks);

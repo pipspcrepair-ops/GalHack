@@ -16,7 +16,7 @@ namespace PlanetSurface.Infra;
 /// What each is laid in follows the place and the world: concrete and tarmac where the world built that way, gravel,
 /// trodden dirt and flags on a frontier world, a farm's dirt yard, nothing laid at all at an alien hive or a wreck.
 /// A city's blocks get footpaths of flags to their kerbs (a grass verge in front of houses), crossovers at the lots'
-/// gates and their yards paved by use; the roadside ruins and the start town's houses their own yards and paths.
+/// gates and their yards paved by use; the roadside ruins and the towns' houses their own yards and paths.
 /// The weather wears it all by the place's age (the shader cracks it, breaks slabs, lets weeds into the joints and
 /// the land in from the edges). Every pad given patches is marked <see cref="TerrainStamp.Painted"/>, and any pad
 /// with a made surface no plan here reached still gets a plain yard of it, so no place is left on bare grass.

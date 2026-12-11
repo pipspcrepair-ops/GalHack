@@ -118,6 +118,13 @@ public sealed class Driver
         Vector3 last = Game.Survivor.WorldFeet;
         for (int i = 0; i < ticks; i++)
         {
+            // Set down and still held by the game till the ground round them collides: the walk starts when they're let go
+            // (a player waits too; counted as stuck it would hop and sidestep off the way before the first step).
+            if (Game.Survivor.HeldAt != null)
+            {
+                yield return 0;
+                continue;
+            }
             Vector3 feet = Game.Survivor.WorldFeet;
             // Down in the bunker (fallen into its stairwell from the side, say) and going
             // somewhere above: up its stairs first, as a person would.

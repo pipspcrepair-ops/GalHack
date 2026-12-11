@@ -377,7 +377,9 @@ public static partial class PoiSiting
         return new PRng(GHash.Of(seed, 0x44454550)).Chance(depth * 0.35f) ? r + 1 : r;
     }
 
-    public static List<PoiSite> Place(PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, LandingSite landing, BuildContext build, WorldProfile profile = null, float depth = -1f)
+    /// <param name="profile">the world's profile as its roll has it (<see cref="WorldProfile.With"/>)</param>
+    /// <param name="roll">its one roll (<see cref="LayersOf"/>); null: no plan, only the wants</param>
+    public static List<PoiSite> Place(PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, LandingSite landing, BuildContext build, WorldProfile profile, WorldRoll roll)
     {
         PlanetSurface.Skies.Requirements set = build.Set;
         LastPlanned = LastSkipped = LastUnseated = LastTyped = 0;
@@ -389,11 +391,9 @@ public static partial class PoiSiting
         int cellsX = Math.Max(8, (int)(map.WidthMeters / WorldCell)), cellsZ = Math.Max(4, (int)(map.HeightMeters / WorldCell));
         PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, GHash.Of(spec.Seed, 0x504F49));
         // Every world is laid out by the plan of its own roll, lived on or not.
-        WorldRoll roll = LayersOf(lib, map, profile, build, depth);
-        if (roll != null) profile = profile with { Barred = roll.Barred, Ruin = RuinAge.Of(roll), Paint = WorldReading.Of(roll).Paint };
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();
-        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y), set.StartTown);
+        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y));
         LastPlanMs = planClock.Elapsed.TotalMilliseconds;
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();

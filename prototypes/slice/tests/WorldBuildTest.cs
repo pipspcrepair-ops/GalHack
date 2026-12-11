@@ -19,8 +19,8 @@ namespace Slice.Tests;
 /// The plain pass builds worlds in the test itself: a start world with a forced roll and a plain world built at once come out as
 /// each does alone, and a world's load counters are its own (another world's build never resets or restarts them). The
 /// <c>--to=moon</c> and <c>--to=star</c> passes start a game with a forced roll and go there by the game's own travel
-/// (<see cref="Harness.Travel"/>): the world arrived on rolls its own profile, with nothing of the start's forced roll and no start
-/// town. Fresh worlds every run.
+/// (<see cref="Harness.Travel"/>): the world arrived on rolls its own profile, with nothing of the start's forced roll.
+/// Fresh worlds every run.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/WorldBuildTest.tscn [-Extra '--to=moon']
 /// </summary>
@@ -79,11 +79,11 @@ public partial class WorldBuildTest : Node
     static StartPlace FreshStart() => Next().Place();
 
     /// <summary>
-    /// What a world's context decides: its profile, layers, depth, start town, and the places set down with their states (where
+    /// What a world's context decides: its profile, layers, depth, and the places set down with their states (where
     /// each is seated, to the metre, is checked on its own: <see cref="Seats"/>; SameWorldTest prints every part of a world).
     /// </summary>
     static string Print(PlanetWorld w) =>
-        $"profile {w.Profile}; layers {w.Layers}; depth {w.Depth:F3}; start town {w.StartTown != null}; places {string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} {p.State}").Order())}";
+        $"profile {w.Profile}; layers {w.Layers}; depth {w.Depth:F3}; places {string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} {p.State}").Order())}";
 
     /// <summary>Where each place was seated, to the metre.</summary>
     static string Seats(PlanetWorld w) => string.Join(", ", w.Pois.Where(p => p.Siting != "city").Select(p => $"{p.Name} at {p.Origin}"));
@@ -121,8 +121,6 @@ public partial class WorldBuildTest : Node
         Check(otherBoth == otherAlone, $"a plain world built beside the start comes out as built alone{(otherBoth == otherAlone ? "" : $": alone {otherAlone}; beside {otherBoth}")}");
         WorldProfile plain = PlanetWorld.ProfileFor(other);
         Check(SameRoll(b.Result.Profile, plain), $"the plain world rolled its own profile ({b.Result.Profile}; its own {plain})");
-        Check(!b.Result.Context.Set.StartTown && b.Result.Context.Force.Empty && b.Result.StartTown == null,
-            $"the plain world is no start world and has nothing forced (a start town required {b.Result.Context.Set.StartTown}, forced {b.Result.Context.Force}, start town {b.Result.StartTown != null})");
         Check(a.Result.Profile.Population == 10 && a.Result.Profile.Before == TechLevel.High, $"the start world took its forced roll ({a.Result.Profile})");
 
         // The load counters: each world's own.
@@ -194,12 +192,9 @@ public partial class WorldBuildTest : Node
         foreach (int x in drive.UntilPlaying(300)) yield return x;
         foreach (int x in drive.Harness.Travel(to)) yield return x;
         if (!Check(_game.Zone != _game.Surface && _game.Zone.Planet != null, $"the harness reached a world of its own ({to}: {_game.Zone.Name})")) yield break;
-        PlanetWorld w = _game.Zone.Planet, start = _game.Surface.Planet;
+        PlanetWorld w = _game.Zone.Planet;
         string where = $"the {to} ({_game.Zone.Name}, {w.Spec})";
         WorldProfile own = PlanetWorld.ProfileFor(w.Spec);
         Check(SameRoll(w.Profile, own), $"{where} rolled its own profile ({w.Profile}; its own {own})");
-        Check(!w.Context.Set.StartTown && w.Context.Force.Empty, $"{where} is no start world and has nothing of the start's forced roll (a start town required {w.Context.Set.StartTown}, forced {w.Context.Force})");
-        Check(w.StartTown == null, $"{where} has no start town");
-        Check(start.Context.Set.StartTown && start.Context.Force == Forced, $"the start world was built as the start, with its forced roll ({start.Context.Force})");
     }
 }

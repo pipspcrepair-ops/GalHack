@@ -205,7 +205,7 @@ public sealed class PowerLines
         if (plants.Count == 0) return;
         var plantNodes = plants.Select(p => Add(new PowerPole { X = p.Center.X, Z = p.Center.Z, Ground = ground(p.Center.X, p.Center.Z), Role = PowerRole.Plant, Site = p })).ToList();
 
-        // ---- the towns: clusters of houses (a street, the start town, a hamlet), then the places people lived and worked in.
+        // ---- the towns: clusters of houses (a street, a hamlet), then the places people lived and worked in.
         var houses = net.Ruins.Where(Powered).ToList();
         var towns = new List<(double X, double Z, double Radius, PoiSite Site, List<FlavourRuin> Houses)>();
         var left = new List<FlavourRuin>(houses);
