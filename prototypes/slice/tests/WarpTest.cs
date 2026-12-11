@@ -110,9 +110,12 @@ public partial class WarpTest : Node
 
     IEnumerable<int> Scenario()
     {
+        // The legs need a far moon (made) and a gas giant of their system; no start is made to have them, so the run asks for a start that does.
+        WorldChoice world = Legs.Contains("made") || Legs.Contains("giant") ? Rolled(Legs.Contains("made"), Legs.Contains("giant")) : WorldChoice.Tested;
+        if (world == null) yield break; // (the set-up miss, failed by name)
         _game = new Game.Game
         {
-            Interactive = false, SkipIntro = true, World = Legs.Contains("made") ? Rolled() : WorldChoice.Tested,
+            Interactive = false, SkipIntro = true, World = world,
             SettingsPath = _args.ContainsKey("minspec") ? "res://tests/minspec.cfg" : null,
             LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "warp-test-zones"),
         };
@@ -359,17 +362,10 @@ public partial class WarpTest : Node
     /// </summary>
     static bool FarMoon(StarSystem s, Orbiter b) => b.Kind == OrbiterKind.Moon && b.Spec != null && b.Parent == s.Home && !WorldManager.Stays(OrbitRules.Shared, s.Home, b);
 
-    /// <summary>The run's world, or the first of its kind's rolls from it with a far moon of the start world (each roll printed); null when 40 have none.</summary>
-    static WorldChoice Rolled()
-    {
-        foreach (WorldChoice w in WorldChoice.Tested.Rerolls().Take(40))
-        {
-            bool has = w.Place().System is var s && s.Bodies.Any(b => FarMoon(s, b));
-            GD.Print($"  seed {w.Seed}: {(has ? "a far moon of the start world" : "no far moon of the start world, rolled again")}");
-            if (has) return w;
-        }
-        return null;
-    }
+    /// <summary>The run's world, or the first fresh start of its kind with what the legs go to, a far moon of the start world and a gas giant in its system; null, failed by name, when 40 have none.</summary>
+    static WorldChoice Rolled(bool farMoon, bool giant) => WorldChoice.Tested.Having(
+        $"{(farMoon ? "far moon of the start world" : "")}{(farMoon && giant ? " and " : "")}{(giant ? "gas giant" : "")} in the start's system",
+        place => place.System is var s && (!farMoon || s.Bodies.Any(b => FarMoon(s, b))) && (!giant || s.Bodies.Any(b => b.Kind == OrbiterKind.GasGiant)), 40).FirstOrDefault();
 
     /// <summary>Every zone in the game made for a body: its surfaces, and the orbit worlds round it as their own body.</summary>
     List<SurfaceZone> WorldsOf(Orbiter b) => _drive.Zones.Where(z => z is OrbitZone o ? o.Home.Body == b : z.Body == b).ToList();
@@ -422,6 +418,22 @@ public partial class WarpTest : Node
         foreach (int x in StaticAt($"set-down on {Charts.Tidy(target.Name)}")) yield return x;
         if (target != Model.Home) foreach (int x in TakeOff(Charts.Tidy(target.Name))) yield return x;
         if (target != Model.Home) foreach (int x in StaticAt($"take-off from {Charts.Tidy(target.Name)}")) yield return x;
+        if (_loop == 1 && target != Model.Home && _game.InOrbit) foreach (int x in AmongWrecks(target)) yield return x;
+    }
+
+    /// <summary>The wrecks round the orbit warped to are charted as the ship comes among them, in any orbit, not the first's alone.</summary>
+    IEnumerable<int> AmongWrecks(Orbiter target)
+    {
+        OrbitZone o = Flight.Orbit;
+        Vessel wreck = o.Wrecks.FirstOrDefault();
+        Check(wreck != null, $"SET-UP MISS, no wreck in the orbit round {Charts.Tidy(target.Name)} to be among");
+        if (wreck == null) yield break;
+        _ship.Body.Position = wreck.Body.Position + new System.Numerics.Vector3(0f, 0f, 150f);
+        _ship.Body.Velocity = System.Numerics.Vector3.Zero;
+        _ship.Binding.Teleport();
+        foreach (int x in _drive.Wait(60)) yield return x;
+        Check(_game.SleepersFaction.Charts.WrecksAt(Flight.StarHere).Any(e => e.Key == Charts.WreckKey(o.Home.Seen, o.Home.Body, wreck.Derelict.Id)),
+            $"the wreck {wreck.Derelict.Name} the ship is among in the orbit round {Charts.Tidy(target.Name)} is charted: {_game.SleepersFaction.Charts.WrecksAt(Flight.StarHere).Count} charted at this star");
     }
 
     double _staticWas, _staticAtOnce;

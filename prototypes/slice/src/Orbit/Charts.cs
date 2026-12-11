@@ -30,8 +30,8 @@ public sealed record StarEntry(int Id, string Name, StarKind Kind, float X, floa
 public sealed class Charts
 {
     readonly Dictionary<(WorldKey, string), ChartMark> _marks = new();
-    readonly List<SystemEntry> _wrecks = new();
-    readonly HashSet<string> _seenWrecks = new();
+    readonly Dictionary<int, List<SystemEntry>> _wrecks = new();
+    readonly HashSet<(int, string)> _seenWrecks = new();
     int _nextMark;
 
     /// <summary>How near you must be to find a place on the planet, m, and to make out a wreck in space.</summary>
@@ -49,8 +49,14 @@ public sealed class Charts
     /// <summary>Whether something is on a world's chart.</summary>
     public bool Has(WorldKey world, string key) => _marks.ContainsKey((world, key));
 
-    /// <summary>The wrecks found so far, on the system map.</summary>
-    public IReadOnlyList<SystemEntry> Wrecks => _wrecks;
+    /// <summary>The wrecks found so far at a star, on its system map (each names the body whose orbit it is in as its parent).</summary>
+    public IReadOnlyList<SystemEntry> WrecksAt(int star) => _wrecks.TryGetValue(star, out var list) ? list : Array.Empty<SystemEntry>();
+
+    /// <summary>How many wrecks are charted, at every star.</summary>
+    public int WreckCount => _wrecks.Values.Sum(l => l.Count);
+
+    /// <summary>A wreck's key on the charts: the orbit it is in (its body's key in the system) and its own id, which only that orbit numbers.</summary>
+    public static string WreckKey(StarSystem model, Orbiter orbitBody, string id) => KeyOf(model, orbitBody) + "-" + id;
 
     /// <summary>The stars been to, whose neighbours are charted.</summary>
     public readonly HashSet<int> Visited = new();
@@ -95,10 +101,11 @@ public sealed class Charts
     }
 
     /// <summary>A wreck comes onto the system map once you are within sight of it.</summary>
-    public bool SeeWreck(string key, string label, float distance, float orbit, float bearing, string kind)
+    public bool SeeWreck(int star, string key, string label, float distance, float orbit, float bearing, string kind, string parent)
     {
-        if (distance > WreckRange || !_seenWrecks.Add(key)) return false;
-        _wrecks.Add(new SystemEntry(key, label, kind, 0.02f, orbit, bearing));
+        if (distance > WreckRange || !_seenWrecks.Add((star, key))) return false;
+        if (!_wrecks.TryGetValue(star, out var list)) _wrecks[star] = list = new List<SystemEntry>();
+        list.Add(new SystemEntry(key, label, kind, 0.02f, orbit, bearing, Parent: parent));
         return true;
     }
 
@@ -109,7 +116,7 @@ public sealed class Charts
     /// a belt's width on the same scale. A moon names what it circles (<see cref="SystemEntry.Parent"/>):
     /// its true bearing round that, and for <see cref="SystemEntry.Orbit"/> its place out, nearest first.
     /// </summary>
-    public static List<SystemEntry> Bodies(StarSystem system, string world, double days, string star = "Star")
+    public static List<SystemEntry> Bodies(StarSystem system, double days, string star = "Star")
     {
         double farthest = 0;
         foreach (Orbiter b in system.Bodies)
@@ -121,7 +128,7 @@ public sealed class Charts
         {
             if (b.Kind == OrbiterKind.Star) continue;
             string kind = b == system.Home ? "world" : b.Kind switch { OrbiterKind.GasGiant => "giant", OrbiterKind.Moon => "moon", OrbiterKind.Belt => "belt", _ => "planet" };
-            string label = b == system.Home ? world : Tidy(b.Name);
+            string label = Tidy(b.Name);
             float size = (float)Math.Clamp(b.Radius / 12000.0, 0.03, 0.3);
             if (b.Parent == system.Star)
             {

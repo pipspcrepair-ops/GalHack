@@ -283,7 +283,7 @@ public partial class OrbitTest : Node
         double after = GlobeMap.HeadingDegrees(local);
         Check(HeadingError(after, heading) < 1.0, $"its heading over the globe is the heading it climbed with: {after:F1}° (was {heading:F1}°; north stays north)");
         Check(up.Audit.Count == 0, $"the crossing lost and doubled nothing: the ledger's totals and zones match the game's ({string.Join("; ", up.Audit)})");
-        Check(_game.Worlds.Ledger.ZoneOf("sleeper")?.StartsWith("cabin/") == true && _game.Worlds.Ledger.ZoneOf(IdOf(v)) == ZoneLedger.Orbit,
+        Check(_game.Worlds.Ledger.ZoneOf("sleeper")?.StartsWith("cabin/") == true && _game.Worlds.Ledger.ZoneOf(IdOf(v)) == _game.Worlds.NameOf(_game.Orbit),
             $"on disk the Skiff is in orbit and the sleeper in its cabin (crossing committed before anything moved: {_game.Worlds.Ledger.LastCommit?.Written} record written)");
         // A zone is parked whole by one call (its world paused: OwnWorld.Park).
         Check(Driver.Parked(_game.Surface) && _game.Surface.Vessels.Contains(_game.Bunker.Ruin),
@@ -611,12 +611,12 @@ public partial class OrbitTest : Node
         if (_left == null) yield break;
         var now = _game.Worlds.Holders().ToList();
         var missing = new List<string>();
-        foreach (Holder h in _left.Where(h => h.Zone == ZoneLedger.Surface && h.Id != "sleeper"))
+        foreach (Holder h in _left.Where(h => h.Zone == _game.Worlds.NameOf(_game.Surface) && h.Id != "sleeper"))
         {
             Holder back = now.FirstOrDefault(n => n.Id == h.Id);
             if (back.Id == null || back.Blocks != h.Blocks || back.Zone != h.Zone || !back.Items.Equals(h.Items)) missing.Add(h.Name);
         }
-        Check(missing.Count == 0, $"every structure, device and container left on the surface is as it was: {_left.Count(h => h.Zone == ZoneLedger.Surface)} holders ({string.Join(", ", missing)})");
+        Check(missing.Count == 0, $"every structure, device and container left on the surface is as it was: {_left.Count(h => h.Zone == _game.Worlds.NameOf(_game.Surface))} holders ({string.Join(", ", missing)})");
         Check(_game.Survivor.Seated == _skiff && _skiff.Structure.Count == _game.StarterPlan.Count && _skiff.Body.Damage == 0f, $"the Skiff came home whole and undamaged from the whole trip: {_skiff.Structure.Count} blocks, damage {_skiff.Body.Damage:F2}");
         if (_wreck != null)
             Check(_wreck.Structure.Count == _salvagedTo + 1 && _wreck.Storage.IsEmpty && _wreck.Structure.Core != null,

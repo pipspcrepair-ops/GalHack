@@ -45,7 +45,7 @@ public sealed partial class MapLevels
     public MapLevels(Game.Game game) => _game = game;
 
     /// <summary>What the panel's picture depends on, so dragging and zooming redraw it at once.</summary>
-    public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.SleepersFaction.Charts.Marks.Count()}|{_game.SleepersFaction.Charts.Wrecks.Count}|{_game.Local.Destination}|{Trail.Star}|{_game.Local.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.Surface.Sky.Days : 0.0):F3}";
+    public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.SleepersFaction.Charts.Marks.Count()}|{_game.SleepersFaction.Charts.WreckCount}|{_game.Local.Destination}|{Trail.Star}|{_game.Local.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.Surface.Sky.Days : 0.0):F3}";
 
     GalaxySky Stars => _game.Spaceflight.Stars;
 
@@ -395,11 +395,11 @@ public sealed partial class MapLevels
             _sysPan = new Vector2(Math.Clamp(_sysPan.X, -panel.Size.X * 2f, panel.Size.X * 2f), Math.Clamp(_sysPan.Y, -panel.Size.Y * 2f, panel.Size.Y * 2f));
         }
         Charts charts = _game.SleepersFaction.Charts;
-        // Your world and its wrecks are marked only in its own system, and only while you are by it (not out at a star).
-        bool yours = Trail.AtYourStar && _game.Spaceflight.StarHere == _game.Worlds.HomeStar;
+        // Where you are is marked, with the wrecks seen at that star.
+        bool yours = Trail.AtYourStar;
         string star = Catalogue != null && Trail.Star >= 0 ? Catalogue.Name(Trail.Star) : "Star";
         PlanetSurface.Skies.StarSystem sysModel = Trail.AtYourStar ? _game.Spaceflight.SystemHere : Profile.System(Trail.Star);
-        List<SystemEntry> bodies = Charts.Bodies(sysModel, yours ? "Your world" : "Inner world", _game.Spaceflight.Below.Sky.Days, star);
+        List<SystemEntry> bodies = Charts.Bodies(sysModel, _game.Spaceflight.Below.Sky.Days, star);
         Vector2 c = panel.GetCenter() + _sysPan;
         float unit = panel.Size.Y * 0.49f * _sysZoom;
         var places = new Dictionary<string, Vector2> { ["star"] = c };
@@ -462,15 +462,15 @@ public sealed partial class MapLevels
                 g.Canvas.DrawCircle(q, r, e.Kind switch { "world" => C.Holo, "giant" => C.Accent2, "moon" => C.Text, _ => new Color(C.Text, 0.8f) });
                 if (e.Key == _body) g.Canvas.DrawArc(q, r + 5f, 0, Mathf.Tau, 24, C.Holo, 1.5f);
                 bool moonOfYours = e.Kind == "moon" && e.Parent == "world";
-                if (e.Kind == "world") labels.Add(q, r + 7f, yours ? HereKey(sysModel) == "world" ? "YOUR WORLD: YOU ARE HERE" : "YOUR WORLD" : e.Label.ToUpperInvariant(), yours ? C.Accent : C.Text, 0);
+                if (e.Kind == "world") labels.Add(q, r + 7f, e.Label.ToUpperInvariant(), yours && HereKey(sysModel) == "world" ? C.Accent : C.Text, 0);
                 else if (e.Kind != "moon" || moonOfYours || e.Key == _body) labels.Add(q, r, e.Label.ToUpperInvariant(), moonOfYours ? C.Dim : C.Text, moonOfYours ? 3 : 2);
                 else labels.Add(q, r, null, C.Dim, 6);
             }
             if (yours && places.TryGetValue(HereKey(sysModel) ?? "world", out Vector2 here) && panel.HasPoint(here)) g.Canvas.DrawArc(here, DotOf(byKey[HereKey(sysModel) ?? "world"]) + 5f, 0, Mathf.Tau, 32, C.Accent, 2f);
             if (yours)
-            foreach (SystemEntry w in charts.Wrecks)
+            foreach (SystemEntry w in charts.WrecksAt(Trail.Star))
             {
-                Vector2 q = world + new Vector2(MathF.Cos(w.Bearing), MathF.Sin(w.Bearing)) * (20f + w.Orbit * 16f);
+                Vector2 q = (places.TryGetValue(w.Parent ?? "world", out Vector2 round) ? round : world) + new Vector2(MathF.Cos(w.Bearing), MathF.Sin(w.Bearing)) * (20f + w.Orbit * 16f);
                 places[w.Key] = q;
                 if (!panel.HasPoint(q)) continue;
                 g.Canvas.DrawCircle(q, 2.5f, C.Danger);
@@ -489,13 +489,13 @@ public sealed partial class MapLevels
         }
         float y = 112;
         if (yours)
-        foreach (SystemEntry e in charts.Wrecks.Take(6))
+        foreach (SystemEntry e in charts.WrecksAt(Trail.Star).Take(6))
         {
             bool picked = _game.Local.Destination == e.Key;
             if (g.Button($"map:go:{e.Key}", new Rect2(side.Position + new Vector2(0, y), new Vector2(310, 28)), e.Label.ToUpperInvariant(), C.Accent2, lit: picked, size: 13)) _game.Local.Destination = picked ? null : e.Key;
             y += 30;
         }
-        if (yours && charts.Wrecks.Count == 0) g.Text("NONE FOUND", side.Position + new Vector2(0, y), C.Dim, 14);
+        if (yours && charts.WrecksAt(Trail.Star).Count == 0) g.Text("NONE FOUND", side.Position + new Vector2(0, y), C.Dim, 14);
         if (yours && g.Drawing && _game.Local.Destination != null && places.TryGetValue(_game.Local.Destination, out Vector2 to))
         {
             if (panel.HasPoint(world) && panel.HasPoint(to))
@@ -708,7 +708,7 @@ public sealed partial class MapLevels
                 labels.Add(at, 5f, Charts.Tidy(m.Name).ToUpperInvariant(), C.Text, 1);
             }
             foreach (DerelictPlan w in _game.Orbit?.Plans ?? Array.Empty<DerelictPlan>())
-                if (_game.SleepersFaction.Charts.Wrecks.Any(e => e.Key == w.Id) && Place(w.Position, out Vector2 at, out bool behind) && !behind)
+                if (_game.SleepersFaction.Charts.WrecksAt(_game.Spaceflight.StarHere).Any(e => e.Key == Charts.WreckKey(_game.Orbit.Home.Seen, _game.Orbit.Home.Body, w.Id)) && Place(w.Position, out Vector2 at, out bool behind) && !behind)
                 {
                     g.Canvas.DrawCircle(at, 2.5f, C.Danger);
                     labels.Add(at, 2.5f, null, C.Danger, 6);

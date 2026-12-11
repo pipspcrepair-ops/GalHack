@@ -20,16 +20,17 @@ $allowed = @(
     @{ f = 'WorldChoice.cs';    t = '*';          why = 'the start screen and tests choose what the search is asked (depth, kind) and read what it found' },
     @{ f = 'Game.cs';           t = '*'; why = 'the game makes its start and sets the bunker down' },
     @{ f = 'Main.cs';           t = '*';          why = 'the tool''s start, the same search' },
-    @{ f = 'SurfaceZone.cs';    t = '*';          why = 'a test''s start through the same search' }
+    @{ f = 'SurfaceZone.cs';    t = '*';          why = 'a test''s start through the same search' },
+    @{ f = 'WorldManager.Making.cs';  t = '*'; why = 'starting the game: the first system''s world, orbit and sky are made once, as the start' },
+    @{ f = 'WorldManager.Points.cs';  t = '*'; why = 'the sleeper''s start point (the bunker''s site) holds the first world''s ground till play' }
 )
-# Known strays: reads that change what the game does if deleted, so they are the owner's to rule. Each is named, counted and printed
-# on every run; the list only shrinks.
+# T3.4 deletes these (its text: "Deletes: ParkHome. The start system is frozen, kept about 2 minutes and freed like any star's"; it waits
+# on T3.2's records): the home system parked and never freed, by file and symbol. Nothing else goes on this list; the list only shrinks.
 $pending = @(
-    @{ f = 'Spaceflight.Fold.cs'; t = '*'; why = 'the start system parks when left and is never freed (T3.4)' },
-    @{ f = 'WorldManager*.cs'; t = '*'; why = 'the world manager: the start system is first in play, parked, never freed (T3.4), and keeps the plain record names' },
-    @{ f = 'Spaceflight.cs'; t = 'FirstOrbit'; why = 'only the start orbit''s wrecks are charted' },
-    @{ f = 'MapLevels.cs'; t = 'HomeStar'; why = 'YOUR WORLD is marked only at the start star' },
-    @{ f = 'EscapeMenu.cs'; t = 'Place'; why = 'the menu names the start''s world type' }
+    @{ f = 'Spaceflight.Fold.cs';      t = '*'; why = 'ParkHome, HomeParked and the home system test (worlds.Home) in a fold''s Left' },
+    @{ f = 'WorldManager.Systems.cs';  t = '*'; why = 'Home, HomeStar, HomeSystem, HomeParked: the first system in play, never freed' },
+    @{ f = 'WorldManager.cs';          t = '*'; why = 'AddStart, FirstOrbit and the Home fallback of a zone outside any system' },
+    @{ f = 'WorldManager.Ledger.cs';   t = '*'; why = 'freed = SystemOf(zone) != Home: only a freed system records where things stood' }
 )
 
 $files = @(Get-ChildItem -Path (Join-Path $root "prototypes\*\src"), (Join-Path $root "shared") -Filter *.cs -Recurse |
@@ -53,6 +54,7 @@ foreach ($f in $files) {
 }
 if ($List) { "{0} reads: {1} allowed, {2} pending, {3} stray" -f $reads, $ok, $wait.Count, $bad.Count }
 foreach ($b in $bad) { Write-Host "  START READ  $b" }
-foreach ($w in ($wait | Sort-Object -Unique)) { Write-Host "  pending     $w" }
+if ($wait) { Write-Host "T3.4 deletes these:" }
+foreach ($w in ($wait | Sort-Object -Unique)) { Write-Host "  $w" }
 if ($bad) { Write-Host "FAIL  start identity: $($bad.Count) read(s) of whether a world or system is the start, outside the bunker's placing and the search's rim depth and environment checks"; exit 1 }
-Write-Host "PASS  start identity: $ok allowed read(s), $($wait.Count) pending the owner's ruling (listed above)"
+Write-Host "PASS  start identity: $ok allowed read(s), $($wait.Count) T3.4 deletes (listed above)"

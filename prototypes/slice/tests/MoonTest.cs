@@ -638,7 +638,7 @@ public partial class MoonTest : Node
         foreach (int x in _pilot.FlyTo(v, Back, 300f, 300f)) yield return x;
         string line = _game.Spaceflight.FlightLine(v);
         Vector3 at = v.Body.Position.ToGodot();
-        Check(_game.Spaceflight.Here == home && line.Contains("YOUR WORLD"),
+        Check(_game.Spaceflight.Here == home && line.Contains(Charts.Tidy(home.Body.Name).ToUpperInvariant()),
             $"flown back out of the moon's reach ({at.DistanceTo(moon.Centre) - moon.Reach:F0} m past it, {home.Height(at):F0} m over the world, {moon.Height(at):F0} m over the moon), the world is the body below again and the readout names it: '{line}'");
     }
 

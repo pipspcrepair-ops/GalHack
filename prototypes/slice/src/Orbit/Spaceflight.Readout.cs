@@ -22,8 +22,8 @@ public partial class Spaceflight
         OrbitZone o = Orbit;
         N.Vector3 q = o.ToGlobe(world.ToNumerics());
         StarSystem model = o.Home.Seen;
-        // The orbit world as the system map names it; any other world by its own name.
-        (string, float, Orbiter) best = (model.Origin == null ? "YOUR WORLD" : Charts.Tidy(model.Home.Name).ToUpperInvariant(), q.Length() - o.GlobeRadius, null);
+        // Every world by its own name, the orbit world as the system map names it.
+        (string, float, Orbiter) best = (Charts.Tidy(model.Home.Name).ToUpperInvariant(), q.Length() - o.GlobeRadius, null);
         double days = o.Days;
         var eye = new D3(q.X, q.Y, q.Z);
         StarSystem.Orientation turned = model.Orient(days);

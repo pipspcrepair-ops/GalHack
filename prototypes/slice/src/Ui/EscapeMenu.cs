@@ -267,7 +267,7 @@ public partial class EscapeRoot : MenuPanel
     }
 
     /// <summary>The start world's type: the world its start is on once found, else the type its choice fixed.</summary>
-    string WorldName => Game.Place?.Body.Spec is { } spec ? WorldChoice.NameOf(spec.Archetype, spec.Variant) : Game.World.Name;
+    string WorldName => Game.Zone?.Spec is { } spec ? WorldChoice.NameOf(spec.Archetype, spec.Variant) : Game.World.Name;
 
     /// <summary>This world: what it is, how long you have been here, and the keys that matter most.</summary>
     void WorldCard(Gui g, Rect2 area)
