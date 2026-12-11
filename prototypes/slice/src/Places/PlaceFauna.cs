@@ -40,25 +40,20 @@ public sealed class PlaceFauna
         public readonly WorldLife Life;
 
         /// <summary>
-        /// Where each sleeper on the world has their eye and which way they look (world frame), as last seen on the main thread
-        /// (<see cref="See"/>): a place filled on a worker puts nothing where any of them would see it appear, or beside them.
-        /// Null until known (tests); a world's own is seen as it is made (SurfaceZone.PlacesLive).
+        /// Where each sleeper on the world has their eye and which way they look, and where its bases stand (world frame), as last seen
+        /// on the main thread (<see cref="See"/>). Work handed to a worker takes the one seen on the tick it is asked for, never this
+        /// field when the worker reaches it (T1.11). Null until known (tests); a world's own is seen as it is made (SurfaceZone.PlacesLive).
         /// </summary>
-        public volatile Viewer[] Eyes;
-
-        /// <summary>The bases on its world (world frame), as last seen with <see cref="Eyes"/>: nothing is put within their clearance (design 310).</summary>
-        public volatile Wildlife.Structure[] Bases;
+        public Sight Seen { get; private set; }
 
         public sealed record Viewer(Vector3 At, Vector3 Look);
 
-        /// <summary>The sleepers and bases on its world seen now, on the main thread (a fresh snapshot: workers read the one they took).</summary>
-        public void See(IReadOnlyList<Slice.Player.Sleeper> on, List<Wildlife.Structure> bases)
-        {
-            Bases = bases.ToArray();
-            var eyes = new Viewer[on.Count];
-            for (int i = 0; i < eyes.Length; i++) eyes[i] = new Viewer(on[i].Body.WorldEye(), on[i].Body.WorldLook());
-            Eyes = eyes;
-        }
+        /// <summary>Sleepers' eyes and the bases (design 310: nothing put within their clearance) seen on one tick.</summary>
+        public sealed record Sight(Viewer[] Eyes, Wildlife.Structure[] Bases);
+
+        /// <summary>The sleepers and bases on its world seen now, on the main thread.</summary>
+        public void See(IReadOnlyList<Slice.Player.Sleeper> on, List<Wildlife.Structure> bases) =>
+            Seen = new Sight(on.Select(s => new Viewer(s.Body.WorldEye(), s.Body.WorldLook())).ToArray(), bases.ToArray());
 
         /// <summary>Its world's path searches through caves and places (its zone's own: <see cref="SurfaceZone.Paths"/>).</summary>
         public Wildlife.SpaceNav Paths { get; init; } = new();
@@ -111,7 +106,7 @@ public sealed class PlaceFauna
             plan.Severity = deep.Data.Husks.SeverityOf(occ.Main == who, !plan.Shared, occ.Main != who && occ.Second != who,
                 Wildlife.Rng.For(inst.SpawnSeed, "den-severity").Float()) * (turned ? 1f : 0.4f);
         }
-        HoldersOf(inst, deep.Life, plan);
+        HoldersOf(inst.Occupancy, inst.State, inst.Townsfolk is { People.Count: > 0 }, deep.Life, plan);
         // A working place nobody lives in or holds (no faction's) has no garrison to keep it clear: it holds what any place does.
         if (plan.Holder == PlaceHolder.Wild && inst.State == PoiState.Active && inst.Family.Faction == Faction.None && inst.Townsfolk is not { People.Count: > 0 })
             (plan.Holder, plan.State) = (PlaceHolder.Empty, PlaceState.Abandoned);
@@ -205,20 +200,21 @@ public sealed class PlaceFauna
     /// changed, where it has them) in their den; machines, the old security or cyborgs on their
     /// rounds; people (the town) keeping it clear; the empty and the sleeping holding vermin at
     /// most. A place the growth took (infested) is the Hollows', its beasts through its rooms. Where
-    /// two groups share it, the one that isn't people says what lives in it.
+    /// two groups share it, the one that isn't people says what lives in it. From the site's own facts (its roll, its state, whether
+    /// people settled it), never its built blocks.
     /// </summary>
-    public static void HoldersOf(PoiInstance inst, WorldLife life, PoiPlan plan)
+    public static void HoldersOf(OccupancyRoll occupancy, PoiState state, bool settled, WorldLife life, PoiPlan plan)
     {
-        if (inst.Occupancy is not { } occ)
+        if (occupancy is not { } occ)
         {
-            if (inst.State != PoiState.Infested) return;
+            if (state != PoiState.Infested) return;
             plan.Holder = PlaceHolder.Hollows;
             plan.Holders.AddRange(life.Hollows);
             plan.Hollows.AddRange(life.Hollows);
             return;
         }
         // The growth took it, whoever else holds it now: its Hollow beasts are always in it and round it.
-        if (inst.State == PoiState.Infested) plan.Hollows.AddRange(life.Hollows);
+        if (state == PoiState.Infested) plan.Hollows.AddRange(life.Hollows);
         Occupant main = Creatures(occ.Main) || occ.Second is not { } second || !Creatures(second) ? occ.Main : second;
         plan.Holder = HolderOf(main);
         switch (main)
@@ -238,7 +234,7 @@ public sealed class PlaceFauna
                 break;
         }
         // Holders with nobody to be, or people who found no room to settle: the place is only what lives in any place.
-        if (plan.Holder is PlaceHolder.Beasts or PlaceHolder.Machines && plan.Holders.Count == 0 || plan.Holder == PlaceHolder.People && inst.Townsfolk is not { People.Count: > 0 })
+        if (plan.Holder is PlaceHolder.Beasts or PlaceHolder.Machines && plan.Holders.Count == 0 || plan.Holder == PlaceHolder.People && !settled)
             plan.Holder = PlaceHolder.Empty;
     }
 
@@ -472,7 +468,7 @@ public sealed class PlaceFauna
     /// Its sim, made once (worker-safe): the place's ground round it for anything that wanders
     /// out, and its creatures put in its blocks, each in its den, ambush, nest or beat.
     /// </summary>
-    public void Populate(PlaceMemory memory, Deep deep)
+    public void Populate(PlaceMemory memory, Deep deep, Deep.Sight seen)
     {
         if (Silent || Sim != null) return;
         PoiInstance inst = memory.Inst;
@@ -485,7 +481,7 @@ public sealed class PlaceFauna
         Cells cells = CellsOf(inst);
         _cells = new SolidCells(inst, cells);
         var space = new BlockSpace(_cells.Get, cells.Min, cells.Max) { Slope = _cells.Slope, Parts = PlaceParts.Of(memory) };
-        lock (deep.Lock) PoiFauna.Spawn(sim, Population, space, Fair(deep, planet, o, space));
+        lock (deep.Lock) PoiFauna.Spawn(sim, Population, space, Fair(deep, seen, planet, o, space));
         _reaches = Reach(inst, Rooms);
         CullUnreached(sim, _reaches);
         Sim = sim;
@@ -500,23 +496,23 @@ public sealed class PlaceFauna
     /// <summary>
     /// Fair spawning, in a place's frame: never within the clearance of any sleeper on the world, never behind or beside one
     /// close by, and never where one can see it from where they stand (in their view cone, with a clear line); nor within a base's
-    /// clearance (design 310), as on the surface. Null (anything goes) while nobody and no base is about.
+    /// clearance (design 310), as on the surface, by what was <paramref name="seen"/>. Null (anything goes) while nobody and no base is about.
     /// </summary>
-    public static Func<Vector3, bool> Fair(Deep deep, PlanetSurface.World.PlanetWorld planet, Vector3 origin, ISolidSpace space)
+    public static Func<Vector3, bool> Fair(Deep deep, Deep.Sight seen, PlanetSurface.World.PlanetWorld planet, Vector3 origin, ISolidSpace space)
     {
-        Deep.Viewer[] eyes = deep.Eyes ?? [];
-        Wildlife.Structure[] bases = deep.Bases ?? [];
+        Deep.Viewer[] eyes = seen?.Eyes ?? [];
+        Wildlife.Structure[] bases = seen?.Bases ?? [];
         if (eyes.Length == 0 && bases.Length == 0) return null;
         Vector3 Here(Vector3 world) => (planet != null ? planet.NearestCopy(world, origin) : world) - origin;
-        var seen = new (Vector3 Eye, Vector3 Look)[eyes.Length];
-        for (int i = 0; i < eyes.Length; i++) seen[i] = (Here(eyes[i].At), Flat(eyes[i].Look));
+        var looks = new (Vector3 Eye, Vector3 Look)[eyes.Length];
+        for (int i = 0; i < eyes.Length; i++) looks[i] = (Here(eyes[i].At), Flat(eyes[i].Look));
         var near = Array.ConvertAll(bases, b => new Wildlife.Structure { Name = b.Name, Mode = b.Mode, Center = Here(b.Center), HalfExtents = b.HalfExtents, Yaw = b.Yaw });
         SpawnRules rules = deep.Data.Spawning;
         float cone = MathF.Cos(Mathf.DegToRad(rules.ViewConeDegrees));
         return p =>
         {
             if (BaseZones.Blocks(near, p, rules.BaseClearance)) return false;
-            foreach (var (eye, look) in seen)
+            foreach (var (eye, look) in looks)
                 if (!Unseen(eye, look, cone, rules.ViewDistance, rules.CaveClearance, space, p)) return false;
             return true;
         };
@@ -567,7 +563,7 @@ public sealed class PlaceFauna
         foreach (PlaceFauna f in all)
         {
             if (f.Sim == null || f.Site == null) continue; // (a place taken down has let its blocks go: its spawns wait for it to stand again)
-            lock (deep.Lock) PoiFauna.PutDeferred(f.Sim, f.Population, f._space, Fair(deep, deep.Planet, f._origin, f._space), 2);
+            lock (deep.Lock) PoiFauna.PutDeferred(f.Sim, f.Population, f._space, Fair(deep, deep.Seen, deep.Planet, f._origin, f._space), 2);
             CullUnreached(f.Sim, f._reaches);
             if (f.Population.Deferred.Count == 0) lock (Pending) Pending.Remove(f);
         }
@@ -596,7 +592,8 @@ public sealed class PlaceFauna
     /// <summary>The place is taken down: its creatures wait, as they were, for you to come back.</summary>
     public void Sit(Place place)
     {
-        _site = null; // freed with the place; the sim is kept
+        Site?.Release(free: false); // out of the world now; its node is freed with the place, a piece a frame; the sim is kept
+        _site = null;
     }
 
     public DeepSite Site => _site != null && GodotObject.IsInstanceValid(_site) ? _site : null;
@@ -659,7 +656,7 @@ public partial class Caves : Node3D
         foreach (Cave c in _caves.Values)
         {
             var (at, d) = PlaceFauna.Nearest(planet, c.Anchor, on);
-            if (c.Site != null && d > 160f) { c.Site.QueueFree(); c.Site = null; }
+            if (c.Site != null && d > 160f) { c.Site.Release(); c.Site = null; }
             else if (c.Site == null && d < 100f) Stand(c, at);
             else if (c.Site != null) c.Site.Position = at;
         }
@@ -694,7 +691,7 @@ public partial class Caves : Node3D
             var space = new TickVoxels(planet, new Vector3I((int)anchor.X, (int)anchor.Y, (int)anchor.Z));
             float time = Zone.Wildlife.Time;
             Vector3 look = PlaceFauna.Flat(b.WorldLook());
-            Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, planet, anchor, space); // never beside or behind anyone on the world, never in their sight, never by a base
+            Func<Vector3, bool> unseen = PlaceFauna.Fair(deep, deep.Seen, planet, anchor, space); // never beside or behind anyone on the world, never in their sight, never by a base
             _search = Zone.Later(_ => Search(planet, deep, space, anchor, look, surface, time, unseen), SearchLead, "a cave search"); // taken at the next look
             Searched++;
             return;

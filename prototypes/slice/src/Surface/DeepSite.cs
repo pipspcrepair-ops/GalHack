@@ -131,12 +131,23 @@ public partial class DeepSite : Node3D
         Patch.Sites.Add(this);
     }
 
-    public override void _ExitTree()
+    public override void _ExitTree() => Release(free: false);
+
+    /// <summary>
+    /// Let go on its world's tick: out of its world's sites and its sim no longer stepped from this tick on, never when the engine
+    /// gets round to freeing its node (a place taken down frees a piece a frame; a queued free waits for the frame's end). Freed
+    /// now as well, or left to whoever frees what holds it.
+    /// </summary>
+    public void Release(bool free = true)
     {
+        if (free) QueueFree();
+        if (!Patch.Sites.Remove(this)) return;
+        ProcessMode = ProcessModeEnum.Disabled;
         Tells.Shown -= OnTold;
         Sim.Telegraph -= OnTelegraph;
         Sim.Warned -= OnWarned;
         Sim.Attacked -= OnAttacked;
+        Sim.Turned -= Patch.RaiseTurned;
         Sim.Died -= OnDied;
         Sim.Seized -= OnSeized;
         Sim.LetGo -= OnLetGo;
@@ -146,7 +157,6 @@ public partial class DeepSite : Node3D
         foreach (HostFrame t in _people.Values) Sim.Targets.Remove(t);
         _people.Clear();
         Sim.SightLine = null;
-        Patch.Sites.Remove(this);
     }
 
     void OnTold(TellEvent e)

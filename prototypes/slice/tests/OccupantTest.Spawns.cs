@@ -178,9 +178,7 @@ public partial class OccupantTest
                         PlacedModule first = inst.Layout.Modules.FirstOrDefault(mm => mm.Kind != ModuleKind.Outdoor && mm.Kind != ModuleKind.Entrance) ?? inst.Layout.Modules[0];
                         look = new Vector3((first.Min.X + first.Max.X) * 0.5f, eye.Y, (first.Min.Z + first.Max.Z) * 0.5f) - eye;
                         look = look.LengthSquared() > 0.01f ? look.Normalized() : Vector3.Forward;
-                        deep.Eyes = new[] { new PlaceFauna.Deep.Viewer(eye, look) };
-                        fair = PlaceFauna.Fair(deep, null, Vector3.Zero, space);
-                        deep.Eyes = null;
+                        fair = PlaceFauna.Fair(deep, new PlaceFauna.Deep.Sight(new[] { new PlaceFauna.Deep.Viewer(eye, look) }, []), null, Vector3.Zero, space);
                     }
                     int planned = pop.Spawns.Count;
                     List<Creature> cs = PoiFauna.Spawn(sim, pop, space, fair);
@@ -223,13 +221,13 @@ public partial class OccupantTest
                 PoiInstance inst = Place(f, PoiState.Infested, occ);
                 PlaceMemory m = Memory(inst);
                 var plan = new PoiPlan();
-                PlaceFauna.HoldersOf(inst, life, plan);
+                PlaceFauna.HoldersOf(inst.Occupancy, inst.State, inst.Townsfolk is { People.Count: > 0 }, life, plan);
                 PoiPopulation pop = PlaceFauna.Plan(m, deep).Population;
                 places++;
                 int hollows = pop.Silent ? 0 : pop.Spawns.Count(s => s.Species.Corrupted && plan.Hollows.Any(h => s.Species.Id.StartsWith(h.Id, StringComparison.Ordinal)));
                 if (hollows >= 2) inside++;
                 else if (miss == "") miss = $"; e.g. {f.Id} held by {occ?.Main.ToString() ?? "the growth"}: {hollows} Hollows of {plan.Hollows.Count} kinds, {pop.Spawns.Count} spawns";
-                var site = new PoiSite { Instance = inst, Family = f, Name = f.Id, Footprint = new TerrainDigging.Terrain.CellBox(new TerrainDigging.Terrain.Int3(-10, 0, -10), new TerrainDigging.Terrain.Int3(10, 0, 10)) };
+                var site = new PoiSite { Instance = inst, Family = f, Name = f.Id, State = inst.State, Occupancy = occ, Footprint = new TerrainDigging.Terrain.CellBox(new TerrainDigging.Terrain.Int3(-10, 0, -10), new TerrainDigging.Terrain.Int3(10, 0, 10)) };
                 if (WildlifePatch.HauntsOf(new[] { site }, life).Any(h => h.Kinds.Count > 0 && h.Kinds.All(k => k.Corrupted) && h.Want >= 3)) round++;
             }
         }
