@@ -334,8 +334,9 @@ public partial class GalaxyTest : Node
     /// Every system follows the recipe and none is shaped for a start (owner, 9 Dec), over up to <c>PerKind</c> catalogue stars of
     /// each kind, nothing required: about 70% of inner chains are scaled to put their nearest slot on h 1.0 to 1.3 (step 3); the first
     /// outer slot is a giant at its star's chance (step 1's table, step 5), judged on every kind with enough stars; a rock belt lies
-    /// inside every first giant and nowhere else (step 7); every system has at least 8 worlds, the giantless too (step 8); and an
-    /// anchor no set fixed is the kind its zone makes it, as every body is.
+    /// inside every first giant and nowhere else (step 7); every system has at least 8 worlds, the giantless too (step 8); the cold
+    /// band holds whatever steps 3 to 5 roll, with no neighbour put there for a start; and an anchor no set fixed is the kind its
+    /// zone makes it, as every body is.
     /// </summary>
     void Recipe(Galaxy g)
     {
@@ -358,15 +359,17 @@ public partial class GalaxyTest : Node
         GD.Print($"(recipe: {ids.Count} systems made in {made.Elapsed.TotalSeconds:F1} s)");
         int scaled = 0, beltWrong = 0, giantless = 0, shortOf = 0, anchorWrong = 0;
         string firstBelt = null, firstShort = null, firstAnchor = null;
-        var byKind = new SortedDictionary<StarKind, (int Systems, int Giants)>();
+        var byKind = new SortedDictionary<StarKind, (int Systems, int Giants, int Cold)>();
         foreach (StarSystem s in systems)
         {
             if (s == null) continue;
             if (s.ChainScaled) scaled++;
             // Later outer giants only follow a first one (step 5), so an outer giant at all is a first giant.
             bool giant = s.Bodies.Any(b => b.Parent == s.Star && b.Kind == OrbiterKind.GasGiant && b.Habitable >= OuterFrom);
-            var (n, giants) = byKind.GetValueOrDefault(s.Kind);
-            byKind[s.Kind] = (n + 1, giants + (giant ? 1 : 0));
+            // A rock round the star in the cold band (zones 5 and 6): whatever steps 3 to 5 rolled there, none put there.
+            bool cold = s.Bodies.Any(b => b.Parent == s.Star && b.Kind == OrbiterKind.Planet && b.Zone is 5 or 6);
+            var (n, giants, colds) = byKind.GetValueOrDefault(s.Kind);
+            byKind[s.Kind] = (n + 1, giants + (giant ? 1 : 0), colds + (cold ? 1 : 0));
             // The rock belt lies inside the outer slots; the ice belt past the last of them.
             double outermost = s.Bodies.Where(b => b.Parent == s.Star && b.Kind != OrbiterKind.Belt).Max(b => b.Habitable);
             bool rockBelt = s.Bodies.Any(b => b.Kind == OrbiterKind.Belt && b.Habitable < outermost);
@@ -387,7 +390,7 @@ public partial class GalaxyTest : Node
         Check(built > 3000 && Math.Abs(share - 0.7) < 0.03, $"recipe: {scaled} of {built} inner chains ({share:P1}) are scaled to put their nearest slot on h 1.0 to 1.3, about 70% wanted (step 3)");
         int judged = 0, off = 0;
         var said = new List<string>();
-        foreach (var (k, (n, giants)) in byKind)
+        foreach (var (k, (n, giants, _)) in byKind)
         {
             float p = StarModel.Of(k).GiantChance;
             double got = giants / (double)n;
@@ -399,6 +402,8 @@ public partial class GalaxyTest : Node
         Check(beltWrong == 0, $"recipe: a rock belt inside every first giant and nowhere else (step 7): {beltWrong} of {built} systems not{(firstBelt != null ? $", first {firstBelt}" : "")}");
         Check(failed == 0 && giantless > 0, $"recipe: {giantless} giantless systems built, and none of {ids.Count} systems threw ({failed} did{(failed > 0 ? $", first {threw.First(t => t != null)}" : "")})");
         Check(shortOf == 0, $"recipe: every system has at least 8 worlds (step 8): {shortOf} of {built} short{(firstShort != null ? $", first {firstShort}" : "")}");
+        int withCold = byKind.Values.Sum(v => v.Cold);
+        Check(withCold > 0 && withCold < built, $"recipe: the cold band holds what steps 3 to 5 roll, no world put there (owner, 9 Dec): {withCold} of {built} systems ({withCold / (double)Math.Max(1, built):P1}) have a rock in zone 5 or 6: {string.Join("; ", byKind.Select(p => $"{p.Key} {p.Value.Cold / (double)p.Value.Systems:P0} of {p.Value.Systems}"))}");
         Check(anchorWrong == 0, $"recipe: an anchor no set fixed is the kind its zone makes it, as every body (step 9): {anchorWrong} of {built} not{(firstAnchor != null ? $", first {firstAnchor}" : "")}");
     }
 

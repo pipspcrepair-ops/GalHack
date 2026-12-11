@@ -578,28 +578,6 @@ public sealed class StarSystem
         for (int i = 0; i < inner.Count; i++)
             if (i != nearest && inner[i] >= 0.2 && inner[i] <= 3.0 && inner[i] * LeastOrbitStep <= outer[0] && !inBelt(inner[i])) rocks.Add(inner[i]);
 
-        // A cold neighbour in reach, always: it takes its slot first, and the belt and the outer worlds stand past it. Its slot
-        // is the lowest in the cold band a step clear of the home and every world inside it (pushed past those alone, it stays
-        // under 1.7 × the step, inside the band); a world just past the band that crowds it is the neighbour, moved in. Pushed
-        // past that world too, it once left the band (zone 7), and the system had no cold neighbour.
-        if (!rocks.Exists(h => ZoneAt(h) is 5 or 6))
-        {
-            double coldH = Math.Max(homeH * 1.5, 1.8);
-            foreach (double h in rocks.Append(homeH).OrderBy(h => h))
-                if (h < coldH && coldH < h * LeastOrbitStep) coldH = h * LeastOrbitStep * 1.01;
-            int crowding = rocks.FindIndex(h => h > coldH && h < coldH * LeastOrbitStep);
-            if (crowding >= 0) rocks[crowding] = coldH;
-            else rocks.Add(coldH);
-            if (coldH * 2.2 > outer[0])
-            {
-                double push = coldH * 2.2 / outer[0];
-                for (int i = 0; i < outer.Count; i++) outer[i] *= push;
-            }
-            beltFrom = Math.Max(outer[0] * 0.40, coldH * 1.15);
-            beltTo = Math.Max(outer[0] * 0.63, beltFrom * 1.25);
-            rocks.RemoveAll(inBelt);
-        }
-
         // A rocky world's plain look until its own surface is painted (BodySurfaces): scorched, temperate or frozen.
         (Rgb, Rgb) plain(double t, float tone)
         {
@@ -907,8 +885,7 @@ public sealed class StarSystem
 
     /// <summary>
     /// The first of a set's requirements this system doesn't hold, or null: its star's kind; its anchor's kind, air and size;
-    /// and what every system holds (at least eight worlds, a cold neighbour). A start that doesn't meet its own set is a
-    /// generator fault.
+    /// and what every system holds (at least eight worlds). A start that doesn't meet its own set is a generator fault.
     /// </summary>
     public string Meets(Requirements set)
     {
@@ -918,7 +895,6 @@ public sealed class StarSystem
         if (set.Airless is bool none && a.Airless != none) return none ? "its world has air" : "its world has no air";
         if (set.WidthKm is int w && a.WidthKm != w) return $"its world {a.WidthKm} km, not {w}";
         if (_bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) < 8) return "fewer than eight worlds";
-        if (!_bodies.Exists(b => b.Zone is 5 or 6 && b.Kind != OrbiterKind.Belt && b.Kind != OrbiterKind.GasGiant)) return "no cold neighbour";
         return null;
     }
 }
