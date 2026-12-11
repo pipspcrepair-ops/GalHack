@@ -12,7 +12,7 @@ using N = System.Numerics;
 namespace Slice.Orbit;
 
 /// <summary>
-/// The start world's moon, a place you fly to and land on. It is a body of the system like any
+/// The orbit world's moon, a place you fly to and land on. It is a body of the system like any
 /// other (<see cref="StarSystem"/>, the one source of truth), a short flight out from high orbit at
 /// Empyrion's distances, and it has a surface of its own: a zone made from its own spec off the
 /// main thread from the start, waiting parked, with no loading screen when you get there.
@@ -20,7 +20,7 @@ namespace Slice.Orbit;
 /// No frame changes for it: the orbit's frame is the world's for good. A moon near its world (<see cref="Stays"/>)
 /// goes round it in that world, carrying what is in its reach along, and is the body below you while you are in its reach
 /// (<see cref="Here"/>). A moon farther out is an orbit world of its own, reached by warp (owner, 7 Dec). The descent onto
-/// either and the climb off it are the start world's, the same seam over its own map.
+/// either and the climb off it are the orbit world's, the same seam over its own map.
 /// </summary>
 public partial class Spaceflight
 {
@@ -28,13 +28,13 @@ public partial class Spaceflight
     public Celestial Here => Orbit == null ? null : _here ??= Orbit.Home;
     Celestial _here;
 
-    /// <summary>The surface of the body you are near, on or over: the start world's, or the moon's.</summary>
+    /// <summary>The surface of the body you are near, on or over: the orbit world's, or the moon's.</summary>
     public SurfaceZone Below => Here?.Surface ?? Game.Surface;
 
-    /// <summary>The start world's nearest moon's surface zone (parked till you land there), or null.</summary>
+    /// <summary>The orbit world's nearest moon's surface zone (parked till you land there), or null.</summary>
     public SurfaceZone MoonSurface => Orbit?.Moon?.Surface;
 
-    /// <summary>On a moon's surface (or anywhere on a world that isn't the start world).</summary>
+    /// <summary>On a moon's surface (or anywhere on a world that isn't the orbit world).</summary>
     public bool OnOtherBody => Game.Zone != null && Game.Zone != Game.Surface && Game.Zone is not OrbitZone;
 
     /// <summary>Where you last left each body's surface, in its own frame: you come back down near it.</summary>
@@ -53,7 +53,7 @@ public partial class Spaceflight
         foreach (Celestial c in Orbit.Moons)
             if (!c.Surface.Making && (c == Here || eye.DistanceTo(c.Centre) - c.GlobeRadius < Rules.Space.MakeMoonWithin)) c.Surface.Make();
         SurfaceZone m = Below;
-        if (Here.IsHome || m.Arrived) return;
+        if (Here.IsOrbitBody || m.Arrived) return;
         if (!m.TryArrive()) return;
         GD.Print($"[{Here.Name}'s surface arrived, a piece a frame: {m.ArriveSteps}]");
     }
@@ -66,7 +66,7 @@ public partial class Spaceflight
     void Near(Vector3 at)
     {
         Celestial owner = Orbit.OwnerOf(at), was = Here;
-        if (owner == was || owner.IsHome && at.DistanceTo(was.Centre) < was.Reach + 300f) return;
+        if (owner == was || owner.IsOrbitBody && at.DistanceTo(was.Centre) < was.Reach + 300f) return;
         StreamAhead(false, default);
         _here = owner;
         _sky = null;
@@ -76,7 +76,7 @@ public partial class Spaceflight
 
     /// <summary>
     /// The other bodies with ground, drawn by their own globes at their true places where that shows
-    /// (the start world always; the moon fading in over the sky's far look of it as you come near),
+    /// (the orbit world always; the moon fading in over the sky's far look of it as you come near),
     /// and nowhere while a surface's sky is the one drawing them (under the top of the band).
     /// </summary>
     void DrawOthers()
@@ -88,11 +88,11 @@ public partial class Spaceflight
         if (o.Bodies.Count < 2) return;
         foreach (Celestial c in o.Bodies)
         {
-            if (c.IsHome && c == Here || c.Globe == null) continue;
+            if (c.IsOrbitBody && c == Here || c.Globe == null) continue;
             float show = 0f;
             if (space && c.Ready)
             {
-                if (c.IsHome) show = 1f;
+                if (c.IsOrbitBody) show = 1f;
                 else
                 {
                     float[] from = Rules.Space.MoonGlobeFrom;
@@ -100,7 +100,7 @@ public partial class Spaceflight
                     show = Smooth((from[0] - ground) / MathF.Max(from[0] - from[1], 1f));
                 }
             }
-            if (!c.IsHome) o.Space.Fade(c.Body, space ? 1f - show : 1f);
+            if (!c.IsOrbitBody) o.Space.Fade(c.Body, space ? 1f - show : 1f);
             if (c == Here) continue; // its own globe is drawn by the seam (DrawWorld), once it is set up
             if (show <= 0f)
             {

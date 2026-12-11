@@ -291,7 +291,7 @@ public partial class WorldManager
         var orbit = new OrbitZone(body, system.System, system.Light, Game.Surface.Data, Rules)
         {
             Centre = SideOf(system.System, body) * high,
-            Name = "Orbit" + (system == Home ? "" : $"Star{system.Star}") + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
+            Name = $"OrbitStar{system.Star}" + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
             Game = Game, Visible = false, Surfaces = system.Surfaces,
         };
         system.Orbits.Add(orbit);

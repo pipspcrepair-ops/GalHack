@@ -210,12 +210,13 @@ public partial class Spaceflight : Node
         if (g.InOrbit)
         {
             OrbitZone o = Orbit;
-            if (o != Worlds.FirstOrbit) return; // the map charts the start world's wrecks round it; another world's wait for their own chart
+            PlanetSurface.Skies.StarSystem model = o.Home.Seen;
+            string parent = Charts.KeyOf(model, o.Home.Body);
             foreach (Vessel w in o.Wrecks)
             {
                 Vector3 p = w.Body.Position.ToGodot();
                 N.Vector3 q = o.ToGlobe(p.ToNumerics());
-                Charts.SeeWreck(w.Derelict.Id, w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind);
+                Charts.SeeWreck(StarHere, Charts.WreckKey(model, o.Home.Body, w.Derelict.Id), w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind, parent);
             }
             return;
         }

@@ -17,10 +17,10 @@ using N = System.Numerics;
 namespace Slice.Orbit;
 
 /// <summary>
-/// The space round the start world as its own zone (the design's planet orbit): its own physics
+/// The space round the orbit world as its own zone (the design's planet orbit): its own physics
 /// world with no weight and no air anywhere (the handling model's space rules: space top speeds),
 /// the world below drawn as a globe from its own map, the sun, the stars and the world's moons, and
-/// the start system's wrecks near the world, built from the POI generator's data, to board, loot,
+/// this system's wrecks near the world, built from the POI generator's data, to board, loot,
 /// take apart and claim.
 ///
 /// It is a zone like the surface (the same game layer plays in both: the sleeper, vessels,
@@ -34,7 +34,7 @@ namespace Slice.Orbit;
 /// joins the two zones' heights: the globe's ground is the surface's sea level (its record's), so a
 /// height on the surface is that many metres over the globe's ground less that level.
 ///
-/// <para><b>The frame</b> is fixed for good (ARCHITECTURE.md 2, "Frames"): its origin is the start world's centre and its
+/// <para><b>The frame</b> is fixed for good (ARCHITECTURE.md 2, "Frames"): its origin is the orbit world's centre and its
 /// axes turn with it, so the world holds still and its moons go round it; nothing in it is ever moved to suit a crossing. A
 /// crossing carries what crosses from the surface's map frame at its point to the globe's (<see cref="Celestial.FromSurface"/>).
 /// Everything in it stays within <see cref="OrbitRules.SpaceRules.ZoneRadius"/> of the origin.</para>
@@ -49,19 +49,19 @@ public partial class OrbitZone : SurfaceZone
     /// <summary>What every other body looks like from afar: the surface's sky paints them, and both skies show them.</summary>
     public PlanetSurface.Skies.BodySurfaces Surfaces { get; init; }
 
-    /// <summary>The start world as a body of this zone: its globe, its frame, its surface.</summary>
+    /// <summary>This orbit world as a body of this zone: its globe, its frame, its surface.</summary>
     public Celestial Home { get; }
 
-    /// <summary>The start world's nearest moon in this orbit world (null if it has none): the first of the moons.</summary>
+    /// <summary>The orbit world's nearest moon in this orbit world (null if it has none): the first of the moons.</summary>
     public Celestial Moon { get; private set; }
 
     /// <summary>Every moon with ground in the zone, the nearest first.</summary>
-    public IEnumerable<Celestial> Moons => Bodies.Where(c => !c.IsHome);
+    public IEnumerable<Celestial> Moons => Bodies.Where(c => !c.IsOrbitBody);
 
-    /// <summary>Every body with ground in the zone, the start world first.</summary>
+    /// <summary>Every body with ground in the zone, the orbit world first.</summary>
     public readonly List<Celestial> Bodies = new();
 
-    /// <summary>The start world's globe's mapping between its directions and the map's points.</summary>
+    /// <summary>The orbit world's globe's mapping between its directions and the map's points.</summary>
     public GlobeMap Map => Home.Map;
 
     public float GlobeRadius => Home.GlobeRadius;
@@ -79,7 +79,7 @@ public partial class OrbitZone : SurfaceZone
     public Globe Globe => Home.Globe;
     public SpaceSky Space { get; private set; }
 
-    /// <summary>The start world's globe's place in the world: world = Turn × globe + Shift.</summary>
+    /// <summary>The orbit world's globe's place in the world: world = Turn × globe + Shift.</summary>
     public N.Quaternion Turn => Home.Turn;
     public N.Vector3 Shift => Home.Shift;
 

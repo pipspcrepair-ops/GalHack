@@ -174,10 +174,10 @@ public partial class Spaceflight
         Celestial c = Here;
         SurfaceZone s = Below;
         Vector3 eye = Game.Camera.GlobalPosition;
-        // The surface's sky from the body you are near (its own frame), space's from the start world's (the model's).
+        // The surface's sky from the body you are near (its own frame), space's from the orbit body's (the model's).
         N.Vector3 q = c.ToGlobe(eye.ToNumerics()), h = o.Home.ToGlobe(eye.ToNumerics());
         var inHome = ViewFrom ?? new PlanetSurface.Skies.D3(h.X, h.Y, h.Z);
-        var inHere = c.IsHome ? inHome : new PlanetSurface.Skies.D3(q.X, q.Y, q.Z);
+        var inHere = c.IsOrbitBody ? inHome : new PlanetSurface.Skies.D3(q.X, q.Y, q.Z);
         if (s.Arrived && c.Surface == s)
         {
             // Worked out in the local frame of the place under the eye, as on the ground, and turned into the orbit's axes where it is drawn in them.
@@ -283,7 +283,7 @@ public partial class Spaceflight
         View(); // its sky lent to the orbit or given back now, before the orbit's own sky shows (AllSpace)
     }
 
-    /// <summary>Whether the surface below is drawn, and its land, as each was left (the start world's are, to begin with).</summary>
+    /// <summary>Whether the surface below is drawn, and its land, as each was left (the orbit world's are, to begin with).</summary>
     bool SurfaceShown => _surfaceShownOf.TryGetValue(Below, out bool shown) ? shown : true;
     bool GroundShown => _groundShownOf.TryGetValue(Below, out bool shown) ? shown : true;
     readonly Dictionary<SurfaceZone, bool> _surfaceShownOf = new(), _groundShownOf = new();
@@ -437,7 +437,7 @@ public partial class Spaceflight
         if (!s.Arrived)
         {
             // Its surface hasn't arrived yet (it does while you are still far over it): the whole globe, where it is.
-            DrawFar(o, eye, o.IsHome ? 1f : 1f - Orbit.Space.FadeOf(o.Body)); // its air shared with the far look as DrawOthers fades it
+            DrawFar(o, eye, o.IsOrbitBody ? 1f : 1f - Orbit.Space.FadeOf(o.Body)); // its air shared with the far look as DrawOthers fades it
             return;
         }
         float cap = Ceiling, R = o.GlobeRadius;

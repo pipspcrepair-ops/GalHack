@@ -8,7 +8,7 @@
 #     salvage         scrap, salvage, military or rare
 #     hull <site>     a capital ship: the capital-hull site (data/sites.txt) its hull is composed from
 #     faction / held  who holds it while it's live (its core and defenders)
-#     zones           near (close to the start world), orbit, moon, belt, deep
+#     zones           near (close to the orbit world), orbit, moon, belt, deep
 #     tags            words; "warp_drive" and "fold_drive" mark a kind that had that drive (a ship, or a ship's
 #                     wreckage): its holds carry the drive's materials (starsilver, fold crystal; slice/data/orbit.json)
 #

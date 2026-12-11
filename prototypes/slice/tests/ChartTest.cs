@@ -59,9 +59,10 @@ public partial class ChartTest : Node
         Check(charts.On(moon).SequenceEqual(new[] { there }) && !charts.On(here).Contains(there) && charts.OfKind("mark", here).SequenceEqual(new[] { m }),
             "a mark made on another world is on that world's chart only, the same spot on this one unmarked");
         Check(charts.Unmark(there) && !charts.On(moon).Any() && charts.OfKind("mark", here).SequenceEqual(new[] { m }), "taking it down there leaves this world's mark");
-        Check(!charts.SeeWreck("w1", "Freighter", 9000, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 0, "a wreck out of sight isn't known");
-        Check(charts.SeeWreck("w1", "Freighter", 2000, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 1, "in sight it comes onto the system map");
-        Check(!charts.SeeWreck("w1", "Freighter", 100, 0.4f, 1f, "wreck") && charts.Wrecks.Count == 1, "once");
+        Check(!charts.SeeWreck(7, "w1", "Freighter", 9000, 0.4f, 1f, "wreck", "world") && charts.WreckCount == 0, "a wreck out of sight isn't known");
+        Check(charts.SeeWreck(7, "w1", "Freighter", 2000, 0.4f, 1f, "wreck", "world") && charts.WrecksAt(7).Count == 1 && charts.WrecksAt(3).Count == 0, "in sight it comes onto the system map of its own star");
+        Check(!charts.SeeWreck(7, "w1", "Freighter", 100, 0.4f, 1f, "wreck", "world") && charts.WreckCount == 1, "once");
+        Check(charts.SeeWreck(3, "w1", "Freighter", 100, 0.4f, 1f, "wreck", "world") && charts.WrecksAt(3).Count == 1 && charts.WrecksAt(7).Count == 1, "the same id at another star is another wreck");
     }
 
     void Wrap()
@@ -179,14 +180,24 @@ public partial class ChartTest : Node
         Check(notShortest == 0, "and none is beaten by another chain of lanes: it is the shortest");
     }
 
+    static bool Listable(PlanetSurface.World.StartPlace place)
+    {
+        var bodies = Charts.Bodies(place.System, 3.25);
+        return bodies.Count(b => b.Kind is "planet" or "giant" or "world" or "moon") >= 8 && bodies.Any(b => b.Kind == "belt")
+            && Charts.Stars(place.Galaxy, SkyView.From(place.Galaxy, place.Star), place.Star).Count >= 2;
+    }
+
     void Listings()
     {
-        PlanetSurface.World.StartPlace start = WorldChoice.Tested.Place();
+        // (no start is made to have a big system, a belt and a neighbour: a start with all three, else the set-up miss, failed by name)
+        if (WorldChoice.Tested.Having("system of 8+ bodies with a belt and a star within a jump", Listable).FirstOrDefault() is not { } world) return;
+        PlanetSurface.World.StartPlace start = world.Place();
         StarSystem system = start.System;
-        var bodies = Charts.Bodies(system, "Your world", 3.25);
+        var bodies = Charts.Bodies(system, 3.25);
         Check(bodies[0].Kind == "star" && bodies.Count(b => b.Kind == "world") == 1 && bodies.Count(b => b.Kind is "planet" or "giant" or "world" or "moon") >= 8 && bodies.Any(b => b.Kind == "belt"),
             $"the system map lists the star, the world and the rest of its system: {string.Join(", ", bodies.Select(b => b.Label))}");
-        var later = Charts.Bodies(system, "Your world", 13.25);
+        Check(bodies.Single(b => b.Kind == "world").Label == Charts.Tidy(system.Home.Name), $"the system map names the orbit world by its own name, as every view of it does: {bodies.Single(b => b.Kind == "world").Label}");
+        var later = Charts.Bodies(system, 13.25);
         Check(bodies.Zip(later).Any(p => p.First.Bearing != p.Second.Bearing), "the system map reads the moment: its worlds move on along their orbits");
         // The stars are the galaxy's own: GalaxyTest holds the map to the sky.
         Galaxy galaxy = start.Galaxy;

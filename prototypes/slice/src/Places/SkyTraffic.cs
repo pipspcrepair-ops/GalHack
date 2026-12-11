@@ -17,7 +17,7 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Places;
 
 /// <summary>
-/// A world's sky (design, "The journey to the core": a start world has a lone trader or scout in its sky). How much traffic a
+/// A world's sky (design, "The journey to the core"). How much traffic a
 /// world has is its own (T2.6; F6 replaces this ruling): one lone ship where its roll is settled and it has stops (two at
 /// least, somewhere to fly between), none anywhere else. That ship, one generated Freeholder vessel (<see cref="SmallCraft"/>, never a stock blueprint), takes off
 /// from a settlement or port near the world's start or first point, flies between the world's places and lands at the

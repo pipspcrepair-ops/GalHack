@@ -583,7 +583,7 @@ public partial class FoldTest : Node
         OnlyHere(here, $"round {Catalogue.Name(star)}");
         Check(here.Physics.Zone.Strength == 0f && (Vector4)RenderingServer.GlobalShaderParameterGet("weather_wind") == Vector4.Zero, "no gravity and no wind out here");
         string readout = Flight.FlightLine(_ship);
-        Check(!readout.Contains("THIS WORLD") && (star == Worlds.HomeStar || !readout.Contains("YOUR WORLD")), $"the flight readout names what is near by this system's names: {readout}");
+        Check(!readout.Contains("THIS WORLD") && !readout.Contains("YOUR WORLD"), $"the flight readout names what is near by this system's names: {readout}");
         N.Vector3 v0 = _ship.Body.Velocity;
         _game.Controls.Hold(Key.W);
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -635,7 +635,7 @@ public partial class FoldTest : Node
     }
 
     Dictionary<string, (string Zone, int Items, int Blocks)> Home() => Worlds.Holders()
-        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && !WorldManager.IsStarZone(h.Zone) && !h.Zone.StartsWith("cabin/") && h.Id != IdOfShip())
+        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && h.Zone.StartsWith(ZoneLedger.StarZoneOf(Worlds.HomeStar) + "/") && !h.Zone.StartsWith("cabin/") && h.Id != IdOfShip())
         .ToDictionary(h => h.Id, h => (h.Zone, h.Items.Total, h.Blocks));
 
     string IdOfShip() => Worlds.Holders().FirstOrDefault(h => h.Type == "structure" && h.Name == _ship.Name && h.Blocks == _ship.Structure.Count).Id;

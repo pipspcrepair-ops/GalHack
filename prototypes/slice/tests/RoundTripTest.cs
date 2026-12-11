@@ -522,12 +522,13 @@ public partial class RoundTripTest : Node
         Vector3 toSun = (orbit.Home.Turn.ToBasis() * V(model.See(model.Star, _game.Surface.Sky.Days, new D3(inHome.X, inHome.Y, inHome.Z)).Direction)).Normalized();
         foreach (Celestial c in orbit.Bodies.Where(c => c.Ready))
         {
+            Check(c.Name == Charts.Tidy(model.Bodies.First(b => b == c.Body).Name), $"{step}: {c.Name} is named as the system names its body, the same as its moon sees it");
             float ground = eye.DistanceTo(c.Centre) - c.GlobeRadius;
-            bool near = c.IsHome || c == _game.Spaceflight.Here || ground < orbit.Rules.Space.MoonGlobeFrom[1];
+            bool near = c.IsOrbitBody || c == _game.Spaceflight.Here || ground < orbit.Rules.Space.MoonGlobeFrom[1];
             if (!near) continue;
             int want = GlobePaint.WidthFor(c.Map.Width, orbit.Rules.Globe);
-            Check(c.Globe.Visible && c.Globe.Detail == want && (c.IsHome || orbit.Space.FadeOf(c.Body) < 0.002f),
-                $"{step}: {c.Name} is its own globe at full paint, {c.Globe.Detail} of {want} texels round, its far look {(c.IsHome ? "none" : orbit.Space.FadeOf(c.Body).ToString("P0"))}, {ground / 1000:F1} km off");
+            Check(c.Globe.Visible && c.Globe.Detail == want && (c.IsOrbitBody || orbit.Space.FadeOf(c.Body) < 0.002f),
+                $"{step}: {c.Name} is its own globe at full paint, {c.Globe.Detail} of {want} texels round, its far look {(c.IsOrbitBody ? "none" : orbit.Space.FadeOf(c.Body).ToString("P0"))}, {ground / 1000:F1} km off");
             float sun = orbit.Space.SunEnergy * orbit.Space.SunLit;
             Check(c.Globe.LitFrom.AngleTo(toSun) < Mathf.DegToRad(0.5f) && MathF.Abs(orbit.Space.Sun.LightEnergy - sun) < 0.01f && orbit.Space.Sun.GlobalBasis.Z.AngleTo(toSun) < Mathf.DegToRad(0.5f),
                 $"{step}: {c.Name}'s lit side faces the sun the system has ({Mathf.RadToDeg(c.Globe.LitFrom.AngleTo(toSun)):F2} degrees off; space's sun {orbit.Space.Sun.LightEnergy:F2} strong, {orbit.Space.SunLit:P0} of it in sight from here)");

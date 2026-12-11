@@ -228,7 +228,7 @@ public partial class MatrixTest : Node
         WorldRoll roll = planet.Layers;
         float depth = planet.Depth;
         string Id(LayerKind k) => roll?.One(k)?.Id ?? "-";
-        GD.Print($"  (depth {depth:0.00} {Galaxy.Band(depth)}, star {planet.Catalogue.Name(planet.HomeStar)}; {roll}; {planet.Profile})");
+        GD.Print($"  (depth {depth:0.00} {Galaxy.Band(depth)}, star {planet.Catalogue.Name(planet.StarId)}; {roll}; {planet.Profile})");
         // What was forced took.
         Check(planet.Spec.Archetype == world.Archetype && planet.Spec.Variant == world.Variant && planet.Spec.WidthKm == world.WidthKm && Id(LayerKind.Type) == world.TypeId,
             $"the type and size took: {world.TypeId}, {planet.Spec.WidthKm}x{planet.Spec.HeightKm} km");

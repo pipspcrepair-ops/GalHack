@@ -114,7 +114,7 @@ public partial class SameWorldTest : Node
             Random rng = Rolls.From(seed);
             var galaxy = start.Catalogue;
             int star;
-            do star = rng.Next(galaxy.Stars.Length); while (star == start.HomeStar);
+            do star = rng.Next(galaxy.Stars.Length); while (star == start.StarId);
             start = null;
             PlanetSpec[] grounds = StarSystem.Of(galaxy, star, Requirements.None).Bodies.Where(o => o.Spec != null && o.Kind is OrbiterKind.Planet or OrbiterKind.Moon).Select(o => o.Spec).ToArray();
             if (!Check(grounds.Length > 0, $"{galaxy.Name(star)} has a world with ground ({grounds.Length}; replay: {replay})")) continue;

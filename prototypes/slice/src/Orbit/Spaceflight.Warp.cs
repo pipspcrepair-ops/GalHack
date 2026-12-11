@@ -93,7 +93,7 @@ public partial class Spaceflight
         double per = fuel?.Per ?? 1, spool = fuel?.Spool ?? 6;
         int cells = isShort ? 0 : (int)Math.Ceiling(au * per - 1e-9);
         double trip = Math.Max(Warping.LeastTripSeconds, isShort ? 0 : au * Warping.TripSecondsPerAu);
-        string name = wreck != null ? wreck.Name : body == model.Home ? "Your world" : Charts.Tidy(body.Name);
+        string name = wreck != null ? wreck.Name : Charts.Tidy(body.Name);
         return new WarpRoute(body, wreck, name, isShort, au, cells, spool, trip, Refusal(v, body, wreck, isShort, cells));
     }
 
@@ -132,7 +132,7 @@ public partial class Spaceflight
     /// </summary>
     public float HighOrbit(OrbitZone o, Celestial c)
     {
-        if (o.HasGlobe || !c.IsHome)
+        if (o.HasGlobe || !c.IsOrbitBody)
             return c.RadiusFor(c.Ceiling + Rules.Crossing.Band) + Rules.Space.ReachPast - Warping.Inside;
         return c.Body.Kind is OrbiterKind.GasGiant or OrbiterKind.Star ? HighOrbitOf(c.Body, Warping) : 0f;
     }

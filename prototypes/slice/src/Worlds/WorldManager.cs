@@ -154,10 +154,9 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
         return Slice.Game.WorldKey.At(Game.World.Seed, of.Star, IndexOf(of.System, body), z is OrbitZone ? Slice.Game.Layer.Orbit : Slice.Game.Layer.Surface);
     }
 
-    /// <summary>A body's short name in the records: its place in the system's list; out among the stars, the star's too.</summary>
+    /// <summary>A body's short name in the records: its star and its place in the system's list.</summary>
     string KeyOf(Orbiter body)
     {
-        if (IndexOf(HomeSystem, body) is >= 0 and int i) return "b" + i;
         SystemInPlay of = SystemOf(body);
         return of == null ? "b-1" : $"s{of.Star}b{IndexOf(of.System, body)}";
     }
@@ -170,21 +169,15 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     }
 
     /// <summary>
-    /// Each zone's name in the records: the start world's orbit, surface and moons as they always were, any other
-    /// world's orbit and surface by the body's key.
+    /// Each zone's name in the records: its star's zone, then its orbit or surface by its body's key. One rule for every system,
+    /// the start's too.
     /// </summary>
     public string NameOf(SurfaceZone z)
     {
-        // Out among the stars: by the star, then the body's key in its system.
-        if (SystemOf(z) is { } of && of != Home)
-            return AbroadPrefix(of.Star) + (z is OrbitZone a ? ZoneLedger.Orbit + "/" + KeyOf(a.Home.Body) : ZoneLedger.Surface + "/" + KeyOf(z.Body));
-        OrbitZone start = FirstOrbit;
-        if (z is OrbitZone o) return o == start ? ZoneLedger.Orbit : ZoneLedger.Orbit + "/" + KeyOf(o.Home.Body);
-        if (z == Game.Surface) return ZoneLedger.Surface;
-        int moon = start?.Bodies.FindIndex(c => c.Surface == z) ?? -1;
-        return moon > 0 ? ZoneLedger.Moon + moon : ZoneLedger.Surface + "/" + KeyOf(z.Body);
+        SystemInPlay of = SystemOf(z) ?? Home;
+        return AbroadPrefix(of.Star) + (z is OrbitZone o ? ZoneLedger.Orbit + "/" + KeyOf(o.Home.Body) : ZoneLedger.Surface + "/" + KeyOf(z.Body ?? of.Share.Body));
     }
 
-    /// <summary>A wreck's record id carries its world's key past the start world's orbit (every orbit's sites are numbered alike).</summary>
-    string WreckPrefix(Vessel v) => v.Zone is OrbitZone o && o != FirstOrbit ? KeyOf(o.Home.Body) + "-" : "";
+    /// <summary>A wreck's record id carries its orbit's body key (every orbit's sites are numbered alike).</summary>
+    string WreckPrefix(Vessel v) => v.Zone is OrbitZone o ? KeyOf(o.Home.Body) + "-" : "";
 }
