@@ -71,6 +71,10 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Scanner blocks**: "Tier 1, 2, 3 scanners. They cover a wider area" (4 Dec) → §12
 - **Shield bubbles**: several per ship if bubbles don't touch; touching bubbles fry every generator involved (12 Nov) → §15
 - **Shield recharge**: shields draw power from the capacitors like every device, more while recharging, and also burn dribbles of fold crystal from core storage while recharging, never while off (15 Nov) → §13 "Fold crystal", §15
+- **Flat parts stay flat**: hover plates, like solar panels, stay one block thick and grow only in width and length at each tier. "Stay flat" (11 Dec) → T7.34
+- **Bigger tiers win on space too**: a higher tier gives at least as much output per block as lower tiers, as well as more per tonne and per unit of power (asked, after the +1-each-way rule made big tiers lose per block). "B, big wins on space" (11 Dec) → T7.34
+- **Each tier doubles the volume of the one below** (replaces 7 Dec's "one block in width, height and length"; the 2.5x output stays): one dimension doubles per tier, width, height and length in turn; flat parts double their area. So each tier gives 25% more per block. "Yes, double it" (11 Dec) → T7.34
+- **Weapons are fixed, one size per mount**: placed guns, turrets and capital heavies each have one size; a stronger weapon is a different weapon, not a tier. "Fixed, one size per mount" (11 Dec) → T7.34
 
 ### Travel, warp, fold and maps
 

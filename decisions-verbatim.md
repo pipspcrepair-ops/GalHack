@@ -218,3 +218,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked whether a ruin collapse may cut a town's underground tunnels in two (the Director: "whether a collapse may do that is a design call"): "honestly that sounds ok"
 - Asked whether to make the Hollow bloom's patch rule general in F11, for other foreign biomes too (a fungal region on a temperate world, a desert band on an ice world): "Yes, generalise it"
 - On where patches of another biome sit: "In cases like patches of sand on ice worlds, we should consider it's place relative to an equator, with desert trending towards the middle, or tidally locked planet is another instance, where the face towards the sun is desert, the face away is ice, and the narrow twilight band between is lush jungle."
+- Asked whether hover plates stay one block thick and grow only in width and length, like solar panels, or grow all three ways by the 7 Dec rule: "Stay flat"
+- Asked whether turrets and fixed guns tier or are fixed, one size per mount: "Fixed, one size per mount"
+- Asked whether bigger tiers should lose on space (A, the 7 Dec rule as written) or win on space too (B): "B, big wins on space"
+- Asked to use "each tier doubles the volume" for tier sizes (one dimension doubles per tier, in turn) instead of one block bigger each way, keeping 2.5x output: "Yes, double it"
