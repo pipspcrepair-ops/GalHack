@@ -180,9 +180,18 @@ public partial class ChartTest : Node
         Check(notShortest == 0, "and none is beaten by another chain of lanes: it is the shortest");
     }
 
+    static bool Listable(PlanetSurface.World.StartPlace place)
+    {
+        var bodies = Charts.Bodies(place.System, 3.25);
+        return bodies.Count(b => b.Kind is "planet" or "giant" or "world" or "moon") >= 8 && bodies.Any(b => b.Kind == "belt")
+            && Charts.Stars(place.Galaxy, SkyView.From(place.Galaxy, place.Star), place.Star).Count >= 2;
+    }
+
     void Listings()
     {
-        PlanetSurface.World.StartPlace start = WorldChoice.Tested.Place();
+        // (no start is made to have a big system, a belt and a neighbour: a start with all three, else the set-up miss, failed by name)
+        if (WorldChoice.Tested.Having("system of 8+ bodies with a belt and a star within a jump", Listable).FirstOrDefault() is not { } world) return;
+        PlanetSurface.World.StartPlace start = world.Place();
         StarSystem system = start.System;
         var bodies = Charts.Bodies(system, 3.25);
         Check(bodies[0].Kind == "star" && bodies.Count(b => b.Kind == "world") == 1 && bodies.Count(b => b.Kind is "planet" or "giant" or "world" or "moon") >= 8 && bodies.Any(b => b.Kind == "belt"),
