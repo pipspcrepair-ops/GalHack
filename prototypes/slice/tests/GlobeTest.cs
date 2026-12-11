@@ -24,6 +24,7 @@ public partial class GlobeTest : Node
 
     public override void _Ready()
     {
+        GalHack.Testing.Backstop.Limit(5); // a run that never ends is stopped, with its own exit code
         var clock = Stopwatch.StartNew();
         const double width = 16000, height = 8000;
         foreach (var (ok, text) in GlobeChecks.Run(width, height)) Check(ok, text);

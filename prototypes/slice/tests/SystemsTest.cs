@@ -167,13 +167,13 @@ public partial class SystemsTest : Node
         var total = new SortedDictionary<int, int>();
         var airless = new SortedDictionary<int, int>();
         var thick = new SortedDictionary<int, (float Min, float Max)>();
-        int homeMoons = 0, homeMoonsBare = 0, kindsThinner = 0;
+        int smallMoons = 0, smallMoonsBare = 0, kindsThinner = 0;
         foreach (StarSystem s in systems)
             foreach (Orbiter b in Landable(s))
             {
                 if (b == s.Home) continue;
                 int w = b.Spec.WidthKm;
-                if (b.Parent == s.Home) { homeMoons++; homeMoonsBare += b.Spec.Airless ? 1 : 0; }
+                if (b.Kind == OrbiterKind.Moon && b.Parent is { Kind: OrbiterKind.Planet, Spec.WidthKm: PlanetSpec.StartWidthKm }) { smallMoons++; smallMoonsBare += b.Spec.Airless ? 1 : 0; }
                 total[w] = total.GetValueOrDefault(w) + 1;
                 if (b.Spec.Airless)
                 {
@@ -196,9 +196,9 @@ public partial class SystemsTest : Node
         Check(falling, $"vacuum: the bigger the body the likelier it keeps its air ({rates})");
         bool inRange = thick.Count == 4 && thick.All(p => PlanetSpec.AirThicknessRanges[PlanetSpec.ClassOf(p.Key)] is var (low, high) && p.Value.Min >= low && p.Value.Max <= high);
         Check(inRange && kindsThinner == 0, $"air: every body's thickness inside its size's range ({string.Join(", ", thick.Select(p => $"{p.Key} km {p.Value.Min:F2} to {p.Value.Max:F2}"))}); the same world's air is denser made bigger ({kindsThinner} were not)");
-        // The owner's bug (17 Nov): three small moons round a start world, every one with air. A start world's own
-        // moons are smaller than it, so 8 km, and those are almost all airless.
-        Check(homeMoons > systems.Count / 20 && homeMoonsBare >= homeMoons * 0.92, $"vacuum: a start world's own moons are small and {homeMoonsBare} of {homeMoons} airless");
+        // The owner's bug (17 Nov): three small moons round a start world, every one with air. The moons of a start-sized world
+        // (any system's, a start's among them: its kind may hold none) are smaller than it, so 8 km, and those are almost all airless.
+        Check(smallMoons > systems.Count / 20 && smallMoonsBare >= smallMoons * 0.92, $"vacuum: the moons of a start-sized world are small and {smallMoonsBare} of {smallMoons} airless");
     }
 
     // ---- 3. Moons: smaller than what they orbit; a giant's any size, with moons of their own -------------
