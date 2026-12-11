@@ -18,7 +18,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The galaxy, and the sky drawn from it, on fresh seeds every run: same seed, same galaxy; its size
-/// and shape; regions, nebulae, double stars and satellites; the home star fits the world; every
+/// and shape; regions, nebulae, double stars and satellites; every system follows the recipe; every
 /// star on the map is in the sky in the right direction; a jump shifts directions by true parallax;
 /// the map's trail goes down and back up; and, climbing out through the real game, the sky's own
 /// uniforms hold every star's direction still from the ground to space.
@@ -54,6 +54,7 @@ public partial class GalaxyTest : Node
             Names(g);
             Starts();
             OneStarModel(g);
+            Recipe(g);
             int home = g.Find(new[] { StarKind.YellowDwarf }, 0f, seed);
             made.Restart();
             before = GC.GetTotalMemory(true);
@@ -325,6 +326,80 @@ public partial class GalaxyTest : Node
             if (high < least * 0.999f) nearer.Add($"a {k}'s {high / 1000f:F1} km");
         }
         Check(measured >= 10 && nearer.Count == 0, $"no star's high orbit is nearer than a yellow dwarf's ({least / 1000f:F0} km): {measured} kinds measured{(nearer.Count == 0 ? "" : $"; nearer: {string.Join(", ", nearer)}")}");
+    }
+
+    // ---- The recipe (docs/solar-systems.md section 4) -----------------------------------------------------
+
+    /// <summary>
+    /// Every system follows the recipe and none is shaped for a start (owner, 9 Dec), over up to <c>PerKind</c> catalogue stars of
+    /// each kind, nothing required: about 70% of inner chains are scaled to put their nearest slot on h 1.0 to 1.3 (step 3); the first
+    /// outer slot is a giant at its star's chance (step 1's table, step 5), judged on every kind with enough stars; a rock belt lies
+    /// inside every first giant and nowhere else (step 7); every system has at least 8 worlds, the giantless too (step 8); and an
+    /// anchor no set fixed is the kind its zone makes it, as every body is.
+    /// </summary>
+    void Recipe(Galaxy g)
+    {
+        const int PerKind = 2000, Judged = 300;
+        const double OuterFrom = 3.4; // step 4: the outer slots lie at h 3.4 or beyond, a warm giant at 1.0 to 1.6
+        var ids = new List<int>();
+        foreach (StarKind k in Enum.GetValues<StarKind>())
+        {
+            int[] all = g.Stars.Where(s => s.Kind == k).Select(s => s.Id).ToArray();
+            for (int i = 0; i < Math.Min(PerKind, all.Length); i++) ids.Add(all[(int)((long)i * all.Length / Math.Min(PerKind, all.Length))]);
+        }
+        var systems = new StarSystem[ids.Count];
+        var threw = new string[ids.Count];
+        var made = Stopwatch.StartNew();
+        System.Threading.Tasks.Parallel.For(0, ids.Count, i =>
+        {
+            try { systems[i] = StarSystem.Of(g, ids[i], Requirements.None); }
+            catch (Exception e) { threw[i] = $"star {ids[i]}, a {g.Stars[ids[i]].Kind}: {e.GetType().Name} {e.Message}"; }
+        });
+        GD.Print($"(recipe: {ids.Count} systems made in {made.Elapsed.TotalSeconds:F1} s)");
+        int scaled = 0, beltWrong = 0, giantless = 0, shortOf = 0, anchorWrong = 0;
+        string firstBelt = null, firstShort = null, firstAnchor = null;
+        var byKind = new SortedDictionary<StarKind, (int Systems, int Giants)>();
+        foreach (StarSystem s in systems)
+        {
+            if (s == null) continue;
+            if (s.ChainScaled) scaled++;
+            // Later outer giants only follow a first one (step 5), so an outer giant at all is a first giant.
+            bool giant = s.Bodies.Any(b => b.Parent == s.Star && b.Kind == OrbiterKind.GasGiant && b.Habitable >= OuterFrom);
+            var (n, giants) = byKind.GetValueOrDefault(s.Kind);
+            byKind[s.Kind] = (n + 1, giants + (giant ? 1 : 0));
+            // The rock belt lies inside the outer slots; the ice belt past the last of them.
+            double outermost = s.Bodies.Where(b => b.Parent == s.Star && b.Kind != OrbiterKind.Belt).Max(b => b.Habitable);
+            bool rockBelt = s.Bodies.Any(b => b.Kind == OrbiterKind.Belt && b.Habitable < outermost);
+            if (rockBelt != giant) { beltWrong++; firstBelt ??= $"star {s.StarKey}, a {s.Kind}: {(giant ? "a first giant, no rock belt" : "a rock belt with no first giant")}"; }
+            if (!s.Bodies.Any(b => b.Kind == OrbiterKind.GasGiant)) giantless++;
+            int worlds = s.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon);
+            if (worlds < 8) { shortOf++; firstShort ??= $"a {s.Kind} with {worlds}"; }
+            Orbiter home = s.Home;
+            var (type, variant) = home.Spec.Airless && !StarSystem.TidallyHeated(home) ? (Archetype.Barren, home.Spec.Variant) : StarSystem.TypeOf(home);
+            if (home.Spec.Archetype != type || home.Spec.Variant != variant)
+            {
+                anchorWrong++;
+                firstAnchor ??= $"a {s.Kind}'s anchor at h {home.Habitable:F2} (zone {home.Zone}) is {home.Spec.Archetype} {home.Spec.Variant}, its zone's {type} {variant}";
+            }
+        }
+        int built = systems.Count(s => s != null), failed = threw.Count(t => t != null);
+        double share = scaled / (double)Math.Max(1, built);
+        Check(built > 3000 && Math.Abs(share - 0.7) < 0.03, $"recipe: {scaled} of {built} inner chains ({share:P1}) are scaled to put their nearest slot on h 1.0 to 1.3, about 70% wanted (step 3)");
+        int judged = 0, off = 0;
+        var said = new List<string>();
+        foreach (var (k, (n, giants)) in byKind)
+        {
+            float p = StarModel.Of(k).GiantChance;
+            double got = giants / (double)n;
+            bool judge = n >= Judged, within = Math.Abs(got - p) <= 4.0 * Math.Sqrt(p * (1 - p) / n) + 0.01;
+            if (judge) { judged++; off += within ? 0 : 1; }
+            said.Add($"{k} {got:P0} of {n}, {p:P0} wanted{(judge && !within ? " OFF" : judge ? "" : " (too few to judge)")}");
+        }
+        Check(judged >= 5 && off == 0, $"recipe: the first outer slot is a giant at its star's chance (step 1's table), {judged} kinds judged, {off} off: {string.Join("; ", said)}");
+        Check(beltWrong == 0, $"recipe: a rock belt inside every first giant and nowhere else (step 7): {beltWrong} of {built} systems not{(firstBelt != null ? $", first {firstBelt}" : "")}");
+        Check(failed == 0 && giantless > 0, $"recipe: {giantless} giantless systems built, and none of {ids.Count} systems threw ({failed} did{(failed > 0 ? $", first {threw.First(t => t != null)}" : "")})");
+        Check(shortOf == 0, $"recipe: every system has at least 8 worlds (step 8): {shortOf} of {built} short{(firstShort != null ? $", first {firstShort}" : "")}");
+        Check(anchorWrong == 0, $"recipe: an anchor no set fixed is the kind its zone makes it, as every body (step 9): {anchorWrong} of {built} not{(firstAnchor != null ? $", first {firstAnchor}" : "")}");
     }
 
     // ---- The sky ---------------------------------------------------------------------------------
