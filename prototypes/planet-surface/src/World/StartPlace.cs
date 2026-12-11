@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using GalHack.Stars;
+using Planets.Gen;
 using PlanetSurface.Skies;
 
 namespace PlanetSurface.World;
@@ -29,16 +30,19 @@ public sealed record StartPlace(Galaxy Galaxy, int Star, StarSystem System, Orbi
     }
 
     /// <summary>
-    /// The body of a system a start is on, or null: the first, in its list's order, with ground that a sleeper lives out on (owner,
-    /// 9 Dec: a non-hostile world; <see cref="BreathingRule.Livable"/>). A set that fixes its world (a test's or a custom start:
-    /// its kind, air or size, each fixed on the anchor before the roll) starts on the anchor; a fixed kind or air waives the
-    /// breathing rule (the owner's test exception, decisions.md "Custom starts").
+    /// The body of a system a start is on, or null: the first, in its list's order, with ground whose own environment a sleeper
+    /// lives out in (owner, 9 Dec: a non-hostile world): air breathed freely in a climate survived outside
+    /// (<see cref="BreathingRule.Livable"/>), and gravity that is not dangerous (<see cref="PlanetSpec.HighGravity"/>). A set that
+    /// fixes its world (a test's or a custom start: its kind, air or size, each fixed on the anchor before the roll) starts on the
+    /// anchor, and each fixed fact waives only its own check: a fixed kind or air the breathing, a fixed size the gravity
+    /// (decisions.md "Custom starts").
     /// </summary>
     public static Orbiter StartOn(StarSystem system, Requirements set)
     {
-        bool waived = set.Archetype != null || set.Airless != null;
-        bool Takes(Orbiter b) => b.Spec != null && (waived || BreathingRule.Shared.Livable(b.Spec));
-        return waived || set.WidthKm != null ? (Takes(system.Home) ? system.Home : null) : system.Bodies.FirstOrDefault(Takes);
+        bool airFixed = set.Archetype != null || set.Airless != null, sizeFixed = set.WidthKm != null;
+        bool Takes(Orbiter b) => b.Spec is { } spec && (airFixed || BreathingRule.Shared.Livable(spec))
+            && (sizeFixed || !spec.HighGravity); // provisional until the owner rules (12 Dec)
+        return airFixed || sizeFixed ? (Takes(system.Home) ? system.Home : null) : system.Bodies.FirstOrDefault(Takes);
     }
 
     /// <summary>What its system gives a body of it made as a world: its set's ground on the body the start is on.</summary>

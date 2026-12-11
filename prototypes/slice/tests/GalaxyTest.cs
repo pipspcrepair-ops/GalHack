@@ -54,7 +54,8 @@ public partial class GalaxyTest : Node
             Names(g);
             Starts();
             OneStarModel(g);
-            int home = g.Find(new[] { StarKind.YellowDwarf }, 0f, seed);
+            // The map's and the jump's views need neighbours: the search's first rim yellow star with some (no search prefers them).
+            int home = g.Search(new[] { StarKind.YellowDwarf }, 0f, seed).First(id => g.Neighbours(id).Count >= 4);
             made.Restart();
             before = GC.GetTotalMemory(true);
             SkyView view = SkyView.From(g, home);
@@ -153,7 +154,7 @@ public partial class GalaxyTest : Node
         if (vacuum) return spec.Airless ? null : $"a vacuum start with air ({spec})";
         if (spec.Archetype != w.Archetype || spec.Variant != w.Variant) return $"{spec.Archetype} {spec.Variant}, not {w.Archetype} {w.Variant}";
         if (spec.Airless != (w.Archetype == Archetype.Barren)) return spec.Airless ? "airless" : "with air";
-        return spec.WidthKm != w.WidthKm ? $"{spec.WidthKm} km, not {w.WidthKm}" : null;
+        return w.WidthKm is int asked && spec.WidthKm != asked ? $"{spec.WidthKm} km, not {asked}" : null;
     }
 
     /// <summary>Why a start's star isn't on the rim (depth under a quarter, out past the rim's edge), or null.</summary>
@@ -169,19 +170,20 @@ public partial class GalaxyTest : Node
 
     /// <summary>
     /// The start (T2.9, F66, docs/solar-systems.md). A start nothing fixes, as a played game's ("search"), on fresh seeds: its world
-    /// is breathable and survivable (the one breathing rule, <see cref="BreathingRule.Livable"/>), its star on the rim, the first of
-    /// its search with such a world, and its system the very one the galaxy gives that star with nothing asked of it (nothing was
-    /// forced). Then a start of every kind a test can fix (each world-layer type and barren) and a vacuum start, each on its own
-    /// fresh seed and size: what it fixed arrives only as requirements into the one generator, its world as fixed, its system the
-    /// one the galaxy gives its star carrying the set, its star the search's first, any kind of star; another rim star carrying the
-    /// same set meets it too.
+    /// is freely breathable and survivable (the one breathing rule, <see cref="BreathingRule.Livable"/>) and not of dangerous gravity
+    /// (provisional until the owner rules, 12 Dec), so no lava, frozen or heavy world; its star on the rim, the first of its search
+    /// with such a world, and its system the very one the galaxy gives that star with nothing asked of it (nothing was forced). Then
+    /// a start of every kind a test can fix (each world-layer type and barren) and a vacuum start, each on its own fresh seed, every
+    /// other one with a size asked: what it fixed arrives only as requirements into the one generator, its world as fixed, its
+    /// system the one the galaxy gives its star carrying the set, its star the search's first whose world is not heavy unless a
+    /// size was asked, any kind of star; another rim star carrying the same set meets it too.
     /// </summary>
     void Starts()
     {
         var rng = new Random();
         var stars = new Dictionary<StarKind, int>();
         var worlds = new Dictionary<string, int>();
-        int wrong = 0, passedOver = 0, differ = 0;
+        int wrong = 0, passedOver = 0, differ = 0, lava = 0, frozen = 0, heavy = 0;
         string first = null;
         foreach (WorldChoice choice in WorldChoice.Tested.EveryKind().Where(c => c.Kind == WorldChoice.Search).Take(Searched))
         {
@@ -189,13 +191,17 @@ public partial class GalaxyTest : Node
             var (g, star, body) = (place.Galaxy, place.Star, place.Body);
             StarSystem plain = StarSystem.Of(g, star, Requirements.None);
             int before = g.Search(Array.Empty<StarKind>(), choice.Set.Depth, choice.Seed).TakeWhile(id => id != star).Count(), livableBefore = g.Search(Array.Empty<StarKind>(), choice.Set.Depth, choice.Seed)
-                .TakeWhile(id => id != star).Count(id => StarSystem.Of(g, id, Requirements.None).Bodies.Any(o => o.Spec != null && BreathingRule.Shared.Livable(o.Spec)));
+                .TakeWhile(id => id != star).Count(id => StarSystem.Of(g, id, Requirements.None).Bodies.Any(o => o.Spec is { HighGravity: false } && BreathingRule.Shared.Livable(o.Spec)));
             var rules = new WorldRules(body.Spec, BreathingRule.Shared.Climate);
             string differs = Differs(place.System, plain);
             if (differs != null) differ++;
+            if (body.Spec.Archetype == Archetype.Lava) lava++;
+            if (body.Spec.Archetype == Archetype.Ice) frozen++;
+            if (body.Spec.HighGravity) heavy++;
             string why = choice.Set.Stars.Length > 0 || choice.Set.Archetype != null || choice.Set.WidthKm != null || choice.Set.Airless != null ? "its set fixes more than depth and the bunker"
                 : !BreathingRule.Shared.Livable(body.Spec) ? $"not livable: {rules.Oxygen:F0}% oxygen, toxic {rules.Toxic}, {rules.ColdestC:F0} to {rules.HottestC:F0} C"
-                : OffRim(g, star) ?? (livableBefore > 0 ? $"{livableBefore} star(s) earlier in its search had a livable world" : null)
+                : body.Spec.HighGravity ? $"a dangerous high-gravity world, {body.Spec.GravityScale:F1} g"
+                : OffRim(g, star) ?? (livableBefore > 0 ? $"{livableBefore} star(s) earlier in its search had a livable world of safe gravity" : null)
                 ?? (differs != null ? $"its system not the one its star has with nothing asked ({differs})" : null);
             passedOver += before;
             stars[g.Stars[star].Kind] = stars.GetValueOrDefault(g.Stars[star].Kind) + 1;
@@ -207,10 +213,10 @@ public partial class GalaxyTest : Node
             first ??= $"search {choice.Seed}: {why}";
         }
         GD.Print($"  (start search picked: stars {string.Join(", ", stars.Select(kv => $"{kv.Key} {kv.Value}"))}; worlds {string.Join(", ", worlds.Select(kv => $"{kv.Key} {kv.Value}"))}; {passedOver} stars passed over in all)");
-        Check(wrong == 0, $"starts: {Searched} unforced starts on fresh seeds each land on a breathable, survivable world of a rim star, the first of their search with one, in the system its star has with nothing asked ({wrong} not, {differ} of them in a system not their star's own{(first != null ? "; " + first : "")})");
+        Check(wrong == 0 && lava + frozen + heavy == 0, $"starts: {Searched} unforced starts on fresh seeds each land on a freely breathable, survivable world of safe gravity round a rim star, the first of their search with one, in the system its star has with nothing asked ({wrong} not; {lava} lava, {frozen} frozen, {heavy} heavy; {differ} in a system not their star's own{(first != null ? "; " + first : "")})");
 
         var choices = WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Where(c => c.Archetype != null)
-            .Select(c => (Id: c.Kind, Choice: c with { WidthKm = PlanetSpec.Widths[rng.Next(PlanetSpec.Widths.Length)] }))
+            .Select((c, i) => (Id: c.Kind, Choice: i % 2 == 0 ? c : c with { WidthKm = PlanetSpec.Widths[rng.Next(PlanetSpec.Widths.Length)] }))
             .Append((Id: "vacuum", Choice: WorldChoice.Tested.StartingFrom(new[] { "--start", "vacuum" }))).ToList();
         wrong = 0;
         first = null;
@@ -220,7 +226,9 @@ public partial class GalaxyTest : Node
             var (g, star, system, body) = (place.Galaxy, place.Star, place.System, place.Body);
             Requirements set = choice.Set;
             string why = set.Stars.Length > 0 ? $"its set fixes its star, {string.Join(", ", set.Stars)}"
-                : OffRim(g, star) ?? (star != g.Search(set.Stars, set.Depth, choice.Seed).First() ? $"star {star}, not the first its search finds" : null)
+                : choice.WidthKm == null && body.Spec.HighGravity ? $"a dangerous high-gravity world, {body.Spec.GravityScale:F1} g, with no size asked"
+                : OffRim(g, star) ?? (g.Search(set.Stars, set.Depth, choice.Seed).TakeWhile(id => id != star).FirstOrDefault(id => choice.WidthKm != null || !StarSystem.Of(g, id, set).Home.Spec.HighGravity, -1) is int earlier and >= 0
+                    ? $"star {star}, not the first its search finds with its world{(choice.WidthKm == null ? " of safe gravity" : "")} (star {earlier})" : null)
                 ?? NotAsChosen(body, choice, id == "vacuum") ?? system.Meets(set)
                 ?? (Differs(system, StarSystem.Of(g, star, set)) is string d ? $"its system not the one its star has carrying the set ({d})" : null);
             GD.Print($"  (start {id}, seed {choice.Seed}, size {choice.WidthKm?.ToString() ?? "rolled"}: star {star}, a {g.Stars[star].Kind} at depth {g.DepthOf(star):F2}; {body.Spec}{(why != null ? $"; {why}" : "")})");
@@ -228,7 +236,7 @@ public partial class GalaxyTest : Node
             wrong++;
             first ??= $"{id} (seed {choice.Seed}): {why}";
         }
-        Check(wrong == 0, $"starts: all {choices.Count} fixed starts, each on a fresh seed and size, have what they fixed as requirements only: the search's first rim star of any kind, their world as fixed, their system the one the galaxy gives that star carrying the set ({wrong} not{(first != null ? ": " + first : "")})");
+        Check(wrong == 0, $"starts: all {choices.Count} fixed starts, each on a fresh seed, some with a size asked, have what they fixed as requirements only: the search's first rim star of any kind with their world, of safe gravity unless a size was asked, their world as fixed, their system the one the galaxy gives that star carrying the set ({wrong} not{(first != null ? ": " + first : "")})");
 
         // Another rim star carrying the same set meets it: a requirement holds on any star.
         WorldChoice fixedOne = choices[rng.Next(choices.Count - 1)].Choice;

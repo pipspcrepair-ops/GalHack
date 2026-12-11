@@ -66,12 +66,13 @@ public sealed class WorldRules
 
     /// <summary>
     /// Whether a sleeper lives out on it (owner, 9 Dec: a non-hostile world, breathable air and a climate a person survives outside
-    /// in): its air at sea level (its oxygen at its thickness there, never above the figure) breathed unaided at the middle of its
-    /// sea-level range, by the body's one breathing rule (<see cref="OxygenRules.Breathable"/> with
-    /// <see cref="TemperatureRules.HardToBreathe"/>): short of breath there, or not. A vacuum, a toxic air or air under the floor fails it.
+    /// in): its air at sea level (its oxygen at its thickness there, never above the figure) breathed freely, not short of breath at
+    /// all, at the middle of its sea-level range, by the body's one breathing rule (<see cref="OxygenRules.FreelyBreathable"/> with
+    /// <see cref="TemperatureRules.HardToBreathe"/>; Director, 12 Dec). A lava world fails it on its air, a frozen one on its cold
+    /// air, a vacuum or barren one on having none.
     /// </summary>
     public bool Livable(VitalsRules body) =>
-        body.Oxygen.Breathable(Oxygen * Math.Min(1, _spec.Air.Thickness), Toxic, body.Temperature.HardToBreathe((ColdestC + HottestC) * 0.5));
+        body.Oxygen.FreelyBreathable(Oxygen * Math.Min(1, _spec.Air.Thickness), Toxic, body.Temperature.HardToBreathe((ColdestC + HottestC) * 0.5));
 }
 
 /// <summary>
