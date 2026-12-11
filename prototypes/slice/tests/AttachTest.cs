@@ -22,7 +22,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// What lives in a world joins it, moves between worlds and leaves it by one handle, its <c>Attach(world)</c> undone by the
-/// handle's Detach (root-fix task T1.2; structure audit C-B1 to C-B3). After the game's own travel to the thruster moon
+/// handle's Detach (root-fix task T1.2; structure audit C-B1 to C-B3). After the game's own travel to the start system's nearest moon
 /// (<see cref="Harness.Travel"/>): a lightning strike on the moon reaches the handler of the ship that flew there, and the start
 /// world's weather no longer reaches it; and a freed hulk, at its crash site on the start world, on the moon's ground and in orbit,
 /// is gone from every list (its world's, its site's record of its hulks, the wrecks' fades). Fresh worlds every run.
@@ -60,8 +60,9 @@ public partial class AttachTest : Node
     IEnumerable<int> Scenario()
     {
         // (Its crash site asked of the start, as any place a test needs: owner, 9 Dec, crashed ships may be at the start.)
-        WorldChoice world = WorldChoice.Tested with { Places = new[] { HulkTest.Want() } };
-        GD.Print($"-- {world}, then to the thruster moon --");
+        if (WorldChoice.Tested.WithMoon().FirstOrDefault() is not { } rolled) yield break; // (a start system with no moon in its orbit world: the set-up miss, failed by name)
+        WorldChoice world = rolled with { Places = new[] { HulkTest.Want() } };
+        GD.Print($"-- {world}, then to the start's nearest moon --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);
         var drive = new Driver(_game);

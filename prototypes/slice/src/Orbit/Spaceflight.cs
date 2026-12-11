@@ -353,6 +353,7 @@ public partial class Spaceflight : Node
         Body b = carrier?.Body ?? s.Body;
         var totals = ZoneLedger.Totals(Worlds.Holders());
         bool up = from is not OrbitZone, down = to is not OrbitZone;
+        (to as OrbitZone)?.Move(); // the bodies where the clock has them now: the orbit stood parked while you were down, and a moon goes on at up to 50 m/s
         var (at, turn, x, z) = Mapped(from, to, b);
         N.Vector3 p = b.Position, v = b.Velocity;
         N.Quaternion r = b.Rotation;

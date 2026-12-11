@@ -18,8 +18,8 @@ namespace Slice.Tests;
 /// The drives against the owner's rule (22 Nov, docs/solar-systems.md section 8 item 7): "warp fuel and warp drive
 /// materials are found on vacuum worlds; fold fuel and fold drive materials are found on high-gravity worlds". Each
 /// drive's whole bill (the block, the constructor its parts need and fuel for a first jump) is walked down to ore and
-/// checked against the deposits the worlds' maps really hold; then, on fresh systems, that ore is dug out of the fuel
-/// moon's and a high-gravity world's own ground and the drives are made from it.
+/// checked against the deposits the worlds' maps really hold; then, on fresh systems, that ore is dug out of an airless
+/// world's and a high-gravity world's own ground and the drives are made from it.
 /// </summary>
 public partial class SystemsTest
 {
@@ -100,29 +100,27 @@ public partial class SystemsTest
         }
 
         // The map marks sit on the real deposits.
-        var marked = new[] { (Mark: PlanetSurface.Skies.Deposit.WarpDrive, Kinds: warp), (Mark: PlanetSurface.Skies.Deposit.FoldDriveMaterials, Kinds: kinds["fold-drive-t1"].Except(warp).ToHashSet()) };
+        var foldOres = kinds["fold-drive-t1"].Except(warp).ToHashSet();
         int marks = 0, bare = 0;
         for (int i = 0; i < worlds.Count; i++)
-            foreach (var (mark, ores) in marked.Where(m => worlds[i].Body.Deposits.Contains(m.Mark)))
+            if (worlds[i].Body.Deposits.Contains(PlanetSurface.Skies.Deposit.FoldDriveMaterials))
             {
                 marks++;
-                if (!ores.IsSubsetOf(held[i])) bare++;
+                if (!foldOres.IsSubsetOf(held[i])) bare++;
             }
         Check(marks > 0 && bare == 0, $"drives: each of the {marks} drive-material marks sits on a world whose ground holds them ({bare} do not)");
 
-        // The start's promise, in amounts: the fuel moon holds the ore for the warp drive, its constructor and a first jump.
+        // In amounts: every airless world holds the ore for the warp drive, its constructor and a first jump.
         Bill need = items.Graph.Expand(DriveBill(data, "warp-drive", "warp-drive", FirstJumpCells)).Leaves;
-        int moons = 0;
+        int airless = 0;
         var thin = new List<string>();
-        for (int i = 0; i < worlds.Count; i++)
+        foreach (Ground g in worlds.Where(w => w.Body.Spec.Airless))
         {
-            if (worlds[i].Body != worlds[i].System.FuelMoon) continue;
-            moons++;
-            Dictionary<DepositKind, double> have = worlds[i].Ore;
+            airless++;
             foreach (var (id, n) in need)
-                if (Enum.TryParse(items.Item(id).DepositKind, out DepositKind k) && have.GetValueOrDefault(k) < n) thin.Add($"{worlds[i].Body.Spec} {have.GetValueOrDefault(k):F0} of {n} {id}");
+                if (Enum.TryParse(items.Item(id).DepositKind, out DepositKind k) && g.Ore.GetValueOrDefault(k) < n) thin.Add($"{g.Body.Spec} {g.Ore.GetValueOrDefault(k):F0} of {n} {id}");
         }
-        Check(moons > 0 && thin.Count == 0, $"warp drive: all {moons} fuel moons hold the ore for it, its advanced constructor and {FirstJumpCells} warp cells ({need}) ({thin.Count} short{(thin.Count > 0 ? ": " + thin[0] : "")})");
+        Check(airless > 0 && thin.Count == 0, $"warp drive: all {airless} airless worlds hold the ore for it, its advanced constructor and {FirstJumpCells} warp cells ({need}) ({thin.Count} short{(thin.Count > 0 ? ": " + thin[0] : "")})");
 
         // And every high-gravity world, where its ore digs as itself, the fold drive's and a first fold's.
         Bill fold = FoldOre(items);
@@ -137,7 +135,7 @@ public partial class SystemsTest
 
     /// <summary>
     /// On fresh systems: an advanced constructor, the warp drive, warp cells for a first jump and the fold drive's warp
-    /// coils, all from ore dug out of the fuel moon's own ground at the game's resolution; then the fold drive and fold
+    /// coils, all from ore dug out of an airless world's own ground at the game's resolution; then the fold drive and fold
     /// crystal for a first jump from the system's smallest high-gravity world, the coils carried there. Dug as the sleeper's
     /// tool digs (an ore cell gives its body's ore, a rock cell stone) and made by the constructors' own queues. Each world
     /// is made, dug and let go in <see cref="Mine"/>, and collected before the next is made.
@@ -148,7 +146,7 @@ public partial class SystemsTest
         int coils = items.Blocks.For("fold-drive-t1")["warp-coil"];
         foreach (StarSystem s in systems)
         {
-            Orbiter moon = s.FuelMoon, heavy = s.Bodies.Where(b => b.Spec is { HighGravity: true }).MinBy(b => b.Spec.WidthKm);
+            Orbiter moon = s.Bodies.Where(b => b.Spec is { Airless: true }).MinBy(b => b.Spec.WidthKm), heavy = s.Bodies.Where(b => b.Spec is { HighGravity: true }).MinBy(b => b.Spec.WidthKm);
             var hold = new SharedStorage(items, "moon", 1e9);
             Bill want = items.Graph.Expand(Bill.Of(("fabricator-t3", 1), ("warp-drive", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils))).Leaves;
             string lacked = Mine(moon.Spec, want, hold, out Bill dug);

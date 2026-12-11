@@ -85,7 +85,8 @@ public partial class WorldsTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "worlds-test-zones") };
+        if (WorldChoice.Tested.WithMoon().FirstOrDefault() is not { } world) yield break; // (no moon in the start world's orbit world: the set-up miss, failed by name)
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "worlds-test-zones") };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;

@@ -41,7 +41,7 @@ public partial class PlacesStackTest : FocusScene
         StartAt to = arg == null ? StartAt.Moon : Enum.Parse<StartAt>(arg, true);
         if (to is not (StartAt.Moon or StartAt.Star)) throw new ArgumentException($"--to={arg}: moon or star");
         var wanted = new Wanted($"{Called(to)} with a place people live in and a ruined place{(to == StartAt.Star ? ", a small ruin with caches and life" : "")}", tries: 30);
-        foreach (WorldChoice world in World.Rerolls())
+        foreach (WorldChoice world in to == StartAt.Moon ? World.WithMoon() : World.Rerolls())
         {
             if (!wanted.Again) yield break;
             Task<string> rolled = Task.Run(() => Lacks(world, to));

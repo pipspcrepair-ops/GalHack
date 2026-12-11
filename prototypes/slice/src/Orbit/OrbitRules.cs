@@ -86,7 +86,7 @@ public sealed class OrbitRules
         public float ZoneRadius { get; set; } = 64000f;
         /// <summary>A moon's own globe fades in over its far look between these distances from its ground, m.</summary>
         public float[] MoonGlobeFrom { get; set; } = { 9000f, 7000f };
-        /// <summary>A moon's surface starts being made once you are this near its ground, m: a few minutes out at a small vessel's top speed (the thruster moon's is made from the start).</summary>
+        /// <summary>A moon's surface starts being made once you are this near its ground, m: a few minutes out at a small vessel's top speed.</summary>
         public float MakeMoonWithin { get; set; } = 45000f;
     }
 

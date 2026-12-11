@@ -75,7 +75,8 @@ public partial class RulesTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested, LedgerFolder = Path.Combine(OS.GetUserDataDir(), "rules-test-zones") };
+        if (WorldChoice.Tested.WithMoon().FirstOrDefault() is not { } world) yield break; // (no moon in the start world's orbit world: the set-up miss, failed by name)
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = world, LedgerFolder = Path.Combine(OS.GetUserDataDir(), "rules-test-zones") };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying(600)) yield return x;
@@ -121,9 +122,9 @@ public partial class RulesTest : Node
         if (!_game.InOrbit) yield break;
         Harness.Probe(_game.Zone);
         ShotsStepInOrbit();
-        Orbiter moonBody = Worlds.HomeSystem.FuelMoon;
+        Orbiter moonBody = WorldChoice.MoonOf(_game.Place);
         SurfaceZone moon = WorldManager.CelestialOf(_game.Orbit, moonBody)?.Surface;
-        if (moon == null) { Fail($"the fuel moon {moonBody.Name} has no surface zone once in orbit"); yield break; }
+        if (moon == null) { Fail($"the start's nearest moon {moonBody.Name} has no surface zone once in orbit"); yield break; }
         if (!moon.Making) moon.Make();
         for (int i = 0; i < 60 * 120 && moon.Made == null; i++) yield return 0;
         if (moon.Made == null) { Fail($"{moon.Name}'s world was never made"); yield break; }

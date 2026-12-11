@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// Round trips leave nothing behind (owner, 22 Nov: "Going from world to space to world to space to
 /// world, shouldn't have any buggy after effects", and cleanup thorough from world to world). On a
 /// fresh world, in the Skiff, three times over: up off the start world into orbit, out to the
-/// thruster moon and down onto its surface, back up into orbit, back to the start world and down onto
+/// start's nearest moon and down onto its surface, back up into orbit, back to the start world and down onto
 /// it; and up into orbit once more at the end.
 ///
 /// Every frame past a cap: the only clouds are the globe's own thin layer on the planet (owner, 22 Nov:
@@ -232,7 +232,8 @@ public partial class RoundTripTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "round-trip-zones") };
+        if (WorldChoice.Tested.WithMoon(light: 1).FirstOrDefault() is not { } world) yield break; // (no light moon in the start world's orbit world: the set-up miss, failed by name)
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = world, LedgerFolder = System.IO.Path.Combine(OS.GetUserDataDir(), "round-trip-zones") };
         AddChild(_game);
         _drive = new Driver(_game);
         _pilot = _drive.Pilot;
@@ -293,17 +294,11 @@ public partial class RoundTripTest : Node
             $"up through the cap into orbit, over {_game.Spaceflight.Here?.Name}, nothing lost or doubled ({string.Join("; ", _game.Spaceflight.Crossings[^1].Audit)})");
     }
 
-    /// <summary>Out to the thruster moon (the cruise skipped, printed), and over it a little past its band.</summary>
+    /// <summary>Out to the nearest moon (the cruise skipped, printed), and over it a little past its band.</summary>
     IEnumerable<int> ToTheMoon(Action<Celestial> found)
     {
         OrbitZone orbit = _game.Orbit;
-        for (int i = 0; i < 60 * 300 && (orbit.Moon?.Ready != true || _game.Spaceflight.MoonSurface?.Made == null); i++) yield return 0;
         Celestial moon = orbit.Moon;
-        if (moon?.Ready != true)
-        {
-            Check(false, "the thruster moon's globe and surface were made");
-            yield break;
-        }
         Vessel v = _skiff;
         // Over the place it first came down on, or the near side to begin with.
         _moonAt ??= moon.Map.MapPoint(moon.ToGlobe(v.Body.Position));
@@ -311,6 +306,12 @@ public partial class RoundTripTest : Node
         Vector3 Above() => moon.ToWorld(moon.Map.Direction(tx, tz) * moon.RadiusFor(moon.Ceiling + orbit.Rules.Crossing.Band + 400f)).ToGodot();
         GD.Print($"  (shortcut: the cruise out to {moon.Name} skipped: the Skiff set over its map point ({tx:F0}, {tz:F0}), {moon.Height(Above()):F0} m up)");
         Place(v, Above());
+        for (int i = 0; i < 60 * 300 && (!moon.Ready || _game.Spaceflight.MoonSurface?.Made == null); i++) yield return 0; // (made as the Skiff came within reach)
+        if (!moon.Ready)
+        {
+            Check(false, "the nearest moon's globe and surface were made");
+            yield break;
+        }
         for (int i = 0; i < 60 * 300 && !(_game.Spaceflight.Here == moon && moon.Surface.Arrived); i++) yield return 0;
         foreach (int x in _pilot.FlyTo(v, Above, 30f, 400f)) yield return x;
         Check(_game.Spaceflight.Here == moon && moon.Surface.Arrived, $"{moon.Name} is the body below, its surface there for the descent");

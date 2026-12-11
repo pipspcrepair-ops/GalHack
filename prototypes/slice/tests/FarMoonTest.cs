@@ -26,7 +26,7 @@ namespace Slice.Tests;
 /// to the moon, arrives in the moon's own orbit world, comes down onto it and lands. Nothing in any orbit world stands farther
 /// from its frame's centre than the radius, in the start orbit and all the way. Before the climb it crosses the surface's wrap
 /// seam, a body waiting on the far side of it (#144: it doesn't move), and after the landing it climbs back off and warps to
-/// another world. (The start world's vacuum moon, which stays in its orbit world and is flown to, is MoonTest's.)
+/// another world. (The start world's nearest moon, which stays in its orbit world and is flown to, is MoonTest's.)
 ///
 /// With --minspec=1, windowed, it times the worst frame of the surface wrap, the climb's crossing and the warps' arrivals
 /// (<see cref="FrameWindow"/>). Setting up is the harness's (the ship set down beside the sleeper, printed), and the Skiff is put

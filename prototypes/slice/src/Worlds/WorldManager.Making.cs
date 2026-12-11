@@ -82,10 +82,10 @@ public partial class WorldManager
 
     /// <summary>
     /// Every moon near enough to be in the start world's orbit world (the start world's own, and on a giant's moon a sister
-    /// sharing her orbit), each with a surface of its own made from its own spec by the world's generator on worker threads:
-    /// the thruster moon's from the first moment, every other one's once you come within <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/>
-    /// of it. Each waits parked (out of the physics and hidden) until you land on it; its sky is the system's seen from it, its
-    /// gravity its own, its crossing the same hard cap as every world's. A moon farther out is an orbit world of its own.
+    /// sharing her orbit), each with a surface of its own made from its own spec by the world's generator on worker threads,
+    /// once you come within <see cref="OrbitRules.SpaceRules.MakeMoonWithin"/> of it. Each waits parked (out of the physics and
+    /// hidden) until you land on it; its sky is the system's seen from it, its gravity its own, its crossing the same hard cap
+    /// as every world's. A moon farther out is an orbit world of its own.
     /// </summary>
     void MakeMoons(OrbitZone orbit)
     {
@@ -93,10 +93,12 @@ public partial class WorldManager
         StarSystem model = home.Planet.StarSystem;
         if (orbit.Moon != null) return;
         float ceiling = Rules.OrbitAltitude("default");
-        foreach (Orbiter moon in model.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b != model.Home && b.Spec != null && Stays(Rules, model.Home, b))
-                     .OrderBy(b => b != model.FuelMoon))
-            orbit.AddMoon(moon, BodyZone(moon, Home, now: moon == model.FuelMoon), ceiling);
+        foreach (Orbiter moon in MoonsIn(Rules, model, model.Home)) orbit.AddMoon(moon, BodyZone(moon, Home, now: false), ceiling);
     }
+
+    /// <summary>The moons with ground that stay in a world's orbit world (<see cref="Stays"/>), the nearest first.</summary>
+    public static IEnumerable<Orbiter> MoonsIn(OrbitRules rules, StarSystem system, Orbiter world) =>
+        system.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b != world && b.Spec != null && Stays(rules, world, b)).OrderBy(b => Apart(world, b));
 
     /// <summary>The body whose orbit world a body is in: the body itself if it circles the star or stands far from what it circles, else what it circles, up the chain.</summary>
     internal Orbiter RootOf(Orbiter b)

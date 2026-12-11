@@ -19,8 +19,8 @@ namespace Slice.Tests;
 /// <summary>
 /// The same seed builds the same world (root-fix task T1.5; ARCHITECTURE.md 4b: storage keeps only the seed and the changes, so
 /// a world made again must come out as it was, or its saved changes land on the wrong things). Each pass rolls fresh seeds at its
-/// width (<c>--km=16</c>, the default, or 64) and builds a start world as a new game does, the moon its system's thrusters reach and
-/// a world of another star, those two as the game makes a body's world. Every world is built twice side by side, and once more
+/// width (<c>--km=16</c>, the default, or 64) and builds a start world as a new game does, its system's nearest moon in its orbit world
+/// (fresh starts are rolled by their place alone till one has it) and a world of another star, those two as the game makes a body's world. Every world is built twice side by side, and once more
 /// alone after all the others in the opposite order (so what was built before, in a run, can't change it either), and printed
 /// part by part (<see cref="WorldPrint"/>: its ground, where it lands, where each place is seated to the metre, the city, its lots
 /// and grounds, the rest of the infrastructure; and its wild fauna as its seed rolls it).
@@ -87,7 +87,7 @@ public partial class SameWorldTest : Node
         int km = int.TryParse(Arg("--km"), out int k) && PlanetSpec.Widths.Contains(k) ? k : 16;
         int worlds = int.TryParse(Arg("--worlds"), out int n) && n > 0 ? n : km >= 64 ? 4 : 12;
         PoiCatalog catalog = Slice.Surface.SurfaceZone.PoiCatalog;
-        GD.Print($"-- {worlds} start world(s) of the run's kind at {km} km, each with its thruster moon and a world of another star: each built twice side by side, then again after the rest --");
+        GD.Print($"-- {worlds} start world(s) of the run's kind at {km} km, each with its nearest moon and a world of another star: each built twice side by side, then again after the rest --");
 
         // The start world as a new game makes it (Game: its spec, the start, nothing forced unless asked).
         PlanetWorld Start(StartPlace place) => PlanetWorld.Build(place.Body.Spec, catalog, place.Context());
@@ -95,7 +95,7 @@ public partial class SameWorldTest : Node
         static PlanetWorld Body(PlanetSpec spec) => PlanetWorld.Build(spec, null, new BuildContext());
 
         var built = new List<Built>();
-        foreach (WorldChoice rolled in WorldChoice.Tested.Rerolls().Take(worlds).Select(w => w with { WidthKm = km }))
+        foreach (WorldChoice rolled in (WorldChoice.Tested with { WidthKm = km }).WithMoon().Take(worlds))
         {
             ulong seed = rolled.Seed;
             StartPlace place = rolled.Place();
@@ -106,9 +106,9 @@ public partial class SameWorldTest : Node
             foreach (int x in Twice(new Built($"the start world {spec}", replay, () => Start(place), null), built, w => start = w)) yield return x;
             if (start == null) continue;
 
-            // Its thruster moon.
-            PlanetSpec moon = start.StarSystem.FuelMoon.Spec;
-            foreach (int x in Twice(new Built($"its thruster moon {moon}", replay, () => Body(moon), null), built, null)) yield return x;
+            // Its nearest moon in its orbit world.
+            PlanetSpec moon = WorldChoice.MoonOf(place).Spec;
+            foreach (int x in Twice(new Built($"its nearest moon {moon}", replay, () => Body(moon), null), built, null)) yield return x;
 
             // A world of another star, from the run's seed: one of the star's worlds of this width, the nearest width if it has none.
             Random rng = Rolls.From(seed);

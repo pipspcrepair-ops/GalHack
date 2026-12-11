@@ -31,7 +31,7 @@ public partial class Spaceflight
     /// <summary>The surface of the body you are near, on or over: the start world's, or the moon's.</summary>
     public SurfaceZone Below => Here?.Surface ?? Game.Surface;
 
-    /// <summary>The thruster moon's surface zone, made from the start (parked till you land there), or null.</summary>
+    /// <summary>The start world's nearest moon's surface zone (parked till you land there), or null.</summary>
     public SurfaceZone MoonSurface => Orbit?.Moon?.Surface;
 
     /// <summary>On a moon's surface (or anywhere on a world that isn't the start world).</summary>
