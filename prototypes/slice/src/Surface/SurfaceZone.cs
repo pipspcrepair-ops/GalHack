@@ -181,25 +181,6 @@ public partial class SurfaceZone : Node3D
     /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
     public bool Breathable => AirAt(new Vector3(0f, Spec.Sea.Level, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
 
-    /// <summary>
-    /// The highest a standing eye breathes freely, m (<see cref="PlanetSurface.World.BuildContext.FreeAir"/>), worked out from the world's
-    /// air, which only thins with height (<see cref="WorldRules.ThicknessAt"/>): the last float height its air is free at. Minus infinity
-    /// where it isn't free even as low as a standing eye over any way out of a buried site can be (toxic, or too thin).
-    /// </summary>
-    float FreeCeiling()
-    {
-        bool Free(float y) => AirAt(new Vector3(0f, y, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.FreelyBreathable(oxygen, toxic, hardAir: 0);
-        float lo = Spec.Sea.Level + PlanetSurface.Poi.PoiSiting.LowestEye, hi = Physics.Zone.Ceiling; // no air at all at the air's ceiling
-        if (!Free(lo)) return float.NegativeInfinity;
-        while (true)
-        {
-            float mid = lo + (hi - lo) * 0.5f;
-            if (mid <= lo || mid >= hi) return lo;
-            if (Free(mid)) lo = mid;
-            else hi = mid;
-        }
-    }
-
     /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
     public bool HasLife => HasAir;
 
@@ -352,7 +333,6 @@ public partial class SurfaceZone : Node3D
         if (Making) return;
         PlanetSpec spec = Spec;
         PlanetSurface.World.BuildContext context = Context;
-        context.FreeAir = FreeCeiling(); // the game's breathing rule, for whatever its places want of the air
         PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
         // A build that throws is named as it throws, before anyone sees it fail, whether or not its world runs (a parked one doesn't).
         string name = Name;

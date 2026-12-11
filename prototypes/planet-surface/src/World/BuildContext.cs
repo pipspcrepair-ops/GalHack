@@ -23,13 +23,6 @@ public sealed class BuildContext
     public WorldForce Force { get => _force; init => _force = value ?? new WorldForce(); }
     WorldForce _force = new();
 
-    /// <summary>
-    /// The highest a standing eye breathes freely on this world, m: the game's breathing rule read against its air (set by the game's
-    /// zone as it builds the world). A site that wants free air (siting buried) keeps under it wherever it can. Positive infinity where
-    /// whoever builds it has no breathing rule (a tool's or a test's own build), negative infinity where its air is nowhere free.
-    /// </summary>
-    public float FreeAir { get; set; } = float.PositiveInfinity;
-
     /// <summary>This world's load: what was laid out or built unasked while it loaded.</summary>
     public readonly PlaceLoad Load = new();
 

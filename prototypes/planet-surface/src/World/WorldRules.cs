@@ -73,6 +73,27 @@ public sealed class WorldRules
     /// </summary>
     public bool Livable(VitalsRules body) =>
         body.Oxygen.FreelyBreathable(Oxygen * Math.Min(1, _spec.Air.Thickness), Toxic, body.Temperature.HardToBreathe((ColdestC + HottestC) * 0.5));
+
+    /// <summary>
+    /// The highest a standing eye breathes freely, m, under an air that ends at <paramref name="ceiling"/>: the last float height the
+    /// air at a point (its oxygen at its thickness there, never above the figure: so thick air doesn't make bad air good) is free at,
+    /// by the body's one breathing rule, which only thins with height (<see cref="ThicknessAt"/>). Minus infinity where it isn't free
+    /// even as low as a standing eye over any way out of a buried site can be (toxic, or too thin). A site that wants free air
+    /// (siting buried) keeps under it wherever it can.
+    /// </summary>
+    public float FreeAir(VitalsRules body, double ceiling)
+    {
+        bool Free(float y) => body.Oxygen.FreelyBreathable(Oxygen * Math.Min(1, ThicknessAt(y, ceiling)), Toxic, hardAir: 0);
+        float lo = _spec.Sea.Level + PlanetSurface.Poi.PoiSiting.LowestEye, hi = (float)ceiling; // no air at all at the air's ceiling
+        if (!Free(lo)) return float.NegativeInfinity;
+        while (true)
+        {
+            float mid = lo + (hi - lo) * 0.5f;
+            if (mid <= lo || mid >= hi) return lo;
+            if (Free(mid)) lo = mid;
+            else hi = mid;
+        }
+    }
 }
 
 /// <summary>
@@ -122,10 +143,11 @@ public sealed class ClimateRules
 
 /// <summary>
 /// The breathing rule a world is read against, as every build reads it, the game's or a tool's: the body's rules (survival-vitals'
-/// data/vitals.json) and the climate (the slice's data/slice.json climate), read once where each is kept. The start's search asks it
-/// whether a world is livable (<see cref="Livable"/>).
+/// data/vitals.json), the climate and where the air ends (the slice's data/slice.json climate and planet.ceiling), read once where each
+/// is kept. The start's search asks it whether a world is livable (<see cref="Livable"/>), and a world's build where its air is free
+/// (<see cref="FreeAir"/>).
 /// </summary>
-public sealed record BreathingRule(VitalsRules Body, ClimateRules Climate)
+public sealed record BreathingRule(VitalsRules Body, ClimateRules Climate, float AirCeiling)
 {
     /// <summary>The prototypes' own files, read the first time it is asked.</summary>
     public static BreathingRule Shared => _shared.Value;
@@ -142,9 +164,12 @@ public sealed record BreathingRule(VitalsRules Body, ClimateRules Climate)
             UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
         });
         var body = JsonSerializer.Deserialize<VitalsRules>(File.ReadAllText(Path.Combine(prototypes, "survival-vitals", "data", "vitals.json")), SurvivalData.Json);
-        return new BreathingRule(body, climate);
+        return new BreathingRule(body, climate, doc.RootElement.GetProperty("planet").GetProperty("ceiling").GetSingle());
     }
 
     /// <summary>Whether a sleeper lives out on a world (<see cref="WorldRules.Livable"/>).</summary>
     public bool Livable(PlanetSpec spec) => new WorldRules(spec, Climate).Livable(Body);
+
+    /// <summary>The highest a standing eye breathes freely on a world, m (<see cref="WorldRules.FreeAir"/>).</summary>
+    public float FreeAir(PlanetSpec spec) => new WorldRules(spec, Climate).FreeAir(Body, AirCeiling);
 }
