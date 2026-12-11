@@ -111,8 +111,8 @@ LAYERS = ["zone", "type", "air", "climate", "land", "mod", "pre", "post", "port"
 
 
 class World:
-    def __init__(self, start=False):
-        self.facts = {"start": "yes" if start else "no"}
+    def __init__(self):
+        self.facts = {}
         self.picks = {}
         self.rolled = []
         self.tags = set()
@@ -188,8 +188,6 @@ def legal(world, layer, rec, filters=True):
             s = dict(x.split("=") for x in rec.f["sets"])
             if s["temp"] not in t.f["temp"] or s["water"] not in t.f["water"]:
                 return False, False
-    if layer == "type" and world.facts["start"] == "yes" and rec.get("start") != ["yes"]:
-        return False, False
     return rule_state(world, rec)
 
 
@@ -236,10 +234,10 @@ def pick(rng, world, layer, filters=True, force=None, exclude=()):
     return rng.choices(pool, [max(weight(world, layer, r), 1e-6) for r in pool])[0]
 
 
-def roll(rng, start=False, filters=True, force=None):
+def roll(rng, filters=True, force=None):
     """Follows the chain in the doc. With force, a dict of layer to ids; returns None if they can't hold."""
     force = force or {}
-    w = World(start)
+    w = World()
     w.break_left = 1 if rng.random() < 0.04 else 0
 
     def one(layer):
@@ -278,8 +276,6 @@ def roll(rng, start=False, filters=True, force=None):
         return None
     settle = float(t.f["settle"][0]) * float(w.one("air").f.get("settle", ["1"])[0])
     wants_settled = any(k in force for k in SETTLED_ONLY)
-    if start:
-        settle = max(settle, 0.8)
     if "unsettled" in force:
         settled = False
     else:
@@ -457,10 +453,6 @@ def nonsense(w):
         out.append("a creed with no one to hold it")
     if settled and f.get("port") == "0" and has("fall", "port"):
         out.append("a port disaster with no port")
-    if f.get("start") == "yes" and any("faction" in r.tags for r in w.picks.get("presence", [])):
-        out.append("a faction on a start world")
-    if f.get("start") == "yes" and f.get("air") not in ("open", "thin"):
-        out.append("a start world you can't breathe on")
     if f.get("temp") in ("scorch", "hot") and has("weather", "snowy"):
         out.append("snow on a hot world")
     if settled and has("mod", "high") and f.get("pre") != "H":
@@ -493,7 +485,7 @@ def shared(a, b):
 
 
 def legal_at(facts, layer, rec, only):
-    w = World(False)
+    w = World()
     w.facts = dict(facts)
     w.only = list(only)
     return all(legal(w, layer, rec))
@@ -511,7 +503,7 @@ def count_combos():
 
     core = full = 0
     for t in ORDER["type"]:
-        tw = World(False)
+        tw = World()
         tw.add("type", t)
         only_t = tuple(tw.only)
         for z, a, c, lf in itertools.product(ORDER["zone"], ORDER["air"], ORDER["climate"], t.f["life"]):
@@ -521,7 +513,7 @@ def count_combos():
             if s["temp"] not in t.f["temp"] or s["water"] not in t.f["water"]:
                 continue
             base = {"zone": z.id, "air0": a.id, "air": a.id, "temp": s["temp"], "water": s["water"], "life": lf,
-                    "start": "no", "settled": "yes", "type": t.id}
+                    "settled": "yes", "type": t.id}
             for pre in ORDER["pre"]:
                 if not legal_at(base, "pre", pre, only_t):
                     continue
@@ -669,11 +661,6 @@ def main():
         w = roll(rng)
         if w is not None:
             worlds.append(w)
-    starts = []
-    while len(starts) < 60:
-        w = roll(rng, start=True)
-        if w is not None:
-            starts.append(w)
     control = []
     rng2 = random.Random(SEED)
     while len(control) < ROLLS:
@@ -682,7 +669,7 @@ def main():
             control.append(w)
 
     settled = [w for w in worlds if w.facts["settled"] == "yes"]
-    out.append(f"Rolled {ROLLS} worlds in {tries} tries with seed {SEED}: {len(settled)} settled, {ROLLS-len(settled)} never settled, plus 60 start worlds.")
+    out.append(f"Rolled {ROLLS} worlds in {tries} tries with seed {SEED}: {len(settled)} settled, {ROLLS-len(settled)} never settled.")
 
     h = histogram(worlds)
     out.append("")
@@ -716,10 +703,10 @@ def main():
     out.append(f"Themes seen: {len(themes)} of {len(ORDER['theme'])}; plain on {themes.get('plain', 0)} worlds.")
 
     bad_control = sum(1 for w in control if nonsense(w))
-    bad_kept = [n for w in worlds + starts for n in nonsense(w)]
+    bad_kept = [n for w in worlds for n in nonsense(w)]
     tally = collections.Counter(n for w in control for n in nonsense(w))
     out.append("")
-    out.append(f"Worst nonsense: with the filters off, {bad_control} of {ROLLS} worlds fail at least one check; with them on, {len(set(id(w) for w in worlds + starts if nonsense(w)))} of {ROLLS + 60}.")
+    out.append(f"Worst nonsense: with the filters off, {bad_control} of {ROLLS} worlds fail at least one check; with them on, {len(set(id(w) for w in worlds if nonsense(w)))} of {ROLLS}.")
     for k, v in tally.most_common(8):
         out.append(f"  filters off: {v:3d} {k}")
     for k, v in collections.Counter(bad_kept).most_common():
@@ -730,8 +717,6 @@ def main():
     echoed = sum(1 for w in settled if echoes(w))
     out.append(f"Settled worlds that echo at least one old theme, for the orbit tables: {echoed} of {len(settled)}.")
 
-    start_types = collections.Counter(w.one('type').id for w in starts)
-    out.append(f"Start worlds: {len(start_types)} types seen; most common {start_types.most_common(3)}.")
     plan = [w for w in settled if not (w.tables['hub'] and w.tables['region'] and w.needs and w.style)]
     out.append(f"Settled worlds with an empty region plan table: {len(plan)}.")
 

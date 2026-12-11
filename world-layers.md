@@ -81,26 +81,26 @@ zone core | name near the core | weight 8 | is rough | occ WRP 8 HSK 10 | like p
 **World type.** A place to stand, not a story. Thirty of the old 40 types stay here, and ten moved to other layers (section 6.2). Nine are new, from the design doc and the owner's lists: places those named that had no type, such as the plateau, oasis, irradiated ice, dead and city-covered worlds. `air`, `temp`, `water`, `life` and `land` list what the type allows, and `settle` is the chance people ever lived there. Weights follow the old rarity: common 8, uncommon 4, rare 2.
 
 ```layers
-type meadow | name a meadow world | was 1 | arch temperate.meadow | zones Z4 | weight 8 | air open | temp mild | water some wet | life mid high | land plains hills river_valleys lake_district coastal_cliffs terraces | settle 0.96 | start yes
-type rainforest | name a rainforest world | was 2 | arch temperate.rainforest | zones Z3 Z4 | weight 7 | air open | temp mild hot | water wet | life high | land hills wetlands karst delta | settle 0.85 | start yes | bias overgrown 0.3
-type swamp | name a swamp world | was 3 | arch new | zones Z3 Z4 | weight 4 | air open thin | temp mild hot | water wet | life mid high | land wetlands delta archipelago karst | settle 0.8 | start yes
-type steppe | name a steppe world | was 4 | arch temperate.steppe | zones Z4 Z5 | weight 8 | air open thin | temp mild cold | water dry some | life mid | land steppe plains river_valleys plateau | settle 0.92 | start yes | bias stock 0.2 dry 0.2
-type archipelago | name an archipelago world | was 5 | arch temperate.islands | zones Z4 | weight 4 | air open | temp mild hot | water sea | life mid high | land archipelago coastal_cliffs reef | settle 0.9 | start yes
-type highland | name a high plateau world | was new | arch temperate.plateau | zones Z4 | weight 3 | air open thin | temp mild cold | water some dry | life mid | land plateau mountains hills karst terraces | settle 0.9 | start yes
-type oasis | name an oasis world | was new | arch arid.oasis | zones Z3 | weight 3 | air open thin | temp hot mild | water dry some | life low mid | land rocky_desert lake_district mesas | settle 0.8 | start yes
-type dune | name a dune world | was 7 | arch arid.dunes | zones Z2 Z3 | weight 8 | air open thin | temp hot | water dry | life low | land dune_sea rocky_desert salt_pan | settle 0.75 | start yes | bias dry 0.7
-type canyon | name a canyon world | was 8 | arch arid.canyon | zones Z2 Z3 | weight 8 | air open thin | temp hot mild | water dry | life low | land canyonlands mesas badlands plateau | settle 0.78 | start yes
-type salt_flat | name a salt flat world | was 9 | arch new | zones Z2 Z3 | weight 4 | air open thin | temp hot mild | water dry | life low | land salt_pan plateau rocky_desert | settle 0.7 | start yes | bias dry 0.7
+type meadow | name a meadow world | was 1 | arch temperate.meadow | zones Z4 | weight 8 | air open | temp mild | water some wet | life mid high | land plains hills river_valleys lake_district coastal_cliffs terraces | settle 0.96
+type rainforest | name a rainforest world | was 2 | arch temperate.rainforest | zones Z3 Z4 | weight 7 | air open | temp mild hot | water wet | life high | land hills wetlands karst delta | settle 0.85 | bias overgrown 0.3
+type swamp | name a swamp world | was 3 | arch new | zones Z3 Z4 | weight 4 | air open thin | temp mild hot | water wet | life mid high | land wetlands delta archipelago karst | settle 0.8
+type steppe | name a steppe world | was 4 | arch temperate.steppe | zones Z4 Z5 | weight 8 | air open thin | temp mild cold | water dry some | life mid | land steppe plains river_valleys plateau | settle 0.92 | bias stock 0.2 dry 0.2
+type archipelago | name an archipelago world | was 5 | arch temperate.islands | zones Z4 | weight 4 | air open | temp mild hot | water sea | life mid high | land archipelago coastal_cliffs reef | settle 0.9
+type highland | name a high plateau world | was new | arch temperate.plateau | zones Z4 | weight 3 | air open thin | temp mild cold | water some dry | life mid | land plateau mountains hills karst terraces | settle 0.9
+type oasis | name an oasis world | was new | arch arid.oasis | zones Z3 | weight 3 | air open thin | temp hot mild | water dry some | life low mid | land rocky_desert lake_district mesas | settle 0.8
+type dune | name a dune world | was 7 | arch arid.dunes | zones Z2 Z3 | weight 8 | air open thin | temp hot | water dry | life low | land dune_sea rocky_desert salt_pan | settle 0.75 | bias dry 0.7
+type canyon | name a canyon world | was 8 | arch arid.canyon | zones Z2 Z3 | weight 8 | air open thin | temp hot mild | water dry | life low | land canyonlands mesas badlands plateau | settle 0.78
+type salt_flat | name a salt flat world | was 9 | arch new | zones Z2 Z3 | weight 4 | air open thin | temp hot mild | water dry | life low | land salt_pan plateau rocky_desert | settle 0.7 | bias dry 0.7
 type scorched | name a scorched world | was 10 | arch new | zones Z1 Z2 | weight 4 | air thin foul none | temp scorch | water none dry | life none low | land basalt_plains badlands crater_field | settle 0.5 | bias dry 0.7 sparse 0.4
-type glacier | name a glacier world | was 11 | arch ice.glacier | zones Z5 Z6 | weight 8 | air open thin | temp frozen cold | water some | life low | land ice_plain mountains fjords | settle 0.7 | start yes
-type tundra | name a tundra world | was 12 | arch new | zones Z5 | weight 8 | air open thin | temp cold | water dry some | life mid | land steppe hills lake_district ice_plain | settle 0.85 | start yes
-type hot_spring_ice | name a hot-spring ice world | was 13 | arch ice.hot_spring | zones Z5 Z6 | weight 4 | air open thin | temp cold frozen | water some | life mid low | land ice_plain volcanic_field fjords | settle 0.72 | start yes
+type glacier | name a glacier world | was 11 | arch ice.glacier | zones Z5 Z6 | weight 8 | air open thin | temp frozen cold | water some | life low | land ice_plain mountains fjords | settle 0.7
+type tundra | name a tundra world | was 12 | arch new | zones Z5 | weight 8 | air open thin | temp cold | water dry some | life mid | land steppe hills lake_district ice_plain | settle 0.85
+type hot_spring_ice | name a hot-spring ice world | was 13 | arch ice.hot_spring | zones Z5 Z6 | weight 4 | air open thin | temp cold frozen | water some | life mid low | land ice_plain volcanic_field fjords | settle 0.72
 type deep_freeze | name a deep-freeze world | was 14 | arch new | zones Z7 Z8 | weight 4 | air thin none | temp frozen | water none | life none | land ice_plain crater_field | settle 0.3
 type ocean | name an ocean world | was 15 | arch new | zones Z4 Z5 | weight 4 | air open | temp mild hot cold | water sea | life high | land archipelago reef coastal_cliffs | settle 0.8
-type tide | name a tide world | was 17 | arch new | zones Z4 Z5 | weight 2 | air open | temp mild cold | water wet sea | life mid | land tidal_flats delta coastal_cliffs | settle 0.8 | start yes
+type tide | name a tide world | was 17 | arch new | zones Z4 Z5 | weight 2 | air open | temp mild cold | water wet sea | life mid | land tidal_flats delta coastal_cliffs | settle 0.8
 type volcanic | name a volcanic world | was 18 | arch lava.volcanic | zones Z1 Z2 Z3 | weight 8 | air thin foul open | temp hot scorch | water dry none | life low | land volcanic_field basalt_plains mountains | settle 0.6
 type lava_ocean | name a lava ocean world | was 19 | arch lava.lava_ocean | zones Z1 | weight 4 | air foul none | temp scorch | water none | life none low | land basalt_plains volcanic_field | settle 0.3
-type ash_fall | name an ash-fall world | was 20 | arch new | zones Z2 Z3 Z4 Z5 | weight 4 | air thin foul open | temp mild cold | water dry some | life low | land basalt_plains plains badlands | settle 0.7 | start yes | bias ash 0.4 dead 0.3
+type ash_fall | name an ash-fall world | was 20 | arch new | zones Z2 Z3 Z4 Z5 | weight 4 | air thin foul open | temp mild cold | water dry some | life low | land basalt_plains plains badlands | settle 0.7 | bias ash 0.4 dead 0.3
 type cratered_moon | name a cratered moon | was 21 | arch barren.regolith | zones any | weight 7 | air none | temp hot mild cold frozen | water none | life none | land crater_field rilles | settle 0.5
 type large_barren | name a large barren world | was 22 | arch barren.metal | zones Z1 Z2 Z6 Z7 Z8 | weight 7 | air none | temp hot cold frozen | water none | life none | land crater_field basalt_plains rift_valleys | settle 0.5
 type barren_metal | name a barren metal world | was 25 | arch new | zones Z1 | weight 2 | air none | temp scorch hot | water none | life none | land basalt_plains shard_fields | settle 0.4
@@ -1449,8 +1449,7 @@ rule port | req port=A,B,C,D,E | why needs a port to happen at
 rule bigport | req port=A,B,C | why needs a big port
 rule living | req people!=none | why needs somebody alive now
 rule settled | req settled=yes | why needs someone to have lived here
-rule faction | req zone!=rim | why the rim has no factions (the start=no clause is repealed, owner, 9 Dec)
-rule rough | req sheltered=no | (the start-world exclusion is repealed: any rim world can be a start, owner, 9 Dec)
+rule faction | req zone!=rim | why the rim has no factions
 rule warped | soft yes | req zone=inner,core | why the Husks' wrongness rises toward the core; a trace of it further out is a rare break
 rule hollow | soft yes | req zone=inner,core | why Hollow growth is rare near the rim
 rule deep | soft yes | req zone=inner,core | why the greatest old works lie deep in the galaxy
@@ -1588,118 +1587,199 @@ Orbit reads, it never rolls. An orbit takes the finished roll of its parent as r
 
 ## 9. Quality check by rolling
 
-The script is `docs/world-layers-tools/roll_worlds.py`. It reads the fenced tables out of this file, rolls 200 worlds and 60 start worlds with a fixed seed, and writes the block below back in, so these numbers are always from the tables above. It follows the chain in section 8.2 and adds tables the way `WorldRoll.Combine` does.
+The script is `docs/world-layers-tools/roll_worlds.py`. It reads the fenced tables out of this file, rolls 200 worlds with a fixed seed, and writes the block below back in, so these numbers are always from the tables above. It follows the chain in section 8.2 and adds tables the way `WorldRoll.Combine` does.
 
 It checks more than the rolls. It fails if any of the 112 themes, 70 apocalypses or old new-POI families is missing or has no home, if a value references something that doesn't exist, or if a dressing set is unused. Each line of section 6.1 is forced onto a roll, and it fails if that line's parts can't hold together. The nonsense check is written from the rolled facts, separately from the filter, and it's run with the filter on and off so the comparison means something.
 
 <!-- roll results begin: written by world-layers-tools/roll_worlds.py -->
 
 ```text
-Values by layer: zone 4, type 39, air 4, climate 19, land 32, mod 17, pre 3, post 3, port 6, people 4, trade 36, ran 14, phase 6, age 4, fall 82, moment 17, theme 44, build 25, infra 20, running 20, presence 35, creed 19, feature 94, hazard 54, flora 27, fauna 38, sky 25, weather 27, palette 24, sound 22, marks 25, occ 17
-Total layer values: 806, plus 189 dressing sets, 32 rules and 3 clashes.
-Old lists found and homed: 112 themes, 70 apocalypses, 132 new POI families; 193 families referenced in all.
-Rolled 200 worlds in 201 tries with seed 20261107: 137 settled, 63 never settled, plus 60 start worlds.
+Values by layer: zone 4, type 40, air 4, climate 19, land 32, mod 17, pre 3, post 3, port 6, people 4, trade 36, ran 16, phase 5, age 4, fall 85, moment 16, theme 45, build 25, infra 20, running 20, presence 40, creed 19, feature 95, hazard 54, flora 28, fauna 41, sky 25, weather 27, palette 24, sound 22, marks 26, occ 17
+Total layer values: 822, plus 194 dressing sets, 31 rules and 3 clashes.
+Old lists found and homed: 112 themes, 70 apocalypses, 132 new POI families; 131 families referenced in all.
+Rolled 200 worlds in 200 tries with seed 20261107: 146 settled, 54 never settled.
 
 Most common value in each layer, as a share of the worlds that rolled it:
-  zone      rim                      34%   4 of 4 values seen
-  type      tundra                    8%   36 of 39 values seen
-  air       open                     42%   4 of 4 values seen
-  climate   mild_some                14%   18 of 19 values seen
-  land      plains                   22%   32 of 32 values seen
-  mod       giant_moon                8%   15 of 17 values seen
-  pre       H                        42%   3 of 3 values seen
-  post      L                        66%   3 of 3 values seen
-  port      E                        30%   6 of 6 values seen
-  people    survivors                40%   4 of 4 values seen
-  trade     mining                   13%   32 of 36 values seen
-  ran       company                  12%   14 of 14 values seen
-  phase     fallen                   55%   6 of 6 values seen
-  age       long                     45%   4 of 4 values seen
-  fall      civil_war                 6%   54 of 82 values seen
-  moment    over_decades             52%   16 of 17 values seen
-  theme     plain                    33%   38 of 44 values seen
-  build     concrete_slab             9%   22 of 25 values seen
-  infra     quiet_roads              14%   20 of 20 values seen
-  running   nothing                  32%   18 of 20 values seen
-  presence  vharn_garrison            7%   28 of 35 values seen
-  creed     no_creed                 40%   18 of 19 values seen
-  feature   sinkhole_chain           11%   77 of 94 values seen
-  hazard    sinkholes                10%   51 of 54 values seen
-  flora     bare                     22%   26 of 27 values seen
-  fauna     sparse                   22%   32 of 38 values seen
-  sky       plain_sky                18%   25 of 25 values seen
-  weather   calm                     18%   25 of 27 values seen
-  palette   slag_ochre               10%   24 of 24 values seen
-  sound     soft_drone               20%   20 of 22 values seen
-  marks     none_left                26%   24 of 25 values seen
-  scar      nuclear_war               3%   31 of 82 values seen
+  zone      rim                      42%   4 of 4 values seen
+  type      tundra                    6%   37 of 40 values seen
+  air       open                     50%   4 of 4 values seen
+  climate   hot_dry                  14%   19 of 19 values seen
+  land      plains                   18%   31 of 32 values seen
+  mod       low_gravity              14%   16 of 17 values seen
+  pre       M                        44%   3 of 3 values seen
+  post      L                        62%   3 of 3 values seen
+  port      E                        34%   6 of 6 values seen
+  people    survivors                36%   4 of 4 values seen
+  trade     mining                   10%   34 of 36 values seen
+  ran       company                  15%   16 of 16 values seen
+  phase     fallen                   57%   5 of 5 values seen
+  age       long                     42%   4 of 4 values seen
+  fall      civil_war                 7%   60 of 85 values seen
+  moment    over_decades             49%   16 of 16 values seen
+  theme     plain                    34%   42 of 45 values seen
+  build     container_stack          10%   23 of 25 values seen
+  infra     quiet_roads              12%   20 of 20 values seen
+  running   nothing                  31%   20 of 20 values seen
+  presence  precursor_guardians       9%   35 of 40 values seen
+  creed     no_creed                 41%   18 of 19 values seen
+  feature   lone_rock                 9%   79 of 95 values seen
+  hazard    radiation                12%   51 of 54 values seen
+  flora     bare                     18%   27 of 28 values seen
+  fauna     sparse                   18%   37 of 41 values seen
+  sky       plain_sky                22%   25 of 25 values seen
+  weather   calm                     16%   25 of 27 values seen
+  palette   gold_dust                10%   24 of 24 values seen
+  sound     soft_drone               18%   20 of 22 values seen
+  marks     none_left                19%   23 of 26 values seen
+  scar      liquidation               2%   36 of 85 values seen
 Dominance flags: none
 
-Of 23 single-value layers, two settled worlds share 3.9 on average; the closest pair shares 12.
-Settled worlds with the same type, fall and trade as another: 0 of 137.
-Places left empty: average 44%, range 8 to 86.
-Biggest occupant by world: EMP 122, SQT 14, MCH 1
-Themes seen: 34 of 44; plain on 41 worlds.
+Of 23 single-value layers, two settled worlds share 3.8 on average; the closest pair shares 12.
+Settled worlds with the same type, fall and trade as another: 0 of 146.
+Places left empty: average 42%, range 8 to 83.
+Biggest occupant by world: EMP 124, SQT 22
+Themes seen: 39 of 45; plain on 45 worlds.
 
-Worst nonsense: with the filters off, 100 of 200 worlds fail at least one check; with them on, 0 of 260.
-  filters off:  35 a recovered world at low tech
-  filters off:  30 plants in the open on an airless world
-  filters off:  27 weather without air
+Worst nonsense: with the filters off, 94 of 200 worlds fail at least one check; with them on, 0 of 200.
+  filters off:  40 a recovered world at low tech
+  filters off:  27 plants in the open on an airless world
   filters off:  26 breathing animals on the surface of an airless world
-  filters off:  21 a creed with no one to hold it
-  filters off:  16 a continental road or rail web on an ocean world
+  filters off:  23 weather without air
+  filters off:  17 a continental road or rail web on an ocean world
   filters off:  15 open roads across vacuum
-  filters off:  13 a modern or stellar fall on a low-tech world
-Rare breaks kept on purpose: 4 of 200 worlds.
-Settled worlds that echo at least one old theme, for the orbit tables: 101 of 137.
-Start worlds: 14 types seen; most common [('dune', 8), ('steppe', 8), ('glacier', 6)].
+  filters off:  15 a creed with no one to hold it
+  filters off:  11 low-tech survivors living in vacuum
+Rare breaks kept on purpose: 7 of 200 worlds.
+Settled worlds that echo at least one old theme, for the orbit tables: 100 of 146.
 Settled worlds with an empty region plan table: 0.
 
 Ledger: 47 old themes dissolve into parts; 65 live on in 32 themes; every recipe rolled legal: yes.
-Distinct legal combinations: core layers 1.5e+15; all layers 4.98e+40.
+Distinct legal combinations: core layers 2.23e+15; all layers 1.25e+41.
+
+PROBLEMS (206):
+  zone arm: tag rough has no rule
+  zone inner: tag rough has no rule
+  zone core: tag rough has no rule
+  air foul: tag rough has no rule
+  air none: tag rough has no rule
+  ran alien_regime: tag rough has no rule
+  build vharn_grown: tag rough has no rule
+  fall chemical_war: tag rough has no rule
+  fall frenzy: tag rough has no rule
+  fall husks_fall: tag rough has no rule
+  fall poison_air: tag rough has no rule
+  fall grey_goo: tag rough has no rule
+  fall cloning_mishap: tag rough has no rule
+  fall dimensional_tear: tag rough has no rule
+  fall wormhole_tides: tag rough has no rule
+  fall hollow_front: tag rough has no rule
+  fall folding: tag rough has no rule
+  fall replacement: tag rough has no rule
+  fall first_contact: tag rough has no rule
+  running sentries: tag rough has no rule
+  presence gangs: tag rough has no rule
+  presence warlords: tag rough has no rule
+  presence resistance: tag rough has no rule
+  presence water_lords: tag rough has no rule
+  presence bandit_riders: tag rough has no rule
+  presence husk_nights: tag rough has no rule
+  presence frenzied: tag rough has no rule
+  presence duplicates: tag rough has no rule
+  presence precursor_guardians: tag rough has no rule
+  presence machine_lords: tag rough has no rule
+  presence hollow_shore: tag rough has no rule
+  feature big_gun: tag rough has no rule
+  feature sentry_lines: tag rough has no rule
+  feature precursor_plates: tag rough has no rule
+  feature vault_field: tag rough has no rule
+  feature hollow_basin: tag rough has no rule
+  hazard armed_hardware: tag rough has no rule
+  hazard mines: tag rough has no rule
+  hazard crossfire: tag rough has no rule
+  hazard gang_ambush: tag rough has no rule
+  hazard night_swarms: tag rough has no rule
+  hazard ambush_plants: tag rough has no rule
+  flora carnivorous: tag rough has no rule
+  flora hollow_overrun: tag rough has no rule
+  sky seam: tag rough has no rule
+  sound distant_guns: tag rough has no rule
+  marks gang_sign: tag rough has no rule
+  theme sentry_world: tag rough has no rule
+  theme road_warrens: tag rough has no rule
+  theme trench_moon: tag rough has no rule
+  theme eye_bloom: tag rough has no rule
+  theme teeth_trees: tag rough has no rule
+  theme test_range: tag rough has no rule
+  family cemetery is neither existing nor wanted
+  family mass_grave is neither existing nor wanted
+  new family acid_pool_works has no home in any layer
+  new family aero_club has no home in any layer
+  new family aid_station has no home in any layer
+  new family alien_slipway has no home in any layer
+  new family ammunition_hall has no home in any layer
+  new family artist_colony has no home in any layer
+  new family barracks_town has no home in any layer
+  new family bog_wreck_field has no home in any layer
+  new family breech_hall has no home in any layer
+  new family burial_pits has no home in any layer
+  new family cannery has no home in any layer
+  new family casino_resort has no home in any layer
+  new family church_chapel has no home in any layer
+  new family clock_tower_town has no home in any layer
+  new family drone_factory has no home in any layer
+  new family drone_hive has no home in any layer
+  new family dust_mill has no home in any layer
+  new family fairground has no home in any layer
+  new family fallout_shelter has no home in any layer
+  new family ferry_terminal has no home in any layer
+  new family harvester_field has no home in any layer
+  new family hermit_cabin has no home in any layer
+  new family hospice_ward has no home in any layer
+  new family hotel_tower has no home in any layer
+  new family ice_cutters has no home in any layer
 ```
 
 Twenty sample worlds, the first twenty of the roll, unedited:
 
-**1.** a toxic world, foul air, mild with rivers and lakes, in the outer arms. Land: striped badlands and open plains. Once mid tech, now mid tech, with a few survivors, with a frontier field. It lived on keeping the galaxy's records, owned from off-world, built in sealed modules and airlocks, joined by long ore conveyors and haul roads. It fell by the ships ceasing to come, on the day before everything opened, about 110 years ago, and is still in ruins. Mood: no strong mood. Still running: life support, barely. Belief: nothing in common. Now: nobody new. Features: an alien prison of gantries and wall lines. Danger: gusts and tornadoes, getting lost, falling facades. Life: glowing moss on everything, slow floating fliers. Sky: a sun fixed on the horizon, a dead calm that never lifts, steel blue. Sound: wind at every opening. Marks: traveller chalk that means real things. Places: EMP 43, SQT 23, SCV 22, NST 8.
+**1.** a toxic world, foul air, mild with rivers and lakes, in the outer arms. Land: striped badlands and open plains. Once mid tech, now mid tech, with a few survivors, with a frontier field. It lived on keeping the galaxy's records, owned from off-world, built in sealed modules and airlocks, joined by long ore conveyors and haul roads. It fell by everyone vanishing, on the day before everything opened, about 110 years ago, and is still in ruins. Mood: no strong mood. Still running: life support, barely. Belief: nothing in common. Now: nobody new. Features: an alien prison of gantries and wall lines. Danger: unstable wrecks, getting lost, failing seals. Life: glowing moss on everything, slow floating fliers. Sky: a sun fixed on the horizon, a dead calm that never lifts, steel blue. Sound: bells at set hours. Marks: traveller chalk that means real things. Places: EMP 59, SCV 18, SQT 10, NST 7.
 
-**2.** a swamp world, open breathable air, hot and steaming, in the outer arms. Land: river deltas and island chains. Once low tech, now low tech, with scattered outposts, with a frontier field. It lived on small farms and local trade, run by nobody much, village by village, built in landed hulls turned into towns, joined by every road running to one port. It fell by more people arriving than it could feed, over months and decades, within a generation, after holding on, and is still in ruins, with a scar of bombardment from orbit in one region. Mood: The Long Queue. Still running: nothing. Belief: counting nights and lights in the sky. Now: nobody new. Features: still mirror lakes. Danger: sinkholes, gusts and tornadoes, night predators. Life: giant plants, blind cave crawlers. Sky: a sun fixed on the horizon, long grey rains, gold and faded paint. Sound: bells at set hours. Marks: banners and painted fists. Places: EMP 39, SCV 33, SQT 13, NST 10. Orbit reads: wrecks debris patrol echo:long_queue.
+**2.** a swamp world, open breathable air, hot and steaming, in the outer arms. Land: river deltas and island chains. Once low tech, now low tech, with scattered outposts, with a frontier field. It lived on small farms and local trade, run by nobody much, village by village, built in landed hulls turned into towns, joined by cart tracks and timber bridges. It fell by one extreme weather event that never ended, over months and decades, within a generation, after holding on, and is still in ruins, with a scar of bombardment from orbit in one region. Mood: no strong mood. Still running: nothing. Belief: guarding seed they may never plant. Now: nobody new. Features: still mirror lakes. Danger: sinkholes, burning ground, night predators. Life: giant plants, night-adapted hunters. Sky: a sun fixed on the horizon, rain that bites, pastels under moss. Sound: bells at set hours. Marks: banners and painted fists. Places: EMP 45, SCV 27, SQT 15, NST 12. Orbit reads: wrecks debris patrol.
 
-**3.** a canyon world, thin air, mild and dry, on the quiet rim. Land: striped badlands and mesas. Never settled. Mood: The Grand Scenery. Now: nobody new. Features: natural arches. Danger: sinkholes, spore bursts. Life: scrub and few trees, hive castes. Sky: one big moon, dust storms, prismatic edges. Sound: wind at every opening. Marks: glyphs nobody can read. Places: EMP 72, NST 28.
+**3.** a salt flat world, thin air, mild and dry, on the quiet rim. Land: high plateaus and salt pans. Never settled. Mood: The Grand Scenery. Now: nobody new. Features: natural arches. Danger: quakes, thirst. Life: scrub and few trees, hive castes. Sky: one big moon, dust storms, prismatic edges. Sound: wind at every opening. Marks: glyphs nobody can read. Places: EMP 72, NST 28.
 
-**4.** a steppe world, thin air, mild with rivers and lakes, in the outer arms. Land: open plains and open steppe; pelted by meteors. Once mid tech, now mid tech, with settled country, with a working port. It lived on research, run by nobody much, village by village, built in earth-sheltered mounds, joined by cart tracks and timber bridges. It fell by the air baking, over months and decades, about 110 years ago, and is mending, slowly. Mood: no strong mood. Still running: beacons and lighthouses. Belief: holding inherited places in a queue that hasn't moved. Now: pale people from below, a Vharn garrison. Features: natural arches, a geyser basin. Danger: spore bursts, meteor showers. Life: walls of thorn, night-adapted hunters. Sky: one big moon, long gold evenings, amber and leaf-red. Sound: wind in fluted stone. Marks: stamped numbered plates. Places: SQT 32, EMP 27, SCV 16, FAC 15. Orbit reads: stations patrol echo:lighthouses.
+**4.** a steppe world, thin air, mild with rivers and lakes, in the outer arms. Land: open plains and open steppe; in the thaw of a centuries-long year. Once mid tech, now mid tech, with settled country, with a working port. It lived on research, owned from off-world, built in pastel estates of identical houses, joined by cart tracks and timber bridges. It fell by an eruption closing the sky, at rush hour, about 110 years ago, and is still in ruins. Mood: no strong mood. Still running: beacons and lighthouses. Belief: holding inherited places in a queue that hasn't moved. Now: lone hermits, a Vharn garrison. Features: natural arches, a geyser basin. Danger: sinkholes, armed machines still on post. Life: walls of thorn, things that wear wrecks as shells. Sky: one big moon, long gold evenings, amber and leaf-red. Sound: wind in fluted stone. Marks: stamped numbered plates. Places: EMP 29, SQT 22, SCV 18, FAC 16. Orbit reads: patrol echo:lighthouses echo:long_queue.
 
-**5.** a canyon world, thin air, hot and dry, in the inner arms. Land: high plateaus and canyon country. Once low tech, now low tech, with settled country, with a frontier field. It lived on salt and minerals from dry seas, run by a company, built in brick terraces, joined by a dense rail web. It fell by something landing and then leaving, in the wedding season, within a generation, after holding on, and is still in ruins, with a scar of an eruption closing the sky in one region. Mood: no strong mood. Still running: nothing. Belief: sure the outside air is death. Now: Freeholder settlers, roving gangs. Features: downs of standing stones and mounds, endless city ruins under ash, stepped open pits and spoil heaps. Danger: mines and unexploded ordnance. Life: scrub and few trees, burrowers under everything. Sky: a timetabled noon eclipse, rain that bites, ash grey and brown. Sound: a low industrial drone. Marks: murals on every wall. Places: EMP 33, SQT 29, GNG 17, SCV 11. Orbit reads: echo:barrow_downs.
+**5.** a canyon world, thin air, hot and dry, in the inner arms. Land: high plateaus and canyon country. Once low tech, now low tech, with settled country, with a frontier field. It lived on salt and minerals from dry seas, run by a company, built in brick terraces, joined by a dense rail web. It fell by one extreme weather event that never ended, over months and decades, within a generation, after holding on, and is still in ruins, with a scar of the ground moving in one region. Mood: no strong mood. Still running: nothing. Belief: sure the outside air is death. Now: roving gangs, Freeholder settlers. Features: a graveyard on every hill, a town half sunk in sand, stepped open pits and spoil heaps. Danger: mines and unexploded ordnance. Life: scrub and few trees, things that swim in sand. Sky: a timetabled noon eclipse, a perpetual storm, ash grey and brown. Sound: a low industrial drone. Marks: survey stakes to the horizon. Places: SQT 32, EMP 29, GNG 17, SCV 15. Orbit reads: echo:maw_dunes echo:glass_plains.
 
-**6.** a city-covered world, thin air, mild with rivers and lakes, on the quiet rim. Land: open plains and river valleys. Once high tech, now mid tech, with a few survivors, with a large port. It lived on power for export, run by an elected council, built in stacked containers, joined by a web of highways. It fell by money ceasing to mean anything, at shift change, about 110 years ago, and is still in ruins, with a scar of hired guns taking the cities in one region. Mood: The Test Range. Still running: a station still on the air. Belief: guarding seed they may never plant. Now: nobody new. Features: wreckage in long lines along an old orbit, glowing cave mouths. Danger: sinkholes. Life: forest through every ruin, metal-eating crawlers. Sky: an ordinary sky, spore haze, cold violet light. Sound: an insect chorus. Marks: the ghosts of dead brands. Places: EMP 49, GNG 15, SCV 13, SQT 9. Orbit reads: yards stations traffic debris.
+**6.** a world buried in other people's waste, thin air, mild and dry, on the quiet rim. Land: open plains and striped badlands. Once high tech, now mid tech, with a few survivors, with a large port. It lived on building ships, owned from off-world, built in stacked containers, joined by a web of highways. It fell by an order for everyone to leave, at shift change, about 110 years ago, and is still in ruins, with a scar of hired guns taking the cities in one region. Mood: The Tip. Still running: cleaners and maintenance machines. Belief: guarding seed they may never plant. Now: nobody new. Features: mountains of dumped waste, a chain of sinkholes. Danger: corrosion. Life: forest through every ruin, creatures sorting ruin litter into displays. Sky: an ordinary sky, spore haze, green-gold haze. Sound: wind at every opening. Marks: the ghosts of dead brands. Places: EMP 44, SCV 22, MCH 11, NST 10. Orbit reads: yards traffic echo:fever_jungle.
 
-**7.** a tundra world, open breathable air, cold with frozen lakes, in the inner arms. Land: a lake district and rolling hills. Once mid tech, now low tech, with a few survivors, with a poor port. It lived on gambling, owned from off-world, built in gabled timber and shingle, joined by long ore conveyors and haul roads. It fell by one crop and one blight, on the day a treaty was signed, about 170 years ago, and is still in ruins, with a scar of a nuclear exchange in one region. Mood: Titans' Meadows; in one region, The Lean. Still running: cold stores and sleeper vaults. Belief: building everything to face one way. Now: nobody new. Features: ships that came down here. Danger: sinkholes, ambushes on the roads, disorientation. Life: scrub and few trees, shaggy ice beasts. Sky: an ordinary sky, big angry storm towers, pastels under moss. Sound: a low industrial drone. Marks: hand-painted route arrows. Places: EMP 34, SCV 16, SQT 14, GNG 7. Orbit reads: debris.
+**7.** a tundra world, open breathable air, cold with frozen lakes, in the inner arms. Land: a lake district and rolling hills. Once mid tech, now low tech, with a few survivors, with a poor port. It lived on gambling, held by a foreign power, built in gabled timber and shingle, joined by tunnels with few ways up. It fell by one crop and one blight, on the day a treaty was signed, about 170 years ago, and is still in ruins, with a scar of a nuclear exchange in one region. Mood: Pit Worlds; in one region, Wrong Stars. Still running: cold stores and sleeper vaults. Belief: counting nights and lights in the sky. Now: nobody new. Features: highways jammed nose to tail for hours of walking. Danger: sinkholes, ambushes on the roads, disorientation. Life: scrub and few trees, carrion fliers in the ruins. Sky: an ordinary sky, big angry storm towers, pastels under moss. Sound: a low industrial drone. Marks: banners and painted fists. Places: EMP 33, SCV 16, SQT 14, NST 9. Orbit reads: debris.
 
-**8.** a dune world, open breathable air, hot and dry, on the quiet rim. Land: salt pans and dune seas. Once high tech, now low tech, with a few survivors, with a poor port. It lived on mining, run by a company, built in stacked containers, joined by long ore conveyors and haul roads. It fell by the records rotting away, over months and decades, about 110 years ago, and is mending, slowly. Mood: Moon Lakes; in one region, False Spring. Still running: furnaces banked and still hot. Belief: nothing in common. Now: keepers who never left. Features: buttes on skirts of scree, a stopped train on every line, huge shapes scraped into the plain. Danger: collapsing floors and rusted rigging, mines and unexploded ordnance, failing seals. Life: swollen, fused and wrongly coloured growth, static-charged nesters. Sky: one big moon, fire storms, ochre and slag. Sound: a low industrial drone. Marks: the ghosts of dead brands. Places: EMP 51, SQT 25, SCV 15, KPR 9. Orbit reads: echo:lockin.
+**8.** a dune world, open breathable air, hot and dry, on the quiet rim. Land: salt pans and dune seas. Once high tech, now low tech, with a few survivors, with a poor port. It lived on mining, run by a company, built in stacked containers, joined by long ore conveyors and haul roads. It fell by orbit filling with wreckage, on launch day, about 110 years ago, and is mending, slowly. Mood: The Water Tax; in one region, False Spring. Still running: furnaces banked and still hot. Belief: nothing in common. Now: lone hermits. Features: buttes on skirts of scree, a stopped train on every line, huge shapes scraped into the plain. Danger: unstable wrecks, failing seals, collapsing floors and rusted rigging. Life: swollen, fused and wrongly coloured growth, static-charged nesters. Sky: a giant filling the sky, a thin iron drizzle, ochre and slag. Sound: wind at every opening. Marks: the ghosts of dead brands. Places: EMP 38, SQT 29, SCV 26, GNG 6. Orbit reads: debris wrecks echo:lockin echo:last_train echo:fever_jungle.
 
-**9.** an ice moon, thin air, frozen, water locked in ice, near the core. Land: rift valleys and slabs and ice plains; a moon of a giant. Never settled. Mood: no strong mood. Now: something listening, Kessari clans. Features: a chain of sinkholes. Danger: scalding vents. Life: no plants, almost nothing alive. Sky: a giant filling the sky, big angry storm towers, ochre and slag. Sound: wind at every opening. Marks: no marks at all. Places: EMP 74, WRP 26. Orbit reads: relays.
+**9.** an ice moon, thin air, frozen, water locked in ice, near the core. Land: rift valleys and slabs and ice plains; a moon of a giant. Never settled. Mood: no strong mood. Now: something listening, Kessari clans. Features: great falls off an escarpment. Danger: lightning. Life: no plants, almost nothing alive. Sky: double sunsets, big angry storm towers, ochre and slag. Sound: wind at every opening. Marks: no marks at all. Places: EMP 74, WRP 26.
 
-**10.** a dead world, thin air, mild and dry, on the quiet rim. Land: open plains and basalt plains. Once high tech, now low tech, with nobody left, with a poor port. It lived on carrying people across the world, run by the army, built in earth-sheltered mounds, joined by every road running to one port. It fell by famine, over months and decades, about 170 years ago, and is still in ruins, with a scar of walls going up in one region. Mood: The Test Range; in one region, The Long Queue. Still running: trams and trains on empty loops. Belief: nothing in common. Now: roving gangs. Features: an active volcano on the horizon, a vast thing never finished, a mannequin town built to be destroyed. Danger: unstable wrecks, mines and unexploded ordnance. Life: no plants, almost nothing alive. Sky: a light blinking on the moon's dark side, calm settled weather, soot grey and signal red. Sound: radio static that almost sounds like a voice. Marks: painted house marks. Places: EMP 82, MCH 18. Orbit reads: traffic beacon echo:hunger_roads echo:walked_out echo:last_train.
+**10.** a city-covered world, open breathable air, mild with rivers and lakes, on the quiet rim. Land: open plains and river valleys. Once high tech, now low tech, with nobody left, with a poor port. It lived on carrying people across the world, run by the army, built in earth-sheltered mounds, joined by a dense rail web. It fell by famine, over months and decades, about 170 years ago, and is still in ruins, with a scar of walls going up in one region. Mood: The Test Range; in one region, Hush. Still running: trams and trains on empty loops. Belief: nothing in common. Now: roving gangs. Features: a chain of sinkholes, a ticket booth round something far older, a mannequin town built to be destroyed. Danger: failing seals, nest rooms. Life: forest through every ruin, birds repeating sounds of generations ago. Sky: a light blinking on the moon's dark side, calm settled weather, pastels under moss. Sound: near silence. Marks: painted house marks. Places: EMP 75, MCH 14, NST 11. Orbit reads: traffic beacon echo:hunger_roads echo:walked_out echo:last_train.
 
-**11.** a scorched world, no air, scorching and bone dry, on the quiet rim. Land: basalt plains and striped badlands; a moon of a giant. Once mid tech, now mid tech, with settled country, with a working port. It lived on furnaces and heavy industry, run by mind-machines, built in clean corporate blocks, joined by pipelines across the land. It fell by the young leaving, over months and decades, within a generation, after holding on, and is mending, slowly, with a scar of a sickness of sleep in one region. Mood: Lamplight. Still running: clerk machines still processing forms. Belief: counting nights and lights in the sky. Now: nobody new. Features: makeshift launch rails along the shore. Danger: radiation zones. Life: crystal growing like plants, almost nothing alive. Sky: a light blinking on the moon's dark side, no weather, chrome and rust. Sound: a soft spacious drone. Marks: gang trophies and spikes. Places: EMP 40, SQT 28, SLP 11, SCV 10. Orbit reads: stations traffic beacon.
+**11.** a scorched world, no air, scorching and bone dry, on the quiet rim. Land: basalt plains and striped badlands; a moon of a giant. Once mid tech, now mid tech, with settled country, with a working port. It lived on furnaces and heavy industry, run by mind-machines, built in clean corporate blocks, joined by pipelines across the land. It fell by nobody maintaining it, over months and decades, within a generation, after holding on, and is still in ruins, with a scar of a sickness of sleep in one region. Mood: Foundry Belt. Still running: cleaners and maintenance machines. Belief: tending the old dead before the living. Now: nobody new. Features: makeshift launch rails along the shore. Danger: unstable wrecks. Life: crystal growing like plants, almost nothing alive. Sky: a light blinking on the moon's dark side, no weather, soot grey and signal red. Sound: a low industrial drone. Marks: gang trophies and spikes. Places: EMP 31, SCV 21, SQT 13, SLP 13. Orbit reads: traffic beacon echo:foundry_belt.
 
-**12.** a city-covered world, thin air, mild with rivers and lakes, on the quiet rim. Land: open plains and river valleys. Once high tech, now low tech, with a few survivors, with no port at all. It lived on carrying people across the world, run by a company, built in sealed modules and airlocks, joined by long ore conveyors and haul roads. It fell by famine, over months and decades, within a generation, after holding on, and is still in ruins, with a scar of chemical war in one region. Mood: no strong mood. Still running: nothing. Belief: keeping one lamp lit in every town. Now: lone hermits. Features: wind turbines tuned to sing, wreck fields from old wars. Danger: mines and unexploded ordnance. Life: deep canopy, migrating flocks that no longer know the way. Sky: a light blinking on the moon's dark side, ash fall, beige and slate. Sound: an eerie thin drone. Marks: traveller chalk that means real things. Places: EMP 51, SCV 29, SQT 7, NST 7. Orbit reads: traffic wrecks beacon echo:lamplight echo:last_train echo:lockin.
+**12.** a world buried in other people's waste, thin air, mild and dry, on the quiet rim. Land: open plains and rolling hills. Once high tech, now low tech, with a few survivors, with no port at all. It lived on carrying people across the world, run by a company, built in sealed modules and airlocks, joined by long ore conveyors and haul roads. It fell by famine, over months and decades, within a generation, after holding on, and is still in ruins, with a scar of chemical war in one region. Mood: no strong mood. Still running: nothing. Belief: keeping one lamp lit in every town. Now: lone hermits. Features: mountains of dumped waste, ships left high and dry on a plain. Danger: crossfire. Life: scrub and few trees, slow floating fliers. Sky: a light blinking on the moon's dark side, ash fall, grey stone and brass. Sound: an eerie thin drone. Marks: traveller chalk that means real things. Places: EMP 51, SCV 29, SQT 7, NST 7. Orbit reads: traffic beacon echo:lamplight echo:last_train echo:lockin.
 
-**13.** a canyon world, thin air, mild and dry, in the outer arms. Land: mesas and striped badlands. Once mid tech, now low tech, with nobody left, with no port at all. It lived on orchards and pressing, run by mind-machines, built in stacked containers, joined by toll roads between walled places. It fell by factories eating the land, over months and decades, about 110 years ago, and is still in ruins. Mood: no strong mood. Still running: nothing. Belief: nothing in common. Now: Reaver salvage crews, Kessari clans. Features: a stopped train on every line. Danger: night predators. Life: succulents and oasis palms, almost nothing alive. Sky: a light blinking on the moon's dark side, calm settled weather, soot grey and signal red. Sound: wind at every opening. Marks: plain pictogram plates. Places: EMP 66, NST 18, MCH 16. Orbit reads: pirates relays beacon echo:last_train.
+**13.** a canyon world, thin air, mild and dry, in the outer arms. Land: mesas and striped badlands. Once mid tech, now low tech, with nobody left, with no port at all. It lived on orchards and pressing, run by a syndicate, built in stacked containers, joined by toll roads between walled places. It fell by every plant failing at once, in the dead of night, about 110 years ago, and is still in ruins. Mood: no strong mood. Still running: nothing. Belief: nothing in common. Now: roving gangs, Kessari clans. Features: a stopped train on every line. Danger: night predators. Life: succulents and oasis palms, almost nothing alive. Sky: a light blinking on the moon's dark side, calm settled weather, soot grey and signal red. Sound: wind at every opening. Marks: plain pictogram plates. Places: EMP 62, NST 15, MCH 13, MUT 6. Orbit reads: beacon echo:last_train.
 
-**14.** an oasis world, open breathable air, hot and dry, in the outer arms. Land: a lake district and rocky desert. Once mid tech, now low tech, with a few survivors, with a working port. It lived on pumping and refining fuel, run by a few great houses, built in earth-sheltered mounds, joined by cart tracks and timber bridges. It fell by money ceasing to mean anything, on an ordinary evening, dinner on the table, about 110 years ago, and is barely touched. Mood: no strong mood. Still running: long-life lamps in empty rooms. Belief: nothing in common. Now: a Meridian remnant. Features: huge shapes scraped into the plain. Danger: sinkholes. Life: succulents and oasis palms, something using web lines as roads. Sky: several moons, ash fall, steam and pink-white. Sound: a low industrial drone. Marks: faction sigils. Places: EMP 36, SQT 30, SCV 17, FAC 12. Orbit reads: stations traffic echo:hush_suburbs. Rare break: phase.spared.
+**14.** an oasis world, open breathable air, hot and dry, in the outer arms. Land: a lake district and rocky desert. Once mid tech, now low tech, with a few survivors, with a working port. It lived on pumping and refining fuel, run by a few great houses, built in earth-sheltered mounds, joined by cart tracks and timber bridges. It fell by money ceasing to mean anything, on an ordinary evening, dinner on the table, about 110 years ago, and is barely touched. Mood: no strong mood. Still running: long-life lamps in empty rooms. Belief: nothing in common. Now: a Meridian remnant. Features: yards of neatly dismantled weapons. Danger: sinkholes. Life: succulents and oasis palms, grazers that lick at ore seams. Sky: several moons, ash fall, steam and pink-white. Sound: a low industrial drone. Marks: faction sigils. Places: EMP 35, SQT 29, SCV 17, FAC 11. Orbit reads: traffic echo:hush_suburbs. Rare break: phase.spared.
 
-**15.** a tundra world, thin air, cold with frozen lakes, on the quiet rim. Land: rolling hills and open steppe. Once high tech, now low tech, with scattered outposts, with no port at all. It lived on breaking ships and scrap, run by its guilds, built in sealed modules and airlocks, joined by pipelines across the land. It fell by civil war, over months and decades, within a generation, after holding on, and is still in ruins. Mood: Trench Moon. Still running: sentries still guarding. Belief: holding inherited places in a queue that hasn't moved. Now: nobody new. Features: crystal flowers across the plains, dead war machines lying in drifts, a whole colony ship standing on the ground. Danger: spore bursts, mines and unexploded ordnance, ambush plants. Life: crystal growing like plants, cliff-nesting fliers. Sky: an ordinary sky, a season of slow drifting seeds, dead neon. Sound: far guns or something like them. Marks: banners and painted fists. Places: EMP 41, SCV 18, MCH 13, GNG 12. Orbit reads: stations echo:glass_garden.
+**15.** a tundra world, thin air, cold with frozen lakes, on the quiet rim. Land: rolling hills and open steppe. Once high tech, now low tech, with scattered outposts, with no port at all. It lived on breaking ships and scrap, run by a few great houses, built in sealed modules and airlocks, joined by pipelines across the land. It fell by a machine uprising, in the off-season, everything closed for winter, within a generation, after holding on, and is still in ruins. Mood: Lamplight. Still running: sentries still guarding. Belief: stopping to look up at the hour horn. Now: nobody new. Features: glowing fungus in collapsed caves, yards of neatly dismantled weapons, a single gun the size of a mountain range. Danger: corrosion, armed machines still on post, night predators. Life: crystal growing like plants, animals from many worlds breeding together. Sky: an ordinary sky, a season of slow drifting seeds, prismatic edges. Sound: wind chimes and tuned turbines. Marks: hand-painted route arrows. Places: EMP 41, MCH 25, SQT 12, SCV 12. Orbit reads: echo:decommissioned echo:closed_season.
 
-**16.** a steppe world, open breathable air, mild and dry, in the outer arms. Land: open plains and river valleys. Once high tech, now high tech, with nobody left, with a working port. It lived on schools and colleges, run by a company, built in clean corporate blocks, joined by skyways and ring roads. It fell by everyone leaving calmly at once, on the day a treaty was signed, about 110 years ago, and is still in ruins. Mood: Clockwork Hours. Still running: timers: barriers, sprinklers and shift bells for no one. Belief: nothing in common. Now: nobody new. Features: giant roadside statues and shaped buildings. Danger: armed machines still on post, spore bursts. Life: scrub and few trees, herds and their hunters. Sky: several moons, dust storms, ash grey and brown. Sound: far guns or something like them. Marks: gang trophies and spikes. Places: EMP 66, MCH 21, NST 13. Orbit reads: stations echo:library_towns echo:school_holidays echo:peace_treaty.
+**16.** a steppe world, open breathable air, mild and dry, in the outer arms. Land: open plains and river valleys. Once high tech, now high tech, with nobody left, with a working port. It lived on schools and colleges, run by a company, built in clean corporate blocks, joined by skyways and ring roads. It fell by a slide into barbarism, over months and decades, about 110 years ago, and is still in ruins. Mood: Sentry World. Still running: timers: barriers, sprinklers and shift bells for no one. Belief: nothing in common. Now: nobody new. Features: a forest of radio masts. Danger: armed machines still on post, spore bursts. Life: scrub and few trees, herds and their hunters. Sky: several moons, dust storms, steel blue. Sound: far guns or something like them. Marks: gang trophies and spikes. Places: EMP 53, MCH 28, NST 16, HSK 3. Orbit reads: echo:library_towns.
 
-**17.** a storm world, open breathable air, mild with rivers and lakes, on the quiet rim. Land: striped badlands and mountain ranges. Never settled. Mood: no strong mood. Now: nobody new. Features: a chain of sinkholes. Danger: radiation zones, quakes, burning ground. Life: swollen, fused and wrongly coloured growth, cliff-nesting fliers. Sky: one big moon, mist at dawn, cold violet light. Sound: an eerie thin drone. Marks: glyphs nobody can read. Places: EMP 72, NST 28.
+**17.** a storm world, open breathable air, mild with rivers and lakes, on the quiet rim. Land: striped badlands and mountain ranges. Never settled. Mood: no strong mood. Now: nobody new. Features: a chain of sinkholes. Danger: radiation zones, quakes, burning ground. Life: swollen, fused and wrongly coloured growth, mutants. Sky: one big moon, mist at dawn, cold violet light. Sound: an eerie thin drone. Marks: glyphs nobody can read. Places: EMP 72, NST 28. Orbit reads: echo:mutant_world echo:fever_jungle.
 
-**18.** a rainforest world, open breathable air, hot and steaming, in the inner arms. Land: river deltas and wetlands. Once high tech, now low tech, with nobody left, with a large port. It lived on garrisons and arsenals, run by a civil service, built in pastel estates of identical houses, joined by a web of highways. It fell by a toxic haze from a thousand chimneys, over months and decades, about 170 years ago, and is still in ruins, with a scar of a sickness of sleep in one region. Mood: Foundry Belt; in one region, The Long Queue. Still running: a great horn sounding once a day. Belief: nothing in common. Now: nobody new. Features: pylon lines thick as hedges. Danger: night predators. Life: mangrove, reed and moss, blind cave crawlers. Sky: a tiny savage point of sun, long gold evenings, cold violet light. Sound: a horn across the region once a day. Marks: stamped numbered plates. Places: EMP 66, SLP 19, NST 15. Orbit reads: yards stations traffic patrol fleet_parked.
+**18.** a rainforest world, open breathable air, hot and steaming, in the inner arms. Land: river deltas and wetlands. Once high tech, now low tech, with nobody left, with a large port. It lived on garrisons and arsenals, run by a civil service, built in pastel estates of identical houses, joined by a web of highways. It fell by the star flaring, on the day before everything opened, about 170 years ago, and is still in ruins, with a scar of a sickness of sleep in one region. Mood: The Lean; in one region, The Long Queue. Still running: a great horn sounding once a day. Belief: nothing in common. Now: nobody new. Features: mountains of dumped waste. Danger: night predators. Life: mangrove, reed and moss, things that wear wrecks as shells. Sky: a tiny savage point of sun, long gold evenings, ash grey and brown. Sound: a horn across the region once a day. Marks: stamped numbered plates. Places: EMP 60, SLP 15, NST 12, WRP 9. Orbit reads: yards traffic patrol.
 
-**19.** a cratered moon, no air, mild by day, waterless, in the outer arms. Land: rilles and low ridges and crater fields; low gravity, days of a few hours. Never settled. Mood: no strong mood. Now: a Reaver capital ship overhead. Features: jagged spires and volcanic necks, wreck fields from old wars, ships that came down here. Danger: vacuum. Life: no plants, rare things adapted to vacuum. Sky: double sunsets, no weather, black and hard white. Sound: near silence. Marks: glyphs nobody can read. Places: EMP 100. Orbit reads: wrecks pirates.
+**19.** a cratered moon, no air, mild by day, waterless, in the outer arms. Land: rilles and low ridges and crater fields; low gravity, days of a few hours. Never settled. Mood: no strong mood. Now: a Reaver capital ship overhead. Features: jagged spires and volcanic necks, wreck fields from old wars, ships that came down here. Danger: glare. Life: no plants, rare things adapted to vacuum. Sky: double sunsets, no weather, black and hard white. Sound: near silence. Marks: glyphs nobody can read. Places: EMP 100. Orbit reads: wrecks.
 
-**20.** a tundra world, open breathable air, cold with frozen lakes, in the outer arms. Land: open steppe and rolling hills; strong seasons, cool amber light. Once mid tech, now mid tech, with a few survivors, with a working port. It lived on sealed greenhouse farming, run by an alien regime, built in brick terraces, joined by every road running to one port. It fell by plague, on an ordinary evening, dinner on the table, about 170 years ago, and is still in ruins. Mood: no strong mood. Still running: nothing. Belief: sure the outside air is death. Now: keepers who never left, pale people from below. Features: a forest of radio masts. Danger: quakes, gravity pockets, mines and unexploded ordnance. Life: grass and broadleaf, hunters that won't cross light. Sky: harmless bright meteor nights, mist at dawn, amber and leaf-red. Sound: a soft spacious drone. Marks: two sets of flags on the same ruins. Places: EMP 47, SCV 16, SQT 15, NST 9. Orbit reads: stations echo:mercy.
+**20.** a tundra world, open breathable air, cold with frozen lakes, in the outer arms. Land: open steppe and rolling hills; strong seasons, cool amber light. Once mid tech, now mid tech, with a few survivors, with a working port. It lived on sealed greenhouse farming, held by a foreign power, built in brick terraces, joined by a dense rail web. It fell by hired guns taking the cities, on an ordinary evening, dinner on the table, about 170 years ago, and is still in ruins. Mood: no strong mood. Still running: nothing. Belief: sure the outside air is death. Now: a foreign occupation force, keepers who never left. Features: a forest of radio masts. Danger: quakes, gravity pockets, mines and unexploded ordnance. Life: grass and broadleaf, creatures sorting ruin litter into displays. Sky: harmless bright meteor nights, mist at dawn, amber and leaf-red. Sound: a soft spacious drone. Marks: signs gone blank. Places: EMP 38, SCV 15, GNG 13, FAC 13. Orbit reads: patrol echo:mercy.
 
 <!-- roll results end -->
 
