@@ -27,7 +27,7 @@ public sealed class RoomAir
     static double Ease(double from, double to, double dt, double tau) => tau <= 0 ? to : to + (from - to) * Math.Exp(-dt / tau);
 
     /// <summary>Catches up to the clock: powered, toward comfortable; off, held, then toward the outside.</summary>
-    public void Advance(double clock, bool powered, double outsideC, double outsideO2, SliceRules.ClimateRules rules)
+    public void Advance(double clock, bool powered, double outsideC, double outsideO2, PlanetSurface.World.ClimateRules rules)
     {
         double dt = Math.Max(0, clock - _clock);
         _clock = clock;

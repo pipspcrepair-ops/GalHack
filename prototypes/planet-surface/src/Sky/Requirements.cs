@@ -8,8 +8,8 @@ namespace PlanetSurface.Skies;
 /// <summary>
 /// What a system must hold, as data any system can carry into the one generator (<see cref="StarSystem.Generate"/>; T2.9). A fact
 /// it fixes is fixed before the roll; every fact it leaves out is rolled as for any system. <see cref="StarSystem.Meets"/> says
-/// whether a system holds them. The start's set (<see cref="Start"/>) is the one carried today: a new game's star is found by its
-/// search half (<see cref="Stars"/>, <see cref="Depth"/>), and its system is generated carrying it.
+/// whether a system holds them. A new game's set (<see cref="Start"/>) fixes nothing of the system: its search half
+/// (<see cref="Stars"/>, <see cref="Depth"/>) is where the start's search looks, and its places are the start world's.
 /// </summary>
 public sealed record Requirements
 {
@@ -33,7 +33,7 @@ public sealed record Requirements
     public static readonly Requirements None = new();
 
     /// <summary>
-    /// The places its anchor's ground must hold (<see cref="PlaceWant"/>), each set down by its family's own rule before the plan's
+    /// The places its start world's ground must hold (<see cref="PlaceWant"/>; the body its start is on, PlanetSurface.World.StartPlace), each set down by its family's own rule before the plan's
     /// (one whose rule needs what stands, siting buried, after them), in this order, round the landing site. The world's roll and
     /// plan draw nothing for them; the plan's places keep clear of them, and what is planned round the places (roads, a city,
     /// strikes, ruins) takes them as any place. One that cannot stand fails the build by name.
@@ -41,18 +41,19 @@ public sealed record Requirements
     public PlaceWant[] Places { get; init; } = Array.Empty<PlaceWant>();
 
     /// <summary>
-    /// A new game's start (DESIGN, docs/solar-systems.md section 8): a G or K star at <paramref name="depth"/> (the rim unless a
-    /// new game asked for deeper), its anchor the chosen kind (any its star suits when null), airless if <paramref name="vacuum"/>
-    /// or barren and with its kind's air if not, the chosen size; and the sleepers' bunker, where every
-    /// sleeper wakes (the start's one want: sleeper_bunker).
+    /// A new game's start (DESIGN, docs/solar-systems.md section 8): searched for at <paramref name="depth"/> (the rim unless a new
+    /// game asked for deeper), its system and its world fixed in nothing (decisions.md: a start world is an ordinary world, which the
+    /// search picks and nothing makes); and the sleepers' bunker, where every sleeper wakes (the start's one want: sleeper_bunker).
+    /// A test or a custom start fixes more onto it (kind, air, size, star), each a requirement before the roll.
     /// </summary>
-    public static Requirements Start(Archetype? archetype, int? variant, bool vacuum, int widthKm, float depth) => new()
-    {
-        Stars = new[] { StarKind.YellowDwarf, StarKind.OrangeDwarf }, Depth = depth,
-        Archetype = archetype, Variant = archetype == null ? null : variant, Airless = vacuum || archetype == Planets.Gen.Archetype.Barren,
-        WidthKm = widthKm,
-        Places = new[] { Bunker },
-    };
+    public static Requirements Start(float depth) => new() { Depth = depth, Places = new[] { Bunker } };
+
+    /// <summary>
+    /// This set with its anchor's kind fixed (a test's or a custom start, before the roll), with its kind's air: none on barren, its
+    /// own on the rest. A null kind fixes nothing.
+    /// </summary>
+    public Requirements OfKind(Archetype? kind, int variant) =>
+        kind is { } k ? this with { Archetype = k, Variant = variant, Airless = k == Planets.Gen.Archetype.Barren } : this;
 
     /// <summary>The start's one want: the sleepers' bunker, sited by its family's rule (siting buried).</summary>
     public static readonly PlaceWant Bunker = new("sleeper_bunker");

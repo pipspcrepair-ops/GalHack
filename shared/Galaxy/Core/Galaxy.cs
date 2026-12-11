@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace GalHack.Stars;
@@ -215,10 +216,7 @@ public sealed class Galaxy
         return best;
     }
 
-    /// <summary>How far a place lies across from the nearest spiral arm, as a share of the arm's width: 0 on its centre line, past 1 in the gap.</summary>
-    public float ArmShare(Vector3 p) => GalaxyGen.ArmShare(this, p);
-
-    /// <summary>A home's most share of an arm's width off its centre line: well inside the arm, never the gap beside it.</summary>
+    /// <summary>A rim nebula's most share of an arm's width off its centre line: well inside the arm, never the gap beside it.</summary>
     public const float TipShare = 0.6f;
 
     /// <summary>Where the arms end, out on the rim (depth 0), and the core's edge (depth 1), ly from the centre.</summary>
@@ -240,40 +238,34 @@ public sealed class Galaxy
     public static string Band(float depth) => depth < 0.25f ? "RIM" : depth < 0.5f ? "OUTER" : depth < 0.8f ? "INNER" : "CORE";
 
     /// <summary>
-    /// A star for a set's search (T2.9): one of <paramref name="kinds"/> (any when empty), out of the satellites and clear of the
-    /// hole, as near <paramref name="depth"/> as there is one (0 the rim, the arms' outer tips; design: every game begins on a border
-    /// world unless a new game asks for deeper). The band round that depth widens from 0.02 until something fits, and in it the
-    /// first that do: inside an arm with neighbours in jump reach; then with a neighbour; then any. <paramref name="key"/> (the
-    /// game's seed) picks among them, so the same seed always finds the same star. <paramref name="skip"/>: the candidates passed
-    /// over first (a start whose world is no start, its search's next), each found by the same search among the stars left.
+    /// The stars of a set's search (T2.9), in the order it takes them: each one of <paramref name="kinds"/> (any when empty), out of
+    /// the satellites and clear of the hole, as near <paramref name="depth"/> as there is one (0 the rim, the arms' outer tips; design:
+    /// every game begins on a border world unless a new game asks for deeper). The band round that depth widens from 0.02 as its stars
+    /// are taken, and in it <paramref name="key"/> (the game's seed) picks the next, so the same seed always walks the same stars. It
+    /// checks nothing else of a star: what a start needs of its world is the start's to check (<c>StartPlace</c>).
     /// </summary>
-    public int Find(StarKind[] kinds, float depth, ulong key, int skip = 0)
+    public IEnumerable<int> Search(StarKind[] kinds, float depth, ulong key)
     {
-        var passed = new HashSet<int>();
-        for (int k = 0; ; k++)
+        var left = new List<int>();
+        foreach (ref readonly Star s in Stars.AsSpan())
+            if ((kinds.Length == 0 || Array.IndexOf(kinds, s.Kind) >= 0) && s.Region != Region.Satellite && Vector3.Distance(s.Position, Hole.Position) > Heart.Reach) left.Add(s.Id);
+        if (left.Count == 0) throw new InvalidOperationException($"galaxy {Seed} has no star of {string.Join(", ", kinds)}");
+        ulong pick = Mix.Hash(key ^ 0x46494E44);
+        for (float within = 0.02f; left.Count > 0; within *= 2f)
         {
-            int star = Find(kinds, depth, key, passed);
-            if (k == skip) return star;
-            passed.Add(star);
+            var near = left.FindAll(id => MathF.Abs(DepthOf(id) - depth) <= within);
+            while (near.Count > 0)
+            {
+                int star = near[(int)(pick % (ulong)near.Count)];
+                near.Remove(star);
+                left.Remove(star);
+                yield return star;
+            }
         }
     }
 
-    int Find(StarKind[] kinds, float depth, ulong key, HashSet<int> passed)
-    {
-        var mine = new List<int>();
-        foreach (ref readonly Star s in Stars.AsSpan())
-            if ((kinds.Length == 0 || Array.IndexOf(kinds, s.Kind) >= 0) && s.Region != Region.Satellite && Vector3.Distance(s.Position, Hole.Position) > Heart.Reach && !passed.Contains(s.Id)) mine.Add(s.Id);
-        if (mine.Count == 0) throw new InvalidOperationException($"galaxy {Seed} has no star of {string.Join(", ", kinds)}{(passed.Count > 0 ? $" past the {passed.Count} passed over" : "")}");
-        int Pick(List<int> list) => list[(int)(Mix.Hash(key ^ 0x46494E44) % (ulong)list.Count)];
-        for (float within = 0.02f; ; within *= 2f)
-        {
-            var near = mine.FindAll(id => MathF.Abs(DepthOf(id) - depth) <= within);
-            var fits = near.FindAll(id => ArmShare(Stars[id].Position) <= TipShare && Neighbours(id).Count >= 4);
-            if (fits.Count == 0) fits = near.FindAll(id => Neighbours(id).Count >= 1);
-            if (fits.Count == 0 && within >= 1f) fits = near;
-            if (fits.Count > 0) return Pick(fits);
-        }
-    }
+    /// <summary>The first star of a set's search (<see cref="Search"/>).</summary>
+    public int Find(StarKind[] kinds, float depth, ulong key) => Search(kinds, depth, key).First();
 }
 
 /// <summary>

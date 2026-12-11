@@ -39,6 +39,8 @@
     <Compile Include="..\weather\src\Model\**\*.cs" />
     <Compile Include="..\weather\src\Forces\**\*.cs" />
     <Compile Include="..\weather\src\Glue.cs" />
+    <!-- The body's rules: the breathing rule a world is read against (World/WorldRules.cs), as the game reads it. -->
+    <Compile Include="..\survival-vitals\src\Model\**\*.cs" />
     <Compile Include="..\poi-generator\src\Gen\**\*.cs" />
     <Compile Include="..\poi-generator\src\View\MeshBuild.cs" />
     <!-- Light colour and animation, shared with the player's light blocks: the POI generator's lights read it. -->

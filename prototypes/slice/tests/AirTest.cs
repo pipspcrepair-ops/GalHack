@@ -316,12 +316,13 @@ public partial class AirTest : Node
     /// </summary>
     static void Spread(WorldChoice run, Random rng)
     {
+        var (kind, variant) = run.Type;
         var lines = new List<string>();
         bool spread = true;
         for (int c = 0; c < PlanetSpec.Widths.Length; c++)
         {
             var (lo, hi) = PlanetSpec.AirThicknessRanges[c];
-            float[] t = Enumerable.Range(0, 40).Select(_ => PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), run.Archetype, run.Variant, PlanetSpec.Widths[c], airless: false).Air.Thickness).ToArray();
+            float[] t = Enumerable.Range(0, 40).Select(_ => PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), kind, variant, PlanetSpec.Widths[c], airless: false).Air.Thickness).ToArray();
             bool inside = t.All(x => x >= lo && x <= hi), wide = t.Max() - t.Min() >= 0.6f * (hi - lo) && t.Distinct().Count() >= 30;
             spread &= inside && wide;
             lines.Add($"{PlanetSpec.Widths[c]} km {t.Min():F2} to {t.Max():F2} ({t.Distinct().Count()} values) in {lo:F2} to {hi:F2}");
@@ -336,9 +337,10 @@ public partial class AirTest : Node
     /// </summary>
     static void FromTheRecord(WorldChoice run, Random rng)
     {
+        var (kind, variant) = run.Type;
         PlanetSpec rolled = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), Archetype.Ice, 0);
         PlanetSpec spec = rolled with { Modifiers = rolled.Modifiers | Modifier.Cratered, Air = new Planets.Gen.Air(AirKind.Thin, 1f) };
-        var rules = new Slice.Surface.WorldRules(spec, GameData.Shared.Rules.Climate);
+        var rules = new PlanetSurface.World.WorldRules(spec, GameData.Shared.Rules.Climate);
         WorldConditions living = WorldConditions.Of(spec);
         SkySystem sky = SkySystem.For(spec);
         GalHack.Music.DroneMood mood = MusicScenes.MoodOf(spec);
@@ -346,9 +348,9 @@ public partial class AirTest : Node
             $"an ice world whose record has air, its ground cratered, has that air to every reader: airless {spec.Airless}, oxygen {rules.Oxygen:F0}%, thickness at sea level {rules.ThicknessAt(0, 1060):F2}, creatures' vacuum {living.Vacuum}, sky density {sky.Density:F2}, music {mood}");
 
         // The air thins with height over the world's own sea level, as its record stands it (staged 50 m up).
-        PlanetSpec aired = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), run.Archetype, run.Variant, airless: false);
+        PlanetSpec aired = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), kind, variant, airless: false);
         PlanetSpec high = aired with { Sea = aired.Sea with { Level = 50f } };
-        var highRules = new Slice.Surface.WorldRules(high, GameData.Shared.Rules.Climate);
+        var highRules = new PlanetSurface.World.WorldRules(high, GameData.Shared.Rules.Climate);
         double atSea = highRules.ThicknessAt(50, 1060);
         Check(Math.Abs(atSea - high.Air.Thickness) < 1e-4,
             $"a world whose record stands its sea 50 m up has its full air there: {atSea:F4} thick at 50 m against its {high.Air.Thickness:F4}");
@@ -358,9 +360,9 @@ public partial class AirTest : Node
         for (int c = 0; c < PlanetSpec.Widths.Length && rises == null; c++)
             for (int i = 0; i < 40 && rises == null; i++)
             {
-                PlanetSpec rolledAny = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), run.Archetype, run.Variant, PlanetSpec.Widths[c], airless: false);
+                PlanetSpec rolledAny = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), kind, variant, PlanetSpec.Widths[c], airless: false);
                 PlanetSpec any = rolledAny with { Sea = rolledAny.Sea with { Level = (float)(rng.NextDouble() * 50) } };
-                var anyRules = new Slice.Surface.WorldRules(any, GameData.Shared.Rules.Climate);
+                var anyRules = new PlanetSurface.World.WorldRules(any, GameData.Shared.Rules.Climate);
                 double last = double.MaxValue;
                 for (double h = any.Sea.Level - 100; h <= 1060 && rises == null; h += 0.25)
                 {
@@ -447,14 +449,14 @@ public partial class AirTest : Node
     /// </summary>
     static void Comfortable()
     {
-        Game.SliceRules.ClimateRules climate = GameData.Shared.Rules.Climate;
+        PlanetSurface.World.ClimateRules climate = GameData.Shared.Rules.Climate;
         climate.ColdestC = climate.HottestC = 30;
     }
 
     /// <summary>Holds the sleeper's head at a height with the climate shifted so the air there is felt at a temperature (the weather's, the day's and the height's own changes allowed for).</summary>
     IEnumerable<int> FeltAt(float head, double c)
     {
-        Game.SliceRules.ClimateRules climate = GameData.Shared.Rules.Climate;
+        PlanetSurface.World.ClimateRules climate = GameData.Shared.Rules.Climate;
         for (int pass = 0; pass < 3; pass++)
         {
             foreach (int x in HeadAt(head, 6)) yield return x;

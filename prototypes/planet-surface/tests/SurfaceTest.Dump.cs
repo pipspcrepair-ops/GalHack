@@ -41,7 +41,7 @@ public partial class SurfaceTest
                 BuildContext context;
                 if (mode == "start")
                 {
-                    StartPlace place = StartPlace.Of(spec.Seed, PlanetSurface.Skies.Requirements.Start(spec.Archetype, spec.Variant, false, spec.WidthKm, 0f));
+                    StartPlace place = StartPlace.Of(spec.Seed, PlanetSurface.Skies.Requirements.Start(0f).OfKind(spec.Archetype, spec.Variant) with { WidthKm = spec.WidthKm });
                     (spec, context) = (place.Body.Spec, place.Context(force));
                 }
                 else context = new BuildContext { Force = force };

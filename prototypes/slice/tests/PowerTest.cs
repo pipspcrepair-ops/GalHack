@@ -336,9 +336,11 @@ public partial class PowerTest : Node
         for (int t = 0; t < 600 && v.Powered; t++) yield return 0;
         bool dark = !v.Powered;
         foreach (int x in _drive.Wait(45)) yield return x;
-        float fell = top - Height(v);
+        float fell = top - Height(v), g = _game.Zone.Physics.Zone.Strength, freeFall = g * 0.75f * 0.75f / 2;
         Check(dark && !v.View.Powered && v.Power.ChargeMJ == 0, "its capacitor empty and no fuel: no power, its lights dark");
-        Check(fell > 1.5f && v.Body.Velocity.Y < -3f && v.Flight.Throttle.All(th => th == 0f), $"it loses thrust and falls: {fell:F1} m in 0.75 s, {-v.Body.Velocity.Y:F1} m/s down, its thrusters idle");
+        // Its world's own gravity: a falling Skiff covers half of free fall's drop and gains 40% of its speed or more.
+        Check(fell > freeFall * 0.5f && v.Body.Velocity.Y < -g * 0.75f * 0.4f && v.Flight.Throttle.All(th => th == 0f),
+            $"it loses thrust and falls under its world's gravity: {fell:F1} m in 0.75 s ({freeFall:F1} in free fall at {g:F1} m/s²), {-v.Body.Velocity.Y:F1} m/s down, its thrusters idle");
         // Fuel back before it lands hard: the assist catches it.
         v.Storage.Add("energy-cell", 10);
         for (int t = 0; t < 300 && v.Body.Velocity.Y < -0.5f && !v.Controller.Frozen; t++) yield return 0;
@@ -371,8 +373,10 @@ public partial class PowerTest : Node
         foreach (ItemDef f in data.Power.Fuels) v.Storage.Remove(f.Id, v.Storage.Count(f.Id));
         v.Power.BurningUnits = 0;
         v.Power.ChargeMJ = 0; // STAGING: run dry
-        foreach (int x in _drive.Wait(120)) yield return x;
-        Check(!v.Powered && v.AboveGround < riding - 0.3f, $"run dry, the plates let it down onto the ground ({riding:F1} to {v.AboveGround:F1} m)");
+        // Two seconds of a 1 g fall, as long as the same drop takes under its world's own gravity.
+        float g = _game.Zone.Physics.Zone.Strength;
+        foreach (int x in _drive.Wait((int)(120 * MathF.Sqrt(GalHack.Physics.Units.StandardGravity / g)))) yield return x;
+        Check(!v.Powered && v.AboveGround < riding - 0.3f, $"run dry, the plates let it down onto the ground under its world's gravity ({riding:F1} to {v.AboveGround:F1} m at {g:F1} m/s²)");
         _game.Zone.Remove(v); // taken away with the sleeper still seated in it
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(SetOut(), "the rover taken away with the sleeper in its chair: they get up and are set out first, their body their own");

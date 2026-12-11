@@ -58,6 +58,9 @@ public partial class SystemsTest : Node
     /// <summary>The set each start system was generated carrying.</summary>
     static readonly Dictionary<StarSystem, Requirements> Sets = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The body each start is on: the anchor when its set fixes the world, else the search's first that it takes.</summary>
+    static readonly Dictionary<StarSystem, Orbiter> StartBodies = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>The worlds you can land on: planets and moons with ground.</summary>
     static IEnumerable<Orbiter> Landable(StarSystem s) => s.Bodies.Where(b => b.Spec != null);
 
@@ -67,12 +70,14 @@ public partial class SystemsTest : Node
         var daySeconds = new List<double>();
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(Systems)) // the run's start and more of its kind
         {
-            StarSystem system = Starts.SystemOf(world);
+            PlanetSurface.World.StartPlace start = Starts.Of(world);
+            StarSystem system = start.System;
             systems.Add(system);
             Sets[system] = world.Set;
+            StartBodies[system] = start.Body;
             daySeconds.Add(system.DayMinutes * 60.0);
         }
-        GD.Print($"({systems.Count} systems, {systems.Sum(s => Landable(s).Count())} worlds with ground; maps for the first {Mapped})");
+        GD.Print($"({systems.Count} systems round {StartBodies.Values.Select(b => b.Spec.Seed).Distinct().Count()} distinct start worlds, {systems.Sum(s => Landable(s).Count())} worlds with ground; maps for the first {Mapped})");
         MoonSpeeds(systems, daySeconds);
         Gravity(systems);
         Vacuum(systems);
@@ -149,7 +154,7 @@ public partial class SystemsTest : Node
             foreach (Orbiter b in Landable(s))
             {
                 worlds++;
-                float g = new Slice.Surface.WorldRules(b.Spec, Slice.Game.GameData.Shared.Rules.Climate).Gravity; // the world's own rules
+                float g = new PlanetSurface.World.WorldRules(b.Spec, Slice.Game.GameData.Shared.Rules.Climate).Gravity; // the world's own rules
                 // The owner's ladder (22 Nov): 8 km 0.2 g, 16 km 1 g, 32 km 2.2 g, 64 km 5 g, from the one table.
                 float want = 9.8f * (b.Spec.WidthKm switch { 8 => 0.2f, 16 => 1f, 32 => 2.2f, 64 => 5f, _ => float.NaN });
                 if (!(Math.Abs(g - want) < 1e-3f)) off++;
@@ -363,13 +368,18 @@ public partial class SystemsTest : Node
     void SunsAndGiants(List<StarSystem> systems)
     {
         int bigs = 0, small = 0, ground = 0, plain = 0, geoOnGround = 0;
+        var tiny = new SortedDictionary<string, int>();
         foreach (StarSystem s in systems)
         {
             double largest = Landable(s).Max(b => b.Radius);
             foreach (Orbiter b in s.Bodies.Where(b => b.Kind is OrbiterKind.Star or OrbiterKind.GasGiant))
             {
                 bigs++;
-                if (b.Radius <= StarSystem.LargestLandableRadius || b.Radius <= largest) small++;
+                // A sun is its kind's true size at the ruler (docs/solar-systems.md section 6): a neutron star's or a black hole's is
+                // smaller than a world, as a start under any star now meets; a giant is bigger than every world.
+                bool sun = b.Kind == OrbiterKind.Star, smaller = b.Radius <= StarSystem.LargestLandableRadius || b.Radius <= largest;
+                if (sun && smaller) tiny[s.Kind.ToString()] = tiny.GetValueOrDefault(s.Kind.ToString()) + 1;
+                if (sun ? Math.Abs(b.Radius - StarSystem.StarRadius(s.Kind)) > 1e-6 * b.Radius : smaller) small++;
                 if (b.Spec != null) ground++;
                 Geography g = b.Geography;
                 bool bands = b.Kind == OrbiterKind.GasGiant ? g is { BandCount: > 0 } : g != null;
@@ -377,7 +387,7 @@ public partial class SystemsTest : Node
             }
             geoOnGround += s.Bodies.Count(b => b.Spec != null && b.Geography != null);
         }
-        Check(small == 0, $"suns and giants: all {bigs} are bigger than the largest landable world ({StarSystem.LargestLandableRadius / 1000:F1} km radius) and than every world in their system ({small} were not)");
+        Check(small == 0, $"suns and giants: all {bigs} suns are their kind's true size and giants bigger than the largest landable world ({StarSystem.LargestLandableRadius / 1000:F1} km radius) and than every world in their system ({small} were not; suns smaller than a world: {(tiny.Count == 0 ? "none" : string.Join(", ", tiny.Select(kv => $"{kv.Value} {kv.Key}")))})");
         Check(ground == 0 && geoOnGround == 0, $"suns and giants: none has a surface to land on, and no world with ground wears a giant's bands ({ground} did, {geoOnGround} worlds)");
         Check(plain == 0, $"suns and giants: each has its bands, storms or spots ({plain} had none)");
     }
@@ -394,10 +404,10 @@ public partial class SystemsTest : Node
             if (heavy.Count == 0) without++;
             total += heavy.Count;
             foreach (Orbiter b in heavy) sizes[b.Spec.WidthKm] = sizes.GetValueOrDefault(b.Spec.WidthKm) + 1;
-            if (s.Home.Spec.HighGravity) heavyHome++;
+            if (StartBodies[s].Spec.HighGravity && Sets[s].WidthKm == null) heavyHome++; // provisional until the owner rules (12 Dec)
         }
         Check(without == 0, $"every system has a dangerous high-gravity world ({without} of {systems.Count} had none; {total} found, by size: {string.Join(", ", sizes.Select(p => $"{p.Key} km x{p.Value}"))})");
-        Check(heavyHome == 0, $"the start world itself is never the dangerous one ({heavyHome} were)");
+        Check(heavyHome == 0, $"the start world itself is never the dangerous one unless a size was asked for it ({heavyHome} were)");
     }
 
     // ---- 7. A start's moons are as any system rolls them -----------------------------------------------------

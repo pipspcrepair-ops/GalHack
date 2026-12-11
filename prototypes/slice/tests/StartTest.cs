@@ -305,7 +305,7 @@ public partial class StartTest : Node
         if (game.Bunker == null || game.Phase != Phase.Playing)
         {
             Fail($"{world}: no start site found, or the sleeper never woke");
-            _failedWorlds.Add($"{world.Key} {world.Seed}");
+            _failedWorlds.Add($"{world.Kind} {world.Seed}");
             game.QueueFree();
             yield return 0;
             yield break;
@@ -407,7 +407,7 @@ public partial class StartTest : Node
             b.Landmark == null ? $"{world.Name}, seed {world.Seed}: no site on the ladder saw a place ({game.Zone.Planet.Pois.Count} on the world), and the way out faces none"
                 : $"{world.Name}, seed {world.Seed}: from the way out, {b.Poi?.Name} ({b.Poi?.Instance?.State}) in clear view {(b.Landmark is Vector3 lm ? new Vector2(lm.X - b.Outside.X, lm.Z - b.Outside.Z).Length() : 0):F0} m off");
         GD.Print($"  ({b.Steps} steps; {game.Stats.Seconds:F0} s of play)");
-        if (Checks.Failures > failuresBefore) _failedWorlds.Add($"{world.Key} {world.Seed}");
+        if (Checks.Failures > failuresBefore) _failedWorlds.Add($"{world.Kind} {world.Seed}");
         game.QueueFree();
         for (int i = 0; i < 10; i++) yield return 0;
     }

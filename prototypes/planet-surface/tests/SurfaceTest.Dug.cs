@@ -40,7 +40,7 @@ public partial class SurfaceTest
         {
             var (a, v) = replay != null ? kinds[Array.IndexOf(names, replay[k].Split(':')[1])] : kinds[k % kinds.Length];
             ulong seed = replay != null ? ulong.Parse(replay[k].Split(':')[0]) : (ulong)rand.NextInt64(1, long.MaxValue);
-            StartPlace start = StartPlace.Of(seed, PlanetSurface.Skies.Requirements.Start(a, v, false, PlanetSpec.StartWidthKm, 0f));
+            StartPlace start = StartPlace.Of(seed, PlanetSurface.Skies.Requirements.Start(0f).OfKind(a, v) with { WidthKm = PlanetSpec.StartWidthKm });
             PlanetSpec spec = start.Body.Spec;
             PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog, start.Context()));
             // The water as the places were sited by it: the land's own, no place's pad raised over a channel (a river's sheet is drawn there still).

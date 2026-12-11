@@ -39,7 +39,7 @@ public partial class LayersTest
                 for (int i = 0; i < 3; i++, turn++)
                 {
                     var force = new WorldForce { Fall = fall, MidCollapse = false, Before = TechLevel.Mid };
-                    PlanetSpec spec = PlanetSpec.Roll(Seed(), Run.Archetype, Run.Variant);
+                    PlanetSpec spec = PlanetSpec.Roll(Seed(), Slice.Game.WorldChoice.TestedType.Archetype, Slice.Game.WorldChoice.TestedType.Variant);
                     PlanetWorld w = null, bare = null;
                     double took = 0, without = 0;
                     foreach (bool off in turn % 2 == 0 ? new[] { false, true } : new[] { true, false })
