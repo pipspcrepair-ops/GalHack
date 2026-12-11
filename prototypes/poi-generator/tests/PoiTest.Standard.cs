@@ -21,7 +21,7 @@ public partial class PoiTest
         var rand = new Random();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var rows = new List<(string Id, int Tries, int Failed, string Why)>();
-        foreach (FamilyDef f in _lib.Families)
+        foreach (FamilyDef f in _lib.Laid)
         {
             int tries = f.Tags.Contains("grand") || f.Tags.Contains("city") ? 4 : 20, failed = 0;
             string why = null;
@@ -57,7 +57,7 @@ public partial class PoiTest
         var byKind = new Dictionary<string, Dictionary<string, int>>();
         int places = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (FamilyDef f in _lib.Families)
+        foreach (FamilyDef f in _lib.Laid)
         {
             var states = Enum.GetValues<PoiState>().Where(s => f.StateWeights[(int)s] > 0f).ToList();
             if (states.Count == 0) continue;

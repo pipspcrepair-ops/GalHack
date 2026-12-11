@@ -53,7 +53,6 @@ public partial class PopTest : Node
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         _report = OS.GetCmdlineUserArgs().Contains("--report=1");
-        PlanetSurface.Infra.CityPlan.Force = true; // a city on any lived-in world, for the flight over it
         ProcessPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -85,7 +84,10 @@ public partial class PopTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
+        // The flight over a city: the world rolled crowded, fresh worlds of its kind until the generator plans a city (or the run's set-up misses).
+        WorldChoice world0 = CityWorld.Of(WorldChoice.Tested, "pop-in");
+        if (world0 == null) yield break;
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = world0 };
         AddChild(_game);
         var drive = new Driver(_game);
         foreach (int x in drive.UntilPlaying(240)) yield return x;

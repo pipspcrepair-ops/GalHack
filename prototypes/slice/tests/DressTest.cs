@@ -55,7 +55,7 @@ public partial class DressTest : Node
     {
         PoiLibrary lib = Slice.Surface.SurfaceZone.PoiCatalog.Library;
         var rng = new Random(seed);
-        var families = lib.Families.Where(f => f.Variants.Count > 0 && (only == null || only(f))).ToList();
+        var families = lib.Laid.Where(f => only == null || only(f)).ToList();
         for (int made = 0, tries = 0; made < count && tries < count * 4 && families.Count > 0; tries++)
         {
             FamilyDef f = families[rng.Next(families.Count)];

@@ -128,13 +128,14 @@ public partial class PlacePerf : Node
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
             Engine.MaxFps = 0;
         }
-        if (_args.ContainsKey("audit") || _args.ContainsKey("city")) PlanetSurface.Infra.CityPlan.Force = true;
         if (_args.ContainsKey("noease")) Wildlife.DrawSmoother.Off = true; // --noease=1: bodies drawn as the sim has them (the A side of an A/B)
         if (_args.ContainsKey("allawake")) Surface.DeepSite.AllAwake = true; // --allawake=1: places' unseen creatures step wherever they are (the A side)
         if (_args.GetValueOrDefault("bodies") == "pieces") Wildlife.CreatureView.Merged = false;
         ProcessPhysicsPriority = 100;
         ProcessPriority = 1_000_000;
-        WorldChoice tested = WorldChoice.Tested;
+        // --audit and --city: the world rolled crowded, fresh worlds of its kind until the generator plans a city (or the run's set-up misses).
+        WorldChoice tested = _args.ContainsKey("audit") || _args.ContainsKey("city") ? CityWorld.Of(WorldChoice.Tested, "PERF") : WorldChoice.Tested;
+        if (tested == null) { SetProcess(false); SetPhysicsProcess(false); Wildlife.Shutdown.Quit(this, 1); return; }
         // (A flight in: the wanted place past the builder's reach, the camera's far plane of 12 km, on a world wide enough for that.)
         if (_args.ContainsKey("fly") && tested.Places is { Length: > 0 } wanted)
             tested = tested with { WidthKm = _args.ContainsKey("size") ? tested.WidthKm : Planets.Gen.PlanetSpec.Widths[^1], Places = wanted.Select(w => w with { From = 12_500f }).ToArray() };

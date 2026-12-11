@@ -155,13 +155,14 @@ public partial class Main : Node3D
 
     /// <summary>
     /// The world a choice of kind and seed starts on, as a new game's start is found (T2.9): the galaxy from the seed, a rim star its
-    /// set allows, its system carrying the set (and any places a shot wants), the world the set fixed, built with its share.
+    /// set allows, its system carrying the set (and any places a shot wants), the world the set fixed, built with its share and with
+    /// what a test asked of its roll (<paramref name="force"/>, fixed before the roll like any requirement).
     /// </summary>
-    public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog, params PlanetSurface.Skies.PlaceWant[] places)
+    public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog, PoiGenerator.Gen.WorldForce force = null, params PlanetSurface.Skies.PlaceWant[] places)
     {
         PlanetSurface.Skies.Requirements set = PlanetSurface.Skies.Requirements.Start(choice.Archetype, choice.Variant, false, choice.WidthKm, 0f);
         StartPlace place = StartPlace.Of(choice.Seed, set with { Places = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(set.Places, places)) });
-        return PlanetWorld.Build(place.Body.Spec, catalog, place.Context());
+        return PlanetWorld.Build(place.Body.Spec, catalog, place.Context(force));
     }
 
     /// <summary>Leaves the current planet (saving its edits) and starts building the next one: the start a choice of kind and seed makes (<see cref="StartOf"/>), or what <paramref name="build"/> makes (another body of a system).</summary>

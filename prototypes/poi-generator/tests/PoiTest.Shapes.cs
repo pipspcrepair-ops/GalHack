@@ -66,7 +66,7 @@ public partial class PoiTest
         string[] names = { "places", "shaped", "runs", "orphans", "loose ends", "corners missing", "corners alone", "profile changes", "frames cut", "unsupported", "stepped panels" };
         var tally = new SortedDictionary<string, long[]>();
         int rerolled = 0;
-        foreach (FamilyDef f in _lib.Families.Where(f => !f.Tags.Contains("city") && !f.Space))
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Tags.Contains("city") && !f.Space))
             foreach (TechLevel tech in f.Techs.Count > 0 ? f.Techs.Select(WorldProfile.Parse).Distinct() : Enum.GetValues<TechLevel>())
             {
                 PoiInstance inst, plain;

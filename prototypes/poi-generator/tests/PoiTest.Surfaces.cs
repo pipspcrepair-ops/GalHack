@@ -41,7 +41,7 @@ public partial class PoiTest
         var bare = new Dictionary<string, int>();
         var kinds = new HashSet<FinishKind>();
         int uncoded = 0, lookless = 0;
-        var families = _lib.Families.OrderBy(_ => rand.Next()).Take(28).ToList();
+        var families = _lib.Laid.OrderBy(_ => rand.Next()).Take(28).ToList();
         foreach (FamilyDef f in families)
         {
             PoiInstance inst;

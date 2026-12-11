@@ -39,10 +39,12 @@ public partial class Pacing : Node
         if (_args.TryGetValue("screen", out string sc)) DisplayServer.WindowSetCurrentScreen(int.Parse(sc));
         DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen); // the owner's borderless, at the screen's own size
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
-        if (_args.ContainsKey("city")) PlanetSurface.Infra.CityPlan.Force = true; // a city on any lived-in world
         if (_args.TryGetValue("trees", out string tr)) PlanetSurface.Terrain.PlanetFlora.TreeDensity = float.Parse(tr, System.Globalization.CultureInfo.InvariantCulture);
         ProcessPhysicsPriority = 100;
-        _game = new Game.Game { Interactive = false, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
+        // --city=1: the world rolled crowded, fresh worlds of its kind until the generator plans a city (or the run's set-up misses).
+        WorldChoice world = _args.ContainsKey("city") ? CityWorld.Of(WorldChoice.Tested, "PACING") : WorldChoice.Tested;
+        if (world == null) { SetProcess(false); SetPhysicsProcess(false); Wildlife.Shutdown.Quit(this, 1); return; }
+        _game = new Game.Game { Interactive = false, SettingsPath = _args.GetValueOrDefault("settings"), World = world };
         AddChild(_game);
         _pacing = new FramePacing { Name = "Pacing", Camera = () => _game.Camera };
         AddChild(_pacing);
