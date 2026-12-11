@@ -702,7 +702,6 @@ public sealed class CityPlan
         return yards;
     }
 
-    /// <summary>How many stretches meet at a grid node.</summary>
     /// <summary>
     /// The streets its underground runs under: those within <see cref="UnderBlocks"/> of the node nearest its middle on a line along the
     /// avenues, which is the grid's middle node and row 0 its main street.
@@ -723,6 +722,7 @@ public sealed class CityPlan
         return grid;
     }
 
+    /// <summary>How many stretches meet at a grid node.</summary>
     static int Degree(HashSet<(int A, int B, bool X)> laid, int a, int b) =>
         (laid.Contains((a, b, true)) ? 1 : 0) + (laid.Contains((a - 1, b, true)) ? 1 : 0) + (laid.Contains((a, b, false)) ? 1 : 0) + (laid.Contains((a, b - 1, false)) ? 1 : 0);
 
