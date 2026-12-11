@@ -54,15 +54,17 @@ public partial class LayersTest : Node
                 WarLoads();
                 goto done;
             }
-            // -- --starts: a start world's roll only.
+            // -- --starts: a start world's roll and towns only.
             if (OS.GetCmdlineUserArgs().Contains("--starts"))
             {
                 StartRolls();
+                StartTowns();
                 goto done;
             }
             Data();
             Off();
             StartRolls();
+            StartTowns();
             var worlds = RollMany(700);
             Flora(worlds);
             Creatures();

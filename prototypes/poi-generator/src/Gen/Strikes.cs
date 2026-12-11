@@ -272,9 +272,7 @@ public static class StrikePlan
     /// <summary>How far round a scar's region its strikes stay, metres.</summary>
     public const double ScarReach = 3000;
 
-    /// <param name="spare">Ground no strike reaches: a start world's bunker and the town by it (x, z, radius; a strike's flattened ring stays outside).</param>
-    public static List<Strike> Make(StrikeBook book, WorldRoll roll, TechLevel before, IReadOnlyList<StrikeTarget> targets, IStrikeLand land, ulong seed,
-        IReadOnlyList<(double X, double Z, double R)>? spare = null)
+    public static List<Strike> Make(StrikeBook book, WorldRoll roll, TechLevel before, IReadOnlyList<StrikeTarget> targets, IStrikeLand land, ulong seed)
     {
         var strikes = new List<Strike>();
         if (book.Kinds.Count == 0) return strikes;
@@ -282,7 +280,7 @@ public static class StrikePlan
         var falls = roll.All(LayerKind.Fall).ToList();
         for (int f = 0; f < falls.Count; f++)
             if (book.For(falls[f].Id) is { } kind)
-                Strikes(kind, f > 0, reading, before, targets, land, Hash.Combine(seed, Hash.Of(kind.Id + (f > 0 ? ".scar" : ""))), spare ?? Array.Empty<(double, double, double)>(), strikes);
+                Strikes(kind, f > 0, reading, before, targets, land, Hash.Combine(seed, Hash.Of(kind.Id + (f > 0 ? ".scar" : ""))), strikes);
         return strikes;
     }
 
@@ -303,7 +301,7 @@ public static class StrikePlan
     static double Canon(double v, double span) => (v % span + span) % span;
 
     static void Strikes(StrikeKind kind, bool scar, WorldReading reading, TechLevel before, IReadOnlyList<StrikeTarget> all, IStrikeLand land, ulong seed,
-        IReadOnlyList<(double X, double Z, double R)> spare, List<Strike> strikes)
+        List<Strike> strikes)
     {
         var rng = new Rng(seed);
         double w = land.Width, h = land.Depth;
@@ -312,8 +310,6 @@ public static class StrikePlan
         float share = area * kind.Era[(int)before] * (scar ? 0.35f : 1f);
         float wanted = (kind.CountLo + (kind.CountHi - kind.CountLo) * reading.Severity) * share;
         int count = kind.CountHi <= 0f ? 0 : Math.Max(1, (int)MathF.Round(wanted));
-        // The start's ground is spared what a blast flattens (the spared radius itself keeps the faint fade off the landing).
-        bool Spared(double x, double z, float reach) => spare.Any(s => Dist(land, s.X, s.Z, x, z) < s.R + reach);
 
         // Every bowl so far by 64 m cell, so a crater field of hundreds stays quick to keep apart.
         const double Cell = 64;
@@ -354,8 +350,7 @@ public static class StrikePlan
             return true;
         }
 
-        // Whatever lies wholly in the spared ground is never aimed at; a city reaching out of it may be hit on its far side.
-        var pool = all.Where(t => !Spared(t.X, t.Z, -t.Reach)).ToList();
+        var pool = all.ToList();
         StrikeTarget? focus = null;
         if (scar && pool.Count > 0)
         {
@@ -396,7 +391,7 @@ public static class StrikePlan
                 {
                     double a = start + k * Math.Tau / around;
                     double cx = Canon(x + Math.Cos(a) * ring, w), cz = Canon(z + Math.Sin(a) * ring, h);
-                    if (Spared(cx, cz, kind.RuinOf(r)) || !Apart(cx, cz, r, false)) continue;
+                    if (!Apart(cx, cz, r, false)) continue;
                     if (within ? land.Within(cx, cz, r, depth) : land.Crater(cx, cz, r, depth)) return (cx, cz);
                 }
             }
@@ -412,7 +407,7 @@ public static class StrikePlan
                 for (int tries = 0; tries < 40; tries++)
                 {
                     double x = rng.Float() * w, z = rng.Float() * h;
-                    if (!land.Dry(x, z) || Spared(x, z, kind.RuinOf(r)) || all.Any(t => Dist(land, t.X, t.Z, x, z) < t.Reach + 900)) continue;
+                    if (!land.Dry(x, z) || all.Any(t => Dist(land, t.X, t.Z, x, z) < t.Reach + 900)) continue;
                     // A war that bursts nothing in the air drops it on the ground; where the ground won't take it, the next spot.
                     bool overhead = kind.Air > 0f;
                     if (!overhead && !(Apart(x, z, r, false) && land.Crater(x, z, r, r * kind.Depth))) continue;
@@ -498,7 +493,7 @@ public static class StrikePlan
                         double step = (kind.SalvoStep + radius * 3.5) * ((k + 1) / 2) * (k % 2 == 1 ? 1 : -1);
                         double sx = Canon(g.X + Math.Cos(sa) * step, w), sz = Canon(g.Z + Math.Sin(sa) * step, h);
                         float r2 = radius * (0.6f + 0.4f * rng.Float());
-                        if (Spared(sx, sz, kind.RuinOf(r2)) || !Apart(sx, sz, r2, false) || !land.Crater(sx, sz, r2, r2 * kind.Depth)) continue;
+                        if (!Apart(sx, sz, r2, false) || !land.Crater(sx, sz, r2, r2 * kind.Depth)) continue;
                         Strike more = Make(sx, sz, r2, false, t.Kind, t);
                         more.Miss = miss;
                         Add(more);
@@ -508,13 +503,13 @@ public static class StrikePlan
                 // Nowhere near it would take a crater: it burst in the air over it.
                 if (kind.Air <= 0f) continue;
             }
-            if (!land.Dry(ax, az) || Spared(ax, az, kind.RuinOf(radius))) continue;
+            if (!land.Dry(ax, az)) continue;
             Strike burst = Make(ax, az, radius, true, t.Kind, t);
             burst.Miss = miss;
             Add(burst);
         }
 
-        Field(kind, reading, share, pool, focus, land, rng, w, h, Spared, (x, z, r) => Apart(x, z, r, true), Make, Add);
+        Field(kind, reading, share, pool, focus, land, rng, w, h, (x, z, r) => Apart(x, z, r, true), Make, Add);
     }
 
     /// <summary>
@@ -523,7 +518,7 @@ public static class StrikePlan
     /// them, and down the roads that lead to them. Never in the water, on a road, a place or another hole.
     /// </summary>
     static void Field(StrikeKind kind, WorldReading reading, float share, List<StrikeTarget> pool, StrikeTarget? focus, IStrikeLand land, Rng rng, double w, double h,
-        Func<double, double, float, bool> spared, Func<double, double, float, bool> apart, Func<double, double, float, bool, string, StrikeTarget?, Strike> make, Action<Strike> add)
+        Func<double, double, float, bool> apart, Func<double, double, float, bool, string, StrikeTarget?, Strike> make, Action<Strike> add)
     {
         int holes = (int)MathF.Round((kind.FieldLo + (kind.FieldHi - kind.FieldLo) * reading.Severity) * share);
         if (holes <= 0 || kind.ShellHi <= 0f) return;
@@ -592,7 +587,7 @@ public static class StrikePlan
                 px = Canon(px, w);
                 pz = Canon(pz, h);
                 float r = Shell();
-                if (spared(px, pz, kind.RuinOf(r)) || !apart(px, pz, r) || !land.Crater(px, pz, r, r * kind.Depth)) continue;
+                if (!apart(px, pz, r) || !land.Crater(px, pz, r, r * kind.Depth)) continue;
                 Strike s = make(px, pz, r, false, "field", null);
                 s.Field = true;
                 add(s);

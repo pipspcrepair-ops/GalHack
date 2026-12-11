@@ -454,8 +454,8 @@ public partial class PoiTest : Node
             if (!profile.Inhabited) continue;
             WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile)!;
             var land = new TestLand(seed);
-            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false);
-            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false);
+            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000));
+            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000));
             plans++;
             if (plan.Places.Select(p => (p.Family, p.X, p.Z)).SequenceEqual(again.Places.Select(p => (p.Family, p.X, p.Z)))) same++;
             foreach (PlannedPlace p in plan.Places)

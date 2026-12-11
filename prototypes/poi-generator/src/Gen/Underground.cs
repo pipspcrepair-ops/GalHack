@@ -226,9 +226,6 @@ public sealed class UnderSite
 /// </summary>
 public static class Underground
 {
-    /// <summary>Off for a measurement against the old look (tests, shots): square-cornered bores, clean lining.</summary>
-    public static bool Rounded = true;
-
     /// <summary>Cover over a sewer's walk level under the deck, metres.</summary>
     public const int Cover = 7;
     /// <summary>
@@ -603,7 +600,7 @@ public static class Underground
         foreach (UnderShaft s in plan.Shafts) CarveShaft(b, s);
         foreach (UnderOutfall o in plan.Outfalls) CarveOutfall(b, o);
         Line(b);
-        if (Rounded) Arch(b, plan.Runs.Where(r => r.Arched));
+        Arch(b, plan.Runs.Where(r => r.Arched));
         foreach (UnderRun r in plan.Runs) DressRun(b, r);
         foreach (UnderRoom r in plan.Rooms) DressRoom(b, r);
         foreach (UnderStation s in plan.Stations) DressStation(b, s);
@@ -611,7 +608,7 @@ public static class Underground
         foreach (UnderShaft s in plan.Shafts) DressShaft(b, s);
         foreach (UnderOutfall o in plan.Outfalls) DressOutfall(b, o);
         foreach (UnderCollapse c in plan.Collapses) DressCollapse(b, c);
-        if (Rounded) Stain(u);
+        Stain(u);
         if (ground != null) Exposed(u, ground);
         Spaces(u);
         Bounds(u);
@@ -662,7 +659,7 @@ public static class Underground
             for (int w = -r.HalfWidth; w <= r.HalfWidth; w++)
                 for (int v = 0; v < r.Height; v++)
                 {
-                    if (r.Arched && (Rounded || r.Kind != UnderKind.Drain) && v == r.Height - 1 && Math.Abs(w) == r.HalfWidth) continue;
+                    if (r.Arched && v == r.Height - 1 && Math.Abs(w) == r.HalfWidth) continue;
                     b.Open(new Int3(x + lx * w, y + v, z + lz * w), r.Kind);
                 }
         }

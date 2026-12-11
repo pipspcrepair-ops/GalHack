@@ -185,10 +185,9 @@ public static class FlavourRuins
     static (double Along, double Deep) LotSize(Layout l, Dir front) =>
         front is Dir.North or Dir.South ? (l.Occupied.Size.X, l.Occupied.Size.Z) : (l.Occupied.Size.Z, l.Occupied.Size.X);
 
-    public static List<FlavourRuin> Plan(BuildContext context, InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed,
-        List<FlavourRuin> already = null)
+    public static List<FlavourRuin> Plan(BuildContext context, InfraNetwork net, PoiLibrary lib, WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed)
     {
-        var ruins = already ?? new List<FlavourRuin>();
+        var ruins = new List<FlavourRuin>();
         if (profile == null || !profile.Inhabited || lib == null) return ruins;
         // Through the one filter every place goes through (its tech, the world's old air, what the roll bars).
         var families = lib.Families.Where(f => f.Tags.Contains("flavour") && profile.StateWeights(f).Any(x => x > 0f)).ToList();

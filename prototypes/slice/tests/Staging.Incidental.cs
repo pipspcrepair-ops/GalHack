@@ -12,7 +12,7 @@ namespace Slice.Tests;
 /// A place nobody marked, in the game itself (--view=incidental --what=sewer|ruin|place, --nth=N --count=K for K ruins or points of interest
 /// from the Nth; every view audits what is drawn round it, --audit=300 m, and the run fails on anything unpainted or floating): the eye standing height (1.7 m) a few metres
 /// off it and again 30 m off, for the sewer with a lamp over the junction it looks at (it is dark down there), for the nearest
-/// roadside ruin in daylight. --rounded=0 builds the underground as it was before the sections were shaped. Frames go beside --out.
+/// roadside ruin in daylight. Frames go beside --out.
 /// </summary>
 public sealed partial class Staging
 {
@@ -44,7 +44,7 @@ public sealed partial class Staging
         }
         else if (what == "ruin")
         {
-            foreach (var ruin in world.Infra.Ruins.Where(r => r.Stamp != null && world.Infra.Town?.Houses.Contains(r) != true).Skip(int.Parse(_args.GetValueOrDefault("nth", "0"))).Take(int.Parse(_args.GetValueOrDefault("count", "1"))))
+            foreach (var ruin in world.Infra.Ruins.Where(r => r.Stamp != null).Skip(int.Parse(_args.GetValueOrDefault("nth", "0"))).Take(int.Parse(_args.GetValueOrDefault("count", "1"))))
             {
                 var (rx, rz) = ruin.Center;
                 var c = new Vector3((float)rx, 0f, (float)rz);

@@ -11,8 +11,8 @@ public sealed partial class PlanetWorld
 {
     /// <summary>
     /// What the world stands on the ground within a circle (centre x, z; metres), a kind for each thing that reaches it: "place",
-    /// "city" (a lot of the ruined city), "ruin", "town" (a house of the start town), "wreck", "road", "rail", "street"
-    /// (the town's or the city's), "pole", "pylon", "power" (a substation), "crater", "ore tell" (the rocks over a deposit), "landing". The places and all that is planned
+    /// "city" (a lot of the ruined city), "ruin", "wreck", "road", "rail", "street"
+    /// (the city's), "pole", "pylon", "power" (a substation), "crater", "ore tell" (the rocks over a deposit), "landing". The places and all that is planned
     /// round them keep clear of one another; tests ask here what stands by one (the bunker).
     /// </summary>
     /// <param name="besides">a place not to count (the one asking)</param>
@@ -28,7 +28,7 @@ public sealed partial class PlanetWorld
         foreach (Poi.PoiSite p in Pois)
             if (p != besides && p.Stamps.Any(Stamped)) yield return net.City?.Sites.Contains(p) == true ? "city" : "place";
         foreach (FlavourRuin r in net.Ruins)
-            if (Stamped(r.Stamp)) yield return net.Town?.Houses.Contains(r) == true ? "town" : "ruin";
+            if (Stamped(r.Stamp)) yield return "ruin";
         foreach (WreckSite w in net.Wrecks)
         {
             var (wx, wz) = w.World(w.Width * 0.5f, w.Length * 0.5f);
@@ -38,7 +38,7 @@ public sealed partial class PlanetWorld
         // A deck's width either side of its line (a bridge, a viaduct and an embankment stand on it): the nearest line within reach.
         const float Widest = 10f;
         if (net.Nearest(x, z, radius + Widest, out _, out double d) is { } route && d - route.HalfWidth < radius)
-            yield return net.Town?.Streets.Contains(route) == true || net.City?.Streets.Contains(route) == true ? "street" : route.Kind == RouteKind.Rail ? "rail" : "road";
+            yield return net.City?.Streets.Contains(route) == true ? "street" : route.Kind == RouteKind.Rail ? "rail" : "road";
         foreach (PowerPole pole in net.Power.Poles)
         {
             // A pylon's feet spread a few metres, a substation has its yard.

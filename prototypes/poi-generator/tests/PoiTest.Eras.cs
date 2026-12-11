@@ -141,7 +141,7 @@ public partial class PoiTest
             if (before == TechLevel.Low && i % 2 == 0) given.Set(LayerKind.Fall, i % 4 == 0 ? "tide_of_refugees" : "exodus");
             WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile, given);
             if (roll == null) continue;
-            RegionPlan plan = RegionPlan.Make(_lib, new TestLand(seed), roll, profile, seed, (8000, 4000), false);
+            RegionPlan plan = RegionPlan.Make(_lib, new TestLand(seed), roll, profile, seed, (8000, 4000));
             plans++;
             if (before == TechLevel.Low && i % 2 == 0) lowExodus++;
             foreach (PlannedPlace p in plan.Places)

@@ -24,7 +24,7 @@ public static class InfraViews
         var arch = Enum.Parse<Archetype>(a[2], true);
         ulong seed = a.Length > 3 ? ulong.Parse(a[3]) : 61;
         string what = a[1];
-        // The views of a ruined town and what runs under it want a start world, which has one.
+        // The views of a town and what runs under it want a world with people (Peopled).
         // at: a place in the world by its coordinates: infra:at:<archetype>:<seed>:<x>:<z>:<metres back>:<metres up>[:<bearing degrees>[:start]].
         if (what == "at")
         {
@@ -41,7 +41,7 @@ public static class InfraViews
             }, 0.4, WeatherKind.Clear, World: a.Length > 9 ? Start(at) : null);
         }
         PlanetSpec spec = PlanetSpec.Roll(seed, arch, 0);
-        if (what == "roads") return new(spec, m => default, 0.4, WeatherKind.Clear, Series: RoadSeries, World: Start(spec));
+        if (what == "roads") return new(spec, m => default, 0.4, WeatherKind.Clear, Series: RoadSeries, World: Peopled(spec));
         // The tracks and dirt roads, close and from the air; "ways-wet" the same after rain (clear sky, wet ground).
         if (what is "ways" or "ways-wet")
             return new(spec, m => default, 0.4, WeatherKind.Clear, Ground: what == "ways-wet" ? new GroundCover { Wetness = 0.75f } : null, Series: WaySeries, World: Start(spec));
@@ -52,11 +52,15 @@ public static class InfraViews
         if (what == "pylon") PylonBearing = a.Length > 4 ? float.Parse(a[4]) : 20f;
         bool town = what is "town" or "manhole" or "sewer" or "drain" or "metro" or "culvert" or "gallery";
         Action<Main> torch = what is "sewer" or "drain" or "metro" or "gallery" ? Torch : null;
-        return new(spec, m => Frame(m, what), 0.4, WeatherKind.Clear, BeforeCapture: torch, World: town ? Start(spec) : null);
+        return new(spec, m => Frame(m, what), 0.4, WeatherKind.Clear, BeforeCapture: torch, World: town ? Peopled(spec) : null);
     }
 
-    /// <summary>A start world's build (a ruined town by its landing site), for the views that want one.</summary>
+    /// <summary>A start world's build, for the views that want one.</summary>
     static Func<World.PlanetWorld> Start(PlanetSpec spec) => () => Main.StartOf(spec, Main.Catalog);
+
+    /// <summary>A world asked before its roll to have had people (a hundred thousand before the fall), for the views of its towns' streets and what runs under them.</summary>
+    static Func<World.PlanetWorld> Peopled(PlanetSpec spec) =>
+        () => World.PlanetWorld.Build(spec, Main.Catalog, new World.BuildContext { Force = new PoiGenerator.Gen.WorldForce { Population = 5 } });
 
     /// <summary>What you'd have with you down there: a soft light at the eye (it's black underground without one).</summary>
     static void Torch(Main m) => m.GetViewport().GetCamera3D()?.AddChild(new OmniLight3D
@@ -173,14 +177,15 @@ public static class InfraViews
                 return Look(w, vx, vz, site.Stamp.PadY + 24f, site.Center.X, site.Center.Z, site.Stamp.PadY);
             }
         }
-        // A ruined town and what runs under it.
-        if (w.StartTown is StartTown town)
+        // A town's street grid, the nearest the landing, and what runs under it.
+        if (net.Grids.OrderBy(g => Away(g.X, g.Z)).FirstOrDefault() is StreetGrid town)
         {
-            UnderTown under = town.Grid?.Under;
+            UnderTown under = town.Under;
             if (what == "town")
             {
-                // Standing at the edge, looking back down the main street into the town.
-                return Look(w, town.EdgeX, town.EdgeZ, w.Terrain.Natural(town.EdgeX, town.EdgeZ) + 2.2f, town.CenterX, town.CenterZ, w.Terrain.Natural(town.CenterX, town.CenterZ) + 3f);
+                // Standing past the main street's end, looking back down it into the town.
+                double ex = town.X + town.AlongX * (town.Half + 40), ez = town.Z + town.AlongZ * (town.Half + 40);
+                return Look(w, ex, ez, w.Terrain.Natural(ex, ez) + 2.2f, town.X, town.Z, w.Terrain.Natural(town.X, town.Z) + 3f);
             }
             if (under != null && what == "sewer" && under.Scheme.Rooms.FirstOrDefault(r => r.Kind == UnderSpaceKind.Junction && r.Network == UnderKind.Sewer) is UnderRoom room)
             {
@@ -301,7 +306,7 @@ public static class InfraViews
     }
 
     /// <summary>
-    /// infra:roads: the start town's street grid and a road bending across open country, each from the
+    /// infra:roads: a town's street grid and a road bending across open country, each from the
     /// ground, from low flight and from about 400 m up: how roads read at every distance.
     /// </summary>
     static System.Collections.Generic.List<Screenshot.Shot> RoadSeries(Main m)
@@ -315,24 +320,25 @@ public static class InfraViews
             shots.Add(new Screenshot.Shot(name, p, h, pitch));
         }
         double ox = w.Landing.X, oz = w.Landing.Y;
-        if (w.StartTown is StartTown town)
+        // The town nearest the landing.
+        if (w.Infra.Grids.OrderBy(g => Math.Pow(Mathx.WrapDelta(g.X - ox, w.Width), 2) + Math.Pow(Mathx.WrapDelta(g.Z - oz, w.Height), 2)).FirstOrDefault() is StreetGrid town)
         {
-            ox = town.CenterX;
-            oz = town.CenterZ;
-            float c = G(town.CenterX, town.CenterZ);
+            ox = town.X;
+            oz = town.Z;
+            float c = G(town.X, town.Z);
             // On the main street near its end, looking down it into the town.
-            double gx = town.CenterX - town.AlongX * (town.Grid.Half - 12) + town.AlongZ * 1.5, gz = town.CenterZ - town.AlongZ * (town.Grid.Half - 12) - town.AlongX * 1.5;
-            Add("town-ground", gx, gz, G(gx, gz) + 1.8f, town.CenterX + town.AlongX * 30, town.CenterZ + town.AlongZ * 30, c + 0.5f);
-            double bx = town.CenterX + (town.AlongX * 0.6 + town.AlongZ * 0.8) * 150, bz = town.CenterZ + (town.AlongZ * 0.6 - town.AlongX * 0.8) * 150;
-            Add("town-low", bx, bz, c + 45f, town.CenterX, town.CenterZ, c);
-            double hx = town.CenterX + (town.AlongX * 0.6 + town.AlongZ * 0.8) * 520, hz = town.CenterZ + (town.AlongZ * 0.6 - town.AlongX * 0.8) * 520;
-            Add("town-high", hx, hz, c + 400f, town.CenterX, town.CenterZ, c);
+            double gx = town.X - town.AlongX * (town.Half - 12) + town.AlongZ * 1.5, gz = town.Z - town.AlongZ * (town.Half - 12) - town.AlongX * 1.5;
+            Add("town-ground", gx, gz, G(gx, gz) + 1.8f, town.X + town.AlongX * 30, town.Z + town.AlongZ * 30, c + 0.5f);
+            double bx = town.X + (town.AlongX * 0.6 + town.AlongZ * 0.8) * 150, bz = town.Z + (town.AlongZ * 0.6 - town.AlongX * 0.8) * 150;
+            Add("town-low", bx, bz, c + 45f, town.X, town.Z, c);
+            double hx = town.X + (town.AlongX * 0.6 + town.AlongZ * 0.8) * 520, hz = town.Z + (town.AlongZ * 0.6 - town.AlongX * 0.8) * 520;
+            Add("town-high", hx, hz, c + 400f, town.X, town.Z, c);
             // A corner of the grid from above, where the back street turns into a cross street.
             double sx0 = -town.AlongZ, sz0 = town.AlongX;
-            double kx = town.CenterX + town.AlongX * town.Grid.Block + sx0 * town.Grid.Side * town.Grid.Arm, kz = town.CenterZ + town.AlongZ * town.Grid.Block + sz0 * town.Grid.Side * town.Grid.Arm;
-            Add("town-corner", kx - town.AlongX * 14 - sx0 * town.Grid.Side * 14, kz - town.AlongZ * 14 - sz0 * town.Grid.Side * 14, G(kx, kz) + 55f, kx, kz, G(kx, kz));
+            double kx = town.X + town.AlongX * town.Block + sx0 * town.Side * town.Arm, kz = town.Z + town.AlongZ * town.Block + sz0 * town.Side * town.Arm;
+            Add("town-corner", kx - town.AlongX * 14 - sx0 * town.Side * 14, kz - town.AlongZ * 14 - sz0 * town.Side * 14, G(kx, kz) + 55f, kx, kz, G(kx, kz));
         }
-        else GD.Print("ROADS: no start town on this world");
+        else GD.Print("ROADS: no town on this world");
         // A ground stretch that bends and runs off the map's axes, a little way from the town.
         InfraRoute best = null;
         int at = 0;
@@ -367,7 +373,7 @@ public static class InfraViews
         InfraRoute paved = null;
         int pavedAt = 0;
         double pavedAway = double.MaxValue;
-        foreach (InfraRoute r in w.Infra.Routes.Where(r => r.Kind is RouteKind.Road or RouteKind.Highway && (w.StartTown == null || !w.StartTown.Streets.Contains(r))))
+        foreach (InfraRoute r in w.Infra.Routes.Where(r => r.Kind is RouteKind.Road or RouteKind.Highway))
             for (int i = 20; i + 20 < r.Count; i += 4)
             {
                 if (r.Span[i - 20] != RoadSpan.Ground || r.Span[i + 19] != RoadSpan.Ground) continue;
@@ -390,7 +396,7 @@ public static class InfraViews
         InfraRoute bent = null;
         int bentAt = 0;
         double bentTurn = 0;
-        foreach (InfraRoute r in w.Infra.Routes.Where(r => r.Kind is RouteKind.Road or RouteKind.Highway && (w.StartTown == null || !w.StartTown.Streets.Contains(r))))
+        foreach (InfraRoute r in w.Infra.Routes.Where(r => r.Kind is RouteKind.Road or RouteKind.Highway))
             for (int i = 12; i + 12 < r.Count; i += 2)
             {
                 if (r.Span[i - 12] != RoadSpan.Ground || r.Span[i + 11] != RoadSpan.Ground) continue;
@@ -415,7 +421,7 @@ public static class InfraViews
         InfraRoute jr = null;
         int ji = 0;
         double joinAway = double.MaxValue;
-        foreach (InfraRoute r in w.Infra.Routes.Where(r => r.Kind != RouteKind.Rail && (w.StartTown == null || !w.StartTown.Streets.Contains(r))))
+        foreach (InfraRoute r in w.Infra.Routes.Where(r => r.Kind != RouteKind.Rail))
             for (int i = 0; i + 1 < r.Count; i += 2)
             {
                 if (r.Span[i] != RoadSpan.Ground) continue;

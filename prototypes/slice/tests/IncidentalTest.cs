@@ -123,8 +123,7 @@ public partial class IncidentalTest : Node
         RegionPlan plan = w.Infra.RegionPlan;
         bool Townish(PlannedPlace p) => p.Role == "hub" && p.Region >= 0 && plan.Regions[p.Region].Kind is RegionKind.Town or RegionKind.Hamlet;
         int towns = plan?.Regions.Count(r => r.Kind is RegionKind.Town or RegionKind.Hamlet) ?? 0, hubs = plan?.Places.Count(p => Townish(p) && p.Seated != null) ?? 0;
-        int gridded = grids.Count(g => g != w.StartTown?.Grid);
-        (_towns, _hubs, _gridded) = (_towns + towns, _hubs + hubs, _gridded + gridded);
+        (_towns, _hubs, _gridded) = (_towns + towns, _hubs + hubs, _gridded + grids.Count);
         string seen = $"{tag}: {(w.Profile.Inhabited ? "" : "never inhabited, ")}{grids.Count} grids laid ({string.Join(", ", grids.Select(g => $"{g.Blocks * 2 + 1}-block, {g.Crossings.Count} cross streets{(g.Back ? "" : ", no back street")}"))}; {towns} towns and hamlets, {hubs} hubs seated), {w.Undergrounds.Count} undergrounds";
         bool ok = w.Profile.Inhabited
             ? grids.Select(g => g.Under).SequenceEqual(w.Undergrounds) && w.Undergrounds.All(u => u?.Built != null) && w.Undergrounds.Distinct().Count() == grids.Count
@@ -253,7 +252,7 @@ public partial class IncidentalTest : Node
         foreach (UnderTown under in list)
         {
             foreach (int x in Sewers(game, under.Built, tag)) yield return x;
-            foreach (int x in Looks(under, under.Built, tag)) yield return x;
+            foreach (int x in Looks(under.Built, tag)) yield return x;
         }
         // Walked into by the first way a sleeper can walk down (no ladder under the ground is climbed yet: a manhole's is not a way in).
         if (list.FirstOrDefault(u => WayIn(u.Scheme) != null) is { } walked) foreach (int x in Standing(drive, walked, tag)) yield return x;
@@ -372,8 +371,8 @@ public partial class IncidentalTest : Node
 
     static PlanetSurface.World.PlanetWorld planet(Game.Game g) => g.Zone.Planet;
 
-    /// <summary>The sections: no square step in an arched bore's roof, every slope held by a wall, every block coloured; and what the dressing costs to build.</summary>
-    IEnumerable<int> Looks(PlanetSurface.Infra.UnderTown under, UnderBuilt built, string tag)
+    /// <summary>The sections: no square step in an arched bore's roof, every slope held by a wall, every block coloured.</summary>
+    IEnumerable<int> Looks(UnderBuilt built, string tag)
     {
         int steps = 0, slopes = 0, loose = 0, bare = 0;
         foreach (UnderRun r in built.Plan.Runs.Where(r => r.Arched))
@@ -403,23 +402,6 @@ public partial class IncidentalTest : Node
         Check(slopes > 0 && steps == 0, $"{tag}: arched bores hold no square step ({steps} left, {slopes} slopes)");
         Check(loose == 0, $"{tag}: every slope is held by a wall behind it ({loose} floating of {slopes})");
         Check(bare == 0, $"{tag}: every block of the network has a colour ({bare} bare)");
-        // What it costs to build: the dressing against the bare lining, three builds each.
-        double Time(bool rounded)
-        {
-            Underground.Rounded = rounded;
-            double best = double.MaxValue;
-            for (int k = 0; k < 3; k++)
-            {
-                var w = System.Diagnostics.Stopwatch.StartNew();
-                Underground.Build(under.Scheme);
-                best = Math.Min(best, w.Elapsed.TotalMilliseconds);
-            }
-            Underground.Rounded = true;
-            return best;
-        }
-        double plain = Time(false), dressed = Time(true);
-        GD.Print($"  (building the underground: {plain:F0} ms plain, {dressed:F0} ms rounded and stained)");
-        Check(dressed < plain * 1.5 + 50, $"{tag}: shaping the sections adds little to building them ({dressed:F0} ms against {plain:F0} ms)");
         yield return 0;
     }
 
@@ -480,7 +462,7 @@ public partial class IncidentalTest : Node
         var patch = game.Zone.Wildlife;
         var sites = new List<(string Kind, double X, double Z, float R)>();
         if (net.Wrecks.Count > 0) { var w = net.Wrecks[0]; var (wx, wz) = w.World(w.Width * 0.5f, w.Length * 0.5f); sites.Add(("wreck", wx, wz, MathF.Sqrt(w.Width * w.Width + w.Length * w.Length) * 0.5f)); }
-        var ruin = net.Ruins.FirstOrDefault(r => r.Stamp != null && net.Town?.Houses.Contains(r) != true);
+        var ruin = net.Ruins.FirstOrDefault(r => r.Stamp != null);
         if (ruin != null) { var (rx, rz) = ruin.Center; sites.Add(("ruin", rx, rz, 10f)); }
         foreach (var (kind, x, z, r) in sites)
         {

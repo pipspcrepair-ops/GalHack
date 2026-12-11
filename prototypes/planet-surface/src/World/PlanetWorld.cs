@@ -246,8 +246,8 @@ public sealed partial class PlanetWorld
         var bare = new PlanetTerrainSource(map, bare: true);
         // Every world's one roll, lived on or not: its places, flora, creatures, sky and sound all read it.
         PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth);
-        if (roll != null) profile = profile with { Barred = roll.Barred };
-        List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, context, profile, rollDepth);
+        profile = profile.With(roll);
+        List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, context, profile, roll);
         // From here until the game first plays there, a place laid out or built because something read it unasked counts on this world's load.
         foreach (PoiSite p in pois) p.Load = context.Load;
         double tPlaces = Lap();

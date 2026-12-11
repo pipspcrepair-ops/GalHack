@@ -15,9 +15,6 @@ public sealed partial class PlanetWorld
     /// <summary>What is left of the old world's roads, railways, bridges and tunnels (none on a world never inhabited).</summary>
     public InfraNetwork Infra => _around as InfraNetwork ?? new InfraNetwork();
 
-    /// <summary>A start world's ruined town, where the start begins: the slice's start-site search starts from its <see cref="StartTown.Edge"/>.</summary>
-    public StartTown StartTown => Infra.Town;
-
     /// <summary>What runs under the world's towns (sewers, drains, galleries), each built with the world; none on a world whose towns have none.</summary>
     public IReadOnlyList<UnderTown> Undergrounds => Infra.Undergrounds;
 
@@ -46,16 +43,11 @@ public sealed partial class PlanetWorld
         var infra = InfraNetwork.Plan(map, bare, pois, profile, Hash.Of(spec.Seed, 0x1AF7));
         // Every street grid laid has what runs under it, from the grid, the world's old tech and how long ago and how hard it fell:
         // reserved now, so nothing built along the streets stands where its ways come up (none on a world never inhabited).
-        PoiGenerator.Gen.RuinAge age = roll == null ? PoiGenerator.Gen.RuinAge.Default : PoiGenerator.Gen.RuinAge.Of(roll);
+        PoiGenerator.Gen.RuinAge age = profile?.Ruin ?? PoiGenerator.Gen.RuinAge.Default;
         for (int i = 0; i < infra.Grids.Count; i++)
             infra.Grids[i].Under = UnderTown.Reserve(infra.Grids[i], profile, age, PoiGenerator.Gen.Hash.Combine(Hash.Of(spec.Seed, 0x5E3E), (ulong)i));
         Lap("roads");
-        // A start world begins at the edge of a ruined town by the landing site.
-        var ruins = new List<FlavourRuin>();
-        if (context.Set.StartTown)
-            infra.Town = StartTown.Plan(context, infra, catalog?.Library, map, bare, pois, profile, age, landing, Hash.Of(spec.Seed, 0x57A2), ruins);
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
-        Lap("town");
         infra.City = CityPlan.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0xC171));
         if (infra.City != null)
         {
@@ -69,8 +61,7 @@ public sealed partial class PlanetWorld
         // known, each ground burst's crater beside its target (laid after the places' own, before the ruins'
         // pads and the roads, which keep off it), the bridges they hit dropped. The world's blasts are one list.
         Lap("city");
-        List<PoiGenerator.Gen.Strike> strikes = StrikeSites.Plan(catalog?.Library.Strikes, roll, infra, map, bare, pois, profile, landing, ruins,
-            context.Set.StartTown, Hash.Of(spec.Seed, 0x57B1), stamps);
+        List<PoiGenerator.Gen.Strike> strikes = StrikeSites.Plan(catalog?.Library.Strikes, roll, infra, map, bare, pois, profile, Hash.Of(spec.Seed, 0x57B1), stamps);
         blasts.AddRange(strikes);
         infra.Blasts.AddRange(blasts);
         stamps.AddRange(infra.Craters.Where(c => !stamps.Contains(c)));
@@ -79,7 +70,7 @@ public sealed partial class PlanetWorld
         if (strikes.Count > 0) Godot.GD.Print($"strikes: {strikes.Count} ({strikes.Count(s => s.Bowl)} craters, {strikes.Count(s => s.Air && !s.Naval)} airbursts, {strikes.Count(s => s.Naval)} on the water, {strikes.Count(s => s.Miss)} missed, {strikes.Count(s => s.Wild)} over open country, {strikes.Count(s => s.Within)} in the towns they hit, {strikes.Count(s => s.Field)} shell holes) on {infra.Targets.Count} targets in {infra.StrikeMs:F0} ms");
         // Flavour ruins by the roads and in the country, their pads laid before the roads.
         Lap("strikes");
-        infra.Ruins = FlavourRuins.Plan(context, infra, catalog?.Library, map, bare, pois, profile, Hash.Of(spec.Seed, 0xF1A7), ruins);
+        infra.Ruins = FlavourRuins.Plan(context, infra, catalog?.Library, map, bare, pois, profile, Hash.Of(spec.Seed, 0xF1A7));
         foreach (FlavourRuin ruin in infra.Ruins) stamps.Add(ruin.Stamp);
         stamps.AddRange(infra.Stamps());
         foreach (FlavourRuin ruin in infra.Ruins) if (ruin.Drive != null) stamps.Add(ruin.Drive);
@@ -87,10 +78,9 @@ public sealed partial class PlanetWorld
         // What runs under each town, planned on the ground its streets, houses and ruins left: side by side on the cores, added in
         // grid order, so a seed makes the same world on every run; its ways in on pads of their own, after the roads so they win there.
         var unders = infra.Grids.Select(g => g.Under).Where(u => u != null).ToList();
-        if (unders.Count > 0 || infra.Town != null)
+        if (unders.Count > 0)
         {
             var ground = new PlanetTerrainSource(map, stamps, bare: true);
-            infra.Town?.FindEdge(ground);
             var pads = pois.Select(p => p.Stamp).Concat(infra.Ruins.Select(r => r.Stamp)).ToList();
             var wall = System.Diagnostics.Stopwatch.StartNew();
             System.Threading.Tasks.Parallel.For(0, unders.Count, i => unders[i].Plan(ground, pads));
@@ -99,8 +89,7 @@ public sealed partial class PlanetWorld
                 stamps.AddRange(under.Stamps);
                 infra.Undergrounds.Add(under);
             }
-            if (unders.Count > 0)
-                Godot.GD.Print($"under: {unders.Count} towns in {wall.Elapsed.TotalMilliseconds:F0} ms on {System.Environment.ProcessorCount} cores, {unders.Sum(u => u.PlanMs):F0} ms of work (each {string.Join(", ", unders.Select(u => $"{u.PlanMs:F0}"))} ms)");
+            Godot.GD.Print($"under: {unders.Count} towns in {wall.Elapsed.TotalMilliseconds:F0} ms on {System.Environment.ProcessorCount} cores, {unders.Sum(u => u.PlanMs):F0} ms of work (each {string.Join(", ", unders.Select(u => $"{u.PlanMs:F0}"))} ms)");
         }
         Lap("under");
         // The ground each place's people made round it, painted by the terrain shader: its pads are marked so the mesh leaves them to it.

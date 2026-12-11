@@ -168,11 +168,6 @@ public sealed class WorldDress
                     for (int k = 0; k < r.Count; k += 4) MarkTown(r.X[k], r.Z[k], 24);
                 }
             }
-            if (_net.Town is StartTown t)
-            {
-                Streets(t.Streets);
-                _d.Towns.Add((t.CenterX, t.CenterZ));
-            }
             if (_net.City is CityPlan c)
             {
                 Streets(c.Streets);
@@ -400,8 +395,6 @@ public sealed class WorldDress
             foreach (InfraRoute r in ways)
                 foreach (int k in new[] { 0, r.Count - 1, r.Count / 2 })
                     if (InTown(r.X[k], r.Z[k])) spots.Add((r.X[k], r.Z[k]));
-            if (_net.Town is StartTown t)
-                for (int c = -1; c <= 1; c++) spots.Add((t.CenterX + t.AlongX * c * t.Grid.Block, t.CenterZ + t.AlongZ * c * t.Grid.Block));
             // Each crossing once.
             var crossings = new List<(double X, double Z)>();
             foreach (var s in spots)

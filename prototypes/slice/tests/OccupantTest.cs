@@ -225,7 +225,7 @@ public partial class OccupantTest : Node
                 profile = build.Force.Apply(profile);
                 roll = PoiSiting.LayersOf(_lib, map, profile, build);
                 LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
-                sites = PoiSiting.Place(catalog, map, new GalHack.Terrain.PlanetTerrainSource(map), landing, build, profile);
+                sites = PoiSiting.Place(catalog, map, new GalHack.Terrain.PlanetTerrainSource(map), landing, build, profile.With(roll), roll);
                 held = sites.Where(s => s.Instance != null && OccupancyLayer.Applies(s.Family, s.Instance.State)).ToList();
                 if (held.Count == 0) GD.Print($"  (a {fall} world with nothing to hold, another rolled: {string.Join(", ", sites.Select(s => $"{s.Family.Id} {s.Instance?.State.ToString() ?? "no instance"}"))})");
             }
