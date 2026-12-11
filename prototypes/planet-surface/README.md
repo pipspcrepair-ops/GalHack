@@ -208,7 +208,7 @@ Each road site lies on a straight, nearly level stretch with its lane down the r
 
 **Under the town** (`Underground` in the POI generator, `src/World/Infra/UnderTown.cs`, `src/Infra/UnderPieces.cs`). A pure function of the street grid and the ground, built in one-metre blocks on the map's axes:
 - Sewers under every street to a flooded sump at the grid's lowest end, with a junction chamber and a manhole at each crossing.
-- A storm drain under the back street, and a drainage pipe from the sump out to a culvert's headwall where the ground falls away to it (or to a fall of rock where it never does).
+- A storm drain under the back street, and a drainage pipe from the sump, clear of every other bore, out to a culvert's headwall where the ground falls away to it (or to a fall of rock where it never does); the culvert's apron floors its cut out to the ground it lays.
 - On mid and high worlds, a service gallery beside the main sewer and a metro station under the main street: stairs from a small pad beside the street, a service shaft from the sewers, running tunnels ending where their roofs came in. Brick and no metro on a low-tech world, concrete on mid, composite and maglev guideways on high.
 - The ground is opened by `TerrainStamp.Buried` stamps (the surface over them doesn't change). `UnderTown.Reserved` keeps house lots clear of the stairs.
 - It's dark: its blocks answer only to lamps and torches (no sky, no sun), with water in the low parts. What daylight reaches (the head of the stairs, the culvert) is drawn like anything outdoors.

@@ -27,6 +27,12 @@ public sealed class UnderRun
 
     public int Length => Floors.Length;
     public (int X, int Z) Column(int i) => (X + DirX * i, Z + DirZ * i);
+    /// <summary>Whether a column is in its bore, or within a margin either side of it.</summary>
+    public bool Holds(int x, int z, int margin)
+    {
+        int i = (x - X) * DirX + (z - Z) * DirZ, across = (x - X) * DirZ - (z - Z) * DirX;
+        return i >= 0 && i < Length && Math.Abs(across) <= HalfWidth + margin;
+    }
 }
 
 /// <summary>A room underground: a junction chamber, a sump, a station hall. Its open interior, inclusive.</summary>
@@ -76,7 +82,7 @@ public sealed class UnderStation
 public sealed class UnderOutfall
 {
     public int X, Z, DirX, DirZ, Y;
-    public const int Mouth = 1, Height = 3, Wall = 4, Apron = 6;
+    public const int Mouth = 1, Height = 3, Wall = 4;
     /// <summary>
     /// The ground laid level with its floor in front: a square Laid metres each side of a point Out metres out from the
     /// headwall, blending into the land over Blend metres more, so the blend ends at the headwall and the bank it holds
@@ -451,7 +457,8 @@ public static class Underground
             for (int d = SumpHalf + 4; d <= OutfallReach; d++)
             {
                 int cx = sx + dx * d, cz = sz + dz * d, y = sump.Y - 1 - d / OutfallFall;
-                if (y < 1 || s.Avoid(cx, cz)) break;
+                // It keeps out of every other bore, its lining and theirs apart: never down a drain's own line.
+                if (y < 1 || s.Avoid(cx, cz) || plan.Runs.Any(r => r.Holds(cx, cz, UnderOutfall.Mouth + 1))) break;
                 // Under the bank the pipe has its cover; where that gives out, the headwall stands at the last column that had it,
                 // if the ground it lays in front is clear.
                 if (Covered(low, cx, cz, UnderOutfall.Mouth, y, UnderOutfall.Height)) continue;
@@ -1071,8 +1078,8 @@ public static class Underground
                 if (Math.Abs(w) <= UnderOutfall.Mouth && v >= 0 && v < UnderOutfall.Height) continue;
                 u.Blocks[c] = new Block(BlockType.Cube, mat, wall.Scale(v == UnderOutfall.Height + 2 ? 1.15f : 0.95f), Role.Wall);
             }
-        // The apron and its wing walls, stepping down as they run out.
-        for (int a = 1; a <= UnderOutfall.Apron; a++)
+        // The apron and its wing walls, stepping down as they run out: the floor of the whole cut, out to the ground it lays.
+        for (int a = 1; a <= UnderOutfall.Blend; a++)
         {
             for (int w = -UnderOutfall.Wall; w <= UnderOutfall.Wall; w++)
             {

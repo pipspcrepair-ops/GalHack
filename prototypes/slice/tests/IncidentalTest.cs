@@ -429,7 +429,7 @@ public partial class IncidentalTest : Node
             return ("the station's stairs", new PInt3(s.X - d.X * 2, s.TopY, s.Z - d.Z * 2), new PInt3(s.X + d.X * n, s.FootY, s.Z + d.Z * n));
         }
         if (plan.Outfalls.FirstOrDefault() is { } o)
-            return ("the culvert", new PInt3(o.X + o.DirX * (UnderOutfall.Apron - 1), o.Y, o.Z + o.DirZ * (UnderOutfall.Apron - 1)), new PInt3(o.X - o.DirX * 10, o.Y, o.Z - o.DirZ * 10));
+            return ("the culvert", new PInt3(o.X + o.DirX * (UnderOutfall.Blend - 1), o.Y, o.Z + o.DirZ * (UnderOutfall.Blend - 1)), new PInt3(o.X - o.DirX * 10, o.Y, o.Z - o.DirZ * 10));
         return null;
     }
 

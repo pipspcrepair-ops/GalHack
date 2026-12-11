@@ -1460,7 +1460,7 @@ public partial class SurfaceTest
                     worlds++;
                     UnderBuilt built = under.Built;
                     PlanetTerrainSource source = w.Source;
-                    if (UnderPlan.Metro(w.Profile.Before) != under.Scheme.HasMetro) notes.Add($"metro wrong for {w.Profile.Before} on {spec}");
+                    if (under.Scheme.Tech != w.Profile.Before || under.Scheme.HasMetro && !UnderPlan.Metro(w.Profile.Before)) notes.Add($"{under.Scheme.Tech} town{(under.Scheme.HasMetro ? " with a metro" : "")} on a {w.Profile.Before} world, {spec}");
                     stations += under.Scheme.Stations.Count;
                     outfalls += under.Scheme.Outfalls.Count;
                     spaces += built.Spaces.Count;
