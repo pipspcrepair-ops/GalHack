@@ -22,14 +22,12 @@ public readonly record struct D3(double X, double Y, double Z)
 }
 
 /// <summary>
-/// What a start system's bodies are marked as holding (the drive and ship materials; never a jump fuel). A drive's mark
-/// sits on its real deposits (<see cref="DepositField.DriveKinds"/>): the warp drive's on the airless fuel moon, the fold
-/// drive's on a high-gravity world.
+/// What a system's bodies are marked as holding (the drive and ship materials; never a jump fuel). A drive's mark
+/// sits on its real deposits (<see cref="DepositField.DriveKinds"/>): the fold drive's on a high-gravity world.
 /// </summary>
 public static class Deposit
 {
     // No marker for warp fuel or fold fuel, ever: they are found by going there.
-    public const string WarpDrive = "warp-drive-materials";
     public const string FoldDriveMaterials = "fold-drive-materials";
     public const string CapitalMaterials = "capital-ship-materials";
 }
@@ -141,19 +139,6 @@ public sealed class StarSystem
     /// <summary>The least ratio between two moons' orbits round one parent.</summary>
     public const double LeastMoonStep = 1.25;
 
-    /// <summary>
-    /// Where a start world's thruster moon stands, centre to centre, in the world's radii. Empyrion's
-    /// scenarios put a planet's moon 8.3 to 12.3 km from the planet in its orbit playfield
-    /// (Default Akua-Omicron's Sectors.yaml: Akua Moon 11.5 km, Omicron Moon 11.8 km, Oscutune Moon
-    /// 8.3 km); for a 16 km start world and an 8 km moon this range leaves that much open space
-    /// between the top of the world's crossing band and the moon's ground: about 45 s to a minute at
-    /// a vessel's 200 m/s.
-    /// </summary>
-    public const double ThrusterMoonFrom = 5.5, ThrusterMoonTo = 7.0;
-
-    /// <summary>The farthest the fuel moon may stand from a start world's centre, in its radii.</summary>
-    public const double ThrusterReachRadii = ThrusterMoonTo;
-
     /// <summary>The radius of the biggest world you can land on (the largest width, <see cref="PlanetSpec.Widths"/>), m.</summary>
     public static readonly double LargestLandableRadius = RadiusOf(PlanetSpec.Widths[^1] * 1000.0);
 
@@ -215,8 +200,6 @@ public sealed class StarSystem
     /// <summary>The giant this world circles, if it is a moon of one.</summary>
     public Orbiter Neighbour { get; private set; }
     public IReadOnlyList<Orbiter> Bodies => _bodies;
-    /// <summary>The moon a start can reach on thrusters alone, with warp fuel and what a warp drive takes.</summary>
-    public Orbiter FuelMoon { get; private set; }
     public double Luminosity { get; private set; }
     /// <summary>The chart's spread for this star: chart distance = spread × h^0.7 AU.</summary>
     public double Spread { get; private set; }
@@ -248,7 +231,7 @@ public sealed class StarSystem
         if (body == origin.Home) return origin;
         var s = new StarSystem
         {
-            StarKey = StarKey, Kind = Kind, Star = Star, Home = body, FuelMoon = FuelMoon, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt, DayMinutes = DayMinutes,
+            StarKey = StarKey, Kind = Kind, Star = Star, Home = body, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt, DayMinutes = DayMinutes,
             Neighbour = body.Parent?.Kind == OrbiterKind.GasGiant ? body.Parent : null, Axis = body.Axis, _spun = true, Origin = origin,
         };
         s._bodies.AddRange(_bodies);
@@ -536,7 +519,7 @@ public sealed class StarSystem
         // Every body's seed is its place in the list, given as it is added; every world with ground has its size from
         // the start, so its moons are sized smaller and spaced round its true radius (owner, 22 Nov).
         var widths = new Dictionary<Orbiter, int>(ReferenceEqualityComparer.Instance); // by the body itself: a record's value changes as it is dressed
-        // Facts fixed before the roll (Dress): air a requirement fixed (the anchor's, the vacuum moon's), the anchor's kind, and
+        // Facts fixed before the roll (Dress): air a requirement fixed (the anchor's), the anchor's kind, and
         // which kinds the set fixed (the rest of an airless body turns barren); the size rule and the zone roll the rest.
         var airFixed = new Dictionary<Orbiter, bool>(ReferenceEqualityComparer.Instance);
         var kinds = new Dictionary<Orbiter, (Archetype, int)>(ReferenceEqualityComparer.Instance);
@@ -802,44 +785,11 @@ public sealed class StarSystem
             moonOf(hosts[rng.Next(hosts.Count)], radii, rockMonth(radii));
         }
 
-        // The set's vacuum moon: in reach of thrusters alone; on an anchor that is itself a moon, a sibling sharing its orbit a little ahead.
-        Orbiter near = null;
-        if (set.VacuumMoon && host == null)
-            foreach (Orbiter b in s._bodies)
-                if (b.Parent == home && b.Orbit <= homeRadius * ThrusterReachRadii && (near == null || b.Orbit < near.Orbit)) near = b;
-        if (set.VacuumMoon && near == null)
-        {
-            double radii = ThrusterMoonFrom + (ThrusterMoonTo - ThrusterMoonFrom) * next(), chord = homeRadius * radii;
-            var nearPlane = moonPlane(home, radii);
-            // A sister keeps one small arc ahead on the same orbit, so she is always in reach: the one shared orbit.
-            near = host == null
-                ? new Orbiter
-                {
-                    Name = "the near moon", Kind = OrbiterKind.Moon, Parent = home, Orbit = chord, Period = capped(chord, rockMonth(radii)), DayLength = capped(chord, rockMonth(radii)),
-                    Phase0 = phase(), Inclination = nearPlane.I, Node = nearPlane.Node, Habitable = homeH, Temperature = home.Temperature, Zone = home.Zone,
-                    Color = Rgb.Hex("b8b0a8"), Band = Rgb.Hex("b8b0a8"),
-                }
-                : new Orbiter
-                {
-                    Name = "the sister moon", Kind = OrbiterKind.Moon, Parent = host, Orbit = home.Orbit, Period = home.Period, DayLength = home.Period,
-                    Phase0 = home.Phase0 + Math.Asin(chord * 0.5 / home.Orbit) / Math.PI, Inclination = home.Inclination, Node = home.Node, Habitable = homeH, Temperature = home.Temperature,
-                    Zone = home.Zone, Color = Rgb.Hex("b8b0a8"), Band = Rgb.Hex("b8b0a8"),
-                };
-            // The smallest kind; a sister round a giant could have rolled any size.
-            // The start's promise outranks "smaller than what it orbits" only on a smallest world chosen to start on.
-            ground(near, PlanetSpec.Widths[0]);
-        }
-        if (near != null)
-        {
-            s.FuelMoon = near;
-            airFixed[near] = true; // a vacuum moon, fixed before its roll: warp fuel lies on vacuum worlds
-            near.Deposits.Add(Deposit.WarpDrive);
-        }
         s.Dress(widths, airFixed, kinds, kindFixed, ringed);
 
         // The way on out of the system, a warp away (owner, 22 Nov): fold drive materials on a dangerous high-gravity
         // world (every system has one: above), capital ship materials in the rock belt. The jump fuels are no marker:
-        // warp fuel lies on every vacuum world (the fuel moon always is one), fold fuel on every high-gravity one.
+        // warp fuel lies on every vacuum world, fold fuel on every high-gravity one.
         s._bodies.Find(b => b != home && b.Spec is { HighGravity: true })?.Deposits.Add(Deposit.FoldDriveMaterials);
         s._bodies.Find(b => b.Kind == OrbiterKind.Belt).Deposits.Add(Deposit.CapitalMaterials);
         return s;
@@ -957,9 +907,8 @@ public sealed class StarSystem
 
     /// <summary>
     /// The first of a set's requirements this system doesn't hold, or null: its star's kind; its anchor's kind, air and size;
-    /// its vacuum moon in thruster reach holding the warp drive's materials and warp fuel; and what every system holds (the
-    /// recipe's guarantees: the fold drive's and the capital ship's materials a warp away, at least eight worlds, a giant out
-    /// past the frost line, a belt, a cold neighbour). A start that doesn't meet its own set is a generator fault.
+    /// and what every system holds (the recipe's guarantees: at least eight worlds, a giant out past the frost line, a belt, a
+    /// cold neighbour). A start that doesn't meet its own set is a generator fault.
     /// </summary>
     public string Meets(Requirements set)
     {
@@ -968,21 +917,10 @@ public sealed class StarSystem
         if (set.Archetype is Archetype t && (a.Archetype != t || set.Variant is int v && a.Variant != v)) return $"its world {a.Archetype} {a.Variant}, not {t} {set.Variant}";
         if (set.Airless is bool none && a.Airless != none) return none ? "its world has air" : "its world has no air";
         if (set.WidthKm is int w && a.WidthKm != w) return $"its world {a.WidthKm} km, not {w}";
-        if (set.VacuumMoon)
-        {
-            if (FuelMoon is not { Spec.Airless: true } || !FuelMoon.Deposits.Contains(Deposit.WarpDrive) || !Holds(FuelMoon, DepositField.WarpKinds)) return "no vacuum moon holds warp fuel and the drive's materials";
-            double reach = (Position(FuelMoon, 0.0) - Position(Home, 0.0)).Length;
-            if (reach > Home.Radius * (ThrusterReachRadii + 1.0)) return $"its vacuum moon stands {reach / 1000.0:F0} km off, past thrusters";
-        }
-        if (!_bodies.Exists(b => b != Home && b != FuelMoon && b.Deposits.Contains(Deposit.FoldDriveMaterials) && Holds(b, DepositField.FoldKinds))) return $"no {Deposit.FoldDriveMaterials} anywhere a warp away";
-        if (!_bodies.Exists(b => b != Home && b != FuelMoon && b.Deposits.Contains(Deposit.CapitalMaterials))) return $"no {Deposit.CapitalMaterials} anywhere a warp away";
         if (_bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) < 8) return "fewer than eight worlds";
         if (!_bodies.Exists(b => b.Parent == Star && b.Kind == OrbiterKind.GasGiant && b.Habitable > FrostLine)) return "no giant out past the frost line";
         if (!_bodies.Exists(b => b.Kind == OrbiterKind.Belt)) return "no belt";
         if (!_bodies.Exists(b => b.Zone is 5 or 6 && b.Kind != OrbiterKind.Belt && b.Kind != OrbiterKind.GasGiant)) return "no cold neighbour";
         return null;
     }
-
-    /// <summary>Whether a body's ground holds these deposit kinds, by the generator's own rule for what it is.</summary>
-    static bool Holds(Orbiter b, DepositKind[] kinds) => b.Spec != null && kinds.All(DepositField.DriveKinds(b.Spec).Contains);
 }

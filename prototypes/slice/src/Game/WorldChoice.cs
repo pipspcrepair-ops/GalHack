@@ -6,13 +6,16 @@ using Planets.Gen;
 using PlanetSurface.Skies;
 using PlanetSurface.World;
 using PoiGenerator.Gen;
+using Slice.Orbit;
+using Slice.Worlds;
 
 namespace Slice.Game;
 
 /// <summary>
 /// Where a run starts (<c>--start</c>): the start world's bunker; the start world rolled with no air; or a world the test
 /// harness takes the sleeper to by the game's own travel once the start world is up (tests/Harness.cs), whose
-/// <see cref="WorldKey"/> it makes from the galaxy then: the start world's thruster moon, its orbit, or a world of another star.
+/// <see cref="WorldKey"/> it makes from the galaxy then: the start system's nearest moon in the start world's orbit world, the start world's
+/// orbit, or a world of another star.
 /// </summary>
 public enum StartAt { Starter, Vacuum, Moon, Orbit, Star }
 
@@ -95,6 +98,50 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
         while (true) yield return this with { Seed = (ulong)rolls.NextInt64(1, long.MaxValue), Start = null };
     }
 
+    /// <summary>How many fresh starts <see cref="WithMoon"/> looks at.</summary>
+    public const int MoonTries = 100;
+
+    /// <summary>A moon a ship can land on and lift off again: not a high-gravity world.</summary>
+    public static bool Light(Orbiter moon) => moon.Spec is { HighGravity: false };
+
+    /// <summary>
+    /// The start system's moons that stay in the start world's orbit world (<see cref="WorldManager.MoonsIn"/>), nearest first: no
+    /// moon is made for a start, so some have none.
+    /// </summary>
+    public static IReadOnlyList<Orbiter> MoonsOf(StartPlace start) => WorldManager.MoonsIn(OrbitRules.Shared, start.System, start.Body).ToList();
+
+    /// <summary>The nearest of <see cref="MoonsOf"/>, or null.</summary>
+    public static Orbiter MoonOf(StartPlace start) => MoonsOf(start).FirstOrDefault();
+
+    /// <summary>
+    /// For a test that needs the start's moon: the fresh starts (<see cref="Rerolls"/>, this one's own first) that have one, each asked
+    /// of <see cref="Place"/> alone with no build, without end like <see cref="Rerolls"/> (the test takes what it needs). A test that
+    /// lands on moons asks for <paramref name="light"/> of them light ones (<see cref="Light"/>), the nearest among them. If none of
+    /// the first <paramref name="tries"/> starts has them it is the test's set-up miss, failed by name, and the sequence ends: the
+    /// test has nothing to run.
+    /// </summary>
+    public IEnumerable<WorldChoice> WithMoon(int light = 0, int tries = MoonTries)
+    {
+        int lacked = 0;
+        bool found = false;
+        foreach (WorldChoice world in Rerolls())
+        {
+            StartPlace place = world.Place();
+            IReadOnlyList<Orbiter> moons = MoonsOf(place);
+            Godot.GD.Print($"  (moon roll, seed {world.Seed}: {(moons.Count == 0 ? $"none in the orbit world, {place.System.Bodies.Count(b => b.Parent == place.Body)} moons of the start world in all" : $"{moons.Count} in the orbit world, {moons.Count(Light)} light")})");
+            if (moons.Count > 0 && (light == 0 || Light(moons[0]) && moons.Count(Light) >= light))
+            {
+                found = true;
+                yield return world;
+            }
+            else if (!found && ++lacked == tries)
+            {
+                GalHack.Testing.Checks.Fail($"SET-UP MISS, no {(light > 0 ? $"{light} light moon(s)" : "moon")} in the start world's orbit world in {tries} fresh starts");
+                yield break;
+            }
+        }
+    }
+
     /// <summary>
     /// Worlds of every kind in turn, without end (<see cref="Kinds"/>, in order: a cheap generator sweep that builds every kind's
     /// start in one run), each seed drawn from this one's, so <c>--seed=N</c> replays the sweep.
@@ -150,7 +197,7 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
 
     /// <summary>
     /// This choice, started where the command line's <c>--start</c> says (its world's key, from its start: <see cref="KeyOf"/>), or
-    /// as it is. A vacuum start is the same choice with no air, its kind left to its star, on the same seed.
+    /// as it is. A vacuum start is the same choice with no air, its kind left to its star, on the same seed; a moon start is the first of this one and its fresh rolls that has a moon (<see cref="WithMoon"/>).
     /// </summary>
     public WorldChoice StartingFrom(IReadOnlyList<string> args)
     {
@@ -161,19 +208,21 @@ public sealed record WorldChoice(ulong Seed, Archetype Archetype, int Variant, i
             return this;
         }
         WorldChoice choice = at == StartAt.Vacuum ? this with { Vacuum = true } : this;
-        return choice with { Start = KeyOf(at, choice.Place(), Seed) };
+        if (at == StartAt.Moon && WithMoon().FirstOrDefault() is { } moony) choice = moony; // (this start, or the first fresh one with a moon)
+        else if (at == StartAt.Moon) return this; // (WithMoon named the miss)
+        return choice with { Start = KeyOf(at, choice.Place(), choice.Seed) };
     }
 
     /// <summary>
     /// The world a word of <c>--start</c> names, from a start (T2.9): the one place the words become a key. The start world's
-    /// ground (starter, vacuum) or its orbit; its vacuum moon's ground; or, for star, a neighbour in the fold drive's first reach
+    /// ground (starter, vacuum) or its orbit; its nearest moon's ground (<see cref="MoonOf"/>; <c>NoMoon</c> thrown when it has none); or, for star, a neighbour in the fold drive's first reach
     /// picked from the seed, on its lightest landable world nearest its star (a planet, else a moon).
     /// </summary>
     public static WorldKey KeyOf(StartAt at, StartPlace start, ulong seed)
     {
         StarSystem s = start.System;
         int Index(StarSystem system, Orbiter b) => system.Bodies.ToList().IndexOf(b);
-        if (at == StartAt.Moon) return WorldKey.At(seed, start.Star, Index(s, s.FuelMoon), Layer.Surface);
+        if (at == StartAt.Moon) return WorldKey.At(seed, start.Star, Index(s, MoonOf(start) ?? throw new InvalidOperationException($"NoMoon: star {start.Star}'s start system has no moon in the start world's orbit world")), Layer.Surface);
         if (at == StartAt.Orbit) return WorldKey.At(seed, start.Star, Index(s, s.Home), Layer.Orbit);
         if (at != StartAt.Star) return WorldKey.At(seed, start.Star, Index(s, s.Home), Layer.Surface);
         GalHack.Stars.Galaxy galaxy = start.Galaxy;

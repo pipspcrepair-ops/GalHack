@@ -32,7 +32,7 @@ public partial class SkyTrafficTest : FocusScene
     protected override IEnumerable<int> Scenario()
     {
         int round = 0;
-        foreach (WorldChoice world in World.Rerolls().Take(Rounds))
+        foreach (WorldChoice world in World.WithMoon().Take(Rounds))
         {
             if (_settled > 0 && _unsettled > 0 && _away > 0) break;
             round++;

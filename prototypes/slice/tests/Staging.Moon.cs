@@ -5,6 +5,7 @@ using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
 using PlanetSurface.Skies;
+using Slice.Game;
 using Slice.Orbit;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -28,14 +29,20 @@ public sealed partial class Staging
         Vessel v = Skiff;
         OrbitZone o = _game.Orbit;
         Hurry(4);
-        for (int i = 0; i < 60 * 300 && (o.Moon?.Ready != true || _game.Spaceflight.MoonSurface?.Made == null); i++) yield return 0;
         Celestial moon = o.Moon;
-        if (moon == null || !_game.InOrbit) yield break;
+        if (moon == null) { GD.PrintErr("SET-UP MISS, no moon in the start world's orbit world: rerun on another seed"); yield break; }
+        if (!second)
+        {
+            foreach (int x in MoonTest.TowardTheMoon(_pilot, o, v)) yield return x; // over the limb, the moon ahead
+            foreach (int x in MoonTest.ToMakingRange(_pilot, o, v)) yield return x; // and on to where its surface is made
+            for (int i = 0; i < 60 * 300 && (o.Moon.Ready != true || _game.Spaceflight.MoonSurface?.Made == null); i++) yield return 0;
+        }
+        if (!_game.InOrbit) yield break;
         if (second)
         {
             Vector3 from = v.Body.Position.ToGodot();
             bool air = _args.GetValueOrDefault("air") == "1"; // --air=1: one with air first
-            moon = o.Moons.Where(c => c != o.Moon).OrderBy(c => c.Body.Spec.Airless == air).ThenBy(c => from.DistanceTo(c.Centre)).FirstOrDefault(); // else a bare one first, the kind the thruster moon is
+            moon = o.Moons.Where(c => c != o.Moon).OrderBy(c => c.Body.Spec.Airless == air).ThenBy(c => from.DistanceTo(c.Centre)).FirstOrDefault(); // else a bare one first
             if (moon == null)
             {
                 GD.Print("(screenshot: no second moon to fly to in this system)");
@@ -46,11 +53,7 @@ public sealed partial class Staging
             SetBy(v, moon, moon.Reach + 1500f); // it went on round the world meanwhile
             foreach (int x in _pilot.Stop()) yield return x;
         }
-        else
-        {
-            foreach (int x in MoonTest.TowardTheMoon(_pilot, o, v)) yield return x; // over the limb, the moon ahead
-            foreach (int x in _pilot.Stop()) yield return x;
-        }
+        else foreach (int x in _pilot.Stop()) yield return x;
         Where("high orbit");
         Hurry(1);
         _game.Visor.Visible = true;
@@ -120,7 +123,8 @@ public sealed partial class Staging
         _game.Visor.Visible = false;
         SkyRig sky = zone.Sky;
         StarSystem m = sky.Model;
-        Orbiter moon = m.FuelMoon;
+        Orbiter moon = WorldChoice.MoonOf(_game.Place);
+        if (moon == null) { GD.PrintErr("SET-UP MISS, no moon in the start world's orbit world: rerun on another seed"); yield break; }
         var mat = (ShaderMaterial)sky.Environment.Sky.SkyMaterial;
         zone.Game.ClockScale = 0;
         double now = sky.Days;

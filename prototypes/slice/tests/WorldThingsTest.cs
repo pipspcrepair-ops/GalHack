@@ -48,7 +48,7 @@ public partial class WorldThingsTest : FocusScene
     protected override IEnumerable<int> Scenario()
     {
         var wanted = new Wanted("dry stretch across the map's east edge", tries: 3);
-        foreach (WorldChoice world in World.Rerolls())
+        foreach (WorldChoice world in World.WithMoon())
         {
             if (!wanted.Again) yield break;
             _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };

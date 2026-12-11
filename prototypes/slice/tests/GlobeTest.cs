@@ -24,6 +24,7 @@ public partial class GlobeTest : Node
 
     public override void _Ready()
     {
+        GalHack.Testing.Backstop.Limit(5); // a run that never ends is stopped, with its own exit code
         var clock = Stopwatch.StartNew();
         const double width = 16000, height = 8000;
         foreach (var (ok, text) in GlobeChecks.Run(width, height)) Check(ok, text);
@@ -204,7 +205,7 @@ public partial class GlobeTest : Node
         Check(misplaced == 0, $"globe: a world's type agrees with its orbit round its star ({misplaced} did not{(misplaced > 0 ? ": " + misplacedWorld : "")})");
         Check(worstNoon < 0.002, $"globe: the clock's noon is the sun on the meridian at the map's middle ({worstNoon:F4} off)");
         Check(moved == moving, $"globe: everything moves along its orbit from one day to the next ({moved} of {moving})");
-        Check(unfit == 0, $"globe: every start has a vacuum moon in reach of thrusters with the drive's materials, and hyperdrive materials and capital ship materials a warp away ({unfit} did not{(unfit > 0 ? ": " + unfitWorld : "")})");
+        Check(unfit == 0, $"globe: every start system meets what it was made to carry and what every system holds ({unfit} did not{(unfit > 0 ? ": " + unfitWorld : "")})");
         Check(unresolved == 0, $"globe: any point on a world resolves up to its orbit, its place in the system and its star ({unresolved} did not)");
     }
 
@@ -431,13 +432,13 @@ public partial class GlobeTest : Node
                 if (b.Kind == PlanetSurface.Skies.OrbiterKind.Moon && b.Parent.Kind == PlanetSurface.Skies.OrbiterKind.Moon && b.Parent.Parent.Kind != PlanetSurface.Skies.OrbiterKind.GasGiant) moonsOfMoons++;
                 if (b.Kind == PlanetSurface.Skies.OrbiterKind.Belt)
                     inBelts += round.Count(w => w.Habitable is < 0.95 or > 1.7 && Math.Abs(w.Orbit - b.Orbit) < b.BeltWidth * 0.5);
-                var moons = s.Under(b).Where(m => m.Kind == PlanetSurface.Skies.OrbiterKind.Moon && m != s.FuelMoon || (m == s.FuelMoon && m.Orbit != s.Home.Orbit)).OrderBy(m => m.Orbit).ToList();
+                var moons = s.Under(b).Where(m => m.Kind == PlanetSurface.Skies.OrbiterKind.Moon).OrderBy(m => m.Orbit).ToList();
                 for (int k = 1; k < moons.Count; k++)
                     if (moons[k].Orbit / moons[k - 1].Orbit < closestMoons) (closestMoons, moonAt) = (moons[k].Orbit / moons[k - 1].Orbit, $"{moons[k - 1].Name} and {moons[k].Name} on {world}");
             }
         }
         Check(closest >= PlanetSurface.Skies.StarSystem.LeastOrbitStep * 0.999, $"globe: no two worlds share an orbit round the star in {cases} fresh systems: the closest neighbours stand {closest:F2} times apart ({closestAt}); {asMoons} homes are a giant's moon");
-        Check(closestMoons >= PlanetSurface.Skies.StarSystem.LeastMoonStep * 0.999, $"globe: moons of one parent keep apart, the closest {closestMoons:F2} times ({moonAt}), and only a start's sister moon shares its orbit");
+        Check(closestMoons >= PlanetSurface.Skies.StarSystem.LeastMoonStep * 0.999, $"globe: moons of one parent keep apart, the closest {closestMoons:F2} times ({moonAt})");
         Check(moonsOfMoons == 0, $"globe: only a giant's moon holds moons of its own (owner, 22 Nov; {moonsOfMoons} others did)");
         Check(inBelts == 0, $"globe: no world sits in a belt outside the temperate band ({inBelts} did)");
     }

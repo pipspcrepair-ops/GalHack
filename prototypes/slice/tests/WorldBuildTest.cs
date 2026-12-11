@@ -184,7 +184,13 @@ public partial class WorldBuildTest : Node
 
     IEnumerable<int> Travelled(StartAt to)
     {
-        WorldChoice world = WorldChoice.Tested with { Force = Forced };
+        WorldChoice rolled = WorldChoice.Tested with { Force = Forced };
+        if (to == StartAt.Moon)
+        {
+            if (rolled.WithMoon().FirstOrDefault() is not { } withMoon) yield break; // (no moon in the start world's orbit world: the set-up miss, failed by name)
+            rolled = withMoon;
+        }
+        WorldChoice world = rolled;
         GD.Print($"-- {world}, then to the {to} --");
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
         AddChild(_game);

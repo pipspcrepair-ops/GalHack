@@ -102,7 +102,7 @@ public sealed class DepositField
     /// <summary>
     /// The drives' fuels and materials a world holds, from what it is and nothing else (owner, 13 and 22 Nov: "warp fuel
     /// and warp drive materials are found on vacuum worlds, fold fuel and fold drive materials on high-gravity worlds"):
-    /// <see cref="WarpKinds"/> on an airless world (the small bodies, the start's fuel moon always), <see cref="FoldKinds"/>
+    /// <see cref="WarpKinds"/> on an airless world (the small bodies), <see cref="FoldKinds"/>
     /// on a dangerous high-gravity one. A fuel is never marked on a map: it is found by going there.
     /// </summary>
     public static IEnumerable<DepositKind> DriveKinds(PlanetSpec spec) =>
