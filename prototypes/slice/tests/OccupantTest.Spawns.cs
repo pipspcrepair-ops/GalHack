@@ -36,7 +36,7 @@ public partial class OccupantTest
         arch ??= Arch;
         roll = Roll(seed, arch, given);
         WorldConditions w = Conditions(roll, seed);
-        WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, arch, false), WorldReading.Of(roll));
+        WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, arch), WorldReading.Of(roll));
         if (before is int b) w.Before = b;
         if (now is int n) w.Now = n;
         return Bestiary.Roll(_data, w);

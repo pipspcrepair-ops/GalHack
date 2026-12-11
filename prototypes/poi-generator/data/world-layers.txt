@@ -9,26 +9,26 @@ zone arm | name in the outer arms | weight 34 | is rough | occ SCV 3 HSK 3 | lik
 zone inner | name in the inner arms | weight 20 | is rough | occ HSK 6 WRP 3 | like presence.husk_nights*4 feature.precursor_plates*1.5 feature.vault_field*1.5 | bias alien 0.1 | later like:hazard.night_swarms like:fall.husks_fall*4
 zone core | name near the core | weight 8 | is rough | occ WRP 8 HSK 10 | like presence.husk_nights*8 feature.precursor_plates*2.5 feature.vault_field*2.5 flora.hollow_overrun*2 | bias alien 0.2 | later like:hazard.night_swarms like:sky.seam like:theme.wrong_stars*2 like:fall.husks_fall*8
 
-type meadow | name a meadow world | was 1 | arch temperate.meadow | zones Z4 | weight 8 | air open | temp mild | water some wet | life mid high | land plains hills river_valleys lake_district coastal_cliffs terraces | settle 0.96 | start yes
-type rainforest | name a rainforest world | was 2 | arch temperate.rainforest | zones Z3 Z4 | weight 7 | air open | temp mild hot | water wet | life high | land hills wetlands karst delta | settle 0.85 | start yes | bias overgrown 0.3
-type swamp | name a swamp world | was 3 | arch new | zones Z3 Z4 | weight 4 | air open thin | temp mild hot | water wet | life mid high | land wetlands delta archipelago karst | settle 0.8 | start yes
-type steppe | name a steppe world | was 4 | arch temperate.steppe | zones Z4 Z5 | weight 8 | air open thin | temp mild cold | water dry some | life mid | land steppe plains river_valleys plateau | settle 0.92 | start yes | bias stock 0.2 dry 0.2
-type archipelago | name an archipelago world | was 5 | arch temperate.islands | zones Z4 | weight 4 | air open | temp mild hot | water sea | life mid high | land archipelago coastal_cliffs reef | settle 0.9 | start yes
-type highland | name a high plateau world | was new | arch temperate.plateau | zones Z4 | weight 3 | air open thin | temp mild cold | water some dry | life mid | land plateau mountains hills karst terraces | settle 0.9 | start yes
-type oasis | name an oasis world | was new | arch arid.oasis | zones Z3 | weight 3 | air open thin | temp hot mild | water dry some | life low mid | land rocky_desert lake_district mesas | settle 0.8 | start yes
-type dune | name a dune world | was 7 | arch arid.dunes | zones Z2 Z3 | weight 8 | air open thin | temp hot | water dry | life low | land dune_sea rocky_desert salt_pan | settle 0.75 | start yes | bias dry 0.7
-type canyon | name a canyon world | was 8 | arch arid.canyon | zones Z2 Z3 | weight 8 | air open thin | temp hot mild | water dry | life low | land canyonlands mesas badlands plateau | settle 0.78 | start yes
-type salt_flat | name a salt flat world | was 9 | arch new | zones Z2 Z3 | weight 4 | air open thin | temp hot mild | water dry | life low | land salt_pan plateau rocky_desert | settle 0.7 | start yes | bias dry 0.7
+type meadow | name a meadow world | was 1 | arch temperate.meadow | zones Z4 | weight 8 | air open | temp mild | water some wet | life mid high | land plains hills river_valleys lake_district coastal_cliffs terraces | settle 0.96
+type rainforest | name a rainforest world | was 2 | arch temperate.rainforest | zones Z3 Z4 | weight 7 | air open | temp mild hot | water wet | life high | land hills wetlands karst delta | settle 0.85 | bias overgrown 0.3
+type swamp | name a swamp world | was 3 | arch new | zones Z3 Z4 | weight 4 | air open thin | temp mild hot | water wet | life mid high | land wetlands delta archipelago karst | settle 0.8
+type steppe | name a steppe world | was 4 | arch temperate.steppe | zones Z4 Z5 | weight 8 | air open thin | temp mild cold | water dry some | life mid | land steppe plains river_valleys plateau | settle 0.92 | bias stock 0.2 dry 0.2
+type archipelago | name an archipelago world | was 5 | arch temperate.islands | zones Z4 | weight 4 | air open | temp mild hot | water sea | life mid high | land archipelago coastal_cliffs reef | settle 0.9
+type highland | name a high plateau world | was new | arch temperate.plateau | zones Z4 | weight 3 | air open thin | temp mild cold | water some dry | life mid | land plateau mountains hills karst terraces | settle 0.9
+type oasis | name an oasis world | was new | arch arid.oasis | zones Z3 | weight 3 | air open thin | temp hot mild | water dry some | life low mid | land rocky_desert lake_district mesas | settle 0.8
+type dune | name a dune world | was 7 | arch arid.dunes | zones Z2 Z3 | weight 8 | air open thin | temp hot | water dry | life low | land dune_sea rocky_desert salt_pan | settle 0.75 | bias dry 0.7
+type canyon | name a canyon world | was 8 | arch arid.canyon | zones Z2 Z3 | weight 8 | air open thin | temp hot mild | water dry | life low | land canyonlands mesas badlands plateau | settle 0.78
+type salt_flat | name a salt flat world | was 9 | arch new | zones Z2 Z3 | weight 4 | air open thin | temp hot mild | water dry | life low | land salt_pan plateau rocky_desert | settle 0.7 | bias dry 0.7
 type scorched | name a scorched world | was 10 | arch new | zones Z1 Z2 | weight 4 | air thin foul none | temp scorch | water none dry | life none low | land basalt_plains badlands crater_field | settle 0.5 | bias dry 0.7 sparse 0.4
-type glacier | name a glacier world | was 11 | arch ice.glacier | zones Z5 Z6 | weight 8 | air open thin | temp frozen cold | water some | life low | land ice_plain mountains fjords | settle 0.7 | start yes
-type tundra | name a tundra world | was 12 | arch new | zones Z5 | weight 8 | air open thin | temp cold | water dry some | life mid | land steppe hills lake_district ice_plain | settle 0.85 | start yes
-type hot_spring_ice | name a hot-spring ice world | was 13 | arch ice.hot_spring | zones Z5 Z6 | weight 4 | air open thin | temp cold frozen | water some | life mid low | land ice_plain volcanic_field fjords | settle 0.72 | start yes
+type glacier | name a glacier world | was 11 | arch ice.glacier | zones Z5 Z6 | weight 8 | air open thin | temp frozen cold | water some | life low | land ice_plain mountains fjords | settle 0.7
+type tundra | name a tundra world | was 12 | arch new | zones Z5 | weight 8 | air open thin | temp cold | water dry some | life mid | land steppe hills lake_district ice_plain | settle 0.85
+type hot_spring_ice | name a hot-spring ice world | was 13 | arch ice.hot_spring | zones Z5 Z6 | weight 4 | air open thin | temp cold frozen | water some | life mid low | land ice_plain volcanic_field fjords | settle 0.72
 type deep_freeze | name a deep-freeze world | was 14 | arch new | zones Z7 Z8 | weight 4 | air thin none | temp frozen | water none | life none | land ice_plain crater_field | settle 0.3
 type ocean | name an ocean world | was 15 | arch new | zones Z4 Z5 | weight 4 | air open | temp mild hot cold | water sea | life high | land archipelago reef coastal_cliffs | settle 0.8
-type tide | name a tide world | was 17 | arch new | zones Z4 Z5 | weight 2 | air open | temp mild cold | water wet sea | life mid | land tidal_flats delta coastal_cliffs | settle 0.8 | start yes
+type tide | name a tide world | was 17 | arch new | zones Z4 Z5 | weight 2 | air open | temp mild cold | water wet sea | life mid | land tidal_flats delta coastal_cliffs | settle 0.8
 type volcanic | name a volcanic world | was 18 | arch lava.volcanic | zones Z1 Z2 Z3 | weight 8 | air thin foul open | temp hot scorch | water dry none | life low | land volcanic_field basalt_plains mountains | settle 0.6
 type lava_ocean | name a lava ocean world | was 19 | arch lava.lava_ocean | zones Z1 | weight 4 | air foul none | temp scorch | water none | life none low | land basalt_plains volcanic_field | settle 0.3
-type ash_fall | name an ash-fall world | was 20 | arch new | zones Z2 Z3 Z4 Z5 | weight 4 | air thin foul open | temp mild cold | water dry some | life low | land basalt_plains plains badlands | settle 0.7 | start yes | bias ash 0.4 dead 0.3
+type ash_fall | name an ash-fall world | was 20 | arch new | zones Z2 Z3 Z4 Z5 | weight 4 | air thin foul open | temp mild cold | water dry some | life low | land basalt_plains plains badlands | settle 0.7 | bias ash 0.4 dead 0.3
 type cratered_moon | name a cratered moon | was 21 | arch barren.regolith | zones any | weight 7 | air none | temp hot mild cold frozen | water none | life none | land crater_field rilles | settle 0.5
 type large_barren | name a large barren world | was 22 | arch barren.metal | zones Z1 Z2 Z6 Z7 Z8 | weight 7 | air none | temp hot cold frozen | water none | life none | land crater_field basalt_plains rift_valleys | settle 0.5
 type barren_metal | name a barren metal world | was 25 | arch new | zones Z1 | weight 2 | air none | temp scorch hot | water none | life none | land basalt_plains shard_fields | settle 0.4
@@ -1168,8 +1168,7 @@ rule port | req port=A,B,C,D,E | why needs a port to happen at
 rule bigport | req port=A,B,C | why needs a big port
 rule living | req people!=none | why needs somebody alive now
 rule settled | req settled=yes | why needs someone to have lived here
-rule faction | req zone!=rim start=no | why the rim has no factions, and start worlds never have a faction holding ground
-rule rough | req sheltered=no | why too hostile for a start world on the rim; a game begun deeper in takes its chances
+rule faction | req zone!=rim | why the rim has no factions
 rule warped | soft yes | req zone=inner,core | why the Husks' wrongness rises toward the core; a trace of it further out is a rare break
 rule hollow | soft yes | req zone=inner,core | why Hollow growth is rare near the rim
 rule deep | soft yes | req zone=inner,core | why the greatest old works lie deep in the galaxy

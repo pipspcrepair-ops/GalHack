@@ -561,13 +561,13 @@ public partial class SystemsTest : Node
         Check(withWarp > 0 && withWarp < ships, $"loot: {withWarp} of {ships} grounded or crashed ships hold warp cells, some and not all");
         Check(withHyper > 0 && withHyper < ships, $"loot: {withHyper} of {ships} grounded or crashed ships hold fold crystal (fold fuel), some and not all");
 
-        // Wrecks in space: the start system's planned derelicts, fresh seeds.
+        // Wrecks in space: a system's planned derelicts, fresh seeds.
         int sites = 0, spaceWarp = 0;
         OrbitRules rules = OrbitRules.Shared;
         for (int i = 0; i < 30; i++)
         {
             var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
-            foreach (DerelictPlan p in Derelicts.Plan(library, (ulong)rng.NextInt64(), "start", map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items))
+            foreach (DerelictPlan p in Derelicts.Plan(library, (ulong)rng.NextInt64(), map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items))
             {
                 sites++;
                 if (p.Loot["warp-cell"] > 0) spaceWarp++;

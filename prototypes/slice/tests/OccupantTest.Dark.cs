@@ -41,7 +41,7 @@ public partial class OccupantTest
             if (layer != null) given.Set(LayerKind.Flora, layer);
             WorldRoll roll = Roll(seed, Arch, given);
             WorldConditions w = Conditions(roll, seed);
-            Slice.Surface.WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, Arch, false), WorldReading.Of(roll));
+            Slice.Surface.WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, Arch), WorldReading.Of(roll));
             WorldLife life = Bestiary.Roll(_data, w);
             // Machines rise only where the world's eras were mid or high tech.
             machinesRose |= fall == "machine_uprising" && Robots.Allowed(w);

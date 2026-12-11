@@ -54,8 +54,15 @@ public partial class LayersTest : Node
                 WarLoads();
                 goto done;
             }
+            // -- --starts: a start world's roll only.
+            if (OS.GetCmdlineUserArgs().Contains("--starts"))
+            {
+                StartRolls();
+                goto done;
+            }
             Data();
             Off();
+            StartRolls();
             var worlds = RollMany(700);
             Flora(worlds);
             Creatures();
@@ -85,9 +92,9 @@ public partial class LayersTest : Node
 
     WorldRoll Roll(ulong seed, string arch, WorldRoll.Given given = null, float depth = -1f, bool inhabited = true)
     {
-        WorldProfile profile = WorldProfile.Roll(seed, arch, false);
-        if (inhabited && !profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, arch, true);
-        return WorldRoll.Roll(_lib, seed, arch, profile, false, given, depth);
+        WorldProfile profile = WorldProfile.Roll(seed, arch);
+        if (inhabited && !profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, arch, forcePopulation: 4);
+        return WorldRoll.Roll(_lib, seed, arch, profile, given, depth);
     }
 
     List<(WorldRoll Roll, string Arch, ulong Seed)> RollMany(int n)
@@ -97,8 +104,8 @@ public partial class LayersTest : Node
         {
             ulong seed = Seed();
             string arch = Arch;
-            WorldProfile profile = WorldProfile.Roll(seed, arch, false);
-            if (WorldRoll.Roll(_lib, seed, arch, profile, false, null, (float)_rng.NextDouble()) is { } r) all.Add((r, arch, seed));
+            WorldProfile profile = WorldProfile.Roll(seed, arch);
+            if (WorldRoll.Roll(_lib, seed, arch, profile, null, (float)_rng.NextDouble()) is { } r) all.Add((r, arch, seed));
         }
         return all;
     }
@@ -210,7 +217,7 @@ public partial class LayersTest : Node
             float depth = (float)_rng.NextDouble();
             ulong seed = Seed();
             string arch = Arch;
-            WorldRoll r = WorldRoll.Roll(_lib, seed, arch, WorldProfile.Roll(seed, arch, false), false, null, depth);
+            WorldRoll r = WorldRoll.Roll(_lib, seed, arch, WorldProfile.Roll(seed, arch), null, depth);
             if (r == null) continue;
             bool h = r.HollowWorld;
             any += h ? 1 : 0;

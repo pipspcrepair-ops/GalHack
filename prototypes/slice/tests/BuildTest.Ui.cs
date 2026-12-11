@@ -338,6 +338,8 @@ public partial class BuildTest
         if (landmark)
             Check(_game.SleepersFaction.Charts.Has(_game.Worlds.WorldKeyOf(_game.Zone), _game.Spaceflight.StartPlaceKey ?? "") && _game.SleepersFaction.Charts.OfKind("place", _game.Worlds.WorldKeyOf(_game.Zone)).Count() == 1,
                 $"it is found from the first moment, on the map too, and it is the only place found ({_game.SleepersFaction.Charts.OfKind("place", _game.Worlds.WorldKeyOf(_game.Zone)).Count()})");
+        else
+            Fail("SET-UP MISS, no place in view from the bunker's way out on this world, so none charted from the first moment");
     }
 
     /// <summary>The compass strip's items fade out at its ends: swept across each letter's edge, forward and back with jitter, opacity never jumps and nothing flips more than once per crossing.</summary>

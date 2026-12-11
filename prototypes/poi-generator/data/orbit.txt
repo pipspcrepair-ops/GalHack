@@ -12,12 +12,10 @@
 #     tags            words; "warp_drive" and "fold_drive" mark a kind that had that drive (a ship, or a ship's
 #                     wreckage): its holds carry the drive's materials (starsilver, fold crystal; slice/data/orbit.json)
 #
-#   orbit <id>        how a system's space is filled
-#     match           default, or start (a start system)
+#   orbit <id>        how every system's space is filled
 #     sites min max   how many places
 #     wrecks share min N   the share that are wrecks, and at least N of them
 #     danger          the most dangerous kind allowed
-#     nofactions      no live faction anywhere: held places only as dead wrecks
 
 # A class A starport's orbital works hang over its world (port a): sited with the port, not from a set.
 space orbital_highport
@@ -197,20 +195,7 @@ space kessari_foundry
   pitch An old smelter the machines took over and never stopped running.
 
 orbit default
-  match default
   sites 6 12
   wrecks 0.35 min 2
   danger 4
   set derelict_freighter 3 wreck_field 2 escape_pods 1 drifting_hulk 2 broken_station 1 military_wreck 1 generation_hulk 0.5 old_shipyard 0.6 mining_outpost 2 pirate_hideout 2 vharn_picket 2 meridian_relay 2 ledger_waystation 2 kessari_foundry 1
-
-# A start system: plenty of salvage in orbit and nearby, mostly salvage-grade and lower danger,
-# and no live faction. Only kinds that never had a warp or fold drive (no "warp_drive" or "fold_drive" tag): their loot
-# carries no drive materials, so those are found by exploring (owner, 1 Dec: "Yes, orbit too").
-orbit start
-  match start
-  sites 10 16
-  wrecks 0.75 min 8
-  danger 2
-  nofactions
-  near 0.5
-  set escape_pods 3 broken_station 3 old_shipyard 2 mining_outpost 2 meridian_relay 1 ledger_waystation 1

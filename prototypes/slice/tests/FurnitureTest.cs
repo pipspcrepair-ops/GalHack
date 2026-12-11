@@ -111,9 +111,9 @@ public partial class FurnitureTest : Node
         for (int w = 0; w < 3; w++)
         {
             ulong seed = Seed();
-            WorldProfile profile = WorldProfile.Roll(seed, "Temperate", false);
-            if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, "Temperate", true);
-            WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile, false, null, (float)_rng.NextDouble());
+            WorldProfile profile = WorldProfile.Roll(seed, "Temperate");
+            if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, "Temperate", forcePopulation: 4);
+            WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile, null, (float)_rng.NextDouble());
             WorldReading r = WorldReading.Of(roll);
             WorldLife life = Bestiary.Roll(_data, new WorldConditions { Seed = seed, Alienness = 0.25f, Coreward = Math.Max(0f, roll.Depth), Bloom = r.HollowWorld, Stock = r.Stock, Working = r.Working, Ferals = r.Ferals, Predators = r.Predators, Density = r.Density, Mutagen = r.Mutagen });
             // Lived-in homes and workshops, settlements as they stand, ruins with their debris, and the dark of infested places.

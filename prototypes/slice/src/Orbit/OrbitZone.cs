@@ -131,13 +131,12 @@ public partial class OrbitZone : SurfaceZone
         var library = PoiCatalog.Library;
         SystemShare share = below.Context.Share;
         ulong systemSeed = OrbitSeed(share.System, share.Body);
-        string salvage = share.Set.SalvageTheme;
         _preparedOf = Generation.Now;
         _preparing = Generation.Run(_ =>
         {
             var watch = Stopwatch.StartNew();
             GlobePaint paint = GlobePaint.Make(below.Spec, below.Map, rules.Globe, cloudCoverage, (x, z) => below.Palette.FarGround(x, z, 64f), below.Pois);
-            List<DerelictPlan> wrecks = Derelicts.Plan(library, systemSeed, salvage, map, shell, rules, data.Catalogue, data.Items);
+            List<DerelictPlan> wrecks = Derelicts.Plan(library, systemSeed, map, shell, rules, data.Catalogue, data.Items);
             foreach (DerelictPlan p in wrecks) p.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(p.Structure);
             PrepareMs = watch.Elapsed.TotalMilliseconds;
             return (paint, wrecks);

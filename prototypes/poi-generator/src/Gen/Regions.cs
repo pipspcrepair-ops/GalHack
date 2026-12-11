@@ -109,11 +109,10 @@ public sealed class RegionPlan
     }
 
     /// <param name="startTown">a ruined town stands by the landing site, its country the first sight (a start world's)</param>
-    /// <param name="noFactionGround">no faction holds ground: their places only as ruins</param>
-    public static RegionPlan Make(PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, ulong seed, (double X, double Z) landing, bool startTown, bool noFactionGround)
+    public static RegionPlan Make(PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, ulong seed, (double X, double Z) landing, bool startTown)
     {
         var plan = new RegionPlan { Roll = roll, _w = land.Width, _h = land.Depth };
-        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Combine(seed, 0x4E610AUL)), landing, startTown, noFactionGround).Run();
+        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Combine(seed, 0x4E610AUL)), landing, startTown).Run();
         return plan;
     }
 
@@ -126,7 +125,7 @@ public sealed class RegionPlan
         readonly WorldProfile _profile;
         readonly Rng _r;
         readonly (double X, double Z) _landing;
-        readonly bool _startTown, _noFactionGround;
+        readonly bool _startTown;
         readonly List<(double X, double Z)> _open = new();
         /// <summary>
         /// How many places a world of this size and these people wants, against a 16 x 8 km world of
@@ -153,9 +152,9 @@ public sealed class RegionPlan
             return rolled >= 0.5f ? Math.Max(1, n) : n;
         }
 
-        public Planner(RegionPlan p, PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, Rng r, (double, double) landing, bool startTown, bool noFactionGround)
+        public Planner(RegionPlan p, PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, Rng r, (double, double) landing, bool startTown)
         {
-            (_p, _lib, _land, _roll, _profile, _r, _landing, _startTown, _noFactionGround) = (p, lib, land, roll, profile, r, landing, startTown, noFactionGround);
+            (_p, _lib, _land, _roll, _profile, _r, _landing, _startTown) = (p, lib, land, roll, profile, r, landing, startTown);
         }
 
         double Wrap(double v, double size) => (v % size + size) % size;
@@ -593,8 +592,7 @@ public sealed class RegionPlan
             double Allow(int i) => Reach * (land[i].Wet ? 0.85 : land[i].Rough < 0 || land[i].Rough > 40 ? 1.2 : 1.0);
             // The small places its roll names, for country its other tables have nothing for.
             var small = _roll.Named.Select(_lib.Family).Where(f => !f.Space && f.Tier <= PoiTier.Outpost && !f.Tags.Contains("grand") && !f.Tags.Contains("flavour") && !f.Tags.Contains("city")
-                                                 && !f.Tags.Contains("scrappy") && !f.Tags.Contains("evacuation") && !Blast(f.Id) && Stands(f.Id)
-                                                 && (!_noFactionGround || !ThemeDef.FactionOwned(f) || f.StateWeights[(int)PoiState.Ruined] > 0f)).Select(f => f.Id).ToList();
+                                                 && !f.Tags.Contains("scrappy") && !f.Tags.Contains("evacuation") && !Blast(f.Id) && Stands(f.Id)).Select(f => f.Id).ToList();
             for (int guard = 0; guard < land.Count; guard++)
             {
                 int worst = -1;
@@ -641,7 +639,7 @@ public sealed class RegionPlan
             // On a world a war struck, its blasts came down on what they aimed at: never one out in the empty land.
             bool war = _roll.All(LayerKind.Fall).Any(f => _lib.Strikes.For(f.Id) != null);
             var strangers = _lib.Families.Where(f => !f.Space && !f.Tags.Contains("flavour") && !f.Tags.Contains("scrappy") && !f.Tags.Contains("evacuation") && f.Tier != PoiTier.Spaceport
-                                                     && !known.Contains(f.Id) && !f.Tags.Contains("grand") && Stands(f.Id) && (!_noFactionGround || !ThemeDef.FactionOwned(f) || f.StateWeights[(int)PoiState.Ruined] > 0f)
+                                                     && !known.Contains(f.Id) && !f.Tags.Contains("grand") && Stands(f.Id)
                                                      && !(war && Blast(f.Id))).ToList();
             if (strangers.Count == 0) return;
             for (int k = 0; k < count; k++)

@@ -46,7 +46,7 @@ public partial class OccupantTest
                 w.Oxygen = (float)new Slice.Surface.WorldRules(spec, Slice.Game.GameData.Shared.Rules.Climate).Oxygen; // its oxygen as its world gives it
                 WorldReading reading = WorldReading.Of(roll);
                 w.Density = reading.Density;
-                Slice.Surface.WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, a.ToString(), false), reading);
+                Slice.Surface.WildlifePatch.Story(w, roll, WorldProfile.Roll(seed, a.ToString()), reading);
                 // As the game: an airless world has no creatures at all.
                 PlaceFauna.Deep deep = w.Vacuum ? null : new PlaceFauna.Deep(Bestiary.Roll(_data, w), null, 1f);
                 int here = 0, n = 0;
