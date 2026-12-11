@@ -181,7 +181,7 @@ public partial class GalaxyTest : Node
         var rng = new Random();
         var stars = new Dictionary<StarKind, int>();
         var worlds = new Dictionary<string, int>();
-        int wrong = 0, skipped = 0, differ = 0;
+        int wrong = 0, passedOver = 0, differ = 0;
         string first = null;
         foreach (WorldChoice choice in WorldChoice.Tested.EveryKind().Where(c => c.Kind == WorldChoice.Search).Take(Searched))
         {
@@ -197,7 +197,7 @@ public partial class GalaxyTest : Node
                 : !BreathingRule.Shared.Livable(body.Spec) ? $"not livable: {rules.Oxygen:F0}% oxygen, toxic {rules.Toxic}, {rules.ColdestC:F0} to {rules.HottestC:F0} C"
                 : OffRim(g, star) ?? (livableBefore > 0 ? $"{livableBefore} star(s) earlier in its search had a livable world" : null)
                 ?? (differs != null ? $"its system not the one its star has with nothing asked ({differs})" : null);
-            skipped += before;
+            passedOver += before;
             stars[g.Stars[star].Kind] = stars.GetValueOrDefault(g.Stars[star].Kind) + 1;
             string kind = $"{body.Spec.Archetype} {body.Spec.Variant}";
             worlds[kind] = worlds.GetValueOrDefault(kind) + 1;
@@ -206,7 +206,7 @@ public partial class GalaxyTest : Node
             wrong++;
             first ??= $"search {choice.Seed}: {why}";
         }
-        GD.Print($"  (start search picked: stars {string.Join(", ", stars.Select(kv => $"{kv.Key} {kv.Value}"))}; worlds {string.Join(", ", worlds.Select(kv => $"{kv.Key} {kv.Value}"))}; {skipped} stars passed over in all)");
+        GD.Print($"  (start search picked: stars {string.Join(", ", stars.Select(kv => $"{kv.Key} {kv.Value}"))}; worlds {string.Join(", ", worlds.Select(kv => $"{kv.Key} {kv.Value}"))}; {passedOver} stars passed over in all)");
         Check(wrong == 0, $"starts: {Searched} unforced starts on fresh seeds each land on a breathable, survivable world of a rim star, the first of their search with one, in the system its star has with nothing asked ({wrong} not, {differ} of them in a system not their star's own{(first != null ? "; " + first : "")})");
 
         var choices = WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Where(c => c.Archetype != null)
