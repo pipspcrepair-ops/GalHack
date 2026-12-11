@@ -568,10 +568,12 @@ public sealed class StarSystem
         // Past the home world, and with the belt that comes of it clear of any home outside the temperate band.
         double oh = Math.Max(3.4 + 2.1 * next(), homeH > 1.7 ? homeH * 2.75 : homeH * LeastOrbitStep);
         for (int i = 0, n = 1 + rng.Next(model.OuterMost); i < n && oh <= 18.0; i++, oh *= 1.5 + 0.7 * next()) outer.Add(oh);
+        // The first outer slot is a giant at its star's chance (step 5), and the later ones only after it.
+        bool firstGiant = next() < model.GiantChance;
 
-        // The first giant out sets the rock belt, between its 4:1 and 2:1 resonances, clear of the temperate band.
+        // A first giant sets the rock belt, between its 4:1 and 2:1 resonances, clear of the temperate band (step 7).
         double beltFrom = outer[0] * 0.40, beltTo = outer[0] * 0.63;
-        bool inBelt(double h) => h > beltFrom && h < beltTo && (h < 0.95 || h > 1.7);
+        bool inBelt(double h) => firstGiant && h > beltFrom && h < beltTo && (h < 0.95 || h > 1.7);
         var rocks = new List<double>();
         for (int i = 0; i < inner.Count; i++)
             if (i != nearest && inner[i] >= 0.2 && inner[i] <= 3.0 && inner[i] * LeastOrbitStep <= outer[0] && !inBelt(inner[i])) rocks.Add(inner[i]);
@@ -742,11 +744,10 @@ public sealed class StarSystem
 
         var rockWorlds = new List<Orbiter>();
         foreach (double h in rocks) rockWorlds.Add(world(h, false, false));
-        bool hasGiant = false;
-        foreach (double h in outer)
+        for (int i = 0; i < outer.Count; i++)
         {
-            bool giant = !hasGiant || next() < 0.55f;
-            hasGiant |= giant;
+            double h = outer[i];
+            bool giant = firstGiant && (i == 0 || next() < 0.55f);
             Orbiter w = world(h, giant, h > 6.0 && next() < 0.6f);
             if (giant && next() < GiantRingChance) ringed.Add(w);
             if (!giant)
@@ -766,36 +767,40 @@ public sealed class StarSystem
             heavy.Radius = RadiusOf(widths[heavy] * 1000.0);
         }
         foreach (Orbiter w in rockWorlds) rockMoons(w);
-        void belt(string name, double from, double to)
+        Orbiter belt(string name, double from, double to)
         {
             // The band's true edges on the chart: its middle there isn't the middle of h.
             double orbit = (chart(from) + chart(to)) * 0.5, h = Math.Pow(orbit / chart(1.0), 1.0 / 0.7);
-            add(new Orbiter
+            return add(new Orbiter
             {
                 Name = name, Kind = OrbiterKind.Belt, Parent = star, Habitable = h, Orbit = orbit, BeltWidth = chart(to) - chart(from), Period = year(h),
                 Temperature = TemperatureAt(h), Zone = ZoneAt(h),
             });
         }
-        belt("the rock belt", beltFrom, beltTo);
+        // Capital ship materials lie in the rock belt (owner, 22 Nov), so only a system with a first giant has them.
+        if (firstGiant) belt("the rock belt", beltFrom, beltTo).Deposits.Add(Deposit.CapitalMaterials);
         if (next() < 0.6f) belt("the ice belt", outer[^1] * 1.31, outer[^1] * 1.59);
 
-        // The guarantees: added, never rerolled.
+        // The guarantees, added, never rerolled (step 8): while short of 8 worlds, a moon round a random world or giant at h 0.75 or
+        // beyond that can hold one (the smallest size can't: nothing is smaller). Where every one out there is that small, the
+        // farthest that can holds them. There always is one: a giant, or the heavy world (above).
         int worlds() => s._bodies.FindAll(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon).Count;
-        var hosts = s._bodies.FindAll(b => b.Kind == OrbiterKind.Planet && b.Habitable >= 0.75 && b != home && PlanetSpec.HoldsMoons(widths[b]));
-        if (hosts.Count == 0) hosts = s._bodies.FindAll(b => b.Kind == OrbiterKind.GasGiant); // every system has one
+        var holders = s._bodies.FindAll(b => b.Parent == star && (b.Kind == OrbiterKind.GasGiant || b.Kind == OrbiterKind.Planet && PlanetSpec.HoldsMoons(widths[b])));
+        double hostsFrom = Math.Min(0.75, holders.Max(b => b.Habitable));
+        var hosts = holders.FindAll(b => b.Habitable >= hostsFrom);
         while (worlds() < 8)
         {
+            Orbiter round = hosts[rng.Next(hosts.Count)];
             double radii = 12.0 + 28.0 * next();
-            moonOf(hosts[rng.Next(hosts.Count)], radii, rockMonth(radii));
+            moonOf(round, radii, round.Kind == OrbiterKind.GasGiant ? giantMonth(radii) : rockMonth(radii));
         }
 
         s.Dress(widths, airFixed, kinds, ringed);
 
         // The way on out of the system, a warp away (owner, 22 Nov): fold drive materials on a dangerous high-gravity
-        // world (every system has one: above), capital ship materials in the rock belt. The jump fuels are no marker:
-        // warp fuel lies on every vacuum world, fold fuel on every high-gravity one.
+        // world (every system has one: above). The jump fuels are no marker: warp fuel lies on every vacuum world, fold
+        // fuel on every high-gravity one.
         s._bodies.Find(b => b != home && b.Spec is { HighGravity: true })?.Deposits.Add(Deposit.FoldDriveMaterials);
-        s._bodies.Find(b => b.Kind == OrbiterKind.Belt).Deposits.Add(Deposit.CapitalMaterials);
         return s;
     }
 
@@ -902,8 +907,8 @@ public sealed class StarSystem
 
     /// <summary>
     /// The first of a set's requirements this system doesn't hold, or null: its star's kind; its anchor's kind, air and size;
-    /// and what every system holds (the recipe's guarantees: at least eight worlds, a giant out past the frost line, a belt, a
-    /// cold neighbour). A start that doesn't meet its own set is a generator fault.
+    /// and what every system holds (at least eight worlds, a cold neighbour). A start that doesn't meet its own set is a
+    /// generator fault.
     /// </summary>
     public string Meets(Requirements set)
     {
@@ -913,8 +918,6 @@ public sealed class StarSystem
         if (set.Airless is bool none && a.Airless != none) return none ? "its world has air" : "its world has no air";
         if (set.WidthKm is int w && a.WidthKm != w) return $"its world {a.WidthKm} km, not {w}";
         if (_bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon) < 8) return "fewer than eight worlds";
-        if (!_bodies.Exists(b => b.Parent == Star && b.Kind == OrbiterKind.GasGiant && b.Habitable > FrostLine)) return "no giant out past the frost line";
-        if (!_bodies.Exists(b => b.Kind == OrbiterKind.Belt)) return "no belt";
         if (!_bodies.Exists(b => b.Zone is 5 or 6 && b.Kind != OrbiterKind.Belt && b.Kind != OrbiterKind.GasGiant)) return "no cold neighbour";
         return null;
     }
