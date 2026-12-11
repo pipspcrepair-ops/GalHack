@@ -213,10 +213,10 @@ public sealed record WorldProfile
 
     /// <summary>
     /// A world's profile from its seed and kind (archetype, as the planet names it: temperate, arid,
-    /// ice, lava, alien...). Start worlds were always inhabited. Neighbouring seeds differ widely:
+    /// ice, lava, alien...). Neighbouring seeds differ widely:
     /// colonies developed unevenly.
     /// </summary>
-    public static WorldProfile Roll(ulong seed, string archetype, bool start = false, int? forcePopulation = null, PopulationNow? forceCurrent = null)
+    public static WorldProfile Roll(ulong seed, string archetype, int? forcePopulation = null, PopulationNow? forceCurrent = null)
     {
         var rng = new Rng(Hash.Combine(seed, 0x50F11EUL));
         string a = archetype.ToLowerInvariant();
@@ -224,8 +224,8 @@ public sealed record WorldProfile
         // Harsh worlds were settled less often and less densely.
         int harsh = a switch { "temperate" => 0, "arid" => 1, "ice" => 2, "lava" => 3, "alien" => 2, _ => 1 };
         float never = a switch { "temperate" => 0.06f, "arid" => 0.12f, "ice" => 0.2f, "lava" => 0.3f, "alien" => 0.4f, _ => 0.15f };
-        bool inhabited = start || !rng.Chance(never);
-        int pop = inhabited ? Math.Clamp(D6() + D6() - 2 - harsh + (start ? 1 : 0), 1, 10) : 0;
+        bool inhabited = !rng.Chance(never);
+        int pop = inhabited ? Math.Clamp(D6() + D6() - 2 - harsh, 1, 10) : 0;
         // A new game's pick stands in for the roll, and everything that follows from it follows from the pick.
         if (forcePopulation is int forced)
         {
@@ -270,15 +270,14 @@ public sealed record WorldProfile
         int left = rng.Range(0, 10) - (pop >= 8 ? 3 : 0);
         PopulationNow current = left switch { < 1 => PopulationNow.None, < 3 => PopulationNow.Survivors, < 5 => PopulationNow.Outposts, _ => PopulationNow.Settled };
         if (exodus) current = rng.Pick(new[] { PopulationNow.None, PopulationNow.None, PopulationNow.None, PopulationNow.Survivors, PopulationNow.Survivors, PopulationNow.Outposts });
-        // Nobody ever settled here, so whoever's here came lately: outposts at most. A start world always has someone to find.
+        // Nobody ever settled here, so whoever's here came lately: outposts at most.
         if (!inhabited) current = PopulationNow.Outposts;
-        if (start) current = (PopulationNow)Math.Clamp((int)current, (int)PopulationNow.Survivors, (int)PopulationNow.Outposts);
         if (forceCurrent is PopulationNow picked) current = picked;
         // The living: survivors usually fall a level or two below the ruins; now and then a faction
-        // brings stellar tech to a world whose ruins are older (never on a start world, where no faction holds ground).
+        // brings stellar tech to a world whose ruins are older.
         int drop = rng.Range(0, 3);
         TechLevel now = (TechLevel)Math.Max(0, (int)old - drop);
-        if (!start && rng.Chance(0.15f)) now = TechLevel.High;
+        if (rng.Chance(0.15f)) now = TechLevel.High;
         if (!inhabited) now = rng.Chance(0.35f) ? TechLevel.High : TechLevel.Low;
         return new WorldProfile
         {

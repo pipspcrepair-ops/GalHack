@@ -16,7 +16,7 @@ namespace Slice.Tests;
 /// <summary>
 /// The start options across the galaxy. First the gates, over hundreds of fresh rolls: depth runs
 /// from the arms' tips to the core and a home asked for at a depth lies near it; the rim never has
-/// a faction and a sheltered start nothing rough; Husk worlds, Husk and something-wrong-here places
+/// a faction; Husk worlds, Husk and something-wrong-here places
 /// and the wildlife's Husk odds rise with depth. Then the matrix: depth bands (the rim as a default
 /// game rolls it, then outer, inner and core) by tech eras, each cell a world of the next kind (every kind in turn,
 /// from the run's seed) and a random fall, mid-collapse or not, started through the real game: it starts, what was
@@ -144,7 +144,7 @@ public partial class MatrixTest : Node
         Check(agree, "the galaxy map's bands and the roll's zones split depth at the same places");
     }
 
-    /// <summary>The depth gates over fresh rolls in every band: factions, roughness, Husks and the wrong.</summary>
+    /// <summary>The depth gates over fresh rolls in every band: factions, Husks and the wrong.</summary>
     void Gates(PoiLibrary lib)
     {
         const int Rolls = 800;
@@ -152,27 +152,21 @@ public partial class MatrixTest : Node
         var husky = new float[Bands.Length];
         var huskPlaces = new float[Bands.Length];
         var wrong = new float[Bands.Length];
-        int rimFactions = 0, roughStarts = 0, deepRough = 0, deepStarts = 0, startFactions = 0;
+        int rimFactions = 0;
         for (int b = 0; b < Bands.Length; b++)
         {
             int worlds = 0;
             for (int i = 0; i < Rolls * 2; i++)
             {
-                bool start = i % 2 == 1;
                 ulong seed = (ulong)_rng.NextInt64();
                 string arch = archetypes[_rng.Next(archetypes.Length)].ToString();
-                WorldProfile profile = WorldProfile.Roll(seed, arch, start);
+                WorldProfile profile = WorldProfile.Roll(seed, arch);
                 if (!profile.Inhabited) continue;
                 float depth = b == 0 ? (float)_rng.NextDouble() * 0.24f : Bands[b].Lo + (float)_rng.NextDouble() * (Bands[b].Hi - Bands[b].Lo);
-                WorldRoll roll = WorldRoll.Roll(lib, seed, arch, profile, start, null, depth);
+                WorldRoll roll = WorldRoll.Roll(lib, seed, arch, profile, null, depth);
                 if (roll == null) continue;
                 bool faction = roll.Rolled.Any(l => l.Is.Contains("faction")) || roll.Occupancy.ContainsKey("FAC");
                 if (b == 0 && faction) rimFactions++;
-                if (start && faction) startFactions++;
-                bool rough = roll.Rolled.Any(l => l.Kind != LayerKind.Zone && l.Is.Contains("rough"));
-                if (start && b == 0 && rough) roughStarts++;
-                if (start && b > 0) { deepStarts++; if (rough) deepRough++; }
-                if (start) continue;
                 worlds++;
                 if (roll.Rolled.Any(l => l.Id is "husks_fall" or "husk_nights")) husky[b]++;
                 float all = roll.Occupancy.Values.Sum();
@@ -188,9 +182,6 @@ public partial class MatrixTest : Node
         }
         string Row(float[] v) => string.Join(" / ", v.Select(x => $"{x:P1}"));
         Check(rimFactions == 0, $"no faction on the rim, over {Rolls * 2} rim rolls ({rimFactions})");
-        Check(startFactions == 0, $"no faction holds ground on a start world at any depth ({startFactions})");
-        Check(roughStarts == 0, $"a start world on the rim rolls nothing rough ({roughStarts})");
-        Check(deepRough > 0, $"a start world begun deeper in can roll rough things ({deepRough} of {deepStarts})");
         Check(husky[3] > husky[0] * 1.5f && husky[2] > husky[0] && husky[3] > husky[1], $"Husk worlds grow more common toward the core, rim / outer / inner / core: {Row(husky)}");
         Check(huskPlaces[3] > huskPlaces[0] && huskPlaces[1] > huskPlaces[0] && huskPlaces[3] > huskPlaces[1], $"Husk-held places' share rises with depth: {Row(huskPlaces)}");
         Check(wrong[0] < 0.005f && wrong[3] > wrong[1] && wrong[3] > 0.01f, $"something-wrong-here places rise toward the core: {Row(wrong)}");
@@ -247,9 +238,6 @@ public partial class MatrixTest : Node
         Check(Id(LayerKind.Fall) == force.Fall && (force.Theme == null || roll.Theme.Id == force.Theme), $"the fall{(force.Theme != null ? " and the theme" : "")} took: {Id(LayerKind.Fall)}, {roll?.Theme?.Id}");
         Check(Id(LayerKind.Phase) == "falling" == force.MidCollapse, $"{(force.MidCollapse == true ? "mid-collapse" : "not mid-collapse")}: phase {Id(LayerKind.Phase)}");
         // The depth gates, on this world.
-        bool faction = roll.Rolled.Any(l => l.Is.Contains("faction")) || roll.Occupancy.ContainsKey("FAC")
-                       || planet.Pois.Any(p => ThemeDef.FactionOwned(p.Family) && p.Instance?.State == PoiState.Active);
-        Check(!faction, $"no faction holds ground here ({(depth < 0.25f ? "the rim" : "a start world")})");
         Check(Math.Abs(game.Zone.Wildlife.Life.World.Coreward - depth) < 1e-4f, $"the wildlife knows its depth: coreward {game.Zone.Wildlife.Life.World.Coreward:0.00}");
         // The start is playable: the sleeper wakes, climbs out, walks off and comes back in.
         game.Zone.Weather.Bridge.Calm = true;

@@ -364,7 +364,7 @@ public static partial class PoiSiting
     {
         if (lib == null || profile == null) return null;
         PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, build.Set.NoFactionGround, Given(lib, spec, map.Def.VariantName, build), depth);
+        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, Given(lib, spec, map.Def.VariantName, build), depth);
     }
 
     /// <summary>
@@ -393,7 +393,7 @@ public static partial class PoiSiting
         if (roll != null) profile = profile with { Barred = roll.Barred, Ruin = RuinAge.Of(roll), Paint = WorldReading.Of(roll).Paint };
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();
-        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y), set.StartTown, set.NoFactionGround);
+        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y), set.StartTown);
         LastPlanMs = planClock.Elapsed.TotalMilliseconds;
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();
@@ -413,7 +413,7 @@ public static partial class PoiSiting
         if (plan != null)
         {
             var setDown = System.Diagnostics.Stopwatch.StartNew();
-            SetDown(lib, plan, roll, map, bare, landing, profile, set, sites);
+            SetDown(lib, plan, roll, map, bare, landing, profile, sites);
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
         }
         for (int n = 0; n < set.Places.Length; n++)
@@ -450,8 +450,7 @@ public static partial class PoiSiting
         double from = want.From ?? (family.Types.Count > 0 ? 2000 : 700);
         double Away(PoiSite p) => Dist(p.Center.X, p.Center.Z, landing.X, landing.Y, w, h);
         bool InBand(PoiSite p) => Away(p) >= (want.From ?? 0) && Away(p) <= want.To;
-        PoiState state = want.State ?? (set.NoFactionGround && ThemeDef.FactionOwned(family) ? PoiState.Ruined
-            : family.Core == CoreRule.Owned || family.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned);
+        PoiState state = want.State ?? (family.Core == CoreRule.Owned || family.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned);
         // Its spawn from a salt of its own; the first of that and its next rolls with the temper asked.
         ulong spawn = GHash.Of(map.Spec.Seed, 0xF0CE + n);
         if (want.Mood is Mood mood)

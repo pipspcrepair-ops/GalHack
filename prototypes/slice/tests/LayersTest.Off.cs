@@ -36,8 +36,8 @@ public partial class LayersTest
         {
             ulong seed = Seed();
             string arch = Arch;
-            WorldProfile profile = WorldProfile.Roll(seed, arch, false);
-            if (WorldRoll.Roll(_lib, seed, arch, profile, i % 4 == 0, null, (float)_rng.NextDouble()) is not { } r) continue;
+            WorldProfile profile = WorldProfile.Roll(seed, arch);
+            if (WorldRoll.Roll(_lib, seed, arch, profile, null, (float)_rng.NextDouble()) is not { } r) continue;
             rolls++;
             foreach (WorldLayer l in r.Rolled.Where(l => l.Off)) { hits++; seen = $"{l.Kind}.{l.Id}"; }
         }
@@ -48,11 +48,11 @@ public partial class LayersTest
         for (int i = 0; i < 200 && forced < 3; i++)
         {
             ulong seed = Seed();
-            WorldProfile profile = WorldProfile.Roll(seed, Arch, false);
+            WorldProfile profile = WorldProfile.Roll(seed, Arch);
             if (!profile.Inhabited) continue;
             tried++;
             var given = new WorldRoll.Given().Set(LayerKind.Theme, "wall_cities").Set(LayerKind.Fall, "dimensional_tear").Set(LayerKind.Sky, "seam");
-            if (WorldRoll.Roll(_lib, seed, Arch, profile, false, given, 0.5f) is { } r && r.Theme.Id == "wall_cities" && r.All(LayerKind.Fall).Any(f => f.Id == "dimensional_tear") && r.All(LayerKind.Sky).Any(s => s.Id == "seam")) forced++;
+            if (WorldRoll.Roll(_lib, seed, Arch, profile, given, 0.5f) is { } r && r.Theme.Id == "wall_cities" && r.All(LayerKind.Fall).Any(f => f.Id == "dimensional_tear") && r.All(LayerKind.Sky).Any(s => s.Id == "seam")) forced++;
         }
         Check(forced == 3, $"forced off values (a theme, a fall and a sky) still roll ({forced} of {tried} inhabited worlds)");
         var force = new WorldForce { Theme = "wall_cities", Fall = "dimensional_tear" };

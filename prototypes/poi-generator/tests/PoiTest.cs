@@ -41,7 +41,7 @@ public partial class PoiTest : Node
             ("LootByRarity", LootByRarity, 5), ("LootByDepth", LootByDepth, 5), ("Carved", Carved, 4), ("Hidden", Hidden, 4),
             ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
             ("SeenWeighting", SeenWeighting, 5), ("RegrowthPolicy", RegrowthPolicy, 5), ("RevealDistances", RevealDistances, 5),
-            ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("StartSystems", StartSystems, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
+            ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
         };
         try
         {
@@ -283,17 +283,16 @@ public partial class PoiTest : Node
         string[] worlds = { "Temperate", "Arid", "Ice", "Lava", "Alien" };
         var themes = new Dictionary<string, int>();
         var combos = new HashSet<string>();
-        int rolls = 0, same = 0, plain = 0, falling = 0, roughStarts = 0, starts = 0, lowHusks = 0, lows = 0, openFoul = 0, foul = 0;
+        int rolls = 0, same = 0, plain = 0, falling = 0, lowHusks = 0, lows = 0, openFoul = 0, foul = 0;
         var fams = new HashSet<string>();
         ulong baseSeed = (ulong)Random.Shared.NextInt64();
         for (ulong i = 0; i < 2000; i++)
         {
             ulong seed = Hash.Combine(baseSeed, i);
             string w = worlds[i % 5];
-            bool start = i % 7 == 0;
-            WorldProfile profile = WorldProfile.Roll(seed, w, start);
+            WorldProfile profile = WorldProfile.Roll(seed, w);
             if (!profile.Inhabited) continue;
-            WorldRoll a = WorldRoll.Roll(_lib, seed, w, profile, start)!, b = WorldRoll.Roll(_lib, seed, w, profile, start)!;
+            WorldRoll a = WorldRoll.Roll(_lib, seed, w, profile)!, b = WorldRoll.Roll(_lib, seed, w, profile)!;
             rolls++;
             if (a.ToString() == b.ToString()) same++;
             themes[a.Theme.Id] = themes.GetValueOrDefault(a.Theme.Id) + 1;
@@ -301,7 +300,6 @@ public partial class PoiTest : Node
             fams.UnionWith(a.Poi.Keys);
             if (a.Theme.Blank) plain++;
             if (a.Fact("phase") == "falling") falling++;
-            if (start) { starts++; if (a.Rolled.Any(l => l.Is.Contains("rough")) || a.Occupancy.ContainsKey("FAC")) roughStarts++; }
             if (a.Fact("pre") == "L") { lows++; if (a.Occupancy.ContainsKey("HSK")) lowHusks++; }
             if (a.Fact("air0") is "foul" or "none")
             {
@@ -315,7 +313,6 @@ public partial class PoiTest : Node
         Check(combos.Count == rolls, $"no two worlds the same: {combos.Count} in {rolls} rolls");
         Check(plain > rolls / 5 && plain < rolls * 2 / 5, $"about three settled worlds in ten have no mood at all: {plain * 100 / rolls}%");
         Check(falling > 0 && falling < rolls / 12, $"mid-collapse worlds stay rare: {falling * 100f / rolls:F1}%");
-        Check(roughStarts == 0 && starts > 0, $"start worlds roll nothing rough and no faction holding ground ({roughStarts} of {starts})");
         Check(lowHusks == 0 && lows > 0, $"husks need mid or high tech: none on {lows} low-tech worlds");
         Check(openFoul == 0 && foul > 0, $"air filters families: a farm stands on none of {foul} worlds built under bad air ({openFoul} did)");
 
@@ -328,7 +325,7 @@ public partial class PoiTest : Node
             var kindOf = Enum.GetValues<LayerKind>().ToDictionary(k => k.ToString().ToLowerInvariant());
             foreach (var part in old.Parts.Select(p => p.Split('.')).Where(p => kindOf.ContainsKey(p[0])).GroupBy(p => kindOf[p[0]]))
                 given.Set(part.Key, part.Select(p => p[1]).ToArray());
-            WorldRoll r = WorldRoll.Roll(_lib, Hash.Combine(baseSeed, Hash.Of(id)), "Temperate", mid, false, given)!;
+            WorldRoll r = WorldRoll.Roll(_lib, Hash.Combine(baseSeed, Hash.Of(id)), "Temperate", mid, given)!;
             bool holds = old.Parts.Where(p => !p.StartsWith("scar.") && !p.StartsWith("pre.") && !p.StartsWith("post.") && !p.StartsWith("unsettled.")).All(p => r.Rolled.Any(l => $"{l.Kind.ToString().ToLowerInvariant()}.{l.Id}" == p));
             var table = r.Poi.Keys.Concat(r.Hub.Keys).Concat(r.Industry.Keys).Concat(r.Farm.Keys).ToHashSet();
             Check(holds && (family == "" || table.Contains(family)), $"{id}: its parts make a world, theme {r.Theme.Id}, {string.Join(", ", r.Occupancy.OrderByDescending(o => o.Value).Take(4).Select(o => $"{o.Key} {o.Value:F0}"))}, places {string.Join(" ", table.Take(6))}");
@@ -336,8 +333,8 @@ public partial class PoiTest : Node
 
         // Layers add up: a presence changes who's in places, and leaves the rest of the mix as it was.
         ulong one = Hash.Combine(baseSeed, 77);
-        WorldRoll quiet = WorldRoll.Roll(_lib, one, "Temperate", mid, false, new WorldRoll.Given().Set(LayerKind.Presence, "hermits").Set(LayerKind.Theme, "long_queue"))!;
-        WorldRoll gangs = WorldRoll.Roll(_lib, one, "Temperate", mid, false, new WorldRoll.Given().Set(LayerKind.Presence, "hermits", "gangs").Set(LayerKind.Theme, "long_queue"))!;
+        WorldRoll quiet = WorldRoll.Roll(_lib, one, "Temperate", mid, new WorldRoll.Given().Set(LayerKind.Presence, "hermits").Set(LayerKind.Theme, "long_queue"))!;
+        WorldRoll gangs = WorldRoll.Roll(_lib, one, "Temperate", mid, new WorldRoll.Given().Set(LayerKind.Presence, "hermits", "gangs").Set(LayerKind.Theme, "long_queue"))!;
         Check(gangs.Occupancy.GetValueOrDefault("GNG") > quiet.Occupancy.GetValueOrDefault("GNG"), $"layers add up: a gang presence takes gangs from {quiet.Occupancy.GetValueOrDefault("GNG")} to {gangs.Occupancy.GetValueOrDefault("GNG")}");
     }
 
@@ -455,10 +452,10 @@ public partial class PoiTest : Node
             ulong seed = Hash.Combine(baseSeed, i);
             WorldProfile profile = WorldProfile.Roll(seed, "Temperate");
             if (!profile.Inhabited) continue;
-            WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile, false)!;
+            WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile)!;
             var land = new TestLand(seed);
-            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false, false);
-            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false, false);
+            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false);
+            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), false);
             plans++;
             if (plan.Places.Select(p => (p.Family, p.X, p.Z)).SequenceEqual(again.Places.Select(p => (p.Family, p.X, p.Z)))) same++;
             foreach (PlannedPlace p in plan.Places)
@@ -909,7 +906,7 @@ public partial class PoiTest : Node
         string[] kinds = { "temperate", "arid", "ice", "lava", "alien" };
         for (ulong s = 0; s < 4000; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5], s % 9 == 0);
+            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5]);
             rolled++;
             if (!w.Inhabited) { if (w.Starport != Starport.None) wrongClass++; continue; }
             inhabited++;
@@ -939,7 +936,7 @@ public partial class PoiTest : Node
         int living = 0, livingTooBig = 0, emptyLiving = 0, emptyWorlds = 0;
         for (ulong s = 0; s < 400; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5], false);
+            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5]);
             if (!w.Inhabited) continue;
             if (w.Current == PopulationNow.None) emptyWorlds++;
             foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
@@ -953,8 +950,8 @@ public partial class PoiTest : Node
         }
         Check(living > 0 && livingTooBig == 0 && emptyLiving == 0 && emptyWorlds > 0,
             $"living places follow who lives here now: {living} living states the profiles allow, {livingTooBig} too big for their people, {emptyLiving} on {emptyWorlds} empty worlds");
-        var plain = OrbitPlacement.Place(_lib, 77, null, Starport.B);
-        var great = OrbitPlacement.Place(_lib, 77, null, Starport.A);
+        var plain = OrbitPlacement.Place(_lib, 77, Starport.B);
+        var great = OrbitPlacement.Place(_lib, 77, Starport.A);
         Check(!plain.Any(o => o.Site.Port != Starport.None) && great.Count(o => o.Site.Port == Starport.A) >= 2, $"a class A port's orbital works hang over its world ({great.Count(o => o.Site.Port == Starport.A)}), and over no lesser port's");
     }
 
@@ -1419,8 +1416,8 @@ public partial class PoiTest : Node
         for (ulong s = 0; s < 40; s++)
         {
             string kind = s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid";
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind, false);
-            if (WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind, false) == w) same++;
+            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind);
+            if (WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind) == w) same++;
             worlds++;
             foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
                 for (int st = 0; st < f.StateWeights.Length; st++)
@@ -1692,31 +1689,6 @@ public partial class PoiTest : Node
         }
         Check(hanging > 0 && loose == 0 && longRuns == 0 && buried == 0 && sideways == 0,
             $"cables and tendrils: {hanging} hanging things in {places} places, every one hangs straight down from an anchor above it; {loose} in mid-air, {longRuns} runs over 16 m, {buried} in the ground, {sideways} strung sideways");
-    }
-
-    /// <summary>Start systems: plenty of wrecks in orbit and nearby, mostly salvage and lower danger, no live faction.</summary>
-    void StartSystems()
-    {
-        int systems = 0, fewest = int.MaxValue, held = 0, dangerous = 0, near = 0, wrecks = 0, places = 0;
-        int normalWrecks = 0, normalHeld = 0;
-        for (int s = 0; s < 60; s++)
-        {
-            var start = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, "start");
-            var normal = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, null);
-            systems++;
-            int w = start.Count(p => p.Site.IsWreck);
-            fewest = Math.Min(fewest, w);
-            wrecks += w;
-            places += start.Count;
-            held += start.Count(p => p.FactionHeld);
-            dangerous += start.Count(p => p.Site.Danger > 2);
-            near += start.Count(p => p.Zone == "near");
-            normalWrecks += normal.Count(p => p.Site.IsWreck);
-            normalHeld += normal.Count(p => p.FactionHeld);
-        }
-        Check(fewest >= 8 && held == 0 && dangerous == 0 && wrecks > normalWrecks * 1.5f && normalHeld > 0,
-            $"start systems: {systems} systems, every one with at least {fewest} wrecks in orbit and nearby ({wrecks} of {places} places, {near} close to home), " +
-            $"none above danger 2, no live faction (other systems: {normalWrecks} wrecks, {normalHeld} faction-held)");
     }
 
     /// <summary>

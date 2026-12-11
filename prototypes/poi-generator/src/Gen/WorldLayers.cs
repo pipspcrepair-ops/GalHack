@@ -29,7 +29,7 @@ public sealed class WorldLayer
     public string Id = "", Name = "";
     public float Weight = 1f, Chance = 1f, Break = -1f, Settle = 1f;
     public int Streets;
-    public bool Start, Blank, Soft;
+    public bool Blank, Soft;
     /// <summary>Not built yet: its signature (the places, sky, hazards or marks it names) has nothing behind it in the game, so a roll never picks it and a new game's pickers don't offer it. A test or <c>--layer</c> can still force it. The words after <c>off</c> in the data say why.</summary>
     public bool Off;
     public string? OffWhy;
@@ -107,7 +107,6 @@ public static class LayerParser
             case "break": l.Break = Num(One()); break;
             case "settle": l.Settle = Num(One()); break;
             case "streets": l.Streets = int.Parse(One(), CultureInfo.InvariantCulture); break;
-            case "start": l.Start = One() == "yes"; break;
             case "blank": l.Blank = One() == "yes"; break;
             case "soft": l.Soft = One() == "yes"; break;
             case "off": l.Off = true; l.OffWhy = field["off".Length..].Trim(); break;
@@ -339,7 +338,6 @@ public sealed class WorldRoll
             }
             // A world never rolls a type whose air its own body contradicts (an airless moon is never a rainforest).
             if (l.Kind == LayerKind.Type && !l.Allowing("air", _given.First(LayerKind.Air))) return (false, false);
-            if (l.Kind == LayerKind.Type && _w.Fact("start") == "yes" && !l.Start) return (false, false);
             return Rules(l);
         }
 
@@ -436,7 +434,7 @@ public sealed class WorldRoll
     /// ground and the tables can't disagree. A family's own tech levels and <see cref="WorldProfile.Fits"/>
     /// still apply on top. Null where the library has no themes.
     /// </summary>
-    public static WorldRoll? Roll(PoiLibrary lib, ulong seed, string archetype, WorldProfile profile, bool start, Given? given = null, float depth = -1f)
+    public static WorldRoll? Roll(PoiLibrary lib, ulong seed, string archetype, WorldProfile profile, Given? given = null, float depth = -1f)
     {
         if (!lib.Layers.Any(l => l.Kind == LayerKind.Theme)) return null;
         given ??= new Given();
@@ -444,10 +442,6 @@ public sealed class WorldRoll
         // A world whose place in the galaxy is known lies in that place's zone.
         if (depth >= 0f && given.First(LayerKind.Zone) == null) given.Set(LayerKind.Zone, WorldForce.ZoneAt(depth));
         var w = new Roller(lib, roll, Hash.Combine(seed, 0x7EEEA5UL), given);
-        roll.Facts["start"] = start ? "yes" : "no";
-        // A start world on the rim is spared anything rough; one begun deeper in (a new game's choice) takes its chances.
-        string? zone = given.First(LayerKind.Zone);
-        roll.Facts["sheltered"] = start && (zone == null || zone == "rim") ? "yes" : "no";
         string a = archetype.ToLowerInvariant() + ".";
 
         // The body.

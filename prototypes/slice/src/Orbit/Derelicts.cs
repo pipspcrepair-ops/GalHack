@@ -35,9 +35,9 @@ public sealed class DerelictPlan
 }
 
 /// <summary>
-/// The start system's wrecks near the world, from the POI generator's data: its start-system
+/// A system's wrecks near the world, from the POI generator's data: its
 /// placement (<see cref="OrbitPlacement"/>: kinds, salvage grade, the "near" and "orbit" bands, a
-/// bearing and a distance) brought in close, and each kind built as real blocks (building's
+/// bearing and a distance), and each kind built as real blocks (building's
 /// structure model, on the 1 m grid) so it can be boarded, looted, salvaged block by block and claimed
 /// with a core:
 /// <list type="bullet">
@@ -52,13 +52,12 @@ public sealed class DerelictPlan
 /// </summary>
 public static class Derelicts
 {
-    /// <param name="theme">the salvage theme its system's set names (data/orbit.txt), or null for the default</param>
-    public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, string theme, GlobeMap globe, double atmosphereRadius,
+    public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, GlobeMap globe, double atmosphereRadius,
         OrbitRules rules, Catalogue catalogue, ItemCatalogue items)
     {
         var plans = new List<DerelictPlan>();
         int site = 0;
-        foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed, theme))
+        foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed))
         {
             if (poi.Zone is not ("near" or "orbit")) continue; // moons, belts and deep space are other zones
             site++;

@@ -305,10 +305,10 @@ public sealed partial class PlanetWorld
 
     /// <summary>A world's profile as it is built: its roll, as its set and what a new game forced have it.</summary>
     public static WorldProfile ProfileOf(PlanetSpec spec, BuildContext context) =>
-        context.Force.Apply(ProfileFor(spec, context.Set.NoFactionGround, context.Force));
+        context.Force.Apply(ProfileFor(spec, context.Force));
 
-    public static WorldProfile ProfileFor(PlanetSpec spec, bool startWorld = false, PoiGenerator.Gen.WorldForce force = null) =>
-        WorldProfile.Roll(Planets.Gen.Hash.Of(spec.Seed, 0x50F1), spec.Archetype.ToString(), startWorld, force?.Population, force?.PopulationNow);
+    public static WorldProfile ProfileFor(PlanetSpec spec, PoiGenerator.Gen.WorldForce force = null) =>
+        WorldProfile.Roll(Planets.Gen.Hash.Of(spec.Seed, 0x50F1), spec.Archetype.ToString(), force?.Population, force?.PopulationNow);
 
     /// <summary>
     /// The folder planets' saves go in. Tests give each run a folder of its own: user:// is shared

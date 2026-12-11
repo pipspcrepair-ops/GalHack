@@ -174,28 +174,18 @@ public partial class GalaxyTest : Node
     /// an arm's tip, its system carrying the start's set and meeting it: its world the kind, air and size chosen, a vacuum
     /// moon in thruster reach with the warp drive's materials, the fold drive's and the capital ship's a warp away. That
     /// system is the one the galaxy gives that star (built again from the galaxy alone), and another rim G or K star's
-    /// system, carrying the same set, meets it too. Every derelict in its orbit is of a kind that never had a warp or fold drive
-    /// (owner, 1 Dec: the drive materials are found by exploring). And a world's orbit outside the start's system gets no start
-    /// salvage. (Its ground may hold crashed ships: owner, 9 Dec, "We can have crashed ships, radiation, and hostiles at the door".)
+    /// system, carrying the same set, meets it too.
     /// </summary>
     void Starts()
     {
         var choices = WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Select(c => (Id: c.Kind, Choice: c))
             .Append((Id: "vacuum", Choice: WorldChoice.Tested.StartingFrom(new[] { "--start", "vacuum" }))).ToList();
-        int wrong = 0, drives = 0, derelicts = 0;
-        string first = null, firstDrive = null;
+        int wrong = 0;
+        string first = null;
         foreach (var (id, choice) in choices)
         {
             StartPlace place = choice.Place();
             var (g, star, system, body) = (place.Galaxy, place.Star, place.System, place.Body);
-            // Its orbit's places.
-            foreach (var p in PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, OrbitZone.OrbitSeed(system, body), place.Set.SalvageTheme).Where(p => p.Site.IsWreck))
-            {
-                derelicts++;
-                if (!p.Site.Tags.Intersect(Slice.Orbit.OrbitRules.Drives).Any()) continue;
-                drives++;
-                firstDrive ??= $"{id} (seed {choice.Seed}): {p.Site.Id}";
-            }
             Star s = g.Stars[star];
             float r = new Vector2(s.Position.X, s.Position.Z).Length();
             string why = !GOrK(s.Kind) ? $"under a {s.Kind}" : g.DepthOf(star) >= 0.25f || r < Galaxy.RimFrom ? $"{r:F0} ly out, depth {g.DepthOf(star):F2}"
@@ -207,7 +197,6 @@ public partial class GalaxyTest : Node
             first ??= $"{id} (seed {choice.Seed}): {why}";
         }
         Check(wrong == 0, $"starts: all {choices.Count} kinds of start, each on a fresh seed, stand on a rim G or K star, their world as chosen and their set met ({wrong} not{(first != null ? ": " + first : "")})");
-        Check(derelicts > 0 && drives == 0, $"starts: every derelict in a start world's orbit is of a kind that never had a warp or fold drive: {drives} of {derelicts} had one{(firstDrive != null ? ", first " + firstDrive : "")}");
 
         // The start system is the one the galaxy gives its star, and another rim G or K star carrying the same set meets it.
         var (sg, sstar, ssystem, _) = StartOf(choices[0].Choice);
@@ -220,22 +209,12 @@ public partial class GalaxyTest : Node
         string fault = NotAsChosen(carried.Home, choices[0].Choice, false) ?? StartFault(carried, choices[0].Choice);
         Check(fault == null, $"starts: another rim {sg.Stars[other].Kind} (star {other}) carrying the start's set meets it ({fault ?? "met"})");
 
-        // A world's orbit in a system that carries no start: its salvage is the default theme's, not the start's (on an orbit
-        // seed where the two differ, the first of up to 32).
         var rng = new Random();
-        List<string> Picks(ulong at, string theme) => PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, at, theme).Where(p => p.Zone is "near" or "orbit").Select(p => p.Site.Id).Distinct().ToList();
-        string startTheme = Requirements.Start(null, null, false, 16, 0f).SalvageTheme;
-        ulong seed = (ulong)rng.NextInt64();
-        for (int i = 0; i < 32 && Picks(seed, null).SequenceEqual(Picks(seed, startTheme)); i++) seed = (ulong)rng.NextInt64();
-        List<string> plain = Picks(seed, null), start = Picks(seed, startTheme);
         var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
         GameData data = GameData.Shared;
-        var planned = Derelicts.Plan(WorldChoice.Library, seed, Requirements.None.SalvageTheme, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).Select(p => p.Site.Id).Distinct().ToList();
-        Check(planned.SequenceEqual(plain) && !plain.SequenceEqual(start),
-            $"starts: an orbit outside the start's system (seed {seed}) gets the default salvage ({string.Join(", ", planned)}), not the start's ({string.Join(", ", start)})");
 
         // #746: a wreck's holds carry its drives' materials, starsilver for a warp drive and fold crystal for a fold drive, and nothing
-        // else in orbit does. Default-theme orbits on fresh seeds until a wreck of each kind of drive has been met: both (a capital
+        // else in orbit does. Orbits on fresh seeds until a wreck of each kind of drive has been met: both (a capital
         // hull), a warp drive only (a wreck field) and none (a station, pods).
         var met = new HashSet<string>();
         int sites = 0, wrongLoot = 0;
@@ -243,7 +222,7 @@ public partial class GalaxyTest : Node
         for (int i = 0; i < 64 && met.Count < 3; i++)
         {
             ulong at = (ulong)rng.NextInt64();
-            foreach (var site in Derelicts.Plan(WorldChoice.Library, at, Requirements.None.SalvageTheme, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).GroupBy(p => p.Id.Split('-')[0]))
+            foreach (var site in Derelicts.Plan(WorldChoice.Library, at, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).GroupBy(p => p.Id.Split('-')[0]))
             {
                 var hold = new GalHack.Items.Bill();
                 foreach (DerelictPlan piece in site) hold.Add(piece.Loot);

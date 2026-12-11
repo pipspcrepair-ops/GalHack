@@ -25,10 +25,10 @@ public partial class OccupantTest
         var given = new WorldRoll.Given();
         if (fall != null) given.Set(LayerKind.Fall, fall);
         if (theme != null) given.Set(LayerKind.Theme, theme);
-        WorldProfile profile = WorldProfile.Roll(seed, Arch, false);
-        if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, Arch, true);
+        WorldProfile profile = WorldProfile.Roll(seed, Arch);
+        if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, Arch, forcePopulation: 4);
         profile = profile with { Inhabited = true, Now = now ?? profile.Now, Before = before ?? profile.Before };
-        WorldRoll roll = WorldRoll.Roll(_lib, seed, Arch, profile, false, given, (float)_rng.NextDouble());
+        WorldRoll roll = WorldRoll.Roll(_lib, seed, Arch, profile, given, (float)_rng.NextDouble());
         WorldConditions w = Conditions(roll, seed);
         WildlifePatch.Story(w, roll, profile, WorldReading.Of(roll));
         w.Peopled = true; // the test asks what the story leaves; a world nobody lives on is its own check

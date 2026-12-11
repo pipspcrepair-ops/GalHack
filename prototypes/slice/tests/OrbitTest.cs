@@ -134,14 +134,13 @@ public partial class OrbitTest : Node
     }
 
     /// <summary>
-    /// This scenario boards a derelict hull with a door (rooms, hold): a ship's, or a station's (a start world's orbit holds
-    /// only kinds that never had a drive, owner, 1 Dec), and a start system may hold none among its fields and pods (a pick
-    /// of its weighted sites, none promised). So a run takes the first of its world and the worlds of its kind rolled from it
+    /// This scenario boards a derelict hull with a door (rooms, hold): a ship's, or a station's, and a system may hold none
+    /// among its fields and pods (a pick of its weighted sites, none promised). So a run takes the first of its world and the worlds of its kind rolled from it
     /// that has one (64 rolls); none fails below.
     /// </summary>
     static WorldChoice WorldWithAShip()
     {
-        static bool HasAShip(WorldChoice w) => w.Place() is var start && PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, OrbitZone.OrbitSeed(start.System, start.Body), start.Set.SalvageTheme)
+        static bool HasAShip(WorldChoice w) => w.Place() is var start && PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, OrbitZone.OrbitSeed(start.System, start.Body))
             .Any(p => p.Zone is "near" or "orbit" && Boardable(p.Site));
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(64))
         {
@@ -369,11 +368,10 @@ public partial class OrbitTest : Node
         GD.Print("-- across space to a derelict --");
         OrbitZone orbit = _game.Orbit;
         Vessel v = _skiff;
-        Check(orbit.Wrecks.Count() >= 8, $"the start system has wrecks round the world: {orbit.Wrecks.Count()} pieces from {orbit.Plans.Select(p => p.Site.Id).Distinct().Count()} kinds of place ({string.Join(", ", orbit.Plans.Select(p => p.Site.Id).Distinct())})");
         Check(orbit.Wrecks.All(w => w.IsDerelict && w.Structure.Core == null && w.Body.Core == null), "none of them has a core or any gravity");
         PlanetSurface.Skies.StarSystem system = _game.Worlds.HomeSystem;
         ulong own = OrbitZone.OrbitSeed(system, system.Home);
-        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, _game.Place.Set.SalvageTheme, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
+        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
         Check(planned.Select(p => p.Id).SequenceEqual(orbit.Plans.Select(p => p.Id)), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
         Vector3 from = v.Body.Position.ToGodot();
         _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();

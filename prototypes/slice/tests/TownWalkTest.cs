@@ -58,9 +58,9 @@ public partial class TownWalkTest : Node
 
     WorldRoll Roll(ulong seed, string arch)
     {
-        WorldProfile profile = WorldProfile.Roll(seed, arch, false);
-        if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, arch, true);
-        return WorldRoll.Roll(_lib, seed, arch, profile, false, null, (float)_rng.NextDouble());
+        WorldProfile profile = WorldProfile.Roll(seed, arch);
+        if (!profile.Inhabited) profile = WorldProfile.Roll(seed ^ 0x5EED, arch, forcePopulation: 4);
+        return WorldRoll.Roll(_lib, seed, arch, profile, null, (float)_rng.NextDouble());
     }
 
     static WorldConditions Conditions(WorldRoll roll, ulong seed)
