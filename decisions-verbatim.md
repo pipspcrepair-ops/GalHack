@@ -262,3 +262,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On turrets, the weapons sheet drawn with A (inside the box), B (barrels past it) and C (retractable) (12 Dec): "C, retractable"
 - Then, confirming in the designer's session (12 Dec): "A, inside the box" (replacing "C, retractable")
 - On the device-looks sheet, in the designer's session (12 Dec): "The command chair doesn't need redoing, neither does the core. Reduce the base of the drill to 1 tile deep to make the drill bit longer."
+- On the 3D device set with alternatives (12 Dec): "Okay, use A for each as default  while keeping the other styles as style alts."
