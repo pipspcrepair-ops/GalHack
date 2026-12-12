@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using GalHack.Claims;
 using Godot;
 using GalHack.Physics.Engine;
@@ -25,16 +26,34 @@ public static class TestRows
         if (!core) s.Set(S.Int3.Zero, S.Building.Make(s, bare));
         s.DirtyChunks.Clear();
         Vector3 feet = game.Survivor.WorldFeet;
-        Vector3 spot = feet + new Vector3(MathF.Cos(bearing), 0f, MathF.Sin(bearing)) * off;
+        Vector3 spot = Spot(game, bearing, off);
         // Clear of the ground all along it, however the land lies (a few blocks may stand a little off it).
-        float top = float.NegativeInfinity;
-        for (float dx = -4f; dx <= 4f; dx += 1f)
-            for (float dz = -4f; dz <= 4f; dz += 1f) top = MathF.Max(top, game.Zone.Grounds.Natural(spot.X + dx, spot.Z + dz));
+        float top = Rise(game, spot).Top;
         N.Vector3 at = new(spot.X, float.IsNegativeInfinity(top) ? feet.Y + 1f : top + s.Grid.CellSize * 0.5f + 0.3f, spot.Z);
         Vessel v = core ? Vessel.SpawnBase(game.Zone, s, at, bearing + turn) : Vessel.SpawnGroundWreck(game.Zone, s, at, N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, -(bearing + turn)));
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         return v;
     }
+
+    /// <summary>Where a row goes: this far off the sleeper's feet on this bearing (radians).</summary>
+    static Vector3 Spot(Game.Game game, float bearing, float off) => game.Survivor.WorldFeet + new Vector3(MathF.Cos(bearing), 0f, MathF.Sin(bearing)) * off;
+
+    /// <summary>The ground over the 9 m patch a row stands on: its highest (the row is set clear of it), and how far that is over its lowest.</summary>
+    static (float Top, float Spread) Rise(Game.Game game, Vector3 spot)
+    {
+        float top = float.NegativeInfinity, low = float.PositiveInfinity;
+        for (float dx = -4f; dx <= 4f; dx += 1f)
+            for (float dz = -4f; dz <= 4f; dz += 1f)
+            {
+                float h = game.Zone.Grounds.Natural(spot.X + dx, spot.Z + dz);
+                (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
+            }
+        return (top, top - low);
+    }
+
+    /// <summary>Of eight bearings round from this one, the one whose patch this far off lies most level (on a slope the row is set clear of its highest ground, metres up over the rest).</summary>
+    public static float Levelest(Game.Game game, float bearing, float off) =>
+        Enumerable.Range(0, 8).Select(i => bearing + i * MathF.PI / 4f).OrderBy(b => Rise(game, Spot(game, b, off)).Spread).First();
 
     /// <summary>
     /// A design set down as a sleeper's own: its core seated for the Sleepers, as placing one by hand claims it (BuildTool). A design

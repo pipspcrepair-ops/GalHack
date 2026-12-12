@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using GalHack.Claims;
 using GalHack.Items;
 using Godot;

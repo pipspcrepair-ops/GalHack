@@ -670,7 +670,7 @@ public partial class FoldTest : Node
 
     // ---- Levels ------------------------------------------------------------------------------
 
-    sealed record Levels(string Where, int Nodes, int StarNodes, int Objects, int Bodies, long Managed, long Static, long Textures, long Video);
+    sealed record Levels(string Where, int Nodes, int StarNodes, int HeldNodes, int Objects, int Bodies, long Managed, long Static, long Textures, long Video);
 
     IEnumerable<int> Settle()
     {
@@ -690,20 +690,23 @@ public partial class FoldTest : Node
     {
         // The space round a star (any body with no ground): its own nodes go with its system's bodies, counted apart.
         int star = Zones().OfType<OrbitZone>().Where(o => !o.HasGlobe).Sum(o => o.FindChildren("*", "", true, false).Count + 1);
-        var l = new Levels(where, (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), star, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount),
+        // The view's held models, each made the first time its item is in hand and kept (Hands.Held): the sleeper's, not a world's.
+        int held = _game.Hands.FindChildren("*", "", true, false).Count;
+        var l = new Levels(where, (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), star, held, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount),
             Zones().Sum(z => z.Physics?.Bodies.Count ?? 0), GC.GetTotalMemory(false), (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic),
             (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed), (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed));
-        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone), {l.Objects} objects, {l.Bodies} physics bodies, {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
+        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone, {l.HeldNodes} the view's hands), {l.Objects} objects, {l.Bodies} physics bodies, {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
         return l;
     }
 
     /// <summary>
-    /// A swap leaves things level: what isn't the star zone's own counts the same; memory and textures grow by no more than a
-    /// little (back home from out among the stars they drop by that system's own sky and far looks: 30 MB of textures).
+    /// A swap leaves things level: what isn't the star zone's own or the view's held models counts the same; memory and textures
+    /// grow by no more than a little (back home from out among the stars they drop by that system's own sky and far looks: 30 MB of
+    /// textures).
     /// </summary>
     void Level(Levels was, Levels now, string swap)
     {
-        int nodes = (now.Nodes - now.StarNodes) - (was.Nodes - was.StarNodes);
+        int nodes = (now.Nodes - now.StarNodes - now.HeldNodes) - (was.Nodes - was.StarNodes - was.HeldNodes);
         long managed = now.Managed - was.Managed, statics = now.Static - was.Static, textures = now.Textures - was.Textures;
         Check(Math.Abs(nodes) <= 40 && now.Bodies == was.Bodies && managed < 96L << 20 && statics < 96L << 20 && textures < 24L << 20,
             $"{swap}: level after the swap: {nodes:+0;-0;0} nodes outside the star's zone, bodies {was.Bodies} → {now.Bodies}, managed {managed / 1048576.0:+0.0;-0.0} MB, static {statics / 1048576.0:+0.0;-0.0} MB, textures {textures / 1048576.0:+0.0;-0.0} MB");

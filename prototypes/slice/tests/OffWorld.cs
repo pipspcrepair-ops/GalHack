@@ -32,8 +32,10 @@ public static class OffWorld
     {
         SurfaceZone here = g.Local.Body.Zone;
         ArmsHost arms = here.Arms, home = g.Surface.Arms;
-        Vector3 look = g.Survivor.WorldLook();
-        Vessel row = TestRows.Row(g, Claim.Of(Faction.Reavers), true, MathF.Atan2(look.Z, look.X), out S.Int3[] cells, 6f, MathF.PI / 2f);
+        Vector3 look = g.Survivor.WorldLook(), stood = g.Survivor.WorldFeet;
+        // On the ground, where it lies most level round the look (a row on a slope stands metres up, out of the tool's reach).
+        float bearing = here.HasGround ? TestRows.Levelest(g, MathF.Atan2(look.Z, look.X), 6f) : MathF.Atan2(look.Z, look.X);
+        Vessel row = TestRows.Row(g, Claim.Of(Faction.Reavers), true, bearing, out S.Int3[] cells, 6f, MathF.PI / 2f);
         foreach (int x in drive.Wait(20)) yield return x;
         // A plain block the eye meets first, the row side on (its core, under armour no pistol bolt gets through, may still stand in front).
         S.Int3 aim = cells.FirstOrDefault(c => here.Look(g.Survivor.WorldEye(), (TestRows.FaceOf(g, row, c) - g.Survivor.WorldEye()).Normalized(), 30f, Mask.ShotStop, out Slice.Game.LookHit l) && l.Vessel == row && l.Cell == c, cells[1]);
@@ -49,17 +51,22 @@ public static class OffWorld
         float shot = Total();
         Check(arms.BlockHits > hits && shot < was && home.Fired == homeFired,
             $"{where}: a pistol's bolts fly in this world's own shots and land on a raiders' hull: {arms.Fired - fired} fired, {arms.BlockHits - hits} block hits ({onRow:F0} hp dealt to the hull, {elsewhere:F0} elsewhere; it took {row.Hits.ShotsTaken - taken} of them in {row.Hits.Flushes} flushes), {was - shot:F0} hp off ({home.Fired - homeFired} fired on the start world; the hull {row.Body.Position.ToGodot().DistanceTo(g.Survivor.WorldEye()):F1} m off; the probe: {arms.Probe(g.Survivor.WorldEye(), Face())})");
-        if (!here.HasGround)
+        // In within the tool's reach of it (a slope or a crater may have set it further off than its 6 m): walked to the ground under
+        // it, never up on the jetpack (in low gravity a climb flies off), but no nearer than 5 m, past an in-world screen's reach (on the
+        // ground the row is a base: its core's screen would take the trigger); floating, and still, in space.
+        if (here.HasGround) foreach (int x in drive.WalkTo(here.Grounds.NaturalAt(Face().X, Face().Z), 5f, 20f, sprint: false, dig: false, hop: false)) yield return x;
+        else
         {
-            // Floating: in within the tool's reach of it, and still.
             foreach (int x in drive.Pilot.FloatTo(Face, 3f, 15f)) yield return x;
             foreach (int x in drive.Pilot.Stop()) yield return x;
         }
         foreach (int x in ToolIn(g, drive, ToolMode.Gather)) yield return x;
         foreach (int x in drive.LookAt(Face(), 6)) yield return x;
+        int pulses = g.Tool.Shots;
         foreach (int x in drive.HoldPrimary(Face(), 120)) yield return x;
-        Check(Total() < shot && g.Tool.Zone == here, $"{where}: the Sleeper tool's blast wears the hull: {shot - Total():F1} hp off in 2 s (the tool on {g.Tool.Zone.Name})");
+        Check(Total() < shot && g.Tool.Zone == here, $"{where}: the Sleeper tool's blast wears the hull: {shot - Total():F1} hp off in 2 s from {g.Survivor.WorldEye().DistanceTo(Face()):F1} m (the tool on {g.Tool.Zone.Name}, {g.Tool.Shots - pulses} pulses{(g.MachineScreens.Pointer.Target != null ? ", the trigger on a screen" : "")}; the probe: {arms.Probe(g.Survivor.WorldEye(), Face())})");
         row.Zone.Remove(row);
+        if (here.HasGround) foreach (int x in drive.WalkTo(stood, 1f, 20f, sprint: false, dig: false, hop: false)) yield return x; // (back where it stood)
     }
 
     /// <summary>On a world's ground: the Sleeper tool gathers it, behind the sleeper (clear of the hull and whatever stands ahead), at the ground they stand on (a ledge or a rise too).</summary>
