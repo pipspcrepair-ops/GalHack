@@ -7,7 +7,9 @@
 //   mass       tonnes (the figures' kg / 1000)
 //   power      MW: positive generates, negative is drawn at full load; the figures' kW x 0.0005. What makes
 //              a device draw it, and how much of it, is shared/Items/data/power.json. There are no fuel
-//              tanks: fuel sits in the containers (core storage), and old tanks load as containers
+//              tanks: fuel sits in the containers (core storage), and old tanks load as containers. A core's
+//              is its gravity's (owner, 12 Dec: "Gravity needs power"): the gravity generator it replaced,
+//              Empyrion's GravityGeneratorMS, 100 kW working by the figures (docs grid-figures.md)
 //   thrust     kN, pushing the structure forward (-Z) out of the exhaust at +Z; the figures' index x 0.5
 //   storage    SU added to the one shared storage of the structure (the figures' SU as is)
 //   function   core, chair, thruster, generator, container, door, light, turret or ladder
@@ -50,7 +52,7 @@
   "version": 1,
   "components": [
     {
-      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.0025, "charge": 1.8,
+      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.05, "charge": 1.8,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.5, -0.11, -0.5, 0.5, 0.11, 0.5], "style": "glow"},

@@ -81,6 +81,7 @@ public partial class BarTest : Node
         for (int x = -3; x <= 3; x++)
             for (int z = -3; z <= 3; z++) s.Set(new Int3(x, 0, z), Make("iron-plated"));
         s.Set(new Int3(-3, 1, 3), Building.Make(s, cat.CoreType));
+        s.Set(new Int3(0, 1, 3), Make("capacitor-t1")); // (its gravity needs a bank: a core's own charge gives out too little)
         s.Set(new Int3(3, 1, 3), Make("generator-t1"));
         s.Set(new Int3(-3, 1, 1), Make("container-t1"));
         s.Set(new Int3(-3, 1, -2), Make("container-t1"));

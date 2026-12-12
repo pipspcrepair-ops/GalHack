@@ -176,7 +176,7 @@ public partial class PowerTest
         if (!Check(gun != null, "the gatling has its slot on the chair bar")) yield break;
         v.Bar.Picked.Add(gun.Key);
         int rounds = v.Bar.Rounds(gun);
-        double gunMw = MwOf(v.Structure, "weapon"), firing = 0;
+        double gunMw = MwOf(v.Structure, "weapon"), firing = 0, standing = p.DrawMW; // (its gravity draws all the while)
         for (int t = 0; t < 60; t++)
         {
             v.Bar.Fire(_game.Local, _game.Arms, 1f / 60, true, t == 0);
@@ -184,8 +184,8 @@ public partial class PowerTest
             firing = Math.Max(firing, p.DrawMW);
         }
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(firing >= gunMw - 1e-9 && p.DrawMW < gunMw && v.Bar.Rounds(gun) < rounds && v.Storage.Count("belt-12mm") < 2,
-            $"firing a second, the gatling draws its {gunMw * 1000:F0} kW ({firing * 1000:F1} in all), nothing after; {rounds - v.Bar.Rounds(gun)} rounds gone, a belt taken from core storage");
+        Check(firing >= standing + gunMw - 1e-9 && p.DrawMW < standing + gunMw && v.Bar.Rounds(gun) < rounds && v.Storage.Count("belt-12mm") < 2,
+            $"firing a second, the gatling draws its {gunMw * 1000:F0} kW ({firing * 1000:F1} in all, {standing * 1000:F1} before), nothing after; {rounds - v.Bar.Rounds(gun)} rounds gone, a belt taken from core storage");
 
         // A hit: the shield takes it, then with the shield off the hull does.
         Int3 at = new(-2, 0, 0);

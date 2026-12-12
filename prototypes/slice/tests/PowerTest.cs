@@ -83,6 +83,7 @@ public partial class PowerTest : Node
         foreach (int x in Flight(data)) yield return x;
         foreach (int x in Hover(data)) yield return x;
         foreach (int x in Armed(data)) yield return x;
+        foreach (int x in Gravity(data)) yield return x;
     }
 
     // ---- The model alone ------------------------------------------------------------------------------
@@ -210,6 +211,9 @@ public partial class PowerTest : Node
         Run(r, 1, (st, c, b) => st == PowerState.Lit || st == PowerState.Throttle ? 1 : 0);
         double thruster = -data.Catalogue.Type("thruster-t1").Power;
         Check(r.Supply < 0.5 && r.BankMW < thruster, $"but a thruster at full throttle gets {r.Supply:P0} of its {thruster * 1000:F0} kW: the core gives out {r.BankMW * 1000:F0} kW at most");
+        Run(r, 1, (st, c, b) => st == PowerState.Gravity ? 1 : 0);
+        double gravity = -data.Catalogue.CoreType.Power;
+        Check(r.Supply < 1 && r.BankMW < gravity, $"nor its gravity: {gravity * 1000:F0} kW, {r.Supply:P0} of it met (owner, 12 Dec: gravity needs power)");
         StructureStats bare1 = StructureStats.Compute(lit), banked = StructureStats.Compute(s);
         Check(bare1.Powered && bare1.BankMW < bare1.PowerUse && banked.BankMW >= banked.PowerUse && banked.BankMJ == core + bank,
             $"its stats read the same: the core's {bare1.BankMW * 1000:F0} kW short of a {bare1.PowerUse * 1000:F0} kW load, a T1 capacitor's bank giving {banked.BankMW:F2} MW of {banked.PowerUse:F2}");

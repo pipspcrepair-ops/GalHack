@@ -127,12 +127,12 @@ public sealed partial class Vessel
         }
     }
 
-    /// <summary>Switches its core's artificial gravity (it also needs power to work: an outage drops it).</summary>
+    /// <summary>Switches its core's artificial gravity (it also needs its draw met to work: <see cref="GravityHolds"/>).</summary>
     public void SetGravity(bool on)
     {
         Structure.GravityOn = on;
         if (Body.Core == null) return;
-        Body.Core.On = on && Powered;
+        Body.Core.On = GravityHolds;
         Cabin.SetGravity(Body.Core);
     }
 

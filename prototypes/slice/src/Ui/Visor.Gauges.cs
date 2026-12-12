@@ -118,7 +118,7 @@ public partial class Visor
     public IconState[] StructureIcons(Vessel v) => new[]
     {
         new IconState(HudIcon.Power, v.PowerOn, v.Powered ? C.Good : C.Danger), // switched on with no power to give: lit in danger
-        new IconState(HudIcon.Gravity, v.Structure.GravityOn, C.Holo),
+        new IconState(HudIcon.Gravity, v.Structure.GravityOn, v.Body.Core?.On == true ? C.Holo : C.Danger), // switched on and not holding: lit in danger
         new IconState(HudIcon.Atmosphere, Game.Suit.HoldsAir(v), C.Holo),
         new IconState(v.Flight?.Assisted == false ? HudIcon.ThrustersActive : HudIcon.ThrustersPassive, v.Flight != null, C.Accent),
     };

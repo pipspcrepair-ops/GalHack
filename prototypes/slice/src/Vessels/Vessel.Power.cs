@@ -29,7 +29,7 @@ public sealed partial class Vessel
     /// One tick of its power at <paramref name="clock"/> (the galaxy clock), by its holder's tick: what its devices draw and its generators
     /// burn over the clock's step since the last, in one step, as though they stood as they do now (T3.2 orders a long gap's events)
     /// (<paramref name="free"/>: Creative's rule, its generators burn nothing). The share it met is what its flight gets; its core's
-    /// gravity holds only while it has power.
+    /// gravity holds only while its draw is met (<see cref="GravityHolds"/>).
     /// </summary>
     public void TickPower(double clock, bool free)
     {
@@ -42,7 +42,7 @@ public sealed partial class Vessel
         Structure.TickSpools((float)dt); // its parts' spin, on the sim's tick (the mesh only turns them by their clocks)
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
         if (Flight != null) Flight.Power = Powered ? (float)Power.Supply : 0f;
-        bool gravity = Structure.GravityOn && Powered;
+        bool gravity = GravityHolds;
         if (Body.Core != null && Body.Core.On != gravity)
         {
             Body.Core.On = gravity;
@@ -61,6 +61,12 @@ public sealed partial class Vessel
         Weather.Model.Conditions air = Slice.Surface.SurfaceWeather.AirAt(Zone.Weather.Sim, Body.WorldPosition.ToGodot());
         return sun * System.Math.Min(1 - Power.Rules.SolarCloudCut * System.Math.Clamp(air.CloudCover, 0, 1), System.Math.Clamp(air.Solar, 0, 1));
     }
+
+    /// <summary>
+    /// Its core's gravity holds: switched on, and its draw (power.json's "core") met in full last tick. A core's own charge gives out
+    /// too little to hold it alone, so it takes a capacitor bank (owner, 12 Dec: "Gravity needs power, definitely").
+    /// </summary>
+    public bool GravityHolds => Structure.GravityOn && Power.Supply >= 1 - 1e-9;
 
     /// <summary>Flying under its own power: on the flight model and not landed.</summary>
     bool Flying => Flight != null && Structure.Mode != CoreMode.Base && Controller is { Frozen: false };
@@ -85,6 +91,7 @@ public sealed partial class Vessel
         PowerState.Up => Power.ShieldUp && !Power.ShieldRecharging ? 1 : 0,
         PowerState.Recharging => Power.ShieldRecharging ? 1 : 0,
         PowerState.Engaged => Power.Engaged(Structure.TypeOf(b).Function) ? 1 : 0,
+        PowerState.Gravity => Structure.GravityOn ? 1 : 0,
         _ => 0, // a turret's idle and tracking: turrets have no aim of their own in the slice yet
     };
 

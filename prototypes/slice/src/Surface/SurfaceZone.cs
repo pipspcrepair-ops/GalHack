@@ -617,12 +617,17 @@ public partial class SurfaceZone : Node3D
     /// Takes a vessel out of the world for good (its last block gone, salvaged, cleared away): anyone seated in it or
     /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body and node go.
     /// </summary>
+    /// <summary>The group of nodes that ride a hull without being its own (the cockpit console): a hull taken away leaves them in its zone.</summary>
+    public const string Riders = "riders";
+
     public void Remove(Vessel vessel)
     {
         if (!Vessels.Contains(vessel)) return;
         Removing?.Invoke(vessel);
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
+        foreach (Node n in vessel.Node.GetChildren())
+            if (n.IsInGroup(Riders)) n.Reparent(this, false); // what only rides it stays
         vessel.Node.QueueFree();
     }
 

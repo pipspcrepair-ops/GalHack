@@ -47,6 +47,7 @@ public partial class CockpitConsole : Node3D
 
     public override void _Ready()
     {
+        AddToGroup(SurfaceZone.Riders); // (riding a hull, never freed with it)
         Screen = new WorldScreen { Name = "Screen", Pixels = new Vector2I(960, 600), SizeMeters = new Vector2(0.48f, 0.30f), Pickable = false, MovesCamera = false, Bezel = 0.02f };
         AddChild(Screen);
         _page = new ConsolePage { Game = Game };

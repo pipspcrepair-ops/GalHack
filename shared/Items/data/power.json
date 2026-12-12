@@ -2,7 +2,7 @@
 // draws from the capacitors by what it is doing right now, never straight from a generator; idle draws nothing.
 // Generators burn fuel from core storage (the cargo containers: there are no fuel tanks) to keep the capacitors
 // charged, up to their output, so the burn follows the load. Empty capacitors and no fuel: everything stops,
-// the core's gravity with it.
+// the core's gravity with it (owner, 12 Dec: "Gravity needs power, definitely").
 //
 //   fuelUnitMJ  the energy in one unit of generator fuel (items.json "fuel"), MJ. A unit is Empyrion's
 //               kWh: an hour at 1 kW, and 1 kW is 0.0005 MW on components.json's scale, so 1.8 MJ.
@@ -18,9 +18,11 @@
 //               seated (a chair someone sits in), on (whenever the structure has power), firing (a gun
 //               for a cadence after each shot, its ammo from core storage; a drill, mining laser or
 //               harvester while the chair bar's trigger runs it, and a pulse after), up and recharging (a
-//               shield holding, or filling), engaged (a drive spooling). Idle and tracking are turrets',
+//               shield holding, or filling), engaged (a drive spooling), gravity (a core's gravity switched on;
+//               it holds only while its draw is met in full, so a core's own charge, giving out less, never
+//               holds it alone). Idle and tracking are turrets',
 //               which have no aim of their own in the slice yet. A function not listed draws nothing:
-//               cores, containers, doors, pads, ladders.
+//               containers, doors, pads, ladders.
 //   drives      the jump fuels, from core storage: the item each drive burns, how many per AU (warp drive,
 //               in a system) or per light year (fold drive, between stars), and the seconds it spools on
 //               its block's power before it jumps. Shields must be down to jump. A drive with a reach jumps no
@@ -57,7 +59,8 @@
     "drill": { "firing": 1 },
     "mining-laser": { "firing": 1 },
     "harvester": { "firing": 1 },
-    "comms": { "on": 1 }
+    "comms": { "on": 1 },
+    "core": { "gravity": 1 }
   },
   "drives": {
     "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 6, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },

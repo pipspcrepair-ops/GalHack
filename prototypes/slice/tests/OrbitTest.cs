@@ -523,8 +523,8 @@ public partial class OrbitTest : Node
         _game.Spaceflight.Claimed += _ => claimed = true;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
-        Check(claimed && ship.Core != null && _wreck.Body.Core?.On == true && !_wreck.IsDerelict && _game.Pack["core"] == 0,
-            $"the Big Core set into its hull claims it: it is yours, and its core holds anyone aboard to its floor (hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
+        Check(claimed && ship.Core != null && _wreck.Structure.GravityOn && _wreck.Body.Core?.On == false && !_wreck.IsDerelict && _game.Pack["core"] == 0,
+            $"the Big Core set into its hull claims it: it is yours, its gravity switched on but dark till it has power (owner, 12 Dec) (hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
         foreach (int x in _drive.Tap(Key.Key1)) yield return x;
     }
 
