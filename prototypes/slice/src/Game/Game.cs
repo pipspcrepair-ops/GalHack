@@ -121,7 +121,7 @@ public partial class Game : Node3D
     public Notices Notices { get; private set; }
     public TabMenu Menu { get; private set; }
     public CockpitConsole Console { get; private set; }
-    /// <summary>The in-world screens on constructors and base-mode Big Cores (looked at to use).</summary>
+    /// <summary>The in-world screens on constructors: a survival constructor's mast, a base constructor block's display (looked at to use).</summary>
     public MachineScreens MachineScreens { get; private set; }
     public DebugHud Debug { get; private set; }
     public Hands Hands { get; private set; }

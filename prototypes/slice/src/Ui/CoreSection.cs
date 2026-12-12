@@ -261,16 +261,13 @@ public sealed class StructureSection : IMenuSection
     static Palette C => UiTheme.Colors;
     readonly Game.Game _game;
     readonly Func<Vessel> _vessel;
-    readonly bool _modeSwitch;
     /// <summary>The NUMBERS page is showing (else SETTINGS).</summary>
     public bool ShowNumbers;
 
-    /// <param name="modeSwitch">Show the mode switch: true on the Tab menu only (a screen in the world just says the mode).</param>
-    public StructureSection(Game.Game game, Func<Vessel> vessel, bool modeSwitch = true)
+    public StructureSection(Game.Game game, Func<Vessel> vessel)
     {
         _game = game;
         _vessel = vessel;
-        _modeSwitch = modeSwitch;
     }
 
     public Vector2 PreferredSize => new(500, 900);
@@ -372,7 +369,7 @@ public sealed class StructureSection : IMenuSection
             y += 38;
             return clicked;
         }
-        if (_modeSwitch) y = ModeSwitch(g, v, new Vector2(o.X, y), area.Size.X);
+        y = ModeSwitch(g, v, new Vector2(o.X, y), area.Size.X);
         // The pilot role: whoever holds it flies, and their seat is forward. It can go to anyone in a seat.
         if (v.Flight != null && v.Roles.Seated.Count > 0)
         {

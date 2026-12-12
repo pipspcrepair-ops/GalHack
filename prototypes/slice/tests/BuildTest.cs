@@ -87,19 +87,24 @@ public partial class BuildTest : Node
 
     IEnumerable<int> Scenarios()
     {
-        GD.Print("-- the HUD's layout --");
-        HudChecks();
-        GD.Print("-- filters and sorts on the shared grid --");
-        FilterChecks();
-        GD.Print("-- a big storage stays fast --");
-        SpeedChecks();
-        GD.Print("-- devices work whichever way they face --");
-        OrientationChecks();
-        GD.Print("-- lights: colour, animation and glowing paint --");
-        LightChecks();
-        GD.Print("-- the starter blueprints, and saving one --");
-        BlueprintChecks();
-        IconSourceChecks();
+        // -- --only=NAME runs one round alone, without the checks that need no world.
+        string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..];
+        if (only == null)
+        {
+            GD.Print("-- the HUD's layout --");
+            HudChecks();
+            GD.Print("-- filters and sorts on the shared grid --");
+            FilterChecks();
+            GD.Print("-- a big storage stays fast --");
+            SpeedChecks();
+            GD.Print("-- devices work whichever way they face --");
+            OrientationChecks();
+            GD.Print("-- lights: colour, animation and glowing paint --");
+            LightChecks();
+            GD.Print("-- the starter blueprints, and saving one --");
+            BlueprintChecks();
+            IconSourceChecks();
+        }
 
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
@@ -124,13 +129,21 @@ public partial class BuildTest : Node
         Check(Pack.Hand == HandKind.Empty, "a lost tool leaves your hands empty");
         foreach (int x in _play.MakeTool()) yield return x;
         Check(Pack.Hand == HandKind.Tool, "and the free recipe replaces it");
-        if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--only=ui") >= 0)
+        if (only == "screens")
+        {
+            // -- --only=screens: a base founded, a container and a constructor set on it, and the machine screens' checks.
+            foreach (int x in Founding()) yield return x;
+            ScreensBase();
+            foreach (int x in MachineScreenChecks()) yield return x;
+            yield break;
+        }
+        if (only == "ui")
         {
             // -- --only=ui: the UI round's checks alone.
             foreach (int x in UiRound()) yield return x;
             yield break;
         }
-        if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--only=hud") >= 0)
+        if (only == "hud")
         {
             // -- --only=hud: the visor's layout and corners alone.
             HudBoxChecks();
@@ -138,7 +151,7 @@ public partial class BuildTest : Node
             foreach (int x in HudBlockHealth()) yield return x;
             yield break;
         }
-        if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--only=blueprints") >= 0)
+        if (only == "blueprints")
         {
             // -- --only=blueprints: the BLUEPRINTS tab's scenario alone.
             foreach (int x in Blueprints()) yield return x;

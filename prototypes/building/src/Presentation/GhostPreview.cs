@@ -6,7 +6,8 @@ namespace GalHack.Structures.Presentation;
 
 /// <summary>
 /// The hologram of what a click would place: one ghost per mirror copy, coloured by whether it
-/// can go there, plus an outline round the block under the crosshair. Ghosts glide to a new
+/// can go there, its front marked when it has one (where its display and bay go, to face into a room),
+/// plus an outline round the block under the crosshair. Ghosts glide to a new
 /// cell in a few milliseconds and pop slightly, so the preview feels snappy without jumping.
 /// </summary>
 public partial class GhostPreview : Node3D
@@ -22,11 +23,11 @@ public partial class GhostPreview : Node3D
     readonly Dictionary<string, ArrayMesh> _meshes = new();
     readonly Dictionary<Color, ShaderMaterial> _materials = new();
     MeshInstance3D _outline;
-    ShaderMaterial _outlineMaterial;
+    ShaderMaterial _outlineMaterial, _frontMaterial;
 
     sealed class Ghost
     {
-        public MeshInstance3D Node;
+        public MeshInstance3D Node, Front;
         public Transform3D Target;
         public Int3 Cell;
         public string MeshKey;
@@ -37,6 +38,7 @@ public partial class GhostPreview : Node3D
     {
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // moved every frame, not every tick
         _outlineMaterial = BlockMaterials.Ghost(Colors.White, fill: 0f);
+        _frontMaterial = BlockMaterials.Ghost(Colors.White, fill: 0.45f);
         _outline = new MeshInstance3D { Name = "Outline", MaterialOverride = _outlineMaterial, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_outline);
     }
@@ -47,8 +49,10 @@ public partial class GhostPreview : Node3D
         while (_ghosts.Count < copies.Count)
         {
             var node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+            var front = new MeshInstance3D { MaterialOverride = _frontMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            node.AddChild(front);
             AddChild(node);
-            _ghosts.Add(new Ghost { Node = node });
+            _ghosts.Add(new Ghost { Node = node, Front = front });
         }
         float size = s.Grid.CellSize;
         for (int i = 0; i < _ghosts.Count; i++)
@@ -64,6 +68,7 @@ public partial class GhostPreview : Node3D
             if (g.MeshKey != key)
             {
                 g.Node.Mesh = MeshFor(s, block, key);
+                g.Front.Mesh = FrontFor(s, block, key);
                 g.MeshKey = key;
                 g.Pop = 1f;
             }
@@ -159,6 +164,30 @@ public partial class GhostPreview : Node3D
         mesh = ChunkMesher.ToMesh(ChunkMesher.BuildSingle(s, block));
         _meshes[key] = mesh;
         return mesh;
+    }
+
+    /// <summary>A bright panel just off the block's front face, inset from its edges; null when it has no front.</summary>
+    ArrayMesh FrontFor(Structure s, Block block, string key)
+    {
+        BlockType t = s.TypeOf(block);
+        if (t.Front is not Dir d) return null;
+        if (_meshes.TryGetValue("front:" + key, out ArrayMesh mesh)) return mesh;
+        float size = s.Grid.CellSize;
+        System.Numerics.Vector3 n = Orientations.ToWorld(block.Rot, d).Normal() * 0.01f;
+        Vector3 At(float u, float v)
+        {
+            System.Numerics.Vector3 p = s.PointOf(Int3.Zero, block, DeviceDetail.OnFace(d, u, v, 0.5f)) * size + n;
+            return new Vector3(p.X, p.Y, p.Z);
+        }
+        const float e = 0.42f;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = new[] { At(-e, -e), At(e, -e), At(e, e), At(-e, e) };
+        arrays[(int)Mesh.ArrayType.TexUV] = new[] { new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 0) };
+        arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 }; // both ways round: it is seen from outside whatever the turn
+        mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return _meshes["front:" + key] = mesh;
     }
 
     ShaderMaterial MaterialFor(Color tint)

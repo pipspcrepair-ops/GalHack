@@ -122,10 +122,12 @@ public sealed partial class Catalogue
     static List<(Vector2 P, Vector2? N)> Profile(JsonElement e)
     {
         var list = new List<(Vector2 P, Vector2? N)>();
+        bool lastPoint = false;
         foreach (JsonElement x in e.EnumerateArray())
         {
             var run = new List<(Vector2 P, Vector2? N)>();
-            if (x.ValueKind == JsonValueKind.Array) run.Add((new Vector2(x[0].GetSingle(), x[1].GetSingle()), null));
+            bool point = x.ValueKind == JsonValueKind.Array;
+            if (point) run.Add((new Vector2(x[0].GetSingle(), x[1].GetSingle()), null));
             else
             {
                 JsonProperty element = x.EnumerateObject().Single();
@@ -159,9 +161,11 @@ public sealed partial class Catalogue
                     default: throw new InvalidDataException($"a profile element is [u, v], an arc, a line or a rect, not '{element.Name}'");
                 }
             }
-            // A run starting where the last one ended shares that point (a run's own points may meet: a loft closing to a corner).
-            if (list.Count > 0 && Vector2.DistanceSquared(list[^1].P, run[0].P) < 1e-10f) run.RemoveAt(0);
+            // A run starting where the last one ended shares that point (a run's own points may meet, as may two points given
+            // one after the other: a loft closing to a corner keeps as many points as its other profile).
+            if (list.Count > 0 && !(point && lastPoint) && Vector2.DistanceSquared(list[^1].P, run[0].P) < 1e-10f) run.RemoveAt(0);
             list.AddRange(run);
+            lastPoint = point;
         }
         if (list.Count > 1 && Vector2.DistanceSquared(list[0].P, list[^1].P) < 1e-10f) list.RemoveAt(list.Count - 1);
         return list;
@@ -229,33 +233,50 @@ public sealed partial class Catalogue
     }
 
     /// <summary>
-    /// A box less an ellipsoid (a hollow corner): the pieces of the box beyond each of the ellipsoid patch's tangent planes,
-    /// sampled as an ellipsoid's points are. Points on a tangent plane carry the hollow's normal, for smooth shading.
+    /// A box less an ellipsoid (a hollow corner), sampled at an ellipsoid patch's points: the box beyond their tangent planes,
+    /// cut into one piece per plane, where that plane is the one furthest behind (a point goes to the plane it is most beyond,
+    /// so the pieces meet face to face and never overlap: overlapping pieces joined into slivers along every crossing, busy
+    /// lines on the icon and a broken shadow along a knife edge). Points on a piece's tangent plane carry the hollow's normal.
     /// </summary>
     static IEnumerable<ShapePoint[]> Beyond(JsonElement e)
     {
         var (min, max) = Box(e.GetProperty("box"));
         Vector3 c = Vec(e.GetProperty("c")), r = Vec(e.GetProperty("r"));
-        Vector3[] corners = Geometry.BoxPoints(min, max).ToArray();
         var planes = new List<(Vector3 N, float D)>();
         foreach (var (p, n) in Ellipsoid(e))
             if (!planes.Any(q => Vector3.Dot(q.N, n) > 1 - 1e-5f)) planes.Add((n, Vector3.Dot(n, p)));
+        // Half-spaces N.x >= D: the box's six faces.
+        var box = new List<(Vector3 N, float D)>();
+        for (int axis = 0; axis < 3; axis++)
+        {
+            Vector3 u = Geometry.Set(Vector3.Zero, axis, 1f);
+            box.Add((u, Geometry.Get(min, axis)));
+            box.Add((-u, -Geometry.Get(max, axis)));
+        }
         foreach (var (n, d) in planes)
         {
-            var points = corners.Where(q => Vector3.Dot(n, q) >= d - 1e-6f).Select(q => new ShapePoint(q)).ToList();
-            for (int i = 0; i < 8; i++)
-                for (int b = 0; b < 3; b++)
-                {
-                    int j = i | 1 << b;
-                    if (j == i) continue;
-                    float si = Vector3.Dot(n, corners[i]) - d, sj = Vector3.Dot(n, corners[j]) - d;
-                    if (si * sj >= 0f) continue;
-                    Vector3 q = Vector3.Lerp(corners[i], corners[j], si / (si - sj));
-                    points.Add(new ShapePoint(q, -Vector3.Normalize((q - c) / (r * r))));
-                }
+            var cut = box.Append((N: n, D: d)).Concat(planes.Where(q => q.N != n).Select(q => (N: n - q.N, D: d - q.D))).ToList();
+            var points = new List<ShapePoint>();
+            for (int i = 0; i < cut.Count; i++)
+                for (int j = i + 1; j < cut.Count; j++)
+                    for (int k = j + 1; k < cut.Count; k++)
+                    {
+                        if (Meet(cut[i], cut[j], cut[k]) is not Vector3 q || cut.Any(h => Vector3.Dot(h.N, q) < h.D - 1e-5f)) continue;
+                        if (points.Any(x => Vector3.DistanceSquared(x.P, q) < 1e-10f)) continue;
+                        points.Add(new ShapePoint(q, MathF.Abs(Vector3.Dot(n, q) - d) < 1e-5f ? -Vector3.Normalize((q - c) / (r * r)) : null));
+                    }
             List<Polygon> piece = points.Count >= 4 ? Geometry.ConvexHull(points.Select(x => x.P).ToList()) : null;
             if (piece?.Count >= 4 && Geometry.Volume(piece) > 1e-4f) yield return points.ToArray();
         }
+    }
+
+    /// <summary>Where three planes (N.x = D) meet; null where two are near parallel.</summary>
+    static Vector3? Meet((Vector3 N, float D) a, (Vector3 N, float D) b, (Vector3 N, float D) c)
+    {
+        Vector3 bc = Vector3.Cross(b.N, c.N);
+        float det = Vector3.Dot(a.N, bc);
+        if (MathF.Abs(det) < 1e-6f) return null;
+        return (a.D * bc + b.D * Vector3.Cross(c.N, a.N) + c.D * Vector3.Cross(a.N, b.N)) / det;
     }
 
     static float[] Floats(JsonElement e) => e.EnumerateArray().Select(x => x.GetSingle()).ToArray();

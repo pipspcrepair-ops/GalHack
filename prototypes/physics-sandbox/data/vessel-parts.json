@@ -11,28 +11,28 @@
   "version": 1,
   "components": [
     {
-      "id": "gyro-t1", "name": "Gyro T1", "function": "gyro", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.05, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "was": ["gyro"], "power": -0.04, "torque": 4800,
+      "id": "gyro-t1", "front": "+y", "name": "Gyro T1", "function": "gyro", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.05, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "was": ["gyro"], "power": -0.04, "torque": 4800,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
         {"box": [-0.5, -0.12, -0.5, 0.5, 0.12, 0.5], "style": "glow"}
       ]
     },
     {
-      "id": "gyro-t2", "name": "Gyro T2", "function": "gyro", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 14.76, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.288, "torque": 48000, "size": [2, 2, 2],
+      "id": "gyro-t2", "front": "+y", "name": "Gyro T2", "function": "gyro", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 14.76, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.288, "torque": 48000, "size": [2, 2, 2],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
         {"box": [-0.5, -0.12, -0.5, 0.5, 0.12, 0.5], "style": "glow"}
       ]
     },
     {
-      "id": "gyro-t3", "name": "Gyro T3", "function": "gyro", "hp": 4266, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 44.83, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.8748, "torque": 202500, "size": [3, 3, 3],
+      "id": "gyro-t3", "front": "+y", "name": "Gyro T3", "function": "gyro", "hp": 4266, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 44.83, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.8748, "torque": 202500, "size": [3, 3, 3],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
         {"box": [-0.5, -0.12, -0.5, 0.5, 0.12, 0.5], "style": "glow"}
       ]
     },
     {
-      "id": "hover-t1", "name": "Hover plate T1", "function": "hover", "hp": 316, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.12, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "was": ["hover"], "power": -0.04, "lift": 320.0, "rideHeight": 1.5,
+      "id": "hover-t1", "outside": ["-y"], "name": "Hover plate T1", "function": "hover", "hp": 316, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.12, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "was": ["hover"], "power": -0.04, "lift": 320.0, "rideHeight": 1.5,
       "parts": [
         {"box": [-0.5, 0.1, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"cylinder": "y", "segments": 16, "box": [-0.46, -0.4, -0.46, 0.46, 0.1, 0.46], "style": "dark"},
@@ -40,7 +40,7 @@
       ]
     },
     {
-      "id": "hover-t2", "name": "Hover plate T2", "function": "hover", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 4.032, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [2, 1, 2], "power": -0.144, "lift": 1600.0, "rideHeight": 3.0,
+      "id": "hover-t2", "outside": ["-y"], "name": "Hover plate T2", "function": "hover", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 4.032, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [2, 1, 2], "power": -0.144, "lift": 1600.0, "rideHeight": 3.0,
       "parts": [
         {"box": [-0.5, 0.1, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"cylinder": "y", "segments": 16, "box": [-0.46, -0.4, -0.46, 0.46, 0.1, 0.46], "style": "dark"},
@@ -48,7 +48,7 @@
       ]
     },
     {
-      "id": "hover-t3", "name": "Hover plate T3", "function": "hover", "hp": 2844, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.165, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [3, 1, 3], "power": -0.2916, "lift": 4500.0, "rideHeight": 4.5,
+      "id": "hover-t3", "outside": ["-y"], "name": "Hover plate T3", "function": "hover", "hp": 2844, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.165, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [3, 1, 3], "power": -0.2916, "lift": 4500.0, "rideHeight": 4.5,
       "parts": [
         {"box": [-0.5, 0.1, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"cylinder": "y", "segments": 16, "box": [-0.46, -0.4, -0.46, 0.46, 0.1, 0.46], "style": "dark"},

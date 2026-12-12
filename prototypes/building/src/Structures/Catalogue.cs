@@ -57,9 +57,18 @@ public sealed class Part
     /// <summary>How its faces depart from the style's look (colour, pattern, a screen's symbol, a pulse), or null.</summary>
     public PartFinish Finish;
 
+    /// <summary>A machine's work bay, on its front (the data's "bay"): the display stands beside it (<see cref="DeviceDetail.DisplayOn"/>).</summary>
+    public bool Bay;
+
     // Detail parts only (see BlockType.Detail).
     /// <summary>The face it sits on: hidden, with all of it, when a neighbour hides that face.</summary>
     public Dir? Mount;
+
+    /// <summary>
+    /// A display's window in a face: never drawn, the faces it lies on lose its area (the mesher's cut, as for anything laid on a
+    /// face), so the display's pane behind it, or a world screen in it, shows. It closes the face as the pane does: a window seals.
+    /// </summary>
+    public bool Window;
 }
 
 /// <summary>
@@ -146,6 +155,15 @@ public sealed class BlockType
     /// <summary>How many of the family's item one block takes: one a cell, so a style's cost follows its size (owner, 12 Dec).</summary>
     public int Units = 1;
     public int AttachFaces = 0x3f, AirtightFaces, CoverFaces;
+
+    /// <summary>Its working face, meant to face into a room (the data's "front"): its display and any bay are on it and nowhere else. Null: none.</summary>
+    public Dir? Front;
+    /// <summary>Faces that face out of a hull (the data's "outside": a thruster's nozzle end, a solar panel's top, a hover plate's underside, a gun's muzzle).</summary>
+    public int OutsideFaces;
+    /// <summary>The one face a part mounts by, when it attaches by one face only (a hover plate's top, a gun's mount), else none.</summary>
+    public int MountFaces => System.Numerics.BitOperations.PopCount((uint)AttachFaces) == 1 ? AttachFaces : 0;
+    /// <summary>Faces that carry no display and no bay: its mount face and its outside faces.</summary>
+    public int PlainFaces => MountFaces | OutsideFaces;
 
     /// <summary>
     /// A block spanning several cells sealed cell by cell (the data's "airtight" given layer by layer along one axis: a thruster's
@@ -252,14 +270,18 @@ public sealed partial class Catalogue
     public static Catalogue LoadDirectory(string dir) =>
         Load(name => File.ReadAllText(Path.Combine(dir, name)));
 
-    /// <summary>Loads the catalogue through a file reader, so the engine can supply res:// files.</summary>
-    public static Catalogue Load(Func<string, string> readFile)
+    /// <summary>
+    /// Loads the catalogue through a file reader, so the engine can supply res:// files; <paramref name="moreComponents"/> are
+    /// further components files' text (the sandbox's vessel parts, the items' building parts), appended in order.
+    /// </summary>
+    public static Catalogue Load(Func<string, string> readFile, params string[] moreComponents)
     {
         var c = new Catalogue();
         c.LoadGrids(Parse(readFile(GridsFile), "galhack.grids"));
         c.LoadShapes(Parse(readFile(ShapesFile), "galhack.shapes"));
         c.LoadMaterials(Parse(readFile(MaterialsFile), "galhack.materials"));
         c.LoadComponents(Parse(readFile(ComponentsFile), "galhack.components"));
+        foreach (string more in moreComponents) c.LoadComponents(Parse(more, "galhack.components"));
         foreach (BlockType t in c._types.Skip(1))
         {
             t.Base?.Platings.Add(t);
@@ -436,7 +458,7 @@ public sealed partial class Catalogue
                 // A plated component is its base under plates: the same shape, faces and work, its own hit points, armour and colour.
                 BlockType b = Type(under.GetString());
                 (t.Function, t.Power, t.Size, t.Multi, t.Collide, t.Parts, t.GlowColor, t.Accent) = (b.Function, b.Power, b.Size, b.Multi, b.Collide, b.Parts, b.GlowColor, b.Accent);
-                (t.AttachFaces, t.CoverFaces, t.CoverFacesOpen) = (b.AttachFaces, b.CoverFaces, b.CoverFacesOpen);
+                (t.AttachFaces, t.CoverFaces, t.CoverFacesOpen, t.Front, t.OutsideFaces) = (b.AttachFaces, b.CoverFaces, b.CoverFacesOpen, b.Front, b.OutsideFaces);
                 Seals(t, c);
                 (t.Base, t.Plate, t.Plates) = (b, Str(c, "plate"), Int(c, "plates", 1));
                 t.Cost = new Dictionary<string, int>(b.Cost) { [t.Plate] = t.Plates };
@@ -464,6 +486,9 @@ public sealed partial class Catalogue
                 t.Multi = t.Size != Footprint.One;
             }
             t.AttachFaces = Faces(c, "attach", 0x3f);
+            t.OutsideFaces = Faces(c, "outside", 0);
+            if (c.TryGetProperty("front", out JsonElement front))
+                t.Front = Dirs.TryParse(front.GetString(), out Dir d) ? d : throw new InvalidDataException($"{t.Id}: bad front '{front.GetString()}'");
             Seals(t, c);
             t.CoverFaces = Faces(c, "covers", 0);
             t.CoverFacesOpen = Faces(c, "coversOpen", t.CoverFaces);
@@ -514,6 +539,7 @@ public sealed partial class Catalogue
             Max = max,
             Style = Enum.Parse<PartStyle>(Str(p, "style", "body"), ignoreCase: true),
             ClosedOnly = Bool(p, "closedOnly", false),
+            Bay = Bool(p, "bay", false),
             OnOnly = Str(p, "shown", "always") == "on",
             OffOnly = Str(p, "shown", "always") == "off",
             Finish = LoadFinish(p),

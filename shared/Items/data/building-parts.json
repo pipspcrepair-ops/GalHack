@@ -11,28 +11,28 @@
   "version": 1,
   "components": [
     {
-      "id": "warp-drive-t1", "name": "Warp drive T1", "function": "warp-drive", "hp": 790, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 11.9, "color": "3d5a80", "glow": "8ecae6", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 2, 5], "power": -0.1, "was": ["warpdrive", "warp-drive"],
+      "id": "warp-drive-t1", "front": "-z", "name": "Warp drive T1", "function": "warp-drive", "hp": 790, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 11.9, "color": "3d5a80", "glow": "8ecae6", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 2, 5], "power": -0.1, "was": ["warpdrive", "warp-drive"],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.3, -0.3, -0.5, 0.3, 0.3, -0.49], "style": "glow"}
       ]
     },
     {
-      "id": "warp-drive-t2", "name": "Warp drive T2", "function": "warp-drive", "hp": 1422, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 19.28, "color": "3d5a80", "glow": "8ecae6", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 3, 6], "power": -0.162,
+      "id": "warp-drive-t2", "front": "-z", "name": "Warp drive T2", "function": "warp-drive", "hp": 1422, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 19.28, "color": "3d5a80", "glow": "8ecae6", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 3, 6], "power": -0.162,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.3, -0.3, -0.5, 0.3, 0.3, -0.49], "style": "glow"}
       ]
     },
     {
-      "id": "fold-drive-t1", "name": "Fold Drive T1", "function": "fold-drive", "hp": 327, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 9.27, "color": "5a189a", "glow": "c77dff", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 3, 3], "was": ["hyperdrive1", "hyperdrive-t1"], "power": -0.01125,
+      "id": "fold-drive-t1", "front": "-z", "name": "Fold Drive T1", "function": "fold-drive", "hp": 327, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 9.27, "color": "5a189a", "glow": "c77dff", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 3, 3], "was": ["hyperdrive1", "hyperdrive-t1"], "power": -0.01125,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.3, -0.3, -0.5, 0.3, 0.3, -0.49], "style": "glow"}
       ]
     },
     {
-      "id": "fold-drive-t2", "name": "Fold Drive T2", "function": "fold-drive", "hp": 2614, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 66.74, "color": "3c096c", "glow": "e0aaff", "attach": "all", "airtight": "all", "covers": "all", "size": [6, 6, 6], "was": ["hyperdrive2", "hyperdrive-t2"], "power": -0.081,
+      "id": "fold-drive-t2", "front": "-z", "name": "Fold Drive T2", "function": "fold-drive", "hp": 2614, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 66.74, "color": "3c096c", "glow": "e0aaff", "attach": "all", "airtight": "all", "covers": "all", "size": [6, 6, 6], "was": ["hyperdrive2", "hyperdrive-t2"], "power": -0.081,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.3, -0.3, -0.5, 0.3, 0.3, -0.49], "style": "glow"}
@@ -111,21 +111,21 @@
     // thick, growing in area by tier. Power is what one gives in full sun: Empyrion's solar panel efficiency of 1.8
     // read as 1.8 kW a cell at T1. A dark frame, the cells under glass on top.
     {
-      "id": "solar-t1", "name": "Solar panel T1", "function": "solar", "hp": 360, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.54, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "airtight": "none", "covers": ["-y"], "collide": "parts", "power": 0.0054, "size": [2, 1, 3], "was": ["solar-panel"],
+      "id": "solar-t1", "outside": ["+y"], "name": "Solar panel T1", "function": "solar", "hp": 360, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.54, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "airtight": "none", "covers": ["-y"], "collide": "parts", "power": 0.0054, "size": [2, 1, 3], "was": ["solar-panel"],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, -0.42, 0.5], "style": "dark"},
         {"box": [-0.46, -0.42, -0.46, 0.46, -0.39, 0.46], "style": "glass"}
       ]
     },
     {
-      "id": "solar-t2", "name": "Solar panel T2", "function": "solar", "hp": 720, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.972, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "airtight": "none", "covers": ["-y"], "collide": "parts", "power": 0.0135, "size": [4, 1, 3],
+      "id": "solar-t2", "outside": ["+y"], "name": "Solar panel T2", "function": "solar", "hp": 720, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.972, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "airtight": "none", "covers": ["-y"], "collide": "parts", "power": 0.0135, "size": [4, 1, 3],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, -0.42, 0.5], "style": "dark"},
         {"box": [-0.46, -0.42, -0.46, 0.46, -0.39, 0.46], "style": "glass"}
       ]
     },
     {
-      "id": "solar-t3", "name": "Solar panel T3", "function": "solar", "hp": 1440, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 1.75, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "airtight": "none", "covers": ["-y"], "collide": "parts", "power": 0.03375, "size": [4, 1, 6],
+      "id": "solar-t3", "outside": ["+y"], "name": "Solar panel T3", "function": "solar", "hp": 1440, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 1.75, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "airtight": "none", "covers": ["-y"], "collide": "parts", "power": 0.03375, "size": [4, 1, 6],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, -0.42, 0.5], "style": "dark"},
         {"box": [-0.46, -0.42, -0.46, 0.46, -0.39, 0.46], "style": "glass"}
@@ -173,60 +173,60 @@
       ]
     },
     {
-      "id": "portable-fabricator", "name": "Portable fabricator", "function": "constructor", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "3a3f47", "glow": "ffb400", "attach": "all", "airtight": "all", "covers": "all", "was": ["portfab"], "power": -0.005, "size": [1, 2, 1],
+      "id": "portable-fabricator", "front": "-z", "name": "Portable fabricator", "function": "constructor", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "3a3f47", "glow": "ffb400", "attach": "all", "airtight": "all", "covers": "all", "was": ["portfab"], "power": -0.005, "size": [1, 2, 1],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"box": [-0.32, -0.12, -0.5, 0.32, 0.3, -0.495], "style": "dark"},
+        {"box": [0.02, -0.12, -0.5, 0.42, 0.3, -0.495], "style": "dark", "bay": true},
         {"box": [-0.28, -0.3, -0.5, 0.28, -0.22, -0.495], "style": "glow"}
       ]
     },
     {
-      "id": "fabricator-t1", "name": "Fabricator T1", "function": "constructor", "hp": 632, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.1}, "mass": 4.1, "color": "f4a100", "glow": "ffb400", "texture": "ribbed", "attach": "all", "airtight": "all", "covers": "all", "was": ["smallfab"], "power": -0.006, "size": [2, 2, 2],
+      "id": "fabricator-t1", "front": "-z", "name": "Fabricator T1", "function": "constructor", "hp": 632, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.1}, "mass": 4.1, "color": "f4a100", "glow": "ffb400", "texture": "ribbed", "attach": "all", "airtight": "all", "covers": "all", "was": ["smallfab"], "power": -0.006, "size": [2, 2, 2],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"box": [-0.36, -0.1, -0.5, 0.36, 0.34, -0.495], "style": "dark"},
+        {"box": [-0.12, -0.1, -0.5, 0.44, 0.34, -0.495], "style": "dark", "bay": true},
         {"box": [-0.3, -0.34, -0.5, 0.3, -0.24, -0.495], "style": "glow"},
         {"box": [-0.5, 0.495, -0.5, 0.5, 0.5, -0.3], "style": "accent"}
       ]
     },
     {
-      "id": "fabricator-t2", "name": "Fabricator T2", "function": "constructor", "hp": 2133, "armor": 25, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 12.45, "color": "e85d04", "glow": "ffb400", "texture": "plates", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 3, 3], "was": ["largefab"], "power": -0.01823,
+      "id": "fabricator-t2", "front": "-z", "name": "Fabricator T2", "function": "constructor", "hp": 2133, "armor": 25, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 12.45, "color": "e85d04", "glow": "ffb400", "texture": "plates", "attach": "all", "airtight": "all", "covers": "all", "size": [3, 3, 3], "was": ["largefab"], "power": -0.01823,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"box": [-0.4, -0.16, -0.5, 0.4, 0.4, -0.495], "style": "dark"},
+        {"box": [-0.2, -0.16, -0.5, 0.44, 0.4, -0.495], "style": "dark", "bay": true},
         {"box": [-0.36, -0.38, -0.5, 0.36, -0.26, -0.495], "style": "glow"},
         {"box": [0.495, -0.3, -0.3, 0.5, 0.3, 0.3], "style": "dark"}
       ]
     },
     {
-      "id": "fabricator-t3", "name": "Fabricator T3", "function": "constructor", "hp": 5056, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 26.57, "color": "1b263b", "glow": "6ff2e0", "texture": "plates", "attach": "all", "airtight": "all", "covers": "all", "size": [4, 4, 4], "was": ["advfab"], "power": -0.03888,
+      "id": "fabricator-t3", "front": "-z", "name": "Fabricator T3", "function": "constructor", "hp": 5056, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 26.57, "color": "1b263b", "glow": "6ff2e0", "texture": "plates", "attach": "all", "airtight": "all", "covers": "all", "size": [4, 4, 4], "was": ["advfab"], "power": -0.03888,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"box": [-0.4, -0.16, -0.5, 0.4, 0.4, -0.495], "style": "dark"},
+        {"box": [-0.24, -0.16, -0.5, 0.44, 0.4, -0.495], "style": "dark", "bay": true},
         {"box": [-0.36, -0.38, -0.5, 0.36, -0.26, -0.495], "style": "glow"},
         {"box": [-0.5, 0.22, -0.5, 0.5, 0.27, 0.5], "style": "glow"}
       ]
     },
     {
-      "id": "decon", "name": "Deconstructor", "function": "deconstructor", "hp": 79, "armor": 20, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.1}, "mass": 1.0, "color": "0a9396", "glow": "ff5e3a", "texture": "ribbed", "attach": "all", "airtight": "all", "covers": "all", "size": [2, 2, 2], "power": -0.4125,
+      "id": "decon", "front": "-z", "name": "Deconstructor", "function": "deconstructor", "hp": 79, "armor": 20, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.1}, "mass": 1.0, "color": "0a9396", "glow": "ff5e3a", "texture": "ribbed", "attach": "all", "airtight": "all", "covers": "all", "size": [2, 2, 2], "power": -0.4125,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"box": [-0.38, -0.3, -0.5, 0.38, 0.3, -0.495], "style": "dark"},
+        {"box": [-0.12, -0.3, -0.5, 0.44, 0.3, -0.495], "style": "dark", "bay": true},
         {"box": [-0.3, -0.04, -0.5, 0.3, 0.04, -0.495], "style": "glow"},
         {"box": [-0.5, -0.5, -0.5, 0.5, -0.4, -0.495], "style": "accent"}
       ]
     },
     {
-      "id": "factory", "name": "Blueprint factory", "function": "factory", "hp": 632, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 1.42, "color": "2b2d42", "glow": "5fe8ff", "texture": "plates", "attach": "all", "airtight": "all", "covers": "all", "power": -0.5,
+      "id": "factory", "front": "-z", "name": "Blueprint factory", "function": "factory", "hp": 632, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 1.42, "color": "2b2d42", "glow": "5fe8ff", "texture": "plates", "attach": "all", "airtight": "all", "covers": "all", "power": -0.5,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.5, 0.36, -0.5, 0.5, 0.42, 0.5], "style": "glow"},
-        {"box": [-0.42, -0.42, -0.5, 0.42, 0.28, -0.495], "style": "dark"},
+        {"box": [-0.04, -0.42, -0.5, 0.44, 0.28, -0.495], "style": "dark", "bay": true},
         {"box": [-0.5, 0.495, -0.5, 0.5, 0.5, 0.5], "style": "accent"}
       ]
     },
     {
-      "id": "gatling", "name": "Gatling gun", "function": "weapon", "hp": 158, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.178, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts", "power": -0.025,
+      "id": "gatling", "outside": ["-z"], "name": "Gatling gun", "function": "weapon", "hp": 158, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.178, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts", "power": -0.025,
       "parts": [
         {"box": [-0.3, -0.3, -0.1, 0.3, 0.3, 0.5], "style": "body"},
         {"cylinder": "z", "segments": 12, "box": [-0.2, -0.2, -0.5, 0.2, 0.2, -0.1], "style": "dark"},
@@ -234,7 +234,7 @@
       ]
     },
     {
-      "id": "rocketpod", "name": "Rocket pod", "function": "weapon", "hp": 190, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.1, "energy": 0.15}, "mass": 0.223, "color": "4d5563", "accent": "e85d04", "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts", "power": -0.0125,
+      "id": "rocketpod", "outside": ["-z"], "name": "Rocket pod", "function": "weapon", "hp": 190, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.1, "energy": 0.15}, "mass": 0.223, "color": "4d5563", "accent": "e85d04", "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts", "power": -0.0125,
       "parts": [
         {"box": [-0.42, -0.36, -0.45, 0.42, 0.36, 0.5], "style": "body"},
         {"box": [-0.32, 0.06, -0.455, -0.06, 0.28, -0.45], "style": "dark"},

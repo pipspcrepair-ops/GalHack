@@ -11,8 +11,9 @@ namespace BlockBuilding;
 
 /// <summary>
 /// Every device's data against the owner's rules (12 Dec): what each block of it seals, stated for every component with no
-/// default and by the owner's classes; nothing drawn outside its box; no two of its surfaces laid on one another; and no
-/// face that seals with a hollow cut into it. Then a thruster's seal: its body blocks seal, its nozzle blocks don't.
+/// default and by the owner's classes; nothing drawn outside its box; no two of its surfaces laid on one another; no
+/// face that seals with a hollow cut into it; displays and bays on the front only; no detail piece floating. Then a
+/// thruster's seal: its body blocks seal, its nozzle blocks don't.
 /// </summary>
 public partial class BuildTest
 {
@@ -24,11 +25,150 @@ public partial class BuildTest
     void DeviceTests()
     {
         Run("Device data: seals", TestDeviceSeals);
-        Run("Device data: inside the box, nothing laid on anything, no hollow face sealing", TestDeviceForms);
+        Run("Device data: inside the box, nothing laid on anything, no hollow face sealing", () => TestDeviceForms(Devices));
+        Run("Core and machines (with the vessel and items parts): inside the box, nothing laid on anything, no hollow face sealing",
+            () => TestDeviceForms(AllDevices.Where(t => t.IsCore || t.Function is "constructor" or "deconstructor" or "factory")));
+        Run("Displays and bays on the front only", TestDisplayFaces);
+        Run("Nothing floats: every detail piece touches its block", TestDetailTouches);
+        Run("Blocks flush on every face of a core and a fabricator: no gap, nothing through", TestFlush);
         Run("Thruster: body blocks seal, nozzle blocks don't", TestThrusterSeal);
     }
 
     IEnumerable<BlockType> Devices => _cat.Types.Skip(1).Where(t => !t.IsArmor);
+
+    static Catalogue _all;
+
+    /// <summary>Every component the game builds: building's own and, as the slice loads them, the sandbox's vessel parts and the items' building parts.</summary>
+    static Catalogue All => _all ??= Catalogue.Load(name => GameData.ReadText($"{GameData.DataDir}/{name}"),
+        System.IO.File.ReadAllText(Godot.ProjectSettings.GlobalizePath("res://../physics-sandbox/data/vessel-parts.json")),
+        System.IO.File.ReadAllText(Godot.ProjectSettings.GlobalizePath("res://../../shared/Items/data/building-parts.json")));
+
+    static IEnumerable<BlockType> AllDevices => All.Types.Skip(1).Where(t => !t.IsArmor);
+
+    /// <summary>A display: a window in a face, or a lit screen showing a symbol.</summary>
+    static bool IsDisplay(Part p) => p.Window || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None };
+
+    /// <summary>The box faces a part sits on: its mount, else every side its box reaches.</summary>
+    static IEnumerable<Dir> FacesOf(Part p) => p.Mount is Dir m ? new[] { m } : Dirs.All.Where(d =>
+    {
+        float reach = d.Sign() > 0 ? Geometry.Get(p.Max, d.Axis()) : -Geometry.Get(p.Min, d.Axis());
+        return reach >= 0.5f - 0.006f;
+    });
+
+    /// <summary>
+    /// The owner's rule (12 Dec: "don't put displays on sides that are intended to be against a wall or on the outside"): a
+    /// component with a display names its front, which is no mount or outside face; its displays and bays are on the front
+    /// only, inside the box; and the display rule places one on every front.
+    /// </summary>
+    void TestDisplayFaces()
+    {
+        var noFront = new List<string>();
+        var wrong = new List<string>();
+        int shown = 0, bays = 0;
+        foreach (BlockType t in AllDevices)
+        {
+            var displays = t.Parts.Concat(t.Detail).Where(IsDisplay).ToList();
+            if (displays.Count > 0 && (t.Front is not Dir front || BlockType.Has(t.PlainFaces, front)))
+                noFront.Add($"{t.Id} ({(t.Front is Dir f ? $"front {Dirs.Names[(int)f]} is a mount or outside face" : "no front")})");
+            foreach (Part p in displays.Concat(t.Parts.Where(p => p.Bay)))
+            {
+                shown += IsDisplay(p) ? 1 : 0;
+                bays += p.Bay ? 1 : 0;
+                foreach (Dir d in FacesOf(p))
+                    if (d != t.Front || BlockType.Has(t.PlainFaces, d)) wrong.Add($"{t.Id}: a {(p.Bay ? "bay" : "display")} on {Dirs.Names[(int)d]}");
+                if (p.Polygons.Any(q => q.Points.Any(v => MathF.Abs(v.X) > 0.5001f || MathF.Abs(v.Y) > 0.5001f || MathF.Abs(v.Z) > 0.5001f)))
+                    wrong.Add($"{t.Id}: a display past its box");
+            }
+            if (t.Front != null && DeviceDetail.DisplayOn(t) == null) wrong.Add($"{t.Id}: no room for a display on its front");
+        }
+        Check(noFront.Count == 0, $"every component with a display names a front that is no mount or outside face ({string.Join(", ", noFront)})");
+        Check(wrong.Count == 0 && shown > 0 && bays > 0, $"{shown} display pieces and {bays} bays all on their component's front, inside the box ({string.Join("; ", wrong.Distinct())})");
+    }
+
+    /// <summary>
+    /// The owner's rule (12 Dec: "don't hover a display in mid air where the part is hollowed out"): every detail piece touches a
+    /// solid surface of its own block: it touches or overlaps one of the block's parts, or a piece that does.
+    /// </summary>
+    void TestDetailTouches()
+    {
+        var floating = new List<string>();
+        int pieces = 0;
+        foreach (BlockType t in AllDevices)
+        {
+            var held = new bool[t.Detail.Count];
+            for (bool more = true; more;)
+            {
+                more = false;
+                for (int k = 0; k < t.Detail.Count; k++)
+                    if (!held[k] && (t.Parts.Any(p => Touch(t.Detail[k], p)) || Enumerable.Range(0, t.Detail.Count).Any(j => held[j] && Touch(t.Detail[k], t.Detail[j]))))
+                        held[k] = more = true;
+            }
+            pieces += t.Detail.Count;
+            var loose = Enumerable.Range(0, t.Detail.Count).Where(k => !held[k]).ToList();
+            if (loose.Count > 0) floating.Add($"{t.Id}: {string.Join(" ", loose.Select(k => $"detail{k} {t.Detail[k].Min:F2}..{t.Detail[k].Max:F2}"))}");
+        }
+        Check(floating.Count == 0 && pieces > 0, $"every one of {pieces} detail pieces touches its block ({string.Join("; ", floating)})");
+    }
+
+    /// <summary>
+    /// Steel built against every face of a core, and of each tier of fabricator (every cell of every side, in five turns): no
+    /// face is drawn on the device's outside (each steel face against it is hidden, and so is each of its own: no gap), and
+    /// nothing is drawn between its box and the steel's far faces (nothing of it stands through). What it draws inside its box,
+    /// shut in, is never seen.
+    /// </summary>
+    void TestFlush()
+    {
+        Catalogue all = All;
+        BlockType steel = all.Type("iron-plated");
+        var wrong = new List<string>();
+        int cases = 0;
+        foreach (BlockType t in AllDevices.Where(t => t.IsCore || t.Function == "constructor"))
+            for (int rot = 0; rot < Orientations.Count; rot += 5)
+            {
+                var s = new Structure(all);
+                s.Set(Int3.Zero, Building.Make(s, t, rot: rot));
+                var own = Footprint.Cells(Int3.Zero, t, rot).ToHashSet();
+                foreach (Int3 c in own)
+                    foreach (Dir d in Dirs.All)
+                        if (!own.Contains(c + d.Vec())) s.Set(c + d.Vec(), Building.Make(s, steel));
+                float size = s.Grid.CellSize;
+                N.Vector3 lo = new N.Vector3(own.Min(c => c.X), own.Min(c => c.Y), own.Min(c => c.Z)) - N.Vector3.One * 0.5f;
+                N.Vector3 hi = new N.Vector3(own.Max(c => c.X), own.Max(c => c.Y), own.Max(c => c.Z)) + N.Vector3.One * 0.5f;
+                const float E = 1e-3f;
+                int onIt = 0, through = 0;
+                foreach (Int3 chunk in s.Chunks.Keys)
+                {
+                    MeshBuffers m = ChunkMesher.Build(s, chunk).Opaque;
+                    for (int i = 0; i < m.Indices.Count; i += 3)
+                    {
+                        Godot.Vector3 g = (m.Vertices[m.Indices[i]] + m.Vertices[m.Indices[i + 1]] + m.Vertices[m.Indices[i + 2]]) / (3f * size);
+                        var c = new N.Vector3(g.X, g.Y, g.Z);
+                        bool inside = c.X > lo.X - E && c.Y > lo.Y - E && c.Z > lo.Z - E && c.X < hi.X + E && c.Y < hi.Y + E && c.Z < hi.Z + E;
+                        bool deep = c.X > lo.X + E && c.Y > lo.Y + E && c.Z > lo.Z + E && c.X < hi.X - E && c.Y < hi.Y - E && c.Z < hi.Z - E;
+                        // A steel face lies on its cell's side: one coordinate a half-cell step.
+                        bool onCell = MathF.Abs(c.X - MathF.Round(c.X - 0.5f) - 0.5f) < E || MathF.Abs(c.Y - MathF.Round(c.Y - 0.5f) - 0.5f) < E || MathF.Abs(c.Z - MathF.Round(c.Z - 0.5f) - 0.5f) < E;
+                        if (inside && !deep) onIt++;
+                        else if (!inside && !onCell) through++;
+                    }
+                }
+                cases++;
+                if (onIt > 0 || through > 0) wrong.Add($"{t.Id} turn {rot}: {onIt} triangles on its outside, {through} between it and the steel's far faces");
+            }
+        Check(cases > 0 && wrong.Count == 0, $"steel built flush on every face of the core and every fabricator ({cases} cases): no gap, nothing through{(wrong.Count > 0 ? "; " + string.Join("; ", wrong.Take(6)) : "")}");
+    }
+
+    /// <summary>
+    /// Do two parts touch or overlap: no face of either has all of the other in front of it (a part is convex; one met only
+    /// edge to edge counts as touching, a near miss the check lets by).
+    /// </summary>
+    static bool Touch(Part a, Part b) => !Apart(a, b) && !Apart(b, a);
+
+    /// <summary>Is some face of <paramref name="a"/> a plane with every corner of <paramref name="b"/> over a millimetre in front of it?</summary>
+    static bool Apart(Part a, Part b) => a.Polygons.Any(pa =>
+    {
+        N.Vector3 n = N.Vector3.Normalize(pa.Normal);
+        return b.Polygons.All(pb => pb.Points.All(v => N.Vector3.Dot(n, v - pa.Points[0]) > 1e-3f));
+    });
 
     void TestDeviceSeals()
     {
@@ -67,13 +207,13 @@ public partial class BuildTest
         return (ChunkMesher.Drawn(t, shown), parts);
     }
 
-    void TestDeviceForms()
+    void TestDeviceForms(IEnumerable<BlockType> types)
     {
         var past = new List<string>();
         var laid = new List<string>();
         var hollow = new List<string>();
         const float Box = 0.5f + 1e-4f;
-        foreach (BlockType t in Devices)
+        foreach (BlockType t in types)
         {
             var (drawn, parts) = AsDrawn(t);
             // Nothing outside the box: data parts and detail pieces alike.
@@ -99,7 +239,7 @@ public partial class BuildTest
 
             // No hollow in a face that seals: over the cells that seal it, nothing uncovered on the face is shut in by what covers it.
             foreach (Dir d in Dirs.All)
-                if (HollowIn(t, drawn, d) is int n && n > 0) hollow.Add($"{t.Id} {Dirs.Names[(int)d]} ({n} cm2)");
+                if (HollowIn(t, drawn, d, out string at) is int n && n > 0) hollow.Add($"{t.Id} {Dirs.Names[(int)d]} ({n} cm2, first at {at})");
         }
         Check(past.Count == 0, $"nothing a device draws stands outside its box ({string.Join("; ", past)})");
         Check(laid.Count == 0, $"no two surfaces of a device lie in one plane facing one way ({string.Join("; ", laid)})");
@@ -113,8 +253,9 @@ public partial class BuildTest
     /// by what is drawn on the face so no edge of the face reaches it. A face only partly covered (a mount smaller than its cell, a
     /// doorway's frame) is no hollow; a pocket cut into a covered face is.
     /// </summary>
-    int HollowIn(BlockType t, Polygon[][] drawn, Dir d)
+    int HollowIn(BlockType t, Polygon[][] drawn, Dir d, out string first)
     {
+        first = null;
         int axis = (int)d / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
         const int R = 100;
         bool Seals(int i, int j)
@@ -126,8 +267,9 @@ public partial class BuildTest
             cell[v] = j * Get(t.Size, v) / R;
             return (t.AirtightCells[Footprint.CellIndex(t, new Int3(cell[0], cell[1], cell[2]))] & (1 << (int)d)) != 0;
         }
+        // A display's window closes the face as its pane does (never drawn, it is no gap).
         var on = drawn.Where((_, k) => k < t.Parts.Count + t.Detail.Count && (k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count]).Shows(default))
-            .SelectMany(p => p).Where(p => p.Boundary == d).ToList();
+            .SelectMany(p => p).Concat(t.Detail.Where(p => p.Window).SelectMany(p => p.Polygons)).Where(p => p.Boundary == d).ToList();
         var bare = new bool[R, R];
         bool any = false;
         for (int i = 0; i < R; i++)
@@ -154,7 +296,11 @@ public partial class BuildTest
         int shut = 0;
         for (int i = 0; i < R; i++)
             for (int j = 0; j < R; j++)
-                if (bare[i, j] && !open[i, j]) shut++;
+                if (bare[i, j] && !open[i, j])
+                {
+                    first ??= $"{(i + 0.5f) / R - 0.5f:F3}, {(j + 0.5f) / R - 0.5f:F3}";
+                    shut++;
+                }
         return shut;
     }
 
@@ -169,7 +315,7 @@ public partial class BuildTest
             N.Vector3 p = pts[k], q = pts[(k + 1) % pts.Length];
             float pu = Geometry.Get(p, u), pv = Geometry.Get(p, v), qu = Geometry.Get(q, u), qv = Geometry.Get(q, v);
             float cross = (qu - pu) * (b - pv) - (qv - pv) * (a - pu);
-            if (MathF.Abs(cross) < 1e-9f) continue;
+            if (MathF.Abs(cross) < 1e-5f) continue; // on its edge (to the cut's rounding): a point two faces share is covered
             int s = cross > 0 ? 1 : -1;
             if (sign == 0) sign = s;
             else if (s != sign) return false;

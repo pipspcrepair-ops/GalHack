@@ -22,21 +22,18 @@ public static class BuildingBridge
     /// </summary>
     public static Catalogue LoadCatalogue(string buildingData, IEnumerable<string> extraComponents = null, IEnumerable<string> extraMaterials = null)
     {
-        var components = (extraComponents ?? Array.Empty<string>()).ToList();
         var materials = (extraMaterials ?? Array.Empty<string>()).ToList();
         return Catalogue.Load(name =>
         {
             string text = File.ReadAllText(Path.Combine(buildingData, name));
-            List<string> extra = name == Catalogue.ComponentsFile ? components : name == Catalogue.MaterialsFile ? materials : null;
-            if (extra == null || extra.Count == 0) return text;
-            string key = name == Catalogue.ComponentsFile ? "components" : "materials";
+            if (name != Catalogue.MaterialsFile || materials.Count == 0) return text;
             JsonNode root = JsonNode.Parse(text, documentOptions: DataJson.Options);
-            JsonArray list = root[key].AsArray();
-            foreach (string file in extra)
-                foreach (JsonNode c in JsonNode.Parse(File.ReadAllText(file), documentOptions: DataJson.Options)[key].AsArray().ToList())
-                    list.Add(c.DeepClone());
+            JsonArray list = root["materials"].AsArray();
+            foreach (string file in materials)
+                foreach (JsonNode m in JsonNode.Parse(File.ReadAllText(file), documentOptions: DataJson.Options)["materials"].AsArray().ToList())
+                    list.Add(m.DeepClone());
             return root.ToJsonString();
-        });
+        }, (extraComponents ?? Array.Empty<string>()).Select(File.ReadAllText).ToArray());
     }
 
     /// <summary>The block id a type is priced and carried as: a style family's head (every door is a door, every gear a gear).</summary>

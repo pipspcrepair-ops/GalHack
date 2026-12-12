@@ -99,8 +99,8 @@ public partial class PhysicsTest
         new[] { "pyramid-low" },
     };
 
-    /// <summary>The inner corners, a way up only where a flight turns: the flight's shape, then the corner, then the flight on at 90 degrees.</summary>
-    static readonly (string Flight, string Corner)[] Turns = { ("stairs", "stairs-inner"), ("slope", "valley-45") };
+    /// <summary>The flights that turn: a flight of the shape, a landing block at its top tread's height, then the flight on at 90 degrees.</summary>
+    static readonly string[] Turns = { "stairs", "slope" };
 
     /// <summary>
     /// Up every way up: each run on its own lane of a base, rising away from the deck it starts on, walked up holding forward along
@@ -111,7 +111,7 @@ public partial class PhysicsTest
     {
         Catalogue cat = _w.Catalogue;
         Player p = _w.Player;
-        var listed = WayRuns.SelectMany(r => r).Concat(Turns.Select(t => t.Corner)).ToHashSet();
+        var listed = WayRuns.SelectMany(r => r).ToHashSet();
         var missing = cat.ShapeFamilies.SelectMany(f => f.Shapes).Where(x => x.Way != ShapeWay.None && !listed.Contains(x.Id)).Select(x => x.Id).ToList();
         var notWays = listed.Where(id => cat.Shape(id).Way == ShapeWay.None).ToList();
         Check(missing.Count == 0 && notWays.Count == 0, $"every shape marked a way up is walked here ({listed.Count}){(missing.Count > 0 ? "; not: " + string.Join(", ", missing) : "")}{(notWays.Count > 0 ? "; walked but not marked: " + string.Join(", ", notWays) : "")}");
@@ -199,9 +199,9 @@ public partial class PhysicsTest
     }
 
     /// <summary>
-    /// A flight that turns (T7.38): two of the flight's shape rising toward -z, its inner corner, then two more rising toward -x
-    /// from it to a landing. An NPC routes from the deck at its foot to the landing and back, and the sleeper walks up it and back
-    /// down holding forward, turning at the corner, on a line along the lane's middle or a quarter to either side; never jumping,
+    /// A flight that turns (T7.38): two of the flight's shape rising toward -z, a landing block level with its top, then two more
+    /// rising toward -x from the landing to a landing (a turn is built with a landing; no corner shape is a way up). An NPC routes from the deck at its foot to the landing and back, and the sleeper walks up it and back
+    /// down holding forward, turning on the landing, on a line along the lane's middle or a quarter to either side; never jumping,
     /// never thrown up, never dropping more than a step at once.
     /// </summary>
     IEnumerable<int> TurningFlights()
@@ -209,7 +209,7 @@ public partial class PhysicsTest
         Catalogue cat = _w.Catalogue;
         Player p = _w.Player;
         float step = _w.Rules.Walking.StepHeight;
-        const int Run = 2, Corner = Run + 1, Top = Corner + Run; // the corner's cell is Run + 1 up and on; the landing Top up
+        const int Run = 2, Corner = Run + 1, Top = 2 * Run; // the turn's landing is Run up and Run + 1 on; the top landing Top up
         Orientations.TryParse(Designer.Rot(Dir.PosY, Dir.PosZ), out int towardNegZ); // local +z (the rise) toward -z, +x toward -x
         Orientations.TryParse(Designer.Rot(Dir.PosY, Dir.PosX), out int towardNegX);
         var s = new Structure(cat) { Name = "Turns", Mode = CoreMode.Base, GravityOn = true };
@@ -223,12 +223,12 @@ public partial class PhysicsTest
         for (int i = 0; i < Turns.Length; i++)
         {
             int x0 = i * 12;
-            ShapeDef flight = cat.Shape(Turns[i].Flight);
+            ShapeDef flight = cat.Shape(Turns[i]);
             for (int x = x0 - Run - 4; x <= x0 + 2; x++)
                 for (int z = -Corner - 2; z <= 4; z++) s.Set(new SInt3(x, 0, z), Building.Make(s, steel));
             for (int k = 1; k <= Run; k++) Column(x0, k, -k, flight, towardNegZ);
-            Column(x0, Corner, -Corner, cat.Shape(Turns[i].Corner), towardNegZ);
-            for (int j = 1; j <= Run; j++) Column(x0 - j, Corner + j, -Corner, flight, towardNegX);
+            for (int y = 1; y <= Run; y++) s.Set(new SInt3(x0, y, -Corner), Building.Make(s, steel));
+            for (int j = 1; j <= Run; j++) Column(x0 - j, Run + j, -Corner, flight, towardNegX);
             for (int x = x0 - Run - 4; x <= x0 - Run - 1; x++)
                 for (int z = -Corner - 1; z <= -Corner + 1; z++) s.Set(new SInt3(x, Top, z), Building.Make(s, steel));
         }
@@ -239,7 +239,7 @@ public partial class PhysicsTest
         {
             SInt3 foot = new(i * 12, 1, 2), landing = new(i * 12 - Run - 3, Top + 1, -Corner);
             if (nav.FindPath(foot, landing) == null || nav.FindPath(landing, foot) == null)
-                unrouted.Add($"{Turns[i].Flight} + {Turns[i].Corner} (foot a node {nav.Nodes.ContainsKey(foot)}, landing {nav.Nodes.ContainsKey(landing)})");
+                unrouted.Add($"{Turns[i]} (foot a node {nav.Nodes.ContainsKey(foot)}, landing {nav.Nodes.ContainsKey(landing)})");
         }
         Check(unrouted.Count == 0, $"an NPC routes up every turning flight to its landing and back down, {Turns.Length} flights, on the nav grid{(unrouted.Count > 0 ? "; not: " + string.Join(", ", unrouted) : "")}");
 
@@ -251,11 +251,11 @@ public partial class PhysicsTest
         for (int i = 0; i < Turns.Length; i++)
         {
             int x0 = i * 12;
-            string name = $"{Turns[i].Flight} + {Turns[i].Corner}", tried = "";
+            string name = Turns[i], tried = "";
             bool walked = false;
             foreach (float d in new[] { 0f, 0.25f, -0.25f })
             {
-                // The walker's line: up the first flight at x0 + d, turning where it crosses the line down the second at z = -Corner + d.
+                // The walker's line: up the first flight at x0 + d, turning on the landing where it crosses the line up the second at z = -Corner + d.
                 N.Vector2 deck = new(x0 + d, 3f), turn = new(x0 + d, -Corner + d), beyond = new(x0 - Run - 3f, -Corner + d);
                 var up = new List<int>();
                 foreach (int x in Walk(yard, deck, new[] { turn, beyond }, up)) yield return x;
@@ -276,7 +276,7 @@ public partial class PhysicsTest
             if (!walked) failed.Add($"{name} ({tried})");
         }
         _w.Remove(yard);
-        Check(failed.Count == 0, $"the sleeper walks up every turning flight and back down, {Turns.Length} flights, holding forward and turning at the corner, never jumping{(failed.Count > 0 ? "; not: " + string.Join(", ", failed) : "")}");
+        Check(failed.Count == 0, $"the sleeper walks up every turning flight and back down, {Turns.Length} flights, holding forward and turning on the landing, never jumping{(failed.Count > 0 ? "; not: " + string.Join(", ", failed) : "")}");
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 10; i++) yield return 0;
     }

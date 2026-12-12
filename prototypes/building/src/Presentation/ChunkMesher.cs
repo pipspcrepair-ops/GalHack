@@ -547,7 +547,8 @@ public static class ChunkMesher
     /// A device's parts and details as drawn when these show (a bit each, parts first), through the one rule against
     /// z-fighting (<see cref="Coplanar.Cut"/>): where one lies on another the face underneath is cut. Worked out once for
     /// each set that shows, in the block's own frame (stretched over its cells as it is drawn), and kept on the type, so
-    /// a chunk's rebuild pays nothing for it; <see cref="Cut"/> then takes only what lies across a cell's face.
+    /// a chunk's rebuild pays nothing for it; <see cref="Cut"/> then takes only what lies across a cell's face. A display's
+    /// window (<see cref="Part.Window"/>) is never drawn: it only cuts what it lies on.
     /// </summary>
     internal static Polygon[][] Drawn(BlockType t, ulong shown)
     {
@@ -558,6 +559,7 @@ public static class ChunkMesher
         var faces = new List<Coplanar.Face>();
         var part = new List<int>();
         var from = new List<(int Part, int Poly, int Tri)>();
+        var window = new List<bool>();
         for (int k = 0; k < all; k++)
         {
             Part p = PartAt(k);
@@ -572,11 +574,12 @@ public static class ChunkMesher
                     faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), p.Polygons[q].Normal, k, k));
                     part.Add(faces.Count - 1); // a polygon's triangle is its own part: one part may lay faces on its own
                     from.Add((k, q, i));
+                    window.Add(p.Window);
                 }
             }
         }
         var cutOf = new Dictionary<(int, int), List<(int Tri, List<Coplanar.Piece> Pieces)>>();
-        foreach (var (f, pieces) in Coplanar.Cut(faces, part))
+        foreach (var (f, pieces) in Coplanar.Cut(faces, part, flush: window))
         {
             var (k, q, i) = from[f];
             if (!cutOf.TryGetValue((k, q), out var list)) cutOf[(k, q)] = list = new();
@@ -599,7 +602,7 @@ public static class ChunkMesher
                     foreach (Coplanar.Piece pc in tris[at].Pieces) res.Add(Piece(poly, i, pc.A, pc.B, pc.C));
                 }
             }
-            drawn[k] = res.ToArray();
+            drawn[k] = PartAt(k).Window ? Array.Empty<Polygon>() : res.ToArray();
         }
         lock (t.Drawn) t.Drawn[shown] = drawn;
         return drawn;
@@ -741,7 +744,7 @@ public static class ChunkMesher
                     for (int k = 0; k < t.Parts.Count + t.Detail.Count; k++)
                     {
                         Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
-                        if (!part.Shows(b) || part.Style == PartStyle.Glass || part.Mount is Dir mount && Shut(mount, shut)) continue;
+                        if (!part.Shows(b) || part.Style == PartStyle.Glass || part.Window || part.Mount is Dir mount && Shut(mount, shut)) continue;
                         foreach (Polygon poly in part.Polygons)
                         {
                             for (int i = 0; i < poly.Points.Length; i++)

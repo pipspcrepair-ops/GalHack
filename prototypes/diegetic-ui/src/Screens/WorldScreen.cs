@@ -134,12 +134,12 @@ public partial class WorldScreen : Node3D, IFocusTarget
         if (Pickable)
         {
             // Only for "what am I looking at". The exact hit point comes from the plane maths
-            // below, so collider margins can never cost cursor accuracy.
+            // below, so collider margins can never cost cursor accuracy. It stands a centimetre
+            // either side of the glass, so a screen set in a block's face is met before that face.
             var pick = new StaticBody3D { Name = "Pick", CollisionLayer = PickLayer, CollisionMask = 0 };
             pick.AddChild(new CollisionShape3D
             {
                 Shape = new BoxShape3D { Size = new Vector3(SizeMeters.X, SizeMeters.Y, 0.02f) },
-                Position = new Vector3(0, 0, -0.01f),
             });
             pick.SetMeta("focus_target", this);
             AddChild(pick);

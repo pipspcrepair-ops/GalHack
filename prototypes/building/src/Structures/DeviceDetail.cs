@@ -39,7 +39,7 @@ public static class DeviceDetail
             case "deconstructor": Fabricator(k, t, DeviceSymbol.Down); break;
             case "generator": Generator(k); break;
             case "container": Container(k); break;
-            case "gyro": Gyro(k); break;
+            case "gyro": Gyro(k, t); break;
             case "thruster": Thruster(k, t); break;
             case "hover": Hover(k); break;
             case "chair": Chair(k, t); break;
@@ -77,29 +77,56 @@ public static class DeviceDetail
     static PartFinish Grille => new() { Pattern = DetailPattern.Grille };
     static PartFinish Coat(uint c, int metal = 1) => new() { Color = c, Metal = metal, Texture = FaceTexture.Smooth };
 
+    // ---- The display ----------------------------------------------------------------------
+
+    /// <summary>A display at most, in metres: portrait, the constructor panel's shape.</summary>
+    public static readonly Vector2 DisplayMost = new(0.52f, 0.74f);
+    /// <summary>Metres: clear of the face's edges and of the bay; the bezel round it; how deep its pane sits behind the window; eye height over the face's foot.</summary>
+    const float DisplayMargin = 0.06f, DisplayRim = 0.03f, PaneDepth = 0.006f, EyeHeight = 1.45f;
+
+    /// <summary>
+    /// Where a component's display sits on its front, across the face in the -0.5..0.5 box (<see cref="OnFace"/>'s u and v):
+    /// at the face's right, right of its bay, as big as the constructor panel or as much of that as fits, its middle at eye
+    /// height over the face's foot or as near as fits. One rule for every display: the symbol screens drawn here and the
+    /// world screens a base's constructors carry in them. Null: it has no front.
+    /// </summary>
+    public static (float U0, float V0, float U1, float V1)? DisplayOn(BlockType t)
+    {
+        if (t.Front is not Dir d) return null;
+        Vector3 right = OnFace(d, 1f, 0f, 0f), up = OnFace(d, 0f, 1f, 0f), size = t.Size.ToVector3();
+        float w = MathF.Abs(Vector3.Dot(right, size)), h = MathF.Abs(Vector3.Dot(up, size)); // the face in metres
+        float left = t.Parts.FirstOrDefault(p => p.Bay) is Part bay ? MathF.Max(Vector3.Dot(bay.Min, right), Vector3.Dot(bay.Max, right)) : -0.5f;
+        float dw = MathF.Min(DisplayMost.X, (0.5f - left) * w - 2f * DisplayMargin), dh = dw * DisplayMost.Y / DisplayMost.X;
+        if (dh > h - 2f * DisplayMargin) (dh, dw) = (h - 2f * DisplayMargin, (h - 2f * DisplayMargin) * DisplayMost.X / DisplayMost.Y);
+        if (dw <= 0f) return null;
+        float u1 = 0.5f - DisplayMargin / w, mid = Math.Clamp(EyeHeight, dh / 2f + DisplayMargin, h - dh / 2f - DisplayMargin) / h - 0.5f;
+        return (u1 - dw / w, mid - dh / 2f / h, u1, mid + dh / 2f / h);
+    }
+
+    /// <summary>
+    /// The display on the front: a bezel inlaid round it, its window cut in the face, and behind the window a shallow pocket
+    /// whose back is the pane showing a symbol (a base constructor's world screen fills the window itself). All of it inside the box.
+    /// </summary>
+    static void Display(Kit k, BlockType t, DeviceSymbol symbol)
+    {
+        if (DisplayOn(t) is not var (u0, v0, u1, v1) || t.Front is not Dir d) return;
+        Vector3 size = t.Size.ToVector3();
+        float w = MathF.Abs(Vector3.Dot(OnFace(d, 1f, 0f, 0f), size)), h = MathF.Abs(Vector3.Dot(OnFace(d, 0f, 1f, 0f), size));
+        float ru = DisplayRim / w, rv = DisplayRim / h, depth = PaneDepth / MathF.Abs(Vector3.Dot(d.Normal(), size));
+        k.Inlay(d, u0 - ru, v0 - rv, u1 + ru, v1 + rv, PartStyle.Dark, Armour(1));
+        k.Inlay(d, u0, v0, u1, v1, PartStyle.Dark, null).Window = true;
+        var (walls, pane) = k.Pocket(d, u0, v0, u1, v1, depth);
+        (walls.Style, walls.Finish) = (PartStyle.Dark, Coat(Soot, 0));
+        (pane.Style, pane.Finish) = (PartStyle.Glow, Screen(symbol));
+    }
+
     // ---- Shared pieces --------------------------------------------------------------------
 
-    /// <summary>A screen in a dark bezel, showing a symbol.</summary>
-    static void ScreenOn(Kit k, Dir d, float u0, float v0, float u1, float v1, DeviceSymbol symbol)
-    {
-        k.Face(d, u0, v0, u1, v1, 0.016f, PartStyle.Dark, Armour(1));
-        const float m = 0.022f;
-        k.Face(d, u0 + m, v0 + m, u1 - m, v1 - m, 0.006f, PartStyle.Glow, Screen(symbol), lift: 0.016f);
-    }
-
-    /// <summary>A port: a dark socket with a lit pin that blinks.</summary>
+    /// <summary>A port inlaid in a face: a dark socket with a lit pin that blinks.</summary>
     static void Port(Kit k, Dir d, float u, float v, float speed)
     {
-        k.Face(d, u - 0.05f, v - 0.034f, u + 0.05f, v + 0.034f, 0.018f, PartStyle.Dark, Armour(1));
-        k.Face(d, u - 0.026f, v - 0.01f, u + 0.026f, v + 0.01f, 0.006f, PartStyle.Glow, Blink(speed), lift: 0.018f);
-    }
-
-    /// <summary>Square studs at the four corners of a face.</summary>
-    static void Bolts(Kit k, Dir d, float inset, float size)
-    {
-        foreach (float u in new[] { -0.5f + inset, 0.5f - inset })
-            foreach (float v in new[] { -0.5f + inset, 0.5f - inset })
-                k.Face(d, u - size, v - size, u + size, v + size, size * 0.8f, PartStyle.Dark, Bare);
+        k.Inlay(d, u - 0.05f, v - 0.034f, u + 0.05f, v + 0.034f, PartStyle.Dark, Armour(1));
+        k.Inlay(d, u - 0.026f, v - 0.01f, u + 0.026f, v + 0.01f, PartStyle.Glow, Blink(speed));
     }
 
     /// <summary>A hazard-striped band wrapped round the cell between two heights along an axis (sides only, ends open).</summary>
@@ -113,100 +140,84 @@ public static class DeviceDetail
     // ---- Rules ----------------------------------------------------------------------------
 
     /// <summary>
-    /// A core: a heavy armoured housing with corner posts standing proud of its top as capped
-    /// towers, a glowing heart on every side that beats over the status ring, doubled data ports,
-    /// hazard trim round the foot, an armour rim round the top and a crown of fins on it.
+    /// A core, all of it inside its block (owner, 12 Dec: "no extraneous details outside the defined block"): armoured corner
+    /// pillars inlaid down every edge, hazard caps on their tops, a glowing heart on every side that beats over the status ring,
+    /// doubled data ports, hazard trim round the foot, an armour rim round the top and a crown of fins inlaid in it. It seals
+    /// all round, so nothing is hollowed. No screen: its settings are on the Tab menu's CORE tab.
     /// </summary>
     static void Core(Kit k)
     {
-        const float w = 0.15f, o = 0.016f, r = 0.2f, top = 0.56f;
-        foreach (int sx in new[] { -1, 1 })
-            foreach (int sz in new[] { -1, 1 })
-            {
-                k.Box(new Vector3(sx * (0.5f + o), -0.5f, sz * (0.5f + o)), new Vector3(sx * (0.5f - w), top, sz * (0.5f - w)), PartStyle.Dark, Armour());
-                k.Box(new Vector3(sx * (0.5f + o - 0.025f), top, sz * (0.5f + o - 0.025f)), new Vector3(sx * (0.5f - w + 0.025f), top + 0.025f, sz * (0.5f - w + 0.025f)), PartStyle.Accent, Hazard);
-            }
+        const float w = 0.15f, r = 0.2f, u0 = -0.5f + w, u1 = 0.5f - w;
         foreach (Dir d in Sides)
         {
-            float u0 = -0.5f + w, u1 = 0.5f - w;
-            k.Face(d, u0, -0.47f, u1, -0.37f, 0.012f, PartStyle.Accent, Hazard);
-            k.Face(d, u0, 0.11f, u1, 0.145f, 0.012f, PartStyle.Dark, Armour());
-            k.Face(d, u0, -0.145f, u1, -0.11f, 0.012f, PartStyle.Dark, Armour());
-            k.Disc(d, 0f, 0f, r, 0.03f, PartStyle.Dark, Armour());
-            k.Disc(d, 0f, 0f, r * 0.62f, 0.014f, PartStyle.Glow, Pulse(0.35f), lift: 0.03f);
-            k.Face(d, u0, 0.34f, u1, 0.45f, 0.02f, PartStyle.Dark, Armour(3));
+            // Each edge's pillar is a strip in both faces that meet there.
+            k.Inlay(d, -0.5f, -0.5f, u0, 0.5f, PartStyle.Dark, Armour());
+            k.Inlay(d, u1, -0.5f, 0.5f, 0.5f, PartStyle.Dark, Armour());
+            k.Inlay(d, u0, -0.47f, u1, -0.37f, PartStyle.Accent, Hazard);
+            k.InlayDisc(d, 0f, 0f, r, PartStyle.Dark, Armour(), segments: 8);
+            k.InlayDisc(d, 0f, 0f, r * 0.62f, PartStyle.Glow, Pulse(0.35f), segments: 8);
+            k.Inlay(d, u0, 0.34f, u1, 0.45f, PartStyle.Dark, Armour(3));
             Port(k, d, -0.22f, -0.26f, 0.7f);
             Port(k, d, 0.22f, -0.26f, 0.45f);
         }
-        k.Face(Dir.PosY, -0.3f, -0.3f, 0.3f, 0.3f, 0.035f, PartStyle.Dark, Armour(3));
+        foreach (float u in new[] { -0.5f, u1 })
+            foreach (float v in new[] { -0.5f, u1 })
+                k.Inlay(Dir.PosY, u, v, u + w, v + w, PartStyle.Accent, Hazard);
+        k.Inlay(Dir.PosY, -0.27f, -0.27f, 0.27f, 0.27f, PartStyle.Dark, Armour(3));
         for (int i = 0; i < 5; i++)
         {
             float u = -0.24f + i * 0.12f;
-            k.Face(Dir.PosY, u - 0.022f, -0.24f, u + 0.022f, 0.24f, 0.09f, PartStyle.Dark, Armour(), lift: 0.035f);
+            k.Inlay(Dir.PosY, u - 0.022f, -0.24f, u + 0.022f, 0.24f, PartStyle.Dark, Armour());
         }
     }
 
     /// <summary>
-    /// A constructor, deconstructor or factory: a framed work bay on its front (the type's own dark
-    /// aperture) with a gantry and nozzle across it, a status screen showing what it does, vents on
-    /// its flanks, an input hopper on top and hazard trim along the foot. Heavier machines get a
-    /// bigger hopper, a second nozzle, more vents and a stack.
+    /// A constructor, deconstructor or factory, all of it inlaid in its block: its work bay on its front (the data's bay) framed,
+    /// a gantry rail across the bay's top with a carriage and lit print head for each nozzle, its display beside the bay, vents
+    /// on its flanks, the hopper's hatch on top and hazard trim along the foot. Heavier machines get a bigger hatch, a second
+    /// nozzle, a vent across the back and a stack's mouth. (Slice 2c gives it a hollowed bay behind glazing.)
     /// </summary>
     static void Fabricator(Kit k, BlockType t, DeviceSymbol symbol)
     {
         float heft = Heft(t, 0.04f, 1.72f);
-        // The bay: the type's largest dark part flush on its front.
-        Part bayPart = t.Parts.Where(p => p.Style == PartStyle.Dark && p.Min.Z <= -0.5f && p.Max.Z <= -0.49f)
-            .OrderByDescending(p => (p.Max.X - p.Min.X) * (p.Max.Y - p.Min.Y)).FirstOrDefault();
-        float bu0 = -0.34f, bu1 = 0.34f, bv0 = -0.12f, bv1 = 0.32f;
-        if (bayPart != null)
+        Dir front = Dir.NegZ;
+        if (t.Parts.FirstOrDefault(p => p.Bay) is Part bay)
         {
             // On the front face, u runs along -X (the viewer's right) and v along +Y.
-            bu0 = -bayPart.Max.X;
-            bu1 = -bayPart.Min.X;
-            bv0 = bayPart.Min.Y;
-            bv1 = bayPart.Max.Y;
+            float bu0 = -bay.Max.X, bu1 = -bay.Min.X, bv0 = bay.Min.Y, bv1 = bay.Max.Y;
+            const float bar = 0.035f;
+            k.Inlay(front, bu0 - bar, bv1, bu1 + bar, bv1 + bar, PartStyle.Dark, Armour());
+            k.Inlay(front, bu0 - bar, bv0 - bar, bu1 + bar, bv0, PartStyle.Dark, Armour());
+            k.Inlay(front, bu0 - bar, bv0, bu0, bv1, PartStyle.Dark, Armour());
+            k.Inlay(front, bu1, bv0, bu1 + bar, bv1, PartStyle.Dark, Armour());
+            float rail = bv1 - 0.06f;
+            k.Inlay(front, bu0, rail - 0.025f, bu1, rail + 0.025f, PartStyle.Dark, Bare);
+            int nozzles = heft > 0.45f ? 2 : 1;
+            for (int i = 0; i < nozzles; i++)
+            {
+                float u = nozzles == 1 ? (bu0 + bu1) * 0.5f : bu0 + (bu1 - bu0) * (0.28f + 0.44f * i);
+                k.Inlay(front, u - 0.045f, rail - 0.05f, u + 0.045f, rail + 0.04f, PartStyle.Accent, Coat(HazardYellow));
+                k.Inlay(front, u - 0.012f, rail - 0.13f, u + 0.012f, rail - 0.05f, PartStyle.Glow, Pulse(2.5f));
+            }
         }
-        Dir front = Dir.NegZ;
-        const float bar = 0.035f;
-        k.Face(front, bu0 - bar, bv1, bu1 + bar, bv1 + bar, 0.03f, PartStyle.Dark, Armour());
-        k.Face(front, bu0 - bar, bv0 - bar, bu1 + bar, bv0, 0.03f, PartStyle.Dark, Armour());
-        k.Face(front, bu0 - bar, bv0, bu0, bv1, 0.03f, PartStyle.Dark, Armour());
-        k.Face(front, bu1, bv0, bu1 + bar, bv1, 0.03f, PartStyle.Dark, Armour());
-        // The gantry rail under the bay's lintel, and a carriage with a nozzle for each.
-        float rail = bv1 - 0.06f;
-        k.Face(front, bu0, rail - 0.025f, bu1, rail + 0.025f, 0.045f, PartStyle.Dark, Bare);
-        int nozzles = heft > 0.45f ? 2 : 1;
-        for (int i = 0; i < nozzles; i++)
-        {
-            float u = nozzles == 1 ? (bu0 + bu1) * 0.3f : bu0 + (bu1 - bu0) * (0.28f + 0.44f * i);
-            k.Face(front, u - 0.045f, rail - 0.05f, u + 0.045f, rail + 0.04f, 0.07f, PartStyle.Accent, Coat(HazardYellow));
-            Vector3 tip = Kit.OnFace(front, u, rail - 0.05f, 0.5f + 0.035f);
-            k.Tube(1, tip, 0.012f, 0.026f, tip.Y - 0.1f, tip.Y, PartStyle.Dark, Bare, segments: 8);
-            k.Box(tip + new Vector3(-0.012f, -0.13f, -0.012f), tip + new Vector3(0.012f, -0.1f, 0.012f), PartStyle.Glow, Pulse(2.5f));
-        }
-        // Status screen, high on the right flank, readable from a front quarter.
-        ScreenOn(k, Dir.PosX, 0.12f, 0.12f, 0.42f, 0.4f, symbol);
-        // Vents: on both flanks, low down; on the heaviest across the back too.
+        Display(k, t, symbol);
         foreach (Dir d in new[] { Dir.PosX, Dir.NegX })
-            k.Face(d, -0.4f, -0.42f, 0.4f, -0.12f + 0.08f * heft, 0.01f, PartStyle.Dark, Vent);
-        if (heft > 0.6f) k.Face(Dir.PosZ, -0.36f, -0.36f, 0.36f, 0.2f, 0.01f, PartStyle.Dark, Vent);
-        // The hopper on top, towards the back.
-        float h = 0.17f + 0.12f * heft, wall = 0.03f, tall = 0.07f + 0.06f * heft, cv = -0.1f;
-        k.Face(Dir.PosY, -h, cv - h, h, cv + h, 0.006f, PartStyle.Dark, Coat(Soot, 0));
-        k.Face(Dir.PosY, -h, cv - h, h, cv - h + wall, tall, PartStyle.Body, null);
-        k.Face(Dir.PosY, -h, cv + h - wall, h, cv + h, tall, PartStyle.Body, null);
-        k.Face(Dir.PosY, -h, cv - h + wall, -h + wall, cv + h - wall, tall, PartStyle.Body, null);
-        k.Face(Dir.PosY, h - wall, cv - h + wall, h, cv + h - wall, tall, PartStyle.Body, null);
-        k.Face(Dir.PosY, -h - 0.01f, cv - h - 0.01f, h + 0.01f, cv - h + wall + 0.01f, 0.012f, PartStyle.Accent, Hazard, lift: tall);
+            k.Inlay(d, -0.4f, -0.42f, 0.4f, -0.12f + 0.08f * heft, PartStyle.Dark, Vent);
+        if (heft > 0.6f) k.Inlay(Dir.PosZ, -0.36f, -0.36f, 0.36f, 0.2f, PartStyle.Dark, Vent);
+        // The hopper's hatch on top, towards the back: a rim round its dark mouth, hazard along its front edge.
+        float h = 0.17f + 0.12f * heft, wall = 0.03f, cv = -0.1f;
+        k.Inlay(Dir.PosY, -h, cv - h, h, cv + h, PartStyle.Dark, Armour(1));
+        k.Inlay(Dir.PosY, -h + wall, cv - h + wall, h - wall, cv + h - wall, PartStyle.Dark, Coat(Soot, 0));
+        k.Inlay(Dir.PosY, -h, cv + h - wall, h, cv + h, PartStyle.Accent, Hazard);
         if (heft > 0.5f)
         {
-            Vector3 stack = new(-0.36f, 0.5f, 0.32f);
-            k.Tube(1, stack, 0.06f, 0.06f, 0.5f, 0.66f, PartStyle.Dark, Armour(1), segments: 10);
-            k.Tube(1, stack, 0.045f, 0.045f, 0.66f, 0.665f, PartStyle.Dark, Coat(Soot, 0), segments: 10);
+            k.InlayDisc(Dir.PosY, -0.36f, -0.32f, 0.06f, PartStyle.Dark, Armour(1), segments: 10);
+            k.InlayDisc(Dir.PosY, -0.36f, -0.32f, 0.045f, PartStyle.Dark, Coat(Soot, 0), segments: 10);
         }
-        k.Face(front, -0.5f, -0.5f, 0.5f, -0.43f, 0.012f, PartStyle.Accent, Hazard);
-        Bolts(k, front, 0.05f, 0.022f);
+        k.Inlay(front, -0.5f, -0.5f, 0.5f, -0.43f, PartStyle.Accent, Hazard);
+        foreach (float u in new[] { -0.45f, 0.45f })
+            foreach (float v in new[] { -0.45f, 0.45f })
+                k.Inlay(front, u - 0.022f, v - 0.022f, u + 0.022f, v + 0.022f, PartStyle.Dark, Bare);
     }
 
     /// <summary>A generator: cooling fins down both flanks, a pulsing core light behind a bezel on its front, exhaust stacks on top and warning stripes.</summary>
@@ -250,8 +261,8 @@ public static class DeviceDetail
         k.Face(front, -0.13f, 0.1f, 0.13f, 0.33f, 0.003f, PartStyle.Body, new PartFinish { Symbol = DeviceSymbol.Grid, Texture = FaceTexture.Smooth });
     }
 
-    /// <summary>A gyro: its ring housing shows, a band each side of the glowing rotor and a gimbal ring through it the other way, with a status screen.</summary>
-    static void Gyro(Kit k)
+    /// <summary>A gyro: its ring housing shows, a band each side of the glowing rotor and a gimbal ring through it the other way, with its display on its front.</summary>
+    static void Gyro(Kit k, BlockType t)
     {
         // On each flank the ring housing shows through a round port: a bright outer race, a dark gap,
         // the glowing rotor ring turning inside, and the hub.
@@ -263,7 +274,7 @@ public static class DeviceDetail
             k.Disc(d, 0f, 0f, 0.21f, 0.006f, PartStyle.Dark, Coat(Soot, 0), lift: 0.037f, segments: 12);
             k.Disc(d, 0f, 0f, 0.08f, 0.03f, PartStyle.Dark, Bare, lift: 0.037f, segments: 8);
         }
-        ScreenOn(k, Dir.PosY, -0.16f, -0.16f, 0.16f, 0.16f, DeviceSymbol.Gimbal);
+        Display(k, t, DeviceSymbol.Gimbal);
     }
 
     /// <summary>
@@ -275,27 +286,30 @@ public static class DeviceDetail
     static void Thruster(Kit k, BlockType t)
     {
         Part flange = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark);
-        float zf = flange?.Max.Z ?? 0.26f, step = (0.47f - zf) / 3f;
+        // Along the exhaust a metre is 1 / length of the box: the lip and soot are metres deep on every tier, not stretched with it.
+        float m = 1f / t.Size.Z, zf = flange?.Max.Z ?? 0.26f, lipZ = 0.5f - 0.06f * m, step = (lipZ - zf) / 3f;
         // Thrust per cell: T1 and T2 push 300-340 kN a cell, T3 about 520, T5 over 1,000.
         float hard = Math.Clamp((t.Thrust / t.Cells - 400f) / 500f, 0f, 1f);
-        // A harder-pushing bell has a fatter throat, flaring to the same mouth.
-        const float mouth = 0.455f;
-        float throat = 0.3f + 0.08f * MathF.Min(hard * 4f, 1f), flare = (mouth - throat) / 3f;
+        // Across, the box is the nozzle blocks' width on every tier: the lip's rim reaches their sides, the mouth inside it, and
+        // the throat the same share of the mouth as T1's (a harder-pushing bell's fatter).
+        const float rim = 0.495f, mouth = rim - 0.025f;
+        float throat = mouth * (0.66f + 0.18f * MathF.Min(hard * 4f, 1f)), flare = (mouth - throat) / 3f;
         // Bare metal throughout: tinted bands read as paint stripes once the bell is metres across (T4, T5).
         // The bell and its mouth open on the nozzle's face (+Z): with that face against a block they are hidden with it.
         for (int i = 0; i < 3; i++)
             k.Tube(2, Vector3.Zero, throat + flare * i, throat + flare * (i + 1), zf + step * i, zf + step * (i + 1), PartStyle.Dark, Bare, segments: 16, caps: false).Mount = Dir.PosZ;
-        k.Tube(2, Vector3.Zero, 0.44f, 0.44f, 0.48f, 0.49f, PartStyle.Dark, Coat(Soot, 0), segments: 16).Mount = Dir.PosZ;
-        // The lip, round the bell's mouth to the face, glows with heat in the type's colour.
-        k.Tube(2, Vector3.Zero, 0.447f, 0.463f, 0.47f, 0.5f, PartStyle.Glow, null, segments: 16, caps: false).Mount = Dir.PosZ;
-        // Ribs along the bell, from the flange to the lip: each sunk a little into the bell (no face lying on it) and standing 0.03 off it.
+        // Soot across the mouth, its rim on the bell's.
+        k.Tube(2, Vector3.Zero, mouth, mouth, lipZ - 0.01f * m, lipZ, PartStyle.Dark, Coat(Soot, 0), segments: 16).Mount = Dir.PosZ;
+        // The lip, from the bell's mouth out to the rim at the face, glows with heat in the type's colour.
+        k.Tube(2, Vector3.Zero, mouth, rim, lipZ, 0.5f, PartStyle.Glow, null, segments: 16, caps: false).Mount = Dir.PosZ;
+        // Ribs along the bell, from the flange to the lip: each sunk a little into the bell (no face lying on it), standing to the rim's height off it.
         int ribs = 2 * (t.Size.X + 1);
-        const float half = 0.012f, height = 0.03f;
+        const float half = 0.012f, height = rim - mouth;
         for (int i = 0; i < ribs; i++)
         {
             float a = MathF.Tau * (i + 0.5f) / ribs, c = MathF.Cos(a), s = MathF.Sin(a);
             var points = new List<Vector3>();
-            foreach (var (z, r) in new[] { (zf, throat), (0.47f, mouth) })
+            foreach (var (z, r) in new[] { (zf, throat), (lipZ, mouth) })
                 foreach (float rad in new[] { r * 0.97f, r + height })
                     foreach (float w in new[] { -half, half })
                         points.Add(new Vector3(c * rad - s * w, s * rad + c * w, z));
@@ -392,7 +406,7 @@ public static class DeviceDetail
             k.Box(new Vector3(x - 0.012f, -e + b, z0 + 0.004f), new Vector3(x + 0.012f, e - b, z0 + 0.02f), PartStyle.Dark, Bare);
     }
 
-    /// <summary>A warp drive or fold drive: field coils round it, a framed emitter on its front, a status screen; heavier drives carry more coils, lit between.</summary>
+    /// <summary>A warp drive or fold drive: field coils round it, a framed emitter on its front left of its display; heavier drives carry more coils, lit between.</summary>
     static void Drive(Kit k, BlockType t)
     {
         float heft = Heft(t, 10f, 12f);
@@ -404,11 +418,13 @@ public static class DeviceDetail
             if (heft > 0.4f && i + 1 < coils) Band(k, 2, z + 0.12f, z + 0.14f, 0.01f, Pulse(0.8f), PartStyle.Glow);
         }
         Dir front = Dir.NegZ;
-        k.Face(front, -0.34f, 0.3f, 0.34f, 0.34f, 0.03f, PartStyle.Dark, Bare);
-        k.Face(front, -0.34f, -0.34f, 0.34f, -0.3f, 0.03f, PartStyle.Dark, Bare);
-        k.Face(front, -0.34f, -0.3f, -0.3f, 0.3f, 0.03f, PartStyle.Dark, Bare);
-        k.Face(front, 0.3f, -0.3f, 0.34f, 0.3f, 0.03f, PartStyle.Dark, Bare);
-        ScreenOn(k, Dir.PosX, 0.14f, 0.14f, 0.4f, 0.4f, DeviceSymbol.Crystal);
+        // The emitter's frame, kept left of the display.
+        float right = (DisplayOn(t)?.U0 ?? 0.38f) - 0.04f, left = MathF.Max(-0.46f, right - 0.68f);
+        k.Face(front, left, 0.3f, right, 0.34f, 0.03f, PartStyle.Dark, Bare);
+        k.Face(front, left, -0.34f, right, -0.3f, 0.03f, PartStyle.Dark, Bare);
+        k.Face(front, left, -0.3f, left + 0.04f, 0.3f, 0.03f, PartStyle.Dark, Bare);
+        k.Face(front, right - 0.04f, -0.3f, right, 0.3f, 0.03f, PartStyle.Dark, Bare);
+        Display(k, t, DeviceSymbol.Crystal);
         k.Face(front, -0.5f, -0.5f, 0.5f, -0.42f, 0.012f, PartStyle.Accent, Hazard);
     }
 
@@ -454,25 +470,25 @@ public static class DeviceDetail
 
     // ---- Building -------------------------------------------------------------------------
 
+    /// <summary>
+    /// A point on a face: across it (u to the viewer's right, v up the face; on a top or bottom
+    /// face up is towards -Z) and <paramref name="n"/> out from the cell's centre along its normal.
+    /// The same frame as the mesher's face UVs.
+    /// </summary>
+    public static Vector3 OnFace(Dir d, float u, float v, float n)
+    {
+        Vector3 normal = d.Normal();
+        Vector3 up = d.Axis() == 1 ? -Vector3.UnitZ : Vector3.UnitY;
+        Vector3 right = Vector3.Cross(up, normal);
+        return normal * n + right * u + up * v;
+    }
+
     /// <summary>Builds detail parts in cell units.</summary>
     sealed class Kit
     {
         public readonly List<Part> Parts = new();
         /// <summary>Parts added while set belong to a door's leaf.</summary>
         public bool ClosedOnly;
-
-        /// <summary>
-        /// A point on a face: across it (u to the viewer's right, v up the face; on a top or bottom
-        /// face up is towards -Z) and <paramref name="n"/> out from the cell's centre along its normal.
-        /// The same frame as the mesher's face UVs.
-        /// </summary>
-        public static Vector3 OnFace(Dir d, float u, float v, float n)
-        {
-            Vector3 normal = d.Normal();
-            Vector3 up = d.Axis() == 1 ? -Vector3.UnitZ : Vector3.UnitY;
-            Vector3 right = Vector3.Cross(up, normal);
-            return normal * n + right * u + up * v;
-        }
 
         Part Add(PartStyle style, PartFinish finish, List<Polygon> polygons, Vector3 min, Vector3 max, Dir? mount)
         {
@@ -499,6 +515,43 @@ public static class DeviceDetail
             List<Polygon> polygons = Geometry.ConvexHull(Geometry.BoxPoints(min, max).ToList());
             polygons.RemoveAll(p => Vector3.Dot(p.Normal, d.Normal()) < -0.99f);
             return Add(style, finish, polygons, min, max, d);
+        }
+
+        /// <summary>
+        /// Inlaid in a face, across u0..u1 and v0..v1: only its outer face, exactly on the block's face, which the mesher cuts
+        /// into the face beneath (the smaller of two faces in one plane keeps its place). Nothing stands past the box.
+        /// </summary>
+        public Part Inlay(Dir d, float u0, float v0, float u1, float v1, PartStyle style, PartFinish finish) =>
+            Outer(Face(d, u0, v0, u1, v1, 0.01f, style, finish, lift: -0.01f), d);
+
+        /// <summary>A disc inlaid in a face, centred at (u, v): only its outer face, on the block's face.</summary>
+        public Part InlayDisc(Dir d, float u, float v, float r, PartStyle style, PartFinish finish, int segments = 12) =>
+            Outer(Disc(d, u, v, r, 0.01f, style, finish, lift: -0.01f, segments: segments), d);
+
+        static Part Outer(Part p, Dir d)
+        {
+            p.Polygons.RemoveAll(q => Vector3.Dot(q.Normal, d.Normal()) < 0.99f);
+            p.Min = p.Polygons.SelectMany(q => q.Points).Aggregate(Vector3.Min);
+            p.Max = p.Polygons.SelectMany(q => q.Points).Aggregate(Vector3.Max);
+            return p;
+        }
+
+        /// <summary>
+        /// A shallow pocket behind a face's window, <paramref name="depth"/> deep (box units along the face's normal): its four
+        /// walls facing in, and its back facing out (the display's pane). Both mount on the face.
+        /// </summary>
+        public (Part Walls, Part Back) Pocket(Dir d, float u0, float v0, float u1, float v1, float depth)
+        {
+            Vector3 a = OnFace(d, u0, v0, 0.5f - depth), b = OnFace(d, u1, v1, 0.5f);
+            Vector3 min = Vector3.Min(a, b), max = Vector3.Max(a, b);
+            // The box's faces turned to face in: its open face (on the block's face) left out, its inner face the back.
+            var turned = Geometry.ConvexHull(Geometry.BoxPoints(min, max).ToList())
+                .Where(p => Vector3.Dot(p.Normal, d.Normal()) < 0.99f)
+                .Select(p => new Polygon { Points = Enumerable.Reverse(p.Points).ToArray(), Normal = -p.Normal }).ToList();
+            var back = turned.Where(p => Vector3.Dot(p.Normal, d.Normal()) > 0.99f).ToList();
+            turned.RemoveAll(back.Contains);
+            Vector3[] pane = back.SelectMany(p => p.Points).ToArray();
+            return (Add(PartStyle.Dark, null, turned, min, max, d), Add(PartStyle.Dark, null, back, pane.Aggregate(Vector3.Min), pane.Aggregate(Vector3.Max), d));
         }
 
         /// <summary>A disc on a face, centred at (u, v), standing proud of it.</summary>
@@ -534,9 +587,13 @@ public static class DeviceDetail
                 }
             }
             List<Polygon> polygons = Geometry.ConvexHull(points);
+            // A cap lies in an end's plane; every other face is the side (a flat flare's too, near facing along the axis), smooth
+            // round it: the cone's own normal, tipped from the radial by its flare.
+            bool Cap(Polygon p) => p.Points.All(q => MathF.Abs(Geometry.Get(q, axis) - a0) < 1e-5f) || p.Points.All(q => MathF.Abs(Geometry.Get(q, axis) - a1) < 1e-5f);
+            Vector3 along = Geometry.Set(Vector3.Zero, axis, 1f) * (r1 - r0);
             foreach (Polygon p in polygons)
-                if (MathF.Abs(Geometry.Get(p.Normal, axis)) < 0.9f) p.Normals = p.Points.Select(q => Vector3.Normalize(Geometry.Set(q - centre, axis, 0f))).ToArray();
-            if (!caps) polygons.RemoveAll(p => p.Normals == null);
+                if (!Cap(p)) p.Normals = p.Points.Select(q => Vector3.Normalize((Vector3.Normalize(Geometry.Set(q - centre, axis, 0f)) * (a1 - a0) - along) * MathF.Sign(a1 - a0))).ToArray();
+            if (!caps) polygons.RemoveAll(Cap);
             float rMax = MathF.Max(r0, r1);
             Vector3 min = Geometry.Set(centre - new Vector3(rMax), axis, a0), max = Geometry.Set(centre + new Vector3(rMax), axis, a1);
             return Add(style, finish, polygons, min, max, null);
