@@ -471,7 +471,7 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_bikes.Count == 0) return; // (none standing: nothing to tick, and a world still being made has no weather yet)
+        if (!Zone.Arrived || _bikes.Count == 0) return; // its world not yet arrived (its one readiness signal), or no bike standing in it
         float dt = (float)delta;
         // The weather reaches every bike as it does every other body: drag by mass, a tornado's grip and fling.
         Weather.Forces.ForceModule forces = Zone.Weather.Bridge.Forces;
