@@ -526,15 +526,28 @@ public partial class OrbitTest : Node
         int coreSlot = _game.Pack.Grid.Slots.FindIndex(sl => sl.Item == "core");
         ItemGrid.Move(_game.Pack.Grid, coreSlot, _game.Pack.Grid, 4);
         foreach (int x in _drive.Tap(Key.Key5)) yield return x;
-        // A hull block beside the door with room outside it for the core (the face looked at is where it seats; a fitting on the
-        // hull there would refuse it), nearest the door first.
+        // A hull block beside the door with room outside it for the core (a fitting on the hull there would refuse it), nearest the
+        // door first: in each row the outermost block, the first a look straight in from outside meets (a hull may have a gap between
+        // its layers: a cell there takes a core, but no look from outside reaches it). Floated to straight out from that block's
+        // outer face and aimed at its middle, the build tool's own pick is the cell checked.
         Block core = Building.Make(ship, _game.Zone.Data.Catalogue.Type("core"));
+        var (least, most) = ship.Bounds();
+        Int3 Outermost(int y, int z)
+        {
+            for (int x = sx > 0 ? most.X : least.X; x != _door.X - sx; x -= sx)
+                if (ship.Has(new Int3(x, y, z))) return new Int3(x, y, z);
+            return new Int3(_door.X, y, z);
+        }
         Int3 spot = (from dz in new[] { 2, -2, 3, -3, 1, -1, 4, -4 } from dy in new[] { 0, 1, -1 }
-                     let c = new Int3(_door.X, _door.Y + dy, _door.Z + dz)
+                     let c = Outermost(_door.Y + dy, _door.Z + dz)
                      where ship.Has(c) && Building.Check(ship, new Int3(c.X + sx, c.Y, c.Z), core) == PlaceError.None
                      select c).DefaultIfEmpty(new Int3(_door.X, 1, _door.Z + 2)).First();
-        Vector3 hull = CellAt(spot.X, spot.Y, spot.Z);
-        foreach (int x in _drive.LookAt(hull, 8)) yield return x;
+        Vector3 Face() => CellAt(spot.X, spot.Y, spot.Z) + Outward * (ship.Grid.CellSize / 2f);
+        foreach (int x in _pilot.FloatTo(() => Face() + Outward * 2.5f, 0.5f, 25f)) yield return x;
+        foreach (int x in _pilot.Stop()) yield return x;
+        foreach (int x in _drive.LookAt(Face(), 8)) yield return x;
+        Int3? seat = _game.Builder.ClaimCell(out _, out _);
+        GD.Print($"  (the core checked for {spot.X + sx} {spot.Y} {spot.Z}, outside hull {spot}; the build tool would seat it at {seat?.ToString() ?? "nothing"}, the eye {_game.Survivor.WorldEye().DistanceTo(Face()):F1} m off the face)");
         bool claimed = false;
         _game.Builder.Claimed += _ => claimed = true;
         foreach (int x in _drive.Click()) yield return x;
