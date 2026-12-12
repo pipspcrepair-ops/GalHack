@@ -45,10 +45,10 @@ public partial class BlueprintTest : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>
-    /// The cheapest flyer's affordability bar, ore: raised from 600 on 13 Dec, when every flyer came to carry its capacitor bank
+    /// The cheapest flyer's affordability bar, ore: raised from 600 on 13 Dec, when every flyer came to carry its capacitor bank and the lift to bear it
     /// (T4.11), a cost that postdates the 600 bar.
     /// </summary>
-    const int StarterOre = 700;
+    const int StarterOre = 750;
 
     /// <summary>Generator fuel each craft flies on, in its storage: energy cells.</summary>
     const int FuelCells = 40;
