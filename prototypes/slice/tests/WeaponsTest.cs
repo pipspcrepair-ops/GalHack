@@ -269,7 +269,9 @@ block 3 1 -4 rocketpod
         var arc = Arcs.Arc(s, Turret, s.Get(Turret));
         int refused = arc.Count(a => !s.Aim(Turret, a.Yaw, a.Pitch)), blocked = arc.Count(a => !a.Clear);
         Check(refused == blocked && arc.Any(a => a.Clear), $"it takes every aim of its arc clear of its own structure and refuses the {blocked} of {arc.Count} into it");
-        // Its sweep: round its whole bearing, barrels low to high.
+        // Its sweep: round its whole bearing, barrels low to high, its rotary spinning as it would fire (the gatling's ramp and whirr).
+        s.SpinInput(Turret, true);
+        foreach (int x in _drive.Wait(75)) yield return x;
         Vector3 pivot = v.ToWorld(s.PointOf(Turret, s.Get(Turret), aim.Pitch.Pivot) * s.Grid.CellSize);
         var frames = new List<Image>();
         Vector3 view = pivot + ahead * 3.5f + side * 3f + Vector3.Up * 2.2f;
@@ -283,6 +285,8 @@ block 3 1 -4 rocketpod
             Check(took || !Arcs.Clear(s, Turret, yaws[k], pitch), $"aimed at {Mathf.RadToDeg(yaws[k]):F0}°, {Mathf.RadToDeg(pitch):F0}° ({(took ? "taken" : "refused: into its own structure")})");
             if (_shots != null) frames.Add(GetViewport().GetTexture().GetImage());
         }
+        Check(s.SpoolAt(Turret) is { Speed: 1f } && v.View.Whirring("turret"), $"held, the minigun's rotary spins up and whirrs as it swings ({s.SpoolAt(Turret)?.Speed:F2})");
+        s.SpinInput(Turret, false);
         if (frames.Count > 0)
         {
             // The middle of each frame (the turret, without the visor round it), side by side.

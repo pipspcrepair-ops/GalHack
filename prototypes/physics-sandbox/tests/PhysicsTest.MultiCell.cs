@@ -22,7 +22,7 @@ public partial class PhysicsTest
 {
     IEnumerable<int> MultiCellBlocks()
     {
-        Catalogue cat = Catalogue.LoadDirectory(SandboxWorld.DataPath("prototypes", "building", "data"));
+        Catalogue cat = Catalogue.LoadGameFrom(SandboxWorld.RepoRoot);
         var s = new Structure(cat) { Name = "Multi-cell pad", Mode = CoreMode.Base };
         BlockType steel = cat.Type("iron-plated"), box = cat.Type("container-t4"), door = cat.Type("door-plain-2x2x1"), jet = cat.Type("thruster-t2");
         for (int x = -2; x <= 2; x++)

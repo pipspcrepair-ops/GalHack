@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json.Nodes;
 using GalHack.Structures;
 
 namespace GalHack.Items.Bridge;
@@ -15,27 +14,6 @@ namespace GalHack.Items.Bridge;
 /// </summary>
 public static class BuildingBridge
 {
-    /// <summary>
-    /// Loads building's catalogue from its data folder, appending extra component files (the
-    /// production machines and guns in building-parts.json, the sandbox's vessel parts) and extra
-    /// material files (precursor armour). Nothing in building's folder is copied or changed.
-    /// </summary>
-    public static Catalogue LoadCatalogue(string buildingData, IEnumerable<string> extraComponents = null, IEnumerable<string> extraMaterials = null)
-    {
-        var materials = (extraMaterials ?? Array.Empty<string>()).ToList();
-        return Catalogue.Load(name =>
-        {
-            string text = File.ReadAllText(Path.Combine(buildingData, name));
-            if (name != Catalogue.MaterialsFile || materials.Count == 0) return text;
-            JsonNode root = JsonNode.Parse(text, documentOptions: DataJson.Options);
-            JsonArray list = root["materials"].AsArray();
-            foreach (string file in materials)
-                foreach (JsonNode m in JsonNode.Parse(File.ReadAllText(file), documentOptions: DataJson.Options)["materials"].AsArray().ToList())
-                    list.Add(m.DeepClone());
-            return root.ToJsonString();
-        }, (extraComponents ?? Array.Empty<string>()).Select(File.ReadAllText).ToArray());
-    }
-
     /// <summary>The block id a type is priced and carried as: a style family's head (every door is a door, every gear a gear).</summary>
     public static string ItemBlockOf(BlockType t) => (t.Head ?? t).Id;
 

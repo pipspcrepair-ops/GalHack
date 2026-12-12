@@ -66,7 +66,7 @@ public static class Looks
         ["harvester-a"] = Own((s, W, H, D) => Harv(s, W, H, D, 'A')) with { Spool = Worked }, ["harvester-b"] = Own((s, W, H, D) => Harv(s, W, H, D, 'B')) with { Spool = Worked },
         ["harvester-c"] = Own((s, W, H, D) => Harv(s, W, H, D, 'C')) with { Spool = Worked },
         ["gun-gatling"] = Own(GunGatling) with { Spool = Worked }, ["gun-cannon"] = Own(GunCannon), ["gun-rocket"] = Own(GunRocket), ["gun-laser"] = Own(GunLaser),
-        ["gun-salvage"] = Own(GunSalvage), ["turret-minigun"] = Own(TurMinigun), ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
+        ["gun-salvage"] = Own(GunSalvage), ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
     };
@@ -197,7 +197,7 @@ public static class Looks
         s.Body(); s.Tier(2, H);
         foreach (string f in new[] { "+z", "+x", "+y" })
         {
-            s.Decal(f, s.Disc(f, 1, 1, 0.62f), DK); s.Decal(f, s.Disc(f, 1, 1, 0.46f), ST); s.Decal(f, s.Disc(f, 1, 1, 0.18f), ORN, f == "+z");
+            s.Decal(f, s.Disc(f, 1, 1, 0.62f, 12), DK); s.Decal(f, s.Disc(f, 1, 1, 0.46f, 12), ST); s.Decal(f, s.Disc(f, 1, 1, 0.18f, 8), ORN, f == "+z");
         }
     }
 
@@ -428,7 +428,7 @@ public static class Looks
             s.Frustum(0, cy, cz, 0.13f, 0.13f, 0.25f, 1.75f, DK, 16);                                              // shaft
             for (float x = 0.4f + 0.15f * k; x <= 1.66f; x += 0.3f)
             {
-                s.Frustum(0, cy, cz, 0.17f, 0.17f, x - 0.06f, x + 0.06f, 0xaab1bc, 16);                            // a ring of spikes
+                s.Frustum(0, cy, cz, 0.17f, 0.17f, x - 0.06f, x + 0.06f, 0xaab1bc, 12);                            // a ring of spikes
                 for (int i = 0; i < 6; i++)
                 {
                     float a = turn + i * MathF.PI / 3;
@@ -789,7 +789,7 @@ public static class Looks
         s.Box(0, 0, 0, W, Rail, D, DP);
         float x0 = Inset, y0 = Rail;
         var tubes = new[] { (0.3f, 0.3f), (0.7f, 0.3f), (0.3f, 0.72f), (0.7f, 0.72f) }
-            .Select(c => new Sheet.Hollow("+z", s.Disc("+z", c.Item1 - x0, c.Item2 - y0, 0.16f), 1.4f, HB, DP)).ToArray();
+            .Select(c => new Sheet.Hollow("+z", s.Disc("+z", c.Item1 - x0, c.Item2 - y0, 0.16f, 16), 1.4f, HB, DP)).ToArray();
         s.HBox(x0, y0, 0, W - Inset, 1 - Inset, D, ST, tubes);
         foreach (float t in new[] { 0.3f, 0.7f })
         {
@@ -836,7 +836,7 @@ public static class Looks
     /// <summary>
     /// A turret's still part and its ring, drawn at its own size (the sheet's +z its zero bearing): a plain steel mount plate
     /// filling its footprint (its mount face, the only face it seals) with cyan marks inlaid at its corners, the ring's lower race,
-    /// and, yawing from here on, the turntable on it. Returns the middle.
+    /// and, yawing from here on, the turntable riding on it. Returns the middle.
     /// </summary>
     static float Mount(Sheet s, float W, float D, float plate, float top, float r)
     {
@@ -849,74 +849,100 @@ public static class Looks
         return c;
     }
 
-    /// <summary>A turret's head, yawing: plain steel from x0 to x1 along its bearing, hw each side, y0 to y1, cyan stripes inlaid along its flanks and a vent at its back.</summary>
-    static void Head(Sheet s, float c, float x0, float x1, float hw, float y0, float y1)
+    /// <summary>
+    /// A turret's head, yawing: plain steel from z0 to z1 along its bearing (from the middle), hw each side, y0 to y1, with its pitch
+    /// slot, sw each side of the middle, cut down to fy and back to zb, open through its front and its roof so its barrels swing up
+    /// clear of it; the trunnions' bosses on the slot's walls at the pivot's height pv, cyan stripes inlaid along its flanks, a vent at its back.
+    /// </summary>
+    static void Head(Sheet s, float c, float z0, float z1, float hw, float y0, float y1, float sw, float fy, float zb, float pv)
     {
-        s.Box(c - hw, y0, c + x0, c + hw, y1, c + x1, ST);
-        float len = x1 - x0, h = y1 - y0;
-        s.Rect("+x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Box(c - hw, y0, c + z0, c + hw, fy, c + z1, ST);
+        s.Box(c - sw, fy, c + z0, c + sw, y1, c + zb, ST);
+        s.Rect("-z", 0.06f, 0.1f, 2 * sw - 0.06f, MathF.Min(0.4f, y1 - fy - 0.2f), DK);
+        float len = z1 - z0, h = y1 - fy, boss = MathF.Min(0.3f, MathF.Min(y1 - pv, pv - fy) - 0.03f);
+        s.Box(c - hw, fy, c + z0, c - sw, y1, c + z1, ST);
         s.Rect("-x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
-        s.Rect("-z", 0.15f, 0.12f, 2 * hw - 0.15f, MathF.Min(0.4f, h - 0.3f), DK);
+        s.Decal("+x", s.Disc("+x", z1, pv - fy, boss), DK);
+        s.Box(c + sw, fy, c + z0, c + hw, y1, c + z1, ST);
+        s.Rect("+x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Decal("-x", s.Disc("-x", -z0, pv - fy, boss), DK);
     }
 
-    /// <summary>From here on its pieces pitch about the pivot at <paramref name="pv"/> on the yaw's axis, least to most (degrees), and yaw with the head.</summary>
-    static void Pitch(Sheet s, float c, float pv, float least, float most) =>
-        s.Moving = PartMotion.Pitch(s.Point(c, pv, c), -s.Axis(0), least * MathF.PI / 180f, most * MathF.PI / 180f);
-
-    /// <summary>A mantlet at the head's front and barrels from it to their reach, each with a cyan band and a muzzle ring.</summary>
-    static void Barrels(Sheet s, float c, float pv, float front, float mw, float mh, float[] side, float r, float reach)
+    /// <summary>
+    /// From here on its pieces pitch about the pivot at <paramref name="pv"/> on the yaw's axis, least to most (degrees), and yaw with
+    /// the head: first the trunnion, a drum of radius <paramref name="r"/> across the slot (sw each side), its ends turning on the slot's walls.
+    /// </summary>
+    static void Pitch(Sheet s, float c, float pv, float least, float most, float sw, float r)
     {
-        s.Box(c - mw, pv - mh, c + front - 0.1f, c + mw, pv + mh, c + front + 0.08f, DP);
-        foreach (float dx in side)
-        {
-            s.Frustum(2, c + dx, pv, r, r, c + front, c + reach - 0.12f, BORE, 14);
-            s.Frustum(2, c + dx, pv, r + 0.02f, r + 0.02f, c + reach - 0.12f, c + reach, DP, 14);
-            s.Frustum(2, c + dx, pv, r + 0.015f, r + 0.015f, c + reach * 0.62f, c + reach * 0.62f + 0.06f, CYN, 14, caps: false);
-        }
+        s.Moving = PartMotion.Pitch(s.Point(c, pv, c), -s.Axis(0), least * MathF.PI / 180f, most * MathF.PI / 180f);
+        if (r > 0) s.Frustum(0, pv, c, r, r, c - sw, c + sw, DP, 20);
+    }
+
+    /// <summary>A barrel along the bearing at (x, y), r round, from z0 to z1, its bore dark, a cyan band at <paramref name="band"/>.</summary>
+    static void Barrel(Sheet s, float x, float y, float r, float z0, float z1, float band)
+    {
+        s.Frustum(2, x, y, r, r, z0, z1, BORE, 14);
+        s.Frustum(2, x, y, r + 0.015f, r + 0.015f, band, band + 0.06f, CYN, 14, caps: false);
+    }
+
+    /// <summary>The minigun turret, 3 × 3 × 3: a rotary of six barrels on its cradle that spins up while it fires, like the gatling.</summary>
+    static void TurMinigun(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.05f;
+        Head(s, c, -0.75f, 0.55f, 0.55f, 0.5f, 1.4f, 0.3f, 0.75f, -0.3f, pv);
+        Pitch(s, c, pv, -10, 80, 0.3f, 0.22f);
+        s.Frustum(2, c, pv, 0.1f, 0.1f, c, c + 0.32f, DK, 16);
+        s.Moving = PartMotion.Spin(s.Point(c, pv, 0), s.Axis(2), 14f) with { Rides = MotionKind.Pitch };
+        s.Frustum(2, c, pv, 0.06f, 0.06f, c + 0.32f, c + 1.36f, DK, 12);
+        for (int i = 0; i < 6; i++) s.Frustum(2, c + 0.1f * MathF.Cos(MathF.Tau * i / 6), pv + 0.1f * MathF.Sin(MathF.Tau * i / 6), 0.035f, 0.035f, c + 0.32f, c + 1.45f, BORE, 10);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 0.32f, c + 0.46f, DP, 16);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 0.86f, c + 0.92f, CYN, 16, caps: false);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 1.28f, c + 1.36f, DP, 16);
         s.Moving = null;
     }
 
-    /// <summary>The minigun turret, 3 × 3 × 3: twin barrels on a mantlet.</summary>
-    static void TurMinigun(Sheet s, float W, float H, float D)
-    {
-        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f);
-        Head(s, c, -0.7f, 0.6f, 0.55f, 0.5f, 1.45f);
-        Pitch(s, c, 1f, -10, 80);
-        Barrels(s, c, 1f, 0.6f, 0.32f, 0.22f, new[] { -0.15f, 0.15f }, 0.08f, 1.42f);
-    }
-
-    /// <summary>The flak turret, 3 × 3 × 3: a broader head, twin heavier barrels.</summary>
+    /// <summary>The flak turret, 3 × 3 × 3: a breech block on its cradle and four short barrels in a square, each with a muzzle brake.</summary>
     static void TurFlak(Sheet s, float W, float H, float D)
     {
-        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f);
-        Head(s, c, -0.9f, 0.7f, 0.6f, 0.5f, 1.6f);
-        Pitch(s, c, 1.05f, -10, 80);
-        Barrels(s, c, 1.05f, 0.7f, 0.38f, 0.24f, new[] { -0.2f, 0.2f }, 0.09f, 1.42f);
+        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.15f;
+        Head(s, c, -0.85f, 0.6f, 0.65f, 0.5f, 1.55f, 0.38f, 0.75f, -0.33f, pv);
+        Pitch(s, c, pv, -10, 80, 0.38f, 0.25f);
+        s.Box(c - 0.3f, pv - 0.26f, c + 0.1f, c + 0.3f, pv + 0.26f, c + 0.55f, DP);
+        foreach (float x in new[] { -0.12f, 0.12f })
+            foreach (float y in new[] { -0.12f, 0.12f })
+            {
+                Barrel(s, c + x, pv + y, 0.055f, c + 0.55f, c + 1.18f, c + 0.8f);
+                s.Frustum(2, c + x, pv + y, 0.08f, 0.08f, c + 1.18f, c + 1.32f, DP, 12);
+                s.Frustum(2, c + x, pv + y, 0.085f, 0.085f, c + 1.22f, c + 1.26f, HB, 12, caps: false);
+            }
+        s.Moving = null;
     }
 
-    /// <summary>Point defence, 2 × 2 × 3: a compact head under a radar dome, a short gun.</summary>
+    /// <summary>Point defence, 2 × 2 × 3: a compact head, a radar dome over its back, a short gun.</summary>
     static void TurPd(Sheet s, float W, float H, float D)
     {
-        float c = Mount(s, W, D, 0.15f, 0.4f, 0.8f);
-        Head(s, c, -0.45f, 0.45f, 0.4f, 0.4f, 1.3f);
-        float r = 0.4f;
+        float c = Mount(s, W, D, 0.15f, 0.4f, 0.8f), pv = 0.8f;
+        Head(s, c, -0.45f, 0.45f, 0.4f, 0.4f, 1.25f, 0.17f, 0.6f, -0.2f, pv);
+        float r = 0.25f, back = c - 0.2f;
         for (int i = 0; i < 4; i++)
         {
             float a0 = MathF.PI / 2 * i / 4, a1 = MathF.PI / 2 * (i + 1) / 4;
-            s.Frustum(1, c, c, r * MathF.Cos(a0), r * MathF.Cos(a1), 1.3f + r * MathF.Sin(a0), 1.3f + r * MathF.Sin(a1), i == 1 ? CYN : LT, 20);
+            s.Frustum(1, c, back, r * MathF.Cos(a0), r * MathF.Cos(a1), 1.25f + r * MathF.Sin(a0), 1.25f + r * MathF.Sin(a1), i == 1 ? CYN : LT, 20);
         }
-        Pitch(s, c, 0.75f, -5, 55);
-        Barrels(s, c, 0.75f, 0.45f, 0.22f, 0.18f, new[] { 0f }, 0.13f, 0.93f);
+        Pitch(s, c, pv, -5, 55, 0.17f, 0.16f);
+        Barrel(s, c, pv, 0.08f, c + 0.1f, c + 0.85f, c + 0.6f);
+        s.Frustum(2, c, pv, 0.1f, 0.1f, c + 0.8f, c + 0.93f, DP, 14);
+        s.Moving = null;
     }
 
     /// <summary>The rocket turret, 3 × 3 × 3: a yoke on the turntable holding a launcher pod of four tubes.</summary>
     static void TurRocket(Sheet s, float W, float H, float D)
     {
         float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.15f;
-        s.Box(c - 0.6f, 0.5f, c - 0.6f, c + 0.6f, 0.8f, c + 0.6f, ST);
-        s.Rect("-z", 0.2f, 0.08f, 1f, 0.22f, DK);
-        foreach (float x in new[] { c - 0.62f, c + 0.47f }) s.Box(x, 0.8f, c - 0.2f, x + 0.15f, pv + 0.2f, c + 0.2f, ST);
-        Pitch(s, c, pv, -10, 60);
+        s.Box(c - 0.6f, 0.5f, c - 0.6f, c + 0.6f, 0.65f, c + 0.6f, ST);
+        s.Rect("-z", 0.2f, 0.03f, 1f, 0.12f, DK);
+        foreach (float x in new[] { c - 0.6f, c + 0.45f }) s.Box(x, 0.65f, c - 0.2f, x + 0.15f, pv + 0.2f, c + 0.2f, ST);
+        Pitch(s, c, pv, -10, 60, 0, 0);
         s.Box(c - 0.45f, pv - 0.35f, c - 0.3f, c + 0.45f, pv + 0.35f, c + 1.08f, ST);
         foreach (var (u, v) in new[] { (0.22f, 0.18f), (0.68f, 0.18f), (0.22f, 0.52f), (0.68f, 0.52f) }) s.Decal("+z", s.Disc("+z", u, v, 0.15f), HB);
         s.Rect("+x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
@@ -927,11 +953,11 @@ public static class Looks
     /// <summary>The mining and salvage turret, 3 × 3 × 3: the salvage laser's emitter and prongs on a head with its mode lights.</summary>
     static void TurSalvage(Sheet s, float W, float H, float D)
     {
-        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1f;
-        Head(s, c, -0.7f, 0.6f, 0.55f, 0.5f, 1.5f);
-        ModeLights(s, "+x", 0.4f, 0.45f);
-        Pitch(s, c, pv, -10, 80);
-        s.Frustum(2, c, pv, 0.17f, 0.17f, c + 0.45f, c + 0.8f, DK, glowCap: VIO);
+        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.05f;
+        Head(s, c, -0.7f, 0.6f, 0.55f, 0.5f, 1.5f, 0.22f, 0.75f, -0.25f, pv);
+        ModeLights(s, "+x", 0.4f, 0.2f);
+        Pitch(s, c, pv, -10, 80, 0.22f, 0.2f);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c, c + 0.8f, DK, glowCap: VIO);
         foreach (float y in new[] { pv + 0.1f, pv - 0.17f }) s.Box(c - 0.12f, y, c + 0.75f, c + 0.12f, y + 0.07f, c + 1.43f, DP);
         Beam(s, c, pv, c + 0.8f, c + 1.41f);
         s.Moving = null;
@@ -940,23 +966,31 @@ public static class Looks
     /// <summary>The plasma turret, 4 × 4 × 4: a heavy head, one fat barrel ringed with lit coils, its emitter lit at the muzzle.</summary>
     static void TurPlasma(Sheet s, float W, float H, float D)
     {
-        float c = Mount(s, W, D, 0.25f, 0.6f, 1.7f), pv = 1.3f;
-        Head(s, c, -1.2f, 0.9f, 0.9f, 0.6f, 2f);
-        Pitch(s, c, pv, -10, 80);
-        s.Box(c - 0.45f, pv - 0.35f, c + 0.8f, c + 0.45f, pv + 0.35f, c + 1f, DP);
-        s.Frustum(2, c, pv, 0.2f, 0.2f, c + 0.9f, c + 1.75f, BORE, 20);
+        float c = Mount(s, W, D, 0.25f, 0.6f, 1.7f), pv = 1.35f;
+        Head(s, c, -1.2f, 0.9f, 0.9f, 0.6f, 2f, 0.5f, 0.9f, -0.4f, pv);
+        Pitch(s, c, pv, -10, 80, 0.5f, 0.35f);
+        s.Box(c - 0.45f, pv - 0.3f, c + 0.3f, c + 0.45f, pv + 0.3f, c + 0.5f, DP);
+        s.Frustum(2, c, pv, 0.2f, 0.2f, c + 0.5f, c + 1.75f, BORE, 20);
         foreach (float t in new[] { 1.1f, 1.33f, 1.56f }) s.Frustum(2, c, pv, 0.24f, 0.24f, c + t, c + t + 0.08f, CYN, 20, glow: true, caps: false);
         s.Frustum(2, c, pv, 0.225f, 0.225f, c + 1.75f, c + 1.93f, DP, 20, glowCap: CYN);
         s.Moving = null;
     }
 
-    /// <summary>The artillery turret, 5 × 5 × 5: a big head, a broad mantlet, twin long barrels with muzzle brakes.</summary>
+    /// <summary>The artillery turret, 5 × 5 × 5: a low, wide head, a large mantlet, one heavy barrel in a recoil sleeve with a muzzle brake.</summary>
     static void TurArtillery(Sheet s, float W, float H, float D)
     {
-        float c = Mount(s, W, D, 0.3f, 0.7f, 2.1f), pv = 1.55f;
-        Head(s, c, -1.6f, 1.2f, 1.2f, 0.7f, 2.4f);
-        Pitch(s, c, pv, -5, 75);
-        Barrels(s, c, pv, 1.2f, 0.7f, 0.4f, new[] { -0.26f, 0.26f }, 0.17f, 2.42f);
+        float c = Mount(s, W, D, 0.3f, 0.7f, 2.1f), pv = 1.5f;
+        Head(s, c, -1.5f, 1.1f, 1.4f, 0.7f, 1.85f, 0.55f, 0.98f, -0.5f, pv);
+        Pitch(s, c, pv, -5, 75, 0.55f, 0.42f);
+        s.Box(c - 0.5f, pv - 0.42f, c + 0.3f, c + 0.5f, pv + 0.42f, c + 0.55f, DP);
+        s.Rect("+z", 0.08f, 0.1f, 0.2f, 0.74f, DK);
+        s.Rect("+z", 0.8f, 0.1f, 0.92f, 0.74f, DK);
+        s.Frustum(2, c, pv, 0.27f, 0.27f, c + 0.55f, c + 1.3f, ST, 20);
+        s.Frustum(2, c, pv, 0.28f, 0.28f, c + 1.0f, c + 1.06f, CYN, 20, caps: false);
+        Barrel(s, c, pv, 0.18f, c + 1.3f, c + 2.2f, c + 1.9f);
+        s.Frustum(2, c, pv, 0.26f, 0.26f, c + 2.2f, c + 2.42f, DP, 20);
+        foreach (float t in new[] { 2.26f, 2.34f }) s.Frustum(2, c, pv, 0.265f, 0.265f, t, t + 0.04f, HB, 20, caps: false);
+        s.Moving = null;
     }
 
     static void LightA(Sheet s, float W, float H, float D) { s.Box(0.15f, 0, 0.15f, 0.85f, 0.08f, 0.85f, DP); s.Box(0.25f, 0.08f, 0.25f, 0.75f, 0.12f, 0.75f, LAMP, true); }
@@ -1307,13 +1341,19 @@ public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch }
 /// radians a second; a slide of <see cref="Axis"/> each way, <see cref="Rate"/> radians a second round its cycle, from
 /// <see cref="Phase"/>; a glow's pulse at <see cref="Rate"/>; aimed, a yaw about <see cref="Axis"/> (its block's up) through
 /// <see cref="Pivot"/>, or a pitch about <see cref="Axis"/> through <see cref="Pivot"/> (on the yaw's axis) from its least turn
-/// <see cref="Phase"/> to its most <see cref="Rate"/>, radians, then the yaw. The mesher hands it to the shader: nothing is
-/// remeshed as it moves.
+/// <see cref="Phase"/> to its most <see cref="Rate"/>, radians, then the yaw; a spin or slide may ride an aimed piece
+/// (<see cref="Rides"/>), turned by the aim after its own motion. The mesher hands it to the shader: nothing is remeshed as it moves.
 /// </summary>
 public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3 Axis, float Rate, float Phase)
 {
     /// <summary>Moved by its own block's state (its spin, its aim), not the shared clock: drawn as an instance of its block's own.</summary>
-    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch;
+    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch || Rides != null;
+
+    /// <summary>The aimed piece it rides, <see cref="MotionKind.Yaw"/> (the head) or <see cref="MotionKind.Pitch"/> (the barrels), if any: a minigun's rotary spins on its barrels.</summary>
+    public MotionKind? Rides { get; init; }
+
+    /// <summary>How its block's aim turns it: 0 not at all, 1 by its yaw, 2 by its pitch and then its yaw.</summary>
+    public int AimedBy => Kind == MotionKind.Pitch || Rides == MotionKind.Pitch ? 2 : Kind == MotionKind.Yaw || Rides == MotionKind.Yaw ? 1 : 0;
 
     /// <summary>
     /// Set: it moves only while its block's spin input is held, spinning up and down (<see cref="Structures.Spool"/>), on its block's
@@ -1328,13 +1368,6 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
     public static PartMotion Yaw(Vector3 pivot, Vector3 up) => new(MotionKind.Yaw, pivot, Vector3.Normalize(up), 0f, 0f);
     /// <summary>A pitch about <paramref name="axis"/> (positive raises the front when it is the block's left), from <paramref name="least"/> to <paramref name="most"/> radians.</summary>
     public static PartMotion Pitch(Vector3 pivot, Vector3 axis, float least, float most) => new(MotionKind.Pitch, pivot, Vector3.Normalize(axis), most, least);
-
-    /// <summary>An aimed piece's point turned by its block's aim: a pitch piece about its own axis first, then every aimed piece about <paramref name="up"/>.</summary>
-    public Vector3 Aimed(Vector3 p, Vector3 up, float yaw, float pitch)
-    {
-        if (Kind == MotionKind.Pitch) p = Pivot + Vector3.Transform(p - Pivot, Quaternion.CreateFromAxisAngle(Axis, pitch));
-        return Pivot + Vector3.Transform(p - Pivot, Quaternion.CreateFromAxisAngle(up, yaw));
-    }
 
     /// <summary>Where a point of the piece is at time <paramref name="t"/> (seconds), as the shader moves it.</summary>
     public Vector3 At(Vector3 p, float t)
@@ -1391,6 +1424,18 @@ public readonly record struct Aiming(PartMotion Yaw, PartMotion Pitch)
 {
     public float Least => Pitch.Phase;
     public float Most => Pitch.Rate;
+
+    /// <summary>
+    /// A point of a piece turned by its block's aim, as the shader turns it (<see cref="PartMotion.AimedBy"/>): about the barrels' axis
+    /// by the pitch, then about the head's by the yaw, both through the pitch's pivot (it lies on the yaw's axis); <paramref name="size"/>
+    /// scales box units to the block's own metres.
+    /// </summary>
+    public Vector3 Turn(PartMotion m, Vector3 p, Vector3 size, float yaw, float pitch)
+    {
+        Vector3 o = Pitch.Pivot * size;
+        if (m.AimedBy == 2) p = o + Vector3.Transform(p - o, Quaternion.CreateFromAxisAngle(Pitch.Axis, pitch));
+        return m.AimedBy == 0 ? p : o + Vector3.Transform(p - o, Quaternion.CreateFromAxisAngle(Yaw.Axis, yaw));
+    }
 
     /// <summary>A look's aim, or null if nothing of it aims.</summary>
     public static Aiming? Of(BlockType look)

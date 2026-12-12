@@ -162,9 +162,11 @@ public partial class ItemsTest : TestBase
     // ---- Device sizes ---------------------------------------------------------------------
 
     /// <summary>
-    /// T7.34's rules (docs/device-sizes-table.md, the owner's sizes of 12 Dec), read from the data rather than copied from the table: up
-    /// every ladder ("x-t1", "x-t2" and on) each tier holds more cells than the one below, puts out 1.25 times as much per cell (a range,
-    /// which is no sum, 2.5 times), and weighs and draws 0.9 times as much per cell. Flat parts are one cell thick; weapons, turrets, landing
+    /// T7.34's rules (docs/device-sizes-table.md, the owner's sizes of 12 Dec), read from the data rather than copied from the table: a
+    /// ladder is a T1 and the tiers its unlock chain hangs on it (the drill T1, then the mining laser T2 and T3); up it each tier holds
+    /// more cells than the one below, puts out 1.25 times as much per cell (a range, which is no sum, 2.5 times; comms reach a wider
+    /// scope), and weighs and draws 0.9 times as much per cell. A working part's ladder (slice.json "working": drills, mining lasers,
+    /// harvesters) runs 2.5 times faster and hungrier a tier (owner, 7 Dec), its size the owner's, so the drill's laser T2 is smaller than T1. Flat parts are one cell thick; weapons, turrets, landing
     /// gear, doors and seats have no tiers; no cockpit is left; Fabricator T1 is 2x2x2 and Container T1 1x1x2. A style family (doors, landing
     /// gear) costs one of its item per cell, and every door style comes in the same five sizes, its id naming its style and size.
     /// </summary>
@@ -173,39 +175,54 @@ public partial class ItemsTest : TestBase
         PowerRules power = PowerRules.LoadDirectory(DataPaths.Items, _items);
         JsonNode slice = JsonNode.Parse(File.ReadAllText(Path.Combine(DataPaths.Repo, "prototypes", "slice", "data", "slice.json")), documentOptions: DataJson.Options);
         // A range (scanner reach, warp and fold reach); anything else a device gives, by its function.
+        var scopes = new[] { "zone", "world", "system" };
         double Range(BlockType t) => t.Function switch
         {
             "scanner" => (double)slice["scanners"][t.Id],
             "warp-drive" or "fold-drive" => power.Drives[t.Function].Reach[t.Id],
+            "comms" => Array.IndexOf(scopes, (string)slice["comms"][t.Id]["scope"]) + 1, // a scope, not a distance: each tier's is wider
             _ => 0,
         };
+        JsonNode Working(BlockType t) => slice["working"][t.Id];
         double Output(BlockType t) => t.Function switch
         {
             "thruster" => t.Thrust, "generator" or "solar" => t.Power, "container" => t.Storage, "gyro" => t.Torque, "hover" => t.Lift,
-            "life-support" => t.Air, "constructor" => _items.Machines.ForBlock(t.Id).Speed, "shield" => power.Shields[t.Id].Hp,
+            "life-support" => t.Air, "constructor" => _items.Machines.ForBlock(t.Id).Speed, "shield" => power.Shields[t.Id].Hp, "capacitor" => t.Charge,
+            _ when Working(t) is JsonNode w => (double)(w["rate"] ?? w["wear"]), // a working part's: how fast it digs or mows
             _ => 0,
         };
         static bool Close(double got, double want) => Math.Abs(got - want) <= 0.01 * Math.Abs(want); // the table rounds to three or four figures
         static double Per(double v, BlockType t) => v / t.Cells;
 
-        var ladders = _blocks.Types.Skip(1).Select(t => (Type: t, Match: Regex.Match(t.Id, @"^(.+)-t(\d+)$"))).Where(x => x.Match.Success)
-            .GroupBy(x => x.Match.Groups[1].Value, x => (Tier: int.Parse(x.Match.Groups[2].Value), x.Type)).ToList();
-        foreach (var ladder in ladders)
+        // Each ladder from the data: its T1, then each tier whose unlock hangs on the tier below.
+        static int Tier(BlockType t) => Regex.Match(t.Id, @"-t(\d+)$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+        var tiered = _blocks.Types.Skip(1).Where(t => Tier(t) > 0).ToList();
+        BlockType Below(BlockType t) => _items.Blocks.TryGet(t.Id, out BlockBill b) && b.Unlock?.Parent is string up
+            ? tiered.FirstOrDefault(lo => _items.Blocks.TryGet(lo.Id, out BlockBill l) && l.Item?.Id == up && Tier(lo) == Tier(t) - 1) : null;
+        var ladders = tiered.Where(t => Tier(t) == 1).Select(t1 =>
         {
-            var rungs = ladder.OrderBy(r => r.Tier).ToList();
-            Check(rungs.Select(r => r.Tier).SequenceEqual(Enumerable.Range(1, rungs.Count)) && rungs.All(r => Output(r.Type) > 0 || Range(r.Type) > 0),
-                $"{ladder.Key}: tiers 1 to {rungs.Count}, each with an output or a range");
+            var rungs = new List<BlockType> { t1 };
+            while (tiered.FirstOrDefault(t => Below(t) == rungs[^1]) is BlockType next) rungs.Add(next);
+            return rungs;
+        }).ToList();
+        var stray = tiered.Except(ladders.SelectMany(l => l)).Select(t => t.Id).ToList();
+        Check(stray.Count == 0, $"every tier is on a ladder: its unlock hangs on the tier below ({ladders.Count} ladders{(stray.Count > 0 ? "; not " + string.Join(", ", stray) : "")})");
+        foreach (List<BlockType> rungs in ladders)
+        {
+            bool working = Working(rungs[0]) != null;
+            Check(rungs.All(r => Output(r) > 0 || Range(r) > 0), $"{string.Join(" > ", rungs.Select(r => r.Id))}: each with an output or a range");
             for (int i = 1; i < rungs.Count; i++)
             {
-                BlockType lo = rungs[i - 1].Type, hi = rungs[i].Type;
+                BlockType lo = rungs[i - 1], hi = rungs[i];
                 bool range = Range(lo) > 0;
-                bool output = range ? Close(Range(hi), Range(lo) * 2.5) : Close(Per(Output(hi), hi), Per(Output(lo), lo) * 1.25);
+                bool output = working ? Close(Output(hi), Output(lo) * 2.5) : range ? (lo.Function == "comms" ? Range(hi) > Range(lo) : Close(Range(hi), Range(lo) * 2.5))
+                    : Close(Per(Output(hi), hi), Per(Output(lo), lo) * 1.25);
                 bool recharge = hi.Function != "shield" || Close(Per(power.Shields[hi.Id].Recharge, hi), Per(power.Shields[lo.Id].Recharge, lo) * 1.25);
                 bool mass = Close(Per(hi.Mass, hi), Per(lo.Mass, lo) * 0.9);
-                bool draw = lo.Power >= 0 && hi.Power >= 0 || Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9);
-                Check(hi.Cells > lo.Cells && output && recharge && mass && draw,
-                    $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
-                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} (x0.9 where it draws)");
+                bool draw = lo.Power >= 0 && hi.Power >= 0 || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
+                Check((working || hi.Cells > lo.Cells) && output && recharge && mass && draw,
+                    $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(working ? $"output {Output(lo):G4} to {Output(hi):G4} (x2.5)" : range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5, a comms' scope wider)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
+                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} (x0.9 where it draws)")}");
             }
         }
         // A force field has no size ladder: its tier sets the strength it holds and how fast it grows back, 2.5 times a tier.

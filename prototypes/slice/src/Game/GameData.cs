@@ -68,9 +68,7 @@ public sealed class GameData
         var decoLibrary = GalHack.Items.DecoCatalogue.LoadDirectory(SharedPath("Items", "data"));
         decoLibrary.AddBillsTo(items);
         decoLibrary.AddUniversalBlockTo(items);
-        var catalogue = GalHack.Items.Bridge.BuildingBridge.LoadCatalogue(Proto("building", "data"),
-            new[] { Proto("physics-sandbox", "data", "vessel-parts.json"), SharedPath("Items", "data", "building-parts.json") },
-            new[] { SharedPath("Items", "data", "building-materials.json") });
+        var catalogue = Catalogue.LoadGameFrom(Path.GetFullPath(Path.Combine(PrototypesRoot, "..")));
         // Block items are named after building's blocks: "Steel block (large)".
         GalHack.Items.Bridge.BuildingBridge.NameBlockItems(items, catalogue);
         return new GameData(survival)

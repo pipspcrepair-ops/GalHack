@@ -25,7 +25,7 @@ public partial class Game
     public bool InComms(Vessel v, SurfaceZone zone, Vector3 at) => v.Comms switch
     {
         null => false,
-        { Rank: 0 } c => v.Zone == zone && v.Body.WorldPosition.ToGodot().DistanceTo(at) <= c.Metres,
+        { Rank: 0 } c => v.Zone == zone && zone.NearestCopy(v.Body.WorldPosition.ToGodot(), at).DistanceTo(at) <= c.Metres, // round the wrapped map
         { Rank: 1 } => WorldOf(v.Zone) is { } w && w == WorldOf(zone),
         _ => Worlds?.SystemOf(v.Zone) is { } s && s == Worlds.SystemOf(zone),
     };

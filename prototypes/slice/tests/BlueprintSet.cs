@@ -57,7 +57,7 @@ public static partial class BlueprintSet
         foreach (var (t, count) in tiers)
         {
             var undo = new List<(Int3 At, List<(Int3 At, Block Block)> Took)>();
-            while (undo.Count < count && Place(s, t) is { } put) undo.Add(put);
+            while (undo.Count < count && Place(s, t, d.Bays) is { } put) undo.Add(put);
             if (undo.Count == count) return;
             foreach (var (at, took) in Enumerable.Reverse(undo)) Restore(s, at, took); // (no room for so many: the next tier)
         }
@@ -65,14 +65,15 @@ public static partial class BlueprintSet
 
     /// <summary>
     /// One capacitor put down: standing on armour or a machine, or hung under one (never a jet, a plate, a leg, a lamp, a door or a
-    /// seat), clear of doors, stairs, chairs and exhaust lines, in the place of hull armour no one stands on (as machines sit in a
+    /// seat), clear of doors, stairs, chairs, exhaust lines and the design's bays, in the place of hull armour no one stands on (as machines sit in a
     /// hull, adding next to no mass) where it can, else in open air no one walks or stands in; nearest over where its lift acts (a
     /// base's core), low and lying flat where it can; joined to the core, and leaving no machine, locker or chair shut in a room no
     /// one walks to. Its anchor and the armour it took the place of, or null.
     /// </summary>
-    static (Int3 At, List<(Int3 At, Block Block)> Took)? Place(Structure s, BlockType t)
+    static (Int3 At, List<(Int3 At, Block Block)> Took)? Place(Structure s, BlockType t, IEnumerable<Int3> bays)
     {
         HashSet<Int3> keep = Designer.Keep(s);
+        keep.UnionWith(bays);
         var walk = new WalkGrid(s);
         HashSet<Int3> shut = walk.Shut();
         var walked = walk.Reached.ToLookup(n => (n.X, n.Z), n => n.H);

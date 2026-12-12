@@ -38,14 +38,7 @@ public partial class BuildTest
     /// <summary>Each type in each of its styles (A, the type itself, first).</summary>
     static IEnumerable<BlockType> Looks(IEnumerable<BlockType> types) => types.SelectMany(t => t.Styles ?? new[] { t });
 
-    static Catalogue _all;
-
-    /// <summary>Every component the game builds: building's own and, as the slice loads them, the sandbox's vessel parts and the items' building parts.</summary>
-    static Catalogue All => _all ??= Catalogue.Load(name => GameData.ReadText($"{GameData.DataDir}/{name}"),
-        System.IO.File.ReadAllText(Godot.ProjectSettings.GlobalizePath("res://../physics-sandbox/data/vessel-parts.json")),
-        System.IO.File.ReadAllText(Godot.ProjectSettings.GlobalizePath("res://../../shared/Items/data/building-parts.json")));
-
-    static IEnumerable<BlockType> AllDevices => All.Types.Skip(1).Where(t => !t.IsArmor);
+    static IEnumerable<BlockType> AllDevices => GameData.Catalogue.Types.Skip(1).Where(t => !t.IsArmor);
 
     /// <summary>A display: a window in a face, or a lit screen showing a symbol.</summary>
     static bool IsDisplay(Part p) => p.Window || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None };
@@ -135,7 +128,7 @@ public partial class BuildTest
     /// </summary>
     void TestFlush()
     {
-        Catalogue all = All;
+        Catalogue all = GameData.Catalogue;
         BlockType steel = all.Type("iron-plated");
         var wrong = new List<string>();
         int cases = 0;
@@ -304,8 +297,8 @@ public partial class BuildTest
         Check(steps.Take(14).Zip(steps.Skip(1).Take(13)).All(p => p.Second >= p.First - 1e-9) && Math.Abs(steps[12] - 0.1) < 1e-6 && steps[15] > 0.05 && steps[30] < 1e-9
               && steps.Skip(15).Take(12).Zip(steps.Skip(16).Take(12)).All(p => p.Second <= p.First + 1e-9),
             $"held, it spins up to full in a second; let go, it coasts down to still over a second and a half, its clock never jumping (steps {string.Join(" ", steps.Select(d => d.ToString("F2")))})");
-        var rig = new Structure(All);
-        BlockType drill = All.Type("drill-t1");
+        var rig = new Structure(_cat);
+        BlockType drill = _cat.Type("drill-t1");
         rig.Set(Int3.Zero, Building.Make(rig, drill));
         ChunkMeshData drawn = ChunkMesher.Build(rig, Int3.Zero);
         bool own = drawn.Own.TryGetValue(Int3.Zero, out MeshBuffers bits) && bits.Move1.Count > 0 && Enumerable.Range(0, bits.Move1.Count / 4).All(i => bits.Move1[i * 4 + 3] > BlockMaterials.SpoolMark / 2)
@@ -318,7 +311,7 @@ public partial class BuildTest
 
     /// <summary>
     /// Every moving piece of the looks swept through its whole turn or stroke on the block's true size, as the shader moves it (an
-    /// aimed piece through every bearing and its pitch from least to most): how many, and each look that leaves its box and where.
+    /// aimed piece, or one riding it, through every bearing and its pitch from least to most): how many, and each look that leaves its box and where.
     /// </summary>
     static (int Swept, List<string> Outside) Sweep(IEnumerable<BlockType> looks)
     {
@@ -330,20 +323,14 @@ public partial class BuildTest
             Aiming? aim = Aiming.Of(t);
             foreach (Part p in t.Parts.Concat(t.Detail).Where(p => p.Motion is { Kind: not MotionKind.Pulse }))
             {
-                PartMotion m = p.Motion.Value with { Pivot = p.Motion.Value.Pivot * size };
-                bool aimed = m.Kind is MotionKind.Yaw or MotionKind.Pitch;
+                bool aimed = p.Motion.Value.AimedBy > 0;
                 swept++;
                 for (int k = 0; k < (aimed ? 32 * 9 : 32); k++)
                 {
                     float a = MathF.Tau * (k % 32) / 32, pitch = aimed ? aim.Value.Least + (aim.Value.Most - aim.Value.Least) * (k / 32) / 8f : 0f;
-                    foreach (N.Vector3 q in p.Polygons.SelectMany(g => g.Points).Select(x => x * size))
+                    foreach (N.Vector3 q in p.Polygons.SelectMany(g => g.Points))
                     {
-                        N.Vector3 at = m.Kind switch
-                        {
-                            MotionKind.Spin => m.Pivot + N.Vector3.Transform(q - m.Pivot, N.Quaternion.CreateFromAxisAngle(m.Axis, a)),
-                            MotionKind.Yaw or MotionKind.Pitch => m.Aimed(q, aim.Value.Yaw.Axis, a, pitch),
-                            _ => q + m.Axis * size * MathF.Sin(a),
-                        };
+                        N.Vector3 at = Posed(p.Motion, aim, size, q, a, a, pitch);
                         if (MathF.Abs(at.X) > half.X || MathF.Abs(at.Y) > half.Y || MathF.Abs(at.Z) > half.Z) { outside.Add($"{Named(t)} at {a:F2}{(aimed ? $", pitch {pitch * 180 / MathF.PI:F0}°" : "")}"); goto next; }
                     }
                 }
@@ -351,6 +338,134 @@ public partial class BuildTest
             }
         }
         return (swept, outside);
+    }
+
+    /// <summary>
+    /// A point of a piece (box units) in its block's own metres, where its motion has it: turned <paramref name="a"/> round its spin or
+    /// along its slide, then, aimed or riding an aimed piece, by its block's aim, as the shader moves it.
+    /// </summary>
+    static N.Vector3 Posed(PartMotion? motion, Aiming? aim, N.Vector3 size, N.Vector3 q, float a, float yaw, float pitch)
+    {
+        q *= size;
+        if (motion is not PartMotion m) return q;
+        N.Vector3 o = m.Pivot * size;
+        q = m.Kind switch
+        {
+            MotionKind.Spin => o + N.Vector3.Transform(q - o, N.Quaternion.CreateFromAxisAngle(m.Axis, a)),
+            MotionKind.Slide => q + m.Axis * size * MathF.Sin(a),
+            _ => q,
+        };
+        return m.AimedBy > 0 ? aim.Value.Turn(m, q, size, yaw, pitch) : q;
+    }
+
+    /// <summary>
+    /// The looks' pieces that move apart (a still piece and a moving one, a turret's head and its barrels, a rotary and its cradle)
+    /// at every pose, every 22.5° of bearing, five turns of a spin and seven pitches from least to most: no pair passes into each other deeper than
+    /// <paramref name="gap"/> metres (a piece may ride on its bearing: a turntable on its race, a trunnion's ends on the slot's walls).
+    /// A piece is a part's polygons that share corners (so convex); decals lie on their pieces and are left aside. Each look and pose where two meet.
+    /// </summary>
+    static List<string> Meets(IEnumerable<BlockType> looks, float gap = 0.002f)
+    {
+        var met = new List<string>();
+        foreach (BlockType t in looks)
+        {
+            N.Vector3 size = t.Size.ToVector3();
+            Aiming? aim = Aiming.Of(t);
+            var pieces = t.Parts.Concat(t.Detail).SelectMany(p => Pieces(p).Select(g => (Motion: p.Motion is { Kind: not MotionKind.Pulse } m ? m : (PartMotion?)null, Faces: g))).ToList();
+            if (pieces.Select(x => x.Motion).Distinct().Count() < 2) continue;
+            bool spins = pieces.Any(x => x.Motion is { Kind: MotionKind.Spin or MotionKind.Slide });
+            int yaws = aim != null ? 16 : 1, pitches = aim != null ? 7 : 1, turns = spins ? 5 : 1; // five turns: never a rotary's symmetry
+            for (int pose = 0; pose < yaws * pitches * turns; pose++)
+            {
+                float yaw = MathF.Tau * (pose % yaws) / yaws, a = MathF.Tau * (pose / yaws / pitches) / turns,
+                    pitch = aim == null ? 0f : aim.Value.Least + (aim.Value.Most - aim.Value.Least) * (pose / yaws % pitches) / (pitches - 1f);
+                var posed = pieces.Select(x => x.Faces.Select(f => f.Select(q => Posed(x.Motion, aim, size, q, a, yaw, pitch)).ToArray()).ToArray()).ToArray();
+                var boxes = posed.Select(f => (Lo: f.SelectMany(v => v).Aggregate(N.Vector3.Min), Hi: f.SelectMany(v => v).Aggregate(N.Vector3.Max))).ToArray();
+                for (int i = 0; i < pieces.Count; i++)
+                    for (int j = i + 1; j < pieces.Count; j++)
+                    {
+                        if (Equals(pieces[i].Motion, pieces[j].Motion)) continue;
+                        var (li, hi) = boxes[i];
+                        var (lj, hj) = boxes[j];
+                        if (li.X > hj.X + gap || lj.X > hi.X + gap || li.Y > hj.Y + gap || lj.Y > hi.Y + gap || li.Z > hj.Z + gap || lj.Z > hi.Z + gap) continue;
+                        if (Apart(posed[i], posed[j], gap)) continue;
+                        met.Add($"{Named(t)} at bearing {yaw * 180 / MathF.PI:F0}°, pitch {pitch * 180 / MathF.PI:F0}°, turn {a * 180 / MathF.PI:F0}°: " +
+                                $"{(pieces[i].Motion?.Kind.ToString() ?? "still")} piece round {(li + hi) / 2:F2} meets {(pieces[j].Motion?.Kind.ToString() ?? "still")} piece round {(lj + hj) / 2:F2}");
+                        goto nextLook;
+                    }
+            }
+            nextLook:;
+        }
+        return met;
+    }
+
+    /// <summary>A part's pieces: its polygons gathered where they share a corner, each piece's faces as corner lists; flat ones (decals) left out.</summary>
+    static List<N.Vector3[][]> Pieces(Part p)
+    {
+        int n = p.Polygons.Count;
+        var root = Enumerable.Range(0, n).ToArray();
+        int Find(int i) => root[i] == i ? i : root[i] = Find(root[i]);
+        var seen = new Dictionary<(int, int, int), int>();
+        for (int i = 0; i < n; i++)
+            foreach (N.Vector3 v in p.Polygons[i].Points)
+            {
+                var key = ((int)MathF.Round(v.X * 1e4f), (int)MathF.Round(v.Y * 1e4f), (int)MathF.Round(v.Z * 1e4f));
+                if (seen.TryGetValue(key, out int other)) root[Find(i)] = Find(other);
+                else seen[key] = i;
+            }
+        return Enumerable.Range(0, n).GroupBy(Find).Select(g => g.Select(i => p.Polygons[i].Points).ToArray())
+            .Where(faces =>
+            {
+                N.Vector3 o = faces[0][0], normal = Newell(faces[0]);
+                return faces.SelectMany(f => f).Any(v => MathF.Abs(N.Vector3.Dot(normal, v - o)) > 1e-4f);
+            }).ToList();
+    }
+
+    /// <summary>A polygon's unit normal by Newell's sum (either way round).</summary>
+    static N.Vector3 Newell(N.Vector3[] f)
+    {
+        N.Vector3 n = N.Vector3.Zero;
+        for (int i = 0; i < f.Length; i++) n += N.Vector3.Cross(f[i], f[(i + 1) % f.Length]);
+        return n.LengthSquared() < 1e-20f ? N.Vector3.UnitY : N.Vector3.Normalize(n);
+    }
+
+    /// <summary>
+    /// Do two convex pieces pass into each other no deeper than <paramref name="gap"/>: some axis (a face's normal of either, or across an
+    /// edge of each) on which their spans overlap by no more than it (the separating axis test).
+    /// </summary>
+    static bool Apart(N.Vector3[][] a, N.Vector3[][] b, float gap)
+    {
+        var pa = a.SelectMany(f => f).ToArray();
+        var pb = b.SelectMany(f => f).ToArray();
+        static List<N.Vector3> Edges(N.Vector3[][] faces)
+        {
+            var d = new List<N.Vector3>();
+            foreach (N.Vector3[] f in faces)
+                for (int i = 0; i < f.Length; i++)
+                {
+                    N.Vector3 e = f[(i + 1) % f.Length] - f[i];
+                    if (e.LengthSquared() < 1e-12f) continue;
+                    e = N.Vector3.Normalize(e);
+                    if (!d.Any(x => MathF.Abs(N.Vector3.Dot(x, e)) > 0.9999f)) d.Add(e);
+                }
+            return d;
+        }
+        var axes = a.Concat(b).Select(Newell).ToList();
+        List<N.Vector3> ea = Edges(a), eb = Edges(b);
+        foreach (N.Vector3 x in ea)
+            foreach (N.Vector3 y in eb)
+            {
+                N.Vector3 c = N.Vector3.Cross(x, y);
+                if (c.LengthSquared() > 1e-8f) axes.Add(N.Vector3.Normalize(c));
+            }
+        foreach (N.Vector3 n in axes)
+        {
+            float loA = float.MaxValue, hiA = float.MinValue, loB = float.MaxValue, hiB = float.MinValue;
+            foreach (N.Vector3 v in pa) { float t = N.Vector3.Dot(n, v); loA = MathF.Min(loA, t); hiA = MathF.Max(hiA, t); }
+            foreach (N.Vector3 v in pb) { float t = N.Vector3.Dot(n, v); loB = MathF.Min(loB, t); hiB = MathF.Max(hiB, t); }
+            if (loB - hiA >= -gap || loA - hiB >= -gap) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -395,20 +510,24 @@ public partial class BuildTest
         Check(reach.Count == 0, $"each turret yaws and pitches, its barrels' reach from the pivot at most half its footprint ({string.Join(", ", reach)})");
         var (swept, outside) = Sweep(turrets);
         Check(swept >= turrets.Count * 2 && outside.Count == 0, $"every turret's head and barrels stay inside its box at every bearing and pitch: {swept} pieces ({string.Join(", ", outside.Distinct().Take(10))})");
+        var met = Meets(weapons);
+        Check(met.Count == 0, $"no piece of a weapon meets another that moves apart from it, at any bearing, pitch or spin: barrels swing up through the head's slot ({string.Join("; ", met.Take(6))})");
 
-        BlockType gatling = All.Type("gun-gatling");
-        Check(Spooling.Of(gatling) == new Spool(1f, 1.5f) && weapons.Where(t => t != gatling).All(t => Spooling.Of(t) == null),
-            "the gatling's barrels spin up in a second and down in a second and a half with use; no other weapon spins");
+        BlockType gatling = _cat.Type("gun-gatling");
+        var rotary = new[] { gatling, _cat.Type("turret-minigun") };
+        Check(rotary.All(t => Spooling.Of(t) == new Spool(1f, 1.5f)) && weapons.Except(rotary).All(t => Spooling.Of(t) == null)
+              && rotary[1].Parts.Concat(rotary[1].Detail).Any(p => p.Motion is { Kind: MotionKind.Spin, Rides: MotionKind.Pitch }),
+            "the gatling's and the minigun's barrels spin up in a second and down in a second and a half with use, the minigun's riding its pitch; no other weapon spins");
 
         // Drawn apart and aimed by the shader: a turret's head and barrels are drawn as an instance of their own, by the block's aim.
-        var rig = new Structure(All);
-        BlockType minigun = All.Type("turret-minigun");
+        var rig = new Structure(_cat);
+        BlockType minigun = _cat.Type("turret-minigun");
         Int3 at = new(1, 1, 1);
         for (int x = 0; x <= 4; x++)
-            for (int z = 0; z <= 4; z++) rig.Set(new Int3(x, 0, z), Building.Make(rig, All.Type("iron-plated")));
+            for (int z = 0; z <= 4; z++) rig.Set(new Int3(x, 0, z), Building.Make(rig, _cat.Type("iron-plated")));
         rig.Set(at, Building.Make(rig, minigun));
         ChunkMeshData drawn = ChunkMesher.Build(rig, Int3.Zero);
-        bool apart = drawn.Own.TryGetValue(at, out MeshBuffers head) && head.AimAxis is Godot.Vector3 up && up.IsEqualApprox(Godot.Vector3.Up)
+        bool apart = drawn.Own.TryGetValue(at, out MeshBuffers head) && head.Aim is var (_, up, across) && up.IsEqualApprox(Godot.Vector3.Up) && MathF.Abs(across.Y) < 1e-4f
             && Enumerable.Range(0, head.Move1.Count / 4).All(i => head.Move1[i * 4 + 3] >= BlockMaterials.AimMark);
         Check(apart, "a turret's head and barrels are drawn apart, turned by its aim about its block's up");
         bool level = rig.AimOf(at) == (0f, 0f), aimed = rig.Aim(at, 1f, 0.5f) && rig.AimOf(at) is var (yw, pi) && MathF.Abs(yw - 1f) < 1e-5f && MathF.Abs(pi - 0.5f) < 1e-5f;
@@ -419,7 +538,7 @@ public partial class BuildTest
             "it starts level on its zero bearing, takes an aim, and parks its barrels low while switched off, keeping its bearing");
 
         // Its clear arc: never into its own structure. A wall beside it blocks the low bearings that way, not the sky.
-        for (int y = 1; y <= 2; y++) rig.Set(new Int3(4, y, 2), Building.Make(rig, All.Type("iron-plated")));
+        for (int y = 1; y <= 2; y++) rig.Set(new Int3(4, y, 2), Building.Make(rig, _cat.Type("iron-plated")));
         on.Flags &= ~BlockFlags.Off;
         rig.Set(at, on);
         var arc = Arcs.Arc(rig, at, rig.Get(at));
@@ -429,11 +548,11 @@ public partial class BuildTest
             $"its clear arc keeps out of its own structure: {blocked} of {arc.Count} directions blocked, all low toward the wall beside it; it refuses an aim into it");
 
         // A fixed gun's line of fire runs clear of its structure, or it is blocked.
-        var line = new Structure(All);
-        for (int z = -4; z <= 4; z++) line.Set(new Int3(0, -1, z), Building.Make(line, All.Type("iron-plated")));
+        var line = new Structure(_cat);
+        for (int z = -4; z <= 4; z++) line.Set(new Int3(0, -1, z), Building.Make(line, _cat.Type("iron-plated")));
         line.Set(new Int3(0, 0, 0), Building.Make(line, gatling));
         bool clear = Arcs.LineOfFire(line, Int3.Zero, line.Get(Int3.Zero));
-        line.Set(new Int3(0, 0, -2), Building.Make(line, All.Type("iron-plated")));
+        line.Set(new Int3(0, 0, -2), Building.Make(line, _cat.Type("iron-plated")));
         Check(clear && !Arcs.LineOfFire(line, Int3.Zero, line.Get(Int3.Zero)), "a fixed gun's line of fire is clear ahead of it, and blocked by a block of its own in front of its muzzle");
     }
 

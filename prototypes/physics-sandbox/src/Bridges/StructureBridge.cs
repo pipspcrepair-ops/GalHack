@@ -18,13 +18,6 @@ namespace PhysicsSandbox.Bridges;
 /// </summary>
 public static class StructureBridge
 {
-    /// <summary>
-    /// Loads building's catalogue from where it lives, with the sandbox's vessel parts (gyros,
-    /// hover pads, landing legs), and any other parts files given, appended to its components. Nothing is copied.
-    /// </summary>
-    public static Catalogue LoadCatalogue(string buildingData, params string[] partFiles) =>
-        Catalogue.Load(name => File.ReadAllText(Path.Combine(buildingData, name)), partFiles.Select(File.ReadAllText).ToArray());
-
     public static Structure LoadBlueprint(string path, Catalogue catalogue)
     {
         Structure s = Blueprint.Load(File.ReadAllText(path), catalogue, out List<string> errors);

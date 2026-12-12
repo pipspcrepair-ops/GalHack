@@ -113,7 +113,8 @@ public static class Rooms
                     queue.Enqueue(n);
                 }
             }
-            if (cells.All(grid.IsOccupied)) continue;
+            // Outside air inside blocks only (a turret's head, open to the sky through its own shape) is no room either.
+            if (cells.All(grid.HasBlock)) continue;
             var room = new Room { Sealed = false };
             foreach (int c in cells) room.Cells.Add(grid.CellOf(c));
             FindLeaks(grid, label, Outside, cells, room);
@@ -293,6 +294,9 @@ public static class Rooms
 
         /// <summary>A block's shape takes this cell's air: it seals some face. A chair or ladder seals none and leaves room for a person.</summary>
         public bool IsOccupied(int i) => _occupied[i] && _seal[i] != 0;
+
+        /// <summary>A block fills this cell, sealing or not.</summary>
+        public bool HasBlock(int i) => _occupied[i];
 
         public int Neighbour(int i, int d)
         {

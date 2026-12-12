@@ -1,8 +1,8 @@
-# Lancer 07: building's example ship, on building's own parts. A sealed iron cabin 6 m wide,
+# Lancer 07: building's example ship. A sealed iron cabin 6 m wide,
 # 3 m floor to ceiling and 8 m long, two command chairs behind the glazed nose, a door each side up
 # a step; behind its back wall four lockers, two generators and their fuel; three mains, two retros,
-# side jets, four lift jets and two down jets; no weapon (the weapons are the shared parts'). It turns at the game's floor
-# rate and rests on its keel: building has no gyros and no pads.
+# side jets, four lift jets, two down jets and a minigun turret on the roof. It turns at the game's floor
+# rate and rests on its keel: no gyros and no pads.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
 # block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
@@ -180,3 +180,4 @@ block -3..2 3 1 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 3 3 1 iron-plated paint=hull
 block -4..3 3 2 iron-plated paint=hull
 block -1..0 3 5 thruster-t1 rot=+z-y
+block -2 4 -4 turret-minigun

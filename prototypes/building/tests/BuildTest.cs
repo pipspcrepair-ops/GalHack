@@ -472,13 +472,16 @@ public partial class BuildTest : Node
         TestPaintOverPlating();
     }
 
+    /// <summary>The six plated surfaces, bare polymer first.</summary>
+    static readonly string[] Platings = { "base-block", "iron-plated", "hardened-plated", "combat-plated", "concrete-plated", "precursor-plated" };
+
     /// <summary>
     /// Paint is a coat: the same paint on two platings gives two different faces, each still carrying its
     /// plating's surface (the bits the shader draws the plates from), and the paint never picks a surface.
     /// </summary>
     void TestPaintOverPlating()
     {
-        Catalogue cat = PlatingKit.WithPrecursor();
+        Catalogue cat = GameData.Catalogue;
         var s = new Structure(cat);
         var paints = new[] { Paint.Solid(0xe9dfc4), Paint.Solid(0x2b2d42), Paint.Solid(0x0a9396).WithPattern(Pattern.Stripes, 0xe9dfc4) };
         int Surface(FaceLook l) => ((l.Flags >> BlockMaterials.MetalShift) & 3) | (((l.Flags >> BlockMaterials.WearShift) & 3) << 2) | (((l.Flags >> BlockMaterials.TextureShift) & 3) << 4);
@@ -486,15 +489,15 @@ public partial class BuildTest : Node
         foreach (Paint paint in paints)
         {
             var looks = new List<FaceLook>();
-            for (int i = 0; i < PlatingKit.Platings.Length; i++)
+            for (int i = 0; i < Platings.Length; i++)
             {
                 var at = new Int3(i, 0, 0);
-                s.Set(at, Building.Make(s, cat.Type(PlatingKit.Platings[i])));
+                s.Set(at, Building.Make(s, cat.Type(Platings[i])));
                 FaceLook bare = ChunkMesher.Look(s, s.Get(at), Dir.PosZ, PartStyle.Body, 0);
                 Building.PaintFace(s, at, Dir.PosZ, paint);
                 FaceLook coat = ChunkMesher.Look(s, s.Get(at), Dir.PosZ, PartStyle.Body, 0);
                 Check(Surface(coat) == Surface(bare) && ((coat.Flags >> BlockMaterials.TextureShift) & 3) == 0,
-                    $"{PlatingKit.Platings[i]} under paint {Paint.Hex(paint.Base)} keeps its own surface");
+                    $"{Platings[i]} under paint {Paint.Hex(paint.Base)} keeps its own surface");
                 looks.Add(coat);
                 if (paint == paints[0]) surfaces.Add(Surface(bare));
             }
@@ -619,7 +622,8 @@ public partial class BuildTest : Node
         GD.Print($"      {ship.Name}: {ship.Count} blocks, {st.Mass:0} t, " +
                  $"{st.Thrusters} thrusters, {st.Generators} generators, {st.Containers} containers, " +
                  $"{rooms.Sealed.Count()} sealed rooms, {rooms.Leaking.Count()} leaking");
-        Check(rooms.Sealed.Any() && !rooms.Leaking.Any(), "the example ship's cabin is sealed");
+        Room leak = rooms.Leaking.FirstOrDefault();
+        Check(rooms.Sealed.Any() && leak == null, $"the example ship's cabin is sealed{(leak != null ? $" (a pocket of {leak.Cells.Count} cells such as {leak.Cells[0]} leaks at {string.Join(", ", leak.Leaks.Take(3))})" : "")}");
         Check(ship.Blocks().Any(b => ship.TypeOf(b.block).IsCommandChair) && st.Thrusters > 0 && st.Generators > 0 && st.Containers > 0,
             "it has a cockpit, thrusters, a generator and containers");
 
@@ -722,7 +726,6 @@ public partial class BuildTest : Node
                     if (floored + 1 != 0 || z != 0) s.Set(new Int3(floored + 1, 0, z), Block(s, _steel));
         }
 
-        Orientations.TryParse("+z+y", out int backDown); // wall-mounted parts (light, ladder) hang from their back
         int x0 = 1, placedOk = 0, tried = 0;
         var unplaced = new List<string>();
         foreach (BlockType t in _cat.Types.Skip(1))
@@ -730,9 +733,10 @@ public partial class BuildTest : Node
             if (t.IsCore) continue; // the one core is already in the floor
             foreach (ShapeDef shape in t.IsArmor ? _cat.Shapes : new ShapeDef[] { null })
             {
-                // A shape stands on whichever of its faces reaches the floor (a beam on its end).
-                int rot = t.IsArmor ? Enumerable.Range(0, Orientations.Count).FirstOrDefault(r => shape.Face(Orientations.ToLocal(r, Dir.NegY)) != Coverage.None)
-                    : BlockType.Has(t.AttachFaces, Dir.NegY) ? 0 : backDown;
+                // A shape stands on whichever of its faces reaches the floor (a beam on its end), a part on a face it attaches by
+                // (a light or ladder hangs from its back, a hover pad or landing gear from its top).
+                int rot = Enumerable.Range(0, Orientations.Count).FirstOrDefault(r => t.IsArmor ? shape.Face(Orientations.ToLocal(r, Dir.NegY)) != Coverage.None
+                    : BlockType.Has(t.AttachFaces, Orientations.ToLocal(r, Dir.NegY)));
                 tried++;
                 var (lo, hi) = Footprint.Box(t, rot);
                 Floor(x0 + hi.X - lo.X + 1); // the floor runs on as far as the row goes

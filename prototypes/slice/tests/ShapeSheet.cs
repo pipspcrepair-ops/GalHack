@@ -173,8 +173,8 @@ public partial class ShapeSheet : Node
             var shot = new Image[2];
             for (int f = 0; f < (_moving ? 2 : 1); f++)
             {
-                // On the clock the shader moves by.
-                _label.Text = _moving ? $"{ids[i]}  {(f == 0 ? "t" : $"t + {gap:F2} s")}" : ids[i];
+                // On the clock the shader moves by; one label on both frames, so the difference panel shows only what moved.
+                _label.Text = _moving ? $"{ids[i]}  t, t + {gap:F2} s" : ids[i];
                 // A turret: level on its zero bearing, then swung round and its barrels at their highest.
                 if (_moving && Aiming.Of(look) is Aiming aim)
                 {
@@ -184,7 +184,7 @@ public partial class ShapeSheet : Node
                         m.SetInstanceShaderParameter("aim_yaw", yaw);
                         m.SetInstanceShaderParameter("aim_pitch", pitch);
                     }
-                    _label.Text = $"{ids[i]}  yaw {Mathf.RadToDeg(yaw):F0}°, pitch {Mathf.RadToDeg(pitch):F0}°";
+                    _label.Text = $"{ids[i]} yaw 126° pitch {Mathf.RadToDeg(aim.Most):F0}°"; // (short enough for the cell)
                 }
                 while (BlockMaterials.LampClock < start + f * gap) yield return 0;
                 yield return 0;
@@ -282,6 +282,7 @@ public partial class ShapeSheet : Node
         {
             ChunkMesher.Build(s, chunk, data);
             var mesh = new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data), MaterialOverride = greyed ? flat : null };
+            foreach (MeshBuffers own in data.Own.Values) BlockMaterials.SetAim(mesh, own);
             _model.AddChild(mesh);
             box = box?.Merge(mesh.GetAabb()) ?? mesh.GetAabb();
         }

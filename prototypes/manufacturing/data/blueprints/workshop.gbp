@@ -1,6 +1,6 @@
 # Workshop: the manufacturing prototype's base. A concrete hall 14 x 8 m and 4 m floor to
-# ceiling, a double door up a step; along the back wall a generator, the fabricator, four lockers,
-# the deconstructor, the blueprint factory and fuel; a command chair by the west wall. Two turrets on
+# ceiling, a double door up a step; along the back wall a generator, the fabricator, a locker,
+# the deconstructor, three lockers and fuel, and the blueprint factory; a command chair by the west wall. Two turrets on
 # the roof, a gatling and a rocket launcher on the roof firing out over the back wall, so the fabricator
 # has three kinds of ammo to keep stocked.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
@@ -62,9 +62,8 @@ block -7 1 -4 generator-t1
 block -6 1 -4 fabricator-t1
 block -4 1 -4 container-t1
 block -3 1 -4 decon
-block -1..0 1 -4 container-t1
-block 1 1 -4 factory
-block 2..3 1 -4 container-t1
+block -1..2 1 -4 container-t1
+block 3 1 -4 factory
 block 7 1 -4 concrete-plated paint=wall,inner,wall,wall,wall,wall
 block -8 1 -3 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block 7 1 -3 concrete-plated paint=wall,inner,wall,wall,wall,wall

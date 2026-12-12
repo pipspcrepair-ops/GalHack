@@ -203,7 +203,7 @@ public partial class StructureMesh : Node3D
             var part = new MeshInstance3D { Name = $"Spool{anchor.X}_{anchor.Y}_{anchor.Z}", Mesh = ChunkMesher.ToMesh(buffers), ProcessMode = ProcessModeEnum.Disabled };
             mesh.AddChild(part);
             if (!Powered) part.SetInstanceShaderParameter("powered", 0f);
-            if (buffers.AimAxis is Vector3 up) part.SetInstanceShaderParameter("aim_axis", up);
+            BlockMaterials.SetAim(part, buffers);
             _own[anchor] = part;
         }
         Fx?.Smoke(chunk, _scratch.Smoking);

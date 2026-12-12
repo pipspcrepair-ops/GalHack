@@ -34,9 +34,7 @@ public static class DataPaths
     public static DepositRules DepositRules => _deposits ??= GalHack.Items.Deposits.DepositRules.LoadDirectory(Items);
 
     /// <summary>Building's catalogue plus the vessel parts, production machines, guns and precursor armour.</summary>
-    public static Catalogue BlockCatalogue => _blocks ??= BuildingBridge.LoadCatalogue(BuildingData,
-        new List<string> { VesselParts, Path.Combine(Items, "building-parts.json") },
-        new List<string> { Path.Combine(Items, "building-materials.json") });
+    public static Catalogue BlockCatalogue => _blocks ??= Catalogue.LoadGameFrom(Repo);
 
     /// <summary>A blueprint by its file name here, or by a full path (<see cref="Slice"/>).</summary>
     public static Structure LoadBlueprint(string fileName)

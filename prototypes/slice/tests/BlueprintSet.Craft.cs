@@ -272,6 +272,19 @@ cargo pods holding eight Container T2s. Four Thruster T3 mains, two retros ahead
 Thruster T2 lift jets and side jets on the pods' flanks, two down jets, four pads.");
     }
 
+    /// <summary>
+    /// The clear height (cells) of a hangar that holds the Skiff: the Skiff standing on its longest legs, and a metre spare. (Its 10 m
+    /// width and 16 m depth hold the Skiff's 8 m and 12 m with more; the designer refuses one that wouldn't.)
+    /// </summary>
+    static int Hold(Catalogue cat)
+    {
+        Structure skiff = Blueprint.Load(Skiff(cat), cat, out _);
+        var (lo, hi) = skiff.Bounds();
+        float cell = skiff.Grid.CellSize, legs = skiff.Blocks().Select(b => skiff.TypeOf(b.block).LegLength).DefaultIfEmpty(0f).Max();
+        if ((hi.X - lo.X + 2) * cell > 10 || (hi.Z - lo.Z + 2) * cell > 16) throw new InvalidOperationException("the Frigate's hangar is too small for the Skiff");
+        return (int)MathF.Ceiling(((hi.Y - lo.Y + 1) * cell + legs + 1f) / cell);
+    }
+
     /// <summary>The Frigate: a small capital ship, two decks forward under a tapering bow and a hangar aft that takes the Skiff.</summary>
     static string Frigate(Catalogue cat)
     {
@@ -313,15 +326,17 @@ Thruster T2 lift jets and side jets on the pods' flanks, two down jets, four pad
             d.Face(P(-w, 1, z), P(w - 1, 1, z), Dir.NegY, keel).Face(P(-w, 6, z), P(w - 1, 6, z), Dir.PosY, roof);
         }
 
-        // The hangar aft: 10 m wide, 6 m clear and 16 m deep, open at the stern, its roof edges raked down to the sides.
-        d.Room(P(-5, 1, -3), P(4, 6, 12), Iron, hull, inner, deck);
-        d.Carve(P(-5, 1, 13), P(4, 6, 13));
-        d.Slope(P(-6, 7, -3), P(-6, 7, 12), Iron, roof, Dir.NegX).Slope(P(5, 7, -3), P(5, 7, 12), Iron, roof, Dir.PosX);
-        d.Slope(P(-5, 7, 13), P(4, 7, 13), Iron, roof, Dir.PosZ).Chamfer(P(-6, 0, 13), P(-6, 6, 13), Iron, hull, Dir.NegX, Dir.PosZ).Chamfer(P(5, 0, 13), P(5, 6, 13), Iron, hull, Dir.PosX, Dir.PosZ);
-        d.Fill(P(-6, 7, 13), P(-6, 7, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosZ)).Fill(P(5, 7, 13), P(5, 7, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosX));
-        d.Face(P(-6, 0, 13), P(5, 7, 13), Dir.PosZ, hazard);
+        // The hangar aft: 10 m wide and 16 m deep, its clear height by rule from the craft it holds (Hold: the Skiff on its legs, a
+        // metre spare), open at the stern, its roof (row top) edges raked down to the sides.
+        int clear = Hold(cat), top = clear + 1;
+        d.Room(P(-5, 1, -3), P(4, clear, 12), Iron, hull, inner, deck).Bay(P(-5, 1, -3), P(4, clear, 13));
+        d.Carve(P(-5, 1, 13), P(4, clear, 13));
+        d.Slope(P(-6, top, -3), P(-6, top, 12), Iron, roof, Dir.NegX).Slope(P(5, top, -3), P(5, top, 12), Iron, roof, Dir.PosX);
+        d.Slope(P(-5, top, 13), P(4, top, 13), Iron, roof, Dir.PosZ).Chamfer(P(-6, 0, 13), P(-6, clear, 13), Iron, hull, Dir.NegX, Dir.PosZ).Chamfer(P(5, 0, 13), P(5, clear, 13), Iron, hull, Dir.PosX, Dir.PosZ);
+        d.Fill(P(-6, top, 13), P(-6, top, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosZ)).Fill(P(5, top, 13), P(5, top, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosX));
+        d.Face(P(-6, 0, 13), P(5, top, 13), Dir.PosZ, hazard);
         // The bridge tower runs down to the hangar roof in a ramp.
-        d.Fill(P(-6, 8, -3), P(5, 8, -3), Iron, hull).Slope(P(-6, 9, -3), P(5, 9, -3), Iron, roof, Dir.PosZ).Slope(P(-6, 8, -2), P(5, 8, -2), Iron, roof, Dir.PosZ);
+        d.Fill(P(-6, top + 1, -3), P(5, top + 1, -3), Iron, hull).Slope(P(-6, top + 2, -3), P(5, top + 2, -3), Iron, roof, Dir.PosZ).Slope(P(-6, top + 1, -2), P(5, top + 1, -2), Iron, roof, Dir.PosZ);
 
         // The stair, 3 m wide and 5 m long, rises through the deck at its far end: the deck is open over all but its first
         // metre (and a 2 m apron before it), so a body is under no edge of it until it has risen to the opening's end.
@@ -370,16 +385,16 @@ Thruster T2 lift jets and side jets on the pods' flanks, two down jets, four pad
             d.Thruster("thruster-t2", P(8, 2, z), Dir.NegX);
         }
         foreach (var (x, y, z) in new[] { (-7, 0, -13), (5, 0, -13), (-8, 1, 1), (6, 1, 1) }) d.Thruster("thruster-t2", P(x, y, z), Dir.PosY);
-        foreach (var (x, y, z) in new[] { (-3, 11, -10), (1, 11, -10), (-3, 8, 6), (2, 8, 6) }) d.Thruster("thruster-t2", P(x, y, z), Dir.NegY);
+        foreach (var (x, y, z) in new[] { (-3, 11, -10), (1, 11, -10), (-3, top + 1, 6), (2, top + 1, 6) }) d.Thruster("thruster-t2", P(x, y, z), Dir.NegY);
         foreach (var (x, z) in new[] { (-8, -16), (7, -16), (-6, 10), (5, 10) }) d.Put("pad-t1", P(x, 0, z));
         d.Stairs(P(-1, 0, 14), Dir.NegZ, hull);
         d.Stairs(P(0, 0, 14), Dir.NegZ, hull);
         d.Lining(inner, deck);
         Bank(d);
-        return d.Text(@"Frigate: a small capital ship in iron. Forward, a bow that tapers to a glazed prow over two decks
+        return d.Text($@"Frigate: a small capital ship in iron. Forward, a bow that tapers to a glazed prow over two decks
 4 m floor to ceiling joined by a 3 m stair: the machine room below (generators, fuel, gyros,
-lockers) and the bridge above, two command chairs behind the brow. Aft, a hangar 10 m wide, 6 m
-clear and 16 m deep, open at the stern, that takes the Skiff; a double door from it into the
+lockers) and the bridge above, two command chairs behind the brow. Aft, a hangar 10 m wide, {clear} m
+clear and 16 m deep, open at the stern, that takes the Skiff on its legs; a double door from it into the
 machine room, a step up at its mouth. Rounded engine nacelles down both flanks; Thruster T3 mains and
 retros, Thruster T2 jets.");
     }

@@ -346,22 +346,42 @@ public sealed partial class Catalogue
     public BlockType Type(string id) => _typeById.TryGetValue(id, out var t) ? t : throw new KeyNotFoundException($"unknown block type '{id}'");
     public ShapeDef Shape(string id) => _shapeById.TryGetValue(id, out var s) ? s : throw new KeyNotFoundException($"unknown shape '{id}'");
 
-    /// <summary>Loads the four data files from a folder on disk (tools, servers, tests outside the engine).</summary>
-    public static Catalogue LoadDirectory(string dir) =>
-        Load(name => File.ReadAllText(Path.Combine(dir, name)));
+    /// <summary>Building's data folder, from the repository root.</summary>
+    public const string DataFolder = "prototypes/building/data";
 
     /// <summary>
-    /// Loads the catalogue through a file reader, so the engine can supply res:// files; <paramref name="moreComponents"/> are
-    /// further components files' text (the sandbox's vessel parts, the items' building parts), appended in order.
+    /// The game's one parts list, from the repository root, appended to building's own in this order: the vessel
+    /// parts (gyros, hover plates, landing gear) and the items' building parts (production machines, weapons).
     /// </summary>
-    public static Catalogue Load(Func<string, string> readFile, params string[] moreComponents)
+    public static readonly string[] PartsFiles = { "prototypes/physics-sandbox/data/vessel-parts.json", "shared/Items/data/building-parts.json" };
+
+    /// <summary>Plating building's materials don't have, from the repository root (precursor armour).</summary>
+    public static readonly string[] MoreMaterialsFiles = { "shared/Items/data/building-materials.json" };
+
+    /// <summary>
+    /// The game's catalogue, the one every project builds from: building's data folder plus <see cref="PartsFiles"/> and
+    /// <see cref="MoreMaterialsFiles"/>, read through <paramref name="readRepoFile"/> by their paths from the repository root.
+    /// </summary>
+    public static Catalogue LoadGame(Func<string, string> readRepoFile) =>
+        Load(name => readRepoFile($"{DataFolder}/{name}"), PartsFiles.Select(readRepoFile), MoreMaterialsFiles.Select(readRepoFile));
+
+    /// <summary><see cref="LoadGame"/> from a repository on disk (tools, servers, tests outside the engine).</summary>
+    public static Catalogue LoadGameFrom(string repoRoot) => LoadGame(p => File.ReadAllText(Path.Combine(repoRoot, p)));
+
+    /// <summary>
+    /// Loads a catalogue through a file reader, so the engine can supply res:// files; <paramref name="moreComponents"/> and
+    /// <paramref name="moreMaterials"/> are further components and materials files' text, appended in order. The game's
+    /// catalogue is <see cref="LoadGame"/>; this alone is for tests that change a file.
+    /// </summary>
+    public static Catalogue Load(Func<string, string> readFile, IEnumerable<string> moreComponents = null, IEnumerable<string> moreMaterials = null)
     {
         var c = new Catalogue();
         c.LoadGrids(Parse(readFile(GridsFile), "galhack.grids"));
         c.LoadShapes(Parse(readFile(ShapesFile), "galhack.shapes"));
         c.LoadMaterials(Parse(readFile(MaterialsFile), "galhack.materials"));
+        foreach (string more in moreMaterials ?? Enumerable.Empty<string>()) c.LoadMaterials(Parse(more, "galhack.materials"));
         c.LoadComponents(Parse(readFile(ComponentsFile), "galhack.components"));
-        foreach (string more in moreComponents) c.LoadComponents(Parse(more, "galhack.components"));
+        foreach (string more in moreComponents ?? Enumerable.Empty<string>()) c.LoadComponents(Parse(more, "galhack.components"));
         Dictionary<string, JsonElement[]> styles = LoadStyles(Parse(readFile(StylesFile), "galhack.styles"));
         foreach (BlockType t in c._types.Skip(1))
         {

@@ -789,8 +789,11 @@ public partial class VesselToolsTest : Node
         var z = _game.Zone;
         float metres = _game.Zone.Data.Rules.Comms["comms-t1"].Metres;
         bool t1 = _game.InComms(bases[1], z, at1 + Vector3.Right * (metres - 100f)) && !_game.InComms(bases[1], z, at1 + Vector3.Right * (metres + 100f));
-        bool far = !_game.InComms(bases[1], z, at1 + Vector3.Right * 50000f) && _game.InComms(bases[2], z, at1 + Vector3.Right * 50000f) && _game.InComms(bases[3], z, at1 + Vector3.Right * 50000f);
-        Check(t1 && far, $"T1 reaches {(metres - 100f) / 1000f:F1} km and not {(metres + 100f) / 1000f:F1} km ({t1}); 50 km over the same world, T2 and T3 do and T1 doesn't ({far})");
+        // The far side of the wrapped world, the farthest anything on it can be (a straight-line 50 km would come round again).
+        Vector3 across = at1 + new Vector3(z.Planet.Terrain.Width, 0f, z.Planet.Terrain.Height) * 0.5f;
+        float round = z.NearestCopy(across, at1).DistanceTo(at1);
+        bool far = _game.InComms(bases[1], z, across) == round <= metres && _game.InComms(bases[2], z, across) && _game.InComms(bases[3], z, across);
+        Check(t1 && far, $"T1 reaches {(metres - 100f) / 1000f:F1} km and not {(metres + 100f) / 1000f:F1} km ({t1}); at the world's far side, {round / 1000f:F1} km round it, T2 and T3 do and T1 {(round <= metres ? "does" : "doesn't")} ({far})");
         var others = (_game.Worlds?.AllZones() ?? Enumerable.Empty<SurfaceZone>()).Where(o => o != z).ToList();
         if (others.Count == 0) GD.Print("  (no other zone in play: the orbit's and the system's reach are not tried across zones)");
         foreach (SurfaceZone o in others)
@@ -821,7 +824,8 @@ public partial class VesselToolsTest : Node
         sender.Storage.Add("stone", 5);
         foreach (int x in _drive.Wait(70)) yield return x;
         int unpowered = home.Storage.Count("stone") - had - sent;
-        float apart = sender.Body.WorldPosition.ToGodot().DistanceTo(home.Body.WorldPosition.ToGodot());
+        Vector3 to = home.Body.WorldPosition.ToGodot();
+        float apart = _game.Zone.NearestCopy(sender.Body.WorldPosition.ToGodot(), to).DistanceTo(to); // round the wrapped map, as comms reach
         Check(sent == 5 && unpowered == 0, $"auto-transmit across {apart / 1000f:F1} km by comms T1: {sent} of 5 stone to Home; switched off, {unpowered} of the next 5");
         foreach (Vessel v in bases.Append(home)) _game.Zone.Remove(v);
         foreach (Vessel h in homes) h.Home = true;

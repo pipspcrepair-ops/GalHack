@@ -32,8 +32,11 @@ public sealed class MeshBuffers
     /// <summary>The motion of the polygons being added, in the mesh's frame (see <see cref="Move1"/>), or null: still.</summary>
     public (System.Numerics.Vector4 A, System.Numerics.Vector4 B)? Moving;
 
-    /// <summary>The axis its aimed pieces yaw about, in the mesh's frame (its block's up), if it has any: the shader's <c>aim_axis</c>.</summary>
-    public Vector3? AimAxis;
+    /// <summary>
+    /// How its aimed pieces turn, in the mesh's frame, if it has any (<see cref="Aiming"/>): the pivot they turn through, the axis they yaw
+    /// about (its block's up) and the axis they pitch about; the shader's <c>aim_pivot</c>, <c>aim_axis</c> and <c>pitch_axis</c>.
+    /// </summary>
+    public (Vector3 Pivot, Vector3 Up, Vector3 Across)? Aim;
 
     public int VertexCount => Vertices.Count;
 
@@ -67,7 +70,7 @@ public sealed class MeshBuffers
         Move1.Clear();
         Move2.Clear();
         Moving = null;
-        AimAxis = null;
+        Aim = null;
     }
 
     /// <summary>
@@ -879,7 +882,9 @@ public static class ChunkMesher
         // A device's lights share one, so a damaged one flickers as a whole.
         if (_damage[c] > 0) look = look with { Base = WithSeed(look.Base, FaceSeed(cell, style == PartStyle.Glow ? Dir.PosX : slot)) };
         target.Moving = part.Motion is PartMotion m && m.Kind != MotionKind.Pulse ? Moved(bt, m, centre, basis, size) : null;
-        if (part.Motion is { Kind: MotionKind.Yaw } yaw) target.AimAxis = (basis * ToG(yaw.Axis)).Normalized();
+        if (part.Motion is { AimedBy: > 0 } && target.Aim == null && Aiming.Of(s.LookOf(b)) is Aiming aim)
+            target.Aim = ((centre + basis * ToG(bt.Multi ? Footprint.PartPoint(bt, aim.Pitch.Pivot) : aim.Pitch.Pivot)) * size,
+                (basis * ToG(aim.Yaw.Axis)).Normalized(), (basis * ToG(aim.Pitch.Axis)).Normalized());
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
         target.Moving = null;
@@ -890,12 +895,9 @@ public static class ChunkMesher
     {
         NVec Stretch(NVec v) => t.Multi ? Footprint.PartPoint(t, v) - Footprint.PartPoint(t, NVec.Zero) : v;
         Vector3 pivot = (centre + basis * ToG(t.Multi ? Footprint.PartPoint(t, m.Pivot) : m.Pivot)) * size;
-        float rate = m.Kind switch
-        {
-            MotionKind.Yaw => BlockMaterials.AimMark, // past the aim marks: turned by its block's aim
-            MotionKind.Pitch => 2f * BlockMaterials.AimMark,
-            _ => m.Rate + (m.Spool != null ? BlockMaterials.SpoolMark : 0f), // past the mark: on the part's own clock
-        };
+        // Past the aim marks: turned by its block's aim (once yawed, twice pitched too), after any motion of its own; past the
+        // spool mark: on the part's own clock.
+        float rate = m.AimedBy * BlockMaterials.AimMark + (m.Kind is MotionKind.Yaw or MotionKind.Pitch ? 0f : m.Rate + (m.Spool != null ? BlockMaterials.SpoolMark : 0f));
         if (m.Kind is MotionKind.Spin or MotionKind.Yaw or MotionKind.Pitch)
         {
             // A spin's axis is a direction: stretching never bends it off an axis the looks turn about.

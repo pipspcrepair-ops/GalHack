@@ -4,8 +4,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The other prototypes' fixtures, each on the parts its own prototype loads: capital-base (Bastion, Prospector) and the
-/// physics sandbox (Barge, Tender, Pad) have building's parts and the vessel parts; manufacturing (Workshop, Wreck) has
-/// shared/Items' machines too; building (Lancer) has building's parts alone. Where a fixture was the same design as a
+/// physics sandbox (Barge, Tender, Pad), manufacturing (Workshop, Wreck) and building (Lancer), all on the game's one
+/// catalogue (Catalogue.LoadGame). Where a fixture was the same design as a
 /// slice starter (the Gadfly, the Corsair, the Sand Flea, capital-base's Outpost) the tests load the slice's file.
 /// </summary>
 public static partial class BlueprintSet
@@ -131,16 +131,16 @@ two lift jets, a down jet and three pads.");
         d.Stairs(P(-1, 0, 5), Dir.NegZ, wall);
         d.Stairs(P(0, 0, 5), Dir.NegZ, wall);
         d.Put("command-chair", P(-7, 1, 1));
-        // Along the back wall, port to starboard: power, the fabricator, lockers, the deconstructor, the factory, fuel.
+        // Along the back wall, port to starboard: power, the fabricator, a locker, the deconstructor, lockers and fuel, the factory.
         d.Put("generator-t1", P(-7, 1, -4));
         d.Put("fabricator-t1", P(-6, 1, -4));
         d.Put("container-t1", P(-4, 1, -4));
         d.Put("decon", P(-3, 1, -4));
         d.Put("container-t1", P(-1, 1, -4));
         d.Put("container-t1", P(0, 1, -4));
-        d.Put("factory", P(1, 1, -4));
+        d.Put("container-t1", P(1, 1, -4));
         d.Put("container-t1", P(2, 1, -4));
-        d.Put("container-t1", P(3, 1, -4));
+        d.Put("factory", P(3, 1, -4)); // last in the row, a cell shallower than the lockers: no 1 m pocket between them
         foreach (int x in new[] { -4, 4 })
             foreach (int z in new[] { -2, 2 }) d.Mount("light", P(x, 4, z), Dir.PosY);
         // Two turrets on the roof, a gatling and a rocket launcher behind them firing out over the back wall.
@@ -150,8 +150,8 @@ two lift jets, a down jet and three pads.");
         d.Put("gun-rocket", P(1, 6, -5));
         Bank(d);
         return d.Text(@"Workshop: the manufacturing prototype's base. A concrete hall 14 x 8 m and 4 m floor to
-ceiling, a double door up a step; along the back wall a generator, the fabricator, four lockers,
-the deconstructor, the blueprint factory and fuel; a command chair by the west wall. Two turrets on
+ceiling, a double door up a step; along the back wall a generator, the fabricator, a locker,
+the deconstructor, three lockers and fuel, and the blueprint factory; a command chair by the west wall. Two turrets on
 the roof, a gatling and a rocket launcher on the roof firing out over the back wall, so the fabricator
 has three kinds of ammo to keep stocked.");
     }
@@ -289,7 +289,7 @@ in its middle. A base never flies and nothing moves it; a vessel landed on it pa
 the wind.");
     }
 
-    /// <summary>Lancer: building's example ship, on building's own parts (no gyros, no pads): a sealed cabin, cargo, power, guns.</summary>
+    /// <summary>Lancer: building's example ship (no gyros, no pads): a sealed cabin, cargo, power, a turret.</summary>
     static string Lancer(Catalogue cat)
     {
         var d = new Designer(cat, "Lancer 07", CoreMode.Flight);
@@ -325,11 +325,12 @@ the wind.");
             foreach (int z in new[] { -4, 4 }) d.Thruster("thruster-t1", P(x, -1, z), Dir.PosY);
         d.Thruster("thruster-t1", P(-1, 3, 5), Dir.NegY);
         d.Thruster("thruster-t1", P(0, 3, 5), Dir.NegY);
+        d.Put("turret-minigun", P(-2, 4, -4));
         Bank(d);
-        return d.Text(@"Lancer 07: building's example ship, on building's own parts. A sealed iron cabin 6 m wide,
+        return d.Text(@"Lancer 07: building's example ship. A sealed iron cabin 6 m wide,
 3 m floor to ceiling and 8 m long, two command chairs behind the glazed nose, a door each side up
 a step; behind its back wall four lockers, two generators and their fuel; three mains, two retros,
-side jets, four lift jets and two down jets; no weapon (the weapons are the shared parts'). It turns at the game's floor
-rate and rests on its keel: building has no gyros and no pads.");
+side jets, four lift jets, two down jets and a minigun turret on the roof. It turns at the game's floor
+rate and rests on its keel: no gyros and no pads.");
     }
 }

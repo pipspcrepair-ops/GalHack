@@ -194,6 +194,15 @@ public sealed class Designer
     /// <summary>Told which cells took a frame block (the blueprint test prints them).</summary>
     public static System.Action<string> OnFrames;
 
+    /// <summary>Space a design keeps empty for what it carries (a hangar's bay): nothing added after, such as a capacitor bank, goes in it.</summary>
+    public readonly HashSet<Int3> Bays = new();
+
+    public Designer Bay(Int3 a, Int3 b)
+    {
+        Bays.UnionWith(Cells(a, b));
+        return this;
+    }
+
     /// <summary>The cells where <see cref="Cap"/> closed a ramp end with a plain block for want of a piece that carries the line on.</summary>
     public readonly List<Int3> Frames = new();
 
