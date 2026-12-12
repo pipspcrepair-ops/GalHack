@@ -284,3 +284,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On force field emitters (12 Dec): "Also, the forcefield emitters, while active, SEAL and COVER the areas the field and brackets cover"
 - On drill and harvester controls, in the designer's session (12 Dec): "The harvest blades will spin and the drills rotate when in use, right? Both of those will activate with the mouse left button when they're selected in the toolbar." "They'll make a whirr sound as the spin"
 - Then (12 Dec): "They'd spin up and spin down"
+- Then, of the spin (12 Dec): "like the gattling gun woudl"
