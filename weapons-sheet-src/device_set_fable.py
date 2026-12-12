@@ -66,7 +66,8 @@ class FScene(Scene):
             for pts, col, glow in pc.decals:
                 nrm = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])))
                 if nrm[0] + nrm[1] + nrm[2] <= 1e-6: continue
-                out.append(f'<path d="{path(pts)}" fill="{mix(col, lit(nrm, glow))}" stroke="{INK}" stroke-width="0.5" stroke-linejoin="round"/>')
+                op = f' fill-opacity="{col.split("@")[1]}"' if "@" in col else ""          # "#rrggbb@0.2": glass
+                out.append(f'<path d="{path(pts)}" fill="{mix(col, lit(nrm, glow))}"{op} stroke="{INK}" stroke-width="0.5" stroke-linejoin="round"/>')
         return "".join(out), P
 
 def tier(s, n, H, face="+z"):
@@ -131,18 +132,14 @@ def ls_c2(s, W, H, D):
     for i in range(7): s.box(0.2, 0.5 + i * 0.27, 1.72, 1.8, 0.58 + i * 0.27, 1.96, "#8a968f")   # slats, wall to wall
     s.layer = 0
 
-# ------------------------------------------------------------------ landing gear: the plate fills its face, so the mount face seals
-def _leg(s, cx, cz, top, r=0.13):
-    s.frustum("y", (cx, cz), r, r, 0.25, top, "#8b93a3"); s.layer = 1; s.frustum("y", (cx, cz), r + 0.04, r + 0.04, 0.9, 1.05, ORN, caps=False); s.layer = 0
-def gear_std2(s, W, H, D):
-    s.box(0, H - 0.18, 0, W, H, D, DP); _leg(s, W / 2, D / 2, H - 0.18, 0.12); s.frustum("y", (W / 2, D / 2), 0.42, 0.3, 0.0, 0.25, DK)
-def gear_heavy2(s, W, H, D):
-    s.box(0, H - 0.2, 0, W, H, D, DP); s.box(0.05, 0.0, 0.1, W - 0.05, 0.25, D - 0.1, DK)
-    for cx in (0.5, 1.5): _leg(s, cx, D / 2, H - 0.2)
-def gear_long2(s, W, H, D):                                                                 # 2 wide, 1 deep, 4 tall: 8 cells, as the table has it
-    s.box(0, H - 0.2, 0, W, H, D, DP); s.box(0.05, 0.0, 0.1, W - 0.05, 0.25, D - 0.1, DK)
-    for cx in (0.5, 1.5): _leg(s, cx, D / 2, H - 0.2, 0.14)
-    s.layer = 1; s.box(0.5, 2.0, 0.42, 1.5, 2.14, 0.58, DK); s.layer = 0                    # brace, leg to leg
+# ------------------------------------------------------------------ landing gear: every style 1 block tall, long on the ground; the plate fills its face
+def gear(s, W, H, D):
+    for x in ((0.2,) if W == 1 else (0.2, 1.2)): s.box(x, 0, 0.1, x + 0.6, 0.2, D - 0.1, DK); s.decal("+x", "rect", (0.2, 0.06, D - 0.4, 0.14), ORN)   # skid
+    for cx in ((0.5,) if W == 1 else (0.5, 1.5)):
+        for cz in ((0.5, 1.5) if D == 2 else (0.6, 2.0, 3.4)):
+            s.layer = 1; s.frustum("y", (cx, cz), 0.13, 0.13, 0.2, 0.82, "#8b93a3", n=12)                   # strut, skid to plate
+            s.layer = 1.5; s.frustum("y", (cx, cz), 0.17, 0.17, 0.42, 0.56, ORN, n=12, caps=False)
+    s.layer = 2; s.box(0, 0.82, 0, W, 1, D, DP); s.layer = 0                                                # plate fills the top (mount) face
 
 # ------------------------------------------------------------------ comms T1 1×3×1: A's mast, thick enough for 30 m
 def comms_a2(s, W, H, D):
@@ -151,14 +148,6 @@ def comms_a2(s, W, H, D):
     for y, half in ((1.1, 0.44), (1.7, 0.34), (2.3, 0.24)): s.box(0.5 - half, y, 0.38, 0.5 + half, y + 0.1, 0.62, "#6b7380")
     s.layer = 2; s.frustum("y", (0.5, 0.5), 0.1, 0.1, 2.85, 3.0, WHT, n=8, glow_cap=WHT); s.layer = 0
 
-# ------------------------------------------------------------------ T2 mining laser 2×2×4: housing two whole blocks deep
-def laser_t2b(s, W, H, D):
-    s.box(0, 0, 0, W, H, 2, "#8b8f99"); s.decal("+x", "rect", (0.1, 1.7, 1.9, 1.85), VIO)
-    s.frustum("z", (1, 1), 0.75, 0.5, 2.0, 3.3, "#a8adb7"); s.frustum("z", (1, 1), 0.36, 0.36, 3.3, 4.0, DK, glow_cap=VIO)
-    s.layer = 1
-    for t in (2.25, 2.6, 2.95): s.frustum("z", (1, 1), 0.78 - (t - 2.0) * 0.19, 0.76 - (t - 2.0) * 0.19, t, t + 0.08, DK, caps=False)
-    s.layer = 0
-
 # ------------------------------------------------------------------ the sheet
 # (row title, why, [original: (name, its own note, dims, fn)], [revised: (name, what seals, note, dims, fn)])
 ROWS = [
@@ -166,44 +155,39 @@ ROWS = [
      ["As drawn: the rail (u 0.32 to 1.93) stops 2 cm short of the bay's walls (0.30, 1.95), so rail and arm float; the bay has no depth; the yellow is the whole body.",
       "Revised: a 1.2 m deep bay; bed on its floor, rail wall to wall, arm on the rail; steel body with yellow trim; tier bars on the front; top and flank plain."],
      [("A · front bay", "bay face doesn't seal", (3, 3, 3), D0.fab_a)],
-     [("A · front bay, fixed", "Seals 5 faces: all but the front", "Front too, if dead-end hollows seal", (3, 3, 3), fab_a2)]),
+     [("A · front bay, fixed", "Seals fully", "The hollow is closed at the back", (3, 3, 3), fab_a2)]),
     ("Deconstructor · 2×2×2 · one option in place of A and B",
      ["As drawn: A's three discs sit free in the mouth and read as dials; B's hopper is on top, off the front, above eye height on a 2 m block, its teeth 5 cm short of the walls.",
       "Revised: the hopper's idea moved to the front. Two toothed drums run wall to wall across a 0.8 m deep mouth, one over the other."],
      [("A · roller mouth", "front doesn't seal", (2, 2, 2), D0.dec_a), ("B · top hopper", "top doesn't seal", (2, 2, 2), D0.dec_b)],
-     [("A · drum mouth", "Seals 5 faces: all but the front", "Front too, if dead-end hollows seal", (2, 2, 2), dec_a2)]),
+     [("A · drum mouth", "Seals fully", "The hollow is closed at the back", (2, 2, 2), dec_a2)]),
     ("Fold drive · T1 · 3×3×3 · the crystal, sealed",
      ["As drawn: A's lens hangs free in a round hollow and reads as a washing machine; B's crystal balances on a point, 5 cm under the frame, and the cage seals nothing.",
       "Revised: B's crystal clamped floor and roof in a 1.1 m deep niche, inside a whole box. Travel blue, not utility violet."],
      [("A · lens", "front hollow: doesn't seal", (3, 3, 3), D0.fold_a), ("B · caged crystal", "open frame: seals nothing", (3, 3, 3), D0.fold_b)],
-     [("crystal niche", "Seals 5 faces: all but the front", "Front too, if dead-end hollows seal", (3, 3, 3), fold_n)]),
+     [("crystal niche", "Seals fully", "The hollow is closed at the back", (3, 3, 3), fold_n)]),
     ("Warp drive · T1 · 3×2×5 · option C, sealed",
      ["As drawn: the nacelles (bottom at y 0.50, rings 0.46) hover over the cradle (top 0.40); 30 cells that seal nothing.",
       "Revised: the two nacelles become two 1.4 m bores in the front end of a whole hull, each with a coil core fixed to its back; evenly spaced inlaid bands."],
      [("C · twin nacelles", "open: seals nothing", (3, 2, 5), D0.warp_c)],
-     [("C · twin bores", "Seals 5 faces: all but the front", "Front too, if dead-end hollows seal", (3, 2, 5), warp_c2)]),
+     [("C · twin bores", "Seals fully", "The hollow is closed at the back", (3, 2, 5), warp_c2)]),
     ("Life Support · T2 · 2×3×2 · option C, corrected",
      ["As drawn: the slats (u 0.24 to 1.76) stop 4 cm short of the vent's walls (0.20, 1.80) and float; a glow strip sits on the flank.",
       "Revised: a 0.5 m deep vent, slats wall to wall, green glow inlaid in its back; flank plain; tier bars added."],
      [("C · louvred vent", "front hollow: doesn't seal", (2, 3, 2), D0.ls_c)],
-     [("C · louvred vent, fixed", "Seals 5 faces: all but the front", "Front too, if dead-end hollows seal", (2, 3, 2), ls_c2)]),
-    ("Landing gear · styles · plate fills the mount face",
-     ["As drawn: each plate is inset 5 to 10 cm, so no gear seals its mount face, though T7.34's seal list says gear does. Long is drawn 2×2×4 (16 cells); the table has 2×1×4 (8).",
-      "Revised: plates fill the face. Long is drawn 4 tall, reading 2×1×4 height-last like the other two; to confirm with the owner."],
+     [("C · louvred vent, fixed", "Seals fully", "The hollow is closed at the back", (2, 3, 2), ls_c2)]),
+    ("Landing gear · styles · 1 block tall, plate fills the mount face",
+     ["As drawn: gear and heavy stand 2 tall and long fills 2×2×4, but the sizes put height in the middle: all three are 1 tall. Each plate is inset 5 to 10 cm, so none seals its mount face.",
+      "Revised: gear 1×1×2, heavy 2×1×2 and long 2×1×4, each 1 block tall and long on the ground; struts run skid to plate; the plate fills the top face."],
      [("gear · 1×1×2", "seals nothing (plate inset)", (1, 2, 1), D0.gear_std), ("heavy · 2×1×2", "seals nothing (plate inset)", (2, 2, 1), D0.gear_heavy),
       ("long · 2×1×4", "seals nothing (plate inset)", (2, 2, 4), D0.gear_long)],
-     [("gear", "Seals its mount (top) face", "", (1, 2, 1), gear_std2), ("heavy", "Seals its mount (top) face", "", (2, 2, 1), gear_heavy2),
-      ("long · 4 tall", "Seals its mount (top) face", "", (2, 4, 1), gear_long2)]),
+     [("gear · 1×1×2", "Seals its mount (top) face", "", (1, 1, 2), gear), ("heavy · 2×1×2", "Seals its mount (top) face", "", (2, 1, 2), gear),
+      ("long · 2×1×4", "Seals its mount (top) face", "", (2, 1, 4), gear)]),
     ("Comms array · T1 · 1×3×1 · option A, thicker",
      ["As drawn: a 10 cm mast and 5 cm spars; at 30 m on a 1080p screen (70° view) that is about 2.6 px and 1.3 px, so it shimmers.",
       "Revised: mast 22 cm tapering to 14, spars 10 by 24 cm and stepped in length."],
      [("A · mast and spars", "seals nothing", (1, 3, 1), D0.comms_a)],
      [("A · mast, thicker", "Seals nothing", "", (1, 3, 1), comms_a2)]),
-    ("T2 mining laser · 2×2×4 · housing in whole blocks",
-     ["As drawn: the housing is 1.5 blocks deep, so the second row of blocks is half filled and its sides can't seal; the glow is pink, off the palette.",
-      "Revised: housing 2 blocks, barrel 2 blocks, utility violet."],
-     [("T2 mining laser", "seals its mount face", (2, 2, 4), D0.laser_t2)],
-     [("T2 mining laser", "Housing's 8 blocks seal fully", "Barrel blocks seal nothing", (2, 2, 4), laser_t2b)]),
 ]
 
 FONT = 'font-family="Helvetica, Arial, sans-serif"'
@@ -240,7 +224,7 @@ def sheet():
             x += w + 12
         width = max(width, x + 10); y += rowh + 34
     head = (f'<text x="22" y="34" font-size="21" font-weight="bold" fill="{INK}">Device looks · Fable revisions beside the originals they replace · 1 m blocks · 1.8 m figure</text>'
-            f'<text x="22" y="56" font-size="13" fill="{INK}">Red line: what breaks a rule as drawn. Blue line and blue frame: the revision. Green: what the revision seals.</text>'
+            f'<text x="22" y="56" font-size="13" fill="{INK}">Red line: what breaks a rule as drawn. Blue line and blue frame: the revision. Green: what it seals, by the owner’s rule that a closed-back hollow seals. The full set, with the fabricator’s later looks, is device-looks-3d-full.png.</text>'
             f'<text x="22" y="74" font-size="13" fill="{INK}">Hollows here have real depth, and every fitting in one touches its walls, floor or roof. Bodies are plain steel: the body keeps paint, so a kind must read by pattern and accent alone.</text>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{y:.0f}"><rect width="{width:.0f}" height="{y:.0f}" fill="#f6f7f9"/>'
             + head + "".join(out) + "</svg>").replace("<text ", f"<text {FONT} ")   # MuPDF doesn't inherit the root's font
