@@ -265,3 +265,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the 3D device set with alternatives (12 Dec): "Okay, use A for each as default  while keeping the other styles as style alts."
 - On the scanner and comms styles (12 Dec): "Of note, why would any of these seal it's mount face? It looks like the base doesn't cover the whole facee"
 - On the fabricator styles, in the designer's session (12 Dec): "Also the top bay fabricator doesn't make much sense"
+- On closed-back hollows, after the Fable review (12 Dec): "Yes, dead-ends seal. Also, noticed we didn't have 3d models for the harvester grinders, and not all the devices were touched on by Fable"
