@@ -36,6 +36,7 @@ public static partial class BlueprintSet
         foreach (int x in new[] { -2, 2 })
             foreach (int z in new[] { -2, 2 }) d.Put("hover-t1", P(x, -1, z));
         d.Stairs(P(-3, -1, 0), Dir.PosX, body);
+        Bank(d);
         return d.Text(@"Hover Rover: a low, wide ground runner on four hover plates, built of painted base blocks.
 An open cockpit behind a raked windscreen, stepped into from the port step; the engine bay behind
 with the generator, gyro, fuel and a locker; two mains in the tail and a retro either side of the dash.");
@@ -96,6 +97,7 @@ with the generator, gyro, fuel and a locker; two mains in the tail and a retro e
         d.Put("pad-t1", P(-1, -1, 3));
         d.Put("pad-t1", P(1, -1, 3));
         d.Stairs(P(-5, -1, 4), Dir.NegZ, hull);
+        Bank(d);
         return d.Text(@"Dart Fighter: a light fighter. A Cockpit T1 on an iron fuselage, delta wings with winglets at the
 tips, twin tail fins and four gatlings on their leading edges; up the step onto the port wing and along the
 fuselage to the cockpit. Generators, gyro and fuel in the bay behind it, three mains, two retros,
@@ -158,6 +160,7 @@ three lift jets, a down jet, a side jet on each wingtip, three pads.");
             d.Put("pad-t1", P(x, -1, -5));
             d.Put("pad-t1", P(x, -1, 4));
         }
+        Bank(d);
         return d.Text(@"Shuttle: a boxy people-and-cargo runner. An iron cabin 4 m wide, 3 m floor to ceiling and
 11 m long: two command chairs side by side behind the windscreen, eight lockers down the walls
 either side of a 2 m aisle, a double hatch at the back up a step. An engine pod on a pylon on each
@@ -203,6 +206,7 @@ side jets, four lift jets, a down jet.");
         d.Stairs(P(0, 0, 8), Dir.NegZ, sand);
         d.Stairs(P(-1, -1, 9), Dir.NegZ, sand);
         d.Stairs(P(0, -1, 9), Dir.NegZ, sand);
+        Bank(d);
         return d.Text(@"Hover Tank: a low iron hull on eight Hover plate T1s, a hardened glacis and armoured
 sponsons. Up the stair at the stern onto the deck: the driver's Cockpit T1 forward, the turret
 behind it. Generator, gyro, fuel and a locker in the hull; two mains at the stern and a retro on
@@ -266,6 +270,7 @@ each sponson.");
         d.Thruster("thruster-t1", P(0, 2, 4), Dir.NegY);
         d.Thruster("thruster-t1", P(-8, 0, 1), Dir.PosX);
         d.Thruster("thruster-t1", P(7, 0, 1), Dir.NegX);
+        Bank(d);
         return d.Text(@"Hauler: a space truck. An iron cab 4 m wide and 3 m clear behind a windscreen, two command
 chairs, a door to port up a step; a spine behind it with the generators, gyros and fuel; two long
 cargo pods holding 52 Container T4s. Four Thruster T3 mains, two retros, four lift jets at the pods'
@@ -384,6 +389,7 @@ corners, two down jets, a side jet each way, four pads.");
         d.Stairs(P(-1, 0, 14), Dir.NegZ, hull);
         d.Stairs(P(0, 0, 14), Dir.NegZ, hull);
         d.Lining(inner, deck);
+        Bank(d);
         return d.Text(@"Frigate: a small capital ship in iron. Forward, a bow that tapers to a glazed prow over two decks
 4 m floor to ceiling joined by a 3 m stair: the machine room below (generators, fuel, gyros,
 lockers) and the bridge above, two command chairs behind the brow. Aft, a hangar 10 m wide, 6 m

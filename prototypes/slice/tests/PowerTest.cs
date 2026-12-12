@@ -435,14 +435,16 @@ public partial class PowerTest : Node
         foreach (int x in _drive.Wait(90)) yield return x;
         double plates = v.Structure.Blocks().Where(b => v.Structure.TypeOf(b.block).Function == "hover").Sum(b => -v.Structure.TypeOf(b.block).Power);
         float riding = v.AboveGround;
-        Check(!v.Controller.Frozen && v.Power.DrawMW >= plates - 1e-9, $"riding its plates ({riding:F1} m up), they draw their {plates:F3} MW ({v.Power.DrawMW:F3} in all)");
+        Check(!v.Controller.Frozen && !v.Body.OnFloor && v.Power.DrawMW >= plates - 1e-9, $"riding its plates ({riding:F1} m up), held off the ground, they draw their {plates:F3} MW ({v.Power.DrawMW:F3} in all)");
         foreach (ItemDef f in data.Power.Fuels) v.Storage.Remove(f.Id, v.Storage.Count(f.Id));
         v.Power.BurningUnits = 0;
         v.Power.ChargeMJ = 0; // STAGING: run dry
         // Two seconds of a 1 g fall, as long as the same drop takes under its world's own gravity.
         float g = _game.Zone.Physics.Zone.Strength;
         foreach (int x in _drive.Wait((int)(120 * MathF.Sqrt(GalHack.Physics.Units.StandardGravity / g)))) yield return x;
-        Check(!v.Powered && v.AboveGround < riding - 0.3f, $"run dry, the plates let it down onto the ground under its world's gravity ({riding:F1} to {v.AboveGround:F1} m at {g:F1} m/s²)");
+        // Down on its hull: on uneven ground it meets the highest ground under its belly, which can stand between its plates
+        // a hand's breadth under it, so how far its middle drops is no measure (barren, cratered: 5.1 to 5.0 m once).
+        Check(!v.Powered && v.Controller.Frozen && v.Body.OnFloor, $"run dry, the plates let it down onto the ground under its world's gravity, resting on its hull ({riding:F1} to {v.AboveGround:F1} m at {g:F1} m/s²; powered {v.Powered}, landed {v.Controller.Frozen}, on the ground {v.Body.OnFloor})");
         _game.Zone.Remove(v); // taken away with the sleeper still seated in it
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(SetOut(), "the hover tank taken away with the sleeper in its chair: they get up and are set out first, their body their own");

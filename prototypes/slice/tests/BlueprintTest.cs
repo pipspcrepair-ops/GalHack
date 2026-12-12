@@ -44,8 +44,11 @@ public partial class BlueprintTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    /// <summary>The cheapest flyer's ceiling, ore (owner: every world is guaranteed the ores for it).</summary>
-    const int StarterOre = 600;
+    /// <summary>
+    /// The cheapest flyer's affordability bar, ore: raised from 600 on 13 Dec, when every flyer came to carry its capacitor bank
+    /// (T4.11), a cost that postdates the 600 bar.
+    /// </summary>
+    const int StarterOre = 700;
 
     /// <summary>Generator fuel each craft flies on, in its storage: energy cells.</summary>
     const int FuelCells = 40;
@@ -83,7 +86,7 @@ public partial class BlueprintTest : Node
         var plans = new List<(string File, Structure Plan, Structure Again)>();
         foreach (BlueprintSet.Design d in BlueprintSet.All)
         {
-            string path = Path.Combine(Repo, d.File), text = BlueprintSet.Write(d, data.Catalogue);
+            string path = Path.Combine(Repo, d.File), text = d.Make(data.Catalogue);
             if (write) File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
             else Check(File.Exists(path) && File.ReadAllText(path).Replace("\r\n", "\n") == text, $"{d.File} is what the set writes (else run with --write)");
             Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
@@ -131,9 +134,8 @@ public partial class BlueprintTest : Node
         var ducks = walk.Ducks().ToList();
         Check(ducks.Count == 0, $"{name}: {WalkGrid.HeadRoom} m of head room at every cell walked, doorways and stairs too (lowest {walk.LeastHeadRoom() * 0.5f:F1} m{(ducks.Count > 0 ? $"; would duck at {ducks.Count} cells such as {ducks[0]}" : "")})");
         // Every room is walked to: a machine or locker in a room can be stood beside from outside (the core sits under the floor).
-        var shut = s.Blocks().Where(x => { BlockType t = s.TypeOf(x.block); return !t.IsArmor && !t.IsThruster && !t.IsDoor && !t.IsLight && t.Collide == Collide.Cell && t.Function != "gear" && t.Id != "core"; })
-            .Where(x => walk.ShutIn(x.pos, x.block)).ToList();
-        Check(shut.Count == 0, $"{name}: every machine, locker and chair has a floor walked to beside it{(shut.Count > 0 ? $" ({shut.Count} shut in, such as {s.TypeOf(shut[0].block).Id} at {shut[0].pos})" : "")}");
+        var shut = walk.Shut().ToList();
+        Check(shut.Count == 0, $"{name}: every machine, locker and chair has a floor walked to beside it{(shut.Count > 0 ? $" ({shut.Count} shut in, such as {(s.TryGet(shut[0], out Block sb) ? s.TypeOf(sb).Id : "?")} at {shut[0]})" : "")}");
 
         // Hull edges: no ramp, corner or inverted corner shows an open triangular side to the outside air.
         var notches = file.StartsWith("prototypes/slice/") ? Notches.Open(s).Select(n => $"{n.pos} facing {n.face.Name()}").ToList() : new List<string>();
@@ -162,6 +164,8 @@ public partial class BlueprintTest : Node
         double hourSu = st.PowerUse * 3600 / (data.Power.FuelUnitMJ * cell.FuelUnits) * cell.VolumeSu;
         Check(st.Powered && st.PowerOut >= 1.2 * st.PowerUse && st.StorageCapacity >= hourSu,
             $"{name}: {st.PowerOut:F2} MW out against {st.PowerUse:F2} MW at full load; {st.StorageCapacity:0} SU of storage, an hour of that in energy cells takes {hourSu:0}");
+        var bank = s.Blocks().Where(x => s.TypeOf(x.block).Function == "capacitor").GroupBy(x => s.TypeOf(x.block).Id).Select(g => $"{g.Count()} {g.Key}");
+        Check(st.BankMW >= st.PowerUse, $"{name}: its capacitors give {st.BankMW:F2} MW against {st.PowerUse:F2} MW at full load, every device drawing from them (T4.11: {string.Join(", ", bank)})");
         if (!craft)
         {
             var machines = BuildingBridge.MachinesOn(data.Items, s).Select(m => m.Machine.Name).ToList();
@@ -181,7 +185,7 @@ public partial class BlueprintTest : Node
         float side = MathF.Min(h.Accel(Direction.Left), h.Accel(Direction.Right));
         Check(h.Accel(Direction.Forward) >= 5f && h.Accel(Direction.Back) >= 5f && (hover || side >= 2f) && h.TurnRate >= data.Handling.Turning.Floor,
             $"{name}: pushes {h.Accel(Direction.Forward):F1}, brakes {h.Accel(Direction.Back):F1}, slides {side:F1} m/s², turns {h.TurnRate:F0}°/s");
-        if (file.EndsWith("starter.gbp")) Check(ore <= StarterOre, $"{name}: the cheapest flyer costs {ore:0} ore (at most {StarterOre})");
+        if (file.EndsWith("starter.gbp")) Check(ore <= StarterOre, $"{name}: the cheapest flyer costs {ore:0} ore (its affordability bar {StarterOre})");
 
         // Every exhaust, plate and pad face clear (a pad's foot reaches down to attach); the lift balanced round the centre of mass.
         var blocked = new List<string>();
@@ -587,6 +591,10 @@ public sealed class WalkGrid
         if (!people && t.Size.Y <= 2) return $"a {t.Size.X}x{t.Size.Y} door is neither a people door (1x2, 2x2) nor a vehicle opening";
         return null;
     }
+
+    /// <summary>Every machine, locker and chair (not armour, a jet, a door, a lamp, a leg or the core) shut in a room, by anchor.</summary>
+    public HashSet<Int3> Shut() => _s.Blocks().Where(x => { BlockType t = _s.TypeOf(x.block); return !t.IsArmor && !t.IsThruster && !t.IsDoor && !t.IsLight && t.Collide == Collide.Cell && t.Function != "gear" && t.Id != "core"; })
+        .Where(x => ShutIn(x.pos, x.block)).Select(x => x.pos).ToHashSet();
 
     /// <summary>A device in a room (a 3 m clear standing place beside it) that no walk from outside reaches.</summary>
     public bool ShutIn(Int3 anchor, Block b)

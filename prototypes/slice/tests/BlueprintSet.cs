@@ -40,76 +40,83 @@ public static partial class BlueprintSet
 
     static Int3 P(int x, int y, int z) => new(x, y, z);
 
-    /// <summary>A design's text as the set writes it: a flyer's with the capacitors its bank needs (<see cref="Banked"/>).</summary>
-    public static string Write(Design d, Catalogue cat) => d.Fixture ? d.Make(cat) : Banked(d.Make(cat), cat);
-
     /// <summary>
-    /// A blueprint's text with the capacitors its flyer's bank falls short by (<see cref="Bank"/>), each a line of its own after the
-    /// rest: nothing else in it changes. A base's, or one that doesn't load, as it was.
+    /// T4.11 (owner, 7 Dec: every device draws from capacitors): a structure whose devices draw carries a bank that gives its full
+    /// load. One tier for all of it, the one whose blocks weigh least for the charge wanted (then the fewer blocks, then the lower
+    /// tier); each placed by <see cref="Place"/>. Called by each design before its text, its lift sized with the bank's mass in it.
     /// </summary>
-    public static string Banked(string text, Catalogue cat)
+    static void Bank(Designer d)
     {
-        Structure s = Blueprint.Load(text, cat, out _);
-        if (s == null || s.Mode == CoreMode.Base) return text;
-        var had = s.Blocks().Select(b => b.pos).ToHashSet();
-        if (!Bank(s)) return text;
-        var added = s.Blocks().Where(b => !had.Contains(b.pos)).Select(b => $"block {b.pos.X} {b.pos.Y} {b.pos.Z} ").ToList();
-        var lines = Blueprint.Save(s).Split('\n').Where(l => added.Any(a => l.StartsWith(a, StringComparison.Ordinal)));
-        return text.TrimEnd('\n') + "\n" + string.Join("\n", lines) + "\n";
-    }
-
-    /// <summary>
-    /// T4.11: every device draws from the capacitor bank, so a flyer carries capacitor T1s till its bank gives its full load
-    /// (SmallCraft's rule). Each stands on armour or a machine, joined to the core, nearest over where its lift acts, low and lying
-    /// flat where it can, off every floor walked and clear of doors, stairs, chairs and exhaust lines. Says whether it added any.
-    /// </summary>
-    public static bool Bank(Structure s)
-    {
-        BlockType t = s.Catalogue.Type("capacitor-t1");
-        HashSet<Int3> keep = Designer.Keep(s);
-        // (it stands on armour or a machine: never on a jet, a hover plate, a leg, a lamp, a door or a seat)
-        static bool Bears(BlockType u) => !(u.IsThruster || u.IsLight || u.IsDoor || u.IsCommandChair || u.Function is "hover" or "gear");
-        var placed = new List<(Int3 At, Block Block)>();
-        for (int guard = 0; guard < 64; guard++)
+        Structure s = d.S;
+        StructureStats st = StructureStats.Compute(s);
+        double need = (st.PowerUse - st.BankMW) * s.Grid.BankSeconds; // MJ
+        if (need <= 1e-9) return;
+        var tiers = s.Catalogue.Types.Where(t => t?.Function == "capacitor" && t.Charge > 0)
+            .Select(t => (Type: t, Count: (int)Math.Ceiling(need / t.Charge - 1e-9)))
+            .OrderBy(o => o.Count * o.Type.Mass).ThenBy(o => o.Count).ThenBy(o => o.Type.Charge);
+        foreach (var (t, count) in tiers)
         {
-            StructureStats st = StructureStats.Compute(s);
-            if (st.BankMW >= st.PowerUse) break;
-            var walked = new WalkGrid(s).Reached.ToLookup(n => (n.X, n.Z), n => n.H);
-            bool Walked(Int3 c) => walked[(c.X, c.Z)].Any(h => h >= 2 * c.Y - 5 && h <= 2 * c.Y + 1); // (stood in, or its head through it)
-            System.Numerics.Vector3 centre = LiftCentre(s); // (its mass over the lift: the balance only ever bettered, and kept inboard)
-            var (lo, hi) = s.Bounds();
-            var fits = new List<(Int3 Anchor, int Rot, float D)>();
-            for (int y = lo.Y; y <= hi.Y + 1; y++)
-                for (int z = lo.Z - 1; z <= hi.Z + 1; z++)
-                    for (int x = lo.X - 1; x <= hi.X + 1; x++)
-                        for (int r = 0; r < Orientations.Count; r++)
-                        {
-                            Int3 anchor = Footprint.AnchorFor(t, r, P(x, y, z));
-                            var cells = Footprint.Cells(anchor, t, r).ToList();
-                            if (cells.Any(c => s.Has(c) || keep.Contains(c) || Walked(c))) continue;
-                            int low = cells.Min(c => c.Y);
-                            if (!cells.Where(c => c.Y == low).All(c => s.TryGet(c - Int3.UnitY, out Block u) && Bears(s.TypeOf(u)))) continue;
-                            float dx = (float)cells.Average(c => c.X) - centre.X, dz = (float)cells.Average(c => c.Z) - centre.Z;
-                            fits.Add((anchor, r, dx * dx + dz * dz + (Footprint.WorldSize(t, r).Y - 1) + (low - lo.Y))); // (low and lying flat, never a tower)
-                        }
-            // The best that holds on, joined to the core through what it stands on (the loader's own test), and is never shut in a room
-            // no one walks to (a machine stood beside, as every machine is).
-            bool put = false;
-            foreach (var (anchor, r, _) in fits.OrderBy(f => f.D))
-            {
-                Block made = Building.Make(s, t, null, r);
-                s.Set(anchor, made);
-                placed.Add((anchor, made));
-                if (put = Connectivity.Reachable(s, s.Core.Value).Contains(anchor) && new WalkGrid(s) is var now && !placed.Any(p => now.ShutIn(p.At, p.Block))) break;
-                placed.RemoveAt(placed.Count - 1);
-                s.Clear(anchor);
-            }
-            if (!put) break;
+            var undo = new List<(Int3 At, List<(Int3 At, Block Block)> Took)>();
+            while (undo.Count < count && Place(s, t) is { } put) undo.Add(put);
+            if (undo.Count == count) return;
+            foreach (var (at, took) in Enumerable.Reverse(undo)) Restore(s, at, took); // (no room for so many: the next tier)
         }
-        return placed.Count > 0;
     }
 
-    /// <summary>Where a craft's lift acts across, in cells: its hover plates' middle, or its downward thrusters' by their thrust.</summary>
+    /// <summary>
+    /// One capacitor put down: standing on armour or a machine, or hung under one (never a jet, a plate, a leg, a lamp, a door or a
+    /// seat), clear of doors, stairs, chairs and exhaust lines, in the place of hull armour no one stands on (as machines sit in a
+    /// hull, adding next to no mass) where it can, else in open air no one walks or stands in; nearest over where its lift acts (a
+    /// base's core), low and lying flat where it can; joined to the core, and leaving no machine, locker or chair shut in a room no
+    /// one walks to. Its anchor and the armour it took the place of, or null.
+    /// </summary>
+    static (Int3 At, List<(Int3 At, Block Block)> Took)? Place(Structure s, BlockType t)
+    {
+        HashSet<Int3> keep = Designer.Keep(s);
+        var walk = new WalkGrid(s);
+        HashSet<Int3> shut = walk.Shut();
+        var walked = walk.Reached.ToLookup(n => (n.X, n.Z), n => n.H);
+        bool Walked(Int3 c) => walked[(c.X, c.Z)].Any(h => h >= 2 * c.Y - 5 && h <= 2 * c.Y + 1); // (stood in, or its head through it)
+        bool StoodOn(Int3 c) => walked[(c.X, c.Z)].Contains(2 * c.Y + 1);
+        bool Hull(Int3 c) => s.TryGet(c, out Block b) && s.TypeOf(b).IsArmor && s.ShapeOf(b) == s.Catalogue.Cube && !StoodOn(c);
+        bool Bears(Int3 c, IReadOnlyCollection<Int3> own) => !own.Contains(c) && s.TryGet(c, out Block u) && s.TypeOf(u) is var k
+            && !(k.IsThruster || k.IsLight || k.IsDoor || k.IsCommandChair || k.Function is "hover" or "gear");
+        System.Numerics.Vector3 centre = LiftCentre(s);
+        var (lo, hi) = s.Bounds();
+        var fits = new List<(Int3 Anchor, int Rot, float D)>();
+        for (int y = lo.Y; y <= hi.Y + 1; y++)
+            for (int z = lo.Z - 1; z <= hi.Z + 1; z++)
+                for (int x = lo.X - 1; x <= hi.X + 1; x++)
+                    for (int r = 0; r < Orientations.Count; r++)
+                    {
+                        Int3 anchor = Footprint.AnchorFor(t, r, P(x, y, z));
+                        var cells = Footprint.Cells(anchor, t, r).ToList();
+                        if (cells.Any(c => keep.Contains(c) || (s.Has(c) ? !Hull(c) : Walked(c)))) continue;
+                        int low = cells.Min(c => c.Y), top = cells.Max(c => c.Y);
+                        if (!cells.Where(c => c.Y == low).All(c => Bears(c - Int3.UnitY, cells)) && !cells.Where(c => c.Y == top).All(c => Bears(c + Int3.UnitY, cells))) continue;
+                        Int3 size = Footprint.WorldSize(t, r);
+                        float dx = (float)cells.Average(c => c.X) - centre.X, dz = (float)cells.Average(c => c.Z) - centre.Z;
+                        float d = dx * dx + dz * dz + (size.Y - Math.Min(size.X, Math.Min(size.Y, size.Z))) + (low - lo.Y); // (low and lying flat)
+                        fits.Add((anchor, r, d + 1e5f * cells.Count(c => !s.Has(c)))); // (in the hull first)
+                    }
+        foreach (var (anchor, r, _) in fits.OrderBy(f => f.D))
+        {
+            var took = Footprint.Cells(anchor, t, r).Where(s.Has).Select(c => (c, s.Get(c))).ToList();
+            s.Set(anchor, Building.Make(s, t, null, r));
+            if (Connectivity.Reachable(s, s.Core.Value).Contains(anchor) && new WalkGrid(s).Shut().IsSubsetOf(shut)) return (anchor, took);
+            Restore(s, anchor, took);
+        }
+        return null;
+    }
+
+    /// <summary>A capacitor taken out again, the armour it took the place of put back.</summary>
+    static void Restore(Structure s, Int3 at, List<(Int3 At, Block Block)> took)
+    {
+        s.Clear(at);
+        foreach (var (c, b) in took) s.Set(c, b);
+    }
+
+    /// <summary>Where a craft's lift acts across, in cells: its hover plates' middle, or its downward thrusters' by their thrust (a base's core).</summary>
     public static System.Numerics.Vector3 LiftCentre(Structure s)
     {
         bool hover = s.Mode == CoreMode.Hover;
@@ -124,7 +131,7 @@ public static partial class BlueprintSet
             sum += s.CentreOf(p, b) * f;
             total += f;
         }
-        return sum / MathF.Max(total, 1e-3f);
+        return total > 0f ? sum / total : s.Core?.ToVector3() ?? System.Numerics.Vector3.Zero;
     }
 
     // ---- Shared liveries ---------------------------------------------------------------------------
@@ -169,10 +176,11 @@ public static partial class BlueprintSet
         d.Face(P(-2, 0, 3), P(2, 0, 3), Dir.PosZ, hazard);
         d.Thruster("thruster-t1", P(-1, 0, 4), Dir.NegZ);
         d.Thruster("thruster-t1", P(1, 0, 4), Dir.NegZ);
-        // Retro under the nose, a side jet each way, a lift jet in the belly under the hump and a down jet on it.
+        // Retro under the nose, a side jet each way, two lift jets in the belly under the hump (sized for its bank's mass too) and a down jet on it.
         d.Thruster("thruster-t1", P(0, -1, -6), Dir.PosZ);
         d.Thruster("thruster-t1", P(3, 0, 2), Dir.NegX);
         d.Thruster("thruster-t1", P(-3, 0, 2), Dir.PosX);
+        d.Thruster("thruster-t1", P(-1, -1, 1), Dir.PosY);
         d.Thruster("thruster-t1", P(0, -1, 1), Dir.PosY);
         d.Thruster("thruster-t1", P(0, 1, 2), Dir.NegY);
         // Three pads, flush with the belly; a step up to port.
@@ -180,10 +188,11 @@ public static partial class BlueprintSet
         d.Put("pad-t1", P(-2, -1, 2));
         d.Put("pad-t1", P(2, -1, 2));
         d.Stairs(P(-3, -1, 0), Dir.PosX, hull);
+        Bank(d);
         return d.Text(@"Skiff: the slice's starter vessel and the cheapest flyer in the game: an open-cockpit
 hopper of plain base blocks, painted. A command chair behind a clear windscreen, a cockpit tub you
 step into from the port step, an engine hump behind with the generator, gyro and fuel,
-two mains, a retro, a side jet each way, a lift jet, a down jet and three pads.");
+two mains, a retro, a side jet each way, two lift jets, a down jet, three pads and its capacitor bank.");
     }
 
     // ---- Bases -------------------------------------------------------------------------------------
@@ -251,6 +260,7 @@ two mains, a retro, a side jet each way, a lift jet, a down jet and three pads."
         d.Fill(P(19, 0, -7), P(19, 0, -7), "base-block", pad, "corner").Fill(P(19, 0, 6), P(19, 0, 6), "base-block", pad, "corner", Designer.Rot(Dir.PosY, Dir.PosX));
         d.Fill(P(7, 0, -7), P(7, 0, -7), "base-block", pad, "corner", Designer.Rot(Dir.PosY, Dir.NegX)).Fill(P(7, 0, 6), P(7, 0, 6), "base-block", pad, "corner", Designer.Rot(Dir.PosY, Dir.PosZ));
         d.Lining(inner, deck);
+        Bank(d);
         return d.Text(@"Outpost: a first base on the ground. A concrete hall 10 x 9 m and 4 m floor to ceiling under a raked
 roof, a glazed clerestory rising out of its middle; power, fuel, a fabricator and four lockers along
 the north wall. A door west into a 3 m ops wing with the command chair at its window; a double door
@@ -287,6 +297,7 @@ its rim hazard-marked and ramped down to the ground.");
         d.Put("generator-t1", P(0, 1, 2));
         d.Put("container-t1", P(1, 1, 2));
         d.Mount("light", P(0, 3, 0), Dir.PosY);
+        Bank(d);
         return d.Text(@"Escape pod: a crash-landed capsule kept as a shelter. An iron shell 3 x 4 m inside and
 3 m tall, a door at the front up one step, a command chair facing it, a locker, a generator and its
 fuel along the back wall, a light, and a scorched heat shield underneath.");

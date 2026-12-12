@@ -62,6 +62,7 @@ public static partial class BlueprintSet
         d.Thruster("thruster-t3", P(-3, 6, -9), Dir.NegY);
         d.Thruster("thruster-t3", P(2, 6, -9), Dir.NegY);
         foreach (var (x, z) in new[] { (-6, -12), (5, -12), (-6, 2), (5, 2), (-6, 7), (5, 7) }) d.Put("pad-t1", P(x, 0, z));
+        Bank(d);
         return d.Text(@"Bastion 7: a capital ship that lands on a planet, becomes a base and lifts off again. Two
 iron rooms 10 m wide and 4 m floor to ceiling: the bridge forward, two command chairs behind the
 glazed nose, and the engineering hall aft with seven Container T4s, two generators, their fuel and
@@ -102,6 +103,7 @@ pad 12 x 14 m for a small vessel. Nacelles on the flanks; Thruster T3s; six pads
         d.Put("pad-t1", P(-2, -1, 3));
         d.Put("pad-t1", P(2, -1, 3));
         d.Stairs(P(-3, -1, 0), Dir.PosX, saffron);
+        Bank(d);
         return d.Text(@"Prospector 3: a small harvesting vessel that lives on Bastion's pad and digs the ground
 under its keel. An open cab behind a red nose and a glass brow, stepped into from the port step; a
 cargo body of eight lockers round the generator, gyro and fuel; two mains, two retros, side jets,
@@ -141,6 +143,7 @@ two lift jets, a down jet and three pads.");
         d.Put("turret", P(3, 6, -1));
         d.Put("gatling", P(-2, 3, -6));
         d.Put("rocketpod", P(1, 3, -6));
+        Bank(d);
         return d.Text(@"Workshop: the manufacturing prototype's base. A concrete hall 14 x 8 m and 4 m floor to
 ceiling, a double door up a step; along the back wall a generator, the fabricator, four lockers,
 the deconstructor, the blueprint factory and fuel; a command chair by the west wall. Two turrets on
@@ -212,6 +215,7 @@ for the deconstructor to break down.");
         d.Thruster("thruster-t1", P(-1, 3, -1), Dir.NegY);
         d.Thruster("thruster-t1", P(0, 3, -1), Dir.NegY);
         foreach (var (x, z) in new[] { (-4, -6), (3, -6), (-4, 7), (3, 7) }) d.Put("pad-t1", P(x, -1, z));
+        Bank(d);
         return d.Text(@"Deck Barge: a flat iron work barge for walking on a hull. A deck 8 m wide and 16 m long, two
 blocks thick with square edges; amidships a superstructure 2 m square and 2 m tall, a lip 0.5 m
 tall down the starboard side and a stair of three 0.5 m steps to port; aft a deckhouse 4 m clear
@@ -259,6 +263,7 @@ deck, thrusters all round it, four pads.");
         d.Stairs(P(0, -1, 17), Dir.NegZ, hull);
         d.Stairs(P(-1, 0, 16), Dir.NegZ, hull);
         d.Stairs(P(0, 0, 16), Dir.NegZ, hull);
+        Bank(d);
         return d.Text(@"Deck Tender: a capital ship with a flat iron deck 20 m wide and 32 m long for small vessels to
 land and park on; the pilot's command chair at the bow behind a windscreen; under the deck a keel
 with the generator, fuel, two gyros, eight lift jets and four pads; mains aft, retros forward, a
@@ -315,6 +320,7 @@ the wind.");
         d.Thruster("thruster-t1", P(-1, 3, 5), Dir.NegY);
         d.Thruster("thruster-t1", P(0, 3, 5), Dir.NegY);
         d.Put("turret", P(-1, 4, -3));
+        Bank(d);
         return d.Text(@"Lancer 07: building's example ship, on building's own parts. A sealed iron cabin 6 m wide,
 3 m floor to ceiling and 8 m long, two command chairs behind the glazed nose, a door each side up
 a step; behind its back wall four lockers, two generators and their fuel; three mains, two retros,
