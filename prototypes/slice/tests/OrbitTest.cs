@@ -526,7 +526,14 @@ public partial class OrbitTest : Node
         int coreSlot = _game.Pack.Grid.Slots.FindIndex(sl => sl.Item == "core");
         ItemGrid.Move(_game.Pack.Grid, coreSlot, _game.Pack.Grid, 4);
         foreach (int x in _drive.Tap(Key.Key5)) yield return x;
-        Vector3 hull = CellAt(_door.X, 1, _door.Z + 2); // the flat of the hull beside the door
+        // A hull block beside the door with room outside it for the core (the face looked at is where it seats; a fitting on the
+        // hull there would refuse it), nearest the door first.
+        Block core = Building.Make(ship, _game.Zone.Data.Catalogue.Type("core"));
+        Int3 spot = (from dz in new[] { 2, -2, 3, -3, 1, -1, 4, -4 } from dy in new[] { 0, 1, -1 }
+                     let c = new Int3(_door.X, _door.Y + dy, _door.Z + dz)
+                     where ship.Has(c) && Building.Check(ship, new Int3(c.X + sx, c.Y, c.Z), core) == PlaceError.None
+                     select c).DefaultIfEmpty(new Int3(_door.X, 1, _door.Z + 2)).First();
+        Vector3 hull = CellAt(spot.X, spot.Y, spot.Z);
         foreach (int x in _drive.LookAt(hull, 8)) yield return x;
         bool claimed = false;
         _game.Builder.Claimed += _ => claimed = true;
