@@ -6,7 +6,7 @@ Fills the **(check)** marks in one-metre-grid.md's device table ("Starting point
 
 ## The rules this follows
 
-- **Sizes are the owner's, device by device** (12 Dec), replacing 11 Dec's doubling: most ladders grow one block each way a tier, from a first size the owner set. Thrusters keep a square nozzle end and lengthen (1×1×2 to 5×5×9).
+- **Sizes are the owner's, device by device** (12 Dec), replacing 11 Dec's doubling: most ladders grow one block each way a tier, from a first size the owner set. Thrusters keep a square end face, holding a round, ribbed nozzle (owner, 12 Dec), and lengthen (1×1×2 to 5×5×9).
 - **Flat parts stay flat** (owner, 11 Dec: "Stay flat"). Hover plates and solar panels stay one block thick and grow only in area.
 - **Output follows volume** (owner, 12 Dec: "Output follows volume, the output should always make sense economically, so when scaling up, it makes more sense to use bigger thrusters than a lot of little ones"): output per cell rises 25% a tier, so a bigger part always beats the same space of smaller ones. **Ranges keep ×2.5 a tier** (owner, 7 Dec): fold drive reach (T1 30 LY, T2 75 LY), warp reach and scanner range, since two scanners don't see twice as far; a range isn't a sum, so filling space with small ones never competes (Planning's reading of the two rulings).
 - **Fixed first sizes** (owner, 7 Dec): Fabricator T1 is 2×2×2 and cargo container T1 is 1×1×2.
@@ -30,7 +30,7 @@ Fills the **(check)** marks in one-metre-grid.md's device table ("Starting point
 
 #### Thruster
 
-The owner's own ladder (12 Dec): the nozzle end is always square (width × height) and the jet lengthens faster than it widens, after Empyrion's jets but not its sizes. Output follows volume: thrust per cell rises 25% a tier, mass and draw per cell fall a tenth a tier, so one big thruster beats the same space of small ones on thrust per cell, per tonne and per unit of power. Empyrion: round thruster 1×2×1 (small grid 282 kg, 32 kW, 170 kN); jets 1×3×1, 2×5×2, 3×7×3, 3×13×3; large grid 1×2×1, 2×4×2, 3×6×3.
+The owner's own ladder (12 Dec): the end face is always square (width × height), holding a round nozzle bell ribbed like a real engine's (owner, 12 Dec: "The thruster nozzles are round and ribbed, like real life thrusters"), and the jet lengthens faster than it widens, after Empyrion's jets but not its sizes. Output follows volume: thrust per cell rises 25% a tier, mass and draw per cell fall a tenth a tier, so one big thruster beats the same space of small ones on thrust per cell, per tonne and per unit of power. Empyrion: round thruster 1×2×1 (small grid 282 kg, 32 kW, 170 kN); jets 1×3×1, 2×5×2, 3×7×3, 3×13×3; large grid 1×2×1, 2×4×2, 3×6×3.
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | kN thrust | Per cell | kN per t | Today |
 |---|---|---|---|---|---|---|---|---|
