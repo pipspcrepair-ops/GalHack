@@ -2,7 +2,7 @@
 
 *Draft, 11 Dec 2026, for the owner's approval. It changes no data. Choices marked "Planning's default" were set by Planning (11 Dec); the owner answered its one question on 12 Dec.*
 
-T7.38's first step: the families of shapes the base block can take, with what each member is for. DESIGN.md 12 asks for "slopes, corners, wedges, rounds, cylinders, connectors, stairs and thin plates (100+ shapes)". Today `prototypes/building/data/shapes.json` has 8 shapes. This list has **101 shapes in 10 families**; the 8 we have today are kept under their current ids.
+T7.38's first step: the families of shapes the base block can take, with what each member is for. DESIGN.md 12 asks for "slopes, corners, wedges, rounds, cylinders, connectors, stairs and thin plates (100+ shapes)". Today `prototypes/building/data/shapes.json` has 8 shapes. This list has **100 shapes in 10 families** (101 listed, `notched` dropped at the build); the 8 we have today are kept under their current ids.
 
 ## The rules this follows
 
@@ -37,7 +37,7 @@ T7.38's first step: the families of shapes the base block can take, with what ea
 |---|---|---|---|---|---|
 | Stairs | `stairs` | two 0.5 m steps in one block, today's riser and tread (was the stairs component) | yes | 0.75 | 3 |
 | Stairs, outer corner | `stairs-outer` | turns a flight round an outside corner | yes | 0.62 | 3 |
-| Stairs, inner corner | `stairs-inner` | turns a flight round an inside corner | yes | 0.88 | 4 |
+| Stairs, inner corner | `stairs-inner` | a roof and seating corner; flights turn on a landing instead (12 Dec: its quarter tread is 0.5 m against a 0.7 m body) | no | 0.88 | 4 |
 | Stairs, half width | `stairs-narrow` | a 0.5 m wide flight: ladders-and-stairs gaps, service steps | yes | 0.38 | 2 |
 
 ### Slopes (15)
@@ -67,7 +67,7 @@ T7.38's first step: the families of shapes the base block can take, with what ea
 | Outer corner (today's `corner`) | `corner` | the tip where three slopes meet: noses, pyramid tips | no | 0.17 | 1 |
 | Inner corner (today's `invcorner`) | `invcorner` | the cube less an outer corner: hull shoulders | no | 0.83 | 3 |
 | Hip 45° | `hip-45` | the outside corner of a pitched roof or sloped hull at this pitch | yes | 0.34 | 1 |
-| Valley 45° | `valley-45` | the inside corner of the same pitch | yes | 0.67 | 3 |
+| Valley 45° | `valley-45` | the inside corner of the same pitch (not a way up: too narrow a tread at the turn, 12 Dec) | no | 0.67 | 3 |
 | Hip 1:2 low | `hip-1-2-low` | the outside corner of a pitched roof or sloped hull at this pitch | yes | 0.17 | 1 |
 | Valley 1:2 low | `valley-1-2-low` | the inside corner of the same pitch | yes | 0.33 | 1 |
 | Hip 1:2 high | `hip-1-2-high` | the outside corner of a pitched roof or sloped hull at this pitch | yes | 0.67 | 3 |
