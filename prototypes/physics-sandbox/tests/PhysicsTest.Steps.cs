@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Structures;
 using Godot;
@@ -17,7 +18,8 @@ namespace PhysicsSandbox;
 /// Stepping down (T1.9, the bunker's stairs): down a flight of stairs at a walk, as the bunker's way in is walked (a block of
 /// the stairs shape a metre up each metre, two half-metre treads each), on a base turned to three headings, the feet keep to
 /// the treads, never dropping further than a step at once. Then up every way up (T7.38): each shape marked a step or a slope,
-/// in the runs its pitch is built in, is walked up holding forward, never jumping. (-- --steps runs only these.)
+/// in the runs its pitch is built in, is walked up holding forward, never jumping. Then through every door, open, both ways.
+/// (-- --steps runs only these.)
 /// </summary>
 public partial class PhysicsTest
 {
@@ -277,6 +279,96 @@ public partial class PhysicsTest
         }
         _w.Remove(yard);
         Check(failed.Count == 0, $"the sleeper walks up every turning flight and back down, {Turns.Length} flights, holding forward and turning on the landing, never jumping{(failed.Count > 0 ? "; not: " + string.Join(", ", failed) : "")}");
+        p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
+        for (int i = 0; i < 10; i++) yield return 0;
+    }
+
+    /// <summary>
+    /// Through every door, open (PLANNING, 12 Dec: a door's sill must not trip a walker): each size of door stands open in a wall on
+    /// a deck. An NPC routes through each doorway both ways on the nav grid. The sleeper walks straight through each both ways,
+    /// holding forward, never jumping. Pass: it comes out on the far side, never off its feet in the doorway, its speed and its
+    /// feet's height across the doorway within what the same walk does on the plain deck either side (5 cm/s, 3 mm).
+    /// </summary>
+    IEnumerable<int> DoorsWalked()
+    {
+        Catalogue cat = _w.Catalogue;
+        Player p = _w.Player;
+        BlockType steel = cat.Type("iron-plated");
+        IReadOnlyList<BlockType> doors = cat.VariantsOf(cat.Type("door-plain-1x2x1"));
+        const int Lane = 7, Deck = 7;
+        var s = new Structure(cat) { Name = "Doors", Mode = CoreMode.Base, GravityOn = true };
+        for (int x = -2; x <= doors.Count * Lane; x++)
+            for (int z = -Deck; z <= Deck; z++) s.Set(new SInt3(x, 0, z), Building.Make(s, x == -2 && z == -Deck ? cat.CoreType : steel));
+        var placed = new List<string>();
+        for (int i = 0; i < doors.Count; i++)
+        {
+            BlockType t = doors[i];
+            int x0 = i * Lane;
+            for (int x = x0 - 1; x <= x0 + t.Size.X; x++)
+                for (int y = 1; y <= t.Size.Y + 1; y++)
+                    if (x < x0 || x >= x0 + t.Size.X || y > t.Size.Y) s.Set(new SInt3(x, y, 0), Building.Make(s, steel));
+            Block door = Building.Make(s, t);
+            door.Flags |= BlockFlags.Open;
+            if (Building.Place(s, new SInt3(x0, 1, 0), door, Claim.None) != PlaceError.None) placed.Add(t.Id);
+        }
+        Check(placed.Count == 0, $"every door size stands open in its wall ({doors.Count}){(placed.Count > 0 ? "; not: " + string.Join(", ", placed) : "")}");
+
+        // An NPC's route through each doorway, both ways, by its door node.
+        NavGrid nav = NavGrid.Build(s);
+        var unrouted = new List<string>();
+        for (int i = 0; i < doors.Count; i++)
+        {
+            int x = i * Lane + doors[i].Size.X / 2;
+            SInt3 near = new(x, 1, -3), far = new(x, 1, 3);
+            List<SInt3> there = nav.FindPath(near, far), back = nav.FindPath(far, near);
+            if (there == null || back == null || !there.Any(c => c.Z == 0 && nav.Nodes.GetValueOrDefault(c) == NavKind.Door) || !back.Any(c => c.Z == 0 && nav.Nodes.GetValueOrDefault(c) == NavKind.Door))
+                unrouted.Add($"{doors[i].Id} ({(there == null ? "no way there" : "")}{(back == null ? " no way back" : "")})");
+        }
+        Check(unrouted.Count == 0, $"an NPC routes through every open doorway both ways, by its door node ({doors.Count} sizes){(unrouted.Count > 0 ? "; not: " + string.Join(", ", unrouted) : "")}");
+
+        s.DirtyChunks.Clear();
+        Ship yard = Ship.SpawnBase(_w, s, _w.Ground(-110f, -110f) + N.Vector3.UnitY * 40f, 0f); // where the flights stood
+        for (int i = 0; i < 5; i++) yield return 0;
+        var tripped = new List<string>();
+        for (int i = 0; i < doors.Count; i++)
+        {
+            BlockType t = doors[i];
+            float xc = i * Lane + (t.Size.X - 1) * 0.5f;
+            foreach (int way in new[] { 1, -1 })
+            {
+                p.PlaceOutside(yard.Body.ToParent(new N.Vector3(xc, 0.55f, -(Deck - 1.5f) * way)));
+                p.Yaw = way > 0 ? MathF.PI : 0f; // yaw 0 faces -z
+                p.Pitch = 0f;
+                for (int k = 0; k < 30; k++) yield return 0;
+                // The plain deck either side (once up to speed) against the doorway (the door's cell and a stride either side).
+                float plainSlow = float.MaxValue, plainFast = 0f, plainLow = float.MaxValue, plainHigh = float.MinValue;
+                float doorSlow = float.MaxValue, doorFast = 0f, doorLow = float.MaxValue, doorHigh = float.MinValue;
+                int aloft = 0, launches = 0, ticks = 0;
+                bool through = false;
+                for (; ticks < 600 && !through; ticks++)
+                {
+                    p.Legs.Move = new N.Vector2(0f, -1f);
+                    yield return 0;
+                    N.Vector3 at = yard.Body.ToLocal(p.Body.Position), v = p.Body.Velocity - p.Body.Up * N.Vector3.Dot(p.Body.Velocity, p.Body.Up);
+                    if (N.Vector3.Dot(p.Body.Velocity, p.Body.Up) > 4f) launches++;
+                    through = at.Z * way > Deck - 2f && p.Body.OnFloor;
+                    bool inDoor = MathF.Abs(at.Z) < 1.2f;
+                    if (!p.Body.OnFloor) { if (inDoor) aloft++; continue; }
+                    if (ticks < 30) continue;
+                    float speed = v.Length();
+                    if (inDoor) (doorSlow, doorFast, doorLow, doorHigh) = (MathF.Min(doorSlow, speed), MathF.Max(doorFast, speed), MathF.Min(doorLow, at.Y), MathF.Max(doorHigh, at.Y));
+                    else (plainSlow, plainFast, plainLow, plainHigh) = (MathF.Min(plainSlow, speed), MathF.Max(plainFast, speed), MathF.Min(plainLow, at.Y), MathF.Max(plainHigh, at.Y));
+                }
+                p.Legs.Move = N.Vector2.Zero;
+                string way2 = way > 0 ? "in" : "out";
+                GD.Print($"    ({t.Id} {way2}: {(through ? "through" : "stopped")} in {ticks} ticks; speed {doorSlow:F2}-{doorFast:F2} m/s in the doorway, {plainSlow:F2}-{plainFast:F2} on the deck;"
+                    + $" feet {doorLow:F3}-{doorHigh:F3} m in the doorway, {plainLow:F3}-{plainHigh:F3} on the deck; {aloft} ticks off its feet in the doorway{(launches > 0 ? $", thrown up {launches}" : "")})");
+                if (!through || aloft > 0 || launches > 0 || doorSlow < plainSlow - 0.05f || doorFast > plainFast + 0.05f || doorHigh > plainHigh + 0.003f || doorLow < plainLow - 0.003f)
+                    tripped.Add($"{t.Id} {way2}");
+            }
+        }
+        _w.Remove(yard);
+        Check(tripped.Count == 0, $"the sleeper walks through every open door both ways without a stop, a snag or a jump: its speed and feet in the doorway as on the deck ({doors.Count} sizes){(tripped.Count > 0 ? "; not: " + string.Join(", ", tripped) : "")}");
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 10; i++) yield return 0;
     }
