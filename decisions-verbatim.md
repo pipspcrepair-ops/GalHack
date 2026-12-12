@@ -246,3 +246,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the thruster's form, in the designer's session (12 Dec): "So the nozzle is at one end of the thruster, the rest if composed if a rectangular block"
 - On device radiation (12 Dec): "One thing that Empyrion has that we don't, is that thrusters, generators, warp and hyperspace drives generate radiation, the intensity and area of effect depending on the size of the units"; then "When we have radiation coming for those components, the POI should be aware so it knows that the procgen musn't place radiation emitting components in foot traffic areas. Also those components only emit radiation while they're on"
 - On the thruster nozzle, ours and Empyrion's drawn side by side (12 Dec): "Keep ours plus ribs"
+- On the thruster nozzle (12 Dec): "Keep in mind those, the nozzle should be whole blocks."
