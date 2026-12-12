@@ -279,3 +279,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On parts with no behaviour yet, in the designer's session (12 Dec): "Those things can still be used on NPC's structures if we being designing them, however"
 - Then (12 Dec): "Hey, we should include hidden items as we'll need them for our blueprints!"
 - Then (12 Dec): "Show them. In face we should probably get their functionality working now, as the POI designer is going to have to test if it's making functional structures. I'd suggest the Designer does this"
+- On the decon and drills, in the designer's session (12 Dec): "The decon, and the drills need spikes"
+- On the force field emitter given a new look in 2c, in the designer's session (12 Dec): "We already have that piece, and I have no fucking intention of replacing it"

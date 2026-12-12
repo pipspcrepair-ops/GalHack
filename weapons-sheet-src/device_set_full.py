@@ -9,9 +9,9 @@ its pattern and accent. Tiered sealed devices carry tier bars top-left of the fr
 
     python device_set_fable_full.py out.png        (needs PyMuPDF; add a second path to keep the SVG)"""
 import math, sys
-from iso3d import Scene, Piece, bounds, figure_svg, box_outline, cross, sub, INK
+from iso3d import Scene, Piece, bounds, figure_svg, box_outline, cross, sub, norm, INK
 from device_set_fable import (FScene, R, disc, octagon, tier, ST, DK, DP, HW, HB, AMB, GRN, YEL, BLU, CYN, ORN, VIO, WHT,
-                              dec_a2, fold_n, warp_c2, ls_c2, comms_a2, gear)
+                              fold_n, warp_c2, ls_c2, comms_a2, gear)
 RED, LT, GLASS, PANE, HOUSE = "#d8343a", "#b9c0cb", "#7fd0ff", "#9fd8ff@0.22", "#8b8f99"
 
 class GScene(FScene):
@@ -20,6 +20,19 @@ class GScene(FScene):
         pc = Piece(); n = len(yz); A = [(x0, y, z) for y, z in yz]; B = [(x1, y, z) for y, z in yz]
         cen = tuple(sum(p[i] for p in A + B) / (2 * n) for i in range(3))
         for pts in [[A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]] for i in range(n)] + [A, B]:               # normals point away from the middle
+            nrm = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])); mid = tuple(sum(p[i] for p in pts) / len(pts) for i in range(3))
+            if sum(nrm[i] * (mid[i] - cen[i]) for i in range(3)) < 0: pts = pts[::-1]
+            pc.faces.append((pts, col, False))
+        pc.layer = self.layer; self.pieces.append(pc); return pc
+    def spike(self, base, d, r, length, col="#d5dae2"):
+        """A four-sided spike: a square base of half-width r centred on base, its point length along direction d."""
+        d = norm(d)
+        if d[0] + d[1] + d[2] < -0.35: return None                     # faces away from the eye: hidden behind its own body
+        a = norm(cross(d, (0, 1, 0) if abs(d[1]) < 0.9 else (1, 0, 0))); b = cross(d, a)
+        q = [tuple(base[i] + r * (sa * a[i] + sb * b[i]) for i in range(3)) for sa, sb in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+        tip = tuple(base[i] + length * d[i] for i in range(3)); pc = Piece()
+        cen = tuple((sum(p[i] for p in q) + tip[i]) / 5 for i in range(3))
+        for pts in [[q[i], q[(i + 1) % 4], tip] for i in range(4)] + [q[::-1]]:
             nrm = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])); mid = tuple(sum(p[i] for p in pts) / len(pts) for i in range(3))
             if sum(nrm[i] * (mid[i] - cen[i]) for i in range(3)) < 0: pts = pts[::-1]
             pc.faces.append((pts, col, False))
@@ -179,6 +192,20 @@ def fab_c(s, W, H, D):                                                  # line w
         s.box(x + w / 2 - 0.05, 1.18 + h, 2.6, x + w / 2 + 0.05, 1.9, 2.7, LT)                              # tool, down from the chamber roof
     s.layer = 0
 
+def dec_a(s, W, H, D):                                                  # drum mouth: two meshing drums, spiked (owner, 12 Dec)
+    s.hbox(0, 0, 0, W, H, D, ST, [("+z", R(0.25, 0.45, 1.75, 1.65), 0.8, HW, HB)])
+    rc(s, "+z", 0, 0, W, 0.15, DP); rc(s, "+z", 0.25, 1.74, 1.75, 1.86, YEL)
+    cz = 1.68
+    for k, (cy, ph) in enumerate(((0.82, 0.0), (1.28, math.pi / 6))):                       # lower, upper: the spike rings interleave
+        s.layer = -1 + 0.2 * k; s.frustum("x", (cy, cz), 0.13, 0.13, 0.25, 1.75, DK, n=16)
+        for j in range(5):
+            x = 0.4 + j * 0.3 + (0.15 if k else 0)
+            if x > 1.66: continue
+            s.frustum("x", (cy, cz), 0.17, 0.17, x - 0.06, x + 0.06, "#aab1bc", n=16)
+            for i in range(6):
+                a = ph + i * math.pi / 3; dy, dz = math.sin(a), math.cos(a)
+                s.spike((x, cy + 0.16 * dy, cz + 0.16 * dz), (0, dy, dz), 0.05, 0.14, "#f2f4f7")
+    s.layer = 0
 def dec_b(s, W, H, D):                                                  # a jaw: toothed bars on the mouth's floor and roof; items go in, nothing comes out here
     body(s, W, H, D, [("+z", R(0.25, 0.45, 1.75, 1.65), 0.8, HW, HB)]); rc(s, "+z", 0, 0, W, 0.15, DP); rc(s, "+z", 0.25, 1.74, 1.75, 1.86, YEL)
     s.layer = -1; s.box(0.25, 0.45, 1.6, 1.75, 0.7, 1.98, DK)
@@ -255,18 +282,29 @@ def comms_c(s, W, H, D):
 # ================================================================== UTILITY (violet)
 def _housing(s, W, H, depth, bars):                                     # whole blocks; tier bars and trim on the flank, the front being the bit
     s.box(0, 0, 0, W, H, depth, HOUSE); tier(s, bars, H, "+x"); rc(s, "+x", 0.15, 0.2, depth - 0.15, 0.34, VIO)
+def _spikes(s, c, rad, t0, t1, rows, per, size):                       # spikes round a bit, row by row, raked forward (owner, 12 Dec)
+    for j in range(rows):
+        t = t0 + (t1 - t0) * (j + 0.5) / rows; r = rad(t)
+        for i in range(per):
+            a = 2 * math.pi * (i + 0.5 * (j % 2)) / per; dx, dy = math.cos(a), math.sin(a)
+            s.spike((c[0] + r * dx, c[1] + r * dy, t), (dx, dy, 0.8), size * 0.4, size, "#e3e7ee")
 def drill_a(s, W, H, D):
     _housing(s, W, H, 1, 1); s.frustum("z", (1.5, 1.5), 1.35, 0.06, 1.0, 4.0, "#c8b89a"); s.layer = 1
     for t in (1.6, 2.3, 3.0): s.frustum("z", (1.5, 1.5), 1.38 * (4 - t) / 3, 1.38 * (4 - t - 0.08) / 3, t, t + 0.08, "#8a7b62", caps=False)
-    s.layer = 0
+    s.layer = 2; _spikes(s, (1.5, 1.5), lambda t: 1.35 * (4 - t) / 3, 1.2, 3.7, 6, 10, 0.16); s.layer = 0
 def drill_b(s, W, H, D):
     _housing(s, W, H, 1, 1)
-    for (cx, cy) in ((0.85, 0.85), (2.15, 0.85), (1.5, 2.15)): s.frustum("z", (cx, cy), 0.62, 0.04, 1.0, 4.0, "#c8b89a")
+    for (cx, cy) in ((0.85, 0.85), (2.15, 0.85), (1.5, 2.15)):
+        s.frustum("z", (cx, cy), 0.62, 0.04, 1.0, 4.0, "#c8b89a"); s.layer = 1
+        _spikes(s, (cx, cy), lambda t: 0.62 - 0.58 * (t - 1) / 3, 1.2, 3.6, 5, 6, 0.1); s.layer = 0
 def drill_c(s, W, H, D):
     _housing(s, W, H, 1, 1)
     for r0, r1, t0, t1, col in ((1.3, 1.3, 1.0, 1.8, "#c8b89a"), (1.3, 0.9, 1.8, 2.0, "#8a7b62"), (0.9, 0.9, 2.0, 2.8, "#c8b89a"),
                                 (0.9, 0.5, 2.8, 3.0, "#8a7b62"), (0.5, 0.5, 3.0, 3.6, "#c8b89a"), (0.5, 0.05, 3.6, 4.0, "#8a7b62")):
         s.frustum("z", (1.5, 1.5), r0, r1, t0, t1, col)
+    s.layer = 1
+    for r, t0, t1 in ((1.3, 1.0, 1.8), (0.9, 2.0, 2.8), (0.5, 3.0, 3.6)): _spikes(s, (1.5, 1.5), lambda t, r=r: r, t0, t1, 2, 12, 0.14)
+    s.layer = 0
 def laser(s, W, H, D):
     """T2 and T3 mining lasers (mine and salvage; alt mode repairs): a housing two whole blocks deep, then a round ribbed
     barrel to a focusing head. m is half the width: every radius scales with it, the widest (the collar) 0.85 m of it."""
@@ -376,7 +414,7 @@ GROUPS = [
              ("B · module stack", N_, FULL, "three modules, a status band each", fab_b),
              ("C · line window", N_, FULL, "glazed; three stations on one bed", fab_c)),
         kind("Deconstructor · 2×2×2", (2, 2, 2),
-             ("A · drum mouth", N_, FULL, "feed mouth only; output goes to cargo", dec_a2),
+             ("A · drum mouth", N_, FULL, "spiked drums; feed mouth only, output to cargo", dec_a),
              ("B · jaw", N_, FULL, "replaces the top hopper; feed mouth only", dec_b)),
     ]),
     ("Travel", BLU, [
@@ -394,7 +432,6 @@ GROUPS = [
              ("A · dome on a plinth", K_, "Bottom layer (9 blocks) seals fully", "dome layer seals nothing", sh_a),
              ("B · ringed spire", K_, "Seals its mount (bottom) face", "60 cm plinth: no side face covered whole", sh_b),
              ("C · three pylons", N_, "Bottom layer (9 blocks) seals fully", "replaces the top grid", sh_c)),
-        kind("Field emitter · 1×1×1", (1, 1, 1), ("field emitter", K_, "Seals nothing", "", emit)),
     ]),
     ("Sensors", WHT, [
         kind("Scanner · T1 · 1×1×1", (1, 1, 1),
@@ -482,7 +519,7 @@ def sheet(maxw=1720):
     head = (f'<text x="22" y="34" font-size="21" font-weight="bold" fill="{INK}">Device looks · full set · by system, A first · 1 m blocks · 1.8 m figure</text>'
             f'<text x="22" y="56" font-size="13" fill="{INK}">Seal rule (owner, 12 Dec): a closed-back hollow seals. A face leaks only where empty space runs through to another face; a face seals only where solid parts cover all of it. Green line: what each card seals.</text>'
             f'<text x="22" y="74" font-size="13" fill="{INK}">KEPT, FIXED, NEW: against device-looks-3d.png. Violet line: what moves in the game. Anything seen through a window or an open mouth is animated. The front is the face on the left.</text>'
-            f'<text x="22" y="92" font-size="13" fill="{INK}">Every piece is checked to lie inside the dashed block box. Bodies are one steel, so each kind reads by pattern and accent. Core, command chair and thruster stay as built; turrets and guns have their own sheet.</text>')
+            f'<text x="22" y="92" font-size="13" fill="{INK}">Every piece is checked to lie inside the dashed block box. Bodies are one steel, so each kind reads by pattern and accent. Core, command chair, thruster and force field emitter stay as built; turrets and guns have their own sheet.</text>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{maxw}" height="{y:.0f}"><rect width="{maxw}" height="{y:.0f}" fill="#f6f7f9"/>'
             + head + "".join(out) + "</svg>").replace("<text ", '<text font-family="Helvetica, Arial, sans-serif" ')
 
