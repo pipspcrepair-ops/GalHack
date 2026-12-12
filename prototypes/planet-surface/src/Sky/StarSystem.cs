@@ -22,13 +22,11 @@ public readonly record struct D3(double X, double Y, double Z)
 }
 
 /// <summary>
-/// What a system's bodies are marked as holding (the drive and ship materials; never a jump fuel). A drive's mark
-/// sits on its real deposits (<see cref="DepositField.DriveKinds"/>): the fold drive's on a high-gravity world.
+/// What a system's bodies are marked as holding (the capital ship materials; never a jump fuel or a drive's materials, which
+/// lie in the worlds' own deposits, <see cref="DepositField.DriveKinds"/>, found by going there).
 /// </summary>
 public static class Deposit
 {
-    // No marker for warp fuel or fold fuel, ever: they are found by going there.
-    public const string FoldDriveMaterials = "fold-drive-materials";
     public const string CapitalMaterials = "capital-ship-materials";
 }
 
@@ -775,10 +773,17 @@ public sealed class StarSystem
 
         s.Dress(widths, airFixed, kinds, ringed);
 
-        // The way on out of the system, a warp away (owner, 22 Nov): fold drive materials on a dangerous high-gravity
-        // world (every system has one: above). The jump fuels are no marker: warp fuel lies on every vacuum world, fold
-        // fuel on every high-gravity one.
-        s._bodies.Find(b => b != home && b.Spec is { HighGravity: true })?.Deposits.Add(Deposit.FoldDriveMaterials);
+        // Every system can build its way out (owner, 9 Dec): a kind on the list no world's ground holds is added to one, never
+        // rerolled (DESIGN.md section 10), and laid there with the rest: a warp kind on the lightest world, fold crystal on the
+        // heaviest, anything else on the first. A system with no ground has nowhere to put it.
+        List<Orbiter> landed = s._bodies.FindAll(b => b.Spec != null);
+        foreach (DepositKind wanted in DepositField.WayOut)
+            if (landed.Count > 0 && !landed.Any(b => DepositField.Holds(b.Spec).Contains(wanted)))
+            {
+                Orbiter at = DepositField.WarpKinds.Contains(wanted) ? landed.MinBy(b => b.Spec.GravityScale)
+                    : wanted == DepositKind.Crystal ? landed.MaxBy(b => b.Spec.GravityScale) : landed[0];
+                at.Spec = at.Spec with { Added = at.Spec.Added | DepositField.Bit(wanted) };
+            }
         return s;
     }
 

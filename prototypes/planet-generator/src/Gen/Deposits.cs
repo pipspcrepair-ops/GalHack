@@ -103,10 +103,29 @@ public sealed class DepositField
     /// The drives' fuels and materials a world holds, from what it is and nothing else (owner, 13 and 22 Nov: "warp fuel
     /// and warp drive materials are found on vacuum worlds, fold fuel and fold drive materials on high-gravity worlds"):
     /// <see cref="WarpKinds"/> on an airless world (the small bodies), <see cref="FoldKinds"/>
-    /// on a dangerous high-gravity one. A fuel is never marked on a map: it is found by going there.
+    /// on a dangerous high-gravity one, and any kind its system added to it (<see cref="PlanetSpec.Added"/>). A fuel is never
+    /// marked on a map: it is found by going there.
     /// </summary>
     public static IEnumerable<DepositKind> DriveKinds(PlanetSpec spec) =>
-        (spec.Airless ? WarpKinds : Array.Empty<DepositKind>()).Concat(spec.HighGravity ? FoldKinds : Array.Empty<DepositKind>());
+        (spec.Airless ? WarpKinds : Array.Empty<DepositKind>()).Concat(spec.HighGravity ? FoldKinds : Array.Empty<DepositKind>())
+            .Concat(Enum.GetValues<DepositKind>().Where(k => (spec.Added & Bit(k)) != 0));
+
+    /// <summary>A kind's bit in <see cref="PlanetSpec.Added"/>.</summary>
+    public static int Bit(DepositKind kind) => 1 << (int)kind;
+
+    /// <summary>
+    /// What every system holds by mining, its way out (owner, 9 Dec: "it should be possible to be able to develop and build flying
+    /// structures, warp capability and fold capability, from any system in the game"; DESIGN.md section 10's stage table): a Flight
+    /// vessel's ores (stone is any rock dug), the fold drive's and the warp drive's.
+    /// </summary>
+    public static readonly DepositKind[] WayOut =
+    {
+        DepositKind.Iron, DepositKind.Copper, DepositKind.Silicon, DepositKind.Burnstone, DepositKind.Cobalt, DepositKind.Magnesium, DepositKind.Neodymium,
+        DepositKind.Gravium, DepositKind.Gold, DepositKind.Crystal, DepositKind.WarpFuel, DepositKind.Starsilver,
+    };
+
+    /// <summary>Every kind a world's ground holds: what every planet holds, its signature and its drive kinds.</summary>
+    public static IEnumerable<DepositKind> Holds(PlanetSpec spec) => EveryPlanet().Append(Archetypes.For(spec).Signature).Concat(DriveKinds(spec));
 
     /// <summary>The ores that are smaller and fewer than the commons.</summary>
     public static bool IsScarce(DepositKind kind) => kind >= DepositKind.Magnesium && kind <= DepositKind.Gravium;

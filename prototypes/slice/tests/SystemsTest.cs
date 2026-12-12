@@ -90,6 +90,7 @@ public partial class SystemsTest : Node
         SunsAndGiants(systems);
         HeavyWorlds(systems);
         DriveMaterials(systems);
+        WayOut();
         List<StarSystem> mapped = systems.Take(Mapped).ToList();
         Memory("the systems made");
         List<Ground> ground = Survey(mapped);
@@ -353,14 +354,10 @@ public partial class SystemsTest : Node
 
     void DriveMaterials(List<StarSystem> systems)
     {
-        int faults = 0, foldWrong = 0;
+        int faults = 0;
         foreach (StarSystem s in systems)
-        {
             if (s.Meets(Sets[s]) is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
-            foldWrong += s.Bodies.Count(b => b.Deposits.Contains(PlanetSurface.Skies.Deposit.FoldDriveMaterials) && b.Spec is not { HighGravity: true });
-        }
-        Check(faults == 0 && foldWrong == 0,
-            $"drives: in all {systems.Count} systems a start meets what it was made to carry, and the fold drive's materials are marked on dangerous high-gravity worlds only ({faults} faults, {foldWrong} fold drive materials on a light world)");
+        Check(faults == 0, $"drives: in all {systems.Count} systems a start meets what it was made to carry ({faults} faults)");
     }
 
     // ---- 3. Suns and gas giants -----------------------------------------------------------------------
