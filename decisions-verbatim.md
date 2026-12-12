@@ -260,3 +260,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On displays, in the designer's session (12 Dec): "And don't put displays on sides that are intended to be against a wall or on the outside"
 - On ship weapons (12 Dec): "Ah! we'll need to figure out turrets for and guns for ships too"
 - On turrets, the weapons sheet drawn with A (inside the box), B (barrels past it) and C (retractable) (12 Dec): "C, retractable"
+- Then, confirming in the designer's session (12 Dec): "A, inside the box" (replacing "C, retractable")
