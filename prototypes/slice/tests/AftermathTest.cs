@@ -306,7 +306,7 @@ public partial class AftermathTest : Node
         Vector3 b = bag.Position, line = Flat(thrower - me);
         float d = WildSim.Flat(thrower - me).Length(), along = (b - me).Dot(line), off = WildSim.Flat(b - me - line * along).Length();
         Check(along > 0.8f && along < d - 0.8f && off < 1.5f, $"it lands on the ground in front of the sleeper, between them ({along:F1} of {d:F1} m along, {off:F2} m to the side)");
-        Bill all = _game.BodyDrops(trader.Species, Wildlife.Rng.For(trader.Species.Seed, "drop", trader.Id));
+        Bill all = _game.BodyDrops(_game.Zone, trader.Species, Wildlife.Rng.For(trader.Species.Seed, "drop", trader.Id));
         int given = bag.Storage.Contents.Sum(kv => kv.Value), had = all.Sum(kv => kv.Value);
         Check(given >= 1 && (given < had || had == 1), $"a share of their goods, never all ({given} of {had}: {Describe(bag.Storage.Contents)})");
         bool atBag = seen.Any(s => s.Act == BodyAct.Point && WildSim.Flat(s.At - b).Length() < 1.2f);

@@ -71,7 +71,7 @@ public partial class Game
     {
         WildlifePatch patch = world.Wildlife;
         if (c.Species.Figure is not { } f) return;
-        Bill goods = BodyDrops(c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id));
+        Bill goods = BodyDrops(world, c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id));
         int total = goods.Sum(kv => kv.Value);
         if (total == 0) return;
         int give = Math.Clamp((int)MathF.Ceiling(total * (0.25f + 0.5f * fear)), 1, Math.Max(1, total - 1));

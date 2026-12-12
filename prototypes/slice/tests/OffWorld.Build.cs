@@ -220,10 +220,34 @@ public static partial class OffWorld
             return here.Grounds.NaturalAt(at.X, at.Z);
         }
 
-        // A gunpoint offer, first (before any fight here to frighten them): a trader, welcoming, 9 m off and facing the sleeper, held at the end of a pistol.
-        Vector3 there = patch.PatchLocal(Ground(9f));
+        // Open ground off from the sleeper: ahead, or the nearest bearing round from it that is clear and walkable (what this test set
+        // down stands about: hulls, rows, a bike).
+        Vector3 Open(float off)
+        {
+            Vector3 p = default;
+            for (int k = 0; k < 16; k++)
+            {
+                float turn = (k + 1) / 2 * (k % 2 == 0 ? 1f : -1f) * MathF.Tau / 16f; // 0, then each way round in turn
+                Vector3 at = g.Survivor.WorldFeet + ahead.Rotated(Vector3.Up, turn) * off;
+                p = here.Grounds.NaturalAt(at.X, at.Z);
+                if (!sim.Nav.Blocked(patch.PatchLocal(p)) && !sim.Steep(patch.PatchLocal(p))) break;
+            }
+            return p;
+        }
+        // Out on foot on this world's ground (the ride before can leave them standing on a hull set down here: aboard one, no one reads
+        // a gun or reaches them).
+        if (!g.Local.Target.OnFoot)
+        {
+            string on = g.Survivor.Aboard?.Name ?? "a body";
+            g.Survivor.PlaceOutside((Open(4f) + Vector3.Up * 0.1f).ToNumerics());
+            foreach (int x in drive.Wait(20)) yield return x;
+            GD.Print($"  (staged: the sleeper stepped off {on} onto open ground, on foot {g.Local.Target.OnFoot})");
+        }
+        // A gunpoint offer, first (before any fight here to frighten them): a trader, welcoming, 9 m off on open ground and facing the
+        // sleeper, held at the end of a pistol (set at arm's length of a drawn gun, anyone runs, and offers nothing).
+        Vector3 there = patch.PatchLocal(Open(9f));
         // One with goods on them, rolled again till one has (a trader may carry nothing, and then rightly tosses nothing down).
-        int Goods(Creature c) => g.BodyDrops(c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id)).Total;
+        int Goods(Creature c) => g.BodyDrops(here, c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id)).Total;
         Creature t = null;
         Herd band = null;
         for (int roll = 0; roll < 12 && (t == null || Goods(t) == 0); roll++)
@@ -233,7 +257,7 @@ public static partial class OffWorld
             band = new Herd { Home = there, Goal = there, Center = there, Spread = 3f, Party = Party.Roll(trader, (ulong)rng.NextInt64()) };
             band.Party.Temper.Stance = Stance.Welcoming;
             sim.Herds.Add(band);
-            t = sim.Spawn(trader, sim.FreeSpot(there, new Wildlife.Rng((ulong)rng.NextInt64())), band);
+            t = sim.Spawn(trader, there, band);
         }
         Vector3 toYou = patch.PatchLocal(g.Survivor.WorldFeet) - t.Position;
         float from = WildSim.Flat(toYou).Length();

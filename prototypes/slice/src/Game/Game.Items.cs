@@ -236,7 +236,7 @@ public partial class Game
         bool remote = Local.Pack.OnRemoteBar && slot == Local.Pack.Selected;
         Slot s = remote ? Local.Pack.InHand : Local.Pack.Grid[slot];
         if (remote && !Local.Pack.HandUsable) return false;
-        if (s.Item == null || !Zone.Data.Consumables.TryGetValue(s.Item, out ConsumableEffect e)) return false;
+        if (s.Item == null || !Local.Body.Zone.Data.Consumables.TryGetValue(s.Item, out ConsumableEffect e)) return false;
         Vitals v = Local.Suit.Vitals;
         VitalsRules r = Local.Suit.Sim.Data.Vitals;
         if (e.Food > 0 && v.Food >= r.Food.Max - 0.5 && e.Health <= 0 && e.Oxygen <= 0)
@@ -244,7 +244,7 @@ public partial class Game
             Say("NOT HUNGRY", Tones.Text);
             return false;
         }
-        string name = Zone.Data.Items.Item(s.Item).Name;
+        string name = Local.Body.Zone.Data.Items.Item(s.Item).Name;
         if (remote ? Local.Pack.HandSource.Remove(s.Item, 1) != 1 : !Local.Pack.Grid.TakeOne(slot)) return false;
         if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * r.Food.Max);
         if (e.Health > 0) v.Heal(e.Health);
@@ -257,8 +257,9 @@ public partial class Game
     public void SetDown(Bill items, Vector3 at)
     {
         if (items == null || items.IsEmpty) return;
-        Zone.Loot.Spill(items, at, Claim.Sleepers, Local);
-        Say($"BAG FULL · DROPPED {Zone.Data.Items.Describe(items, 3)}", Tones.Caution);
+        SurfaceZone world = Local.Body.Zone;
+        world.Loot.Spill(items, at, Claim.Sleepers, Local);
+        Say($"BAG FULL · DROPPED {world.Data.Items.Describe(items, 3)}", Tones.Caution);
     }
 
     /// <summary>Drops a stack from the bag onto the ground in front of you (dragged out of the inventory window): into your bag there (in space it floats where it was let go).</summary>
@@ -272,7 +273,7 @@ public partial class Game
         s.Clear();
         from.Reconcile();
         Vector3 look = Local.Body.WorldLook();
-        Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f, Claim.Sleepers, Local);
+        Local.Body.Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f, Claim.Sleepers, Local);
     }
 
     // ---- Death and the bag ----------------------------------------------------------------------
@@ -368,7 +369,7 @@ public partial class Game
             Credit(by, s);
             return;
         }
-        Bill drops = BodyDrops(s, Wildlife.Rng.For(s.Seed, "drop", c.Id));
+        Bill drops = BodyDrops(world, s, Wildlife.Rng.For(s.Seed, "drop", c.Id));
         world.Arms.People.Drops(c, drops); // the weapon it carried, and the ammo it had left for it
         if (_given.Remove(c, out Bill given)) drops = Less(drops, given); // (what it tossed you is on the ground already)
         if (!EndCreature(world, c, out Vector3 left)) Corpse(world, s, drops, world.Wildlife.WorldOf(c), c, () => c.Removed);
@@ -415,11 +416,11 @@ public partial class Game
     /// <summary>
     /// What a body holds follows what it was. A machine (robot, drone, cyborg) leaves salvage by its
     /// size: metal, wiring, and a board or plate by chance. A person carries the goods of their trade
-    /// (slice.json "carried", each by chance) and what their hands held besides a weapon (their weapon
+    /// (its world's rules' "carried", each by chance) and what their hands held besides a weapon (their weapon
     /// and its ammo are added from what they really had), never meat or hide. An animal, a Husk or a
     /// Hollow leaves meat and hide (no coat has a material of its own yet) and its rare part by chance.
     /// </summary>
-    public Bill BodyDrops(Species s, Wildlife.Rng rng)
+    public Bill BodyDrops(SurfaceZone world, Species s, Wildlife.Rng rng)
     {
         var drops = new Bill();
         if (s.Mechanical)
@@ -440,9 +441,9 @@ public partial class Game
                 case "hoe" or "cane": if (rng.Chance(0.5f)) drops.Add("iron-bar", 1); break;
                 case "umbrella": drops.Add("polymer", 1); break;
             }
-            if (Zone.Data.Rules.Carried.TryGetValue(s.Figure.Role.ToString().ToLowerInvariant(), out var goods))
+            if (world.Data.Rules.Carried.TryGetValue(s.Figure.Role.ToString().ToLowerInvariant(), out var goods))
                 foreach (SliceRules.CarriedGood g in goods)
-                    if (rng.Chance(g.Chance) && Zone.Data.Items.Has(g.Item)) drops.Add(g.Item, rng.Int(1, Math.Max(1, g.Most)));
+                    if (rng.Chance(g.Chance) && world.Data.Items.Has(g.Item)) drops.Add(g.Item, rng.Int(1, Math.Max(1, g.Most)));
             return drops;
         }
         if (s.Drops.Meat > 0) drops.Add("meat", s.Drops.Meat);
