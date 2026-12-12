@@ -87,9 +87,9 @@ public partial class Staging
         foreach (int x in Frame(rig.World(3.5f, 2.2f, -4.2f), rig.World(3.5f, 1.9f, 0f), "fields-plated.png")) yield return x;
 
         // The outer door open, powered: its own field across it.
-        Func<Vector3> feet = _game.Doors.Feet;
+        var feet = _game.Doors.Feet;
         Vector3 inDoor = rig.World(FieldRig.Door.X, FieldRig.Door.Y, FieldRig.Door.Z) - Vector3.Up * 0.9f;
-        _game.Doors.Feet = () => inDoor;
+        _game.Doors.Feet = () => new[] { inDoor };
         _game.Doors.Use(v, FieldRig.Door);
         Vector3 side = rig.World(16f, 0f, 2f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(side.X, side.Z) + Vector3.Up * 0.1f).ToNumerics());

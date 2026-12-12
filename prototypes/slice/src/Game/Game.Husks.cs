@@ -62,9 +62,10 @@ public partial class Game
         s.Body.Dismount();
         if (s != Local) return;
         // The view's: the blow of it, where it is, and the key to struggle free while it holds you.
-        Zone.Wildlife.Audio.PlayUi("hurt", -4f);
-        Visor.Hurt(Zone.Wildlife.WorldOf(e.Husk));
-        Alerts.Attack("husk_hazard", Zone.Wildlife.WorldOf(e.Husk));
+        WildlifePatch patch = s.Body.Zone.Wildlife;
+        patch.Audio.PlayUi("hurt", -4f);
+        Visor.Hurt(patch.WorldOf(e.Husk));
+        Alerts.Attack("husk_hazard", patch.WorldOf(e.Husk));
     }
 
     void OnLetGo(SeizeEvent e)
@@ -152,49 +153,41 @@ public partial class Game
         return true;
     }
 
-    /// <summary>A worm mass's worms have you by the legs and body (in whichever sim).</summary>
-    public bool InWorms { get; private set; }
-    Vector3 _wormsPull;
-    WormMass _wormsBy;
-    /// <summary>Seconds spent in a mass's grip, and how far it has hauled you all told, m (tests).</summary>
+    /// <summary>The view's: a worm mass's worms have the local sleeper by the legs and body (in whichever sim).</summary>
+    public bool InWorms => Local?.Worms != null;
+    /// <summary>Seconds spent in a mass's grip, and how far it has hauled them all told, m, over every sleeper (tests).</summary>
     public float WormSeconds { get; private set; }
     public float WormHauled { get; private set; }
 
     /// <summary>
-    /// A worm mass has hold of you (wildlife's <see cref="WormMasses.Held"/>): your legs keep only a
-    /// share of their pace, you are hauled toward it a step at a time, and it stings, steadily and
-    /// no worse. Walk out of it against the pull, or shoot or cut the mass, and it lets go. It
-    /// never infects you: only a Husk's face could, and it can't get to you.
+    /// A worm mass of their world has hold of a sleeper (wildlife's <see cref="WormMasses.Held"/>), after their input for the tick is
+    /// set: their legs keep only a share of their pace, they are hauled toward it a step at a time, and it stings, steadily and no
+    /// worse. Walk out of it against the pull, or shoot or cut the mass, and it lets go. It never infects: only a Husk's face could,
+    /// and it can't get to them. The local sleeper's alerts name the mass that has them.
     /// </summary>
-    void Tangled(Sleeper sleeper)
+    void Tangled(Sleeper sleeper, float dt)
     {
-        bool was = InWorms;
-        InWorms = false;
+        WormMass was = sleeper.Worms;
+        sleeper.Worms = null;
         Slice.Player.Survivor s = sleeper.Body;
         WildlifePatch patch = s.Zone.Wildlife;
         if (s.Seated != null || sleeper.Suit.Dead) return;
+        Vector3 toward = default;
         foreach (DeepSite site in patch.Sites)
-            if (WormMasses.Held(site.Sim, site.FrameOf(sleeper.Target), out Vector3 toward, out WormMass by))
+            if (WormMasses.Held(site.Sim, site.FrameOf(sleeper.Target), out toward, out WormMass by))
             {
-                InWorms = true;
-                _wormsPull = toward;
-                if (by != _wormsBy || !was) Alerts.Attack("husk_hazard", site.World(by.Middle));
-                _wormsBy = by;
+                sleeper.Worms = by;
+                if (by != was && sleeper == Local) Alerts.Attack("husk_hazard", site.World(by.Middle));
                 break;
             }
-        if (!InWorms)
-        {
-            _wormsBy = null;
-            return;
-        }
+        if (sleeper.Worms == null) return;
         HuskRules rules = patch.Life.Data.Husks;
-        float dt = (float)GetPhysicsProcessDeltaTime();
         s.Legs.Move *= rules.MassSlow;
         s.Legs.Sprint = false;
         s.Legs.Jump = s.Legs.Jetpack = false;
         // Hauled in: the legs dragged its way, as if walking there at the pull's pace (never a jump);
-        // walking away, what's left of your pace fights it.
-        var pull = new N.Vector3(_wormsPull.X, 0f, _wormsPull.Z) * (rules.MassPull / s.Legs.WalkSpeed);
+        // walking away, what's left of their pace fights it.
+        var pull = new N.Vector3(toward.X, 0f, toward.Z) * (rules.MassPull / s.Legs.WalkSpeed);
         N.Vector3 local = N.Vector3.Transform(pull, N.Quaternion.Inverse(N.Quaternion.Normalize(s.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, s.Legs.Yaw))));
         s.Legs.Move += new N.Vector2(local.X, local.Z);
         WormHauled += rules.MassPull * dt;

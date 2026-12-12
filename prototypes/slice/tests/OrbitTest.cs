@@ -32,7 +32,7 @@ namespace Slice.Tests;
 /// mapping (the map point under you and your heading), the ledger, that everything on the surface
 /// waited exactly as it was left, and the frame cost in orbit.
 ///
-/// Setting up is the one shortcut, printed when it happens: the Skiff's parts and the Big Core
+/// Setting up is the one shortcut, printed when it happens: the Skiff's parts and the core
 /// are handed over and the tech tree opened (the real-player test earns all of that). From there
 /// on, only the game's inputs: no teleports, no grants.
 ///
@@ -444,10 +444,13 @@ public partial class OrbitTest : Node
         foreach (int x in _pilot.FloatTo(() => Door + Outward * 2.4f + Lift, 0.7f, 40f)) yield return x;
         Check(_game.Survivor.WorldEye().DistanceTo(Door) < 4f, $"floated across on the suit's thrusters to its hull door ({_game.Survivor.WorldEye().DistanceTo(Door):F1} m off)");
         bool shut = !ship.Get(_door).Open;
+        _game.Builder.Project(); // a blueprint in hand: E reaches the door and the box all the same (what is held never takes E)
         foreach (int x in _drive.LookAt(Door, 6)) yield return x;
+        GD.Print($"  (a blueprint in hand: projecting {_game.Builder.Projecting})");
         Check(_game.UsePrompt() == "E  Force the door", $"the crosshair offers the door: '{_game.UsePrompt()}'");
         foreach (int x in _drive.Tap(Key.E)) yield return x;
         Check(shut && ship.Get(_door).Open, "E forces its dead door open by hand");
+        _game.Builder.StopProjecting();
         int sx = Math.Sign(_door.X);
         // Lined up square on the opening first: a suit has a tenth of a metre to spare in a hull door, and thrusters only push it where it looks.
         foreach (int x in _pilot.FloatTo(() => BodyAt(_door.X + 2 * sx, _door.Y, _door.Z), 0.25f, 15f)) yield return x;
@@ -498,18 +501,22 @@ public partial class OrbitTest : Node
             foreach (int x in _drive.LookAt(BoxAt(), 8)) yield return x;
         }
         Bill hold = _wreck.Storage.Contents;
+        _game.Builder.Project();
+        foreach (int x in _drive.Wait(2)) yield return x;
         string boxPrompt = _game.UsePrompt();
         foreach (int x in _drive.Tap(Key.E)) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
+        GD.Print($"  (a blueprint in hand: projecting {_game.Builder.Projecting})");
         Check(_game.Opened?.Vessel == _wreck && !hold.IsEmpty, $"E on a cargo box ('{boxPrompt}', {_game.Survivor.WorldEye().DistanceTo(BoxAt()):F1} m off) opens the wreck's hold beside the bag: {_game.Zone.Data.Items.Describe(hold, 5)}");
         Bill before = _game.Pack.Storage.Contents;
         foreach (int x in _drive.ClickWidget("box:take-all")) yield return x;
         foreach (int x in _drive.Tap(Key.Tab)) yield return x;
         Check(_wreck.Storage.IsEmpty && hold.All(kv => _game.Pack[kv.Key] == before[kv.Key] + kv.Value), "TAKE ALL: everything in its hold is in the bag");
+        _game.Builder.StopProjecting();
 
         _lootedFrom = hold.Total;
 
-        // Out by the way in, and claim it from outside with the Big Core.
+        // Out by the way in, and claim it from outside with the core.
         route.Reverse();
         foreach (int x in Along(ship, route)) yield return x;
         foreach (int x in _pilot.FloatTo(() => CellAt(_door.X - 2 * sx, 1, _door.Z), 1.0f, 25f)) yield return x;
@@ -519,14 +526,22 @@ public partial class OrbitTest : Node
         int coreSlot = _game.Pack.Grid.Slots.FindIndex(sl => sl.Item == "core");
         ItemGrid.Move(_game.Pack.Grid, coreSlot, _game.Pack.Grid, 4);
         foreach (int x in _drive.Tap(Key.Key5)) yield return x;
-        Vector3 hull = CellAt(_door.X, 1, _door.Z + 2); // the flat of the hull beside the door
+        // A hull block beside the door with room outside it for the core (the face looked at is where it seats; a fitting on the
+        // hull there would refuse it), nearest the door first.
+        Block core = Building.Make(ship, _game.Zone.Data.Catalogue.Type("core"));
+        Int3 spot = (from dz in new[] { 2, -2, 3, -3, 1, -1, 4, -4 } from dy in new[] { 0, 1, -1 }
+                     let c = new Int3(_door.X, _door.Y + dy, _door.Z + dz)
+                     where ship.Has(c) && Building.Check(ship, new Int3(c.X + sx, c.Y, c.Z), core) == PlaceError.None
+                     select c).DefaultIfEmpty(new Int3(_door.X, 1, _door.Z + 2)).First();
+        Vector3 hull = CellAt(spot.X, spot.Y, spot.Z);
         foreach (int x in _drive.LookAt(hull, 8)) yield return x;
         bool claimed = false;
-        _game.Spaceflight.Claimed += _ => claimed = true;
+        _game.Builder.Claimed += _ => claimed = true;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
-        Check(claimed && ship.Core != null && _wreck.Body.Core?.On == true && !_wreck.IsDerelict && _game.Pack["core"] == 0,
-            $"the Big Core set into its hull claims it: it is yours, and its core holds anyone aboard to its floor (hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
+        // Gravity needs power (owner, 13 Dec): the derelict has none, so its core holds nobody to its floor; where it is gives the pull.
+        Check(claimed && ship.Core != null && _wreck.IsPlayers && !_wreck.IsDerelict && _game.Pack["core"] == 0 && !_wreck.Powered && _wreck.Body.Core is { On: false },
+            $"the core set into its hull claims it: it is yours, and unpowered its core holds nobody to its floor (claimed {claimed}, yours {_wreck.IsPlayers}, powered {_wreck.Powered}, its core's pull on {_wreck.Body.Core?.On}; hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
         foreach (int x in _drive.Tap(Key.Key1)) yield return x;
     }
 

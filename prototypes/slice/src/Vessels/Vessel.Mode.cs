@@ -240,6 +240,12 @@ public sealed partial class Vessel
     /// </summary>
     public void ClearGround(Int3 cell) => Zone.Edits?.ClearForStructure(GroundKey(cell), VolumeOf(cell));
 
+    /// <summary>A base's block gone from a cell: the ground it held off its faces lets go of it (nothing for a structure not a base).</summary>
+    public void ReleaseGround(Int3 cell)
+    {
+        if (IsBase) Zone.Edits?.ReleaseStructure(GroundKey(cell));
+    }
+
     TerrainDigging.Terrain.StructureVolume VolumeOf(Int3 cell) =>
         new(Body.ToParent(StructureBridge.CellCenter(Structure, cell)), Body.Rotation, new N.Vector3(Structure.Grid.CellSize));
 

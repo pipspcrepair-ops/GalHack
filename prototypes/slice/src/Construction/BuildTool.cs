@@ -46,12 +46,12 @@ public enum NewThing { None, Base, Device }
 /// </summary>
 public sealed partial class BuildTool
 {
-    readonly SurfaceZone _zone;
-
-    /// <summary>The world it acts on (tests' world probe reads it).</summary>
-    public SurfaceZone Zone => _zone;
+    /// <summary>The world it acts on: the one its sleeper is in, read on every use, so it builds wherever they are (tests' world probe reads it).</summary>
+    public SurfaceZone Zone => _user.Body.Zone;
     /// <summary>The sleeper building, and their body now (a new one after each respawn).</summary>
     readonly Sleeper _user;
+    /// <summary>The view its ghosts are drawn in (outside every world, so drawn in whichever is), and its whole placements step under.</summary>
+    readonly Node3D _view;
     Survivor _survivor => _user.Body;
     readonly PlayerInventory _pack;
     readonly SliceRules.BuildRules _rules;
@@ -83,8 +83,8 @@ public sealed partial class BuildTool
     /// <summary>What the tool says: "No Steel block (large) left", "the Skiff is complete".</summary>
     public event Action<string, Color> Said;
 
-    /// <summary>A wreck was claimed with a core: its name (news, for the notices).</summary>
-    public event Action<string> Claimed;
+    /// <summary>A wreck was claimed with a core set into it (news, for the notices and tests).</summary>
+    public event Action<Vessel> Claimed;
 
     /// <summary>A structure came into being (a core placed), or was finished from its blueprint.</summary>
     public event Action<Vessel> Started, Finished;
@@ -113,33 +113,34 @@ public sealed partial class BuildTool
     bool _planDirty = true;
     int _structures;
 
-    public BuildTool(SurfaceZone zone, Sleeper user)
+    public BuildTool(Sleeper user, Node3D view)
     {
-        _zone = zone;
         _user = user;
+        _view = view;
         _pack = user.Pack;
         Progress = user.Progress;
+        SurfaceZone zone = user.Body.Zone; // (the game's data and rules: the same in every world)
         _rules = zone.Data.Rules.Build;
         _catalogue = zone.Data.Catalogue;
         _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));
         _ghosts = new GhostPreview { Name = "BuildGhosts" };
-        zone.AddChild(_ghosts);
+        view.AddChild(_ghosts);
         _planGhost = new MeshInstance3D
         {
             Name = "BlueprintGhost", MaterialOverride = BlockMaterials.Ghost(GhostPreview.Valid, 0.18f), Visible = false,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off,
         };
-        zone.AddChild(_planGhost);
+        view.AddChild(_planGhost);
         _deviceGhost = new MeshInstance3D
         {
             Name = "DeviceGhost", Mesh = new BoxMesh { Size = new Vector3(1.1f, 1.2f, 0.8f) }, Visible = false,
             MaterialOverride = BlockMaterials.Ghost(GhostPreview.Valid, 0.3f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
-        zone.AddChild(_deviceGhost);
+        view.AddChild(_deviceGhost);
     }
 
-    bool Creative => _zone.Settings.Rules.Creative;
-    ItemCatalogue Items => _zone.Data.Items;
+    bool Creative => Zone.Settings.Rules.Creative;
+    ItemCatalogue Items => Zone.Data.Items;
 
     /// <summary>The armour shapes the wheel steps through.</summary>
     public IReadOnlyList<ShapeDef> Shapes => _catalogue.Shapes;
@@ -178,7 +179,7 @@ public sealed partial class BuildTool
             case HandKind.Device when FieldRules.TierOf(item) != null: TickField(Items.Item(item), slotIndex, held, pressed, removePressed); break;
             case HandKind.Device: TickNew(NewThing.Device, item, slotIndex, pressed); break;
             case HandKind.Blueprint:
-                if (Plan == null && Underway == null) Follow(_zone.Data.Blueprint(_rules.StarterBlueprint));
+                if (Plan == null && Underway == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint));
                 TickBlueprint(dt, held, pressed, removePressed);
                 break;
             default: Hide(); break;
@@ -195,7 +196,7 @@ public sealed partial class BuildTool
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         _ghosts.HideGhosts();
-        TargetDevice = _zone.Look(_survivor, _rules.Reach, Mask.Use, out LookHit near) && _zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
+        TargetDevice = Zone.Look(_survivor, _rules.Reach, Mask.Use, out LookHit near) && Zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
         if (TargetDevice != null)
         {
             _ghosts.HideOutline();
@@ -239,18 +240,18 @@ public sealed partial class BuildTool
         var back = new Bill();
         back.Add(kit.ItemId, 1);
         foreach (var (id, n) in kit.Storage.Contents) back.Add(id, n);
-        _zone.Devices.Remove(kit);
+        Zone.Devices.Remove(kit);
         kit.QueueFree();
         TakenDown++;
         GiveBack(back, null, kit.GlobalPosition);
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, kit.GlobalPosition, 0.9f, -6f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, kit.GlobalPosition, 0.9f, -6f);
         Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 
     /// <summary>Starts the blueprint projector (from the BLUEPRINTS tab): the blueprint's ghost (the Skiff's if none is given) follows the crosshair until a click sets it down.</summary>
     public void Project(Structure blueprint = null)
     {
-        Follow(blueprint ?? _zone.Data.Blueprint(_rules.StarterBlueprint));
+        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint));
         Projecting = true;
     }
 
@@ -355,13 +356,23 @@ public sealed partial class BuildTool
     /// <summary>Uses one of the item in hand: from your stack, or from the remote slot's storage.</summary>
     bool TakeHand(string itemId, int slotIndex) => FromStructure ? _pack.HandUsable && _pack.HandSource.Remove(itemId, 1) == 1 : _pack.Grid.TakeOne(slotIndex);
 
-    /// <summary>What the crosshair is on, in the world you are in: a structure's block face, or open ground.</summary>
+    /// <summary>
+    /// What the crosshair is on, in the world its sleeper is in: a structure's block face, or open ground. In a world with no ground
+    /// (space) a look that meets nothing ends in open space at the reach, and that is where a new thing is set down, pinned there as
+    /// a base in space is.
+    /// </summary>
     void Aim(bool wrecks = false)
     {
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
-        if (!_zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit)) return;
+        if (!Zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit))
+        {
+            if (Zone.HasGround) return;
+            _groundPoint = _survivor.WorldEye() + _survivor.WorldLook() * _rules.Reach;
+            _onGround = HasTarget = true;
+            return;
+        }
         if (hit.Vessel is Vessel v && (wrecks || !v.IsWreck))
         {
             if (!v.Structure.Has(hit.Cell)) return;
@@ -372,7 +383,7 @@ public sealed partial class BuildTool
             HasTarget = true;
             return;
         }
-        if (hit.Vessel == null && _zone.Host.BodyOf(hit.Collider) == null)
+        if (hit.Vessel == null && Zone.Host.BodyOf(hit.Collider) == null)
         {
             _groundPoint = hit.Point;
             _onGround = true;
@@ -407,9 +418,9 @@ public sealed partial class BuildTool
             {
                 ItemDef item = Items.Item(itemId);
                 float yaw = _survivor.Yaw + YawOfFrame();
-                Device d = item.Kit != DeviceKit.None ? Device.PlaceKit(_zone, item, at.Origin, yaw, Claim.Sleepers)
-                    : Device.Place(_zone, Items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, yaw, Claim.Sleepers);
-                _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
+                Device d = item.Kit != DeviceKit.None ? Device.PlaceKit(Zone, item, at.Origin, yaw, Claim.Sleepers)
+                    : Device.Place(Zone, Items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, yaw, Claim.Sleepers);
+                Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
                 DeviceSet?.Invoke(d);
             }
             else if (place && from != null) Said?.Invoke(from, Tones.Caution);
@@ -434,13 +445,13 @@ public sealed partial class BuildTool
     }
 
     /// <summary>
-    /// A core in hand aimed at a wreck with no core (a crashed hulk, a severed section): set into it, it claims it
-    /// (design: "Any wreck with no core ... can be claimed by placing a core in it"): any wreck takes the core.
-    /// True while a wreck is under the crosshair.
+    /// A core in hand aimed at a wreck with no core (a crashed hulk, a derelict adrift, a severed section), a step past E's reach: set
+    /// into it, it claims it (design: "Any wreck with no core ... can be claimed by placing a core in it"): any wreck takes the core,
+    /// in any world. The one way a wreck is claimed. True while a wreck is under the crosshair.
     /// </summary>
     bool ClaimAim(NewThing what, string itemId, int slotIndex, bool place)
     {
-        if (!_zone.Look(_survivor, Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel is not { } wreck || wreck.Structure.Core != null)
+        if (!Zone.Look(_survivor, Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel is not { } wreck || wreck.Structure.Core != null)
             return false;
         Hide();
         Verdict = $"[LMB] CLAIM · {wreck.Name}";
@@ -456,8 +467,8 @@ public sealed partial class BuildTool
             Said?.Invoke(why, Tones.Caution);
             return true;
         }
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
-        Claimed?.Invoke(wreck.Name);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
+        Claimed?.Invoke(wreck);
         Started?.Invoke(wreck);
         return true;
     }
@@ -471,10 +482,10 @@ public sealed partial class BuildTool
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
         float heading = MathX.Heading(frame.Basis.GetRotationQuaternion().ToNumerics());
-        Vessel v = Vessel.SpawnBase(_zone, s, origin, heading);
+        Vessel v = Vessel.SpawnBase(Zone, s, origin, heading);
         v.ClearGround(Int3.Zero);
         Placed++;
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, frame.Origin, 0.7f, -2f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, frame.Origin, 0.7f, -2f);
         Started?.Invoke(v);
         BlockPlaced?.Invoke(v, XpOf(s, s.Get(Int3.Zero)));
         return v;
@@ -597,7 +608,7 @@ public sealed partial class BuildTool
         var (min, max) = Plan.Bounds();
         float cell = Plan.Grid.CellSize;
         float feet = StructureBridge.ShapeOf(Plan).FeetBelowOrigin;
-        var spec = new StructureVessel(Plan, _zone.Data.Handling);
+        var spec = new StructureVessel(Plan, Zone.Data.Handling);
         foreach (ShipHandling.Handling.GearSpec g in spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
         var basis = new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame());
         float top = float.MinValue;
@@ -605,7 +616,7 @@ public sealed partial class BuildTool
         {
             var corner = new Vector3(i % 3 == 0 ? min.X : i % 3 == 1 ? 0 : max.X, 0, i / 3 == 0 ? min.Z : i / 3 == 1 ? 0 : max.Z) * cell;
             Vector3 p = ground + basis * corner;
-            top = MathF.Max(top, _zone.Grounds.Top(p.X, p.Z));
+            top = MathF.Max(top, Zone.Grounds.Top(p.X, p.Z));
         }
         return new Transform3D(basis, new Vector3(ground.X, MathF.Max(top, ground.Y) + feet + 0.02f, ground.Z));
     }
@@ -688,7 +699,7 @@ public sealed partial class BuildTool
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
         float heading = MathX.Heading(frame.Basis.GetRotationQuaternion().ToNumerics());
-        Vessel v = s.Mode == CoreMode.Base ? Vessel.SpawnBase(_zone, s, origin, heading) : Vessel.Spawn(_zone, s, origin, heading, landed: true);
+        Vessel v = s.Mode == CoreMode.Base ? Vessel.SpawnBase(Zone, s, origin, heading) : Vessel.Spawn(Zone, s, origin, heading, landed: true);
         Placed++;
         Started?.Invoke(v);
         Underway = v;
@@ -780,7 +791,7 @@ public sealed partial class BuildTool
         if (v == Underway) v.Settle(); // a blueprint's vessel stands on the ground as it grows
         Placed++;
         _planDirty |= Underway == v;
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
     }
 
     /// <summary>
@@ -817,7 +828,7 @@ public sealed partial class BuildTool
         if (r.Status != RemoveStatus.Removed) return;
         if (before != null)
             foreach (Int3 p in before)
-                if (!s.Has(p)) _zone.Edits.ReleaseStructure(v.GroundKey(p));
+                if (!s.Has(p)) v.ReleaseGround(p);
         TakenDown++;
         Vector3 at = v.ToWorld(centre);
         GiveBack(back, v, at);
@@ -828,7 +839,7 @@ public sealed partial class BuildTool
         v.ApplyEdits();
         if (v == Underway) v.Settle();
         _planDirty |= Underway == v;
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 
@@ -877,7 +888,7 @@ public sealed partial class BuildTool
     bool InGround(Vessel v, Int3 cell)
     {
         N.Vector3 c = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, cell));
-        return _zone.Grounds.Solid(c.ToGodot(), 0.25f);
+        return Zone.Grounds.Solid(c.ToGodot(), 0.25f);
     }
 
     // ---- Helpers --------------------------------------------------------------------------------

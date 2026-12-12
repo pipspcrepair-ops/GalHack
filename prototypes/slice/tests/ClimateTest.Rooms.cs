@@ -127,9 +127,9 @@ public partial class ClimateTest
         room.PowerOn = true;
         for (int i = 0; i < 60 * 20 && RoomC < band.LowC; i++) yield return 0;
         double warm = RoomC;
-        Func<Vector3> feet = _game.Doors.Feet;
+        var feet = _game.Doors.Feet;
         Vector3 inDoor = room.ToWorld(StructureBridge.CellCenter(s, doorCell)) - Vector3.Up * 0.9f;
-        _game.Doors.Feet = () => inDoor; // STAGING: held open as if someone stood in it
+        _game.Doors.Feet = () => new[] { inDoor }; // STAGING: held open as if someone stood in it
         _game.Doors.Use(room, doorCell);
         foreach (int x in _drive.Wait(60)) yield return x;
         Check(BlockDoors.IsOpen(room, doorCell) && suit.InSealedRoom && suit.Room == RoomKind.Sealed && RoomC >= band.LowC,

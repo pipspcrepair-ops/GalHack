@@ -22,24 +22,17 @@ namespace Slice.Game;
 /// </summary>
 public partial class Game
 {
-    /// <summary>Door blocks on bases and vessels: the same doors, E and sliding leaves, opening for you on your own.</summary>
-    public BlockDoors Doors { get; private set; }
+    /// <summary>The view's: the door blocks of the world the local sleeper is in.</summary>
+    public BlockDoors Doors => Local.Body.Zone.Doors;
 
-    /// <summary>Force fields on every structure, placed ones and the open outer doors' own.</summary>
-    public ForceFields Fields { get; private set; }
-
-    void SetUpDoors()
-    {
-        Doors = new BlockDoors { Name = "BlockDoors", Zone = Zone, Feet = () => Local.Body.WorldFeet };
-        Zone.AddChild(Doors);
-        Fields = new ForceFields { Name = "ForceFields", ZoneOf = () => Zone, Feet = () => Local.Body.WorldFeet, Doors = Doors };
-        AddChild(Fields);
-    }
+    /// <summary>The view's: the force fields of the world the local sleeper is in.</summary>
+    public ForceFields Fields => Local.Body.Zone.Fields;
 
     /// <summary>
-    /// The game's hooks on a world's places, joined as the world comes into play (<see cref="Slice.Worlds.WorldManager.AddWorld"/>),
-    /// the same for every world: its towns' guns and falls, its blasts, its creatures' deaths, and every shot and blow its towns hear. The world holds
-    /// them (nothing of it is kept here), so they go with it.
+    /// The game's hooks on a world, joined as the world comes into play (<see cref="Slice.Worlds.WorldManager.AddWorld"/>), the same
+    /// for every world, so they reach every sleeper in whatever world they are in: its towns' guns and falls, its blasts, its
+    /// creatures' deaths and every shot and blow its towns hear; its creatures' and weather's events on a sleeper, the Husks'
+    /// holds and what is offered at gunpoint. The world holds them (nothing of it is kept here), so they go with it.
     /// </summary>
     internal void Join(SurfaceZone world)
     {
@@ -50,6 +43,15 @@ public partial class Game
         {
             foreach (Town t in world.Places.Met) t.Gunfire(at, radius, dir, by); // every town in earshot hears it
         };
+        WildlifePatch life = world.Wildlife;
+        life.Attacked += OnBitten;
+        life.Quaked += e => OnQuake(world, e);
+        life.Seized += OnSeized;
+        life.LetGo += OnLetGo;
+        life.Telegraphed += e => OnTelegraphed(world, e);
+        life.Offered += (c, to, at, fear) => OnOffered(world, c, at, fear);
+        life.Turned += e => OnTurned(world, e);
+        world.Weather.Happened += e => OnWeather(world, e);
     }
 
     /// <summary>The share of a hazard's damage the survivor takes: a suit stands it better than a wall.</summary>

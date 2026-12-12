@@ -39,8 +39,6 @@ public partial class Visor : CanvasLayer
     readonly List<(Vector3 from, Vector3 to, bool hit, double until)> _tracers = new();
     double _threatUntil = -1, _hurtUntil = -1;
     Vector3 _threatFrom;
-    /// <summary>The ore scanner the compass and the map read.</summary>
-    public readonly DepositFinder Deposits = new();
     readonly List<(string text, double until)> _xp = new();
     double _levelUntil = -1, _hitAt = -9;
     bool _hitKill;

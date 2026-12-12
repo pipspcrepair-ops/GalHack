@@ -54,19 +54,20 @@ public partial class Game
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
 
     /// <summary>
-    /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the zone's look on
-    /// <see cref="Mask.Use"/>, in the world you are in: a bag, a body or a cache, a door, a device, a structure's block, a place's door,
-    /// a bike, a sealed locker), else someone close by with their hands up to you. What is in your hands has no say.
+    /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the world's look on
+    /// <see cref="Mask.Use"/>, in the world the local sleeper is in: a bag, a body or a cache, a door, a device, a structure's block, a
+    /// place's door, a bike, a sealed locker), else someone close by with their hands up to them. What is in their hands has no say.
     /// </summary>
     public Aimed Aim()
     {
-        if (Zone.Look(Local.Body, UseReach, Mask.Use, out LookHit look) && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
-        if (Local.Body.Zone.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
+        SurfaceZone world = Local.Body.Zone;
+        if (world.Look(Local.Body, UseReach, Mask.Use, out LookHit look) && Usable(world, look) is { Kind: not UseKind.None } aimed) return aimed;
+        if (world.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
         return default;
     }
 
-    /// <summary>What E does with what a look met, or nothing.</summary>
-    Aimed Usable(LookHit look)
+    /// <summary>What E does with what a look in a world met, or nothing.</summary>
+    static Aimed Usable(SurfaceZone world, LookHit look)
     {
         switch (look.Thing)
         {
@@ -75,25 +76,23 @@ public partial class Game
             case BlockDoors.Door d: return Door(d.Vessel, d.Cell, look);
             case Slice.Start.BunkerLocker s: return new Aimed(UseKind.Sealed, s, look);
         }
-        if (Zone.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
-        if (look.Collider is Node sack && sack.GetParent() is Node held && Zone.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
+        if (world.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
+        if (look.Collider is Node sack && sack.GetParent() is Node held && world.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
         if (look.Vessel is Vessel v && v.Structure.TryGet(look.Cell, out Block b))
         {
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
-                : type.IsLight ? UseKind.Light : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
+                : type.IsLight ? UseKind.Light : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
-        if (Zone.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
+        if (world.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
             return new Aimed(UseKind.Place, h, look);
         return default;
     }
 
-
-    /// <summary>A door block: forced by hand in orbit, opened or shut by the doors elsewhere (a wreck's lying on a planet stays as it fell).</summary>
-    Aimed Door(Vessel v, Int3 cell, LookHit look) =>
-        InOrbit || Doors != null && v.Body.Kind != BodyKind.Wreck ? new Aimed(UseKind.Door, new BlockDoors.Door(v, cell), look) : default;
+    /// <summary>A door block, on any structure: its world's doors open or shut it (a wreck's dead door forced by hand).</summary>
+    static Aimed Door(Vessel v, Int3 cell, LookHit look) => new(UseKind.Door, new BlockDoors.Door(v, cell), look);
 
     /// <summary>E: what <see cref="Aim"/> is on.</summary>
     void Use()
@@ -112,8 +111,7 @@ public partial class Game
                 break;
             case UseKind.Door:
                 var door = (BlockDoors.Door)aim.Thing;
-                if (InOrbit) Spaceflight.ForceDoor(door.Vessel, door.Cell);
-                else Doors.Use(door.Vessel, door.Cell);
+                door.Vessel.Zone.Doors.Use(door.Vessel, door.Cell);
                 break;
             case UseKind.Device:
                 // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699); a climate pod's fuel slot
@@ -164,7 +162,7 @@ public partial class Game
             case UseKind.Bike: return "F  Ride  ·  E  Pick up";
             case UseKind.Door:
                 var door = (BlockDoors.Door)aim.Thing;
-                return InOrbit ? "E  Force the door" : Doors.Opening(door.Vessel, door.Cell) ? "E  Shut the door" : "E  Open the door";
+                return door.Vessel.IsWreck ? "E  Force the door" : door.Vessel.Zone.Doors.Opening(door.Vessel, door.Cell) ? "E  Shut the door" : "E  Open the door";
             case UseKind.Device:
                 var device = (Device)aim.Thing;
                 return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"

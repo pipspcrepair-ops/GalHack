@@ -381,7 +381,7 @@ public partial class FoldTest : Node
         Check(_game.Orbit.Home.Body == system.Star && Flight.YourSystem == away && away.Orbits.Contains(_game.Orbit), $"back round {star}'s star, in its own zone ({_game.Orbit.Name})");
     }
 
-    /// <summary>Out of the seat onto a world at another star: the suit feels its air, a pistol and the tool work on a hull and the tool on its ground, a raider fires into its own shots; and back in.</summary>
+    /// <summary>Out of the seat onto a world at another star: the suit feels its air, a pistol and the tool work on a hull and the tool on its ground, a raider fires into its own shots, it is built on; and back in.</summary>
     IEnumerable<int> HandsAbroad(string name)
     {
         string on = $"on {name}, at another star";
@@ -393,6 +393,7 @@ public partial class FoldTest : Node
         foreach (int x in OffWorld.OnHull(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.Gathers(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.RaiderFires(_game, _drive, _rng, _game.Survivor.WorldFeet - _ship.Body.Position.ToGodot(), on)) yield return x;
+        foreach (int x in OffWorld.Builds(_game, _drive, on)) yield return x;
         foreach (int x in _pilot.Board(_ship)) yield return x;
         Check(_game.Survivor.Seated == _ship, $"{on}: back in the ship's seat");
     }

@@ -111,7 +111,6 @@ public partial class Game
     {
         Vector3 feet = world.Placement.Spot(inFront ? pod.Front : pod.Stand, pod.Bunker.Ruin, new GalHack.Physics.StuckShape(Survivor.Height, Survivor.Radius));
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
-        body.Bikes = Bikes;
         Vector3 outward = pod.Front - pod.Stand;
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
         return body;

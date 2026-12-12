@@ -606,7 +606,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         sim.LightAt = q => Zone.Light?.LightAt(p.FromPatch(q)) ?? 1f;
         // Its sounds are heard from its own frame (only the drawn world's are heard at all).
         sim.Clicked += c => Sound(p.Origin, a => a.Click(c));
-        sim.Blocks = new Vessels.HullBlocks(Zone, () => p.Origin);
+        sim.Blocks = new Vessels.HullBlocks(this, () => p.Origin);
         sim.BreakBases = Zone.Data.Rules.Wildlife.BreakBases;
         sim.Battering += (c, b) => Sound(p.Origin, a => a.Batter(c, b.Point));
         sim.Broke += (c, b) => Sound(p.Origin, a => a.Batter(c, b.Point, landed: true));

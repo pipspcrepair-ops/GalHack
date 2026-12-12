@@ -88,9 +88,6 @@ public sealed class Survivor
     /// <summary>The vessel whose seat the survivor sits in, or null.</summary>
     public Vessel Seated { get; private set; }
 
-    /// <summary>The zone's hover bikes (set by the game).</summary>
-    public HoverBikes Bikes;
-
     /// <summary>The hover bike being ridden, or null.</summary>
     public HoverBike OnBike { get; private set; }
 
@@ -330,10 +327,16 @@ public sealed class Survivor
     /// <summary>The frame the view's yaw and pitch turn in, in the world (the eased walk frame, and the ship's turn aboard).</summary>
     public N.Quaternion WorldViewFrame => Seated is Vessel seat ? seat.Body.Rotation : WorldView();
 
-    /// <summary>Sits in a command chair: the body stops simulating and the controls fly the vessel.</summary>
-    public bool Sit(Vessel vessel)
+    /// <summary>
+    /// Sits in a command chair (<paramref name="chair"/>, else the one in use): the body stops simulating and the controls fly the
+    /// vessel. The one way into a chair, and its one claim check: only a structure whose core is the Sleepers' (no wreck: it has
+    /// no core) is sat in; false, and nothing changes, on any other.
+    /// </summary>
+    public bool Sit(Vessel vessel, GalHack.Structures.Int3? chair = null)
     {
-        if (vessel.Seat == null || vessel.IsWreck) return false;
+        if (!vessel.IsPlayers) return false;
+        if (chair is GalHack.Structures.Int3 c) vessel.TakeChair(c);
+        if (vessel.Seat == null) return false;
         if (Aboard != vessel) PlaceAboard(vessel, vessel.Seat.Value);
         Seated = vessel;
         vessel.SeatLost += StandUp;
@@ -376,7 +379,7 @@ public sealed class Survivor
         Node.CollisionLayer = Layers.Player;
         Node.CollisionMask = Layers.PlayerMask;
         Vector3 beside = bike.Position + bike.Right * 1.3f;
-        float ground = Bikes != null ? Bikes.SurfaceAt(beside.X, beside.Z, bike.Position.Y + 3f, out _) : bike.Position.Y - HoverBike.Hover;
+        float ground = Zone.Bikes.SurfaceAt(beside.X, beside.Z, bike.Position.Y + 3f, out _);
         PlaceOutside(new N.Vector3(beside.X, ground + 0.15f, beside.Z));
     }
 

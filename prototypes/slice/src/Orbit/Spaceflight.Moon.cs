@@ -34,9 +34,6 @@ public partial class Spaceflight
     /// <summary>The orbit world's nearest moon's surface zone (parked till you land there), or null.</summary>
     public SurfaceZone MoonSurface => Orbit?.Moon?.Surface;
 
-    /// <summary>On a moon's surface (or anywhere on a world that isn't the orbit world).</summary>
-    public bool OnOtherBody => Game.Zone != null && Game.Zone != Game.Surface && Game.Zone is not OrbitZone;
-
     /// <summary>Where you last left each body's surface, in its own frame: you come back down near it.</summary>
     readonly Dictionary<Celestial, Vector3> _leftAt = new();
 

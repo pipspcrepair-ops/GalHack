@@ -136,7 +136,7 @@ public partial class GatherTest : FocusScene
     {
         foreach (int x in Play.Drive.Wait(30)) yield return x;
         Vector3 feet = _game.Survivor.WorldFeet;
-        var shown = _game.Visor.Deposits.Near(_game.Zone, feet).Where(d => d.kind == "iron").Select(d => d.at).ToList();
+        var shown = _game.Local.Deposits.Near(_game.Survivor.Zone, feet).Where(d => d.kind == "iron").Select(d => d.at).ToList();
         if (shown.Count == 0) { new Wanted("iron label on the compass").Lacked(World.ToString()); yield break; }
         Vector3 at = shown[0];
         var store = _game.Zone.Planet.Terrain.Store;
@@ -151,7 +151,7 @@ public partial class GatherTest : FocusScene
         _game.Zone.Edits.DigCells(cells);
         GD.Print($"  (set-up: the iron deposit on the compass dug out: {cells.Count} cells taken)");
         foreach (int x in Play.Drive.Wait(30)) yield return x;
-        var after = _game.Visor.Deposits.Near(_game.Zone, _game.Survivor.WorldFeet).Where(d => d.kind == "iron").Select(d => d.at).ToList();
+        var after = _game.Local.Deposits.Near(_game.Survivor.Zone, _game.Survivor.WorldFeet).Where(d => d.kind == "iron").Select(d => d.at).ToList();
         Check(cells.Count > 0 && after.All(a => a.DistanceTo(at) > 1f),
             $"a deposit dug out drops off the compass: the iron label at {feet.DistanceTo(at):F0} m gone{(after.Count > 0 ? $", the next at {feet.DistanceTo(after[0]):F0} m" : ", none other in reach")}");
     }

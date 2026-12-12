@@ -172,6 +172,7 @@ public partial class OrbitZone : SurfaceZone
         AddChild(Weather);
         Weather.SetWorld();
         MakeArms();
+        MakeStructureSystems();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
         Wildlife.SetSpace();

@@ -70,7 +70,7 @@ public sealed partial class BuildTool
         if (_runner == null)
         {
             _runner = new WholePlacementRunner { Name = "WholePlacement", Tool = this };
-            _zone.AddChild(_runner);
+            _view.AddChild(_runner);
         }
         return job;
     }
@@ -119,12 +119,12 @@ public sealed partial class BuildTool
         N.Vector3 origin = at.Origin.ToNumerics();
         float heading = MathX.Heading(at.Basis.GetRotationQuaternion().ToNumerics());
         Vessel v = s.Mode == CoreMode.Base
-            ? Vessel.SpawnBase(_zone, s, origin, heading, drawLater: true)
-            : Vessel.Spawn(_zone, s, origin, heading, landed: true, drawLater: true);
+            ? Vessel.SpawnBase(Zone, s, origin, heading, drawLater: true)
+            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true);
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
         Placed += s.Count;
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
         Started?.Invoke(v);
         if (!v.IsBase) yield break;
@@ -133,7 +133,7 @@ public sealed partial class BuildTool
         {
             yield return true;
             clock.Restart();
-            _zone.Edits?.ClearForStructure(column);
+            Zone.Edits?.ClearForStructure(column);
             job.GroundMs += clock.Elapsed.TotalMilliseconds;
         }
     }
@@ -147,7 +147,7 @@ public sealed partial class BuildTool
     /// </summary>
     int FellUnder(Structure plan, Transform3D frame)
     {
-        if (!_zone.HasGround) return 0; // nothing grows without ground
+        if (!Zone.HasGround) return 0; // nothing grows without ground
         var (min, max) = plan.Bounds();
         float cell = plan.Grid.CellSize, margin = 1f;
         Vector3 lo = new Vector3(min.X, min.Y, min.Z) * cell - Vector3.One * (cell * 0.5f + margin);
@@ -156,14 +156,14 @@ public sealed partial class BuildTool
         float reach = new Vector2(hi.X - lo.X, hi.Z - lo.Z).Length() * 0.5f;
         Transform3D toLocal = frame.AffineInverse();
         int n = 0;
-        foreach (var plant in new List<PlanetSurface.Terrain.TerrainStreamer.PlantSighting>(_zone.Streamer.FloraNear(mid, reach)))
+        foreach (var plant in new List<PlanetSurface.Terrain.TerrainStreamer.PlantSighting>(Zone.Streamer.FloraNear(mid, reach)))
         {
             Vector3 at = toLocal * plant.Root;
-            if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && _zone.Fell(plant.Id, plant.Root)) n++;
+            if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && Zone.Fell(plant.Id, plant.Root)) n++;
         }
         Vector3 top = hi + Vector3.Up * HeadRoom;
-        foreach (Godot.Collections.Dictionary hit in _zone.Query.Overlaps(new BoxShape3D { Size = top - lo }, frame * new Transform3D(Basis.Identity, (lo + top) * 0.5f), Mask.Trees, 64))
-            if (_zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out PlanetSurface.Terrain.FloraSolid tree) && _zone.Fell(tree.Id, mid)) n++;
+        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = top - lo }, frame * new Transform3D(Basis.Identity, (lo + top) * 0.5f), Mask.Trees, 64))
+            if (Zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out PlanetSurface.Terrain.FloraSolid tree) && Zone.Fell(tree.Id, mid)) n++;
         return n;
     }
 
@@ -249,7 +249,7 @@ public sealed partial class BuildTool
     {
         float feet = StructureBridge.ShapeOf(plan).FeetBelowOrigin;
         if (plan.Mode is CoreMode.Base or CoreMode.Hover) return feet;
-        var spec = new StructureVessel(plan, _zone.Data.Handling);
+        var spec = new StructureVessel(plan, Zone.Data.Handling);
         foreach (ShipHandling.Handling.GearSpec g in spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
         return feet;
     }
@@ -270,16 +270,16 @@ public sealed partial class BuildTool
             for (int j = 0; j <= nz; j++)
             {
                 Vector3 p = origin + basis * new Vector3(Mathf.Lerp(lo.X, hi.X, i / (float)nx), 0f, Mathf.Lerp(lo.Z, hi.Z, j / (float)nz));
-                if (_zone.Water != null && _zone.Water.LiquidAt(p.X, p.Z, out _))
+                if (Zone.Water != null && Zone.Water.LiquidAt(p.X, p.Z, out _))
                 {
                     wet = true;
                     return false;
                 }
-                float h = _zone.Grounds.Natural(p.X, p.Z);
+                float h = Zone.Grounds.Natural(p.X, p.Z);
                 top = MathF.Max(top, h);
                 low = MathF.Min(low, h);
                 if (top - low > tolerance) return false;
-                if (feet) stand = MathF.Max(stand, _zone.Grounds.Top(p.X, p.Z));
+                if (feet) stand = MathF.Max(stand, Zone.Grounds.Top(p.X, p.Z));
             }
         if (feet) top = stand;
         return true;
@@ -293,7 +293,7 @@ public sealed partial class BuildTool
         var size = new Vector3(hi.X - lo.X, hi.Y - bottom, hi.Z - lo.Z);
         var mid = new Vector3((lo.X + hi.X) * 0.5f, (bottom + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
         // Plants don't count (their colliders are the physics server's own, with no node): they are felled once it stands.
-        foreach (Godot.Collections.Dictionary hit in _zone.Query.Overlaps(new BoxShape3D { Size = size }, new Transform3D(frame.Basis, frame * mid), Mask.Site, 32))
+        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = size }, new Transform3D(frame.Basis, frame * mid), Mask.Site, 32))
             if (hit["collider"].AsGodotObject() != null) return true;
         // You are not built into it.
         Vector3 you = frame.AffineInverse() * _survivor.WorldFeet;
