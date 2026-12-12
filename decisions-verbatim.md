@@ -249,3 +249,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the thruster nozzle (12 Dec): "Keep in mind those, the nozzle should be whole blocks."
 - On the nozzle (12 Dec): "It's important that the nozzle is whole blocks since it's important for sealing hulls"; on the drawn counts 1, 1, 2, 2, 3: "Yeah that's good"
 - On the tile table, in the designer's session (12 Dec): "There needs to be better definition on the block thumbnails so we can see their shape better. A lot of them it's difficult to discern their shape because each side is the same shade"; on slope-to-gentle and slope-to-steep, circled: "What's going on with these blocks?"
+- On device looks, in the designer's session (12 Dec): "1, and picked from the tiles table"
