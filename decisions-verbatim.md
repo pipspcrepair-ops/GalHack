@@ -286,3 +286,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (12 Dec): "They'd spin up and spin down"
 - Then, of the spin (12 Dec): "like the gattling gun woudl"
 - On harvesters and trees (12 Dec): "the harvester's consume trees, so they shred rather than topple."
+- On drills (12 Dec), first: "And drills can hurt and kill people and wildlife but doesn't consume them"; then: "Actually, you know what. What not lit the drill and mining lasers kill people and consume fauna and flora, they just aren't as effect as the harverster"
