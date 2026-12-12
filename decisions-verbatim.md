@@ -275,3 +275,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On Fable's full device set (12 Dec): "Okay, I take back the mining laser look, the fable one looks shit." "The harvesters should not have a hooded option, and the sides shouldn't be the walls the block the sides, they should be shapes that hold the drum." "Keep in mind, if there are exposed windows, interiors are going to have to animated." "Okay, that's it. Give it back to the POI designer to touch up, fable it too expensive and kind of shit in its own right"
 - On harvesters (12 Dec): "The harvester blades will have blades on their wheels, too"
 - On the touched-up full device sheet, in the designer's session (12 Dec): "Alright, lets go with that"
+- On harvesters, in the designer's session (12 Dec): "With the harvest blades, B and C should be more dense with wheels"

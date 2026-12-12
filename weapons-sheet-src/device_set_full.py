@@ -297,7 +297,7 @@ def harv(style):
         for i in range(int(m)): rc(s, "+y", 0.15 + i * 0.24, pl - 0.1, 0.28 + i * 0.24, pl - 0.07, "#f2f2f2")   # tier bars along the plate's top
         arm = [(0.1 * m, pl), (cy - 0.5 * big, cz - 0.1 * big), (cy, cz + 0.5 * big), (cy + 0.5 * big, cz - 0.1 * big), (0.9 * m, pl)]
         s.layer = 0; s.prism(arm, 0, ak, HOUSE); s.frustum("x", (cy, cz), 0.3 * big, 0.3 * big, 0.0, ak, DP, n=16)   # far arm and its bearing
-        run = W - 2 * ak; p = {"A": 0.22 + 0.14 * m, "B": 0.4 + 0.2 * m, "C": 0.3 + 0.24 * m}[style]; cnt = int((run - 0.1 * m) / p)
+        run = W - 2 * ak; p = {"A": 0.22 + 0.14 * m, "B": 0.2 + 0.1 * m, "C": 0.18 + 0.1 * m}[style]; cnt = int((run - 0.1 * m) / p)  # B and C packed close (owner, 12 Dec)
         teeth = [ak + (run - (cnt - 1) * p) / 2 - 0.2 * p + p * k for k in range(cnt)]
         s.layer = 1
         def blades(x0, x1, r0, n, ph=0.0):                                                               # raked cutting teeth round a rim, fixed to it
