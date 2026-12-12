@@ -14,7 +14,7 @@ Marks in section 2: **[M]** measured from files, **[R]** read on a page, **[F]**
 2. **Position first, type second.** A generator picks the star, lays out orbits, then reads each world's type off its zone. Today the code runs the other way: `SkySystem.PickStar` chooses a star to suit a planet that already exists. That has to flip.
 3. **Do all the science in h, then squeeze once at the end.** Chart distance = spread × h^0.7. The squeeze keeps the order of the bodies and the evenness of their spacing, and it keeps angles exact. A sunlike system ends up about 4.4 chart AU to the last planet, against 30 AU for the real outer planet.
 4. **Keep systems small.** Aim for 4 to 7 planets, 9 to 13 worlds on average, 1 to 2 belts, and warps of about 20 seconds. In a throwaway check of this recipe, the typical warp took 14 to 24 seconds and the worst one seen took 82.
-5. **Use one scale for body sizes and one for distances.** Bodies stay at the true ratio set by the 2.5 km start world (1:2,500), so a gas giant is about 28 km in radius. Moons sit 12 to 40 radii out on rock worlds and 3 to 30 radii out on giants. One chart AU is 4,000 km. With those numbers the sky can use plain true geometry, and it comes out looking good: the moon sizes it gives match what `SkySystem` already draws.
+5. **Use one scale for body sizes and one for distances.** Bodies stay at the true ratio set by a 16 km world, 2.55 km in radius (1:2,500), so a gas giant is about 28 km in radius. Moons sit 12 to 40 radii out on rock worlds and 3 to 30 radii out on giants. One chart AU is 4,000 km. With those numbers the sky can use plain true geometry, and it comes out looking good: the moon sizes it gives match what `SkySystem` already draws.
 6. **One timetable for the whole system.** Every body moves on rails from a shared clock, with no gravity simulation. Every zone asks the same function where things are. That's what makes positions right from the flat ground, through the climb, out to space: the flat map already converts to a place on a globe (`GlobeMap`), so the ground's sky is simply the sky from that place on that globe.
 7. **Belts: sparse in truth, dense where you stop.** A belt is a wide, nearly empty band on the chart, as in reality. Inside it sit 3 to 5 *fields*, each a tight cluster of rocks that reads as a freshly broken parent body. You warp to a field, not to the belt. Trojan swarms give a second, easy-to-find kind of field, and an ice belt past the last giant gives a third.
 
@@ -131,7 +131,7 @@ The galaxy region weighs the classes first, as in the design. These are the base
 | F white | 3 | 1.35 | white | 12 | 1 to 2 | 90% | mid |
 | A blue-white | 16 | 1.7 | blue-white | 6 | 1 to 2 | 80% | low: too young |
 | B blue | 500 | 3.5 | blue | 2 | 1 | 60% | none |
-| Special (below) | varies | varies | varies | 9 | 1 | low | varies |
+| Special (below) | varies | varies | varies | 9 | 1 | low (20% in code, a proposal in StarModelF66 slice 6, test-build 46e3308e) | varies |
 
 Vary L by about ×0.6 to ×1.6 within a class. A start system's star is rolled like any other, not required to be G or K (owner, 9 Dec). Rare objects such as neutron stars, black holes and supergiants are placed by region or as a system's notable feature, not rolled here.
 
@@ -140,7 +140,7 @@ Vary L by about ×0.6 to ×1.6 within a class. A start system's star is rolled l
 - **Red giant:** layout from its old L, zones from L of 100 to 1,000. Inner slots are gone, former cold worlds are scorched, and former ice worlds in the new temperate band are thawing. A thaw world is a lovely find.
 - **White dwarf:** layout from its old L, zones from L of about 0.005, and the first few slots are gone. Everything left is dead or frozen, with a tight debris ring near the star.
 - **Young star:** normal layout, but Z1 to Z4 give lava, nascent and volcanic worlds, and it gets a debris disc in place of the rock belt.
-- **Brown dwarf:** L of about 0.0008, nearly always no giant. Dim and cold, as the design has it.
+- **Brown dwarf:** L of about 0.0008, nearly always no giant (a 5% giant chance in code, a proposal in StarModelF66 slice 6, test-build 46e3308e). Dim and cold, as the design has it.
 - **Neutron star or black hole:** no zones. All worlds count as Z8, with debris and crystal.
 
 ### Step 2: the zones
@@ -177,7 +177,7 @@ Air warms a world by 30 °C or more, which is why Z4 is comfortable. Use S direc
 - Everything under h = 2.7 is rock.
 - The first outer slot is a giant on the star's giant chance. Later outer slots are giants 55% of the time if a giant already exists. Otherwise they're ice worlds.
 - **Warm giant:** in 20% of G, K and F systems, the first rock slot between h 1.0 and 1.6 becomes a giant that migrated in. This is what makes temperate gas-giant moons possible.
-- Giants split about evenly into banded gas giants and blue ice giants, with ice giants more likely further out. Radius is 8 to 11 times a start world's, so 20 to 28 km.
+- Giants split about evenly into banded gas giants and blue ice giants, with ice giants more likely further out. Radius is 8 to 11 times a 16 km world's, so 20 to 28 km.
 - Rock sizes use the four classes from world-themes.md. A giant's moons can be any size; any other moon is smaller than what it orbits, and a giant's moons can have moons of their own (owner, 22 Nov, section 8).
 
 ### Step 6: moons
@@ -203,7 +203,7 @@ A giant's moon's own moon stays inside half the moon's Hill sphere, its orbit at
 
 ### Step 7: belts and rings
 
-- **Rock belt:** whenever there's a giant, from 0.40 to 0.63 times the first outer giant's orbit, between its 4:1 and 2:1 resonances. Delete any rock slot in that band unless it's inside h 0.95 to 1.7.
+- **Rock belt:** whenever there's a giant, from 0.40 to 0.63 times the first outer giant's orbit, between its 4:1 and 2:1 resonances. Delete any rock slot in that band unless it's inside h 0.95 to 1.7. Capital ship materials come only from a rock belt, so only systems with a first giant have them (F66 slice 6, test-build 46e3308e).
 - **Ice belt:** in 60% of systems, from 1.31 to 1.59 times the outermost slot, between its 3:2 and 2:1 resonances.
 - **Trojans:** in half of systems with a giant, two swarms at ±60° along the first giant's orbit. If a warm giant exists, it can take them instead.
 - **Giant rings:** 45% of giants, from 1.25 to 2.3 radii. Cut one gap at 0.63 times the innermost moon's orbit. No moon inside the ring's outer edge. Their look follows the owner's ring science (section 8, item 12): past the frost line they're pale ice and bright; inside it they're rock and dust at about half the brightness; a giant with three or more moons of 32 km or more keeps a small ring, out to 1.75 radii, at half its brightness again (its width is still to be drawn: section 8, how the code follows the 22 Nov rules).
@@ -216,8 +216,8 @@ Section 5 covers what's inside belts.
 
 Add, never reroll, as the design already says for resources.
 
-- At least 8 worlds: while short, add a moon to a random body at h 0.75 or beyond.
-- **No start requirements** (owner, 9 Dec: "no special treatment for starter worlds"). The start system is not given a temperate world, a start moon, a cold neighbour, a high-gravity fold-crystal world or a trading station; it keeps whatever steps 1 to 7 and 9 rolled.
+- At least 8 worlds: while short, add a moon to a random body at h 0.75 or beyond. Where every body there is too small to hold a moon, the farthest body that can hold one takes it (Director, 12 Dec; about 1 system in 16,000) (F66 slice 6, test-build 46e3308e).
+- **No start requirements** (owner, 9 Dec: "no special treatment for starter worlds"). The start system is not given a temperate world, a start moon, a cold neighbour (the forced cold neighbour came out in F66 slice 6, test-build 46e3308e), a high-gravity fold-crystal world or a trading station; it keeps whatever steps 1 to 7 and 9 rolled.
 
 ### Step 9: types and exceptions
 
@@ -328,7 +328,7 @@ Every start system in both runs met the temperate world, belt and 8-world checks
 | Orbits | Ellipses that drift, moved by gravity | Near-circles on rails | Deterministic, co-op safe, no simulation; only the rare wanderer and comets are stretched |
 | Moon distance | Planet's moon at about 60 radii | 12 to 40 | A moon you can see well; only moons within about 58 km are flown to, and farther ones are reached by warp (7 Dec) |
 | Hill limit on rock moons | About 1% of the orbit's size, so 40 km at chart scale | Moons out to 100 km | On rails, nothing can escape |
-| Moon size | A giant's moons are tiny against it; a rocky world's rarely match it | A moon can be as big as a start world | Moons are places to stand |
+| Moon size | A giant's moons are tiny against it; a rocky world's rarely match it | A moon can be as big as a 16 km world | Moons are places to stand |
 | Moon speed | Kepler's period, hundreds of m/s close to a giant | Never faster than 50 m/s against its parent | A ship can always catch one |
 | Warm giants | Uncommon in the temperate band | 20% | A habitable moon under a giant is a design pillar |
 | Rocky worlds | Above about 2 Earth radii usually aren't rocky | L and XL classes are rock | Bigger maps for play |
@@ -412,7 +412,7 @@ That makes the body ruler 1:2,500 against the real Earth. Kept for distance, the
 
 | Thing | Real | GalHack | Squeezed by |
 | --- | --- | --- | --- |
-| Start world radius | 6,371 km | 2.55 km | 1:2,500 |
+| 16 km world radius | 6,371 km | 2.55 km | 1:2,500 |
 | Gas giant radius | 70,000 km | 20 to 28 km | 1:2,500 |
 | Rock world's moon | 60 radii | 12 to 40 radii (30 to 100 km) | 2 to 5 times closer again |
 | Giant's moons | 6 to 26 radii, some much further | 3 to 30 radii (60 to 840 km) | About true |

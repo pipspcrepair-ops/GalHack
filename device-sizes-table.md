@@ -1,0 +1,230 @@
+# Device sizes: every device, tier by tier (draft for T7.34)
+
+*Draft, 11 Dec 2026, revised to the owner's rulings of 11 and 12 Dec. On 12 Dec the owner set every ladder's sizes themself; the figures are worked from them. Nothing here changes data until it is approved. The rest are marked "Planning's default".*
+
+Fills the **(check)** marks in one-metre-grid.md's device table ("Starting points per device") and gives every tiered device its full ladder by T7.34's rule.
+
+## The rules this follows
+
+- **Sizes are the owner's, device by device** (12 Dec), replacing 11 Dec's doubling: most ladders grow one block each way a tier, from a first size the owner set. Thrusters keep a square nozzle end and lengthen (1×1×2 to 5×5×9).
+- **Flat parts stay flat** (owner, 11 Dec: "Stay flat"). Hover plates and solar panels stay one block thick and grow only in area.
+- **Output follows volume** (owner, 12 Dec: "Output follows volume, the output should always make sense economically, so when scaling up, it makes more sense to use bigger thrusters than a lot of little ones"): output per cell rises 25% a tier, so a bigger part always beats the same space of smaller ones. **Ranges keep ×2.5 a tier** (owner, 7 Dec): fold drive reach (T1 30 LY, T2 75 LY), warp reach and scanner range, since two scanners don't see twice as far; a range isn't a sum, so filling space with small ones never competes (Planning's reading of the two rulings).
+- **Fixed first sizes** (owner, 7 Dec): Fabricator T1 is 2×2×2 and cargo container T1 is 1×1×2.
+- **Mass and draw follow volume, falling a tenth per cell each tier** (DESIGN.md 12, "Tiered and fixed devices", 12 Nov): a bigger tier beats lower tiers on output per mass and per unit of power.
+- **No size labels** (one-metre-grid.md 3): no "small", "large" or size family. Any device fits on any structure that has room for it.
+- **Sizes from Empyrion** (one-metre-grid.md 10): read Empyrion's block counts as 1 m cells on both of its grids. Small-ship parts come out twice their Empyrion size and capital parts half. Empyrion's proportions are guidance, never its units.
+- **No fuel tanks** (owner, 15 Nov and 4 Dec): all fuel sits in core storage. That settles one-metre-grid.md's "warp tank" and "fold tank" (check) marks: neither part exists.
+
+## Method
+
+- **First size (T1):** Empyrion's smallest part of that kind, its block count read as 1 m cells. Where the owner set it (fabricator, cargo container) or the test build already matches Empyrion (fold drive, shield), that size is kept.
+- **Higher tiers:** the owner's sizes (12 Dec), listed under each device.
+- **T1 figures** are today's T1 from the test build (`shared/Items/data/building-parts.json`, `prototypes/building/data/components.json`, `prototypes/physics-sandbox/data/vessel-parts.json`, `power.json`, `machines.json`, `slice.json`). That keeps flight and power tuned where they are now. A T1 that grows in size takes Empyrion's mass.
+- **Output** is T1's output per cell × cells × 1.25 per tier above T1; ranges ×2.5 per tier.
+- **Mass and draw** are T1's per cell × cells × 0.9 per tier above T1, so a bigger tier is lighter and thriftier for its size (Planning's figure, 12 Dec; it replaces 11 Dec's ×1.8 per tier, which assumed doubling).
+- **Units:** mass in tonnes; draw and power out in components.json's power unit (power.json: Empyrion's 1 kW is 0.0005 of it); thrust and lift in kN; storage in SU.
+- **Source, read only, nothing copied:** Empyrion's `Content/Configuration/BlocksConfig.ecf` (`SizeInBlocks`, `Mass`, `EnergyIn`, `EnergyOut`, `ThrusterForce`, `HVEngineForce`, `Torque`, `RangeAU`, `RangeLY`, `Range`, `ShieldCapacity`, `VolumeCapacity`). Each table quotes the Empyrion figures it draws on.
+
+## Tiered devices
+
+
+#### Thruster
+
+The owner's own ladder (12 Dec): the nozzle end is always square (width × height) and the jet lengthens faster than it widens, after Empyrion's jets but not its sizes. Output follows volume: thrust per cell rises 25% a tier, mass and draw per cell fall a tenth a tier, so one big thruster beats the same space of small ones on thrust per cell, per tonne and per unit of power. Empyrion: round thruster 1×2×1 (small grid 282 kg, 32 kW, 170 kN); jets 1×3×1, 2×5×2, 3×7×3, 3×13×3; large grid 1×2×1, 2×4×2, 3×6×3.
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | kN thrust | Per cell | kN per t | Today |
+|---|---|---|---|---|---|---|---|---|
+| T1 | 1×1×2 | 2 | 1.47 | 0.08 | 300 | 150 | 204 | 1×1×1, 1.47 t, 0.08, 300 |
+| T2 | 2×2×3 | 12 | 7.94 | 0.432 | 2,250 | 188 | 283 | 1×1×2, 2.26 t, 0.128, 680 |
+| T3 | 3×3×5 | 45 | 26.8 | 1.46 | 10,500 | 234 | 393 | 1×1×2, 0.551 t, 0.0498, 1,045 |
+| T4 | 4×4×7 | 112 | 60.0 | 3.27 | 32,800 | 293 | 547 | 2×2×4, 2.82 t, 0.279, 13,100 |
+| T5 | 5×5×9 | 225 | 109 | 5.91 | 82,400 | 366 | 759 | 3×3×6, 7.86 t, 0.78, 57,500 |
+
+#### Generator
+
+Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: small generator 1×1×1 (148 kg, 700 W); 1×2×1 (262 kg, 1.5 kW); large grid 2×1×1, 3×1×1, 6×2×2.
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | power out | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 1×1×2 | 2 | 2.36 | — | 5.6 | 2.8 | 1×1×1, 1.18 t, 2.8 |
+| T2 | 2×2×3 | 12 | 12.7 | — | 42 | 3.5 | 1×2×1, 2.1 t, 6.15 |
+| T3 | 3×3×4 | 36 | 34.4 | — | 158 | 4.38 | 3×1×1, 1.67 t, 10.15 |
+| T4 | 4×4×5 | 80 | 68.8 | — | 438 | 5.47 | 6×2×2, 4.67 t, 89.5 |
+
+#### Capacitor
+
+Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: capacitor 2×1×1 on both grids (200 kg, 500 kg).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | charge (T4.11 sets T1) | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 2×2×1 | 4 | 1 | — | — | — | none |
+| T2 | 3×3×2 | 18 | 4.05 | — | — | — | — |
+| T3 | 3×4×4 | 48 | 9.72 | — | — | — | — |
+| T4 | 4×5×5 | 100 | 18.2 | — | — | — | — |
+
+#### Cargo container
+
+Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: cargo box 1×1×1 (125 L small grid; 8,000 L large grid); 2×1×1 (16,000 L).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | SU | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 1×1×2 | 2 | 0.88 | — | 2,000 | 1,000 | 1×1×1, 0.44 t, 1,000 SU |
+| T2 | 2×2×3 | 12 | 4.75 | — | 15,000 | 1,250 | 1×1×1, 0.36 t, 1,100 |
+| T3 | 3×3×4 | 36 | 12.8 | — | 56,250 | 1,562 | 1×1×1, 0.075 t, 1,210 |
+| T4 | 4×4×5 | 80 | 25.7 | — | 156,250 | 1,953 | 2×1×1, 0.125 t, 2,660 |
+
+#### Fabricator
+
+Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: constructor T1 2×2×2 (4,114 kg, 500 W); T2 2×2×2 (13,800 kg, 1.5 kW); small-ship constructor 1×1×3.
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | speed (recipe tier = its tier) | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 2×2×2 | 8 | 4.1 | 0.006 | 2 | 0.25 | 1×1×1, 0.208 t, 0.006, speed 2 |
+| T2 | 3×3×3 | 27 | 12.5 | 0.0182 | 8.44 | 0.312 | 2×2×2, 0.514 t, 0.0066, speed 4 |
+| T3 | 4×4×4 | 64 | 26.6 | 0.0389 | 25 | 0.391 | 2×2×2, 1.72 t, 0.012, speed 6 |
+
+#### Warp drive (in system)
+
+Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5 a tier (7 Dec); mass and draw follow volume. Empyrion: small-ship warp drive 3×2×5 (1,490 kg, 15 AU); capital 3×2×5 (24 AU, then 48 AU at T2).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | AU reach | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 3×2×5 | 30 | 11.9 | 0.1 | 15 | 0.5 | 3×2×5, 11.9 t, 0.1, no reach |
+| T2 | 3×3×6 | 54 | 19.3 | 0.162 | 37.5 | 0.694 | — |
+
+#### Fold drive
+
+Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5 a tier (7 Dec); mass and draw follow volume. Empyrion: capital warp drive 3×2×5 (82,200 kg, 30 LY; T2 60 LY).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | LY reach | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 3×3×3 | 27 | 9.27 | 0.0113 | 30 | 1.11 | 3×2×5, 10.3 t, 0.0125, 30 LY |
+| T2 | 6×6×6 | 216 | 66.7 | 0.081 | 75 | 0.347 | 3×2×5, 10.3 t, 0.0125, 60 LY |
+
+#### Shield generator
+
+Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: small-ship shield 2×1×3 (1,630 kg, 3.6 kW, 4,000 hp, 500/s); capital T2 3×3×3 (36,000 hp).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | shield hp (recharge follows too) | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 2×1×2 | 4 | 3.26 | 0.0036 | 8,000 | 2,000 | 1×1×2, 1.63 t, 0.0018, 4,000 hp |
+| T2 | 3×2×3 | 18 | 13.2 | 0.0146 | 45,000 | 2,500 | — |
+| T3 | 4×3×4 | 48 | 31.7 | 0.035 | 150,000 | 3,125 | — |
+
+#### Hover plate
+
+Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: hover engine 1×1×1 (140 kg, 10 W, 200); 2×1×2 (340 kg, 40 W, 800).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | kN lift | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 1×1×1 | 1 | 1.12 | 0.04 | 320 | 320 | 1×1×1, 1.12 t, 0.04, 320 kN, ride 1.5 m |
+| T2 | 2×1×2 | 4 | 4.03 | 0.144 | 1,600 | 400 | 2×1×2, 2.72 t, 0.16, 1,408 kN, ride 3 m |
+| T3 | 3×1×3 | 9 | 8.16 | 0.292 | 4,500 | 500 | — |
+
+#### Gyro
+
+Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: RCS 1×1×1 on every grid (small 50 to 100, large 10,000 and 150,000).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | torque | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 1×1×1 | 1 | 2.05 | 0.04 | 4,800 | 4,800 | 1×1×1, 2.05 t, 0.04, 4,800 |
+| T2 | 2×2×2 | 8 | 14.8 | 0.288 | 48,000 | 6,000 | 1×1×1, 2.0 t, 0.0016, 7,500 |
+| T3 | 3×3×3 | 27 | 44.8 | 0.875 | 202,500 | 7,500 | 1×1×1, 2.4 t, 0.0031, 112,800 |
+
+#### Scanner block
+
+Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5 a tier (7 Dec); mass and draw follow volume. Empyrion: detector 1×1×1 on every grid (2.5 to 3.5 km small, 6 km large).
+
+| Tier | Size (cells) | Cells | Mass (t) | Draw | km range | Per cell | Today |
+|---|---|---|---|---|---|---|---|
+| T1 | 1×1×1 | 1 | 0.08 | — | 2.5 | 2.5 | 1 cell, 0.08 t, 2.5 km |
+| T2 | 3×2×1 | 6 | 0.432 | — | 6.25 | 1.04 | 1 cell, 0.12 t, 5 km |
+| T3 | 3×3×1 | 9 | 0.583 | — | 15.6 | 1.73 | 1 cell, 0.16 t, 10 km |
+
+#### Landing gear and pads
+
+One tier with styles, picked like a construction block's shape (owner, 12 Dec: "I think these should come as a single tier with multiple styles we can choose, like a construction block"). Each style is sized for its job; mass and hold strength go by cells, with no tier gain. Empyrion: gear 1×1×2 (small, 171 kg); heavy 2×1×2; long 1×2×4.
+
+| Style | Size (cells) | Cells | Mass (t) | hp | Today |
+|---|---|---|---|---|---|
+| Gear | 1×1×2 | 2 | 1.37 | 158 | 1×1×2, 1.37 t, 158 hp |
+| Heavy | 2×1×2 | 4 | 2.74 | 316 | 2×1×2, 1.86 t, 253 hp |
+| Long | 2×1×4 | 8 | 5.48 | 632 | 1×1×2, 0.212 t, 111 hp |
+
+#### Tiered devices the rule doesn't fit as written
+
+| Device | Proposed | Empyrion | Today | Status |
+|---|---|---|---|---|
+| Force field | Tier sets the strength cap and regrowth (×2.5 per tier). Field and emitters keep no size ladder: a field is dragged to any size and its emitters are a third of a block (DESIGN.md "Force fields") | control field generator 1×1×1 | emitter, no size; no tiers | Planning's default (Q4) |
+| Solar panel | Flat: T1 2×1×3, T2 4×1×3, T3 4×1×6, one cell thick (owner, 12 Dec: "Solar panel is fine"). Output follows area, from today's 0.0009 a cell: 0.0054, 0.0135, 0.0338 | small panel 3×1×2, large 5×1×3 | 1 cell, 0.09 t, 0.0009 | Owner, 11 Dec: "Stay flat" |
+| Drill | T1 mechanical 1×6×1 (owner, 12 Nov, 6 cells); T2 and T3 laser turrets, sizes waiting on the owner (12 Dec, asked Empyrion's sizes) | drill attachment 1×6×1 on every grid (650 kg, 250 W); large drill attachment 3×8×3; drill turrets 3×1×3, 3×2×3 with the housing that retracts it | not built | Open: the owner's |
+| Comms array | T1 1×3×1, doubling width, then length, then height: T2 2×3×1, T3 2×3×2. Ranges stay as set on 12 Nov: a few km, the planet and orbit, the star system | antenna 1×3×1 (6,290 kg) | not built | Planning's default (Q6) |
+
+#### Weapons: shaped per weapon
+
+Owner, 12 Dec: "Weapons, no. They're shaped per weapon. They aren't like the other components." Each weapon has its own shape and size, set with the weapon, not here; there are no tiers and no ladder (owner, 11 Dec: "Fixed, one size per mount", refined). A stronger weapon is a different weapon.
+
+## Fixed devices
+
+One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands in is sized so a 1.8 m body visibly fits (owner, 12 Nov, on chairs; the cryopod's 1×3×1, 25 Nov).
+
+| Device | Proposed size | Empyrion | Today | Note |
+|---|---|---|---|---|
+| Core | 1×1×1 | core 1×1×1 | 1×1×1 | One core, no tiers |
+| Command chair | 1×2×3 | open cockpit 1×2×3; captain chair 1×1×1 on the large grid | 1×2×3 | The chair a structure is flown and run from. Empyrion's large-grid chair read as 1 m cells is the "far too small" chair the owner rejected, so the open cockpit's proportions are used |
+| Seats and benches | 1×1×1, many styles, picked like a construction block's shape | chairs, benches and passenger seats 1×1×1 | not built | Owner, 12 Dec: "We should have other chairs, like benches and seats that are one block with multiple styles" |
+| Cryopod | 1×3×1 | — | 1×3×1 | Owner, 25 Nov |
+| Healing booth | 1×3×1 | medic station 2×2×1 | not built | Stood in, like the cryopod |
+| Life Support | 1×2×1 | — | 1 cell | |
+| Refrigeration | 1×2×1 | fridge 1×1×1 | not built | |
+| Harvester blades | open: the owner asked Empyrion's size | none: Empyrion has no blade block; its nearest is the harvest box 2×1×1 a harvest controller fills, and the plant harvester 1×1×1 | not built | Open: the owner's |
+| Teleporter | 2×3×2 | teleporter 1×1×1 (2 m) | not built | A pad a person stands on with headroom |
+| Grav lift | 2×2×2 per block, stacked | elevator 1×1×1 | not built | Owner, 12 Dec: "Grav lift blocks would be 2x2x2" |
+| Doors | variants 1×2×1, 2×2×1, 3×3×1, 4×4×1, 5×5×1 | — | the same | Owner, 12 Nov; "looks fine" (12 Dec) |
+| Ladder | 1×1×1 | ladder 1×1×1 | 1×1×1 | |
+| Light, spotlight | 1×1×1 | spotlight 1×1×1 | 1 cell | |
+| Portable fabricator | 1×2×1 | survival constructor 1×1×1 | 1 cell, speed 1.5 | Owner, 12 Dec: "Portable fab should be 2 blocks tall". Below the fabricator ladder, not a rung |
+| Deconstructor | 2×2×2 | deconstructor 2×2×2 | 2×2×2 | Fixed: Planning's default (Q10) |
+
+## Checks (T7.34's proof, as data checks)
+
+1. Every tiered device's sizes are this table's (the owner's, 12 Dec), and every tier holds more cells than the one below.
+2. Every tier's output per cell is 1.25 times the one below, except ranges (fold and warp reach, scanner range), which are 2.5 times the tier below.
+3. Every tier's mass and draw per cell are 0.9 times the one below.
+4. Fabricator T1 is 2×2×2 and cargo container T1 is 1×1×2.
+5. Weapons have no tiers and no ladder; each is its own shape. Landing gear has one tier and its styles.
+6. Every fixed device that holds a person is at least 1×3×1, or the command chair's 1×2×3; seats and benches are 1×1×1 styles.
+7. Every stock blueprint still builds and flies its route after the refit (T7.39).
+
+## What changes from today
+
+- **Thrusters:** T1 grows from 1×1×1 to 1×1×2, and the top tiers grow well past today's: T5 is 5×5×9 at 82.4 MN, against 3×3×6 at 57.5 MN (owner, 12 Dec: "really fucking big thrusters for big ships").
+- **Generators:** T4 is 4×4×5 giving 438, against 6×2×2 giving 89.5.
+- **Capacitors:** a fourth tier, 4×5×5 (T4.11 builds T1 to T4).
+- **Gyros:** T3 is 3×3×3 with torque 202,500, against 1 cell at 112,800.
+- **Cargo containers:** every tier grows. T1 holds 2,000 SU at 1×1×2; T4 holds 156,250 SU at 4×4×5.
+- **Fabricator:** T1 goes from 1 cell to 2×2×2, T2 is 3×3×3 and T3 4×4×4.
+- **Fold drive:** T1 shrinks to 3×3×3 and T2 is 6×6×6, its reach rising from 60 to 75 LY.
+- **Warp drive:** gets a reach (15 AU) and a T2 (3×3×6, 37.5 AU).
+- **Scanners:** take sizes 1×1×1, 3×2×1 and 3×3×1, and their ranges become 2.5, 6.25 and 15.6 km.
+- **Shield generators:** T1 grows from 1×1×2 to 2×1×2 at 8,000 hp; T3 is 4×3×4 at 150,000.
+- **Hover plates:** T2 stays 2×1×2 at 1,600 kN; T3 is 3×1×3 at 4,500 kN.
+- **Landing gear:** one tier with styles instead of four tiers.
+- **Cockpits go** (owner, 12 Dec: "Cockpits, let's scrap them entirely"): `cockpit-t1` and `cockpit-t2` are removed and every blueprint that carries one takes a command chair.
+- **Seats and benches** arrive as 1×1×1 styles; the grav lift is 2×2×2; the portable fabricator 1×2×1.
+
+## Planning's defaults
+
+Planning set these from the first draft's proposals (11 Dec); Q numbers are that draft's questions. They aren't put to the owner.
+
+1. **Mass and draw:** per cell ×0.9 per tier (replacing ×1.8 per tier, which assumed doubling).
+2. **Force fields:** tier sets only strength and regrowth; no size ladder.
+3. **Drills:** T1 1×6×1 (owner); T2 and T3 sizes wait on the owner.
+4. **Comms array:** T1 1×3×1, T2 2×3×1, T3 2×3×2 (not in the owner's 12 Dec list); ranges stay as set on 12 Nov.
+5. **Cockpits:** withdrawn; the owner scrapped them (12 Dec).
+6. **Harvester blades:** size waits on the owner.
+7. **Deconstructor:** fixed at 2×2×2.
+8. **Tier counts:** thrusters 5, generators 4, cargo containers 4, capacitors 4, fabricators 3, shields 3, hover plates 3, gyros 3, scanners 3, solar 3, drills 3, comms 3, warp drive 2, fold drive 2; landing gear one tier with styles.
+9. **Warp drive reach:** T1 15 AU, from Empyrion's small-ship warp drive; T2 37.5 AU.
+
+The owner's rulings of 11 and 12 Dec settled the rest: flat parts stay flat (Q3), and on 12 Dec every ladder's sizes, output following volume, weapons shaped per weapon, landing gear as one tier of styles, seats and benches, and no cockpits.

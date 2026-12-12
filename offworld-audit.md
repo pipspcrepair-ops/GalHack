@@ -81,7 +81,7 @@ Orbit is a zone of its own (`OrbitZone` is a `SurfaceZone`), so the same root ca
 - **Zone-following code:** ArmsHost and SimArms logic (`Zone => Game.Zone`; the ArmsHost node is still a starter child), MachineScreens, the core scanner, CreatureBodies (logic; its node is still a starter child), ForceFields, Survivor gravity (`Zone.Physics.GravityAt`), death bag placement (`Zone.Loot`), and SetDown and containers.
 - **Deposit scanner** (`Game.Scanner.cs:90`): reads `Zone.Planet`, the current world.
 - **Visor planet readout and the info sections** (`Ui/Visor.cs:420`, `Ui/InfoSections.cs:176-187`): different in orbit on purpose.
-- **Spaceflight.Weather `Here.IsHome`:** rightly limited to the home globe.
+- **Spaceflight.Weather `Here.IsHome` (`IsOrbitBody` since F66 slice 7, test-build 7d007459):** rightly limited to the home globe.
 - **Static caches:** none in shared/ or planet-surface hold a planet or zone (mesh caches only).
 
 ## Not read closely (left over)
