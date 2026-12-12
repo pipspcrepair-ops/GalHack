@@ -357,12 +357,12 @@ public static class Looks
             s.Moving = null;
             s.Box(MathF.Min(a, b), 1.55f, 2.7f, MathF.Max(a, b), 1.85f, 2.92f, LT);                             // shoulder, on the side wall
             // The arm works: in towards the part and back, the finger reaching it at the arm's furthest in.
-            s.Moving = PartMotion.Slide(s.Vector(c > 1.5f ? 0.06f : -0.06f, 0, 0), 2.2f, a);
-            float into = c > 1.5f ? 0.08f : -0.08f;
+            s.Moving = PartMotion.Slide(s.Vector(c > 1.5f ? 0.1f : -0.1f, 0, 0), 2.2f, a);
+            float into = c > 1.5f ? 0.12f : -0.12f;
             s.Box(MathF.Min(b + into, c), 1.64f, 2.74f, MathF.Max(b + into, c), 1.76f, 2.88f, LT);              // upper arm, out of the shoulder
             float e = c + (c > 1.5f ? 0.12f : -0.12f);
             s.Box(MathF.Min(c, e), 1.1f, 2.74f, MathF.Max(c, e), 1.64f, 2.88f, LT);                             // forearm, down from it
-            float tip = d + (c > 1.5f ? 0.06f : -0.06f);
+            float tip = d + (c > 1.5f ? 0.1f : -0.1f);
             s.Box(MathF.Min(c, tip), 1.1f, 2.76f, MathF.Max(c, tip), 1.2f, 2.86f, YEL);                         // finger, touching the part at its furthest in
         }
         s.Moving = null;
@@ -995,7 +995,8 @@ public enum MotionKind : byte { Spin, Slide, Pulse }
 /// </summary>
 public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3 Axis, float Rate, float Phase)
 {
-    public static PartMotion Spin(Vector3 pivot, Vector3 axis, float rate) => new(MotionKind.Spin, pivot, Vector3.Normalize(axis), rate, 0f);
+    /// <summary>A spin; a negative rate turns the other way, kept as the axis reversed (the shader reads a negative rate as a slide).</summary>
+    public static PartMotion Spin(Vector3 pivot, Vector3 axis, float rate) => new(MotionKind.Spin, pivot, Vector3.Normalize(axis) * MathF.Sign(rate), MathF.Abs(rate), 0f);
     public static PartMotion Slide(Vector3 reach, float rate, float phase) => new(MotionKind.Slide, Vector3.Zero, reach, rate, phase);
     public static PartMotion Pulse(float rate) => new(MotionKind.Pulse, Vector3.Zero, Vector3.Zero, rate, 0f);
 

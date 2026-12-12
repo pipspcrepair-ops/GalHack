@@ -14,7 +14,9 @@ namespace Slice.Tests;
 /// iron plating's look, the game's own materials). Run windowed:
 ///   godot-q.ps1 -Console --path prototypes/slice res://tests/ShapeSheet.tscn -After --dir=PATH
 /// With --close=id,id --name=NAME it makes one sheet NAME.png instead: each named shape greyed, close up, from two sides;
-/// with --types=id,id --name=NAME the same for block types (a device's tiers side by side), as built.
+/// with --types=id,id --name=NAME the same for block types (a device's tiers side by side), as built. With --grid as well, the
+/// types (an id or "id/style") on one sheet in rows, each alone from its own front three-quarters, as built and lit from the
+/// front; --frames=N shoots each N times --gap=S seconds apart (0.7), so what moves shows moving.
 /// </summary>
 public partial class ShapeSheet : Node
 {
@@ -27,6 +29,10 @@ public partial class ShapeSheet : Node
     IEnumerator<int> _run;
     string _dir = ".", _name = "close";
     string[] _close, _types;
+    bool _grid;
+    int _frames = 1;
+    float _gap = 0.7f;
+    DirectionalLight3D _sun;
 
     /// <summary>Where the camera looks from, toward the shape: the sheets' view (the front, -z, and the right), and the other side's.</summary>
     static readonly Vector3[] Views = { new(0.75f, 0.7f, -0.9f), new(-0.9f, 0.8f, 0.55f) };
@@ -38,11 +44,14 @@ public partial class ShapeSheet : Node
             if (a.StartsWith("--dir=")) _dir = a[6..];
             else if (a.StartsWith("--close=")) _close = a[8..].Split(',');
             else if (a.StartsWith("--types=")) _types = a[8..].Split(',');
+            else if (a == "--grid") _grid = true;
+            else if (a.StartsWith("--frames=")) _frames = int.Parse(a[9..]);
+            else if (a.StartsWith("--gap=")) _gap = float.Parse(a[6..], System.Globalization.CultureInfo.InvariantCulture);
             else if (a.StartsWith("--name=")) _name = a[7..];
         System.IO.Directory.CreateDirectory(_dir);
         Boot.ResourceMount.Mount();
         Build();
-        _run = (_close != null ? Close(_close, false) : _types != null ? Close(_types, true) : Run()).GetEnumerator();
+        _run = (_close != null ? Close(_close, false) : _types != null ? _grid ? Grid(_types) : Close(_types, true) : Run()).GetEnumerator();
     }
 
     public override void _Process(double delta)
@@ -124,6 +133,44 @@ public partial class ShapeSheet : Node
         GD.Print(sheet.SavePng(file) == Error.Ok ? $"saved {file}" : $"could not save {file}");
     }
 
+    /// <summary>The types on one sheet, each from its own front three-quarters (a style's front, the sheet's -z when it names none).</summary>
+    IEnumerable<int> Grid(string[] ids)
+    {
+        Catalogue cat = GameData.Shared.Catalogue;
+        int shots = ids.Length * _frames, cols = System.Math.Min(8, shots), rows = (shots + cols - 1) / cols;
+        var sheet = Image.CreateEmpty(Cell * cols, Cell * rows, false, Image.Format.Rgba8);
+        sheet.Fill(new Color(0.16f, 0.17f, 0.19f));
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (!cat.TryGetStyled(ids[i], out BlockType t, out int style)) (t, style) = (cat.Type(ids[i]), 0);
+            var s = new Structure(cat);
+            s.Set(Int3.Zero, Building.Make(s, t, style: style));
+            BlockType look = s.LookOf(s.Get(Int3.Zero));
+            Aabb box = Show(s, false);
+            Vector3 middle = box.GetCenter(), n = MeshBuffers.ToGodot((look.Front ?? Dir.NegZ).Normal());
+            Vector3 up = Mathf.Abs(n.Y) > 0.5f ? new Vector3(0, 0, -1) : Vector3.Up, side = n.Cross(up);
+            Vector3 view = (n * 0.9f + side * 0.75f + up * 0.7f).Normalized();
+            _camera.Size = box.Size.Length() * 0.9f;
+            _camera.LookAtFromPosition(middle + view * 30f, middle, up);
+            _sun.LookAtFromPosition(middle + (n + up * 1.4f - side * 0.6f).Normalized() * 20f, middle, Mathf.Abs(n.Y) > 0.5f ? Vector3.Back : Vector3.Up);
+            for (int w = 0; w < 6; w++) yield return 0;
+            ulong start = Time.GetTicksMsec();
+            for (int f = 0; f < _frames; f++)
+            {
+                // Each shot on the clock the shader moves by: f gaps after the first.
+                _label.Text = _frames > 1 ? $"{ids[i]}  {f * _gap:F1} s" : ids[i];
+                while (Time.GetTicksMsec() - start < (ulong)(f * _gap * 1000)) yield return 0;
+                yield return 0;
+                Image shot = _view.GetTexture().GetImage();
+                shot.Convert(Image.Format.Rgba8);
+                int k = i * _frames + f;
+                sheet.BlitRect(shot, new Rect2I(0, 0, Cell, Cell), new Vector2I(k % cols * Cell, k / cols * Cell));
+            }
+        }
+        string file = System.IO.Path.Combine(_dir, $"{_name}.png");
+        GD.Print(sheet.SavePng(file) == Error.Ok ? $"saved {file}" : $"could not save {file}");
+    }
+
     void Build()
     {
         _view = new SubViewport { Size = new Vector2I(Cell, Cell), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Msaa4X };
@@ -137,7 +184,7 @@ public partial class ShapeSheet : Node
             },
         });
         // The camera stands 30 m off: its shadow map spans just that far, one split, so its texels are small on the shape (no jagged shadow edges).
-        var sun = new DirectionalLight3D
+        var sun = _sun = new DirectionalLight3D
         {
             LightEnergy = 1.25f, ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 34f,
