@@ -32,16 +32,16 @@ public sealed record StartPlace(Galaxy Galaxy, int Star, StarSystem System, Orbi
     /// <summary>
     /// The body of a system a start is on, or null: the first, in its list's order, with ground whose own environment a sleeper
     /// lives out in (owner, 9 Dec: a non-hostile world): air breathed freely in a climate survived outside
-    /// (<see cref="BreathingRule.Livable"/>), and gravity that is not dangerous (<see cref="PlanetSpec.HighGravity"/>). A set that
-    /// fixes its world (a test's or a custom start: its kind, air or size, each fixed on the anchor before the roll) starts on the
-    /// anchor, and each fixed fact waives only its own check: a fixed kind or air the breathing, a fixed size the gravity
-    /// (decisions.md "Custom starts").
+    /// (<see cref="BreathingRule.Livable"/>), and of the start size, 16 km (<see cref="PlanetSpec.StartWidthKm"/>; owner, 12 Dec:
+    /// "16 km, please"). A set that fixes its world (a test's or a custom start: its kind, air or size, each fixed on the anchor
+    /// before the roll) starts on the anchor, and each fixed fact waives only its own check: a fixed kind or air the breathing, a
+    /// fixed size the size check (decisions.md "Custom starts").
     /// </summary>
     public static Orbiter StartOn(StarSystem system, Requirements set)
     {
         bool airFixed = set.Archetype != null || set.Airless != null, sizeFixed = set.WidthKm != null;
         bool Takes(Orbiter b) => b.Spec is { } spec && (airFixed || BreathingRule.Shared.Livable(spec))
-            && (sizeFixed || !spec.HighGravity); // provisional until the owner rules (12 Dec)
+            && (sizeFixed || spec.WidthKm == PlanetSpec.StartWidthKm);
         return airFixed || sizeFixed ? (Takes(system.Home) ? system.Home : null) : system.Bodies.FirstOrDefault(Takes);
     }
 
