@@ -10,9 +10,9 @@ T7.38's first step: the families of shapes the base block can take, with what ea
 - **Plate cost by volume.** A full cube takes 4 plates (`iron-plated` in blocks.json). A shape takes 4 × its volume, rounded to the nearest whole plate, with at least 1. The stairs come out at 3, the same as their bill today. Every shape also takes the base block's 1 polymer.
 - **A way up** (DESIGN.md 12). A half-block step (0.5 m) or a slope of 45° or less can be walked. "Yes" in the tables means the shape is a normal way up; "yes, a step" means a 0.5 m rise.
 - **Floors are never thin blocks** (owner, 11 and 12 Nov). The thin parts family is for walls, linings, fins, frames, and flat as roof skins, shelves and awnings (Planning's default 1). A walkable floor is always the solid block's face, with a finish on it.
-- **Nothing passes through shapes** (owner, 9 Nov; DESIGN.md 4, "Personal space"). Collision is the shape itself. Today each shape is one convex hull. Shapes that aren't convex (stairs, valleys, notched blocks, elbows, tees, frames, rails) need several convex parts, as the stairs component already has (`collide: parts`).
+- **Nothing passes through shapes** (owner, 9 Nov; DESIGN.md 4, "Personal space"). Collision is the shape itself. Each shape is a list of convex parts (proto/blocks aa67743d; it was one convex hull). Shapes that aren't convex (stairs, valleys, notched blocks, elbows, tees, frames, rails) need several convex parts, as the stairs component already has (`collide: parts`).
 - **Rotation and mirroring make the rest.** The picker rotates on every axis and mirrors (DESIGN.md 12, "Placing and shaping"), so a shape that is another one turned or mirrored is not listed twice. Left and right versions are one entry.
-- **Stairs** are the existing `stairs` component (components.json:305, blocks.json:79), moved into the picker with its riser and tread kept and its old id mapped across (owner, 11 Dec: "There's a stairs block we can build, it just isn't in the shapes list"). They aren't redrawn. one-metre-grid.md's "Stairs: built from blocks, no stairs shape" is out of date.
+- **Stairs** were the `stairs` component, now the `stairs` shape (proto/blocks aa67743d; the old block maps once through `was`), moved into the picker with its riser and tread kept and its old id mapped across (owner, 11 Dec: "There's a stairs block we can build, it just isn't in the shapes list"). They aren't redrawn. one-metre-grid.md's "Stairs: built from blocks, no stairs shape" is out of date.
 - **Reference: Empyrion's shape menu** (`BlockShapesWindow.ecf`, read only, nothing copied). It has 249 shapes in tabs for cubes and ramps (65), rounds and pipes (67), corners and connectors (64), thin walls (37), corridor pieces (22) and organic walls. Our families cover the same needs with our own names and geometry. Corridor pieces and organic walls are left out (Planning's defaults 4 and 5).
 
 **Units:** a cell is 1 m. Volume is a share of a full cube, worked out from each shape's geometry. Pitches are rise:run.
@@ -29,14 +29,13 @@ T7.38's first step: the families of shapes the base block can take, with what ea
 | Quarter post | `quarter-post` | a 0.5 × 0.5 m column; posts, piers, mullions | no | 0.25 | 1 |
 | Quarter kerb | `quarter-kerb` | a 0.5 × 0.5 m bar along the ground; kerbs, sills, steps edges | yes, a step | 0.25 | 1 |
 | Eighth | `eighth` | a 0.5 m cube; trim and infill | yes, a step | 0.12 | 1 |
-| Notched block | `notched` | a cube less one eighth; inside corners round a step or ledge | no | 0.88 | 4 |
 | Three-quarter wall | `three-quarter` | a cube less a quarter post; wall ends and door reveals | no | 0.75 | 3 |
 
 ### Stairs (4)
 
 | Shape | id | Purpose | A way up | Volume | Plates |
 |---|---|---|---|---|---|
-| Stairs (the existing component) | `stairs` | two 0.5 m steps in one block, today's riser and tread (components.json `stairs`) | yes | 0.75 | 3 |
+| Stairs | `stairs` | two 0.5 m steps in one block, today's riser and tread (was the stairs component) | yes | 0.75 | 3 |
 | Stairs, outer corner | `stairs-outer` | turns a flight round an outside corner | yes | 0.62 | 3 |
 | Stairs, inner corner | `stairs-inner` | turns a flight round an inside corner | yes | 0.88 | 4 |
 | Stairs, half width | `stairs-narrow` | a 0.5 m wide flight: ladders-and-stairs gaps, service steps | yes | 0.38 | 2 |
@@ -202,3 +201,5 @@ Planning set these (11 Dec); they aren't put to the owner.
 ## Settled by the owner
 
 1. **POI blocks** (owner, 12 Dec): "The current generated places can keep their own separate block set for now. We'll explore updating them to the new player shapes as a final task." The POI generator keeps its own `BlockType.Stair` and shapes (Gen/Blocks.cs). Moving generated places onto this list is a last task, after the list is in.
+
+**Changes at the build (12 Dec, proto/blocks aa67743d):** `notched` is dropped, a true duplicate of stairs-inner turned upside down, so the set is 100 shapes (Planning's call). Measured from the built parts: slope-to-gentle costs 2 plates, not 1; faceted rounds are 0.02 to 0.04 smaller than listed; beam-l is 0.06 and beam-t 0.09 (listed 0.11); truss is 0.27 (listed 0.22). The data is the record.
